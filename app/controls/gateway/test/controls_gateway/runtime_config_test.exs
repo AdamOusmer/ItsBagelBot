@@ -81,6 +81,8 @@ defmodule ControlsGateway.RuntimeConfigTest do
                conn
 
       assert conn.ssl_opts == [
+               versions: [:"tlsv1.3"],
+               supported_groups: [:x25519mlkem768],
                verify: :verify_peer,
                cacerts: [der],
                server_name_indication: String.to_charlist(host),
