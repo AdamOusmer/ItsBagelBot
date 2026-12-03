@@ -26,6 +26,8 @@ defmodule Platform.Cowboy.Server do
     :idle_timeout
   ]
 
+  @max_authorization_header_bytes 8_192
+
   defguardp int_in(value, min, max) when is_integer(value) and value >= min and value <= max
   defguardp non_empty(value) when is_binary(value) and byte_size(value) > 0
 
@@ -73,7 +75,8 @@ defmodule Platform.Cowboy.Server do
         protocol_options: [
           protocols: protocols,
           idle_timeout: idle_timeout,
-          reset_idle_timeout_on_send: reset_on_send
+          reset_idle_timeout_on_send: reset_on_send,
+          max_authorization_header_value_length: @max_authorization_header_bytes
         ]
       ] ++ tls
     )

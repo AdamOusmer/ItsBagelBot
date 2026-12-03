@@ -5,8 +5,7 @@ package repository_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
@@ -33,7 +32,7 @@ type deviceHarness struct {
 	client *ent.Client
 	repo   *repository.Users
 	nc     *nats.Conn
-	pub    ed25519.PublicKey
+	pub    *mldsa.PublicKey
 }
 
 func setupDeviceAuth(t *testing.T) deviceHarness {
@@ -45,13 +44,13 @@ func setupDeviceAuth(t *testing.T) deviceHarness {
 	nc := testnats.Connect(t)
 	repo.SetInvalidationConn(nc)
 
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	require.NoError(t, err)
-	signer, err := tokensign.NewSigner(priv.Seed(), "test-kid")
+	signer, err := tokensign.NewSigner(priv.Bytes(), "test-kid")
 	require.NoError(t, err)
 	repo.SetDeviceAuthSigner(signer)
 
-	return deviceHarness{client: client, repo: repo, nc: nc, pub: pub}
+	return deviceHarness{client: client, repo: repo, nc: nc, pub: priv.PublicKey()}
 }
 
 func pkceChallenge(verifier string) string {

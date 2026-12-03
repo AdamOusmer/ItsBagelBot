@@ -4,19 +4,24 @@
 defmodule ControlsGateway.TestSupport.TokenFixture do
   @moduledoc "Signs test access tokens matching the production wire format exactly."
 
-  @version "v1"
+  @spec keypair(String.t()) :: {binary(), binary()}
+  def keypair(version \\ "v2")
+  def keypair("v1"), do: :crypto.generate_key(:eddsa, :ed25519)
+  def keypair("v2"), do: :crypto.generate_key(:mldsa65, [])
 
-  @spec keypair() :: {binary(), binary()}
-  def keypair, do: :crypto.generate_key(:eddsa, :ed25519)
-
-  @spec sign(binary(), map()) :: String.t()
-  def sign(private_key, claims) do
+  @spec sign(binary(), map(), String.t()) :: String.t()
+  def sign(private_key, claims, version \\ "v2") do
     payload_b64 = claims |> Jason.encode!() |> Base.url_encode64(padding: false)
-    message = @version <> "." <> payload_b64
-    signature = :crypto.sign(:eddsa, :none, message, [private_key, :ed25519])
-    sig_b64 = Base.url_encode64(signature, padding: false)
-    @version <> "." <> payload_b64 <> "." <> sig_b64
+    message = version <> "." <> payload_b64
+    sig_b64 = message |> sign_message(private_key, version) |> Base.url_encode64(padding: false)
+    message <> "." <> sig_b64
   end
+
+  defp sign_message(message, private_key, "v1"),
+    do: :crypto.sign(:eddsa, :none, message, [private_key, :ed25519])
+
+  defp sign_message(message, private_key, "v2"),
+    do: :crypto.sign(:mldsa65, :none, message, private_key)
 
   @spec claims(map()) :: map()
   def claims(overrides \\ %{}) do

@@ -1,28 +1,33 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
-defmodule ControlsGateway.Token.Ed25519 do
+defmodule ControlsGateway.Token.Verifier do
   @moduledoc """
-  Verifies `v1.<base64url(payload)>.<base64url(signature)>` access tokens.
-  Payload is JSON; the signed message is the ASCII string `v1.<base64url(payload)>`.
+  Verifies `<version>.<base64url(payload)>.<base64url(signature)>` access tokens.
+  Payload is JSON; the signed message is the ASCII string `<version>.<base64url(payload)>`.
+  `v2` is ML-DSA-65 (FIPS 204); `v1` is Ed25519 and is accepted only while Users
+  still has v1 tokens in flight. The key size must match the token version.
   Signing, rotation and issuance belong to Users; this module only checks.
   """
   @behaviour ControlsGateway.Token
 
   alias ControlsGateway.Config
 
-  @version "v1"
+  @ed25519_key_size 32
+  @ed25519_signature_size 64
+  @mldsa65_key_size 1952
+  @mldsa65_signature_size 3309
   @issuer "itsbagelbot-users"
   @audience "controls-gateway"
 
   @impl true
   def verify(token) when is_binary(token) do
-    with {:ok, payload_b64, signature} <- split_token(token),
+    with {:ok, version, payload_b64, signature} <- split_token(token),
          {:ok, payload_bin} <- decode_segment(payload_b64),
          {:ok, signature_bin} <- decode_segment(signature),
          {:ok, claims} <- Jason.decode(payload_bin),
          {:ok, public_key} <- select_key(claims),
-         :ok <- check_signature(payload_b64, signature_bin, public_key),
+         :ok <- check_signature(version, version <> "." <> payload_b64, signature_bin, public_key),
          {:ok, parsed} <- parse_claims(claims) do
       check_bounds(parsed)
     end
@@ -32,8 +37,11 @@ defmodule ControlsGateway.Token.Ed25519 do
 
   defp split_token(token) do
     case String.split(token, ".") do
-      [@version, payload, signature] -> {:ok, payload, signature}
-      _ -> {:error, :malformed}
+      [version, payload, signature] when version in ["v1", "v2"] ->
+        {:ok, version, payload, signature}
+
+      _ ->
+        {:error, :malformed}
     end
   end
 
@@ -53,16 +61,29 @@ defmodule ControlsGateway.Token.Ed25519 do
 
   defp select_key(_claims), do: {:error, :malformed}
 
-  defp check_signature(payload_b64, signature, public_key) do
-    message = @version <> "." <> payload_b64
-
-    if byte_size(signature) == 64 and
-         :crypto.verify(:eddsa, :none, message, signature, [public_key, :ed25519]) do
-      :ok
-    else
-      {:error, :bad_signature}
-    end
+  defp check_signature(
+         "v1",
+         message,
+         <<_::binary-size(@ed25519_signature_size)>> = signature,
+         <<_::binary-size(@ed25519_key_size)>> = public_key
+       ) do
+    signature_result(:crypto.verify(:eddsa, :none, message, signature, [public_key, :ed25519]))
   end
+
+  defp check_signature(
+         "v2",
+         message,
+         <<_::binary-size(@mldsa65_signature_size)>> = signature,
+         <<_::binary-size(@mldsa65_key_size)>> = public_key
+       ) do
+    signature_result(:crypto.verify(:mldsa65, :none, message, signature, public_key))
+  end
+
+  defp check_signature(_version, _message, _signature, _public_key),
+    do: {:error, :bad_signature}
+
+  defp signature_result(true), do: :ok
+  defp signature_result(false), do: {:error, :bad_signature}
 
   defp parse_claims(claims) do
     with {:ok, iss} <- fetch_string(claims, "iss"),

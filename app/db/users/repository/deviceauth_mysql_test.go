@@ -5,8 +5,7 @@ package repository_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"sync"
 	"testing"
 	"time"
@@ -35,9 +34,9 @@ func newMySQLDeviceHarness(t *testing.T, prefix string) (*ent.Client, *repositor
 	repo := repository.NewUsers(repository.UsersConfig{Client: client, Packer: dbtest.NewPacker(t), Pub: bustest.NewPublisher(), Log: zap.NewNop()})
 	t.Cleanup(func() { repo.Close(context.Background()) })
 
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	require.NoError(t, err)
-	signer, err := tokensign.NewSigner(priv.Seed(), "mysql-test-kid")
+	signer, err := tokensign.NewSigner(priv.Bytes(), "mysql-test-kid")
 	require.NoError(t, err)
 	repo.SetDeviceAuthSigner(signer)
 	return client, repo
