@@ -109,7 +109,7 @@ func tlsSecureOption() nats.Option {
 		return nil
 	}
 
-	cfg := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}
+	cfg := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13, CurvePreferences: tlsenv.PostQuantumCurves()}
 	pair, err := tlsenv.PairFromEnv("NATS_CLIENT_CERT_FILE", "NATS_CLIENT_KEY_FILE")
 	if err != nil {
 		return failedTLSOption(err)

@@ -117,7 +117,7 @@ defmodule Platform.Cowboy.Server do
       certfile: cert,
       keyfile: key,
       versions: [:"tlsv1.3"],
-      supported_groups: [:x25519mlkem768, :x25519, :secp256r1, :secp384r1],
+      supported_groups: [:x25519mlkem768],
       alpn_preferred_protocols: Enum.map(protocols, &Map.fetch!(@alpn, &1))
     ]
   end

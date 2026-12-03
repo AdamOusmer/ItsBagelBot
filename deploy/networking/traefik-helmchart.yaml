@@ -67,6 +67,8 @@ spec:
     tlsOptions:
       default:
         minVersion: VersionTLS13
+        curvePreferences:
+          - X25519MLKEM768
 
     service:
       spec:

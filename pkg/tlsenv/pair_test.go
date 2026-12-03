@@ -200,7 +200,7 @@ func TestServerConfigPresentsRotatedCert(t *testing.T) {
 		"the same running listener must present the rotated cert")
 }
 
-func TestServerConfigNegotiatesHybridPostQuantumKeyExchange(t *testing.T) {
+func TestServerConfigAcceptsOnlyHybridPostQuantumKeyExchange(t *testing.T) {
 	written := writePair(t, t.TempDir(), 1)
 	pair, err := pairFromEnv(t, written.cert, written.key)
 	require.NoError(t, err)
@@ -213,12 +213,32 @@ func TestServerConfigNegotiatesHybridPostQuantumKeyExchange(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
 
-	// codeql[go/disabled-certificate-check] -- test client dialing a self-signed pair.
-	conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
-	require.NoError(t, err)
-	defer func() { _ = conn.Close() }()
-
-	state := conn.ConnectionState()
-	assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
-	assert.Equal(t, tls.X25519MLKEM768, state.CurveID)
+	tests := []struct {
+		name    string
+		curves  []tls.CurveID
+		wantErr bool
+	}{
+		{name: "hybrid client negotiates", curves: tlsenv.PostQuantumCurves()},
+		{name: "classical x25519 client is refused", curves: []tls.CurveID{tls.X25519}, wantErr: true},
+		{name: "classical p256 client is refused", curves: []tls.CurveID{tls.CurveP256}, wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// codeql[go/disabled-certificate-check] -- test client dialing a self-signed pair.
+			conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{
+				InsecureSkipVerify: true,
+				MinVersion:         tls.VersionTLS13,
+				CurvePreferences:   tc.curves,
+			})
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			defer func() { _ = conn.Close() }()
+			state := conn.ConnectionState()
+			assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
+			assert.Equal(t, tls.X25519MLKEM768, state.CurveID)
+		})
+	}
 }

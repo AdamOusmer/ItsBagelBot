@@ -276,6 +276,8 @@ spec:
           mv /data/sentinel.conf.dedup /data/sentinel.conf
           chmod 600 /data/sentinel.conf
         env:
+        - name: OPENSSL_CONF
+          value: /config/openssl.cnf
         - name: POD_NAME
           valueFrom:
             fieldRef:
@@ -347,6 +349,8 @@ spec:
         - --tls-replication
         - "yes"
         env:
+        - name: OPENSSL_CONF
+          value: /config/openssl.cnf
         - name: POD_NAME
           valueFrom:
             fieldRef:
@@ -451,6 +455,8 @@ spec:
         - --tls-replication
         - "yes"
         env:
+        - name: OPENSSL_CONF
+          value: /config/openssl.cnf
         - name: REDISCLI_AUTH
           valueFrom:
             secretKeyRef:
@@ -545,6 +551,9 @@ spec:
         volumeMounts:
         - mountPath: /data
           name: valkey-data
+        - mountPath: /config
+          name: valkey-config
+          readOnly: true
         - mountPath: /etc/valkey/tls
           name: valkey-tls
           readOnly: true
