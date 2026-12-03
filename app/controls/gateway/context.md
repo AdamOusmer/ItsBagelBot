@@ -195,11 +195,10 @@ The desktop handler `ws_handler.ex` and its tests remain in the tree.
 `GET /v1/connect` and the desktop bridge are unmounted in the beta. The
 integration harness can mount the desktop WebSocket in isolation.
 
-The desktop handler verifies `<version>.<base64url(payload)>.<base64url(signature)>`
-over the ASCII bytes of the first two segments. `v2` is ML-DSA-65 (1952-byte
-key, 3309-byte signature); `v1` is Ed25519 (32-byte key) and stays accepted
-only for the rollout window. A key whose size does not match the token version
-is a bad signature. Keys come from `CONTROLS_TOKEN_PUBLIC_KEYS`
+The desktop handler verifies `v2.<base64url(payload)>.<base64url(signature)>`
+over the ASCII bytes of the first two segments with ML-DSA-65 (1952-byte key,
+3309-byte signature). Any other version is malformed, and a key of any other
+size is a bad signature. Keys come from `CONTROLS_TOKEN_PUBLIC_KEYS`
 (`kid:base64,kid:base64`). A v2 token is about 4.8 KB, so the listener allows
 Authorization headers up to 8 KiB. Users owns token signing and device grants.
 The verified token supplies the device and user IDs.
