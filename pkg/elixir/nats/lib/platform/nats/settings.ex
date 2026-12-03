@@ -57,6 +57,8 @@ defmodule Platform.Nats.Settings do
 
   defp tls_settings(host, {cacerts, files}) do
     ssl_opts = [
+      versions: [:"tlsv1.3"],
+      supported_groups: [:x25519mlkem768, :x25519, :secp256r1, :secp384r1],
       verify: :verify_peer,
       cacerts: cacerts,
       server_name_indication: String.to_charlist(host),

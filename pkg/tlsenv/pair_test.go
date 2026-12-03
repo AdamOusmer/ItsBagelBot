@@ -185,7 +185,7 @@ func TestServerConfigPresentsRotatedCert(t *testing.T) {
 	cfg, err := pair.ServerConfig()
 	require.NoError(t, err)
 	require.NotNil(t, cfg)
-	assert.Equal(t, uint16(tls.VersionTLS12), cfg.MinVersion)
+	assert.Equal(t, uint16(tls.VersionTLS13), cfg.MinVersion)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -198,4 +198,27 @@ func TestServerConfigPresentsRotatedCert(t *testing.T) {
 	writePair(t, dir, 2)
 	assert.Equal(t, int64(2), presentedSerial(t, addr),
 		"the same running listener must present the rotated cert")
+}
+
+func TestServerConfigNegotiatesHybridPostQuantumKeyExchange(t *testing.T) {
+	written := writePair(t, t.TempDir(), 1)
+	pair, err := pairFromEnv(t, written.cert, written.key)
+	require.NoError(t, err)
+	cfg, err := pair.ServerConfig()
+	require.NoError(t, err)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	srv := &http.Server{Handler: http.NotFoundHandler(), TLSConfig: cfg}
+	t.Cleanup(func() { _ = srv.Close() })
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
+
+	// codeql[go/disabled-certificate-check] -- test client dialing a self-signed pair.
+	conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+
+	state := conn.ConnectionState()
+	assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
+	assert.Equal(t, tls.X25519MLKEM768, state.CurveID)
 }

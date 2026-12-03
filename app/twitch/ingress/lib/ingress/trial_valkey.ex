@@ -62,9 +62,19 @@ defmodule Ingress.TrialValkey do
 
   defp tls_options do
     if tls_enabled?(),
-      do: [ssl: true, socket_opts: ca_options() ++ client_cert_options() ++ sni_options()],
+      do: [
+        ssl: true,
+        socket_opts:
+          tls_socket_options() ++ ca_options() ++ client_cert_options() ++ sni_options()
+      ],
       else: []
   end
+
+  defp tls_socket_options,
+    do: [
+      versions: [:"tlsv1.3"],
+      supported_groups: [:x25519mlkem768, :x25519, :secp256r1, :secp384r1]
+    ]
 
   defp tls_enabled? do
     case System.get_env("VALKEY_TLS_CA_PEM") do

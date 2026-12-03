@@ -55,7 +55,7 @@ func (p Pair) ServerConfig() (*tls.Config, error) {
 		return nil, err
 	}
 
-	return &tls.Config{GetCertificate: p.GetCertificate, MinVersion: tls.VersionTLS12}, nil
+	return &tls.Config{GetCertificate: p.GetCertificate, MinVersion: tls.VersionTLS13}, nil
 }
 
 func (p Pair) GetClientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {

@@ -66,10 +66,7 @@ spec:
 
     tlsOptions:
       default:
-        minVersion: VersionTLS12
-        curvePreferences:
-          - CurveP256
-          - X25519
+        minVersion: VersionTLS13
 
     service:
       spec:

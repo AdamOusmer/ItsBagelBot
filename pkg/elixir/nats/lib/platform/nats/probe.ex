@@ -43,6 +43,8 @@ defmodule Platform.Nats.Probe do
     opts = [
       :binary,
       active: false,
+      versions: [:"tlsv1.3"],
+      supported_groups: [:x25519mlkem768, :x25519, :secp256r1, :secp384r1],
       verify: :verify_peer,
       cacerts: cacerts,
       server_name_indication: String.to_charlist(host),

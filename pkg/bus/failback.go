@@ -141,7 +141,7 @@ func localLeafReady(healthURL string, timeout time.Duration) bool {
 	if err != nil {
 		return false
 	}
-	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: natsCAPool(), MinVersion: tls.VersionTLS12}}
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: natsCAPool(), MinVersion: tls.VersionTLS13}}
 	defer transport.CloseIdleConnections()
 	resp, err := (&http.Client{Timeout: timeout, Transport: transport}).Do(req)
 	if err != nil {

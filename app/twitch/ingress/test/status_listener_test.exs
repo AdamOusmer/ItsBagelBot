@@ -74,10 +74,8 @@ defmodule Ingress.StatusListenerTest do
     start_supervised!(child)
     port = Platform.Cowboy.Server.port(:ingress_status)
 
-    for version <- [:"tlsv1.2", :"tlsv1.3"] do
-      assert request({:tls, version}, port, "/healthz") =~ "200 OK"
-      assert request({:tls, version}, port, "/status") =~ "503 Service Unavailable"
-    end
+    assert request({:tls, :"tlsv1.3"}, port, "/healthz") =~ "200 OK"
+    assert request({:tls, :"tlsv1.3"}, port, "/status") =~ "503 Service Unavailable"
   end
 
   defp request(transport, port, path) do
