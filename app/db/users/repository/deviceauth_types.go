@@ -33,7 +33,7 @@ const (
 // client must see as invalid_grant: unknown, expired, replayed or revoked.
 var ErrDeviceInvalidGrant = errors.New("device authorization: invalid grant")
 
-// ErrDeviceSigningKeyUnavailable means the Ed25519 signing key is not
+// ErrDeviceSigningKeyUnavailable means the ML-DSA-65 signing key is not
 // configured; the feature fails closed while the rest of Users keeps running.
 var ErrDeviceSigningKeyUnavailable = errors.New("device authorization: signing key unavailable")
 

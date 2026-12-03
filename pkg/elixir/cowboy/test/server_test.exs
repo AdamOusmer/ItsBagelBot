@@ -126,6 +126,30 @@ defmodule Platform.Cowboy.ServerTest do
     def call(conn, _), do: Plug.Conn.send_resp(conn, 200, "ok\n")
   end
 
+  test "accepts a 5 KiB Authorization header" do
+    start_supervised!(
+      {Platform.Cowboy.Server,
+       plug: Health, port: 0, name: :test_auth_header, ip: {127, 0, 0, 1}, num_acceptors: 2}
+    )
+
+    {:ok, tcp} =
+      :gen_tcp.connect(~c"127.0.0.1", Platform.Cowboy.Server.port(:test_auth_header), [
+        :binary,
+        active: false
+      ])
+
+    token = :binary.copy("a", 5_120)
+    request = "GET / HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer #{token}\r\n\r\n"
+    <<first::binary-size(4_700), rest::binary>> = request
+
+    :ok = :gen_tcp.send(tcp, first)
+    Process.sleep(100)
+    :ok = :gen_tcp.send(tcp, rest)
+
+    assert {:ok, "HTTP/1.1 200" <> _} = :gen_tcp.recv(tcp, 0, 2_000)
+    :gen_tcp.close(tcp)
+  end
+
   test "health plug responds over HTTP and HTTPS" do
     start_supervised!(
       {Platform.Cowboy.Server,
@@ -280,10 +304,16 @@ defmodule Platform.Cowboy.ServerTest do
 
     options = :ranch.get_protocol_options(:test_idle)
 
-    assert Map.take(options, [:idle_timeout, :reset_idle_timeout_on_send, :protocols]) == %{
+    assert Map.take(options, [
+             :idle_timeout,
+             :reset_idle_timeout_on_send,
+             :protocols,
+             :max_authorization_header_value_length
+           ]) == %{
              idle_timeout: 1_234,
              reset_idle_timeout_on_send: true,
-             protocols: [:http]
+             protocols: [:http],
+             max_authorization_header_value_length: 8_192
            }
 
     start_supervised!({Platform.Cowboy.Server, plug: Health, port: 0, name: :test_idle_default})

@@ -12,7 +12,7 @@ and giveaway campaigns/draws, while Users owns authoritative eligibility/access.
 Admin owns staff membership, audit history and aggregate analytics in its own schema.
 Modules, Commands and Loyalty own their separate feature records. Users also
 owns all desktop device-authorization state and token logic (device grants,
-authorization codes, Ed25519 access-token signing); the dashboard owns HTTP
+authorization codes, ML-DSA-65 access-token signing); the dashboard owns HTTP
 input/CSRF/rate-limiting and forwards to Users over RPC, and the controls
 gateway only verifies access tokens and listens for revocation.
 Users owns Premium voice eligibility and the monthly audio-token ledger.
@@ -68,7 +68,7 @@ Overlays owns account voice settings and OBS links.
 | [repository/marketing_token.go](repository/marketing_token.go), [suppression.go](repository/suppression.go), [rpc/marketing.go](rpc/marketing.go) | Unsubscribe token (`v1.<user>.<account micros>.marketing.<mac>`, keyed by the marketing address HMAC keyset), token get/set under `rpc.dashboard.marketing_token_*`, address suppression (`email_suppression` keeps only HMACs and survives erasure) and the paged consented audience under `rpc.internal.users.marketing.*`. |
 | [repository/campaigns.go](repository/campaigns.go), [campaign_sends.go](repository/campaign_sends.go), [rpc/campaigns.go](rpc/campaigns.go), [campaign/](campaign/) | Marketing campaigns and per-recipient sends. Admin verbs under `rpc.admin.marketing.*` (approve is owner only, content is frozen after approval); `rpc.internal.users.marketing.delivery` records Resend webhook outcomes and never regresses a status. The `campaign` worker runs only when `RESEND_MARKETING_API`, `RESEND_MARKETING_FROM`, `BUSINESS_MAILING_ADDRESS` and `DASHBOARD_ORIGIN` are set: one replica holds a per-campaign lease, rechecks consent and suppression right before every send, paces at 5 per second and honours Retry-After. A send row is claimed before sending and the Resend idempotency key is `mkt-<campaign>-<user>`, so a retry never double-sends. |
 | [repository/voice.go](repository/voice.go), [rpc/voice.go](rpc/voice.go) | Voice allowance reads, idempotent recording and receipt cleanup. |
-| [tokensign/tokensign.go](tokensign/tokensign.go) | Ed25519 access-token signing/verification (`v1.<payload>.<sig>`), keyed by `kid`. |
+| [tokensign/tokensign.go](tokensign/tokensign.go) | ML-DSA-65 access-token signing/verification (`v2.<payload>.<sig>`), keyed by `kid`; the seed is 32 bytes. |
 | [ent/schema/](ent/schema/) | User, Tokens, PremiumGrant, Delegation, LifecycleErasure, DeviceGrant, AuthorizationCode, AdminAuditDelivery, VoiceUsage, VoiceUsageReceipt, MarketingCampaign and MarketingSend definitions. |
 
 Shared contracts: [Users RPC](../../../internal/domain/rpc/users/),
@@ -153,7 +153,7 @@ path shared by the dashboard's `revoke_all` RPC, `SetBanned(true)` and
 `Delete`/erasure; a revoke commits in MySQL first and then best-effort
 publishes core NATS `controls.revoked.<device_id>` per device — a failed
 publish is logged, never un-revokes. Only `ExchangeDeviceCode`/`RefreshDeviceGrant`
-need the Ed25519 signer; a missing/invalid `DEVICE_AUTH_SIGNING_KEY` fails
+need the ML-DSA-65 signer; a missing/invalid `DEVICE_AUTH_SIGNING_KEY` fails
 just those two closed and leaves the rest of the RPC surface (and the rest of
 Users) running.
 

@@ -4,8 +4,10 @@
 package tokensign_test
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"encoding/base64"
+	"os"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/app/db/users/tokensign"
@@ -13,13 +15,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Fixed vector for a throwaway test key, shared byte for byte with the controls
-// gateway's users_shared_vector_test.exs. Change both sides together.
+// The vector files under testdata are shared byte for byte with the controls
+// gateway (test/fixtures/users_vector_*). The token is signed from the seed
+// below; ML-DSA signing is randomized, so the signature is checked by
+// verification, not by reproduction. Change both sides together.
 const (
-	vectorSeedB64      = "dGVzdC1kZXZpY2UtYXV0aC1zZWVkLTAxMjM0NTY3ODk="
-	vectorPublicKeyB64 = "+DN3zqgrYzQDwDXEQGVJEV2AvSe6oJRxaNYbgiYmD7E="
-	vectorKID          = "test-2026-11-06"
-	vectorToken        = "v1.eyJraWQiOiJ0ZXN0LTIwMjYtMTEtMDYiLCJpc3MiOiJpdHNiYWdlbGJvdC11c2VycyIsImF1ZCI6ImNvbnRyb2xzLWdhdGV3YXkiLCJzdWIiOiI4MDQ5MzI5ODQiLCJkZXZpY2VfaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJncmFudF9pZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwLCJqdGkiOiIzMzMzMzMzMy0zMzMzLTQzMzMtODMzMy0zMzMzMzMzMzMzMzMifQ.bG0TaPU8re3MxTynJD7O4rN4hWKQGTl2FOC364LRkr6XT-RkEvC7pTZZAfXR2jiniHC4WXTitTgIbgn8q4yoCg"
+	vectorSeed = "test-device-auth-seed-0123456789"
+	vectorKID  = "test-2026-11-06"
 )
 
 func vectorPayload() tokensign.Payload {
@@ -32,24 +34,40 @@ func vectorPayload() tokensign.Payload {
 	}
 }
 
-func TestSignMatchesCommittedFixedVector(t *testing.T) {
-	seed, err := base64.StdEncoding.DecodeString(vectorSeedB64)
+func vectorPublicKey(t *testing.T) *mldsa.PublicKey {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/vector_public_key.b64")
 	require.NoError(t, err)
+	encoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+	require.NoError(t, err)
+	pub, err := mldsa.NewPublicKey(mldsa.MLDSA65(), encoded)
+	require.NoError(t, err)
+	return pub
+}
 
-	signer, err := tokensign.NewSigner(seed, vectorKID)
+func vectorToken(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/vector_token.txt")
+	require.NoError(t, err)
+	return strings.TrimSpace(string(raw))
+}
+
+func TestSignedTokenVerifiesAgainstCommittedPublicKey(t *testing.T) {
+	signer, err := tokensign.NewSigner([]byte(vectorSeed), vectorKID)
 	require.NoError(t, err)
 
 	token, err := signer.Sign(vectorPayload())
 	require.NoError(t, err)
-	require.Equal(t, vectorToken, token, "signing the fixed payload with the fixed seed must reproduce the committed token byte for byte")
+	require.True(t, strings.HasPrefix(token, "v2."))
+
+	payload, err := tokensign.Verify(vectorPublicKey(t), token)
+	require.NoError(t, err)
+	require.Equal(t, vectorKID, payload.Kid)
+	require.Equal(t, vectorPayload().Sub, payload.Sub)
 }
 
 func TestVerifyMatchesCommittedFixedVector(t *testing.T) {
-	pub, err := base64.StdEncoding.DecodeString(vectorPublicKeyB64)
-	require.NoError(t, err)
-	require.Len(t, pub, ed25519.PublicKeySize)
-
-	payload, err := tokensign.Verify(ed25519.PublicKey(pub), vectorToken)
+	payload, err := tokensign.Verify(vectorPublicKey(t), vectorToken(t))
 	require.NoError(t, err)
 	require.Equal(t, vectorPayload().Sub, payload.Sub)
 	require.Equal(t, vectorPayload().DeviceID, payload.DeviceID)
@@ -58,11 +76,9 @@ func TestVerifyMatchesCommittedFixedVector(t *testing.T) {
 }
 
 func TestVerifyRejectsTamperedSignature(t *testing.T) {
-	pub, err := base64.StdEncoding.DecodeString(vectorPublicKeyB64)
-	require.NoError(t, err)
-
-	tampered := vectorToken[:len(vectorToken)-4] + "AAAA"
-	_, err = tokensign.Verify(ed25519.PublicKey(pub), tampered)
+	token := vectorToken(t)
+	tampered := token[:len(token)-4] + "AAAA"
+	_, err := tokensign.Verify(vectorPublicKey(t), tampered)
 	require.Error(t, err)
 }
 
@@ -72,6 +88,6 @@ func TestNewSignerRejectsWrongSeedSize(t *testing.T) {
 }
 
 func TestNewSignerRejectsEmptyKID(t *testing.T) {
-	_, err := tokensign.NewSigner(make([]byte, ed25519.SeedSize), "")
+	_, err := tokensign.NewSigner(make([]byte, mldsa.PrivateKeySize), "")
 	require.Error(t, err)
 }

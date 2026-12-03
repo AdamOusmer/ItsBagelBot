@@ -4,18 +4,15 @@
 defmodule ControlsGateway.TestSupport.TokenFixture do
   @moduledoc "Signs test access tokens matching the production wire format exactly."
 
-  @version "v1"
-
   @spec keypair() :: {binary(), binary()}
-  def keypair, do: :crypto.generate_key(:eddsa, :ed25519)
+  def keypair, do: :crypto.generate_key(:mldsa65, [])
 
   @spec sign(binary(), map()) :: String.t()
   def sign(private_key, claims) do
     payload_b64 = claims |> Jason.encode!() |> Base.url_encode64(padding: false)
-    message = @version <> "." <> payload_b64
-    signature = :crypto.sign(:eddsa, :none, message, [private_key, :ed25519])
-    sig_b64 = Base.url_encode64(signature, padding: false)
-    @version <> "." <> payload_b64 <> "." <> sig_b64
+    message = "v2." <> payload_b64
+    signature = :crypto.sign(:mldsa65, :none, message, private_key)
+    message <> "." <> Base.url_encode64(signature, padding: false)
   end
 
   @spec claims(map()) :: map()

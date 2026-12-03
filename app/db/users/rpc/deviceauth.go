@@ -24,7 +24,7 @@ type deviceAuthRPC struct {
 }
 
 // SubscribeDeviceAuth wires desktop device authorization. Only exchange and
-// refresh require the Ed25519 signing key; they fail closed on their own
+// refresh require the ML-DSA-65 signing key; they fail closed on their own
 // when it is unconfigured, so the rest of this surface keeps working.
 func SubscribeDeviceAuth(w Wiring, prefix string) error {
 	d := &deviceAuthRPC{repo: w.Repo}

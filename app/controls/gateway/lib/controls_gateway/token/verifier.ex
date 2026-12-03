@@ -1,17 +1,20 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
-defmodule ControlsGateway.Token.Ed25519 do
+defmodule ControlsGateway.Token.Verifier do
   @moduledoc """
-  Verifies `v1.<base64url(payload)>.<base64url(signature)>` access tokens.
-  Payload is JSON; the signed message is the ASCII string `v1.<base64url(payload)>`.
+  Verifies `v2.<base64url(payload)>.<base64url(signature)>` access tokens.
+  Payload is JSON; the signed message is the ASCII string `v2.<base64url(payload)>`,
+  signed with ML-DSA-65 (FIPS 204).
   Signing, rotation and issuance belong to Users; this module only checks.
   """
   @behaviour ControlsGateway.Token
 
   alias ControlsGateway.Config
 
-  @version "v1"
+  @version "v2"
+  @mldsa65_key_size 1952
+  @mldsa65_signature_size 3309
   @issuer "itsbagelbot-users"
   @audience "controls-gateway"
 
@@ -22,7 +25,7 @@ defmodule ControlsGateway.Token.Ed25519 do
          {:ok, signature_bin} <- decode_segment(signature),
          {:ok, claims} <- Jason.decode(payload_bin),
          {:ok, public_key} <- select_key(claims),
-         :ok <- check_signature(payload_b64, signature_bin, public_key),
+         :ok <- check_signature(@version <> "." <> payload_b64, signature_bin, public_key),
          {:ok, parsed} <- parse_claims(claims) do
       check_bounds(parsed)
     end
@@ -53,16 +56,18 @@ defmodule ControlsGateway.Token.Ed25519 do
 
   defp select_key(_claims), do: {:error, :malformed}
 
-  defp check_signature(payload_b64, signature, public_key) do
-    message = @version <> "." <> payload_b64
-
-    if byte_size(signature) == 64 and
-         :crypto.verify(:eddsa, :none, message, signature, [public_key, :ed25519]) do
-      :ok
-    else
-      {:error, :bad_signature}
-    end
+  defp check_signature(
+         message,
+         <<_::binary-size(@mldsa65_signature_size)>> = signature,
+         <<_::binary-size(@mldsa65_key_size)>> = public_key
+       ) do
+    signature_result(:crypto.verify(:mldsa65, :none, message, signature, public_key))
   end
+
+  defp check_signature(_message, _signature, _public_key), do: {:error, :bad_signature}
+
+  defp signature_result(true), do: :ok
+  defp signature_result(false), do: {:error, :bad_signature}
 
   defp parse_claims(claims) do
     with {:ok, iss} <- fetch_string(claims, "iss"),

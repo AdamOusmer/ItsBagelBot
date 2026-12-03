@@ -2,12 +2,12 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 // Package tokensign mints and verifies desktop device access tokens:
-// v1.<base64url(payload)>.<base64url(signature)>, Ed25519 over the ASCII
-// "v1.<payload>" prefix. Users signs; the controls gateway verifies.
+// v2.<base64url(payload)>.<base64url(signature)>, ML-DSA-65 (FIPS 204) over the
+// ASCII "v2.<payload>" prefix. Users signs; the controls gateway verifies.
 package tokensign
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -16,7 +16,7 @@ import (
 	"ItsBagelBot/pkg/codec"
 )
 
-const Version = "v1"
+const Version = "v2"
 
 // Payload is the access-token body. Unknown fields are ignored by verifiers.
 type Payload struct {
@@ -36,21 +36,25 @@ const (
 	Audience = "controls-gateway"
 )
 
-// Signer holds the single active Ed25519 signing key and its kid.
+// Signer holds the single active ML-DSA-65 signing key and its kid.
 type Signer struct {
-	key ed25519.PrivateKey
+	key *mldsa.PrivateKey
 	kid string
 }
 
-// NewSigner builds a Signer from a 32-byte Ed25519 seed. kid must be non-empty.
+// NewSigner builds a Signer from a 32-byte ML-DSA-65 seed. kid must be non-empty.
 func NewSigner(seed []byte, kid string) (*Signer, error) {
 	if kid == "" {
 		return nil, errors.New("tokensign: kid is required")
 	}
-	if len(seed) != ed25519.SeedSize {
-		return nil, fmt.Errorf("tokensign: seed must be %d bytes", ed25519.SeedSize)
+	if len(seed) != mldsa.PrivateKeySize {
+		return nil, fmt.Errorf("tokensign: seed must be %d bytes", mldsa.PrivateKeySize)
 	}
-	return &Signer{key: ed25519.NewKeyFromSeed(seed), kid: kid}, nil
+	key, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
+	if err != nil {
+		return nil, fmt.Errorf("tokensign: %w", err)
+	}
+	return &Signer{key: key, kid: kid}, nil
 }
 
 func (s *Signer) KID() string { return s.kid }
@@ -62,7 +66,10 @@ func (s *Signer) Sign(payload Payload) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sig := ed25519.Sign(s.key, []byte(message))
+	sig, err := s.key.Sign(nil, []byte(message), nil)
+	if err != nil {
+		return "", err
+	}
 	return message + "." + encodeSegment(sig), nil
 }
 
@@ -80,7 +87,7 @@ func encodeSegment(b []byte) string {
 
 // Verify checks the signature against pub and returns the decoded payload.
 // It exists for the fixed-vector test; the gateway owns production verification.
-func Verify(pub ed25519.PublicKey, token string) (Payload, error) {
+func Verify(pub *mldsa.PublicKey, token string) (Payload, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 || parts[0] != Version {
 		return Payload{}, errors.New("tokensign: malformed token")
@@ -90,7 +97,7 @@ func Verify(pub ed25519.PublicKey, token string) (Payload, error) {
 	if err != nil {
 		return Payload{}, errors.New("tokensign: malformed signature")
 	}
-	if !ed25519.Verify(pub, []byte(message), sig) {
+	if mldsa.Verify(pub, []byte(message), sig, nil) != nil {
 		return Payload{}, errors.New("tokensign: signature mismatch")
 	}
 	body, err := base64.RawURLEncoding.DecodeString(parts[1])

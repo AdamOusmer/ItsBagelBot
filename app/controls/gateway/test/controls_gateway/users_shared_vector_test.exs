@@ -3,21 +3,27 @@
 
 defmodule ControlsGateway.UsersSharedVectorTest do
   @moduledoc """
-  Cross-service fixed vector from Users' tokensign package (also committed
-  there as TestSignMatchesCommittedFixedVector / TestVerifyMatchesCommittedFixedVector).
-  Throwaway key: seed is "test-device-auth-seed-0123456789", not used anywhere
-  else. Regenerate both sides together if this ever changes.
+  Cross-service fixed vector for Users' tokensign package. The token and public
+  key files are byte-identical to app/db/users/tokensign/testdata. Throwaway
+  key: seed is "test-device-auth-seed-0123456789", not used anywhere else.
+  ML-DSA signing is randomized, so the vector is verified, never reproduced.
+  Regenerate both sides together if this ever changes.
   """
   # async: false: shares the :controls_gateway, :token_public_keys Application
-  # env (global) with ControlsGateway.Token.Ed25519Test.
+  # env (global) with ControlsGateway.Token.VerifierTest.
   use ExUnit.Case, async: false
 
-  alias ControlsGateway.Token.Ed25519
+  alias ControlsGateway.Token.Verifier
 
+  @fixtures Path.expand("../fixtures", __DIR__)
   @kid "test-2026-11-06"
-  @public_key Base.decode64!("+DN3zqgrYzQDwDXEQGVJEV2AvSe6oJRxaNYbgiYmD7E=")
-  @seed Base.decode64!("dGVzdC1kZXZpY2UtYXV0aC1zZWVkLTAxMjM0NTY3ODk=")
-  @token "v1.eyJraWQiOiJ0ZXN0LTIwMjYtMTEtMDYiLCJpc3MiOiJpdHNiYWdlbGJvdC11c2VycyIsImF1ZCI6ImNvbnRyb2xzLWdhdGV3YXkiLCJzdWIiOiI4MDQ5MzI5ODQiLCJkZXZpY2VfaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJncmFudF9pZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwLCJqdGkiOiIzMzMzMzMzMy0zMzMzLTQzMzMtODMzMy0zMzMzMzMzMzMzMzMifQ.bG0TaPU8re3MxTynJD7O4rN4hWKQGTl2FOC364LRkr6XT-RkEvC7pTZZAfXR2jiniHC4WXTitTgIbgn8q4yoCg"
+  @public_key @fixtures
+              |> Path.join("users_vector_public_key.b64")
+              |> File.read!()
+              |> String.trim()
+              |> Base.decode64!()
+  @token @fixtures |> Path.join("users_vector_token.txt") |> File.read!() |> String.trim()
+  @seed "test-device-auth-seed-0123456789"
 
   setup do
     Application.put_env(:controls_gateway, :token_public_keys, %{@kid => @public_key})
@@ -25,7 +31,7 @@ defmodule ControlsGateway.UsersSharedVectorTest do
   end
 
   test "verifies the exact token Users produced, to the exact claims" do
-    assert {:ok, claims} = Ed25519.verify(@token)
+    assert {:ok, claims} = Verifier.verify(@token)
 
     assert claims == %{
              sub: "804932984",
@@ -40,12 +46,10 @@ defmodule ControlsGateway.UsersSharedVectorTest do
   test "rejects the Users vector with a tampered signature" do
     [v, payload, sig] = String.split(@token, ".")
     bad_sig = flip_last_byte(sig)
-    assert Ed25519.verify(Enum.join([v, payload, bad_sig], ".")) == {:error, :bad_signature}
+    assert Verifier.verify(Enum.join([v, payload, bad_sig], ".")) == {:error, :bad_signature}
   end
 
   test "rejects a token signed by the same key with the wrong audience" do
-    {_pub, priv} = :crypto.generate_key(:eddsa, :ed25519, @seed)
-
     claims = %{
       "kid" => @kid,
       "iss" => "itsbagelbot-users",
@@ -59,12 +63,12 @@ defmodule ControlsGateway.UsersSharedVectorTest do
     }
 
     payload_b64 = claims |> Jason.encode!() |> Base.url_encode64(padding: false)
-    message = "v1." <> payload_b64
-    signature = :crypto.sign(:eddsa, :none, message, [priv, :ed25519])
+    message = "v2." <> payload_b64
+    signature = :crypto.sign(:mldsa65, :none, message, {:seed, @seed})
     sig_b64 = Base.url_encode64(signature, padding: false)
-    token = "v1." <> payload_b64 <> "." <> sig_b64
+    token = "v2." <> payload_b64 <> "." <> sig_b64
 
-    assert Ed25519.verify(token) == {:error, :wrong_audience}
+    assert Verifier.verify(token) == {:error, :wrong_audience}
   end
 
   defp flip_last_byte(b64) do

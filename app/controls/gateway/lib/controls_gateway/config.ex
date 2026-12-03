@@ -18,7 +18,7 @@ defmodule ControlsGateway.Config do
   def server?, do: Application.get_env(:controls_gateway, :server, true)
 
   def token_impl,
-    do: Application.get_env(:controls_gateway, :token_impl, ControlsGateway.Token.Ed25519)
+    do: Application.get_env(:controls_gateway, :token_impl, ControlsGateway.Token.Verifier)
 
   def token_public_key(kid) do
     Application.get_env(:controls_gateway, :token_public_keys, %{}) |> Map.get(kid)

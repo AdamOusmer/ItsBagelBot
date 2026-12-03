@@ -195,9 +195,12 @@ The desktop handler `ws_handler.ex` and its tests remain in the tree.
 `GET /v1/connect` and the desktop bridge are unmounted in the beta. The
 integration harness can mount the desktop WebSocket in isolation.
 
-The desktop handler verifies `v1.<base64url(payload)>.<base64url(signature)>`
-over the ASCII bytes of the first two segments. The Ed25519 key comes from
-`CONTROLS_TOKEN_PUBLIC_KEYS`. Users owns token signing and device grants.
+The desktop handler verifies `v2.<base64url(payload)>.<base64url(signature)>`
+over the ASCII bytes of the first two segments with ML-DSA-65 (1952-byte key,
+3309-byte signature). Any other version is malformed, and a key of any other
+size is a bad signature. Keys come from `CONTROLS_TOKEN_PUBLIC_KEYS`
+(`kid:base64,kid:base64`). A v2 token is about 4.8 KB, so the listener allows
+Authorization headers up to 8 KiB. Users owns token signing and device grants.
 The verified token supplies the device and user IDs.
 
 The hub carries core NATS device events, commands and takeover messages over
