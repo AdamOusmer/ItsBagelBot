@@ -14,6 +14,7 @@ resources:
 configMapGenerator:
   - name: valkey-config
     files:
+      - config/openssl.cnf
       - config/sentinel.conf
       - config/tuning.conf
       - config/valkey.conf

@@ -38,9 +38,10 @@ func clientTLSConfig() (*tls.Config, error) {
 		serverName = defaultTLSServerName
 	}
 	config := &tls.Config{
-		RootCAs:    pool,
-		ServerName: serverName,
-		MinVersion: tls.VersionTLS12,
+		RootCAs:          pool,
+		ServerName:       serverName,
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: tlsenv.PostQuantumCurves(),
 	}
 
 	pair, err := tlsenv.PairFromEnv("VALKEY_TLS_CLIENT_CERT_FILE", "VALKEY_TLS_CLIENT_KEY_FILE")

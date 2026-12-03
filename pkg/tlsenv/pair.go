@@ -55,7 +55,15 @@ func (p Pair) ServerConfig() (*tls.Config, error) {
 		return nil, err
 	}
 
-	return &tls.Config{GetCertificate: p.GetCertificate, MinVersion: tls.VersionTLS12}, nil
+	return &tls.Config{
+		GetCertificate:   p.GetCertificate,
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: PostQuantumCurves(),
+	}, nil
+}
+
+func PostQuantumCurves() []tls.CurveID {
+	return []tls.CurveID{tls.X25519MLKEM768}
 }
 
 func (p Pair) GetClientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
