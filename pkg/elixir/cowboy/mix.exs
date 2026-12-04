@@ -11,7 +11,7 @@ defmodule PlatformCowboy.MixProject do
       {:plug_cowboy, "~> 2.7"},
       {:cowboy,
        git: "https://github.com/ninenines/cowboy.git",
-       ref: "127b12e4760d5d5321ee9ebe5a52e59f97af3403",
+       ref: "61ae38ce549b862366f56955eded35be10613a84",
        override: true},
       {:cowlib,
        git: "https://github.com/ninenines/cowlib.git",
