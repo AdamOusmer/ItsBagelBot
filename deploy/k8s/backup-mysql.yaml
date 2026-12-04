@@ -231,7 +231,7 @@ spec:
                 defaultMode: 0555
           initContainers:
             - name: dump
-              image: mysql:26.10-oracle@sha256:7b16ec7caa94ca7e92f4c5ec287de69d2e8738db056ceb629022951a6f6d910b
+              image: mysql:26.10-oracle@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/dump.sh"]
               env:
@@ -251,7 +251,7 @@ spec:
                 limits: {memory: 512Mi}
           containers:
             - name: upload
-              image: rclone/rclone:1.75.2@sha256:2687085f718d3c628f7fdfb77c52a1d344332aed543110bb88088f2c70d43eb5
+              image: rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/upload.sh"]
               env:
@@ -312,7 +312,7 @@ spec:
                 defaultMode: 0555
           initContainers:
             - name: fetch
-              image: rclone/rclone:1.75.2@sha256:2687085f718d3c628f7fdfb77c52a1d344332aed543110bb88088f2c70d43eb5
+              image: rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/binlog-fetch.sh"]
               env:
@@ -331,7 +331,7 @@ spec:
                 requests: {cpu: 20m, memory: 64Mi}
                 limits: {memory: 256Mi}
             - name: dump
-              image: mysql:26.10-oracle@sha256:7b16ec7caa94ca7e92f4c5ec287de69d2e8738db056ceb629022951a6f6d910b
+              image: mysql:26.10-oracle@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/binlog-dump.sh"]
               env:
@@ -351,7 +351,7 @@ spec:
                 limits: {memory: 512Mi}
           containers:
             - name: upload
-              image: rclone/rclone:1.75.2@sha256:2687085f718d3c628f7fdfb77c52a1d344332aed543110bb88088f2c70d43eb5
+              image: rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/binlog-upload.sh"]
               env:
