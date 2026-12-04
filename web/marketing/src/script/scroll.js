@@ -35,7 +35,7 @@ const nativeScroll = {
 const controller = () => smooth ?? nativeScroll;
 
 // --hero-p is registered non-inherited and written on each reader: a per-frame write on the hero root restyled the whole crowd.
-const HERO_PROGRESS_READERS = '.material, .starfield, .orb, .crowd .row';
+const HERO_PROGRESS_READERS = '.material, .sky, .sky-layer, .land, .land-layer';
 // Where the stylesheet runs the hero exit on the scroll timeline, writing --hero-p would only restyle it per frame.
 const heroOnScrollTimeline = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
 let hero = document.querySelector('.hero');
@@ -67,7 +67,6 @@ function updateViewportHeight() {
 const HERO_COMPLETE_HINTS = [
     ['--hero-animation-state', 'paused', 'running'],
     ['--hero-content-will-change', 'auto', 'opacity, transform'],
-    ['--hero-orb-will-change', 'auto', 'opacity, transform'],
     ['--hero-decor-visibility', 'hidden', 'visible'],
 ];
 

@@ -1,0 +1,64 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import LightField from '@bagel/ui/astro/LightField.astro';
+---
+
+<div class="night">
+    <div class="starfield sky-layer" style="--depth: 1">
+        <LightField class="bb-light-field--bleed" />
+    </div>
+    <div class="night__halo sky-layer" style="--depth: 2"></div>
+</div>
+
+<style>
+    .night {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: var(--bb-black);
+    }
+
+    .starfield {
+        position: absolute;
+        inset: 0;
+        -webkit-mask-image: linear-gradient(180deg, var(--bb-black) 0%, var(--bb-black) 40%, transparent 70%);
+        mask-image: linear-gradient(180deg, var(--bb-black) 0%, var(--bb-black) 40%, transparent 70%);
+    }
+
+    .night__halo {
+        position: absolute;
+        inset: 0;
+        background:
+            radial-gradient(ellipse 34% 30% at 50% 34%, rgba(var(--bb-tan-pale-rgb), 0.09), transparent 100%),
+            radial-gradient(ellipse 70% 46% at 50% 62%, rgba(var(--bb-green-glow-rgb), 0.16), transparent 100%);
+    }
+
+    .sky-layer {
+        transform: translate3d(0, calc(var(--hero-p, 0) * var(--depth) * 1svh), 0);
+        will-change: transform;
+    }
+
+    @supports (animation-timeline: scroll()) {
+        .sky-layer {
+            animation-name: night-parallax;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: scroll(root block);
+            animation-range: 0px 100svh;
+        }
+    }
+
+    @keyframes night-parallax {
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(0, calc(var(--depth) * 1svh), 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sky-layer {
+            animation: none;
+            transform: none;
+        }
+    }
+</style>
