@@ -49,10 +49,17 @@ const SEATS: Seat[] = [
 const RANK = ['seat--back', 'seat--back', 'seat--mid', 'seat--front', 'seat--front'];
 const DEPTHS = [6, 12, 20, 30, 44];
 const FOOT_PAD = 0.2;
+const PHONE_SPREAD = 0.3;
 
-function feet(seat: Seat): number {
-    if (seat.hide === undefined) return crestAt(seat.layer, seat.x) + FOOT_PAD * seat.size;
-    return crestAt(seat.layer + 1, seat.x) + (seat.hide + FOOT_PAD) * seat.size;
+function bottomAt(seat: Seat, x: number): number {
+    const feet = seat.hide === undefined
+        ? crestAt(seat.layer, x) + FOOT_PAD * seat.size
+        : crestAt(seat.layer + 1, x) + (seat.hide + FOOT_PAD) * seat.size;
+    return ((LAND_HEIGHT - feet) / LAND_HEIGHT) * 100;
+}
+
+function phoneX(seat: Seat): number {
+    return 50 + (seat.x - 50) * PHONE_SPREAD;
 }
 
 const layers = Array.from({ length: LAND_LAYERS }, (_, index) => {
@@ -64,7 +71,8 @@ const layers = Array.from({ length: LAND_LAYERS }, (_, index) => {
         seats: SEATS.filter((seat) => seat.layer === index).map((seat, i) => ({
             seat,
             rank: seat.x === 50 && index === LAND_LAYERS - 1 ? 'seat--hero' : RANK[index],
-            bottom: ((LAND_HEIGHT - feet(seat)) / LAND_HEIGHT) * 100,
+            bottom: bottomAt(seat, seat.x),
+            phone: { x: phoneX(seat), bottom: bottomAt(seat, phoneX(seat)) },
             delay: (index * 5 + i * 3) % 11,
             inner: parts(seat.name, { size: seat.size, palette: palettes[seat.palette], background: false }).inner,
         })),
@@ -83,10 +91,10 @@ const layers = Array.from({ length: LAND_LAYERS }, (_, index) => {
                 <path d={layer.fill} fill={`url(#land-grad-${layer.index})`} />
                 <path class="land-rim" d={layer.crest} fill="none" vector-effect="non-scaling-stroke" />
             </svg>
-            {layer.seats.map(({ seat, rank, bottom, delay, inner }) => (
+            {layer.seats.map(({ seat, rank, bottom, phone, delay, inner }) => (
                 <div
                     class:list={['seat', rank, seat.side && 'seat--wide', seat.hide !== undefined && 'seat--peek']}
-                    style={`--x: ${seat.x}%; --y: ${bottom.toFixed(2)}%; --s: ${seat.size}; --d: ${delay}`}
+                    style={`--x: ${seat.x}%; --y: ${bottom.toFixed(2)}%; --px: ${phone.x.toFixed(2)}%; --py: ${phone.bottom.toFixed(2)}%; --s: ${seat.size}; --d: ${delay}`}
                 >
                     <div class="bob">
                         <BolotaSvg class="bolota" bolota={{ name: seat.name, size: seat.size, head: palettes[seat.palette].head, eye: palettes[seat.palette].eye, inner }} />
@@ -232,6 +240,11 @@ const layers = Array.from({ length: LAND_LAYERS }, (_, index) => {
     @media (max-width: 900px) {
         .land {
             --land-scale: 0.62;
+        }
+
+        .land .seat {
+            left: var(--px);
+            bottom: var(--py);
         }
 
         .land .seat--wide {
