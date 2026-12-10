@@ -40,6 +40,13 @@ func (p *pendingVoice) Enabled(ctx context.Context, id string) (bool, error) {
 	return false, nil
 }
 
+func (p *pendingVoice) TTSConnected(ctx context.Context, id string) (bool, error) {
+	if pub := p.publisher.Load(); pub != nil {
+		return pub.TTSConnected(ctx, id)
+	}
+	return false, errVoiceUnavailable
+}
+
 func (p *pendingVoice) Publish(ctx context.Context, job voiceplan.AlertJob) error {
 	pub := p.publisher.Load()
 	if pub == nil {
@@ -103,7 +110,7 @@ func (w wireCtx) runVoice(publisher *pendingVoice, shutdown <-chan struct{}) err
 		return fmt.Errorf("provision gossip job bus: %w", err)
 	}
 
-	publisher.publisher.Store(&voice.Publisher{RPC: w.in.nc, Jobs: jobs, Log: w.log})
+	publisher.publisher.Store(&voice.Publisher{RPC: w.in.nc, Jobs: jobs, Presence: bus.NewOverlayPresence(overlayConn), Log: w.log})
 	w.log.Info("TTS bus ready")
 	<-shutdown
 	return nil
