@@ -1,0 +1,10 @@
+{
+  "ask": "Melhorar a configuração",
+  "on": "Gravação ativa",
+  "ariaLabel": "Escolha de gravação da configuração",
+  "title": "Gravar esta configuração?",
+  "body": "Gravamos cliques e mudanças de página nas páginas de configuração para ver onde ela trava. Textos e valores digitados ficam ocultos, e a New Relic apaga as gravações após 8 dias.",
+  "allow": "Permitir",
+  "decline": "Não, obrigado",
+  "stop": "Parar gravação"
+}

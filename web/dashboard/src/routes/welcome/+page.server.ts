@@ -9,6 +9,7 @@ import { count } from '@bagel/kit/server/analytics';
 import { SERVER_STRATEGIES } from '#lib/server/importer';
 import { actionError } from '#lib/server/action-errors';
 import { hasOwnerAccess, isSelfSignIn } from '#lib/server/owner';
+import { sessionReplay } from '#lib/server/session-replay';
 import type { Session } from '#lib/server/session';
 import { IMPORT_SOURCES, type ImportSource } from '@bagel/kit';
 import { translate, type Locale } from '@bagel/kit/i18n';
@@ -85,7 +86,7 @@ function recordConsentFailure<T extends { status: number }>(failure: T): T {
   return failure;
 }
 
-export const load: PageServerLoad = async ({ locals, cookies }) => {
+export const load: PageServerLoad = async ({ locals, cookies, request }) => {
   const s = locals.session;
   if (!s) throw redirect(302, `/login?next=${encodeURIComponent('/welcome')}`);
   if (!isSelfSignIn(s)) throw redirect(303, '/');
@@ -95,7 +96,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     name: s.display_name || s.login,
     connected: connectedSources(cookies),
     accepted,
-    consent: accepted ? null : consentFields(locals)
+    consent: accepted ? null : consentFields(locals),
+    replay: sessionReplay(locals, request)
   };
 };
 

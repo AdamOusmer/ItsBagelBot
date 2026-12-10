@@ -544,6 +544,12 @@
 </form>
 {/if}
 
+{#if data.replay}
+  {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
+    <SessionReplay config={data.replay} />
+  {/await}
+{/if}
+
 {#if veiled}<div class="veil" aria-hidden="true"></div>{/if}
 
 <style>

@@ -759,6 +759,11 @@
   tone="danger"
 />
 <form method="POST" action="?/deleteReward" use:enhance={deleteSubmit} bind:this={deleteForm} hidden></form>
+{#if data.replay}
+  {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
+    <SessionReplay config={data.replay} />
+  {/await}
+{/if}
 
 <style>
   .quota-head {

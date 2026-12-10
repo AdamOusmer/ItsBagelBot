@@ -92,7 +92,7 @@
   {#if row.requester}<Text as="span" size="sm" tone="muted"> ({t('spotify.queue.askedBy')} {row.requester})</Text>{/if}
 {/snippet}
 
-<Card>
+<Card class="nr-block">
   <div class="queue-head">
     <Heading level={6} as="h2">{t('spotify.queue.title')}</Heading>
     <span class="queue-stamp" role="status"><Text as="span" size="xs" mono tone="muted">{refreshing ? t('spotify.queue.refreshing') : updatedLabel}</Text></span>

@@ -18,9 +18,10 @@ import { getSongQueue } from '@bagel/kit/server/songqueue-store';
 import type { QueueView } from '#lib/server/songqueue-view';
 import { queueView } from '#lib/server/songqueue-live';
 import { moduleLoad } from '#lib/server/module-page';
+import { sessionReplay } from '#lib/server/session-replay';
 import { fail } from '@sveltejs/kit';
 
-export const load: PageServerLoad = ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, request }) => {
   const justConnected = url.searchParams.get('connected') === '1';
   const rawSlug = url.searchParams.get('e') ?? '';
   const errorSlug = ['state', 'oauth', 'notoken', 'noapp', 'unconfigured', 'store', 'declined'].includes(rawSlug)
@@ -29,7 +30,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
   const rawWarning = url.searchParams.get('w') ?? '';
   const connectWarning = ['owner_premium', 'not_registered'].includes(rawWarning) ? rawWarning : '';
 
-  return moduleLoad('songqueue', locals.session, {
+  const moduleData = await moduleLoad('songqueue', locals.session, {
     read: async (uid) => {
       const store = spotifyStore(uid);
       const [view, grant, app, queue] = await Promise.all([
@@ -70,6 +71,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
       connectWarning
     })
   });
+  return { ...moduleData, replay: moduleData.connected ? null : sessionReplay(locals, request) };
 };
 
 const mutate = storeMutator('songqueue', spotifyStore, 'spotify');
