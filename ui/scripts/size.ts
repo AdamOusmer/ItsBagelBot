@@ -323,7 +323,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/round-badge", budget: 630 }, // 418 B: shared circle badge and var-card plus (2026-10-28)
   { name: "elements/avatar-plate", budget: 500 }, // 295 B: aurora circle behind small bolotas (2026-11-03)
   { name: "elements/timeline", budget: 960 }, // 720 B: rail, drawn rail and marker dot (2026-10-28)
-  { name: "elements/radio-group", budget: 1700 }, // 1395 B: fixed columns, rails and card height hook (2026-09-29)
+  { name: "elements/radio-group", budget: 1900 }, // ~1837 B: rows clip the checked gradient to the rounded box; main had already passed 1700 (2026-12-10)
   { name: "elements/slider", budget: 700 }, // 634 B: colour-picker rail on the inset well, green fill and gradient thumb (2026-11-21)
   { name: "elements/file-drop", budget: 740 }, // 514 B
   { name: "elements/picker-panel", budget: 1360 }, // 1081 B
