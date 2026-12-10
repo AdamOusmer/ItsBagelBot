@@ -60,19 +60,12 @@ export function replayGlobals(config: ReplayConfig) {
 }
 
 export function storedConsent(): ReplayConsent | null {
-  try {
-    const value = localStorage.getItem(CONSENT_KEY);
-    return value === 'granted' || value === 'denied' ? value : null;
-  } catch {
-    return null;
-  }
+  const value = localStorage.getItem(CONSENT_KEY);
+  return value === 'granted' || value === 'denied' ? value : null;
 }
 
 export function storeConsent(value: ReplayConsent): void {
-  try {
-    localStorage.setItem(CONSENT_KEY, value);
-  } catch {
-  }
+  localStorage.setItem(CONSENT_KEY, value);
 }
 
 let started = false;

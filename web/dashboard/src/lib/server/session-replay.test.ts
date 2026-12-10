@@ -18,7 +18,8 @@ function replayFor(session: Session | null, country?: string) {
 beforeEach(() => Object.assign(privateEnv, { NR_ACCOUNT_ID: '100', NR_BROWSER_APPLICATION_ID: '200', NR_BROWSER_LICENSE_KEY: 'NRJS-key' }));
 
 test.each([
-  { name: 'owner in Canada records without asking', session: { user_id: '1' }, country: 'CA', want: false },
+  { name: 'owner in the US records without asking', session: { user_id: '1' }, country: 'US', want: false },
+  { name: 'owner in Canada must opt in', session: { user_id: '1' }, country: 'CA', want: true },
   { name: 'owner in France must opt in', session: { user_id: '1' }, country: 'FR', want: true },
   { name: 'owner in the UK must opt in', session: { user_id: '1' }, country: 'gb', want: true },
   { name: 'owner behind Tor must opt in', session: { user_id: '1' }, country: 'T1', want: true },
