@@ -17,6 +17,7 @@
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
+  import CrossfadeLine from '../shared/CrossfadeLine.svelte';
 
   let {
     screen,
@@ -103,6 +104,9 @@
   };
 </script>
 
+{#snippet keysSaved()}<Icon name="check" size={14} /><Text as="span" size="sm">{t('spotifySetup.keysSaved')}</Text>{/snippet}
+{#snippet keysChecking()}<Text as="span" size="sm" tone="muted">{t('spotifySetup.checking')}</Text>{/snippet}
+
 {#snippet copyRow(label: string, text: string)}
   <Text as="span" size="sm" tone="muted">{label}</Text>
   <CopySurface variant="well" wrap {text} hint={t('common.copy')} copiedLabel={t('common.copied')} />
@@ -144,10 +148,7 @@
       {/if}
     </div>
   {:else if screen === 'keys'}
-    <span class="keystate" aria-live="polite">
-      <span class="fade" class:on={saved}><Icon name="check" size={14} /><Text as="span" size="sm">{t('spotifySetup.keysSaved')}</Text></span>
-      <span class="fade" class:on={checking}><Text as="span" size="sm" tone="muted">{t('spotifySetup.checking')}</Text></span>
-    </span>
+    <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: checking, content: keysChecking }]} />
   {:else if screen === 'signin' && handoff}
     <div class="copies">{@render copyRow(t('spotifySetup.handoffLabel'), setup.handoffUrl)}</div>
   {:else if screen === 'done'}
@@ -195,15 +196,9 @@
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
   .solo { display: grid; justify-items: center; }
-  .keystate { display: grid; min-height: 24px; }
-  .fade { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 8px; opacity: 0; visibility: hidden; transition: opacity var(--bb-dur-fast) ease, visibility var(--bb-dur-fast); }
-  .fade.on { opacity: 1; visibility: visible; }
   @media (max-width: 760px) {
     .steps, .keys { padding: 16px 18px; }
     .keys { grid-template-columns: minmax(0, 1fr); }
     .copies { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fade { transition: none; }
   }
 </style>

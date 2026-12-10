@@ -4,6 +4,7 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { publishEventSub, setOnboarded } from '#lib/server/services';
 import {
+  businessMailingAddress,
   consentFields,
   currentAccount,
   needsMarketingChoice,
@@ -15,13 +16,14 @@ import {
 } from '#lib/server/consent';
 import { applyFeaturePreset } from '#lib/server/feature-presets';
 import { count } from '@bagel/kit/server/analytics';
+import { bestEffort } from '@bagel/kit/server/best-effort';
 import { SERVER_STRATEGIES } from '#lib/server/importer';
 import { actionError } from '#lib/server/action-errors';
 import { hasOwnerAccess, isSelfSignIn } from '#lib/server/owner';
 import { replayApp, sessionReplay } from '#lib/server/session-replay';
 import type { Session } from '#lib/server/session';
-import { patchModuleConfig } from '#lib/server/commands-store';
-import { attachLinkedUUID } from '#lib/server/minecraft-uuid';
+import { listModulesForEditing } from '#lib/server/commands-store';
+import { patchModuleSettings } from '#lib/server/module-patch';
 import { spotifyConfigured, spotifyRedirectURI } from '#lib/server/oauth';
 import { spotifyReturnFlags } from '#lib/server/spotify-oauth';
 import { spotifyStore } from '#lib/server/spotify-store';
@@ -104,7 +106,10 @@ function recordConsentFailure<T extends { status: number }>(failure: T): T {
 
 async function spotifySetup(uid: string, url: URL) {
   const store = spotifyStore(uid);
-  const [grant, app] = await Promise.all([store.grant(), store.app()]);
+  const [grant, app] = await Promise.all([
+    bestEffort(store.grant(), { connected: false, scopes: [], needsReconnect: false }),
+    bestEffort(store.app(), { present: false, clientId: '' })
+  ]);
   const { errorSlug, connectWarning } = spotifyReturnFlags(url);
   const redirectUri = spotifyConfigured() ? spotifyRedirectURI() : '';
   return {
@@ -126,11 +131,29 @@ function linkRequest(form: FormData) {
 
 const accountValid = (account: string) => account.length > 0 && account.length <= ACCOUNT_MAX;
 
+async function linkForm(uid: string, link: NonNullable<ReturnType<typeof linkRequest>>): Promise<FormData> {
+  const row = (await listModulesForEditing(uid)).find((module) => module.name === link.def.id);
+  const form = new FormData();
+  form.set('partial', JSON.stringify(link.partial));
+  form.set('expected_rev', String(row?.revision ?? 0));
+  if (row?.is_enabled) form.set('is_enabled', 'on');
+  return form;
+}
+
+type PatchOutcome = Awaited<ReturnType<typeof patchModuleSettings>>['result'];
+
+function linkOutcome(result: PatchOutcome, locale: Locale) {
+  if ('status' in result) return result;
+  if (result.conflict) return fail(409, { error: translate(locale, 'onboarding.saveError') });
+  return { ok: true };
+}
+
 export const load: PageServerLoad = async ({ locals, cookies, url }) => {
   const s = locals.session;
   if (!s) throw redirect(302, `/login?next=${encodeURIComponent('/welcome')}`);
   if (!isSelfSignIn(s)) throw redirect(303, '/');
   const accepted = termsAccepted(locals);
+  const askEmails = needsMarketingChoice(currentAccount(locals), s);
   count('onboarding.steps', 'viewed');
   return {
     name: s.display_name || s.login,
@@ -138,7 +161,8 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
     connected: connectedSources(cookies),
     accepted,
     consent: accepted ? null : consentFields(),
-    askEmails: needsMarketingChoice(currentAccount(locals), s),
+    askEmails,
+    mailingAddress: askEmails ? businessMailingAddress() : '',
     askReplay: needsReplayChoice(currentAccount(locals), s),
     replay: sessionReplay(locals),
     spotify: await spotifySetup(s.user_id, url)
@@ -187,9 +211,8 @@ export const actions: Actions = {
     if ('failure' in who) return who.failure;
     const link = linkRequest(await request.formData());
     if (!link) return fail(400, { error: actionError(locals.locale, 'Invalid input.') });
-    const partial = await attachLinkedUUID(link.def, link.partial, locals);
-    await patchModuleConfig({ userId: who.uid, name: link.def.id, partial });
-    return { ok: true };
+    const { result } = await patchModuleSettings(link.def, await linkForm(who.uid, link), locals);
+    return linkOutcome(result, locals.locale);
   },
   finishImport: async ({ locals }) => {
     if (!termsAccepted(locals)) return consentMissing(locals);

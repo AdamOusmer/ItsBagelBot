@@ -14,6 +14,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import type { LinkFeature } from '#lib/onboarding-features';
+  import CrossfadeLine from '../shared/CrossfadeLine.svelte';
 
   let { feature, dir = 1, locale, onback, onlinked, onskip }: {
     feature: LinkFeature;
@@ -62,6 +63,9 @@
   }
 </script>
 
+{#snippet linkedLine()}<Icon name="check" size={14} /><Text as="span" size="sm">{t('onboarding.linked', { name: linked })}</Text>{/snippet}
+{#snippet hintLine()}<Text as="span" size="xs" tone="muted">{t(COPY[feature].hint)}</Text>{/snippet}
+
 <SetupStep kicker={game} title={t('onboarding.linkTitle', { game })} body={t('onboarding.linkBody', { command })} {dir}>
   <form method="POST" action="?/link" use:enhance={submit} bind:this={form}>
     <input type="hidden" name="feature" value={feature} />
@@ -83,13 +87,10 @@
       {/snippet}
     </SwapStack>
   </form>
-  <div class="state" aria-live="polite">
-    <span class="fade" class:on={linked !== ''}><Icon name="check" size={14} /><Text as="span" size="sm">{t('onboarding.linked', { name: linked })}</Text></span>
-    <span class="fade" class:on={linked === ''}><Text as="span" size="xs" tone="muted">{t(COPY[feature].hint)}</Text></span>
+  <CrossfadeLine states={[{ on: linked !== '', content: linkedLine }, { on: linked === '', content: hintLine }]} />
+  <div class="how" class:hidden={!ladders} inert={!ladders}>
+    <Button variant="ghost" size="sm" onclick={() => (more = !more)}>{t(more ? 'onboarding.backToAccount' : 'onboarding.moreOptions')}</Button>
   </div>
-  <button type="button" class="how" class:hidden={!ladders} aria-hidden={!ladders} tabindex={ladders ? 0 : -1} onclick={() => (more = !more)}>
-    <Text as="span" size="sm">{t(more ? 'onboarding.backToAccount' : 'onboarding.moreOptions')}</Text>
-  </button>
   <div class="bb-setup-actions">
     <Button variant="ghost" onclick={onback} disabled={saving}>{t('onboarding.back')}</Button>
     <Button variant="secondary" onclick={onskip} disabled={saving}>{t('onboarding.skipForNow')}</Button>
@@ -106,12 +107,9 @@
 
 <style>
   .one { --field-mb: 0; display: grid; gap: 8px; }
-  .state { display: grid; min-height: 24px; }
-  .fade { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 8px; opacity: 0; visibility: hidden; transition: opacity var(--bb-dur-fast) ease, visibility var(--bb-dur-fast); }
-  .fade.on { opacity: 1; visibility: visible; }
-  .how { justify-self: center; padding: 4px 8px; border: 0; border-radius: var(--bb-radius-sm); background: none; color: var(--bb-tan-pale); cursor: pointer; font: inherit; transition: opacity var(--bb-dur-fast) ease; }
+  .how { justify-self: center; transition: opacity var(--bb-dur-fast) ease; }
   .how.hidden { opacity: 0; visibility: hidden; }
   @media (prefers-reduced-motion: reduce) {
-    .fade, .how { transition: none; }
+    .how { transition: none; }
   }
 </style>

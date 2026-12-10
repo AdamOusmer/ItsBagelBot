@@ -23,7 +23,7 @@ export function currentAccount(locals: App.Locals) {
 }
 
 type TermsState = Pick<AccountState, 'termsVersion' | 'onboarded'>;
-type ConsentState = TermsState & Partial<Pick<AccountState, 'sessionReplay' | 'marketingStatus'>>;
+type ConsentState = TermsState & Partial<Pick<AccountState, 'sessionReplay' | 'marketingStatus' | 'marketingReachable'>>;
 type Account = ConsentState | null | undefined;
 type MaybeSession = Session | null | undefined;
 
@@ -37,9 +37,12 @@ export function businessMailingAddress(): string {
   return env.BUSINESS_MAILING_ADDRESS?.trim() ?? '';
 }
 
+function marketingAskable(account: Account): boolean {
+  return account?.marketingStatus === 'none' && account.marketingReachable === true;
+}
+
 export function needsMarketingChoice(account: Account, session: MaybeSession): boolean {
-  const unset = account?.marketingStatus === 'none';
-  return unset && isSelfSignIn(session) && !!businessMailingAddress();
+  return marketingAskable(account) && isSelfSignIn(session) && !!businessMailingAddress();
 }
 
 export function needsReplayChoice(account: Account, session: MaybeSession): boolean {

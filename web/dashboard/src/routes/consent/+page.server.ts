@@ -3,6 +3,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import {
+  businessMailingAddress,
   consentFields,
   currentAccount,
   needsMarketingChoice,
@@ -32,8 +33,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   if (session.impersonator_id) throw redirect(303, '/');
   const screen = pendingScreen(locals, session);
   if (!screen) throw redirect(303, next);
-  return { screen, consent: screen === 'terms' ? consentFields() : null, next };
+  return { ...screenData(screen), next };
 };
+
+function screenData(screen: Screen) {
+  return {
+    screen,
+    consent: screen === 'terms' ? consentFields() : null,
+    mailingAddress: screen === 'emails' ? businessMailingAddress() : ''
+  };
+}
 
 function continueFrom(event: RequestEvent): never {
   throw redirect(303, consentPath(returnTo(event.url)));

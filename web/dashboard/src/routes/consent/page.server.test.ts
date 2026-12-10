@@ -46,7 +46,7 @@ const marketingSet = `${SUB.dashboard}.marketing_set`;
 const replaySet = `${SUB.dashboard}.session_replay_set`;
 const reader = (next: string) => new URL(`https://dashboard.itsbagelbot.com/consent?${new URLSearchParams({ next })}`);
 const acceptance = { consent: 'yes', terms_version: TERMS_VERSION, request_id: UUID, locale: 'fr' };
-const answered = { termsVersion: TERMS_VERSION, onboarded: true, marketingStatus: 'granted', sessionReplay: false };
+const answered = { termsVersion: TERMS_VERSION, onboarded: true, marketingStatus: 'granted', marketingReachable: true, sessionReplay: false };
 
 beforeEach(() => {
   calls.length = 0;
@@ -161,6 +161,7 @@ test.each([
   { name: 'emails already granted are not rewritten', action: 'marketing', answer: 'no', state: { marketingStatus: 'granted' }, status: 303 },
   { name: 'emails already declined are not rewritten', action: 'marketing', answer: 'yes', state: { marketingStatus: 'withdrawn' }, status: 303 },
   { name: 'emails are not offered without a mailing address', action: 'marketing', answer: 'yes', address: '', status: 303 },
+  { name: 'emails are not written without a reachable address', action: 'marketing', answer: 'yes', state: { marketingReachable: false }, status: 303 },
   { name: 'analytics accepted', action: 'replay', answer: 'yes', status: 303, write: [replaySet, { ...owner, session_replay: true }] },
   { name: 'analytics declined', action: 'replay', answer: 'no', status: 303, write: [replaySet, { ...owner, session_replay: false }] },
   { name: 'an answer before the terms is refused', action: 'replay', answer: 'yes', state: { termsVersion: '' , onboarded: false }, status: 400 },
@@ -195,6 +196,8 @@ test.each([
   { name: 'unset product emails show only the emails page', state: { marketingStatus: 'none' }, screen: 'emails' },
   { name: 'unset emails then analytics', state: { marketingStatus: 'none', sessionReplay: null }, screen: 'emails' },
   { name: 'unset emails are not asked without a mailing address', state: { marketingStatus: 'none', sessionReplay: null }, address: '', screen: 'improve' },
+  { name: 'no contact email or address key hides the emails page', state: { marketingStatus: 'none', marketingReachable: false, sessionReplay: null }, screen: 'improve' },
+  { name: 'no contact email and analytics answered asks nothing', state: { marketingStatus: 'none', marketingReachable: false }, landing: '/settings' },
   { name: 'granted emails hide the emails page', state: { marketingStatus: 'granted', sessionReplay: null }, screen: 'improve' },
   { name: 'declined emails hide the emails page', state: { marketingStatus: 'withdrawn', sessionReplay: null }, screen: 'improve' },
   { name: 'unanswered analytics alone', state: { sessionReplay: null }, screen: 'improve' },
@@ -208,8 +211,8 @@ test.each([
   if (row.address !== undefined) privateEnv.BUSINESS_MAILING_ADDRESS = row.address || undefined;
   const locals = { session: { user_id: '7', ...row.session }, locale: 'en', accountState: { value: { ...answered, ...row.state } } };
   const result = await Promise.resolve().then(() => load({ locals, url: reader('/settings') } as never)).catch((err) => err);
-  const got = row.landing ? { landing: result.location } : { screen: result.screen, terms: result.consent !== null };
-  const want = row.landing ? { landing: row.landing } : { screen: row.screen, terms: row.screen === 'terms' };
+  const got = row.landing ? { landing: result.location } : { screen: result.screen, terms: result.consent !== null, address: result.mailingAddress };
+  const want = row.landing ? { landing: row.landing } : { screen: row.screen, terms: row.screen === 'terms', address: row.screen === 'emails' ? mailingAddress : '' };
   expect({ got, calls }).toEqual({ got: want, calls: [] });
 });
 

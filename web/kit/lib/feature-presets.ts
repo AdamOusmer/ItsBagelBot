@@ -12,12 +12,8 @@ type ModuleDef = (typeof MODULE_CATALOG)[number];
 type CommandDef = (typeof BUILTIN_COMMANDS)[number];
 type Choice = { name: string; shipped: boolean; enabled: boolean };
 
-function moduleListed(def: ModuleDef): boolean {
-  return def.toggleable !== false && !def.hidden;
-}
-
 function moduleOffered(preset: FeaturePreset, def: ModuleDef): boolean {
-  return preset !== 'integrate' && moduleListed(def);
+  return preset !== 'integrate' && def.toggleable !== false && !def.hidden;
 }
 
 function moduleTarget(preset: FeaturePreset, def: ModuleDef): boolean {

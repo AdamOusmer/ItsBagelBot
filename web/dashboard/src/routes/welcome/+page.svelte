@@ -43,6 +43,7 @@
 
   const MOD_COMMAND = '/mod ItsBagelBot';
   const TOUR_KEY = 'bb-welcome-tour';
+  const UNANSWERED = new Set(['emails', 'improve']);
   const SETUP_KEYS = Object.freeze({ 'start-new': 'New', integrate: 'Integrate', import: 'Import', quiet: 'Quiet' });
 
   const importRequested = page.url.searchParams.get('import') === '1';
@@ -144,6 +145,8 @@
 
   function resumeStep(step: string): string {
     if (!consentSaved) return 'hello';
+    const pending = steps.findIndex((s) => UNANSWERED.has(s.id));
+    if (pending >= 0 && steps.findIndex((s) => s.id === step) > pending) return steps[pending].id;
     return step === 'spotify:signin' && data.spotify.connected ? 'spotify:done' : step;
   }
 
@@ -306,7 +309,7 @@
     {:else if current.id === 'consent' && data.consent}
       <TermsStep {...data.consent} kicker={tr('onboarding.phaseBasics')} {locale} action="?/consent" onback={back} onaccepted={onConsentSaved} {dir} {instant} bind:heading={headingEl} />
     {:else if current.id === 'emails'}
-      <ConsentChoice topic="emails" action="?/marketing" {locale} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={next} />
+      <ConsentChoice topic="emails" action="?/marketing" {locale} mailingAddress={data.mailingAddress} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={next} />
     {:else if current.id === 'improve'}
       <ConsentChoice topic="improve" action="?/replay" {locale} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={onReplaySaved} />
     {:else if current.id === 'type'}

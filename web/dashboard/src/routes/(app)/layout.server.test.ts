@@ -30,6 +30,7 @@ type GateCase = {
   onboarded?: boolean;
   replay?: boolean | null;
   marketing?: string;
+  unreachable?: boolean;
   address?: string;
   session?: Record<string, unknown>;
   missingScope?: boolean;
@@ -59,6 +60,7 @@ const gateCases: GateCase[] = [
   { name: 'current terms and declined analytics', terms: TERMS_VERSION, replay: false, landing: null },
   { name: 'current terms and accepted analytics', terms: TERMS_VERSION, replay: true, landing: null },
   { name: 'unset product emails with an opt-in offered', terms: TERMS_VERSION, replay: true, marketing: 'none', address: 'mail', landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
+  { name: 'unset product emails without a contact email or address key', terms: TERMS_VERSION, replay: true, marketing: 'none', unreachable: true, address: 'mail', landing: null },
   { name: 'unset product emails without an opt-in offered', terms: TERMS_VERSION, replay: true, marketing: 'none', landing: null },
   { name: 'declined product emails', terms: TERMS_VERSION, replay: true, marketing: 'withdrawn', address: 'mail', landing: null },
   { name: 'delegate is never asked about product emails', session: { delegate_of: '2002' }, terms: TERMS_VERSION, replay: true, marketing: 'none', address: 'mail', landing: null },
@@ -79,7 +81,7 @@ const gateCases: GateCase[] = [
 function gateState(row: GateCase) {
   if (row.ghost) return { ghost: true };
   if (row.readFailed) return undefined;
-  return { value: { active: true, status: 'free', onboarded: row.onboarded ?? true, termsVersion: row.terms, sessionReplay: row.replay, marketingStatus: row.marketing } };
+  return { value: { active: true, status: 'free', onboarded: row.onboarded ?? true, termsVersion: row.terms, sessionReplay: row.replay, marketingStatus: row.marketing, marketingReachable: !row.unreachable } };
 }
 
 test.each(gateCases)('dashboard gates: $name', async (row) => {

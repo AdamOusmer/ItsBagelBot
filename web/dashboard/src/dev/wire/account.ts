@@ -22,6 +22,7 @@ function stateReply() {
     alpha: a.alpha,
     terms_version: a.termsVersion,
     marketing_status: a.marketingStatus,
+    marketing_reachable: a.marketingReachable,
     session_replay: a.sessionReplay,
     creator_code: a.creatorCode,
     username: a.username,

@@ -7,7 +7,8 @@ import {
   MOD,
   moduleAllowedTriggers,
   parseDisabledTriggers,
-  type ModuleDef
+  type ModuleDef,
+  type ModuleField
 } from '@bagel/kit';
 import { alertVoiceKeys } from '@bagel/kit/voice-plan';
 import { fail } from '@sveltejs/kit';
@@ -42,7 +43,7 @@ export async function patchModuleSettings(def: ModuleDef, form: FormData, locals
   const voiceKeys = def.replies.flatMap((r) => r.voiceAlert ? [alertVoiceKeys(r.voiceAlert).enabled] : []);
   const allowed = new Set([...valueKeys(def), ...enableKeys(def), ...voiceKeys, ...triggerKeys]);
   const partial = parsePartial(form.get('partial'), allowed);
-  if (!partial) return { result: fail(400, { ok: false, error: actionError(locals.locale, 'Invalid patch.') }), freshRead: false };
+  if (!partial || !selectsValid(def, partial)) return { result: fail(400, { ok: false, error: actionError(locals.locale, 'Invalid patch.') }), freshRead: false };
   normalizeTriggerPatch(partial, allowedTriggers);
   const denial = await voicePatchDenial(voiceKeys, partial, locals);
   if (denial) return { result: denial, freshRead: false };
@@ -53,6 +54,16 @@ export async function patchModuleSettings(def: ModuleDef, form: FormData, locals
   const enabled = await gatedEnabled(uid, def, requested);
   const config = await attachLinkedUUID(def, partial, locals);
   return applyPatch(def, uid, { enabled, expectedRev, partial: config }, locals.session);
+}
+
+function selectAccepts(field: ModuleField, value: string): boolean {
+  if (!field.options || value === '') return true;
+  return field.options.some((option) => option.value === value);
+}
+
+function selectsValid(def: ModuleDef, partial: Record<string, string>): boolean {
+  const selects = (def.settings ?? []).filter((field) => field.type === 'select' && Object.hasOwn(partial, field.key));
+  return selects.every((field) => selectAccepts(field, partial[field.key]));
 }
 
 function normalizeTriggerPatch(partial: Record<string, string>, allowed: ReadonlySet<string>): void {

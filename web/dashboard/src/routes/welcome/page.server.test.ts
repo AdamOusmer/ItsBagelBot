@@ -10,6 +10,7 @@ stubSvelteKit();
 let saveFails = false;
 let consentFails = false;
 let publishFails = false;
+let spotifyFails = false;
 const writes: unknown[] = [];
 const mailingAddress = 'test mailing address';
 const requestId = '11111111-2222-4333-8444-555555555555';
@@ -44,15 +45,20 @@ mock.module('#lib/server/feature-presets', () => ({
 }));
 mock.module('#lib/server/spotify-store', () => ({
   spotifyStore: () => ({
-    grant: async () => ({ connected: false, scopes: [], needsReconnect: false }),
+    grant: async () => {
+      if (spotifyFails) throw new Error('spotify store down');
+      return { connected: true, scopes: [], needsReconnect: false };
+    },
     app: async () => ({ present: true, clientId: 'abc' })
   })
 }));
 const commandsStore = await import('../../lib/server/commands-store');
 mock.module('#lib/server/commands-store', () => ({
   ...commandsStore,
-  patchModuleConfig: async (p: unknown) => {
+  listModulesForEditing: async () => [{ name: 'valorant', is_enabled: true, revision: 4 }],
+  patchModule: async (p: unknown) => {
     writes.push(['link', p]);
+    return { rev: 5, conflict: false, synced: true };
   }
 }));
 const { actions, load } = await import('./+page.server');
@@ -62,8 +68,18 @@ beforeEach(() => {
   saveFails = false;
   consentFails = false;
   publishFails = false;
+  spotifyFails = false;
   privateEnv.BUSINESS_MAILING_ADDRESS = mailingAddress;
   writes.length = 0;
+});
+
+test.each([
+  { name: 'a readable Spotify store reports the grant', fails: false, connected: true },
+  { name: 'an unreadable Spotify store still loads onboarding', fails: true, connected: false }
+])('welcome Spotify state: $name', async ({ fails, connected }) => {
+  spotifyFails = fails;
+  const data = (await load(welcomeEvent() as never)) as { spotify: { connected: boolean } };
+  expect(data.spotify.connected).toBe(connected);
 });
 
 test('counts the welcome view once', async () => {
@@ -154,14 +170,15 @@ test.each<SetupRow>([
   { name: 'product emails accepted', action: 'marketing', form: { answer: 'yes' }, want: { ok: true }, writes: [['marketing', { status: 'granted', locale: 'en', source: 'welcome' }]] },
   { name: 'product emails declined are stored', action: 'marketing', form: { answer: 'no' }, want: { ok: true }, writes: [['marketing', { status: 'withdrawn', locale: 'en', source: 'welcome' }]] },
   { name: 'product emails already answered are not rewritten', action: 'marketing', form: { answer: 'yes' }, want: { ok: true }, writes: [], marketing: 'withdrawn' },
-  { name: 'a Riot ID is linked', action: 'link', form: { feature: 'valorant', account: ' Frosty#EUW1 ', platform: 'console' }, want: { ok: true }, writes: [['link', { userId: '7', name: 'valorant', partial: { account: 'Frosty#EUW1', platform: 'console' } }]] },
+  { name: 'a Riot ID is linked', action: 'link', form: { feature: 'valorant', account: ' Frosty#EUW1 ', platform: 'console' }, want: { ok: true }, writes: [['link', { userId: '7', name: 'valorant', isEnabled: true, partial: { account: 'Frosty#EUW1', platform: 'console' }, expectedRev: 4 }]] },
+  { name: 'an unknown Valorant ladder is refused', action: 'link', form: { feature: 'valorant', account: 'Frosty#EUW1', platform: 'switch' }, want: { status: 400 }, writes: [] },
   { name: 'an unknown feature is refused', action: 'link', form: { feature: 'fortnite', account: 'Ninja' }, want: { status: 400 }, writes: [] },
   { name: 'a blank account is refused', action: 'link', form: { feature: 'valorant', account: '  ' }, want: { status: 400 }, writes: [] },
   { name: 'finishing keeps picked features on', action: 'done', form: { preset: 'quiet', feature: 'mcsr' }, want: { status: 303 }, writes: [['preset', '7', 'quiet', ['mcsr']], ['onboarded', '7', true]] }
 ])('welcome setup step: $name', async ({ action, form, want, writes: expected, terms, marketing }) => {
   Object.assign(privateEnv, { NR_ACCOUNT_ID: '100', NR_BROWSER_APPLICATION_ID: '200', NR_BROWSER_LICENSE_KEY: 'NRJS-key' });
   const event = actionEvent(form);
-  const value = { onboarded: false, termsVersion: terms ?? TERMS_VERSION, marketingStatus: marketing ?? 'none' };
+  const value = { onboarded: false, termsVersion: terms ?? TERMS_VERSION, marketingStatus: marketing ?? 'none', marketingReachable: true };
   const locals = { ...event.locals, accountState: { value } };
   const result = await Promise.resolve().then(() => actions[action]({ ...event, locals } as never)).catch((err) => err);
   const got = result && 'status' in result ? { status: result.status } : result;
@@ -171,12 +188,13 @@ test.each<SetupRow>([
 test.each([
   { name: 'everything unanswered', state: { marketingStatus: 'none', sessionReplay: null }, want: { askEmails: true, askReplay: true } },
   { name: 'emails unset without a mailing address', state: { marketingStatus: 'none', sessionReplay: null }, address: '', want: { askEmails: false, askReplay: true } },
+  { name: 'emails unset without a contact email', state: { marketingStatus: 'none', marketingReachable: false, sessionReplay: null }, want: { askEmails: false, askReplay: true } },
   { name: 'emails granted', state: { marketingStatus: 'granted', sessionReplay: false }, want: { askEmails: false, askReplay: false } },
   { name: 'emails declined and analytics accepted', state: { marketingStatus: 'withdrawn', sessionReplay: true }, want: { askEmails: false, askReplay: false } }
 ])('welcome consent pages when $name', async ({ state, address, want }) => {
   privateEnv.BUSINESS_MAILING_ADDRESS = address ?? mailingAddress;
   const event = welcomeEvent();
-  const locals = { ...event.locals, accountState: { value: { onboarded: false, termsVersion: '', ...state } } };
+  const locals = { ...event.locals, accountState: { value: { onboarded: false, termsVersion: '', marketingReachable: true, ...state } } };
   const { askEmails, askReplay } = (await load({ ...event, locals } as never)) as { askEmails: boolean; askReplay: boolean };
   expect({ askEmails, askReplay }).toEqual(want);
 });
