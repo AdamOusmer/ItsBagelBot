@@ -146,6 +146,7 @@ func TestTTSWriterPermissionsAreExact(t *testing.T) {
 			"$JS.API.DIRECT.GET.OBJ_TTS_CLIPS.$O.TTS_CLIPS.M.*",
 			"overlays.premium.tts.*",
 			"overlays.standard.tts.*",
+			"overlays.session.presence.*",
 			"$JS.API.STREAM.INFO.OVERLAYS_PREMIUM",
 			"$JS.API.STREAM.CREATE.OVERLAYS_PREMIUM",
 			"$JS.API.STREAM.UPDATE.OVERLAYS_PREMIUM",
@@ -173,7 +174,7 @@ func TestTTSWriterPermissionsAreExact(t *testing.T) {
 			"$JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs",
 			"$JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.session.presence.reply.*"}},
 	}, role)
 	for name, block := range busUserBlocks(t) {
 		assert.Equal(t, name == "worker_bus", block.grants("tts.jobs.*"))

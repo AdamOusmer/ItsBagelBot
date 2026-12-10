@@ -23,7 +23,10 @@ Exchange limiting is Traefik's job (a per-address limit on the session routes); 
 minutes via `rpc.internal.projector.overlays.tts.check`. Only a definite `false`
 (or an expired cookie) closes the stream; an unavailable check keeps it and
 rechecks in 15 seconds. It subscribes to `controls.tts.revoked.<user_id>` on the
-RPC leaf so it can close immediately on revocation. Event requests register with
+RPC leaf so it can close immediately on revocation. Each open TTS stream also
+answers `overlays.session.presence.<user_id>` (queue group `presence`) with
+`{"accepted": true}`; sesame asks it before a dashboard test alert, and no
+responder means no overlay is connected. Event requests register with
 the shared drain before opening the stream. A stream starts with a jittered SSE
 `retry:` field of 1 to 3 seconds, then `event: ready` once it is
 subscribed, and receives a comment every 15 seconds while idle. When the projector
@@ -95,7 +98,9 @@ arguments, so `test/js/client.test.js` drives it with fakes
 - Connecting. Every connect, first or after any `EventSource` error (the client closes the stream and does not leave the retry to the browser), starts with
   `HEAD <base>/events`. A 200 opens `<base>/events` directly. A 401 with a
   held token runs `POST <base>/session` (404 stops for good; network errors,
-  429 and 5xx retry) and then opens the stream. A 204 stops for good. Any other
+  429 and 5xx retry) and then opens the stream. A 204 with a held token runs
+  that exchange once per page load, so a replaced link pasted over a cookie from
+  the old one connects, as the powered page does; any other 204 stops for good. Any other
   answer, including 503, retries and waits at least `Retry-After`. Retries wait
   500 ms to 1 s, doubling to a 15 s cap with full jitter, and reset on the first
   frame of any kind.

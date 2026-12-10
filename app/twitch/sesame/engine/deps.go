@@ -42,6 +42,7 @@ type QuotesStore interface {
 type AlertVoicePublisher interface {
 	Enabled(ctx context.Context, broadcasterID string) (bool, error)
 	Publish(context.Context, voiceplan.AlertJob) error
+	TTSConnected(ctx context.Context, broadcasterID string) (bool, error)
 }
 
 type Deps struct {
