@@ -9,11 +9,13 @@ import { env } from '@bagel/kit/server/env';
 import { logger } from '@bagel/kit/server/logger';
 import { actionError } from './action-errors';
 import { isSelfSignIn } from './owner';
-import { freshAccountState, publishEventSub, setOnboarded, setTermsConsent, type AccountState } from '#lib/server/services';
+import { freshAccountState, publishEventSub, setMarketing, setOnboarded, setSessionReplay, setTermsConsent, type AccountState } from '#lib/server/services';
 import type { Session } from './session';
 
 const REQUEST_ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-type TermsSubmission = { source: 'consent' | 'welcome'; requestId: string };
+type ConsentSource = 'consent' | 'welcome';
+type TermsSubmission = { source: ConsentSource; requestId: string };
+type FormEvent = { locals: App.Locals; request: Request };
 
 export function currentAccount(locals: App.Locals) {
   const state = locals.accountState;
@@ -21,6 +23,9 @@ export function currentAccount(locals: App.Locals) {
 }
 
 type TermsState = Pick<AccountState, 'termsVersion' | 'onboarded'>;
+type ConsentState = TermsState & Partial<Pick<AccountState, 'sessionReplay' | 'marketingStatus'>>;
+type Account = ConsentState | null | undefined;
+type MaybeSession = Session | null | undefined;
 
 export function needsTerms(account: TermsState | null | undefined): boolean {
   const version = account?.termsVersion ?? '';
@@ -32,20 +37,51 @@ export function businessMailingAddress(): string {
   return env.BUSINESS_MAILING_ADDRESS?.trim() ?? '';
 }
 
-export function consentFields(locals: App.Locals) {
-  const mailingAddress = businessMailingAddress();
-  const account = currentAccount(locals);
-  const marketingStatus = account?.marketingStatus;
-  const subscribed = marketingStatus === 'granted';
-  const offersOptIn = !!mailingAddress && !subscribed;
-  const marketingDefault = offersOptIn && marketingStatus === 'none';
-  return {
-    requestId: randomUUID(),
-    mailingAddress,
-    subscribed,
-    marketingDefault,
-    sessionReplay: account?.sessionReplay === true
-  };
+export function needsMarketingChoice(account: Account, session: MaybeSession): boolean {
+  const unset = account?.marketingStatus === 'none';
+  return unset && isSelfSignIn(session) && !!businessMailingAddress();
+}
+
+export function needsReplayChoice(account: Account, session: MaybeSession): boolean {
+  return isSelfSignIn(session) && account?.sessionReplay === null;
+}
+
+export function needsConsent(account: Account, session: MaybeSession): boolean {
+  return needsTerms(account) || needsMarketingChoice(account, session) || needsReplayChoice(account, session);
+}
+
+export function consentFields() {
+  return { requestId: randomUUID() };
+}
+
+function upstreamFailed(err: unknown, op: string, locale: Locale) {
+  logger.error({ err }, `[consent] ${op} failed`);
+  return fail(502, { error: translate(locale, 'consent.saveError') });
+}
+
+async function answer({ locals, request }: FormEvent, op: string, write: (session: Session, yes: boolean) => Promise<unknown>) {
+  const { session, locale } = locals;
+  if (needsTerms(currentAccount(locals))) return fail(400, { error: translate(locale, 'onboarding.consentHint') });
+  if (!isSelfSignIn(session)) return fail(403, { error: actionError(locale, 'Not allowed.') });
+  const yes = (await request.formData()).get('answer') === 'yes';
+  try {
+    await write(session, yes);
+  } catch (err) {
+    return upstreamFailed(err, op, locale);
+  }
+  return { yes };
+}
+
+export function submitReplay(event: FormEvent) {
+  return answer(event, 'session_replay_set', (session, yes) => setSessionReplay(session, yes));
+}
+
+export function submitMarketing(event: FormEvent, source: ConsentSource) {
+  const { locals } = event;
+  const asked = needsMarketingChoice(currentAccount(locals), locals.session);
+  return answer(event, 'marketing_set', async (session, yes) => {
+    if (asked) await setMarketing(session, { status: yes ? 'granted' : 'withdrawn', locale: locals.locale, source });
+  });
 }
 
 function termsRequestId(form: FormData): string | null {
@@ -54,18 +90,8 @@ function termsRequestId(form: FormData): string | null {
   return typeof id === 'string' && REQUEST_ID.test(id) ? id : null;
 }
 
-function wantsMarketing(form: FormData, account: AccountState): boolean {
-  const canOptIn = !!businessMailingAddress() && account.marketingStatus !== 'granted';
-  return canOptIn && form.get('marketing') === 'yes';
-}
-
-function mayAccept(session: Session, source: TermsSubmission['source']): boolean {
+function mayAccept(session: Session, source: ConsentSource): boolean {
   return source === 'welcome' ? isSelfSignIn(session) : !session.impersonator_id;
-}
-
-function upstreamFailed(err: unknown, op: string, locale: Locale) {
-  logger.error({ err }, `[consent] ${op} failed`);
-  return fail(502, { error: translate(locale, 'consent.saveError') });
 }
 
 async function persistTerms(locals: App.Locals, session: Session, form: FormData, terms: TermsSubmission) {
@@ -76,8 +102,7 @@ async function persistTerms(locals: App.Locals, session: Session, form: FormData
   try {
     const account = currentAccount(locals) ?? await freshAccountState(uid);
     op = 'consent_set';
-    const sessionReplay = form.get('session_replay') === 'yes';
-    const reply = await setTermsConsent(session, { ...terms, marketing: wantsMarketing(form, account), sessionReplay, locale });
+    await setTermsConsent(session, { ...terms, locale });
     const setup = terms.source === 'welcome' || !account.onboarded;
     if (setup && account.active) {
       op = 'eventsub publish';
@@ -87,16 +112,13 @@ async function persistTerms(locals: App.Locals, session: Session, form: FormData
       op = 'onboarded_set';
       await setOnboarded(uid, true);
     }
-    return { uid, marketingSkipped: reply.marketing_skipped, sessionReplay };
+    return { uid };
   } catch (err) {
     return upstreamFailed(err, op, locale);
   }
 }
 
-export async function submitTerms(
-  { locals, request }: { locals: App.Locals; request: Request },
-  source: TermsSubmission['source']
-) {
+export async function submitTerms({ locals, request }: FormEvent, source: ConsentSource) {
   const { session, locale } = locals;
   if (!session) return fail(401, { error: actionError(locale, 'Not signed in.') });
   if (!mayAccept(session, source)) return fail(403, { error: actionError(locale, 'Not allowed.') });

@@ -64,10 +64,8 @@
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
 
   const BEFORE_IMPORT = $derived([
-    t('onboarding.consentTitle'),
-    t('onboarding.step1Title'),
-    t('onboarding.langTitle'),
-    t('onboarding.choiceTitle')
+    t('onboarding.railWelcome'),
+    t('onboarding.railType')
   ]);
   const STAGES = $derived([
     t('onboardingImport.stagePick'),

@@ -113,9 +113,9 @@ func TestDashboardSessionReplayChoice(t *testing.T) {
 	h := newConsentHarness(t, nil)
 	dashboardLogin(t, h, "")
 	req := dashboardConsentRequest(ownerContext)
-	req.Marketing, req.SessionReplay = false, true
+	req.Marketing = false
 	requireConsentReply(t, h, req, "")
-	require.Equal(t, new(true), dashboardSessionReplay(t, h))
+	require.Nil(t, dashboardSessionReplay(t, h))
 
 	for _, on := range []bool{false, true} {
 		write := usersrpc.SessionReplaySetRequest{DashboardOwner: ownerContext, SessionReplay: on}

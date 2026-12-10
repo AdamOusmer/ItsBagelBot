@@ -5,7 +5,6 @@
   "connectTitle": "Connecter Spotify",
   "connectedHelp": "Votre compte Spotify est connecté. Le jeton est stocké chiffré côté serveur et n'est jamais réaffiché ici.",
   "connectedPill": "Connecté",
-  "connectedToast": "Spotify connecté.",
   "disconnect": "Déconnecter",
   "disconnectTitle": "Déconnecter Spotify ?",
   "disconnectBody": "Bagel n’aura plus accès à votre compte Spotify. Les demandes de chansons seront indisponibles jusqu’à la reconnexion.",

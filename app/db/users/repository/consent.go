@@ -26,12 +26,11 @@ var (
 )
 
 type TermsConsent struct {
-	TermsVersion  string
-	Marketing     bool
-	SessionReplay bool
-	Source        consent.Source
-	Locale        string
-	RequestID     string
+	TermsVersion string
+	Marketing    bool
+	Source       consent.Source
+	Locale       string
+	RequestID    string
 }
 
 type MarketingChoice struct {
@@ -101,7 +100,7 @@ func (r *Users) recordConsent(ctx context.Context, w consentWrite, req TermsCons
 	if err := w.acceptTerms(ctx, req, skipped); err != nil {
 		return consentChange{}, err
 	}
-	update := w.userUpdate().SetTermsVersion(max(w.owner.TermsVersion, req.TermsVersion)).SetSessionReplay(req.SessionReplay)
+	update := w.userUpdate().SetTermsVersion(max(w.owner.TermsVersion, req.TermsVersion))
 	if !req.Marketing || skipped != "" {
 		return consentChange{changed: true, skipped: skipped}, update.Exec(ctx)
 	}

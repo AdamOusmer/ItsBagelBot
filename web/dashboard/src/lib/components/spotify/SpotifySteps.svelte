@@ -1,26 +1,9 @@
-<script lang="ts" module>
-  export const SPOTIFY_SCREENS = ['app', 'keys', 'signin', 'done'] as const;
-  export type SpotifyScreen = (typeof SPOTIFY_SCREENS)[number];
-  export const SPOTIFY_RAIL_KEYS: Record<SpotifyScreen, string> = {
-    app: 'spotifySetup.railApp',
-    keys: 'spotifySetup.railKeys',
-    signin: 'spotifySetup.railSignIn',
-    done: 'spotifySetup.railTest'
-  };
-  export type SpotifySetupData = {
-    app: { present: boolean; clientId: string };
-    redirectUri: string;
-    handoffUrl: string;
-    error: string;
-    warning: string;
-  };
-  export type Translate = (key: string, params?: Record<string, string | number>) => string;
-</script>
-
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
+  import { translate, type Locale } from '@bagel/kit/i18n';
+  import { SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
   import { invalidateAll } from '$app/navigation';
   import { actionPayload, type ActionOk } from '@bagel/kit';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -40,7 +23,7 @@
     mode,
     dir = 1,
     setup,
-    t,
+    locale,
     onmove,
     onskip,
     onfinish
@@ -49,7 +32,7 @@
     mode: 'onboarding' | 'standalone';
     dir?: number;
     setup: SpotifySetupData;
-    t: Translate;
+    locale: Locale;
     onmove: (to: SpotifyScreen) => void;
     onskip: () => void;
     onfinish: () => void;
@@ -77,20 +60,21 @@
   const idBad = $derived(checked && !KEY_FORMAT.test(clientId));
   const secretBad = $derived(checked && !KEY_FORMAT.test(clientSecret));
 
-  const titles: Record<SpotifyScreen, string> = {
+  const t = (key: string, params?: Record<string, string>) => translate(locale, key, params);
+  const titles = Object.freeze({
     app: 'spotifySetup.appTitle',
     keys: 'spotifySetup.keysTitle',
     signin: 'spotifySetup.signInTitle',
     done: 'spotifySetup.doneTitle'
-  };
-  const bodies: Record<SpotifyScreen, string> = {
+  });
+  const bodies = Object.freeze({
     app: 'spotifySetup.appBody',
-    keys: '',
     signin: 'spotifySetup.signInBody',
     done: 'spotifySetup.doneBody'
-  };
+  });
   const title = $derived(t(screen === 'signin' && handoff ? 'spotifySetup.handoffTitle' : titles[screen]));
-  const body = $derived(bodies[screen] && !(screen === 'signin' && handoff) ? t(bodies[screen]) : '');
+  const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
+  const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
   const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
   const status = $derived(saveError || setup.error);
   const openParts = $derived(t('spotifySetup.stepOpen', { link: '\u0001' }).split('\u0001'));

@@ -135,7 +135,7 @@ function emailPreferences(locals: App.Locals) {
 }
 
 function sessionReplayChoice(locals: App.Locals): boolean | null {
-  return isSelfSignIn(locals.session) ? currentAccount(locals)?.sessionReplay ?? false : null;
+  return isSelfSignIn(locals.session) ? currentAccount(locals)?.sessionReplay === true : null;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {

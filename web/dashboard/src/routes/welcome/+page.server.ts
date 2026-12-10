@@ -3,7 +3,16 @@
 
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { publishEventSub, setOnboarded } from '#lib/server/services';
-import { consentFields, currentAccount, needsTerms, submitTerms } from '#lib/server/consent';
+import {
+  consentFields,
+  currentAccount,
+  needsMarketingChoice,
+  needsReplayChoice,
+  needsTerms,
+  submitMarketing,
+  submitReplay,
+  submitTerms
+} from '#lib/server/consent';
 import { applyFeaturePreset } from '#lib/server/feature-presets';
 import { count } from '@bagel/kit/server/analytics';
 import { SERVER_STRATEGIES } from '#lib/server/importer';
@@ -128,7 +137,9 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
     login: s.login,
     connected: connectedSources(cookies),
     accepted,
-    consent: accepted ? null : consentFields(locals),
+    consent: accepted ? null : consentFields(),
+    askEmails: needsMarketingChoice(currentAccount(locals), s),
+    askReplay: needsReplayChoice(currentAccount(locals), s),
     replay: sessionReplay(locals),
     spotify: await spotifySetup(s.user_id, url)
   };
@@ -138,7 +149,11 @@ export const actions: Actions = {
   consent: async ({ locals, request }) => {
     const result = await submitTerms({ locals, request }, 'welcome');
     if (!('uid' in result)) return recordConsentFailure(result);
-    return { ok: true, marketingSkipped: result.marketingSkipped, replay: result.sessionReplay ? replayApp() : null };
+    return { ok: true };
+  },
+  marketing: async (event) => {
+    const result = await submitMarketing(event, 'welcome');
+    return 'yes' in result ? { ok: true } : result;
   },
   done: async ({ locals, request }) => {
     if (!termsAccepted(locals)) return consentMissing(locals);
@@ -160,6 +175,11 @@ export const actions: Actions = {
         throw redirect(303, '/');
       }
     );
+  },
+  replay: async (event) => {
+    const result = await submitReplay(event);
+    if (!('yes' in result)) return result;
+    return { ok: true, replay: result.yes ? replayApp() : null };
   },
   link: async ({ locals, request }) => {
     if (!termsAccepted(locals)) return consentMissing(locals);

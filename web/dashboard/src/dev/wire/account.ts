@@ -34,6 +34,16 @@ function recordReplay(payload: Record<string, unknown>) {
   return { ok: true };
 }
 
+function recordTerms(payload: Record<string, unknown>) {
+  demoAccountState.termsVersion = String(payload.terms_version ?? '');
+  return { ok: true };
+}
+
+function recordMarketing(payload: Record<string, unknown>) {
+  demoAccountState.marketingStatus = payload.status === 'granted' ? 'granted' : 'withdrawn';
+  return { ok: true };
+}
+
 function markRead(payload: Record<string, unknown>) {
   for (const n of demoNotifications) if (String(n.id) === payload.notification_id) n.read = true;
   return { ok: true };
@@ -71,7 +81,8 @@ function resolveLogin(payload: Record<string, unknown>) {
 
 export const accountRoutes: Routes = {
   [`${SUB.dashboard}.state_get`]: stateReply,
-  [`${SUB.dashboard}.consent_set`]: recordReplay,
+  [`${SUB.dashboard}.consent_set`]: recordTerms,
+  [`${SUB.dashboard}.marketing_set`]: recordMarketing,
   [`${SUB.dashboard}.session_replay_set`]: recordReplay,
   [`${SUB.dashboard}.grant_has`]: () => ({ has_grant: true }),
   [`${SUB.dashboard}.login_resolve`]: resolveLogin,

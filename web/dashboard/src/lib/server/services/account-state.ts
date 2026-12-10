@@ -21,7 +21,7 @@ export type AccountState = {
   alpha: boolean;
   termsVersion?: string;
   marketingStatus: MarketingStatus;
-  sessionReplay: boolean;
+  sessionReplay: boolean | null;
   creatorCode: string | null;
   username: string;
   displayName: string;
@@ -86,7 +86,7 @@ function toAccountState(r: StateReply): AccountState {
     alpha: r.alpha === true,
     termsVersion: r.terms_version,
     marketingStatus: r.marketing_status ?? 'none',
-    sessionReplay: r.session_replay === true,
+    sessionReplay: r.session_replay ?? null,
     creatorCode: r.creator_code?.trim() ? r.creator_code : null,
     username: (r.username ?? '').trim(),
     displayName: (r.display_name ?? '').trim()

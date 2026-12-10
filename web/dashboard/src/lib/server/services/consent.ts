@@ -9,9 +9,9 @@ import type { MarketingStatus } from './account-state';
 import { invalidate } from './fabric';
 import { SUB } from './subjects';
 
-type WriteReply = { ok: boolean; marketing_skipped?: 'no_email' | 'unavailable' };
-type TermsChoice = { source: 'consent' | 'welcome'; marketing: boolean; sessionReplay: boolean; locale: Locale; requestId: string };
-type MarketingChoice = { status: Exclude<MarketingStatus, 'none'>; locale: Locale };
+type WriteReply = { ok: boolean };
+type TermsChoice = { source: 'consent' | 'welcome'; locale: Locale; requestId: string };
+type MarketingChoice = { status: Exclude<MarketingStatus, 'none'>; locale: Locale; source?: 'consent' | 'welcome' | 'settings' };
 
 function ownerContext(session: Session) {
   return {
@@ -40,8 +40,6 @@ export const setTermsConsent = defineWrite({
   request: (session: Session, choice: TermsChoice) => ({
     ...ownAccountContext(session),
     terms_version: TERMS_VERSION,
-    marketing: choice.marketing,
-    session_replay: choice.sessionReplay,
     source: choice.source,
     locale: choice.locale,
     request_id: choice.requestId
@@ -51,7 +49,7 @@ export const setTermsConsent = defineWrite({
 
 export const setMarketing = defineWrite({
   subject: `${SUB.dashboard}.marketing_set`,
-  request: (session: Session, choice: MarketingChoice) => ({ ...choice, ...ownerContext(session), source: 'settings' }),
+  request: (session: Session, choice: MarketingChoice) => ({ source: 'settings', ...choice, ...ownerContext(session) }),
   after: refreshState
 });
 

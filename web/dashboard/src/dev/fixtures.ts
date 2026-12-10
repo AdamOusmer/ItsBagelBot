@@ -91,7 +91,7 @@ export const demoAccountState: AccountState = {
   onboarded: true,
   alpha: true,
   termsVersion: TERMS_VERSION,
-  marketingStatus: 'none',
+  marketingStatus: 'granted',
   sessionReplay: false,
   creatorCode: 'MAVEY10',
   username: 'demo',
