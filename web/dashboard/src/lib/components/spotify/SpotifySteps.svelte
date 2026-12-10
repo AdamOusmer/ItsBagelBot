@@ -76,7 +76,7 @@
   const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
   const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
-  const status = $derived(saveError || setup.error);
+  const statusText = $derived(saveError || setup.error);
   const openParts = $derived(t('spotifySetup.stepOpen', { link: '\u0001' }).split('\u0001'));
 
   function edit() {
@@ -178,8 +178,8 @@
   </div>
 
   {#snippet status()}
-    {#if status}
-      <AlertBanner tone="danger" flush>{status}</AlertBanner>
+    {#if statusText}
+      <AlertBanner tone="danger" flush>{statusText}</AlertBanner>
     {:else if screen === 'done' && setup.warning}
       <AlertBanner tone="warning" flush>{setup.warning}</AlertBanner>
     {/if}

@@ -44,6 +44,14 @@
       grid-template-columns: repeat(var(--phases-n, 4), minmax(0, 1fr));
       width: 100%;
     }
+
+    .bb-phases__detail {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      clip-path: inset(50%);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

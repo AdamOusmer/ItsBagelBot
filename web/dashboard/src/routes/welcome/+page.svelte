@@ -313,7 +313,7 @@
       <SetupStep kicker={tr('onboarding.phaseBasics')} title={tr('onboarding.choiceTitle')} body={tr('onboarding.choiceBody')} {dir} {instant} bind:heading={headingEl}>
         <RadioGroup variant="cards" tone="go" cols={2} terse={terse.current} name="setup" label={tr('onboarding.choiceTitle')} bind:value={setup} options={setupOptions}>
           {#snippet leading(option)}
-            {#if option.value === 'start-new'}<Tag tone="success">{tr('onboarding.recommended')}</Tag>{/if}
+            {#if option.value === 'start-new'}<Tag tone="success" contain class="bb-fit-box"><bb-fit>{tr('onboarding.recommended')}</bb-fit></Tag>{/if}
           {/snippet}
         </RadioGroup>
         <div class="bb-setup-actions">
