@@ -4,7 +4,6 @@
 package overlays_test
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -169,7 +168,7 @@ func TestSystemConfigBelongsToItsTemplate(t *testing.T) {
 				Version: overlays.Version, Kind: overlays.KindSystem, ID: "system-1", Name: "System",
 				Rev: 1, Template: tt.template, Config: tt.config, Songs: tt.songs,
 			}
-			raw, err := json.Marshal(doc)
+			raw, err := codec.Marshal(doc)
 			require.NoError(t, err)
 			_, err = overlays.Parse(raw)
 			assert.Equal(t, tt.want, codeOf(err))

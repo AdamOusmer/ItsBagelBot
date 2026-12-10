@@ -4,11 +4,11 @@
 package rpc_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -97,9 +97,9 @@ func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 func songsOf(t *testing.T, view overlaysrpc.OverlayView) string {
 	t.Helper()
 	var doc struct {
-		Songs json.RawMessage `json:"songs"`
+		Songs codec.RawMessage `json:"songs"`
 	}
-	require.NoError(t, json.Unmarshal(view.Document, &doc))
+	require.NoError(t, codec.Unmarshal(view.Document, &doc))
 	return string(doc.Songs)
 }
 

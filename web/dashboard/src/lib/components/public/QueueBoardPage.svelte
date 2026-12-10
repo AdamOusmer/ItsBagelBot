@@ -470,7 +470,7 @@
   .qp-track {
     text-decoration: underline transparent;
     text-underline-offset: 3px;
-    transition: text-decoration-color var(--bb-dur-fast, 150ms) ease;
+    transition: text-decoration-color var(--bb-dur-fast) ease;
   }
 
   .qp-track:hover,

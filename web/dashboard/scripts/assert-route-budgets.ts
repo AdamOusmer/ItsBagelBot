@@ -39,7 +39,9 @@ const BUDGETS: Record<string, Budget> = {
   // measured 101324 B gzip on macOS, ~0.4% room.
   // js raised from 101700 (2026-11-24): merging main plus the alpha account field moves shared shell code, measured 102007 B
   // gzip on macOS, ~0.2% room.
-  '/(public)/login': { js: 102100, css: 23300, catalog: 2900, lazy: 0 },
+  // js raised from 102100 (2026-12-10): the song overlay route adds ~3 B to the route table and shared shell code
+  // drifted since 2026-11-24; CI measured 102153 B gzip (macOS 102159), ~0.2% room.
+  '/(public)/login': { js: 102400, css: 23300, catalog: 2900, lazy: 0 },
   // js raised from 118700 (2026-10-29) for the shared Glide rail selector (+128 B): measured 118765, ~2% room.
   // css raised from 44700 (2026-10-29) for the aurora footer in the shared stylesheet (+413 B): measured 44682, ~1% room.
   // css raised from 45200 (2026-10-29) for the shared .bb-prose style in typography.css (+213 B gzip there): CI measured 45295, ~1% room.
