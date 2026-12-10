@@ -30,13 +30,41 @@ var (
 
 const migrateBatch = 200
 
-var templateNames = map[overlays.Template]string{overlays.TemplatePowered: "Powered by Bagel"}
+type systemSettings struct {
+	Config *overlaysrpc.PoweredConfig
+	Songs  *overlaysrpc.SongsConfig
+}
+
+type systemTemplate struct {
+	name     string
+	defaults func() systemSettings
+	saved    func(overlaysrpc.OverlaySaveRequest) systemSettings
+}
+
+var systemTemplates = map[overlays.Template]systemTemplate{
+	overlays.TemplatePowered: {
+		name:     "Powered by Bagel",
+		defaults: func() systemSettings { return poweredSettings(overlaysrpc.DefaultPoweredConfig()) },
+		saved:    func(req overlaysrpc.OverlaySaveRequest) systemSettings { return poweredSettings(req.Config) },
+	},
+	overlays.TemplateSongs: {
+		name:     "Song requests",
+		defaults: func() systemSettings { return songSettings(overlaysrpc.DefaultSongsConfig()) },
+		saved:    func(req overlaysrpc.OverlaySaveRequest) systemSettings { return songSettings(req.Songs) },
+	},
+}
+
+func poweredSettings(cfg overlaysrpc.PoweredConfig) systemSettings {
+	return systemSettings{Config: &cfg}
+}
+
+func songSettings(cfg overlaysrpc.SongsConfig) systemSettings { return systemSettings{Songs: &cfg} }
 
 type systemOverlay struct {
 	UserID    uint64
 	Template  overlays.Template
 	TokenHash overlaysrpc.TokenHash
-	Config    overlaysrpc.PoweredConfig
+	Settings  systemSettings
 	CreatedAt time.Time
 }
 
@@ -47,10 +75,10 @@ func (s systemOverlay) createdAt() time.Time {
 	return s.CreatedAt.UTC().Truncate(time.Microsecond)
 }
 
-func systemDocument(template overlays.Template, cfg overlaysrpc.PoweredConfig, revision uint64) (codec.RawMessage, error) {
+func systemDocument(template overlays.Template, settings systemSettings, revision uint64) (codec.RawMessage, error) {
 	doc := overlays.Document{
-		Version: overlays.Version, Kind: overlays.KindSystem, ID: string(template), Name: templateNames[template],
-		Rev: int64(revision), Template: template, Config: &cfg,
+		Version: overlays.Version, Kind: overlays.KindSystem, ID: string(template), Name: systemTemplates[template].name,
+		Rev: int64(revision), Template: template, Config: settings.Config, Songs: settings.Songs,
 	}
 	if err := overlays.Validate(doc); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
@@ -59,11 +87,11 @@ func systemDocument(template overlays.Template, cfg overlaysrpc.PoweredConfig, r
 }
 
 func (r *Overlays) systemCreate(s systemOverlay) (*ent.OverlayCreate, error) {
-	name, known := templateNames[s.Template]
+	template, known := systemTemplates[s.Template]
 	if !known {
 		return nil, ErrUnknownTemplate
 	}
-	document, err := systemDocument(s.Template, s.Config, 1)
+	document, err := systemDocument(s.Template, s.Settings, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +99,7 @@ func (r *Overlays) systemCreate(s systemOverlay) (*ent.OverlayCreate, error) {
 		SetUserID(s.UserID).
 		SetKind(entoverlay.KindSystem).
 		SetTemplate(string(s.Template)).
-		SetName(name).
+		SetName(template.name).
 		SetTokenHash(string(s.TokenHash)).
 		SetDocument(document).
 		SetRevision(1)
@@ -112,9 +140,13 @@ func (r *Overlays) findOverlay(ctx context.Context, where ...predicate.Overlay) 
 }
 
 func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, template string) (overlaysrpc.Overlay, string, error) {
+	system, known := systemTemplates[overlays.Template(template)]
+	if !known {
+		return overlaysrpc.Overlay{}, "", ErrUnknownTemplate
+	}
 	token := NewToken()
 	create, err := r.systemCreate(systemOverlay{
-		UserID: userID, Template: overlays.Template(template), TokenHash: overlaysrpc.HashToken(token), Config: overlaysrpc.DefaultPoweredConfig(),
+		UserID: userID, Template: overlays.Template(template), TokenHash: overlaysrpc.HashToken(token), Settings: system.defaults(),
 	})
 	if err != nil {
 		return overlaysrpc.Overlay{}, "", err
@@ -139,14 +171,15 @@ func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysr
 	if err != nil {
 		return current, err
 	}
-	if current.Template == "" {
+	system, known := systemTemplates[overlays.Template(current.Template)]
+	if !known {
 		return current, ErrNotConfigurable
 	}
 	if current.Revision != req.Revision {
 		return current, ErrRevisionConflict
 	}
 	next := current
-	next.Document, err = systemDocument(overlays.Template(current.Template), req.Config, current.Revision+1)
+	next.Document, err = systemDocument(overlays.Template(current.Template), system.saved(req), current.Revision+1)
 	if err != nil {
 		return current, err
 	}
@@ -270,7 +303,7 @@ func (r *Overlays) importPowered(ctx context.Context, rows []*ent.PoweredOverlay
 	for _, row := range rows {
 		create, err := r.systemCreate(systemOverlay{
 			UserID: row.UserID, Template: overlays.TemplatePowered, TokenHash: overlaysrpc.HashToken(row.Token),
-			Config: overlayOf(row).Config, CreatedAt: row.CreatedAt,
+			Settings: poweredSettings(overlayOf(row).Config), CreatedAt: row.CreatedAt,
 		})
 		if err != nil {
 			return err

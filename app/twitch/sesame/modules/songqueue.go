@@ -96,10 +96,6 @@ func SongQueue(d engine.Deps) module.Module {
 		Run(songQueueList(d, log, warn))
 
 	m.On(engine.RedemptionAddType, songqueueRedemption(d, log, warn))
-	m.On("stream.online", func(ctx context.Context, c *module.Context, _ module.Emit) error {
-		wakeSongWatch(ctx, d, c.BroadcasterID, log)
-		return nil
-	})
 	return m.Build()
 }
 
@@ -537,6 +533,7 @@ func (qc songQueueCmd) skipPlayer(ctx context.Context) string {
 		qc.log.Warn("songqueue: player skip failed", qc.c.BID(), zap.Error(err))
 		return qc.render("", "songqueue.err.upstream")
 	}
+	wakeSongWatch(ctx, qc.deps, qc.c.BroadcasterID, qc.log)
 	return ""
 }
 

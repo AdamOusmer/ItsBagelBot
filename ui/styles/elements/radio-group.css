@@ -245,7 +245,9 @@
         transition: background var(--bb-dur-fast) var(--bb-ease-out-expo);
     }
 
-    .bb-choices--rows .bb-choice:last-child { border-bottom: 0; }
+    .bb-choices--rows .bb-choice:first-child { border-start-start-radius: calc(var(--bb-radius-md) - 1px); border-start-end-radius: calc(var(--bb-radius-md) - 1px); }
+
+    .bb-choices--rows .bb-choice:last-child { border-bottom: 0; border-end-start-radius: calc(var(--bb-radius-md) - 1px); border-end-end-radius: calc(var(--bb-radius-md) - 1px); }
 
     .bb-choices--rows .bb-choice:hover { background: var(--bb-elev-2); }
 

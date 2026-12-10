@@ -59,3 +59,28 @@ export function poweredPreviewUrl(config: PoweredConfig, premium: boolean, origi
   });
   return `${origin}/powered?${query}`;
 }
+
+export const SONG_STYLES = ['glass', 'strip', 'deck'] as const;
+export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
+
+export type SongStyle = (typeof SONG_STYLES)[number];
+
+export interface SongsConfig {
+  style: SongStyle;
+  up_next: boolean;
+}
+
+export type SongsConfigError = 'overlays.invalidSongStyle';
+
+export function defaultSongsConfig(): SongsConfig {
+  return { style: DEFAULT_SONG_STYLE, up_next: true };
+}
+
+export function songsConfigError(config: SongsConfig): SongsConfigError | null {
+  return (SONG_STYLES as readonly string[]).includes(config.style) ? null : 'overlays.invalidSongStyle';
+}
+
+export function songsPreviewUrl(config: SongsConfig, origin: string = POWERED_ORIGIN): string {
+  const query = new URLSearchParams({ preview: 'songqueue', style: config.style, upnext: config.up_next ? '1' : '0' });
+  return `${origin}/o?${query}`;
+}

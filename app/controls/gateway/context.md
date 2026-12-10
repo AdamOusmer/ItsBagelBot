@@ -155,9 +155,13 @@ before reopening. It registers with the shared drain like TTS events. Each strea
 also subscribes to `overlays.session.<user_id>.<template>` (the resolve reply's `user_id`), so it
 receives only offers whose kind matches the overlay's template. A custom document accepts
 kind `custom`; its alert data is a feed event keyed by `id`, which becomes the frame's
-`event_id`. A custom stream also subscribes to the core subject `overlays.state.<user_id>`
+`event_id`. A custom or `songqueue` stream also subscribes to the core subject `overlays.state.<user_id>`
 (no queue group, no replay) and forwards `{"type","data"}` messages of type `stats`, `credits`,
-`subathon` or `control` as `event: <type>` frames, and right after `ready` it calls
+`credits_replace`, `subathon`, `control` or `songs` as `event: <type>` frames. Every overlay
+stream announces itself on `overlays.presence.<user_id>` over the hub connection as
+`{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
+(`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
+Right after `ready` a custom stream calls
 `rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
 `eventlist` or `chatbox` widget, 0 for the server default) and sends
 `event: snapshot`, retrying every `overlay_recheck_ms` while the RPC is unavailable. A
@@ -173,11 +177,16 @@ account's open sources.
 The page holds exactly one `<style>` and one `<script>` tag without attributes,
 (the shared client is inlined into that script at the `{{overlay_client}}` line) and the CSP carries their SHA-256 hashes, `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
-template module by `document.template` for system overlays. `powered` is the only
-one. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
+template module by `document.template` for system overlays: `powered`, and
+`songqueue` with three styles (`glass`, `strip`, `deck`) and optional up next.
+The song styles follow Spotify's branding rules: artwork stays square, unaltered and
+unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
+truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at
+least 70px wide with clear space of half its height) attributes the content.
+`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
 hashed from `priv/overlay/runtime.js`, built by `bun run overlay-runtime:build` in
 `web/kit`) and mounts it. `GET /o` carries a wider policy than `/powered`: `script-src
-'self'`, the CDN and Twitch image host, and `frame-src` for the sandbox origin
+'self'`, the CDN, Twitch and Spotify (`i.scdn.co`) image hosts, and `frame-src` for the sandbox origin
 (`overlay_sandbox_origin`, default `https://widgets.itsbagelbot.com`), which serves
 `GET /sandbox/<widget>` (`priv/overlay/frame.js` under a sandboxed CSP whose
 `frame-ancestors` lists the overlay origin, `overlay_origin`, and every ancestor the

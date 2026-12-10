@@ -556,6 +556,7 @@ accounts:
                         - $JS.ACK.*.*.OVERLAYS_STANDARD.overlays-standard.>
                         - overlays.session.>
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
+                        - overlays.presence.*
                 subscribe:
                     allow:
                         - controls.tts.revoked.*
@@ -605,9 +606,11 @@ accounts:
                         - $JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs
+                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.presence.*
             gossip_jobs_bus:
                 publish:
                     allow:

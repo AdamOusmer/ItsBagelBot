@@ -28,7 +28,12 @@
   let deleteTarget = $state<OverlayView | null>(null);
   let deleteForm = $state<HTMLFormElement>();
 
-  const hasPowered = $derived(overlays.some((overlay) => overlay.template === 'powered'));
+  let addingTemplate = $state('');
+
+  const addable = $derived([
+    { template: 'powered', label: t('overlays.addPowered') },
+    { template: 'songqueue', label: t('overlays.addSongs') }
+  ].map((option) => ({ ...option, added: overlays.some((overlay) => overlay.template === option.template) })));
   const busy = $derived(busyId !== null);
   const status = $derived(error || (copyFailedId === null ? '' : t('overlays.copyFailed')));
 
@@ -42,6 +47,7 @@
   const submitLink: SubmitFunction = async ({ cancel, formData }) => {
     if (busy) return cancel();
     busyId = Number(formData.get('id')) || NEW_OVERLAY;
+    addingTemplate = String(formData.get('template') ?? '');
     error = '';
     await beforeChange();
     return async ({ update, result }) => {
@@ -77,11 +83,15 @@
       <bb-fit><span data-fit="">{t('overlays.listTitle')}</span></bb-fit>
     </Heading>
     <div class="list-actions">
-      <form method="POST" action="?/add" use:enhance={submitLink}>
-        <Button variant="secondary" type="submit" busy={busyId === NEW_OVERLAY} disabled={hasPowered || busy}>
-          <bb-fit class="action-label"><span data-fit="">{t('overlays.addPowered')}</span></bb-fit>
-        </Button>
-      </form>
+      {#each addable as option (option.template)}
+        <form method="POST" action="?/add" use:enhance={submitLink}>
+          <input type="hidden" name="template" value={option.template} />
+          <Button variant="secondary" type="submit" busy={busyId === NEW_OVERLAY && addingTemplate === option.template}
+            disabled={option.added || busy}>
+            <bb-fit class="action-label"><span data-fit="">{option.label}</span></bb-fit>
+          </Button>
+        </form>
+      {/each}
     </div>
   </div>
   <div class="feedback bb-fit-box" class:visible={!!status} role="status">

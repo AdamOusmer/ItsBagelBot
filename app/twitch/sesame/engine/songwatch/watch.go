@@ -22,7 +22,9 @@ const (
 	dueKey      = "songwatch:due"
 	wakeChannel = "songwatch:wake"
 	leasePrefix = "songwatch:lease:"
+	pagesPrefix = "songwatch:pages:"
 
+	pageTTL    = 90 * time.Second
 	pollEvery  = 10 * time.Second
 	endSlack   = time.Second
 	errorDelay = 30 * time.Second
@@ -34,7 +36,6 @@ const (
 )
 
 type Observation struct {
-	Stop      bool
 	Hold      time.Duration
 	Remaining time.Duration
 }
@@ -64,6 +65,32 @@ func New(client valkey_go.Client, observe Observer, log *zap.Logger) *Watch {
 
 func (w *Watch) Wake(ctx context.Context, channel uint64) error {
 	return w.due.LapseNow(ctx, w.client, valkey.DueNotice{Member: strconv.FormatUint(channel, 10), Channel: wakeChannel})
+}
+
+func pagesOf(channel uint64) valkey.DueIndex {
+	return valkey.DueIndex{Key: pagesPrefix + strconv.FormatUint(channel, 10)}
+}
+
+// Open keeps an overlay page counted for pageTTL; a page not yet counted wakes the watch so it gets a frame now.
+func (w *Watch) Open(ctx context.Context, channel uint64, page string) error {
+	first, err := pagesOf(channel).Renew(ctx, w.client, valkey.DueEntry{Member: page, After: pageTTL})
+	if err != nil || !first {
+		return err
+	}
+	return w.Wake(ctx, channel)
+}
+
+func (w *Watch) Close(ctx context.Context, channel uint64, page string) error {
+	return pagesOf(channel).Remove(ctx, w.client, page)
+}
+
+func (w *Watch) watched(ctx context.Context, channel uint64) (bool, error) {
+	pages := pagesOf(channel)
+	gone, next, err := pages.Lapsed(ctx, w.client, dueBatch)
+	for _, page := range gone {
+		err = errors.Join(err, pages.Remove(ctx, w.client, page))
+	}
+	return next >= 0, err
 }
 
 func nextLook(obs Observation, err error) time.Duration {
@@ -152,12 +179,20 @@ func (w *Watch) step(ctx context.Context, member string) error {
 	if err != nil {
 		return errors.Join(err, w.due.Remove(ctx, w.client, member))
 	}
-	obs, lookErr := w.observe(ctx, channel)
-	if obs.Stop && lookErr == nil {
+	watched, err := w.watched(ctx, channel)
+	if err != nil {
+		return errors.Join(err, w.lookAgain(ctx, member, errorDelay))
+	}
+	if !watched {
 		return w.due.Remove(ctx, w.client, member)
 	}
-	after := nextLook(obs, lookErr) + w.jitter()
-	return errors.Join(lookErr, w.due.Renew(ctx, w.client, valkey.DueEntry{Member: member, After: after}))
+	obs, lookErr := w.observe(ctx, channel)
+	return errors.Join(lookErr, w.lookAgain(ctx, member, nextLook(obs, lookErr)))
+}
+
+func (w *Watch) lookAgain(ctx context.Context, member string, after time.Duration) error {
+	_, err := w.due.Renew(ctx, w.client, valkey.DueEntry{Member: member, After: after + w.jitter()})
+	return err
 }
 
 func (w *Watch) logFailure(ctx context.Context, member string, err error) {

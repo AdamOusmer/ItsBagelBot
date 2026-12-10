@@ -60,16 +60,24 @@ test.each([
   expect([html.includes(text), html.includes('A small badge slides onto your stream')]).toEqual([true, false]);
 });
 
+const songs = { id: 9, kind: 'system', template: 'songqueue', name: 'Song requests', revision: 2 };
+
 const bannerCases: { name: string; overlays: object[]; inert: boolean[] }[] = [
-  { name: 'added', overlays: [system], inert: [true, false] },
-  { name: 'not added', overlays: [], inert: [false, true] }
+  { name: 'none added', overlays: [], inert: [false, true, false, true] },
+  { name: 'Powered by Bagel added', overlays: [system], inert: [true, false, false, true] },
+  { name: 'Song requests added', overlays: [songs], inert: [false, true, true, false] },
+  { name: 'both added', overlays: [system, songs], inert: [true, false, true, false] }
 ];
 
-test.each(bannerCases)('the Powered by Bagel banner keeps both action sets and disables the unused one when $name', async ({ overlays, inert }) => {
+test.each(bannerCases)('each system banner keeps both action sets and disables the unused one when $name', async ({ overlays, inert }) => {
   const html = renderPage({ readOnly: false, overlays });
-  const slots = await attributes(html, '.powered-banner .slot');
-  const links = await attributes(html, 'a[href="/overlays/powered"]');
-  expect([slots.map((slot) => 'inert' in slot), links.length, html.includes('Add to my stream')]).toEqual([inert, 1, true]);
+  const slots = await attributes(html, '.system-banner .slot');
+  const links = await attributes(html, 'a[href="/overlays/powered"], a[href="/overlays/songqueue"]');
+  const templates = await attributes(html, '.system-banner input[name="template"]');
+  expect([slots.map((slot) => 'inert' in slot), links.map((link) => link.href), templates.map((input) => input.value)]).toEqual([
+    inert, ['/overlays/powered', '/overlays/songqueue'], ['powered', 'songqueue']
+  ]);
+  expect(['Powered by Bagel', 'Song requests'].map((title) => html.includes(title))).toEqual([true, true]);
 });
 
 test('the hub lists custom overlays only, each with its own actions menu', async () => {

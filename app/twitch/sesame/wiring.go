@@ -125,7 +125,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		Campaign:       engine.NewValkeyCampaign(in.vc, log),
 		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
 		SongQueue:      songs,
-		SongWatch:      newSongWatch(w, &engine.SpotifyQueueObserver{Gossip: gossipRPC, Songs: songs, Live: rt.live}),
+		SongWatch:      newSongWatch(w, gossipRPC, songs),
 		Draw:           newDraw(w, rt, drawPorts{verifier: checker, winners: winners}),
 		Eligibility:    checker,
 		Duel:           rt.duel,
@@ -242,10 +242,14 @@ func watchExpiry[T interface{ StartExpiryWatcher(context.Context) }](w wireCtx, 
 	return store
 }
 
-func newSongWatch(w wireCtx, observer *engine.SpotifyQueueObserver) *songwatch.Watch {
-	watch := songwatch.New(w.in.vc, observer.Observe, w.log.Named("songwatch"))
-	go watch.Run(w.ctx)
-	return watch
+func newSongWatch(w wireCtx, gossip engine.GossipCaller, songs engine.SongQueueStore) *songwatch.Watch {
+	log := w.log.Named("songwatch")
+	pages := &songPages{log: log}
+	observer := &engine.SpotifyQueueObserver{Gossip: gossip, Songs: songs, Pages: pages, Valkey: w.in.vc, Now: time.Now}
+	pages.watch = songwatch.New(w.in.vc, observer.Observe, log)
+	go pages.watch.Run(w.ctx)
+	go w.connectSongPages(pages)
+	return pages.watch
 }
 
 type drawPorts struct {

@@ -66,6 +66,16 @@ func PublishCore(ctx context.Context, nc *nats.Conn, subject string, payload []b
 	return err
 }
 
+// QueueSubscribeCore hands each core message to one member of the queue group; a body that does not decode is dropped.
+func QueueSubscribeCore[T any](nc *nats.Conn, subject, queue string, handle func(subject string, body T)) (*nats.Subscription, error) {
+	return nc.QueueSubscribe(subject, queue, func(msg *nats.Msg) {
+		var body T
+		if codec.Unmarshal(msg.Data, &body) == nil {
+			handle(msg.Subject, body)
+		}
+	})
+}
+
 type Publication struct {
 	Subject string
 	ID      string

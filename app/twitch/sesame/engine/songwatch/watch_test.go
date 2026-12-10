@@ -40,59 +40,96 @@ func dueIn(t *testing.T, client valkey.Client, channel uint64) (time.Duration, b
 	return time.Duration(int64(score)-(secs*1000+micros/1000)) * time.Millisecond, true
 }
 
-func lookSettled(t *testing.T, client valkey.Client, channel uint64, removed bool) bool {
-	left, found := dueIn(t, client, channel)
-	if removed {
-		return !found
+type watchRig struct {
+	t       *testing.T
+	client  valkey.Client
+	channel uint64
+	looked  chan struct{}
+	watch   *songwatch.Watch
+}
+
+func startWatch(t *testing.T, channel uint64, look lookResult) watchRig {
+	rig := watchRig{t: t, client: valkeytest.Real(t), channel: channel, looked: make(chan struct{}, 8)}
+	observe := func(_ context.Context, got uint64) (songwatch.Observation, error) {
+		assert.Equal(t, channel, got)
+		rig.looked <- struct{}{}
+		return look.obs, look.err
 	}
-	return left > time.Second
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	rig.watch = songwatch.New(rig.client, observe, nil)
+	go rig.watch.Run(ctx)
+	t.Cleanup(func() {
+		ctx := context.Background()
+		_ = rig.watch.Close(ctx, channel, "page-1")
+		rig.client.Do(ctx, rig.client.B().Zrem().Key(dueKey).Member(strconv.FormatUint(channel, 10)).Build())
+	})
+	return rig
+}
+
+func (r watchRig) waitForLook() {
+	select {
+	case <-r.looked:
+	case <-time.After(10 * time.Second):
+		r.t.Fatal("the channel was never looked at")
+	}
+}
+
+func (r watchRig) scheduledAfterLook() time.Duration {
+	var left time.Duration
+	require.Eventually(r.t, func() bool {
+		var found bool
+		left, found = dueIn(r.t, r.client, r.channel)
+		return found && left > time.Second
+	}, 5*time.Second, 20*time.Millisecond)
+	return left
 }
 
 func TestWatchSchedulesTheNextLook(t *testing.T) {
 	for i, tc := range []struct {
-		name    string
-		look    lookResult
-		want    time.Duration
-		removed bool
+		name string
+		look lookResult
+		want time.Duration
 	}{
-		{"looks again in ten seconds", lookResult{}, 10 * time.Second, false},
-		{"looks just after the playing track ends", lookResult{obs: songwatch.Observation{Remaining: 3 * time.Second}}, 4 * time.Second, false},
-		{"a track ending after the next look changes nothing", lookResult{obs: songwatch.Observation{Remaining: time.Minute}}, 10 * time.Second, false},
-		{"waits out a Spotify hold", lookResult{obs: songwatch.Observation{Hold: 15 * time.Hour}}, 15 * time.Hour, false},
-		{"backs off after a failed look", lookResult{err: errors.New("could not reach Spotify")}, 30 * time.Second, false},
-		{"stops watching an offline channel", lookResult{obs: songwatch.Observation{Stop: true}}, 0, true},
+		{"looks again in ten seconds", lookResult{}, 10 * time.Second},
+		{"looks just after the playing track ends", lookResult{obs: songwatch.Observation{Remaining: 3 * time.Second}}, 4 * time.Second},
+		{"a track ending after the next look changes nothing", lookResult{obs: songwatch.Observation{Remaining: time.Minute}}, 10 * time.Second},
+		{"waits out a Spotify hold", lookResult{obs: songwatch.Observation{Hold: 15 * time.Hour}}, 15 * time.Hour},
+		{"backs off after a failed look", lookResult{err: errors.New("could not reach Spotify")}, 30 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := valkeytest.Real(t)
-			channel := uint64(900_000 + i)
-			looked := make(chan struct{}, 1)
-			observe := func(_ context.Context, got uint64) (songwatch.Observation, error) {
-				assert.Equal(t, channel, got)
-				select {
-				case looked <- struct{}{}:
-				default:
-				}
-				return tc.look.obs, tc.look.err
-			}
-			ctx, cancel := context.WithCancel(context.Background())
-			t.Cleanup(cancel)
-			watch := songwatch.New(client, observe, nil)
-			go watch.Run(ctx)
-			require.NoError(t, watch.Wake(ctx, channel))
-
-			select {
-			case <-looked:
-			case <-time.After(10 * time.Second):
-				t.Fatal("the woken channel was never looked at")
-			}
-			require.Eventually(t, func() bool { return lookSettled(t, client, channel, tc.removed) }, 5*time.Second, 20*time.Millisecond)
-			cancel()
-
-			left, _ := dueIn(t, client, channel)
-			if !tc.removed {
-				assert.InDelta(t, float64(tc.want), float64(left), float64(1500*time.Millisecond))
-			}
-			client.Do(context.Background(), client.B().Zrem().Key(dueKey).Member(strconv.FormatUint(channel, 10)).Build())
+			rig := startWatch(t, uint64(900_000+i), tc.look)
+			require.NoError(t, rig.watch.Open(t.Context(), rig.channel, "page-1"))
+			rig.waitForLook()
+			assert.InDelta(t, float64(tc.want), float64(rig.scheduledAfterLook()), float64(1500*time.Millisecond))
 		})
 	}
+}
+
+func TestWatchStopsOnceTheLastPageCloses(t *testing.T) {
+	rig := startWatch(t, 900_100, lookResult{})
+	ctx := t.Context()
+	require.NoError(t, rig.watch.Open(ctx, rig.channel, "page-1"))
+	rig.waitForLook()
+	rig.scheduledAfterLook()
+
+	require.NoError(t, rig.watch.Close(ctx, rig.channel, "page-1"))
+	require.NoError(t, rig.watch.Wake(ctx, rig.channel))
+	require.Eventually(t, func() bool {
+		_, found := dueIn(t, rig.client, rig.channel)
+		return !found
+	}, 5*time.Second, 20*time.Millisecond)
+	assert.Empty(t, rig.looked, "a channel with no open page is not looked at")
+}
+
+func TestWatchIgnoresARenewedPage(t *testing.T) {
+	rig := startWatch(t, 900_101, lookResult{})
+	ctx := t.Context()
+	require.NoError(t, rig.watch.Open(ctx, rig.channel, "page-1"))
+	rig.waitForLook()
+	rig.scheduledAfterLook()
+
+	require.NoError(t, rig.watch.Open(ctx, rig.channel, "page-1"))
+	left := rig.scheduledAfterLook()
+	assert.Greater(t, left, 8*time.Second, "a page that only renews does not pull the next look forward")
 }

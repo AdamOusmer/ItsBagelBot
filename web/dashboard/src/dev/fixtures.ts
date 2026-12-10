@@ -20,7 +20,8 @@ import type { Session } from '#lib/server/session';
 import type { AccountState, BillingState, DeviceGrantView, NotificationWire } from '#lib/server/services';
 import type { QuoteView } from '#lib/server/quotes-store';
 import type { BlockedViewer, TtsOverlayView, VoiceAllowance, VoiceSettings } from '#lib/server/services/voice';
-import type { AssetView, FeedAction, FeedControlArgs, FeedControlState, OverlayView, PoweredSettings } from '#lib/server/services/overlays';
+import type { AssetView, FeedAction, FeedControlArgs, FeedControlState, OverlayView, SystemSettings } from '#lib/server/services/overlays';
+import { defaultPoweredConfig, defaultSongsConfig } from '@bagel/kit/overlays';
 import type { GoveeDevice, GoveeView } from '#lib/server/govee-store';
 import type { FetchDefView, FetchKeyView } from '#lib/server/fetches-store';
 import type { PublicStats } from '#lib/server/public-stats';
@@ -532,14 +533,14 @@ export function demoQueue(): QueueView {
 }
 
 const demoSongs: readonly Omit<SongRow, 'joinedAt'>[] = [
-  { title: 'Mr. Brightside', artists: 'The Killers', requester: 'crumbcatcher' },
-  { title: 'Human', artists: 'The Killers', requester: 'toastedtomato' },
-  { title: 'Somebody Told Me', artists: 'The Killers', requester: 'sesame_sam' },
-  { title: 'Take On Me', artists: 'a-ha', requester: 'lox_and_load' },
-  { title: 'Dreams', artists: 'Fleetwood Mac', requester: 'pixelpretzel' },
-  { title: 'Electric Feel', artists: 'MGMT', requester: 'nightowl_nox' },
-  { title: 'Midnight City', artists: 'M83', requester: 'cream_cheese_kid' },
-  { title: 'Safe and Sound', artists: 'Capital Cities', requester: 'everythingbagel' }
+  { title: 'Mr. Brightside', artists: 'The Killers', requester: 'crumbcatcher', href: 'https://open.spotify.com/track/003vvx7Niy0yvhvHt4a68B' },
+  { title: 'Human', artists: 'The Killers', requester: 'toastedtomato', href: '' },
+  { title: 'Somebody Told Me', artists: 'The Killers', requester: 'sesame_sam', href: '' },
+  { title: 'Take On Me', artists: 'a-ha', requester: 'lox_and_load', href: 'https://open.spotify.com/track/2WfaOiMkCvy7F5fcp2zZ8L' },
+  { title: 'Dreams', artists: 'Fleetwood Mac', requester: 'pixelpretzel', href: '' },
+  { title: 'Electric Feel', artists: 'MGMT', requester: 'nightowl_nox', href: '' },
+  { title: 'Midnight City', artists: 'M83', requester: 'cream_cheese_kid', href: '' },
+  { title: 'Safe and Sound', artists: 'Capital Cities', requester: 'everythingbagel', href: '' }
 ];
 
 export function demoSongQueue(): SongQueuePublicView {
@@ -591,31 +592,52 @@ export function demoVoiceUnblock({ viewerId }: { viewerId: string }): BlockedVie
 const DEMO_POWERED_URL = 'https://overlay.itsbagelbot.com/o#demo-powered-link';
 const DEMO_POWERED_ID = 1;
 
-const demoPoweredState: PoweredSettings = {
+const demoPoweredState: SystemSettings = {
   id: DEMO_POWERED_ID,
   config: { every_minutes: 15, show_seconds: 8, directions: ['right'], align: 'end' },
+  songs: defaultSongsConfig(),
+  revision: 1
+};
+const DEMO_SONGS_URL = 'https://overlay.itsbagelbot.com/o#demo-songs-link';
+const DEMO_SONGS_ID = 2;
+
+const demoSongsState: SystemSettings = {
+  id: DEMO_SONGS_ID,
+  config: defaultPoweredConfig(),
+  songs: { style: 'glass', up_next: true },
   revision: 1
 };
 let demoRotations = 0;
 
 const demoPoweredLink = () => `${DEMO_POWERED_URL}-${demoRotations}`;
+const demoSongsLink = () => `${DEMO_SONGS_URL}-${demoRotations}`;
 
 export function demoOverlayList(): OverlayView[] {
-  return [{ id: DEMO_POWERED_ID, kind: 'system', template: 'powered', name: 'Powered by Bagel', revision: demoPoweredState.revision }];
+  return [
+    { id: DEMO_POWERED_ID, kind: 'system', template: 'powered', name: 'Powered by Bagel', revision: demoPoweredState.revision },
+    { id: DEMO_SONGS_ID, kind: 'system', template: 'songqueue', name: 'Song requests', revision: demoSongsState.revision }
+  ];
 }
 
-export function demoPoweredView(): PoweredSettings {
-  return structuredClone(demoPoweredState);
+const demoSystemState = (id: number) => (id === DEMO_SONGS_ID ? demoSongsState : demoPoweredState);
+
+export function demoSystemView(id: number): SystemSettings {
+  return structuredClone(demoSystemState(id));
 }
 
-export function demoPoweredSave(config: PoweredSettings['config']): number {
-  demoPoweredState.config = structuredClone(config);
-  demoPoweredState.revision += 1;
-  return demoPoweredState.revision;
+export function demoSystemSave(id: number, save: Partial<Pick<SystemSettings, 'config' | 'songs'>>): number {
+  const state = demoSystemState(id);
+  Object.assign(state, structuredClone(save));
+  state.revision += 1;
+  return state.revision;
 }
 
-export function demoOverlayRotate(): { id: number; url: string; revision: number } {
+export function demoOverlayRotate(id: number): { id: number; url: string; revision: number } {
   demoRotations += 1;
+  if (id === DEMO_SONGS_ID) {
+    demoSongsState.revision += 1;
+    return { id, url: demoSongsLink(), revision: demoSongsState.revision };
+  }
   demoPoweredState.revision += 1;
   return { id: DEMO_POWERED_ID, url: demoPoweredLink(), revision: demoPoweredState.revision };
 }
@@ -669,7 +691,7 @@ export function demoModuleConfigs(): Record<string, Record<string, unknown>> {
 export function demoSongQueueDoc(): SongQueueDoc {
   const now = Date.now();
   const [current, ...up] = demoSongs.slice(0, 3).map((song, i) => ({
-    tid: `demo-${i + 1}`,
+    tid: song.href.split('/').pop() || `demo-${i + 1}`,
     title: song.title,
     artists: [song.artists],
     dur: 200_000,

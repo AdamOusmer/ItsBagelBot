@@ -9,7 +9,7 @@ import { publicSongQueue } from './songqueue-public-store';
 const NOW = 5_000_000;
 
 const entry = (n: number, at = 1_000 * n): SongQueueEntry => ({
-  tid: `t${n}`,
+  tid: `${n}`.padStart(22, 'T'),
   title: `Song ${n}`,
   artists: ['A', 'B'],
   dur: 1,
@@ -19,15 +19,20 @@ const entry = (n: number, at = 1_000 * n): SongQueueEntry => ({
 });
 
 describe('publicSongQueue', () => {
-  test('rows carry title, joined artists, requester and enqueue time, never track ids or requester ids', () => {
+  test('rows carry title, joined artists, requester, enqueue time and Spotify link, never requester ids', () => {
     const view = publicSongQueue({ current: entry(1), up: [entry(2)] }, NOW);
+    const track = (n: number) => `https://open.spotify.com/track/${`${n}`.padStart(22, 'T')}`;
     expect(view).toEqual({
       open: true,
       degraded: false,
       total: 1,
-      current: { title: 'Song 1', artists: 'A, B', requester: 'viewer1', joinedAt: 1000 },
-      up: [{ title: 'Song 2', artists: 'A, B', requester: 'viewer2', joinedAt: 2000 }]
+      current: { title: 'Song 1', artists: 'A, B', requester: 'viewer1', joinedAt: 1000, href: track(1) },
+      up: [{ title: 'Song 2', artists: 'A, B', requester: 'viewer2', joinedAt: 2000, href: track(2) }]
     });
+  });
+
+  test('a track id that is not a Spotify id gets no link', () => {
+    expect(publicSongQueue({ up: [{ ...entry(2), tid: 'local:file"><script>' }] }, NOW).up[0].href).toBe('');
   });
 
   test('an empty document is an empty queue, not a degraded one', () => {

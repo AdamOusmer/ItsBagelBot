@@ -16,6 +16,7 @@ const feed = await import('./feed/+server');
 const imports = await import('./imports/+server');
 const hub = await import('./hub/+page.server');
 const powered = await import('./powered/+page.server');
+const songqueue = await import('./songqueue/+page.server');
 const custom = await import('./custom/+page.server');
 
 type Handler = (event: never) => unknown;
@@ -35,6 +36,9 @@ const handlers: Record<string, Handler> = {
   'powered load': powered.load as Handler,
   'powered save': powered.actions.save as Handler,
   'powered rotate': powered.actions.rotate as Handler,
+  'songqueue load': songqueue.load as Handler,
+  'songqueue savesongs': songqueue.actions.savesongs as Handler,
+  'songqueue rotate': songqueue.actions.rotate as Handler,
   'custom load': custom.load as Handler,
   'custom save': custom.actions.save as Handler
 };

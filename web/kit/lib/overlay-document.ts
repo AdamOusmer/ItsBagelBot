@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { OVERLAY_CDN_PREFIX } from './overlay-cdn';
-import { poweredConfigError, type PoweredConfig } from './overlays';
+import { poweredConfigError, songsConfigError, type PoweredConfig, type SongsConfig } from './overlays';
 
 export const OVERLAY_VERSION = 2;
 
@@ -54,7 +54,7 @@ export const assetLimits: Record<AssetType, AssetLimit> = {
 
 export const DOCUMENT_KINDS = ['system', 'custom'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
-export const OVERLAY_TEMPLATES = ['powered'] as const;
+export const OVERLAY_TEMPLATES = ['powered', 'songqueue'] as const;
 export const WIDGET_KINDS = [
   'alertbox', 'eventlist', 'goal', 'label', 'chatbox', 'emotewall', 'timer',
   'credits', 'text', 'image', 'video', 'slideshow', 'custom'
@@ -113,6 +113,7 @@ export interface OverlayDocument {
   rev: number;
   template: string;
   config: PoweredConfig | null;
+  songs: SongsConfig | null;
   widgets: OverlayWidget[];
   assets: Record<string, OverlayAsset>;
 }
@@ -143,10 +144,11 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,96}$/;
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const LEGACY_MEDIA = /^\/media\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|mp4|webm|mp3|ogg|wav)$/;
 
-const DOCUMENT_KEYS = ['version', 'kind', 'id', 'name', 'width', 'height', 'rev', 'template', 'config', 'widgets', 'assets'];
+const DOCUMENT_KEYS = ['version', 'kind', 'id', 'name', 'width', 'height', 'rev', 'template', 'config', 'songs', 'widgets', 'assets'];
 const WIDGET_KEYS = ['id', 'name', 'kind', 'x', 'y', 'w', 'h', 'rotation', 'opacity', 'hidden', 'locked', 'settings'];
 const ASSET_KEYS = ['type', 'bytes', 'w', 'h', 'duration_ms', 'sha256', 'url'];
 const CONFIG_KEYS = ['every_minutes', 'show_seconds', 'directions', 'align'];
+const SONGS_KEYS = ['style', 'up_next'];
 const ZERO: Record<Primitive, string | number | boolean> = { string: '', number: 0, boolean: false };
 
 class Failure {
@@ -244,6 +246,11 @@ function decodeConfig(value: unknown): PoweredConfig {
   };
 }
 
+function decodeSongs(value: unknown): SongsConfig {
+  const reader = Reader.of(value, ROOT.field('songs'), SONGS_KEYS);
+  return { style: reader.text('style') as SongsConfig['style'], up_next: reader.flag('up_next') };
+}
+
 function decodeWidget(value: unknown, scope: Scope): OverlayWidget {
   const reader = Reader.of(value, scope, WIDGET_KEYS);
   const settings = reader.raw('settings');
@@ -285,6 +292,7 @@ function decodeAssets(value: unknown): Assets {
 function decodeDocument(input: unknown): OverlayDocument {
   const reader = Reader.of(input, ROOT, DOCUMENT_KEYS);
   const config = reader.raw('config');
+  const songs = reader.raw('songs');
   return {
     version: reader.integer('version'),
     kind: reader.text('kind') as DocumentKind,
@@ -295,6 +303,7 @@ function decodeDocument(input: unknown): OverlayDocument {
     rev: reader.integer('rev'),
     template: reader.text('template'),
     config: config == null ? null : decodeConfig(config),
+    songs: songs == null ? null : decodeSongs(songs),
     widgets: reader.list('widgets').map((widget, position) => decodeWidget(widget, WIDGETS.at(position))),
     assets: decodeAssets(reader.raw('assets'))
   };
@@ -311,9 +320,18 @@ function checkIdentity(doc: OverlayDocument): void {
 function checkSystem(doc: OverlayDocument): void {
   const content = [doc.width !== 0, doc.height !== 0, doc.widgets.length > 0, Object.keys(doc.assets).length > 0];
   if (content.includes(true)) ROOT.fail('system_has_content');
-  if (doc.template !== 'powered') ROOT.field('template').fail('unknown_template');
-  if (doc.config === null || poweredConfigError(doc.config) !== null) ROOT.field('config').fail('invalid_config');
+  const configOk = SYSTEM_CONFIGS.get(doc.template);
+  if (!configOk) ROOT.field('template').fail('unknown_template');
+  else if (!configOk(doc)) ROOT.field('config').fail('invalid_config');
 }
+
+const poweredOk = (config: PoweredConfig | null) => config !== null && poweredConfigError(config) === null;
+const songsOk = (songs: SongsConfig | null) => songs !== null && songsConfigError(songs) === null;
+
+const SYSTEM_CONFIGS = new Map<string, (doc: OverlayDocument) => boolean>([
+  ['powered', (doc) => doc.songs === null && poweredOk(doc.config)],
+  ['songqueue', (doc) => doc.config === null && songsOk(doc.songs)]
+]);
 
 function checkWidgetBox(widget: OverlayWidget, scope: Scope): void {
   const bounds: Bound[] = [
@@ -430,8 +448,10 @@ function checkRefs(doc: OverlayDocument): void {
   });
 }
 
+const hasSystemFields = (doc: OverlayDocument) => [doc.template !== '', doc.config !== null, doc.songs !== null].includes(true);
+
 function checkCustom(doc: OverlayDocument): void {
-  if (doc.template !== '' || doc.config !== null) ROOT.field('template').fail('invalid_document');
+  if (hasSystemFields(doc)) ROOT.field('template').fail('invalid_document');
   if (!within(CANVAS, doc.width) || !within(CANVAS, doc.height)) ROOT.field('width').fail('invalid_size');
   checkWidgets(doc.widgets);
   checkAssets(doc.assets);

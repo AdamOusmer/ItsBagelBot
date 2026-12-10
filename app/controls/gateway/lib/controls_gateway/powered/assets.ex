@@ -5,7 +5,7 @@ defmodule ControlsGateway.Powered.Assets do
   alias ControlsGateway.Http
 
   @dir Path.expand("../../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2"}
+  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
   @listing Path.wildcard(Path.join(@dir, "*"))
   @paths Enum.filter(@listing, &Map.has_key?(@types, Path.extname(&1)))
 
