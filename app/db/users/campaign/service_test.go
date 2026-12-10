@@ -100,10 +100,12 @@ func (f *fixture) member(t *testing.T, id uint64, locale string, marketing bool)
 	ctx := t.Context()
 	require.NoError(t, f.repo.Register(ctx, repository.Registration{ID: id, Username: "user" + strconv.FormatUint(id, 10), Email: strconv.FormatUint(id, 10) + "@twitch.tv"}))
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, "user"+strconv.FormatUint(id, 10)+"@example.test"))
-	_, err := f.repo.SetConsent(ctx, id, repository.TermsConsent{
-		TermsVersion: consent.TermsVersion, Marketing: marketing, Source: consent.Consent, Locale: locale, RequestID: "req-" + strconv.FormatUint(id, 10),
-	})
-	require.NoError(t, err)
+	require.NoError(t, f.repo.SetConsent(ctx, id, repository.TermsConsent{
+		TermsVersion: consent.TermsVersion, Source: consent.Consent, Locale: locale, RequestID: "req-" + strconv.FormatUint(id, 10),
+	}))
+	if marketing {
+		require.NoError(t, f.repo.SetMarketing(ctx, id, repository.MarketingChoice{Status: consent.Granted, Source: consent.Consent, Locale: locale}))
+	}
 }
 
 func (f *fixture) approved(t *testing.T, content map[string]consent.CampaignContent) repository.Campaign {

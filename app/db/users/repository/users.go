@@ -75,6 +75,7 @@ type UserView struct {
 	TermsVersion              string                  `json:"terms_version"`
 	MarketingStatus           consent.MarketingStatus `json:"marketing_status"`
 	SessionReplay             *bool                   `json:"session_replay"`
+	MarketingReachable        bool                    `json:"marketing_reachable"`
 }
 
 type Users struct {
@@ -261,7 +262,9 @@ func (r *Users) loadUser(ctx context.Context, id uint64) (UserView, error) {
 			return UserView{}, err
 		}
 
-		return userView(u), nil
+		view := userView(u)
+		view.MarketingReachable = r.canHashContactEmail(u)
+		return view, nil
 	})
 }
 

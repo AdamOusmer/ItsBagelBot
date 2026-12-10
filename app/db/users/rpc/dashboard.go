@@ -254,6 +254,7 @@ func (d *dashboardRPC) handleStateGet(ctx context.Context, msg *nats.Msg) {
 			"terms_version":               view.TermsVersion,
 			"marketing_status":            view.MarketingStatus,
 			"session_replay":              view.SessionReplay,
+			"marketing_reachable":         view.MarketingReachable,
 			"locale":                      view.Locale,
 			"custom_cursor":               view.CustomCursor,
 			"commands_page_hidden":        view.CommandsPageHidden,

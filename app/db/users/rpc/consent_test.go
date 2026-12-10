@@ -75,8 +75,14 @@ func dashboardConsentRequest(owner usersrpc.DashboardOwner) usersrpc.ConsentSetR
 	return usersrpc.ConsentSetRequest{
 		DashboardOwner: owner, TermsVersion: consent.TermsVersion,
 		Source: consent.Consent, Locale: "fr", RequestID: "dashboard-consent-1",
-		Marketing: true,
 	}
+}
+
+func requireMarketingCode(t *testing.T, h harness, code domainrpc.Code) {
+	t.Helper()
+	write := usersrpc.MarketingSetRequest{DashboardOwner: ownerContext, Status: consent.Granted, Source: consent.Consent, Locale: "fr"}
+	reply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".marketing_set", write)
+	require.Equal(t, code, reply.Code, "%+v", reply.Refusal)
 }
 
 func TestDashboardConsentVerbsRejectNonOwners(t *testing.T) {
@@ -112,9 +118,7 @@ func TestDashboardConsentVerbsRejectNonOwners(t *testing.T) {
 func TestDashboardSessionReplayChoice(t *testing.T) {
 	h := newConsentHarness(t, nil)
 	dashboardLogin(t, h, "")
-	req := dashboardConsentRequest(ownerContext)
-	req.Marketing = false
-	requireConsentReply(t, h, req, "")
+	requireConsentReply(t, h, dashboardConsentRequest(ownerContext))
 	require.Nil(t, dashboardSessionReplay(t, h))
 
 	for _, on := range []bool{false, true} {
@@ -125,11 +129,16 @@ func TestDashboardSessionReplayChoice(t *testing.T) {
 	}
 }
 
-func dashboardSessionReplay(t *testing.T, h harness) *bool {
+func dashboardState(t *testing.T, h harness) usersrpc.StateGetReply {
 	t.Helper()
 	state := call[usersrpc.StateGetReply](t, h, dashboardPrefix+".state_get", usersrpc.StateGetRequest{BroadcasterUserID: consentOwnerID})
 	require.Empty(t, state.Error)
-	return state.SessionReplay
+	return state
+}
+
+func dashboardSessionReplay(t *testing.T, h harness) *bool {
+	t.Helper()
+	return dashboardState(t, h).SessionReplay
 }
 
 func TestDashboardConsentRoundTrip(t *testing.T) {
@@ -137,8 +146,10 @@ func TestDashboardConsentRoundTrip(t *testing.T) {
 	dashboardLogin(t, h, "contact@example.test")
 	req := dashboardConsentRequest(ownerContext)
 	for range 2 {
-		requireConsentReply(t, h, req, "")
+		requireConsentReply(t, h, req)
 	}
+	requireDashboardConsent(t, h, req.TermsVersion, consent.None)
+	requireMarketingCode(t, h, domainrpc.CodeOK)
 	requireDashboardConsent(t, h, req.TermsVersion, consent.Granted)
 	require.Equal(t, 1, h.client.TermsAcceptance.Query().CountX(t.Context()))
 	require.Equal(t, 1, h.client.MarketingConsent.Query().CountX(t.Context()))
@@ -154,28 +165,29 @@ func TestDashboardConsentRoundTrip(t *testing.T) {
 	}
 }
 
-func TestDashboardConsentRecordsTermsWhenMarketingIsSkipped(t *testing.T) {
+func TestDashboardMarketingReachability(t *testing.T) {
 	addressMAC := newConsentMAC(t)
 	for _, tc := range []struct {
-		name  string
-		email string
-		mac   tink.MAC
-		want  consent.MarketingSkipReason
+		name   string
+		emails []string
+		mac    tink.MAC
+		code   domainrpc.Code
+		status consent.MarketingStatus
 	}{
-		{name: "missing contact email", mac: addressMAC, want: consent.MarketingSkipNoEmail},
-		{name: "missing keyset", email: "contact@example.test", want: consent.MarketingSkipUnavailable},
+		{name: "missing contact email", emails: []string{""}, mac: addressMAC, code: domainrpc.CodeInvalid, status: consent.None},
+		{name: "missing keyset", emails: []string{"contact@example.test"}, code: domainrpc.CodeUnavailable, status: consent.None},
+		{name: "email added after sign-in", emails: []string{"", "contact@example.test"}, mac: addressMAC, status: consent.Granted},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newConsentHarness(t, tc.mac)
-			dashboardLogin(t, h, tc.email)
+			for _, email := range tc.emails {
+				dashboardLogin(t, h, email)
+			}
 			req := dashboardConsentRequest(ownerContext)
-			requireConsentReply(t, h, req, tc.want)
-			requireDashboardConsent(t, h, req.TermsVersion, consent.None)
-
-			dashboardLogin(t, h, "contact@example.test")
-			requireConsentReply(t, h, req, tc.want)
-			require.Equal(t, 1, h.client.TermsAcceptance.Query().CountX(t.Context()))
-			require.Zero(t, h.client.MarketingConsent.Query().CountX(t.Context()))
+			requireConsentReply(t, h, req)
+			require.Equal(t, tc.code == domainrpc.CodeOK, dashboardState(t, h).MarketingReachable)
+			requireMarketingCode(t, h, tc.code)
+			requireDashboardConsent(t, h, req.TermsVersion, tc.status)
 		})
 	}
 }
@@ -206,7 +218,6 @@ func checkDashboardConsentVersion(t *testing.T, version string, code domainrpc.C
 	dashboardLogin(t, h, "")
 	req := dashboardConsentRequest(ownerContext)
 	req.TermsVersion = version
-	req.Marketing = false
 	reply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".consent_set", req)
 	require.Equal(t, code, reply.Code)
 	if code != domainrpc.CodeOK {
@@ -219,16 +230,15 @@ func checkDashboardConsentVersion(t *testing.T, version string, code domainrpc.C
 	require.Equal(t, version, h.client.TermsAcceptance.Query().OnlyX(t.Context()).TermsVersion)
 }
 
-func requireConsentReply(t *testing.T, h harness, req usersrpc.ConsentSetRequest, skipped consent.MarketingSkipReason) {
+func requireConsentReply(t *testing.T, h harness, req usersrpc.ConsentSetRequest) {
 	t.Helper()
 	reply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".consent_set", req)
-	require.Equal(t, usersrpc.ConsentWriteReply{OK: true, MarketingSkipped: skipped}, reply)
+	require.Equal(t, usersrpc.ConsentWriteReply{OK: true}, reply)
 }
 
 func requireDashboardConsent(t *testing.T, h harness, version string, status consent.MarketingStatus) {
 	t.Helper()
-	state := call[usersrpc.StateGetReply](t, h, dashboardPrefix+".state_get", usersrpc.StateGetRequest{BroadcasterUserID: consentOwnerID})
-	require.Empty(t, state.Error)
+	state := dashboardState(t, h)
 	require.Equal(t, version, state.TermsVersion)
 	require.Equal(t, status, state.MarketingStatus)
 }

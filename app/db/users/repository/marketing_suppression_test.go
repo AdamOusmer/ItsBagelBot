@@ -27,7 +27,7 @@ const audienceLimit = repository.MaxAudiencePage
 func (f consentFixture) optedIn(t *testing.T) string {
 	t.Helper()
 	require.NoError(t, f.repo.SetContactEmail(t.Context(), consentAccount.ID, consentEmail))
-	f.saveConsent(t, consentRequest(true))
+	f.acceptAndOptIn(t)
 	token, err := f.repo.UnsubscribeToken(t.Context(), consentAccount.ID)
 	require.NoError(t, err)
 	return token
@@ -245,12 +245,11 @@ func (f consentFixture) joinAudience(t *testing.T, id uint64, email string) {
 	t.Helper()
 	require.NoError(t, f.repo.Register(t.Context(), repository.Registration{ID: id, Username: "user" + strconv.FormatUint(id, 10), Email: strconv.FormatUint(id, 10) + "@twitch.tv"}))
 	require.NoError(t, f.repo.SetContactEmail(t.Context(), id, email))
-	skipped, err := f.repo.SetConsent(t.Context(), id, repository.TermsConsent{
-		TermsVersion: consent.TermsVersion, Marketing: true, Source: consent.Consent,
+	require.NoError(t, f.repo.SetConsent(t.Context(), id, repository.TermsConsent{
+		TermsVersion: consent.TermsVersion, Source: consent.Consent,
 		Locale: "fr", RequestID: "audience-" + strconv.FormatUint(id, 10),
-	})
-	require.NoError(t, err)
-	require.Empty(t, skipped)
+	}))
+	require.NoError(t, f.repo.SetMarketing(t.Context(), id, repository.MarketingChoice{Status: consent.Granted, Source: consent.Consent, Locale: "fr"}))
 }
 
 func audienceIDs(page repository.AudiencePage) []uint64 {
@@ -337,7 +336,7 @@ func TestAddressCaseDoesNotSplitSuppression(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, "Consent@Example.test"))
-	f.saveConsent(t, consentRequest(true))
+	f.acceptAndOptIn(t)
 	grant := f.client.MarketingConsent.Query().OnlyX(ctx)
 	require.NoError(t, f.mac.VerifyMAC(grant.AddressHmac, []byte(consentEmail)))
 
