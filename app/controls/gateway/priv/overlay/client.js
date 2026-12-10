@@ -136,6 +136,7 @@ var createOverlayClient = (function () {
       this.reconnectTimer = null;
       this.handoffTimer = null;
       this.progressTimer = null;
+      this.exchanged = false;
     }
 
     seenFor(key, carried) {
@@ -179,6 +180,7 @@ var createOverlayClient = (function () {
     }
 
     async exchange() {
+      this.exchanged = true;
       const response = await this.http.post('/session', { token: this.env.token });
       const status = response ? response.status : 0;
       if (isOk(status)) return 'ok';
@@ -210,11 +212,16 @@ var createOverlayClient = (function () {
       const response = await this.http.send('/events', { method: 'HEAD' });
       if (generation !== this.generation) return;
       const status = response ? response.status : 0;
-      if (status === 204) return this.finish('gone');
+      if (status === 204) return this.staleSession(handoff);
       if (isOk(status)) return this.attach(handoff);
       if (status === 401 && this.env.token) return this.exchangeThenOpen(handoff);
       this.floorMs = retryAfterMs(response, this.env.now());
       this.retryLater(handoff);
+    }
+
+    staleSession(handoff) {
+      if (!this.env.token || this.exchanged) return this.finish('gone');
+      return this.exchangeThenOpen(handoff);
     }
 
     retryLater(handoff) {
