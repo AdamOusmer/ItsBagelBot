@@ -34,7 +34,8 @@ export function businessMailingAddress(): string {
 
 export function consentFields(locals: App.Locals) {
   const mailingAddress = businessMailingAddress();
-  const marketingStatus = currentAccount(locals)?.marketingStatus;
+  const account = currentAccount(locals);
+  const marketingStatus = account?.marketingStatus;
   const subscribed = marketingStatus === 'granted';
   const offersOptIn = !!mailingAddress && !subscribed;
   const marketingDefault = offersOptIn && marketingStatus === 'none';
@@ -42,7 +43,8 @@ export function consentFields(locals: App.Locals) {
     requestId: randomUUID(),
     mailingAddress,
     subscribed,
-    marketingDefault
+    marketingDefault,
+    sessionReplay: account?.sessionReplay === true
   };
 }
 

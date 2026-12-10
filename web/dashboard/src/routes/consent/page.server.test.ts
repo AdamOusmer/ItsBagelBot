@@ -183,14 +183,15 @@ test.each([
   { name: 'owner without a mailing address', session: { user_id: '7' }, terms: '', landing: null, address: '' },
   { name: 'skip parameter before acceptance', session: { user_id: '7' }, terms: '', landing: null, address: '', skipped: 'no_email' },
   { name: 'subscribed owner', session: { user_id: '7' }, terms: '', landing: null, address: mailingAddress, subscribed: true },
+  { name: 'owner with setup recording on', session: { user_id: '7' }, terms: '2026-11', onboarded: true, landing: null, address: mailingAddress, replay: true },
   { name: 'onboarded owner with legacy acceptance', session: { user_id: '7' }, terms: '', onboarded: true, landing: '/settings' },
   { name: 'current owner', session: { user_id: '7' }, terms: TERMS_VERSION, landing: '/settings' },
   { name: 'unknown skip reason', session: { user_id: '7' }, terms: TERMS_VERSION, landing: '/settings', skipped: 'unknown' },
   { name: 'unaccepted delegate', session: { user_id: '7', delegate_of: '8' }, terms: '', landing: null, address: mailingAddress },
   { name: 'impersonation', session: { user_id: '7', impersonator_id: '9' }, terms: '', landing: '/' }
-])('consent load: $name', async ({ session, terms, onboarded, landing, address, subscribed, skipped }) => {
+])('consent load: $name', async ({ session, terms, onboarded, landing, address, subscribed, skipped, replay }) => {
   privateEnv.BUSINESS_MAILING_ADDRESS = address || undefined;
-  const value = { termsVersion: terms, onboarded: onboarded ?? false, marketingStatus: subscribed ? 'granted' : 'none' };
+  const value = { termsVersion: terms, onboarded: onboarded ?? false, marketingStatus: subscribed ? 'granted' : 'none', sessionReplay: replay };
   const locals = { session, locale: 'en', accountState: { value } };
   const url = reader('/settings', skipped);
   const result = await Promise.resolve().then(() => load({ locals, url } as never)).catch((err) => err);
@@ -201,7 +202,8 @@ test.each([
   expect(result).toEqual({
     consent: {
       requestId: expect.stringMatching(/^[\da-f-]{36}$/), mailingAddress: address,
-      subscribed: subscribed ?? false, marketingDefault: !!address && !subscribed    },
+      subscribed: subscribed ?? false, marketingDefault: !!address && !subscribed, sessionReplay: replay ?? false
+    },
     notice: null
   });
   expect(calls).toEqual(stateReads(skipped));

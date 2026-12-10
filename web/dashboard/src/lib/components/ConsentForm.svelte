@@ -15,6 +15,7 @@
     mailingAddress: string;
     subscribed: boolean;
     marketingDefault: boolean;
+    sessionReplay: boolean;
     action?: string;
     serverError?: string;
     onaccepted?: (data: Extract<ActionResult, { type: 'success' }>['data']) => void;
@@ -22,7 +23,7 @@
     element?: HTMLFormElement | null;
   };
 
-  let { locale, requestId, mailingAddress, subscribed, marketingDefault, action, serverError, onaccepted, accepted = $bindable(false), element = $bindable(null) }: Props = $props();
+  let { locale, requestId, mailingAddress, subscribed, marketingDefault, sessionReplay, action, serverError, onaccepted, accepted = $bindable(false), element = $bindable(null) }: Props = $props();
   const t = (key: string) => translate(locale, key);
   let busy = $state(false);
   let error = $state('');
@@ -77,7 +78,7 @@
     </Checkbox>
   {/if}
 
-  <Checkbox class="bb-setup-row choice marketing" name="session_replay" value="yes" checked={false} disabled={busy}>
+  <Checkbox class="bb-setup-row choice marketing" name="session_replay" value="yes" checked={sessionReplay} disabled={busy}>
     <bb-fit mode="block"><span>{t('consent.sessionReplayLabel')}</span></bb-fit>
   </Checkbox>
 
