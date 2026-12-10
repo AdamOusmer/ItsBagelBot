@@ -74,6 +74,7 @@ type UserView struct {
 	Alpha                     bool                    `json:"alpha"`
 	TermsVersion              string                  `json:"terms_version"`
 	MarketingStatus           consent.MarketingStatus `json:"marketing_status"`
+	SessionReplay             *bool                   `json:"session_replay"`
 }
 
 type Users struct {
@@ -290,6 +291,7 @@ func userView(u *ent.User) UserView {
 		Alpha:                     u.Alpha,
 		TermsVersion:              u.TermsVersion,
 		MarketingStatus:           consent.MarketingStatus(u.MarketingStatus),
+		SessionReplay:             u.SessionReplay,
 	}
 }
 

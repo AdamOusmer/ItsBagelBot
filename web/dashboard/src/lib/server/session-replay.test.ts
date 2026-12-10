@@ -2,6 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { beforeEach, expect, test } from 'bun:test';
+import { TERMS_VERSION } from '@bagel/kit/consent';
 import { privateEnv, stubSvelteKit } from '../../../test/sveltekit';
 import { isReplayRoute, replayInit } from '#lib/session-replay';
 
@@ -9,32 +10,34 @@ stubSvelteKit();
 const { sessionReplay } = await import('./session-replay');
 
 type Session = { user_id: string; delegate_of?: string; impersonator_id?: string };
+type Account = { sessionReplay?: boolean; termsVersion?: string };
 
-function replayFor(session: Session | null, country?: string) {
-  const headers = country === undefined ? undefined : { 'cf-ipcountry': country };
-  return sessionReplay({ session } as never, new Request('https://dash.example/welcome', { headers }));
+const owner = { user_id: '1' };
+const chose = { sessionReplay: true, termsVersion: TERMS_VERSION };
+
+function replayFor(session: Session | null, account: Account | null) {
+  const accountState = account ? { value: { onboarded: true, ...account } } : undefined;
+  return sessionReplay({ session, accountState } as never);
 }
 
 beforeEach(() => Object.assign(privateEnv, { NR_ACCOUNT_ID: '100', NR_BROWSER_APPLICATION_ID: '200', NR_BROWSER_LICENSE_KEY: 'NRJS-key' }));
 
 test.each([
-  { name: 'owner in the US records without asking', session: { user_id: '1' }, country: 'US', want: false },
-  { name: 'owner in Canada must opt in', session: { user_id: '1' }, country: 'CA', want: true },
-  { name: 'owner in France must opt in', session: { user_id: '1' }, country: 'FR', want: true },
-  { name: 'owner in the UK must opt in', session: { user_id: '1' }, country: 'gb', want: true },
-  { name: 'owner behind Tor must opt in', session: { user_id: '1' }, country: 'T1', want: true },
-  { name: 'unknown country must opt in', session: { user_id: '1' }, country: 'XX', want: true },
-  { name: 'missing country header must opt in', session: { user_id: '1' }, country: undefined, want: true },
-  { name: 'staff view-as is never recorded', session: { user_id: '1', impersonator_id: '9' }, country: 'CA', want: null },
-  { name: 'a delegate is never recorded', session: { user_id: '7', delegate_of: '1' }, country: 'CA', want: null },
-  { name: 'signed out is never recorded', session: null, country: 'CA', want: null }
-])('$name', ({ session, country, want }) => {
-  expect(replayFor(session, country)?.consentRequired ?? null).toBe(want);
+  { name: 'an owner who chose recording is recorded', session: owner, account: chose, want: true },
+  { name: 'an owner who never chose is not recorded', session: owner, account: { termsVersion: TERMS_VERSION }, want: false },
+  { name: 'an owner who turned it off is not recorded', session: owner, account: { ...chose, sessionReplay: false }, want: false },
+  { name: 'a choice under older terms is not recorded', session: owner, account: { ...chose, termsVersion: '2026-10' }, want: false },
+  { name: 'an unread account state is not recorded', session: owner, account: null, want: false },
+  { name: 'staff view-as is never recorded', session: { ...owner, impersonator_id: '9' }, account: chose, want: false },
+  { name: 'a delegate is never recorded', session: { user_id: '7', delegate_of: '1' }, account: chose, want: false },
+  { name: 'signed out is never recorded', session: null, account: chose, want: false }
+])('$name', ({ session, account, want }) => {
+  expect(replayFor(session, account) !== null).toBe(want);
 });
 
 test('an unconfigured browser app turns replay off', () => {
   delete privateEnv.NR_BROWSER_LICENSE_KEY;
-  expect(replayFor({ user_id: '1' }, 'CA')).toBeNull();
+  expect(replayFor(owner, chose)).toBeNull();
 });
 
 test.each([

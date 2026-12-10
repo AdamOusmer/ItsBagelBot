@@ -260,6 +260,7 @@ type StateGetReply struct {
 	Locale          string                  `json:"locale"`
 	TermsVersion    string                  `json:"terms_version"`
 	MarketingStatus consent.MarketingStatus `json:"marketing_status"`
+	SessionReplay   *bool                   `json:"session_replay"`
 	MaskedEmail     string                  `json:"masked_email,omitempty"`
 	rpc.Refusal
 }

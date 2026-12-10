@@ -70,18 +70,21 @@ test.each([
 });
 
 test.each([
-  { name: 'active account with an address', active: true, address: mailingAddress, marketing: true, published: [['eventsub', '7', true, { flush: true }]] },
-  { name: 'disabled account without an address', active: false, marketing: false, published: [] },
-  { name: 'marketing opt-in skipped by Users', active: false, address: mailingAddress, marketing: true, skipped: 'no_email' as const, published: [] }
-])('accepting the terms on welcome: $name', async ({ active, address, marketing, skipped, published }) => {
+  { name: 'active account with an address', active: true, address: mailingAddress, marketing: true, replay: false, published: [['eventsub', '7', true, { flush: true }]] },
+  { name: 'disabled account without an address', active: false, marketing: false, replay: false, published: [] },
+  { name: 'marketing opt-in skipped by Users', active: false, address: mailingAddress, marketing: true, replay: false, skipped: 'no_email' as const, published: [] },
+  { name: 'setup recording chosen', active: false, marketing: false, replay: true, published: [] }
+])('accepting the terms on welcome: $name', async ({ active, address, marketing, replay, skipped, published }) => {
   privateEnv.BUSINESS_MAILING_ADDRESS = address;
+  Object.assign(privateEnv, { NR_ACCOUNT_ID: '100', NR_BROWSER_APPLICATION_ID: '200', NR_BROWSER_LICENSE_KEY: 'NRJS-key' });
   marketingSkipped = skipped;
-  const event = actionEvent({ ...acceptedForm, marketing: 'yes', locale: 'fr' });
+  const event = actionEvent({ ...acceptedForm, marketing: 'yes', session_replay: replay ? 'yes' : '', locale: 'fr' });
   const locals = { ...event.locals, accountState: { value: { onboarded: false, active } } };
   const result = await actions.consent({ ...event, locals } as never);
-  expect(result).toEqual({ ok: true, marketingSkipped: skipped });
+  const config = replay ? { accountID: '100', applicationID: '200', licenseKey: 'NRJS-key' } : null;
+  expect(result).toEqual({ ok: true, marketingSkipped: skipped, replay: config });
   expect(writes).toEqual([
-    ['consent', locals.session, { source: 'welcome', marketing, locale: 'fr', requestId }],
+    ['consent', locals.session, { source: 'welcome', marketing, sessionReplay: replay, locale: 'fr', requestId }],
     ...published,
     ['onboarded', '7', true]
   ]);

@@ -97,13 +97,39 @@ func TestDashboardConsentVerbsRejectNonOwners(t *testing.T) {
 			marketing := usersrpc.MarketingSetRequest{DashboardOwner: test.owner, Status: consent.Granted, Source: consent.Settings}
 			termsReply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".consent_set", req)
 			marketingReply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".marketing_set", marketing)
-			require.Equal(t, domainrpc.CodeForbidden, termsReply.Code)
-			require.Equal(t, domainrpc.CodeForbidden, marketingReply.Code)
+			replay := usersrpc.SessionReplaySetRequest{DashboardOwner: test.owner, SessionReplay: true}
+			replayReply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".session_replay_set", replay)
+			codes := []domainrpc.Code{termsReply.Code, marketingReply.Code, replayReply.Code}
+			require.Equal(t, []domainrpc.Code{domainrpc.CodeForbidden, domainrpc.CodeForbidden, domainrpc.CodeForbidden}, codes)
 		})
 	}
 
 	require.Zero(t, h.client.TermsAcceptance.Query().CountX(t.Context()))
 	require.Zero(t, h.client.MarketingConsent.Query().CountX(t.Context()))
+	require.Nil(t, dashboardSessionReplay(t, h))
+}
+
+func TestDashboardSessionReplayChoice(t *testing.T) {
+	h := newConsentHarness(t, nil)
+	dashboardLogin(t, h, "")
+	req := dashboardConsentRequest(ownerContext)
+	req.Marketing, req.SessionReplay = false, true
+	requireConsentReply(t, h, req, "")
+	require.Equal(t, new(true), dashboardSessionReplay(t, h))
+
+	for _, on := range []bool{false, true} {
+		write := usersrpc.SessionReplaySetRequest{DashboardOwner: ownerContext, SessionReplay: on}
+		reply := call[usersrpc.ConsentWriteReply](t, h, dashboardPrefix+".session_replay_set", write)
+		require.True(t, reply.OK, "%+v", reply.Refusal)
+		require.Equal(t, &on, dashboardSessionReplay(t, h))
+	}
+}
+
+func dashboardSessionReplay(t *testing.T, h harness) *bool {
+	t.Helper()
+	state := call[usersrpc.StateGetReply](t, h, dashboardPrefix+".state_get", usersrpc.StateGetRequest{BroadcasterUserID: consentOwnerID})
+	require.Empty(t, state.Error)
+	return state.SessionReplay
 }
 
 func TestDashboardConsentRoundTrip(t *testing.T) {

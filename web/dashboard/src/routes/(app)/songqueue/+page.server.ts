@@ -21,7 +21,7 @@ import { moduleLoad } from '#lib/server/module-page';
 import { sessionReplay } from '#lib/server/session-replay';
 import { fail } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ locals, url, request }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
   const justConnected = url.searchParams.get('connected') === '1';
   const rawSlug = url.searchParams.get('e') ?? '';
   const errorSlug = ['state', 'oauth', 'notoken', 'noapp', 'unconfigured', 'store', 'declined'].includes(rawSlug)
@@ -71,7 +71,7 @@ export const load: PageServerLoad = async ({ locals, url, request }) => {
       connectWarning
     })
   });
-  return { ...moduleData, replay: moduleData.connected ? null : sessionReplay(locals, request) };
+  return { ...moduleData, replay: moduleData.connected ? null : sessionReplay(locals) };
 };
 
 const mutate = storeMutator('songqueue', spotifyStore, 'spotify');

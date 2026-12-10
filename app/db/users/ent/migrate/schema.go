@@ -464,6 +464,7 @@ var (
 		{Name: "terms_version", Type: field.TypeString, Size: 64, Default: ""},
 		{Name: "marketing_status", Type: field.TypeEnum, Enums: []string{"none", "granted", "withdrawn"}, Default: "none"},
 		{Name: "marketing_status_at", Type: field.TypeTime, Nullable: true},
+		{Name: "session_replay", Type: field.TypeBool, Nullable: true},
 		{Name: "test_account", Type: field.TypeBool, Default: false},
 		{Name: "alpha", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeTime},

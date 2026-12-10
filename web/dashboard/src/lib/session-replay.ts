@@ -5,13 +5,9 @@ export interface ReplayConfig {
   accountID: string;
   applicationID: string;
   licenseKey: string;
-  consentRequired: boolean;
 }
 
-export type ReplayConsent = 'granted' | 'denied';
-
 const REPLAY_ROUTES: ReadonlySet<string> = new Set(['/welcome', '/welcome/import', '/(app)/songqueue']);
-const CONSENT_KEY = 'bagel:replay-consent';
 const BEACON = 'bam.nr-data.net';
 
 export const LOADER_SRC = 'https://js-agent.newrelic.com/nr-loader-full-1.325.1.min.js';
@@ -57,15 +53,6 @@ export function replayGlobals(config: ReplayConfig) {
     info: { beacon: BEACON, errorBeacon: BEACON, licenseKey, applicationID, sa: 1 },
     loader_config: { accountID, trustKey: accountID, agentID: applicationID, licenseKey, applicationID }
   };
-}
-
-export function storedConsent(): ReplayConsent | null {
-  const value = localStorage.getItem(CONSENT_KEY);
-  return value === 'granted' || value === 'denied' ? value : null;
-}
-
-export function storeConsent(value: ReplayConsent): void {
-  localStorage.setItem(CONSENT_KEY, value);
 }
 
 let started = false;

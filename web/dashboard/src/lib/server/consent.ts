@@ -74,7 +74,8 @@ async function persistTerms(locals: App.Locals, session: Session, form: FormData
   try {
     const account = currentAccount(locals) ?? await freshAccountState(uid);
     op = 'consent_set';
-    const reply = await setTermsConsent(session, { ...terms, marketing: wantsMarketing(form, account), locale });
+    const sessionReplay = form.get('session_replay') === 'yes';
+    const reply = await setTermsConsent(session, { ...terms, marketing: wantsMarketing(form, account), sessionReplay, locale });
     const setup = terms.source === 'welcome' || !account.onboarded;
     if (setup && account.active) {
       op = 'eventsub publish';
@@ -84,7 +85,7 @@ async function persistTerms(locals: App.Locals, session: Session, form: FormData
       op = 'onboarded_set';
       await setOnboarded(uid, true);
     }
-    return { uid, marketingSkipped: reply.marketing_skipped };
+    return { uid, marketingSkipped: reply.marketing_skipped, sessionReplay };
   } catch (err) {
     return upstreamFailed(err, op, locale);
   }

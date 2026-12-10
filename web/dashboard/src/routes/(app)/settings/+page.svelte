@@ -63,6 +63,11 @@
     (busy) => (marketingBusy = busy),
     (result) => { if (result === 'error') toast('danger', t('marketing.saveError')); }
   );
+  let replayBusy = $state(false);
+  const submitReplay = busyEnhance(
+    (busy) => (replayBusy = busy),
+    (result) => { if (result === 'error') toast('danger', t('settings.sessionReplaySaveError')); }
+  );
   const pageRows = $derived(
     PUBLIC_PAGES.map((key) => ({
       key,
@@ -630,6 +635,18 @@
         <form method="POST" action="?/marketing" use:enhance={submitMarketing}>
           <input type="hidden" name="status" value={marketingEnabled ? 'withdrawn' : 'granted'} />
           <Switch type="submit" checked={marketingEnabled} busy={marketingBusy} disabled={marketingDisabled} label={t('marketing.switchLabel')} describedby="marketing-status marketing-disclosure" />
+        </form>
+      </div>
+    {/if}
+    {#if data.sessionReplay !== null}
+      <div class="row">
+        <div class="row-text">
+          <Text as="span" size="sm">{t('settings.sessionReplay')}</Text>
+          <Text size="sm" tone="muted" id="replay-hint">{t('settings.sessionReplayHint')}</Text>
+        </div>
+        <form method="POST" action="?/sessionReplay" use:enhance={submitReplay}>
+          <input type="hidden" name="session_replay" value={data.sessionReplay ? 'off' : 'on'} />
+          <Switch type="submit" checked={data.sessionReplay} busy={replayBusy} label={t('settings.sessionReplay')} describedby="replay-hint" />
         </form>
       </div>
     {/if}

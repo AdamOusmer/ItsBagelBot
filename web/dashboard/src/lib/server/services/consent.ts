@@ -10,7 +10,7 @@ import { invalidate } from './fabric';
 import { SUB } from './subjects';
 
 type WriteReply = { ok: boolean; marketing_skipped?: 'no_email' | 'unavailable' };
-type TermsChoice = { source: 'consent' | 'welcome'; marketing: boolean; locale: Locale; requestId: string };
+type TermsChoice = { source: 'consent' | 'welcome'; marketing: boolean; sessionReplay: boolean; locale: Locale; requestId: string };
 type MarketingChoice = { status: Exclude<MarketingStatus, 'none'>; locale: Locale };
 
 function ownerContext(session: Session) {
@@ -41,6 +41,7 @@ export const setTermsConsent = defineWrite({
     ...ownAccountContext(session),
     terms_version: TERMS_VERSION,
     marketing: choice.marketing,
+    session_replay: choice.sessionReplay,
     source: choice.source,
     locale: choice.locale,
     request_id: choice.requestId
@@ -51,5 +52,11 @@ export const setTermsConsent = defineWrite({
 export const setMarketing = defineWrite({
   subject: `${SUB.dashboard}.marketing_set`,
   request: (session: Session, choice: MarketingChoice) => ({ ...choice, ...ownerContext(session), source: 'settings' }),
+  after: refreshState
+});
+
+export const setSessionReplay = defineWrite({
+  subject: `${SUB.dashboard}.session_replay_set`,
+  request: (session: Session, on: boolean) => ({ ...ownerContext(session), session_replay: on }),
   after: refreshState
 });

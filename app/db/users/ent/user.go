@@ -85,6 +85,8 @@ type User struct {
 	MarketingStatus user.MarketingStatus `json:"marketing_status,omitempty"`
 	// MarketingStatusAt holds the value of the "marketing_status_at" field.
 	MarketingStatusAt *time.Time `json:"marketing_status_at,omitempty"`
+	// SessionReplay holds the value of the "session_replay" field.
+	SessionReplay *bool `json:"session_replay,omitempty"`
 	// TestAccount holds the value of the "test_account" field.
 	TestAccount bool `json:"test_account,omitempty"`
 	// Alpha holds the value of the "alpha" field.
@@ -212,7 +214,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailEnc, user.FieldLifecycle:
 			values[i] = new([]byte)
-		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCustomCursor, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldTestAccount, user.FieldAlpha:
+		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCustomCursor, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldSessionReplay, user.FieldTestAccount, user.FieldAlpha:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldStateRevision, user.FieldGiftsSent:
 			values[i] = new(sql.NullInt64)
@@ -450,6 +452,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				_m.MarketingStatusAt = new(time.Time)
 				*_m.MarketingStatusAt = value.Time
 			}
+		case user.FieldSessionReplay:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field session_replay", values[i])
+			} else if value.Valid {
+				_m.SessionReplay = new(bool)
+				*_m.SessionReplay = value.Bool
+			}
 		case user.FieldTestAccount:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field test_account", values[i])
@@ -668,6 +677,11 @@ func (_m *User) String() string {
 	if v := _m.MarketingStatusAt; v != nil {
 		builder.WriteString("marketing_status_at=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.SessionReplay; v != nil {
+		builder.WriteString("session_replay=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("test_account=")

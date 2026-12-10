@@ -17,7 +17,7 @@
     marketingDefault: boolean;
     action?: string;
     serverError?: string;
-    onaccepted?: () => void;
+    onaccepted?: (data: Extract<ActionResult, { type: 'success' }>['data']) => void;
     accepted?: boolean;
     element?: HTMLFormElement | null;
   };
@@ -33,7 +33,7 @@
   onMount(() => { mounted = true; });
 
   function saved(data: Extract<ActionResult, { type: 'success' }>['data']) {
-    onaccepted?.();
+    onaccepted?.(data);
     const skipped = data?.marketingSkipped;
     if (skipped !== 'no_email' && skipped !== 'unavailable') return;
     const message = skipped === 'no_email' ? t('consent.marketingNoEmail') : t('consent.marketingUnavailable');
@@ -76,6 +76,10 @@
       <bb-fit mode="block"><span>{t('marketing.optInLabel')}</span></bb-fit>
     </Checkbox>
   {/if}
+
+  <Checkbox class="bb-setup-row choice marketing" name="session_replay" value="yes" checked={false} disabled={busy}>
+    <bb-fit mode="block"><span>{t('consent.sessionReplayLabel')}</span></bb-fit>
+  </Checkbox>
 
   <div class="bb-setup-actions"><Button type="submit" disabled={mounted && !accepted} {busy}>{t('consent.continue')}</Button></div>
   <div class="status" role="status">{status ?? ''}</div>
