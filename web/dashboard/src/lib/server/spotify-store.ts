@@ -111,6 +111,10 @@ function readSr(raw: Partial<SpotifySrConfig> | undefined): SpotifySrConfig {
   return sr;
 }
 
+function serializeSr(sr: SpotifySrConfig): SpotifySrConfig {
+  return { enabled: sr.enabled, perm: sr.perm, allowOffline: sr.allowOffline };
+}
+
 function mirroredReward(raw: Partial<SpotifyReward> | null | undefined): SpotifyReward | null {
   if (!isObject(raw)) return null;
   if (!raw.rewardId) return null;
@@ -188,6 +192,7 @@ export interface SpotifyStore {
   saveApp(clientId: string, clientSecret: string): Promise<SpotifyResult>;
   clearApp(): Promise<SpotifyResult>;
   setEnabled(enabled: boolean): Promise<SpotifyResult>;
+  enableOnConnect(): Promise<SpotifyResult>;
   saveSr(sr: SpotifySrConfig): Promise<SpotifyResult>;
   saveLimits(limits: SpotifyLimits): Promise<SpotifyResult>;
   saveDisabledTriggers(raw: string): Promise<SpotifyResult>;
@@ -277,12 +282,16 @@ export function spotifyStore(userId: string): SpotifyStore {
     return { ok: true };
   }
 
+  async function enableOnConnect(): Promise<SpotifyResult> {
+    const rows = await listModulesForEditing(userId);
+    const configs = (rows.find((r) => r.name === SONGQUEUE_MODULE)?.configs ?? {}) as { sr?: unknown };
+    const partial = isObject(configs.sr) ? {} : { sr: serializeSr(readSr(undefined)) };
+    await patchModule({ userId, name: SONGQUEUE_MODULE, isEnabled: true, partial });
+    return { ok: true };
+  }
+
   async function saveSr(sr: SpotifySrConfig): Promise<SpotifyResult> {
-    await patchModuleConfig({
-      userId,
-      name: SONGQUEUE_MODULE,
-      partial: { sr: { enabled: sr.enabled, perm: sr.perm, allowOffline: sr.allowOffline } }
-    });
+    await patchModuleConfig({ userId, name: SONGQUEUE_MODULE, partial: { sr: serializeSr(sr) } });
     return { ok: true };
   }
 
@@ -357,6 +366,7 @@ export function spotifyStore(userId: string): SpotifyStore {
     saveApp,
     clearApp,
     setEnabled,
+    enableOnConnect,
     saveSr,
     saveLimits,
     saveDisabledTriggers,

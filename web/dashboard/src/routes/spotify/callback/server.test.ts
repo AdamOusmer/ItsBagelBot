@@ -23,12 +23,15 @@ mock.module('@bagel/kit/server/nats', () => ({
     return { present: tokenStored };
   }
 }));
-const upserts: { name: string; enabled: boolean }[] = [];
+let savedConfigs: Record<string, unknown> | undefined;
+const patches: { name: string; isEnabled: boolean; partial: Record<string, unknown> }[] = [];
+const realCommandsStore = await import('#lib/server/commands-store');
 mock.module('#lib/server/commands-store', () => ({
-  listModules: async () => [],
-  upsertModule: async (_uid: string, name: string, enabled: boolean) => {
-    upserts.push({ name, enabled });
-    return { modules: [], synced: true };
+  ...realCommandsStore,
+  listModulesForEditing: async () => (savedConfigs ? [{ name: 'songqueue', is_enabled: false, configs: savedConfigs }] : []),
+  patchModule: async (p: { name: string; isEnabled: boolean; partial: Record<string, unknown> }) => {
+    patches.push({ name: p.name, isEnabled: p.isEnabled, partial: p.partial });
+    return { rev: 1, conflict: false, synced: true };
   }
 }));
 
@@ -48,12 +51,26 @@ async function callback(): Promise<string> {
   throw new Error('callback did not redirect');
 }
 
+const savedSr = { enabled: false, perm: 'mod', allowOffline: true };
+
 test.each([
-  { name: 'a first connect turns song requests on', stored: false, want: [{ name: 'songqueue', enabled: true }] },
-  { name: 'a reconnect keeps the switch as it was', stored: true, want: [] }
-])('$name', async ({ stored, want }) => {
+  {
+    name: 'a first connect turns song requests on with live only defaults',
+    stored: false,
+    configs: undefined,
+    want: [{ name: 'songqueue', isEnabled: true, partial: { sr: { enabled: true, perm: 'everyone', allowOffline: false } } }]
+  },
+  {
+    name: 'a first connect keeps saved song request settings',
+    stored: false,
+    configs: { sr: savedSr, quotas: { everyone: 2 } },
+    want: [{ name: 'songqueue', isEnabled: true, partial: {} }]
+  },
+  { name: 'a reconnect keeps the switch as it was', stored: true, configs: undefined, want: [] }
+])('$name', async ({ stored, configs, want }) => {
   tokenStored = stored;
-  upserts.length = 0;
+  savedConfigs = configs;
+  patches.length = 0;
   expect(await callback()).toBe('/songqueue?connected=1');
-  expect(upserts).toEqual([...want]);
+  expect(patches).toEqual([...want]);
 });

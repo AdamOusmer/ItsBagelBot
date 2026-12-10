@@ -6,7 +6,7 @@ import { rpc } from '@bagel/kit/server/nats';
 import { logger } from '@bagel/kit/server/logger';
 import { spotifyRedirectURI } from '#lib/server/oauth';
 import { SUB, auditDashboardImpersonation } from '#lib/server/services';
-import { setModuleEnabled } from '#lib/server/module-blob';
+import { spotifyStore } from '#lib/server/spotify-store';
 import { SPOTIFY_STATE_COOKIE, requireSongqueueActor, songqueueFail } from '#lib/server/spotify-oauth';
 
 interface SpotifyGrantReply {
@@ -95,7 +95,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
   const grant = await exchangeCode(uid, accepted);
   if (grant.refreshToken) await storeRefreshToken(uid, grant);
   else await requireStoredToken(uid);
-  if (firstConnect) await setModuleEnabled(uid, 'songqueue', true);
+  if (firstConnect) await spotifyStore(uid).enableOnConnect();
 
   auditDashboardImpersonation(locals.session, 'spotify:connect', '');
   throw redirect(302, grant.warning ? `/songqueue?connected=1&w=${encodeURIComponent(grant.warning)}` : '/songqueue?connected=1');
