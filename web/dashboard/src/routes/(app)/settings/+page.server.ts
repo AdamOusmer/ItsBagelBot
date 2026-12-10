@@ -20,6 +20,7 @@ import {
   pageToggles,
   hasGrant,
   setMarketing,
+  setSessionReplay,
   deviceGrantList,
   deviceGrantRevoke,
   deviceGrantRevokeAll,
@@ -133,6 +134,10 @@ function emailPreferences(locals: App.Locals) {
   return { status: currentAccount(locals)?.marketingStatus ?? null, mailingAddress: businessMailingAddress() };
 }
 
+function sessionReplayChoice(locals: App.Locals): boolean | null {
+  return isSelfSignIn(locals.session) ? currentAccount(locals)?.sessionReplay ?? false : null;
+}
+
 export const load: PageServerLoad = async ({ locals }) => {
   const s = locals.session;
   if (!s || s.delegate_of) throw redirect(302, '/');
@@ -160,6 +165,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     notifications,
     savedLocale: savedLocaleOf(localeResult),
     emailPreferences: emailPreferences(locals),
+    sessionReplay: sessionReplayChoice(locals),
     pages,
     twitchConnected: grantResult.status === 'fulfilled' ? grantResult.value === true : (null as boolean | null),
     degraded: [givenResult, receivedResult, localeResult, ...pageResults].some(rejected),
@@ -205,6 +211,16 @@ export const actions: Actions = {
     } catch (err) {
       return upstreamFailed(err, { op: 'marketing_set', error: translate(locale, 'marketing.saveError') });
     }
+  },
+
+  sessionReplay: async ({ locals, request }) => {
+    const { session, locale } = locals;
+    if (!session || !isSelfSignIn(session)) return fail(403, { error: actionError(locale, 'Not allowed.') });
+    const on = (await request.formData()).get('session_replay') === 'on';
+    return setSessionReplay(session, on).then(
+      () => ({ ok: true }),
+      (err: unknown) => upstreamFailed(err, { op: 'session_replay_set', error: translate(locale, 'settings.sessionReplaySaveError') })
+    );
   },
 
   setfetchkey: async ({ request, locals }) => {

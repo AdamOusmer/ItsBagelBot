@@ -26,6 +26,7 @@
   import { localeFlag } from '@bagel/kit/site-links';
   import CursorSwitch from '#lib/components/CursorSwitch.svelte';
   import ConsentForm from '#lib/components/ConsentForm.svelte';
+  import type { ReplayConfig } from '#lib/session-replay';
   import Completion from '#lib/components/welcome/Completion.svelte';
   import ImportWizard from '#lib/components/welcome/ImportWizard.svelte';
   import ChatPreview from '#lib/components/commands/ChatPreview.svelte';
@@ -303,7 +304,11 @@
     fetch('/lang', { method: 'POST', body }).catch(() => {});
   }
 
-  function onConsentSaved() {
+  let consentReplay = $state<ReplayConfig | null>(null);
+  const replay = $derived(data.replay ?? consentReplay);
+
+  function onConsentSaved(saved?: { replay?: ReplayConfig | null }) {
+    consentReplay = saved?.replay ?? null;
     consentSaved = true;
     go(step + 1);
   }
@@ -542,6 +547,12 @@
 <form method="POST" action="?/done" use:enhance={submit} bind:this={form} hidden>
   <input type="hidden" name="preset" value={setup} />
 </form>
+{/if}
+
+{#if replay}
+  {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
+    <SessionReplay config={replay} />
+  {/await}
 {/if}
 
 {#if veiled}<div class="veil" aria-hidden="true"></div>{/if}

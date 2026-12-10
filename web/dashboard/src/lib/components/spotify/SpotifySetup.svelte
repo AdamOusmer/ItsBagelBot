@@ -163,7 +163,7 @@
           <div class="ready">
             <MarkBadge size="xs" tone="success" aria-hidden="true"><Icon name="check" size={14} /></MarkBadge>
             <Text as="span" size="sm">{t('spotifySetup.saved')}</Text>
-            <Text as="span" size="xs" mono tone="muted">{app.clientId || clientId}</Text>
+            <Text as="span" size="xs" mono tone="muted" class="nr-block">{app.clientId || clientId}</Text>
           </div>
           <div class="bb-setup-actions">
             <Button variant="ghost" onclick={() => go(1)}>{t('onboarding.back')}</Button>

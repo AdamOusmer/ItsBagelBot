@@ -561,6 +561,26 @@ func (_u *UserUpdate) ClearMarketingStatusAt() *UserUpdate {
 	return _u
 }
 
+// SetSessionReplay sets the "session_replay" field.
+func (_u *UserUpdate) SetSessionReplay(v bool) *UserUpdate {
+	_u.mutation.SetSessionReplay(v)
+	return _u
+}
+
+// SetNillableSessionReplay sets the "session_replay" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableSessionReplay(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetSessionReplay(*v)
+	}
+	return _u
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (_u *UserUpdate) ClearSessionReplay() *UserUpdate {
+	_u.mutation.ClearSessionReplay()
+	return _u
+}
+
 // SetTestAccount sets the "test_account" field.
 func (_u *UserUpdate) SetTestAccount(v bool) *UserUpdate {
 	_u.mutation.SetTestAccount(v)
@@ -1071,6 +1091,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.MarketingStatusAtCleared() {
 		_spec.ClearField(user.FieldMarketingStatusAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.SessionReplay(); ok {
+		_spec.SetField(user.FieldSessionReplay, field.TypeBool, value)
+	}
+	if _u.mutation.SessionReplayCleared() {
+		_spec.ClearField(user.FieldSessionReplay, field.TypeBool)
 	}
 	if value, ok := _u.mutation.TestAccount(); ok {
 		_spec.SetField(user.FieldTestAccount, field.TypeBool, value)
@@ -1900,6 +1926,26 @@ func (_u *UserUpdateOne) ClearMarketingStatusAt() *UserUpdateOne {
 	return _u
 }
 
+// SetSessionReplay sets the "session_replay" field.
+func (_u *UserUpdateOne) SetSessionReplay(v bool) *UserUpdateOne {
+	_u.mutation.SetSessionReplay(v)
+	return _u
+}
+
+// SetNillableSessionReplay sets the "session_replay" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableSessionReplay(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetSessionReplay(*v)
+	}
+	return _u
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (_u *UserUpdateOne) ClearSessionReplay() *UserUpdateOne {
+	_u.mutation.ClearSessionReplay()
+	return _u
+}
+
 // SetTestAccount sets the "test_account" field.
 func (_u *UserUpdateOne) SetTestAccount(v bool) *UserUpdateOne {
 	_u.mutation.SetTestAccount(v)
@@ -2440,6 +2486,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if _u.mutation.MarketingStatusAtCleared() {
 		_spec.ClearField(user.FieldMarketingStatusAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.SessionReplay(); ok {
+		_spec.SetField(user.FieldSessionReplay, field.TypeBool, value)
+	}
+	if _u.mutation.SessionReplayCleared() {
+		_spec.ClearField(user.FieldSessionReplay, field.TypeBool)
 	}
 	if value, ok := _u.mutation.TestAccount(); ok {
 		_spec.SetField(user.FieldTestAccount, field.TypeBool, value)

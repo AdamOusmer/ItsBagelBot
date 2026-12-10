@@ -6,12 +6,12 @@ package consent
 import "slices"
 
 const (
-	TermsVersion           = "2026-11"
+	TermsVersion           = "2026-12"
 	MarketingPolicyVersion = "2026-11"
 	MarketingTextKey       = "marketing.optIn"
 )
 
-var publishedTermsVersions = [...]string{"2026-09", "2026-10", TermsVersion}
+var publishedTermsVersions = [...]string{"2026-09", "2026-10", "2026-11", TermsVersion}
 
 func IsPublishedTermsVersion(version string) bool {
 	return slices.Contains(publishedTermsVersions[:], version)

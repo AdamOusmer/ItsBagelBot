@@ -15,14 +15,15 @@
     mailingAddress: string;
     subscribed: boolean;
     marketingDefault: boolean;
+    sessionReplay: boolean;
     action?: string;
     serverError?: string;
-    onaccepted?: () => void;
+    onaccepted?: (data: Extract<ActionResult, { type: 'success' }>['data']) => void;
     accepted?: boolean;
     element?: HTMLFormElement | null;
   };
 
-  let { locale, requestId, mailingAddress, subscribed, marketingDefault, action, serverError, onaccepted, accepted = $bindable(false), element = $bindable(null) }: Props = $props();
+  let { locale, requestId, mailingAddress, subscribed, marketingDefault, sessionReplay, action, serverError, onaccepted, accepted = $bindable(false), element = $bindable(null) }: Props = $props();
   const t = (key: string) => translate(locale, key);
   let busy = $state(false);
   let error = $state('');
@@ -33,7 +34,7 @@
   onMount(() => { mounted = true; });
 
   function saved(data: Extract<ActionResult, { type: 'success' }>['data']) {
-    onaccepted?.();
+    onaccepted?.(data);
     const skipped = data?.marketingSkipped;
     if (skipped !== 'no_email' && skipped !== 'unavailable') return;
     const message = skipped === 'no_email' ? t('consent.marketingNoEmail') : t('consent.marketingUnavailable');
@@ -76,6 +77,10 @@
       <bb-fit mode="block"><span>{t('marketing.optInLabel')}</span></bb-fit>
     </Checkbox>
   {/if}
+
+  <Checkbox class="bb-setup-row choice marketing" name="session_replay" value="yes" checked={sessionReplay} disabled={busy}>
+    <bb-fit mode="block"><span>{t('consent.sessionReplayLabel')}</span></bb-fit>
+  </Checkbox>
 
   <div class="bb-setup-actions"><Button type="submit" disabled={mounted && !accepted} {busy}>{t('consent.continue')}</Button></div>
   <div class="status" role="status">{status ?? ''}</div>

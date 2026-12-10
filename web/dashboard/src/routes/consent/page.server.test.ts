@@ -38,7 +38,7 @@ mock.module('@bagel/kit/server/nats', () => ({
 
 const { SUB } = await import('#lib/server/services/subjects');
 const { freshAccountState } = await import('#lib/server/services/account-state');
-const { setMarketing, setTermsConsent } = await import('#lib/server/services/consent');
+const { setMarketing, setSessionReplay, setTermsConsent } = await import('#lib/server/services/consent');
 const { actions, load } = await import('./+page.server');
 const UUID = '11111111-2222-4333-8444-555555555555';
 const mailingAddress = 'test mailing address';
@@ -76,11 +76,13 @@ test.each([
   const context = (target: string, extra: Record<string, unknown> = {}) => expect.objectContaining({
     broadcaster_user_id: target, actor_id: '7', impersonator_id: identity.impersonator_id, ...extra
   });
-  await setTermsConsent(session, { source: 'consent', marketing: false, locale: 'en', requestId: UUID });
+  await setTermsConsent(session, { source: 'consent', marketing: false, sessionReplay: false, locale: 'en', requestId: UUID });
   await setMarketing(session, { status: 'withdrawn', locale: 'en' });
+  await setSessionReplay(session, true);
   expect(calls).toEqual([
     [consentSet, context(terms)],
-    [`${SUB.dashboard}.marketing_set`, context(settings, { delegate_of: identity.delegate_of })]
+    [`${SUB.dashboard}.marketing_set`, context(settings, { delegate_of: identity.delegate_of })],
+    [`${SUB.dashboard}.session_replay_set`, context(settings, { delegate_of: identity.delegate_of, session_replay: true })]
   ]);
 });
 
@@ -103,6 +105,7 @@ type ActionCase = {
 const actionCases: ActionCase[] = [
   { name: 'terms only', fields: {}, next: '/commands?tab=1', status: 303, location: '/commands?tab=1', write: false },
   { name: 'express opt-in', fields: { marketing: 'yes' }, status: 303, location: '/', write: true },
+  { name: 'setup recording opt-in', fields: { session_replay: 'yes' }, status: 303, location: '/', write: false },
   { name: 'unset address suppresses a posted opt-in', fields: { marketing: 'yes' }, address: '', status: 303, location: '/', write: false },
   { name: 'existing subscription is preserved', fields: { marketing: 'yes' }, subscribed: true, status: 303, location: '/', write: false },
   { name: 'unavailable opt-in shows the notice', fields: { marketing: 'yes' }, skip: 'unavailable', next: '/settings', status: 303, location: '/consent?skipped=unavailable&next=%2Fsettings', write: true },
@@ -148,7 +151,7 @@ test.each(actionCases)('consent action: $name', async (row) => {
   const result = await submitConsent({ ...event, locals, url } as never);
   const payload = {
     broadcaster_user_id: '7', actor_id: '7', delegate_of: undefined, impersonator_id: undefined, terms_version: TERMS_VERSION,
-    marketing: row.write, source: 'consent', locale: 'fr', request_id: UUID
+    marketing: row.write, session_replay: row.fields?.session_replay === 'yes', source: 'consent', locale: 'fr', request_id: UUID
   };
   const response = row.location ? { status: row.status, location: row.location } : { status: row.status };
   const { writes, events } = onboardingCalls(row);
@@ -180,14 +183,15 @@ test.each([
   { name: 'owner without a mailing address', session: { user_id: '7' }, terms: '', landing: null, address: '' },
   { name: 'skip parameter before acceptance', session: { user_id: '7' }, terms: '', landing: null, address: '', skipped: 'no_email' },
   { name: 'subscribed owner', session: { user_id: '7' }, terms: '', landing: null, address: mailingAddress, subscribed: true },
+  { name: 'owner with setup recording on', session: { user_id: '7' }, terms: '2026-11', onboarded: true, landing: null, address: mailingAddress, replay: true },
   { name: 'onboarded owner with legacy acceptance', session: { user_id: '7' }, terms: '', onboarded: true, landing: '/settings' },
   { name: 'current owner', session: { user_id: '7' }, terms: TERMS_VERSION, landing: '/settings' },
   { name: 'unknown skip reason', session: { user_id: '7' }, terms: TERMS_VERSION, landing: '/settings', skipped: 'unknown' },
   { name: 'unaccepted delegate', session: { user_id: '7', delegate_of: '8' }, terms: '', landing: null, address: mailingAddress },
   { name: 'impersonation', session: { user_id: '7', impersonator_id: '9' }, terms: '', landing: '/' }
-])('consent load: $name', async ({ session, terms, onboarded, landing, address, subscribed, skipped }) => {
+])('consent load: $name', async ({ session, terms, onboarded, landing, address, subscribed, skipped, replay }) => {
   privateEnv.BUSINESS_MAILING_ADDRESS = address || undefined;
-  const value = { termsVersion: terms, onboarded: onboarded ?? false, marketingStatus: subscribed ? 'granted' : 'none' };
+  const value = { termsVersion: terms, onboarded: onboarded ?? false, marketingStatus: subscribed ? 'granted' : 'none', sessionReplay: replay };
   const locals = { session, locale: 'en', accountState: { value } };
   const url = reader('/settings', skipped);
   const result = await Promise.resolve().then(() => load({ locals, url } as never)).catch((err) => err);
@@ -198,7 +202,8 @@ test.each([
   expect(result).toEqual({
     consent: {
       requestId: expect.stringMatching(/^[\da-f-]{36}$/), mailingAddress: address,
-      subscribed: subscribed ?? false, marketingDefault: !!address && !subscribed    },
+      subscribed: subscribed ?? false, marketingDefault: !!address && !subscribed, sessionReplay: replay ?? false
+    },
     notice: null
   });
   expect(calls).toEqual(stateReads(skipped));

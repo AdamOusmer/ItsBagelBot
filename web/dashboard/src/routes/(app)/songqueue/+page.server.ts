@@ -20,13 +20,14 @@ import { queueView } from '#lib/server/songqueue-live';
 import { moduleLoad } from '#lib/server/module-page';
 import { hasOwnerAccess } from '#lib/server/owner';
 import { spotifyReturnFlags } from '#lib/server/spotify-oauth';
+import { sessionReplay } from '#lib/server/session-replay';
 import { fail } from '@sveltejs/kit';
 
-export const load: PageServerLoad = ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
   const { justConnected, errorSlug, connectWarning } = spotifyReturnFlags(url);
   const handoffUrl = hasOwnerAccess(locals.session) ? '' : new URL('/songqueue', url.origin).href;
 
-  return moduleLoad('songqueue', locals.session, {
+  const moduleData = await moduleLoad('songqueue', locals.session, {
     read: async (uid) => {
       const store = spotifyStore(uid);
       const [view, grant, app, queue] = await Promise.all([
@@ -69,6 +70,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
       handoffUrl
     })
   });
+  return { ...moduleData, replay: moduleData.connected ? null : sessionReplay(locals) };
 };
 
 const mutate = storeMutator('songqueue', spotifyStore, 'spotify');

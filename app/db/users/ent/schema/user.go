@@ -79,6 +79,7 @@ func (User) Fields() []ent.Field {
 			Values(string(consent.None), string(consent.Granted), string(consent.Withdrawn)).
 			Default(string(consent.None)),
 		field.Time("marketing_status_at").Optional().Nillable(),
+		field.Bool("session_replay").Optional().Nillable(),
 
 		field.Bool("test_account").Default(false),
 

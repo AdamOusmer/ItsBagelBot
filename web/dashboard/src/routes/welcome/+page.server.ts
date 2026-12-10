@@ -9,6 +9,7 @@ import { count } from '@bagel/kit/server/analytics';
 import { SERVER_STRATEGIES } from '#lib/server/importer';
 import { actionError } from '#lib/server/action-errors';
 import { hasOwnerAccess, isSelfSignIn } from '#lib/server/owner';
+import { replayApp, sessionReplay } from '#lib/server/session-replay';
 import type { Session } from '#lib/server/session';
 import { patchModuleConfig } from '#lib/server/commands-store';
 import { attachLinkedUUID } from '#lib/server/minecraft-uuid';
@@ -128,6 +129,7 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
     connected: connectedSources(cookies),
     accepted,
     consent: accepted ? null : consentFields(locals),
+    replay: sessionReplay(locals),
     spotify: await spotifySetup(s.user_id, url)
   };
 };
@@ -136,7 +138,7 @@ export const actions: Actions = {
   consent: async ({ locals, request }) => {
     const result = await submitTerms({ locals, request }, 'welcome');
     if (!('uid' in result)) return recordConsentFailure(result);
-    return { ok: true, marketingSkipped: result.marketingSkipped };
+    return { ok: true, marketingSkipped: result.marketingSkipped, replay: result.sessionReplay ? replayApp() : null };
   },
   done: async ({ locals, request }) => {
     if (!termsAccepted(locals)) return consentMissing(locals);

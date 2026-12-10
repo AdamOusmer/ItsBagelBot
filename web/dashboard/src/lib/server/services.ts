@@ -54,7 +54,7 @@ export {
   type AccountState,
   type AccountStatus
 } from './services/account-state';
-export { setMarketing, setTermsConsent } from './services/consent';
+export { setMarketing, setSessionReplay, setTermsConsent } from './services/consent';
 export {
   marketingLink,
   recordDelivery,

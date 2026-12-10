@@ -82,6 +82,8 @@ const (
 	FieldMarketingStatus = "marketing_status"
 	// FieldMarketingStatusAt holds the string denoting the marketing_status_at field in the database.
 	FieldMarketingStatusAt = "marketing_status_at"
+	// FieldSessionReplay holds the string denoting the session_replay field in the database.
+	FieldSessionReplay = "session_replay"
 	// FieldTestAccount holds the string denoting the test_account field in the database.
 	FieldTestAccount = "test_account"
 	// FieldAlpha holds the string denoting the alpha field in the database.
@@ -211,6 +213,7 @@ var Columns = []string{
 	FieldTermsVersion,
 	FieldMarketingStatus,
 	FieldMarketingStatusAt,
+	FieldSessionReplay,
 	FieldTestAccount,
 	FieldAlpha,
 	FieldCreatedAt,
@@ -511,6 +514,11 @@ func ByMarketingStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByMarketingStatusAt orders the results by the marketing_status_at field.
 func ByMarketingStatusAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMarketingStatusAt, opts...).ToFunc()
+}
+
+// BySessionReplay orders the results by the session_replay field.
+func BySessionReplay(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSessionReplay, opts...).ToFunc()
 }
 
 // ByTestAccount orders the results by the test_account field.
