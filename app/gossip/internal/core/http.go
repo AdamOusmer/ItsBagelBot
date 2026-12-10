@@ -618,7 +618,7 @@ func upstreamMessage(body []byte) string {
 	return nested.Error.Message
 }
 
-const maxRetryAfter = 5 * time.Minute
+const maxRetryAfter = 48 * time.Hour
 
 func parseRetryAfter(raw string) time.Duration {
 	raw = strings.TrimSpace(raw)
