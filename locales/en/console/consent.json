@@ -5,5 +5,5 @@
   "subscribed": "You're subscribed to product emails.",
   "marketingNoEmail": "We couldn't subscribe you to product emails because there's no email address on file.",
   "marketingUnavailable": "We couldn't subscribe you to product emails right now. You can try again in Settings.",
-  "sessionReplayLabel": "Record my setup sessions to help improve them (all text hidden)"
+  "sessionReplayLabel": "Share anonymized analytics to help improve Bagel"
 }

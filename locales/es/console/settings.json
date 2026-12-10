@@ -29,7 +29,7 @@
   "themeToDark": "Cambiar al modo oscuro",
   "customCursor": "Cursor personalizado",
   "customCursorHint": "Muestra el cursor animado en toda la consola. Desactívalo para usar el puntero normal. Se guarda en tu cuenta.",
-  "sessionReplay": "Grabación de la configuración",
+  "sessionReplay": "Analíticas anonimizadas",
   "sessionReplayHint": "Graba los clics y cambios de página en las páginas de configuración para ver dónde se atasca la configuración. Todo el texto y los valores escritos quedan ocultos. Las grabaciones se eliminan después de 8 días.",
   "sessionReplaySaveError": "No se pudo guardar tu elección. Inténtalo de nuevo.",
   "publicPages": "Páginas públicas",

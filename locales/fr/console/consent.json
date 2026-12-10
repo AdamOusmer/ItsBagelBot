@@ -5,5 +5,5 @@
   "subscribed": "Vous êtes abonné aux courriels sur le produit.",
   "marketingNoEmail": "Nous n’avons pas pu vous abonner, car votre compte ne contient aucune adresse courriel.",
   "marketingUnavailable": "Nous n’avons pas pu vous abonner pour le moment. Vous pouvez réessayer dans les paramètres.",
-  "sessionReplayLabel": "Enregistrer mes sessions de configuration pour les améliorer (tout le texte est masqué)"
+  "sessionReplayLabel": "Partager des statistiques anonymisées pour améliorer Bagel"
 }

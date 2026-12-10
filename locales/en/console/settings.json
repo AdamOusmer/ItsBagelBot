@@ -29,7 +29,7 @@
   "themeToDark": "Switch to dark mode",
   "customCursor": "Custom cursor",
   "customCursorHint": "Show the animated cursor across the console. Turn it off for the normal pointer. Saved to your account.",
-  "sessionReplay": "Setup recording",
+  "sessionReplay": "Anonymized analytics",
   "sessionReplayHint": "Records clicks and page changes on setup pages so we can see where setup gets stuck. All text and typed values stay hidden. Recordings are deleted after 8 days.",
   "sessionReplaySaveError": "Could not save your recording choice. Try again.",
   "publicPages": "Public pages",
