@@ -12,8 +12,12 @@ type ModuleDef = (typeof MODULE_CATALOG)[number];
 type CommandDef = (typeof BUILTIN_COMMANDS)[number];
 type Choice = { name: string; shipped: boolean; enabled: boolean };
 
+function moduleListed(def: ModuleDef): boolean {
+  return def.toggleable !== false && !def.hidden;
+}
+
 function moduleOffered(preset: FeaturePreset, def: ModuleDef): boolean {
-  return preset !== 'integrate' && def.toggleable !== false && !def.hidden;
+  return preset !== 'integrate' && moduleListed(def);
 }
 
 function moduleTarget(preset: FeaturePreset, def: ModuleDef): boolean {
@@ -29,11 +33,11 @@ function commandTarget(preset: FeaturePreset, def: CommandDef): boolean {
   return preset === 'start-new' && def.defaultActive;
 }
 
-function presetChoices(preset: FeaturePreset): Choice[] {
-  const modules = MODULE_CATALOG.filter((def) => moduleOffered(preset, def)).map((def) => ({
+function presetChoices(preset: FeaturePreset, picked: ReadonlySet<string>): Choice[] {
+  const modules = MODULE_CATALOG.filter((def) => picked.has(def.id) || moduleOffered(preset, def)).map((def) => ({
     name: def.id,
     shipped: def.defaultEnabled,
-    enabled: moduleTarget(preset, def)
+    enabled: picked.has(def.id) || moduleTarget(preset, def)
   }));
   const commands = BUILTIN_COMMANDS.filter((def) => commandOffered(preset, def)).map((def) => ({
     name: def.id,
@@ -43,10 +47,14 @@ function presetChoices(preset: FeaturePreset): Choice[] {
   return [...modules, ...commands];
 }
 
-export function featurePresetChanges(preset: FeaturePreset, rows: readonly FeatureRow[]): FeatureChange[] {
+export function featurePresetChanges(
+  preset: FeaturePreset,
+  rows: readonly FeatureRow[],
+  picked: readonly string[] = []
+): FeatureChange[] {
   if (preset === 'import') return [];
   const current = new Map(rows.map((row) => [row.name, row.is_enabled]));
-  return presetChoices(preset)
+  return presetChoices(preset, new Set(picked))
     .filter((choice) => (current.get(choice.name) ?? choice.shipped) !== choice.enabled)
     .map(({ name, enabled }) => ({ name, enabled }));
 }

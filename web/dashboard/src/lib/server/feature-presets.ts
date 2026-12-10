@@ -5,9 +5,13 @@ import { featurePresetChanges, type FeaturePreset, type FeatureChange } from '@b
 import { listModules } from './commands-store';
 import { setModuleEnabled } from './module-blob';
 
-export async function applyFeaturePreset(userId: string, preset: FeaturePreset): Promise<FeatureChange[]> {
+export async function applyFeaturePreset(
+  userId: string,
+  preset: FeaturePreset,
+  picked: readonly string[]
+): Promise<FeatureChange[]> {
   if (preset === 'import') return [];
-  const changes = featurePresetChanges(preset, await listModules(userId));
+  const changes = featurePresetChanges(preset, await listModules(userId), picked);
   // Sequential: upsertModule pushes the whole module list, so concurrent writes drop toggles.
   for (const change of changes) {
     await setModuleEnabled(userId, change.name, change.enabled);

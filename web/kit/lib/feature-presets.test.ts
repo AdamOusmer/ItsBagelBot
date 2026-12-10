@@ -64,6 +64,17 @@ describe('role preset changes', () => {
     expect(changes.some((change) => change.name === 'stream' || change.name === 'counters')).toBe(false);
   });
 
+  test.each([
+    { preset: 'quiet' as const, off: ['mcsr'], want: [{ name: 'mcsr', enabled: true }] },
+    { preset: 'integrate' as const, off: ['valorant'], want: [{ name: 'valorant', enabled: true }] },
+    { preset: 'start-new' as const, off: [], want: [] }
+  ])('$preset keeps the features picked during setup on', ({ preset, off, want }) => {
+    const picked = ['mcsr', 'valorant', 'songqueue'];
+    const rows = picked.map((name) => ({ name, is_enabled: !off.includes(name) }));
+    const changes = featurePresetChanges(preset, rows, picked).filter(({ name }) => picked.includes(name));
+    expect(changes).toEqual(want);
+  });
+
   test('quiet disables an enabled optional module and song requests while leaving missing opt-ins alone', () => {
     const changes = featurePresetChanges('quiet', [
       { name: 'triggers', is_enabled: true },

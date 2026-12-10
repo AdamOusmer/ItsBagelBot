@@ -10,11 +10,18 @@ import { SERVER_STRATEGIES } from '#lib/server/importer';
 import { actionError } from '#lib/server/action-errors';
 import { hasOwnerAccess, isSelfSignIn } from '#lib/server/owner';
 import type { Session } from '#lib/server/session';
-import { IMPORT_SOURCES, type ImportSource } from '@bagel/kit';
+import { patchModuleConfig } from '#lib/server/commands-store';
+import { attachLinkedUUID } from '#lib/server/minecraft-uuid';
+import { spotifyConfigured, spotifyRedirectURI } from '#lib/server/oauth';
+import { spotifyReturnFlags } from '#lib/server/spotify-oauth';
+import { spotifyStore } from '#lib/server/spotify-store';
+import { LINK_FIELDS, isLinkFeature, isSetupFeature } from '#lib/onboarding-features';
+import { IMPORT_SOURCES, moduleDef, type ImportSource } from '@bagel/kit';
 import { translate, type Locale } from '@bagel/kit/i18n';
 import type { Actions, PageServerLoad } from './$types';
 
 const SETUP_PRESETS = new Set(['start-new', 'integrate', 'quiet']);
+const ACCOUNT_MAX = 64;
 type SetupPreset = 'start-new' | 'integrate' | 'quiet';
 type Counted = SetupPreset | 'import';
 
@@ -85,7 +92,31 @@ function recordConsentFailure<T extends { status: number }>(failure: T): T {
   return failure;
 }
 
-export const load: PageServerLoad = async ({ locals, cookies }) => {
+async function spotifySetup(uid: string, url: URL) {
+  const store = spotifyStore(uid);
+  const [grant, app] = await Promise.all([store.grant(), store.app()]);
+  const { errorSlug, connectWarning } = spotifyReturnFlags(url);
+  const redirectUri = spotifyConfigured() ? spotifyRedirectURI() : '';
+  return {
+    connected: grant.connected,
+    app,
+    redirectUri,
+    errorSlug: errorSlug || (redirectUri ? '' : 'unconfigured'),
+    connectWarning
+  };
+}
+
+function linkRequest(form: FormData) {
+  const feature = form.get('feature');
+  if (!isLinkFeature(feature)) return null;
+  const partial = Object.fromEntries(LINK_FIELDS[feature].map((key) => [key, String(form.get(key) ?? '').trim()]));
+  const def = moduleDef(feature);
+  return def && accountValid(partial.account) ? { def, partial } : null;
+}
+
+const accountValid = (account: string) => account.length > 0 && account.length <= ACCOUNT_MAX;
+
+export const load: PageServerLoad = async ({ locals, cookies, url }) => {
   const s = locals.session;
   if (!s) throw redirect(302, `/login?next=${encodeURIComponent('/welcome')}`);
   if (!isSelfSignIn(s)) throw redirect(303, '/');
@@ -93,9 +124,11 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   count('onboarding.steps', 'viewed');
   return {
     name: s.display_name || s.login,
+    login: s.login,
     connected: connectedSources(cookies),
     accepted,
-    consent: accepted ? null : consentFields(locals)
+    consent: accepted ? null : consentFields(locals),
+    spotify: await spotifySetup(s.user_id, url)
   };
 };
 
@@ -113,17 +146,28 @@ export const actions: Actions = {
       return fail(400, { error: actionError(locals.locale, 'Choose a setup.') });
     }
     const preset = value as SetupPreset;
+    const picked = form.getAll('feature').filter(isSetupFeature);
     return finishSetup(
       locals,
       preset,
       async (uid) => {
-        await applyFeaturePreset(uid, preset);
+        await applyFeaturePreset(uid, preset, picked);
         await finishOnboarding(locals, uid);
       },
       () => {
         throw redirect(303, '/');
       }
     );
+  },
+  link: async ({ locals, request }) => {
+    if (!termsAccepted(locals)) return consentMissing(locals);
+    const who = owner(locals);
+    if ('failure' in who) return who.failure;
+    const link = linkRequest(await request.formData());
+    if (!link) return fail(400, { error: actionError(locals.locale, 'Invalid input.') });
+    const partial = await attachLinkedUUID(link.def, link.partial, locals);
+    await patchModuleConfig({ userId: who.uid, name: link.def.id, partial });
+    return { ok: true };
   },
   finishImport: async ({ locals }) => {
     if (!termsAccepted(locals)) return consentMissing(locals);
