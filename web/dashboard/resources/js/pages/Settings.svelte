@@ -369,7 +369,7 @@
       <span class="identity-face"><Bolota name={data.login ?? ''} size={44} active /></span>
       <div class="identity-main">
         <div class="identity-line">
-          <Text as="span"><b>{data.displayName || data.login}</b></Text>
+          <Text as="span"><b class="nr-mask">{data.displayName || data.login}</b></Text>
           {#if twitchConnected === true}
             <Tag tone="live" mark="solid">{t('settings.connectedPill')}</Tag>
           {:else if twitchConnected === false}

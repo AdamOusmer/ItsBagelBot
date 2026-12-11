@@ -50,7 +50,7 @@
     <PageHead eyebrow={t('oauthDesktop.eyebrow')} title={t('oauthDesktop.title')} />
     {#if form?.error}<AlertBanner tone="danger" role="alert">{form.error}</AlertBanner>{/if}
     <Card>
-      <Text as="p">{t('oauthDesktop.asAccount', { name: data.account.displayName || data.account.login })}</Text>
+      <Text as="p" class="nr-mask">{t('oauthDesktop.asAccount', { name: data.account.displayName || data.account.login })}</Text>
 
       <dl class="oauth-desktop-device">
         <div class="oauth-desktop-device-row">
