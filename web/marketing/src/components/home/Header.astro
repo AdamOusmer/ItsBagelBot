@@ -96,7 +96,6 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
 
     <div class="material">
         <div class="eyebrow">
-            <span class="eyebrow__beta"><span class="eyebrow__beta-label"><bb-fit>{t('hero.devBadge')}</bb-fit></span></span>
             <Brand title="ItsBagelBot" logoSrc={heroLogo.src} wordmark size="lg" class="eyebrow__brand" />
         </div>
 
@@ -503,25 +502,6 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         -webkit-background-clip: text;
         color: transparent;
         filter: drop-shadow(0 0 36px rgba(var(--bb-tan-rgb), 0.18));
-    }
-
-    .eyebrow__beta {
-        display: inline-flex;
-        align-items: center;
-        flex: none;
-        width: 56px;
-        height: 24px;
-        font-family: var(--bb-font-body);
-        font-size: var(--bb-text-md);
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        color: var(--bb-green-glow);
-        text-shadow: 0 0 18px rgba(var(--bb-green-glow-rgb), 0.45);
-    }
-
-    .eyebrow__beta-label {
-        flex: 1 1 0;
-        min-width: 0;
     }
 
     h1 {

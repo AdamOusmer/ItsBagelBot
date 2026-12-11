@@ -167,17 +167,28 @@ func TestChangelogStage(t *testing.T) {
 }
 
 func TestChangelogStageWritesRenderedFile(t *testing.T) {
-	run := newRun(deploy.KindRelease)
-	run.Version, run.Changelog = "v0.2.3-beta", validEntry()
-	f := newFixture(t, run)
+	for _, tc := range []struct {
+		version deploy.Version
+		tag     string
+	}{
+		{"v0.2.3-beta", "beta"},
+		{"v1.0.0", "release"},
+	} {
+		t.Run(string(tc.version), func(t *testing.T) {
+			run := newRun(deploy.KindRelease)
+			run.Version, run.Changelog = tc.version, validEntry()
+			f := newFixture(t, run)
 
-	_, err := f.runStage(t, deploy.StageChangelog)
+			_, err := f.runStage(t, deploy.StageChangelog)
 
-	require.NoError(t, err)
-	var got changelogFile
-	require.NoError(t, codec.Unmarshal(f.gh.trees[f.gh.head()][changelogFilePath], &got))
-	assert.Equal(t, changelogFile{
-		Tag: "beta", Version: "v0.2.3-beta", Date: "2026-09-23", Title: validEntry().Title, Highlights: validEntry().Highlights,
-		GitHub: "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v0.2.3-beta",
-	}, got)
+			require.NoError(t, err)
+			var got changelogFile
+			path := ports.FilePath("web/marketing/src/content/changelog/" + string(tc.version) + ".json")
+			require.NoError(t, codec.Unmarshal(f.gh.trees[f.gh.head()][path], &got))
+			assert.Equal(t, changelogFile{
+				Tag: tc.tag, Version: tc.version, Date: "2026-09-23", Title: validEntry().Title, Highlights: validEntry().Highlights,
+				GitHub: "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/" + string(tc.version),
+			}, got)
+		})
+	}
 }

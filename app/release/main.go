@@ -33,7 +33,7 @@ type flags struct {
 func main() {
 	var f flags
 	flag.StringVar(&f.kind, "kind", "", "release, hotfix, bump, rollback or reapply")
-	flag.StringVar(&f.version, "version", "", "vX.Y.Z-beta for release and hotfix")
+	flag.StringVar(&f.version, "version", "", "vX.Y.Z or vX.Y.Z-beta for release and hotfix")
 	flag.StringVar(&f.rollbackTo, "rollback-to", "", "release to roll back to")
 	flag.StringVar(&f.targetSHA, "target-sha", "", "main commit to ship; empty ships main's head")
 	flag.StringVar(&f.prs, "prs", "", "comma-separated PR numbers to merge first")
