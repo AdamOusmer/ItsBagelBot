@@ -30,7 +30,7 @@
   "customCursor": "Curseur personnalisé",
   "customCursorHint": "Affiche le curseur animé dans la console. Désactivez-le pour le pointeur normal. Enregistré sur votre compte.",
   "sessionReplay": "Statistiques anonymisées",
-  "sessionReplayHint": "Enregistre les clics et les changements de page sur les pages de configuration pour voir où la configuration bloque. Tout le texte et les valeurs saisies restent masqués. Les enregistrements sont supprimés après 8 jours.",
+  "sessionReplayHint": "Nous aide à améliorer la configuration. Vos données sont anonymisées et rien de ce que vous saisissez n’est partagé.",
   "sessionReplaySaveError": "Impossible d’enregistrer votre choix. Réessayez.",
   "publicPages": "Pages publiques",
   "commandsPage": "Page publique des commandes",
