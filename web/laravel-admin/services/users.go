@@ -94,16 +94,12 @@ var (
 	errNoEnroll    = errors.New("enrollment unavailable")
 )
 
-func userRequest[R any](ctx context.Context, s *Services, verb userVerb, req usersrpc.AdminRequest, timeout time.Duration) (R, error) {
-	return rpc.Request[R](ctx, s.RPC, rpc.Call{
-		Subject: s.Config.Subjects.User + "." + string(verb),
-		Body:    req,
-		Timeout: timeout,
-	})
+func (s *Services) userRPC(verb userVerb, req usersrpc.AdminRequest, timeout time.Duration) rpc.Call {
+	return rpc.Call{Subject: s.Config.Subjects.User + "." + string(verb), Body: req, Timeout: timeout}
 }
 
 func (s *Services) userCall(ctx context.Context, verb userVerb, req usersrpc.AdminRequest, timeout time.Duration) (usersrpc.AdminReply, error) {
-	return userRequest[usersrpc.AdminReply](ctx, s, verb, req, timeout)
+	return rpc.Request[usersrpc.AdminReply](ctx, s.RPC, s.userRPC(verb, req, timeout))
 }
 
 func isDigits(text string) bool {

@@ -78,18 +78,19 @@ func canonical(payload []byte) []byte {
 	return value
 }
 
-func readUnchanged(ctx context.Context, id string, payload []byte) bool {
-	read, ok := ctx.Value(sessionReadKey{}).(*sessionRead)
-	if !ok || read.id != id || read.payload == nil {
-		return false
-	}
-	return bytes.Equal(read.payload, canonical(payload))
+func readUnchanged(ctx context.Context, written sessionRead) bool {
+	read, _ := ctx.Value(sessionReadKey{}).(*sessionRead)
+	return read.holds(written)
+}
+
+func (r *sessionRead) holds(written sessionRead) bool {
+	return r != nil && r.id == written.id && r.payload != nil && bytes.Equal(r.payload, canonical(written.payload))
 }
 
 // Existing keeps a concurrent sign-out signed out; do not write unconditionally.
 func (s *SessionStore) Write(ctx context.Context, id string, payload []byte, write session.Write) error {
 	kv, at := valkey.NewKV(s.backend.Client(ctx)), valkey.Key{Name: s.backend.sessionKey(id), TTL: s.lifetime}
-	if write.Existing && readUnchanged(ctx, id, payload) {
+	if write.Existing && readUnchanged(ctx, sessionRead{id: id, payload: payload}) {
 		return nil
 	}
 	if write.Existing {

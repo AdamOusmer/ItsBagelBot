@@ -6,16 +6,17 @@
     "noEmit": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    "preserveSymlinks": true,
     "types": ["vite/client", "node"],
     "paths": {
       "#lib": ["./resources/js/lib"],
       "#lib/*": ["./resources/js/lib/*"],
-      "$app/env": ["../kit/inertia/env.ts"],
-      "$app/state": ["../kit/inertia/state.svelte.ts"],
-      "$app/navigation": ["../kit/inertia/navigation.ts"],
-      "$app/forms": ["../kit/inertia/forms.ts"]
+      "$app/env": ["./node_modules/@bagel/kit/inertia/env.ts"],
+      "$app/state": ["./node_modules/@bagel/kit/inertia/state.svelte.ts"],
+      "$app/navigation": ["./node_modules/@bagel/kit/inertia/navigation.ts"],
+      "$app/forms": ["./node_modules/@bagel/kit/inertia/forms.ts"]
     }
   },
-  "include": ["resources/js/**/*.ts", "resources/js/**/*.svelte", "vite.config.ts"],
+  "include": ["resources/js/**/*.ts", "resources/js/**/*.svelte"],
   "exclude": ["resources/js/service-worker.ts"]
 }

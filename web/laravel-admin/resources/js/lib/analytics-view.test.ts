@@ -1,8 +1,11 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { describe, expect, it } from 'bun:test';
-import { buildAnalytics, gainLoss, type AnalyticsReads, type AnalyticsView, type Bar, type DataTable } from './analytics-page';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { format } from 'node:util';
+import { buildAnalytics, gainLoss, type AnalyticsReads, type AnalyticsView, type Bar, type DataTable } from './analytics-page.ts';
 import {
   addDays,
   daysIn,
@@ -18,12 +21,24 @@ import {
   dateLabel,
   type AnalyticsRow,
   type Change
-} from './analytics-view';
+} from './analytics-view.ts';
 
 const END = '2026-11-09';
 const THEN = '2026-10-10';
-const catalog = await Bun.file(new URL('../../../../../internal/domain/analytics/catalog.go', import.meta.url)).text();
+const catalog = readFileSync(new URL('../../../../../internal/domain/analytics/catalog.go', import.meta.url), 'utf8');
 const importSource = catalog.match(/KindImport:\s*\{"([^"]+)"/)![1];
+
+function each<T extends unknown[] | []>(rows: T[]): (name: string, run: (...entry: T) => void) => void;
+function each<T>(rows: T[]): (name: string, run: (entry: T) => void) => void;
+function each(rows: unknown[]) {
+  return (name: string, run: (...entry: unknown[]) => void) => {
+    for (const entry of rows) {
+      const args = Array.isArray(entry) ? entry : [entry];
+      const title = name.replaceAll('%p', '%j');
+      it(format(title, ...args.slice(0, title.match(/%[sj]/g)?.length ?? 0)), () => run(...args));
+    }
+  };
+}
 
 const row = (start: string, metric: string, dims: string[], value: number): AnalyticsRow => ({
   start,
@@ -139,24 +154,24 @@ const facts = (list: { key: string; value: string }[]): Record<string, string> =
   Object.fromEntries(list.map((f) => [f.key, f.value]));
 
 describe('formatting', () => {
-  it.each([
+  each([
     [0, '0'],
     [999, '999'],
     [1234567, '1,234,567']
   ])('fmt(%p) is %p', (n, text) => {
-    expect(fmt(n)).toBe(text);
+    assert.equal(fmt(n), text);
   });
 
-  it.each([
+  each([
     [12, '+12'],
     [-3, '-3'],
     [0, '0'],
     [1500, '+1,500']
   ])('signed(%p) is %p', (n, text) => {
-    expect(signed(n)).toBe(text);
+    assert.equal(signed(n), text);
   });
 
-  it.each([
+  each([
     [0, 0, '-'],
     [0, 10, '0%'],
     [1, 100, '1.0%'],
@@ -168,72 +183,72 @@ describe('formatting', () => {
     [100, 100, '100%'],
     [150, 100, '150%']
   ])('pct(%p, %p) is %p', (part, whole, text) => {
-    expect(pct(part, whole)).toBe(text);
+    assert.equal(pct(part, whole), text);
   });
 
-  it.each([
+  each([
     [112, 100, { text: '+12%', trend: 'up' }],
     [97, 100, { text: '-3%', trend: 'down' }],
     [100, 100, { text: '0%', trend: 'flat' }],
     [5, 0, null]
   ] as [number, number, Change][])('relativeChange(%p, %p)', (current, previous, expected) => {
-    expect(relativeChange(current, previous)).toEqual(expected);
+    assert.deepEqual(relativeChange(current, previous), expected);
   });
 
-  it.each([
+  each([
     [11.2, 10, { text: '+1.2 pts', trend: 'up' }],
     [9.6, 10, { text: '-0.4 pts', trend: 'down' }],
     [10, 10, { text: '0.0 pts', trend: 'flat' }],
     [null, 10, null],
     [10, null, null]
   ] as [number | null, number | null, Change][])('pointsChange(%p, %p)', (current, previous, expected) => {
-    expect(pointsChange(current, previous)).toEqual(expected);
+    assert.deepEqual(pointsChange(current, previous), expected);
   });
 
-  it.each([
+  each([
     ['2026-11-09', 'Nov 9, 2026'],
     ['2027-01-01', 'Jan 1, 2027']
   ])('dateLabel(%p) is %p', (day, text) => {
-    expect(dateLabel(day)).toBe(text);
+    assert.equal(dateLabel(day), text);
   });
 
-  it.each([
+  each([
     ['2026-11-10T00:00:30Z', '2026-11-10'],
     ['2026-01-01T23:59:59Z', '2026-01-01']
   ])('currentDay(%p) is %p', (now, day) => {
-    expect(currentDay(new Date(now))).toBe(day);
+    assert.equal(currentDay(new Date(now)), day);
   });
 });
 
 describe('weeks', () => {
-  it.each([
+  each([
     ['2026-12-31', '2026-W53'],
     ['2027-01-04', '2027-W01']
   ])('isoWeek(%p) is %p', (day, label) => {
-    expect(isoWeek(day)).toBe(label);
+    assert.equal(isoWeek(day), label);
   });
 
-  it.each([
+  each([
     ['2026-W42', '2026-10-12'],
     ['2027-W01', '2027-01-04']
   ])('weekStart(%p) is %p', (label, day) => {
-    expect(weekStart(label)).toBe(day);
+    assert.equal(weekStart(label), day);
   });
 });
 
 describe('windows', () => {
   it('splits the current and previous window', () => {
-    expect(windows(END, 30)).toEqual({
+    assert.deepEqual(windows(END, 30), {
       cur: { from: '2026-10-11', to: END },
       prev: { from: '2026-09-11', to: THEN }
     });
   });
 
   it('reports the period as UTC dates', () => {
-    expect(view.period).toEqual({ start: '2026-10-11', end: '2026-11-09' });
+    assert.deepEqual(view.period, { start: '2026-10-11', end: '2026-11-09' });
   });
 
-  it.each([
+  each([
     { days: 1, start: '2026-11-09', active: [120], signups: 2, delta: 'day' },
     { days: 7, start: '2026-11-03', active: [100, 100, 100, 100, 100, 100, 120], signups: 6, delta: 'window' }
   ])('builds the closed-day window %j', ({ days, start, active, signups, delta }) => {
@@ -249,7 +264,7 @@ describe('windows', () => {
       ]
     }));
     const signupKpi = short.kpis.find((k) => k.key === 'signups');
-    expect({ period: short.period, active: short.engagement.active.values, signups: signupKpi?.value, delta: signupKpi?.delta.key }).toEqual({
+    assert.deepEqual({ period: short.period, active: short.engagement.active.values, signups: signupKpi?.value, delta: signupKpi?.delta.key }, {
       period: { start, end: '2026-11-09' },
       active: [...active],
       signups: String(signups),
@@ -267,7 +282,7 @@ describe('kpis', () => {
       k.delta.params?.delta ?? '',
       k.trend
     ]);
-    expect(summary).toEqual([
+    assert.deepEqual(summary, [
       ['dau', '100', 'delta.day', '0%', 'flat'],
       ['wau', '300', 'delta.week', '+20%', 'up'],
       ['mau', '500', 'delta.month', '+25%', 'up'],
@@ -279,18 +294,18 @@ describe('kpis', () => {
     ]);
   });
 
-  it.each([
+  each([
     ['paid', { key: 'admin.analytics.kpi.paidShare', params: { share: '21%' } }, '30'],
     ['signups', null, '30'],
     ['dau', null, undefined]
   ])('%s carries its unit and day count', (key, unit, days) => {
     const found = view.kpis.find((k) => k.key === key);
-    expect({ unit: found?.unit, days: found?.delta.params?.days }).toEqual({ unit, days });
+    assert.deepEqual({ unit: found?.unit, days: found?.delta.params?.days }, { unit, days });
   });
 
   it('drops the signups delta when the previous window is incomplete', () => {
     const wide = buildAnalytics(reads({ days: 365 }));
-    expect(wide.kpis.find((k) => k.key === 'signups')).toEqual({
+    assert.deepEqual(wide.kpis.find((k) => k.key === 'signups'), {
       key: 'signups',
       value: '45',
       unit: null,
@@ -304,7 +319,7 @@ describe('kpis', () => {
       week: [...week, row(END, 'channels.active', [], 5)],
       month: [...month, row('2026-11-01', 'channels.active', [], 200)]
     }));
-    expect(open.kpis.slice(0, 4).map((k) => [k.key, k.value, k.delta.params?.delta])).toEqual([
+    assert.deepEqual(open.kpis.slice(0, 4).map((k) => [k.key, k.value, k.delta.params?.delta]), [
       ['dau', '100', '0%'],
       ['wau', '300', '+20%'],
       ['mau', '500', '+25%'],
@@ -314,12 +329,12 @@ describe('kpis', () => {
 
   it('averages a series over complete days since tracking began', () => {
     const wide = buildAnalytics(reads({ days: 90 }));
-    expect([wide.engagement.active.values.length, wide.engagement.active.average]).toEqual([90, '100']);
+    assert.deepEqual([wide.engagement.active.values.length, wide.engagement.active.average], [90, '100']);
   });
 
   it('shows no comparison for an empty read', () => {
     const empty = buildAnalytics(reads({ counters: [], levels: [], week: [], month: [], cohortWeeks: [], cohortDays: [] }));
-    expect(empty.kpis.map((k) => [k.value, k.delta.key, k.trend])).toEqual([
+    assert.deepEqual(empty.kpis.map((k) => [k.value, k.delta.key, k.trend]), [
       ['0', 'admin.analytics.delta.none', 'flat'],
       ['0', 'admin.analytics.delta.none', 'flat'],
       ['0', 'admin.analytics.delta.none', 'flat'],
@@ -329,22 +344,22 @@ describe('kpis', () => {
       ['0', 'admin.analytics.delta.none', 'flat'],
       ['0', 'admin.analytics.delta.none', 'flat']
     ]);
-    expect(empty.empty).toBe(true);
-    expect(view.empty).toBe(false);
+    assert.equal(empty.empty, true);
+    assert.equal(view.empty, false);
   });
 });
 
 describe('growth and engagement', () => {
-  it.each([
+  each([
     ['funnel', view.growth.funnel, ['signup:30:-', 'onboarded:12:40%', 'bot_enabled:8:27%']],
     ['churn', view.growth.churn, ['bot_disabled:2:-', 'revoked:1:-', 'chat_banned:0:-', 'account_deleted:3:-']],
     ['presets', view.growth.presets, ['start-new:6:60%', 'import:2:20%', 'mystery:2:20%']]
   ])('%s bars', (_name, bars, expected) => {
-    expect(lines(bars)).toEqual(expected);
+    assert.deepEqual(lines(bars), expected);
   });
 
   it('gives funnel steps both conversions', () => {
-    expect(view.growth.funnel.map((b) => b.secondary)).toEqual([
+    assert.deepEqual(view.growth.funnel.map((b) => b.secondary), [
       null,
       { key: 'admin.analytics.funnel.step', params: { ofSignups: '40%', ofPrevious: '40%' } },
       { key: 'admin.analytics.funnel.step', params: { ofSignups: '27%', ofPrevious: '67%' } }
@@ -352,36 +367,36 @@ describe('growth and engagement', () => {
   });
 
   it('reports net account and bot movement', () => {
-    expect(facts(view.growth.churnFacts)).toEqual({ netAccounts: '+27', netBot: '+25' });
+    assert.deepEqual(facts(view.growth.churnFacts), { netAccounts: '+27', netBot: '+25' });
   });
 
   it('fills the signup series for every day', () => {
     const { values, labels } = view.growth.signups;
-    expect({ length: values.length, first: labels[0], spikes: [values[1], values[21]] }).toEqual({
+    assert.deepEqual({ length: values.length, first: labels[0], spikes: [values[1], values[21]] }, {
       length: 30,
       first: '2026-10-11',
       spikes: [20, 10]
     });
   });
 
-  it.each([
+  each([
     ['active', view.engagement.active, { length: 30, last: 120, ticks: [1, 8, 15, 22, 29], average: '100', peak: '120' }],
     ['live', view.engagement.live, { length: 0, last: undefined, ticks: [], average: '-', peak: '-' }],
     ['messages', view.engagement.messages, { length: 30, last: 0, ticks: [1, 8, 15, 22, 29], average: '34', peak: '1,000' }],
     ['signups', view.growth.signups, { length: 30, last: 0, ticks: [1, 8, 15, 22, 29], average: '1.0', peak: '20' }]
   ])('%s series', (_name, series, expected) => {
-    expect({
+    assert.deepEqual({
       length: series.values.length,
       last: series.values.at(-1),
       ticks: series.ticks,
       average: series.average,
       peak: series.peak
-    }).toEqual(expected);
+    }, expected);
   });
 
   it('ticks the first of each month for a 365 day window', () => {
     const wide = buildAnalytics(reads({ days: 365 })).engagement.active;
-    expect({ length: wide.values.length, ticks: wide.ticks.length, first: wide.ticks[0] }).toEqual({
+    assert.deepEqual({ length: wide.values.length, ticks: wide.ticks.length, first: wide.ticks[0] }, {
       length: 365,
       ticks: 12,
       first: 21
@@ -389,7 +404,7 @@ describe('growth and engagement', () => {
   });
 
   it('summarises engagement facts', () => {
-    expect(facts(view.engagement.facts)).toEqual({
+    assert.deepEqual(facts(view.engagement.facts), {
       messages: '1,000',
       answered: '250',
       answerRate: '25%',
@@ -412,7 +427,7 @@ describe('gained and lost accounts', () => {
   };
   const at = (day: string) => Date.parse(day);
 
-  it.each([
+  each([
     ['empty window', [], { points: [], totals: [0, 0, 0, 0] }],
     [
       'only other lifecycle events',
@@ -441,12 +456,12 @@ describe('gained and lost accounts', () => {
       }
     ]
   ])('%s', (_name, rows, expected) => {
-    expect(shape(rows)).toEqual(expected);
+    assert.deepEqual(shape(rows), expected);
   });
 
   it('feeds the growth section from the window', () => {
     const { points, gained, lost, net, lossDays } = view.growth.gainLoss;
-    expect({ length: points.length, gained, lost, net, lossDays }).toEqual({
+    assert.deepEqual({ length: points.length, gained, lost, net, lossDays }, {
       length: 30,
       gained: 30,
       lost: 4,
@@ -483,7 +498,7 @@ describe('bot stops and inactive accounts', () => {
         life('2026-11-20', 'signup', 9)
       ]
     });
-    expect({ points: stops.points.map(point), facts: facts(stops.facts) }).toEqual({
+    assert.deepEqual({ points: stops.points.map(point), facts: facts(stops.facts) }, {
       points: stopPoints('2026-11-18', { '2026-11-18': '2:0', '2026-11-19': '0:1', '2026-11-20': '1:1' }),
       facts: { stopped: '3', restarted: '2', netStops: '-1' }
     });
@@ -494,7 +509,7 @@ describe('bot stops and inactive accounts', () => {
       end: LATER,
       counters: [row('2026-11-19', 'chat.messages', [], 10), life('2026-11-20', 'revoked', 1)]
     });
-    expect(stops.points.map(point)).toEqual(stopPoints('2026-11-19', { '2026-11-20': '1:0' }));
+    assert.deepEqual(stops.points.map(point), stopPoints('2026-11-19', { '2026-11-20': '1:0' }));
   });
 
   it('splits accounts without a running bot on days with a snapshot', () => {
@@ -506,7 +521,7 @@ describe('bot stops and inactive accounts', () => {
         ...snap(END, 'accounts.total', [['free', 100], ['paid', 16]])
       ]
     });
-    expect({ points: inactive.points.map(point), facts: facts(inactive.facts) }).toEqual({
+    assert.deepEqual({ points: inactive.points.map(point), facts: facts(inactive.facts) }, {
       points: [`${Date.parse('2026-11-04')}:4:3:2:0`, `${Date.parse(END)}:6:2:5:1`],
       facts: { inactiveNow: '14', inactiveShare: '12%', inactiveChange: '+5', deletedWindow: '3' }
     });
@@ -520,7 +535,7 @@ describe('bot stops and inactive accounts', () => {
         ...runtime(END, [['active', 70], ['dormant', 6], ['blocked', 4]])
       ]
     });
-    expect({ points: dormant.points.map(point), facts: facts(dormant.facts), inactive: inactive.points }).toEqual({
+    assert.deepEqual({ points: dormant.points.map(point), facts: facts(dormant.facts), inactive: inactive.points }, {
       points: [`${Date.parse('2026-11-04')}:2`, `${Date.parse(END)}:6`],
       facts: { dormantNow: '6', dormantShare: '7.5%', wentDormant: '4' },
       inactive: []
@@ -529,7 +544,7 @@ describe('bot stops and inactive accounts', () => {
 
   it('leaves every chart empty without rows', () => {
     const { stops, inactive, dormant } = flows({ counters: [], levels: [] });
-    expect([stops.points, inactive.points, dormant.points, facts(inactive.facts), facts(dormant.facts)]).toEqual([
+    assert.deepEqual([stops.points, inactive.points, dormant.points, facts(inactive.facts), facts(dormant.facts)], [
       [], [], [], { inactiveNow: '-', inactiveShare: '-', inactiveChange: '-', deletedWindow: '0' }, { dormantNow: '-', dormantShare: '-', wentDormant: '0' }
     ]);
   });
@@ -537,7 +552,7 @@ describe('bot stops and inactive accounts', () => {
 
 describe('retention', () => {
   it('places cohort cells by weeks since signup and sizes them from signups', () => {
-    expect(view.retention).toEqual({
+    assert.deepEqual(view.retention, {
       horizon: 8,
       rows: [
         {
@@ -559,7 +574,7 @@ describe('retention window', () => {
   it('keeps the 12 most recent signup weeks, newest first', () => {
     const signups = Array.from({ length: 14 }, (_, i) => row(addDays('2026-10-12', -7 * i), 'lifecycle', ['signup'], 5));
     const weeks = buildAnalytics(reads({ cohortDays: signups })).retention.rows.map((r) => r.week);
-    expect({ count: weeks.length, first: weeks[0], last: weeks[11] }).toEqual({
+    assert.deepEqual({ count: weeks.length, first: weeks[0], last: weeks[11] }, {
       count: 12,
       first: '2026-W42',
       last: '2026-W31'
@@ -569,14 +584,14 @@ describe('retention window', () => {
 
 describe('revenue', () => {
   it('lists plans with their shares', () => {
-    expect(cells(view.revenue.plans)).toEqual([
+    assert.deepEqual(cells(view.revenue.plans), [
       ['free', '90', '75%', '40', '44%'],
       ['paid', '25', '21%', '20', '80%'],
       ['vip', '5', '4.2%', '5', '100%']
     ]);
   });
 
-  it.each([
+  each([
     ['sources', lines(view.revenue.sources), ['tebex:20:80%', 'giveaway:4:16%', 'mystery:1:4.0%']],
     [
       'billing',
@@ -584,11 +599,11 @@ describe('revenue', () => {
       ['activate:5:-', 'cancel_requested:2:-', 'cancel_aborted:0:-', 'expired:0:-', 'payment_failed:0:-', 'revoke:0:-']
     ]
   ])('%s bars', (_name, actual, expected) => {
-    expect(actual).toEqual(expected);
+    assert.deepEqual(actual, expected);
   });
 
   it('names unknown enum values as plain text', () => {
-    expect(view.revenue.sources.map((b) => b.name)).toEqual([
+    assert.deepEqual(view.revenue.sources.map((b) => b.name), [
       { key: 'admin.analytics.dim.source.tebex' },
       { key: 'admin.analytics.dim.source.giveaway' },
       { text: 'mystery' }
@@ -596,11 +611,11 @@ describe('revenue', () => {
   });
 
   it('reports pending cancellations and failed payments', () => {
-    expect(facts(view.revenue.billingFacts)).toEqual({ cancelPending: '4', paymentFailed: '1' });
+    assert.deepEqual(facts(view.revenue.billingFacts), { cancelPending: '4', paymentFailed: '1' });
   });
 
   it('lists conversion by signup week, newest first', () => {
-    expect(cells(view.revenue.conversion)).toEqual([
+    assert.deepEqual(cells(view.revenue.conversion), [
       ['2026-W42', '50', '0', '0%'],
       ['2026-W41', '40', '4', '10%']
     ]);
@@ -609,7 +624,7 @@ describe('revenue', () => {
 
 describe('features', () => {
   it('builds the module table sorted by enabled channels', () => {
-    expect(cells(view.features.modules)).toEqual([
+    assert.deepEqual(cells(view.features.modules), [
       ['govee', '50', '42%', '40', '80%', '0', '1', '0', '+1'],
       ['spotify', '30', '25%', '20', '67%', '1,000', '6', '2', '+4'],
       ['songs', '0', '0%', '0', '-', '0', '3', '0', '+3']
@@ -617,7 +632,7 @@ describe('features', () => {
   });
 
   it('keeps the module column order', () => {
-    expect(view.features.modules.columns).toEqual([
+    assert.deepEqual(view.features.modules.columns, [
       'on',
       'adoption',
       'activeWeek',
@@ -630,7 +645,7 @@ describe('features', () => {
   });
 
   it('sorts breadth numerically with channel counts and shares', () => {
-    expect({ columns: view.features.breadth.columns, rows: cells(view.features.breadth) }).toEqual({
+    assert.deepEqual({ columns: view.features.breadth.columns, rows: cells(view.features.breadth) }, {
       columns: ['channels', 'share'],
       rows: [
         ['1', '5', '25%'],
@@ -640,7 +655,7 @@ describe('features', () => {
     });
   });
 
-  it.each([
+  each([
     [[['10', 5], ['2', 10], ['1', 5]], ['1', '2', '10'], '3.8', '2'],
     [[['1', 5], ['3', 5]], ['1', '3'], '2.0', '2'],
     [[['1', 5], ['2', 5]], ['1', '2'], '1.5', '1.5'],
@@ -649,30 +664,30 @@ describe('features', () => {
     const sparse = buildAnalytics(
       reads({ counters: [], levels: counts.map(([n, v]) => row(END, 'modules.breadth', [n], v)) })
     );
-    expect({ order: sparse.features.breadth.rows.map((r) => r.id), facts: facts(sparse.features.breadthFacts) }).toEqual({
+    assert.deepEqual({ order: sparse.features.breadth.rows.map((r) => r.id), facts: facts(sparse.features.breadthFacts) }, {
       order,
       facts: { avgModules: avg, medianModules: median }
     });
   });
 
-  it.each([
+  each([
     ['integrations', view.features.integrations, ['spotify:20:17%', 'govee:5:4.2%', 'fetch_key:0:0%']],
     ['pagesHidden', view.features.pagesHidden, ['songqueue:3:2.5%', 'commands:1:0.8%', 'leaderboard:0:0%']]
   ])('%s bars', (_name, bars, expected) => {
-    expect(lines(bars)).toEqual(expected);
+    assert.deepEqual(lines(bars), expected);
   });
 });
 
 describe('commands', () => {
   it('lists built-in commands without custom ones and computes uses per channel', () => {
-    expect(cells(view.commands.builtIn)).toEqual([
+    assert.deepEqual(cells(view.commands.builtIn), [
       ['!hello', '140', '40', '20', '2.0'],
       ['!so', '50', '0', '0', '-']
     ]);
   });
 
   it('summarises the custom command library', () => {
-    expect(facts(view.commands.custom)).toEqual({
+    assert.deepEqual(facts(view.commands.custom), {
       customCreated: '7',
       customDeleted: '2',
       customNet: '+5',
@@ -684,7 +699,7 @@ describe('commands', () => {
     });
   });
 
-  it.each([
+  each([
     [
       'perms',
       view.commands.perms,
@@ -692,12 +707,12 @@ describe('commands', () => {
     ],
     ['flags', view.commands.flags, ['cooldown:25:25%', 'aliased:0:0%', 'counter:0:0%', 'online_only:0:0%']]
   ])('%s bars', (_name, bars, expected) => {
-    expect(lines(bars)).toEqual(expected);
+    assert.deepEqual(lines(bars), expected);
   });
 });
 
 describe('audience', () => {
-  it.each([1, 7, 30, 90, 365])('uses only the last full week for audience sizes with a %s day selection', (days) => {
+  each([1, 7, 30, 90, 365])('uses only the last full week for audience sizes with a %s day selection', (days) => {
     const sizes = buildAnalytics(reads({
       days,
       week: [
@@ -707,7 +722,7 @@ describe('audience', () => {
       ],
       month: [row('2026-10-01', 'channels.size', ['v50_199'], 3000)]
     })).audience.sizes;
-    expect({ labels: lines(sizes), values: sizes.map((bar) => bar.value) }).toEqual({
+    assert.deepEqual({ labels: lines(sizes), values: sizes.map((bar) => bar.value) }, {
       labels: ['v0_9:<5:-', 'v10_49:<5:-', 'v50_199:5:25%', 'v200_999:15:75%', 'v1kp:<5:-'],
       values: [0, 0, 5, 15, 0]
     });
@@ -715,11 +730,11 @@ describe('audience', () => {
 
   it('masks missing and entirely suppressed audience buckets without shares', () => {
     const sizes = buildAnalytics(reads({ week: [row('2026-11-02', 'channels.size', ['v0_9'], 4)] })).audience.sizes;
-    expect(lines(sizes)).toEqual(['v0_9:<5:-', 'v10_49:<5:-', 'v50_199:<5:-', 'v200_999:<5:-', 'v1kp:<5:-']);
+    assert.deepEqual(lines(sizes), ['v0_9:<5:-', 'v10_49:<5:-', 'v50_199:<5:-', 'v200_999:<5:-', 'v1kp:<5:-']);
   });
 
   it('names locales in English and falls back to the code', () => {
-    expect(view.audience.locales.map((b) => b.name)).toEqual([
+    assert.deepEqual(view.audience.locales.map((b) => b.name), [
       { text: 'English (en)' },
       { text: 'French (fr)' },
       { text: '!!' }
@@ -727,7 +742,7 @@ describe('audience', () => {
   });
 
   it('shares locales of all accounts', () => {
-    expect(lines(view.audience.locales)).toEqual(['en:90:75%', 'fr:20:17%', '!!:2:1.7%']);
+    assert.deepEqual(lines(view.audience.locales), ['en:90:75%', 'fr:20:17%', '!!:2:1.7%']);
   });
 });
 
@@ -739,7 +754,7 @@ describe('closed calendar periods', () => {
       week: [row('2026-11-02', 'channels.active', [], 12)],
       month: [row('2026-09-01', 'channels.active', [], 20)]
     }));
-    expect(sparse.kpis.slice(0, 4).map((k) => [k.value, k.delta.params?.delta])).toEqual([
+    assert.deepEqual(sparse.kpis.slice(0, 4).map((k) => [k.value, k.delta.params?.delta]), [
       ['0', '-100%'], ['0', '-100%'], ['0', '-100%'], ['-', undefined]
     ]);
   });
@@ -750,15 +765,15 @@ describe('closed calendar periods', () => {
       counters: [row('2026-11-10', 'command.uses', ['hello'], 7)],
       week
     }));
-    expect({
+    assert.deepEqual({
       builtIn: cells(sparse.commands.builtIn),
       live: facts(sparse.engagement.facts).liveWeek,
       custom: facts(sparse.commands.custom).customChannelsWeek,
       modules: sparse.features.modules.rows.map((r) => r.cells[2].text)
-    }).toEqual({ builtIn: [['hello', '7', '7', '0', '-']], live: '0', custom: '0', modules: ['0', '0'] });
+    }, { builtIn: [['hello', '7', '7', '0', '-']], live: '0', custom: '0', modules: ['0', '0'] });
   });
 
-  it.each([
+  each([
     ['2027-01-01', '2026-12-31', '2026-12-21', '2026-12-01'],
     ['2027-03-01', '2027-02-28', '2027-02-22', '2027-02-01']
   ])('uses UTC and ISO boundaries at %s', (end, day, weekStart, monthStart) => {
@@ -768,10 +783,10 @@ describe('closed calendar periods', () => {
       week: [row(weekStart, 'channels.active', [], 3)],
       month: [row(monthStart, 'channels.active', [], 4)]
     }));
-    expect(result.kpis.slice(0, 3).map((k) => k.value)).toEqual(['2', '3', '4']);
+    assert.deepEqual(result.kpis.slice(0, 3).map((k) => k.value), ['2', '3', '4']);
   });
 
-  it.each([
+  each([
     ['2026-10-01', '3.2%'],
     ['2026-10-16', '6.3%']
   ])('starts stickiness coverage at tracking on %s', (start, expected) => {
@@ -779,12 +794,12 @@ describe('closed calendar periods', () => {
       counters: [row(start, 'chat.messages', [], 1), row('2026-10-31', 'channels.active', [], 1)],
       month: [row('2026-10-01', 'channels.active', [], 1)]
     }));
-    expect(sparse.kpis.find((k) => k.key === 'stickiness')?.value).toBe(expected);
+    assert.equal(sparse.kpis.find((k) => k.key === 'stickiness')?.value, expected);
   });
 });
 
 describe('snapshot and population corrections', () => {
-  it.each([
+  each([
     { first: [30, 10, 2], last: [40, 15, 3], expected: '+16' },
     { first: [30, 10, 2], last: [28, 8, 2], expected: '-4' },
     { first: [30, 10, 2], last: [30, 10, 2], expected: '0' }
@@ -795,10 +810,10 @@ describe('snapshot and population corrections', () => {
       ...snap(END, 'accounts.bot_enabled', last.map((n, i) => [['free', 'paid', 'vip'][i], n])),
       row('2026-11-10', 'accounts.bot_enabled', ['free'], 999)
     ];
-    expect(facts(buildAnalytics(reads({ levels })).growth.churnFacts).netBot).toBe(expected);
+    assert.equal(facts(buildAnalytics(reads({ levels })).growth.churnFacts).netBot, expected);
   });
 
-  it.each([
+  each([
     ['stored opt-in', [], 0, 80],
     ['default on', ['alerts'], 5, 95],
     ['stored on floor', ['alerts'], 30, 80],
@@ -815,10 +830,10 @@ describe('snapshot and population corrections', () => {
       ],
       week: [row('2026-11-02', 'module.active', ['alerts'], 8)]
     }));
-    expect({
+    assert.deepEqual({
       module: cells(result.features.modules)[0],
       connection: result.features.integrations[0].secondary
-    }).toEqual({
+    }, {
       module: ['alerts', String(on), pct(on, 100), '8', pct(8, on), '0', '0', '0', '0'],
       connection: { key: 'admin.analytics.share.ofAccounts', params: { share: '30%' } }
     });
@@ -829,7 +844,7 @@ describe('snapshot and population corrections', () => {
       counters: [], week: [],
       levels: [row(END, 'accounts.total', ['free'], 100), row(END, 'modules.defaults', ['alerts'], 1)]
     }));
-    expect(cells(result.features.modules)).toEqual([['alerts', '100', '100%', '0', '0%', '0', '0', '0', '0']]);
+    assert.deepEqual(cells(result.features.modules), [['alerts', '100', '100%', '0', '0%', '0', '0', '0', '0']]);
   });
 });
 
@@ -848,7 +863,7 @@ describe('cohort coverage corrections', () => {
         row('2026-11-16', 'cohort.active', ['2026-W43'], 1)
       ]
     }));
-    expect(result.retention.rows).toEqual([{
+    assert.deepEqual(result.retention.rows, [{
       week: '2026-W43', size: '10', cells: [
         { percent: '80%', count: '8', heat: 0.8 },
         ...Array(3).fill({ percent: '0%', count: '0', heat: 0 }),
@@ -913,12 +928,12 @@ describe('extended analytics blocks', () => {
   }));
 
   it('groups recipe runs and outcomes by trigger and reads enabled recipe levels', () => {
-    expect({
+    assert.deepEqual({
       runs: lines(extended.recipes.runs).slice(0, 2),
       outcomes: cells(extended.recipes.outcomes).slice(0, 1),
       totals: cells(extended.recipes.totals).filter((r) => ['command', 'timer'].includes(r[0])),
       channels: [extended.recipes.channels.value, extended.recipes.channels.delta.params?.delta]
-    }).toEqual({
+    }, {
       runs: ['command:10:-', 'timer:3:-'],
       outcomes: [['command', '10', '6', '20%']],
       totals: [['command', '20', '4'], ['timer', '7', '0']],
@@ -928,22 +943,22 @@ describe('extended analytics blocks', () => {
 
   it('totals dropped sends by kind and reason and by day', () => {
     const drops = extended.reliability.dailyDrops;
-    expect({ rows: cells(extended.reliability.drops), series: drops.values.slice(23, 26), length: drops.values.length }).toEqual({
+    assert.deepEqual({ rows: cells(extended.reliability.drops), series: drops.values.slice(23, 26), length: drops.values.length }, {
       rows: [['chat', '0', '0', '0', '3'], ['helix', '2', '0', '1', '0']],
       series: [5, 1, 0], length: 30
     });
   });
 
   it('counts every non-ok provider outcome as an error', () => {
-    expect(cells(extended.reliability.providers)).toEqual([['weather', '13', '46%'], ['twitch', '10', '0%']]);
+    assert.deepEqual(cells(extended.reliability.providers), [['weather', '13', '46%'], ['twitch', '10', '0%']]);
   });
 
   it('shares song outcomes and command blocks against their own populations', () => {
-    expect({
+    assert.deepEqual({
       songs: lines(extended.reliability.songs).slice(0, 2),
       success: facts(extended.reliability.songFacts),
       blocked: lines(extended.reliability.blocked)
-    }).toEqual({
+    }, {
       songs: ['queued:8:80%', 'not_found:2:20%'],
       success: { songSuccess: '80%' },
       blocked: ['cooldown:2:10%', 'perm:2:10%', 'offline:1:5.0%']
@@ -951,13 +966,13 @@ describe('extended analytics blocks', () => {
   });
 
   it('shows last full week activation ages, setup steps, imports, signup sources and onboarded account share', () => {
-    expect({
+    assert.deepEqual({
       age: lines(extended.growth.activationAge),
       steps: lines(extended.growth.onboarding),
       imports: cells(extended.growth.imports),
       sources: cells(extended.growth.signupSources),
       onboarded: facts(extended.growth.onboarded)
-    }).toEqual({
+    }, {
       sources: [['chatgpt', '6', '2'], ['google', '3', '0']],
       age: ['d0:2:-', 'd1:3:-', 'd2_6:4:-', 'd7_13:5:-', 'd14_29:6:-', 'd30p:7:-'],
       steps: ['viewed:20:-', 'consent_missing:2:-', 'save_failed:1:-'],
@@ -967,7 +982,7 @@ describe('extended analytics blocks', () => {
   });
 
   it('splits dashboard section views by owner and delegate', () => {
-    expect(extended.features.dashboard.slice(0, 3).map((b) => [b.id, b.value, b.secondary?.params])).toEqual([
+    assert.deepEqual(extended.features.dashboard.slice(0, 3).map((b) => [b.id, b.value, b.secondary?.params]), [
       ['commands', 10, { owner: '8', delegate: '2' }],
       ['overview', 3, { owner: '0', delegate: '3' }],
       ['voice', 2, { owner: '2', delegate: '0' }]
@@ -975,23 +990,23 @@ describe('extended analytics blocks', () => {
   });
 
   it('lists checkout results by plan and compares redirects with activation events', () => {
-    expect({ rows: cells(extended.revenue.checkout), facts: facts(extended.revenue.checkoutFacts) }).toEqual({
+    assert.deepEqual({ rows: cells(extended.revenue.checkout), facts: facts(extended.revenue.checkoutFacts) }, {
       rows: [['monthly', '10', '2', '0', '0'], ['single', '0', '0', '0', '3'], ['gift', '0', '0', '1', '0']],
       facts: { redirected: '10', activated: '4', checkoutActivation: '40%' }
     });
   });
 
   it('shares accounts with delegates against all accounts', () => {
-    expect(facts(extended.audience.delegating)).toEqual({ delegating: '12', delegatingShare: '12%' });
+    assert.deepEqual(facts(extended.audience.delegating), { delegating: '12', delegatingShare: '12%' });
   });
 
   it('returns zero for missing covered weekly extensions and no share without a denominator', () => {
     const missing = buildAnalytics(reads({ counters: [], levels: [], week: [] }));
-    expect({
+    assert.deepEqual({
       channels: missing.recipes.channels.value, age: lines(missing.growth.activationAge),
       onboarded: facts(missing.growth.onboarded), delegating: facts(missing.audience.delegating),
       songs: facts(missing.reliability.songFacts), checkout: facts(missing.revenue.checkoutFacts)
-    }).toEqual({
+    }, {
       channels: '0', age: ['d0:0:-', 'd1:0:-', 'd2_6:0:-', 'd7_13:0:-', 'd14_29:0:-', 'd30p:0:-'],
       onboarded: { onboarded: '0', onboardedShare: '-' }, delegating: { delegating: '0', delegatingShare: '-' },
       songs: { songSuccess: '-' }, checkout: { redirected: '0', activated: '0', checkoutActivation: '-' }

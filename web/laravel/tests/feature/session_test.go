@@ -121,7 +121,7 @@ func TestLegacySessionCookieConvertsToLaravelSession(t *testing.T) {
 		UserID: "42", Login: "bagel", DisplayName: "Bagel", Role: session.RoleStreamer,
 		SID: "legacy-sid", IssuedAt: now - 30, ExpiresAt: now + 3600,
 	})
-	tests.SetRawCookie(client, "bagel_session", sealed)
+	client.Client.SetCookie("bagel_session", sealed)
 
 	res := client.Get("/consent").AssertStatus(http.StatusSeeOther)
 	converted := res.Cookie("bagel_session")

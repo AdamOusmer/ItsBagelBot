@@ -80,6 +80,7 @@
     "./styles/console.css": "./styles/console.css",
     "./styles/ui-console.css": "./styles/ui-console.css",
     "./components/*": "./components/*",
+    "./login-hero": "./lib/login-hero.ts",
     "./svelte-config": "./svelte-config.js",
     "./importer/fossabot": "./lib/importer/fossabot/index.ts",
     "./importer/moobot": "./lib/importer/moobot/index.ts",

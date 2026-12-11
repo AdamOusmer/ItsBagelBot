@@ -2,6 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { moduleSectionLinks } from '@bagel/kit/nav';
+import type { ReplayConfig } from '#lib/session-replay';
 
 export type NotificationWire = {
   id: number;
@@ -34,4 +35,5 @@ export type AppLayoutData = {
   isAlpha: boolean;
   onboarded: boolean;
   moduleFlags: Record<string, boolean>;
+  replay?: ReplayConfig | null;
 };

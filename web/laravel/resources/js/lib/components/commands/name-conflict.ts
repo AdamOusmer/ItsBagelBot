@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { normName } from '@bagel/kit';
-import { BUILTIN_NAMES } from '../../../../../../kit/lib/catalog/builtin-commands';
+import { BUILTIN_NAMES } from '@bagel/kit/catalog/builtin-commands';
 
 export type NameConflict = { kind: 'builtin' } | { kind: 'taken'; name: string };
 

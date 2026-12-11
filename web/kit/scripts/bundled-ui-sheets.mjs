@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const EMPTY = '\0bagel-bundled-ui-sheet';
 const ROUTE_FILE = /\/src\/routes\/(?:.*\/)?\+[^/]+\.svelte$/;
-const require = createRequire(import.meta.url);
+const require = createRequire(resolve(process.cwd(), 'package.json'));
 const STYLES = resolve(dirname(fileURLToPath(import.meta.url)), '../styles');
 const ATTRIBUTE_SHEETS = new Set(['motion.css', 'reveal.css']);
 

@@ -71,13 +71,12 @@ func selectAccepts(field catalog.Field, value string) bool {
 }
 
 func selectsValid(def catalog.ModuleDef, partial map[string]string) bool {
-	for _, field := range def.Settings {
-		value, sent := partial[field.Key]
-		if sent && field.Type == catalog.FieldSelect && !selectAccepts(field, value) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(def.Settings, func(field catalog.Field) bool { return rejectsSelect(field, partial) })
+}
+
+func rejectsSelect(field catalog.Field, partial map[string]string) bool {
+	value, sent := partial[field.Key]
+	return sent && field.Type == catalog.FieldSelect && !selectAccepts(field, value)
 }
 
 func normalizeTriggerPatch(partial map[string]string, allowed catalog.TriggerSet) {

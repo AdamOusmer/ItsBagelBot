@@ -21,7 +21,10 @@
     "@bagel/kit": "file:../kit",
     "@bagel/ui": "file:../../ui",
     "@inertiajs/core": "3.11.0",
-    "@inertiajs/svelte": "3.11.0"
+    "@inertiajs/svelte": "3.11.0",
+    "@luzir/bolota": "0.3.0",
+    "@paper-design/shaders": "0.0.82",
+    "lenis": "1.3.26"
   },
   "devDependencies": {
     "@inertiajs/vite": "3.11.0",

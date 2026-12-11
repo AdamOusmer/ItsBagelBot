@@ -8,8 +8,9 @@
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
+  import type { ConsentPageData } from '#lib/wire/public';
 
-  let data = $props();
+  let data: ConsentPageData = $props();
   const form = $derived(page.form as { error?: string } | null);
   const i18n = getI18n();
   const { t } = i18n;

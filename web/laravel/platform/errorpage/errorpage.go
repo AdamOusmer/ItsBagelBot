@@ -19,10 +19,14 @@ const (
 
 func sameSiteBack(r *web.Request) string {
 	back, err := url.Parse(r.Header.Get("Referer"))
-	if err != nil || back.Host != r.Host || back.Path == "" {
+	if err != nil || !sameSitePage(r, back) {
 		return "/"
 	}
 	return back.RequestURI()
+}
+
+func sameSitePage(r *web.Request, back *url.URL) bool {
+	return back.Host == r.Host && back.Path != ""
 }
 
 func browserVisit(r *web.Request, res *web.Response) bool {

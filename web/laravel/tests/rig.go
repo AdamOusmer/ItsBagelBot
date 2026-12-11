@@ -110,10 +110,6 @@ func NewViewAsRig(t *testing.T, edit func(*session.Session)) *Rig {
 	})
 }
 
-func SetRawCookie(client *laraveltest.Client, name, value string) {
-	client.Client.SetCookie(name, value)
-}
-
 type Seed struct {
 	Key    string
 	Value  string
@@ -123,18 +119,24 @@ type Seed struct {
 
 func SeedValkey(t *testing.T, client valkey_go.Client, seeds ...Seed) {
 	t.Helper()
-	ctx := context.Background()
 	for _, seed := range seeds {
-		if err := client.Do(ctx, seedCommand(client, seed)).Error(); err != nil {
-			t.Fatalf("seed %s: %v", seed.Key, err)
-		}
-		if seed.TTL > 0 {
-			if err := client.Do(ctx, client.B().Expire().Key(seed.Key).Seconds(int64(seed.TTL/time.Second)).Build()).Error(); err != nil {
-				t.Fatalf("expire %s: %v", seed.Key, err)
-			}
-		}
-		key := seed.Key
-		t.Cleanup(func() { client.Do(context.Background(), client.B().Del().Key(key).Build()) })
+		seedOne(t, client, seed)
+	}
+}
+
+func seedOne(t *testing.T, client valkey_go.Client, seed Seed) {
+	t.Helper()
+	ctx := context.Background()
+	if err := client.Do(ctx, seedCommand(client, seed)).Error(); err != nil {
+		t.Fatalf("seed %s: %v", seed.Key, err)
+	}
+	key := seed.Key
+	t.Cleanup(func() { client.Do(context.Background(), client.B().Del().Key(key).Build()) })
+	if seed.TTL <= 0 {
+		return
+	}
+	if err := client.Do(ctx, client.B().Expire().Key(seed.Key).Seconds(int64(seed.TTL/time.Second)).Build()).Error(); err != nil {
+		t.Fatalf("expire %s: %v", seed.Key, err)
 	}
 }
 

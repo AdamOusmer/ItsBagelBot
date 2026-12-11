@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
-// @ts-ignore Bun supplies this module at test runtime.
-import { describe, expect, test } from 'bun:test';
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
 import type { StatusTone } from '@bagel/kit/status-tone';
 import type { LaneView } from '#lib/wire/lanes';
-import { currentAlias, groupLanes, laneTone, renameLane } from './lane-view';
+import { currentAlias, groupLanes, laneTone, renameLane } from './lane-view.ts';
 
 const lane = (stream: string, consumer: string, changes: Partial<LaneView> = {}): LaneView => ({
   stream, consumer, display: consumer, subject: 'events.>', category: 'projection',
@@ -22,16 +22,19 @@ describe('lane presentation', () => {
       lane('busy', 'traffic', { ratePerSecond: 12 })
     ];
     const groups = groupLanes(source);
-    expect(groups.map(({ stream, lanes, pending }) => [stream, lanes.map((row) => row.consumer), pending])).toEqual([
-      ['attention', ['orphan'], 0],
-      ['busy', ['backlog', 'redelivery', 'traffic', 'healthy'], 20],
-      ['quiet', ['consumer2', 'consumer10'], 0]
-    ]);
-    expect(source[0].consumer).toBe('consumer10');
-    expect(groupLanes([])).toEqual([]);
+    assert.deepEqual(
+      groups.map(({ stream, lanes, pending }) => [stream, lanes.map((row) => row.consumer), pending]),
+      [
+        ['attention', ['orphan'], 0],
+        ['busy', ['backlog', 'redelivery', 'traffic', 'healthy'], 20],
+        ['quiet', ['consumer2', 'consumer10'], 0]
+      ]
+    );
+    assert.equal(source[0].consumer, 'consumer10');
+    assert.deepEqual(groupLanes([]), []);
   });
 
-  test.each([
+  const tones: [Partial<LaneView>, StatusTone][] = [
     [{ connection: 'unknown' }, 'neutral'],
     [{ pending: 5 }, 'warning'],
     [{ orphan: true }, 'danger'],
@@ -40,16 +43,22 @@ describe('lane presentation', () => {
     [{ redelivered: 1 }, 'warning'],
     [{ pending: 1, connection: 'unknown' }, 'warning'],
     [{ orphan: true, ephemeral: true }, 'danger']
-  ] satisfies [Partial<LaneView>, StatusTone][])('gives lane attention precedence for %j', (changes, tone) => {
-    expect(laneTone(lane('stream', 'consumer', changes))).toBe(tone);
-  });
+  ];
+  for (const [changes, tone] of tones) {
+    test(`gives lane attention precedence for ${JSON.stringify(changes)}`, () => {
+      assert.equal(laneTone(lane('stream', 'consumer', changes)), tone);
+    });
+  }
 
-  test.each([
+  const aliases = [
     ['', 'Group'],
     ['  operator alias  ', 'operator alias']
-  ])('preserves the synthesized display when editing an alias (%j)', (input, display) => {
-    const original = lane('stream', 'consumer', { display: 'Group', alias: '', defaultDisplay: 'Group' });
-    expect(currentAlias(original)).toBe('');
-    expect(renameLane(original, input)).toMatchObject({ alias: input.trim(), display });
-  });
+  ];
+  for (const [input, display] of aliases) {
+    test(`preserves the synthesized display when editing an alias (${JSON.stringify(input)})`, () => {
+      const original = lane('stream', 'consumer', { display: 'Group', alias: '', defaultDisplay: 'Group' });
+      assert.equal(currentAlias(original), '');
+      assert.partialDeepStrictEqual(renameLane(original, input), { alias: input.trim(), display });
+    });
+  }
 });

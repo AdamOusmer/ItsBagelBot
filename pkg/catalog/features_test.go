@@ -176,11 +176,10 @@ func TestPickedFeaturesStayOn(t *testing.T) {
 			for i, name := range picked {
 				rows[i] = row(name, name != tt.off)
 			}
-			var got []catalog.FeatureChange
-			for _, c := range catalog.FeaturePresetChanges(tt.preset, rows, picked...) {
-				if slices.Contains(picked, c.Name) {
-					got = append(got, c)
-				}
+			changes := catalog.FeaturePresetChanges(tt.preset, rows, picked...)
+			got := slices.DeleteFunc(changes, func(c catalog.FeatureChange) bool { return !slices.Contains(picked, c.Name) })
+			if len(got) == 0 {
+				got = nil
 			}
 			assert.Equal(t, tt.want, got)
 		})

@@ -40,7 +40,7 @@ import {
   type Metric,
   type Slot,
   type Unit
-} from './analytics-view';
+} from './analytics-view.ts';
 
 export const ANALYTICS_WINDOWS = [1, 7, 30, 90, 365] as const;
 export const DEFAULT_ANALYTICS_WINDOW = 30;

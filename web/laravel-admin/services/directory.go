@@ -130,7 +130,7 @@ func overviewRequest(actorID string, q DirectoryQuery, liveIDs []uint64) usersrp
 
 func (s *Services) userOverview(ctx context.Context, actorID string, q DirectoryQuery, liveIDs []uint64) (UserDirectory, error) {
 	load := func(ctx context.Context) (UserDirectory, error) {
-		reply, err := userRequest[overviewReply](ctx, s, verbOverview, overviewRequest(actorID, q, liveIDs), rpc.ReadTimeout)
+		reply, err := rpc.Request[overviewReply](ctx, s.RPC, s.userRPC(verbOverview, overviewRequest(actorID, q, liveIDs), rpc.ReadTimeout))
 		if err != nil {
 			return UserDirectory{}, err
 		}

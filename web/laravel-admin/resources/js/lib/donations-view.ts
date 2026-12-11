@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { Bar, DataTable, Fact, TableRow } from './analytics-page';
-import { dateLabel, fmt, pct, relativeChange } from './analytics-view';
+import type { Bar, DataTable, Fact, TableRow } from './analytics-page.ts';
+import { dateLabel, fmt, pct, relativeChange } from './analytics-view.ts';
 
 export type DonationTotalWire = {
   currency: string;

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"ItsBagelBot/web/laravel/platform/session"
 	"ItsBagelBot/web/laravel/tests"
 )
@@ -52,40 +54,51 @@ var callbackCases = []callbackCase{
 	{name: "provider error", path: "/spotify/callback?error=server_error", stored: stateValue, exchange: `{}`, want: "/songqueue?e=oauth"},
 }
 
+func (c callbackCase) answer(t *testing.T, g *tests.Rig) {
+	subjects := g.Svc.Config.Subjects
+	status := c.statusReply
+	if status == "" {
+		status = fmt.Sprintf(`{"present":%t}`, c.present)
+	}
+	g.Answer(t, subjects.SpotifyKey+".status", status)
+	g.Answer(t, subjects.SpotifyKey+".set", `{}`)
+	g.Answer(t, subjects.Gossip+".spotify.exchange", c.exchange)
+	g.Answer(t, subjects.Modules+".patch", `{"rev":1}`)
+	rows := `{"modules":[]}`
+	if c.saved != "" {
+		rows = `{"modules":[{"name":"songqueue","is_enabled":false,"configs":` + c.saved + `}]}`
+	}
+	g.Answer(t, subjects.Modules+".list", rows)
+}
+
+func (c callbackCase) client(g *tests.Rig) *laraveltest.Client {
+	client := g.Client
+	if c.stored != "" {
+		client = client.WithCookie("spotify_oauth_state", c.stored)
+	}
+	if c.back != "" {
+		client = client.WithCookie("spotify_oauth_return", c.back)
+	}
+	return client
+}
+
+func (c callbackCase) checkWrites(t *testing.T, writes []string) {
+	if len(writes) != c.enables {
+		t.Fatalf("module writes = %d, want %d", len(writes), c.enables)
+	}
+	if c.partial != "" && !strings.Contains(writes[0], c.partial) {
+		t.Errorf("write %s lacks %s", writes[0], c.partial)
+	}
+}
+
 func TestSpotifyCallback(t *testing.T) {
 	for _, c := range callbackCases {
 		t.Run(c.name, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
 			g.AnswerState(t, `{"status":"paid","active":true}`)
-			subjects := g.Svc.Config.Subjects
-			status := c.statusReply
-			if status == "" {
-				status = fmt.Sprintf(`{"present":%t}`, c.present)
-			}
-			g.Answer(t, subjects.SpotifyKey+".status", status)
-			g.Answer(t, subjects.SpotifyKey+".set", `{}`)
-			g.Answer(t, subjects.Gossip+".spotify.exchange", c.exchange)
-			g.Answer(t, subjects.Modules+".patch", `{"rev":1}`)
-			rows := `{"modules":[]}`
-			if c.saved != "" {
-				rows = `{"modules":[{"name":"songqueue","is_enabled":false,"configs":` + c.saved + `}]}`
-			}
-			g.Answer(t, subjects.Modules+".list", rows)
-			client := g.Client
-			if c.stored != "" {
-				client = client.WithCookie("spotify_oauth_state", c.stored)
-			}
-			if c.back != "" {
-				client = client.WithCookie("spotify_oauth_return", c.back)
-			}
-			client.Get(c.path).AssertStatus(302).AssertRedirect(c.want)
-			writes := g.Seen(subjects.Modules + ".patch")
-			if len(writes) != c.enables {
-				t.Fatalf("module writes = %d, want %d", len(writes), c.enables)
-			}
-			if c.partial != "" && !strings.Contains(writes[0], c.partial) {
-				t.Errorf("write %s lacks %s", writes[0], c.partial)
-			}
+			c.answer(t, g)
+			c.client(g).Get(c.path).AssertStatus(302).AssertRedirect(c.want)
+			c.checkWrites(t, g.Seen(g.Svc.Config.Subjects.Modules+".patch"))
 		})
 	}
 }

@@ -33,9 +33,16 @@ func NeedsConsent(svc *services.Services, account services.AccountState, s *sess
 }
 
 func SessionReplay(svc *services.Services, account services.AccountState, s *session.Session) *services.ReplayApp {
-	chose := account.SessionReplay != nil && *account.SessionReplay && !NeedsTerms(account)
-	if !session.IsSelfSignIn(s) || !chose || !svc.Config.Replay.Configured() {
+	if !replayAllowed(svc, account, s) {
 		return nil
 	}
 	return &svc.Config.Replay
+}
+
+func choseReplay(account services.AccountState) bool {
+	return account.SessionReplay != nil && *account.SessionReplay && !NeedsTerms(account)
+}
+
+func replayAllowed(svc *services.Services, account services.AccountState, s *session.Session) bool {
+	return session.IsSelfSignIn(s) && choseReplay(account) && svc.Config.Replay.Configured()
 }

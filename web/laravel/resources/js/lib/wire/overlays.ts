@@ -30,7 +30,7 @@ export type CustomOverlay = {
 
 export type OverlaysPageData = {
   readOnly: boolean;
-  previewOrigin?: string;
+  previewOrigin: string;
   overlays: OverlayView[] | null;
   powered?: SystemSettings | null;
   songs?: SystemSettings | null;

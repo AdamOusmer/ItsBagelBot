@@ -2,6 +2,8 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { LoyaltyStanding } from '@bagel/kit';
+import type { ComponentProps } from 'svelte';
+import type TermsStep from '#lib/components/TermsStep.svelte';
 import type { GiveawayWinner } from '#lib/channel-giveaway';
 import type { QueueSnapshot } from '#lib/queue-snapshot';
 import type { SongQueueSnapshot } from '#lib/songqueue-snapshot';
@@ -102,7 +104,14 @@ export type LeaderboardPageData = {
   giveawayHistoryUnavailable: boolean;
 };
 
-export type StatsPageData = { stats: PublicStats; boards: PublicBoards };
+export type ConsentPageData = {
+  screen: 'terms' | 'emails' | 'improve';
+  next: string;
+  consent: Omit<ComponentProps<typeof TermsStep>, 'kicker' | 'locale' | 'action' | 'serverError' | 'instant'> | null;
+  mailingAddress: string;
+};
+
+export type StatsPageData ={ stats: PublicStats; boards: PublicBoards };
 
 export type QueuePageData = { login: string; channelName: string; snapshot: QueueSnapshot };
 

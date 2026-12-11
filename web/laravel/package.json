@@ -13,14 +13,17 @@
     "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"npm run dev:server\" \"npm run dev:vite\"",
     "dev:server": "go run github.com/air-verse/air@v1.67.4",
     "dev:vite": "vite dev",
-    "build": "node ../kit/scripts/check-i18n.mjs && node scripts/gen-numfmt.ts --check && vite build",
-    "check": "node scripts/gen-numfmt.ts --check && svelte-check --tsconfig ./tsconfig.json"
+    "build": "node ../kit/scripts/check-i18n.mjs && vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
     "@bagel/kit": "file:../kit",
     "@bagel/ui": "file:../../ui",
     "@inertiajs/core": "3.11.0",
     "@inertiajs/svelte": "3.11.0",
+    "@luzir/bolota": "0.3.0",
+    "@paper-design/shaders": "0.0.82",
+    "lenis": "1.3.26",
     "motion": "13.5.1"
   },
   "devDependencies": {

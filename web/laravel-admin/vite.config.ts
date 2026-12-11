@@ -13,6 +13,7 @@ import { i18nCatalogs } from '../kit/scripts/i18n-catalogs.ts';
 import { localeChunks } from '../kit/scripts/locale-chunks.mjs';
 
 const shim = (file: string) => fileURLToPath(new URL(`../kit/inertia/${file}`, import.meta.url));
+const ui = (dir: string) => fileURLToPath(new URL(`../../ui/${dir}`, import.meta.url));
 
 export default defineConfig({
   plugins: [
@@ -24,11 +25,14 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
+      '@bagel/ui/styles': ui('styles'),
+      '@bagel/ui/fonts': ui('fonts'),
       '$app/env': shim('env.ts'),
       '$app/state': shim('state.svelte.ts'),
       '$app/navigation': shim('navigation.ts'),
       '$app/forms': shim('forms.ts')
-    }
+    },
+    dedupe: ['@bagel/ui', 'svelte', '@inertiajs/core', '@inertiajs/svelte', '@luzir/bolota', 'lenis', '@paper-design/shaders']
   },
   // Widening fs.allow to '..' or '../..' serves sibling apps or the whole repo over /@fs in dev.
   server: { host: 'localhost', port: 5175, fs: { allow: ['.', '../kit', '../../ui', '../../locales'] } },

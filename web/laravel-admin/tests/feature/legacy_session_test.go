@@ -63,7 +63,7 @@ func TestLegacyAdminCookieSignsStaffIn(t *testing.T) {
 			replies := tests.NewReplies(conn)
 			replies.Answer(t, services.From(client.Context()).Config.Subjects.Auth+".check", `{"admin":true,"role":"owner"}`)
 			client = client.WithoutRedirects()
-			tests.SetRawCookie(client, "bagel_session", sealLegacyAdmin(t, tc.aad, legacy))
+			client.Client.SetCookie("bagel_session", sealLegacyAdmin(t, tc.aad, legacy))
 			res := client.Get("/analytics")
 			if tc.signed {
 				res.AssertInertia("Admin/Analytics")
