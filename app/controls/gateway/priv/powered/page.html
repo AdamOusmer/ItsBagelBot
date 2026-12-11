@@ -810,6 +810,7 @@
       const previewMode = params.get('preview') === '1';
       const songsPreview = params.get('preview') === 'songqueue';
       const linkToken = previewMode || songsPreview ? '' : window.location.hash.slice(1);
+      const linkHeaders = { Authorization: 'Bearer ' + linkToken };
 
       const byId = function (id) { return document.getElementById(id); };
       const slot = byId('slot');
@@ -1873,7 +1874,8 @@
       function openEvents() {
         if (overlay) return;
         overlay = createOverlayClient({
-          EventSource: EventSource,
+          EventSource: createOverlayClient.HeaderEventSource,
+          headers: linkHeaders,
           fetch: function (url, init) { return fetch(url, init); },
           storage: window.localStorage,
           now: function () { return Date.now(); },
@@ -1881,7 +1883,7 @@
           clearTimeout: function (id) { window.clearTimeout(id); },
           random: function () { return Math.random(); },
           basePath: '/o',
-          token: linkToken,
+          token: '',
           onFeed: function (name, data) {
             if (activeTemplate && activeTemplate.feed) activeTemplate.feed(name, data);
           },
@@ -1908,30 +1910,13 @@
         overlay.start();
       }
 
-      async function exchange() {
-        if (!linkToken) return 'gone';
-        try {
-          const res = await fetch('/o/session', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: linkToken }),
-            credentials: 'same-origin',
-            redirect: 'error',
-            cache: 'no-store'
-          });
-          if (res.status === 204) return 'ok';
-          if (res.status === 404) return 'gone';
-          if (res.status === 429) retryFloorMs = retryAfterMs(res);
-        } catch (_) {}
-        return 'retry';
-      }
-
       async function fetchDocument() {
         try {
-          const res = await fetch('/o/doc', { credentials: 'same-origin', redirect: 'error', cache: 'no-store' });
+          const res = await fetch('/o/doc', { headers: linkHeaders, credentials: 'omit', redirect: 'error', cache: 'no-store' });
           if (res.ok) return { state: 'ok', body: await res.json() };
           if (res.status === 403) return { state: 'denied', reason: (await res.json()).reason };
-          if (res.status === 401) return { state: 'session' };
+          if (res.status === 401) return { state: 'denied', reason: 'not_found' };
+          if (res.status === 429) retryFloorMs = retryAfterMs(res);
         } catch (_) {}
         return { state: 'retry' };
       }
@@ -1958,18 +1943,8 @@
         openEvents();
       }
 
-      function needsExchange(result) {
-        return result.state === 'session' || (result.state === 'denied' && result.reason === 'not_found' && linkToken !== '');
-      }
-
       async function sync() {
-        let result = await fetchDocument();
-        if (needsExchange(result)) {
-          const exchanged = await exchange();
-          if (exchanged === 'gone') result = { state: 'denied', reason: 'not_found' };
-          if (exchanged === 'ok') result = await fetchDocument();
-          if (exchanged === 'retry') result = { state: 'retry' };
-        }
+        const result = await fetchDocument();
         if (result.state === 'ok') render(result.body);
         else if (result.state === 'denied') deny(result.reason);
         else retrySync();

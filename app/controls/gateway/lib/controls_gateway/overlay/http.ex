@@ -43,27 +43,30 @@ defmodule ControlsGateway.Overlay.Http do
     end
   end
 
-  defp serve(:doc, conn, session), do: serve_doc(conn, session)
-  defp serve(:ack, conn, session), do: Acks.ack(conn, session, @headers)
-  defp serve(:progress, conn, session), do: Acks.progress(conn, session, @headers)
-
-  defp serve_doc(conn, session) do
+  defp serve(route, conn, session) do
     case Nats.check(session) do
       {:ok, overlay} ->
-        Http.json(conn, 200, @headers, %{
-          document: overlay.document,
-          revision: overlay.revision,
-          premium: overlay.premium
-        })
+        reply(route, conn, overlay)
 
       {:denied, reason} ->
-        Logger.info("Overlay document refused", overlay_id: session.overlay_id, reason: reason)
+        Logger.info("Overlay request refused", overlay_ref: session.ref, reason: reason)
         Http.json(conn, 403, @headers, %{reason: reason})
 
       :unavailable ->
         Http.reply(conn, 503, @headers)
     end
   end
+
+  defp reply(:doc, conn, overlay) do
+    Http.json(conn, 200, @headers, %{
+      document: overlay.document,
+      revision: overlay.revision,
+      premium: overlay.premium
+    })
+  end
+
+  defp reply(:ack, conn, overlay), do: Acks.ack(conn, overlay, @headers)
+  defp reply(:progress, conn, overlay), do: Acks.progress(conn, overlay, @headers)
 
   defp exchange(conn) do
     {hashed, conn} = OverlayRequest.token_hash(conn)
@@ -75,7 +78,7 @@ defmodule ControlsGateway.Overlay.Http do
          ) do
       {:ok, {overlay, hash}} ->
         Logger.info("Overlay session opened", overlay_id: overlay.overlay_id)
-        conn |> Session.put(overlay, hash) |> Http.reply(204, @headers)
+        conn |> Session.put_legacy(hash) |> Http.reply(204, @headers)
 
       {:not_found, reason} ->
         Logger.warning("Overlay session rejected", reason: reason)
