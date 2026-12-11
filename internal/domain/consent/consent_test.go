@@ -6,6 +6,7 @@ package consent_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,8 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTermsVersionCoversLatestTerms(t *testing.T) {
-	require.GreaterOrEqual(t, consent.TermsVersion, legalUpdated(t, "terms").Format("2006-01"))
+func TestTermsVersionMatchesLegalContent(t *testing.T) {
+	dates := []time.Time{legalUpdated(t, "terms"), legalUpdated(t, "privacy")}
+	latest := slices.MaxFunc(dates, time.Time.Compare)
+	require.Equal(t, latest.Format("2006-01"), consent.TermsVersion)
 }
 
 func legalUpdated(t *testing.T, policy string) time.Time {

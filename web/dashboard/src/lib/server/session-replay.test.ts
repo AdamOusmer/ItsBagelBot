@@ -26,7 +26,7 @@ test.each([
   { name: 'an owner who chose recording is recorded', session: owner, account: chose, want: true },
   { name: 'an owner who never chose is not recorded', session: owner, account: { termsVersion: TERMS_VERSION }, want: false },
   { name: 'an owner who turned it off is not recorded', session: owner, account: { ...chose, sessionReplay: false }, want: false },
-  { name: 'a choice under older terms is not recorded', session: owner, account: { ...chose, termsVersion: '2026-10' }, want: false },
+  { name: 'a choice made under older terms is still recorded', session: owner, account: { ...chose, termsVersion: '2026-10' }, want: true },
   { name: 'an unread account state is not recorded', session: owner, account: null, want: false },
   { name: 'staff view-as is never recorded', session: { ...owner, impersonator_id: '9' }, account: chose, want: false },
   { name: 'a delegate is never recorded', session: { user_id: '7', delegate_of: '1' }, account: chose, want: false },
