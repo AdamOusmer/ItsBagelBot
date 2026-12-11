@@ -55,7 +55,6 @@ export interface UiContextAction {
 
 export interface UiTopbarContext {
   tone: UiContextTone;
-  title: string;
   statusText: string;
   subjectPre?: string;
   subject?: string;
