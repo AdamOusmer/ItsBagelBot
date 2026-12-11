@@ -151,7 +151,8 @@ func TestChecks(t *testing.T) {
 	}
 }
 
-func TestChecksIgnoreReleaseWorkflowJobs(t *testing.T) {
+func TestChecksIgnoreUngatedJobs(t *testing.T) {
+	failedDependabot := ghRun{Name: "Dependabot", Status: "completed", Conclusion: "failure", DetailsURL: "https://github.com/o/r/actions/runs/79/job/3"}
 	runningRelease := ghRun{Name: "preflight", Status: "in_progress", DetailsURL: "https://github.com/o/r/actions/runs/77/job/1"}
 	failedRelease := ghRun{Name: "merge_prs", Status: "completed", Conclusion: "failure", DetailsURL: "https://github.com/o/r/actions/runs/76/job/9"}
 	otherQueued := ghRun{Name: "Run Unit Tests", Status: "queued", DetailsURL: "https://github.com/o/r/actions/runs/78/job/2"}
@@ -163,6 +164,7 @@ func TestChecksIgnoreReleaseWorkflowJobs(t *testing.T) {
 		{"a running release job does not hold main back", []ghRun{unitGreen, runningRelease}, deploy.ChecksSuccess},
 		{"an earlier failed release does not block the next", []ghRun{unitGreen, failedRelease}, deploy.ChecksSuccess},
 		{"another workflow's job still gates", []ghRun{unitGreen, otherQueued}, deploy.ChecksPending},
+		{"a failed Dependabot update does not block a green main", []ghRun{unitGreen, failedDependabot}, deploy.ChecksSuccess},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -170,6 +172,7 @@ func TestChecksIgnoreReleaseWorkflowJobs(t *testing.T) {
 			rt["GET /repos/o/r/actions/runs/76"] = reply(http.StatusOK, `{"id":76,"path":".github/workflows/release.yml"}`)
 			rt["GET /repos/o/r/actions/runs/77"] = reply(http.StatusOK, `{"id":77,"path":".github/workflows/release.yml"}`)
 			rt["GET /repos/o/r/actions/runs/78"] = reply(http.StatusOK, `{"id":78,"path":".github/workflows/main.yml"}`)
+			rt["GET /repos/o/r/actions/runs/79"] = reply(http.StatusOK, `{"id":79,"path":"dynamic/dependabot/dependabot-updates"}`)
 			c, _, _ := newClient(t, rt)
 			c.cfg.Deploy.ReleaseWorkflow = "release.yml"
 			sum, err := c.Checks(t.Context(), "abc")

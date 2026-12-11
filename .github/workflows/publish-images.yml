@@ -601,7 +601,8 @@ jobs:
   manifest:
     name: Publish manifest ${{ matrix.image }}
     needs: [ changes, build ]
-    if: needs.changes.outputs.has-changes == 'true' && github.event_name != 'pull_request'
+    # One failed image build must not withhold the manifests of the images that built.
+    if: ${{ !cancelled() && needs.changes.outputs.has-changes == 'true' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

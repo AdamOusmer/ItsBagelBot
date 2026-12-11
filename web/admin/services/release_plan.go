@@ -22,7 +22,7 @@ const (
 )
 
 var (
-	betaTag    = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)-beta$`)
+	releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)(-beta)?$`)
 	serviceDir = regexp.MustCompile(`^app/(?:db/|twitch/)?([a-z-]+)/`)
 	prSuffix   = regexp.MustCompile(`\(#(\d+)\)$`)
 )
@@ -126,17 +126,20 @@ type planSources struct {
 
 type taggedVersion struct {
 	tag     string
-	numbers [3]int
+	numbers [4]int
 }
 
 func versionOf(tag string) (taggedVersion, bool) {
-	match := betaTag.FindStringSubmatch(tag)
+	match := releaseTag.FindStringSubmatch(tag)
 	if match == nil {
 		return taggedVersion{}, false
 	}
 	version := taggedVersion{tag: tag}
-	for i := range version.numbers {
+	for i := range 3 {
 		version.numbers[i], _ = strconv.Atoi(match[i+1])
+	}
+	if match[4] == "" {
+		version.numbers[3] = 1
 	}
 	return version, true
 }
@@ -160,7 +163,11 @@ func latestTag(refs []githubRef) (taggedVersion, bool) {
 
 func nextVersion(latest taggedVersion) string {
 	n := latest.numbers
-	return "v" + strconv.Itoa(n[0]) + "." + strconv.Itoa(n[1]) + "." + strconv.Itoa(n[2]+1) + "-beta"
+	next := "v" + strconv.Itoa(n[0]) + "." + strconv.Itoa(n[1]) + "." + strconv.Itoa(n[2]+1)
+	if strings.HasSuffix(latest.tag, "-beta") {
+		return next + "-beta"
+	}
+	return next
 }
 
 func commitsOf(compare githubCompare) []deploy.Commit {

@@ -51,7 +51,7 @@ type Client struct {
 	required *ttlCache[ports.Branch, requirement]
 	blobs    *cache.Cache[[]byte]
 
-	trainRuns sync.Map
+	ungatedRuns sync.Map
 }
 
 var _ ports.GitHub = (*Client)(nil)
