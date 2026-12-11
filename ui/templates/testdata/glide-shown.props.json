@@ -1,0 +1,8 @@
+{
+  "template": "glide",
+  "props": {
+    "Shown": true,
+    "Class": "mods__glide"
+  },
+  "slots": {}
+}

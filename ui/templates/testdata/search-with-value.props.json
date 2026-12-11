@@ -1,0 +1,15 @@
+{
+  "template": "search_input",
+  "props": {
+    "Fill": true,
+    "Tall": true,
+    "Value": "abc \"q\"",
+    "Placeholder": "Search viewers",
+    "ClearLabel": "Clear",
+    "Attrs": {
+      "name": "q",
+      "aria-label": "Search"
+    }
+  },
+  "slots": {}
+}

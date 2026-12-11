@@ -18,7 +18,7 @@ export interface ModuleHost {
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   parse: (code: string) => AstNode;
 }
-const APP_CODE = /\/web\/(dashboard\/src|kit)\//;
+const APP_CODE = /\/web\/(dashboard\/resources\/js|kit)\//;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

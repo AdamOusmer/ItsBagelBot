@@ -1,0 +1,10 @@
+{
+  "template": "text",
+  "props": {
+    "Size": "sm",
+    "Tone": "muted"
+  },
+  "slots": {
+    "Content": "Hello"
+  }
+}

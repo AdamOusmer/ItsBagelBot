@@ -22,6 +22,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/internal/valkeytest"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
 	"ItsBagelBot/pkg/codec"
@@ -400,9 +401,9 @@ func exerciseMoverLease(t *testing.T, r *cooldownRig) {
 func exerciseRecipeState(t *testing.T, r *cooldownRig) {
 	t.Run("variables go through the modules service", func(t *testing.T) {
 		ctx := context.Background()
-		owner := engine.VariableOwner{BroadcasterID: uniqueChannel(31), Scope: automation.VariableScopeChannel}
+		owner := autocore.VariableOwner{BroadcasterID: uniqueChannel(31), Scope: automation.VariableScopeChannel}
 		require.NoError(t, r.vars.VariableSet(ctx, owner, "Deaths", "{arg:1}"))
-		require.NoError(t, r.vars.VariableSet(ctx, engine.VariableOwner{BroadcasterID: owner.BroadcasterID, ViewerID: 7, Scope: automation.VariableScopeViewer}, "mine", "x"))
+		require.NoError(t, r.vars.VariableSet(ctx, autocore.VariableOwner{BroadcasterID: owner.BroadcasterID, ViewerID: 7, Scope: automation.VariableScopeViewer}, "mine", "x"))
 		values, err := r.vars.VariablesGet(ctx, owner, []string{"deaths", "absent"})
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"deaths": "{arg:1}"}, values, "stored text stays literal")
@@ -434,7 +435,7 @@ func exerciseRecipeState(t *testing.T, r *cooldownRig) {
 		require.NoError(t, r.mover("solo").MoveDue(ctx))
 		require.Positive(t, r.markerTTL(t, r.globalKey()), "the moved window lives only in Valkey")
 		viewerMarker := r.viewerKey(alice)
-		owner := engine.VariableOwner{BroadcasterID: r.channel, Scope: automation.VariableScopeChannel}
+		owner := autocore.VariableOwner{BroadcasterID: r.channel, Scope: automation.VariableScopeChannel}
 		require.NoError(t, r.vars.VariableSet(ctx, owner, "x", "y"))
 		repo := modulesrepo.NewModules(modulesent.NewClient(modulesent.Driver(entsql.OpenDB(r.dialect, r.pool))), bustest.NewPublisher(), nil, zap.NewNop())
 		t.Cleanup(func() { repo.Close(context.Background()) })

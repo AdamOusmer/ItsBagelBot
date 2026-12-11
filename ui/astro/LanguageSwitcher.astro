@@ -68,18 +68,7 @@ const Label = variant === 'field' ? 'span' : 'bb-fit';
 })}</ul></Root>
 
 <script>
-  import { mountLangSwitch } from '../lib/lang-switch';
+  import { enhanceLanguageSwitcher } from '../lib/enhance/language-switcher';
 
-  const mounted = new WeakSet<Element>();
-
-  function mountAll() {
-    for (const root of document.querySelectorAll<HTMLElement>('.bb-lang-switch')) {
-      if (mounted.has(root)) continue;
-      mounted.add(root);
-      mountLangSwitch(root);
-    }
-  }
-
-  mountAll();
-  document.addEventListener('astro:page-load', mountAll);
+  enhanceLanguageSwitcher();
 </script>

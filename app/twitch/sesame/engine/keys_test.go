@@ -13,8 +13,8 @@ func TestKeyLiterals(t *testing.T) {
 	const id uint64 = 12345
 	got := map[string]string{
 		"greet":           greetKey(id),
-		"queue_open":      queueOpenKey(id),
-		"queue_line":      queueLineKey(id),
+		"queue_open":      (&ValkeyQueueStore{}).queue(id).Open,
+		"queue_line":      (&ValkeyQueueStore{}).queue(id).Line,
 		"loyalty_tick":    loyaltyTickKey(id),
 		"recent":          recentChannelKey(channelID(id)),
 		"songqueue_doc":   string(songQueueDocKey(id)),

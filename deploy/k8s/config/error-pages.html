@@ -434,6 +434,378 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
 @layer bb.tokens, bb.base, bb.elements, bb.app;
 
 @layer bb.elements {
+
+  .bb-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--btn-gap, 8px);
+    width: var(--btn-w, auto);
+    justify-content: var(--btn-justify, center);
+    min-height: var(--btn-min-h, 40px);
+    padding: var(--btn-pad, 0 16px);
+    border: 1px solid transparent;
+    border-radius: var(--btn-radius, var(--bb-radius-sm));
+    background: var(--bb-white);
+    color: var(--bb-ink);
+    font-family: var(--bb-font-body);
+    font-size: var(--btn-size, 14px);
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    --btn-spinner: var(--bb-ink);
+    transition:
+      background-color var(--bb-dur-fast) ease,
+      border-color var(--bb-dur-fast) ease,
+      color var(--bb-dur-fast) ease,
+      box-shadow var(--bb-dur-fast) ease,
+      transform var(--bb-dur-fast) ease;
+  }
+
+  .bb-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.98);
+  }
+
+  .bb-btn:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--bb-bg-0),
+      0 0 0 4px var(--bb-focus);
+  }
+
+  .bb-btn--block {
+    --btn-w: 100%;
+    --btn-justify: safe center;
+    --btn-min-h: 44px;
+  }
+
+  .bb-btn svg {
+    width: var(--btn-icon-size, 14px);
+    height: var(--btn-icon-size, 14px);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .bb-btn__content {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bb-btn__content:has(> bb-fit) {
+    flex: 1 1 0;
+    justify-content: var(--btn-justify, flex-start);
+    min-width: 0;
+  }
+
+  .bb-btn__mark {
+    display: none;
+  }
+
+  .bb-btn--primary {
+    background: var(--bb-white);
+    color: var(--bb-ink);
+    --btn-spinner: var(--bb-ink);
+  }
+
+  .bb-btn:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done),
+  .bb-btn--primary:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done),
+  a:hover .bb-btn--static.bb-btn--primary {
+    background: var(--bb-gray-1-dark);
+    color: var(--bb-ink);
+  }
+
+  .bb-btn--secondary,
+  .bb-btn--icon {
+    border-color: var(--bb-border-strong);
+    color: var(--bb-white);
+    --btn-spinner: var(--bb-white);
+  }
+
+  .bb-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done),
+  .bb-btn--icon:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    color: var(--bb-white);
+  }
+
+  a:hover .bb-btn--static.bb-btn--secondary {
+    background: var(--bb-elev-2);
+    border-color: var(--bb-muted);
+    color: var(--bb-white);
+  }
+
+  .bb-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--bb-muted-light);
+    --btn-spinner: var(--bb-muted);
+  }
+
+  .bb-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: var(--bb-elev-1);
+    border-color: transparent;
+    color: var(--bb-white);
+  }
+
+  .bb-btn--ghost.is-pressed {
+    background: var(--bb-elev-2);
+    color: var(--bb-white);
+  }
+
+  .bb-btn--go {
+    border-color: rgba(var(--bb-green-glow-rgb), 0.35);
+    background: var(--bb-card-bg);
+    color: var(--bb-green-glow);
+    --btn-spinner: var(--bb-green-glow);
+  }
+
+  .bb-btn--go:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: var(--bb-elev-2);
+    border-color: var(--bb-green-glow);
+    color: var(--bb-green-glow);
+  }
+
+  .bb-btn--go-solid {
+    background: var(--bb-green-glow);
+    color: var(--bb-ink);
+    --btn-spinner: var(--bb-ink);
+  }
+
+  .bb-btn--go-solid:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: color-mix(in srgb, var(--bb-green-glow) 78%, var(--bb-mint));
+    color: var(--bb-ink);
+  }
+
+  .bb-btn--danger {
+    border-color: var(--bb-status-danger-border);
+    background: var(--bb-status-danger-bg);
+    color: var(--bb-status-danger-fg);
+    --btn-spinner: var(--bb-status-danger-fg);
+  }
+
+  .bb-btn--danger:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: color-mix(in srgb, var(--bb-status-danger-bg) 70%, var(--bb-status-danger));
+    border-color: var(--bb-status-danger-border);
+    color: var(--bb-status-danger-fg);
+  }
+
+  .bb-btn--brand {
+    border-color: var(--btn-brand);
+    background: var(--btn-brand);
+    color: rgb(var(--bb-white-pure-rgb));
+    --btn-spinner: rgb(var(--bb-white-pure-rgb));
+  }
+
+  .bb-btn--brand:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    border-color: var(--btn-brand-hover, var(--btn-brand));
+    background: var(--btn-brand-hover, var(--btn-brand));
+    color: rgb(var(--bb-white-pure-rgb));
+    box-shadow: 0 0 24px var(--btn-brand-glow, transparent);
+  }
+
+  .bb-btn--twitch {
+    background: rgb(var(--bb-white-pure-rgb));
+    color: var(--bb-ink);
+    --btn-spinner: var(--bb-ink);
+  }
+
+  .bb-btn--twitch:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: var(--bb-gray-1-dark);
+  }
+
+  .bb-btn--twitch .bb-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--bb-twitch);
+  }
+
+  /* Label fills the rest so the glyph holds its spot in every locale. */
+  .bb-btn--twitch .bb-btn__content > bb-fit,
+  .bb-btn--twitch > .bb-nav-link__label:is(bb-fit) {
+    flex: 1 1 0;
+    justify-content: safe center;
+  }
+
+  .bb-btn--add {
+    --btn-pad: 5px 12px;
+    --btn-gap: 8px;
+    --btn-size: 12px;
+    --btn-min-h: 0px;
+    --btn-radius: var(--bb-radius-pill);
+    --btn-spinner: var(--bb-green-glow);
+    border: 1px dashed rgba(var(--bb-green-glow-rgb), 0.4);
+    background: rgba(var(--bb-green-glow-rgb), 0.06);
+    color: var(--bb-green-glow);
+    line-height: normal;
+  }
+
+  .bb-btn--add:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: rgba(var(--bb-green-glow-rgb), 0.14);
+    color: var(--bb-green-glow);
+  }
+
+  .bb-btn--sm {
+    --btn-pad: 0 12px;
+    --btn-size: 13px;
+    --btn-min-h: 32px;
+  }
+
+  .bb-btn--icon {
+    min-width: var(--btn-icon-min-size, 0);
+    min-height: var(--btn-icon-min-size, var(--btn-min-h, 40px));
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .bb-btn--round {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 24px rgba(var(--bb-shadow-rgb), 0.55);
+  }
+
+  .bb-btn--round svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bb-btn--icon.bb-btn--sm {
+    --btn-min-h: 28px;
+    width: 28px;
+    height: 28px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--bb-muted-light);
+    --btn-spinner: var(--bb-muted);
+  }
+
+  .bb-btn--icon.bb-btn--sm svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.7;
+  }
+
+  .bb-btn--icon.bb-btn--sm:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    background: var(--bb-elev-1);
+    border-color: transparent;
+    color: var(--bb-white);
+  }
+
+  .bb-btn.bb-btn--danger-hover:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    color: var(--bb-status-danger);
+  }
+
+  .bb-btn:disabled,
+  .bb-btn[aria-disabled="true"] {
+    border-color: var(--bb-border);
+    background: var(--bb-elev-1);
+    color: var(--bb-gray-4-dark);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .bb-btn[aria-disabled="true"] {
+    pointer-events: none;
+  }
+
+  .bb-btn.is-loading {
+    color: transparent;
+    cursor: progress;
+  }
+
+  .bb-btn__spinner {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid var(--btn-spinner);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: bb-btn-spin 0.6s linear infinite;
+  }
+
+  .bb-btn.is-done {
+    border-color: rgba(var(--bb-green-glow-rgb), 0.35);
+    background: var(--bb-card-bg);
+    color: var(--bb-green-glow);
+    --btn-spinner: var(--bb-green-glow);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bb-btn {
+      transition: none;
+    }
+
+    .bb-btn:active:not(:disabled):not([aria-disabled="true"]) {
+      transform: none;
+    }
+
+    .bb-btn__spinner {
+      animation: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .bb-btn:not(.bb-btn--sm) {
+      --btn-min-h: 44px;
+    }
+
+    .bb-btn--icon:not(.bb-btn--sm) {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  :is(.bb-btn--secondary, .bb-btn--icon:not(.bb-btn--sm)) {
+    background: var(--bb-elev-2);
+    box-shadow: var(--bb-depth-1);
+  }
+
+  :is(.bb-btn--secondary, .bb-btn--icon:not(.bb-btn--sm)):hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 7%);
+    box-shadow: var(--bb-depth-2);
+  }
+
+  :is(.bb-btn--primary, .bb-btn--twitch, .bb-btn--go-solid) {
+    box-shadow: var(--bb-depth-1);
+  }
+
+  :is(.bb-btn--primary, .bb-btn--twitch, .bb-btn--go-solid):hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
+    box-shadow: var(--bb-depth-2);
+  }
+
+  :is(.bb-btn--secondary, .bb-btn--icon, .bb-btn--primary, .bb-btn--twitch, .bb-btn--go-solid):focus-visible {
+    border-color: transparent;
+    box-shadow: 0 0 0 2px var(--bb-bg-0), 0 0 0 4px var(--bb-focus);
+  }
+
+}
+
+@keyframes bb-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+@layer bb.tokens, bb.base, bb.elements, bb.app;
+
+@layer bb.elements {
   .bb-error-scene {
     --bb-error-code: clamp(96px, min(24svh, 19vw), 220px);
 
@@ -591,44 +963,7 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
   }
 
   .bb-error-scene__action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 216px;
-    min-height: 48px;
-    padding: 13px 16px;
-    border: 1px solid transparent;
-    border-radius: var(--bb-radius-sm);
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      background 220ms ease,
-      border-color 220ms ease;
-  }
-
-  .bb-error-scene__action--primary {
-    background: rgb(var(--bb-white-pure-rgb));
-    color: var(--bb-ink);
-  }
-
-  .bb-error-scene__action--primary:hover,
-  .bb-error-scene__action--primary:focus-visible {
-    background: var(--bb-gray-1-dark);
-  }
-
-  .bb-error-scene__action--quiet {
-    border-color: var(--bb-border-strong);
-    background: var(--bb-card-bg);
-    color: var(--bb-white);
-  }
-
-  .bb-error-scene__action--quiet:hover,
-  .bb-error-scene__action--quiet:focus-visible {
-    border-color: var(--bb-muted);
-    background: var(--bb-elev-2);
   }
 
   .bb-error-scene__aside {
@@ -663,11 +998,6 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
   @media (max-height: 820px) {
     .bb-error-scene {
       padding-block: calc(var(--nav-offset, 0px) + 8px) 12px;
-    }
-
-    .bb-error-scene__action {
-      min-height: 44px;
-      padding-block: 10px;
     }
   }
 
@@ -735,7 +1065,7 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
 <p class="bb-error-scene__code" aria-hidden="true">{{ slice (printf "%d" .StatusCode) 0 1 }}<span class="bb-error-scene__perch">{{ slice (printf "%d" .StatusCode) 1 2 }}<span class="bb-error-scene__mascot"><svg viewBox="0 0 100 100" aria-hidden="true" data-error-bolota="oven_fresh" data-size="240" data-head="#62a593" data-eye="#111113"><g data-pose><g fill="#62a593"><path d="M83.16 49.85C84.07 57.97 80.22 71.62 73.22 77.44C66.23 83.25 49.51 87.35 41.19 84.73C32.86 82.12 26.94 69.87 23.25 61.76C19.57 53.65 16.01 43.5 19.08 36.06C22.16 28.62 33.6 18.32 41.71 17.1C49.81 15.87 60.81 23.26 67.72 28.72C74.63 34.18 82.24 41.73 83.16 49.85Z"/></g><g fill="#111113"><path d="M39.16 47.78C39.04 45.66 40.67 43.84 42.8 43.72L42.8 43.72C44.93 43.6 46.75 45.23 46.87 47.36L47.3 55.16C47.41 57.29 45.78 59.11 43.66 59.23L43.66 59.23C41.53 59.35 39.71 57.72 39.59 55.59Z"/><path d="M56.48 47.75C56.38 45.81 57.87 44.16 59.8 44.06L59.8 44.06C61.74 43.96 63.39 45.45 63.49 47.38L63.91 55.38C64.01 57.31 62.53 58.97 60.59 59.07L60.59 59.07C58.65 59.17 57 57.68 56.9 55.74Z"/></g></g></svg></span></span>{{ slice (printf "%d" .StatusCode) 2 }}</p>
 <h1 class="bb-error-scene__title" id="error-title" data-copy="*Title">{{ if or (eq .StatusCode 404) (eq .StatusCode 410) }}This page wandered off.{{ else if or (eq .StatusCode 401) (eq .StatusCode 403) }}This one is staff only.{{ else if eq .StatusCode 429 }}The bagel is still in the oven.{{ else if or (eq .StatusCode 502) (eq .StatusCode 503) (eq .StatusCode 504) }}Back in a moment.{{ else if ge .StatusCode 500 }}Something went sideways.{{ else }}I hit a rough patch.{{ end }}</h1>
 <p class="bb-error-scene__desc" data-copy="*Description">{{ if or (eq .StatusCode 404) (eq .StatusCode 410) }}I looked under every sesame seed, but the page you're after isn't here.{{ else if or (eq .StatusCode 401) (eq .StatusCode 403) }}Sign in with an account that has access to the dashboard.{{ else if eq .StatusCode 429 }}That was a lot of requests in a short time. Give it a few seconds, then try again.{{ else if or (eq .StatusCode 502) (eq .StatusCode 503) (eq .StatusCode 504) }}This page can't be reached right now, usually because an update is rolling out. Wait a few seconds, then try again.{{ else if ge .StatusCode 500 }}A tray tipped over behind the scenes. Give it a moment, then try the page again.{{ else }}Something unexpected happened while loading this page.{{ end }}</p>
-<div class="bb-error-scene__actions">{{ if or (eq .StatusCode 404) (eq .StatusCode 410) }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="/" data-copy="backToDashboard">Back to dashboard</a>{{ else if or (eq .StatusCode 401) (eq .StatusCode 403) }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="/login" data-copy="signIn">Sign in</a>{{ else if eq .StatusCode 429 }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="" data-copy="tryAgain">Try again</a>{{ else if or (eq .StatusCode 502) (eq .StatusCode 503) (eq .StatusCode 504) }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="" data-copy="tryAgain">Try again</a>{{ else if ge .StatusCode 500 }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="" data-copy="tryAgain">Try again</a>{{ else }}<a class="bb-error-scene__action bb-error-scene__action--primary" href="" data-copy="tryAgain">Try again</a>{{ end }}<a class="bb-error-scene__action bb-error-scene__action--quiet" href="/" data-error-back data-copy="goBack">Go back</a></div>
+<div class="bb-error-scene__actions">{{ if or (eq .StatusCode 404) (eq .StatusCode 410) }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href="/"><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="backToDashboard">Back to dashboard</span></a>{{ else if or (eq .StatusCode 401) (eq .StatusCode 403) }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href="/login"><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="signIn">Sign in</span></a>{{ else if eq .StatusCode 429 }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href=""><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="tryAgain">Try again</span></a>{{ else if or (eq .StatusCode 502) (eq .StatusCode 503) (eq .StatusCode 504) }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href=""><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="tryAgain">Try again</span></a>{{ else if ge .StatusCode 500 }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href=""><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="tryAgain">Try again</span></a>{{ else }}<a class="bb-btn bb-btn--primary bb-error-scene__action" href=""><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="tryAgain">Try again</span></a>{{ end }}<a class="bb-btn bb-btn--secondary bb-error-scene__action" href="/" data-error-back><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="goBack">Go back</span></a></div>
 <p class="bb-error-scene__aside" data-copy="aside">The oven is still warm. Everything else is right where you left it.</p>
 </div>
 </main>

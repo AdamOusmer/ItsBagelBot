@@ -1,0 +1,13 @@
+{
+  "template": "visually_hidden",
+  "props": {
+    "Focusable": true,
+    "Class": "x",
+    "Attrs": {
+      "id": "skip"
+    }
+  },
+  "slots": {
+    "Content": "Skip"
+  }
+}

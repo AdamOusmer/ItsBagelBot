@@ -1,0 +1,14 @@
+{
+  "template": "copy_surface",
+  "props": {
+    "Variant": "row",
+    "Text": "!hello",
+    "Hint": "",
+    "CopiedLabel": "Copied",
+    "FlashMs": 1800,
+    "Announce": "Copied !hello"
+  },
+  "slots": {
+    "Content": "<span>row</span>"
+  }
+}

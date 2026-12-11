@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/outgress"
@@ -17,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/idempotency"
 	"ItsBagelBot/pkg/tmpl"
 
@@ -307,9 +307,9 @@ func (p *Pipeline) emitPreparedResponse(c *module.Context, outputs []module.Outp
 	return true, nil
 }
 
-func (p *Pipeline) prepareCommand(o *module.Output) bool {
-	Translate(o)
-	return !isEmptyAction(o) && !p.floorSuppressed(o)
+func (p *Pipeline) prepareCommand(o module.Output) (module.Output, bool) {
+	Translate(&o)
+	return o, !isEmptyAction(&o) && !p.floorSuppressed(&o)
 }
 
 // Expand only here: newEmit would re-lex {args} and turn a viewer's typed "{user}" into a token.
@@ -318,9 +318,11 @@ func (p *Pipeline) emitCommand(ctx context.Context, run commandRun, o *module.Ou
 	if o.Type == outgress.TypeChat {
 		return p.emitPreparedResponse(run.c, p.chatLines(o), emit)
 	}
-	if !p.prepareCommand(o) {
+	prepared, ok := p.prepareCommand(*o)
+	if !ok {
 		return false, nil
 	}
+	*o = prepared
 	emit(o)
 	return true, nil
 }
@@ -336,17 +338,17 @@ func (p *Pipeline) expandCommandText(ctx context.Context, run commandRun, o *mod
 	}
 	r := textRender{
 		lex:     tmpl.Lex,
-		chainOf: func(toks []tmpl.Token) scope.Chain { return p.commandChain(ctx, run, toks) },
-		onErr:   p.logScopeFailure(run.c),
+		chainOf: func(toks []tmpl.Token) autocore.Chain { return p.commandChain(ctx, run, toks) },
+		onErr:   logScopeFailure(p.log, run.c),
 	}
 	o.Text = r.expand(ctx, o.Text)
 }
 
 func (p *Pipeline) chatLines(o *module.Output) []module.Output {
-	return p.appendChatLines(make([]module.Output, 0, validate.MaxResponseLines), o)
+	return p.appendChatLines(make([]module.Output, 0, validate.MaxResponseLines), *o)
 }
 
-func (p *Pipeline) appendChatLines(dst []module.Output, o *module.Output) []module.Output {
+func (p *Pipeline) appendChatLines(dst []module.Output, o module.Output) []module.Output {
 	parentID := o.MsgID
 	lines := 0
 	for line := range strings.SplitSeq(o.Text, "\n") {
@@ -362,8 +364,8 @@ func (p *Pipeline) appendChatLines(dst []module.Output, o *module.Output) []modu
 		out.BroadcasterID = o.BroadcasterID
 		out.Text = line
 		out.MsgID = parentID
-		if p.prepareCommand(out) {
-			dst = append(dst, *out)
+		if prepared, ok := p.prepareCommand(*out); ok {
+			dst = append(dst, prepared)
 			parentID = ""
 		}
 		PutOutput(out)

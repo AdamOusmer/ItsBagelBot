@@ -28,7 +28,7 @@ func Live(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule("", module.KindCore)
+	m := module.FromCatalog("live")
 	m.On("stream.online", liveOnlineHandler(d, log))
 	m.On("stream.offline", liveOfflineHandler(d, log))
 	return m.Build()

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { consoleLocales, LOCALES_DIR, readConsoleTree } from '../lib/i18n/tree-fs.ts';
 
 const DEFAULT_LOCALE = 'en';
@@ -61,12 +63,42 @@ function report(locale, missing, extra) {
   }
 }
 
+const VIEW_ROOTS = [
+  join(LOCALES_DIR, '..', 'web', 'dashboard', 'resources', 'views'),
+  join(LOCALES_DIR, '..', 'ui', 'templates', 'views')
+];
+const ACTION = /\{\{[^}]*\}\}/g;
+const TRANSLATE_CALL = /\b(?:t|tHTML|bbT)\s+"([\w.-]+)"/g;
+
+function viewFiles(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => join(dir, name));
+}
+
+function viewKeys(file) {
+  const keys = [];
+  for (const [action] of readFileSync(file, 'utf8').matchAll(ACTION)) {
+    for (const [, key] of action.matchAll(TRANSLATE_CALL)) keys.push(key);
+  }
+  return keys;
+}
+
+function checkViewKeys(enLeaves) {
+  for (const file of VIEW_ROOTS.flatMap(viewFiles)) {
+    const missing = viewKeys(file).filter((key) => !enLeaves.has(key));
+    if (missing.length) fail(`${file}: keys absent from ${DEFAULT_LOCALE} catalog: ${[...new Set(missing)].join(', ')}`);
+  }
+}
+
 function main() {
   const locales = consoleLocales();
   if (!locales.includes(DEFAULT_LOCALE)) {
     fail(`missing ${DEFAULT_LOCALE}/console in ${LOCALES_DIR}`);
   }
   const enLeaves = leavesOf(DEFAULT_LOCALE);
+  checkViewKeys(enLeaves);
   for (const locale of locales) {
     if (locale === DEFAULT_LOCALE) continue;
     const leaves = leavesOf(locale);

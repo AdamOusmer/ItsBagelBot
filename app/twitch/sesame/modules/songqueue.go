@@ -21,15 +21,9 @@ import (
 	"go.uber.org/zap"
 )
 
-const songqueueModuleName = "songqueue"
-
 const songqueueListLen = 3
 
 const srlistLen = 5
-
-const srAddCooldown = 5 * time.Second
-
-const currentCooldown = 5 * time.Second
 
 // Per pod, and any of the 3 sesame pods may render {song}: keep 3x the call rate well under the shared 30-per-60s Spotify bucket.
 const songVariableCacheTTL = 10 * time.Second
@@ -74,26 +68,13 @@ func SongQueue(d engine.Deps) module.Module {
 	log := songQueueLog(d)
 	warn := newSpotifyWarnThrottle()
 
-	m := module.NewModule(songqueueModuleName, module.KindOptIn).ProtectReplay()
-	m.Command("sr").Everyone().Cooldown(srAddCooldown).
-		Aliases("songrequest", "songreq").
-		Run(songQueueDispatch(d, log, warn))
-
-	m.Command("song").Everyone().Cooldown(currentCooldown).
-		Aliases("current", "nowplaying", "np").
-		Run(songQueueView(d, log, warn))
-
-	m.Command("skip").Mod().
-		Aliases("next").
-		Run(songQueueMutation(d, log, warn, songSkip))
-
-	m.Command("clear").Mod().
-		Run(songQueueMutation(d, log, warn, songClear))
-	m.Command("remove").Everyone().
-		Run(songQueueMutation(d, log, warn, songRemove))
-	m.Command("srlist").Everyone().Cooldown(currentCooldown).
-		Aliases("songlist").
-		Run(songQueueList(d, log, warn))
+	m := module.FromCatalog("songqueue")
+	m.Command("sr").Run(songQueueDispatch(d, log, warn))
+	m.Command("song").Run(songQueueView(d, log, warn))
+	m.Command("skip").Run(songQueueMutation(d, log, warn, songSkip))
+	m.Command("clear").Run(songQueueMutation(d, log, warn, songClear))
+	m.Command("remove").Run(songQueueMutation(d, log, warn, songRemove))
+	m.Command("srlist").Run(songQueueList(d, log, warn))
 
 	m.On(engine.RedemptionAddType, songqueueRedemption(d, log, warn))
 	return m.Build()

@@ -32,7 +32,7 @@ func (x *actionExec) cooldownAdd(s step, p automation.CooldownAddAction) error {
 	if !ok {
 		return skipped("below_rate")
 	}
-	if x.p.automations.LongCooldowns == nil {
+	if x.ports.longCooldowns == nil {
 		return failure("no_long_cooldowns")
 	}
 	key := automation.LongCooldownNamedKey(x.run.BroadcasterID, name)
@@ -40,7 +40,7 @@ func (x *actionExec) cooldownAdd(s step, p automation.CooldownAddAction) error {
 }
 
 func (x *actionExec) extendNamedCooldown(key string, seconds int64) error {
-	expiresAtMS, found, capped, err := x.p.automations.LongCooldowns.ExtendLongCooldown(x.ctx, x.run.BroadcasterID, key, seconds)
+	expiresAtMS, found, capped, err := x.ports.longCooldowns.ExtendLongCooldown(x.ctx, x.run.BroadcasterID, key, seconds)
 	switch {
 	case err != nil:
 		return failure("store_error")
@@ -56,7 +56,7 @@ func (x *actionExec) extendNamedCooldown(key string, seconds int64) error {
 
 func (x *actionExec) cooldownReset(s step, p automation.NamedTimerAction) error {
 	name, ok := automation.VariableName(p.Name)
-	store := x.p.automations.LongCooldowns
+	store := x.ports.longCooldowns
 	switch {
 	case !ok:
 		return failure("bad_name")

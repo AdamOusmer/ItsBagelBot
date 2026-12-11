@@ -29,26 +29,26 @@ func checkParams[T any](fn func(*actionExec, T) (bool, error)) conditionCheck {
 	}
 }
 
-func checkWith[T any](fn func(*Pipeline, context.Context, *AutomationRun, T) (bool, error)) conditionCheck {
+func checkWith[T any](fn func(*execPorts, context.Context, *AutomationRun, T) (bool, error)) conditionCheck {
 	return checkParams(func(x *actionExec, params T) (bool, error) {
-		return fn(x.p, x.ctx, x.run, params)
+		return fn(&x.ports, x.ctx, x.run, params)
 	})
 }
 
 var conditionChecks = map[string]conditionCheck{
-	"perm":            checkWith((*Pipeline).conditionPerm),
-	"users":           checkWith((*Pipeline).conditionUsers),
-	"live":            checkWith((*Pipeline).conditionLive),
-	conditionCooldown: checkWith((*Pipeline).conditionCooldown),
-	"chance":          checkWith((*Pipeline).conditionChance),
-	"counter":         checkWith((*Pipeline).conditionCounter),
-	"points":          checkWith((*Pipeline).conditionPoints),
-	"arg_regex":       checkWith((*Pipeline).conditionArgRegex),
-	"category":        checkWith((*Pipeline).conditionCategory),
+	"perm":            checkWith((*execPorts).conditionPerm),
+	"users":           checkWith((*execPorts).conditionUsers),
+	"live":            checkWith((*execPorts).conditionLive),
+	conditionCooldown: checkWith((*execPorts).conditionCooldown),
+	"chance":          checkWith((*execPorts).conditionChance),
+	"counter":         checkWith((*execPorts).conditionCounter),
+	"points":          checkWith((*execPorts).conditionPoints),
+	"arg_regex":       checkWith((*execPorts).conditionArgRegex),
+	"category":        checkWith((*execPorts).conditionCategory),
 	"compare":         checkParams((*actionExec).conditionCompare),
 	"var":             checkParams((*actionExec).conditionVar),
-	"follow":          checkWith((*Pipeline).conditionFollow),
-	"account_age":     checkWith((*Pipeline).conditionAccountAge),
+	"follow":          checkWith((*execPorts).conditionFollow),
+	"account_age":     checkWith((*execPorts).conditionAccountAge),
 }
 
 func (x *actionExec) conditionsPass() (bool, string, error) {
@@ -67,7 +67,11 @@ func (x *actionExec) condition(cond *automation.PlannedCondition) (bool, error) 
 	if check == nil {
 		return false, nil
 	}
-	return check(x, cond)
+	pass, err := check(x, cond)
+	if x.ports.obs != nil {
+		pass = x.ports.obs.checked(x, cond, pass && err == nil)
+	}
+	return pass, err
 }
 
 func (x *actionExec) conditionCompare(c automation.CompareCondition) (bool, error) {

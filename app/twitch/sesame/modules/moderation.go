@@ -5,15 +5,14 @@ package modules
 
 import (
 	"context"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 )
 
 func Moderation(d engine.Deps) module.Module {
-	m := module.NewModule("moderation", module.KindDefault)
-	m.Command("nuke").Mod().Cooldown(nukeCooldown).Run(func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
+	m := module.FromCatalog("moderation")
+	m.Command("nuke").Run(func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
 		if d.Nuke == nil {
 			return nil
 		}
@@ -21,5 +20,3 @@ func Moderation(d engine.Deps) module.Module {
 	})
 	return m.Build()
 }
-
-const nukeCooldown = 5 * time.Second

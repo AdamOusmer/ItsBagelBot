@@ -7,7 +7,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -22,8 +21,6 @@ const (
 	clipMaxDuration = 60
 )
 
-const clipCooldown = 15 * time.Second
-
 const clipModuleName = "clip"
 
 func Clip(d engine.Deps) module.Module {
@@ -32,8 +29,8 @@ func Clip(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule("", module.KindCore)
-	m.Command("clip").Everyone().LiveOnly().NumericSuffix().Cooldown(clipCooldown).Run(clipRun(d, log))
+	m := module.FromCatalog("clip")
+	m.Command("clip").Run(clipRun(d, log))
 	return m.Build()
 }
 

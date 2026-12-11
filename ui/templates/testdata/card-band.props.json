@@ -1,0 +1,13 @@
+{
+  "template": "card",
+  "props": {
+    "Atmo": true,
+    "Label": "Live",
+    "Tone": "gold",
+    "Dashed": true
+  },
+  "slots": {
+    "Content": "<p>Body</p>",
+    "Band": "<b>Band</b>"
+  }
+}

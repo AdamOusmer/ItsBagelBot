@@ -8,7 +8,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'web/**'
-      # The console bundles @bagel/ui as source (ssr.noExternal), so a change
+      # The console bundles @bagel/ui as source, so a change
       # in the library is a change to both apps' type surface even when nothing
       # under web/ moved. ui-check.yml proves the library is green on its own;
       # this proves the consumers still compile against it.
@@ -55,3 +55,43 @@ jobs:
       - name: Typecheck
         working-directory: web
         run: bun run check
+
+  client-build:
+    name: ${{ matrix.app }} client build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [ dashboard, admin ]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.0
+          cache: npm
+          cache-dependency-path: web/${{ matrix.app }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web/${{ matrix.app }}
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: web/${{ matrix.app }}
+        env:
+          LARAVEL_BYPASS_ENV_CHECK: "1"
+        run: npm run check
+
+      - name: Test
+        if: matrix.app == 'admin'
+        working-directory: web/${{ matrix.app }}
+        run: npm test
+
+      - name: Build
+        working-directory: web/${{ matrix.app }}
+        run: npm run build

@@ -5,6 +5,8 @@ package scope
 
 import (
 	"context"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"strconv"
 	"testing"
 	"time"
@@ -72,7 +74,7 @@ func TestChannelMountsOnlyWhatIsWired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{tt.channel}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{tt.channel}, nil))
 		})
 	}
 }
@@ -132,7 +134,7 @@ func TestChannelStreamReads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			streams := &fakeStreams{values: tt.streams}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{mounted(streams)}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{mounted(streams)}, nil))
 			assert.Equal(t, tt.wantAsked, streams.asked)
 		})
 	}
@@ -148,7 +150,7 @@ func TestChannelCapsNamedLogins(t *testing.T) {
 	}
 	streams := &fakeStreams{values: values}
 
-	assert.Equal(t, "g0g1g2-", render(t, template, Chain{mounted(streams)}, nil))
+	assert.Equal(t, "g0g1g2-", render(t, template, autocore.Chain{mounted(streams)}, nil))
 	assert.Len(t, streams.asked, MaxChannelLogins, "the fourth channel is never read")
 }
 
@@ -188,7 +190,7 @@ func TestChannelCountSpans(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			counts := &fakeCounts{result: tt.result}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Channel{Counts: counts}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Channel{Counts: counts}}, nil))
 			assert.Equal(t, 1, counts.calls, "one read answers every count span")
 		})
 	}

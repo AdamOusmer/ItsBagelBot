@@ -420,7 +420,7 @@ func checkLightsWhite(c chk, p LightsAction) {
 }
 
 func checkRandomPick(c chk, p RandomPickAction) {
-	if !c.count("branches", quantity(len(p.Branches)), between(2, 5)) {
+	if !c.count("branches", quantity(len(p.Branches)), between(MinRandomBranches, MaxRandomBranches)) {
 		return
 	}
 	for i, b := range p.Branches {

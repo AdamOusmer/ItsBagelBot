@@ -51,7 +51,7 @@ type rewardBinding struct {
 }
 
 func ChannelPoints(d engine.Deps) module.Module {
-	m := module.NewModule(channelPointsModuleName, module.KindOptIn).ProtectReplay()
+	m := module.FromCatalog("channelpoints")
 
 	m.On(engine.RedemptionAddType, rewardHandler{d: d}.run)
 	return m.Build()

@@ -10,29 +10,7 @@ import '../styles/elements/cursor.css';
 <div class="bb-cursor-ring" aria-hidden="true"><svg aria-hidden="true"><rect width="100%" height="100%" vector-effect="non-scaling-stroke" /></svg></div>
 
 <script>
-    import { mountCursor } from '../lib/cursor-engine';
-    import { prefersReducedMotion, reduceMotion } from '../lib/motion-query';
+    import { enhanceCursor } from '../lib/enhance/cursor';
 
-    let dispose: (() => void) | null = null;
-
-    function unmount(): void {
-        dispose?.();
-        dispose = null;
-    }
-
-    function mount(): void {
-        if (dispose || prefersReducedMotion()) return;
-        const dot = document.querySelector<HTMLElement>('.bb-cursor');
-        const ring = document.querySelector<HTMLElement>('.bb-cursor-ring');
-        const fill = document.querySelector<HTMLElement>('.bb-cursor-fill');
-        if (!dot || !ring || !fill) return;
-        dispose = mountCursor({ dot, ring, fill });
-    }
-
-    mount();
-    document.addEventListener('astro:page-load', mount);
-    document.addEventListener('astro:before-swap', unmount);
-    window.addEventListener('pagehide', unmount);
-    window.addEventListener('pageshow', mount);
-    reduceMotion.addEventListener('change', () => (prefersReducedMotion() ? unmount() : mount()));
+    enhanceCursor();
 </script>

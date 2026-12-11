@@ -1,0 +1,7 @@
+{
+  "template": "mark",
+  "props": {
+    "Class": "mod__mark"
+  },
+  "slots": {}
+}

@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/event/lane"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const AutomationsModuleName = "automations"
@@ -31,7 +32,7 @@ type RunLog interface {
 type AutomationDeps struct {
 	Source    AutomationSource
 	Runs      RunLog
-	Variables VariableStore
+	Variables autocore.VariableStore
 	Queue     RunQueue
 	Durable   DurableStore
 

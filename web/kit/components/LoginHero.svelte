@@ -90,7 +90,7 @@
       <Brand title="ItsBagelBot" logoSrc={logo320} wordmark size="lg" class="eyebrow__brand" />
     </div>
 
-    <h1 bind:this={titleEl} aria-label={titleWords.join(' ')}><bb-fit mode="block" aria-hidden="true">{#each titleWords as word, i (i)}{#if i > 0}{' '}{/if}<span class="word" bind:this={wordEls[i]}>{word}</span>{/each}</bb-fit></h1>
+    <h1 class="hero-title" bind:this={titleEl} aria-label={titleWords.join(' ')}><bb-fit mode="block" aria-hidden="true">{#each titleWords as word, i (i)}{#if i > 0}{' '}{/if}<span class="word" bind:this={wordEls[i]}>{word}</span>{/each}</bb-fit></h1>
 
     <Text tone="muted-soft" size="md" class="lede"><bb-fit mode="block">{t('login.lede')}</bb-fit></Text>
 
@@ -233,7 +233,7 @@
     min-width: 0;
   }
 
-  h1 {
+  .hero-title {
     --h1-lines: 1;
 
     display: flex;
@@ -420,7 +420,7 @@
       margin-bottom: 22px;
     }
 
-    h1 {
+    .hero-title {
       margin-bottom: 16px;
     }
 
@@ -451,7 +451,7 @@
       margin-bottom: 20px;
     }
 
-    h1 {
+    .hero-title {
       --h1-lines: 2;
       font-size: clamp(1.2rem, 4.6vw, 1.8rem);
       margin-bottom: 16px;

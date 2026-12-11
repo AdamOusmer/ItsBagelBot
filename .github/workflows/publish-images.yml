@@ -191,14 +191,14 @@ jobs:
               "context": ".",
               "containerfile": "web/dashboard/Containerfile",
               "ignorefile": "web/dashboard/Containerfile.ignore",
-              "description": "ItsBagelBot console dashboard (SvelteKit SSR)"
+              "description": "ItsBagelBot console dashboard (Go, Inertia)"
             },
             {
               "image": "console-admin",
               "context": ".",
               "containerfile": "web/admin/Containerfile",
               "ignorefile": "web/admin/Containerfile.ignore",
-              "description": "ItsBagelBot console admin (SvelteKit SSR)"
+              "description": "ItsBagelBot console admin (Go, Inertia)"
             }
           ]'
 
@@ -295,6 +295,8 @@ jobs:
               # a sesame image without its matching projector.
               pkg/*|internal/*|locales/embed.go|locales/manifest.json|locales/*/chat/*)
                 shared_go+=("$path")
+                add "console-dashboard"
+                add "console-admin"
                 ;;
               locales/*/console/*)
                 add "console-dashboard"
@@ -351,6 +353,7 @@ jobs:
                 ;;
               web/dashboard/*)
                 add "console-dashboard"
+                add "console-admin"
                 ;;
               web/admin/*)
                 add "console-admin"

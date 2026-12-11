@@ -123,6 +123,10 @@ func registerNested[T any](check func(chk, T), nested func(T) nesting) entry {
 	return e
 }
 
+func RegisteredTypes() (triggers, conditions, actions []string) {
+	return slices.Sorted(maps.Keys(triggerRegistry)), slices.Sorted(maps.Keys(conditionRegistry)), slices.Sorted(maps.Keys(actionRegistry))
+}
+
 var internalActionRegistry = map[string]entry{
 	LightsRestoreType: {
 		decode: func(raw codec.RawMessage) (any, error) { return DecodeParams[LightsRestoreAction](raw) },

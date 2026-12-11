@@ -11,12 +11,12 @@ import (
 
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/i18n"
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const (
 	FollowageToken        = "followage"
 	AccountAgeToken       = "accountage"
-	PointsToken           = "points"
 	PointsNameToken       = "points.name"
 	PointsNameLegacyToken = "pointsname"
 	WatchTimeToken        = "watchtime"
@@ -45,19 +45,19 @@ type Viewer struct {
 	Balances Balances
 }
 
-func (v Viewer) Owns(tok Var) bool {
+func (v Viewer) Owns(tok autocore.Var) bool {
 	switch tok.Name {
 	case FollowageToken:
 		return v.Follow != nil
 	case AccountAgeToken:
 		return v.Account != nil
-	case PointsToken, WatchTimeToken, PointsNameToken, PointsNameLegacyToken:
+	case autocore.PointsToken, WatchTimeToken, PointsNameToken, PointsNameLegacyToken:
 		return v.Balances != nil
 	}
 	return false
 }
 
-func (v Viewer) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (v Viewer) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	out := &viewerValues{
 		sender:   v.Sender,
 		locale:   v.Locale,
@@ -70,7 +70,7 @@ func (v Viewer) Plan(ctx context.Context, wants []Var) (Values, error) {
 	return out, nil
 }
 
-func (v Viewer) planOne(ctx context.Context, out *viewerValues, want Var) {
+func (v Viewer) planOne(ctx context.Context, out *viewerValues, want autocore.Var) {
 	ref, ok := refOf(want, v.Sender)
 	if !ok {
 		return
@@ -80,7 +80,7 @@ func (v Viewer) planOne(ctx context.Context, out *viewerValues, want Var) {
 		planSpan(ctx, out, ref, v.Follow)
 	case AccountAgeToken:
 		planSpan(ctx, out, ref, v.Account)
-	case PointsToken:
+	case autocore.PointsToken:
 		v.planBalance(ctx, out, ref.login)
 	case PointsNameToken:
 		out.planCurrency(ctx, v.Balances)
@@ -106,7 +106,7 @@ type viewerRef struct {
 	login  string
 }
 
-func refOf(tok Var, sender string) (viewerRef, bool) {
+func refOf(tok autocore.Var, sender string) (viewerRef, bool) {
 	if tok.Name == PointsNameToken || tok.Name == PointsNameLegacyToken {
 		return viewerRef{family: PointsNameToken}, !tok.HasPayload
 	}
@@ -122,7 +122,7 @@ func refOf(tok Var, sender string) (viewerRef, bool) {
 
 func familyOf(name string) string {
 	if name == WatchTimeToken {
-		return PointsToken
+		return autocore.PointsToken
 	}
 	return name
 }
@@ -166,7 +166,7 @@ func (o *viewerValues) planCurrency(ctx context.Context, balances Balances) {
 	o.currencyDone, o.currency = true, balances.CurrencyName(ctx)
 }
 
-func (o *viewerValues) Get(tok Var) (string, bool) {
+func (o *viewerValues) Get(tok autocore.Var) (string, bool) {
 	ref, ok := refOf(tok, o.sender)
 	if !ok {
 		return "", false
@@ -174,7 +174,7 @@ func (o *viewerValues) Get(tok Var) (string, bool) {
 	switch tok.Name {
 	case PointsNameToken, PointsNameLegacyToken:
 		return o.currency, true
-	case PointsToken:
+	case autocore.PointsToken:
 		return o.points(ref.login), true
 	case WatchTimeToken:
 		return o.watchTime(ref.login), true

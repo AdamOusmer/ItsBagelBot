@@ -14,10 +14,6 @@ import (
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 )
 
-const valModuleName = "valorant"
-
-const valCooldown = 10 * time.Second
-
 const (
 	defaultValRankTemplate    = "{valorant:player} · {valorant:tier} · {valorant:rr} RR ({valorant:lastchange}) · peak {valorant:peaktier}"
 	defaultValRecordTemplate  = "{valorant:player} · {valorant:games} ranked games · {valorant:wins} wins ({valorant:winrate}%)"
@@ -149,28 +145,21 @@ func newValRuns(d engine.Deps) valRuns {
 func Valorant(d engine.Deps) module.Module {
 	runs := newValRuns(d)
 
-	m := module.NewModule(valModuleName, module.KindOptIn)
-	m.Command("val").Everyone().Cooldown(valCooldown).
-		Run(subDispatch(runs.rank, map[string]module.RunFunc{
-			"match": runs.matches, "matches": runs.matches, "history": runs.matches,
-			"account": runs.account, "who": runs.account,
-			"lb": runs.board, "leaderboard": runs.board, "top": runs.board,
-			"shop": runs.shop, "rotation": runs.shop,
-			"rank": runs.rank, "standing": runs.rank,
-			"record": runs.record,
-		}))
-	m.Command("valrank").Everyone().Cooldown(valCooldown).
-		Run(runs.rank)
-	m.Command("valrecord").Everyone().Cooldown(valCooldown).
-		Run(runs.record)
-	m.Command("valmatches").Everyone().Cooldown(valCooldown).Aliases("valhistory").
-		Run(runs.matches)
-	m.Command("valaccount").Everyone().Cooldown(valCooldown).Aliases("valwho").
-		Run(runs.account)
-	m.Command("vallb").Everyone().Cooldown(valCooldown).Aliases("valleaderboard").
-		Run(runs.board)
-	m.Command("valshop").Everyone().Cooldown(valCooldown).Aliases("valrotation").
-		Run(runs.shop)
+	m := module.FromCatalog("valorant")
+	m.Command("val").Run(subDispatch(runs.rank, map[string]module.RunFunc{
+		"match": runs.matches, "matches": runs.matches, "history": runs.matches,
+		"account": runs.account, "who": runs.account,
+		"lb": runs.board, "leaderboard": runs.board, "top": runs.board,
+		"shop": runs.shop, "rotation": runs.shop,
+		"rank": runs.rank, "standing": runs.rank,
+		"record": runs.record,
+	}))
+	m.Command("valrank").Run(runs.rank)
+	m.Command("valrecord").Run(runs.record)
+	m.Command("valmatches").Run(runs.matches)
+	m.Command("valaccount").Run(runs.account)
+	m.Command("vallb").Run(runs.board)
+	m.Command("valshop").Run(runs.shop)
 	return m.Build()
 }
 

@@ -4,6 +4,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { Box } from '@bagel/ui/lib/box-transform';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import EditorStage from '@bagel/ui/svelte/EditorStage.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
@@ -237,10 +238,10 @@
 
 {#snippet topStart()}
   <Tooltip text={t('overlayEditor.ui.back')} placement="bottom">
-    <a class="back" href={backHref} aria-label={t('overlayEditor.ui.back')}><Icon name="arrowLeft" size={18} /></a>
+    <ButtonLink class="back" variant="ghost" href={backHref} aria-label={t('overlayEditor.ui.back')}><Icon name="arrowLeft" size={18} /></ButtonLink>
   </Tooltip>
   <span class="overlay-name">
-    <Input fill class="name-field" value={doc.name} maxlength={120} aria-label={t('overlayEditor.ui.overlayName')} onchange={renameOverlay} />
+    <Input fill variant="underline" value={doc.name} maxlength={120} aria-label={t('overlayEditor.ui.overlayName')} onchange={renameOverlay} />
   </span>
   <span class="dot" class:on={dirty} role="img" aria-label={t('overlayEditor.ui.unsaved')} aria-hidden={!dirty}></span>
 {/snippet}
@@ -298,7 +299,7 @@
   </div>
   <div class="add-slot" bind:this={addAnchor}>
     <Button
-      class="fab"
+      round
       aria-label={addOpen ? t('overlayEditor.ui.closeMenu') : t('overlayEditor.ui.addWidget')}
       aria-haspopup="dialog"
       aria-expanded={addOpen}
@@ -380,7 +381,6 @@
   }
 
   .add-slot { position: absolute; left: var(--overlay-pad-left); bottom: 16px; z-index: 6; }
-  .add-slot :global(.fab) { width: 48px; height: 48px; padding: 0; border-radius: 50%; --btn-pad: 0; box-shadow: 0 8px 24px rgba(var(--bb-shadow-rgb), 0.55); }
   .dock {
     position: absolute;
     left: calc(var(--overlay-pad-left) + 56px);
@@ -414,31 +414,11 @@
     .strip { bottom: calc(140px + var(--overlay-dock-room)); }
   }
 
-  .back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  :global(.back) {
     flex: none;
     width: 40px;
-    height: 40px;
-    border-radius: var(--bb-radius-sm);
-    color: rgba(var(--bb-white-rgb), 0.92);
-    transition: background var(--bb-dur-fast) var(--bb-ease-out-expo);
   }
-  .back:hover,
-  .back:focus-visible { background: rgba(var(--bb-white-rgb), 0.08); }
   .overlay-name { display: block; min-width: 120px; width: clamp(160px, 28vw, 360px); flex: 0 1 auto; }
-  .overlay-name :global(.name-field) {
-    padding: 6px 2px;
-    border: 0;
-    border-bottom: 1px solid rgba(var(--bb-white-rgb), 0.3);
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    font-size: 16px;
-    color: var(--bb-white);
-  }
-  .overlay-name :global(.name-field:focus-within) { border-bottom-color: var(--bb-white); box-shadow: none; }
   .dot {
     flex: none;
     width: 8px;

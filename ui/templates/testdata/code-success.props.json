@@ -1,0 +1,9 @@
+{
+  "template": "code",
+  "props": {
+    "Tone": "success"
+  },
+  "slots": {
+    "Content": "!hello"
+  }
+}

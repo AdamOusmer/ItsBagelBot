@@ -1,0 +1,10 @@
+{
+  "template": "alert_banner",
+  "props": {
+    "Tone": "warning",
+    "Flush": true
+  },
+  "slots": {
+    "Content": "Degraded"
+  }
+}

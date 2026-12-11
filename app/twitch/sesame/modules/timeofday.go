@@ -17,16 +17,11 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	timeModuleName = engine.TimeModuleName
-	timeCooldown   = 15 * time.Second
-)
-
 type timeConfig = engine.TimeModuleConfig
 
 func TimeOfDay(d engine.Deps) module.Module {
-	m := module.NewModule(timeModuleName, module.KindOptIn)
-	m.Command("time").Everyone().Cooldown(timeCooldown).Run(timeRun(d))
+	m := module.FromCatalog("time")
+	m.Command("time").Run(timeRun(d))
 	return m.Build()
 }
 

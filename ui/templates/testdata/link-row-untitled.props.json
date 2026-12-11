@@ -1,0 +1,12 @@
+{
+  "template": "link_row",
+  "props": {
+    "Links": [
+      {
+        "Href": "/a",
+        "Label": "Docs"
+      }
+    ]
+  },
+  "slots": {}
+}

@@ -32,4 +32,6 @@ const (
 	ScopeSpotify         Scope = "spotify"
 	ScopeLoyaltyCounters Scope = "loyalty-counters"
 	ScopeOverlays        Scope = "overlays"
+	ScopeStaff           Scope = "staff"
+	ScopeAudit           Scope = "audit"
 )

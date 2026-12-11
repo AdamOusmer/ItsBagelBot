@@ -16,8 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const quotesModuleName = "quotes"
-
 const quotesReadCooldown = 5 * time.Second
 
 var quoteOpeners = [...]string{`"`, "“", "'"}
@@ -35,9 +33,9 @@ func Quotes(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(quotesModuleName, module.KindOptIn)
-	m.Command("quote").Everyone().Aliases("quotes").Run(quoteDispatch(d, log))
-	m.Command("quoteadd").Everyone().Aliases("addquote").Run(quoteAddCommand(d, log))
+	m := module.FromCatalog("quotes")
+	m.Command("quote").Run(quoteDispatch(d, log))
+	m.Command("quoteadd").Run(quoteAddCommand(d, log))
 	return m.Build()
 }
 

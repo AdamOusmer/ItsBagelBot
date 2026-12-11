@@ -18,11 +18,11 @@ import (
 const raffleModuleName = engine.RaffleModuleName
 
 func Raffle(d engine.Deps) module.Module {
-	m := module.NewModule(raffleModuleName, module.KindOptIn)
-	m.Command("raffle").Everyone().Run(raffleHandler(d, raffleCommands.dispatch))
-	m.Command("sraffle").Aliases("singleraffle").Everyone().Run(raffleHandler(d, raffleCommands.single))
-	m.Command("mraffle").Aliases("multiraffle").Everyone().Run(raffleHandler(d, raffleCommands.multi))
-	m.Command("cancelraffle").Everyone().Run(raffleHandler(d, raffleCommands.cancel))
+	m := module.FromCatalog("raffle")
+	m.Command("raffle").Run(raffleHandler(d, raffleCommands.dispatch))
+	m.Command("sraffle").Run(raffleHandler(d, raffleCommands.single))
+	m.Command("mraffle").Run(raffleHandler(d, raffleCommands.multi))
+	m.Command("cancelraffle").Run(raffleHandler(d, raffleCommands.cancel))
 	return m.Build()
 }
 

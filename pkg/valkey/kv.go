@@ -40,6 +40,11 @@ func (kv KV) Del(ctx context.Context, name string) error {
 	return kv.client.Do(ctx, kv.client.B().Del().Key(name).Build()).Error()
 }
 
+func (kv KV) DelCount(ctx context.Context, name string) (bool, error) {
+	deleted, err := kv.client.Do(ctx, kv.client.B().Del().Key(name).Build()).AsInt64()
+	return deleted > 0, err
+}
+
 // SetIfAbsent keeps an existing value; losing to one is not an error.
 func (kv KV) SetIfAbsent(ctx context.Context, at Key, value string) error {
 	err := kv.client.Do(ctx, kv.client.B().Set().Key(at.Name).Value(value).Nx().Px(at.TTL).Build()).Error()
@@ -49,24 +54,36 @@ func (kv KV) SetIfAbsent(ctx context.Context, at Key, value string) error {
 	return err
 }
 
-// SetBytes stores value without copying it first; TTL must be positive.
 func (kv KV) SetBytes(ctx context.Context, at Key, value []byte) error {
-	return kv.client.Do(ctx, kv.client.B().Set().Key(at.Name).Value(valkey_go.BinaryString(value)).Ex(at.TTL).Build()).Error()
+	return kv.client.Do(ctx, kv.client.B().Set().Key(at.Name).Value(valkey_go.BinaryString(value)).Px(at.TTL).Build()).Error()
+}
+
+func (kv KV) UpdateBytes(ctx context.Context, at Key, value []byte) (bool, error) {
+	cmd := kv.client.B().Set().Key(at.Name).Value(valkey_go.BinaryString(value)).Xx().Px(at.TTL).Build()
+	err := kv.client.Do(ctx, cmd).Error()
+	if valkey_go.IsValkeyNil(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // ReadBytes tells a missing key from a failed read.
 func (kv KV) ReadBytes(ctx context.Context, name string) ([]byte, bool, error) {
-	return readOptional(ctx, kv, name, valkey_go.ValkeyResult.AsBytes)
+	return readOptional(ctx, kv, kv.client.B().Get().Key(name).Build(), valkey_go.ValkeyResult.AsBytes)
+}
+
+func (kv KV) TouchBytes(ctx context.Context, at Key) ([]byte, bool, error) {
+	return readOptional(ctx, kv, kv.client.B().Getex().Key(at.Name).Px(at.TTL).Build(), valkey_go.ValkeyResult.AsBytes)
 }
 
 // ReadInt tells a missing key from a failed read or a non-integer value.
 func (kv KV) ReadInt(ctx context.Context, name string) (int64, bool, error) {
-	return readOptional(ctx, kv, name, valkey_go.ValkeyResult.AsInt64)
+	return readOptional(ctx, kv, kv.client.B().Get().Key(name).Build(), valkey_go.ValkeyResult.AsInt64)
 }
 
-func readOptional[T any](ctx context.Context, kv KV, name string, decode func(valkey_go.ValkeyResult) (T, error)) (T, bool, error) {
+func readOptional[T any](ctx context.Context, kv KV, cmd valkey_go.Completed, decode func(valkey_go.ValkeyResult) (T, error)) (T, bool, error) {
 	var zero T
-	value, err := decode(kv.client.Do(ctx, kv.client.B().Get().Key(name).Build()))
+	value, err := decode(kv.client.Do(ctx, cmd))
 	if valkey_go.IsValkeyNil(err) {
 		return zero, false, nil
 	}

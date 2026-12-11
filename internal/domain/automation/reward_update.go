@@ -25,7 +25,7 @@ func checkRewardUpdate(c chk, p RewardUpdateAction) {
 	if c.text("reward_id", p.RewardID, nonEmpty(maxRewardIDLength)) && !rewardIDPattern.MatchString(p.RewardID) {
 		c.add("reward_id", CodeInvalidFormat)
 	}
-	if !p.hasChange() {
+	if !p.HasChange() {
 		c.add("enabled", CodeRequired)
 	}
 	if p.Cost != nil {
@@ -36,7 +36,7 @@ func checkRewardUpdate(c chk, p RewardUpdateAction) {
 	}
 }
 
-func (p RewardUpdateAction) hasChange() bool {
+func (p RewardUpdateAction) HasChange() bool {
 	changesState := p.Enabled != nil || p.Paused != nil
 	changesAmount := p.Cost != nil || p.CooldownS != nil
 	return changesState || changesAmount

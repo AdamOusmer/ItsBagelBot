@@ -13,6 +13,8 @@ const allocFlowReplyCeiling = 61.0
 
 const allocFlowIfCeiling = 61.0
 
+const allocFlowModerateCeiling = 60.0
+
 const allocFlowCompareCeiling = 65.0
 
 const allocFlowTwentyStepsCeiling = 79.0

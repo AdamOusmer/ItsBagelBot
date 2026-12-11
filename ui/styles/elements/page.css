@@ -22,6 +22,10 @@
 
   .bb-page-head__trail {
     flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
 
   .bb-page-head__eyebrow {
@@ -62,6 +66,12 @@
     color: var(--bb-muted);
     margin: 12px 0 0;
     max-width: 560px;
+  }
+
+  .bb-page-head--clip .bb-page-head__description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .bb-page-head--compact {

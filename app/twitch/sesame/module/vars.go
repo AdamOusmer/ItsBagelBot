@@ -4,7 +4,7 @@
 package module
 
 import (
-	"ItsBagelBot/app/twitch/sesame/engine/scope"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 )
 
@@ -24,7 +24,7 @@ func literalValues(repl func(tok tmpl.Token) (val string, ok bool)) func(tok tmp
 }
 
 func pureFallback(tok tmpl.Token) (string, bool) {
-	values, _ := scope.Pure{}.Plan(nil, nil)
+	values, _ := autocore.Pure{}.Plan(nil, nil)
 	return values.Get(tok)
 }
 
@@ -144,7 +144,7 @@ func (p Palette) Resolve(tok tmpl.Token) (string, bool) {
 			return e.Value(), true
 		}
 	}
-	values, _ := scope.Pure{Locale: p.locale}.Plan(nil, nil)
+	values, _ := autocore.Pure{Locale: p.locale}.Plan(nil, nil)
 	return values.Get(tok)
 }
 

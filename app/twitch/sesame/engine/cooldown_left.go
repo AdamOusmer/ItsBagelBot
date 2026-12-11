@@ -110,18 +110,11 @@ func (x *actionExec) noteCooldownLeft(cond *automation.PlannedCondition) {
 	if !ok || !x.run.Plan.ShowsCooldownLeft {
 		return
 	}
-	left, err := x.p.windowsLeft(x.ctx, x.run.BroadcasterID, runCooldownSubject(x.run).windows(cooldown))
+	left, err := x.ports.cooldowns.windowsLeft(x.ctx, x.run.BroadcasterID, runCooldownSubject(x.run).windows(cooldown))
 	if err != nil || len(left) == 0 {
 		return
 	}
-	x.run.CooldownEndMS = time.Now().Add(left[0]).UnixMilli()
-}
-
-func (s automationScope) cooldownLeft() string {
-	if s.cooldownEndMS == 0 {
-		return ""
-	}
-	return i18n.CompactDuration(s.locale, time.Duration(s.cooldownEndMS-time.Now().UnixMilli())*time.Millisecond)
+	x.run.CooldownEndMS = x.ports.now().Add(left[0]).UnixMilli()
 }
 
 // answerTimeLeft replies without starting a run, so it costs no budget, no queue seat and no window.

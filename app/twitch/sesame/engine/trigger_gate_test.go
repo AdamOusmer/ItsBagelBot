@@ -159,7 +159,7 @@ func (tc triggerGateCase) run(t *testing.T) {
 
 func bakeryModule(kind module.Kind) module.Module {
 	b := module.NewModule("bakery", kind)
-	b.Command("bagels").Aliases("fed", "bagelcount").Everyone().Cooldown(30 * time.Second).Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
+	b.Command("bagels").Aliases("fed", "bagelcount").Cooldown(30 * time.Second).Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
 		emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: "baked bagels"})
 		return nil
 	})

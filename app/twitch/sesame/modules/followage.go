@@ -24,9 +24,6 @@ import (
 const (
 	followageModuleName  = engine.FollowageModuleName
 	accountAgeModuleName = engine.AccountAgeModuleName
-
-	followageCooldown  = 15 * time.Second
-	accountAgeCooldown = 15 * time.Second
 )
 
 func Followage(d engine.Deps) module.Module {
@@ -61,9 +58,9 @@ func Followage(d engine.Deps) module.Module {
 		}.run()
 	}
 
-	m := module.NewModule("", module.KindCore)
-	m.Command("followage").Everyone().Cooldown(followageCooldown).Run(lookupRun(d, followageModuleName, followage))
-	m.Command("accountage").Everyone().Cooldown(accountAgeCooldown).Run(lookupRun(d, accountAgeModuleName, accountAge))
+	m := module.FromCatalog("followage")
+	m.Command("followage").Run(lookupRun(d, followageModuleName, followage))
+	m.Command("accountage").Run(lookupRun(d, accountAgeModuleName, accountAge))
 	return m.Build()
 }
 

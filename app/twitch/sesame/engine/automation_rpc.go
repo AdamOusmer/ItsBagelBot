@@ -13,10 +13,13 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/rpc"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 )
 
@@ -46,7 +49,21 @@ func SubscribeAutomationRPC(nc *nats.Conn, queue string, deps AutomationRPCDeps)
 	if err := bus.Serve(w, automationsrpc.SubjectRun, h.run); err != nil {
 		return err
 	}
-	return bus.Serve(w, automationrpc.RunsSubject, h.runs)
+	if err := bus.Serve(w, automationrpc.RunsSubject, h.runs); err != nil {
+		return err
+	}
+	return bus.Serve(w, automationsrpc.SubjectRehearse, h.rehearse)
+}
+
+func (h *automationRPC) rehearse(_ context.Context, req automationsrpc.RehearseRequest) automationsrpc.RehearseReply {
+	if encoded, err := codec.Marshal(req.Definition); err != nil || len(encoded) > automation.MaxDefinitionBytes {
+		return automationsrpc.RehearseReply{Refusal: rpc.Refused(rpc.CodeInvalid, "definition too large")}
+	}
+	scenario := autocore.DefaultScenario(req.Definition)
+	if req.Scenario != nil {
+		scenario = *req.Scenario
+	}
+	return automationsrpc.RehearseReply{Result: Rehearse(req.Definition, scenario, req.Overrides, autocore.Options{Locale: req.Locale})}
 }
 
 func (h *automationRPC) run(ctx context.Context, req automationsrpc.RunRequest) automationsrpc.RunReply {

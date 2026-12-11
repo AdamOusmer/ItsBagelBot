@@ -1,0 +1,1 @@
+{{$class := bbClass "bb-label" (bbIf .Mono "bb-label--mono") .Class}}{{if bbSame .As "span"}}<span class="{{$class}}"{{bbAttrs .Attrs}}>{{.Content}}</span>{{else}}<label class="{{$class}}"{{if .HtmlFor}} for="{{.HtmlFor}}"{{end}}{{bbAttrs .Attrs}}>{{.Content}}</label>{{end}}

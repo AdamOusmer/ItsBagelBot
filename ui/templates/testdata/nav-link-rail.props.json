@@ -1,0 +1,10 @@
+{
+  "template": "nav_link",
+  "props": {
+    "Href": "/a",
+    "Label": "Alpha",
+    "Current": true,
+    "Fit": true
+  },
+  "slots": {}
+}

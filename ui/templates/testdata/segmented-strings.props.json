@@ -1,0 +1,12 @@
+{
+  "template": "segmented_control",
+  "props": {
+    "Options": [
+      "Messages",
+      "Events"
+    ],
+    "Value": "Messages",
+    "Label": "Rank by"
+  },
+  "slots": {}
+}

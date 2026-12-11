@@ -1,0 +1,8 @@
+{
+  "template": "icon",
+  "props": {
+    "Name": "clock",
+    "Size": 11
+  },
+  "slots": {}
+}

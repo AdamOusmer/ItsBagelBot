@@ -1,0 +1,14 @@
+{
+  "template": "button_link",
+  "props": {
+    "Variant": "twitch",
+    "Href": "/auth/login",
+    "Class": "cta",
+    "Attrs": {
+      "data-sveltekit-reload": ""
+    }
+  },
+  "slots": {
+    "Content": "<bb-fit>Log in</bb-fit>"
+  }
+}

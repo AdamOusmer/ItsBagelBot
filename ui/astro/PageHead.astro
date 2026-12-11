@@ -5,15 +5,16 @@ import type { HTMLAttributes } from 'astro/types';
 
 import '../styles/elements/page.css';
 
-interface Props extends Omit<HTMLAttributes<'div'>, 'eyebrow' | 'title' | 'description' | 'compact' | 'class'> {
+interface Props extends Omit<HTMLAttributes<'div'>, 'eyebrow' | 'title' | 'description' | 'compact' | 'clip' | 'class'> {
   eyebrow?: string;
   title?: string;
   description?: string;
   compact?: boolean;
+  clip?: boolean;
   class?: string;
 }
 
-const { eyebrow, title, description, compact = false, class: className = '', ...rest } = Astro.props;
+const { eyebrow, title, description, compact = false, clip = false, class: className = '', ...rest } = Astro.props;
 
 const trailed = Astro.slots.has('trailing');
 const hasDescription = description || Astro.slots.has('description');
@@ -22,10 +23,11 @@ const classes = [
   'bb-page-head',
   trailed ? 'bb-page-head--trailed' : null,
   compact ? 'bb-page-head--compact' : null,
+  clip ? 'bb-page-head--clip' : null,
   className || null,
 ]
   .filter(Boolean)
   .join(' ');
 ---
 
-<div class={classes} {...rest}><div class="bb-page-head__main">{eyebrow && <span class="bb-page-head__eyebrow">{eyebrow}</span>}<h1 tabindex="-1"><slot>{title}</slot></h1>{hasDescription && <p class="bb-page-head__description"><slot name="description">{description}</slot></p>}</div>{trailed && <div class="bb-page-head__trail"><slot name="trailing" /></div>}</div>
+<div class={classes} {...rest}><div class="bb-page-head__main">{eyebrow && <span class="bb-page-head__eyebrow">{eyebrow}</span>}<h1 tabindex="-1"><slot>{title}</slot></h1>{hasDescription && <p class="bb-page-head__description" title={clip ? description : undefined}><slot name="description">{description}</slot></p>}</div>{trailed && <div class="bb-page-head__trail"><slot name="trailing" /></div>}</div>

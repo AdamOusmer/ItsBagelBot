@@ -1,0 +1,43 @@
+{
+  "template": "footer",
+  "props": {
+    "Brand": {
+      "Title": "ItsBagelBot",
+      "Sub": "DASH",
+      "Href": "/",
+      "LogoSrc": "/logo.png"
+    },
+    "Columns": [
+      {
+        "Title": "Product",
+        "Links": [
+          {
+            "Href": "/pricing",
+            "Label": "Pricing",
+            "Current": true
+          }
+        ]
+      },
+      {
+        "Title": "Community",
+        "Links": [
+          {
+            "Href": "https://community.example.test",
+            "Label": "Community",
+            "External": true
+          }
+        ]
+      }
+    ],
+    "Legal": [
+      {
+        "Href": "/privacy",
+        "Label": "Privacy"
+      }
+    ],
+    "Copyright": "© 2026 ItsBagelBot",
+    "Note": "Your data is never sold.",
+    "Studio": "A Luzir Studio Project"
+  },
+  "slots": {}
+}

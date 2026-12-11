@@ -1,0 +1,1 @@
+{{$class := bbClass "bb-text" (print "bb-text--" (or .Size "md")) (bbIf (and .Tone (not (bbSame .Tone "default"))) (print "bb-text--" .Tone)) (bbIf .Mono "bb-text--mono") (bbIf .Truncate "bb-text--truncate") .Class}}{{if bbSame .As "span"}}<span class="{{$class}}"{{bbAttrs .Attrs}}>{{.Content}}</span>{{else}}<p class="{{$class}}"{{bbAttrs .Attrs}}>{{.Content}}</p>{{end}}

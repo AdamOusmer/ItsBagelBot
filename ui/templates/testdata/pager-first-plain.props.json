@@ -1,0 +1,14 @@
+{
+  "template": "pager",
+  "props": {
+    "Label": "Page 1 of 1",
+    "PrevHref": "/b?page=0",
+    "NextHref": "/b?page=2",
+    "PrevDisabled": true,
+    "NextDisabled": true,
+    "PrevLabel": "Previous",
+    "NextLabel": "Next",
+    "NavLabel": "Pagination"
+  },
+  "slots": {}
+}

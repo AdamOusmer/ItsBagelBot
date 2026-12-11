@@ -36,12 +36,10 @@ var (
 // It deliberately does not touch the special-user greeting in Core; that path
 // is personal and stays untouched.
 func Personality(d engine.Deps) module.Module {
-	m := module.NewModule("personality", module.KindDefault)
+	m := module.FromCatalog("personality")
 	m.On("channel.chat.message", personalityOnChat(d))
-	m.Command("bagels").Everyone().Aliases("fed", "bagelcount").
-		Cooldown(feedCommandCooldown).Run(feedRankCommand(d))
-	m.Command("bagelboard").Everyone().Aliases("feedboard", "bagellb").
-		Cooldown(feedCommandCooldown).Run(feedBoardCommand(d))
+	m.Command("bagels").Run(feedRankCommand(d))
+	m.Command("bagelboard").Run(feedBoardCommand(d))
 	return m.Build()
 }
 

@@ -1,0 +1,18 @@
+{
+  "template": "search_input",
+  "props": {
+    "Fill": true,
+    "Tall": true,
+    "Value": "",
+    "Placeholder": "Search viewers",
+    "ClearLabel": "Clear",
+    "Attrs": {
+      "name": "q",
+      "maxlength": "64",
+      "autocomplete": "off",
+      "enterkeyhint": "search",
+      "aria-label": "Search"
+    }
+  },
+  "slots": {}
+}

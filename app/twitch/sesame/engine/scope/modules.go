@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tzname"
 )
 
@@ -54,7 +55,7 @@ type Modules struct {
 	Songs      Songs
 }
 
-func (m Modules) Owns(v Var) bool {
+func (m Modules) Owns(v autocore.Var) bool {
 	switch v.Name {
 	case QuoteToken:
 		return m.Quotes != nil
@@ -66,7 +67,7 @@ func (m Modules) Owns(v Var) bool {
 	return false
 }
 
-func (m Modules) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (m Modules) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	out := &moduleValues{numbered: make(map[uint64]string, len(wants)), placesOn: m.Places != nil}
 	for _, want := range wants {
 		m.planOne(ctx, out, want)
@@ -74,7 +75,7 @@ func (m Modules) Plan(ctx context.Context, wants []Var) (Values, error) {
 	return out, nil
 }
 
-func (m Modules) planOne(ctx context.Context, out *moduleValues, want Var) {
+func (m Modules) planOne(ctx context.Context, out *moduleValues, want autocore.Var) {
 	if isUnexpectedPayload(want) {
 		return
 	}
@@ -88,11 +89,11 @@ func (m Modules) planOne(ctx context.Context, out *moduleValues, want Var) {
 	}
 }
 
-func isUnexpectedPayload(want Var) bool {
+func isUnexpectedPayload(want autocore.Var) bool {
 	return want.Name != QuoteToken && want.Name != TimeToken && want.HasPayload
 }
 
-func (m Modules) planTime(out *moduleValues, want Var) {
+func (m Modules) planTime(out *moduleValues, want autocore.Var) {
 	if want.HasPayload {
 		out.planPlace(m.Places, want.Payload)
 		return
@@ -100,7 +101,7 @@ func (m Modules) planTime(out *moduleValues, want Var) {
 	out.planClock(m.Clock)
 }
 
-func (m Modules) planQuote(ctx context.Context, out *moduleValues, want Var) {
+func (m Modules) planQuote(ctx context.Context, out *moduleValues, want autocore.Var) {
 	if number, ok := quoteNumberOf(want); ok {
 		out.planNumbered(ctx, m.Quotes, number)
 		return
@@ -111,7 +112,7 @@ func (m Modules) planQuote(ctx context.Context, out *moduleValues, want Var) {
 	out.planDraws(ctx, m.Quotes, m.QuoteDraws)
 }
 
-func quoteNumberOf(v Var) (uint64, bool) {
+func quoteNumberOf(v autocore.Var) (uint64, bool) {
 	if !v.HasPayload {
 		return 0, false
 	}
@@ -179,7 +180,7 @@ func (o *moduleValues) planTrack(ctx context.Context, songs Songs) {
 	o.trackDone, o.track = true, songs.NowPlaying(ctx)
 }
 
-func (o *moduleValues) Get(tok Var) (string, bool) {
+func (o *moduleValues) Get(tok autocore.Var) (string, bool) {
 	if tok.Name == QuoteToken {
 		return o.quote(tok)
 	}
@@ -192,7 +193,7 @@ func (o *moduleValues) Get(tok Var) (string, bool) {
 	return o.song(tok.Name), o.trackDone
 }
 
-func (o *moduleValues) time(tok Var) (string, bool) {
+func (o *moduleValues) time(tok autocore.Var) (string, bool) {
 	if !tok.HasPayload {
 		return o.clock, o.clockDone
 	}
@@ -206,7 +207,7 @@ func (o *moduleValues) time(tok Var) (string, bool) {
 	return o.places[place], true
 }
 
-func (o *moduleValues) quote(tok Var) (string, bool) {
+func (o *moduleValues) quote(tok autocore.Var) (string, bool) {
 	if number, ok := quoteNumberOf(tok); ok {
 		value, planned := o.numbered[number]
 		return value, planned

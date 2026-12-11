@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 )
 
@@ -113,5 +114,5 @@ func chatterName(who Viewer) string {
 	if name == "" {
 		name = who.Login
 	}
-	return sanitizeVar(name)
+	return autocore.SanitizeVar(name)
 }

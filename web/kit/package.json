@@ -80,6 +80,7 @@
     "./styles/console.css": "./styles/console.css",
     "./styles/ui-console.css": "./styles/ui-console.css",
     "./components/*": "./components/*",
+    "./login-hero": "./lib/login-hero.ts",
     "./svelte-config": "./svelte-config.js",
     "./importer/fossabot": "./lib/importer/fossabot/index.ts",
     "./importer/moobot": "./lib/importer/moobot/index.ts",
@@ -115,7 +116,12 @@
     "./site-footer": "./lib/site-footer.ts",
     "./via": "./lib/via.ts",
     "./client-props": "./lib/client-props.ts",
-    "./topbar-context": "./lib/topbar-context.ts"
+    "./topbar-context": "./lib/topbar-context.ts",
+    "./inertia": "./inertia/index.ts",
+    "./inertia/env": "./inertia/env.ts",
+    "./inertia/state": "./inertia/state.svelte.ts",
+    "./inertia/navigation": "./inertia/navigation.ts",
+    "./inertia/forms": "./inertia/forms.ts"
   },
   "dependencies": {
     "@luzir/bolota": "0.3.0",

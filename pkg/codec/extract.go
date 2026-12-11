@@ -6,6 +6,7 @@ package codec
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/buger/jsonparser"
 )
@@ -81,6 +82,33 @@ func ExtractValue(data []byte, path Path) ([]byte, Kind, error) {
 		return nil, KindInvalid, extractErr(err, path)
 	}
 	return value, kindOf(valueType), nil
+}
+
+func SegmentPath(segments []string) Path {
+	path := make(Path, len(segments))
+	for i, segment := range segments {
+		path[i] = segment
+		if segment != "" && strings.Trim(segment, "0123456789") == "" {
+			path[i] = "[" + segment + "]"
+		}
+	}
+	return path
+}
+
+func ExtractScalar(body []byte, path Path) (string, error) {
+	if len(path) == 0 {
+		return strings.TrimSpace(string(body)), nil
+	}
+	value, kind, err := ExtractValue(body, path)
+	switch {
+	case err != nil:
+		return "", err
+	case kind == KindString:
+		return ParseString(value)
+	case kind == KindNumber || kind == KindBool:
+		return string(value), nil
+	}
+	return "", fmt.Errorf("value at path is %s, not a scalar", kind)
 }
 
 func ExtractString(data []byte, path Path) (string, error) {

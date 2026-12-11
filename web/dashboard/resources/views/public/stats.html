@@ -1,0 +1,48 @@
+{{template "layouts.public" .}}
+{{define "content"}}
+<main class="st">
+<header class="st-head">
+<div class="st-head__text">
+<span class="st-live"><span class="st-beacon" aria-hidden="true"></span><span class="st-live__label"><bb-fit>{{t "stats.liveNote"}}</bb-fit></span></span>
+<h1 class="st-title"><span class="st-title__fit"><bb-fit><span class="st-word">{{t "stats.pageHeadline"}}</span></bb-fit></span></h1>
+<p class="st-tagline"><bb-fit mode="block">{{t "stats.pageTagline"}}</bb-fit></p>
+</div>
+<div class="st-crew" aria-hidden="true" data-crew>{{range $i, $face := .Crew}}<span class="st-mate st-mate--{{$i}}">{{template "ui::bolota_slot" $face}}</span>{{end}}</div>
+</header>
+{{template "ui::alert_banner" (bbDict "Tone" "warning" "Attrs" (bbDict "data-stats-banner" true "hidden" (not .Banner)) "Content" (render "stats_banner" .))}}
+<section class="st-counters">
+{{range .Tiles}}<div class="st-counter st-counter--{{.Tone}}" data-stat="{{.ID}}">
+<div class="st-counter__face" aria-hidden="true">{{template "ui::bolota_slot" (bbDict "Name" .ID "Size" 92 "Palette" .Tone "Motion" "idle" "Active" true "Gate" true)}}</div>
+{{template "ui::card" (bbDict "Class" "st-counter__card" "Content" (render "stats_tile" .))}}
+</div>{{end}}
+</section>
+<section class="st-boards">
+<div class="st-board" data-board="traffic">
+<div class="st-board__faces" aria-hidden="true" data-board-faces>{{range $i, $face := .TrafficFaces}}<span{{bbStyleAttr (print "--s: " $face.Size "px")}}>{{template "ui::bolota_slot" $face}}</span>{{end}}</div>
+{{template "ui::card" (bbDict "Class" "st-board__card" "Content" (render "stats_traffic" .))}}
+</div>
+<div class="st-board st-board--feed" data-board="feed">
+<div class="st-board__faces" aria-hidden="true" data-board-faces>{{range $i, $face := .FeedFaces}}<span{{bbStyleAttr (print "--s: " $face.Size "px")}}>{{template "ui::bolota_slot" $face}}</span>{{end}}</div>
+{{template "ui::card" (bbDict "Class" "st-board__card" "Tone" "accent" "Content" (render "stats_feed" .))}}
+</div>
+</section>
+{{template "ui::donate_card" (bbDict "Class" "st-donate" "Label" (t "leaderboard.donateLabel") "Title" (t "leaderboard.donateTitle") "Text" (t "leaderboard.donateText") "Cta" (t "leaderboard.donateCta") "Href" "https://ko-fi.com/Q8P121QNHK" "Note" (t "leaderboard.donateNote") "Content" (render "stats_donors" .))}}
+<script type="application/json" id="page-config">{{.Config}}</script>
+</main>
+{{end}}
+{{define "stats_banner"}}<span data-banner-text>{{.Banner}}</span>{{end}}
+{{define "stats_tile"}}<div class="st-counter__top"><span class="st-counter__label"><bb-fit>{{.Label}}</bb-fit></span><span class="st-counter__period"><bb-fit>{{t "stats.allTime"}}</bb-fit></span></div>
+<div class="st-counter__value" data-field="value">{{.Value}}<span class="st-counter__unit" data-field="unit">{{.Unit}}</span></div>
+<div class="st-counter__exact"><bb-fit data-field="detail">{{.Detail}}</bb-fit></div>
+<div class="st-rule"></div>
+<div class="st-counter__rate"><span class="st-counter__now"><span class="st-beacon" aria-hidden="true"></span><span class="bb-sr-only">{{.RateLabel}}</span><span data-field="rate">{{.Rate}}</span><small class="st-counter__per" data-field="per"{{if .RatePending}} hidden{{end}}>{{t "stats.perSecond"}}</small></span><span class="st-counter__avg"><bb-fit mode="block" data-field="avg">{{.Average}}</bb-fit></span></div>{{end}}
+{{define "stats_traffic"}}<div class="st-board__head"><div class="st-board__intro"><span class="st-board__eyebrow"><bb-fit>{{t "stats.boardsEyebrow"}}</bb-fit></span><h2 class="st-board__title"><bb-fit>{{t "stats.trafficBoardTitle"}}</bb-fit></h2></div>{{template "ui::segmented_control" (bbDict "Options" .RankOptions "Value" .RankValue "Label" (t "stats.rankBy") "Attrs" (bbDict "data-rank-by" true))}}</div>
+<div class="st-table" role="table" aria-label="{{t "stats.trafficBoardTitle"}}" data-board-table{{if not .Traffic}} hidden{{end}}><div class="st-row st-row--head" role="row"><span class="st-cell st-cell--rank" role="columnheader">{{t "stats.colRank"}}</span><span class="st-cell" role="columnheader"><bb-fit>{{t "stats.colChannel"}}</bb-fit></span><span class="st-cell st-cell--num" role="columnheader"><bb-fit data-field="rank-label">{{.RankValue}}</bb-fit></span></div>{{range .Traffic}}{{template "partials.stats_row" .}}{{end}}</div>
+<template data-row-template>{{template "partials.stats_row" .Blank}}</template>
+<p class="st-empty" data-board-empty{{if .Traffic}} hidden{{end}}><bb-fit mode="block">{{t "stats.boardEmpty"}}</bb-fit></p>{{end}}
+{{define "stats_feed"}}<div class="st-board__head"><div class="st-board__intro"><span class="st-board__eyebrow st-board__eyebrow--tan"><bb-fit>{{t "stats.feedBoardTitle"}}</bb-fit></span><h2 class="st-board__title"><bb-fit>{{t "stats.feedingsTitle"}}</bb-fit></h2></div><div class="st-feed-total"><span class="st-feed-total__num" data-field="feed-total">{{.FeedTotal}}</span><span class="st-feed-total__sub"><bb-fit>{{t "stats.allTime"}}</bb-fit></span></div></div>
+<div class="st-table" role="table" aria-label="{{t "stats.feedingsTitle"}}" data-board-table{{if not .Feed}} hidden{{end}}><div class="st-row st-row--head" role="row"><span class="st-cell st-cell--rank" role="columnheader">{{t "stats.colRank"}}</span><span class="st-cell" role="columnheader"><bb-fit>{{t "stats.topFeeders"}}</bb-fit></span><span class="st-cell st-cell--num" role="columnheader"><bb-fit>{{t "stats.feedings"}}</bb-fit></span></div>{{range .Feed}}{{template "partials.stats_row" .}}{{end}}</div>
+<template data-row-template>{{template "partials.stats_row" .BlankTan}}</template>
+<p class="st-empty" data-board-empty{{if .Feed}} hidden{{end}}><bb-fit mode="block">{{t "stats.feedBoardEmpty"}}</bb-fit></p>
+<p class="st-feed-note" data-feed-note{{if not .Feed}} hidden{{end}}><bb-fit data-field="feed-note">{{.FeedNote}}</bb-fit></p>{{end}}
+{{define "stats_donors"}}{{range .Donors}}<span{{bbStyleAttr (print "--s: " .Size "px")}}>{{template "ui::bolota_slot" .}}</span>{{end}}{{end}}

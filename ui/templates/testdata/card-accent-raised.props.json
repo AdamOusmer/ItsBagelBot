@@ -1,0 +1,11 @@
+{
+  "template": "card",
+  "props": {
+    "Class": "qp-spot__card",
+    "Tone": "accent",
+    "Raised": true
+  },
+  "slots": {
+    "Content": "<p>Body</p>"
+  }
+}

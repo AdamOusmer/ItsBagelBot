@@ -6,7 +6,7 @@ This repository is public. Keep operator runbooks, host scripts, benchmark resul
 
 ## Workflow
 
-- Start each task in its own worktree cut from a fresh `origin/main`: `git worktree add .claude/worktrees/<type>+<name> -b <type>/<name> origin/main`. Branch from an unmerged PR only when the work depends on it. A fresh worktree needs `bun install` in `web`, then in `ui`.
+- Start each task in its own worktree cut from a fresh `origin/main`: `git worktree add .claude/worktrees/<type>+<name> -b <type>/<name> origin/main`. Branch from an unmerged PR only when the work depends on it. A fresh worktree needs `bun install` in `web`, then in `ui`, and `npm ci` in `web/dashboard` and `web/admin`.
 - Never edit in another session's worktree or PR branch, and never use `git stash`. The stash is shared across worktrees. For a baseline, add a throwaway worktree of `origin/main`.
 - Back claims with the code on `origin/main` and with real runs. Cite `file:line`.
 - Work from another model or agent gets a full diff review against this file before it merges, never a read of its summary and checks alone. Green CI and CodeScene prove the gates, not the design. Report only checks you ran, with the command.
@@ -17,7 +17,7 @@ This repository is public. Keep operator runbooks, host scripts, benchmark resul
 - Never create or rename a branch with the `codex/` prefix. Use a task-appropriate conventional prefix such as `fix/`, `feature/`, `chore/`, `refactor/`, `docs/`, `test/`, or `perf/`, unless the user explicitly requests a branch name.
 - Ship only the task's own changes. Before merging, check `git rev-list --count origin/main..<branch>` and `git diff --stat origin/main...<branch>`, and report anything not written for the task.
 - When opening or updating a PR, resolve CodeScene findings introduced or exposed by the change. Before merging, check the latest CodeScene results, fix outstanding findings, and rerun the check until it passes. If the check is unavailable, report that limitation; do not claim it passed.
-- CodeScene is the only required check, so a green CodeScene alone does not make a PR safe to merge. Wait for every check (`gh pr checks <n> --watch`). Before enabling auto-merge on a PR that touches shared UI or adds a `main.go`, run `bun run build` in `web/dashboard` and `web/admin`, plus `go test ./deploy/...`.
+- CodeScene is the only required check, so a green CodeScene alone does not make a PR safe to merge. Wait for every check (`gh pr checks <n> --watch`). Before enabling auto-merge on a PR that touches shared UI or adds a `main.go`, run `npm run build` in `web/dashboard` and `web/admin`, plus `go test ./deploy/...`.
 - Stacked PRs merge one at a time from the bottom. CodeScene runs only on PRs based on `main`, so an atomic stack merge fails. After each merge, confirm `origin/main` moved, retarget the next PR to `main`, wait for its checks, then merge it. Never chain ref moves after a rebase in one command.
 - After confirming a PR has merged, delete its remote and local feature branches and clean up its task worktree. Preserve uncommitted or unrelated work; never force-delete it. Use the worktree management tools to archive tool-managed worktrees. Never delete the primary checkout or default branch.
 
@@ -35,13 +35,13 @@ This repository is public. Keep operator runbooks, host scripts, benchmark resul
 - If a shared package lacks the operation you need, add it to that package and call it from there. Extend the package; do not work around it.
 - Declare things through the existing builders, so timeouts, metrics and identity checks stay in place.
 - Before adding a control, config key, save path or helper, find the one that already does the job and extend it. A second switch for the same behavior, a parallel write path or a one-line wrapper around an existing function is a defect.
-- Dashboard module config writes send a partial through `patchModule` (`web/dashboard/src/lib/server/commands-store.ts`). Never read a module's configs and write the whole blob back to change one key.
+- Dashboard module config writes send a partial through `Services.PatchModule` (`web/dashboard/services`). Never read a module's configs and write the whole blob back to change one key.
 - Export a symbol only when another package imports it, through one path. Go helpers stay unexported until a caller outside the package exists.
 - A service owns exactly one MySQL schema. The Elixir ingress (`app/ingress`) never opens a database connection; it fetches data over NATS request-reply from the owning Go service.
 - The firehose JetStream streams (`TWITCH_*`) and their consumers stay on memory storage, including in recovery fixes.
 - No defensive scaffolding: no rollback-on-partial-failure loops, guard wrappers or cleanup-on-error unwinds. Let errors propagate to the coarse failure path. Remove such code when touching it.
 - No fixed global or per-channel internal capacity caps. Rate limits toward Twitch and outside APIs stay, and outgress and gossip own their buckets. Never change their rates without a stated number.
-- Staff view-as sessions have full owner access on the dashboard. Gate owner actions with `hasOwnerAccess` (`web/dashboard/src/lib/server/owner.ts`); use `isSelfSignIn` only for the account holder's own Twitch grant, terms consent or device sign-in, and never check `impersonator_id` directly.
+- Staff view-as sessions have full owner access on the dashboard. Gate owner actions with `session.HasOwnerAccess` (`web/dashboard/platform/session`); use `session.IsSelfSignIn` only for the account holder's own Twitch grant, terms consent or device sign-in, and never check `impersonator_id` directly.
 - Viewer identity is the Twitch user id. Chat commands use ids from event data only. Dashboard search may match names and reconcile a stored login on a miss. Add no other login resolution.
 - Recipe tokens use a colon (`{cooldown:left}`, `{var:points}`). Variable names are one lowercase word, with no `_`, `:` or `-`.
 - Comments are limited to license headers, tool directives, type-bearing JSDoc, and one-line warnings where a wrong edit causes an outage, a security hole, data loss or a cross-service break. Removing comments can expose CodeScene duplication.

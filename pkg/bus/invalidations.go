@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/pkg/cache"
@@ -118,6 +119,39 @@ func (h *Invalidations) PublishAll(scope string) error {
 }
 
 type wireScope string
+
+const invalidationFlushTimeout = 2 * time.Second
+
+type InvalidationMessage struct {
+	Scope         string
+	BroadcasterID string
+	Keys          []string
+}
+
+func (h *Invalidations) WatchAll(fn func(InvalidationMessage)) error {
+	if h.nc == nil || h.prefix == "" {
+		return nil
+	}
+	_, err := h.nc.Subscribe(h.prefix+".>", func(msg *nats.Msg) {
+		var dto invalidate.DTO
+		if err := codec.Unmarshal(msg.Data, &dto); err != nil || dto.BroadcasterID == "" {
+			return
+		}
+		fn(InvalidationMessage{
+			Scope:         msg.Subject[strings.LastIndexByte(msg.Subject, '.')+1:],
+			BroadcasterID: dto.BroadcasterID,
+			Keys:          dto.Keys,
+		})
+	})
+	return err
+}
+
+func (h *Invalidations) Announce(scope, broadcasterID string) error {
+	if err := h.publish(wireScope(scope), invalidate.DTO{BroadcasterID: broadcasterID}); err != nil || h.nc == nil {
+		return err
+	}
+	return h.nc.FlushTimeout(invalidationFlushTimeout)
+}
 
 func (h *Invalidations) publish(scope wireScope, dto invalidate.DTO) error {
 	if h.nc == nil || h.prefix == "" {

@@ -16,16 +16,14 @@ import (
 	"go.uber.org/zap"
 )
 
-const gambleModuleName = "gamble"
-
 func Gamble(d engine.Deps) module.Module {
 	log := d.Log
 	if log == nil {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(gambleModuleName, module.KindOptIn)
-	m.Command("gamble").Everyone().Run(gambleRun(d, log))
+	m := module.FromCatalog("gamble")
+	m.Command("gamble").Run(gambleRun(d, log))
 	return m.Build()
 }
 

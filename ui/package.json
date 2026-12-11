@@ -15,6 +15,7 @@
     "./lib/count-up": "./lib/count-up.ts",
     "./lib/csv": "./lib/csv.ts",
     "./lib/decode": "./lib/decode.ts",
+    "./lib/enhance/*": "./lib/enhance/*.ts",
     "./lib/glide": "./lib/glide.ts",
     "./lib/hotkeys": "./lib/hotkeys.ts",
     "./lib/icons": "./lib/icons.ts",
@@ -48,6 +49,8 @@
   "scripts": {
     "check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json && bun scripts/assert-framework-free.mjs && bun scripts/assert-tokens.mjs && bun scripts/assert-own-css.mjs && bun scripts/assert-layer-order.mjs && bun scripts/assert-compositor-motion.mjs && bun scripts/assert-control-names.mjs && bun scripts/gen-locales.mjs --check && bun scripts/gen-catalog.mjs --check",
     "test": "bun test && bun scripts/size.ts",
+    "gen:go-fixtures": "bun --preload ./test/loaders.ts scripts/gen-go-fixtures.ts",
+    "test:go-twin": "bun test test/go-twin.test.ts",
     "showcase": "bun --bun astro dev --root showcase"
   },
   "dependencies": {

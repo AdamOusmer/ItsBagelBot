@@ -17,10 +17,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const fortniteModuleName = "fortnite"
-
-const fortniteCooldown = 10 * time.Second
-
 const fortniteSnapshotTimeout = 10 * time.Second
 
 const (
@@ -63,8 +59,8 @@ func Fortnite(d engine.Deps) module.Module {
 	sessionRun := fortniteSessionRun(d)
 	storeRun := fortniteStoreRun(d)
 
-	m := module.NewModule(fortniteModuleName, module.KindOptIn).ProtectReplay()
-	m.Command("fn").Everyone().Cooldown(fortniteCooldown).
+	m := module.FromCatalog("fortnite")
+	m.Command("fn").
 		Run(subDispatch(statsRun, map[string]module.RunFunc{
 			"stats":   statsRun,
 			"season":  seasonRun,
@@ -72,14 +68,10 @@ func Fortnite(d engine.Deps) module.Module {
 			"store":   storeRun,
 			"shop":    storeRun,
 		}))
-	m.Command("fnstats").Everyone().Cooldown(fortniteCooldown).Aliases("fortnitestats").
-		Run(statsRun)
-	m.Command("fnseason").Everyone().Cooldown(fortniteCooldown).
-		Run(seasonRun)
-	m.Command("fnsession").Everyone().Cooldown(fortniteCooldown).
-		Run(sessionRun)
-	m.Command("fnstore").Everyone().Cooldown(fortniteCooldown).Aliases("itemshop", "fnshop").
-		Run(storeRun)
+	m.Command("fnstats").Run(statsRun)
+	m.Command("fnseason").Run(seasonRun)
+	m.Command("fnsession").Run(sessionRun)
+	m.Command("fnstore").Run(storeRun)
 
 	online, offline := snapshotHandlers(d, snapshotSpec[fortniteConfig, gossiprpc.FortniteSnapshotReply]{
 		provider: "fortnite",

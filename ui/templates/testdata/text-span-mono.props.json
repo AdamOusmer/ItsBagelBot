@@ -1,0 +1,14 @@
+{
+  "template": "text",
+  "props": {
+    "As": "span",
+    "Size": "xs",
+    "Tone": "muted",
+    "Mono": true,
+    "Truncate": true,
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "!a !b"
+  }
+}

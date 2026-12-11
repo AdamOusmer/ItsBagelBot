@@ -1,0 +1,7 @@
+{
+  "template": "card_head",
+  "props": {
+    "Title": "History"
+  },
+  "slots": {}
+}

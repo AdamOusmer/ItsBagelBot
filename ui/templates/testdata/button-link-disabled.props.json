@@ -1,0 +1,11 @@
+{
+  "template": "button_link",
+  "props": {
+    "Variant": "secondary",
+    "Href": "/p?page=0",
+    "Disabled": true
+  },
+  "slots": {
+    "Content": "Previous"
+  }
+}

@@ -5,6 +5,8 @@ package scope
 
 import (
 	"strings"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,8 +27,8 @@ func loaded(sevenTV, bttv, ffz []string) *fakeCatalog {
 	return &fakeCatalog{sets: EmoteSets{SevenTV: sevenTV, BTTV: bttv, FFZ: ffz}}
 }
 
-func emoteChain(cat EmoteSource, draws int, pick func(int) int) Chain {
-	return Chain{Emotes{Source: cat, Draws: draws, Pick: pick}}
+func emoteChain(cat EmoteSource, draws int, pick func(int) int) autocore.Chain {
+	return autocore.Chain{Emotes{Source: cat, Draws: draws, Pick: pick}}
 }
 
 func TestEmoteListsRender(t *testing.T) {
@@ -35,7 +37,7 @@ func TestEmoteListsRender(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		chain    Chain
+		chain    autocore.Chain
 		template string
 		want     string
 	}{
@@ -120,10 +122,10 @@ func TestEmotesReadTheCatalogOnce(t *testing.T) {
 
 func TestEmotesPlanOnlyWhatTheTemplateNames(t *testing.T) {
 	vals, err := Emotes{Source: loaded([]string{"PagMan"}, nil, nil)}.
-		Plan(t.Context(), []Var{{Name: BTTVEmotesToken}})
+		Plan(t.Context(), []autocore.Var{{Name: BTTVEmotesToken}})
 	require.NoError(t, err)
 
-	got, ok := vals.Get(Var{Name: SevenTVEmotesToken})
+	got, ok := vals.Get(autocore.Var{Name: SevenTVEmotesToken})
 	assert.True(t, ok, "an unasked list still resolves, it is simply empty")
 	assert.Equal(t, "", got)
 }

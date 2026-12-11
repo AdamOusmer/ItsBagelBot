@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/projection"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/tmpl"
 	"github.com/stretchr/testify/assert"
@@ -138,7 +139,7 @@ func TestCountdownDeliveryAcknowledgesActionRefusals(t *testing.T) {
 }
 
 func TestCountdownAndCooldownTemplateStateAreIndependent(t *testing.T) {
-	scope := automationScope{locale: "en", countdownEndMS: time.Now().Add(time.Hour).UnixMilli()}
+	scope := autocore.AutomationScope{Locale: "en", CountdownEndMS: time.Now().Add(time.Hour).UnixMilli()}
 	countdown := tmpl.Token{Kind: tmpl.KindVar, Name: "countdown", Payload: "left"}
 	cooldown := tmpl.Token{Kind: tmpl.KindVar, Name: "cooldown", Payload: "left"}
 	assert.True(t, scope.Owns(countdown))

@@ -27,16 +27,7 @@ func eventModule(name string, kind module.Kind, events ...string) module.Module 
 
 func commandModule(name string, kind module.Kind, trigger string, perm module.Role) module.Module {
 	b := module.NewModule(name, kind)
-	c := b.Command(trigger)
-	switch perm {
-	case module.RoleBroadcaster:
-		c.Broadcaster()
-	case module.RoleModerator:
-		c.Mod()
-	default:
-		c.Everyone()
-	}
-	c.Run(noRun)
+	b.Command(trigger).Perm(perm).Run(noRun)
 	return b.Build()
 }
 
@@ -91,10 +82,10 @@ func TestRegistryRoutesEventsAndKnowsWhenViewsAreNeeded(t *testing.T) {
 
 func commandRegistry() *Registry {
 	b := module.NewModule("", module.KindCore)
-	b.Command("ping").Everyone().Cooldown(5 * time.Second).Run(noRun)
-	b.Command("uptime").Mod().LiveOnly().Run(noRun)
+	b.Command("ping").Cooldown(5 * time.Second).Run(noRun)
+	b.Command("uptime").Perm(module.RoleModerator).LiveOnly().Run(noRun)
 	b.Command("so").Aliases("shoutout").Run(noRun)
-	b.Command("clip").Everyone().NumericSuffix().Run(noRun)
+	b.Command("clip").NumericSuffix().Run(noRun)
 	return NewRegistry(nil,
 		b.Build(),
 		commandModule("a", module.KindDefault, "dup", module.RoleEveryone),

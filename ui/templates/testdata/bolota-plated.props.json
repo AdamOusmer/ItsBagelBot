@@ -1,0 +1,8 @@
+{
+  "template": "bolota_slot",
+  "props": {
+    "Name": "oven_mitt",
+    "Size": 40
+  },
+  "slots": {}
+}

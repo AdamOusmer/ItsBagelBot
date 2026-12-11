@@ -1,0 +1,1 @@
+<div class="bb-tbl-wrap" role="region" aria-label="{{.Label}}" tabindex="0"><table class="{{bbClass "bb-tbl" (bbIf .Zebra "bb-tbl--zebra") (bbIf .Compact "bb-tbl--compact") (bbIf .Roomy "bb-tbl--roomy") .Class}}"{{bbStyleAttr (bbIf .MinWidth (print "--tbl-min-w: " .MinWidth ";"))}}{{bbAttrs .Attrs}}>{{.Content}}</table></div>

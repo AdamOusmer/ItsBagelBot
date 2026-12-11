@@ -1,0 +1,14 @@
+{
+  "template": "nav_link",
+  "props": {
+    "Href": "https://x.example.test",
+    "Label": "Twitch",
+    "Variant": "twitch",
+    "External": true,
+    "Block": true,
+    "Fit": true,
+    "FitGroup": "g",
+    "Class": "x"
+  },
+  "slots": {}
+}

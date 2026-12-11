@@ -1,0 +1,1 @@
+{{$class := bbClass "bb-lead" .Class}}{{if bbSame .As "div"}}<div class="{{$class}}"{{bbAttrs .Attrs}}>{{.Content}}</div>{{else}}<p class="{{$class}}"{{bbAttrs .Attrs}}>{{.Content}}</p>{{end}}

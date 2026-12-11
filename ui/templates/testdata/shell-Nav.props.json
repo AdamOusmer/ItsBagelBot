@@ -1,0 +1,61 @@
+{
+  "template": "nav",
+  "props": {
+    "Brand": {
+      "Title": "ItsBagelBot",
+      "Sub": "DASH",
+      "Href": "/",
+      "LogoSrc": "/logo.png"
+    },
+    "Links": [
+      {
+        "Href": "/pricing",
+        "Label": "Pricing"
+      },
+      {
+        "Href": "/guides",
+        "Label": "Guides",
+        "Current": true
+      },
+      {
+        "Href": "https://stats.example.test",
+        "Label": "Stats",
+        "External": true
+      }
+    ],
+    "Cta": {
+      "Href": "/add",
+      "Label": "Add to Twitch"
+    },
+    "Locales": [
+      {
+        "Code": "en",
+        "Href": "/",
+        "Label": "EN",
+        "Title": "English",
+        "Flag": "gb",
+        "Current": true
+      },
+      {
+        "Code": "fr",
+        "Href": "/fr/",
+        "Label": "FR",
+        "Title": "Français",
+        "Flag": "fr"
+      },
+      {
+        "Code": "eo",
+        "Href": "/eo/",
+        "Label": "EO"
+      }
+    ],
+    "Label": "Primary",
+    "MenuLabels": {
+      "Open": "Open menu",
+      "Close": "Close menu",
+      "Panel": "Menu"
+    },
+    "LocaleLabel": "Language"
+  },
+  "slots": {}
+}

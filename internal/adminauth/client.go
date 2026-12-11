@@ -12,6 +12,7 @@ import (
 
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
+
 	"github.com/nats-io/nats.go"
 )
 
@@ -74,16 +75,16 @@ func (c *Client) Authorize(ctx context.Context, actor string, min Role) (usersrp
 	if !reply.Admin {
 		return reply, errors.New("forbidden: actor is not active staff")
 	}
-	if rank(Role(reply.Role)) < rank(min) {
+	if Rank(Role(reply.Role)) < Rank(min) {
 		return reply, fmt.Errorf("forbidden: %s role or higher required", min)
 	}
-	if rank(Role(reply.Role)) == 0 {
+	if Rank(Role(reply.Role)) == 0 {
 		return reply, errors.New("forbidden: unknown staff role")
 	}
 	return reply, nil
 }
 
-func rank(role Role) int {
+func Rank(role Role) int {
 	switch role {
 	case Owner:
 		return 3

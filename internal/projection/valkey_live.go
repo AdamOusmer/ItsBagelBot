@@ -185,3 +185,18 @@ func (v *Store) DeleteLiveCounters(ctx context.Context, userID uint64, boards []
 	}
 	return pkg_valkey.RunDecimalLedgerDelete(ctx, v.primary, keys, []string{strconv.FormatUint(userID, 10)}).Error()
 }
+
+func (v *Store) BoardTop(ctx context.Context, name CounterName, limit int64) ([]string, bool, error) {
+	defer segment(ctx, "ZRANGE")()
+
+	results := pkg_valkey.ExecMulti(ctx, v.primary,
+		pkg_valkey.ExistsCmd(v.primary, liveBoardSeedFlag+string(name)),
+		v.primary.B().Zrange().Key(liveBoardKey(name)).Min("0").Max(strconv.FormatInt(limit-1, 10)).Rev().Build(),
+	)
+	seeded, err := results[0].AsInt64()
+	if err != nil || seeded != 1 {
+		return nil, false, err
+	}
+	members, err := results[1].AsStrSlice()
+	return members, err == nil, err
+}

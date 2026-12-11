@@ -1,0 +1,11 @@
+{
+  "template": "button_link",
+  "props": {
+    "Variant": "secondary",
+    "Href": "https://itsbagelbot.com",
+    "Class": "cta"
+  },
+  "slots": {
+    "Content": "Back"
+  }
+}

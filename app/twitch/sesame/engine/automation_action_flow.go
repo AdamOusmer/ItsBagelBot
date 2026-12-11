@@ -56,6 +56,9 @@ func (x *actionExec) randomPick(s step, p automation.RandomPickAction) error {
 	if k < 0 {
 		return failure("no_branch")
 	}
+	if x.ports.obs != nil {
+		x.ports.obs.picked(x, s, k)
+	}
 	x.execList(s.Branches[k])
 	return nil
 }
@@ -72,8 +75,14 @@ func (x *actionExec) parallel(s step, _ automation.ParallelAction) error {
 func (x *actionExec) execPath(s step, path, delaySpent int) {
 	spent, locals := x.budget.delayMS, x.run.Locals
 	x.budget.delayMS, x.run.Locals = delaySpent, maps.Clone(locals)
+	if x.ports.obs != nil {
+		x.ports.obs.path(x, s, path, true)
+	}
 	x.execList(s.Branches[path])
 	x.settlePath(s, path)
+	if x.ports.obs != nil {
+		x.ports.obs.path(x, s, path, false)
+	}
 	x.budget.delayMS, x.run.Locals = spent, locals
 }
 
@@ -81,6 +90,9 @@ func (x *actionExec) loop(s step, p automation.LoopAction) error {
 	total, ok := automation.ParseLoopTimes(x.expand(p.Times))
 	if !ok {
 		return failure("bad_times")
+	}
+	if x.ports.obs != nil {
+		x.ports.obs.looped(x, total)
 	}
 	prior, shadowed := x.run.Locals[localIndex]
 	x.iterate(loopCursor{step: s, next: 1, total: total, prior: prior, shadowed: shadowed})
@@ -166,7 +178,7 @@ func (x *actionExec) pickBranch(s step, branches []automation.Branch) int {
 // A taken-over segment repeats: a fresh roll could pick the other branch and run both branches' effects.
 func (x *actionExec) branchRoll(s step, total int) int {
 	if x.run.Durable == nil {
-		return x.p.automationIntN(total)
+		return x.ports.rand.automationIntN(total)
 	}
 	sum := sha256.Sum256([]byte(x.run.replayKey() + "\x00" + s.EffectKey + x.iter))
 	return int(binary.BigEndian.Uint64(sum[:8]) % uint64(total))
@@ -190,7 +202,7 @@ func (x *actionExec) runOther(s step, p automation.RunAction) error {
 	if x.run.Depth >= automation.MaxRecursionDepth {
 		return limited("depth")
 	}
-	if x.p.automationsLockedFor(x.ctx, x.run.BroadcasterID) {
+	if x.ports.runs.automationsLockedFor(x.ctx, x.run.BroadcasterID) {
 		return limited("premium_required")
 	}
 	target := x.findAutomation(p.AutomationID)
@@ -199,7 +211,7 @@ func (x *actionExec) runOther(s step, p automation.RunAction) error {
 	}
 	x.flush()
 	child := x.childRun(s, target)
-	x.p.runAutomation(x.ctx, child, x.emit)
+	x.ports.runs.runAutomation(x.ctx, child, x.emit)
 	if child.Record.Outcome == automationrpc.OutcomeFailed {
 		return failure("child_failed")
 	}
@@ -207,7 +219,7 @@ func (x *actionExec) runOther(s step, p automation.RunAction) error {
 }
 
 func (x *actionExec) findAutomation(id string) *automation.Plan {
-	src := x.p.automations.Source
+	src := x.ports.source
 	if src == nil {
 		return nil
 	}
@@ -240,14 +252,16 @@ func (x *actionExec) startContinuation(cont *AutomationRun) {
 	budget := x.budget
 	budget.segment++
 	wait := time.Duration(x.delayMS) * time.Millisecond
-	c := continuation{run: cont, budget: budget, rest: x.rest, wait: wait}
-	if !x.p.durable.record(x.ctx, c) {
+	x.ports.runs.detach(x.ctx, continuation{run: cont, budget: budget, rest: x.rest, wait: wait})
+}
+
+func (p *Pipeline) detach(ctx context.Context, c continuation) {
+	if !p.durable.record(ctx, c) {
 		return
 	}
-	cont.Slot.retain()
-	x.p.autoExec.running.Add(1)
-	p := x.p
-	link := monitor.LinkFrom(x.ctx)
+	c.run.Slot.retain()
+	p.autoExec.running.Add(1)
+	link := monitor.LinkFrom(ctx)
 	task := func(ctx context.Context) error {
 		ctx, txn := continueTrace(ctx, link, "automation continue")
 		defer txn.End()
@@ -259,7 +273,7 @@ func (x *actionExec) startContinuation(cont *AutomationRun) {
 		go task(context.Background())
 		return
 	}
-	go idempotency.Async(x.ctx, task)()
+	go idempotency.Async(ctx, task)()
 }
 
 type continuation struct {

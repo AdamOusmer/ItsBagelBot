@@ -11,7 +11,7 @@ import (
 )
 
 func (x *actionExec) speak(s step, p automation.SpeakAction) error {
-	if !x.p.speech.Premium(x.ctx, x.run.BroadcasterID) {
+	if !x.ports.speech.Premium(x.ctx, x.run.BroadcasterID) {
 		return limited("premium_required")
 	}
 	text := voiceplan.TrimRunes(voiceplan.PlainText(x.expand(p.Text)), voiceplan.MaxSpeechRunes)
@@ -23,14 +23,14 @@ func (x *actionExec) speak(s step, p automation.SpeakAction) error {
 		Identity: x.run.replayKey() + ":" + s.EffectKey + x.iter, TraceID: bus.OriginTraceID(x.ctx),
 		Style: voiceplan.Style(p.Style), Voice: p.Voice,
 	}
-	text, ok, err := x.p.speech.Screen(x.ctx, req.Subject(), moderation.SpeechInput{Message: text}, x.run.Ctx.Speech())
+	text, ok, err := x.ports.speech.Screen(x.ctx, req.Subject(), moderation.SpeechInput{Message: text}, x.run.Ctx.Speech())
 	if err != nil {
 		return err
 	}
 	if !ok || !voiceplan.HasSpokenContent(text) {
 		return skipped("speech_blocked")
 	}
-	allowed, err := x.p.speech.Allowed(x.ctx, x.run.BroadcasterID)
+	allowed, err := x.ports.speech.Allowed(x.ctx, x.run.BroadcasterID)
 	if err != nil {
 		return err
 	}
@@ -38,5 +38,5 @@ func (x *actionExec) speak(s step, p automation.SpeakAction) error {
 		return limited("voice_unavailable")
 	}
 	req.Text = voiceplan.StripControls(text)
-	return x.p.speech.Publish(x.ctx, req)
+	return x.ports.speech.Publish(x.ctx, req)
 }

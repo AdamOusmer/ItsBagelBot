@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/nats-io/nats.go"
@@ -70,7 +71,7 @@ func texts(lines []chatLine) []string {
 
 func (s *stack) channelVariable(t *testing.T, broadcaster uint64, name string) string {
 	t.Helper()
-	got, err := s.vars.VariablesGet(context.Background(), engine.VariableOwner{BroadcasterID: broadcaster, Scope: automation.VariableScopeChannel}, []string{name})
+	got, err := s.vars.VariablesGet(context.Background(), autocore.VariableOwner{BroadcasterID: broadcaster, Scope: automation.VariableScopeChannel}, []string{name})
 	require.NoError(t, err)
 	return got[name]
 }
@@ -247,7 +248,7 @@ func TestRecipesV2DefinitionToEffects(t *testing.T) {
 		s.streamOffline(t, single)
 		require.Eventually(t, func() bool { return len(s.helix.patches(single)) == before+1 }, settle, 20*time.Millisecond)
 		patch := s.helix.patches(single)[before]
-		assert.Equal(t, map[string]any{"is_enabled": true, "cost": float64(100)}, patchKeys(t, patch.Body))
+		assert.Equal(t, map[string]any{"is_enabled": true, "cost": float64(100), "is_paused": false, "is_global_cooldown_enabled": false}, patchKeys(t, patch.Body))
 		assert.Equal(t, rewardState{Enabled: true, Cost: 100}, s.helix.reward(rewardRef{single, rewardID}))
 		require.Eventually(t, func() bool { return !snapshotExists(t, s, single) }, settle, 20*time.Millisecond, "the snapshot clears")
 

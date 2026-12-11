@@ -5,9 +5,9 @@ package engine
 
 import (
 	"context"
+	"strconv"
 	"time"
 
-	"ItsBagelBot/pkg/cache"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/valkey-io/valkey-go"
@@ -23,11 +23,6 @@ type QueueStore interface {
 	List(ctx context.Context, broadcasterID uint64, n int64) (entries []string, total int64, err error)
 	Clear(ctx context.Context, broadcasterID uint64) error
 }
-
-const (
-	queueOpenPrefix = "queue:open:"
-	queueLinePrefix = "queue:line:"
-)
 
 type ValkeyQueueStore struct {
 	client valkey.Client
@@ -45,11 +40,8 @@ func NewValkeyQueueStore(client valkey.Client, ttl time.Duration, log *zap.Logge
 	return &ValkeyQueueStore{client: pkg_valkey.Primary(client), ttl: ttl, log: log}
 }
 
-func queueOpenKey(id uint64) string { return cache.UserKey(queueOpenPrefix, id) }
-func queueLineKey(id uint64) string { return cache.UserKey(queueLinePrefix, id) }
-
 func (s *ValkeyQueueStore) queue(broadcasterID uint64) pkg_valkey.SimpleQueue {
-	return pkg_valkey.SimpleQueue{Line: queueLineKey(broadcasterID), Open: queueOpenKey(broadcasterID)}
+	return pkg_valkey.ChannelQueue(strconv.FormatUint(broadcasterID, 10))
 }
 
 func (s *ValkeyQueueStore) SetOpen(ctx context.Context, broadcasterID uint64, open bool) error {

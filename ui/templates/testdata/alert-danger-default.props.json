@@ -1,0 +1,7 @@
+{
+  "template": "alert_banner",
+  "props": {},
+  "slots": {
+    "Content": "Signed out"
+  }
+}

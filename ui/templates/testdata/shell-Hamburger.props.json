@@ -1,0 +1,8 @@
+{
+  "template": "hamburger",
+  "props": {
+    "Label": "Open menu",
+    "CloseLabel": "Close menu"
+  },
+  "slots": {}
+}

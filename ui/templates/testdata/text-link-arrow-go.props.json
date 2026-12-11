@@ -1,0 +1,12 @@
+{
+  "template": "text_link",
+  "props": {
+    "Variant": "arrow",
+    "Tone": "go",
+    "Href": "/c",
+    "Label": "Visit"
+  },
+  "slots": {
+    "Content": "<bb-fit>Visit</bb-fit>"
+  }
+}

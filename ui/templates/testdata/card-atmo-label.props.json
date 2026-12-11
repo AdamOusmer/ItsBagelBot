@@ -1,0 +1,14 @@
+{
+  "template": "card",
+  "props": {
+    "Atmo": true,
+    "Label": "Live",
+    "Glass": true,
+    "Hover": true,
+    "Stat": true,
+    "Sheen": true
+  },
+  "slots": {
+    "Content": "<p>Body</p>"
+  }
+}

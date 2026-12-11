@@ -11,8 +11,7 @@ import (
 )
 
 func Automod(_ engine.Deps) module.Module {
-	// Beta is mirrored by `beta: true` in web/kit/lib/catalog/automod.ts; flip both together.
-	m := module.NewModule("automod", module.KindDefault).Beta()
+	m := module.FromCatalog("automod")
 	m.On("channel.chat.message", func(context.Context, *module.Context, module.Emit) error {
 		return nil
 	})

@@ -15,6 +15,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
@@ -123,10 +124,12 @@
           <Input fill maxlength={120} aria-label={t('overlayEditor.ui.layerName')} bind:value={draft} onkeydown={renameKey} onblur={commit} />
         </div>
       {:else}
-        <button type="button" class="row-main" style="--bb-cursor: quiet" aria-pressed={layer.id === selected} onclick={() => actions.select(layer.id)} ondblclick={() => startRename(layer.id, layer.name)}>
-          <IconTile size="sm" style="--tile: 28px"><Icon name={kindIcon(layer.kind)} size={14} /></IconTile>
-          <span class="name">{layer.name}</span>
-        </button>
+        <Button variant="ghost" pressed={layer.id === selected} class="row-main" style="--bb-cursor: quiet" onclick={() => actions.select(layer.id)} ondblclick={() => startRename(layer.id, layer.name)}>
+          <span class="row-body">
+            <IconTile size="sm" style="--tile: 28px"><Icon name={kindIcon(layer.kind)} size={14} /></IconTile>
+            <span class="name">{layer.name}</span>
+          </span>
+        </Button>
       {/if}
       <div class="row-actions">
         <IconButton class={layer.hidden ? 'quiet on' : 'quiet'} label={t('overlayEditor.ui.hideLayer')} size="sm" tooltip aria-pressed={!!layer.hidden} onclick={() => actions.patch(layer.id, { hidden: !layer.hidden })}>
@@ -151,9 +154,11 @@
   .row:not(.selected):hover { background: rgba(var(--bb-white-rgb), 0.05); }
   .row.drop { box-shadow: inset 0 2px 0 var(--bb-green-glow); }
   .row.dim .name { opacity: 0.5; }
-  .row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .renaming { cursor: default; }
-  .row-main:focus-visible { outline: 2px solid var(--bb-green-glow); outline-offset: -2px; border-radius: var(--bb-radius-sm); }
+  .row-main,
+  .row :global(.row-main) { flex: 1; min-width: 0; }
+  .row-main,
+  .row-body { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .renaming { padding: 6px; cursor: default; }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; font-size: 13.5px; color: var(--bb-white); }
   .row-actions { flex: none; display: flex; align-items: center; padding-inline-end: 4px; }
   .row-actions :global(.quiet) { opacity: 0; transition: opacity var(--bb-dur-fast) ease; }

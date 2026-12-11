@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/projection"
+	autocore "ItsBagelBot/pkg/automation"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,7 @@ func TestSanitizeVarStripsControlChars(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, sanitizeVar(tt.in))
+			assert.Equal(t, tt.want, autocore.SanitizeVar(tt.in))
 		})
 	}
 }

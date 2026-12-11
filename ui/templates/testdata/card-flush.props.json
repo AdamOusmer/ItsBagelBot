@@ -1,0 +1,9 @@
+{
+  "template": "card",
+  "props": {
+    "Flush": true
+  },
+  "slots": {
+    "Content": "<p>Body</p>"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "template": "button",
+  "props": {
+    "Type": "submit",
+    "Busy": true,
+    "Tone": "danger",
+    "Size": "sm"
+  },
+  "slots": {
+    "Content": "Save"
+  }
+}

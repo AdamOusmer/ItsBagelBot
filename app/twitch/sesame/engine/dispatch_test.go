@@ -383,7 +383,7 @@ func TestBakedCommandPermissions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var runs int
 			b := module.NewModule("", module.KindCore)
-			b.Command("title").Aliases("settitle").LeadMod().Run(func(context.Context, *module.Context, string, module.Emit) error {
+			b.Command("title").Aliases("settitle").Perm(module.RoleLeadModerator).Run(func(context.Context, *module.Context, string, module.Emit) error {
 				runs++
 				return nil
 			})
@@ -475,7 +475,7 @@ func TestSharedTriggerGoesToTheFirstOwnerThatClaimsIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			checks := 0
 			raffle := module.NewModule("raffle", module.KindOptIn)
-			raffle.Command("join").Everyone().When(func(context.Context, *module.Context) bool {
+			raffle.Command("join").When(func(context.Context, *module.Context) bool {
 				checks++
 				return tc.running
 			}).Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
@@ -637,7 +637,7 @@ func emitModule(name string, kind module.Kind, text string) module.Module {
 
 func cmdEmit(name string, kind module.Kind, trigger, reply string) module.Module {
 	b := module.NewModule(name, kind)
-	b.Command(trigger).Everyone().Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
+	b.Command(trigger).Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
 		emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: reply})
 		return nil
 	})

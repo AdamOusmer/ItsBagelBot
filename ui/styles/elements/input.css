@@ -75,6 +75,23 @@
         font-variant-numeric: tabular-nums;
     }
 
+    .bb-input.bb-input--underline {
+        --input-fs: 16px;
+        padding: 6px 2px;
+        border: 0;
+        border-bottom: 1px solid rgba(var(--bb-white-rgb), 0.3);
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        font-size: 16px;
+        color: var(--bb-white);
+    }
+
+    .bb-input.bb-input--underline:focus-within:not(.bb-input--invalid) {
+        border-bottom-color: var(--bb-white);
+        box-shadow: none;
+    }
+
     .bb-input.bb-input--invalid {
         border-color: rgba(var(--bb-status-danger-rgb), 0.55);
     }

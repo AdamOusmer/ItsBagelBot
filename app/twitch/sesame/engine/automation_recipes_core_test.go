@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
+	autocore "ItsBagelBot/pkg/automation"
 
 	"github.com/stretchr/testify/require"
 )
@@ -26,11 +27,11 @@ type autoVariables struct {
 
 func newAutoVariables() *autoVariables { return &autoVariables{values: map[string]string{}} }
 
-func variableKey(owner VariableOwner, name string) string {
+func variableKey(owner autocore.VariableOwner, name string) string {
 	return owner.Scope + "/" + strconv.FormatUint(owner.ViewerID, 10) + "/" + name
 }
 
-func (v *autoVariables) VariablesGet(_ context.Context, owner VariableOwner, names []string) (map[string]string, error) {
+func (v *autoVariables) VariablesGet(_ context.Context, owner autocore.VariableOwner, names []string) (map[string]string, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.getErr != nil {
@@ -45,7 +46,7 @@ func (v *autoVariables) VariablesGet(_ context.Context, owner VariableOwner, nam
 	return out, nil
 }
 
-func (v *autoVariables) VariableSet(_ context.Context, owner VariableOwner, name, value string) error {
+func (v *autoVariables) VariableSet(_ context.Context, owner autocore.VariableOwner, name, value string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.limited {
@@ -56,7 +57,7 @@ func (v *autoVariables) VariableSet(_ context.Context, owner VariableOwner, name
 	return nil
 }
 
-func (v *autoVariables) VariableAdd(_ context.Context, owner VariableOwner, name string, amount int64) error {
+func (v *autoVariables) VariableAdd(_ context.Context, owner autocore.VariableOwner, name string, amount int64) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	next, _ := automation.VariableValue(v.values[variableKey(owner, name)]).Add(amount)
@@ -65,7 +66,7 @@ func (v *autoVariables) VariableAdd(_ context.Context, owner VariableOwner, name
 	return nil
 }
 
-func (v *autoVariables) VariableDelete(_ context.Context, owner VariableOwner, name string) error {
+func (v *autoVariables) VariableDelete(_ context.Context, owner autocore.VariableOwner, name string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	delete(v.values, variableKey(owner, name))
@@ -78,13 +79,13 @@ func (v *autoVariables) writesSoFar() []string {
 	return slices.Clone(v.writes)
 }
 
-func (v *autoVariables) value(owner VariableOwner, name string) string {
+func (v *autoVariables) value(owner autocore.VariableOwner, name string) string {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.values[variableKey(owner, name)]
 }
 
-var channelVars = VariableOwner{BroadcasterID: 1, Scope: automation.VariableScopeChannel}
+var channelVars = autocore.VariableOwner{BroadcasterID: 1, Scope: automation.VariableScopeChannel}
 
 func (fx *autoFixture) awaitWrites(t *testing.T, count int) []string {
 	t.Helper()

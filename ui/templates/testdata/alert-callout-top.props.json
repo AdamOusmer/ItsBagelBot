@@ -1,0 +1,15 @@
+{
+  "template": "alert_banner",
+  "props": {
+    "Tone": "success",
+    "Variant": "callout",
+    "Placement": "top",
+    "Row": 2,
+    "Stack": true,
+    "Strong": true,
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "Saved"
+  }
+}

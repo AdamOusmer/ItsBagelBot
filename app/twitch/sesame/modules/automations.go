@@ -9,8 +9,7 @@ import (
 )
 
 func Automations(d engine.Deps) module.Module {
-	// Beta is mirrored by `beta: true` in web/kit/lib/catalog/automations.ts; flip both together.
-	m := module.NewModule(engine.AutomationsModuleName, module.KindOptIn).Beta()
+	m := module.FromCatalog("automations")
 	d.AutomationHook.Register(m)
 	return m.Build()
 }

@@ -1,0 +1,9 @@
+{
+  "template": "mark",
+  "props": {
+    "Variant": "dash",
+    "Size": "8px",
+    "Style": "color: red;"
+  },
+  "slots": {}
+}

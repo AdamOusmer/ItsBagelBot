@@ -9,7 +9,6 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
-	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/app/twitch/sesame/module"
 
 	"go.uber.org/zap"
@@ -23,15 +22,15 @@ func Draw(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 	owner := drawOwner{deps: d, log: log}
-	m := module.NewModule(drawModuleName, module.KindCore)
+	m := module.FromCatalog(drawModuleName)
 	ownsJoin := ownsDrawCommand(owner.resolveJoin)
-	m.Command("join").Everyone().Yields().When(func(ctx context.Context, c *module.Context) bool {
+	m.Command("join").When(func(ctx context.Context, c *module.Context) bool {
 		return ownsJoin(ctx, c) || wantsClosedRaffle(c)
 	}).Run(owner.join)
-	m.Command("enter").Aliases("ticket").Everyone().Yields().When(ownsDrawCommand(owner.resolveEntryAlias)).Run(owner.entryAlias)
-	m.Command("check").Everyone().Yields().When(ownsDrawCommand(owner.resolveCheck)).UserCooldown(eligibility.Limits.CheckCooldown).Run(owner.check)
-	m.Command("claim").Everyone().Yields().When(ownsDrawCommand(owner.resolveClaim)).Run(owner.claim)
-	m.Command("winner").Everyone().Yields().When(ownsDrawCommand(owner.resolveWinner)).Cooldown(draw.Pins.WinnerCooldown).Run(owner.winner)
+	m.Command("enter").When(ownsDrawCommand(owner.resolveEntryAlias)).Run(owner.entryAlias)
+	m.Command("check").When(ownsDrawCommand(owner.resolveCheck)).Run(owner.check)
+	m.Command("claim").When(ownsDrawCommand(owner.resolveClaim)).Run(owner.claim)
+	m.Command("winner").When(ownsDrawCommand(owner.resolveWinner)).Run(owner.winner)
 	return m.Build()
 }
 

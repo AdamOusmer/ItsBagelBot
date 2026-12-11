@@ -7,13 +7,14 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/projection"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 	"context"
 	"go.uber.org/zap"
 	"strings"
 )
 
-func (p *Pipeline) namespaceChain(ctx context.Context, run commandRun, toks []tmpl.Token, base scope.Chain) scope.Chain {
+func (p *Pipeline) namespaceChain(ctx context.Context, run commandRun, toks []tmpl.Token, base autocore.Chain) autocore.Chain {
 	sources := make(map[string]scope.NamespaceSource)
 	denied := make(map[string]scope.NamespaceSource)
 	checked := make(map[string]bool)
@@ -38,7 +39,7 @@ func (p *Pipeline) namespaceChain(ctx context.Context, run commandRun, toks []tm
 	if len(sources)+len(denied) == 0 {
 		return base
 	}
-	return scope.Chain{scope.Namespaced{Base: base, Sources: sources, Denied: denied, OnError: func(err error) {
+	return autocore.Chain{scope.Namespaced{Base: base, Sources: sources, Denied: denied, OnError: func(err error) {
 		p.log.Warn("command variables: read failed", module.BIDField(run.c.BroadcasterID), zap.Error(err))
 	}}}
 }

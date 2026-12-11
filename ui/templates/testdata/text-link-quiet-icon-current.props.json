@@ -1,0 +1,12 @@
+{
+  "template": "text_link",
+  "props": {
+    "Variant": "quiet",
+    "Href": "/q",
+    "Label": "Quiet",
+    "Icon": "check",
+    "Current": true,
+    "Touch": true
+  },
+  "slots": {}
+}

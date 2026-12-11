@@ -1,0 +1,11 @@
+{
+  "template": "copy_surface",
+  "props": {
+    "Variant": "well",
+    "Text": "x",
+    "Hint": "Copy",
+    "CopiedLabel": "Copied",
+    "LegacyFallback": true
+  },
+  "slots": {}
+}

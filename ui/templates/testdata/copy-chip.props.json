@@ -1,0 +1,10 @@
+{
+  "template": "copy_surface",
+  "props": {
+    "Variant": "chip",
+    "Text": "x",
+    "Hint": "Copy",
+    "CopiedLabel": "Copied"
+  },
+  "slots": {}
+}

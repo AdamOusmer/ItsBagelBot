@@ -6,11 +6,13 @@ package scope
 import (
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 )
 
-func argsChain() Chain {
-	return Chain{Message{
+func argsChain() autocore.Chain {
+	return autocore.Chain{autocore.Message{
 		User: "sam", Sender: "sam",
 		Words:  []string{"kim", "good", "luck"},
 		Touser: "kim", Channel: "bakery",
@@ -19,10 +21,10 @@ func argsChain() Chain {
 }
 
 func TestMessageFields(t *testing.T) {
-	plain := Chain{Message{User: "sam", Sender: "sam", Touser: "kim", Channel: "bakery"}}
+	plain := autocore.Chain{autocore.Message{User: "sam", Sender: "sam", Touser: "kim", Channel: "bakery"}}
 	tests := []struct {
 		name     string
-		chain    Chain
+		chain    autocore.Chain
 		template string
 		want     string
 	}{
@@ -33,19 +35,19 @@ func TestMessageFields(t *testing.T) {
 		{"keeps the legacy user id alias", argsChain(), "{userid}", "4242"},
 		{
 			name:     "escapes the whole argument string for a query",
-			chain:    Chain{Pure{}, Message{Words: []string{"hello", "world", "&", "friends"}}},
+			chain:    autocore.Chain{autocore.Pure{}, autocore.Message{Words: []string{"hello", "world", "&", "friends"}}},
 			template: "{querystring} {queryescape:hello world & friends}",
 			want:     "hello+world+%26+friends hello+world+%26+friends",
 		},
 		{
 			name:     "renders an empty query string without arguments",
-			chain:    Chain{Message{}},
+			chain:    autocore.Chain{autocore.Message{}},
 			template: "[{querystring}] [{querystring|none}]",
 			want:     "[] [none]",
 		},
 		{
 			name:     "rejects a payload on the query string",
-			chain:    Chain{Message{Words: []string{"hi"}}},
+			chain:    autocore.Chain{autocore.Message{Words: []string{"hi"}}},
 			template: "{querystring:x}",
 			want:     "{querystring:x}",
 		},

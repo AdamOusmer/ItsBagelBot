@@ -1,0 +1,1 @@
+<nav class="{{bbClass "bb-link-row" .Class}}"{{if .Title}} aria-label="{{.Title}}"{{end}}{{bbAttrs .Attrs}}>{{if .Title}}<h2 class="bb-h bb-h--l5 bb-link-row__title"><bb-fit>{{.Title}}</bb-fit></h2>{{end}}<ul class="bb-link-row__list">{{range .Links}}<li>{{template "ui::text_link" (bbDict "Href" .Href "Label" .Label "External" .External)}}</li>{{end}}</ul></nav>

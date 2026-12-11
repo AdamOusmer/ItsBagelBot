@@ -1,0 +1,15 @@
+{
+  "template": "copy_surface",
+  "props": {
+    "Text": "BAGEL",
+    "Label": "Creator code",
+    "Hint": "Click",
+    "CopiedLabel": "Copied",
+    "FlashMs": 1800,
+    "Announce": "Copied BAGEL",
+    "Attrs": {
+      "title": "Copy"
+    }
+  },
+  "slots": {}
+}

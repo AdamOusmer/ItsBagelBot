@@ -5,6 +5,8 @@ package scope
 
 import (
 	"context"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -122,7 +124,7 @@ func TestChattersRender(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{tt.chatters}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{tt.chatters}, nil))
 		})
 	}
 }
@@ -180,31 +182,31 @@ func TestRandomViewerRender(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{tt.chatters}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{tt.chatters}, nil))
 		})
 	}
 }
 
 func TestChatterScopeReadsTheRosterOnlyWhenNamedAndOnce(t *testing.T) {
 	roster := room(who(1, "sam"), who(2, "alex"))
-	chain := Chain{Chatters{Roster: roster, Draws: 2, Pick: roundRobin()}}
+	chain := autocore.Chain{Chatters{Roster: roster, Draws: 2, Pick: roundRobin()}}
 
 	assert.Equal(t, "2: sam, alex", render(t, "{chatters}: {random.chatter}, {random.chatter}", chain, nil))
 	assert.Equal(t, 1, roster.reads)
 
 	idle := room(who(1, "sam"))
-	assert.Equal(t, "plain", render(t, "plain", Chain{Chatters{Roster: idle}}, nil))
+	assert.Equal(t, "plain", render(t, "plain", autocore.Chain{Chatters{Roster: idle}}, nil))
 	assert.Zero(t, idle.reads)
 }
 
 func TestChatterScopeReadsViewersOnlyWhenNamed(t *testing.T) {
 	viewers := viewerPool(who(1, "sam"))
-	chain := Chain{Chatters{Viewers: viewers, ViewerDraws: 1}}
+	chain := autocore.Chain{Chatters{Viewers: viewers, ViewerDraws: 1}}
 
 	assert.Equal(t, "sam sam", render(t, "{random.viewer} {random.viewer}", chain, nil))
 	assert.Equal(t, 1, viewers.reads)
 
 	idle := viewerPool(who(1, "sam"))
-	render(t, "{chatters}", Chain{Chatters{Roster: room(), Viewers: idle}}, nil)
+	render(t, "{chatters}", autocore.Chain{Chatters{Roster: room(), Viewers: idle}}, nil)
 	assert.Zero(t, idle.reads, "ViewerDraws unset (no {random.viewer} span was counted), so the pool is never read")
 }

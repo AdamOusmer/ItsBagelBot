@@ -15,10 +15,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const urchinModuleName = "urchin"
-
-const urchinCooldown = 5 * time.Second
-
 const (
 	defaultUrchinDailyTemplate          = "{urchin:player} today: {urchin:wins}W {urchin:losses}L · {urchin:finals} finals · {urchin:beds} beds · {urchin:fkdr} FKDR"
 	defaultUrchinWeeklyTemplate         = "{urchin:player} this week: {urchin:wins}W {urchin:losses}L · {urchin:finals} finals · {urchin:beds} beds · {urchin:fkdr} FKDR"
@@ -54,24 +50,16 @@ func Urchin(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(urchinModuleName, module.KindOptIn)
+	m := module.FromCatalog("urchin")
 	statsRun, tagsRun := urchinStatsCommand.run(d), urchinTagsRun(d)
-	m.Command("bw").Everyone().Cooldown(urchinCooldown).Aliases("bedwars").
-		Run(subDispatch(statsRun, map[string]module.RunFunc{"tag": tagsRun, "stats": statsRun}))
-	m.Command("daily").Everyone().Cooldown(urchinCooldown).Aliases("bwdaily").
-		Run(urchinSessionRun(d, urchinDailyWindow))
-	m.Command("weekly").Everyone().Cooldown(urchinCooldown).Aliases("bwweekly").
-		Run(urchinSessionRun(d, urchinWeeklyWindow))
-	m.Command("monthly").Everyone().Cooldown(urchinCooldown).Aliases("bwmonthly").
-		Run(urchinSessionRun(d, urchinMonthlyWindow))
-	m.Command("bwstats").Everyone().Cooldown(urchinCooldown).
-		Run(statsRun)
-	m.Command("sniper").Everyone().Cooldown(urchinCooldown).Aliases("urchin").
-		Run(urchinSniperCommand.run(d))
-	m.Command("bwtag").Everyone().Cooldown(urchinCooldown).Aliases("bwtags").
-		Run(tagsRun)
-	m.Command("tagdescription").Everyone().Cooldown(urchinCooldown).
-		Run(urchinTagDescriptionRun(d))
+	m.Command("bw").Run(subDispatch(statsRun, map[string]module.RunFunc{"tag": tagsRun, "stats": statsRun}))
+	m.Command("daily").Run(urchinSessionRun(d, urchinDailyWindow))
+	m.Command("weekly").Run(urchinSessionRun(d, urchinWeeklyWindow))
+	m.Command("monthly").Run(urchinSessionRun(d, urchinMonthlyWindow))
+	m.Command("bwstats").Run(statsRun)
+	m.Command("sniper").Run(urchinSniperCommand.run(d))
+	m.Command("bwtag").Run(tagsRun)
+	m.Command("tagdescription").Run(urchinTagDescriptionRun(d))
 	return m.Build()
 }
 

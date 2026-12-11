@@ -1,18 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { GENERATED_MODULES } from './catalog.generated';
 import type { ModuleDef } from './module-def';
 
-export const TIMERS_MODULE: ModuleDef = 
-{
-  id: 'timers',
-  label: 'Timers',
-  tagline: 'Post repeating chat messages on a schedule while you are live.',
-  description:
-    'Set messages the bot repeats on a schedule while you are live: announcements, socials, reminders. Each timer keeps its own interval and only fires during the stream. Add, edit and arm them on this page.',
-  category: 'Chat',
-  defaultEnabled: false,
-  href: '/timers',
-  delegateSections: ['modules', 'commands', 'timers'],
-  replies: []
-};
+export const TIMERS_MODULE: ModuleDef = GENERATED_MODULES.timers;

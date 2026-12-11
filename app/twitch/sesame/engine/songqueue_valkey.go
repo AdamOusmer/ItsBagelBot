@@ -7,10 +7,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
-	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -24,18 +24,7 @@ var (
 	errSongQueueStale   = errors.New("song queue changed under us")
 )
 
-type SongEntry struct {
-	TrackID       string   `json:"tid"`
-	Title         string   `json:"title"`
-	Artists       []string `json:"artists,omitempty"`
-	DurationMS    int64    `json:"dur"`
-	ArtworkURL    string   `json:"art,omitempty"`
-	URL           string   `json:"url,omitempty"`
-	RequesterID   string   `json:"req_id"`
-	RequesterName string   `json:"req_name"`
-	EnqueuedAt    int64    `json:"at"`
-	Position      int      `json:"-"`
-}
+type SongEntry = pkg_valkey.SongQueueEntry
 
 type SongQueueSnapshot struct {
 	Current *SongEntry
@@ -66,16 +55,9 @@ type SongQueueStore interface {
 	Snapshot(ctx context.Context, broadcasterID uint64, upNext int) (SongQueueSnapshot, error)
 }
 
-type songQueueDoc struct {
-	Current *SongEntry  `json:"current,omitempty"`
-	Up      []SongEntry `json:"up,omitempty"`
-}
+type songQueueDoc = pkg_valkey.SongQueueDoc
 
-const (
-	songQueueDocPrefix = "songqueue:doc:"
-
-	casRetries = 5
-)
+const casRetries = 5
 
 type ValkeySongQueueStore struct {
 	client valkey.Client
@@ -99,7 +81,7 @@ type (
 )
 
 func songQueueDocKey(id uint64) docKey {
-	return docKey(cache.UserKey(songQueueDocPrefix, id))
+	return docKey(pkg_valkey.SongQueueDocument(strconv.FormatUint(id, 10)).Key)
 }
 
 type docState struct {

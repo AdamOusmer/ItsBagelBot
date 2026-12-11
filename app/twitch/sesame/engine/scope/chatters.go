@@ -7,6 +7,8 @@ import (
 	"context"
 	"slices"
 	"strconv"
+
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const (
@@ -47,11 +49,11 @@ type Chatters struct {
 	ViewerDraws   int
 }
 
-func (Chatters) Owns(v Var) bool {
+func (Chatters) Owns(v autocore.Var) bool {
 	return v.Name == ChattersToken || v.Name == RandomChatterToken || v.Name == RandomViewerToken
 }
 
-func (c Chatters) Plan(ctx context.Context, _ []Var) (Values, error) {
+func (c Chatters) Plan(ctx context.Context, _ []autocore.Var) (autocore.Values, error) {
 	out := &chatterValues{}
 	if c.Roster != nil {
 		c.Roster.View(func(v RosterView) {
@@ -155,7 +157,7 @@ type chatterValues struct {
 	viewerDraws drawCursor
 }
 
-func (v *chatterValues) Get(tok Var) (string, bool) {
+func (v *chatterValues) Get(tok autocore.Var) (string, bool) {
 	if tok.HasPayload {
 		return "", false
 	}

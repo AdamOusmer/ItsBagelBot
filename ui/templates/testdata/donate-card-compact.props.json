@@ -1,0 +1,12 @@
+{
+  "template": "donate_card",
+  "props": {
+    "Compact": true,
+    "Title": "Support the bot",
+    "Cta": "Donate",
+    "Href": "https://ko-fi.example.test/x"
+  },
+  "slots": {
+    "Content": "<span style=\"--s: 104px\">face</span>"
+  }
+}

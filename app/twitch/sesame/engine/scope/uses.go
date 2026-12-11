@@ -6,6 +6,8 @@ package scope
 import (
 	"context"
 	"strconv"
+
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const usesName = "uses"
@@ -14,13 +16,13 @@ type Uses struct {
 	Count int64
 }
 
-func (Uses) Owns(v Var) bool {
+func (Uses) Owns(v autocore.Var) bool {
 	return v.Name == usesName || (v.Name == countName && !v.HasPayload)
 }
 
-func (u Uses) Plan(context.Context, []Var) (Values, error) { return u, nil }
+func (u Uses) Plan(context.Context, []autocore.Var) (autocore.Values, error) { return u, nil }
 
-func (u Uses) Get(v Var) (string, bool) {
+func (u Uses) Get(v autocore.Var) (string, bool) {
 	owned := v.Name == usesName || v.Name == countName
 	if !owned || v.HasPayload {
 		return "", false

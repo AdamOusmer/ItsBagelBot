@@ -1,0 +1,9 @@
+{
+  "template": "card",
+  "props": {
+    "Class": "lb-board"
+  },
+  "slots": {
+    "Content": "<p>Body</p>"
+  }
+}

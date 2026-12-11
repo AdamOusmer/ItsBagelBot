@@ -9,8 +9,8 @@ import { readConsoleTree } from './tree-fs';
 const en = readConsoleTree('en');
 
 const ROOTS = [
-  join(import.meta.dir, '../../../dashboard/src'),
-  join(import.meta.dir, '../../../admin/src'),
+  join(import.meta.dir, '../../../dashboard/resources/js'),
+  join(import.meta.dir, '../../../admin/resources/js'),
   join(import.meta.dir, '../..')
 ];
 const EXT = new Set(['.svelte', '.ts']);
@@ -41,7 +41,7 @@ const CALL = /\bt\(\s*['"`]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)['"`]/g;
 const KNOWN_MISSING = new Set<string>([]);
 
 function missingKeysIn(file: string): string[] {
-  const label = file.split('/src/').pop() ?? file;
+  const label = file.split('/web/').pop() ?? file;
   const out: string[] = [];
   for (const m of readFileSync(file, 'utf8').matchAll(CALL)) {
     const key = m[1];

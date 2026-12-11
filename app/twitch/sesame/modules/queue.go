@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -20,7 +21,13 @@ const queueModuleName = "queue"
 
 const queueListLen = 10
 
-const queueListCooldown = 5 * time.Second
+var queueListCooldown = queueCatalogCooldown("list")
+
+func queueCatalogCooldown(command string) time.Duration {
+	spec, _ := catalog.RuntimeModuleByKey(queueModuleName)
+	cmd, _ := spec.Command(command)
+	return cmd.Cooldown
+}
 
 type queueConfig struct {
 	JoinMessage    string `json:"joinMessage"`
@@ -37,11 +44,11 @@ func Queue(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(queueModuleName, module.KindOptIn)
-	m.Command("queue").Everyone().Run(queueDispatch(d, log))
-	m.Command("join").Everyone().Run(queueStandalone(d, log, queueCmd.join))
-	m.Command("leave").Everyone().Run(queueStandalone(d, log, queueCmd.leave))
-	m.Command("list").Everyone().Cooldown(queueListCooldown).Aliases("queuelist").Run(queueStandalone(d, log, queueCmd.list))
+	m := module.FromCatalog("queue")
+	m.Command("queue").Run(queueDispatch(d, log))
+	m.Command("join").Run(queueStandalone(d, log, queueCmd.join))
+	m.Command("leave").Run(queueStandalone(d, log, queueCmd.leave))
+	m.Command("list").Run(queueStandalone(d, log, queueCmd.list))
 	return m.Build()
 }
 

@@ -116,7 +116,11 @@ function branches(render: (group: Group) => string): string {
 
 function primary(group: Group, en: Copy): string {
   const action = ACTIONS[group.action];
-  return `<a class="bb-error-scene__action bb-error-scene__action--primary" href="${action.href}" data-copy="${action.key}">${escape(en[action.key])}</a>`;
+  return button('primary', `href="${action.href}"`, action.key, en);
+}
+
+function button(variant: 'primary' | 'secondary', attributes: string, key: string, en: Copy): string {
+  return `<a class="bb-btn bb-btn--${variant} bb-error-scene__action" ${attributes}><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content" data-copy="${key}">${escape(en[key])}</span></a>`;
 }
 
 function page(copy: Record<string, Copy>, css: string, js: string, svg: string): string {
@@ -141,7 +145,7 @@ function page(copy: Record<string, Copy>, css: string, js: string, svg: string):
 <p class="bb-error-scene__code" aria-hidden="true">${digit(0, 1)}<span class="bb-error-scene__perch">${digit(1, 2)}<span class="bb-error-scene__mascot">${svg}</span></span>${digit(2)}</p>
 <h1 class="bb-error-scene__title" id="error-title" data-copy="*Title">${field('Title')}</h1>
 <p class="bb-error-scene__desc" data-copy="*Description">${field('Description')}</p>
-<div class="bb-error-scene__actions">${branches((group) => primary(group, en))}<a class="bb-error-scene__action bb-error-scene__action--quiet" href="/" data-error-back data-copy="goBack">${escape(en.goBack)}</a></div>
+<div class="bb-error-scene__actions">${branches((group) => primary(group, en))}${button('secondary', 'href="/" data-error-back', 'goBack', en)}</div>
 <p class="bb-error-scene__aside" data-copy="aside">${escape(en.aside)}</p>
 </div>
 </main>
@@ -153,7 +157,7 @@ function page(copy: Record<string, Copy>, css: string, js: string, svg: string):
 }
 
 async function render(): Promise<string> {
-  const css = [fontFaces(), tokens(), BASE, ui('styles/orbs.css'), ui('styles/elements/light-field.css'), ui('styles/elements/error-scene.css'), '.bb-error-scene__eyebrow b{font-weight:inherit}'].join('\n');
+  const css = [fontFaces(), tokens(), BASE, ui('styles/orbs.css'), ui('styles/elements/light-field.css'), ui('styles/elements/button.css'), ui('styles/elements/error-scene.css'), '.bb-error-scene__eyebrow b{font-weight:inherit}'].join('\n');
   const js = await script();
   const copy = catalogs();
   const svg = mascot();

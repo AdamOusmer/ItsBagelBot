@@ -1,4 +1,5 @@
 {
+  "pager": { "previous": "Anterior", "next": "Próximo", "label": "Paginação" },
   "nav": {
     "aria": "Principal",
     "home": "Página inicial do ItsBagelBot",

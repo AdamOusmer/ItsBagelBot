@@ -1,0 +1,11 @@
+{
+  "template": "search_input",
+  "props": {
+    "Fill": true,
+    "Value": "",
+    "Placeholder": "Search commands",
+    "ClearLabel": "Clear",
+    "Class": "x"
+  },
+  "slots": {}
+}

@@ -1,0 +1,1274 @@
+[
+  {
+    "name": "bom",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "community",
+          "permission": "everyone",
+          "cooldown_seconds": 10,
+          "responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "source_responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "aliases": [
+            "ds"
+          ]
+        },
+        {
+          "name": "lurk",
+          "cooldown_seconds": 5,
+          "responses": [
+            "Thanks for lurking {user}, enjoy the stream!"
+          ],
+          "source_responses": [
+            "Thanks for lurking <username>, enjoy the stream!"
+          ]
+        },
+        {
+          "name": "love",
+          "permission": "sub",
+          "cooldown_seconds": 5,
+          "responses": [
+            "{user} x {touser} = {random:1-100}% compatible!"
+          ],
+          "source_responses": [
+            "<username> x <twitch.mentioned> = <random.number>% compatible!"
+          ]
+        },
+        {
+          "name": "8ball",
+          "permission": "everyone",
+          "responses": [
+            "The ball says: {choice:absolutely yes.,no chance.,ask again later.}"
+          ],
+          "source_responses": [
+            "The ball says: <random.text.1>"
+          ],
+          "aliases": [
+            "8b"
+          ]
+        },
+        {
+          "name": "deaths",
+          "permission": "everyone",
+          "cooldown_seconds": 15,
+          "responses": [
+            "Death counter: {count}"
+          ],
+          "source_responses": [
+            "Death counter: <counter>"
+          ]
+        },
+        {
+          "name": "so",
+          "permission": "mod",
+          "responses": [
+            "Go follow {touser} - they were last seen playing {game}!"
+          ],
+          "source_responses": [
+            "Go follow <twitch.mentioned> - they were last seen playing <twitch.game>!"
+          ]
+        },
+        {
+          "name": "multi",
+          "permission": "sub",
+          "responses": [
+            "{args} | second arg: {2} | set by <by>"
+          ],
+          "source_responses": [
+            "<args> | second arg: <2> | set by <by>"
+          ]
+        },
+        {
+          "name": "offline",
+          "permission": "everyone",
+          "responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "source_responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "disabled": true
+        },
+        {
+          "name": "rules",
+          "permission": "everyone",
+          "responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ],
+          "source_responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ]
+        },
+        {
+          "name": "weather",
+          "permission": "everyone",
+          "cooldown_seconds": 30,
+          "responses": [
+            "Weather: {urlfetch:moobot_weather} | Humidity: {urlfetch:moobot_weather_1} | Wind: {urlfetch:moobot_weather_2}"
+          ],
+          "source_responses": [
+            "Weather: <urlfetch.plain> | Humidity: <urlfetch.json.1> | Wind: <urlfetch.json.2>"
+          ]
+        }
+      ],
+      "timers": [
+        {
+          "message": "Join the community at https://example.com/example - see you there!",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Be kind. No spoilers. Mods have final say.",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Thanks for lurking {user}, enjoy the stream!",
+          "interval_seconds": 1800,
+          "online_only": true
+        }
+      ],
+      "fetches": [
+        {
+          "name": "moobot_weather",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_1",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_2",
+          "source": "moobot"
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 4,
+        "code": "command_count_remapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_permission_collapsed"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_variable_unmapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_positional_fallback_lost"
+      },
+      {
+        "severity": "warn",
+        "item_index": 7,
+        "code": "command_disabled_imported"
+      },
+      {
+        "severity": "warn",
+        "item_index": 8,
+        "code": "command_permission_widened"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_arguments"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "warn",
+        "item_index": 2,
+        "code": "timer_command_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_disabled"
+      }
+    ]
+  },
+  {
+    "name": "compact",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "community",
+          "permission": "everyone",
+          "cooldown_seconds": 10,
+          "responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "source_responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "aliases": [
+            "ds"
+          ]
+        },
+        {
+          "name": "lurk",
+          "cooldown_seconds": 5,
+          "responses": [
+            "Thanks for lurking {user}, enjoy the stream!"
+          ],
+          "source_responses": [
+            "Thanks for lurking <username>, enjoy the stream!"
+          ]
+        },
+        {
+          "name": "love",
+          "permission": "sub",
+          "cooldown_seconds": 5,
+          "responses": [
+            "{user} x {touser} = {random:1-100}% compatible!"
+          ],
+          "source_responses": [
+            "<username> x <twitch.mentioned> = <random.number>% compatible!"
+          ]
+        },
+        {
+          "name": "8ball",
+          "permission": "everyone",
+          "responses": [
+            "The ball says: {choice:absolutely yes.,no chance.,ask again later.}"
+          ],
+          "source_responses": [
+            "The ball says: <random.text.1>"
+          ],
+          "aliases": [
+            "8b"
+          ]
+        },
+        {
+          "name": "deaths",
+          "permission": "everyone",
+          "cooldown_seconds": 15,
+          "responses": [
+            "Death counter: {count}"
+          ],
+          "source_responses": [
+            "Death counter: <counter>"
+          ]
+        },
+        {
+          "name": "so",
+          "permission": "mod",
+          "responses": [
+            "Go follow {touser} - they were last seen playing {game}!"
+          ],
+          "source_responses": [
+            "Go follow <twitch.mentioned> - they were last seen playing <twitch.game>!"
+          ]
+        },
+        {
+          "name": "multi",
+          "permission": "sub",
+          "responses": [
+            "{args} | second arg: {2} | set by <by>"
+          ],
+          "source_responses": [
+            "<args> | second arg: <2> | set by <by>"
+          ]
+        },
+        {
+          "name": "offline",
+          "permission": "everyone",
+          "responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "source_responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "disabled": true
+        },
+        {
+          "name": "rules",
+          "permission": "everyone",
+          "responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ],
+          "source_responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ]
+        },
+        {
+          "name": "weather",
+          "permission": "everyone",
+          "cooldown_seconds": 30,
+          "responses": [
+            "Weather: {urlfetch:moobot_weather} | Humidity: {urlfetch:moobot_weather_1} | Wind: {urlfetch:moobot_weather_2}"
+          ],
+          "source_responses": [
+            "Weather: <urlfetch.plain> | Humidity: <urlfetch.json.1> | Wind: <urlfetch.json.2>"
+          ]
+        }
+      ],
+      "timers": [
+        {
+          "message": "Join the community at https://example.com/example - see you there!",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Be kind. No spoilers. Mods have final say.",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Thanks for lurking {user}, enjoy the stream!",
+          "interval_seconds": 1800,
+          "online_only": true
+        }
+      ],
+      "fetches": [
+        {
+          "name": "moobot_weather",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_1",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_2",
+          "source": "moobot"
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 4,
+        "code": "command_count_remapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_permission_collapsed"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_variable_unmapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_positional_fallback_lost"
+      },
+      {
+        "severity": "warn",
+        "item_index": 7,
+        "code": "command_disabled_imported"
+      },
+      {
+        "severity": "warn",
+        "item_index": 8,
+        "code": "command_permission_widened"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_arguments"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "warn",
+        "item_index": 2,
+        "code": "timer_command_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_disabled"
+      }
+    ]
+  },
+  {
+    "name": "corrupt-section",
+    "detect": true,
+    "manifest": {},
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "module_read_failed"
+      }
+    ]
+  },
+  {
+    "name": "empty",
+    "detect": false,
+    "err": "importer/moobot: not a JSON export file: JSON Parse error: Unexpected EOF"
+  },
+  {
+    "name": "fixture",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "community",
+          "permission": "everyone",
+          "cooldown_seconds": 10,
+          "responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "source_responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "aliases": [
+            "ds"
+          ]
+        },
+        {
+          "name": "lurk",
+          "cooldown_seconds": 5,
+          "responses": [
+            "Thanks for lurking {user}, enjoy the stream!"
+          ],
+          "source_responses": [
+            "Thanks for lurking <username>, enjoy the stream!"
+          ]
+        },
+        {
+          "name": "love",
+          "permission": "sub",
+          "cooldown_seconds": 5,
+          "responses": [
+            "{user} x {touser} = {random:1-100}% compatible!"
+          ],
+          "source_responses": [
+            "<username> x <twitch.mentioned> = <random.number>% compatible!"
+          ]
+        },
+        {
+          "name": "8ball",
+          "permission": "everyone",
+          "responses": [
+            "The ball says: {choice:absolutely yes.,no chance.,ask again later.}"
+          ],
+          "source_responses": [
+            "The ball says: <random.text.1>"
+          ],
+          "aliases": [
+            "8b"
+          ]
+        },
+        {
+          "name": "deaths",
+          "permission": "everyone",
+          "cooldown_seconds": 15,
+          "responses": [
+            "Death counter: {count}"
+          ],
+          "source_responses": [
+            "Death counter: <counter>"
+          ]
+        },
+        {
+          "name": "so",
+          "permission": "mod",
+          "responses": [
+            "Go follow {touser} - they were last seen playing {game}!"
+          ],
+          "source_responses": [
+            "Go follow <twitch.mentioned> - they were last seen playing <twitch.game>!"
+          ]
+        },
+        {
+          "name": "multi",
+          "permission": "sub",
+          "responses": [
+            "{args} | second arg: {2} | set by <by>"
+          ],
+          "source_responses": [
+            "<args> | second arg: <2> | set by <by>"
+          ]
+        },
+        {
+          "name": "offline",
+          "permission": "everyone",
+          "responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "source_responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "disabled": true
+        },
+        {
+          "name": "rules",
+          "permission": "everyone",
+          "responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ],
+          "source_responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ]
+        },
+        {
+          "name": "weather",
+          "permission": "everyone",
+          "cooldown_seconds": 30,
+          "responses": [
+            "Weather: {urlfetch:moobot_weather} | Humidity: {urlfetch:moobot_weather_1} | Wind: {urlfetch:moobot_weather_2}"
+          ],
+          "source_responses": [
+            "Weather: <urlfetch.plain> | Humidity: <urlfetch.json.1> | Wind: <urlfetch.json.2>"
+          ]
+        }
+      ],
+      "timers": [
+        {
+          "message": "Join the community at https://example.com/example - see you there!",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Be kind. No spoilers. Mods have final say.",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Thanks for lurking {user}, enjoy the stream!",
+          "interval_seconds": 1800,
+          "online_only": true
+        }
+      ],
+      "fetches": [
+        {
+          "name": "moobot_weather",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_1",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_2",
+          "source": "moobot"
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 4,
+        "code": "command_count_remapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_permission_collapsed"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_variable_unmapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_positional_fallback_lost"
+      },
+      {
+        "severity": "warn",
+        "item_index": 7,
+        "code": "command_disabled_imported"
+      },
+      {
+        "severity": "warn",
+        "item_index": 8,
+        "code": "command_permission_widened"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_arguments"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "warn",
+        "item_index": 2,
+        "code": "timer_command_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_disabled"
+      }
+    ]
+  },
+  {
+    "name": "minimal-command",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "hey",
+          "responses": [
+            "yo {user} {random} {count}"
+          ],
+          "source_responses": [
+            "yo <username> <random.number> <counter>"
+          ]
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 0,
+        "code": "command_count_remapped"
+      }
+    ]
+  },
+  {
+    "name": "no-aliases",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "community",
+          "permission": "everyone",
+          "cooldown_seconds": 10,
+          "responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "source_responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ]
+        },
+        {
+          "name": "lurk",
+          "cooldown_seconds": 5,
+          "responses": [
+            "Thanks for lurking {user}, enjoy the stream!"
+          ],
+          "source_responses": [
+            "Thanks for lurking <username>, enjoy the stream!"
+          ]
+        },
+        {
+          "name": "love",
+          "permission": "sub",
+          "cooldown_seconds": 5,
+          "responses": [
+            "{user} x {touser} = {random:1-100}% compatible!"
+          ],
+          "source_responses": [
+            "<username> x <twitch.mentioned> = <random.number>% compatible!"
+          ]
+        },
+        {
+          "name": "8ball",
+          "permission": "everyone",
+          "responses": [
+            "The ball says: {choice:absolutely yes.,no chance.,ask again later.}"
+          ],
+          "source_responses": [
+            "The ball says: <random.text.1>"
+          ]
+        },
+        {
+          "name": "deaths",
+          "permission": "everyone",
+          "cooldown_seconds": 15,
+          "responses": [
+            "Death counter: {count}"
+          ],
+          "source_responses": [
+            "Death counter: <counter>"
+          ]
+        },
+        {
+          "name": "so",
+          "permission": "mod",
+          "responses": [
+            "Go follow {touser} - they were last seen playing {game}!"
+          ],
+          "source_responses": [
+            "Go follow <twitch.mentioned> - they were last seen playing <twitch.game>!"
+          ]
+        },
+        {
+          "name": "multi",
+          "permission": "sub",
+          "responses": [
+            "{args} | second arg: {2} | set by <by>"
+          ],
+          "source_responses": [
+            "<args> | second arg: <2> | set by <by>"
+          ]
+        },
+        {
+          "name": "offline",
+          "permission": "everyone",
+          "responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "source_responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "disabled": true
+        },
+        {
+          "name": "rules",
+          "permission": "everyone",
+          "responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ],
+          "source_responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ]
+        },
+        {
+          "name": "weather",
+          "permission": "everyone",
+          "cooldown_seconds": 30,
+          "responses": [
+            "Weather: {urlfetch:moobot_weather} | Humidity: {urlfetch:moobot_weather_1} | Wind: {urlfetch:moobot_weather_2}"
+          ],
+          "source_responses": [
+            "Weather: <urlfetch.plain> | Humidity: <urlfetch.json.1> | Wind: <urlfetch.json.2>"
+          ]
+        }
+      ],
+      "timers": [
+        {
+          "message": "Join the community at https://example.com/example - see you there!",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Be kind. No spoilers. Mods have final say.",
+          "interval_seconds": 900,
+          "online_only": true
+        },
+        {
+          "message": "Thanks for lurking {user}, enjoy the stream!",
+          "interval_seconds": 1800,
+          "online_only": true
+        }
+      ],
+      "fetches": [
+        {
+          "name": "moobot_weather",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_1",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_2",
+          "source": "moobot"
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 4,
+        "code": "command_count_remapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_permission_collapsed"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_variable_unmapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_positional_fallback_lost"
+      },
+      {
+        "severity": "warn",
+        "item_index": 7,
+        "code": "command_disabled_imported"
+      },
+      {
+        "severity": "warn",
+        "item_index": 8,
+        "code": "command_permission_widened"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "warn",
+        "item_index": 2,
+        "code": "timer_command_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_disabled"
+      }
+    ]
+  },
+  {
+    "name": "no-commands",
+    "detect": true,
+    "manifest": {},
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_message_empty"
+      },
+      {
+        "severity": "error",
+        "item_index": -1,
+        "code": "timer_disabled"
+      }
+    ]
+  },
+  {
+    "name": "no-settings",
+    "detect": false,
+    "err": "importer/moobot: export carries no settings array"
+  },
+  {
+    "name": "no-timers",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "community",
+          "permission": "everyone",
+          "cooldown_seconds": 10,
+          "responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "source_responses": [
+            "Join the community at https://example.com/example - see you there!"
+          ],
+          "aliases": [
+            "ds"
+          ]
+        },
+        {
+          "name": "lurk",
+          "cooldown_seconds": 5,
+          "responses": [
+            "Thanks for lurking {user}, enjoy the stream!"
+          ],
+          "source_responses": [
+            "Thanks for lurking <username>, enjoy the stream!"
+          ]
+        },
+        {
+          "name": "love",
+          "permission": "sub",
+          "cooldown_seconds": 5,
+          "responses": [
+            "{user} x {touser} = {random:1-100}% compatible!"
+          ],
+          "source_responses": [
+            "<username> x <twitch.mentioned> = <random.number>% compatible!"
+          ]
+        },
+        {
+          "name": "8ball",
+          "permission": "everyone",
+          "responses": [
+            "The ball says: {choice:absolutely yes.,no chance.,ask again later.}"
+          ],
+          "source_responses": [
+            "The ball says: <random.text.1>"
+          ],
+          "aliases": [
+            "8b"
+          ]
+        },
+        {
+          "name": "deaths",
+          "permission": "everyone",
+          "cooldown_seconds": 15,
+          "responses": [
+            "Death counter: {count}"
+          ],
+          "source_responses": [
+            "Death counter: <counter>"
+          ]
+        },
+        {
+          "name": "so",
+          "permission": "mod",
+          "responses": [
+            "Go follow {touser} - they were last seen playing {game}!"
+          ],
+          "source_responses": [
+            "Go follow <twitch.mentioned> - they were last seen playing <twitch.game>!"
+          ]
+        },
+        {
+          "name": "multi",
+          "permission": "sub",
+          "responses": [
+            "{args} | second arg: {2} | set by <by>"
+          ],
+          "source_responses": [
+            "<args> | second arg: <2> | set by <by>"
+          ]
+        },
+        {
+          "name": "offline",
+          "permission": "everyone",
+          "responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "source_responses": [
+            "The stream is offline right now, check the schedule!"
+          ],
+          "disabled": true
+        },
+        {
+          "name": "rules",
+          "permission": "everyone",
+          "responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ],
+          "source_responses": [
+            "Be kind. No spoilers. Mods have final say."
+          ]
+        },
+        {
+          "name": "weather",
+          "permission": "everyone",
+          "cooldown_seconds": 30,
+          "responses": [
+            "Weather: {urlfetch:moobot_weather} | Humidity: {urlfetch:moobot_weather_1} | Wind: {urlfetch:moobot_weather_2}"
+          ],
+          "source_responses": [
+            "Weather: <urlfetch.plain> | Humidity: <urlfetch.json.1> | Wind: <urlfetch.json.2>"
+          ]
+        }
+      ],
+      "fetches": [
+        {
+          "name": "moobot_weather",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_1",
+          "source": "moobot"
+        },
+        {
+          "name": "moobot_weather_2",
+          "source": "moobot"
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 4,
+        "code": "command_count_remapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_permission_collapsed"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_variable_unmapped"
+      },
+      {
+        "severity": "warn",
+        "item_index": 6,
+        "code": "command_positional_fallback_lost"
+      },
+      {
+        "severity": "warn",
+        "item_index": 7,
+        "code": "command_disabled_imported"
+      },
+      {
+        "severity": "warn",
+        "item_index": 8,
+        "code": "command_permission_widened"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": 9,
+        "code": "command_fetch_url_absent"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "response_overrides_skipped"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_arguments"
+      },
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "command_alias_unresolved"
+      }
+    ]
+  },
+  {
+    "name": "not-json",
+    "detect": false,
+    "err": "importer/moobot: not a JSON export file: JSON Parse error: Unrecognized token '<'"
+  },
+  {
+    "name": "only-perm-groups",
+    "detect": true,
+    "manifest": {},
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": -1,
+        "code": "permission_groups_skipped"
+      }
+    ]
+  },
+  {
+    "name": "truncated-half",
+    "detect": false,
+    "err": "importer/moobot: not a JSON export file: JSON Parse error: Unexpected EOF"
+  },
+  {
+    "name": "type-profile",
+    "detect": false,
+    "err": "importer/moobot: not a settings export (type \"profile\")"
+  },
+  {
+    "name": "unknown-usergroup",
+    "detect": true,
+    "manifest": {
+      "commands": [
+        {
+          "name": "x",
+          "permission": "everyone",
+          "responses": [
+            "t"
+          ],
+          "source_responses": [
+            "t"
+          ]
+        }
+      ]
+    },
+    "diags": [
+      {
+        "severity": "warn",
+        "item_index": 0,
+        "code": "command_permission_unmapped"
+      }
+    ]
+  },
+  {
+    "name": "version-2",
+    "detect": false,
+    "err": "importer/moobot: unsupported export version 2 (want 1)"
+  }
+]

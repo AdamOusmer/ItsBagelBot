@@ -50,6 +50,8 @@ const (
 	MaxTextOperandRunes    = 1000
 	MaxMathExpressionRunes = 200
 	MaxLoopTimes           = 100
+	MinRandomBranches      = 2
+	MaxRandomBranches      = 5
 	MaxStepVisitsPerRun    = 4 * MaxActions
 	MaxRecordedActions     = 1200
 )

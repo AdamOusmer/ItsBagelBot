@@ -1,0 +1,798 @@
+<script lang="ts">
+	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+	// Proprietary. No license granted. See LICENSE.md.
+  import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import { onMount, untrack } from 'svelte';
+  import Card from '@bagel/ui/svelte/Card.svelte';
+  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import Scroller from '@bagel/ui/svelte/Scroller.svelte';
+  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
+  import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
+  import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
+  import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
+  import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
+  import Button from '@bagel/ui/svelte/Button.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import Field from '@bagel/ui/svelte/Field.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
+  import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
+  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import {
+    MasterToggle,
+    getI18n,
+    SPOTIFY_SR_PERMS,
+    type SpotifySrConfig,
+    type SpotifyRedeemConfig,
+    type SpotifySrPerm,
+    blankSpotifySr,
+    blankSpotifyRedeem,
+    blankSpotifyQuotas,
+    SPOTIFY_QUOTA_TIERS,
+    type SpotifyQuotas,
+    actionPayload,
+    toastFailure,
+    type ActionOk
+  } from '@bagel/kit';
+  import { SONGQUEUE_MODULE } from '@bagel/kit/catalog/songqueue';
+  import { createInspector } from '@bagel/ui/svelte/inspector';
+  import Input from '@bagel/ui/svelte/Input.svelte';
+  import Select from '@bagel/ui/svelte/Select.svelte';
+  import type { QueueView } from '#lib/wire/songqueue';
+  import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
+  import { SPOTIFY_ERROR_KEYS, SPOTIFY_WARNING_KEYS } from '#lib/components/spotify/spotify-setup';
+  import SpotifyConnectionCard from '#lib/components/spotify/SpotifyConnectionCard.svelte';
+  import SpotifyQueueCard from '#lib/components/spotify/SpotifyQueueCard.svelte';
+  import SpotifyRewardRow from '#lib/components/spotify/SpotifyRewardRow.svelte';
+  import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
+  import { createTriggerToggle } from '#lib/client-actions.svelte';
+  import { warmOnIntent } from '#lib/warm-on-intent';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import '@bagel/ui/styles/elements/collapse.css';
+  const loadSpotifyRewardEditor = () => import('#lib/components/spotify/SpotifyRewardEditor.svelte');
+  import {
+    spotifyDraftFor,
+    spotifyErrors,
+    spotifyFormFields,
+    type SpotifyRewardDraft
+  } from '#lib/components/spotify/spotify-draft';
+
+  const QUEUE_POLL_MS = 15000;
+
+  let data = $props();
+  const { t } = getI18n();
+  const failed = toastFailure(toast);
+
+  const songCommands = SONGQUEUE_MODULE.commands ?? [];
+  const triggers = createTriggerToggle(
+    () => data.disabledTriggers ?? '',
+    () => toast('danger', t('modules.saveFailed'))
+  );
+
+  type QuotaDraft = Record<(typeof SPOTIFY_QUOTA_TIERS)[number], string>;
+  const quotaStrings = (q: SpotifyQuotas): QuotaDraft =>
+    Object.fromEntries(SPOTIFY_QUOTA_TIERS.map((tier) => [tier, String(q[tier] ?? '')])) as QuotaDraft;
+
+  // svelte-ignore state_referenced_locally
+  let enabled = $state<boolean>(data.enabled ?? false);
+  // svelte-ignore state_referenced_locally
+  let connected = $state<boolean>(data.connected ?? false);
+  // svelte-ignore state_referenced_locally
+  let scopeGap = $state<string[]>(data.scopeGap ?? []);
+  // svelte-ignore state_referenced_locally
+  let grantRevoked = $state<boolean>(data.needsReconnect ?? false);
+  // svelte-ignore state_referenced_locally
+  let sr = $state<SpotifySrConfig>(data.sr ?? blankSpotifySr());
+  // svelte-ignore state_referenced_locally
+  let redeem = $state<SpotifyRedeemConfig>(data.redeem ?? blankSpotifyRedeem());
+  // svelte-ignore state_referenced_locally
+  let quotas = $state<SpotifyQuotas>(data.quotas ?? blankSpotifyQuotas());
+  // svelte-ignore state_referenced_locally
+  let quotaDraft = $state<QuotaDraft>(quotaStrings(data.quotas ?? blankSpotifyQuotas()));
+  // svelte-ignore state_referenced_locally
+  let maxDepth = $state<number | null>(data.maxDepth ?? null);
+  // svelte-ignore state_referenced_locally
+  let depthDraft = $state(String(data.maxDepth ?? ''));
+  // svelte-ignore state_referenced_locally
+  let app = $state<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
+  // svelte-ignore state_referenced_locally
+  let queue = $state<QueueView | null>(data.queue ?? null);
+  // svelte-ignore state_referenced_locally
+  let queueAt = $state(Date.now());
+  // svelte-ignore state_referenced_locally
+  let seed = data;
+
+  const depthDirty = $derived(String(depthDraft ?? '') !== String(maxDepth ?? ''));
+  const quotaDirty = $derived(
+    depthDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
+  );
+
+  $effect(() => {
+    if (data === seed) return;
+    seed = data;
+    enabled = data.enabled ?? false;
+    connected = data.connected ?? false;
+    scopeGap = data.scopeGap ?? [];
+    grantRevoked = data.needsReconnect ?? false;
+    app = data.app ?? { present: false, clientId: '' };
+    if (!srSync.busy) sr = data.sr ?? blankSpotifySr();
+    if (!redeemSync.busy) redeem = data.redeem ?? blankSpotifyRedeem();
+    quotas = data.quotas ?? blankSpotifyQuotas();
+    maxDepth = data.maxDepth ?? null;
+    if (!untrack(() => quotaDirty)) {
+      quotaDraft = quotaStrings(quotas);
+      depthDraft = String(maxDepth ?? '');
+    }
+    queue = data.queue ?? null;
+    queueAt = Date.now();
+  });
+
+  const PERM_LABEL_KEYS: Record<SpotifySrPerm, string> = {
+    everyone: 'spotify.perm.everyone',
+    sub: 'spotify.perm.sub',
+    vip: 'spotify.perm.vip',
+    mod: 'spotify.perm.mod',
+    broadcaster: 'spotify.perm.broadcaster'
+  };
+  const QUOTA_LABEL_KEYS: Record<(typeof SPOTIFY_QUOTA_TIERS)[number], string> = {
+    everyone: 'spotify.quota.everyone',
+    sub: 'spotify.quota.sub',
+    vip: 'spotify.quota.vip',
+    mod: 'spotify.quota.mod'
+  };
+
+  type SongQueueActionOk = ActionOk & { missingScope?: boolean; missingSpotifyScope?: boolean };
+  let missingScope = $state(false);
+  let missingSpotifyScope = $state(false);
+
+  const isOk = (result: { type: string }, payload: SongQueueActionOk | undefined) =>
+    result.type === 'success' && payload?.ok !== false;
+
+  function reportFailure(payload: SongQueueActionOk | undefined, fallback: string) {
+    if (payload?.missingScope) {
+      missingScope = true;
+      toast('danger', t('spotify.connection.twitchScopeGap'));
+      return;
+    }
+    if (payload?.missingSpotifyScope) {
+      missingSpotifyScope = true;
+      toast('danger', t('spotify.connection.scopeGap'));
+      return;
+    }
+    failed(payload, fallback);
+  }
+
+  let queueBusy = false;
+  let queueRefreshing = $state(false);
+  async function refreshQueue(manual: boolean) {
+    if (queueBusy) return;
+    queueBusy = true;
+    queueRefreshing = manual;
+    try {
+      const res = await fetch('/songqueue/queue', { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as { queue: QueueView | null };
+      if (body.queue) {
+        queue = body.queue;
+        queueAt = Date.now();
+      }
+    } catch {
+      if (manual) toast('danger', t('spotify.degraded'));
+    } finally {
+      queueBusy = false;
+      queueRefreshing = false;
+    }
+  }
+
+  const SKIP_ERROR_KEYS: Record<string, string> = {
+    no_device: 'spotify.queue.skipNoDevice',
+    premium: 'spotify.queue.skipPremium',
+    reauth: 'spotify.queue.skipReauth'
+  };
+  const SKIP_REFRESH_MS = 1200;
+
+  let skipping = $state(false);
+  let skipForm = $state<HTMLFormElement | null>(null);
+
+  const skipSubmit: SubmitFunction = ({ cancel }) => {
+    if (skipping) {
+      cancel();
+      return;
+    }
+    skipping = true;
+    return async ({ result }) => {
+      skipping = false;
+      const payload = actionPayload<SongQueueActionOk & { code?: string }>(result);
+      if (isOk(result, payload)) {
+        toast('success', t('spotify.queue.skipped'));
+        setTimeout(() => void refreshQueue(false), SKIP_REFRESH_MS);
+        return;
+      }
+      const key = payload?.code ? SKIP_ERROR_KEYS[payload.code] : undefined;
+      if (key) toast('danger', t(key));
+      else reportFailure(payload, t('spotify.queue.skipFailed'));
+    };
+  };
+
+  onMount(() => {
+    const poll = setInterval(() => {
+      if (!document.hidden) void refreshQueue(false);
+    }, QUEUE_POLL_MS);
+    return () => clearInterval(poll);
+  });
+
+  function settle(opts: {
+    fail: string;
+    ok?: string;
+    settled?: (ok: boolean) => boolean | void;
+    onFail?: () => void;
+    onOk?: () => void;
+  }) {
+    return async ({ result }: { result: ActionResult }) => {
+      const payload = actionPayload<SongQueueActionOk>(result);
+      const ok = isOk(result, payload);
+      const refresh = opts.settled?.(ok) !== false;
+      if (!ok) {
+        opts.onFail?.();
+        reportFailure(payload, opts.fail);
+        return;
+      }
+      opts.onOk?.();
+      if (!refresh) return;
+      if (opts.ok) toast('success', opts.ok);
+      await invalidateAll();
+    };
+  }
+
+  let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
+  let connectionBusy = $state(false);
+  let connectionForm = $state<HTMLFormElement | null>(null);
+
+  const connectionSubmit: SubmitFunction = () => {
+    if (!connectionAction || connectionBusy) return;
+    const clearing = connectionAction === 'clearApp';
+    connectionBusy = true;
+    return settle({
+      fail: t(clearing ? 'spotify.app.removeFailed' : 'spotify.connection.disconnectFailed'),
+      ok: t(clearing ? 'spotify.app.removed' : 'spotify.connection.disconnectedToast'),
+      settled: () => {
+        connectionBusy = false;
+        connectionAction = null;
+      },
+      onOk: () => {
+        if (clearing) app = { present: false, clientId: '' };
+        connected = false;
+      }
+    });
+  };
+
+  function settingsSubmit(sync: ReturnType<typeof createPathSync>, opts: {
+    fields: () => Record<string, string>;
+    fail: string;
+    ok?: string;
+    revert: () => void;
+  }): SubmitFunction {
+    return ({ formData }) => {
+      for (const [name, value] of Object.entries(opts.fields())) formData.set(name, value);
+      return settle({
+        fail: opts.fail,
+        ok: opts.ok,
+        settled: (ok) => sync.settle(ok),
+        onFail: opts.revert
+      });
+    };
+  }
+
+  let srForm = $state<HTMLFormElement | null>(null);
+  let redeemForm = $state<HTMLFormElement | null>(null);
+
+  function createPathSync(getForm: () => HTMLFormElement | null) {
+    let inFlight = false;
+    let queued = false;
+    function submit() {
+      const form = getForm();
+      if (!form) return false;
+      inFlight = true;
+      form.requestSubmit();
+      return true;
+    }
+    return {
+      get busy() { return inFlight || queued; },
+      trigger() {
+        if (inFlight) {
+          queued = true;
+          return;
+        }
+        submit();
+      },
+      settle(ok: boolean) {
+        inFlight = false;
+        if (ok && queued) {
+          queued = false;
+          return !submit();
+        }
+        queued = false;
+        return true;
+      }
+    };
+  }
+
+  const srSync = createPathSync(() => srForm);
+  const redeemSync = createPathSync(() => redeemForm);
+  const srChanged = () => srSync.trigger();
+  const redeemToggled = () => redeemSync.trigger();
+
+  const srSubmit = settingsSubmit(srSync, {
+    fields: () => ({
+      sr_enabled: sr.enabled ? 'on' : '',
+      sr_allow_offline: sr.allowOffline ? 'on' : '',
+      perm: sr.perm
+    }),
+    fail: t('spotify.sr.saveFailed'),
+    ok: t('spotify.sr.saved'),
+    revert: () => (sr = data.sr ?? blankSpotifySr())
+  });
+
+  const redeemToggleSubmit = settingsSubmit(redeemSync, {
+    fields: () => ({
+      redeem_enabled: redeem.enabled ? 'on' : '',
+      redeem_allow_offline: redeem.allowOffline ? 'on' : ''
+    }),
+    fail: t('spotify.masterFail'),
+    revert: () => (redeem = data.redeem ?? blankSpotifyRedeem())
+  });
+
+  let quotaSaving = $state(false);
+  const quotasSubmit: SubmitFunction = () => {
+    quotaSaving = true;
+    return settle({
+      fail: t('spotify.quota.saveFailed'),
+      ok: t('spotify.quota.saved'),
+      settled: () => (quotaSaving = false)
+    });
+  };
+  function enableSr() {
+    sr.enabled = true;
+    srChanged();
+  }
+
+  const inspector = createInspector<SpotifyRewardDraft>();
+  let draft = $state<SpotifyRewardDraft | null>(null);
+  let busy = $state(false);
+  let validationAttempted = $state(false);
+  let formEl = $state<HTMLFormElement | null>(null);
+
+  $effect(() => {
+    const snap = draft ? { ...draft } : null;
+    if (snap) untrack(() => inspector.edit(snap));
+  });
+
+  const isNew = $derived(!redeem.rewardId);
+  const canSave = $derived(isNew || inspector.dirty);
+
+  function doClose() {
+    validationAttempted = false;
+    inspector.reset();
+    draft = null;
+  }
+  const discard = createDiscardGuard(() => inspector.dirty, doClose);
+
+  function openReward() {
+    if (inspector.isOpen) {
+      discard.guard(doClose);
+      return;
+    }
+    validationAttempted = false;
+    const base = spotifyDraftFor(redeem, t('spotify.reward.defaultTitle'));
+    inspector.open('reward', base);
+    draft = { ...base };
+  }
+  const closeInspector = () => discard.guard(doClose);
+
+  const saveSubmit: SubmitFunction = (input) => {
+    if (!draft) {
+      input.cancel();
+      return;
+    }
+    if (Object.keys(spotifyErrors(draft)).length) {
+      validationAttempted = true;
+      input.cancel();
+      void focusFirstInvalid(formEl);
+      return;
+    }
+    for (const [name, value] of Object.entries(spotifyFormFields(draft))) input.formData.set(name, value);
+    const requestId = inspector.beginSave()?.requestId;
+    busy = true;
+    return settle({
+      fail: t('spotify.toast.saveFailed'),
+      ok: t('spotify.toast.saved'),
+      settled: (ok) => {
+        busy = false;
+        if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
+      }
+    });
+  };
+
+  let deletePending = $state(false);
+  let deleting = $state(false);
+  let deleteForm = $state<HTMLFormElement | null>(null);
+
+  const deleteSubmit: SubmitFunction = () => {
+    deleting = true;
+    return settle({
+      fail: t('spotify.toast.deleteFailed'),
+      ok: t('spotify.toast.deleted'),
+      settled: () => {
+        deleting = false;
+        deletePending = false;
+      },
+      onOk: doClose
+    });
+  };
+</script>
+
+{#snippet head()}
+  <PageHead eyebrow={t('spotify.eyebrow')} description={t('spotify.description')}>
+    {t('spotify.titlePre')} <em>{t('spotify.titleEm')}</em>
+  </PageHead>
+{/snippet}
+
+{#snippet enableRow(opts: { label: string; desc: string; descId: string; checked: boolean; disabled?: boolean; onchange: (on: boolean) => void })}
+  <div class="enable-row">
+    <SwitchRow
+      control="end"
+      checked={opts.checked}
+      disabled={opts.disabled}
+      onCheckedChange={opts.onchange}
+      label={opts.label}
+      hint={opts.desc}
+      hintId={opts.descId}
+    />
+  </div>
+{/snippet}
+
+{#if data.degraded}
+<section class="screen active">
+  {@render head()}
+  <AlertBanner>{t('spotify.degraded')}</AlertBanner>
+</section>
+{:else if !connected || data.justConnected}
+  <SpotifySetup
+    name={data.displayName}
+    {connected}
+    setup={{
+      app,
+      redirectUri: data.redirectUri ?? '',
+      handoffUrl: data.handoffUrl ?? '',
+      error: data.errorSlug ? t(SPOTIFY_ERROR_KEYS[data.errorSlug] ?? 'spotify.errors.oauth') : '',
+      warning: data.connectWarning ? t(SPOTIFY_WARNING_KEYS[data.connectWarning]) : ''
+    }}
+  />
+{:else}
+<section class="screen active" use:warmOnIntent={[loadSpotifyRewardEditor]}>
+  {@render head()}
+
+  {#if data.errorSlug && SPOTIFY_ERROR_KEYS[data.errorSlug]}
+    <AlertBanner tone="warning">{t(SPOTIFY_ERROR_KEYS[data.errorSlug])}</AlertBanner>
+  {/if}
+
+  {#if data.connectWarning === 'owner_premium'}
+    <AlertBanner tone="warning">{t('spotify.errors.connectOwnerPremium')}</AlertBanner>
+  {:else if data.connectWarning === 'not_registered'}
+    <AlertBanner tone="warning">
+      {t('spotify.errors.connectNotRegistered')}
+      {#snippet actions()}
+        <ButtonLink variant="primary" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">{t('spotifySetup.developer')} ↗</ButtonLink>
+      {/snippet}
+    </AlertBanner>
+  {/if}
+
+  {#if missingScope}
+    <AlertBanner tone="warning">
+      {t('spotify.connection.twitchScopeGap')}
+      {#snippet actions()}
+        <ButtonLink variant="primary" href="/login?next=/songqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
+      {/snippet}
+    </AlertBanner>
+  {/if}
+
+  {#if missingSpotifyScope && scopeGap.length === 0}
+    <AlertBanner tone="warning">
+      {t('spotify.connection.scopeGap')}
+      {#snippet actions()}
+        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+      {/snippet}
+    </AlertBanner>
+  {/if}
+
+  <PageToolbar>
+    {#snippet leading()}
+      <MasterToggle
+        action="?/toggle"
+        bind:enabled
+        label={t('spotify.masterLabel')}
+        hint={enabled ? t('spotify.masterHintOn') : t('spotify.masterHintOff')}
+        ariaLabel={t('spotify.masterAria')}
+        failMessage={t('spotify.masterFail')}
+      />
+    {/snippet}
+  </PageToolbar>
+
+  <div class="setup">
+    <SpotifyConnectionCard
+      {app}
+      {scopeGap}
+      {grantRevoked}
+      redirectUri={data.redirectUri ?? ''}
+      onRemoveApp={() => (connectionAction = 'clearApp')}
+      onDisconnect={() => (connectionAction = 'disconnect')}
+    />
+
+    <SpotifyQueueCard
+      {queue}
+      updatedAt={queueAt}
+      refreshing={queueRefreshing}
+      {skipping}
+      srEnabled={sr.enabled}
+      redeemEnabled={redeem.enabled}
+      onRefresh={() => refreshQueue(true)}
+      onSkip={() => skipForm?.requestSubmit()}
+      onEnableSr={enableSr}
+    />
+
+    <div class="paths" class:inspecting={inspector.isOpen}>
+      <Card>
+        <div class="path-head">
+          <Heading level={6} as="h2">{t('spotify.sr.title')}</Heading>
+          <Text size="sm" tone="muted">{t('spotify.sr.help')}</Text>
+        </div>
+        <form method="POST" action="?/sr" use:enhance={srSubmit} bind:this={srForm}>
+          {@render enableRow({
+            label: t('spotify.sr.enableLabel'),
+            desc: sr.enabled ? t('spotify.sr.enableOn') : t('spotify.sr.enableOff'),
+            descId: 'spotify-sr-desc',
+            checked: sr.enabled,
+            onchange: (on) => { sr.enabled = on; srChanged(); }
+          })}
+          {@render enableRow({
+            label: t('spotify.liveOnlyLabel'),
+            desc: sr.allowOffline ? t('spotify.sr.liveOnlyOff') : t('spotify.sr.liveOnlyOn'),
+            descId: 'spotify-sr-live-desc',
+            checked: !sr.allowOffline,
+            onchange: (liveOnly) => { sr.allowOffline = !liveOnly; srChanged(); }
+          })}
+          <Field label={t('spotify.sr.permLabel')}>
+            <Select
+              fill
+              disabled={!sr.enabled}
+              options={SPOTIFY_SR_PERMS.map((p) => ({ value: p, label: t(PERM_LABEL_KEYS[p]) }))}
+              bind:value={() => sr.perm, (value) => (sr.perm = value as SpotifySrPerm)}
+              onchange={srChanged}
+            />
+          </Field>
+          <div class="bb-collapse" class:is-open={!sr.enabled} aria-hidden={sr.enabled} inert={sr.enabled}>
+            <div><div class="perm-hint"><Text size="xs" tone="muted">{t('spotify.sr.permOffHint')}</Text></div></div>
+          </div>
+        </form>
+
+        <form method="POST" action="?/quotas" use:enhance={quotasSubmit}>
+          <div class="path-head quota-head">
+            <Heading level={6} as="h3">{t('spotify.quota.title')}</Heading>
+            <Text size="sm" tone="muted">{t('spotify.quota.help')}</Text>
+          </div>
+          <div class="quota-grid">
+            {#each SPOTIFY_QUOTA_TIERS as tier (tier)}
+              <Field label={t(QUOTA_LABEL_KEYS[tier])}>
+                <Input
+                  fill
+                  name={`quota_${tier}`}
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder={t('spotify.quota.unlimited')}
+                  bind:value={quotaDraft[tier]}
+                />
+              </Field>
+            {/each}
+          </div>
+          <div class="quota-grid depth-grid">
+            <Field label={t('spotify.quota.queueLength')} hint={t('spotify.quota.queueLengthHint')}>
+              <Input
+                fill
+                name="max_depth"
+                type="number"
+                min={1}
+                step={1}
+                placeholder={t('spotify.quota.unlimited')}
+                bind:value={depthDraft}
+              />
+            </Field>
+          </div>
+          <Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button>
+        </form>
+      </Card>
+
+      <DeckLayout inspecting={inspector.isOpen} width="440px">
+        <Card>
+          <div class="path-head">
+            <Heading level={6} as="h2">{t('spotify.redeem.title')}</Heading>
+            <Text size="sm" tone="muted">{t('spotify.redeem.help')}</Text>
+          </div>
+          <form method="POST" action="?/redeemToggle" use:enhance={redeemToggleSubmit} bind:this={redeemForm}>
+            {@render enableRow({
+              label: t('spotify.redeem.enableLabel'),
+              desc: redeem.enabled ? t('spotify.redeem.enableOn') : t('spotify.redeem.enableOff'),
+              descId: 'spotify-redeem-desc',
+              checked: redeem.enabled,
+              onchange: (on) => { redeem.enabled = on; redeemToggled(); }
+            })}
+            {@render enableRow({
+              label: t('spotify.liveOnlyLabel'),
+              desc: !redeem.enabled
+                ? t('spotify.redeem.liveOnlyDisabled')
+                : redeem.allowOffline ? t('spotify.redeem.liveOnlyOff') : t('spotify.redeem.liveOnlyOn'),
+              descId: 'spotify-redeem-live-desc',
+              checked: !redeem.allowOffline,
+              disabled: !redeem.enabled,
+              onchange: (liveOnly) => { redeem.allowOffline = !liveOnly; redeemToggled(); }
+            })}
+          </form>
+          <Divider flush />
+          <div class="reward-slot">
+            <SpotifyRewardRow
+              {redeem}
+              expanded={inspector.isOpen}
+              onExpand={openReward}
+              onDelete={() => (deletePending = true)}
+            />
+          </div>
+        </Card>
+
+        {#if inspector.isOpen && draft}
+          <InspectorSurface
+            open
+            title={redeem.reward?.title || t('spotify.reward.thisReward')}
+            controls="spotify-editor"
+            closeLabel={t('spotify.reward.closeEditor')}
+            onClose={closeInspector}
+          >
+            <form
+              method="POST"
+              action="?/saveReward"
+              novalidate
+              use:enhance={saveSubmit}
+              class="inspector-form"
+              bind:this={formEl}
+            >
+              <Scroller fill padding="16px" smooth>
+                {#await loadSpotifyRewardEditor() then { default: SpotifyRewardEditor }}
+                  <SpotifyRewardEditor
+                    bind:draft
+                    canDelete={!isNew}
+                    {busy}
+                    attempted={validationAttempted}
+                    onRequestDelete={() => (deletePending = true)}
+                  />
+                {/await}
+              </Scroller>
+              <EditorFooter
+                status={inspector.status}
+                dirty={inspector.dirty}
+                canSave={canSave && !busy}
+                saveLabel={isNew ? t('spotify.reward.create') : t('spotify.saveChanges')}
+                cancelLabel={t('common.cancel')}
+                savingLabel={t('spotify.saving')}
+                savedLabel={t('spotify.saved')}
+                errorLabel={t('spotify.toast.saveFailed')}
+                dirtyLabel={t('spotify.unsavedChanges')}
+                onCancel={closeInspector}
+              />
+            </form>
+          </InspectorSurface>
+        {/if}
+      </DeckLayout>
+    </div>
+  </div>
+
+  {#if songCommands.length}
+    <div class="cmd-block">
+      <DeckList>
+        <ModuleCommandList
+          moduleId="songqueue"
+          commands={songCommands}
+          headingId="spotify-cmds-h"
+          disabledTriggers={triggers.value}
+          status={triggers.status}
+          onDisabledTriggersChange={triggers.save}
+        />
+      </DeckList>
+    </div>
+  {/if}
+</section>
+{/if}
+
+<ConfirmDialog
+  open={discard.open}
+  title={t('spotify.discardTitle')}
+  body={t('spotify.discardBody')}
+  confirmLabel={t('spotify.discard')}
+  cancelLabel={t('spotify.keepEditing')}
+  onCancel={discard.cancel}
+  onConfirm={discard.confirm}
+  tone="danger"
+/>
+
+<ConfirmDialog
+  open={connectionAction !== null}
+  title={t(connectionAction === 'clearApp' ? 'spotify.app.removeTitle' : 'spotify.connection.disconnectTitle')}
+  body={t(connectionAction === 'clearApp' ? 'spotify.app.removeWarning' : 'spotify.connection.disconnectBody')}
+  confirmLabel={t(connectionAction === 'clearApp' ? 'spotify.app.remove' : 'spotify.connection.disconnect')}
+  cancelLabel={t('spotify.app.cancel')}
+  busyLabel={t('spotify.saving')}
+  busy={connectionBusy}
+  onCancel={() => (connectionAction = null)}
+  onConfirm={() => connectionForm?.requestSubmit()}
+  tone="danger"
+/>
+<form method="POST" action="?/skip" use:enhance={skipSubmit} bind:this={skipForm} hidden></form>
+<form method="POST" action={connectionAction === 'clearApp' ? '?/clearApp' : '?/disconnect'} use:enhance={connectionSubmit} bind:this={connectionForm} hidden></form>
+
+<ConfirmDialog
+  open={deletePending}
+  title={t('spotify.delete.title')}
+  body={t('spotify.delete.body', { name: redeem.reward?.title || t('spotify.reward.thisReward') })}
+  confirmLabel={t('spotify.delete.confirm')}
+  cancelLabel={t('spotify.delete.cancel')}
+  busy={deleting}
+  onCancel={() => (deletePending = false)}
+  onConfirm={() => deleteForm?.requestSubmit()}
+  tone="danger"
+/>
+<form method="POST" action="?/deleteReward" use:enhance={deleteSubmit} bind:this={deleteForm} hidden></form>
+
+<style>
+  .quota-head {
+    margin-top: 18px;
+  }
+  .quota-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .depth-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+
+  .setup { display: grid; gap: 16px; }
+
+  .path-head { display: grid; gap: 6px; margin: 0 0 14px; }
+
+  .enable-row { margin-bottom: 14px; }
+
+  .paths {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .reward-slot {
+    margin: 0 -4px;
+    padding-top: 4px;
+  }
+  @media (min-width: 1080px) {
+    .paths { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .paths.inspecting { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .perm-hint { padding-block: 8px 14px; }
+
+  .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+
+  .cmd-block { margin-top: 32px; }
+</style>

@@ -1,0 +1,9 @@
+{
+  "template": "tag",
+  "props": {
+    "Tone": "bare"
+  },
+  "slots": {
+    "Content": "mod"
+  }
+}

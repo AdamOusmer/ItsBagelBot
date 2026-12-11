@@ -1,29 +1,24 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
-# Whitelist for the console-admin build context (the repository root). The last matching pattern wins.
+# Whitelist for the Laravel admin build context (the repository root). The last matching pattern wins.
 *
+!go.mod
+!go.sum
+!internal/adminauth
+!internal/domain
+!pkg
 !ui
-!web/package.json
-!web/bun.lock
-!web/bunfig.toml
-!web/patches
+!locales
 !web/tsconfig.base.json
 !web/sorted-readdir.mjs
-!web/serve-node.js
 !web/kit
+!web/dashboard
 !web/admin
-!locales
-
-# Other members contribute only their manifest: --frozen-lockfile fails if a bun.lock member has no package.json.
-!web/dashboard/package.json
-!web/marketing/package.json
-!web/docs/package.json
 
 **/node_modules
 **/dist
-**/build
-**/.svelte-kit
-**/.astro
+**/public/build
 **/test-results
 **/*.log
+**/*_test.go

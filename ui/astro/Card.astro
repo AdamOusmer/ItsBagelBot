@@ -7,7 +7,7 @@ import CardAtmosphere from './CardAtmosphere.astro';
 import '../styles/elements/card.css';
 
 interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'href' | 'atmo' | 'sheen' | 'raised' | 'stat' | 'glass' | 'hover' | 'label' | 'class'> {
-    as?: 'div' | 'a' | 'article' | 'section' | 'li' | 'aside';
+    as?: 'div' | 'a' | 'article' | 'section' | 'li' | 'aside' | 'button';
     href?: string;
     atmo?: boolean;
     sheen?: boolean;
@@ -15,6 +15,7 @@ interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'href' | 'atmo' | 'sh
     stat?: boolean;
     glass?: boolean;
     hover?: boolean;
+    selected?: boolean;
     flush?: boolean;
     dashed?: boolean;
     tone?: 'accent' | 'danger' | 'gold';
@@ -31,6 +32,7 @@ const {
     stat = false,
     glass = false,
     hover = false,
+    selected,
     flush = false,
     dashed = false,
     tone,
@@ -49,6 +51,7 @@ const classes = [
     sheen && 'bb-card--sheen',
     raised && 'bb-card--raised',
     hover && 'bb-card--hover',
+    selected && 'bb-card--selected',
     glass && 'bb-card--glass',
     flush && 'bb-card--flush',
     dashed && 'bb-card--dashed',
@@ -62,6 +65,7 @@ const classes = [
 <Tag
     class={classes}
     href={href}
+    aria-pressed={as === 'button' && selected !== undefined ? String(selected) : undefined}
     {...rest}
 >
     {banded ? (

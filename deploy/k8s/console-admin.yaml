@@ -94,24 +94,25 @@ spec:
           image: ghcr.io/adamousmer/itsbagelbot/console-admin:main-1795531240-503391f2f1ee@sha256:a79cec6692ddb26b963b4ff1f267126d72542f25017a893c4ecb94d6ea83e627
           imagePullPolicy: IfNotPresent
           env:
+            - name: APP_ENV
+              value: production
+            - name: APP_URL
+              value: https://admin.tail451e6d.ts.net
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: console-admin-env
+                  key: APP_KEY
             - name: NATS_CLIENT_CERT_FILE
               value: /etc/nats-client/tls/tls.crt
             - name: NATS_CLIENT_KEY_FILE
               value: /etc/nats-client/tls/tls.key
-            - name: PORT
-              value: "3000"
             - name: TLS_CERT_FILE
               value: /etc/console/tls/tls.crt
             - name: TLS_KEY_FILE
               value: /etc/console/tls/tls.key
-            - name: NODE_ENV
-              value: production
             - name: ORIGIN
               value: https://admin.tail451e6d.ts.net
-            - name: PROTOCOL_HEADER
-              value: x-forwarded-proto
-            - name: HOST_HEADER
-              value: x-forwarded-host
             - name: NATS_URL
               value: tls://nats-leaf.messaging:4222
             - name: NATS_HUB_URL
@@ -128,7 +129,15 @@ spec:
                   key: ca.pem
             - name: VALKEY_ADDR
               # Authoritative: Doppler's copy names a dead host, and explicit env beats envFrom.
+              value: valkey.cache.svc.cluster.local:26380
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: VALKEY_LOCAL_ADDR
               value: valkey-local.cache.svc.cluster.local:6380
+            - name: GOMEMLIMIT
+              value: 300MiB
             - name: VALKEY_TLS_SERVER_NAME
               value: valkey.cache.svc.cluster.local
             - name: VALKEY_TLS_CLIENT_CERT_FILE
@@ -170,54 +179,6 @@ spec:
                 secretKeyRef:
                   name: console-admin-env
                   key: IMPERSONATION_PRIVATE_KEY
-            - name: NEW_RELIC_APP_NAME
-              value: console-admin
-            - name: NEW_RELIC_NO_CONFIG_FILE
-              value: "true"
-            - name: NEW_RELIC_LOG
-              value: stdout
-            - name: NEW_RELIC_LOG_LEVEL
-              value: info
-            - name: NEW_RELIC_DISTRIBUTED_TRACING_ENABLED
-              value: "true"
-            - name: NEW_RELIC_SPAN_EVENTS_ENABLED
-              value: "true"
-            - name: NEW_RELIC_CODE_LEVEL_METRICS_ENABLED
-              value: "true"
-            - name: NEW_RELIC_APPLICATION_LOGGING_ENABLED
-              value: "true"
-            - name: NEW_RELIC_APPLICATION_LOGGING_FORWARDING_ENABLED
-              value: "false"
-            - name: NEW_RELIC_APPLICATION_LOGGING_LOCAL_DECORATING_ENABLED
-              value: "true"
-            - name: NEW_RELIC_APPLICATION_LOGGING_METRICS_ENABLED
-              value: "true"
-            - name: NEW_RELIC_ATTRIBUTES_EXCLUDE
-              value: "request.*,response.*,http.url,http.target,http.host,client.address,net.*"
-            - name: NEW_RELIC_STRIP_EXCEPTION_MESSAGES_ENABLED
-              value: "true"
-            - name: NEW_RELIC_ALLOW_ALL_HEADERS
-              value: "false"
-            - name: NEW_RELIC_ERROR_COLLECTOR_EXPECTED_ERROR_CODES
-              value: "400-499"
-            - name: NEW_RELIC_IGNORING_RULES
-              value: "^/healthz$,^/readyz$"
-            - name: NEW_RELIC_LABELS
-              value: "service:console-admin;tier:web;component:ssr"
-            - name: NEW_RELIC_PROCESS_HOST_DISPLAY_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            - name: NEW_RELIC_UTILIZATION_DETECT_AWS
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_GCP
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_AZURE
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_AZUREFUNCTION
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_PCF
-              value: "false"
           envFrom:
             - secretRef:
                 name: console-admin-env
@@ -227,6 +188,7 @@ spec:
             - name: valkey-client-tls
               mountPath: /etc/valkey/client-tls
               readOnly: true
+            - {name: storage, mountPath: /app/storage}
           ports:
             - containerPort: 3000
           resources:
@@ -251,6 +213,9 @@ spec:
             httpGet: {path: /readyz, port: 3000, scheme: HTTPS}
             periodSeconds: 10
       volumes:
+        - name: storage
+          emptyDir:
+            sizeLimit: 64Mi
         - name: nats-client-tls
           secret:
             secretName: nats-client-tls

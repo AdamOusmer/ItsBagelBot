@@ -1,0 +1,25 @@
+{
+  "template": "segmented_control",
+  "props": {
+    "Options": [
+      {
+        "Value": "all",
+        "Label": "All",
+        "Count": 12
+      },
+      {
+        "Value": "builtin",
+        "Label": "Built-in",
+        "Count": 4,
+        "Attrs": {
+          "data-filter": "builtin"
+        }
+      }
+    ],
+    "Value": "all",
+    "Label": "Source",
+    "Even": true,
+    "Class": "x"
+  },
+  "slots": {}
+}

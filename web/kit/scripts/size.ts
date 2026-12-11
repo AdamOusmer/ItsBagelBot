@@ -49,6 +49,13 @@ const ENTRIES: {
              globalThis.x = OverlayRuntime;`,
   },
   {
+    // 83227 B: shell enhancers + bolota parts/engine + lenis + motion (login title) + page modules, all counted because Bun inlines dynamic imports (2026-12-10)
+    name: "dashboard public entry",
+    budget: 87200,
+    external: [],
+    source: `import "../../../dashboard/resources/js/public.ts";`,
+  },
+  {
     name: "streamlabs desktop parser",
     budget: 10750,
     external: ["sql.js", "node:module"],

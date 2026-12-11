@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<html lang="{{publicLocale}}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="application-name" content="ItsBagelBot" />
+  <meta name="apple-mobile-web-app-title" content="ItsBagelBot" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  {{head}}
+  {{vite "resources/js/public.ts"}}
+</head>
+<body class="bb-entrance-slide" data-page="{{.Page}}">
+<div style="display: contents">
+{{if publicCursor}}{{template "ui::cursor" (bbDict)}}{{end}}
+{{block "sky" .}}{{template "partials.sky" .}}{{end}}
+{{template "ui::nav" (publicNav .LoginHref (render "mobile_footer" .))}}
+{{template "ui::reading_progress" (bbDict)}}
+{{block "content" .}}{{end}}
+{{if not .HideFooter}}<div class="reveal-in">{{template "ui::footer" publicFooter}}</div>{{end}}
+</div>
+</body>
+</html>
+{{define "mobile_footer"}}{{template "ui::button_link" (bbDict "Variant" "ghost" "Block" true "Href" publicInstall "Label" (t "public.nav.getApp"))}}{{template "ui::cluster" (bbDict "Justify" "center" "Content" (render "mobile_language" .))}}{{end}}
+{{define "mobile_language"}}{{template "ui::language_switcher" (bbDict "Options" publicLocales "Label" (t "lang.switchAria") "Variant" "field" "MenuId" "bb-mobile-lang")}}{{end}}

@@ -1,0 +1,11 @@
+{
+  "template": "text",
+  "props": {
+    "Tone": "muted-soft",
+    "Size": "md",
+    "Class": "lede"
+  },
+  "slots": {
+    "Content": "<bb-fit mode=\"block\">Lede</bb-fit>"
+  }
+}

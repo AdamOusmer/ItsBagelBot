@@ -9,18 +9,20 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
 const RaffleModuleName = "raffle"
 
-const (
-	raffleDefaultPrize = int64(1000)
-	MaxRafflePrize     = int64(1_000_000)
+const maxRaffleDuration = 2 * time.Hour
 
-	raffleDefaultDuration = time.Minute
-	minRaffleDuration     = 5 * time.Second
-	maxRaffleDuration     = 2 * time.Hour
+var (
+	raffleDefaultPrize = catalog.GiveawayLimits.RaffleDefaultPrize
+	MaxRafflePrize     = catalog.GiveawayLimits.RaffleMaxPrize
+
+	raffleDefaultDuration = time.Duration(catalog.GiveawayLimits.RaffleDefaultSeconds) * time.Second
+	minRaffleDuration     = time.Duration(catalog.GiveawayLimits.RaffleMinSeconds) * time.Second
 )
 
 type RaffleModuleConfig struct {

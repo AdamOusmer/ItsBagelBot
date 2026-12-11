@@ -6,7 +6,6 @@ package modules
 import (
 	"strconv"
 	"strings"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -15,7 +14,6 @@ import (
 
 const (
 	codmModuleName = "codm"
-	codmCooldown   = 10 * time.Second
 	codmUsage      = "Usage: !codm [UID or exact nickname]"
 	codmTemplate   = "{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}"
 )
@@ -43,9 +41,8 @@ func CODM(d engine.Deps) module.Module {
 		return tokens.ExpandNamespaced("codm", orDefault(call.Cfg.ProfileMessage, codmTemplate), &safeReply)
 	}
 
-	m := module.NewModule(codmModuleName, module.KindOptIn)
-	m.Command(codmModuleName).Everyone().Cooldown(codmCooldown).
-		Aliases("codmprofile", "codmrank").Run(profile.run)
+	m := module.FromCatalog("codm")
+	m.Command(codmModuleName).Run(profile.run)
 	return m.Build()
 }
 

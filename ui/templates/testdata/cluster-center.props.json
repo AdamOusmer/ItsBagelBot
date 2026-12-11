@@ -1,0 +1,9 @@
+{
+  "template": "cluster",
+  "props": {
+    "Justify": "center"
+  },
+  "slots": {
+    "Content": "<span>a</span>"
+  }
+}

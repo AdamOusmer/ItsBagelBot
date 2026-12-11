@@ -14,8 +14,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const duelModuleName = "duel"
-
 const duelDefaultMaxStake = int64(1000)
 
 const duelMinStakeFloor = int64(1)
@@ -26,8 +24,8 @@ func Duel(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(duelModuleName, module.KindOptIn)
-	m.Command("duel").Everyone().Run(duelRun(d, log))
+	m := module.FromCatalog("duel")
+	m.Command("duel").Run(duelRun(d, log))
 	return m.Build()
 }
 

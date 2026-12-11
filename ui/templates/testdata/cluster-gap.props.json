@@ -1,0 +1,13 @@
+{
+  "template": "cluster",
+  "props": {
+    "Gap": 4,
+    "Justify": "between",
+    "Align": "baseline",
+    "Nowrap": true,
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "<span>a</span>"
+  }
+}

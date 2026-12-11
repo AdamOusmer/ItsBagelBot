@@ -1,4 +1,5 @@
 {
+  "pager": { "previous": "Zurück", "next": "Weiter", "label": "Seitennavigation" },
   "nav": {
     "aria": "Hauptnavigation",
     "home": "ItsBagelBot-Startseite",

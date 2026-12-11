@@ -1,0 +1,14 @@
+{
+  "template": "pager",
+  "props": {
+    "Fixed": true,
+    "Fit": true,
+    "Label": "Page 2 of 5",
+    "PrevHref": "/b?page=1",
+    "NextHref": "/b?page=3",
+    "PrevLabel": "Previous",
+    "NextLabel": "Next",
+    "NavLabel": "Pagination"
+  },
+  "slots": {}
+}

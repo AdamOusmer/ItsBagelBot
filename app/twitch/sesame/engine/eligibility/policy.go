@@ -3,7 +3,11 @@
 
 package eligibility
 
-import "time"
+import (
+	"time"
+
+	"ItsBagelBot/pkg/catalog"
+)
 
 type RuleLimits struct {
 	MaxPoints      int64
@@ -18,7 +22,13 @@ type RuleLimits struct {
 }
 
 var Limits = RuleLimits{
-	MaxPoints: 1_000_000_000, MaxWatchHours: 10_000, MaxFollowDays: 3650,
-	MaxAccountDays: 3650, MaxSkipDays: 90, LuckMin: 100, LuckMax: 300,
-	CheckCooldown: 10 * time.Second, RefusalEnabled: true,
+	MaxPoints:      catalog.GiveawayLimits.MaxPoints,
+	MaxWatchHours:  uint64(catalog.GiveawayLimits.MaxWatchHours),
+	MaxFollowDays:  catalog.GiveawayLimits.MaxFollowDays,
+	MaxAccountDays: catalog.GiveawayLimits.MaxAccountDays,
+	MaxSkipDays:    catalog.GiveawayLimits.MaxSkipDays,
+	LuckMin:        catalog.GiveawayLimits.LuckMin,
+	LuckMax:        catalog.GiveawayLimits.LuckMax,
+	CheckCooldown:  catalog.DrawCheckCooldown,
+	RefusalEnabled: catalog.GiveawayLimits.RefusalEnabled,
 }

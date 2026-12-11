@@ -80,7 +80,7 @@ type runBudget struct {
 }
 
 type actionExec struct {
-	p       *Pipeline
+	ports   execPorts
 	ctx     context.Context
 	run     *AutomationRun
 	emit    module.Emit
@@ -99,9 +99,13 @@ type actionExec struct {
 }
 
 func (p *Pipeline) newActionExec(ctx context.Context, run *AutomationRun, emit module.Emit) *actionExec {
+	return newExecWith(p.ports(), ctx, run, emit)
+}
+
+func newExecWith(ports execPorts, ctx context.Context, run *AutomationRun, emit module.Emit) *actionExec {
 	x := getActionExec()
-	x.p, x.ctx, x.run, x.emit = p, ctx, run, emit
-	x.iter, x.started = run.Iter, time.Now()
+	x.ports, x.ctx, x.run, x.emit = ports, ctx, run, emit
+	x.iter, x.started = run.Iter, x.ports.now()
 	x.bid = run.Channel
 	if x.bid == "" {
 		x.bid = strconv.FormatUint(run.BroadcasterID, 10)
@@ -168,11 +172,11 @@ func (x *actionExec) pauseList(list []automation.Step, index int) {
 
 // Fetches and store calls block the event lane; past the budget the remaining steps move to a continuation.
 func (x *actionExec) yieldIfSlow() {
-	budget := x.p.autoSegment
+	budget := x.ports.segment
 	if budget == 0 {
 		budget = maxSyncSegment
 	}
-	if x.signal == signalNone && time.Since(x.started) > budget {
+	if x.signal == signalNone && x.ports.now().Sub(x.started) > budget {
 		x.signal, x.delayMS = signalDelay, 1
 	}
 }
@@ -185,6 +189,9 @@ func (x *actionExec) step(s step) {
 	}
 	x.run.Record.Actions = append(x.run.Record.Actions, automationrpc.ActionRecord{Index: s.Index, Type: s.Type, Status: automationrpc.StatusOK})
 	slot := len(x.run.Record.Actions) - 1
+	if x.ports.obs != nil {
+		x.ports.obs.enter(x, s)
+	}
 	err := x.dispatch(s)
 	if x.signal == signalRetry {
 		x.run.Record.Actions = x.run.Record.Actions[:slot]
@@ -192,6 +199,9 @@ func (x *actionExec) step(s step) {
 	}
 	status, detail := classify(err)
 	x.run.Record.Actions[slot].Status, x.run.Record.Actions[slot].Detail = status, detail
+	if x.ports.obs != nil {
+		x.ports.obs.done(x, s, x.run.Record.Actions[slot])
+	}
 }
 
 func (x *actionExec) dispatch(s step) error {
@@ -234,9 +244,11 @@ func (x *actionExec) conclude() {
 }
 
 func (x *actionExec) recordLimited(s step, detail string) {
-	x.run.Record.Actions = append(x.run.Record.Actions, automationrpc.ActionRecord{
-		Index: s.Index, Type: s.Type, Status: automationrpc.StatusLimited, Detail: detail,
-	})
+	rec := automationrpc.ActionRecord{Index: s.Index, Type: s.Type, Status: automationrpc.StatusLimited, Detail: detail}
+	x.run.Record.Actions = append(x.run.Record.Actions, rec)
+	if x.ports.obs != nil {
+		x.ports.obs.done(x, s, rec)
+	}
 }
 
 func (x *actionExec) out(typ string) module.Output {
@@ -244,7 +256,8 @@ func (x *actionExec) out(typ string) module.Output {
 }
 
 func (x *actionExec) queue(o module.Output) error {
-	if !x.p.prepareCommand(&o) {
+	o, ok := x.ports.chat.prepareCommand(o)
+	if !ok {
 		return skipped("empty")
 	}
 	x.pending = append(x.pending, o)
@@ -263,7 +276,7 @@ func (x *actionExec) queueText(o module.Output) error {
 		return x.queue(o)
 	}
 	start := len(x.pending)
-	x.pending = x.p.appendChatLines(x.pending, &o)
+	x.pending = x.ports.chat.appendChatLines(x.pending, o)
 	if len(x.pending) == start {
 		return skipped("empty")
 	}
