@@ -39,7 +39,8 @@
   } = $props();
 
   const SPOTIFY_DASHBOARD = 'https://developer.spotify.com/dashboard';
-  const KEY_FORMAT = /^[A-Za-z0-9]{32}$/;
+  const KEY_FORMAT = /^[A-Za-z0-9]{16,128}$/;
+  const wellFormed = (key: string) => KEY_FORMAT.test(key.trim());
   const SAMPLE = '!sr Daft Punk One More Time';
 
   const handoff = $derived(setup.handoffUrl !== '');
@@ -57,8 +58,8 @@
   let saveError = $state('');
   let keysForm = $state<HTMLFormElement | null>(null);
   const saved = $derived(setup.app.present && !edited);
-  const idBad = $derived(checked && !KEY_FORMAT.test(clientId));
-  const secretBad = $derived(checked && !KEY_FORMAT.test(clientSecret));
+  const idBad = $derived(checked && !wellFormed(clientId));
+  const secretBad = $derived(checked && !wellFormed(clientSecret));
 
   const t = (key: string, params?: Record<string, string>) => translate(locale, key, params);
   const titles = Object.freeze({
