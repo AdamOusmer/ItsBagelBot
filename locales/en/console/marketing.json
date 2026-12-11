@@ -5,7 +5,6 @@
   "granted": "You are subscribed.",
   "withdrawn": "You unsubscribed.",
   "unknown": "Email preferences are temporarily unavailable.",
-  "optIn": "ItsBagelBot sends product news and offers. Contact us by mail at {address} or by email at {contact}. Unsubscribe anytime in Settings or from any of these emails.",
-  "saveError": "Could not update your email preference. Try again.",
-  "optInUnavailable": "New email subscriptions are temporarily unavailable."
+  "optIn": "ItsBagelBot sends product news and offers. Contact us by email at {contact}. Unsubscribe anytime in Settings or from any of these emails.",
+  "saveError": "Could not update your email preference. Try again."
 }

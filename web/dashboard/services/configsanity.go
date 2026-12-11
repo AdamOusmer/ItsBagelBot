@@ -50,9 +50,6 @@ func assertConfigSane(env *config.Env) error {
 
 func marketingWarnings(env *config.Env) []string {
 	var warnings []string
-	if strings.TrimSpace(env.String("BUSINESS_MAILING_ADDRESS", "")) == "" {
-		warnings = append(warnings, "BUSINESS_MAILING_ADDRESS is empty. Marketing opt-in is disabled.")
-	}
 	if secret := strings.TrimSpace(env.String("RESEND_WEBHOOK_SECRET", "")); secret != "" && !webhookSecret.MatchString(secret) {
 		warnings = append(warnings, "RESEND_WEBHOOK_SECRET is not a whsec_ base64 secret. Resend webhooks will be rejected.")
 	}

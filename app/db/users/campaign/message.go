@@ -100,7 +100,7 @@ func (s *Service) htmlBody(r rendering, footer footerCopy, link string) string {
 	b.WriteString(r.content.HTML)
 	b.WriteString(`</td></tr><tr><td style="padding-top:32px;border-top:1px solid #e4e4e7;font-size:13px;line-height:1.5;color:#52525b;">`)
 	fmt.Fprintf(&b, `<p style="margin:24px 0 8px;">%s</p>`, html.EscapeString(footer.reason))
-	fmt.Fprintf(&b, `<p style="margin:0 0 8px;">%s, %s</p>`, html.EscapeString(s.settings.SenderName), html.EscapeString(s.settings.MailingAddress))
+	fmt.Fprintf(&b, `<p style="margin:0 0 8px;">%s</p>`, html.EscapeString(s.settings.SenderName))
 	fmt.Fprintf(&b, `<p style="margin:0 0 8px;"><a href="%[1]s" style="color:#52525b;">%[2]s</a> | <a href="%[1]s" style="color:#52525b;">%[3]s</a></p>`,
 		html.EscapeString(link), html.EscapeString(footer.unsubscribe), html.EscapeString(footer.preferences))
 	fmt.Fprintf(&b, `<p style="margin:0;">%s <a href="mailto:%[2]s" style="color:#52525b;">%[2]s</a></p>`,
@@ -115,7 +115,7 @@ func (s *Service) textBody(r rendering, footer footerCopy, link string) string {
 		"",
 		"--",
 		footer.reason,
-		s.settings.SenderName + ", " + s.settings.MailingAddress,
+		s.settings.SenderName,
 		footer.unsubscribe + ": " + link,
 		footer.preferences + ": " + link,
 		footer.questions + " " + s.settings.SupportEmail,

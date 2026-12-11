@@ -39,13 +39,12 @@ type Sender interface {
 }
 
 type Settings struct {
-	From           string
-	Origin         string
-	MailingAddress string
-	SupportEmail   string
-	SenderName     string
-	Rate           float64
-	Sleep          func(context.Context, time.Duration) error
+	From         string
+	Origin       string
+	SupportEmail string
+	SenderName   string
+	Rate         float64
+	Sleep        func(context.Context, time.Duration) error
 }
 
 type Service struct {

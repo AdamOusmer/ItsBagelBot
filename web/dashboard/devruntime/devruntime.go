@@ -60,9 +60,6 @@ func withDefaults(cfg services.Config, env *config.Env) services.Config {
 	if cfg.Origin == "" {
 		cfg.Origin = strings.TrimRight(env.String("APP_URL", "http://localhost:8000"), "/")
 	}
-	if cfg.MailingAddress == "" {
-		cfg.MailingAddress = mailingPlaceholer
-	}
 	if cfg.SpotifyRedirectURI == "" {
 		cfg.SpotifyRedirectURI = cfg.Origin + "/spotify/callback"
 	}

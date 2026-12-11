@@ -58,9 +58,7 @@
   const savedLocale = $derived((data.savedLocale ?? 'en') as Locale);
   const marketingStatus = $derived(data.emailPreferences?.status ?? 'unknown');
   const marketingEnabled = $derived(marketingStatus === 'granted');
-  const mailingAddress = $derived(data.emailPreferences?.mailingAddress ?? '');
-  const optInUnavailable = $derived(!marketingEnabled && !mailingAddress);
-  const marketingDisabled = $derived(marketingStatus === 'unknown' || optInUnavailable);
+  const marketingDisabled = $derived(marketingStatus === 'unknown');
   let marketingBusy = $state(false);
   const submitMarketing = busyEnhance(
     (busy) => (marketingBusy = busy),
@@ -635,7 +633,7 @@
           <Text as="span" size="sm">{t('marketing.email')}</Text>
           <Text size="sm" tone="muted" id="marketing-status">{t(`marketing.${marketingStatus}`)}</Text>
           <Text size="sm" tone="muted" id="marketing-disclosure">
-            {mailingAddress ? t('marketing.optIn', { address: mailingAddress, contact: SITE.supportEmail }) : t('marketing.optInUnavailable')}
+            {t('marketing.optIn', { contact: SITE.supportEmail })}
           </Text>
         </div>
         <form method="POST" action="?/marketing" use:enhance={submitMarketing}>

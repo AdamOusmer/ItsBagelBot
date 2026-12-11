@@ -22,13 +22,12 @@ func newCampaignService(repo *repository.Users, log *zap.Logger) *campaign.Servi
 		return nil
 	}
 	settings := campaign.Settings{
-		From:           strings.TrimSpace(cfg.From),
-		Origin:         strings.TrimSpace(env.Get("DASHBOARD_ORIGIN", "")),
-		MailingAddress: strings.TrimSpace(env.Get("BUSINESS_MAILING_ADDRESS", "")),
-		SupportEmail:   env.Get("MARKETING_SUPPORT_EMAIL", ""),
+		From:         strings.TrimSpace(cfg.From),
+		Origin:       strings.TrimSpace(env.Get("DASHBOARD_ORIGIN", "")),
+		SupportEmail: env.Get("MARKETING_SUPPORT_EMAIL", ""),
 	}
-	if slices.Contains([]string{settings.From, settings.Origin, settings.MailingAddress}, "") {
-		log.Warn("marketing campaigns disabled: RESEND_MARKETING_FROM, DASHBOARD_ORIGIN and BUSINESS_MAILING_ADDRESS are required")
+	if slices.Contains([]string{settings.From, settings.Origin}, "") {
+		log.Warn("marketing campaigns disabled: RESEND_MARKETING_FROM and DASHBOARD_ORIGIN are required")
 		return nil
 	}
 	return campaign.New(repo, email.New(cfg), settings, log)

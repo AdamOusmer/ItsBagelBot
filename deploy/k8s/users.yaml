@@ -154,12 +154,6 @@ spec:
                   name: users-env
                   key: RESEND_MARKETING_FROM
                   optional: true
-            - name: BUSINESS_MAILING_ADDRESS
-              valueFrom:
-                secretKeyRef:
-                  name: users-env
-                  key: BUSINESS_MAILING_ADDRESS
-                  optional: true
             - name: GOMEMLIMIT
               value: 160MiB
             - name: TLS_CERT_FILE
