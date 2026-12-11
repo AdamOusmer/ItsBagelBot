@@ -78,7 +78,9 @@ const BUDGETS: Record<string, Budget> = {
   // gzip on macOS, ~0.2% room.
   // js raised from 149200 (2026-12-11): opt-in analytics in the shared layout plus main, measured 149451 B gzip on macOS,
   // ~0.2% room.
-  '/(app)/commands': { js: 149800, css: 48900, catalog: 4600, lazy: 31200 },
+  // js raised from 149800 (2026-12-10) for the Discord glyph back in the shared icon map for the contact page: main
+  // measured 149447, this change 149861 (+414 B) on macOS, ~0.4% room.
+  '/(app)/commands': { js: 150500, css: 48900, catalog: 4600, lazy: 31200 },
   // js and css raised from 100000 / 21500 (2026-10-29) for the aurora footer: CI measured main at 99484 / 21152 and
   // this change at 100323 / 21571 (+839 / +419 B), ~1-2% room.
   // css raised from 22000 (2026-10-30) for the leaderboard-style title and orbs: measured 22146 B, ~1.6% room.
