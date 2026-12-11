@@ -46,6 +46,7 @@ const { tone = 'green' } = Astro.props;
         position: absolute;
         inset: 0;
         border-radius: 50%;
+        corner-shape: round;
         background: radial-gradient(
             ellipse at center,
             rgba(var(--seam-rgb), 0.1),
@@ -74,6 +75,7 @@ const { tone = 'green' } = Astro.props;
         height: 13px;
         translate: -50% -50%;
         border-radius: 50%;
+        corner-shape: round;
         background:
             radial-gradient(circle, rgba(var(--seam-rgb), 0.9) 0 2px, transparent 3px),
             var(--bb-black);

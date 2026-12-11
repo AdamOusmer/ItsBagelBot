@@ -86,6 +86,7 @@
     width: min(88vw, 700px);
     aspect-ratio: 1;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: radial-gradient(circle, rgba(var(--bb-green-glow-rgb), .16), rgba(var(--bb-tan-rgb), .07) 42%, transparent 70%);
     transform: scale(.72);
     opacity: 0;
@@ -112,6 +113,7 @@
     position: absolute;
     inset: 14px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     overflow: hidden;
     opacity: 0;
     transform: scale(.6);
@@ -122,6 +124,7 @@
     position: absolute;
     inset: 0;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     box-shadow: 0 0 0 1px var(--bb-tan-pale);
     opacity: 0;
   }

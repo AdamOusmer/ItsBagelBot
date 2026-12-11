@@ -47,6 +47,7 @@
     bottom: var(--ambient-dawn-bottom, -38vh);
     height: var(--ambient-dawn-height, 90vh);
     border-radius: 50%;
+    corner-shape: round;
     background: radial-gradient(
       ellipse at 50% 40%,
       rgba(var(--bb-tan-rgb), 0.22),

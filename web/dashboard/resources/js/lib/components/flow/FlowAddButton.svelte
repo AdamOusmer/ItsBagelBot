@@ -45,6 +45,7 @@
     padding: 0;
     border: 1px solid rgba(var(--bb-white-rgb), 0.25);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-card-bg);
     box-shadow: 0 2px 8px rgba(var(--bb-shadow-rgb), 0.35);
     color: var(--bb-white);
@@ -66,6 +67,7 @@
     position: absolute;
     inset: -4px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
   }
   .add.labelled.touch::before {
     inset: -10px;

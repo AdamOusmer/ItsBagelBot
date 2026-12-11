@@ -164,6 +164,7 @@
     padding: 6px;
     border: 1px solid rgba(var(--bb-green-glow-rgb), 0.35);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-black-rgb), 0.82);
     backdrop-filter: blur(8px);
     box-shadow: 0 6px 24px rgba(var(--bb-shadow-rgb), 0.45);
@@ -173,6 +174,7 @@
   .bb-modal .bb-modal__toolbar .bb-btn--icon {
     border-color: transparent;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     color: var(--bb-tan-pale);
     transition:
       background var(--bb-dur-fast) ease,

@@ -134,7 +134,7 @@
     color: var(--bb-tan-light);
   }
 
-  .mrow__lock { display: inline-flex; border-radius: var(--bb-radius-pill); }
+  .mrow__lock { display: inline-flex; border-radius: var(--bb-radius-pill); corner-shape: round; }
   .mrow__side {
     display: flex;
     align-items: center;

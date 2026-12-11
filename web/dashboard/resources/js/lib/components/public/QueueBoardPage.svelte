@@ -235,6 +235,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-green-glow);
   }
 
@@ -355,6 +356,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-tier-inactive);
   }
 
@@ -516,6 +518,7 @@
     height: 4px;
     overflow: hidden;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-white-rgb), 0.06);
   }
 

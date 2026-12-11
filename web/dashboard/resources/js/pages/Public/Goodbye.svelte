@@ -103,6 +103,7 @@
     width: 180px;
     height: 3px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-tan-rgb), 0.1);
     overflow: hidden;
     opacity: 0;

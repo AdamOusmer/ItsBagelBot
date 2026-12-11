@@ -619,6 +619,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-green-glow);
   }
   .hero-title {

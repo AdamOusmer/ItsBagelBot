@@ -233,6 +233,7 @@
     height: 26px;
     padding: 0 12px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-card-bg);
     box-shadow: var(--bb-depth-2);
     color: var(--bb-green-glow);

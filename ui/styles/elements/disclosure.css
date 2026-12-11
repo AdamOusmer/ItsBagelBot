@@ -59,6 +59,7 @@
     top: 50%;
     left: 50%;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-muted);
     transform: translate(-50%, -50%);
     transition:

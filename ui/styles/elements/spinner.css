@@ -14,6 +14,7 @@
     border: 2px solid var(--bb-border-strong);
     border-top-color: var(--spinner-head);
     border-radius: 50%;
+    corner-shape: round;
     animation: bb-spinner-turn var(--bb-dur-slow) linear infinite;
   }
 

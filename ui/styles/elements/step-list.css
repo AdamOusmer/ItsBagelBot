@@ -256,6 +256,7 @@
     height: 28px;
     border: 1px solid var(--bb-border-strong);
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-card-bg);
     color: var(--bb-white);
     transition:
@@ -329,6 +330,7 @@
     height: 3px;
     overflow: hidden;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-white-pure-rgb), 0.08);
   }
 

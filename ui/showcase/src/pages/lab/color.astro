@@ -164,6 +164,7 @@ const chevron = 'M5 8l5 5 5-5';
       width: 100%;
       aspect-ratio: 1;
       border-radius: 50%;
+      corner-shape: round;
       background:
         radial-gradient(closest-side, #fff, transparent),
         conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
@@ -183,6 +184,7 @@ const chevron = 'M5 8l5 5 5-5';
       height: 12px;
       margin: 0 9px;
       border-radius: var(--bb-radius-pill);
+      corner-shape: round;
       cursor: pointer;
     }
 
@@ -204,6 +206,7 @@ const chevron = 'M5 8l5 5 5-5';
       z-index: 1;
       translate: -50% -50%;
       border-radius: 50%;
+      corner-shape: round;
       transition: scale var(--bb-dur-fast) var(--bb-ease-out-expo);
     }
 
@@ -310,15 +313,16 @@ const chevron = 'M5 8l5 5 5-5';
       height: auto;
       aspect-ratio: 1;
       border-radius: 50%;
+      corner-shape: round;
     }
 
     .cp--b .cp-swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--bb-elev-1), 0 0 0 5px rgb(var(--bb-white-pure-rgb)); }
 
     .cp--c .cp-dot,
     .cp--c .cp-preview,
-    .cp--c .cp-swatch { border-radius: 50%; }
+    .cp--c .cp-swatch { border-radius: 50%; corner-shape: round; }
 
-    .cp--c .cp-trigger { padding-left: 4px; border-radius: var(--bb-radius-pill); }
+    .cp--c .cp-trigger { padding-left: 4px; border-radius: var(--bb-radius-pill); corner-shape: round; }
     .cp--c .cp-dot { width: 28px; height: 28px; }
     .cp--c .cp-wheel { width: 196px; justify-self: center; }
 

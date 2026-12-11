@@ -34,6 +34,7 @@
     padding: 3px 3px 3px 4px;
     border: 1px solid var(--bb-border-strong);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-card-bg);
     box-shadow: var(--bb-depth-3);
     animation: bb-popover-in 260ms var(--bb-ease-out-back) both;
@@ -46,6 +47,7 @@
     padding: 7px 12px;
     border: none;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: none;
     color: var(--bb-white);
     font: inherit;
@@ -83,6 +85,7 @@
 
   .bb-popover__x {
     border-radius: 50%;
+    corner-shape: round;
   }
 
   .bb-popover__close {

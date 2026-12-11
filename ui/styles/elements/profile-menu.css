@@ -25,7 +25,7 @@
     transition: background var(--bb-dur-fast) ease;
   }
   .bb-profile-rail__account--btn:hover, .bb-profile-rail__account--btn.bb-profile-rail__open { background: rgba(var(--bb-tan-rgb), 0.1); }
-  .bb-profile-rail__avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  .bb-profile-rail__avatar { width: 34px; height: 34px; border-radius: 50%; corner-shape: round; flex-shrink: 0;
     background: var(--bb-avatar-gradient); position: relative;
     display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .bb-profile-rail__who { line-height: 1.2; min-width: 0; flex: 1; display: block; }
@@ -65,7 +65,7 @@
     text-align: center;
   }
   .bb-profile__portrait {
-    width: 84px; height: 84px; border-radius: 50%; flex: none;
+    width: 84px; height: 84px; border-radius: 50%; corner-shape: round; flex: none;
     background: var(--bb-avatar-gradient);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
@@ -90,7 +90,7 @@
   }
   .bb-profile__link:hover { background: rgba(var(--bb-tan-rgb), 0.1); }
   .bb-profile__avatar {
-    width: 26px; height: 26px; border-radius: 50%; flex: none;
+    width: 26px; height: 26px; border-radius: 50%; corner-shape: round; flex: none;
     background: var(--bb-avatar-gradient);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
@@ -136,13 +136,13 @@
 
   .bb-profile-topbar__operator {
     display: flex; align-items: center; gap: 9px;
-    position: relative; background: none; border: none; padding: 3px; border-radius: var(--bb-radius-pill);
+    position: relative; background: none; border: none; padding: 3px; border-radius: var(--bb-radius-pill); corner-shape: round;
     cursor: pointer;
     transition: background var(--bb-dur-fast) ease;
   }
   .bb-profile-topbar__operator:hover, .bb-profile-topbar__operator.bb-profile-topbar__open { background: rgba(var(--bb-tan-rgb), 0.1); }
   .bb-profile-topbar__avatar {
-    width: 30px; height: 30px; border-radius: 50%; flex: none;
+    width: 30px; height: 30px; border-radius: 50%; corner-shape: round; flex: none;
     background: var(--bb-avatar-gradient);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;

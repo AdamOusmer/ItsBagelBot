@@ -33,6 +33,7 @@
         width: 12px;
         height: 12px;
         border-radius: var(--bb-radius-pill);
+        corner-shape: round;
         background: var(--bb-tan);
         pointer-events: none;
         z-index: var(--bb-z-cursor);

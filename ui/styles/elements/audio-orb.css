@@ -14,6 +14,7 @@
   .bb-audio-orb__shade {
     grid-area: 1 / 1;
     border-radius: 50%;
+    corner-shape: round;
   }
 
   .bb-audio-orb__canvas {

@@ -271,6 +271,7 @@
     color: var(--bb-muted);
     border: 1px solid var(--bb-glass-border);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
   }
 
   .line-remove { flex: none; margin-top: 4px; }

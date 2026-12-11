@@ -126,6 +126,7 @@
     inline-size: 6px;
     block-size: 6px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-green-glow);
     opacity: 0;
     transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo);

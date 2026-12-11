@@ -17,6 +17,7 @@
         line-height: inherit;
         border: 1px solid var(--badge-tone-rule, var(--tone-rule, transparent));
         border-radius: var(--bb-radius-pill);
+        corner-shape: round;
         background: var(--badge-bg, var(--tone-bg, transparent));
     }
 

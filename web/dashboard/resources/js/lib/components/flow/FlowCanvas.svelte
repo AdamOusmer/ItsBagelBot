@@ -1216,6 +1216,7 @@
     padding: 5px;
     border: 1px solid rgba(var(--bb-white-rgb), 0.14);
     border-radius: 999px;
+    corner-shape: round;
     background: var(--bb-bg-1);
     box-shadow: 0 8px 28px rgba(var(--bb-shadow-rgb), 0.55);
   }

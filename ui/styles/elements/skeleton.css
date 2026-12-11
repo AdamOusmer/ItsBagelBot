@@ -24,7 +24,7 @@
     }
 
     .bb-skel--text { vertical-align: middle; }
-    .bb-skel--pill { --skel-w: 72px; --skel-h: 22px; border-radius: var(--bb-radius-pill); }
+    .bb-skel--pill { --skel-w: 72px; --skel-h: 22px; border-radius: var(--bb-radius-pill); corner-shape: round; }
     .bb-skel--block { display: block; --skel-w: 100%; --skel-h: 64px; border-radius: var(--bb-radius-md); }
 
     .bb-skel-lines {

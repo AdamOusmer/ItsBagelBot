@@ -477,6 +477,7 @@
   .bb-topbar .bb-brand {
     padding: 4px 12px 4px 4px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     transition: background var(--bb-dur-base) ease;
   }
 
@@ -818,6 +819,7 @@
     width: 5px;
     height: 5px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-green-glow);
     box-shadow: 0 0 6px var(--bb-green-glow);
   }
@@ -830,6 +832,7 @@
     height: 15px;
     padding: 0 4px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-tan);
     color: var(--bb-black);
     font-family: var(--bb-font-body);
@@ -900,6 +903,7 @@
     min-width: 18px;
     padding: 1px 6px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-tan);
     color: var(--bb-black);
     font-size: 10.5px;

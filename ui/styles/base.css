@@ -4,6 +4,12 @@
 @layer bb.tokens, bb.base, bb.elements, bb.app;
 
 @layer bb.base {
+    *,
+    *::before,
+    *::after {
+        corner-shape: squircle;
+    }
+
     h1, h2, h3, h4, h5, h6 {
         font-family: var(--bb-font-display);
         color: var(--bb-white);

@@ -14,6 +14,7 @@
     width: var(--badge);
     height: var(--badge);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-elev-2);
     box-shadow: var(--bb-depth-1);
     color: var(--bb-white);
@@ -23,6 +24,7 @@
     width: calc(var(--badge) * var(--badge-fill, 0.66));
     height: calc(var(--badge) * var(--badge-fill, 0.66));
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     object-fit: contain;
   }
 
