@@ -5,8 +5,6 @@ package engine
 
 import (
 	"context"
-	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -215,8 +213,7 @@ func TestAutomationEffectKeysStayStable(t *testing.T) {
 			fx.p.automations.intN = func(int) int { return 1 }
 			rec := fx.run(t, "main", "req-keys", nil)
 			require.Equal(t, automationrpc.OutcomeOK, rec.Outcome, statuses(rec))
-			keys := fx.p.dedup.store.(*recordingStore).keys()
-			assert.True(t, slices.ContainsFunc(keys, func(k string) bool { return strings.Contains(k, tc.want) }), "%s not in %v", tc.want, keys)
+			awaitEffectKey(t, fx, tc.want)
 		})
 	}
 }

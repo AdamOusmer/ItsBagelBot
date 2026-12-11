@@ -205,6 +205,14 @@ func newAutoFixture(autos ...automation.Automation) *autoFixture {
 	return fx
 }
 
+func awaitEffectKey(t *testing.T, fx *autoFixture, want string) {
+	t.Helper()
+	store := fx.p.dedup.store.(*recordingStore)
+	require.Eventually(t, func() bool {
+		return slices.ContainsFunc(store.keys(), func(k string) bool { return strings.Contains(k, want) })
+	}, 3*time.Second, time.Millisecond, "%s not in %v", want, store.keys())
+}
+
 func act(typ string, params any) automation.Action {
 	raw, err := codec.Marshal(params)
 	if err != nil {
