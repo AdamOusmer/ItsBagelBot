@@ -120,7 +120,19 @@ func (s Store) SetEnabled(ctx context.Context, enabled bool) (Result, error) {
 }
 
 func (s Store) SaveSr(ctx context.Context, sr SrConfig) (Result, error) {
-	return s.patchConfig(ctx, map[string]any{"sr": map[string]any{"enabled": sr.Enabled, "perm": sr.Perm, "allowOffline": sr.AllowOffline}})
+	return s.patchConfig(ctx, map[string]any{"sr": serializeSr(sr)})
+}
+
+func (s Store) EnableOnConnect(ctx context.Context) (Result, error) {
+	rows, err := s.backend.ListModulesForEditing(ctx, s.userID)
+	if err != nil {
+		return Result{}, err
+	}
+	partial := map[string]any{}
+	if !hasSavedSr(rows) {
+		partial["sr"] = serializeSr(readSr(nil))
+	}
+	return s.patch(ctx, true, partial)
 }
 
 func (s Store) SaveLimits(ctx context.Context, quotas Quotas, maxDepth *int) (Result, error) {

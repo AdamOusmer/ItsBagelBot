@@ -39,6 +39,7 @@
       key: String(i),
       position: i + 1,
       name: song.title,
+      href: song.href,
       detail: credit(song),
       face: faceOf(song),
       search: `${song.title} ${song.artists} ${song.requester}`.toLowerCase(),
@@ -89,6 +90,7 @@
   next={{
     label: t('songPage.nowPlaying'),
     value: current?.title ?? t('songPage.nothingPlaying'),
+    href: current?.href,
     meta: current ? credit(current) : t('songPage.emptyTitle'),
     face: current ? faceOf(current) : null
   }}
@@ -107,4 +109,5 @@
   {empty}
   noMatch={{ title: t('songPage.noMatchTitle'), body: t('songPage.noMatchBody') }}
   about={channelAbout(channelPage, t, locale)}
+  attribution={{ src: '/spotify/spotify-logo-white.svg', alt: 'Spotify' }}
 />

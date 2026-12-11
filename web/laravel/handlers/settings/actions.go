@@ -40,6 +40,7 @@ type form struct {
 	Modules       string `json:"modules"`
 	Channelpoints string `json:"channelpoints"`
 	Billing       string `json:"billing"`
+	SessionReplay string `json:"session_replay"`
 }
 
 func (f form) sections() []string {
@@ -166,6 +167,7 @@ func pageScope(page services.Page) string { return string(page) + "_page" }
 
 var actions = map[string]handler{
 	"marketing":         marketing,
+	"sessionReplay":     sessionReplay,
 	"setfetchkey":       setFetchKey,
 	"delfetchkey":       deleteFetchKey,
 	"markRead":          markRead,
@@ -216,8 +218,18 @@ func marketing(c *call) *web.Response {
 	case c.form.Status == "granted" && c.svc.Config.MailingAddress == "":
 		return forms.Fail(c.r, http.StatusServiceUnavailable, map[string]any{"error": c.svc.Catalog.Translate(c.locale, "marketing.optInUnavailable", nil)})
 	}
-	if err := c.svc.SetMarketing(c.r.Context(), c.s, consent.MarketingStatus(c.form.Status), string(c.locale)); err != nil {
+	if err := c.svc.SetMarketing(c.r.Context(), c.s, services.MarketingChoice{Status: consent.MarketingStatus(c.form.Status), Locale: string(c.locale)}); err != nil {
 		return c.upstreamFailed(err, upstream{op: "marketing_set", message: c.svc.Catalog.Translate(c.locale, "marketing.saveError", nil)})
+	}
+	return forms.Ok(c.r, map[string]any{"ok": true})
+}
+
+func sessionReplay(c *call) *web.Response {
+	if !session.IsSelfSignIn(c.s) {
+		return c.fail(http.StatusForbidden, "Not allowed.")
+	}
+	if err := c.svc.SetSessionReplay(c.r.Context(), c.s, c.form.SessionReplay == "on"); err != nil {
+		return c.upstreamFailed(err, upstream{op: "session_replay_set", message: c.svc.Catalog.Translate(c.locale, "settings.sessionReplaySaveError", nil)})
 	}
 	return forms.Ok(c.r, map[string]any{"ok": true})
 }

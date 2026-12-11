@@ -10,22 +10,11 @@
 !pkg
 !ui
 !locales
-!web/package.json
-!web/bun.lock
-!web/bunfig.toml
-!web/patches
 !web/tsconfig.base.json
 !web/sorted-readdir.mjs
 !web/kit
 !web/laravel
 !web/laravel-admin
-
-# Other members contribute only their manifest: --frozen-lockfile fails if a bun.lock member has no package.json.
-!web/dashboard/package.json
-!web/admin/package.json
-!web/marketing/package.json
-!web/docs/package.json
-!web/ai/package.json
 
 **/node_modules
 **/dist

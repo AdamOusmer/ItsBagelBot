@@ -31,6 +31,7 @@ type boardKind struct {
 	kind        string
 	pagePath    string
 	featurePath string
+	attribution string
 	maxRows     int
 	keys        kindKeys
 }
@@ -46,19 +47,19 @@ var (
 	}
 	songKind = boardKind{
 		view: "public.songqueue", page: "songqueue", namespace: "songPage", kind: "song", pagePath: "/sr/", featurePath: "/song-requests/",
-		maxRows: maxSongRows, keys: kindKeys{"requestHint", "nowPlaying", "nothingPlaying", "inQueue", "colSong"},
+		attribution: "/spotify/spotify-logo-white.svg", maxRows: maxSongRows, keys: kindKeys{"requestHint", "nowPlaying", "nothingPlaying", "inQueue", "colSong"},
 	}
 )
 
 type boardRow struct {
-	Key, Name, Detail, Face, Wait, Search string
-	Position                              int
-	Share                                 float64
-	Next                                  bool
+	Key, Name, Href, Detail, Face, Wait, Search string
+	Position                                    int
+	Share                                       float64
+	Next                                        bool
 }
 
 type boardCard struct {
-	Label, Value, Meta, Face string
+	Label, Value, Href, Meta, Face string
 }
 
 type boardLink struct {
@@ -97,6 +98,7 @@ type boardView struct {
 	EmptyTitle  string
 	EmptyBody   string
 	About       boardAbout
+	Attribution string
 	Config      any
 }
 
@@ -205,13 +207,13 @@ func (b boardBuilder) songState(snapshot SongSnapshot, login string) boardState 
 	state := boardState{total: b.number(int64(snapshot.Total)), open: snapshot.Open && !snapshot.Degraded, degraded: snapshot.Degraded, shown: len(snapshot.Up), count: int64(snapshot.Total)}
 	for i, song := range snapshot.Up {
 		state.rows = append(state.rows, boardRow{
-			Key: strconv.Itoa(i), Position: i + 1, Name: song.Title, Detail: credit(song), Face: faceOf(song, login),
+			Key: strconv.Itoa(i), Position: i + 1, Name: song.Title, Href: song.Href, Detail: credit(song), Face: faceOf(song, login),
 			Search: strings.ToLower(song.Title + " " + song.Artists + " " + song.Requester), Wait: b.wait(waits[i]), Share: shares[i], Next: i == 0,
 		})
 	}
 	state.next = boardCard{Label: b.t(b.kind.keys.next), Value: b.t(b.kind.keys.nobody), Meta: b.t("emptyTitle")}
 	if current := snapshot.Current; current != nil {
-		state.next = boardCard{Label: state.next.Label, Value: current.Title, Meta: credit(*current), Face: faceOf(*current, login)}
+		state.next = boardCard{Label: state.next.Label, Value: current.Title, Href: current.Href, Meta: credit(*current), Face: faceOf(*current, login)}
 	}
 	return state
 }
@@ -297,7 +299,7 @@ func (b boardBuilder) view(channel boardChannel, snapshot any) boardView {
 		TitleWords: strings.Split(channel.name, " "), TitleSize: titleSize(channel.name), T: b.texts(),
 		Next: state.next, CountValue: state.total, CountStatus: b.countStatus(state), CountOpen: state.open,
 		Rows: state.rows, Blank: boardRow{Share: minShare}, Trouble: state.degraded, StatusLine: b.statusLine(state),
-		EmptyTitle: emptyTitle, EmptyBody: emptyBody, About: b.about(channel), Config: kit.ConfigJSON(b.config(snapshot)),
+		EmptyTitle: emptyTitle, EmptyBody: emptyBody, About: b.about(channel), Attribution: b.kind.attribution, Config: kit.ConfigJSON(b.config(snapshot)),
 	}
 }
 

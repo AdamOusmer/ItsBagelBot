@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,7 +25,7 @@ import (
 
 var digits = regexp.MustCompile(`^\d+$`)
 
-var poweredErrorKeys = []struct {
+var systemErrorKeys = []struct {
 	err error
 	key string
 }{
@@ -32,6 +33,7 @@ var poweredErrorKeys = []struct {
 	{overlaysrpc.ErrShowRange, "overlays.invalidShow"},
 	{overlaysrpc.ErrDirections, "overlays.invalidFrom"},
 	{overlaysrpc.ErrAlign, "overlays.invalidAlign"},
+	{overlaysrpc.ErrSongStyle, "overlays.invalidSongStyle"},
 }
 
 func whole(raw string) (int, bool) {
@@ -84,32 +86,49 @@ func noStore(res *web.Response) *web.Response {
 
 type linkRun func(r *web.Request, cur *session.Session) (services.OverlayView, error)
 
-func linkAction(audit string, run linkRun) web.Handler {
-	return func(r *web.Request) *web.Response {
-		cur, refused := ownerOnly(r, listErrorKey)
-		if refused != nil {
-			return refused
-		}
-		view, err := run(r, cur)
-		if err != nil {
-			return noStore(forms.Fail(r, http.StatusServiceUnavailable, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)}))
-		}
-		services.From(r.Context()).AuditImpersonation(r.Context(), cur, audit, "")
-		data := map[string]any{"id": view.ID, "revision": view.Revision}
-		if view.URL != "" {
-			data["url"] = view.URL
-		}
-		return noStore(forms.Ok(r, data))
+func runLink(r *web.Request, cur *session.Session, audit string, run linkRun) *web.Response {
+	view, err := run(r, cur)
+	if err != nil {
+		return noStore(forms.Fail(r, http.StatusServiceUnavailable, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)}))
 	}
+	services.From(r.Context()).AuditImpersonation(r.Context(), cur, audit, "")
+	data := map[string]any{"id": view.ID, "revision": view.Revision}
+	if view.URL != "" {
+		data["url"] = view.URL
+	}
+	return noStore(forms.Ok(r, data))
 }
 
-var addPowered = linkAction("overlays:add_template", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
-	return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, overlays.TemplatePowered)
-})
+func rotateLink(r *web.Request) *web.Response {
+	cur, refused := ownerOnly(r, listErrorKey)
+	if refused != nil {
+		return refused
+	}
+	return runLink(r, cur, "overlays:rotate", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
+		return services.From(r.Context()).OverlayRotate(r.Context(), cur, formID(r))
+	})
+}
 
-var rotateLink = linkAction("overlays:rotate", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
-	return services.From(r.Context()).OverlayRotate(r.Context(), cur, formID(r))
-})
+type templateForm struct {
+	Template string `json:"template"`
+}
+
+var addableTemplates = []overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs}
+
+func addTemplate(r *web.Request) *web.Response {
+	cur, refused := ownerOnly(r, listErrorKey)
+	if refused != nil {
+		return refused
+	}
+	form, _ := r.Bind[templateForm]()
+	template := overlays.Template(form.Template)
+	if !slices.Contains(addableTemplates, template) {
+		return forms.Fail(r, http.StatusBadRequest, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)})
+	}
+	return runLink(r, cur, "overlays:add_template", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
+		return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, template)
+	})
+}
 
 func deleteOverlay(r *web.Request) *web.Response {
 	cur, refused := ownerOnly(r, listErrorKey)
@@ -143,10 +162,22 @@ func directionsOf(raw string) []overlaysrpc.Direction {
 	return list
 }
 
-func (f poweredForm) save() (services.PoweredSave, error) {
+func (f poweredForm) save() (services.SystemSave, error) {
 	every, show := wholeOrInvalid(f.EveryMinutes), wholeOrInvalid(f.ShowSeconds)
 	config := overlaysrpc.PoweredConfig{EveryMinutes: every, ShowSeconds: show, Directions: directionsOf(f.Directions), Align: overlaysrpc.Align(f.Align)}
-	return services.PoweredSave{ID: wholeOrZero(f.ID), Config: config, Revision: wholeOrZero(f.ExpectedRev)}, config.Validate()
+	return services.SystemSave{ID: wholeOrZero(f.ID), Config: config, Revision: wholeOrZero(f.ExpectedRev)}, config.Validate()
+}
+
+type songsForm struct {
+	ID          string `json:"id"`
+	Style       string `json:"style"`
+	UpNext      string `json:"up_next"`
+	ExpectedRev string `json:"expected_rev"`
+}
+
+func (f songsForm) save() (services.SystemSave, error) {
+	songs := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
+	return services.SystemSave{ID: wholeOrZero(f.ID), Songs: songs, Revision: wholeOrZero(f.ExpectedRev)}, songs.Validate()
 }
 
 func poweredLimits() map[string]string {
@@ -156,8 +187,8 @@ func poweredLimits() map[string]string {
 	}
 }
 
-func invalidPowered(r *web.Request, err error) *web.Response {
-	for _, known := range poweredErrorKeys {
+func invalidSystem(r *web.Request, err error) *web.Response {
+	for _, known := range systemErrorKeys {
 		if errors.Is(err, known.err) {
 			return forms.Fail(r, http.StatusBadRequest, map[string]any{errorKey: text(r, known.key, poweredLimits())})
 		}
@@ -175,24 +206,37 @@ func powerRefused(r *web.Request, err error) *web.Response {
 	return forms.Fail(r, http.StatusServiceUnavailable, map[string]any{errorKey: text(r, "overlays.saveFailed", nil)})
 }
 
-func savePowered(r *web.Request) *web.Response {
-	cur, refused := ownerOnly(r, errorKey)
-	if refused != nil {
-		return refused
+type parseSystem func(r *web.Request) (services.SystemSave, error)
+
+func saveSystem(audit string, parse parseSystem) web.Handler {
+	return func(r *web.Request) *web.Response {
+		cur, refused := ownerOnly(r, errorKey)
+		if refused != nil {
+			return refused
+		}
+		save, err := parse(r)
+		if err != nil {
+			return invalidSystem(r, err)
+		}
+		svc := services.From(r.Context())
+		saved, err := svc.SystemSave(r.Context(), cur, save)
+		if err != nil {
+			return powerRefused(r, err)
+		}
+		svc.AuditImpersonation(r.Context(), cur, audit, "")
+		return forms.Ok(r, map[string]any{"ok": true, "rev": saved.Revision})
 	}
-	form, _ := r.Bind[poweredForm]()
-	save, err := form.save()
-	if err != nil {
-		return invalidPowered(r, err)
-	}
-	svc := services.From(r.Context())
-	saved, err := svc.PoweredSave(r.Context(), cur, save)
-	if err != nil {
-		return powerRefused(r, err)
-	}
-	svc.AuditImpersonation(r.Context(), cur, "overlays:powered_save", "")
-	return forms.Ok(r, map[string]any{"ok": true, "rev": saved.Revision})
 }
+
+var savePowered = saveSystem("overlays:powered_save", func(r *web.Request) (services.SystemSave, error) {
+	form, _ := r.Bind[poweredForm]()
+	return form.save()
+})
+
+var saveSongs = saveSystem("overlays:songs_save", func(r *web.Request) (services.SystemSave, error) {
+	form, _ := r.Bind[songsForm]()
+	return form.save()
+})
 
 type customForm struct {
 	ID       string `json:"id"`

@@ -6,22 +6,33 @@
     "#lib": "./resources/js/lib",
     "#lib/*": "./resources/js/lib/*"
   },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
-    "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"bun run dev:server\" \"bun run dev:vite\"",
+    "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"npm run dev:server\" \"npm run dev:vite\"",
     "dev:server": "go run github.com/air-verse/air@v1.67.4",
     "dev:vite": "vite dev",
-    "build": "bun ../kit/scripts/check-i18n.mjs && vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "build": "node ../kit/scripts/check-i18n.mjs && vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test 'resources/js/**/*.test.ts'"
   },
   "dependencies": {
-    "@bagel/kit": "workspace:*",
-    "@inertiajs/core": "^3.11.0",
-    "@inertiajs/svelte": "^3.11.0"
+    "@bagel/kit": "file:../kit",
+    "@bagel/ui": "file:../../ui",
+    "@inertiajs/core": "3.11.0",
+    "@inertiajs/svelte": "3.11.0"
   },
   "devDependencies": {
-    "@inertiajs/vite": "^3.11.0",
-    "concurrently": "^10.0.6",
-    "laravel-vite-plugin": "^3.2.0",
-    "terser": "^5.48.0"
+    "@inertiajs/vite": "3.11.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@types/node": "26.6.5",
+    "concurrently": "10.1.0",
+    "laravel-vite-plugin": "3.2.1",
+    "svelte": "5.57.2",
+    "svelte-check": "4.7.6",
+    "terser": "5.51.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.4"
   }
 }

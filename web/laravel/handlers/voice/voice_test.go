@@ -84,6 +84,7 @@ func TestVoiceTestAlertResults(t *testing.T) {
 		{"no minutes", `{"status":"no_minutes"}`, 409, map[string]any{"testAlertError": "You have no Premium voice minutes left."}},
 		{"rate limited", `{"status":"rate_limited"}`, 429, map[string]any{"testAlertError": "Wait 10 seconds between test alerts."}},
 		{"disabled", `{"status":"disabled"}`, 403, map[string]any{"testAlertError": "Premium voice is unavailable or turned off."}},
+		{"no overlay", `{"status":"no_overlay"}`, 409, map[string]any{"testAlertError": "No OBS overlay is connected. Add the link as a browser source in OBS, then try again."}},
 		{"unknown status", `{"status":"odd"}`, 503, map[string]any{"testAlertError": "Could not send the test alert. Try again."}},
 		{"service failure", down, 503, map[string]any{"testAlertError": "Could not send the test alert. Try again."}},
 	}

@@ -4,31 +4,18 @@
 # Build context is the repository root; build with this image's ignorefile, as CI does:
 #   podman build -f web/laravel/Containerfile \
 #     --ignorefile web/laravel/Containerfile.ignore -t cl-test .
-FROM docker.io/oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS assets
+FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS assets
 WORKDIR /src
 COPY ui ui
-RUN cd ui && bun install --frozen-lockfile --production
-WORKDIR /src/web
-# bunfig.toml must be present for the install so the hoisted linker applies.
-COPY web/package.json web/bun.lock web/bunfig.toml ./
-COPY web/patches patches
-COPY web/tsconfig.base.json tsconfig.base.json
-COPY web/sorted-readdir.mjs sorted-readdir.mjs
-COPY web/kit/package.json kit/package.json
-COPY web/dashboard/package.json dashboard/package.json
-COPY web/admin/package.json admin/package.json
-COPY web/marketing/package.json marketing/package.json
-COPY web/docs/package.json docs/package.json
-COPY web/ai/package.json ai/package.json
-COPY web/laravel/package.json laravel/package.json
-COPY web/laravel-admin/package.json laravel-admin/package.json
-RUN bun install --frozen-lockfile --filter '!marketing' --filter '!docs' --filter '!ai'
-COPY web/kit kit
-COPY locales /src/locales
-COPY web/laravel laravel
+COPY locales locales
+COPY web/kit web/kit
+COPY web/tsconfig.base.json web/sorted-readdir.mjs web/
+COPY web/laravel/package.json web/laravel/package-lock.json web/laravel/
+RUN cd web/laravel && npm ci --no-audit --no-fund
+COPY web/laravel web/laravel
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=$BUILD_VERSION
-RUN cd laravel && bun run build
+RUN cd web/laravel && npm run build
 FROM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
 WORKDIR /src
 COPY go.mod go.sum ./

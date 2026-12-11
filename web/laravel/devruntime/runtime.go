@@ -40,8 +40,7 @@ type runtime struct {
 	voice         object
 	voiceRevision int
 	blocked       []object
-	poweredConfig object
-	overlayRev    int
+	systems       []*systemOverlay
 	rotations     int
 	customs       map[int]object
 	assets        []object
@@ -60,9 +59,9 @@ func newRuntime(cfg services.Config) *runtime {
 		keys:          map[string]bool{"govee": true, "spotify": true, "spotifyApp": true},
 		spotifyClient: "demo-client-id",
 		voice:         object{"enabled": true, "voice": "Kore", "max_seconds": 30}, voiceRevision: 1,
-		blocked:       []object{{"viewer_id": "9001", "viewer_login": "spamlord", "created_at": 1764000000}},
-		poweredConfig: object{"every_minutes": 15, "show_seconds": 8, "directions": []string{"right"}, "align": "end"},
-		overlayRev:    1, customs: map[int]object{}, assets: seedAssets(),
+		blocked: []object{{"viewer_id": "9001", "viewer_login": "spamlord", "created_at": 1764000000}},
+		systems: seedSystems(),
+		customs: map[int]object{}, assets: seedAssets(),
 		feed: object{"control": object{"paused": false, "muted": false, "skip": 0}, "subathon": object{"running": false, "remaining_seconds": 0}},
 	}
 	rt.modules = rt.seedModules()

@@ -5,6 +5,7 @@ package songqueue_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/web/laravel/platform/session"
@@ -25,10 +26,19 @@ type callbackCase struct {
 	exchange    string
 	want        string
 	enables     int
+	back        string
+	saved       string
+	partial     string
 }
 
 var callbackCases = []callbackCase{
-	{name: "first connect turns song requests on", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1},
+	{name: "first connect turns song requests on", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
+		partial: `"configs":{"sr":{"allowOffline":false,"enabled":true,"perm":"everyone"}}`},
+	{name: "first connect keeps saved song request settings", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
+		saved: `{"sr":{"enabled":false,"perm":"mod","allowOffline":true}}`, partial: `"configs":{}`},
+	{name: "connect started in onboarding returns to welcome", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r"}`, want: "/welcome?connected=1", back: "/welcome"},
+	{name: "unknown return falls back to song requests", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r"}`, want: "/songqueue?connected=1", back: "https://evil.test"},
+	{name: "failure in onboarding returns to welcome", path: callback, stored: stateValue, exchange: `{"error":"invalid_grant"}`, want: "/welcome?e=oauth", back: "/welcome"},
 	{name: "reconnect keeps the switch", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1"},
 	{name: "warning is passed on", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r","warning":"owner_premium"}`, want: "/songqueue?connected=1&w=owner_premium"},
 	{name: "no new token but one stored", path: callback, stored: stateValue, present: true, exchange: `{}`, want: "/songqueue?connected=1"},
@@ -56,13 +66,25 @@ func TestSpotifyCallback(t *testing.T) {
 			g.Answer(t, subjects.SpotifyKey+".set", `{}`)
 			g.Answer(t, subjects.Gossip+".spotify.exchange", c.exchange)
 			g.Answer(t, subjects.Modules+".patch", `{"rev":1}`)
+			rows := `{"modules":[]}`
+			if c.saved != "" {
+				rows = `{"modules":[{"name":"songqueue","is_enabled":false,"configs":` + c.saved + `}]}`
+			}
+			g.Answer(t, subjects.Modules+".list", rows)
 			client := g.Client
 			if c.stored != "" {
 				client = client.WithCookie("spotify_oauth_state", c.stored)
 			}
+			if c.back != "" {
+				client = client.WithCookie("spotify_oauth_return", c.back)
+			}
 			client.Get(c.path).AssertStatus(302).AssertRedirect(c.want)
-			if got := len(g.Seen(subjects.Modules + ".patch")); got != c.enables {
-				t.Errorf("module writes = %d, want %d", got, c.enables)
+			writes := g.Seen(subjects.Modules + ".patch")
+			if len(writes) != c.enables {
+				t.Fatalf("module writes = %d, want %d", len(writes), c.enables)
+			}
+			if c.partial != "" && !strings.Contains(writes[0], c.partial) {
+				t.Errorf("write %s lacks %s", writes[0], c.partial)
 			}
 		})
 	}

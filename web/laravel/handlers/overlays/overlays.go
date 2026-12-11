@@ -25,6 +25,8 @@ import (
 
 const (
 	hubPath      = "/overlays/hub"
+	poweredPath  = "/overlays/powered"
+	songsPath    = "/overlays/songqueue"
 	listErrorKey = "listError"
 	errorKey     = "error"
 )
@@ -40,9 +42,10 @@ func (set actionSet) handle(r *web.Request) *web.Response {
 }
 
 var (
-	rootActions = actionSet{"save": savePowered, "add": addPowered, "rotate": rotateLink, "delete": deleteOverlay}
-	hubActions  = actionSet{"add": addPowered, "rotate": rotateLink, "delete": deleteOverlay}
+	rootActions = actionSet{"save": savePowered, "savesongs": saveSongs, "add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
+	hubActions  = actionSet{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
 	poweredActs = actionSet{"save": savePowered, "rotate": rotateLink}
+	songsActs   = actionSet{"savesongs": saveSongs, "rotate": rotateLink}
 	customActs  = actionSet{"save": saveCustom}
 )
 
@@ -53,8 +56,10 @@ func Register(r *routing.Router, _ *services.Services) {
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
 	alpha.Post(hubPath, hubActions.handle)
-	alpha.Get("/overlays/powered", showPowered)
-	alpha.Post("/overlays/powered", poweredActs.handle)
+	alpha.Get(poweredPath, showPowered)
+	alpha.Post(poweredPath, poweredActs.handle)
+	alpha.Get(songsPath, showSongs)
+	alpha.Post(songsPath, songsActs.handle)
 	alpha.Get("/overlays/custom", showCustom)
 	alpha.Post("/overlays/custom", customActs.handle)
 }
@@ -82,18 +87,27 @@ func previewOrigin(r *web.Request) string {
 	return prefix.Scheme + "://" + prefix.Host
 }
 
-func poweredOf(r *web.Request, cur *session.Session, list []services.OverlayView) *services.PoweredSettings {
+func systemOf(r *web.Request, cur *session.Session, list []services.OverlayView, template overlays.Template) *services.SystemSettings {
 	for _, overlay := range list {
-		if overlay.Template != string(overlays.TemplatePowered) {
+		if overlay.Template != string(template) {
 			continue
 		}
-		settings, err := services.From(r.Context()).PoweredGet(r.Context(), cur, overlay.ID)
+		settings, err := services.From(r.Context()).SystemGet(r.Context(), cur, overlay.ID)
 		if err != nil {
 			return nil
 		}
 		return &settings
 	}
 	return nil
+}
+
+func systemProp(r *web.Request, cur *session.Session, list func() []services.OverlayView, template overlays.Template) *inertia.Prop {
+	return lazyprop.Pick(list, func(views []services.OverlayView) *services.SystemSettings {
+		if views == nil {
+			return nil
+		}
+		return systemOf(r, cur, views, template)
+	})
 }
 
 func listOf(r *web.Request, cur *session.Session) []services.OverlayView {
@@ -115,19 +129,15 @@ func showRoot(r *web.Request) *web.Response {
 	if gate.AccountAlpha(r.Context(), services.From(r.Context()), cur.UserID) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"readOnly": true, "previewOrigin": previewOrigin(r), "overlays": nil, "powered": nil}
+	props := inertia.Props{"readOnly": true, "previewOrigin": previewOrigin(r), "overlays": nil, "powered": nil, "songs": nil}
 	if !session.HasOwnerAccess(cur) {
 		return inertia.Render("Overlays", props)
 	}
 	list := sync.OnceValue(func() []services.OverlayView { return listOf(r, cur) })
 	props["readOnly"] = false
 	props["overlays"] = lazyprop.Pick(list, func(views []services.OverlayView) []services.OverlayView { return views })
-	props["powered"] = lazyprop.Pick(list, func(views []services.OverlayView) *services.PoweredSettings {
-		if views == nil {
-			return nil
-		}
-		return poweredOf(r, cur, views)
-	})
+	props["powered"] = systemProp(r, cur, list, overlays.TemplatePowered)
+	props["songs"] = systemProp(r, cur, list, overlays.TemplateSongs)
 	return inertia.Render("Overlays", props)
 }
 
@@ -145,28 +155,45 @@ func showHub(r *web.Request) *web.Response {
 	})
 }
 
-func showPowered(r *web.Request) *web.Response {
+type systemPage struct {
+	component string
+	key       string
+	path      string
+	template  overlays.Template
+}
+
+var (
+	poweredPage = systemPage{"OverlaysPowered", "powered", poweredPath, overlays.TemplatePowered}
+	songsPage   = systemPage{"OverlaysSongqueue", "songs", songsPath, overlays.TemplateSongs}
+)
+
+func (p systemPage) show(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if cur == nil {
-		return loginRedirect("/overlays/powered")
+		return loginRedirect(p.path)
 	}
 	if !session.HasOwnerAccess(cur) {
 		return web.Redirect(hubPath)
 	}
+	props := inertia.Props{"previewOrigin": previewOrigin(r), p.key: nil}
 	list := listOf(r, cur)
 	if list == nil {
-		return inertia.Render("OverlaysPowered", inertia.Props{"previewOrigin": previewOrigin(r), "powered": nil})
+		return inertia.Render(p.component, props)
 	}
-	powered := poweredOf(r, cur, list)
-	if !hasPoweredTemplate(list) {
+	if !hasTemplate(list, p.template) {
 		return web.Redirect(hubPath)
 	}
-	return inertia.Render("OverlaysPowered", inertia.Props{"previewOrigin": previewOrigin(r), "powered": powered})
+	props[p.key] = systemOf(r, cur, list, p.template)
+	return inertia.Render(p.component, props)
 }
 
-func hasPoweredTemplate(list []services.OverlayView) bool {
+func showPowered(r *web.Request) *web.Response { return poweredPage.show(r) }
+
+func showSongs(r *web.Request) *web.Response { return songsPage.show(r) }
+
+func hasTemplate(list []services.OverlayView, template overlays.Template) bool {
 	for _, overlay := range list {
-		if overlay.Template == string(overlays.TemplatePowered) {
+		if overlay.Template == string(template) {
 			return true
 		}
 	}

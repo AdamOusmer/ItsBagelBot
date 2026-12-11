@@ -121,6 +121,29 @@
 
 .qp-spot--next .qp-spot__label { color: var(--bb-tier-paid); }
 
+.qp-spot__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.qp-source {
+  flex: none;
+  width: 88px;
+  height: 24px;
+}
+
+.qp-track {
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--bb-dur-fast) ease;
+}
+
+.qp-track:hover,
+.qp-track:focus-visible { text-decoration-color: currentColor; }
+
 .qp-spot__value {
   display: flex;
   margin-top: var(--bb-space-3);

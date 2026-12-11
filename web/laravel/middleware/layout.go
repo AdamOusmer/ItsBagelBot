@@ -49,8 +49,8 @@ func isCheckoutReturn(r *web.Request, path string) bool {
 	return path == "/billing" && (outcome == "complete" || outcome == "cancelled")
 }
 
-func consentRedirect(r *web.Request, account services.AccountState) *web.Response {
-	if !kit.NeedsTerms(account.TermsVersion, account.Onboarded) {
+func consentRedirect(r *web.Request, svc *services.Services, s *session.Session, account services.AccountState) *web.Response {
+	if !gate.NeedsConsent(svc, account, s) {
 		return nil
 	}
 	next := kit.SafeReturnPath(r.URL.RequestURI())
@@ -151,6 +151,7 @@ func shareAppProps(r *web.Request, svc *services.Services, s *session.Session, a
 		"isPremium": account.Status == "vip" || account.Status == "paid",
 		"isAlpha":   account.Alpha,
 		"onboarded": account.Onboarded,
+		"replay":    gate.SessionReplay(svc, account, s),
 		"moduleFlags": inertia.Lazy(func(context.Context) (map[string]bool, error) {
 			loaded := nav()
 			return catalog.WithBetaLocks(loaded.flags, loaded.premium), nil
@@ -212,7 +213,7 @@ func AppLayout() web.Middleware {
 		}
 		account, err := svc.AccountState(r.Context(), s.UserID)
 		if err == nil && consentApplies(s, checkout, path) {
-			if refused := consentRedirect(r, account); refused != nil {
+			if refused := consentRedirect(r, svc, s, account); refused != nil {
 				return refused
 			}
 		}

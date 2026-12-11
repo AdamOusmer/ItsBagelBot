@@ -151,15 +151,36 @@ func (s *Services) RecordDelivery(ctx context.Context, resendID string, event co
 	return okReply{OK: reply.OK}.refusalOr(err, "Marketing write refused")
 }
 
-func (s *Services) SetMarketing(ctx context.Context, sess *session.Session, status consent.MarketingStatus, locale string) error {
+type MarketingChoice struct {
+	Status consent.MarketingStatus
+	Source consent.Source
+	Locale string
+}
+
+func dashboardOwner(sess *session.Session) usersrpc.DashboardOwner {
 	owner := sess.UserID
 	if sess.DelegateOf != "" {
 		owner = sess.DelegateOf
 	}
-	body := usersrpc.MarketingSetRequest{
-		DashboardOwner: usersrpc.DashboardOwner{BroadcasterUserID: owner, ActorID: sess.UserID, DelegateOf: sess.DelegateOf, ImpersonatorID: sess.ImpersonatorID},
-		Status:         status, Source: consent.Settings, Locale: locale,
+	return usersrpc.DashboardOwner{BroadcasterUserID: owner, ActorID: sess.UserID, DelegateOf: sess.DelegateOf, ImpersonatorID: sess.ImpersonatorID}
+}
+
+func (s *Services) SetSessionReplay(ctx context.Context, sess *session.Session, on bool) error {
+	body := usersrpc.SessionReplaySetRequest{DashboardOwner: dashboardOwner(sess), SessionReplay: on}
+	reply, err := rpc.Request[usersrpc.ConsentWriteReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("session_replay_set"), Body: body, Timeout: rpc.WriteTimeout})
+	if err = (okReply{OK: reply.OK}).refusalOr(err, "Consent write failed"); err != nil {
+		return err
 	}
+	s.Fabric.Invalidate("state:" + sess.UserID)
+	return nil
+}
+
+func (s *Services) SetMarketing(ctx context.Context, sess *session.Session, choice MarketingChoice) error {
+	source := choice.Source
+	if source == "" {
+		source = consent.Settings
+	}
+	body := usersrpc.MarketingSetRequest{DashboardOwner: dashboardOwner(sess), Status: choice.Status, Source: source, Locale: choice.Locale}
 	reply, err := rpc.Request[usersrpc.ConsentWriteReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("marketing_set"), Body: body, Timeout: rpc.WriteTimeout})
 	if err = (okReply{OK: reply.OK}).refusalOr(err, "Consent write failed"); err != nil {
 		return err

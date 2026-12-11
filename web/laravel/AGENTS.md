@@ -27,4 +27,4 @@ Framework docs for the installed version: `$(go list -m -f '{{.Dir}}' go.laravel
 
 - Tests: `go test ./...` from `web/laravel`. Rig and feature tests need Valkey: start a local `valkey-server` and set `VALKEY_TEST_ADDR`, otherwise they skip. NATS is embedded.
 - Compile check: `go build -o /dev/null .` and `go vet ./...`. Format: `gofmt -w`.
-- Frontend: `bun install` in `web`, then `bun run check` and `bun run build` here.
+- Frontend (Node and npm, not bun): `npm ci`, then `npm run check` and `npm run build` here.

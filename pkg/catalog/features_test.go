@@ -157,3 +157,32 @@ func TestBuiltinPreviewsAreNamespaced(t *testing.T) {
 	assert.Equal(t, []string{"@{title:user} updated the title to: {title:title}", "title:user", "replyVars.builtin.clip.clip.hint"},
 		[]string{title.Preview, title.Tokens[0].Name, clip.Tokens[0].HintKey})
 }
+
+func TestPickedFeaturesStayOn(t *testing.T) {
+	picked := []string{"mcsr", "valorant", "songqueue"}
+	tests := []struct {
+		name   string
+		preset catalog.FeaturePreset
+		off    string
+		want   []catalog.FeatureChange
+	}{
+		{"quiet", catalog.PresetQuiet, "mcsr", []catalog.FeatureChange{change("mcsr", true)}},
+		{"integrate", catalog.PresetIntegrate, "valorant", []catalog.FeatureChange{change("valorant", true)}},
+		{"start-new", catalog.PresetStartNew, "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := make([]catalog.FeatureRow, len(picked))
+			for i, name := range picked {
+				rows[i] = row(name, name != tt.off)
+			}
+			var got []catalog.FeatureChange
+			for _, c := range catalog.FeaturePresetChanges(tt.preset, rows, picked...) {
+				if slices.Contains(picked, c.Name) {
+					got = append(got, c)
+				}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

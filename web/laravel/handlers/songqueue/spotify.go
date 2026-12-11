@@ -23,10 +23,13 @@ import (
 )
 
 const (
-	loginPath          = "/login?next=/songqueue"
-	spotifyStateCookie = "spotify_oauth_state"
-	spotifyStateBytes  = 32
-	spotifyAuthorize   = "https://accounts.spotify.com/authorize?"
+	loginPath           = "/login?next=/songqueue"
+	spotifyStateCookie  = "spotify_oauth_state"
+	spotifyReturnCookie = "spotify_oauth_return"
+	spotifyStateBytes   = 32
+	spotifyAuthorize    = "https://accounts.spotify.com/authorize?"
+	songqueuePath       = "/songqueue"
+	welcomePath         = "/welcome"
 )
 
 type connectSlug string
@@ -35,8 +38,15 @@ type connectFailure struct{ slug connectSlug }
 
 func (f connectFailure) Error() string { return string(f.slug) }
 
-func failTo(slug connectSlug) *web.Response {
-	return web.Redirect("/songqueue?e=" + string(slug))
+func failTo(slug connectSlug, back string) *web.Response {
+	return web.Redirect(back + "?e=" + string(slug))
+}
+
+func returnPath(welcome bool) string {
+	if welcome {
+		return welcomePath
+	}
+	return songqueuePath
 }
 
 func actor(r *web.Request) (current *session.Session, refused *web.Response) {
@@ -72,15 +82,18 @@ func Connect(r *web.Request) *web.Response {
 		return refused
 	}
 	svc := services.From(r.Context())
+	back := returnPath(r.URL.Query().Get("return") == "welcome")
 	if svc.Config.SpotifyRedirectURI == "" {
-		return failTo("unconfigured")
+		return failTo("unconfigured", back)
 	}
 	app := NewStore(svc, current.EffectiveID()).App(r.Context())
 	if !app.Present {
-		return failTo("noapp")
+		return failTo("noapp", back)
 	}
 	state := oauth.RandomToken(spotifyStateBytes)
-	return web.Redirect(authorizeURL(svc.Config, app.ClientID, state)).WithCookie(cookie.New(spotifyStateCookie, state, cookies.StateTTL))
+	return web.Redirect(authorizeURL(svc.Config, app.ClientID, state)).
+		WithCookie(cookie.New(spotifyStateCookie, state, cookies.StateTTL)).
+		WithCookie(cookie.New(spotifyReturnCookie, back, cookies.StateTTL))
 }
 
 func tokenPresent(r *web.Request, svc *services.Services, userID string) (bool, error) {
@@ -127,7 +140,7 @@ func storeGrant(r *web.Request, svc *services.Services, userID string, grant spo
 }
 
 func enableSongRequests(r *web.Request, svc *services.Services, userID string) error {
-	_, err := svc.SetModuleEnabled(r.Context(), userID, moduleName, true)
+	_, err := NewStore(svc, userID).EnableOnConnect(r.Context())
 	return err
 }
 
@@ -153,17 +166,17 @@ func finishConnect(r *web.Request, svc *services.Services, current *session.Sess
 	return grant.warning, nil
 }
 
-func connectedPath(warning string) string {
+func connectedPath(back, warning string) string {
 	if warning == "" {
-		return "/songqueue?connected=1"
+		return back + "?connected=1"
 	}
-	return "/songqueue?connected=1&w=" + url.QueryEscape(warning)
+	return back + "?connected=1&w=" + url.QueryEscape(warning)
 }
 
-func failedConnect(svc *services.Services, err error) *web.Response {
+func failedConnect(svc *services.Services, err error, back string) *web.Response {
 	var failure connectFailure
 	if errors.As(err, &failure) {
-		return failTo(failure.slug)
+		return failTo(failure.slug, back)
 	}
 	svc.Log.Error("spotify callback failed", zap.Error(err))
 	return web.Fail(err)
@@ -174,25 +187,26 @@ func Callback(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
-	return callbackResult(r, current).WithoutCookie(spotifyStateCookie)
+	back := returnPath(r.CookieValue(spotifyReturnCookie) == welcomePath)
+	return callbackResult(r, current, back).WithoutCookie(spotifyStateCookie).WithoutCookie(spotifyReturnCookie)
 }
 
-func callbackResult(r *web.Request, current *session.Session) *web.Response {
+func callbackResult(r *web.Request, current *session.Session, back string) *web.Response {
 	switch r.URL.Query().Get("error") {
 	case "":
 	case "access_denied":
-		return failTo("declined")
+		return failTo("declined", back)
 	default:
-		return failTo("oauth")
+		return failTo("oauth", back)
 	}
 	code := oauth.CallbackCode(r.URL.Query(), r.CookieValue(spotifyStateCookie))
 	if code == "" {
-		return failTo("state")
+		return failTo("state", back)
 	}
 	svc := services.From(r.Context())
 	warning, err := finishConnect(r, svc, current, code)
 	if err != nil {
-		return failedConnect(svc, err)
+		return failedConnect(svc, err, back)
 	}
-	return web.Redirect(connectedPath(warning))
+	return web.Redirect(connectedPath(back, warning))
 }

@@ -82,15 +82,14 @@ func (s *Services) FindGrant(ctx context.Context, delegateID, ownerID string) (*
 
 type TermsChoice struct {
 	Source    string
-	Marketing bool
 	Locale    kit.Locale
 	RequestID string
 }
 
-func (s *Services) SetTermsConsent(ctx context.Context, sess *session.Session, choice TermsChoice) (marketingSkipped string, err error) {
+func (s *Services) SetTermsConsent(ctx context.Context, sess *session.Session, choice TermsChoice) error {
 	body := usersrpc.ConsentSetRequest{
 		DashboardOwner: usersrpc.DashboardOwner{BroadcasterUserID: sess.UserID, ActorID: sess.UserID, ImpersonatorID: sess.ImpersonatorID},
-		TermsVersion:   kit.TermsVersion, Marketing: choice.Marketing, Source: consent.Source(choice.Source),
+		TermsVersion:   kit.TermsVersion, Source: consent.Source(choice.Source),
 		Locale: string(choice.Locale), RequestID: choice.RequestID,
 	}
 	reply, err := rpc.Request[usersrpc.ConsentWriteReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("consent_set"), Body: body, Timeout: rpc.WriteTimeout})
@@ -100,5 +99,5 @@ func (s *Services) SetTermsConsent(ctx context.Context, sess *session.Session, c
 	if err == nil {
 		s.Fabric.Invalidate("state:" + sess.UserID)
 	}
-	return string(reply.MarketingSkipped), err
+	return err
 }

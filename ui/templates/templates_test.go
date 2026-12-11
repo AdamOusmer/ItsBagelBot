@@ -5,7 +5,6 @@ package uitemplates
 
 import (
 	"bytes"
-	"encoding/json"
 	"html/template"
 	"os"
 	"path/filepath"
@@ -16,6 +15,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"ItsBagelBot/pkg/codec"
 )
 
 type fixture struct {
@@ -80,7 +81,7 @@ func render(t *testing.T, root *template.Template, name string) string {
 		t.Fatal(err)
 	}
 	var fx fixture
-	if err := json.Unmarshal(raw, &fx); err != nil {
+	if err := codec.Unmarshal(raw, &fx); err != nil {
 		t.Fatal(err)
 	}
 	for slot, markup := range fx.Slots {

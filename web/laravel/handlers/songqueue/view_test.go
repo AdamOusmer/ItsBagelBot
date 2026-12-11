@@ -110,7 +110,7 @@ func TestShapeQueueProgress(t *testing.T) {
 
 func TestPublicSongQueue(t *testing.T) {
 	song := func(n int, at int64) pkgvalkey.SongQueueEntry {
-		return pkgvalkey.SongQueueEntry{TrackID: fmt.Sprint("t", n), Title: fmt.Sprint("Song ", n), Artists: []string{"A", "B"}, RequesterName: fmt.Sprint("viewer", n), EnqueuedAt: at}
+		return pkgvalkey.SongQueueEntry{TrackID: fmt.Sprintf("%022d", n), Title: fmt.Sprint("Song ", n), Artists: []string{"A", "B"}, RequesterName: fmt.Sprint("viewer", n), EnqueuedAt: at}
 	}
 	many := make([]pkgvalkey.SongQueueEntry, 15)
 	for i := range many {
@@ -122,10 +122,12 @@ func TestPublicSongQueue(t *testing.T) {
 		want string
 	}{
 		{"rows carry title, artists, requester and time", pkgvalkey.SongQueueDoc{Current: ptr(song(1, 1000)), Up: []pkgvalkey.SongQueueEntry{song(2, 2000)}},
-			"true false 1 {Song 1 A, B viewer1 1000} [{Song 2 A, B viewer2 2000}]"},
+			"true false 1 {Song 1 A, B viewer1 1000 " + trackHref(1) + "} [{Song 2 A, B viewer2 2000 " + trackHref(2) + "}]"},
+		{"a track id that is not a Spotify id gets no link", pkgvalkey.SongQueueDoc{Up: []pkgvalkey.SongQueueEntry{{TrackID: `local:file"><script>`, Title: "x", EnqueuedAt: 1000}}},
+			"true false 1 <nil> [{x   1000 }]"},
 		{"an empty document is an empty queue", pkgvalkey.SongQueueDoc{}, "true false 0 <nil> []"},
 		{"only ten rows are listed while the total counts all", pkgvalkey.SongQueueDoc{Up: many}, "true false 15 <nil> 10"},
-		{"an unknown enqueue time reads as just requested", pkgvalkey.SongQueueDoc{Up: []pkgvalkey.SongQueueEntry{song(2, 0)}}, "true false 1 <nil> [{Song 2 A, B viewer2 5000000}]"},
+		{"an unknown enqueue time reads as just requested", pkgvalkey.SongQueueDoc{Up: []pkgvalkey.SongQueueEntry{song(2, 0)}}, "true false 1 <nil> [{Song 2 A, B viewer2 5000000 " + trackHref(2) + "}]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -146,6 +148,8 @@ func TestPublicSongQueue(t *testing.T) {
 }
 
 const songqueueMaxRows = 10
+
+func trackHref(n int) string { return fmt.Sprintf("https://open.spotify.com/track/%022d", n) }
 
 func TestQueueSnapshotOf(t *testing.T) {
 	line := pkgvalkey.QueueSnapshot{Open: true, Total: 3, Members: []valkey_go.ZScore{{Member: "first", Score: 1000}, {Member: "", Score: 5}, {Member: "second", Score: 2000}}}

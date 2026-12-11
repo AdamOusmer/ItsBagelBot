@@ -4,7 +4,6 @@
 package uitemplates
 
 import (
-	"encoding/json"
 	"fmt"
 	"html"
 	"html/template"
@@ -14,6 +13,8 @@ import (
 	"sync"
 	texttemplate "text/template"
 	"unicode"
+
+	"ItsBagelBot/pkg/codec"
 )
 
 func loadData[T any](name string) func() T {
@@ -21,7 +22,7 @@ func loadData[T any](name string) func() T {
 		var out T
 		raw, err := embedded.ReadFile("data/" + name)
 		if err == nil {
-			err = json.Unmarshal(raw, &out)
+			err = codec.Unmarshal(raw, &out)
 		}
 		if err != nil {
 			panic(err)
@@ -214,7 +215,7 @@ func jsonScript(v any) (template.JS, error) {
 			kept[key] = value
 		}
 	}
-	raw, err := json.Marshal(kept)
+	raw, err := codec.Marshal(kept)
 	return template.JS(raw), err
 }
 

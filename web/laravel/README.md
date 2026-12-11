@@ -11,7 +11,7 @@ cp .env.example .env
 go run .
 ```
 
-Needs a reachable NATS server and Valkey. Build the frontend with `bun install` in `web`, then `bun run build` here.
+Needs a reachable NATS server and Valkey. Build the frontend with Node: `npm ci`, then `npm run build` here.
 
 ## Dev runtime
 

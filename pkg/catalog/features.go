@@ -3,6 +3,8 @@
 
 package catalog
 
+import "slices"
+
 type FeaturePreset string
 
 const (
@@ -58,9 +60,10 @@ func collectChoices[T any](defs []T, offered func(T) (featureChoice, bool)) []fe
 	return out
 }
 
-func presetChoices(preset FeaturePreset) []featureChoice {
+func presetChoices(preset FeaturePreset, picked []string) []featureChoice {
 	modules := collectChoices(moduleCatalog, func(def ModuleDef) (featureChoice, bool) {
-		return featureChoice{def.ID, def.DefaultEnabled, moduleTarget(preset, def)}, moduleOffered(preset, def)
+		isPicked := slices.Contains(picked, def.ID)
+		return featureChoice{def.ID, def.DefaultEnabled, isPicked || moduleTarget(preset, def)}, isPicked || moduleOffered(preset, def)
 	})
 	commands := collectChoices(builtinCommands, func(def BuiltinCommand) (featureChoice, bool) {
 		return featureChoice{def.ID, def.DefaultActive, commandTarget(preset, def)}, commandOffered(preset, def)
@@ -68,7 +71,7 @@ func presetChoices(preset FeaturePreset) []featureChoice {
 	return append(modules, commands...)
 }
 
-func FeaturePresetChanges(preset FeaturePreset, rows []FeatureRow) []FeatureChange {
+func FeaturePresetChanges(preset FeaturePreset, rows []FeatureRow, picked ...string) []FeatureChange {
 	if preset == PresetImport {
 		return []FeatureChange{}
 	}
@@ -77,7 +80,7 @@ func FeaturePresetChanges(preset FeaturePreset, rows []FeatureRow) []FeatureChan
 		current[row.Name] = row.Enabled
 	}
 	changes := []FeatureChange{}
-	for _, choice := range presetChoices(preset) {
+	for _, choice := range presetChoices(preset, picked) {
 		if choice.changes(current) {
 			changes = append(changes, FeatureChange{Name: choice.name, Enabled: choice.enabled})
 		}

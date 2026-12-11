@@ -193,6 +193,15 @@ func serializeRedeem(redeem RedeemConfig) map[string]any {
 	return out
 }
 
+func serializeSr(sr SrConfig) map[string]any {
+	return map[string]any{"enabled": sr.Enabled, "perm": sr.Perm, "allowOffline": sr.AllowOffline}
+}
+
+func hasSavedSr(rows []projection.ModuleView) bool {
+	row := commands.ModuleRow(rows, moduleName)
+	return row != nil && asMap(asMap(configsOf(*row))["sr"]) != nil
+}
+
 func quotaMap(quotas Quotas) map[string]any {
 	return map[string]any{"everyone": quotas.Everyone, "sub": quotas.Sub, "vip": quotas.VIP, "mod": quotas.Mod}
 }

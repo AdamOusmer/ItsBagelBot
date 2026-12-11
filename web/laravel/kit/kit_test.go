@@ -89,7 +89,7 @@ func TestNeedsTerms(t *testing.T) {
 	}{
 		{"", false, true},
 		{"", true, false},
-		{"2026-10", true, true},
+		{"2026-10", true, false},
 		{kit.TermsVersion, false, false},
 		{"2027-01", false, false},
 	}

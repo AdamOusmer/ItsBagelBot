@@ -33,7 +33,7 @@ func alphaRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
 func subject(g *tests.Rig, verb string) string { return g.Svc.Config.Subjects.Overlays + "." + verb }
 
 func TestAlphaOnlyRoutesAreNotFoundForOtherAccounts(t *testing.T) {
-	paths := []string{"/overlays/hub", "/overlays/powered", "/overlays/custom", "/overlays/assets"}
+	paths := []string{"/overlays/hub", "/overlays/powered", "/overlays/songqueue", "/overlays/custom", "/overlays/assets"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
@@ -76,7 +76,7 @@ func TestOverlayLinkActions(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			g := alphaRig(t, nil)
 			g.Answer(t, subject(g, c.verb), c.reply)
-			res := g.Client.PostJSON(c.path, map[string]string{"id": "5"}).AssertStatus(c.status).AssertHeader("Cache-Control", "no-store")
+			res := g.Client.PostJSON(c.path, map[string]string{"id": "5", "template": "songqueue"}).AssertStatus(c.status).AssertHeader("Cache-Control", "no-store")
 			if c.want != nil {
 				res.AssertExactJSON(c.want)
 			}
@@ -85,7 +85,7 @@ func TestOverlayLinkActions(t *testing.T) {
 }
 
 func TestOverlayActionsRefuseDelegates(t *testing.T) {
-	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/custom?/save"}
+	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs", "/overlays/custom?/save"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
@@ -136,6 +136,51 @@ func TestPoweredSave(t *testing.T) {
 			res := g.Client.PostJSON("/overlays/powered?/save", form).AssertStatus(c.status)
 			if c.want != nil {
 				res.AssertExactJSON(c.want)
+			}
+		})
+	}
+}
+
+func TestSongsSave(t *testing.T) {
+	const body = `{"id":"6","style":"deck","up_next":"1","expected_rev":"1"}`
+	cases := []struct {
+		name   string
+		body   string
+		reply  string
+		status int
+		want   map[string]any
+	}{
+		{"saved", body, `{"id":6,"kind":"system","template":"songqueue","name":"S","revision":2}`, 200, map[string]any{"ok": true, "rev": 2}},
+		{"conflict", body, fmt.Sprintf(refusalReply, "stale", "conflict"), 409, map[string]any{"conflict": true}},
+		{"unavailable", body, fmt.Sprintf(refusalReply, "down", "unavailable"), 503, nil},
+		{"unknown style", strings.Replace(body, `"deck"`, `"wide"`, 1), "", 400, nil},
+		{"empty style", strings.Replace(body, `"deck"`, `""`, 1), "", 400, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := alphaRig(t, nil)
+			if c.reply != "" {
+				g.Answer(t, subject(g, "overlay.save"), c.reply)
+			}
+			var form map[string]string
+			if err := json.Unmarshal([]byte(c.body), &form); err != nil {
+				t.Fatal(err)
+			}
+			res := g.Client.PostJSON("/overlays/songqueue?/savesongs", form).AssertStatus(c.status)
+			if c.want != nil {
+				res.AssertExactJSON(c.want)
+			}
+		})
+	}
+}
+
+func TestAddTemplateRefusesUnknownTemplates(t *testing.T) {
+	for _, template := range []string{"", "custom", "Powered"} {
+		t.Run(template, func(t *testing.T) {
+			g := alphaRig(t, nil)
+			g.Client.PostJSON("/overlays/hub?/add", map[string]string{"template": template}).AssertStatus(400)
+			if got := len(g.Seen(subject(g, "overlay.add_template"))); got != 0 {
+				t.Errorf("service calls = %d, want 0", got)
 			}
 		})
 	}

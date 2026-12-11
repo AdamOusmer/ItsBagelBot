@@ -14,13 +14,14 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	domain "ItsBagelBot/internal/domain/consent"
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/laravel/handlers/consent"
 	"ItsBagelBot/web/laravel/handlers/settings"
-	"ItsBagelBot/web/laravel/kit"
 	"ItsBagelBot/web/laravel/middleware"
 	"ItsBagelBot/web/laravel/platform/forms"
+	"ItsBagelBot/web/laravel/platform/gate"
 	"ItsBagelBot/web/laravel/platform/session"
 	"ItsBagelBot/web/laravel/services"
 )
@@ -48,11 +49,11 @@ func termsAccepted(r *web.Request) bool {
 	if current == nil {
 		return false
 	}
-	state := account(r, current.UserID)
-	return !kit.NeedsTerms(state.TermsVersion, state.Onboarded)
+	return !gate.NeedsTerms(account(r, current.UserID))
 }
 
 func show(r *web.Request) *web.Response {
+	svc := services.From(r.Context())
 	current := session.Current(r)
 	if current == nil {
 		return web.Redirect("/login?next=" + url.QueryEscape("/welcome"))
@@ -61,14 +62,23 @@ func show(r *web.Request) *web.Response {
 		return web.Redirect("/").WithStatus(http.StatusSeeOther)
 	}
 	state := account(r, current.UserID)
-	accepted := !kit.NeedsTerms(state.TermsVersion, state.Onboarded)
-	services.From(r.Context()).Count("onboarding.steps", "viewed")
+	accepted := !gate.NeedsTerms(state)
+	askEmails := gate.NeedsMarketingChoice(svc, state, current)
+	svc.Count("onboarding.steps", "viewed")
 	var consentProp any
 	if !accepted {
-		consentProp = consent.Fields(services.From(r.Context()).Config.MailingAddress, state)
+		consentProp = consent.Fields()
+	}
+	mailingAddress := ""
+	if askEmails {
+		mailingAddress = svc.Config.MailingAddress
 	}
 	return inertia.Render("Welcome", inertia.Props{
-		"name": cmp.Or(current.DisplayName, current.Login), "connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
+		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login,
+		"connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
+		"askEmails": askEmails, "mailingAddress": mailingAddress,
+		"askReplay": gate.NeedsReplayChoice(state, current), "replay": gate.SessionReplay(svc, state, current),
+		"spotify": spotifySetup(r, svc, current.UserID),
 	})
 }
 
@@ -84,16 +94,47 @@ func countConsentFailure(r *web.Request) {
 }
 
 func acceptTerms(r *web.Request) *web.Response {
-	_, skipped, refusal := consent.SubmitTerms(r, "welcome")
-	if refusal != nil {
+	if refusal := consent.SubmitTerms(r, "welcome"); refusal != nil {
 		countConsentFailure(r)
 		return refusal
 	}
-	data := map[string]any{"ok": true}
-	if skipped != "" {
-		data["marketingSkipped"] = skipped
+	return forms.Ok(r, map[string]any{"ok": true})
+}
+
+func answerMarketing(r *web.Request) *web.Response {
+	if _, refusal := consent.SubmitMarketing(r, domain.Welcome); refusal != nil {
+		return refusal
 	}
-	return forms.Ok(r, data)
+	return forms.Ok(r, map[string]any{"ok": true})
+}
+
+func answerReplay(r *web.Request) *web.Response {
+	yes, refusal := consent.SubmitReplay(r)
+	if refusal != nil {
+		return refusal
+	}
+	svc := services.From(r.Context())
+	var replay *services.ReplayApp
+	if yes && svc.Config.Replay.Configured() {
+		replay = &svc.Config.Replay
+	}
+	return forms.Ok(r, map[string]any{"ok": true, "replay": replay})
+}
+
+func link(r *web.Request) *web.Response {
+	if !termsAccepted(r) {
+		return consentMissing(r)
+	}
+	current := session.Current(r)
+	if !session.HasOwnerAccess(current) {
+		return failText(r, http.StatusForbidden, "serverErrors.ownerFinishSetup")
+	}
+	form, _ := forms.ReadForm(r)
+	request, valid := parseLink(form)
+	if !valid {
+		return failText(r, http.StatusBadRequest, "serverErrors.invalidInput")
+	}
+	return linkAccount(r, current.UserID, request)
 }
 
 func consentMissing(r *web.Request) *web.Response {
@@ -139,11 +180,8 @@ func persist(r *web.Request, counted string, save func(ctx context.Context, user
 	return nil
 }
 
-func chosenPreset(r *web.Request) (catalog.FeaturePreset, bool) {
-	form, _ := r.Bind[struct {
-		Preset string `json:"preset"`
-	}]()
-	preset := catalog.FeaturePreset(form.Preset)
+func chosenPreset(form forms.Form) (catalog.FeaturePreset, bool) {
+	preset := catalog.FeaturePreset(form.Text("preset"))
 	return preset, slices.Contains(setupPresets, preset)
 }
 
@@ -151,13 +189,15 @@ func done(r *web.Request) *web.Response {
 	if !termsAccepted(r) {
 		return consentMissing(r)
 	}
-	preset, ok := chosenPreset(r)
+	form, _ := forms.ReadForm(r)
+	preset, ok := chosenPreset(form)
 	if !ok {
 		return failText(r, http.StatusBadRequest, "serverErrors.chooseSetup")
 	}
 	svc := services.From(r.Context())
+	picked := pickedFeatures(form)
 	failed := persist(r, string(preset), func(ctx context.Context, userID string) error {
-		if _, err := svc.ApplyFeaturePreset(ctx, userID, preset); err != nil {
+		if _, err := svc.ApplyFeaturePreset(ctx, userID, preset, picked); err != nil {
 			return err
 		}
 		return finishOnboarding(ctx, userID)
@@ -182,6 +222,12 @@ func action(r *web.Request) *web.Response {
 	switch name := forms.ActionName(r); name {
 	case "consent":
 		return acceptTerms(r)
+	case "marketing":
+		return answerMarketing(r)
+	case "replay":
+		return answerReplay(r)
+	case "link":
+		return link(r)
 	case "done":
 		return done(r)
 	case "finishImport":

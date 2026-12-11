@@ -43,15 +43,17 @@ type OverlayView struct {
 	URL      string `json:"url,omitempty"`
 }
 
-type PoweredSettings struct {
+type SystemSettings struct {
 	ID       uint64                    `json:"id"`
 	Config   overlaysrpc.PoweredConfig `json:"config"`
+	Songs    overlaysrpc.SongsConfig   `json:"songs"`
 	Revision uint64                    `json:"revision"`
 }
 
-type PoweredSave struct {
+type SystemSave struct {
 	ID       uint64
 	Config   overlaysrpc.PoweredConfig
+	Songs    overlaysrpc.SongsConfig
 	Revision uint64
 }
 
@@ -95,22 +97,24 @@ func overlayViewOf(wire overlaysrpc.OverlayView) OverlayView {
 	return OverlayView{ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
 }
 
-func poweredSettingsOf(wire overlaysrpc.OverlayView) PoweredSettings {
-	settings := PoweredSettings{ID: wire.ID, Revision: wire.Revision, Config: overlaysrpc.DefaultPoweredConfig()}
-	if config := poweredConfigIn(wire.Document); config != nil {
-		settings.Config = *config
-	}
-	return settings
+type systemDocument struct {
+	Config *overlaysrpc.PoweredConfig `json:"config"`
+	Songs  *overlaysrpc.SongsConfig   `json:"songs"`
 }
 
-func poweredConfigIn(raw codec.RawMessage) *overlaysrpc.PoweredConfig {
-	var document struct {
-		Config *overlaysrpc.PoweredConfig `json:"config"`
+func systemSettingsOf(wire overlaysrpc.OverlayView) SystemSettings {
+	settings := SystemSettings{ID: wire.ID, Revision: wire.Revision, Config: overlaysrpc.DefaultPoweredConfig(), Songs: overlaysrpc.DefaultSongsConfig()}
+	var document systemDocument
+	if len(wire.Document) == 0 || codec.Unmarshal(wire.Document, &document) != nil {
+		return settings
 	}
-	if len(raw) == 0 || codec.Unmarshal(raw, &document) != nil {
-		return nil
+	if document.Config != nil {
+		settings.Config = *document.Config
 	}
-	return document.Config
+	if document.Songs != nil {
+		settings.Songs = *document.Songs
+	}
+	return settings
 }
 
 func customOverlayOf(wire overlaysrpc.OverlayView) CustomOverlay {
@@ -149,15 +153,15 @@ func (s *Services) overlayRead(ctx context.Context, cur *session.Session, id uin
 	return rpc.Request[overlaysrpc.OverlayView](ctx, s.RPC, rpc.Call{Subject: s.overlaySubject("overlay.get"), Body: overlayRef(cur, id), Timeout: rpc.ReadTimeout})
 }
 
-func (s *Services) PoweredGet(ctx context.Context, cur *session.Session, id uint64) (PoweredSettings, error) {
+func (s *Services) SystemGet(ctx context.Context, cur *session.Session, id uint64) (SystemSettings, error) {
 	wire, err := s.overlayRead(ctx, cur, id)
-	return poweredSettingsOf(wire), err
+	return systemSettingsOf(wire), err
 }
 
-func (s *Services) PoweredSave(ctx context.Context, cur *session.Session, save PoweredSave) (PoweredSettings, error) {
-	request := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlayRef(cur, save.ID), Config: save.Config, Revision: save.Revision}
+func (s *Services) SystemSave(ctx context.Context, cur *session.Session, save SystemSave) (SystemSettings, error) {
+	request := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlayRef(cur, save.ID), Config: save.Config, Songs: save.Songs, Revision: save.Revision}
 	wire, err := s.overlayWrite(ctx, "overlay.save", request)
-	return poweredSettingsOf(wire), err
+	return systemSettingsOf(wire), err
 }
 
 func (s *Services) CustomGet(ctx context.Context, cur *session.Session, id uint64) (*CustomOverlay, error) {

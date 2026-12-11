@@ -230,6 +230,6 @@ func TestConsentShowAndSubmit(t *testing.T) {
 		AssertInertia("Consent")
 
 	g.Client.WithHeader("Sec-Fetch-Site", "same-origin").
-		PostJSON("/consent", map[string]string{"consent": "no"}).
+		PostJSON("/consent?/terms", map[string]string{"consent": "no"}).
 		AssertStatus(http.StatusBadRequest)
 }

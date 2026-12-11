@@ -69,6 +69,16 @@ type EdgeCredentials struct {
 
 func (e EdgeCredentials) Configured() bool { return e.ZoneID != "" && e.Token != "" }
 
+type ReplayApp struct {
+	AccountID     string `json:"accountID"`
+	ApplicationID string `json:"applicationID"`
+	LicenseKey    string `json:"licenseKey"`
+}
+
+func (a ReplayApp) Configured() bool {
+	return a.AccountID != "" && a.ApplicationID != "" && a.LicenseKey != ""
+}
+
 type OverlaysInternal struct {
 	URL, CAPEM string
 }
@@ -81,6 +91,7 @@ type Config struct {
 	EdgePurge              EdgeCredentials
 	OverlaysInternal       OverlaysInternal
 	OverlayOrigin          string
+	Replay                 ReplayApp
 	SpotifyRedirectURI     string
 	SpotifyScopes          []string
 	Origin                 string
@@ -111,9 +122,14 @@ func LoadConfig(env *config.Env) Config {
 			ClientSecret: env.String("NIGHTBOT_CLIENT_SECRET", ""),
 			RedirectURI:  env.String("NIGHTBOT_REDIRECT_URI", ""),
 		},
-		EdgePurge:              EdgeCredentials{ZoneID: env.String("CF_ZONE_ID", ""), Token: env.String("CF_CACHE_PURGE_TOKEN", "")},
-		OverlaysInternal:       OverlaysInternal{URL: env.String("OVERLAYS_INTERNAL_URL", ""), CAPEM: env.String("OVERLAYS_INTERNAL_CA_PEM", "")},
-		OverlayOrigin:          env.String("OVERLAY_ORIGIN", ""),
+		EdgePurge:        EdgeCredentials{ZoneID: env.String("CF_ZONE_ID", ""), Token: env.String("CF_CACHE_PURGE_TOKEN", "")},
+		OverlaysInternal: OverlaysInternal{URL: env.String("OVERLAYS_INTERNAL_URL", ""), CAPEM: env.String("OVERLAYS_INTERNAL_CA_PEM", "")},
+		OverlayOrigin:    env.String("OVERLAY_ORIGIN", ""),
+		Replay: ReplayApp{
+			AccountID:     env.String("NR_ACCOUNT_ID", ""),
+			ApplicationID: env.String("NR_BROWSER_APPLICATION_ID", ""),
+			LicenseKey:    env.String("NR_BROWSER_LICENSE_KEY", ""),
+		},
 		SpotifyRedirectURI:     env.String("SPOTIFY_REDIRECT_URI", ""),
 		SpotifyScopes:          strings.Fields(env.String("DASHBOARD_SPOTIFY_SCOPES", strings.Join(defaultSpotifyScopes, " "))),
 		Origin:                 strings.TrimRight(env.String("ORIGIN", ""), "/"),

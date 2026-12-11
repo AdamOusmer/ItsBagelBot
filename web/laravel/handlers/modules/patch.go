@@ -63,6 +63,23 @@ func parsePartial(raw string, allowed []string) (map[string]string, bool) {
 	return partial, true
 }
 
+func selectAccepts(field catalog.Field, value string) bool {
+	if len(field.Options) == 0 || value == "" {
+		return true
+	}
+	return slices.ContainsFunc(field.Options, func(option catalog.FieldOption) bool { return option.Value == value })
+}
+
+func selectsValid(def catalog.ModuleDef, partial map[string]string) bool {
+	for _, field := range def.Settings {
+		value, sent := partial[field.Key]
+		if sent && field.Type == catalog.FieldSelect && !selectAccepts(field, value) {
+			return false
+		}
+	}
+	return true
+}
+
 func normalizeTriggerPatch(partial map[string]string, allowed catalog.TriggerSet) {
 	raw, present := partial[catalog.DisabledTriggersKey]
 	if !present {
@@ -114,7 +131,7 @@ func PatchSettings(r *web.Request, def catalog.ModuleDef, form forms.Form) (*web
 func patch(r *web.Request, t writeTarget) (*web.Response, bool) {
 	triggers := t.def.AllowedTriggers()
 	partial, valid := parsePartial(partialText(t.form), allowedPatchKeys(t.def, triggers))
-	if !valid {
+	if !valid || !selectsValid(t.def, partial) {
 		return refuse(r, t.svc, http.StatusBadRequest, "Invalid patch."), false
 	}
 	normalizeTriggerPatch(partial, triggers)

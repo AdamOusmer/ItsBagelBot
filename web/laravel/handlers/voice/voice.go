@@ -370,6 +370,7 @@ var testAlertRefusals = map[sesamerpc.VoiceTestStatus]testRefusal{
 	sesamerpc.VoiceTestNoMinutes:   {http.StatusConflict, "voice.testNoMinutes"},
 	sesamerpc.VoiceTestRateLimited: {http.StatusTooManyRequests, "voice.testRateLimited"},
 	sesamerpc.VoiceTestDisabled:    {http.StatusForbidden, "voice.testDisabled"},
+	sesamerpc.VoiceTestNoOverlay:   {http.StatusConflict, "voice.testNoOverlay"},
 }
 
 func testAlert(c call) *web.Response {

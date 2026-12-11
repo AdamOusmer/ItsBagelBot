@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { ServedDocument } from '@bagel/kit/overlay-editor';
-import type { PoweredConfig } from '@bagel/kit/overlays';
+import type { PoweredConfig, SongsConfig } from '@bagel/kit/overlays';
 
 export type OverlayView = {
   id: number;
@@ -13,9 +13,10 @@ export type OverlayView = {
   url?: string;
 };
 
-export type PoweredSettings = {
+export type SystemSettings = {
   id: number;
   config: PoweredConfig;
+  songs: SongsConfig;
   revision: number;
 };
 
@@ -31,7 +32,8 @@ export type OverlaysPageData = {
   readOnly: boolean;
   previewOrigin?: string;
   overlays: OverlayView[] | null;
-  powered?: PoweredSettings | null;
+  powered?: SystemSettings | null;
+  songs?: SystemSettings | null;
   isPremium?: boolean;
 };
 
@@ -42,8 +44,13 @@ export type OverlaysHubPageData = {
 
 export type OverlaysPoweredPageData = {
   previewOrigin: string;
-  powered: PoweredSettings | null;
+  powered: SystemSettings | null;
   isPremium?: boolean;
+};
+
+export type OverlaysSongqueuePageData = {
+  previewOrigin: string;
+  songs: SystemSettings | null;
 };
 
 export type OverlaysCustomPageData = {

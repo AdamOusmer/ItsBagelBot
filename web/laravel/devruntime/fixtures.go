@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"ItsBagelBot/internal/domain/consent"
@@ -21,18 +22,51 @@ const (
 	ownerLogin        = "itsmavey"
 	ownerDisplay      = "Mavey"
 	mailingPlaceholer = "Demo mailing address"
-	poweredOverlayID  = 1
 	customOverlayBase = 100
 )
 
 func ago(d time.Duration) string { return time.Now().Add(-d).UTC().Format(time.RFC3339) }
 
+var choices = struct {
+	sync.Mutex
+	terms, marketing string
+	sessionReplay    bool
+}{terms: consent.TermsVersion, marketing: "none"}
+
 func accountState() object {
+	choices.Lock()
+	defer choices.Unlock()
 	return object{
 		"active": true, "status": "vip", "onboarded": true, "alpha": true,
-		"terms_version": consent.TermsVersion, "marketing_status": "none",
+		"terms_version": choices.terms, "marketing_status": choices.marketing,
+		"marketing_reachable": true, "session_replay": choices.sessionReplay,
 		"creator_code": "MAVEY10", "username": "demo", "display_name": "Demo",
 	}
+}
+
+func recordTerms(body object) any {
+	choices.Lock()
+	defer choices.Unlock()
+	choices.terms = text(body, "terms_version")
+	return object{"ok": true}
+}
+
+func recordMarketing(body object) any {
+	choices.Lock()
+	defer choices.Unlock()
+	choices.marketing = "withdrawn"
+	if text(body, "status") == "granted" {
+		choices.marketing = "granted"
+	}
+	return object{"ok": true}
+}
+
+func recordSessionReplay(body object) any {
+	choices.Lock()
+	defer choices.Unlock()
+	on, _ := body["session_replay"].(bool)
+	choices.sessionReplay = on
+	return object{"ok": true}
 }
 
 func seedNotifications() []object {
@@ -278,6 +312,6 @@ func streamInfo() object {
 	}
 }
 
-func poweredLink(rotations int) string {
-	return fmt.Sprintf("https://overlay.itsbagelbot.com/o#demo-powered-link-%d", rotations)
+func systemLink(slug string, rotations int) string {
+	return fmt.Sprintf("https://overlay.itsbagelbot.com/o#demo-%s-link-%d", slug, rotations)
 }

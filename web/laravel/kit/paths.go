@@ -65,8 +65,5 @@ func ScopeGap(required, granted []string) []string {
 }
 
 func NeedsTerms(version string, onboarded bool) bool {
-	if version == "" && onboarded {
-		return false
-	}
-	return version < TermsVersion
+	return version == "" && !onboarded
 }

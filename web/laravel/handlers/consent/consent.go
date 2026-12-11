@@ -16,15 +16,24 @@ import (
 
 	"github.com/google/uuid"
 
+	domain "ItsBagelBot/internal/domain/consent"
+
 	"ItsBagelBot/web/laravel/kit"
 	"ItsBagelBot/web/laravel/middleware"
 	"ItsBagelBot/web/laravel/platform/actionerrors"
 	"ItsBagelBot/web/laravel/platform/forms"
+	"ItsBagelBot/web/laravel/platform/gate"
 	"ItsBagelBot/web/laravel/platform/session"
 	"ItsBagelBot/web/laravel/services"
 )
 
 var requestID = regexp.MustCompile(`(?i)^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$`)
+
+const (
+	screenTerms   = "terms"
+	screenEmails  = "emails"
+	screenImprove = "improve"
+)
 
 func returnTo(r *web.Request) string {
 	next := kit.SafeReturnPath(r.URL.Query().Get("next"))
@@ -38,24 +47,39 @@ func returnTo(r *web.Request) string {
 	return next
 }
 
-func loginPath(next string) string {
-	return "/login?next=" + url.QueryEscape("/consent?next="+url.QueryEscape(next))
+func consentPath(next string) string {
+	return "/consent?next=" + url.QueryEscape(next)
 }
 
-func skippedReason(r *web.Request) string {
-	if skipped := r.URL.Query().Get("skipped"); skipped == "no_email" || skipped == "unavailable" {
-		return skipped
+func loginPath(next string) string {
+	return "/login?next=" + url.QueryEscape(consentPath(next))
+}
+
+func Fields() map[string]any {
+	return map[string]any{"requestId": uuid.NewString()}
+}
+
+func pendingScreen(svc *services.Services, account services.AccountState, current *session.Session) string {
+	switch {
+	case gate.NeedsTerms(account):
+		return screenTerms
+	case gate.NeedsMarketingChoice(svc, account, current):
+		return screenEmails
+	case gate.NeedsReplayChoice(account, current):
+		return screenImprove
 	}
 	return ""
 }
 
-func Fields(address string, account services.AccountState) map[string]any {
-	subscribed := account.MarketingStatus == "granted"
-	offersOptIn := address != "" && !subscribed
-	return map[string]any{
-		"requestId": uuid.NewString(), "mailingAddress": address, "subscribed": subscribed,
-		"marketingDefault": offersOptIn && account.MarketingStatus == "none",
+func screenProps(svc *services.Services, screen, next string) inertia.Props {
+	props := inertia.Props{"screen": screen, "next": next, "consent": nil, "mailingAddress": ""}
+	switch screen {
+	case screenTerms:
+		props["consent"] = Fields()
+	case screenEmails:
+		props["mailingAddress"] = svc.Config.MailingAddress
 	}
+	return props
 }
 
 func Show(r *web.Request) *web.Response {
@@ -68,28 +92,19 @@ func Show(r *web.Request) *web.Response {
 	if current.Impersonating() {
 		return web.Redirect("/").WithStatus(http.StatusSeeOther)
 	}
-	skipped := skippedReason(r)
-	account, err := svc.AccountState(r.Context(), current.UserID)
-	if skipped != "" {
-		if fresh, freshErr := svc.FreshAccountState(r.Context(), current.UserID); freshErr == nil {
-			account, err = fresh, nil
-		}
-	}
-	pending := err != nil || kit.NeedsTerms(account.TermsVersion, account.Onboarded)
-	switch {
-	case pending:
-		return inertia.Render("Consent", inertia.Props{"consent": Fields(svc.Config.MailingAddress, account), "notice": nil})
-	case skipped == "":
+	account, _ := svc.AccountState(r.Context(), current.UserID)
+	screen := pendingScreen(svc, account, current)
+	if screen == "" {
 		return web.Redirect(next).WithStatus(http.StatusSeeOther)
 	}
-	return inertia.Render("Consent", inertia.Props{"consent": nil, "notice": map[string]string{"skipped": skipped, "next": next}})
+	return inertia.Render("Consent", screenProps(svc, screen, next))
 }
 
 type submission struct {
 	Consent      string `json:"consent"`
 	TermsVersion string `json:"terms_version"`
 	RequestID    string `json:"request_id"`
-	Marketing    string `json:"marketing"`
+	Answer       string `json:"answer"`
 	Locale       string `json:"locale"`
 }
 
@@ -109,7 +124,13 @@ func Incomplete(r *web.Request) bool {
 	return form.Consent != "yes" || form.stale()
 }
 
-func SubmitTerms(r *web.Request, source string) (userID, marketingSkipped string, refusal *web.Response) {
+func saveFailed(r *web.Request, op string, locale kit.Locale, err error) *web.Response {
+	svc := services.From(r.Context())
+	svc.Log.Error("consent write failed", zap.String("op", op), zap.Error(err))
+	return forms.Fail(r, http.StatusBadGateway, map[string]any{"error": svc.Catalog.Translate(locale, "consent.saveError", nil)})
+}
+
+func SubmitTerms(r *web.Request, source string) *web.Response {
 	svc := services.From(r.Context())
 	locale := middleware.RequestLocale(r)
 	text := func(key string) string { return svc.Catalog.Translate(locale, key, nil) }
@@ -118,28 +139,26 @@ func SubmitTerms(r *web.Request, source string) (userID, marketingSkipped string
 	}
 	current := session.Current(r)
 	if current == nil {
-		return "", "", say(http.StatusUnauthorized, "Not signed in.")
+		return say(http.StatusUnauthorized, "Not signed in.")
 	}
 	if !mayAccept(current, source) {
-		return "", "", say(http.StatusForbidden, "Not allowed.")
+		return say(http.StatusForbidden, "Not allowed.")
 	}
 	form, _ := r.Bind[submission]()
 	switch {
 	case form.Consent != "yes":
-		return "", "", forms.Fail(r, http.StatusBadRequest, map[string]any{"error": text("onboarding.consentHint")})
+		return forms.Fail(r, http.StatusBadRequest, map[string]any{"error": text("onboarding.consentHint")})
 	case form.stale():
-		return "", "", forms.Fail(r, http.StatusBadRequest, map[string]any{"error": text("consent.reload")})
+		return forms.Fail(r, http.StatusBadRequest, map[string]any{"error": text("consent.reload")})
 	}
 	chosen := locale
 	if kit.IsLocale(form.Locale) {
 		chosen = kit.Locale(form.Locale)
 	}
-	skipped, err := persist(r, termsWrite{current: current, form: form, source: source, locale: chosen})
-	if err != nil {
-		svc.Log.Error("consent write failed", zap.Error(err))
-		return "", "", forms.Fail(r, http.StatusBadGateway, map[string]any{"error": svc.Catalog.Translate(chosen, "consent.saveError", nil)})
+	if op, err := persist(r, termsWrite{current: current, form: form, source: source, locale: chosen}); err != nil {
+		return saveFailed(r, op, chosen, err)
 	}
-	return current.UserID, skipped, nil
+	return nil
 }
 
 type termsWrite struct {
@@ -149,17 +168,13 @@ type termsWrite struct {
 	locale  kit.Locale
 }
 
-func marketingOptIn(svc *services.Services, account services.AccountState, form submission) bool {
-	return svc.Config.MailingAddress != "" && account.MarketingStatus != "granted" && form.Marketing == "yes"
-}
-
-func onboard(ctx context.Context, svc *services.Services, userID string, account services.AccountState) error {
+func onboard(ctx context.Context, svc *services.Services, userID string, account services.AccountState) (string, error) {
 	if account.Active {
 		if err := svc.PublishEventSub(ctx, userID, true, true); err != nil {
-			return err
+			return "eventsub publish", err
 		}
 	}
-	return svc.SetOnboarded(ctx, userID, true)
+	return "onboarded_set", svc.SetOnboarded(ctx, userID, true)
 }
 
 func persist(r *web.Request, w termsWrite) (string, error) {
@@ -167,28 +182,88 @@ func persist(r *web.Request, w termsWrite) (string, error) {
 	svc := services.From(ctx)
 	account, err := svc.AccountState(ctx, w.current.UserID)
 	if err != nil {
-		return "", err
+		return "state_get", err
 	}
-	choice := services.TermsChoice{Source: w.source, Marketing: marketingOptIn(svc, account, w.form), Locale: w.locale, RequestID: w.form.RequestID}
-	skipped, err := svc.SetTermsConsent(ctx, w.current, choice)
-	if err != nil {
-		return "", err
+	choice := services.TermsChoice{Source: w.source, Locale: w.locale, RequestID: w.form.RequestID}
+	if err := svc.SetTermsConsent(ctx, w.current, choice); err != nil {
+		return "consent_set", err
 	}
 	if w.source != "welcome" && account.Onboarded {
-		return skipped, nil
+		return "", nil
 	}
-	return skipped, onboard(ctx, svc, w.current.UserID, account)
+	return onboard(ctx, svc, w.current.UserID, account)
+}
+
+type answerWrite func(ctx context.Context, svc *services.Services, current *session.Session, yes bool) error
+
+func answer(r *web.Request, op string, write answerWrite) (bool, *web.Response) {
+	svc := services.From(r.Context())
+	locale := middleware.RequestLocale(r)
+	current := session.Current(r)
+	account, _ := svc.AccountState(r.Context(), userIDOf(current))
+	if gate.NeedsTerms(account) {
+		return false, forms.Fail(r, http.StatusBadRequest, map[string]any{"error": svc.Catalog.Translate(locale, "onboarding.consentHint", nil)})
+	}
+	if !session.IsSelfSignIn(current) {
+		return false, forms.Fail(r, http.StatusForbidden, map[string]any{"error": actionerrors.Translate(svc.Catalog, locale, "Not allowed.")})
+	}
+	form, _ := r.Bind[submission]()
+	yes := form.Answer == "yes"
+	if err := write(r.Context(), svc, current, yes); err != nil {
+		return false, saveFailed(r, op, locale, err)
+	}
+	return yes, nil
+}
+
+func userIDOf(current *session.Session) string {
+	if current == nil {
+		return ""
+	}
+	return current.UserID
+}
+
+func SubmitReplay(r *web.Request) (bool, *web.Response) {
+	return answer(r, "session_replay_set", func(ctx context.Context, svc *services.Services, current *session.Session, yes bool) error {
+		return svc.SetSessionReplay(ctx, current, yes)
+	})
+}
+
+func marketingStatus(yes bool) domain.MarketingStatus {
+	if yes {
+		return domain.Granted
+	}
+	return domain.Withdrawn
+}
+
+func SubmitMarketing(r *web.Request, source domain.Source) (bool, *web.Response) {
+	locale := middleware.RequestLocale(r)
+	return answer(r, "marketing_set", func(ctx context.Context, svc *services.Services, current *session.Session, yes bool) error {
+		account, _ := svc.AccountState(ctx, current.UserID)
+		if !gate.NeedsMarketingChoice(svc, account, current) {
+			return nil
+		}
+		return svc.SetMarketing(ctx, current, services.MarketingChoice{Status: marketingStatus(yes), Source: source, Locale: string(locale)})
+	})
+}
+
+func continueFrom(r *web.Request) *web.Response {
+	return web.Redirect(consentPath(returnTo(r))).WithStatus(http.StatusSeeOther)
 }
 
 func Submit(r *web.Request) *web.Response {
-	_, skipped, refusal := SubmitTerms(r, "consent")
+	var refusal *web.Response
+	switch name := forms.ActionName(r); name {
+	case "terms":
+		refusal = SubmitTerms(r, "consent")
+	case "marketing":
+		_, refusal = SubmitMarketing(r, domain.Consent)
+	case "replay":
+		_, refusal = SubmitReplay(r)
+	default:
+		return forms.UnknownAction(name)
+	}
 	if refusal != nil {
 		return refusal
 	}
-	next := returnTo(r)
-	if skipped != "" {
-		query := url.Values{"skipped": {skipped}, "next": {next}}
-		return web.Redirect("/consent?" + query.Encode()).WithStatus(http.StatusSeeOther)
-	}
-	return web.Redirect(next).WithStatus(http.StatusSeeOther)
+	return continueFrom(r)
 }

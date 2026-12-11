@@ -38,8 +38,12 @@ func requestOrigin(r *web.Request, configured string) string {
 	return scheme + "://" + r.Host
 }
 
+func RequestOrigin(r *web.Request) string {
+	return requestOrigin(r, services.From(r.Context()).Config.Origin)
+}
+
 func SameOrigin(r *web.Request) bool {
-	return r.Header.Get("Origin") == requestOrigin(r, services.From(r.Context()).Config.Origin)
+	return r.Header.Get("Origin") == RequestOrigin(r)
 }
 
 func RequireSameOrigin() web.Middleware {

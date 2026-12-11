@@ -77,6 +77,12 @@ var welcomeActions = []welcomeAction{
 	{"finishImport without accepted terms", "owner", "finishImport", chosen, unacceptedState, false, 400},
 	{"done without a preset", "owner", "done", url.Values{}, acceptedState, false, 400},
 	{"finishImport as a delegate", "delegate", "finishImport", chosen, acceptedState, false, 403},
+	{"replay before terms", "owner", "replay", url.Values{"answer": {"yes"}}, unacceptedState, false, 400},
+	{"marketing as a delegate", "delegate", "marketing", url.Values{"answer": {"yes"}}, acceptedState, false, 403},
+	{"link before terms", "owner", "link", url.Values{"feature": {"valorant"}, "account": {"Frosty#EUW1"}}, unacceptedState, false, 400},
+	{"link an unknown feature", "owner", "link", url.Values{"feature": {"fortnite"}, "account": {"Ninja"}}, acceptedState, false, 400},
+	{"link a blank account", "owner", "link", url.Values{"feature": {"valorant"}, "account": {"  "}}, acceptedState, false, 400},
+	{"link as a delegate", "delegate", "link", url.Values{"feature": {"mcsr"}, "account": {"Ninja"}}, acceptedState, false, 403},
 	{"finishImport save fails", "owner", "finishImport", chosen, acceptedState, false, 502},
 	{"finishImport saves", "owner", "finishImport", chosen, acceptedState, true, 200},
 }
@@ -94,6 +100,25 @@ func TestWelcomeActions(t *testing.T) {
 			if res.Status != c.status {
 				t.Errorf("status = %d, want %d (body %.200s)", res.Status, c.status, res.Body)
 			}
+		})
+	}
+}
+
+func TestWelcomeAsksForAnalyticsOnlyWhenUnanswered(t *testing.T) {
+	cases := []struct {
+		name  string
+		state string
+		want  bool
+	}{
+		{"unanswered", `{"terms_version":"2026-12","onboarded":false,"session_replay":null}`, true},
+		{"declined", `{"terms_version":"2026-12","onboarded":false,"session_replay":false}`, false},
+		{"accepted", `{"terms_version":"2026-12","onboarded":false,"session_replay":true}`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, "owner")
+			g.AnswerState(t, c.state)
+			g.Client.Get("/welcome").AssertInertia("Welcome").AssertProp("askReplay", c.want)
 		})
 	}
 }

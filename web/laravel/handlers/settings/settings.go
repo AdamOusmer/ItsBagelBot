@@ -61,6 +61,14 @@ func emailPreferences(r *web.Request, svc *services.Services, s *session.Session
 	return map[string]any{"status": status, "mailingAddress": svc.Config.MailingAddress}
 }
 
+func sessionReplayChoice(r *web.Request, svc *services.Services, s *session.Session) any {
+	if !session.IsSelfSignIn(s) {
+		return nil
+	}
+	account, err := svc.AccountState(r.Context(), s.UserID)
+	return err == nil && account.SessionReplay != nil && *account.SessionReplay
+}
+
 func savedLocale(raw string, err error) string {
 	if err != nil || !kit.IsLocale(raw) {
 		return string(kit.DefaultLocale)
@@ -129,6 +137,7 @@ func show(r *web.Request) *web.Response {
 		"notifications":     prop(func(d pageData) any { return nonNil(d.notifications.or(services.NotificationsView{}).Notifications) }),
 		"savedLocale":       prop(func(d pageData) any { return savedLocale(d.locale.value, d.locale.err) }),
 		"emailPreferences":  inertia.Lazy(func(context.Context) (any, error) { return emailPreferences(r, svc, s), nil }),
+		"sessionReplay":     inertia.Lazy(func(context.Context) (any, error) { return sessionReplayChoice(r, svc, s), nil }),
 		"pages": prop(func(d pageData) any {
 			return d.pages.or(services.PageFlags{Commands: true, Leaderboard: true, SongQueue: true})
 		}),

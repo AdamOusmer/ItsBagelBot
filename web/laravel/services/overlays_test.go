@@ -56,22 +56,25 @@ func TestOverlayListDropsDocumentsAndKeepsAnEmptyList(t *testing.T) {
 	}
 }
 
-func TestPoweredGetFallsBackToTheDefaultConfig(t *testing.T) {
+func TestSystemGetFallsBackToTheDefaults(t *testing.T) {
 	cases := []struct {
 		name  string
 		reply string
 		want  overlaysrpc.PoweredConfig
+		songs overlaysrpc.SongsConfig
 	}{
 		{"stored config", `{"id":7,"revision":9,"document":{"config":{"every_minutes":30,"show_seconds":8,"directions":["left"],"align":"center"}}}`,
-			overlaysrpc.PoweredConfig{EveryMinutes: 30, ShowSeconds: 8, Directions: []overlaysrpc.Direction{"left"}, Align: "center"}},
-		{"no document", `{"id":7,"revision":9}`, overlaysrpc.DefaultPoweredConfig()},
+			overlaysrpc.PoweredConfig{EveryMinutes: 30, ShowSeconds: 8, Directions: []overlaysrpc.Direction{"left"}, Align: "center"}, overlaysrpc.DefaultSongsConfig()},
+		{"stored songs", `{"id":7,"revision":9,"document":{"songs":{"style":"deck","up_next":false}}}`,
+			overlaysrpc.DefaultPoweredConfig(), overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleDeck}},
+		{"no document", `{"id":7,"revision":9}`, overlaysrpc.DefaultPoweredConfig(), overlaysrpc.DefaultSongsConfig()},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			svc := overlayServices(t, "rpc.overlays.overlay.get", c.reply)
-			got, err := svc.PoweredGet(context.Background(), overlaysOwner, 7)
-			if seen := [4]any{err, got.Config.EveryMinutes, got.Config.Align, got.Revision}; seen != [4]any{nil, c.want.EveryMinutes, c.want.Align, uint64(9)} {
-				t.Fatalf("got %+v, %v want %+v", got, err, c.want)
+			got, err := svc.SystemGet(context.Background(), overlaysOwner, 7)
+			if seen := [5]any{err, got.Config.EveryMinutes, got.Config.Align, got.Songs, got.Revision}; seen != [5]any{nil, c.want.EveryMinutes, c.want.Align, c.songs, uint64(9)} {
+				t.Fatalf("got %+v, %v want %+v %+v", got, err, c.want, c.songs)
 			}
 		})
 	}

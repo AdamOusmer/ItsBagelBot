@@ -64,10 +64,8 @@
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
 
   const BEFORE_IMPORT = $derived([
-    t('onboarding.consentTitle'),
-    t('onboarding.step1Title'),
-    t('onboarding.langTitle'),
-    t('onboarding.choiceTitle')
+    t('onboarding.railWelcome'),
+    t('onboarding.railType')
   ]);
   const STAGES = $derived([
     t('onboardingImport.stagePick'),
@@ -442,7 +440,7 @@
             <Text size="sm"><TextLink variant="inline" href={spec.linkHref} external>{importText(spec.linkLabel)}</TextLink></Text>
           </div>
         {/if}
-        <div class="cred">
+        <div class="cred nr-block">
           {#if spec.secret}
             <Textarea
               rows={3}

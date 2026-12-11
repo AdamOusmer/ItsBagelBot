@@ -110,7 +110,15 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props["justConnected"] = r.URL.Query().Get("connected") == "1"
 	props["errorSlug"] = errorSlug
 	props["connectWarning"] = queryChoice(r, "w", connectWarnings)
+	props["handoffUrl"] = handoffURL(r)
 	return props, nil
+}
+
+func handoffURL(r *web.Request) string {
+	if session.HasOwnerAccess(session.Current(r)) {
+		return ""
+	}
+	return middleware.RequestOrigin(r) + songqueuePath
 }
 
 func missingScopes(required, granted []string) []string {
@@ -141,6 +149,7 @@ func blankProps(r *web.Request) inertia.Props {
 	props["justConnected"] = false
 	props["errorSlug"] = ""
 	props["connectWarning"] = queryChoice(r, "w", connectWarnings)
+	props["handoffUrl"] = handoffURL(r)
 	props["degraded"] = true
 	return props
 }

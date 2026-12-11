@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +50,18 @@ type SongRow struct {
 	Artists   string `json:"artists"`
 	Requester string `json:"requester"`
 	JoinedAt  int64  `json:"joinedAt"`
+	Href      string `json:"href"`
+}
+
+const spotifyTrackURL = "https://open.spotify.com/track/"
+
+var spotifyTrackID = regexp.MustCompile(`^[A-Za-z0-9]{22}$`)
+
+func spotifyTrackHref(trackID string) string {
+	if !spotifyTrackID.MatchString(trackID) {
+		return ""
+	}
+	return spotifyTrackURL + trackID
 }
 
 type SongSnapshot struct {
@@ -78,7 +91,7 @@ func songRowOf(entry pkgvalkey.SongQueueEntry, now int64) SongRow {
 	if joined <= 0 {
 		joined = now
 	}
-	return SongRow{Title: entry.Title, Artists: strings.Join(entry.Artists, ", "), Requester: entry.RequesterName, JoinedAt: joined}
+	return SongRow{Title: entry.Title, Artists: strings.Join(entry.Artists, ", "), Requester: entry.RequesterName, JoinedAt: joined, Href: spotifyTrackHref(entry.TrackID)}
 }
 
 func PublicSongQueue(doc pkgvalkey.SongQueueDoc, open bool, now int64) SongSnapshot {

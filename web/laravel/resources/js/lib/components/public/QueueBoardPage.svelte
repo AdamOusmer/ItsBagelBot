@@ -8,7 +8,7 @@
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import LinkRow from '@bagel/ui/svelte/LinkRow.svelte';
 
-  type Row = { key: string; position: number; name: string; detail?: string; face: string; wait: string; share: number; search: string };
+  type Row = { key: string; position: number; name: string; href?: string; detail?: string; face: string; wait: string; share: number; search: string };
   type Copy = { title: string; body: string };
   type About = Copy & { links: { href: string; label: string; external?: boolean }[] };
 
@@ -17,7 +17,7 @@
     channelName: string;
     tagline: string;
     hint: string;
-    next: { label: string; value: string; meta: string; face: string | null };
+    next: { label: string; value: string; href?: string; meta: string; face: string | null };
     count: { label: string; value: string; status: string; open: boolean };
     board: { title: string; note: string; colName: string; colWait: string; searchLabel: string; searchPlaceholder: string };
     rows: Row[];
@@ -26,9 +26,10 @@
     empty: Copy;
     noMatch: Copy;
     about: About;
+    attribution?: { src: string; alt: string };
   };
 
-  let { eyebrow, channelName, tagline, hint, next, count, board, rows, trouble, statusLine, empty, noMatch, about }: Props = $props();
+  let { eyebrow, channelName, tagline, hint, next, count, board, rows, trouble, statusLine, empty, noMatch, about, attribution }: Props = $props();
 
   let search = $state('');
   const needle = $derived(search.trim().toLowerCase());
@@ -56,14 +57,35 @@
     </div>
   </PublicStreamerHeader>
 
+  {#snippet rowName(row: Row)}
+    {#if row.href}
+      <a class="qp-name qp-track" href={row.href} title={row.name} target="_blank" rel="noopener noreferrer">{row.name}</a>
+    {:else}
+      <span class="qp-name" title={row.name}>{row.name}</span>
+    {/if}
+  {/snippet}
+
+  {#snippet source()}
+    {#if attribution}
+      <img class="qp-source" src={attribution.src} alt={attribution.alt} width="88" height="24" />
+    {/if}
+  {/snippet}
+
   <section class="qp-spots">
     <div class="qp-spot qp-spot--next">
       <div class="qp-spot__face" aria-hidden="true">
         {#if next.face}<Bolota name={next.face} size={110} motionState="idle" active gate />{/if}
       </div>
       <Card class="qp-spot__card" tone="accent" raised>
-        <span class="qp-spot__label"><bb-fit>{next.label}</bb-fit></span>
-        <div class="qp-spot__value"><bb-fit>{next.value}</bb-fit></div>
+        <span class="qp-spot__top">
+          <span class="qp-spot__label"><bb-fit>{next.label}</bb-fit></span>
+          {@render source()}
+        </span>
+        {#if next.href}
+          <a class="qp-spot__value qp-track" href={next.href} target="_blank" rel="noopener noreferrer"><bb-fit>{next.value}</bb-fit></a>
+        {:else}
+          <div class="qp-spot__value"><bb-fit>{next.value}</bb-fit></div>
+        {/if}
         <div class="qp-spot__rule"></div>
         <div class="qp-spot__meta"><bb-fit>{next.meta}</bb-fit></div>
       </Card>
@@ -84,7 +106,10 @@
   <Card class="qp-board">
     <div class="qp-board__head">
       <div class="qp-board__intro">
-        <h2 class="qp-board__title"><bb-fit>{board.title}</bb-fit></h2>
+        <span class="qp-spot__top">
+          <h2 class="qp-board__title"><bb-fit>{board.title}</bb-fit></h2>
+          {@render source()}
+        </span>
         <p class="qp-board__note"><bb-fit>{board.note}</bb-fit></p>
       </div>
       <form class="qp-search" role="search" onsubmit={(event) => event.preventDefault()}>
@@ -115,11 +140,11 @@
               <span class="qp-face" aria-hidden="true"><Bolota name={row.face} size={40} /></span>
               {#if row.detail}
                 <span class="qp-text">
-                  <span class="qp-name">{row.name}</span>
-                  <span class="qp-detail">{row.detail}</span>
+                  {@render rowName(row)}
+                  <span class="qp-detail" title={row.detail}>{row.detail}</span>
                 </span>
               {:else}
-                <span class="qp-name">{row.name}</span>
+                {@render rowName(row)}
               {/if}
             </span>
             <span class="qp-cell qp-cell--wait" role="cell">
@@ -270,6 +295,20 @@
     padding: calc(var(--bb-space-7) + 6px) var(--bb-space-6) var(--bb-space-6);
   }
 
+  .qp-spot__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .qp-source {
+    flex: none;
+    width: 88px;
+    height: 24px;
+  }
+
   .qp-spot__label {
     display: flex;
     font-size: var(--bb-text-sm);
@@ -341,7 +380,7 @@
   .qp-board__intro {
     display: flex;
     flex-direction: column;
-    gap: var(--bb-space-1);
+    gap: var(--bb-space-3);
     width: min(100%, 26rem);
   }
 
@@ -427,6 +466,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .qp-track {
+    text-decoration: underline transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color var(--bb-dur-fast) ease;
+  }
+
+  .qp-track:hover,
+  .qp-track:focus-visible { text-decoration-color: currentColor; }
 
   .qp-text {
     display: flex;

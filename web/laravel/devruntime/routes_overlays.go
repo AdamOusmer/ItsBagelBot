@@ -17,7 +17,7 @@ func (rt *runtime) overlayRoutes() map[string]route {
 		overlays + ".overlay.get":           rt.getOverlay,
 		overlays + ".overlay.save":          rt.saveOverlay,
 		overlays + ".overlay.rotate":        rt.rotateOverlay,
-		overlays + ".overlay.add_template":  func(object) any { return rt.poweredView() },
+		overlays + ".overlay.add_template":  rt.addTemplate,
 		overlays + ".overlay.create_custom": rt.createCustom,
 		overlays + ".assets.list":           func(object) any { return object{"assets": rt.assets} },
 		overlays + ".assets.delete":         rt.deleteAsset,
@@ -25,15 +25,55 @@ func (rt *runtime) overlayRoutes() map[string]route {
 	}
 }
 
-func (rt *runtime) poweredView() object {
-	return object{
-		"id": poweredOverlayID, "kind": "system", "template": "powered", "name": "Powered by Bagel", "revision": rt.overlayRev,
-		"document": object{"config": rt.poweredConfig},
+type systemOverlay struct {
+	id       int
+	template string
+	name     string
+	slug     string
+	field    string
+	value    object
+	revision int
+}
+
+func seedSystems() []*systemOverlay {
+	return []*systemOverlay{
+		{id: 1, template: "powered", name: "Powered by Bagel", slug: "powered", field: "config", revision: 1,
+			value: object{"every_minutes": 15, "show_seconds": 8, "directions": []string{"right"}, "align": "end"}},
+		{id: 2, template: "songqueue", name: "Song requests", slug: "songs", field: "songs", revision: 1,
+			value: object{"style": "glass", "up_next": true}},
 	}
 }
 
+func (s *systemOverlay) view() object {
+	return object{
+		"id": s.id, "kind": "system", "template": s.template, "name": s.name, "revision": s.revision,
+		"document": object{s.field: s.value},
+	}
+}
+
+func (rt *runtime) systemFor(match func(*systemOverlay) bool) *systemOverlay {
+	for _, system := range rt.systems {
+		if match(system) {
+			return system
+		}
+	}
+	return rt.systems[0]
+}
+
+func (rt *runtime) systemByID(id int) *systemOverlay {
+	return rt.systemFor(func(s *systemOverlay) bool { return s.id == id })
+}
+
+func (rt *runtime) addTemplate(body object) any {
+	template := text(body, "template")
+	return rt.systemFor(func(s *systemOverlay) bool { return s.template == template }).view()
+}
+
 func (rt *runtime) listOverlays(object) any {
-	views := []object{rt.poweredView()}
+	views := make([]object, 0, len(rt.systems)+len(rt.customs))
+	for _, system := range rt.systems {
+		views = append(views, system.view())
+	}
 	for _, custom := range rt.customs {
 		views = append(views, object{"id": custom["id"], "kind": "custom", "name": custom["name"], "revision": custom["revision"]})
 	}
@@ -41,10 +81,11 @@ func (rt *runtime) listOverlays(object) any {
 }
 
 func (rt *runtime) getOverlay(body object) any {
-	if custom, ok := rt.customs[number(body, "id")]; ok {
+	id := number(body, "id")
+	if custom, ok := rt.customs[id]; ok {
 		return custom
 	}
-	return rt.poweredView()
+	return rt.systemByID(id).view()
 }
 
 func (rt *runtime) saveOverlay(body object) any {
@@ -54,18 +95,20 @@ func (rt *runtime) saveOverlay(body object) any {
 		custom["revision"] = intOf(custom["revision"]) + 1
 		return custom
 	}
-	if config, ok := body["config"].(map[string]any); ok {
-		rt.poweredConfig = config
-		rt.overlayRev++
+	system := rt.systemByID(id)
+	if value, ok := body[system.field].(map[string]any); ok {
+		system.value = value
+		system.revision++
 	}
-	return rt.poweredView()
+	return system.view()
 }
 
-func (rt *runtime) rotateOverlay(object) any {
+func (rt *runtime) rotateOverlay(body object) any {
 	rt.rotations++
-	rt.overlayRev++
-	view := rt.poweredView()
-	view["url"] = poweredLink(rt.rotations)
+	system := rt.systemByID(number(body, "id"))
+	system.revision++
+	view := system.view()
+	view["url"] = systemLink(system.slug, rt.rotations)
 	return view
 }
 

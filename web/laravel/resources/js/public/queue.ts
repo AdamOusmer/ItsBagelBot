@@ -37,6 +37,7 @@ interface Config {
 interface Row {
   key: string;
   name: string;
+  href: string;
   detail: string;
   face: string;
   search: string;
@@ -58,17 +59,17 @@ interface View {
   current: Row | null;
 }
 
-function songRow(song: { title: string; artists: string; requester: string; joinedAt: number }, key: string, login: string): Row {
+function songRow(song: { title: string; artists: string; requester: string; joinedAt: number; href: string }, key: string, login: string): Row {
   const face = song.requester || login;
   const detail = [song.artists, song.requester].filter(Boolean).join(' · ');
   const search = `${song.title} ${song.artists} ${song.requester}`.toLowerCase();
-  return { key, name: song.title, detail, face, search, joinedAt: song.joinedAt };
+  return { key, name: song.title, href: song.href, detail, face, search, joinedAt: song.joinedAt };
 }
 
 function queueView(raw: unknown): View | null {
   const snap = parseSnapshot(raw);
   if (!snap) return null;
-  const rows = snap.entries.map((e) => ({ key: e.login, name: e.login, detail: '', face: e.login, search: e.login.toLowerCase(), joinedAt: e.joinedAt }));
+  const rows = snap.entries.map((e) => ({ key: e.login, name: e.login, href: '', detail: '', face: e.login, search: e.login.toLowerCase(), joinedAt: e.joinedAt }));
   return { at: snap.at, open: snap.open, degraded: snap.degraded, total: snap.total, rows, current: rows[0] ?? null };
 }
 
@@ -78,6 +79,19 @@ function songView(raw: unknown, login: string): View | null {
   const rows = snap.up.map((song, i) => songRow(song, String(i), login));
   const current = snap.current ? songRow(snap.current, 'current', login) : null;
   return { at: snap.at, open: snap.open, degraded: snap.degraded, total: snap.total, rows, current };
+}
+
+function setLink(el: HTMLElement | null, href: string): void {
+  if (!el) return;
+  if (!href) {
+    el.removeAttribute('href');
+    el.removeAttribute('target');
+    el.removeAttribute('rel');
+    return;
+  }
+  el.setAttribute('href', href);
+  el.setAttribute('target', '_blank');
+  el.setAttribute('rel', 'noopener noreferrer');
 }
 
 class Board {
@@ -167,6 +181,7 @@ class Board {
     const { texts } = this.config;
     const { current } = this.view;
     setText(this.root, 'next-value', current?.name ?? texts.nobody);
+    setLink(slot(this.root, 'next-link'), current?.href ?? '');
     setText(this.root, 'next-meta', current ? this.nextMeta(current, waits) : texts.emptyTitle);
     const face = slot<HTMLElement>(this.root, 'next-face');
     if (face) this.setFace(face, current?.face ?? null);
@@ -239,6 +254,7 @@ class Board {
     el.style.setProperty('--share', String(Math.max(MIN_SHARE, waited / longest)));
     setText(el, 'rank', String(position));
     setText(el, 'name', row.name);
+    setLink(slot(el, 'name'), row.href);
     setText(el, 'detail', row.detail);
     setText(el, 'wait', this.wait(waited));
     const face = slot<HTMLElement>(el, 'face');

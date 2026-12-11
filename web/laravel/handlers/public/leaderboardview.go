@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/pkg/tmpl"
 	"ItsBagelBot/web/laravel/handlers/public/board"
 	"ItsBagelBot/web/laravel/kit"
 	"ItsBagelBot/web/laravel/middleware"
@@ -184,12 +185,34 @@ func boardHref(query string, page int, path string) string {
 	return path + "?" + strings.Join(parts, "&")
 }
 
+func splitAtVar(s, name string) (before, after string) {
+	var parts [2]strings.Builder
+	side := 0
+	for _, tok := range tmpl.Lex(s) {
+		if side == 0 && isVar(tok, name) {
+			side = 1
+			continue
+		}
+		parts[side].WriteString(tokenText(tok))
+	}
+	return parts[0].String(), parts[1].String()
+}
+
+func isVar(tok tmpl.Token, name string) bool { return tok.Kind == tmpl.KindVar && tok.Name == name }
+
+func tokenText(tok tmpl.Token) string {
+	if tok.Kind == tmpl.KindLiteral {
+		return tok.Text
+	}
+	return tok.Raw
+}
+
 func (b lbBuilder) frozen(freeze *services.PublicFreeze) *lbFrozen {
 	if freeze == nil {
 		return nil
 	}
 	iso := time.UnixMilli(freeze.AsOf).UTC().Format(isoLayout)
-	before, after, _ := strings.Cut(b.t("leaderboard.frozen"), "{time}")
+	before, after := splitAtVar(b.t("leaderboard.frozen"), "time")
 	return &lbFrozen{Before: before, After: after, ISO: iso, Clock: iso[clockOffset : clockOffset+clockWidth]}
 }
 

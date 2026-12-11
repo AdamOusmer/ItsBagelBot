@@ -8,14 +8,15 @@
   import { defaultPoweredConfig, poweredPreviewUrl, type PoweredConfig } from '@bagel/kit/overlays';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import SaveStatus, { type SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import { Autosave } from '#lib/autosave.svelte';
   import { poweredFields } from '#lib/routes/overlays/powered-form';
   import OverlayList from '#lib/routes/overlays/OverlayList.svelte';
   import PoweredControls from '#lib/routes/overlays/PoweredControls.svelte';
   import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
+  import SongsStudio from '#lib/routes/overlays/SongsStudio.svelte';
+  import StudioFrame from '#lib/routes/overlays/StudioFrame.svelte';
   import type { OverlaysPageData } from '#lib/wire/overlays';
 
   let data: OverlaysPageData = $props();
@@ -24,6 +25,8 @@
   const loadedConfig = (): PoweredConfig => structuredClone(data.powered?.config ?? defaultPoweredConfig());
 
   let config = $state(untrack(loadedConfig));
+  let songsSaveState = $state<SaveState>('idle');
+  let flushSongs = $state<() => Promise<void>>();
 
   const autosave = new Autosave({
     revision: untrack(() => data.powered?.revision ?? 0),
@@ -53,6 +56,11 @@
     autosave.schedule(key, { ...poweredFields(next), id: String(data.powered?.id ?? 0) });
   }
 
+  async function flushAll() {
+    await autosave.flush();
+    await flushSongs?.();
+  }
+
   beforeNavigate(() => void autosave.flush());
 </script>
 
@@ -70,20 +78,9 @@
   {:else if !data.overlays}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
-    <OverlayList overlays={data.overlays} beforeChange={() => autosave.flush()} />
+    <OverlayList overlays={data.overlays} beforeChange={flushAll} />
     {#if data.powered}
-      <section class="studio" aria-labelledby="powered-title">
-        <PageHead compact class="studio-head">
-          <span class="page-title">
-            <bb-fit class="page-title-copy"><span data-fit="" id="powered-title">{t('overlays.poweredTitle')}</span></bb-fit>
-          </span>
-          {#snippet trailing()}
-            <SaveStatus state={saveState} />
-          {/snippet}
-        </PageHead>
-        <div class="intro bb-fit-box">
-          <Text as="p" size="sm" tone="muted"><bb-fit mode="block">{t('overlays.poweredIntro')}</bb-fit></Text>
-        </div>
+      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} {saveState}>
         <div class="studio-grid">
           <div class="studio-main">
             <PoweredPreview src={previewSrc} />
@@ -92,7 +89,12 @@
             <PoweredControls {config} onChange={change} />
           </div>
         </div>
-      </section>
+      </StudioFrame>
+    {/if}
+    {#if data.songs}
+      <StudioFrame titleId="songs-title" title={t('overlays.songsTitle')} intro={t('overlays.songsIntro')} saveState={songsSaveState}>
+        <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} bind:saveState={songsSaveState} bind:flush={flushSongs} />
+      </StudioFrame>
     {/if}
   {/if}
 </section>
@@ -100,14 +102,6 @@
 <style>
   .page-title { display: flex; align-items: center; gap: var(--bb-space-3); white-space: nowrap; }
   .page-title-copy { min-inline-size: 0; }
-  .studio :global(.studio-head) { margin-block-end: var(--bb-space-2); }
-  .intro {
-    block-size: 1.5rem;
-    min-inline-size: 0;
-    margin-block-end: var(--bb-space-5);
-    align-content: center;
-    white-space: nowrap;
-  }
   .studio-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -125,11 +119,6 @@
     gap: var(--bb-space-4);
   }
   @media (min-width: 1024px) {
-    .studio {
-      display: flex;
-      flex-direction: column;
-      block-size: calc(100dvh - var(--bb-topbar-height) - 10px - var(--gutter, 28px) - 6px - var(--bb-dock-clearance));
-    }
     .studio-grid {
       flex: 1;
       min-block-size: 0;
@@ -141,7 +130,6 @@
     .studio-side > :global(.dock) { display: flex; flex: 1; flex-direction: column; }
   }
   @media (max-width: 640px) {
-    .intro { block-size: 3em; line-height: 1.5; white-space: normal; align-content: start; }
     .studio-side { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

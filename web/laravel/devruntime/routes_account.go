@@ -16,10 +16,13 @@ func (rt *runtime) accountRoutes() map[string]route {
 		rt.sub.Broadcaster: func(object) any {
 			return object{"broadcaster_id": ownerID, "tier": "vip", "banned": false, "runtime_allowed": true}
 		},
-		rt.sub.StreamInfo:            func(object) any { return streamInfo() },
-		dashboard + ".state_get":     func(object) any { return accountState() },
-		dashboard + ".grant_has":     func(object) any { return object{"has_grant": true} },
-		dashboard + ".login_resolve": rt.resolveLogin,
+		rt.sub.StreamInfo:                 func(object) any { return streamInfo() },
+		dashboard + ".state_get":          func(object) any { return accountState() },
+		dashboard + ".consent_set":        recordTerms,
+		dashboard + ".marketing_set":      recordMarketing,
+		dashboard + ".session_replay_set": recordSessionReplay,
+		dashboard + ".grant_has":          func(object) any { return object{"has_grant": true} },
+		dashboard + ".login_resolve":      rt.resolveLogin,
 		dashboard + ".marketing_token_get": func(object) any {
 			return object{"status": "granted", "masked_email": "d***@example.com", "locale": "en"}
 		},

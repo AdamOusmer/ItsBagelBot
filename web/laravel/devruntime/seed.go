@@ -46,10 +46,17 @@ var queueLogins = []string{
 	"cream_cheese_kid", "everythingbagel",
 }
 
-var songTitles = []struct{ title, artist, requester string }{
-	{"Mr. Brightside", "The Killers", "crumbcatcher"},
-	{"Human", "The Killers", "toastedtomato"},
-	{"Somebody Told Me", "The Killers", "sesame_sam"},
+var songTitles = []struct{ title, artist, requester, trackID string }{
+	{"Mr. Brightside", "The Killers", "crumbcatcher", "003vvx7Niy0yvhvHt4a68B"},
+	{"Human", "The Killers", "toastedtomato", ""},
+	{"Somebody Told Me", "The Killers", "sesame_sam", ""},
+}
+
+func demoTrackID(index int, trackID string) string {
+	if trackID != "" {
+		return trackID
+	}
+	return "demo-" + strconv.Itoa(index+1)
 }
 
 var chatBuckets = []int{
@@ -198,7 +205,7 @@ func seedSongQueue(ctx context.Context, client valkey_go.Client) error {
 	doc := pkgvalkey.SongQueueDoc{}
 	for index, song := range songTitles {
 		entry := pkgvalkey.SongQueueEntry{
-			TrackID: "demo-" + strconv.Itoa(index+1), Title: song.title, Artists: []string{song.artist}, DurationMS: 200000,
+			TrackID: demoTrackID(index, song.trackID), Title: song.title, Artists: []string{song.artist}, DurationMS: 200000,
 			RequesterID: strconv.Itoa(501 + index), RequesterName: song.requester, EnqueuedAt: now.Add(-time.Duration(len(songTitles)-index) * time.Minute).UnixMilli(),
 		}
 		if index == 0 {

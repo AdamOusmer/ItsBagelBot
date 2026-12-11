@@ -163,6 +163,9 @@ func WithConsent(t *testing.T, stateReply string) string {
 	if _, set := fields["terms_version"]; !set {
 		fields["terms_version"] = consent.TermsVersion
 		fields["onboarded"] = true
+		if _, set := fields["session_replay"]; !set {
+			fields["session_replay"] = false
+		}
 	}
 	out, err := json.Marshal(fields)
 	if err != nil {

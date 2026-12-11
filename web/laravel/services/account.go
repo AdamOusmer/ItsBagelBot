@@ -33,6 +33,9 @@ type AccountState struct {
 	Username        string        `json:"username"`
 	DisplayName     string        `json:"displayName"`
 	Lifecycle       any           `json:"lifecycle,omitempty"`
+
+	MarketingReachable bool  `json:"marketingReachable"`
+	SessionReplay      *bool `json:"sessionReplay"`
 }
 
 type StateReply struct {
@@ -43,11 +46,15 @@ type StateReply struct {
 	TermsVersion    string  `json:"terms_version"`
 	MarketingStatus string  `json:"marketing_status"`
 	CreatorCode     *string `json:"creator_code"`
-	Username        *string `json:"username"`
-	DisplayName     *string `json:"display_name"`
-	Lifecycle       any     `json:"lifecycle"`
-	Locale          any     `json:"locale"`
-	CustomCursor    any     `json:"custom_cursor"`
+
+	MarketingReachable bool  `json:"marketing_reachable"`
+	SessionReplay      *bool `json:"session_replay"`
+
+	Username     *string `json:"username"`
+	DisplayName  *string `json:"display_name"`
+	Lifecycle    any     `json:"lifecycle"`
+	Locale       any     `json:"locale"`
+	CustomCursor any     `json:"custom_cursor"`
 
 	CommandsPageHidden    bool `json:"commands_page_hidden"`
 	LeaderboardPageHidden bool `json:"leaderboard_page_hidden"`
@@ -105,6 +112,7 @@ func (r StateReply) Account() AccountState {
 		Active: r.Active, Status: normalizeStatus(r.Status), Onboarded: r.Onboarded, Alpha: r.Alpha,
 		TermsVersion: r.TermsVersion, MarketingStatus: marketing, CreatorCode: code,
 		Username: trimmed(r.Username), DisplayName: trimmed(r.DisplayName), Lifecycle: r.Lifecycle,
+		MarketingReachable: r.MarketingReachable, SessionReplay: r.SessionReplay,
 	}
 }
 

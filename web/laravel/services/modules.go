@@ -49,7 +49,7 @@ func (s *Services) DisableChildren(ctx context.Context, userID, parentID string)
 	return nil
 }
 
-func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset catalog.FeaturePreset) ([]catalog.FeatureChange, error) {
+func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset catalog.FeaturePreset, picked []string) ([]catalog.FeatureChange, error) {
 	if preset == catalog.PresetImport {
 		return nil, nil
 	}
@@ -61,7 +61,7 @@ func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset
 	for i, row := range rows {
 		feature[i] = catalog.FeatureRow{Name: row.Name, Enabled: row.IsEnabled}
 	}
-	changes := catalog.FeaturePresetChanges(preset, feature)
+	changes := catalog.FeaturePresetChanges(preset, feature, picked...)
 	for _, change := range changes {
 		if _, err := s.SetModuleEnabled(ctx, userID, change.Name, change.Enabled); err != nil {
 			return changes, err
