@@ -91,7 +91,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: users
-          image: ghcr.io/adamousmer/itsbagelbot/users:main-1796949206-8bc0c0b27f82@sha256:818dc45fd9884e3664e1d39d1a17a3da4b4d0ab1913da0ed1504efe0d3ceceb7
+          image: ghcr.io/adamousmer/itsbagelbot/users:main-1796964743-f3c73b42440f@sha256:0c18c47cc419abed236968fd358eb667a28e9a9f01f63f7a77729ca46919d6ac
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
@@ -153,12 +153,6 @@ spec:
                 secretKeyRef:
                   name: users-env
                   key: RESEND_MARKETING_FROM
-                  optional: true
-            - name: BUSINESS_MAILING_ADDRESS
-              valueFrom:
-                secretKeyRef:
-                  name: users-env
-                  key: BUSINESS_MAILING_ADDRESS
                   optional: true
             - name: GOMEMLIMIT
               value: 160MiB
