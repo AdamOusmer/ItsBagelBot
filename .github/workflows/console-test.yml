@@ -71,8 +71,47 @@ jobs:
         working-directory: web/marketing
         run: bun run typecheck
 
+  marketing-scope:
+    name: marketing scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the marketing site can be affected
+        id: scope
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            git diff --no-renames --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed"
+            run=false
+            console_only='^web/(dashboard|admin|docs)/'
+            while IFS= read -r path; do
+              if [[ ! "$path" =~ $console_only ]]; then
+                run=true
+                echo "Marketing-relevant change: $path"
+                break
+              fi
+            done < "$RUNNER_TEMP/changed"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   marketing-e2e:
     name: marketing playwright
+    needs: marketing-scope
+    if: needs.marketing-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
