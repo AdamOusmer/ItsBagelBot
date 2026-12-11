@@ -424,6 +424,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-tan);
     opacity: 0;
     transition: opacity var(--bb-dur-fast);

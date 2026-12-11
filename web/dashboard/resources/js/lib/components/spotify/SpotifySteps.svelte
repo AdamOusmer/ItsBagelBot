@@ -188,7 +188,7 @@
   .steps { display: grid; gap: 10px; padding: 18px 24px; list-style: none; }
   .steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: baseline; gap: 12px; }
   .steps li.open { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
-  .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
+  .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); corner-shape: round; background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
   .solo { display: grid; justify-items: center; }

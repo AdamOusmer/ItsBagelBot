@@ -39,8 +39,7 @@ func TestNestedLoopEffectKeysStayDistinctAndStable(t *testing.T) {
 	assert.Equal(t, 6, fx.loyalty.adjustCount())
 	fx.run(t, "main", "req-nested", nil)
 	assert.Equal(t, 6, fx.loyalty.adjustCount())
-	keys := fx.p.dedup.store.(*recordingStore).keys()
-	assert.True(t, slices.ContainsFunc(keys, func(k string) bool { return strings.Contains(k, "auto:main:0.body.0.body.0@2@3") }), "%v", keys)
+	awaitEffectKey(t, fx, "auto:main:0.body.0.body.0@2@3")
 }
 
 func TestLoopWithDelayResumesEveryIterationOnce(t *testing.T) {

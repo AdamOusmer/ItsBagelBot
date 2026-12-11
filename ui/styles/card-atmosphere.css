@@ -23,6 +23,7 @@
     aspect-ratio: 1;
     translate: 0 -50%;
     border-radius: 50%;
+    corner-shape: round;
     opacity: var(--card-atmo-ring);
     transition: opacity 360ms var(--card-atmo-ease, cubic-bezier(0.16, 1, 0.3, 1));
     background: conic-gradient(

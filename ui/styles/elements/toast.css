@@ -61,6 +61,7 @@
     padding: 4px 12px;
     border: 1px solid rgba(var(--bb-tan-rgb), 0.28);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-tan-rgb), 0.1);
     color: var(--bb-tan-light);
     font-family: var(--bb-font-mono);

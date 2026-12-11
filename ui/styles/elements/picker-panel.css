@@ -52,6 +52,7 @@
     flex: none;
     margin-bottom: 4px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-border);
   }
   .bb-picker-option {

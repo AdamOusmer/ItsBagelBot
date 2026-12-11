@@ -30,6 +30,7 @@ on:
       - '.github/workflows/traefik-https-enforce.yml'
       - '.github/scripts/check_route_schemes.py'
   push:
+    branches: [ "main" ]
     paths:
       - 'deploy/**.yaml'
       - 'deploy/**.yml'

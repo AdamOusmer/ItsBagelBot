@@ -193,6 +193,7 @@
     background: rgba(var(--bb-white-rgb), 0.05);
     border: 1px solid rgba(var(--bb-white-rgb), 0.14);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     cursor: pointer;
     flex-direction: column;
     justify-content: center;
@@ -235,6 +236,7 @@
     height: 2px;
     background: var(--bb-white);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     transform-origin: center;
     transition:
       transform 280ms var(--bb-ease-out-expo),
@@ -425,6 +427,7 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
+    corner-shape: round;
     color: var(--bb-tan);
     opacity: 0.45;
     transition:
@@ -465,6 +468,7 @@
     background: transparent;
     border: 0;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     font: inherit;
     font-family: var(--bb-font-mono);
     font-size: 0.7rem;
@@ -511,6 +515,7 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
+    corner-shape: round;
     overflow: hidden;
     background: rgba(var(--bb-white-rgb), 0.1);
     box-shadow: 0 0 0 1px rgba(var(--bb-white-rgb), 0.16);

@@ -125,6 +125,7 @@
     height: 6px;
     background-color: #f5deb3;
     border-radius: 50%;
+    corner-shape: round;
     pointer-events: none;
     z-index: calc(var(--bb-z-cursor) - 1);
     animation: fade-out 1s forwards;

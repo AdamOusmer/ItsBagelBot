@@ -7,11 +7,11 @@
 FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS assets
 WORKDIR /src
 COPY ui ui
-COPY locales locales
 COPY web/kit web/kit
-COPY web/tsconfig.base.json web/sorted-readdir.mjs web/
 COPY web/dashboard/package.json web/dashboard/package-lock.json web/dashboard/
 RUN cd web/dashboard && npm ci --no-audit --no-fund
+COPY locales locales
+COPY web/tsconfig.base.json web/sorted-readdir.mjs web/
 COPY web/dashboard web/dashboard
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=$BUILD_VERSION

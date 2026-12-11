@@ -257,6 +257,7 @@
     height: 12px;
     margin-top: -6px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-card-bg);
     border: 2px solid var(--bb-muted);
     box-sizing: border-box;
@@ -267,6 +268,7 @@
     position: absolute;
     inset: -8px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
   }
   .port--in {
     left: -6px;
@@ -282,6 +284,7 @@
     height: 22px;
     padding: 3px 7px;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-bg-1);
     color: var(--bb-white);
     font-size: 12px;

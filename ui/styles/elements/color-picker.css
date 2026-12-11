@@ -86,6 +86,7 @@
         height: 12px;
         margin: 0 9px;
         border-radius: var(--bb-radius-pill);
+        corner-shape: round;
         background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
         cursor: pointer;
     }
@@ -109,6 +110,7 @@
         height: 18px;
         translate: -50% -50%;
         border-radius: 50%;
+        corner-shape: round;
         transition: scale var(--bb-dur-fast) var(--bb-ease-out-expo);
     }
 

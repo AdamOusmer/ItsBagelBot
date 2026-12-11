@@ -82,6 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -215,6 +216,18 @@ jobs:
         with:
           path: ~/.cache/go-build
           key: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+      # Each push saves ~1.3 GB across the shards; older entries pushed the repo past its 10 GB cache cap and evicted every other cache.
+      - name: Prune older Go build caches
+        if: github.event_name == 'push' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-
+        run: |
+          set -euo pipefail
+          gh cache list --repo "$GITHUB_REPOSITORY" --key "$PREFIX" --ref refs/heads/main \
+            --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+            while read -r id; do gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
 
   # The required check. It keeps the name the branch protection already knows
   # and turns the shards into one verdict: green when every shard passed or

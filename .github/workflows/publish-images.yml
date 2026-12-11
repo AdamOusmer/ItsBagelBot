@@ -40,11 +40,11 @@ on:
           - console-dashboard
           - console-admin
 
-# Queue, never cancel: pin commits land on main right after a merge and share
-# this group; cancelling killed the build those pins were waiting for.
+# One group per commit outside PRs: a shared main group kept one pending run
+# and cancelled the rest, so commits merged in a burst never got images.
 concurrency:
-  group: publish-images-${{ github.ref }}
-  cancel-in-progress: false
+  group: publish-images-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -601,7 +601,8 @@ jobs:
   manifest:
     name: Publish manifest ${{ matrix.image }}
     needs: [ changes, build ]
-    if: needs.changes.outputs.has-changes == 'true' && github.event_name != 'pull_request'
+    # One failed image build must not withhold the manifests of the images that built.
+    if: ${{ !cancelled() && needs.changes.outputs.has-changes == 'true' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

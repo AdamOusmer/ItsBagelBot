@@ -41,6 +41,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: linear-gradient(rgba(var(--bb-white-rgb), 0.07), rgba(var(--bb-white-rgb), 0.03)), var(--bb-card-bg);
     box-shadow: var(--bb-depth-2), 0 6px 18px rgba(var(--bb-shadow-rgb), 0.6);
     color: var(--bb-green-glow);
@@ -74,6 +75,7 @@
     left: min(0px, calc((96px - 44px * var(--inv, 1)) / 2));
     right: min(0px, calc((96px - 44px * var(--inv, 1)) / 2));
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
   }
   @media (prefers-reduced-motion: reduce) {
     .plus {

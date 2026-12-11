@@ -48,6 +48,7 @@
 
   .bb-brand--circle .bb-brand__logo img {
     border-radius: 50%;
+    corner-shape: round;
   }
 
   .bb-brand__id {

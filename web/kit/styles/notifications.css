@@ -8,7 +8,7 @@
   .bb-notifications__bell-wrap { position: relative; display: inline-flex; }
 
   .bb-notifications__icon-btn {
-    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 50%; corner-shape: round; display: flex; align-items: center; justify-content: center;
     background: none; border: 1px solid var(--bb-border); box-shadow: var(--bb-depth-2); color: var(--bb-tan-light); cursor: pointer;
     transition: all var(--bb-dur-base) var(--bb-ease-out-expo); flex: none; position: relative;
   }

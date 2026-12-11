@@ -55,6 +55,7 @@
     height: 7px;
     translate: -50% -50%;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: var(--bb-green-glow);
   }
 

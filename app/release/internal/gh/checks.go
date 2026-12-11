@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/google/go-github/v92/github"
 
@@ -141,8 +142,8 @@ func (c *Client) reported(ctx context.Context, sha deploy.SHA, req requirement) 
 		return nil, apiErr(resp, err)
 	}
 	checks := make([]ports.Check, 0, len(runs)+len(combined.GetStatuses()))
-	trainJob := func(run *github.CheckRun) bool { return c.trainJob(ctx, run) }
-	for _, run := range slices.DeleteFunc(runs, trainJob) {
+	ungated := func(run *github.CheckRun) bool { return c.ungatedJob(ctx, run) }
+	for _, run := range slices.DeleteFunc(runs, ungated) {
 		checks = append(checks, ports.Check{
 			Name: run.GetName(), State: runState(run), URL: run.GetHTMLURL(),
 			Required: req.gates(run.GetName(), run.GetConclusion() == "skipped"),
@@ -160,23 +161,26 @@ func (c *Client) reported(ctx context.Context, sha deploy.SHA, req requirement) 
 
 var actionsRunID = regexp.MustCompile(`/actions/runs/(\d+)/`)
 
-// Release runs report jobs on main's head: a running one would make preflight wait on itself, a failed one would block every later release.
-func (c *Client) trainJob(ctx context.Context, run *github.CheckRun) bool {
+const githubManagedRuns = "dynamic/"
+
+// Release runs and GitHub-managed runs (Dependabot, CodeQL default setup) report on main's head without testing the build: gating on them made preflight wait on itself or refuse a green main.
+func (c *Client) ungatedJob(ctx context.Context, run *github.CheckRun) bool {
 	m := actionsRunID.FindStringSubmatch(run.GetDetailsURL())
 	if m == nil {
 		return false
 	}
 	id, _ := strconv.ParseInt(m[1], 10, 64)
-	if known, ok := c.trainRuns.Load(id); ok {
+	if known, ok := c.ungatedRuns.Load(id); ok {
 		return known.(bool)
 	}
 	wr, _, err := c.gh.Actions.GetWorkflowRunByID(ctx, c.owner, c.repo, id)
 	if err != nil {
 		return false
 	}
-	train := path.Base(wr.GetPath()) == string(c.cfg.Deploy.ReleaseWorkflow)
-	c.trainRuns.Store(id, train)
-	return train
+	ungated := path.Base(wr.GetPath()) == string(c.cfg.Deploy.ReleaseWorkflow) ||
+		strings.HasPrefix(wr.GetPath(), githubManagedRuns)
+	c.ungatedRuns.Store(id, ungated)
+	return ungated
 }
 
 var passing = map[string]bool{"success": true, "neutral": true, "skipped": true}

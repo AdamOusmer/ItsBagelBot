@@ -7,6 +7,7 @@
     .bb-orb {
         position: absolute;
         border-radius: 50%;
+        corner-shape: round;
         filter: blur(var(--bb-orb-blur, 80px));
         opacity: var(--bb-orb-opacity, 0.16);
         transform: var(--bb-orb-transform, none);

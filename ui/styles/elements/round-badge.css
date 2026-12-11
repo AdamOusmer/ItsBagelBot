@@ -12,6 +12,7 @@
     width: var(--round-badge-size, 25px);
     height: var(--round-badge-size, 25px);
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: transparent;
     box-shadow: var(--bb-depth-1);
     color: var(--bb-white);

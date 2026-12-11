@@ -507,6 +507,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--bb-green-glow);
     box-shadow: 0 0 10px var(--bb-green-glow);
   }
@@ -516,6 +517,7 @@
     position: absolute;
     inset: -4px;
     border-radius: 50%;
+    corner-shape: round;
     border: 1px solid var(--bb-green-glow);
     animation: st-ping 2.4s var(--bb-ease-out-expo) infinite;
   }
@@ -837,6 +839,7 @@
     height: 4px;
     overflow: hidden;
     border-radius: var(--bb-radius-pill);
+    corner-shape: round;
     background: rgba(var(--bb-white-rgb), 0.06);
   }
 
