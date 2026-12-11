@@ -445,10 +445,7 @@ func (qc songQueueCmd) srRefusal() replyKey {
 }
 
 func (qc songQueueCmd) chatLiveOK(ctx context.Context) bool {
-	if qc.cfg.Sr == nil {
-		return true
-	}
-	return qc.livePermits(ctx, qc.cfg.Sr.AllowOffline)
+	return qc.livePermits(ctx, qc.cfg.Sr != nil && qc.cfg.Sr.AllowOffline)
 }
 
 func (qc songQueueCmd) livePermits(ctx context.Context, allowOffline bool) bool {

@@ -45,6 +45,7 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import type { QueueView } from '#lib/server/songqueue-view';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
+  import { SPOTIFY_ERROR_KEYS, SPOTIFY_WARNING_KEYS } from '#lib/components/spotify/spotify-setup';
   import SpotifyConnectionCard from '#lib/components/spotify/SpotifyConnectionCard.svelte';
   import SpotifyQueueCard from '#lib/components/spotify/SpotifyQueueCard.svelte';
   import SpotifyRewardRow from '#lib/components/spotify/SpotifyRewardRow.svelte';
@@ -138,15 +139,6 @@
     mod: 'spotify.perm.mod',
     broadcaster: 'spotify.perm.broadcaster'
   };
-  const ERROR_SLUG_KEYS: Record<string, string> = {
-    state: 'spotify.errors.state',
-    oauth: 'spotify.errors.oauth',
-    declined: 'spotify.errors.declined',
-    notoken: 'spotify.errors.noToken',
-    noapp: 'spotify.errors.noApp',
-    unconfigured: 'spotify.errors.unconfigured',
-    store: 'spotify.errors.store'
-  };
   const QUOTA_LABEL_KEYS: Record<(typeof SPOTIFY_QUOTA_TIERS)[number], string> = {
     everyone: 'spotify.quota.everyone',
     sub: 'spotify.quota.sub',
@@ -231,7 +223,6 @@
     const poll = setInterval(() => {
       if (!document.hidden) void refreshQueue(false);
     }, QUEUE_POLL_MS);
-    if (data.justConnected) toast('success', t('spotify.connection.connectedToast'));
     return () => clearInterval(poll);
   });
 
@@ -470,20 +461,24 @@
   {@render head()}
   <AlertBanner>{t('spotify.degraded')}</AlertBanner>
 </section>
-{:else if !connected}
+{:else if !connected || data.justConnected}
   <SpotifySetup
     name={data.displayName}
-    app={app}
-    redirectUri={data.redirectUri ?? ''}
-    error={data.errorSlug ? t(ERROR_SLUG_KEYS[data.errorSlug] ?? 'spotify.errors.oauth') : ''}
-    onRemoveApp={() => (connectionAction = 'clearApp')}
+    {connected}
+    setup={{
+      app,
+      redirectUri: data.redirectUri ?? '',
+      handoffUrl: data.handoffUrl ?? '',
+      error: data.errorSlug ? t(SPOTIFY_ERROR_KEYS[data.errorSlug] ?? 'spotify.errors.oauth') : '',
+      warning: data.connectWarning ? t(SPOTIFY_WARNING_KEYS[data.connectWarning]) : ''
+    }}
   />
 {:else}
 <section class="screen active" use:warmOnIntent={[loadSpotifyRewardEditor]}>
   {@render head()}
 
-  {#if data.errorSlug && ERROR_SLUG_KEYS[data.errorSlug]}
-    <AlertBanner tone="warning">{t(ERROR_SLUG_KEYS[data.errorSlug])}</AlertBanner>
+  {#if data.errorSlug && SPOTIFY_ERROR_KEYS[data.errorSlug]}
+    <AlertBanner tone="warning">{t(SPOTIFY_ERROR_KEYS[data.errorSlug])}</AlertBanner>
   {/if}
 
   {#if data.connectWarning === 'owner_premium'}
@@ -759,6 +754,11 @@
   tone="danger"
 />
 <form method="POST" action="?/deleteReward" use:enhance={deleteSubmit} bind:this={deleteForm} hidden></form>
+{#if data.replay}
+  {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
+    <SessionReplay config={data.replay} />
+  {/await}
+{/if}
 
 <style>
   .quota-head {

@@ -98,7 +98,7 @@
   {#if row.requester}<Text as="span" size="sm" tone="muted"> ({t('spotify.queue.askedBy')} {row.requester})</Text>{/if}
 {/snippet}
 
-<Card>
+<Card class="nr-block">
   <div class="queue-head">
     <Heading level={6} as="h2">{t('spotify.queue.title')}</Heading>
     <img class="queue-source" src="/spotify/spotify-logo-white.svg" alt="Spotify" width="88" height="24" />

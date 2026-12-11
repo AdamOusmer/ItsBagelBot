@@ -27,7 +27,6 @@ var (
 
 type TermsConsent struct {
 	TermsVersion string
-	Marketing    bool
 	Source       consent.Source
 	Locale       string
 	RequestID    string
@@ -47,7 +46,6 @@ type consentWrite struct {
 
 type consentChange struct {
 	changed    bool
-	skipped    consent.MarketingSkipReason
 	marketing  *MarketingChoice
 	suppressed consent.SuppressionReason
 }
@@ -74,66 +72,44 @@ func (c MarketingChoice) valid() bool {
 	}
 }
 
-func (r *Users) SetConsent(ctx context.Context, id uint64, req TermsConsent) (consent.MarketingSkipReason, error) {
+func (r *Users) SetConsent(ctx context.Context, id uint64, req TermsConsent) error {
 	if !req.valid() {
-		return "", ErrConsentInvalid
+		return ErrConsentInvalid
 	}
-	change, err := r.withConsentOwner(ctx, id, func(w consentWrite) (consentChange, error) {
+	_, err := r.withConsentOwner(ctx, id, func(w consentWrite) (consentChange, error) {
 		prior, err := w.tx.TermsAcceptance.Query().Where(termsacceptance.RequestIDEQ(req.RequestID)).Only(ctx)
 		switch {
 		case err == nil:
 			return w.replayTerms(prior)
 		case ent.IsNotFound(err):
-			return r.recordConsent(ctx, w, req)
+			return w.recordConsent(ctx, req)
 		default:
 			return consentChange{}, err
 		}
 	})
-	return change.skipped, err
+	return err
 }
 
-func (r *Users) recordConsent(ctx context.Context, w consentWrite, req TermsConsent) (consentChange, error) {
-	var skipped consent.MarketingSkipReason
-	if req.Marketing {
-		skipped = r.marketingSkipReason(w.owner)
-	}
-	if err := w.acceptTerms(ctx, req, skipped); err != nil {
+func (w consentWrite) recordConsent(ctx context.Context, req TermsConsent) (consentChange, error) {
+	if err := w.acceptTerms(ctx, req); err != nil {
 		return consentChange{}, err
 	}
 	update := w.userUpdate().SetTermsVersion(max(w.owner.TermsVersion, req.TermsVersion))
-	if !req.Marketing || skipped != "" {
-		return consentChange{changed: true, skipped: skipped}, update.Exec(ctx)
-	}
-	choice := MarketingChoice{Status: consent.Granted, Source: req.Source, Locale: req.Locale}
-	if _, err := r.applyMarketingChoice(ctx, w, choice); err != nil {
-		return consentChange{}, err
-	}
-	return consentChange{changed: true, marketing: &choice}, w.projectMarketing(update, choice.Status).Exec(ctx)
-}
-
-func (r *Users) marketingSkipReason(owner *ent.User) consent.MarketingSkipReason {
-	if len(owner.EmailEnc) == 0 {
-		return consent.MarketingSkipNoEmail
-	}
-	if r.marketingMAC == nil {
-		return consent.MarketingSkipUnavailable
-	}
-	return ""
+	return consentChange{changed: true}, update.Exec(ctx)
 }
 
 func (w consentWrite) replayTerms(prior *ent.TermsAcceptance) (consentChange, error) {
 	if prior.UserID != w.owner.ID || prior.AccountCreatedAt != w.owner.CreatedAt.UnixMicro() {
 		return consentChange{}, ErrConsentRequestUsed
 	}
-	return consentChange{skipped: consent.MarketingSkipReason(prior.MarketingSkipped)}, nil
+	return consentChange{}, nil
 }
 
-func (w consentWrite) acceptTerms(ctx context.Context, req TermsConsent, skipped consent.MarketingSkipReason) error {
+func (w consentWrite) acceptTerms(ctx context.Context, req TermsConsent) error {
 	err := w.tx.TermsAcceptance.Create().
 		SetUserID(w.owner.ID).SetAccountCreatedAt(w.owner.CreatedAt.UnixMicro()).
 		SetTermsVersion(req.TermsVersion).SetAcceptedAt(w.at).
 		SetSource(termsacceptance.Source(req.Source)).SetLocale(req.Locale).SetRequestID(req.RequestID).
-		SetMarketingSkipped(string(skipped)).
 		Exec(ctx)
 	if ent.IsConstraintError(err) {
 		return ErrConsentRequestUsed
@@ -147,6 +123,13 @@ func (r *Users) SetMarketing(ctx context.Context, id uint64, choice MarketingCho
 	}
 	_, err := r.withConsentOwner(ctx, id, func(w consentWrite) (consentChange, error) {
 		return r.recordMarketing(ctx, w, choice)
+	})
+	return err
+}
+
+func (r *Users) SetSessionReplay(ctx context.Context, id uint64, on bool) error {
+	_, err := r.withConsentOwner(ctx, id, func(w consentWrite) (consentChange, error) {
+		return consentChange{changed: true}, w.userUpdate().SetSessionReplay(on).Exec(ctx)
 	})
 	return err
 }

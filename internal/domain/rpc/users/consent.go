@@ -21,10 +21,14 @@ func (o DashboardOwner) OwnerContext() DashboardOwner { return o }
 type ConsentSetRequest struct {
 	DashboardOwner
 	TermsVersion string         `json:"terms_version"`
-	Marketing    bool           `json:"marketing"`
 	Source       consent.Source `json:"source"`
 	Locale       string         `json:"locale"`
 	RequestID    string         `json:"request_id"`
+}
+
+type SessionReplaySetRequest struct {
+	DashboardOwner
+	SessionReplay bool `json:"session_replay"`
 }
 
 type MarketingSetRequest struct {
@@ -35,7 +39,6 @@ type MarketingSetRequest struct {
 }
 
 type ConsentWriteReply struct {
-	OK               bool                        `json:"ok"`
-	MarketingSkipped consent.MarketingSkipReason `json:"marketing_skipped,omitempty"`
+	OK bool `json:"ok"`
 	rpc.Refusal
 }

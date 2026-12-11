@@ -5,7 +5,6 @@
   "connectTitle": "Connect Spotify",
   "connectedHelp": "Your Spotify account is connected. The token lives encrypted server-side and is never shown back here.",
   "connectedPill": "Connected",
-  "connectedToast": "Spotify connected.",
   "disconnect": "Disconnect",
   "disconnectTitle": "Disconnect Spotify?",
   "disconnectBody": "Bagel will stop accessing your Spotify account. Song requests will be unavailable until you reconnect.",

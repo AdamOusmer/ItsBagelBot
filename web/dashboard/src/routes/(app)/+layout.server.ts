@@ -15,7 +15,8 @@ import { twitchScopeGap } from '#lib/server/oauth';
 import { isSelfSignIn } from '#lib/server/owner';
 import { count } from '@bagel/kit/server/analytics';
 import { safeReturnPath } from '@bagel/kit/return-path';
-import { needsTerms } from '#lib/server/consent';
+import { needsConsent } from '#lib/server/consent';
+import { consentPath } from '#lib/server/consent-route';
 
 const BELL_PEEK = 5;
 
@@ -67,10 +68,10 @@ function isCheckoutReturn(url: URL, path: string): boolean {
   return ['complete', 'cancelled'].includes(outcome);
 }
 
-function requireConsent(account: AccountState | null, url: URL): void {
-  if (typeof account?.termsVersion !== 'string' || !needsTerms(account)) return;
+function requireConsent(account: AccountState | null, s: Session, url: URL): void {
+  if (typeof account?.termsVersion !== 'string' || !needsConsent(account, s)) return;
   const next = safeReturnPath(url.pathname + url.search) ?? '/';
-  throw redirect(302, `/consent?next=${encodeURIComponent(next)}`);
+  throw redirect(302, consentPath(next));
 }
 
 function consentApplies(s: Session, checkout: boolean, path: string): boolean {
@@ -82,7 +83,7 @@ async function gatedAccount(locals: App.Locals, s: Session, url: URL): Promise<A
   const checkout = isCheckoutReturn(url, path);
   if (!checkout) requireTwitchScopes(s, url);
   const account = await loadAccountState(locals, s);
-  if (consentApplies(s, checkout, path)) requireConsent(account, url);
+  if (consentApplies(s, checkout, path)) requireConsent(account, s, url);
   return account;
 }
 

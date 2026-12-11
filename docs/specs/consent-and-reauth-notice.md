@@ -27,7 +27,7 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 
 ## Data model (Users schema)
 
-- `terms_acceptance`, append-only: user id, account incarnation (`account_created_at`), `terms_version`, accepted at, source (`welcome`, `consent`), locale, and any marketing skip reason for idempotent replies.
+- `terms_acceptance`, append-only: user id, account incarnation (`account_created_at`), `terms_version`, accepted at, source (`welcome`, `consent`), locale and request id. The legacy `marketing_skipped` column is no longer written.
 - The `users.terms_version` projection carries the highest accepted version on the dashboard state read. The ledger always records the submitted version.
 - `marketing_consent` records express consent and the address HMAC. Changes to the contact address withdraw any grant. If the HMAC key is unavailable and the existing grant cannot be verified, saving the address also withdraws the grant.
 - `email_suppression` and opt-in/withdrawal counters by source ship with the marketing-email PRs, not here.
@@ -37,9 +37,11 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 
 ## RPCs
 
-- `rpc.dashboard.consent_set` (owner only): published terms version, marketing choice, source, locale. One transaction, idempotent on a request id. Records the submitted version so a dashboard serving the previous version can still save consent during a rollout. Returns `marketing_skipped` (`no_email` or `unavailable`) when a requested opt-in cannot be recorded.
-- `rpc.dashboard.marketing_set` (owner only) records an opt-in or withdrawal from Settings. Both consent writes carry the actor, delegation and impersonation fields from the authenticated session.
-- `rpc.dashboard.state_get` returns `terms_version` and `marketing_status`.
+- `rpc.dashboard.consent_set` (owner only): published terms version, source, locale. One transaction, idempotent on a request id. Records the submitted version so a dashboard serving the previous version can still save consent during a rollout. It records terms only.
+- `rpc.dashboard.marketing_set` (owner only) records an opt-in or withdrawal from the emails page (`welcome`, `consent`) or Settings. It fails when the account has no contact email or the address HMAC key is unavailable.
+- `rpc.dashboard.session_replay_set` (owner only) stores the setup analytics answer. All three writes carry the actor, delegation and impersonation fields from the authenticated session.
+- `rpc.dashboard.state_get` returns `terms_version`, `marketing_status`, `session_replay` (null until answered) and `marketing_reachable` (a contact email and the HMAC key are both present).
+- Deploy Users before the dashboard: the dashboard reads `marketing_reachable` and no longer sends a marketing choice with `consent_set`.
 - These RPCs use the existing [dashboard verb set](../../app/db/users/rpc/dashboard.go).
 
 ## Layout gate
@@ -47,7 +49,7 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 The [app layout](../../web/dashboard/src/routes/%28app%29/+layout.server.ts) checks in this order.
 
 1. Scope gap: existing redirect to `/auth/login?reauth=1`.
-2. Known terms version below current: redirect to `/consent?next=<path>`.
+2. For the account holder's own sign-in, any pending consent page redirects to `/consent?next=<path>`: known terms version below current, `session_replay` null, or `marketing_status` `none` while the opt-in is offered and `marketing_reachable` is true. Staff view-as sessions are never redirected. Delegates are redirected for terms only.
 3. Otherwise render.
 
 An older Users pod can omit `terms_version` during rollout. The layout treats the version as unknown and skips the terms redirect. The welcome flow still requires terms acceptance.

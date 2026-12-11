@@ -52,11 +52,15 @@ func ownerWrite[Req interface {
 }
 
 func (d *dashboardRPC) setConsent(ctx context.Context, id uint64, req usersrpc.ConsentSetRequest) (usersrpc.ConsentWriteReply, error) {
-	skipped, err := d.repo.SetConsent(ctx, id, repository.TermsConsent{
-		TermsVersion: req.TermsVersion, Marketing: req.Marketing, Source: req.Source,
-		Locale: req.Locale, RequestID: req.RequestID,
+	err := d.repo.SetConsent(ctx, id, repository.TermsConsent{
+		TermsVersion: req.TermsVersion, Source: req.Source, Locale: req.Locale, RequestID: req.RequestID,
 	})
-	return usersrpc.ConsentWriteReply{OK: err == nil, MarketingSkipped: skipped}, err
+	return usersrpc.ConsentWriteReply{OK: err == nil}, err
+}
+
+func (d *dashboardRPC) setSessionReplay(ctx context.Context, id uint64, req usersrpc.SessionReplaySetRequest) (usersrpc.ConsentWriteReply, error) {
+	err := d.repo.SetSessionReplay(ctx, id, req.SessionReplay)
+	return usersrpc.ConsentWriteReply{OK: err == nil}, err
 }
 
 func (d *dashboardRPC) setMarketing(ctx context.Context, id uint64, req usersrpc.MarketingSetRequest) (usersrpc.ConsentWriteReply, error) {

@@ -93,6 +93,8 @@ export const demoAccountState: AccountState = {
   alpha: true,
   termsVersion: TERMS_VERSION,
   marketingStatus: 'none',
+  marketingReachable: true,
+  sessionReplay: false,
   creatorCode: 'MAVEY10',
   username: 'demo',
   displayName: 'Demo'

@@ -1,7 +1,7 @@
 ---
 title: Getting started with ItsBagelBot: setup reference for AI assistants
 description: Twitch sign-in, onboarding choices, connection checks, and a first command or module.
-updated: 2026-10-13
+updated: 2026-12-10
 kind: setup
 human: https://itsbagelbot.com/guides/getting-started/
 ---
@@ -58,14 +58,16 @@ Ask the user to confirm which screen opened before continuing.
 <a id="step-2"></a>
 ## Step 2: Complete onboarding
 
-1. If onboarding opens, use "{{console:onboarding.heroCta}}" and review the agreements shown.
-2. At "{{console:onboarding.step1Title}}", type `/mod ItsBagelBot` in your own Twitch chat when moderation access is needed.
-3. Choose a console language and the appropriate starting setup.
-4. Use "{{console:onboarding.finishCta}}" when the flow is ready to finish.
+1. If onboarding opens, use "{{console:onboarding.heroCta}}" on the welcome screen.
+2. Only when still needed, three screens follow: "{{console:onboarding.consentTitle}}" (tick the terms checkbox), "{{console:onboarding.emailsTitle}}" ("{{console:onboarding.emailsDecline}}" or "{{console:onboarding.emailsAccept}}"), and "{{console:onboarding.improveTitle}}" ("{{console:onboarding.improveDecline}}" or "{{console:onboarding.improveAccept}}").
+3. At "{{console:onboarding.choiceTitle}}", choose the appropriate starting setup.
+4. At "{{console:onboarding.featuresTitle}}", pick any of "{{console:onboarding.featureSpotify}}", "{{console:onboarding.featureMcsr}}" and "{{console:onboarding.featureValorant}}". Each one picked is set up next and can be skipped.
+5. At "{{console:onboarding.finishTitle}}", the summary shows the optional `/mod ItsBagelBot` hint. Type it in your own Twitch chat when moderation access is needed.
+6. Use "{{console:onboarding.finishCta}}" to finish.
 
 The setup options are "{{console:onboarding.choiceNewTitle}}", "{{console:onboarding.choiceIntegrateTitle}}", "{{console:onboarding.choiceQuietTitle}}", and "{{console:onboarding.choiceImportTitle}}".
 The import option opens a separate review flow. Use [import setup](import.md) for it.
-Moderating the bot helps it answer in follower-only, subscriber-only, or slow-mode chat.
+The hint on the summary reads: {{console:onboarding.modHint}} Moderating the bot helps it answer in follower-only, subscriber-only, or slow-mode chat.
 
 Verification: onboarding completes and the dashboard opens. If "{{console:onboarding.saveError}}" appears, inspect which choices saved before retrying.
 Ask the user to confirm the starting setup and result before continuing.

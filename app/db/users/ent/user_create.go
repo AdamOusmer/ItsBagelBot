@@ -462,6 +462,20 @@ func (_c *UserCreate) SetNillableMarketingStatusAt(v *time.Time) *UserCreate {
 	return _c
 }
 
+// SetSessionReplay sets the "session_replay" field.
+func (_c *UserCreate) SetSessionReplay(v bool) *UserCreate {
+	_c.mutation.SetSessionReplay(v)
+	return _c
+}
+
+// SetNillableSessionReplay sets the "session_replay" field if the given value is not nil.
+func (_c *UserCreate) SetNillableSessionReplay(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetSessionReplay(*v)
+	}
+	return _c
+}
+
 // SetTestAccount sets the "test_account" field.
 func (_c *UserCreate) SetTestAccount(v bool) *UserCreate {
 	_c.mutation.SetTestAccount(v)
@@ -1090,6 +1104,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MarketingStatusAt(); ok {
 		_spec.SetField(user.FieldMarketingStatusAt, field.TypeTime, value)
 		_node.MarketingStatusAt = &value
+	}
+	if value, ok := _c.mutation.SessionReplay(); ok {
+		_spec.SetField(user.FieldSessionReplay, field.TypeBool, value)
+		_node.SessionReplay = &value
 	}
 	if value, ok := _c.mutation.TestAccount(); ok {
 		_spec.SetField(user.FieldTestAccount, field.TypeBool, value)
@@ -1777,6 +1795,24 @@ func (u *UserUpsert) ClearMarketingStatusAt() *UserUpsert {
 	return u
 }
 
+// SetSessionReplay sets the "session_replay" field.
+func (u *UserUpsert) SetSessionReplay(v bool) *UserUpsert {
+	u.Set(user.FieldSessionReplay, v)
+	return u
+}
+
+// UpdateSessionReplay sets the "session_replay" field to the value that was provided on create.
+func (u *UserUpsert) UpdateSessionReplay() *UserUpsert {
+	u.SetExcluded(user.FieldSessionReplay)
+	return u
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (u *UserUpsert) ClearSessionReplay() *UserUpsert {
+	u.SetNull(user.FieldSessionReplay)
+	return u
+}
+
 // SetTestAccount sets the "test_account" field.
 func (u *UserUpsert) SetTestAccount(v bool) *UserUpsert {
 	u.Set(user.FieldTestAccount, v)
@@ -2423,6 +2459,27 @@ func (u *UserUpsertOne) UpdateMarketingStatusAt() *UserUpsertOne {
 func (u *UserUpsertOne) ClearMarketingStatusAt() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearMarketingStatusAt()
+	})
+}
+
+// SetSessionReplay sets the "session_replay" field.
+func (u *UserUpsertOne) SetSessionReplay(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetSessionReplay(v)
+	})
+}
+
+// UpdateSessionReplay sets the "session_replay" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateSessionReplay() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateSessionReplay()
+	})
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (u *UserUpsertOne) ClearSessionReplay() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearSessionReplay()
 	})
 }
 
@@ -3246,6 +3303,27 @@ func (u *UserUpsertBulk) UpdateMarketingStatusAt() *UserUpsertBulk {
 func (u *UserUpsertBulk) ClearMarketingStatusAt() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearMarketingStatusAt()
+	})
+}
+
+// SetSessionReplay sets the "session_replay" field.
+func (u *UserUpsertBulk) SetSessionReplay(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetSessionReplay(v)
+	})
+}
+
+// UpdateSessionReplay sets the "session_replay" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateSessionReplay() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateSessionReplay()
+	})
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (u *UserUpsertBulk) ClearSessionReplay() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearSessionReplay()
 	})
 }
 

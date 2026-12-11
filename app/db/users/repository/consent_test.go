@@ -43,19 +43,27 @@ func setupConsent(t *testing.T) consentFixture {
 	return consentFixture{client: cfg.Client, repo: repo, mac: addressMAC, config: cfg}
 }
 
-func consentRequest(marketing bool) repository.TermsConsent {
+func consentRequest() repository.TermsConsent {
 	return repository.TermsConsent{
-		TermsVersion: consent.TermsVersion, Marketing: marketing, Source: consent.Consent,
+		TermsVersion: consent.TermsVersion, Source: consent.Consent,
 		Locale: "fr", RequestID: "consent-1",
 	}
+}
+
+func (f consentFixture) acceptAndOptIn(t *testing.T) repository.TermsConsent {
+	t.Helper()
+	req := consentRequest()
+	f.saveConsent(t, req)
+	choice := repository.MarketingChoice{Status: consent.Granted, Source: req.Source, Locale: req.Locale}
+	require.NoError(t, f.repo.SetMarketing(t.Context(), consentAccount.ID, choice))
+	return req
 }
 
 func TestConsentEvidenceAndErasure(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, consentEmail))
-	req := consentRequest(true)
-	f.saveConsent(t, req)
+	req := f.acceptAndOptIn(t)
 
 	terms := f.client.TermsAcceptance.Query().OnlyX(ctx)
 	require.Equal(t, termsacceptance.SourceConsent, terms.Source)
@@ -71,7 +79,6 @@ func TestConsentEvidenceAndErasure(t *testing.T) {
 	owner := f.client.User.GetX(ctx, id)
 	incarnation := owner.CreatedAt.UnixMicro()
 	require.Equal(t, []int64{incarnation, incarnation}, []int64{terms.AccountCreatedAt, grant.AccountCreatedAt})
-	require.Equal(t, terms.AcceptedAt, grant.CreatedAt)
 	require.True(t, owner.MarketingStatusAt != nil && grant.CreatedAt.Equal(*owner.MarketingStatusAt),
 		"marketing status time %v differs from grant time %v", owner.MarketingStatusAt, grant.CreatedAt)
 
@@ -85,24 +92,21 @@ func TestConsentEvidenceAndErasure(t *testing.T) {
 	f.requireProjection(t, "", consent.None)
 }
 
-func TestConsentRetriesAndOptionalMarketing(t *testing.T) {
+func TestConsentRetriesLeaveMarketingAlone(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
-	optIn := consentRequest(true)
-	declined := consentRequest(false)
-	declined.RequestID = "consent-2"
-
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, consentEmail))
-	f.saveConsent(t, optIn)
-	f.saveConsent(t, declined)
-	f.requireProjection(t, declined.TermsVersion, consent.Granted)
-	require.Equal(t, 1, f.client.MarketingConsent.Query().CountX(ctx))
+	req := consentRequest()
+	f.saveConsent(t, req)
+	f.saveConsent(t, req)
+	f.requireProjection(t, req.TermsVersion, consent.None)
 
-	require.NoError(t, f.repo.SetMarketing(ctx, id, repository.MarketingChoice{Status: consent.Withdrawn, Source: consent.Settings}))
-	f.saveConsent(t, optIn)
-	f.requireProjection(t, declined.TermsVersion, consent.Withdrawn)
+	require.NoError(t, f.repo.SetMarketing(ctx, id, repository.MarketingChoice{Status: consent.Withdrawn, Source: consent.Consent}))
+	req.RequestID = "consent-2"
+	f.saveConsent(t, req)
+	f.requireProjection(t, req.TermsVersion, consent.Withdrawn)
 	require.Equal(t, 2, f.client.TermsAcceptance.Query().CountX(ctx))
-	require.Equal(t, 2, f.client.MarketingConsent.Query().CountX(ctx))
+	require.Equal(t, 1, f.client.MarketingConsent.Query().CountX(ctx))
 }
 
 func TestConsentKeepsLatestTermsProjection(t *testing.T) {
@@ -118,7 +122,7 @@ func TestConsentKeepsLatestTermsProjection(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setupConsent(t)
-			req := consentRequest(false)
+			req := consentRequest()
 			req.TermsVersion = tc.first
 			f.saveConsent(t, req)
 
@@ -135,9 +139,7 @@ func TestConsentKeepsLatestTermsProjection(t *testing.T) {
 
 func (f consentFixture) saveConsent(t *testing.T, req repository.TermsConsent) {
 	t.Helper()
-	skipped, err := f.repo.SetConsent(t.Context(), consentAccount.ID, req)
-	require.NoError(t, err)
-	require.Empty(t, skipped)
+	require.NoError(t, f.repo.SetConsent(t.Context(), consentAccount.ID, req))
 }
 
 func (f consentFixture) requireProjection(t *testing.T, version string, status consent.MarketingStatus) {
@@ -152,7 +154,7 @@ func TestContactEmailChangeWithdrawsMarketing(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, consentEmail))
-	f.saveConsent(t, consentRequest(true))
+	f.acceptAndOptIn(t)
 
 	for _, tc := range []struct {
 		name    string
@@ -186,7 +188,7 @@ func TestContactEmailWithoutMACNeverWithdrawsMarketing(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, consentEmail))
-	f.saveConsent(t, consentRequest(true))
+	f.acceptAndOptIn(t)
 
 	cfg := f.config
 	cfg.MarketingMAC = nil
@@ -204,7 +206,7 @@ func TestContactEmailChangeWithoutRecordedGrantIsNotBlocked(t *testing.T) {
 	f := setupConsent(t)
 	ctx, id := t.Context(), consentAccount.ID
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, consentEmail))
-	f.saveConsent(t, consentRequest(true))
+	f.acceptAndOptIn(t)
 	f.client.MarketingConsent.Delete().ExecX(ctx)
 
 	require.NoError(t, f.repo.SetContactEmail(ctx, id, "new@example.test"))

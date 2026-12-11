@@ -187,6 +187,22 @@
     color: var(--bb-green-glow);
   }
 
+  .bb-copy--well.bb-copy--wrap {
+    width: 100%;
+    padding-block: 11px;
+  }
+
+  .bb-copy--wrap .bb-copy__value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+
+  .bb-copy--wrap .bb-copy__hint {
+    flex: none;
+    white-space: nowrap;
+  }
+
   .bb-copy--row {
     display: block;
     width: 100%;

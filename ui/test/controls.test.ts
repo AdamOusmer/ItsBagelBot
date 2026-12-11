@@ -298,6 +298,13 @@ describe('RadioGroup', () => {
     expect(html).toContain('<span class="bb-choice__lead"><b>D*</b></span>');
     expect(html).toContain('<span class="bb-choice__lead"><b>R</b></span>');
   });
+
+  test('svelte cards pick several options as checkboxes', () => {
+    const html = svelteHtml(SvelteRadioGroup, { name: 'k', value: '', multiple: true, values: ['rollback'], variant: 'cards', options: KINDS });
+    expect(html).toContain('role="group"');
+    expect(html).toContain('<input class="bb-choice__input" type="checkbox" name="k" value="deploy">');
+    expect(html).toContain('<input class="bb-choice__input" type="checkbox" name="k" value="rollback" checked disabled>');
+  });
 });
 
 describe('SegmentedControl', () => {
