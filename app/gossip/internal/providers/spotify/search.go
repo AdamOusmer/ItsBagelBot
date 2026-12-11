@@ -277,18 +277,19 @@ func (s *textSearch) reply(limit int) gossiprpc.SpotifySearchReply {
 }
 
 func (s *textSearch) canReply() bool {
-	if s.best.ambiguous {
-		return false
-	}
 	top := s.best.top()
 	switch top.score.quality {
 	case fallbackMatch:
 		return !s.scorer.competingPart(top.track, top.score.title) && s.used(top.originalCandidate(s.query))
-	case fuzzyMatch:
-		return top.score.artist.edits == 0
+	case partialMatch:
+		return top.score.shorthandArtist()
 	default:
-		return top.score.quality == exactMatch
+		return top.score.quality > partialMatch
 	}
+}
+
+func (s matchScore) shorthandArtist() bool {
+	return len(s.fields.artist.withoutArticle()) == 1
 }
 
 func (w rankedWindow) tracks() []gossiprpc.SpotifyTrack {
@@ -298,9 +299,7 @@ func (w rankedWindow) tracks() []gossiprpc.SpotifyTrack {
 		if m.score.quality != quality {
 			break
 		}
-		if quality != fuzzyMatch || m.score.artist.edits == 0 {
-			tracks = append(tracks, m.track.track)
-		}
+		tracks = append(tracks, m.track.track)
 	}
 	return tracks
 }

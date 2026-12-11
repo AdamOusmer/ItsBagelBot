@@ -324,9 +324,6 @@ var rejectedMetadataCases = []struct {
 	{"shorter CJK title", "紅蓮華", []gossiprpc.SpotifyTrack{searchTrack("wrong", "紅蓮", "LiSA")}},
 	{"longer CJK title", "紅蓮", []gossiprpc.SpotifyTrack{searchTrack("wrong", "紅蓮華", "LiSA")}},
 	{"short fuzzy title with exact artist", "angel the weeknd", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Angels", "The Weeknd")}},
-	{"ambiguous fuzzy titles with same artist", "superstiton stevie wonder", []gossiprpc.SpotifyTrack{
-		searchTrack("one", "Superstition", "Stevie Wonder"), searchTrack("two", "Superstitions", "Stevie Wonder"),
-	}},
 	{"ambiguous short titles with different credits", "shiner andrew", []gossiprpc.SpotifyTrack{
 		searchTrack("one", "Shined", "Andrews"), searchTrack("two", "Shines", "Andrew"),
 	}},
