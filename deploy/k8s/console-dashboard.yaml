@@ -122,6 +122,19 @@ spec:
               value: valkey-local.cache.svc.cluster.local:6380
             - name: GOMEMLIMIT
               value: 400MiB
+            - name: NEW_RELIC_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dashboard-env
+                  key: NEW_RELIC_LICENSE_KEY
+            - name: OTEL_SERVICE_NAME
+              value: console-dashboard
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: https://otlp.nr-data.net
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              value: api-key=$(NEW_RELIC_LICENSE_KEY)
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=production
             - name: VALKEY_TLS_SERVER_NAME
               value: valkey.cache.svc.cluster.local
             - name: VALKEY_TLS_CLIENT_CERT_FILE
