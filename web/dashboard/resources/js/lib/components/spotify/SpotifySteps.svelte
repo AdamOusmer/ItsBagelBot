@@ -95,6 +95,7 @@
         await invalidateAll();
         clientSecret = '';
         edited = false;
+        checked = false;
       } else {
         saveError = payload?.error ?? t('spotify.app.saveFailed');
       }
