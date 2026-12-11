@@ -7334,7 +7334,6 @@ export type KnownMessageKey =
   | 'spotifySetup.handoffDone'
   | 'spotifySetup.handoffLabel'
   | 'spotifySetup.handoffTitle'
-  | 'spotifySetup.keysFormat'
   | 'spotifySetup.keysSaved'
   | 'spotifySetup.keysTitle'
   | 'spotifySetup.later'

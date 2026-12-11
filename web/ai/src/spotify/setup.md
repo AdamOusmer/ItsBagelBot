@@ -110,9 +110,8 @@ In the dashboard:
 1. Paste the first value into "{{console:spotify.app.clientIdLabel}}".
 2. Paste the second value into "{{console:spotify.app.clientSecretLabel}}". The dashboard says: {{console:spotify.app.clientSecretHint}}
 3. Paste with no spaces. Remind the user not to paste the secret into the AI chat.
-4. Each field must be 32 letters and numbers. Otherwise the field shows: {{console:spotifySetup.keysFormat}}
-5. Select "{{console:spotifySetup.checkKeys}}". This saves the keys. It checks the format only and does not check them with Spotify.
-6. The status shows "{{console:spotifySetup.checking}}" and then "{{console:spotifySetup.keysSaved}}". Select "{{console:spotifySetup.continue}}".
+4. Select "{{console:spotifySetup.checkKeys}}". This saves the keys. It checks the format only and does not check them with Spotify. If the format is wrong, it shows: {{console:serverErrors.appCredentials}}
+5. The status shows "{{console:spotifySetup.checking}}" and then "{{console:spotifySetup.keysSaved}}". Select "{{console:spotifySetup.continue}}".
 
 How to tell it worked: the status shows "{{console:spotifySetup.keysSaved}}" and "{{console:spotifySetup.continue}}" opens the next screen ("{{console:spotifySetup.railSignIn}}").
 
