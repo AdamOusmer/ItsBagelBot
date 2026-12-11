@@ -30,7 +30,7 @@
   "customCursor": "Cursor personalizado",
   "customCursorHint": "Mostre o cursor animado no console inteiro. Desative para usar o ponteiro normal. Salvo na sua conta.",
   "sessionReplay": "Análises anonimizadas",
-  "sessionReplayHint": "Ajuda a melhorar o painel. Seus dados são anonimizados e nada do que você digita é compartilhado.",
+  "sessionReplayHint": "Ajuda a melhorar o painel. Seus dados são anonimizados, e chaves de API, segredos e senhas ficam ocultos.",
   "sessionReplaySaveError": "Não foi possível salvar sua escolha. Tente novamente.",
   "publicPages": "Páginas públicas",
   "commandsPage": "Página pública de comandos",
