@@ -6,6 +6,7 @@ package engine
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,6 +110,36 @@ func TestAutomationRunRPCAcceptsAndPublishesOutput(t *testing.T) {
 	got := fx.pub.snapshot()[0]
 	assert.Contains(t, []string{premiumSubj, standardSubj}, got.subject)
 	assert.JSONEq(t, `{"broadcaster_id":"`+fx.bidSt+`","message":"hello from greet"}`, string(got.msg.Payload))
+}
+
+func TestAutomationRehearseRPCRefusesOnlyOversizeDefinitions(t *testing.T) {
+	fx := newRPCFixture(t, automationOn())
+	cases := []struct {
+		name    string
+		mutate  func(*automation.Definition)
+		refused bool
+	}{
+		{"definition with issues still rehearses", func(d *automation.Definition) { d.Version = 2 }, false},
+		{"oversize definition is refused", func(d *automation.Definition) {
+			text, _ := codec.Marshal(map[string]any{"text": strings.Repeat("a", automation.MaxDefinitionBytes)})
+			d.Actions = []automation.Action{{Type: "chat", Params: text}}
+		}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			def := chatAutomation("a1", "greet", "command", `{"name":"!hello"}`).Definition
+			c.mutate(&def)
+			reply := call[automationsrpc.RehearseReply](t, fx.nc, automationsrpc.SubjectRehearse, automationsrpc.RehearseRequest{Definition: def})
+			if c.refused {
+				require.Equal(t, rpc.CodeInvalid, reply.Code)
+				return
+			}
+			require.Empty(t, reply.Error)
+			assert.True(t, reply.Starts)
+			require.NotEmpty(t, reply.Issues)
+			assert.Equal(t, "version", reply.Issues[0].Path)
+		})
+	}
 }
 
 type blockingSource struct{ finished chan struct{} }

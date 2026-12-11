@@ -1,0 +1,28 @@
+{
+  "template": "mobile_menu",
+  "props": {
+    "Links": [
+      {
+        "Href": "/pricing",
+        "Label": "Pricing"
+      },
+      {
+        "Href": "/guides",
+        "Label": "Guides",
+        "Current": true
+      },
+      {
+        "Href": "https://stats.example.test",
+        "Label": "Stats",
+        "External": true
+      }
+    ],
+    "Cta": {
+      "Href": "/add",
+      "Label": "Add to Twitch"
+    },
+    "PanelLabel": "Menu",
+    "Meta": "Baked in Montreal"
+  },
+  "slots": {}
+}

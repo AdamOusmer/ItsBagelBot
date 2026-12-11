@@ -49,54 +49,7 @@ const menuPanel = menuLabels.panel ?? t('nav.menu');
 ))}</ul><div class="bb-nav__actions">{locales && locales.length > 0 && <LanguageSwitcher options={locales} label={localeLabel} menuId={`${menuId}-lang`} />}{cta && <NavLink class="bb-nav__cta" variant={cta.icon === 'twitch' ? 'twitch' : 'cta'} href={cta.href} label={cta.label} external={cta.external} fit />}</div><Hamburger label={menuOpen} closeLabel={menuClose} controls={menuId} /></div></nav><MobileMenu links={links} cta={cta} id={menuId} panelLabel={menuPanel} meta={menuMeta}><slot name="mobileFooter" slot="footer" /></MobileMenu>
 
 <script>
-  import { mountTopDownMenu, mountHomeLogo } from '../lib/nav-menu';
-  import { mountGlide } from '../lib/glide';
+  import { enhanceNav } from '../lib/enhance/nav';
 
-  const NAV_CURRENT = '.bb-nav__links .bb-nav-link[aria-current="page"]';
-
-  let disposers: (() => void)[] = [];
-
-  function unmount(): void {
-    for (const dispose of disposers) dispose();
-    disposers = [];
-  }
-
-  const bound = new WeakSet<Element>();
-
-  function mountMenu(): void {
-    const toggle = document.querySelector<HTMLElement>('.bb-nav .bb-hamburger');
-    const menu = document.getElementById(toggle?.getAttribute('aria-controls') ?? '');
-    const curvePath = menu?.querySelector<SVGPathElement>('.bb-mobile-menu__curve-path');
-    if (!toggle || !menu || !curvePath || bound.has(toggle)) return;
-    bound.add(toggle);
-
-    const open = toggle.getAttribute('aria-label') ?? '';
-    const payload = toggle.nextElementSibling?.textContent;
-    const close = (payload ? JSON.parse(payload).closeLabel : undefined) ?? open;
-    disposers.push(mountTopDownMenu({ toggle, menu, curvePath }, { labels: { open, close } }));
-  }
-
-  function mountLogo(): void {
-    const logo = document.querySelector<HTMLAnchorElement>('.bb-nav .bb-nav__brand');
-    if (!logo || bound.has(logo)) return;
-    bound.add(logo);
-    disposers.push(mountHomeLogo(logo));
-  }
-
-  function mountSelection(): void {
-    const inner = document.querySelector<HTMLElement>('.bb-nav__inner');
-    if (!inner) return;
-    disposers.push(mountGlide(inner, { observe: inner, selector: NAV_CURRENT }));
-  }
-
-  function mount(): void {
-    mountMenu();
-    mountLogo();
-    mountSelection();
-  }
-
-  mount();
-  document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', unmount);
-  window.addEventListener('pagehide', unmount);
+  enhanceNav();
 </script>

@@ -696,6 +696,7 @@
   .category-title { margin-bottom: 12px; }
   .category-actions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: 8px;
     padding-top: 8px;
@@ -735,6 +736,7 @@
   }
   .actions-row {
     display: flex;
+    align-items: center;
     gap: 8px;
     justify-content: flex-end;
   }
@@ -775,6 +777,7 @@
   }
   .review-select {
     display: flex;
+    align-items: center;
     gap: 8px;
     margin-left: auto;
   }

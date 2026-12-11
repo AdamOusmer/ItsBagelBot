@@ -1,0 +1,2 @@
+{{template "ui::donate_card" (bbDict "Compact" true "Title" (t "leaderboard.supportBotTitle") "Cta" (t "leaderboard.supportBotCta") "Href" "https://ko-fi.com/Q8P121QNHK" "Content" (render "donation_face" .))}}
+{{define "donation_face"}}<span style="--s: 104px">{{template "ui::bolota_slot" (bbDict "Name" "oven_fresh" "Size" 104 "Palette" "green" "Motion" "idle" "Active" true "Gate" true "Bare" true)}}</span>{{end}}

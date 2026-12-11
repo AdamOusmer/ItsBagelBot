@@ -917,7 +917,7 @@
     padding: 12px 0 0;
   }
   .row-text { display: grid; gap: 4px; }
-  .create-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .create-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 
   .grants { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
   .grant {
@@ -941,7 +941,7 @@
   .grant-sections { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .grant.pending .grant-sections { grid-column: 1 / -1; }
   .grant-edit { grid-column: 1 / -1; margin-top: 4px; display: flex; flex-direction: column; gap: 12px; }
-  .grant-edit-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .grant-edit-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 

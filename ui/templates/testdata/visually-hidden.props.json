@@ -1,0 +1,7 @@
+{
+  "template": "visually_hidden",
+  "props": {},
+  "slots": {
+    "Content": "Cooldown 5 seconds"
+  }
+}

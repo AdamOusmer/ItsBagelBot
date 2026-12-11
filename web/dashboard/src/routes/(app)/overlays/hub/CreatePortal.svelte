@@ -7,6 +7,7 @@
   import { DEFAULT_CANVAS, resolutions, templateNames, type Template } from '@bagel/kit/overlay-editor';
   import type { IconName } from '@bagel/ui/lib/icons';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import Card from '@bagel/ui/svelte/Card.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
@@ -85,18 +86,18 @@
           </div>
           <div class="tiles" bind:this={tiles} data-lenis-prevent>
             {#each choices as choice (choice.key)}
-              <button class="tile" style="--bb-cursor: quiet" type="button" aria-pressed={picked === choice.key} disabled={leaving} onclick={() => (picked = choice.key)}>
+              <Card as="button" hover selected={picked === choice.key} class="tile" style="--bb-cursor: quiet" type="button" disabled={leaving} onclick={() => (picked = choice.key)}>
                 <IconTile size="lg"><Icon name={choice.icon} size={20} /></IconTile>
                 <span class="tick" aria-hidden="true"><Icon name="check" size={14} /></span>
                 <span class="tile-name"><bb-fit><span data-fit="">{choice.name}</span></bb-fit></span>
                 <span class="tile-caption bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{choice.caption}</bb-fit></Text></span>
-              </button>
+              </Card>
             {/each}
-            <button class="tile" style="--bb-cursor: quiet" type="button" disabled={leaving} onclick={() => focusStep('import')}>
+            <Card as="button" hover class="tile" style="--bb-cursor: quiet" type="button" disabled={leaving} onclick={() => focusStep('import')}>
               <IconTile size="lg"><Icon name="importFile" size={20} /></IconTile>
               <span class="tile-name"><bb-fit><span data-fit="">{t('overlays.portal.import')}</span></bb-fit></span>
               <span class="tile-caption bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.portal.importCaption')}</bb-fit></Text></span>
-            </button>
+            </Card>
           </div>
           <div class="foot">
             <div class="size">
@@ -147,27 +148,16 @@
     gap: var(--bb-space-3);
     min-block-size: 0;
   }
-  .tile {
+  .tiles :global(.tile) {
     position: relative;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     justify-items: start;
     gap: var(--bb-space-2);
     min-inline-size: 0;
-    padding: var(--bb-space-3);
-    border: 1px solid var(--bb-glass-border);
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-2);
-    color: var(--bb-white);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
   }
-  .tile:hover:not(:disabled), .tile:focus-visible, .tile[aria-pressed='true'] { background: var(--bb-bg-1); }
-  .tile:focus-visible { outline: 2px solid var(--bb-green-glow); outline-offset: 2px; }
-  .tile:disabled { opacity: 0.6; cursor: default; }
   .tick { position: absolute; inset-block-start: var(--bb-space-3); inset-inline-end: var(--bb-space-3); display: grid; opacity: 0; }
-  .tile[aria-pressed='true'] .tick { opacity: 1; }
+  .tiles :global(.tile[aria-pressed='true'] .tick) { opacity: 1; }
   .tile-name { display: block; inline-size: 100%; min-inline-size: 0; font-weight: 700; line-height: 1.4; }
   .tile-caption { display: block; inline-size: 100%; min-inline-size: 0; block-size: 2.5em; line-height: 1.25; }
   .foot {
@@ -185,7 +175,6 @@
     .foot :global(.act) { inline-size: 4.5rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .tile { transition: background-color var(--bb-dur-fast) ease, border-color var(--bb-dur-fast) ease, opacity var(--bb-dur-fast) ease; }
     .tick { transition: opacity var(--bb-dur-fast) ease; }
   }
 </style>

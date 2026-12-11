@@ -124,6 +124,10 @@ func flowReplyRig(tb testing.TB) flowRig {
 	return newFlowRig(tb, "!hello", helloFlow(act("chat", obj{"text": "hi {user}"})))
 }
 
+func flowModerateRig(tb testing.TB) flowRig {
+	return newFlowRig(tb, "!hello", helloFlow(act("shield", obj{"on": true}), act("delete_message", obj{})))
+}
+
 func flowIfRig(tb testing.TB) flowRig {
 	branch := act("if", obj{
 		"condition": obj{"type": "perm", "params": obj{"level": "everyone"}},
@@ -206,6 +210,8 @@ func BenchmarkProcessFlowReply(b *testing.B) { benchFlow(b, flowReplyRig(b), tru
 
 func BenchmarkProcessFlowIf(b *testing.B) { benchFlow(b, flowIfRig(b), true) }
 
+func BenchmarkProcessFlowModerate(b *testing.B) { benchFlow(b, flowModerateRig(b), true) }
+
 func compareOf(left string) obj {
 	return obj{"type": "compare", "params": obj{"left": left, "op": "gte", "right": "10"}}
 }
@@ -245,6 +251,10 @@ func assertFlowAllocs(t *testing.T, rig flowRig, ceiling float64, wantRuns bool)
 
 func TestProcessFlowReplyAllocCeiling(t *testing.T) {
 	assertFlowAllocs(t, flowReplyRig(t), allocFlowReplyCeiling, true)
+}
+
+func TestProcessFlowModerateAllocCeiling(t *testing.T) {
+	assertFlowAllocs(t, flowModerateRig(t), allocFlowModerateCeiling, true)
 }
 
 func TestProcessFlowIfAllocCeiling(t *testing.T) {

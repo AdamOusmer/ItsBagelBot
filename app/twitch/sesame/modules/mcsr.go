@@ -5,7 +5,6 @@ package modules
 
 import (
 	"context"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -13,10 +12,6 @@ import (
 
 	"go.uber.org/zap"
 )
-
-const mcsrModuleName = "mcsr"
-
-const mcsrCooldown = 10 * time.Second
 
 const (
 	defaultMcsrEloTemplate     = "{mcsr:player}: {mcsr:elo} elo · rank #{mcsr:rank} · {mcsr:wins}W {mcsr:losses}L this season"
@@ -64,28 +59,18 @@ type mcsrConfig struct {
 }
 
 func Mcsr(d engine.Deps) module.Module {
-	m := module.NewModule(mcsrModuleName, module.KindOptIn).ProtectReplay()
+	m := module.FromCatalog("mcsr")
 
-	m.Command("elo").Everyone().Cooldown(mcsrCooldown).Aliases("mcsr", "ranked").
-		Run(mcsrEloRun(d))
-	m.Command("session").Everyone().Cooldown(mcsrCooldown).Aliases("mcsrsession").
-		Run(mcsrSessionRun(d))
-	m.Command("lastmatch").Everyone().Cooldown(mcsrCooldown).Aliases("rankedmatch").
-		Run(mcsrLastMatchRun(d))
-	m.Command("record").Everyone().Cooldown(mcsrCooldown).Aliases("matchrecord").
-		Run(mcsrRecordRun(d))
-	m.Command("lb").Everyone().Cooldown(mcsrCooldown).Aliases("rankedlb", "mcsrlb").
-		Run(mcsrLbRun(d))
-	m.Command("race").Everyone().Cooldown(mcsrCooldown).Aliases("weeklyrace").
-		Run(mcsrRaceRun(d))
-	m.Command("pb").Everyone().Cooldown(mcsrCooldown).Aliases("personalbest").
-		Run(mcsrPbRun(d))
-	m.Command("pace").Everyone().Cooldown(mcsrCooldown).Aliases("pacesession", "splits").
-		Run(mcsrPaceRun(d))
-	m.Command("nethers").Everyone().Cooldown(mcsrCooldown).Aliases("nph").
-		Run(mcsrNethersRun(d))
-	m.Command("lastfort").Everyone().Cooldown(mcsrCooldown).Aliases("lastpace", "previousfort").
-		Run(mcsrLastFortRun(d))
+	m.Command("elo").Run(mcsrEloRun(d))
+	m.Command("session").Run(mcsrSessionRun(d))
+	m.Command("lastmatch").Run(mcsrLastMatchRun(d))
+	m.Command("record").Run(mcsrRecordRun(d))
+	m.Command("lb").Run(mcsrLbRun(d))
+	m.Command("race").Run(mcsrRaceRun(d))
+	m.Command("pb").Run(mcsrPbRun(d))
+	m.Command("pace").Run(mcsrPaceRun(d))
+	m.Command("nethers").Run(mcsrNethersRun(d))
+	m.Command("lastfort").Run(mcsrLastFortRun(d))
 
 	online, offline := snapshotHandlers(d, snapshotSpec[mcsrConfig, gossiprpc.McsrSnapshotReply]{
 		provider: mcsrProvider,

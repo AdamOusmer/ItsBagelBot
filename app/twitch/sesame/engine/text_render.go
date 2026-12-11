@@ -6,13 +6,13 @@ package engine
 import (
 	"context"
 
-	"ItsBagelBot/app/twitch/sesame/engine/scope"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 )
 
 type textRender struct {
 	lex     func(text string) []tmpl.Token
-	chainOf func(toks []tmpl.Token) scope.Chain
+	chainOf func(toks []tmpl.Token) autocore.Chain
 	onErr   func(error)
 }
 

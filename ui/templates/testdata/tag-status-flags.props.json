@@ -1,0 +1,13 @@
+{
+  "template": "tag",
+  "props": {
+    "Status": true,
+    "Literal": true,
+    "Contain": true,
+    "Mark": "hollow",
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "x"
+  }
+}

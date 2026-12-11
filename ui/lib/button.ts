@@ -12,6 +12,8 @@ export interface ButtonLook {
   block?: boolean;
   busy?: boolean;
   done?: boolean;
+  pressed?: boolean;
+  round?: boolean;
   static?: boolean;
 }
 
@@ -36,6 +38,8 @@ export function buttonClass(look: ButtonLook): string {
     look.size === 'sm' && 'bb-btn--sm',
     look.busy && 'is-loading',
     look.done && 'is-done',
+    look.pressed && 'is-pressed',
+    look.round && 'bb-btn--round',
   ]
     .filter(Boolean)
     .join(' ');

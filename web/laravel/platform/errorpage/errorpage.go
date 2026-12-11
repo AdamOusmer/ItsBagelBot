@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package errorpage
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+)
+
+const (
+	statusPageExpired = 419
+	notFoundPath      = "/not-found"
+)
+
+func sameSiteBack(r *web.Request) string {
+	back, err := url.Parse(r.Header.Get("Referer"))
+	if err != nil || back.Host != r.Host || back.Path == "" {
+		return "/"
+	}
+	return back.RequestURI()
+}
+
+func browserVisit(r *web.Request, res *web.Response) bool {
+	return r.Method == http.MethodGet && strings.Contains(res.Header.Get("Content-Type"), "text/html")
+}
+
+// Errors raised before the Inertia middleware would otherwise show the framework page.
+func Respond(r *web.Request, res *web.Response, _ error) *web.Response {
+	switch {
+	case r.ExpectsJSON():
+		return nil
+	case res.Status == statusPageExpired:
+		return inertia.Location(sameSiteBack(r))
+	case res.Status == http.StatusMethodNotAllowed && browserVisit(r, res):
+		return inertia.Location(notFoundPath)
+	}
+	return nil
+}

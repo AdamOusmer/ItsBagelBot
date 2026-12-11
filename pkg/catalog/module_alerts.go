@@ -1,0 +1,78 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package catalog
+
+var alertsModule = ModuleDef{
+	ID:             "alerts",
+	Label:          "Chat Alerts",
+	Tagline:        "Announce follows, subs, cheers, raids and ad breaks in chat.",
+	Description:    "The bot posts a chat line when someone follows, subscribes, cheers, or raids, and can announce ad breaks. Turn each alert on or off and customize its message. New alerts default on, except the ad-break alert which stays off until you enable it. A follow alert fires at most once per viewer every three days, so unfollowing and refollowing cannot spam your chat.",
+	Category:       "Channel",
+	DefaultEnabled: true,
+	Replies: []Reply{
+		{
+			Key:            "follow",
+			Label:          "Follow alert",
+			Tagline:        "When someone follows your channel. Fires once per viewer every three days.",
+			Event:          "on follow",
+			EnableKey:      "followEnabled",
+			MessageKey:     "followMessage",
+			DefaultMessage: "Thank you for following the channel, {user}!",
+			Tokens:         ReplyTokens([]string{"user"}, map[string]string{"user": "PrincessBarney"}, "alerts.follow"),
+		},
+		{
+			Key:            "sub",
+			Label:          "Subscribe alert",
+			Tagline:        "When someone subscribes or resubscribes.",
+			Event:          "on subscribe",
+			EnableKey:      "subEnabled",
+			VoiceAlert:     "sub",
+			MessageKey:     "subMessage",
+			DefaultMessage: "Welcome to the community, {user}! Thank you for subscribing!",
+			Tokens:         ReplyTokens([]string{"user", "tier"}, map[string]string{"user": "PrincessBarney", "tier": "1000"}, "alerts.sub"),
+		},
+		{
+			Key:            "gift",
+			Label:          "Gift sub alert",
+			Tagline:        "When someone gifts subs. One line per gifter, never per recipient.",
+			Event:          "on gift subs",
+			EnableKey:      "giftEnabled",
+			MessageKey:     "giftMessage",
+			DefaultMessage: "{user} just gifted {count} subs to the community! Thank you!",
+			Tokens:         ReplyTokens([]string{"user", "count", "tier"}, map[string]string{"user": "GenerousViewer", "count": "5", "tier": "1000"}, ""),
+		},
+		{
+			Key:            "cheer",
+			Label:          "Cheer alert",
+			Tagline:        "When someone cheers bits.",
+			Event:          "on cheer",
+			EnableKey:      "cheerEnabled",
+			VoiceAlert:     "cheer",
+			MessageKey:     "cheerMessage",
+			DefaultMessage: "Thank you for the {bits} bits, {user}!",
+			Tokens:         ReplyTokens([]string{"user", "bits"}, map[string]string{"user": "PrincessBarney", "bits": "500"}, "alerts.cheer"),
+		},
+		{
+			Key:            "raid",
+			Label:          "Raid alert",
+			Tagline:        "When another channel raids in.",
+			Event:          "on raid",
+			EnableKey:      "raidEnabled",
+			MessageKey:     "raidMessage",
+			DefaultMessage: "{user} is raiding the channel with {viewers} viewers! Welcome everyone!",
+			Tokens:         ReplyTokens([]string{"user", "viewers"}, map[string]string{"user": "CrustyCrumbs", "viewers": "42"}, "alerts.raid"),
+		},
+		{
+			Key:            "ads",
+			Label:          "Ad break alert",
+			Tagline:        "When an ad break starts. Off by default.",
+			Event:          "on ad break",
+			EnableKey:      "adsEnabled",
+			MessageKey:     "adsMessage",
+			DefaultOff:     true,
+			DefaultMessage: "Ads are rolling for {duration} seconds. Hang tight, we'll be right back!",
+			Tokens:         ReplyTokens([]string{"duration"}, map[string]string{"duration": "90"}, ""),
+		},
+	},
+}

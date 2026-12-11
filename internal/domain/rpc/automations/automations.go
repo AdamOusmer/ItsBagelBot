@@ -3,9 +3,25 @@
 
 package automationsrpc
 
-import "ItsBagelBot/internal/domain/rpc"
+import (
+	"ItsBagelBot/internal/domain/rpc"
+	autocore "ItsBagelBot/pkg/automation"
+)
+
+type RehearseRequest struct {
+	Definition autocore.Definition `json:"definition"`
+	Scenario   *autocore.Scenario  `json:"scenario,omitempty"`
+	Overrides  autocore.Overrides  `json:"overrides,omitempty"`
+	Locale     string              `json:"locale,omitempty"`
+}
+
+type RehearseReply struct {
+	autocore.Result
+	rpc.Refusal
+}
 
 const (
+	SubjectRehearse = "rpc.automations.rehearse"
 	SubjectRun      = "rpc.automations.run"
 	SourceDashboard = "dashboard"
 )

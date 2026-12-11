@@ -5,16 +5,11 @@ package modules
 
 import (
 	"strings"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 )
-
-const clashroyaleModuleName = "clashroyale"
-
-const clashroyaleCooldown = 10 * time.Second
 
 const (
 	defaultClashStatsTemplate  = "{clashroyale:player} · level {clashroyale:level} · {clashroyale:wins}W/{clashroyale:losses}L · {clashroyale:winrate}% WR · {clashroyale:crowns} three-crowns · {clashroyale:clan}"
@@ -73,21 +68,17 @@ func ClashRoyale(d engine.Deps) module.Module {
 		preferName: true,
 	}.run(d)
 
-	m := module.NewModule(clashroyaleModuleName, module.KindOptIn)
-	m.Command("cr").Everyone().Cooldown(clashroyaleCooldown).
+	m := module.FromCatalog("clashroyale")
+	m.Command("cr").
 		Run(subDispatch(statsRun, map[string]module.RunFunc{
 			"decks": decksRun, "deck": decksRun,
 			"ranked": rankedRun, "pol": rankedRun,
 			"road": roadRun, "trophy": roadRun, "trophies": roadRun,
 		}))
-	m.Command("crstats").Everyone().Cooldown(clashroyaleCooldown).Aliases("clashroyale").
-		Run(statsRun)
-	m.Command("crdecks").Everyone().Cooldown(clashroyaleCooldown).Aliases("crdeck").
-		Run(decksRun)
-	m.Command("crranked").Everyone().Cooldown(clashroyaleCooldown).Aliases("crpol").
-		Run(rankedRun)
-	m.Command("crroad").Everyone().Cooldown(clashroyaleCooldown).Aliases("crtrophy").
-		Run(roadRun)
+	m.Command("crstats").Run(statsRun)
+	m.Command("crdecks").Run(decksRun)
+	m.Command("crranked").Run(rankedRun)
+	m.Command("crroad").Run(roadRun)
 	return m.Build()
 }
 

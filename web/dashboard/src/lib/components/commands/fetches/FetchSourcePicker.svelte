@@ -396,5 +396,5 @@
 
   .chosen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 
-  .foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+  .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 </style>

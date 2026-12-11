@@ -25,9 +25,9 @@ const (
 func Core(d engine.Deps) module.Module {
 	started := time.Now()
 
-	m := module.NewModule("", module.KindCore)
+	m := module.FromCatalog("core")
 
-	m.Command("ping").Everyone().Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
+	m.Command("ping").Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
 		emit(&module.Output{
 			Type:          outgress.TypeChat,
 			BroadcasterID: c.Env.BroadcasterUserID,
@@ -36,7 +36,7 @@ func Core(d engine.Deps) module.Module {
 		return nil
 	})
 
-	m.Command("itsbagelbot").Everyone().Run(itsBagelBot(d))
+	m.Command("itsbagelbot").Run(itsBagelBot(d))
 
 	m.On("channel.chat.message", bagelGreet(d))
 

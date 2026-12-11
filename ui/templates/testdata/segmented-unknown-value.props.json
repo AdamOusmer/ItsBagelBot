@@ -1,0 +1,12 @@
+{
+  "template": "segmented_control",
+  "props": {
+    "Options": [
+      "A",
+      "B"
+    ],
+    "Value": "Z",
+    "Label": "Pick"
+  },
+  "slots": {}
+}

@@ -5,6 +5,7 @@ package scope
 
 import (
 	"ItsBagelBot/internal/domain/modulevars"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 	"sort"
 )
@@ -16,21 +17,24 @@ type TokenFamily struct {
 }
 
 func CommandTokenFamilies() []TokenFamily {
-	message := make([]string, 0, len(messageFields)+2)
-	for name := range messageFields {
+	fields := autocore.MessageFieldNames()
+	message := make([]string, 0, len(fields)+2)
+	for _, name := range fields {
 		message = append(message, "{"+name+"}")
 	}
 	message = append(message, "{1}", "{1:}", "{:2}", "{2:4}")
 	sort.Strings(message)
 
-	messageAliasExamples := make([]string, 0, len(messageAliases))
-	for alias := range messageAliases {
+	aliases := autocore.MessageAliasNames()
+	messageAliasExamples := make([]string, 0, len(aliases))
+	for _, alias := range aliases {
 		messageAliasExamples = append(messageAliasExamples, "{"+alias+"}")
 	}
 	sort.Strings(messageAliasExamples)
 
-	pure := make([]string, 0, len(pureUtils)+2)
-	for name := range pureUtils {
+	utils := autocore.PureUtilNames()
+	pure := make([]string, 0, len(utils)+2)
+	for _, name := range utils {
 		pure = append(pure, "{"+name+":example}")
 	}
 	pure = append(pure, "{random}", "{choice:yes,no}")
@@ -48,7 +52,7 @@ func CommandTokenFamilies() []TokenFamily {
 		{ID: "channel", Examples: []string{"{" + UptimeToken + "}", "{" + TitleToken + ":other_channel}", "{" + GameToken + ":other_channel}", "{" + ViewersToken + "}", "{" + FollowersToken + "}", "{" + SubsToken + "}"}},
 		{
 			ID:       "viewer",
-			Examples: []string{"{" + FollowageToken + "}", "{" + AccountAgeToken + ":viewer}", "{" + PointsToken + "}", "{" + PointsNameToken + "}", "{" + WatchTimeToken + "}"},
+			Examples: []string{"{" + FollowageToken + "}", "{" + AccountAgeToken + ":viewer}", "{" + autocore.PointsToken + "}", "{" + PointsNameToken + "}", "{" + WatchTimeToken + "}"},
 			Aliases:  []string{"{" + PointsNameLegacyToken + "}"},
 		},
 		{ID: "modules", Examples: []string{"{" + QuoteToken + "}", "{" + QuoteToken + ":1}", "{" + TimeToken + "}", "{" + TimeToken + ":Paris}", "{" + SongToken + "}", "{" + SongTitleToken + "}", "{" + SongArtistToken + "}"}},

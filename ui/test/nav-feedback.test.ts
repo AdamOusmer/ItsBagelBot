@@ -244,8 +244,8 @@ describe('ErrorScene actions', () => {
   test('the actions render on the scene contract classes', () => {
     expect(svelteHtml(SvelteErrorScene, props)).toContain(
       '<div class="bb-error-scene__actions">' +
-        '<a class="bb-error-scene__action bb-error-scene__action--primary" href="/">Home</a>' +
-        '<button class="bb-error-scene__action bb-error-scene__action--quiet" type="button" data-error-back="/">Back</button>' +
+        '<a class="bb-btn bb-btn--primary bb-error-scene__action" href="/"><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content">Home</span></a>' +
+        '<button class="bb-btn bb-btn--secondary bb-error-scene__action" type="button" data-error-back="/"><i class="bb-btn__mark" aria-hidden="true"></i><span class="bb-btn__content">Back</span></button>' +
         '</div>',
     );
   });

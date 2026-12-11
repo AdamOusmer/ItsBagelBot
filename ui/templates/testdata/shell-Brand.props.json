@@ -1,0 +1,11 @@
+{
+  "template": "brand",
+  "props": {
+    "Title": "ItsBagelBot",
+    "Sub": "DASH",
+    "Href": "/",
+    "LogoSrc": "/logo.png",
+    "LogoShape": "circle"
+  },
+  "slots": {}
+}

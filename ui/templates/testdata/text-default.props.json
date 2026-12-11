@@ -1,0 +1,7 @@
+{
+  "template": "text",
+  "props": {},
+  "slots": {
+    "Content": "Hello"
+  }
+}

@@ -14,7 +14,7 @@ import (
 var casDocumentScript = valkey_go.NewLuaScript(`
 local cur = redis.call('GET', KEYS[1])
 if (cur == false and ARGV[1] == '') or (cur ~= false and cur == ARGV[1]) then
-	redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+	redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
 	return 1
 end
 return 0`)
@@ -94,7 +94,7 @@ func (d CASDocument) UpdateOnce(ctx context.Context, client valkey_go.Client, re
 // Swap writes newRaw only if the stored value still equals expectedRaw (empty meaning absent), and reports whether it did.
 func (d CASDocument) Swap(ctx context.Context, client valkey_go.Client, expectedRaw, newRaw string) (bool, error) {
 	n, err := casDocumentScript.Exec(ctx, client, []string{d.Key}, []string{
-		expectedRaw, newRaw, strconv.FormatInt(int64(d.TTL.Seconds()), 10),
+		expectedRaw, newRaw, strconv.FormatInt(d.TTL.Milliseconds(), 10),
 	}).AsInt64()
 	if err != nil {
 		return false, err

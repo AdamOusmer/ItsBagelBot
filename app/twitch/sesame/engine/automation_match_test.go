@@ -486,7 +486,7 @@ func TestConditionUsersDoesNotAllocate(t *testing.T) {
 	c := automation.UsersCondition{
 		Allow: []string{"bob"}, AllowIDs: []string{"999"}, AllowUserIDs: []uint64{1, 999}, DenyUserIDs: []uint64{2},
 	}
-	var p *Pipeline
+	var p *execPorts
 	ok, _ := p.conditionUsers(context.Background(), run, c)
 	require.True(t, ok)
 	assert.Zero(t, testing.AllocsPerRun(1000, func() { _, _ = p.conditionUsers(context.Background(), run, c) }))

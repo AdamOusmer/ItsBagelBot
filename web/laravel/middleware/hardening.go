@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package middleware
+
+import (
+	"cmp"
+	"net/http"
+	"regexp"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"ItsBagelBot/web/laravel/platform/harden"
+	"ItsBagelBot/web/laravel/services"
+)
+
+const (
+	localEnv             = "local"
+	defaultOverlayOrigin = "https://overlay.itsbagelbot.com"
+)
+
+const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), join-ad-interest-group=(), run-ad-auction=(), shared-storage=(), browsing-topics=()"
+
+var scriptTag = regexp.MustCompile(`<script([\s>])`)
+
+// A path added here posts without a CSRF token.
+var CSRFExcept = []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "cursor", "auth/logout"}
+
+func requestOrigin(r *web.Request, configured string) string {
+	if configured != "" {
+		return configured
+	}
+	scheme := "http"
+	if r.IsSecure() {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
+}
+
+func SameOrigin(r *web.Request) bool {
+	return r.Header.Get("Origin") == requestOrigin(r, services.From(r.Context()).Config.Origin)
+}
+
+func RequireSameOrigin() web.Middleware {
+	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		if !SameOrigin(r) {
+			return web.Abort(http.StatusForbidden)
+		}
+		return next(r)
+	})
+}
+
+func isImmutableAsset(path string) bool {
+	return strings.HasPrefix(path, "/build/assets/") || strings.HasPrefix(path, "/build/_app/immutable/")
+}
+
+func setContentSecurityPolicy(r *web.Request, res *web.Response) {
+	cfg := services.From(r.Context()).Config
+	if cfg.AppEnv == localEnv {
+		return
+	}
+	overlay := cmp.Or(cfg.OverlayOrigin, defaultOverlayOrigin)
+	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src "+overlay, "form-action 'self'"))
+}
+
+func Harden() web.Middleware {
+	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		res := next(r)
+		// A shared-cached Set-Cookie would replay one visitor's cookie to everyone.
+		if len(res.Cookies()) > 0 {
+			withoutSharedCache(res)
+		}
+		if res.Status == http.StatusOK && isImmutableAsset(r.URL.Path) {
+			res.Header.Set("Cache-Control", "public,max-age=31536000,immutable")
+		}
+		harden.Apply(res, permissionsPolicy)
+		if harden.IsHTML(res) {
+			if href := catalogPreloadHref(r, RequestLocale(r)); href != "" {
+				res.Header.Add("Link", "<"+href+">; rel=\"preload\"; as=\"fetch\"; crossorigin=\"anonymous\"; nopush")
+			}
+			setContentSecurityPolicy(r, res)
+			res.Body = scriptTag.ReplaceAll(res.Body, []byte(`<script data-cfasync="false"$1`))
+		}
+		return res
+	})
+}

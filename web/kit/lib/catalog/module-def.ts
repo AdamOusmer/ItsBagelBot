@@ -11,7 +11,7 @@ export interface ModuleField {
   type: ModuleFieldType;
   placeholder?: string;
   help?: string;
-  options?: { value: string; label: string }[];
+  options?: readonly { value: string; label: string }[];
   hidden?: boolean;
   followsLevel?: boolean;
   defaultOn?: boolean;
@@ -67,7 +67,7 @@ export interface ModuleCommandInfo {
   trigger: string;
   summary: string;
   perm?: 'mod' | 'lead_mod';
-  aliases?: string[];
+  aliases?: readonly string[];
   permKey?: string;
   enableKey?: string;
   previewArgs?: string;
@@ -85,12 +85,33 @@ export interface ModuleDef {
   hidden?: boolean;
   section?: boolean;
   beta?: boolean;
-  replies: ModuleReply[];
-  commands?: ModuleCommandInfo[];
-  settings?: ModuleField[];
+  replies: readonly ModuleReply[];
+  commands?: readonly ModuleCommandInfo[];
+  settings?: readonly ModuleField[];
   parent?: string;
   href?: string;
   delegateSections?: readonly string[];
+}
+
+export interface BuiltinCommandDef {
+  id: string;
+  label: string;
+  summary: string;
+  description: string;
+  usage: readonly string[];
+  preview: string;
+  previewArgs?: string;
+  defaultActive: boolean;
+  defaultPerm: 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
+  defaultCooldown: number;
+  liveOnly: boolean;
+  editable?: boolean;
+  replyKey?: string;
+  tokens?: readonly ReplyToken[];
+  aliases?: readonly string[];
+  premium?: boolean;
+  yields?: boolean;
+  settingsHref?: string;
 }
 
 export function moduleDelegateSections(def: ModuleDef): readonly string[] {

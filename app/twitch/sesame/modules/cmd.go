@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -21,8 +20,6 @@ import (
 
 	"go.uber.org/zap"
 )
-
-const cmdModuleName = "cmd"
 
 type (
 	cmdArgs     string
@@ -59,18 +56,18 @@ func Cmd(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(cmdModuleName, module.KindDefault)
-	m.Command("cmd").Aliases("cmds", "command", "commands").Everyone().Run(cmdRun(d, log))
+	m := module.FromCatalog("cmd")
+	m.Command("cmd").Run(cmdRun(d, log))
 	return m.Build()
 }
 
 func StreamEditors(d engine.Deps) module.Module {
-	m := module.NewModule("", module.KindCore)
-	m.Command("title").Aliases("settitle").LeadMod().Cooldown(streamEditCooldown).Run(streamFieldRun(d, streamFieldTitle))
-	m.Command("game").Aliases("setgame").LeadMod().Cooldown(streamEditCooldown).Run(streamFieldRun(d, streamFieldGame))
-	m.Command("tags").Aliases("settags").LeadMod().Cooldown(streamEditCooldown).Run(streamFieldRun(d, streamFieldTags))
-	m.Command("commercial").Aliases("ad").LeadMod().LiveOnly().Cooldown(streamCommercialCooldown).Run(streamCommercialRun(d))
-	m.Command("marker").LeadMod().LiveOnly().Cooldown(streamMarkerCooldown).Run(streamMarkerRun(d))
+	m := module.FromCatalog("streameditors")
+	m.Command("title").Run(streamFieldRun(d, streamFieldTitle))
+	m.Command("game").Run(streamFieldRun(d, streamFieldGame))
+	m.Command("tags").Run(streamFieldRun(d, streamFieldTags))
+	m.Command("commercial").Run(streamCommercialRun(d))
+	m.Command("marker").Run(streamMarkerRun(d))
 	return m.Build()
 }
 
@@ -324,10 +321,6 @@ const (
 	streamCommercialMin  = 30
 	streamCommercialMax  = 180
 	streamCommercialStep = 30
-
-	streamEditCooldown       = 5 * time.Second
-	streamCommercialCooldown = 30 * time.Second
-	streamMarkerCooldown     = 10 * time.Second
 )
 
 func streamFieldRun(d engine.Deps, field string) module.RunFunc {

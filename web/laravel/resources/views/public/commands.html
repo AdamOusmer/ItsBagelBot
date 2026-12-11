@@ -1,0 +1,31 @@
+{{template "layouts.public" .}}
+{{define "content"}}
+<main class="cm-page">
+<div class="cm-hero">{{template "partials.streamer_head" (bbDict "Intro" (render "cm_intro" .))}}</div>
+{{if .Degraded}}<div class="cm-notice">{{template "ui::alert_banner" (bbDict "Tone" "warning" "Content" (t "public.commands.dataUnavailable"))}}</div>{{end}}
+<div class="toolbar">
+<div class="search">{{template "ui::search_input" (bbDict "Fill" true "Placeholder" (t "public.commands.searchPlaceholder") "ClearLabel" (t "common.searchClear") "Attrs" (bbDict "data-commands-search" true))}}</div>
+<div class="filters">{{template "ui::segmented_control" (bbDict "Options" .Filters "Value" "all" "Label" (t "public.commands.sourceLabel") "Attrs" (bbDict "data-commands-filter" true))}}</div>
+</div>
+<div class="columns">
+<div class="list__head">{{template "ui::label" (bbDict "Mono" true "As" "span" "Attrs" (bbDict "data-list-heading" true) "Content" .Heading)}}{{template "ui::label" (bbDict "Mono" true "As" "span" "Content" (t "public.commands.clickRow"))}}</div>
+<section class="list-wrap" aria-label="{{t "public.commands.commandsLabel"}}">
+{{range .Groups}}<section class="group reveal" id="group-{{.Key}}" data-group{{bbStyleAttr (print "--i: " .Index)}} aria-labelledby="group-{{.Key}}-title">{{template "ui::card" (bbDict "Flush" true "Content" (render "cm_group" .))}}</section>{{end}}
+{{template "ui::card" (bbDict "Attrs" (bbDict "data-empty" "none" "hidden" (ne .Total 0)) "Content" (render "cm_none" .))}}
+{{template "ui::card" (bbDict "Attrs" (bbDict "data-empty" "match" "hidden" true) "Content" (render "cm_match" .))}}
+</section>
+<aside class="side" data-commands-side>
+<div class="modules">{{template "ui::card" (bbDict "Content" (render "cm_modules" .))}}</div>
+<div class="legend">{{template "ui::card" (bbDict "Content" (render "cm_legend" .))}}</div>
+</aside>
+</div>
+<script type="application/json" id="page-config">{{.Config}}</script>
+</main>
+{{end}}
+{{define "cm_intro"}}<div class="cm-hero__text"><span class="cm-eyebrow"><bb-fit>{{t "public.commands.eyebrow"}}</bb-fit></span><h1 class="{{bbClass "cm-title" (bbIf .TitleSize (print "cm-title--" .TitleSize))}}">{{range $i, $word := .TitleWords}}{{if $i}} {{end}}<span class="cm-word">{{$word}}</span>{{end}}</h1><p class="cm-tagline">{{.Summary}}</p>{{if .CreatorCode}}{{template "ui::copy_surface" (bbDict "Text" .CreatorCode "Label" (t "public.commands.copyCreator") "Hint" (t "public.commands.clickToCopy") "CopiedLabel" (t "common.copied") "FlashMs" 1400 "Announce" (t "public.commands.copiedAnnounce" "trigger" .CreatorCode) "Attrs" (bbDict "title" (t "public.commands.copyCreator")))}}{{end}}</div>{{end}}
+{{define "cm_group"}}<header class="group__head"><span class="group__title"><h2 class="group__name" id="group-{{.Key}}-title">{{.Title}}</h2><span class="group__count">{{template "ui::label" (bbDict "Mono" true "As" "span" "Attrs" (bbDict "data-group-count" true) "Content" (len .Rows))}}</span></span>{{if .Tagline}}{{template "ui::text" (bbDict "Size" "sm" "Tone" "muted" "Content" .Tagline)}}{{end}}</header><ul class="rows">{{range .Rows}}{{template "partials.cm_row" .}}{{end}}</ul>{{end}}
+{{define "cm_none"}}{{template "ui::empty_state" (bbDict "Title" .NoneTitle)}}{{end}}
+{{define "cm_match"}}{{template "ui::empty_state" (bbDict "Title" .MatchTitle "Attrs" (bbDict "data-match" true))}}{{end}}
+{{define "cm_modules"}}<div class="side__head">{{template "ui::label" (bbDict "Mono" true "As" "span" "Content" (t "public.commands.activeModules"))}}{{template "ui::label" (bbDict "Mono" true "As" "span" "Content" .ModuleCount)}}</div>{{if .Modules}}<div class="mods-wrap" data-mods>{{template "ui::glide" (bbDict "Class" "mods__glide")}}<ul class="mods">{{range .Modules}}<li>{{if .Enabled}}{{template "ui::button" (bbDict "Class" "mod" "Variant" "ghost" "Block" true "Pressed" false "Attrs" (bbDict "data-group-target" .Key) "Content" (render "cm_mod" .))}}{{else}}{{template "ui::button" (bbDict "Class" "mod" "Variant" "ghost" "Block" true "Pressed" false "Disabled" true "Content" (render "cm_mod" .))}}{{end}}</li>{{end}}</ul></div>{{else}}{{template "ui::text" (bbDict "Size" "sm" "Tone" "muted" "Content" (t "public.commands.noModules"))}}{{end}}{{end}}
+{{define "cm_mod"}}<span class="mod__inner">{{template "ui::mark" (bbDict "Class" "mod__mark")}}<span class="mod__text"><span class="mod__label">{{.Label}}</span><span class="mod__tagline">{{.Tagline}}</span></span><span class="mod__meta">{{.Meta}}</span></span>{{end}}
+{{define "cm_legend"}}<div class="legend__body">{{template "ui::label" (bbDict "Mono" true "As" "span" "Content" (t "public.commands.legendTitle"))}}{{template "ui::text" (bbDict "Size" "sm" "Tone" "muted" "Content" (t "public.commands.legend"))}}</div>{{end}}

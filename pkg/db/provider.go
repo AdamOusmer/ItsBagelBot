@@ -123,13 +123,17 @@ func registerTLS(caPEM []byte, addr string) (string, error) {
 
 // Re-pin DB_CA_CERT by hand; never adopt a CA the server presents.
 func newMySQLTLSConfig(caPEM []byte, addr string) (*tls.Config, error) {
+	return newTLSConfig(caPEM, addr, loadClientKeyPair)
+}
+
+func newTLSConfig(caPEM []byte, addr string, loadClient func() ([]tls.Certificate, error)) (*tls.Config, error) {
 	pinned, err := parsePinnedCA(caPEM)
 	if err != nil {
 		return nil, err
 	}
 	warnIfPinnedCANearExpiry(pinned)
 
-	clientCerts, err := loadClientKeyPair()
+	clientCerts, err := loadClient()
 	if err != nil {
 		return nil, err
 	}

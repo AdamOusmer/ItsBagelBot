@@ -161,44 +161,7 @@
   }
 
   .bb-error-scene__action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 216px;
-    min-height: 48px;
-    padding: 13px 16px;
-    border: 1px solid transparent;
-    border-radius: var(--bb-radius-sm);
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      background 220ms ease,
-      border-color 220ms ease;
-  }
-
-  .bb-error-scene__action--primary {
-    background: rgb(var(--bb-white-pure-rgb));
-    color: var(--bb-ink);
-  }
-
-  .bb-error-scene__action--primary:hover,
-  .bb-error-scene__action--primary:focus-visible {
-    background: var(--bb-gray-1-dark);
-  }
-
-  .bb-error-scene__action--quiet {
-    border-color: var(--bb-border-strong);
-    background: var(--bb-card-bg);
-    color: var(--bb-white);
-  }
-
-  .bb-error-scene__action--quiet:hover,
-  .bb-error-scene__action--quiet:focus-visible {
-    border-color: var(--bb-muted);
-    background: var(--bb-elev-2);
   }
 
   .bb-error-scene__aside {
@@ -233,11 +196,6 @@
   @media (max-height: 820px) {
     .bb-error-scene {
       padding-block: calc(var(--nav-offset, 0px) + 8px) 12px;
-    }
-
-    .bb-error-scene__action {
-      min-height: 44px;
-      padding-block: 10px;
     }
   }
 

@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
@@ -58,7 +59,7 @@ func (w *viewerWants) mark(tok tmpl.Token) {
 		w.follow = true
 	case scope.AccountAgeToken:
 		w.account = true
-	case scope.PointsToken, scope.PointsNameToken, scope.PointsNameLegacyToken, scope.WatchTimeToken:
+	case autocore.PointsToken, scope.PointsNameToken, scope.PointsNameLegacyToken, scope.WatchTimeToken:
 		w.loyalty = true
 	}
 }

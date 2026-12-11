@@ -1,0 +1,103 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package catalog
+
+import "strconv"
+
+var raffleModule = ModuleDef{
+	ID:             "raffle",
+	Label:          "Raffle",
+	Tagline:        "Timed random draws your chat enters with !join.",
+	Description:    "Run a points raffle with !join entries and a timed draw. Loyalty must be on to start. Winners split the prize evenly, rounded down to whole points.",
+	Category:       "Points",
+	DefaultEnabled: false,
+	Parent:         "loyalty",
+	Href:           "/loyalty#games",
+	Settings: []Field{
+		{Key: "prizePoints", Label: "Points prize", Type: FieldNumber, Placeholder: strconv.Itoa(int(GiveawayLimits.RaffleDefaultPrize)), Help: "Total points split evenly across winners when no amount is given."},
+		{Key: "durationSeconds", Label: "Raffle length", Type: FieldNumber, Placeholder: strconv.Itoa(GiveawayLimits.RaffleDefaultSeconds), Help: "Seconds a raffle stays open when the command gives none. Minimum 5."},
+		{
+			Key: "bareRaffle", Label: "Default !raffle mode", Type: FieldSelect, Placeholder: GiveawayLimits.RaffleBareMode,
+			Help:    "Choose what !raffle starts when you use it without a subcommand.",
+			Options: []FieldOption{{Value: "single", Label: "Single winner"}, {Value: "split", Label: "Split pot"}},
+		},
+		{
+			Key: "midCountEnabled", Label: "Halfway entry count", Type: FieldToggle, DefaultOn: GiveawayLimits.RaffleMidCountEnabled,
+			Help: "Post the entry count and time left halfway through the raffle.",
+		},
+		{Key: "remindEnabled", Label: "Time-left reminders", Type: FieldToggle, DefaultOn: true, Help: "Posts the time-left reminder line while a raffle runs."},
+	},
+	Replies: []Reply{
+		{
+			Key:            "joined",
+			Label:          "Entry confirmation",
+			Tagline:        "When a viewer joins the raffle.",
+			Event:          "!join",
+			Command:        "join",
+			EnableKey:      "joinEnabled",
+			DefaultOff:     true,
+			MessageKey:     "joinMessage",
+			DefaultMessage: "@{user} you're in! {count} entered so far. Good luck!",
+			Tokens:         ReplyTokens([]string{"user", "count"}, map[string]string{"user": "PrincessBarney", "count": "12"}, ""),
+		},
+		{
+			Key:            "already",
+			Label:          "Already entered",
+			Tagline:        "When a viewer who is already in types !join again.",
+			Event:          "!join",
+			Command:        "join",
+			EnableKey:      "alreadyEnabled",
+			DefaultOff:     true,
+			MessageKey:     "alreadyMessage",
+			DefaultMessage: "@{user} you are already in this raffle ({count} entered).",
+			Tokens:         ReplyTokens([]string{"user", "count"}, map[string]string{"user": "PrincessBarney", "count": "13"}, ""),
+		},
+		{
+			Key:            "noRaffle",
+			Label:          "No raffle running",
+			Tagline:        "When someone joins while no raffle is open.",
+			Event:          "!join",
+			Command:        "join",
+			EnableKey:      "noRaffleEnabled",
+			MessageKey:     "noRaffleMessage",
+			DefaultMessage: "@{user} no raffle is running right now.",
+			Tokens:         ReplyTokens([]string{"user"}, map[string]string{"user": "PrincessBarney"}, ""),
+		},
+		{
+			Key:            "opened",
+			Label:          "Raffle opened",
+			Tagline:        "When a raffle starts and entries open.",
+			Event:          "!raffle",
+			Command:        "raffle",
+			EnableKey:      "openedEnabled",
+			MessageKey:     "openedMessage",
+			DefaultMessage: "Raffle is LIVE! 1 winner takes {raffle:amount} {raffle:points}. Type !join ({raffle:time}).",
+			Tokens:         ReplyTokens([]string{"mins", "secs", "amount", "points", "time"}, map[string]string{"mins": "1", "secs": "60", "amount": "1000", "points": "points", "time": "1 min"}, ""),
+		},
+		{
+			Key:            "won",
+			Label:          "Winners announced",
+			Tagline:        "When a draw names its winners (manual or timed).",
+			Event:          "!raffle draw",
+			Command:        "raffle draw",
+			EnableKey:      "wonEnabled",
+			MessageKey:     "wonMessage",
+			DefaultMessage: "{raffle:targets} won {raffle:amount} {raffle:points}!",
+			Tokens:         ReplyTokens([]string{"targets", "count", "entrants", "amount", "points"}, map[string]string{"targets": "@SnackPackPanda", "count": "1", "entrants": "18", "amount": "1000", "points": "points"}, ""),
+		},
+	},
+	Commands: []CommandInfo{
+		{Trigger: "!join", Summary: "Enter the raffle while one is running (also !raffle join)."},
+		{Trigger: "!enter", Aliases: []string{"!ticket"}, Summary: "Enter the open raffle with an alternate trigger."},
+		{Trigger: "!winner", Summary: "Show the winners and payout status while the raffle settles."},
+		{Trigger: "!raffle status", Summary: "Show whether a raffle is running, entries and time left (a viewer typing !raffle gets the same)."},
+		{Trigger: "!raffle [amount] [seconds]", Summary: "Start a raffle in the configured mode. Use !sraffle for one winner. Amounts accept k and m.", Perm: PermMod},
+		{Trigger: "!sraffle [amount] [seconds]", Aliases: []string{"!singleraffle"}, Summary: "Start a single-winner raffle.", Perm: PermMod},
+		{Trigger: "!mraffle [amount] [seconds] [winners]", Aliases: []string{"!multiraffle"}, Summary: "Start a raffle for 3 winners by default. Enter a winner count or use auto for one winner per 10 entries, rounded up.", Perm: PermMod},
+		{Trigger: "!raffle draw [winners]", Summary: "Close now and announce winners after payout. You can enter a winner count or auto.", Perm: PermMod},
+		{Trigger: "!raffle close", Summary: "Same as draw with the configured winner count.", Perm: PermMod},
+		{Trigger: "!raffle cancel", Summary: "Tear down without drawing.", Perm: PermMod},
+		{Trigger: "!cancelraffle", Summary: "Same as !raffle cancel.", Perm: PermMod},
+	},
+}

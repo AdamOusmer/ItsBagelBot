@@ -6,6 +6,8 @@ package scope
 import (
 	"context"
 	"strings"
+
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const (
@@ -42,7 +44,7 @@ type Emotes struct {
 	Pick   func(n int) int
 }
 
-func (Emotes) Owns(v Var) bool {
+func (Emotes) Owns(v autocore.Var) bool {
 	switch v.Name {
 	case EmotesToken, SevenTVEmotesToken, BTTVEmotesToken, FFZEmotesToken, RandomEmoteToken:
 		return true
@@ -50,7 +52,7 @@ func (Emotes) Owns(v Var) bool {
 	return false
 }
 
-func emoteFamily(tok Var) (string, bool) {
+func emoteFamily(tok autocore.Var) (string, bool) {
 	switch tok.Name {
 	case SevenTVEmotesToken, BTTVEmotesToken, FFZEmotesToken:
 		return tok.Name, !tok.HasPayload
@@ -64,7 +66,7 @@ func emoteFamily(tok Var) (string, bool) {
 	return "", false
 }
 
-func (e Emotes) Plan(_ context.Context, wants []Var) (Values, error) {
+func (e Emotes) Plan(_ context.Context, wants []autocore.Var) (autocore.Values, error) {
 	sets := e.snapshot()
 	vals := &emoteValues{draws: drawCursor{items: e.drawCodes(sets)}}
 	for _, want := range wants {
@@ -128,7 +130,7 @@ func (v *emoteValues) fill(name string, sets EmoteSets) {
 	}
 }
 
-func (v *emoteValues) Get(tok Var) (string, bool) {
+func (v *emoteValues) Get(tok autocore.Var) (string, bool) {
 	if family, ok := emoteFamily(tok); ok {
 		return v.list(family), true
 	}

@@ -76,7 +76,7 @@
   .stats { display: grid; gap: var(--bb-space-2); grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .commands { --bb-collapse-gap: var(--bb-space-3); }
   .phases { display: grid; }
-  .phaseButtons { --btn-w: 10rem; grid-area: 1 / 1; display: flex; flex-wrap: wrap; gap: var(--bb-space-2); align-content: start; }
+  .phaseButtons { --btn-w: 10rem; grid-area: 1 / 1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-2); align-content: start; }
   .phaseButtons { transition: opacity var(--bb-dur-fast); }
   .faded { opacity: 0; pointer-events: none; }
 </style>

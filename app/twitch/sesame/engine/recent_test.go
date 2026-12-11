@@ -65,7 +65,7 @@ func chatFrom(t *testing.T, p *Pipeline, chatter, text string) {
 
 func nukeModule(n *Nuke) module.Module {
 	b := module.NewModule("moderation", module.KindDefault)
-	b.Command("nuke").Mod().Cooldown(5 * time.Second).Run(func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
+	b.Command("nuke").Perm(module.RoleModerator).Cooldown(5 * time.Second).Run(func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
 		if n == nil {
 			return nil
 		}

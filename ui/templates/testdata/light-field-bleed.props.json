@@ -1,0 +1,8 @@
+{
+  "template": "light_field",
+  "props": {
+    "Class": "bb-light-field--bleed",
+    "Warmth": 0.7
+  },
+  "slots": {}
+}

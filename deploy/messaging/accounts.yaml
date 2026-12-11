@@ -746,6 +746,10 @@ accounts:
               from: WORKER_RPC
             - service: rpc.automations.runs.node.*
               from: WORKER_RPC
+            - service: rpc.automations.rehearse
+              from: WORKER_RPC
+            - service: rpc.automations.rehearse.node.*
+              from: WORKER_RPC
             - service: rpc.voice.test
               from: WORKER_RPC
             - service: rpc.voice.test.node.*
@@ -1170,6 +1174,8 @@ accounts:
             - service: rpc.automations.run.node.*
             - service: rpc.automations.runs
             - service: rpc.automations.runs.node.*
+            - service: rpc.automations.rehearse
+            - service: rpc.automations.rehearse.node.*
             - service: rpc.voice.test
               accounts: [DASHBOARD_RPC]
             - service: rpc.voice.test.node.*

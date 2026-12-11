@@ -6,7 +6,6 @@ package modules
 import (
 	"context"
 	"strconv"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -19,10 +18,9 @@ import (
 )
 
 func TTS(d engine.Deps) module.Module {
-	m := module.NewModule("", module.KindCore)
+	m := module.FromCatalog("tts")
 	cmd := ttsCommand{proj: d.Proj, speech: d.Speech(), log: moduleLog(d)}
-	m.Command(voiceplan.ChatCommand).Everyone().LiveOnly().Yields().When(cmd.claims).
-		UserCooldown(voiceplan.ChatDefaultUserCooldown * time.Second).Run(cmd.run)
+	m.Command(voiceplan.ChatCommand).When(cmd.claims).Run(cmd.run)
 	return m.Build()
 }
 

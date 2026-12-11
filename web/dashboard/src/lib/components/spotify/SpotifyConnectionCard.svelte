@@ -141,6 +141,6 @@
   .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 44px; }
   .alert-slot, .premium-note, .premium-note + .line { margin-top: 8px; }
   .line-label { min-width: 110px; }
-  .line-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+  .line-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
   .replace { display: grid; gap: 12px; margin-top: 14px; }
 </style>

@@ -1,0 +1,255 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package services
+
+import (
+	"context"
+	"strings"
+
+	"go.uber.org/zap"
+
+	"ItsBagelBot/pkg/codec"
+)
+
+const ChannelPointsModule = "channelpoints"
+
+type (
+	RewardAction   string
+	RewardOnRedeem string
+)
+
+var (
+	RewardActions       = []RewardAction{"chat", "speak", "none"}
+	RewardOnRedeemModes = []RewardOnRedeem{"fulfill", "cancel", "leave"}
+)
+
+type Reward struct {
+	ID                         string                      `json:"id"`
+	Title                      string                      `json:"title"`
+	Cost                       int                         `json:"cost"`
+	Prompt                     string                      `json:"prompt"`
+	BackgroundColor            string                      `json:"backgroundColor"`
+	IsEnabled                  bool                        `json:"isEnabled"`
+	IsPaused                   bool                        `json:"isPaused"`
+	IsUserInputRequired        bool                        `json:"isUserInputRequired"`
+	MaxPerStreamEnabled        bool                        `json:"maxPerStreamEnabled"`
+	MaxPerStream               int                         `json:"maxPerStream"`
+	MaxPerUserPerStreamEnabled bool                        `json:"maxPerUserPerStreamEnabled"`
+	MaxPerUserPerStream        int                         `json:"maxPerUserPerStream"`
+	GlobalCooldownEnabled      bool                        `json:"globalCooldownEnabled"`
+	GlobalCooldownSeconds      int                         `json:"globalCooldownSeconds"`
+	Action                     RewardAction                `json:"action"`
+	Message                    string                      `json:"message"`
+	OnRedeem                   RewardOnRedeem              `json:"onRedeem"`
+	Counter                    string                      `json:"counter"`
+	CounterScope               CounterScope                `json:"counterScope"`
+	Points                     int                         `json:"points"`
+	LiveOnly                   bool                        `json:"liveOnly"`
+	Voice                      string                      `json:"voice"`
+	Style                      string                      `json:"style"`
+	PrefixName                 bool                        `json:"prefixName"`
+	Extra                      map[string]codec.RawMessage `json:"-"`
+}
+
+type rewardAlias Reward
+
+var knownRewardKeys = map[string]bool{
+	"id": true, "title": true, "cost": true, "prompt": true, "backgroundColor": true,
+	"isEnabled": true, "isPaused": true, "isUserInputRequired": true,
+	"maxPerStreamEnabled": true, "maxPerStream": true,
+	"maxPerUserPerStreamEnabled": true, "maxPerUserPerStream": true,
+	"globalCooldownEnabled": true, "globalCooldownSeconds": true,
+	"action": true, "message": true, "onRedeem": true,
+	"counter": true, "counterScope": true, "points": true,
+	"liveOnly": true, "voice": true, "style": true, "prefixName": true,
+}
+
+func (r *Reward) UnmarshalJSON(data []byte) error {
+	if err := codec.Unmarshal(data, (*rewardAlias)(r)); err != nil {
+		return err
+	}
+	var all map[string]codec.RawMessage
+	if err := codec.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	for k := range all {
+		if knownRewardKeys[k] {
+			delete(all, k)
+		}
+	}
+	if len(all) > 0 {
+		r.Extra = all
+	}
+	return nil
+}
+
+func (r Reward) MarshalJSON() ([]byte, error) {
+	base, err := codec.Marshal(rewardAlias(r))
+	if err != nil || len(r.Extra) == 0 {
+		return base, err
+	}
+	var out map[string]codec.RawMessage
+	if err := codec.Unmarshal(base, &out); err != nil {
+		return nil, err
+	}
+	for k, v := range r.Extra {
+		if _, exists := out[k]; !exists {
+			out[k] = v
+		}
+	}
+	return codec.Marshal(out)
+}
+
+func BlankReward() Reward {
+	return Reward{
+		Cost: 100, IsEnabled: true, MaxPerStream: 1, MaxPerUserPerStream: 1, GlobalCooldownSeconds: 60,
+		Action: "chat", OnRedeem: "fulfill", CounterScope: ScopeViewerCommand, PrefixName: true,
+	}
+}
+
+type RewardsView struct {
+	Enabled bool     `json:"enabled"`
+	Rewards []Reward `json:"rewards"`
+}
+
+type RewardResult struct {
+	Reward  *Reward
+	Failure *RewardFailure
+}
+
+func isJSONObject(raw codec.RawMessage) bool {
+	for _, b := range raw {
+		if strings.IndexByte(" \t\n\r", b) >= 0 {
+			continue
+		}
+		return b == '{'
+	}
+	return false
+}
+
+func decodeRewards(stored any) []Reward {
+	encoded, _ := codec.Marshal(map[string]any{"rewards": stored})
+	var configs struct {
+		Rewards []codec.RawMessage `json:"rewards"`
+	}
+	_ = codec.Unmarshal(encoded, &configs)
+	rewards := make([]Reward, 0, len(configs.Rewards))
+	for _, raw := range configs.Rewards {
+		if !isJSONObject(raw) {
+			continue
+		}
+		reward := BlankReward()
+		_ = codec.Unmarshal(raw, &reward)
+		rewards = append(rewards, reward)
+	}
+	return rewards
+}
+
+func (s *Services) ReadRewards(ctx context.Context, userID string) (RewardsView, error) {
+	blob, err := s.ReadModuleBlob(ctx, userID, ChannelPointsModule)
+	if err != nil {
+		return RewardsView{}, err
+	}
+	return RewardsView{Enabled: blob.Enabled, Rewards: decodeRewards(blob.Configs["rewards"])}, nil
+}
+
+func (s *Services) writeRewards(ctx context.Context, userID string, enabled bool, rewards []Reward) error {
+	var value any
+	if len(rewards) > 0 {
+		value = rewards
+	}
+	_, err := s.PatchModule(ctx, ModulePatch{
+		UserID:    userID,
+		Name:      ChannelPointsModule,
+		IsEnabled: enabled,
+		Partial:   map[string]any{"rewards": value},
+	})
+	return err
+}
+
+func (s *Services) ensureRewardCounter(ctx context.Context, userID string, reward Reward) {
+	if reward.Counter == "" {
+		return
+	}
+	if _, err := s.CreateCounter(ctx, userID, reward.Counter, reward.CounterScope); err != nil {
+		s.Log.Error("[channelpoints] ensure counter failed", zap.Error(err))
+	}
+}
+
+func (s *Services) PublishEventSubEnsureOptional(ctx context.Context, broadcasterID string) error {
+	return s.publishEventSub(ctx, broadcasterID, map[string]string{"mode": "ensure_optional"}, false)
+}
+
+func (s *Services) CreateReward(ctx context.Context, userID string, draft Reward) (RewardResult, error) {
+	remote, failure, err := s.remoteReward(ctx, rewardCreate, rewardRequest(userID, "", toWire(draft)))
+	if err != nil || failure != nil {
+		return RewardResult{Failure: failure}, err
+	}
+	created := mergeTwitch(remote, draft)
+	current, err := s.ReadRewards(ctx, userID)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	enabled := len(current.Rewards) == 0 || current.Enabled
+	if err := s.writeRewards(ctx, userID, enabled, append(current.Rewards, created)); err != nil {
+		return RewardResult{}, err
+	}
+	s.ensureRewardCounter(ctx, userID, created)
+	return RewardResult{Reward: &created}, s.PublishEventSubEnsureOptional(ctx, userID)
+}
+
+func replaceOrAppend(rewards []Reward, updated Reward) []Reward {
+	for i := range rewards {
+		if rewards[i].ID == updated.ID {
+			if updated.Extra == nil {
+				updated.Extra = rewards[i].Extra
+			}
+			rewards[i] = updated
+			return rewards
+		}
+	}
+	return append(rewards, updated)
+}
+
+func (s *Services) UpdateReward(ctx context.Context, userID string, draft Reward) (RewardResult, error) {
+	if draft.ID == "" {
+		return RewardResult{Failure: &RewardFailure{Error: "missing reward id"}}, nil
+	}
+	remote, failure, err := s.remoteReward(ctx, rewardUpdate, rewardRequest(userID, RewardID(draft.ID), toWire(draft)))
+	if err != nil || failure != nil {
+		return RewardResult{Failure: failure}, err
+	}
+	updated := mergeTwitch(remote, draft)
+	current, err := s.ReadRewards(ctx, userID)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	if err := s.writeRewards(ctx, userID, current.Enabled, replaceOrAppend(current.Rewards, updated)); err != nil {
+		return RewardResult{}, err
+	}
+	s.ensureRewardCounter(ctx, userID, updated)
+	return RewardResult{Reward: &updated}, nil
+}
+
+func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID) (RewardResult, error) {
+	reply, err := s.CallReward(ctx, rewardDelete, rewardRequest(userID, id, nil))
+	if err != nil {
+		return RewardResult{}, err
+	}
+	failure, err := rewardRefusal(reply)
+	if err != nil || failure != nil {
+		return RewardResult{Failure: failure}, err
+	}
+	current, err := s.ReadRewards(ctx, userID)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	kept := make([]Reward, 0, len(current.Rewards))
+	for _, reward := range current.Rewards {
+		if reward.ID != string(id) {
+			kept = append(kept, reward)
+		}
+	}
+	return RewardResult{}, s.writeRewards(ctx, userID, current.Enabled, kept)
+}

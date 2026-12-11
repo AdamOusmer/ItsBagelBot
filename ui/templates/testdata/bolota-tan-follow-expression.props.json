@@ -1,0 +1,16 @@
+{
+  "template": "bolota_slot",
+  "props": {
+    "Name": "caramel_cass",
+    "Size": 84,
+    "Palette": "tan",
+    "Motion": "idle",
+    "Follow": true,
+    "Expression": "excited",
+    "Active": true,
+    "Gate": true,
+    "Title": "Caramel",
+    "Class": "seat__bolota"
+  },
+  "slots": {}
+}

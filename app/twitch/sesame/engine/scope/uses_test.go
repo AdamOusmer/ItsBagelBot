@@ -6,23 +6,25 @@ package scope
 import (
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 )
 
 func TestUsesRender(t *testing.T) {
 	tests := []struct {
 		name     string
-		chain    Chain
+		chain    autocore.Chain
 		template string
 		want     string
 	}{
-		{"renders the command row count", Chain{Uses{Count: 41}}, "hugged {uses} times", "hugged 41 times"},
-		{"renders zero rather than falling back", Chain{Uses{}}, "{uses|never}", "0"},
-		{"answers the bare count alias", Chain{Uses{Count: 7}}, "{count}", "7"},
-		{"rejects a payload", Chain{Uses{Count: 7}}, "{uses:hug}", "{uses:hug}"},
-		{"rejects a payload with a fallback", Chain{Uses{Count: 7}}, "{uses:hug|0}", "{uses:hug|0}"},
-		{"leaves a payloaded count to the counter store", Chain{Uses{Count: 7}}, "{count:deaths}", "{count:deaths}"},
-		{"stays literal when not mounted", Chain{Message{User: "alice"}}, "{uses}", "{uses}"},
+		{"renders the command row count", autocore.Chain{Uses{Count: 41}}, "hugged {uses} times", "hugged 41 times"},
+		{"renders zero rather than falling back", autocore.Chain{Uses{}}, "{uses|never}", "0"},
+		{"answers the bare count alias", autocore.Chain{Uses{Count: 7}}, "{count}", "7"},
+		{"rejects a payload", autocore.Chain{Uses{Count: 7}}, "{uses:hug}", "{uses:hug}"},
+		{"rejects a payload with a fallback", autocore.Chain{Uses{Count: 7}}, "{uses:hug|0}", "{uses:hug|0}"},
+		{"leaves a payloaded count to the counter store", autocore.Chain{Uses{Count: 7}}, "{count:deaths}", "{count:deaths}"},
+		{"stays literal when not mounted", autocore.Chain{autocore.Message{User: "alice"}}, "{uses}", "{uses}"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

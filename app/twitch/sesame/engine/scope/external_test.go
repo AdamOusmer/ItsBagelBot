@@ -5,6 +5,8 @@ package scope
 
 import (
 	"context"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,7 +26,7 @@ func (f *listFetcher) Fetch(_ context.Context, names []string) map[string]string
 
 func TestExternalFansOutOnceAndCaps(t *testing.T) {
 	f := &listFetcher{}
-	chain := Chain{External{Fetcher: f, Max: 2}}
+	chain := autocore.Chain{External{Fetcher: f, Max: 2}}
 	assert.Equal(t, "<a> <b> {urlfetch:c|x} <a>",
 		render(t, "{urlfetch:A} {urlfetch:b} {urlfetch:c|x} {urlfetch:a}", chain, nil))
 	require.Len(t, f.batches, 1, "one fan-out per run")
@@ -33,7 +35,7 @@ func TestExternalFansOutOnceAndCaps(t *testing.T) {
 
 func TestExternalNeverFetchesForANamelessSpan(t *testing.T) {
 	f := &listFetcher{}
-	chain := Chain{External{Fetcher: f, Max: 8}}
+	chain := autocore.Chain{External{Fetcher: f, Max: 8}}
 	assert.Equal(t, "{urlfetch} {urlfetch:}", render(t, "{urlfetch} {urlfetch:}", chain, nil))
 	assert.Empty(t, f.batches)
 }

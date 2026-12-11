@@ -1,0 +1,24 @@
+<main class="qp" data-queue-board data-poll-url="{{.PollURL}}" data-login="{{.Login}}">
+{{template "partials.streamer_head" (bbDict "Intro" (render "board_intro" .))}}
+<section class="qp-spots">
+<div class="qp-spot qp-spot--next">
+<div class="qp-spot__face" aria-hidden="true"><svg class="bolota" width="110" height="110" role="img" aria-label="{{.Next.Face}}" data-bolota="{{.Next.Face}}" data-motion="idle" data-active data-gate data-field="next-face"{{if not .Next.Face}} hidden{{end}}></svg></div>
+{{template "ui::card" (bbDict "Class" "qp-spot__card" "Tone" "accent" "Raised" true "Content" (render "board_next_card" .))}}
+</div>
+<div class="qp-spot">
+{{template "ui::card" (bbDict "Class" "qp-spot__card" "Content" (render "board_count_card" .))}}
+</div>
+</section>
+{{template "ui::card" (bbDict "Class" "qp-board" "Content" (render "board_card" .))}}
+{{template "ui::card" (bbDict "Class" "qp-about" "Content" (render "board_about" .))}}
+<script type="application/json" id="page-config">{{.Config}}</script>
+</main>
+{{define "board_intro"}}<div class="qp-intro"><span class="qp-eyebrow"><span class="qp-beacon" aria-hidden="true"></span><span class="qp-eyebrow__label"><bb-fit>{{.T.Eyebrow}}</bb-fit></span></span><h1 class="{{bbClass "qp-title" (bbIf .TitleSize (print "qp-title--" .TitleSize))}}">{{range $i, $word := .TitleWords}}{{if $i}} {{end}}<span class="qp-word">{{$word}}</span>{{end}}</h1><p class="qp-tagline"><bb-fit mode="block">{{.T.Tagline}}</bb-fit></p><p class="qp-hint"><bb-fit mode="block">{{.T.Hint}}</bb-fit></p></div>{{end}}
+{{define "board_next_card"}}<span class="qp-spot__label"><bb-fit>{{.Next.Label}}</bb-fit></span><div class="qp-spot__value"><bb-fit data-field="next-value">{{.Next.Value}}</bb-fit></div><div class="qp-spot__rule"></div><div class="qp-spot__meta"><bb-fit data-field="next-meta">{{.Next.Meta}}</bb-fit></div>{{end}}
+{{define "board_count_card"}}<span class="qp-spot__label"><bb-fit>{{.T.CountLabel}}</bb-fit></span><div class="qp-spot__value"><bb-fit data-field="count-value">{{.CountValue}}</bb-fit></div><div class="qp-spot__rule"></div><div class="qp-spot__meta" role="status"><span class="{{bbClass "qp-dot" (bbIf .CountOpen "qp-dot--open")}}" data-field="count-dot" aria-hidden="true"></span><span class="qp-spot__status"><bb-fit data-field="count-status">{{.CountStatus}}</bb-fit></span></div>{{end}}
+{{define "board_card"}}<div class="qp-board__head"><div class="qp-board__intro"><h2 class="qp-board__title"><bb-fit>{{.T.BoardTitle}}</bb-fit></h2><p class="qp-board__note"><bb-fit>{{.T.BoardNote}}</bb-fit></p></div><form class="qp-search" role="search" method="get" action="{{.Path}}" data-board-search>{{template "ui::search_input" (bbDict "Fill" true "Tall" true "Placeholder" .T.SearchPlaceholder "ClearLabel" .T.SearchClear "Attrs" (bbDict "name" "q" "autocomplete" "off" "enterkeyhint" "search" "aria-label" .T.SearchLabel))}}</form></div>
+<div class="qp-table" role="table" aria-label="{{.T.BoardTitle}}" data-board-table{{if not .Rows}} hidden{{end}}><div class="qp-row qp-row--head" role="row"><span class="qp-cell qp-cell--rank" role="columnheader">#</span><span class="qp-cell" role="columnheader"><bb-fit>{{.T.ColName}}</bb-fit></span><span class="qp-cell qp-cell--wait" role="columnheader"><bb-fit>{{.T.ColWait}}</bb-fit></span></div>{{range .Rows}}{{template "partials.board_row" .}}{{end}}</div>
+<template data-row-template>{{template "partials.board_row" .Blank}}</template>
+<div class="qp-empty" data-board-empty{{if .Rows}} hidden{{end}}><p class="qp-empty__title"><bb-fit data-field="empty-title">{{.EmptyTitle}}</bb-fit></p><p class="qp-empty__body"><bb-fit mode="block" data-field="empty-body">{{.EmptyBody}}</bb-fit></p></div>
+<p class="qp-status" role="status" aria-live="polite"><bb-fit data-field="status-line">{{.StatusLine}}</bb-fit></p>{{end}}
+{{define "board_about"}}<h2 class="qp-board__title"><bb-fit>{{.About.Title}}</bb-fit></h2><p class="qp-about__body"><bb-fit mode="block">{{.About.Body}}</bb-fit></p>{{template "ui::link_row" (bbDict "Class" "qp-about__links" "Links" .About.Links)}}{{end}}

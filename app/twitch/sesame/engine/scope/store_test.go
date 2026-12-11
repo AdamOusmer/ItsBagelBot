@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -61,14 +63,14 @@ func TestStoreReads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			peeks := &fakePeeks{values: counts}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Store{Peeks: peeks}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Store{Peeks: peeks}}, nil))
 			assert.Equal(t, tt.wantAsked, peeks.asked)
 		})
 	}
 }
 
 func TestStoreUnmountedLeavesTokensLiteral(t *testing.T) {
-	assert.Equal(t, "{counter:deaths} {count:deaths}", render(t, "{counter:deaths} {count:deaths}", Chain{Store{}}, nil))
+	assert.Equal(t, "{counter:deaths} {count:deaths}", render(t, "{counter:deaths} {count:deaths}", autocore.Chain{Store{}}, nil))
 }
 
 func TestNormalizeName(t *testing.T) {

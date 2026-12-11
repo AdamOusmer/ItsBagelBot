@@ -45,8 +45,21 @@ func (l OwnerLock) Renew(ctx context.Context, ttl time.Duration) (bool, error) {
 	return n == 1, err
 }
 
+func (l OwnerLock) AcquireOrRenew(ctx context.Context, ttl time.Duration) (bool, error) {
+	if renewed, err := l.Renew(ctx, ttl); renewed || err != nil {
+		return renewed, err
+	}
+	return l.Acquire(ctx, ttl)
+}
+
 func (l OwnerLock) Release(ctx context.Context) error {
-	return RunScripts(ctx, l.client, []ScriptCall{l.ReleaseCall()})[0].Error()
+	_, err := l.ReleaseHeld(ctx)
+	return err
+}
+
+func (l OwnerLock) ReleaseHeld(ctx context.Context) (bool, error) {
+	released, err := RunScripts(ctx, l.client, []ScriptCall{l.ReleaseCall()})[0].AsInt64()
+	return released == 1, err
 }
 
 func (l OwnerLock) ReleaseCall() ScriptCall {

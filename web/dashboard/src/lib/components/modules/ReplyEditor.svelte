@@ -81,7 +81,7 @@
 
 <style>
   .editor { padding: 4px 2px 2px; }
-  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  .actions { display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 12px; }
   @media (max-width: 1079px) {
     .actions {
       position: sticky;

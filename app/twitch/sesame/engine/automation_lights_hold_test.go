@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"context"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -66,22 +68,28 @@ func TestAutomationLightsHoldTimeline(t *testing.T) {
 
 func (tc holdTimelineCase) run(t *testing.T) {
 	fx := newAutoFixture(manual("main", heldLights(5), chat("now")))
-	fx.p.live = fakeLive{live: !tc.offline}
+	live := new(toggleLive)
+	live.Store(!tc.offline)
+	fx.p.live = live
 	fx.gossip.controlError, fx.gossip.restoreReplies = tc.controlError, tc.replies
 	start := time.Now()
 	invokeLightsHold(t, fx.p, "same-run")
 	assert.Less(t, time.Since(start), 10*time.Millisecond)
 	assert.Equal(t, []string{`chat {"broadcaster_id":"1","message":"now"}`}, fx.described(t))
-	fx.p.live = fakeLive{}
+	live.Store(false)
 	want := checkHoldTimeline(t, fx.gossip, start, tc.checkpoints)
 	if tc.replay {
-		fx.p.live = liveAlways{}
+		live.Store(true)
 		invokeLightsHold(t, fx.p, "same-run")
 	}
 	time.Sleep(time.Minute)
 	synctest.Wait()
 	assert.Equal(t, want, fx.gossip.lightsCalls())
 }
+
+type toggleLive struct{ atomic.Bool }
+
+func (l *toggleLive) IsLive(context.Context, uint64) (bool, error) { return l.Load(), nil }
 
 func invokeLightsHold(t *testing.T, p *Pipeline, requestID string) {
 	t.Helper()

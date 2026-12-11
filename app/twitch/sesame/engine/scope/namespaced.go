@@ -6,6 +6,8 @@ package scope
 import (
 	"context"
 	"strings"
+
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 // NamespaceSource batches the requested public facts of one enabled module.
@@ -18,14 +20,14 @@ type NamespaceSource interface {
 // {time} can keep working beside {time:date}. Unsupported fields fall through
 // to the usual scopes and remain literal if neither resolver knows them.
 type Namespaced struct {
-	Base    Chain
+	Base    autocore.Chain
 	Sources map[string]NamespaceSource
 	// Denied reserves published fields of disabled modules from legacy scopes.
 	Denied  map[string]NamespaceSource
 	OnError func(error)
 }
 
-func (n Namespaced) Owns(tok Var) bool {
+func (n Namespaced) Owns(tok autocore.Var) bool {
 	if source := n.Sources[tok.Name]; source != nil && source.Has(NamespaceField(tok)) {
 		return true
 	}
@@ -40,16 +42,16 @@ func (n Namespaced) Owns(tok Var) bool {
 	return false
 }
 
-func NamespaceField(tok Var) string {
+func NamespaceField(tok autocore.Var) string {
 	if !tok.HasPayload {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSpace(tok.Payload))
 }
 
-func (n Namespaced) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (n Namespaced) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	byModule := make(map[string][]string)
-	var base []Var
+	var base []autocore.Var
 	for _, want := range wants {
 		field := NamespaceField(want)
 		if source := n.Sources[want.Name]; source != nil && source.Has(field) {
@@ -66,11 +68,11 @@ func (n Namespaced) Plan(ctx context.Context, wants []Var) (Values, error) {
 }
 
 type namespaceValues struct {
-	base    Values
+	base    autocore.Values
 	modules map[string]map[string]string
 }
 
-func (v namespaceValues) Get(tok Var) (string, bool) {
+func (v namespaceValues) Get(tok autocore.Var) (string, bool) {
 	if fields, ok := v.modules[tok.Name]; ok {
 		if value, found := fields[NamespaceField(tok)]; found {
 			return value, true

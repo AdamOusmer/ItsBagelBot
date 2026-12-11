@@ -37,13 +37,13 @@ func specsOf(commands []module.Command) []commandSpec {
 
 func TestBuildAssemblesModuleCommandsAndEvents(t *testing.T) {
 	m := module.NewModule("system", module.KindCore).Trial()
-	m.Command("PiNg").Everyone().Run(noopRun)
-	m.Command("sub").Sub().Run(noopRun)
-	m.Command("vip").VIP().Run(noopRun)
-	m.Command("announce").Mod().Run(noopRun)
-	m.Command("lead").LeadMod().Run(noopRun)
-	m.Command("owner").Broadcaster().Run(noopRun)
-	m.Command("so").Mod().Cooldown(30*time.Second).LiveOnly().AllowUser("12345").Aliases("shoutout", "SO2").NumericSuffix().Run(noopRun)
+	m.Command("PiNg").Run(noopRun)
+	m.Command("sub").Perm(module.RoleSubscriber).Run(noopRun)
+	m.Command("vip").Perm(module.RoleVIP).Run(noopRun)
+	m.Command("announce").Perm(module.RoleModerator).Run(noopRun)
+	m.Command("lead").Perm(module.RoleLeadModerator).Run(noopRun)
+	m.Command("owner").Perm(module.RoleBroadcaster).Run(noopRun)
+	m.Command("so").Perm(module.RoleModerator).Cooldown(30*time.Second).LiveOnly().AllowUser("12345").Aliases("shoutout", "SO2").NumericSuffix().Run(noopRun)
 	m.On("channel.chat.message", noopEvt)
 
 	mod := m.Build()
@@ -144,4 +144,41 @@ func TestValidate(t *testing.T) {
 
 func TestBuildPanicsOnInvalidModule(t *testing.T) {
 	assert.Panics(t, func() { module.NewModule("", module.KindDefault).Build() })
+}
+
+func TestFromCatalogSeedsModuleAndCommands(t *testing.T) {
+	m := module.FromCatalog("songqueue")
+	for _, name := range []string{"sr", "song", "skip", "clear", "remove", "srlist"} {
+		m.Command(name).Run(noopRun)
+	}
+
+	mod := m.Build()
+
+	assert.Equal(t, "songqueue", mod.Name)
+	assert.Equal(t, module.KindOptIn, mod.Kind)
+	assert.True(t, mod.ProtectReplay)
+	assert.Equal(t, []commandSpec{
+		{Name: "sr", Perm: module.RoleEveryone, Cooldown: 5 * time.Second, Aliases: []string{"songrequest", "songreq"}},
+		{Name: "song", Perm: module.RoleEveryone, Cooldown: 5 * time.Second, Aliases: []string{"current", "nowplaying", "np"}},
+		{Name: "skip", Perm: module.RoleModerator, Aliases: []string{"next"}},
+		{Name: "clear", Perm: module.RoleModerator},
+		{Name: "remove", Perm: module.RoleEveryone},
+		{Name: "srlist", Perm: module.RoleEveryone, Cooldown: 5 * time.Second, Aliases: []string{"songlist"}},
+	}, specsOf(mod.Commands))
+}
+
+func TestFromCatalogRejectsUnknownEntries(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func()
+	}{
+		{"unknown module", func() { module.FromCatalog("no-such-module") }},
+		{"unknown command", func() { module.FromCatalog("gamble").Command("no-such-command") }},
+		{"catalog command without a handler", func() { module.FromCatalog("gamble").Build() }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Panics(t, tt.run)
+		})
+	}
 }

@@ -157,7 +157,7 @@ func emitAlertChat(c *module.Context, line alertLine, text string, emit module.E
 }
 
 func Alerts(d engine.Deps) module.Module {
-	m := module.NewModule("alerts", module.KindDefault)
+	m := module.FromCatalog("alerts")
 
 	m.On("channel.follow", onAlert("follow", claimedLine[followEvent](d.Cooldown, moduleLog(d))))
 	subAlert := onAlert("sub", claimedLine[subscribeEvent](d.Cooldown, moduleLog(d)))

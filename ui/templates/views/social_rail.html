@@ -1,0 +1,1 @@
+<aside class="{{bbClass "bb-social-rail" .Class}}" aria-label="{{.Label}}"{{bbAttrs .Attrs}}>{{range .Items}}<a class="bb-social-rail__item" href="{{.Href}}" aria-label="{{.Label}}" title="{{.Label}}" target="_blank" rel="noopener noreferrer">{{template "ui::icon" (bbDict "Name" .Icon "Size" (or $.Size 17))}}</a>{{end}}</aside>

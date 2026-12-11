@@ -25,54 +25,7 @@ const classes = ['bb-tabs', even ? 'bb-tabs--even' : 'bb-tabs--wrap', className]
 <div class={classes} role="radiogroup" aria-label={label} {...rest}><Glide />{items.map((opt) => (<button type="button" class={`bb-tab ${value === opt.value ? 'is-active' : ''}`} role="radio" aria-checked={value === opt.value} tabindex={tabStop === opt.value ? 0 : -1} value={opt.value} {...opt.attrs}><bb-fit>{opt.label}</bb-fit>{opt.count !== undefined && <span class="bb-tab__count">{opt.count}</span>}</button>))}</div>
 
 <script>
-    import { rovingTarget } from '../lib/roving-focus';
-    import { mountTabGlides } from '../lib/glide';
+    import { enhanceSegmentedControl } from '../lib/enhance/segmented-control';
 
-    const RADIO = 'button[role="radio"]';
-    const RADIOS = { selector: RADIO, orientation: 'both', wrap: true } as const;
-
-    function select(buttons: HTMLButtonElement[], chosen: HTMLButtonElement) {
-        for (const button of buttons) {
-            const on = button === chosen;
-            button.setAttribute('aria-checked', String(on));
-            button.classList.toggle('is-active', on);
-            button.tabIndex = on ? 0 : -1;
-        }
-    }
-
-    function radios(group: HTMLElement): HTMLButtonElement[] {
-        return Array.from(group.querySelectorAll<HTMLButtonElement>(RADIO));
-    }
-
-    function onClick(event: MouseEvent) {
-        const group = event.currentTarget as HTMLElement;
-        const chosen = (event.target as Element).closest<HTMLButtonElement>(RADIO);
-        if (chosen) select(radios(group), chosen);
-    }
-
-    function onKeydown(event: KeyboardEvent) {
-        const next = rovingTarget(event.currentTarget as HTMLElement, event, RADIOS);
-        if (!next) return;
-        event.preventDefault();
-        next.focus();
-        next.click();
-    }
-
-    const bound = new WeakSet<HTMLElement>();
-
-    function bindSegmented() {
-        document.querySelectorAll<HTMLElement>('.bb-tabs[role="radiogroup"]').forEach((group) => {
-            if (bound.has(group) || radios(group).length === 0) return;
-            bound.add(group);
-            group.addEventListener('click', onClick);
-            group.addEventListener('keydown', onKeydown);
-        });
-    }
-
-    bindSegmented();
-    mountTabGlides();
-    document.addEventListener('astro:page-load', () => {
-        bindSegmented();
-        mountTabGlides();
-    });
+    enhanceSegmentedControl();
 </script>

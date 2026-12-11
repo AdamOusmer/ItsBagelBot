@@ -6,8 +6,11 @@ package module
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+
+	"ItsBagelBot/pkg/catalog"
 )
 
 type Builder struct {
@@ -19,10 +22,37 @@ type Builder struct {
 	trial         bool
 	events        map[string]EventHandler
 	cmds          []*Command
+	spec          *catalog.RuntimeModule
 }
 
 func NewModule(name string, kind Kind) *Builder {
 	return &Builder{name: name, kind: kind}
+}
+
+var catalogKinds = map[catalog.RuntimeKind]Kind{
+	catalog.RuntimeCore:    KindCore,
+	catalog.RuntimeDefault: KindDefault,
+	catalog.RuntimeOptIn:   KindOptIn,
+}
+
+func FromCatalog(key string) *Builder {
+	spec, ok := catalog.RuntimeModuleByKey(key)
+	if !ok {
+		panic("sesame/module: no catalog module " + key)
+	}
+	kind, ok := catalogKinds[spec.Kind]
+	if !ok {
+		panic("sesame/module: unknown catalog kind " + string(spec.Kind))
+	}
+	return &Builder{
+		name:          spec.Name,
+		kind:          kind,
+		beta:          spec.Beta,
+		alpha:         spec.Alpha,
+		trial:         spec.Trial,
+		protectReplay: spec.ProtectReplay,
+		spec:          &spec,
+	}
 }
 
 func (b *Builder) Beta() *Builder {
@@ -55,8 +85,28 @@ func (b *Builder) On(eventType string, fn EventHandler) *Builder {
 
 func (b *Builder) Command(name string) *CmdBuilder {
 	c := &Command{Name: strings.ToLower(name), Perm: RoleEveryone}
+	if b.spec != nil {
+		c = b.specCommand(c.Name)
+	}
 	b.cmds = append(b.cmds, c)
 	return &CmdBuilder{b: b, cmd: c}
+}
+
+func (b *Builder) specCommand(name string) *Command {
+	spec, ok := b.spec.Command(name)
+	if !ok {
+		panic("sesame/module: catalog module " + b.spec.Key + " has no command " + name)
+	}
+	return &Command{
+		Name:          spec.Name,
+		Aliases:       slices.Clone(spec.Aliases),
+		Perm:          ParsePerm(string(spec.Perm)),
+		Cooldown:      spec.Cooldown,
+		UserCooldown:  spec.UserCooldown,
+		LiveOnly:      spec.LiveOnly,
+		NumericSuffix: spec.NumericSuffix,
+		Yield:         spec.Yield,
+	}
 }
 
 func (b *Builder) Build() Module {
@@ -96,7 +146,22 @@ func (b *Builder) Validate() error {
 	if err := b.validateTrial(); err != nil {
 		return err
 	}
+	if err := b.validateSpecCovered(); err != nil {
+		return err
+	}
 	return b.validateCommands()
+}
+
+func (b *Builder) validateSpecCovered() error {
+	if b.spec == nil {
+		return nil
+	}
+	for _, spec := range b.spec.Commands {
+		if !slices.ContainsFunc(b.cmds, func(c *Command) bool { return c.Name == spec.Name }) {
+			return fmt.Errorf("catalog command %q of module %q has no handler", spec.Name, b.spec.Key)
+		}
+	}
+	return nil
 }
 
 func (b *Builder) validateTrial() error {
@@ -172,30 +237,13 @@ type CmdBuilder struct {
 	cmd *Command
 }
 
-func (c *CmdBuilder) Everyone() *CmdBuilder { c.cmd.Perm = RoleEveryone; return c }
-
-func (c *CmdBuilder) Sub() *CmdBuilder { c.cmd.Perm = RoleSubscriber; return c }
-
-func (c *CmdBuilder) VIP() *CmdBuilder { c.cmd.Perm = RoleVIP; return c }
-
-func (c *CmdBuilder) Mod() *CmdBuilder { c.cmd.Perm = RoleModerator; return c }
-
-func (c *CmdBuilder) LeadMod() *CmdBuilder { c.cmd.Perm = RoleLeadModerator; return c }
-
-func (c *CmdBuilder) Broadcaster() *CmdBuilder { c.cmd.Perm = RoleBroadcaster; return c }
+func (c *CmdBuilder) Perm(role Role) *CmdBuilder { c.cmd.Perm = role; return c }
 
 func (c *CmdBuilder) Cooldown(d time.Duration) *CmdBuilder { c.cmd.Cooldown = d; return c }
-
-func (c *CmdBuilder) UserCooldown(d time.Duration) *CmdBuilder {
-	c.cmd.UserCooldown = d
-	return c
-}
 
 func (c *CmdBuilder) LiveOnly() *CmdBuilder { c.cmd.LiveOnly = true; return c }
 
 func (c *CmdBuilder) NumericSuffix() *CmdBuilder { c.cmd.NumericSuffix = true; return c }
-
-func (c *CmdBuilder) Yields() *CmdBuilder { c.cmd.Yield = true; return c }
 
 func (c *CmdBuilder) When(fn ClaimFunc) *CmdBuilder { c.cmd.When = fn; return c }
 

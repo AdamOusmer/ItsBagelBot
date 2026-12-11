@@ -5,6 +5,8 @@ package scope
 
 import (
 	"context"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"strconv"
 	"testing"
 
@@ -88,7 +90,7 @@ func TestModulesMountsOnlyWhatIsWired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{tt.modules}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{tt.modules}, nil))
 		})
 	}
 }
@@ -130,7 +132,7 @@ func TestModulesQuotes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			quotes := &fakeQuotes{numbered: tt.numbered}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Modules{QuoteDraws: tt.draws, Quotes: quotes}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Modules{QuoteDraws: tt.draws, Quotes: quotes}}, nil))
 			assert.Equal(t, tt.wantDraws, quotes.draws)
 			assert.Equal(t, tt.wantGets, quotes.gets)
 		})
@@ -153,7 +155,7 @@ func TestModulesClock(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &fakeClock{value: tt.clock}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Modules{Clock: clock}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Modules{Clock: clock}}, nil))
 			assert.Equal(t, tt.wantCalls, clock.calls)
 		})
 	}
@@ -193,7 +195,7 @@ func TestModulesSong(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			songs := &fakeSongs{track: tt.track}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Modules{Songs: songs}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Modules{Songs: songs}}, nil))
 			assert.Equal(t, 1, songs.calls, "one read answers every spelling")
 		})
 	}
@@ -202,7 +204,7 @@ func TestModulesSong(t *testing.T) {
 func TestModulesLeavesPayloadedClockAndSongSpansLiteral(t *testing.T) {
 	clock := &fakeClock{value: "3:04 PM"}
 	songs := &fakeSongs{track: Track{Title: "Bagel Song", Playing: true}}
-	chain := Chain{Modules{Clock: clock, Songs: songs}}
+	chain := autocore.Chain{Modules{Clock: clock, Songs: songs}}
 
 	assert.Equal(t, "3:04 PM {time:America/Toronto} Bagel Song {song:2}",
 		render(t, "{time} {time:America/Toronto} {song} {song:2}", chain, nil))
@@ -244,7 +246,7 @@ func TestModulesTimePlaces(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			places := &fakePlaces{}
 
-			require.Equal(t, tt.want, render(t, tt.template, Chain{Modules{Places: places}}, nil))
+			require.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Modules{Places: places}}, nil))
 			assert.Equal(t, tt.wantPlaces, places.calls)
 		})
 	}

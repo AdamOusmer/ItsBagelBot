@@ -1,8 +1,10 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n } from '@bagel/kit';
   import { copyText } from '@bagel/ui/lib/clipboard';
@@ -20,14 +22,14 @@
 {#if on && url}
   <div class="pp">
     <span class="pp-label"><Icon name="link" size={12} /><Text as="span" size="xs" tone="success">{t('commands.publicPageOn')}</Text></span>
-    <button type="button" class="pp-act" onclick={copy}>{t('commands.publicPageCopy')}</button>
-    <a class="pp-act" href={url} target="_blank" rel="noopener">{t('commands.publicPageOpen')}</a>
+    <Button variant="ghost" size="sm" onclick={copy}>{t('commands.publicPageCopy')}</Button>
+    <TextLink variant="quiet" touch href={url} external>{t('commands.publicPageOpen')}</TextLink>
   </div>
 {:else if !on}
   <div class="pp">
-    <a class="pp-act pp-off" href="/settings#public-pages" title={t('commands.publicPageOffTitle')}>
-      <Icon name="link" size={12} />{t('commands.publicPageOff')}
-    </a>
+    <TextLink variant="quiet" icon="link" touch href="/settings#public-pages" title={t('commands.publicPageOffTitle')}>
+      {t('commands.publicPageOff')}
+    </TextLink>
   </div>
 {/if}
 
@@ -43,21 +45,4 @@
     color: var(--bb-muted);
   }
   .pp-label { display: inline-flex; align-items: center; gap: 6px; color: var(--bb-green-glow); }
-  .pp-act {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    border: none;
-    background: none;
-    font: inherit;
-    color: var(--bb-muted);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .pp-act:hover { color: var(--bb-white); }
-  .pp-act:focus-visible { outline: 2px solid var(--bb-tan); outline-offset: 2px; }
-  @media (pointer: coarse) {
-    .pp-act { min-height: 44px; }
-  }
 </style>

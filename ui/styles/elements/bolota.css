@@ -1,0 +1,9 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+@layer bb.tokens, bb.base, bb.elements, bb.app;
+
+@layer bb.elements {
+  .bolota { display: block; overflow: visible; }
+  .bolota[hidden] { display: none; }
+}

@@ -7,6 +7,8 @@
   import type { Snippet } from 'svelte';
   import { perchSplit } from '../lib/error-scene';
   import LightField from './LightField.svelte';
+  import Button from './Button.svelte';
+  import ButtonLink from './ButtonLink.svelte';
 
   type ErrorSceneAction = {
     label: string;
@@ -53,12 +55,11 @@
   const code = $derived(perchSplit(status ?? ''));
 </script>
 
-{#snippet control(action: ErrorSceneAction, tone: 'primary' | 'quiet')}
-  {@const { label, href, ...attributes } = action}
-  {#if href}<a class="bb-error-scene__action bb-error-scene__action--{tone}" {href} {...attributes}>{label}</a
-    >{:else}<button class="bb-error-scene__action bb-error-scene__action--{tone}" type="button" {...attributes}
-      >{label}</button
-    >{/if}
+{#snippet control(action: ErrorSceneAction, variant: 'primary' | 'secondary')}
+  {@const { label, href, class: extra, ...attributes } = action}
+  {@const actionClass = ['bb-error-scene__action', extra].filter(Boolean).join(' ')}
+  {#if href}<ButtonLink class={actionClass} {variant} {href} {...attributes}>{label}</ButtonLink
+    >{:else}<Button class={actionClass} {variant} {...attributes}>{label}</Button>{/if}
 {/snippet}
 
 <main class={classes} aria-labelledby={labelledBy} {...rest}>
@@ -88,7 +89,7 @@
       <div class="bb-error-scene__actions"
         >{#if primary}{@render control(primary, 'primary')}{/if}{#if secondary}{@render control(
             secondary,
-            'quiet',
+            'secondary',
           )}{/if}{#if actions}{@render actions()}{/if}</div
       >
     {/if}

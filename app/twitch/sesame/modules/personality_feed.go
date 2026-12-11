@@ -7,7 +7,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -16,8 +15,6 @@ import (
 
 	"go.uber.org/zap"
 )
-
-const feedCommandCooldown = 15 * time.Second
 
 const feedBoardTop = 3
 

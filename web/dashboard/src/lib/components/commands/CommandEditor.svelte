@@ -3,6 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { onDestroy, onMount } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import FieldError from '@bagel/ui/svelte/FieldError.svelte';
@@ -166,12 +167,13 @@
       bind:value={draft.name}
     />
   </Field>
-  <button
-    type="button"
-    class="open-existing"
-    class:on={conflict?.kind === 'taken' && !!onOpenExisting}
+  <Button
+    variant="ghost"
+    tone="success"
+    size="sm"
+    class={conflict?.kind === 'taken' && !!onOpenExisting ? 'open-existing on' : 'open-existing'}
     onclick={() => conflict?.kind === 'taken' && onOpenExisting?.(conflict.name)}
-  >{t('commands.openExisting')}</button>
+  >{t('commands.openExisting')}</Button>
   </div>
 
   <Field label={t('commandEditor.altNames')} tag={t('common.optional')}>
@@ -321,22 +323,14 @@
   .editor { padding: 4px 2px 2px; }
 
   .name-wrap { position: relative; }
-  .open-existing {
+  .name-wrap :global(.open-existing) {
     position: absolute;
-    top: 0;
+    top: -4px;
     right: 0;
-    padding: 0;
-    border: none;
-    background: none;
-    font-family: var(--bb-font-body);
-    font-size: var(--bb-text-xs);
-    color: var(--bb-green-glow);
-    text-decoration: underline;
-    cursor: pointer;
     visibility: hidden;
     opacity: 0;
   }
-  .open-existing.on { visibility: visible; opacity: 1; }
+  .name-wrap :global(.open-existing.on) { visibility: visible; opacity: 1; }
 
   .check { margin: 4px 0 16px; --bb-check-align: center; }
   .live-active {

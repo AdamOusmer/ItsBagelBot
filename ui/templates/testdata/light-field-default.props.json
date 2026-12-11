@@ -1,0 +1,7 @@
+{
+  "template": "light_field",
+  "props": {
+    "Warmth": 0.7
+  },
+  "slots": {}
+}

@@ -16,9 +16,9 @@ import (
 )
 
 func Giveaway(d engine.Deps) module.Module {
-	m := module.NewModule(engine.GiveawayModuleName, module.KindOptIn)
-	m.Command("giveaway").Everyone().Run(giveawayHandler(d, giveawayCommands.dispatch))
-	m.Command("reroll").Mod().Run(giveawayHandler(d, giveawayCommands.reroll))
+	m := module.FromCatalog(engine.GiveawayModuleName)
+	m.Command("giveaway").Run(giveawayHandler(d, giveawayCommands.dispatch))
+	m.Command("reroll").Run(giveawayHandler(d, giveawayCommands.reroll))
 	return m.Build()
 }
 

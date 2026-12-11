@@ -31,23 +31,7 @@ const colophon = ((await Astro.slots.render('colophon')) ?? '').trim();
 ))}</div></footer>
 
 <script>
-    import { mountFooterCrew } from '../lib/footer-crew';
+    import { enhanceFooter } from '../lib/enhance/footer';
 
-    let stop: (() => void) | undefined;
-
-    function setup(): void {
-        stop?.();
-        const footer = document.querySelector<HTMLElement>('.bb-footer');
-        stop = footer ? mountFooterCrew(footer) : undefined;
-    }
-
-    function teardown(): void {
-        stop?.();
-        stop = undefined;
-    }
-
-    setup();
-    document.addEventListener('astro:page-load', setup);
-    document.addEventListener('astro:before-swap', teardown);
-    window.addEventListener('pagehide', teardown);
+    enhanceFooter();
 </script>

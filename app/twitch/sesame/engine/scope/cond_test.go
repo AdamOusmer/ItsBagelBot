@@ -6,12 +6,14 @@ package scope
 import (
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func condChain() Chain {
-	return Chain{
+func condChain() autocore.Chain {
+	return autocore.Chain{
 		&fixed{name: "who", values: map[string]string{"who": "sam", "who:away": ""}},
 		&fixed{name: "count", values: map[string]string{"count:deaths": "0", "count:wins": ""}},
 	}
@@ -44,7 +46,7 @@ func TestCondRendersTheChosenBranch(t *testing.T) {
 
 func TestCondPlansTheTokenItReads(t *testing.T) {
 	counters := &fixed{name: "count", values: map[string]string{"count:deaths": "3"}}
-	chain := Chain{&fixed{name: "who", values: map[string]string{"who": "sam"}}, counters}
+	chain := autocore.Chain{&fixed{name: "who", values: map[string]string{"who": "sam"}}, counters}
 
 	assert.Equal(t, "3 and some deaths", render(t, "{count:deaths} and {if:count:deaths:some deaths:none}", chain, nil))
 	require.Len(t, counters.seen, 1, "one Plan call for the run")

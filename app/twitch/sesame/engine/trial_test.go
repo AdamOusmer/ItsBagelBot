@@ -33,7 +33,7 @@ func trialCommandModule(ran *int) module.Module {
 
 func plainBakedCommand(ran *int) module.Module {
 	m := module.NewModule("", module.KindCore)
-	m.Command("cmd").Everyone().Run(func(context.Context, *module.Context, string, module.Emit) error {
+	m.Command("cmd").Run(func(context.Context, *module.Context, string, module.Emit) error {
 		*ran++
 		return nil
 	})
@@ -184,7 +184,7 @@ func TestTrialSkipsChannelLookupsBeforeRunningTheirHandlers(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/registered=%t", name, real), func(t *testing.T) {
 				var calls int
 				m := module.NewModule("", module.KindCore)
-				m.Command(name).Everyone().Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
+				m.Command(name).Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
 					calls++
 					emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: "lookup result"})
 					return nil

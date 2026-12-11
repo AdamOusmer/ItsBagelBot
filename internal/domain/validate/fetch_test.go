@@ -132,6 +132,32 @@ func TestKeyLabel(t *testing.T) {
 	})
 }
 
+func TestValidateFetchDefFieldsNamesTheFirstProblemPerField(t *testing.T) {
+	ok := validate.FetchDefFields{Name: "weather", URL: "https://api.example.com/x", Kind: "json", Path: []string{"a"}}
+	cases := []struct {
+		name  string
+		patch func(*validate.FetchDefFields)
+		want  validate.FetchDefErrors
+	}{
+		{"valid", func(*validate.FetchDefFields) {}, validate.FetchDefErrors{}},
+		{"empty name", func(f *validate.FetchDefFields) { f.Name = "" }, validate.FetchDefErrors{"name": "Definition name is required."}},
+		{"upper name", func(f *validate.FetchDefFields) { f.Name = "Weather" }, validate.FetchDefErrors{"name": "Use lower-case letters, digits and underscores only."}},
+		{"http url", func(f *validate.FetchDefFields) { f.URL = "http://api.example.com" }, validate.FetchDefErrors{"url": "URL must start with https://"}},
+		{"local host", func(f *validate.FetchDefFields) { f.URL = "https://box.local/x" }, validate.FetchDefErrors{"url": "URL must point at a public https host."}},
+		{"odd port", func(f *validate.FetchDefFields) { f.URL = "https://api.example.com:8443/x" }, validate.FetchDefErrors{"url": "URL must point at a public https host."}},
+		{"plain with path", func(f *validate.FetchDefFields) { f.Kind = "plain" }, validate.FetchDefErrors{"path": "A plain fetch reads the whole body. Clear the path or switch to json."}},
+		{"bad segment", func(f *validate.FetchDefFields) { f.Path = []string{"a b"} }, validate.FetchDefErrors{"path": `"a b" cannot be used as a path segment: letters, digits, "-" and "_" only.`}},
+		{"long key label", func(f *validate.FetchDefFields) { f.KeyLabel = strings.Repeat("k", 33) }, validate.FetchDefErrors{"key_label": "Key label must be at most 32 characters."}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fields := ok
+			tc.patch(&fields)
+			assert.Equal(t, tc.want, validate.ValidateFetchDefFields(fields))
+		})
+	}
+}
+
 func TestKeyValue(t *testing.T) {
 	assertRule(t, validate.KeyValue, []fetchRule{
 		{"typical key shape accepted", "live credential sample for length check", nil},

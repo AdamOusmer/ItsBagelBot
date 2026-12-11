@@ -1,0 +1,13 @@
+{
+  "template": "button",
+  "props": {
+    "Variant": "ghost",
+    "Block": true,
+    "Pressed": false,
+    "Disabled": true,
+    "Class": "mod"
+  },
+  "slots": {
+    "Content": "<span>Mod</span>"
+  }
+}

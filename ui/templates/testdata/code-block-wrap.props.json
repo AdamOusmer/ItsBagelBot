@@ -1,0 +1,12 @@
+{
+  "template": "code",
+  "props": {
+    "Block": true,
+    "Wrap": true,
+    "MaxHeight": "12rem",
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "a\nb"
+  }
+}

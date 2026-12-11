@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/tmpl"
 )
@@ -119,7 +120,7 @@ func repeatGoldenRows() []pureGoldenRow {
 
 func TestPureGolden(t *testing.T) {
 	rows := pureGoldenRows()
-	chain := Chain{Pure{}}
+	chain := autocore.Chain{autocore.Pure{}}
 	for _, row := range rows {
 		toks := tmpl.Lex(row.Tmpl)
 		values := chain.Plan(context.Background(), toks, nil)

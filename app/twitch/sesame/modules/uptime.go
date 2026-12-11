@@ -13,16 +13,13 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 )
 
-const (
-	uptimeModuleName = "uptime"
-	uptimeCooldown   = 15 * time.Second
-)
+const uptimeModuleName = "uptime"
 
 func Uptime(d engine.Deps) module.Module {
 	log := moduleLog(d)
 
-	m := module.NewModule("", module.KindCore)
-	m.Command("uptime").Everyone().Cooldown(uptimeCooldown).Run(func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
+	m := module.FromCatalog("uptime")
+	m.Command("uptime").Run(func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
 		if !moduleEnabled(ctx, d, c.BroadcasterID, uptimeModuleName) {
 			return nil
 		}

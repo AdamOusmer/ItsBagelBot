@@ -1,0 +1,18 @@
+{
+  "name": "ItsBagelBot Dashboard",
+  "short_name": "ItsBagelBot",
+  "description": "Configure moderation, commands, timers, and channel points for your Twitch channel.",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#111113",
+  "background_color": "#111113",
+  "lang": "en",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

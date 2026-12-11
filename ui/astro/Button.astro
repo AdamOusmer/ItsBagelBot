@@ -14,6 +14,8 @@ interface Props extends Omit<HTMLAttributes<'button'>, 'type' | 'disabled' | 'cl
     type?: 'button' | 'submit' | 'reset';
     busy?: boolean;
     done?: boolean;
+    pressed?: boolean;
+    round?: boolean;
     disabled?: boolean;
     class?: string;
 }
@@ -27,13 +29,15 @@ const {
     type = 'button',
     busy = false,
     done = false,
+    pressed,
+    round = false,
     disabled = false,
     class: className,
     ...rest
 } = Astro.props;
 const isStatic = Tag === 'span';
-const classes = [buttonClass({ variant, tone, size, block, busy, done, static: isStatic }), className].filter(Boolean).join(' ');
-const control = isStatic ? {} : { type, disabled: disabled || busy, 'aria-busy': busy ? 'true' : undefined };
+const classes = [buttonClass({ variant, tone, size, block, busy, done, pressed, round, static: isStatic }), className].filter(Boolean).join(' ');
+const control = isStatic ? {} : { type, disabled: disabled || busy, 'aria-busy': busy ? 'true' : undefined, 'aria-pressed': pressed !== undefined ? String(pressed) : undefined };
 ---
 
 <Tag class={classes} {...control} {...rest}>

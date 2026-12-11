@@ -1,0 +1,8 @@
+{
+  "template": "orb",
+  "props": {
+    "Tone": "green",
+    "Class": "orb orb--green"
+  },
+  "slots": {}
+}

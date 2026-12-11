@@ -5,16 +5,15 @@ package engine
 
 import (
 	"context"
-	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	autocore "ItsBagelBot/pkg/automation"
 )
 
-func (p *Pipeline) conditionPerm(_ context.Context, run *AutomationRun, c automation.PermCondition) (bool, error) {
+func (p *execPorts) conditionPerm(_ context.Context, run *AutomationRun, c automation.PermCondition) (bool, error) {
 	return runRole(run).Allows(module.ParsePerm(c.Level)), nil
 }
 
@@ -29,29 +28,11 @@ func runRole(run *AutomationRun) module.Role {
 	}
 }
 
-func (p *Pipeline) conditionUsers(_ context.Context, run *AutomationRun, c automation.UsersCondition) (bool, error) {
-	return userPasses(&run.Viewer, &c), nil
+func (p *execPorts) conditionUsers(_ context.Context, run *AutomationRun, c automation.UsersCondition) (bool, error) {
+	return autocore.UserPasses(run.Viewer.Login, run.Viewer.ID, &c), nil
 }
 
-func userPasses(v *Viewer, c *automation.UsersCondition) bool {
-	switch {
-	case userListed(v, c.Deny, c.DenyUserIDs):
-		return false
-	case len(c.Allow) == 0 && len(c.AllowIDs) == 0:
-		return true
-	}
-	return userListed(v, c.Allow, c.AllowUserIDs)
-}
-
-func userListed(v *Viewer, logins []string, ids []uint64) bool {
-	return containsFold(logins, v.Login) || (v.ID != 0 && slices.Contains(ids, v.ID))
-}
-
-func containsFold(list []string, value string) bool {
-	return slices.ContainsFunc(list, func(s string) bool { return strings.EqualFold(s, value) })
-}
-
-func (p *Pipeline) conditionCategory(ctx context.Context, run *AutomationRun, c automation.CategoryCondition) (bool, error) {
+func (p *execPorts) conditionCategory(ctx context.Context, run *AutomationRun, c automation.CategoryCondition) (bool, error) {
 	if p.streamInfo == nil {
 		return false, nil
 	}
@@ -59,14 +40,10 @@ func (p *Pipeline) conditionCategory(ctx context.Context, run *AutomationRun, c 
 	if err != nil {
 		return false, err
 	}
-	return listPasses(res.GameName, c.Allow, c.Deny), nil
+	return autocore.ListPasses(res.GameName, c.Allow, c.Deny), nil
 }
 
-func listPasses(value string, allow, deny []string) bool {
-	return !containsFold(deny, value) && (len(allow) == 0 || containsFold(allow, value))
-}
-
-func (p *Pipeline) conditionLive(ctx context.Context, run *AutomationRun, c automation.LiveCondition) (bool, error) {
+func (p *execPorts) conditionLive(ctx context.Context, run *AutomationRun, c automation.LiveCondition) (bool, error) {
 	if p.live == nil {
 		return false, nil
 	}
@@ -77,7 +54,7 @@ func (p *Pipeline) conditionLive(ctx context.Context, run *AutomationRun, c auto
 	return live == (c.State == "live"), nil
 }
 
-func (p *Pipeline) conditionFollow(ctx context.Context, run *AutomationRun, c automation.FollowCondition) (bool, error) {
+func (p *execPorts) conditionFollow(ctx context.Context, run *AutomationRun, c automation.FollowCondition) (bool, error) {
 	if run.Viewer.ID == 0 || p.followage == nil {
 		return false, nil
 	}
@@ -89,10 +66,10 @@ func (p *Pipeline) conditionFollow(ctx context.Context, run *AutomationRun, c au
 	if err != nil {
 		return false, err
 	}
-	return result.Following && meetsAgeDays(result.FollowedAt, c.MinDays), nil
+	return result.Following && p.meetsAgeDays(result.FollowedAt, c.MinDays), nil
 }
 
-func (p *Pipeline) conditionAccountAge(ctx context.Context, run *AutomationRun, c automation.AccountAgeCondition) (bool, error) {
+func (p *execPorts) conditionAccountAge(ctx context.Context, run *AutomationRun, c automation.AccountAgeCondition) (bool, error) {
 	if run.Viewer.ID == 0 || p.accountAge == nil {
 		return false, nil
 	}
@@ -100,9 +77,9 @@ func (p *Pipeline) conditionAccountAge(ctx context.Context, run *AutomationRun, 
 	if err != nil {
 		return false, err
 	}
-	return result.UserFound && meetsAgeDays(result.CreatedAt, c.MinDays), nil
+	return result.UserFound && p.meetsAgeDays(result.CreatedAt, c.MinDays), nil
 }
 
-func meetsAgeDays(at time.Time, days int) bool {
-	return !at.IsZero() && time.Since(at) >= time.Duration(days)*24*time.Hour
+func (p *execPorts) meetsAgeDays(at time.Time, days int) bool {
+	return !at.IsZero() && p.now().Sub(at) >= time.Duration(days)*24*time.Hour
 }

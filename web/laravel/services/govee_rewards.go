@@ -1,0 +1,115 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package services
+
+import (
+	"context"
+
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+)
+
+func (d RewardDraft) save(existing string) RewardSave {
+	draft := RewardSaveDraft{Title: d.Title, Cost: float64(d.Cost), Color: d.Color, Cooldown: float64(d.Cooldown)}
+	return RewardSave{Draft: draft, Prompt: goveePrompt, ExistingID: RewardID(existing)}
+}
+
+func (d RewardDraft) binding(reward MirroredReward) GoveeRewardBinding {
+	mirrored := GoveeReward{RewardID: reward.RewardID, Title: reward.Title, Cost: reward.Cost, Color: reward.Color, Cooldown: reward.Cooldown}
+	return GoveeRewardBinding{OnRedeem: d.OnRedeem, RewardID: reward.RewardID, Reward: &mirrored, AllowOffline: d.AllowOffline, AllowOff: d.AllowOff, ReplyMessage: d.ReplyMessage}
+}
+
+func (g *GoveeStore) SaveReward(ctx context.Context, device gossiprpc.GoveeDevice, draft RewardDraft) (*RewardFailure, error) {
+	view, err := g.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	existing := ""
+	kept := []GoveeBinding{}
+	for _, binding := range view.Bindings {
+		if binding.Device == device.Device {
+			existing = binding.RewardID
+			continue
+		}
+		kept = append(kept, binding)
+	}
+	return g.svc.SaveRewardFlow(ctx, g.userID, draft.save(existing), func(reward MirroredReward) error {
+		bound := GoveeBinding{GoveeRewardBinding: draft.binding(reward), Device: device.Device, SKU: device.SKU, DeviceName: device.Name}
+		view.Bindings = append(kept, bound)
+		return g.writeConfig(ctx, view)
+	})
+}
+
+func (g *GoveeStore) SaveGroup(ctx context.Context, group GoveeGroupInput, draft RewardDraft) (*RewardFailure, error) {
+	view, err := g.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	existing := ""
+	for _, saved := range view.Groups {
+		if saved.RewardID == group.RewardID {
+			existing = saved.RewardID
+		}
+	}
+	return g.svc.SaveRewardFlow(ctx, g.userID, draft.save(existing), func(reward MirroredReward) error {
+		next := GoveeGroup{GoveeRewardBinding: draft.binding(reward), Name: group.Name, Lights: group.Lights}
+		view.Groups = replaceGroup(view.Groups, existing, next)
+		return g.writeConfig(ctx, view)
+	})
+}
+
+func replaceGroup(groups []GoveeGroup, existing string, next GoveeGroup) []GoveeGroup {
+	for i, saved := range groups {
+		if existing != "" && saved.RewardID == existing {
+			groups[i] = next
+			return groups
+		}
+	}
+	return append(groups, next)
+}
+
+func (g *GoveeStore) DeleteGroup(ctx context.Context, rewardID string) (*RewardFailure, error) {
+	view, err := g.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kept := []GoveeGroup{}
+	for _, saved := range view.Groups {
+		if saved.RewardID != rewardID {
+			kept = append(kept, saved)
+		}
+	}
+	if len(kept) == len(view.Groups) {
+		return nil, nil
+	}
+	return g.deleteThenWrite(ctx, view, rewardID, func(v *GoveeView) { v.Groups = kept })
+}
+
+func (g *GoveeStore) DeleteReward(ctx context.Context, deviceID string) (*RewardFailure, error) {
+	view, err := g.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kept, rewardID, found := []GoveeBinding{}, "", false
+	for _, binding := range view.Bindings {
+		if binding.Device == deviceID {
+			rewardID, found = binding.RewardID, true
+			continue
+		}
+		kept = append(kept, binding)
+	}
+	if !found {
+		return nil, nil
+	}
+	return g.deleteThenWrite(ctx, view, rewardID, func(v *GoveeView) { v.Bindings = kept })
+}
+
+func (g *GoveeStore) deleteThenWrite(ctx context.Context, view GoveeView, rewardID string, apply func(*GoveeView)) (*RewardFailure, error) {
+	if rewardID != "" {
+		if failure, err := g.svc.DeleteRemoteReward(ctx, g.userID, RewardID(rewardID)); err != nil || failure != nil {
+			return failure, err
+		}
+	}
+	apply(&view)
+	return nil, g.writeConfig(ctx, view)
+}

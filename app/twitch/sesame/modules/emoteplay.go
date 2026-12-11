@@ -18,12 +18,10 @@ import (
 	"go.uber.org/zap"
 )
 
-const emoteplayModuleName = "emoteplay"
-
 const maxPyramidWidth = 10
 
 func EmotePlay(d engine.Deps) module.Module {
-	m := module.NewModule(emoteplayModuleName, module.KindOptIn)
+	m := module.FromCatalog("emoteplay")
 	m.On("channel.chat.message", emotePlayOnChat(d))
 	return m.Build()
 }

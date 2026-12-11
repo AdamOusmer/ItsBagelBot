@@ -7,18 +7,18 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
 )
 
-func (p *Pipeline) commandChain(ctx context.Context, run commandRun, toks []tmpl.Token) scope.Chain {
-	chain := scope.Chain{
-		scope.Pure{Locale: run.c.Locale},
+func (p *Pipeline) commandChain(ctx context.Context, run commandRun, toks []tmpl.Token) autocore.Chain {
+	chain := autocore.Chain{
+		autocore.Pure{Locale: run.c.Locale},
 		messageVars(run),
 		scope.Uses{Count: run.uses},
 		p.chattersScope(run.c, toks),
@@ -55,17 +55,17 @@ type commandRun struct {
 	uses int64
 }
 
-func messageVars(run commandRun) scope.Message {
+func messageVars(run commandRun) autocore.Message {
 	sender := run.c.Env.ChatterName()
 	touser := sender
 	if run.args != "" {
 		touser = strings.TrimPrefix(firstArg(run.args), "@")
 	}
-	return scope.Message{
+	return autocore.Message{
 		User:    strings.TrimPrefix(sender, "@"),
 		Sender:  strings.TrimPrefix(sender, "@"),
 		Words:   sanitizeWords(run.args),
-		Touser:  strings.TrimPrefix(sanitizeVar(touser), "@"),
+		Touser:  strings.TrimPrefix(autocore.SanitizeVar(touser), "@"),
 		Channel: run.c.Env.BroadcasterName(),
 		UserID:  run.c.Env.ChatterUserID,
 		Login:   run.c.Env.ChatterUserLogin,
@@ -80,14 +80,14 @@ func sanitizeWords(args string) []string {
 	}
 	words := make([]string, len(fields))
 	for i, f := range fields {
-		words[i] = sanitizeVar(f)
+		words[i] = autocore.SanitizeVar(f)
 	}
 	return words
 }
 
-func (p *Pipeline) logScopeFailure(c *module.Context) func(error) {
+func logScopeFailure(log *zap.Logger, c *module.Context) func(error) {
 	return func(err error) {
-		p.log.Warn("command scope plan failed", module.BIDField(c.BroadcasterID), zap.Error(err))
+		log.Warn("command scope plan failed", module.BIDField(c.BroadcasterID), zap.Error(err))
 	}
 }
 
@@ -144,33 +144,4 @@ type urlFetches struct {
 
 func (f urlFetches) Fetch(ctx context.Context, names []string) map[string]string {
 	return f.p.fetchUrlValues(ctx, f.run.c, f.run.command, names)
-}
-
-func sanitizeVar(s string) string {
-	return string(trimLeftSlashSpace(stripControls(rawText(s))))
-}
-
-type rawText string
-
-func stripControls(s rawText) rawText {
-	i := strings.IndexFunc(string(s), func(r rune) bool { return r < ' ' || r == '\x7f' })
-	if i < 0 {
-		return s
-	}
-	out := make([]byte, 0, len(s))
-	out = append(out, s[:i]...)
-	for _, r := range s[i:] {
-		if r >= ' ' && r != '\x7f' {
-			out = utf8.AppendRune(out, r)
-		}
-	}
-	return rawText(out)
-}
-
-func trimLeftSlashSpace[T ~string](s T) T {
-	i := 0
-	for i < len(s) && (s[i] == ' ' || s[i] == '/') {
-		i++
-	}
-	return s[i:]
 }

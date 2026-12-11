@@ -199,9 +199,9 @@
     flex-wrap: wrap;
   }
   .label { min-width: 120px; }
-  .acts { margin-left: auto; display: inline-flex; gap: 8px; }
+  .acts { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 
-  .rotate { display: flex; gap: 8px; width: 100%; }
+  .rotate { display: flex; align-items: center; gap: 8px; width: 100%; }
 
   .empty { margin-bottom: 14px; }
 

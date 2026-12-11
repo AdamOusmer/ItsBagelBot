@@ -1,0 +1,27 @@
+{
+  "name": "laravel-admin",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib": "./resources/js/lib",
+    "#lib/*": "./resources/js/lib/*"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"bun run dev:server\" \"bun run dev:vite\"",
+    "dev:server": "go run github.com/air-verse/air@v1.67.4",
+    "dev:vite": "vite dev",
+    "build": "bun ../kit/scripts/check-i18n.mjs && vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@bagel/kit": "workspace:*",
+    "@inertiajs/core": "^3.11.0",
+    "@inertiajs/svelte": "^3.11.0"
+  },
+  "devDependencies": {
+    "@inertiajs/vite": "^3.11.0",
+    "concurrently": "^10.0.6",
+    "laravel-vite-plugin": "^3.2.0",
+    "terser": "^5.48.0"
+  }
+}

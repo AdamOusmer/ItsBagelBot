@@ -71,10 +71,10 @@ func (x *actionExec) countdownStart(s step, p automation.CountdownStartAction) e
 	if !ok {
 		return failure("bad_name")
 	}
-	if x.p.automations.Countdowns == nil {
+	if x.ports.countdowns == nil {
 		return failure("no_countdowns")
 	}
-	result, err := x.p.automations.Countdowns.StartCountdown(x.ctx, x.countdownMutation(s, name, int64(p.Seconds)))
+	result, err := x.ports.countdowns.StartCountdown(x.ctx, x.countdownMutation(s, name, int64(p.Seconds)))
 	if err != nil {
 		if errors.Is(err, ErrVariableLimit) {
 			return limited("countdown_limit")
@@ -93,10 +93,10 @@ func (x *actionExec) countdownAdd(s step, p automation.CountdownAddAction) error
 	if !ok {
 		return skipped("below_rate")
 	}
-	if x.p.automations.Countdowns == nil {
+	if x.ports.countdowns == nil {
 		return failure("no_countdowns")
 	}
-	result, err := x.p.automations.Countdowns.AddCountdown(x.ctx, x.countdownMutation(s, name, seconds))
+	result, err := x.ports.countdowns.AddCountdown(x.ctx, x.countdownMutation(s, name, seconds))
 	if err != nil {
 		if errors.Is(err, ErrVariableLimit) {
 			return limited("countdown_limit")
@@ -122,10 +122,10 @@ func (x *actionExec) countdownStop(s step, p automation.NamedTimerAction) error 
 	switch {
 	case !ok:
 		return failure("bad_name")
-	case x.p.automations.Countdowns == nil:
+	case x.ports.countdowns == nil:
 		return failure("no_countdowns")
 	}
-	result, err := x.p.automations.Countdowns.StopCountdown(x.ctx, x.countdownMutation(s, name, 0))
+	result, err := x.ports.countdowns.StopCountdown(x.ctx, x.countdownMutation(s, name, 0))
 	switch {
 	case err != nil:
 		return failure("store_error")
@@ -364,13 +364,6 @@ func (p *Pipeline) answerCountdownLeft(ctx context.Context, c *module.Context, m
 	if x.queueText(o) == nil {
 		x.flush()
 	}
-}
-
-func countdownDuration(locale string, endMS int64) string {
-	if endMS == 0 {
-		return ""
-	}
-	return i18n.CompactDuration(locale, time.Duration(endMS-time.Now().UnixMilli())*time.Millisecond)
 }
 
 func countdownProgressKey(id string, revision int64) string {

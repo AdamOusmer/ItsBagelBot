@@ -1,0 +1,10 @@
+{
+  "template": "text_link",
+  "props": {
+    "Href": "https://x.example.test",
+    "Label": "Docs ☕",
+    "External": true,
+    "Fit": true
+  },
+  "slots": {}
+}

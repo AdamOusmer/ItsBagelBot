@@ -5,6 +5,8 @@ package scope
 
 import (
 	"context"
+
+	autocore "ItsBagelBot/pkg/automation"
 	"testing"
 
 	"ItsBagelBot/pkg/tmpl"
@@ -14,12 +16,12 @@ type fixed struct {
 	name   string
 	values map[string]string
 	err    error
-	seen   [][]Var
+	seen   [][]autocore.Var
 }
 
-func (f *fixed) Owns(v Var) bool { return v.Name == f.name }
+func (f *fixed) Owns(v autocore.Var) bool { return v.Name == f.name }
 
-func (f *fixed) Plan(_ context.Context, wants []Var) (Values, error) {
+func (f *fixed) Plan(_ context.Context, wants []autocore.Var) (autocore.Values, error) {
 	f.seen = append(f.seen, wants)
 	if f.err != nil {
 		return nil, f.err
@@ -29,12 +31,12 @@ func (f *fixed) Plan(_ context.Context, wants []Var) (Values, error) {
 
 type fixedValues map[string]string
 
-func (v fixedValues) Get(tok Var) (string, bool) {
+func (v fixedValues) Get(tok autocore.Var) (string, bool) {
 	value, ok := v[tok.Key()]
 	return value, ok
 }
 
-func render(t *testing.T, template string, chain Chain, onErr func(error)) string {
+func render(t *testing.T, template string, chain autocore.Chain, onErr func(error)) string {
 	t.Helper()
 	toks := tmpl.Lex(template)
 	return string(chain.Render(nil, toks, chain.Plan(context.Background(), toks, onErr)))

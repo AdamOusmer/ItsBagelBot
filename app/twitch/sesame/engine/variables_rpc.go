@@ -9,6 +9,7 @@ import (
 	"time"
 
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/bus"
 
 	"github.com/nats-io/nats.go"
@@ -17,19 +18,6 @@ import (
 const recipeStateRPCTimeout = 3 * time.Second
 
 var ErrVariableLimit = errors.New("variable limit reached")
-
-type VariableOwner struct {
-	BroadcasterID uint64
-	ViewerID      uint64
-	Scope         string
-}
-
-type VariableStore interface {
-	VariablesGet(ctx context.Context, owner VariableOwner, names []string) (map[string]string, error)
-	VariableSet(ctx context.Context, owner VariableOwner, name, value string) error
-	VariableAdd(ctx context.Context, owner VariableOwner, name string, amount int64) error
-	VariableDelete(ctx context.Context, owner VariableOwner, name string) error
-}
 
 // RecipeStateRPC reaches recipe variables and long cooldown windows in the modules service.
 type RecipeStateRPC struct {
@@ -45,7 +33,7 @@ func recipeStateCall[Reply any](ctx context.Context, c *RecipeStateRPC, verb str
 	return bus.RequestJSONTimeout[Reply](ctx, c.nc, c.prefix+"."+verb, req, recipeStateRPCTimeout)
 }
 
-func variableRequest(owner VariableOwner, name string) modulesrpc.VariableRequest {
+func variableRequest(owner autocore.VariableOwner, name string) modulesrpc.VariableRequest {
 	req := modulesrpc.VariableRequest{UserID: fmtID(owner.BroadcasterID), Scope: owner.Scope, Name: name}
 	if owner.ViewerID != 0 {
 		req.ViewerID = fmtID(owner.ViewerID)
@@ -57,7 +45,7 @@ func (c *RecipeStateRPC) variableCall(ctx context.Context, verb string, req modu
 	return recipeStateCall[modulesrpc.VariableReply](ctx, c, "variable."+verb, req)
 }
 
-func (c *RecipeStateRPC) VariablesGet(ctx context.Context, owner VariableOwner, names []string) (map[string]string, error) {
+func (c *RecipeStateRPC) VariablesGet(ctx context.Context, owner autocore.VariableOwner, names []string) (map[string]string, error) {
 	req := variableRequest(owner, "")
 	req.Names = names
 	reply, err := c.variableCall(ctx, "get", req)
@@ -67,19 +55,19 @@ func (c *RecipeStateRPC) VariablesGet(ctx context.Context, owner VariableOwner, 
 	return reply.Variables, nil
 }
 
-func (c *RecipeStateRPC) VariableSet(ctx context.Context, owner VariableOwner, name, value string) error {
+func (c *RecipeStateRPC) VariableSet(ctx context.Context, owner autocore.VariableOwner, name, value string) error {
 	req := variableRequest(owner, name)
 	req.Text = value
 	return c.variableWrite(ctx, "set", req)
 }
 
-func (c *RecipeStateRPC) VariableAdd(ctx context.Context, owner VariableOwner, name string, amount int64) error {
+func (c *RecipeStateRPC) VariableAdd(ctx context.Context, owner autocore.VariableOwner, name string, amount int64) error {
 	req := variableRequest(owner, name)
 	req.Value = amount
 	return c.variableWrite(ctx, "add", req)
 }
 
-func (c *RecipeStateRPC) VariableDelete(ctx context.Context, owner VariableOwner, name string) error {
+func (c *RecipeStateRPC) VariableDelete(ctx context.Context, owner autocore.VariableOwner, name string) error {
 	return c.variableWrite(ctx, "delete", variableRequest(owner, name))
 }
 

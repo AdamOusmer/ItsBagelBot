@@ -521,7 +521,7 @@ func (m *LeaseManager) emergencyAllow(ctx context.Context, req Request, generati
 		return false, nil
 	}
 	defer release()
-	return m.central.AllowEmergency(ctx, req, generation, 0)
+	return m.central.allowEmergency(ctx, req, emergencyGrant{generation: generation})
 }
 
 func (m *LeaseManager) emergencyAllowOrdered(ctx context.Context, first, second Request, generation uint64) (uint8, error) {
@@ -530,5 +530,5 @@ func (m *LeaseManager) emergencyAllowOrdered(ctx context.Context, first, second 
 		return 2, nil
 	}
 	defer release()
-	return m.central.AllowEmergencyOrdered(ctx, first, second, generation, 0)
+	return m.central.allowEmergencyOrdered(ctx, first, second, emergencyGrant{generation: generation})
 }

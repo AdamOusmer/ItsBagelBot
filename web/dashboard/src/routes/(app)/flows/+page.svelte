@@ -6,6 +6,7 @@
   import type { RunRecord } from '@bagel/kit/automations';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import Card from '@bagel/ui/svelte/Card.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
@@ -148,7 +149,7 @@
   {#if shown.length > 0}
     <ul class="cards">
       {#each shown as flow (flow.id)}
-        <li class="card" class:off={!flow.enabled}>
+        <Card as="li" hover class={flow.enabled ? 'card' : 'card off'}>
           <a class="open" href="/flows/{flow.id}">
             <span class="diagram"><FlowThumb preview={flow.preview} /></span>
             <span class="name">{flow.name}</span>
@@ -167,7 +168,7 @@
               />
             </span>
           </div>
-        </li>
+        </Card>
       {/each}
     </ul>
   {:else if needle}
@@ -221,19 +222,11 @@
     grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: 16px;
   }
-  .card {
+  .cards :global(.card) {
     display: flex;
     flex-direction: column;
     gap: 12px;
     height: 100%;
-    padding: 16px;
-    border-radius: var(--bb-radius-md);
-    background: linear-gradient(rgba(var(--bb-white-rgb), 0.05), rgba(var(--bb-white-rgb), 0.02)), var(--bb-card-bg);
-    box-shadow: var(--bb-depth-1);
-    transition: box-shadow var(--bb-dur-fast) var(--bb-ease-out-expo);
-  }
-  .card:hover {
-    box-shadow: var(--bb-depth-3);
   }
   .open {
     display: flex;
@@ -253,7 +246,7 @@
     margin-bottom: 12px;
     transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo);
   }
-  .card.off .diagram {
+  .cards :global(.card.off .diagram) {
     opacity: 0.4;
   }
   .name {
@@ -284,7 +277,7 @@
     gap: 8px;
   }
   @media (prefers-reduced-motion: reduce) {
-    .card,
+    .cards :global(.card),
     .diagram {
       transition: none;
     }

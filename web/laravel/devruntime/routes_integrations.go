@@ -1,0 +1,103 @@
+//go:build dev
+
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package devruntime
+
+import (
+	"fmt"
+	"maps"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func (rt *runtime) integrationRoutes() map[string]route {
+	govee, spotify, gossip, outgress := rt.sub.GoveeKey, rt.sub.SpotifyKey, rt.sub.Gossip, rt.sub.OutgressRPC
+	return map[string]route{
+		govee + ".status":         func(object) any { return object{"present": rt.keys["govee"]} },
+		govee + ".set":            rt.setKey("govee", true),
+		govee + ".clear":          rt.setKey("govee", false),
+		gossip + ".govee.devices": rt.goveeDevices,
+		gossip + ".govee.scenes":  rt.goveeScenes,
+		spotify + ".status": func(object) any {
+			return object{"present": rt.keys["spotify"], "scopes": rt.cfg.SpotifyScopes, "needs_reconnect": false}
+		},
+		spotify + ".clear":                 rt.setKey("spotify", false),
+		spotify + ".app.status":            rt.spotifyAppStatus,
+		spotify + ".app.set":               rt.spotifyAppSet,
+		spotify + ".app.clear":             rt.setKey("spotifyApp", false),
+		gossip + ".spotify.playerqueue":    func(object) any { return object{"error": "unavailable"} },
+		outgress + ".channelpoints.create": rt.rewardReply,
+		outgress + ".channelpoints.update": rt.rewardReply,
+		outgress + ".channelpoints.list":   rt.listRewards,
+		rt.sub.Automations + ".run": func(object) any {
+			return object{"accepted": true, "run_id": "demo-run-" + strconv.FormatInt(time.Now().UnixMilli(), 10)}
+		},
+		gossip + ".custom.fetch": func(object) any { return fetchTestRun() },
+	}
+}
+
+func (rt *runtime) setKey(name string, present bool) route {
+	return func(object) any {
+		rt.keys[name] = present
+		return object{"ok": true}
+	}
+}
+
+func (rt *runtime) goveeDevices(object) any {
+	if !rt.keys["govee"] {
+		return object{"key_rejected": true}
+	}
+	return object{"devices": goveeDevices()}
+}
+
+func (rt *runtime) goveeScenes(body object) any {
+	if text(body, "device") != goveeDevices()[0]["device"] {
+		return object{"scenes": []object{}}
+	}
+	scenes := []object{}
+	for index, name := range []string{"Sunset glow", "Aurora", "Party"} {
+		id := 101 + index
+		scenes = append(scenes, object{"id": fmt.Sprintf("lightScene:%d", id), "name": name, "type": "devices.capabilities.dynamic_scene", "instance": "lightScene", "value": id})
+	}
+	return object{"scenes": scenes}
+}
+
+func (rt *runtime) listRewards(object) any {
+	return object{"rewards": []object{{"id": "hydrate", "title": "Hydrate", "cost": 100, "is_enabled": true}, {"id": "song", "title": "Song request", "cost": 500, "is_enabled": true}}}
+}
+
+func (rt *runtime) spotifyAppStatus(object) any {
+	if !rt.keys["spotifyApp"] {
+		return object{"present": false, "client_id": ""}
+	}
+	return object{"present": true, "client_id": rt.spotifyClient}
+}
+
+func (rt *runtime) spotifyAppSet(body object) any {
+	rt.keys["spotifyApp"] = true
+	rt.spotifyClient = text(body, "client_id")
+	return object{"ok": true}
+}
+
+func (rt *runtime) rewardReply(body object) any {
+	reward := object{}
+	if given, ok := body["reward"].(map[string]any); ok {
+		maps.Copy(reward, given)
+	}
+	if strings.EqualFold(text(reward, "title"), "noscope") {
+		return object{"missing_scope": true}
+	}
+	id := text(body, "reward_id")
+	if id == "" {
+		id = text(reward, "id")
+	}
+	if id == "" {
+		rt.rewardCount++
+		id = fmt.Sprintf("demo-reward-%d", rt.rewardCount)
+	}
+	reward["id"] = id
+	return object{"reward": reward}
+}

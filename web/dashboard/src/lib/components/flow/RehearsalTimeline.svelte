@@ -131,11 +131,11 @@
       {@const roleNote = step.node?.type === 'cond.role' ? step.note : undefined}
       {@const context = contextLine(row, index === 0 ? group.atMs : null)}
       <li class="run-step" style:margin-inline-start="{laneOffset(step)}px">
-        <Card class={step.status === 'skipped' ? 'run-card run-card--quiet' : 'run-card'}>
+        <Card class="run-card" raised={step.status !== 'skipped'}>
           <div class="card-head">
             <IconTile style="--tile: var(--bb-space-6)"><FlowIcon name={stepIcon(step)} size={16} /></IconTile>
             <Heading level={3} variant="card" class="run-title">
-              <button class="select bb-fit-box" type="button" disabled={!step.id} onclick={() => step.id && onSelect(step.id)}><bb-fit>{step.label}</bb-fit></button>
+              <Button variant="ghost" class="select bb-fit-box" disabled={!step.id} onclick={() => step.id && onSelect(step.id)}><bb-fit>{step.label}</bb-fit></Button>
             </Heading>
             <RunOutcome outcome={stepOutcome(step)} />
           </div>
@@ -221,14 +221,11 @@
   }
   .cards :global(.run-card) {
     --bb-collapse-gap: var(--bb-space-3);
-    --card-pad: var(--bb-space-4);
-    --card-bg: var(--bb-elev-2);
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: var(--bb-space-3);
   }
-  .cards :global(.run-card--quiet) { --card-bg: var(--bb-elev-1); }
   .card-head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -241,21 +238,6 @@
     font: 600 var(--bb-text-md)/1.25 var(--bb-font-body);
     letter-spacing: normal;
   }
-  .select {
-    display: block;
-    width: 100%;
-    height: var(--bb-space-5);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  .select:disabled { cursor: default; }
-  .select:not(:disabled):hover { color: var(--bb-green-glow); }
-  .select:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: var(--bb-space-1); border-radius: var(--bb-radius-xs); }
   .cards :global(.run-text) {
     height: calc(var(--bb-space-5) + var(--bb-space-4));
     margin: 0;

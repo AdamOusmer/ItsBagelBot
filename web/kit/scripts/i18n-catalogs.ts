@@ -30,8 +30,11 @@ interface Catalogs {
   names: Record<string, string>;
   data: Record<string, string>;
   files: Record<string, string>;
-  urls: Record<string, string>;
+  fileNames: Record<string, string>;
 }
+
+const servedAt = (fileNames: Record<string, string>, base: string) =>
+  Object.fromEntries(Object.entries(fileNames).map(([locale, fileName]) => [locale, `${base}${fileName}`]));
 
 const isBranch = (node: unknown): node is MessageTree => typeof node === 'object' && node !== null && !Array.isArray(node);
 
@@ -69,7 +72,7 @@ function without(tree: MessageTree, exclude: ReadonlySet<string>): MessageTree {
 function assemble({ exclude, source }: Options): Catalogs {
   const locales = source.locales();
   const english = without(source.read('en'), exclude);
-  const out: Catalogs = { locales, trees: {}, names: {}, data: {}, files: {}, urls: {} };
+  const out: Catalogs = { locales, trees: {}, names: {}, data: {}, files: {}, fileNames: {} };
   for (const locale of locales) {
     const merged = locale === 'en' ? english : overlay(english, without(source.read(locale), exclude));
     assertEnglishKeys(locale, english, merged);
@@ -80,7 +83,7 @@ function assemble({ exclude, source }: Options): Catalogs {
     out.names[locale] = langName(merged, locale);
     out.data[locale] = escapeCode(body);
     out.files[fileName] = body;
-    out.urls[locale] = `/${fileName}`;
+    out.fileNames[locale] = fileName;
   }
   return out;
 }
@@ -106,6 +109,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
   const options: Options = { exclude: new Set(exclude), source };
   let cached: Catalogs | undefined;
   let sliced = false;
+  let urlBase = '/';
   const catalogs = () => (cached ??= assemble(options));
 
   return {
@@ -113,6 +117,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
     api: { catalogs },
     configResolved(config) {
       sliced = slices && config.command === 'build';
+      urlBase = config.base.startsWith('/') ? config.base : '/';
     },
     resolveId(id) {
       if (id === VIRTUAL || id.startsWith(`${VIRTUAL}/`)) return `\0${id}`;
@@ -120,7 +125,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
     },
     load(id, loadOptions) {
       if (!id.startsWith(`\0${VIRTUAL}`)) return undefined;
-      const { locales, names, data, urls } = catalogs();
+      const { locales, names, data, fileNames } = catalogs();
       const name = id.slice(1);
       if (name.startsWith(DATA)) return `export default ${data[name.slice(DATA.length)]};`;
       const loaders = loadOptions?.ssr
@@ -129,7 +134,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
       return [
         `export const locales = ${toCode(locales)};`,
         `export const localeNames = ${toCode(names)};`,
-        `export const urls = ${toCode(sliced ? {} : urls)};`,
+        `export const urls = ${toCode(sliced ? {} : servedAt(fileNames, urlBase))};`,
         `export const sliced = ${sliced};`,
         `export const loaders = {${loaders}};`
       ].join('\n');

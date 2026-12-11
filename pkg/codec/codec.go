@@ -60,6 +60,16 @@ var std = sonic.Config{
 	SortMapKeys: true,
 }.Froze()
 
+var unescaped = sonic.Config{
+	CopyString:  true,
+	SortMapKeys: true,
+}.Froze()
+
+var caseSensitive = sonic.Config{
+	CopyString:    true,
+	CaseSensitive: true,
+}.Froze()
+
 var fast = sonic.ConfigFastest
 
 func Marshal(v any) ([]byte, error) { return std.Marshal(v) }
@@ -68,9 +78,17 @@ func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
 	return std.MarshalIndent(v, prefix, indent)
 }
 
+func MarshalUnescaped(v any) ([]byte, error) { return unescaped.Marshal(v) }
+
+func MarshalIndentUnescaped(v any, prefix, indent string) ([]byte, error) {
+	return unescaped.MarshalIndent(v, prefix, indent)
+}
+
 func MarshalToString(v any) (string, error) { return std.MarshalToString(v) }
 
 func Unmarshal(data []byte, v any) error { return std.Unmarshal(data, v) }
+
+func UnmarshalCaseSensitive(data []byte, v any) error { return caseSensitive.Unmarshal(data, v) }
 
 func UnmarshalFromString(data string, v any) error { return std.UnmarshalFromString(data, v) }
 

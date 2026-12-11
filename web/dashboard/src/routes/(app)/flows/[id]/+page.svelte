@@ -729,10 +729,10 @@
 <svelte:window onkeydown={onKeyDown} onbeforeunload={(e) => dirty && !leaving && e.preventDefault()} />
 
 {#snippet topStart()}
-  <a class="back" href="/flows" aria-label={data.navLabels['nav.flows']}>
+  <ButtonLink class="back" variant="ghost" href="/flows" aria-label={data.navLabels['nav.flows']}>
     <Icon name="arrowLeft" size={16} />
     <span class="back-text bb-fit-box"><bb-fit>{data.navLabels['nav.flows']}</bb-fit></span>
-  </a>
+  </ButtonLink>
   <span class="flow-name"><Input fill maxlength={64} aria-label={t('flows.nameLabel')} bind:value={flow.name} /></span>
 {/snippet}
 
@@ -757,26 +757,28 @@
 
 {#snippet rail()}
   {#each TOOLS as tool (tool.mode)}
-    <button
+    <Button
       class="tool"
-      type="button"
-      aria-pressed={libMode === tool.mode}
+      variant="ghost"
+      pressed={libMode === tool.mode}
       onpointerenter={loadLibrary}
       onclick={(e) => toggleLibrary(tool.mode, e.detail === 0)}
     >
-      <Icon name={tool.icon} size={22} />
-      <span class="tool-label bb-fit-box"><bb-fit>{toolLabel(tool.mode)}</bb-fit></span>
-    </button>
+      <span class="tool-inner">
+        <Icon name={tool.icon} size={22} />
+        <span class="tool-label bb-fit-box"><bb-fit>{toolLabel(tool.mode)}</bb-fit></span>
+      </span>
+    </Button>
   {/each}
   <Tooltip text={t('flows.board.searchAll')} placement="bottom">
-    <button class="tool" type="button" aria-label={t('flows.board.searchAll')} aria-pressed={libMode === 'search'} onclick={(e) => toggleLibrary('search', e.detail === 0)}>
+    <Button class="tool" variant="ghost" aria-label={t('flows.board.searchAll')} pressed={libMode === 'search'} onclick={(e) => toggleLibrary('search', e.detail === 0)}>
       <Icon name="search" size={22} />
-    </button>
+    </Button>
   </Tooltip>
   <Tooltip text={t('flows.recipe.title')} placement="bottom">
-    <button class="tool" type="button" aria-label={t('flows.recipe.title')} aria-pressed={recipeOpen} onpointerenter={loadRecipe} onclick={toggleRecipe}>
+    <Button class="tool" variant="ghost" aria-label={t('flows.recipe.title')} pressed={recipeOpen} onpointerenter={loadRecipe} onclick={toggleRecipe}>
       <Icon name="settings" size={22} />
-    </button>
+    </Button>
   </Tooltip>
 {/snippet}
 
@@ -938,23 +940,9 @@
       --flows-bottom-room: calc(8px + env(safe-area-inset-bottom, 0px));
     }
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  :global(.back) {
     flex: none;
-    height: 36px;
-    padding: 0 10px;
-    border-radius: 8px;
-    color: rgba(var(--bb-white-rgb), 0.92);
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    text-decoration: none;
-    transition: background var(--bb-dur-fast) var(--bb-ease-out-expo);
-  }
-  .back:hover,
-  .back:focus-visible {
-    background: rgba(var(--bb-white-rgb), 0.08);
+    --btn-icon-size: 16px;
   }
   .flow-name {
     display: block;
@@ -962,8 +950,8 @@
     width: clamp(152px, 24vw, 280px);
     flex: 1;
   }
-  .live-control { position: relative; display: flex; align-items: center; flex: none; }
-  .live-hint { position: absolute; top: calc(100% + 8px); right: -8px; box-sizing: border-box; width: 144px; height: 22px; padding: 4px 8px; border-radius: var(--bb-radius-xs); background: var(--bb-bg-1); font-size: 11px; line-height: 14px; white-space: nowrap; color: var(--bb-muted-light); pointer-events: none; transition: opacity var(--bb-dur-fast); }
+  .live-control { display: flex; align-items: center; gap: 8px; flex: none; }
+  .live-hint { width: 128px; font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--bb-muted-light); pointer-events: none; transition: opacity var(--bb-dur-fast), visibility var(--bb-dur-fast); }
   .manual-run { display: flex; flex: none; transition: opacity var(--bb-dur-fast), visibility var(--bb-dur-fast); }
   .invisible { visibility: hidden; opacity: 0; }
   .run-text { display: block; width: 72px; white-space: nowrap; }
@@ -971,54 +959,33 @@
   :global(.save-button) { width: 100px; --btn-pad: 0 12px; }
   .back-text { width: 56px; white-space: nowrap; }
   .tool-label { width: 100%; height: 18px; white-space: nowrap; }
-  .tool {
+  .tool-inner {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    width: 100%;
-    height: 60px;
+  }
+  :global(.tool) {
+    --btn-w: 100%;
+    --btn-min-h: 60px;
+    --btn-icon-size: 22px;
     flex: none;
-    padding: 8px 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: rgba(var(--bb-white-rgb), 0.92);
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    cursor: pointer;
-    transition:
-      background 0.15s ease,
-      color 0.15s ease;
-  }
-  .tool:hover {
-    background: rgba(var(--bb-white-rgb), 0.06);
-    color: var(--bb-white);
-  }
-  .tool[aria-pressed='true'] {
-    background: rgba(var(--bb-white-rgb), 0.1);
-    color: var(--bb-white);
-  }
-  .tool:focus-visible {
-    outline: 2px solid var(--bb-green-glow);
-    outline-offset: -2px;
   }
   @media (pointer: coarse) {
-    .back {
-      height: 44px;
+    :global(.back) {
+      --btn-min-h: 44px;
     }
   }
   @media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
-    .live-hint { width: 128px; font-size: 11px; }
     :global(.run-button) { width: 44px; }
     :global(.save-button) { width: 72px; }
-    .back {
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      padding: 0;
+    :global(.back) {
+      --btn-w: 44px;
+      --btn-min-h: 44px;
+      --btn-pad: 0;
     }
+    .live-hint,
     .back-text,
     .run-text {
       position: absolute;
@@ -1031,16 +998,17 @@
     .flow-name {
       flex: 1;
     }
-    .tool {
+    .tool-inner {
       gap: 4px;
+    }
+    :global(.tool) {
       height: 100%;
-      min-height: 44px;
-      padding: 4px 0;
+      --btn-min-h: 44px;
     }
   }
   @media (min-width: 761px) and (max-width: 1000px) {
     :global(.run-button) { width: 44px; }
     .run-text, .back-text { display: none; }
-    .back { width: 40px; padding: 0; justify-content: center; }
+    :global(.back) { --btn-w: 40px; --btn-pad: 0; }
   }
 </style>

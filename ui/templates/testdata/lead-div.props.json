@@ -1,0 +1,10 @@
+{
+  "template": "lead",
+  "props": {
+    "As": "div",
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "Lead"
+  }
+}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/i18n"
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const (
@@ -58,7 +59,7 @@ type Channel struct {
 	Counts   ChannelCounts
 }
 
-func (c Channel) Owns(v Var) bool {
+func (c Channel) Owns(v autocore.Var) bool {
 	name := v.Name
 	if name == FollowersToken || name == SubsToken {
 		return c.Counts != nil
@@ -79,7 +80,7 @@ func (c Channel) Owns(v Var) bool {
 	return false
 }
 
-func (c Channel) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (c Channel) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	out := &channelValues{
 		locale: c.Locale, now: c.Now, ownLogin: c.OwnLogin,
 		streams: make(map[string]Stream, len(wants)),
@@ -93,7 +94,7 @@ func (c Channel) Plan(ctx context.Context, wants []Var) (Values, error) {
 	return out, nil
 }
 
-func (c Channel) planOne(ctx context.Context, out *channelValues, want Var) {
+func (c Channel) planOne(ctx context.Context, out *channelValues, want autocore.Var) {
 	if want.Name == FollowersToken || want.Name == SubsToken {
 		out.wantCounts = out.wantCounts || !want.HasPayload
 		return
@@ -111,7 +112,7 @@ func (c Channel) planOne(ctx context.Context, out *channelValues, want Var) {
 	out.streams[login] = c.Streams.Stream(ctx, login)
 }
 
-func (v *channelValues) loginOf(tok Var) (string, bool) {
+func (v *channelValues) loginOf(tok autocore.Var) (string, bool) {
 	if !tok.HasPayload {
 		return "", true
 	}
@@ -149,7 +150,7 @@ func (v *channelValues) admit(login string) bool {
 	return true
 }
 
-func (v *channelValues) Get(tok Var) (string, bool) {
+func (v *channelValues) Get(tok autocore.Var) (string, bool) {
 	if tok.Name == FollowersToken || tok.Name == SubsToken {
 		return v.count(tok)
 	}
@@ -160,7 +161,7 @@ func (v *channelValues) Get(tok Var) (string, bool) {
 	return v.render(tok.Name, v.streams[login]), true
 }
 
-func (v *channelValues) count(tok Var) (string, bool) {
+func (v *channelValues) count(tok autocore.Var) (string, bool) {
 	if tok.HasPayload {
 		return "", false
 	}

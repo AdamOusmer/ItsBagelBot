@@ -51,6 +51,15 @@
   }
   .bb-editor-stage__bar-end { flex: none; }
   .bb-editor-stage__bar-start > * { min-width: 0; }
+  .bb-editor-stage__bar-start .bb-input {
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+  .bb-editor-stage__bar-start .bb-input:focus-within:not(.bb-input--invalid) {
+    border-color: rgba(var(--bb-tan-rgb), 0.55);
+    box-shadow: var(--bb-depth-0);
+  }
 
   .bb-editor-stage--slim-bar .bb-editor-stage__bar {
     top: var(--stage-top, 0px);

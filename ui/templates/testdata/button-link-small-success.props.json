@@ -1,0 +1,17 @@
+{
+  "template": "button_link",
+  "props": {
+    "Size": "sm",
+    "Tone": "success",
+    "Block": true,
+    "Done": true,
+    "Href": "/x",
+    "Attrs": {
+      "target": "_blank",
+      "rel": "noopener noreferrer"
+    }
+  },
+  "slots": {
+    "Content": "Go"
+  }
+}

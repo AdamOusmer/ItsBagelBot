@@ -28,9 +28,31 @@
     --card-shadow: var(--bb-depth-2);
   }
 
-  .bb-card:is(.bb-card--raised, .bb-card--hover:hover, [href]:hover, .bb-card--hover:focus-visible, [href]:focus-visible) {
+  .bb-card:is(.bb-card--raised, .bb-card--selected, .bb-card--hover:hover, [href]:hover, .bb-card--hover:focus-visible, [href]:focus-visible) {
     background: var(--card-bg, var(--bb-elev-2));
     box-shadow: var(--card-shadow-raised, var(--bb-depth-2));
+  }
+
+  .bb-card--selected {
+    border-color: var(--bb-border-strong);
+  }
+
+  button.bb-card {
+    width: 100%;
+    color: var(--bb-white);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  button.bb-card:focus-visible {
+    outline: 2px solid var(--bb-focus);
+    outline-offset: 2px;
+  }
+
+  button.bb-card:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .bb-card--stat {

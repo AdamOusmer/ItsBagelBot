@@ -1,0 +1,11 @@
+{
+  "template": "icon",
+  "props": {
+    "Name": "twitch",
+    "Size": 14,
+    "Class": "bb-text-link__icon",
+    "StrokeWidth": 2,
+    "Fill": "currentColor"
+  },
+  "slots": {}
+}

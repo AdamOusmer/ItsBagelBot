@@ -1,0 +1,13 @@
+{
+  "template": "brand",
+  "props": {
+    "Title": "ItsBagelBot",
+    "Sub": "One bot, every stream.",
+    "Href": "/",
+    "LogoSrc": "/logo.png",
+    "Size": "lg",
+    "Wordmark": true,
+    "Fit": true
+  },
+  "slots": {}
+}

@@ -2,6 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Code from '@bagel/ui/svelte/Code.svelte';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
@@ -139,7 +140,7 @@
 
   $effect(() => {
     if (!modsEl) return;
-    const handle = mountGlide(modsEl, { observe: modsEl, selector: '.mod.on' });
+    const handle = mountGlide(modsEl, { observe: modsEl, selector: '.mod.is-pressed' });
     glide = handle;
     return () => {
       handle();
@@ -157,7 +158,7 @@
   // Keep the lit module in view when the sidebar is its own scroller.
   $effect(() => {
     if (!sideEl || !activeGroup || sideEl.scrollHeight <= sideEl.clientHeight) return;
-    const lit = sideEl.querySelector<HTMLElement>('.mod.on');
+    const lit = sideEl.querySelector<HTMLElement>('.mod.is-pressed');
     if (!lit) return;
     const box = sideEl.getBoundingClientRect();
     const item = lit.getBoundingClientRect();
@@ -374,21 +375,23 @@
                   {@const n = mod.commands.length}
                   {@const key = groupKeyOf(mod)}
                   <li>
-                    <button
+                    <Button
                       class="mod"
-                      class:on={n > 0 && activeGroup === key}
-                      type="button"
+                      variant="ghost"
+                      block
+                      pressed={n > 0 && activeGroup === key}
                       disabled={n === 0}
-                      aria-current={n > 0 && activeGroup === key ? 'true' : undefined}
                       onclick={() => jumpTo(key)}
                     >
-                      <Mark class="mod__mark" />
-                      <span class="mod__text">
-                        <span class="mod__label">{mod.label}</span>
-                        <span class="mod__tagline">{mod.tagline}</span>
+                      <span class="mod__inner">
+                        <Mark class="mod__mark" />
+                        <span class="mod__text">
+                          <span class="mod__label">{mod.label}</span>
+                          <span class="mod__tagline">{mod.tagline}</span>
+                        </span>
+                        <span class="mod__meta">{n ? (n === 1 ? t('public.commands.moduleCount', { count: n }) : t('public.commands.moduleCountMany', { count: n })) : t('public.commands.moduleAuto')}</span>
                       </span>
-                      <span class="mod__meta">{n ? (n === 1 ? t('public.commands.moduleCount', { count: n }) : t('public.commands.moduleCountMany', { count: n })) : t('public.commands.moduleAuto')}</span>
-                    </button>
+                    </Button>
                   </li>
                 {/each}
               </ul>
@@ -608,27 +611,15 @@
     }
     .side::-webkit-scrollbar { display: none; }
   }
-  .mod {
-    position: relative;
+  .mod__inner {
     display: flex;
     align-items: center;
     gap: 12px;
-    width: calc(100% + 16px);
-    margin: 0 -8px;
-    padding: 11px 8px;
-    border: 0;
-    border-radius: var(--bb-radius-sm);
-    background: transparent;
-    color: inherit;
-    font: inherit;
+    width: 100%;
+    min-width: 0;
     text-align: left;
-    cursor: pointer;
-    transition: background var(--bb-dur-fast);
+    white-space: normal;
   }
-  .mod:disabled { cursor: default; }
-  .mod:not(:disabled, .on):hover, .mod:not(.on):focus-visible { background: rgba(var(--bb-tan-rgb), 0.06); }
-  .mod.on .mod__label { color: var(--bb-white); }
-  .mod :global(.mod__mark) { color: var(--bb-green-glow); }
   .mod__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .mod__label { font-family: var(--bb-font-body); font-size: 14px; font-weight: 600; color: var(--bb-white); }
   .mod__tagline {
@@ -671,8 +662,6 @@
     .mods { flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; }
     .mods::-webkit-scrollbar { display: none; }
     .mods li { flex: 0 0 auto; }
-    .mod { width: auto; margin: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--bb-border); }
-    .mod.on { border-color: rgba(var(--bb-green-glow-rgb), 0.45); }
     .mods-wrap :global(.mods__glide) { display: none; }
     .mod__tagline { display: none; }
     .side__head { margin-bottom: 10px; }

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -60,7 +62,7 @@ func TestViewerMountsOnlyWhatIsWired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{tt.viewer}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{tt.viewer}, nil))
 		})
 	}
 }
@@ -116,7 +118,7 @@ func TestViewerSpanLookups(t *testing.T) {
 			spans := &fakeSpans{values: tt.follow}
 			viewer := Viewer{Sender: tt.sender, Follow: spans, Account: &fakeSpans{values: map[string]string{"alice": "5 years"}}}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{viewer}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{viewer}, nil))
 			assert.Equal(t, tt.wantAsked, spans.asked)
 		})
 	}
@@ -161,7 +163,7 @@ func TestViewerBalanceSpans(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			balances := &fakeBalances{values: tt.values, currency: "bagels"}
 
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{Viewer{Sender: "alice", Balances: balances}}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{Viewer{Sender: "alice", Balances: balances}}, nil))
 			assert.Equal(t, tt.wantAsked, balances.asked)
 			assert.Equal(t, tt.wantNames, balances.names)
 		})

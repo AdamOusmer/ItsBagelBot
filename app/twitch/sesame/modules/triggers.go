@@ -46,7 +46,7 @@ type triggerLine struct {
 }
 
 func Triggers(_ engine.Deps) module.Module {
-	m := module.NewModule("triggers", module.KindOptIn)
+	m := module.FromCatalog("triggers")
 	m.On("channel.chat.message", triggersOnChat)
 	return m.Build()
 }

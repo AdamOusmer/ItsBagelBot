@@ -228,7 +228,7 @@
 <Modal bind:open title={t('automations.share.importTitle')} onClose={close} {busy}>
   <div class="body">
     {#if stage === 'choose'}
-      <p>{t('automations.share.importBody')}</p>
+      <p class="copy">{t('automations.share.importBody')}</p>
       <FileDrop label={t('automations.share.importDrop')} accept="application/json,.json" {file} onFileChange={choose} />
       <div class="state" aria-live="polite">
         {#if busy}<Spinner /> <span>{t('automations.share.importChecking')}</span>{/if}
@@ -238,8 +238,8 @@
         <Button variant="ghost" disabled={busy} onclick={close}>{t('common.cancel')}</Button>
       </div>
     {:else if stage === 'preview'}
-      <p>{t('automations.share.importCount', { ready: ready.length, setup: needSetup, blocked })}</p>
-      <p>{t('automations.share.importSlots', { n: slots })}</p>
+      <p class="copy">{t('automations.share.importCount', { ready: ready.length, setup: needSetup, blocked })}</p>
+      <p class="copy">{t('automations.share.importSlots', { n: slots })}</p>
       <ul class="list">
         {#each entries as entry (entry.index)}
           <li class="row">
@@ -261,7 +261,7 @@
         <Button {busy} disabled={selected.size === 0} onclick={commit}>{t('automations.share.importCta', { n: selected.size })}</Button>
       </div>
     {:else}
-      <p>{t('automations.share.importDoneCount', { created, failed: results.filter((result) => result.status === 'failed' || result.status === 'invalid' || result.status === 'conflict' || result.status === 'over_limit').length })}</p>
+      <p class="copy">{t('automations.share.importDoneCount', { created, failed: results.filter((result) => result.status === 'failed' || result.status === 'invalid' || result.status === 'conflict' || result.status === 'over_limit').length })}</p>
       <ul class="list">
         {#each results as result (result.index)}
           <li class="row">
@@ -285,7 +285,7 @@
     gap: 12px;
     min-width: 0;
   }
-  p {
+  .copy {
     margin: 0;
   }
   .state {
@@ -343,6 +343,7 @@
   .foot {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: 8px;
   }

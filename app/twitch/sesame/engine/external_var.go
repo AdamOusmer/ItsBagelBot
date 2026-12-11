@@ -3,12 +3,16 @@
 
 package engine
 
-import "unicode/utf8"
+import (
+	"unicode/utf8"
+
+	autocore "ItsBagelBot/pkg/automation"
+)
 
 const MaxExternalVarBytes = 100
 
 func ExternalVar(v string) string {
-	return truncateLine(sanitizeVar(v), MaxExternalVarBytes)
+	return truncateLine(autocore.SanitizeVar(v), MaxExternalVarBytes)
 }
 
 func truncateLine(s string, max int) string {

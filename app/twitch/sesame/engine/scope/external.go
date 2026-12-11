@@ -6,6 +6,8 @@ package scope
 import (
 	"context"
 	"slices"
+
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const urlFetchName = "urlfetch"
@@ -19,9 +21,9 @@ type External struct {
 	Max     int
 }
 
-func (External) Owns(v Var) bool { return v.Name == urlFetchName }
+func (External) Owns(v autocore.Var) bool { return v.Name == urlFetchName }
 
-func (e External) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (e External) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	names := fetchNames(wants, e.Max)
 	if len(names) == 0 {
 		return urlValues{}, nil
@@ -29,7 +31,7 @@ func (e External) Plan(ctx context.Context, wants []Var) (Values, error) {
 	return urlValues{values: e.Fetcher.Fetch(ctx, names), asked: names}, nil
 }
 
-func fetchNames(wants []Var, max int) []string {
+func fetchNames(wants []autocore.Var, max int) []string {
 	var names []string
 	seen := make(map[string]struct{}, len(wants))
 	for _, v := range wants {
@@ -46,7 +48,7 @@ func fetchNames(wants []Var, max int) []string {
 	return names
 }
 
-func fetchName(v Var) string {
+func fetchName(v autocore.Var) string {
 	if !v.HasPayload {
 		return ""
 	}
@@ -58,7 +60,7 @@ type urlValues struct {
 	asked  []string
 }
 
-func (m urlValues) Get(v Var) (string, bool) {
+func (m urlValues) Get(v autocore.Var) (string, bool) {
 	name := fetchName(v)
 	if name == "" {
 		return "", false

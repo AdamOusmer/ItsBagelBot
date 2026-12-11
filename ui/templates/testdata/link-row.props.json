@@ -1,0 +1,19 @@
+{
+  "template": "link_row",
+  "props": {
+    "Title": "About",
+    "Class": "qp-about__links",
+    "Links": [
+      {
+        "Href": "/a",
+        "Label": "Docs"
+      },
+      {
+        "Href": "https://x.example.test",
+        "Label": "Site",
+        "External": true
+      }
+    ]
+  },
+  "slots": {}
+}

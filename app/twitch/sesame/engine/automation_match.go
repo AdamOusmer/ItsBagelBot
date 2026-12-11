@@ -5,15 +5,14 @@ package engine
 
 import (
 	"context"
-	"slices"
 	"strconv"
-	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
+	autocore "ItsBagelBot/pkg/automation"
 
 	"go.uber.org/zap"
 )
@@ -100,7 +99,7 @@ func compiledPasses(t *automation.CompiledTrigger, event map[string]string) bool
 	if t.RewardID != "" {
 		return event["reward_id"] == t.RewardID
 	}
-	return filtersPass(t.Kind, t.Filters, event)
+	return autocore.FiltersPass(t.Kind, t.Filters, event)
 }
 
 func (p *Pipeline) channelIndex(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView) *automation.TriggerIndex {
@@ -166,23 +165,4 @@ func triggerViewer(env *lane.Envelope, event map[string]string) Viewer {
 	}
 	id, _ := strconv.ParseUint(event["user_id"], 10, 64)
 	return Viewer{ID: id, Login: event["login"], Name: event["user"]}
-}
-
-func filtersPass(kind automation.EventKind, filters map[string]string, event map[string]string) bool {
-	for key, want := range filters {
-		i := slices.IndexFunc(kind.Fields, func(f automation.EventField) bool { return f.Name == key })
-		if i < 0 || !filterPasses(kind.Fields[i].Numeric, event[key], want) {
-			return false
-		}
-	}
-	return true
-}
-
-func filterPasses(numeric bool, got, want string) bool {
-	if !numeric {
-		return strings.EqualFold(got, want)
-	}
-	have, errGot := strconv.ParseInt(got, 10, 64)
-	min, errWant := strconv.ParseInt(want, 10, 64)
-	return errGot == nil && errWant == nil && have >= min
 }

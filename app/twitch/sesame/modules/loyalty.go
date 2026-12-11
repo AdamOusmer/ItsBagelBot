@@ -64,7 +64,7 @@ func Loyalty(d engine.Deps) module.Module {
 		log = zap.NewNop()
 	}
 
-	m := module.NewModule(engine.LoyaltyModuleName, module.KindOptIn)
+	m := module.FromCatalog(engine.LoyaltyModuleName)
 
 	m.On("channel.subscribe", onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltySubEvent) accrual {
 		return accrual{ev.UserID, ev.UserLogin, ev.UserName, cfg.EffectiveSubPoints() * engine.TierMultiplier(ev.Tier)}
@@ -91,13 +91,13 @@ func Loyalty(d engine.Deps) module.Module {
 	m.On("stream.online", onStreamTick(d, true))
 	m.On("stream.offline", onStreamTick(d, false))
 
-	m.Command("points").Everyone().Cooldown(5 * time.Second).Run(loyaltyRun(d, log, loyaltyCmd.pointsRun))
-	m.Command("setpoints").Mod().Run(loyaltyRun(d, log, loyaltyCmd.setPointsRun))
-	m.Command("watchtime").Everyone().Cooldown(5 * time.Second).Run(loyaltyRun(d, log, loyaltyCmd.watchtimeShow))
+	m.Command("points").Run(loyaltyRun(d, log, loyaltyCmd.pointsRun))
+	m.Command("setpoints").Run(loyaltyRun(d, log, loyaltyCmd.setPointsRun))
+	m.Command("watchtime").Run(loyaltyRun(d, log, loyaltyCmd.watchtimeShow))
 
-	m.Command("leaderboard").Everyone().Cooldown(10 * time.Second).Aliases("top").Run(loyaltyRun(d, log, loyaltyCmd.leaderboardShow))
-	m.Command("freeze").Mod().Run(freezeRun(d, false))
-	m.Command("unfreeze").Mod().Run(freezeRun(d, true))
+	m.Command("leaderboard").Run(loyaltyRun(d, log, loyaltyCmd.leaderboardShow))
+	m.Command("freeze").Run(freezeRun(d, false))
+	m.Command("unfreeze").Run(freezeRun(d, true))
 
 	return m.Build()
 }

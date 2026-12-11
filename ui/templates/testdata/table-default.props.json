@@ -1,0 +1,9 @@
+{
+  "template": "table",
+  "props": {
+    "Label": "Winners"
+  },
+  "slots": {
+    "Content": "<tbody></tbody>"
+  }
+}

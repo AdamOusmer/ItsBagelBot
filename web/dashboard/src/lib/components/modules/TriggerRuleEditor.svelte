@@ -136,6 +136,7 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--bb-space-3);
     margin-top: 12px;
   }

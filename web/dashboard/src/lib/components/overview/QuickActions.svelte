@@ -26,6 +26,7 @@
   .ov-quick__row {
     --btn-min-h: 44px;
     display: flex;
+    align-items: center;
     gap: 8px;
     flex-wrap: wrap;
   }

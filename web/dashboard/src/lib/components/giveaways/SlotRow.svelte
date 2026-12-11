@@ -60,7 +60,7 @@
 </tr>
 
 <style>
-  .actions { --btn-w: 7rem; display: flex; gap: var(--bb-space-2); }
+  .actions { --btn-w: 7rem; display: flex; align-items: center; gap: var(--bb-space-2); }
   .actions :global(.slotControl) { transition: opacity var(--bb-dur-fast); }
   .actions :global(.faded) { opacity: 0; }
   .rejected { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }

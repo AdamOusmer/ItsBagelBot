@@ -1,0 +1,17 @@
+{
+  "template": "table",
+  "props": {
+    "Label": "Winners",
+    "Zebra": true,
+    "Compact": true,
+    "Roomy": true,
+    "MinWidth": "40rem",
+    "Class": "x",
+    "Attrs": {
+      "id": "wins"
+    }
+  },
+  "slots": {
+    "Content": "<tbody></tbody>"
+  }
+}

@@ -15,6 +15,8 @@
     type?: 'button' | 'submit' | 'reset';
     busy?: boolean;
     done?: boolean;
+    pressed?: boolean;
+    round?: boolean;
     disabled?: boolean;
     class?: string;
     children?: Snippet;
@@ -29,6 +31,8 @@
     type = 'button',
     busy = false,
     done = false,
+    pressed,
+    round = false,
     disabled = false,
     class: className,
     children,
@@ -37,13 +41,13 @@
 
   const isStatic = $derived(as === 'span');
   const control = $derived(
-    isStatic ? {} : { type, disabled: disabled || busy, 'aria-busy': busy ? ('true' as const) : undefined },
+    isStatic ? {} : { type, disabled: disabled || busy, 'aria-busy': busy ? ('true' as const) : undefined, 'aria-pressed': pressed },
   );
 </script>
 
 <svelte:element
   this={as}
-  class={[buttonClass({ variant, tone, size, block, busy, done, static: isStatic }), className]}
+  class={[buttonClass({ variant, tone, size, block, busy, done, pressed, round, static: isStatic }), className]}
   {...control}
   {...rest}
 >

@@ -1,0 +1,142 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package modules
+
+import (
+	"encoding/json"
+	"maps"
+	"net/http"
+	"slices"
+
+	"ItsBagelBot/pkg/catalog"
+
+	"go.laravel.com/web"
+	"go.uber.org/zap"
+
+	"ItsBagelBot/web/laravel/kit"
+	"ItsBagelBot/web/laravel/platform/forms"
+	"ItsBagelBot/web/laravel/platform/gate"
+	"ItsBagelBot/web/laravel/platform/rpc"
+	"ItsBagelBot/web/laravel/platform/session"
+	"ItsBagelBot/web/laravel/services"
+)
+
+func voiceKeys(def catalog.ModuleDef) []string {
+	keys := []string{}
+	for _, reply := range def.Replies {
+		if reply.VoiceAlert != "" {
+			keys = append(keys, reply.VoiceAlert+"Tts")
+		}
+	}
+	return keys
+}
+
+func allowedPatchKeys(def catalog.ModuleDef, triggers catalog.TriggerSet) []string {
+	keys := append(valueKeys(def), enableKeys(def)...)
+	keys = append(keys, voiceKeys(def)...)
+	if len(triggers) > 0 {
+		keys = append(keys, catalog.DisabledTriggersKey)
+	}
+	return keys
+}
+
+func partialText(form forms.Form) string {
+	if _, sent := form["partial"]; !sent {
+		return "{}"
+	}
+	return form.Text("partial")
+}
+
+func parsePartial(raw string, allowed []string) (map[string]string, bool) {
+	var decoded any
+	if json.Unmarshal([]byte(raw), &decoded) != nil {
+		return nil, false
+	}
+	partial := map[string]string{}
+	object, _ := decoded.(map[string]any)
+	for key, value := range object {
+		if slices.Contains(allowed, key) {
+			partial[key] = services.JSString(value)
+		}
+	}
+	return partial, true
+}
+
+func normalizeTriggerPatch(partial map[string]string, allowed catalog.TriggerSet) {
+	raw, present := partial[catalog.DisabledTriggersKey]
+	if !present {
+		return
+	}
+	disabled := slices.Collect(maps.Keys(catalog.ParseDisabledTriggers(raw)))
+	partial[catalog.DisabledTriggersKey] = catalog.FormatDisabledTriggers(disabled, allowed)
+}
+
+func validToggle(value string) bool { return value == "true" || value == "false" }
+
+func (t writeTarget) voiceDenial(r *web.Request, partial map[string]string) *web.Response {
+	var values []string
+	for _, key := range voiceKeys(t.def) {
+		if value, present := partial[key]; present {
+			values = append(values, value)
+		}
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	ctx := r.Context()
+	if !gate.BroadcasterPremium(ctx, t.svc, t.cur) {
+		return refuse(r, t.svc, http.StatusForbidden, gate.PremiumOnly)
+	}
+	if !slices.ContainsFunc(values, func(value string) bool { return !validToggle(value) }) {
+		return nil
+	}
+	return refuse(r, t.svc, http.StatusBadRequest, "Invalid patch.")
+}
+
+func requestedRevision(form forms.Form) *int {
+	rev := 0
+	number, ok := forms.JSFinite(form.Text("expected_rev"))
+	if !ok {
+		return &rev
+	}
+	if number <= kit.MaxSafeInteger && number >= -kit.MaxSafeInteger {
+		rev = int(number)
+	}
+	return &rev
+}
+
+func PatchSettings(r *web.Request, def catalog.ModuleDef, form forms.Form) (*web.Response, bool) {
+	cur := session.Current(r)
+	return patch(r, writeTarget{def: def, uid: cur.EffectiveID(), cur: cur, svc: services.From(r.Context()), form: form})
+}
+
+func patch(r *web.Request, t writeTarget) (*web.Response, bool) {
+	triggers := t.def.AllowedTriggers()
+	partial, valid := parsePartial(partialText(t.form), allowedPatchKeys(t.def, triggers))
+	if !valid {
+		return refuse(r, t.svc, http.StatusBadRequest, "Invalid patch."), false
+	}
+	normalizeTriggerPatch(partial, triggers)
+	if denial := t.voiceDenial(r, partial); denial != nil {
+		return denial, false
+	}
+	enabled, err := gatedEnabled(r, t, t.form.Checked("is_enabled"))
+	if err != nil {
+		return web.Fail(err), false
+	}
+	return applyPatch(r, t, t.patchRequest(enabled, t.attach(r, partial), requestedRevision(t.form)))
+}
+
+func applyPatch(r *web.Request, t writeTarget, request services.ModulePatch) (*web.Response, bool) {
+	result, err := t.svc.PatchModule(r.Context(), request)
+	if err != nil {
+		t.svc.Log.Error("module patch failed", zap.String("module", t.def.ID), zap.Error(err))
+		return forms.Fail(r, rpc.ClientStatus(err), map[string]any{"ok": false}), false
+	}
+	if result.Conflict {
+		return forms.Ok(r, map[string]any{"ok": false, "conflict": true, "rev": result.Rev}), true
+	}
+	t.svc.AuditImpersonation(r.Context(), t.cur, "module:patch", t.def.ID+"="+boolText(request.IsEnabled))
+	return forms.Ok(r, map[string]any{"ok": true, "rev": result.Rev, "conflict": false}), !result.Synced
+}

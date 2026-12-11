@@ -4,35 +4,21 @@
 package engine
 
 import (
-	"cmp"
 	"context"
 
 	"ItsBagelBot/internal/domain/automation"
+	autocore "ItsBagelBot/pkg/automation"
 )
-
-var compareOps = map[string]func(int) bool{
-	"eq":  func(c int) bool { return c == 0 },
-	"ne":  func(c int) bool { return c != 0 },
-	"gt":  func(c int) bool { return c > 0 },
-	"gte": func(c int) bool { return c >= 0 },
-	"lt":  func(c int) bool { return c < 0 },
-	"lte": func(c int) bool { return c <= 0 },
-}
-
-func compareValues[T cmp.Ordered](op string, a, b T) bool {
-	fn := compareOps[op]
-	return fn != nil && fn(cmp.Compare(a, b))
-}
 
 func (p *Pipeline) automationIntN(n int) int {
 	return p.automations.intN(n)
 }
 
-func (p *Pipeline) conditionChance(_ context.Context, _ *AutomationRun, c automation.ChanceCondition) (bool, error) {
-	return p.automationIntN(100) < c.Percent, nil
+func (p *execPorts) conditionChance(_ context.Context, _ *AutomationRun, c automation.ChanceCondition) (bool, error) {
+	return p.rand.automationIntN(100) < c.Percent, nil
 }
 
-func (p *Pipeline) conditionCounter(ctx context.Context, run *AutomationRun, c automation.CounterCondition) (bool, error) {
+func (p *execPorts) conditionCounter(ctx context.Context, run *AutomationRun, c automation.CounterCondition) (bool, error) {
 	if p.loyalty == nil {
 		return false, nil
 	}
@@ -40,10 +26,10 @@ func (p *Pipeline) conditionCounter(ctx context.Context, run *AutomationRun, c a
 	if err != nil {
 		return false, err
 	}
-	return compareValues(c.Op, counter.Value, c.Value), nil
+	return autocore.CompareOrdered(c.Op, counter.Value, c.Value), nil
 }
 
-func (p *Pipeline) conditionPoints(ctx context.Context, run *AutomationRun, c automation.PointsCondition) (bool, error) {
+func (p *execPorts) conditionPoints(ctx context.Context, run *AutomationRun, c automation.PointsCondition) (bool, error) {
 	if p.loyalty == nil || run.Viewer.ID == 0 {
 		return false, nil
 	}
@@ -51,16 +37,16 @@ func (p *Pipeline) conditionPoints(ctx context.Context, run *AutomationRun, c au
 	if err != nil {
 		return false, err
 	}
-	return compareValues(c.Op, balance.Points, c.Value), nil
+	return autocore.CompareOrdered(c.Op, balance.Points, c.Value), nil
 }
 
-func (p *Pipeline) conditionArgRegex(_ context.Context, run *AutomationRun, c automation.ArgRegexCondition) (bool, error) {
+func (p *execPorts) conditionArgRegex(_ context.Context, run *AutomationRun, c automation.ArgRegexCondition) (bool, error) {
 	return c.Compiled != nil && c.Compiled.MatchString(run.Args), nil
 }
 
-func (p *Pipeline) conditionCooldown(ctx context.Context, run *AutomationRun, c automation.CooldownCondition) (bool, error) {
-	if p.cooldown == nil {
+func (p *execPorts) conditionCooldown(ctx context.Context, run *AutomationRun, c automation.CooldownCondition) (bool, error) {
+	if p.cooldowns == nil {
 		return false, nil
 	}
-	return p.claimCooldownWindows(ctx, run.BroadcasterID, runCooldownSubject(run).windows(c))
+	return p.cooldowns.claimCooldownWindows(ctx, run.BroadcasterID, runCooldownSubject(run).windows(c))
 }

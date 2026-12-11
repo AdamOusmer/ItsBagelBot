@@ -6,10 +6,11 @@ import { consoleLocales, readConsoleTree } from '../lib/i18n/tree-fs';
 import { i18nCatalogs } from './i18n-catalogs';
 
 type Hook = (this: unknown, ...args: unknown[]) => unknown;
-type Hooks = { resolveId: Hook; load: Hook; generateBundle: Hook };
+type Hooks = { configResolved: Hook; resolveId: Hook; load: Hook; generateBundle: Hook };
 
-function build(options: Parameters<typeof i18nCatalogs>[0]) {
+function build(options: Parameters<typeof i18nCatalogs>[0], base = '/') {
   const plugin = i18nCatalogs(options) as unknown as Hooks;
+  plugin.configResolved({ base, command: 'build' });
   const emitted: Record<string, string> = {};
   const emitFile = (file: { fileName: string; source: string }) => {
     emitted[file.fileName] = file.source;
@@ -41,6 +42,12 @@ describe('i18nCatalogs', () => {
   test('names assets by content so server and browser builds agree', () => {
     expect(build({ exclude: ['admin'] }).urls).toEqual(urls);
     expect(urls.en).toMatch(/^\/_app\/immutable\/i18n\/en\.[0-9a-f]{10}\.json$/);
+  });
+
+  test('serves catalogs under the build base the assets are published at', () => {
+    const relative = build({ exclude: ['admin'] }, './').urls;
+    const published = build({ exclude: ['admin'] }, '/build/').urls;
+    expect([relative.en, published.en]).toEqual([urls.en, `/build${urls.en}`]);
   });
 
   test('exposes locale display names without loading catalogs', () => {

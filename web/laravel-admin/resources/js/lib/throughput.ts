@@ -1,0 +1,58 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import type { IngressCapacity, ShardSnapshot } from '@bagel/kit';
+import { RATE_AVG_SECONDS, RATE_NOW_SECONDS, perSecond } from '@bagel/kit/rates';
+
+const FALLBACK_POD_RATED_EPS = 140_000;
+const FALLBACK_WEBSOCKET_RATED_EPS = 16_000;
+const FALLBACK_NATS_RATED_EPS = 123_000;
+const FALLBACK_TARGET_PCT = 75;
+
+export function resolveCapacity(snapshot: ShardSnapshot): IngressCapacity {
+  if (snapshot.capacity) return snapshot.capacity;
+
+  const nodes = Math.max(snapshot.nodes.length, 1);
+  const podTarget = Math.floor((FALLBACK_POD_RATED_EPS * FALLBACK_TARGET_PCT) / 100);
+  const websocketTarget = Math.floor(
+    (FALLBACK_WEBSOCKET_RATED_EPS * FALLBACK_TARGET_PCT) / 100
+  );
+  const natsTarget = Math.floor((FALLBACK_NATS_RATED_EPS * FALLBACK_TARGET_PCT) / 100);
+  const fleetRated = FALLBACK_POD_RATED_EPS * nodes;
+  const fleetTarget = podTarget * nodes;
+
+  return {
+    benchmark: 'cached_chat_full_path_in_vm_puback',
+    nats_benchmark: 'live_direct_hub_puback',
+    load_window_seconds: RATE_AVG_SECONDS,
+    burst_window_seconds: RATE_NOW_SECONDS,
+    target_utilization_pct: FALLBACK_TARGET_PCT,
+    pod_rated_eps: FALLBACK_POD_RATED_EPS,
+    pod_target_eps: podTarget,
+    fleet_nodes: nodes,
+    fleet_rated_eps: fleetRated,
+    fleet_target_eps: fleetTarget,
+    nats_rated_eps: FALLBACK_NATS_RATED_EPS,
+    nats_target_eps: natsTarget,
+    effective_rated_eps: Math.min(fleetRated, FALLBACK_NATS_RATED_EPS),
+    effective_target_eps: Math.min(fleetTarget, natsTarget),
+    bottleneck: FALLBACK_NATS_RATED_EPS <= fleetRated ? 'nats' : 'ingress_compute',
+    websocket_rated_eps: FALLBACK_WEBSOCKET_RATED_EPS,
+    websocket_target_eps: websocketTarget,
+    websocket_autoscale_max_shards: Math.ceil(FALLBACK_NATS_RATED_EPS / websocketTarget)
+  };
+}
+
+export const eventsPerSecond = perSecond;
+
+export function utilizationPct(rate: number, ratedEps: number): number {
+  if (rate <= 0 || ratedEps <= 0) return 0;
+  return (rate / ratedEps) * 100;
+}
+
+export function pctLabel(pct: number): string {
+  if (pct <= 0) return '0';
+  if (pct < 0.01) return '<0.01';
+  if (pct < 1) return pct.toFixed(2);
+  return pct.toFixed(1);
+}

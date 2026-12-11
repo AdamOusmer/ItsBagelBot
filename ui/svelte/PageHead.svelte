@@ -12,6 +12,7 @@
     children?: Snippet;
     trailing?: Snippet;
     compact?: boolean;
+    clip?: boolean;
     class?: string;
   };
 
@@ -22,6 +23,7 @@
     children,
     trailing,
     compact = false,
+    clip = false,
     class: className = '',
     ...rest
   }: Own & Omit<SvelteHTMLElements['div'], keyof Own> = $props();
@@ -31,6 +33,7 @@
       'bb-page-head',
       trailing ? 'bb-page-head--trailed' : null,
       compact ? 'bb-page-head--compact' : null,
+      clip ? 'bb-page-head--clip' : null,
       className || null,
     ]
       .filter(Boolean)
@@ -41,6 +44,6 @@
 <div class={classes} {...rest}
   ><div class="bb-page-head__main"
     >{#if eyebrow}<span class="bb-page-head__eyebrow">{eyebrow}</span>{/if}<h1 tabindex="-1">{#if children}{@render children()}{:else}{title}{/if}</h1
-    >{#if description}<p class="bb-page-head__description">{description}</p>{/if}</div
+    >{#if description}<p class="bb-page-head__description" title={clip ? description : undefined}>{description}</p>{/if}</div
   >{#if trailing}<div class="bb-page-head__trail">{@render trailing()}</div>{/if}</div
 >

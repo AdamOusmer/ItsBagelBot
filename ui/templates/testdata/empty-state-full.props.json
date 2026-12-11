@@ -1,0 +1,11 @@
+{
+  "template": "empty_state",
+  "props": {
+    "Title": "None",
+    "Body": "Try later",
+    "Class": "x"
+  },
+  "slots": {
+    "Content": "<a href=\"/\">Back</a>"
+  }
+}

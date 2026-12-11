@@ -1,0 +1,12 @@
+{
+  "template": "tag",
+  "props": {
+    "Tone": "bare",
+    "Attrs": {
+      "title": "Cooldown 5s"
+    }
+  },
+  "slots": {
+    "Content": "<span>5s</span>"
+  }
+}

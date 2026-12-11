@@ -1,0 +1,11 @@
+{
+  "template": "alert_banner",
+  "props": {
+    "Tone": "info",
+    "Role": "status",
+    "Flush": true
+  },
+  "slots": {
+    "Content": "Paused"
+  }
+}

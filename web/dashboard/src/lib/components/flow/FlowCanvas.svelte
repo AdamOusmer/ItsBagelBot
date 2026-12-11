@@ -1087,10 +1087,12 @@
     </div>
   {/if}
 
-  <button class="view-toggle" type="button" aria-expanded={viewOpen} onclick={() => (viewOpen = !viewOpen)}>
-    <Icon name="settings" size={22} />
-    <span>{t('flows.viewTools')}</span>
-  </button>
+  <Button class="view-toggle" variant="secondary" aria-expanded={viewOpen} onclick={() => (viewOpen = !viewOpen)}>
+    <span class="view-toggle-inner">
+      <Icon name="settings" size={22} />
+      <span>{t('flows.viewTools')}</span>
+    </span>
+  </Button>
 
   <div class="zoom" class:cramped={toolbarCramped} inert={toolbarCramped} bind:this={zoomEl}>
     <IconButton label={t('flows.board.undo')} size="sm" tooltip disabled={!canUndo} onclick={onundo}><Icon name="rotateCcw" size={14} /></IconButton>
@@ -1341,7 +1343,7 @@
     font-size: 14px;
     color: rgba(var(--bb-white-rgb), 0.92);
   }
-  .view-toggle {
+  .canvas :global(.view-toggle) {
     display: none;
   }
   .connect-hint {
@@ -1405,30 +1407,22 @@
     .canvas {
       --flow-dock-room: var(--stage-bottom-room, 0px);
     }
-    .view-toggle {
-      position: absolute;
-      right: max(16px, env(safe-area-inset-right, 0px));
-      bottom: calc(var(--flow-dock-room) + 8px);
-      z-index: 5;
+    .view-toggle-inner {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      width: 64px;
-      height: 68px;
-      padding: 0;
-      border: 0;
-      border-radius: 12px;
-      background: var(--bb-bg-1);
-      box-shadow: 0 8px 24px rgba(var(--bb-shadow-rgb), 0.55);
-      color: rgba(var(--bb-white-rgb), 0.92);
-      font-family: var(--bb-font-body);
-      font-size: 14px;
     }
-    .view-toggle[aria-expanded='true'] {
-      background: var(--bb-elev-2);
-      color: var(--bb-white);
+    .canvas :global(.view-toggle) {
+      position: absolute;
+      right: max(16px, env(safe-area-inset-right, 0px));
+      bottom: calc(var(--flow-dock-room) + 8px);
+      z-index: 5;
+      display: inline-flex;
+      --btn-w: 64px;
+      --btn-min-h: 68px;
+      --btn-icon-size: 22px;
     }
     .zoom {
       left: max(16px, env(safe-area-inset-left, 0px));

@@ -73,3 +73,8 @@ func TestSharedSubjectDefaultsAreStable(t *testing.T) {
 		"NATS_OUTGRESS_RPC_PREFIX":                 "rpc.outgress",
 	}, got)
 }
+
+func TestSubjectExposesItsEnvNameAndDefault(t *testing.T) {
+	assert.Equal(t, "NATS_COMMANDS_SUBJECT_PREFIX", CommandsPrefix.Key())
+	assert.Equal(t, "rpc.commands", CommandsPrefix.Default())
+}

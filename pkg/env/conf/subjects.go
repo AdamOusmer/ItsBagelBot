@@ -12,6 +12,10 @@ type Subject struct {
 
 func (s Subject) Get() string { return env.Get(s.key, s.fallback) }
 
+func (s Subject) Key() string { return s.key }
+
+func (s Subject) Default() string { return s.fallback }
+
 var (
 	CacheInvalidationPrefix   = Subject{"NATS_CACHE_INVALIDATION_PREFIX", "cache.invalidate"}
 	ProjectionUsersSubject    = Subject{"NATS_INTERNAL_PROJECTION_USERS_SUBJECT", "rpc.internal.projection.users.get"}

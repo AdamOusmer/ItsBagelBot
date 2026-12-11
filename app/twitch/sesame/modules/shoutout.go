@@ -29,7 +29,7 @@ type raidEvent struct {
 }
 
 func Shoutout(_ engine.Deps) module.Module {
-	m := module.NewModule("shoutout", module.KindOptIn)
+	m := module.FromCatalog("shoutout")
 
 	m.On("channel.raid", func(_ context.Context, c *module.Context, emit module.Emit) error {
 		if len(c.Env.Event) == 0 {

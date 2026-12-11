@@ -1,0 +1,9 @@
+{
+  "template": "nav_link",
+  "props": {
+    "Label": "Soon",
+    "Disabled": true,
+    "Hint": "Later"
+  },
+  "slots": {}
+}

@@ -3,12 +3,14 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { tick } from 'svelte';
   import Icon from './FlowIcon.svelte';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit';
   import type { RequirementTrigger } from '@bagel/kit/automations';
   import { groupLabel, requirementText, stepLabel, stepRequirementFor, stepSummary } from '#lib/flow/copy';
@@ -131,36 +133,39 @@
         {/if}
         {#each section.specs as spec (spec.type)}
           {@const requirement = stepRequirementFor(spec, trigger)}
-          <button
+          <Button
             class="row"
-            type="button"
+            variant="ghost"
+            block
             draggable="true"
             ondragstart={(e) => onDragStart(e, spec)}
             ondragend={onClose}
             aria-disabled={lockedSpec(spec) || undefined}
             onclick={() => add(spec)}
           >
-            <IconTile size="sm" style="--tile: 32px; color: {TINTS[spec.kind]}"><Icon name={spec.icon} size={16} /></IconTile>
-            <span class="copy">
-              <span class="name bb-fit-box"><bb-fit>{stepLabel(t, spec)}</bb-fit></span>
-              <span class="details">
-                <span class="summary bb-fit-box"><bb-fit>{stepSummary(t, spec)}</bb-fit></span>
-                {#if searching}
-                  <span class="group-tag bb-fit-box"><bb-fit>{groupLabel(t, spec.group)}</bb-fit></span>
-                {/if}
+            <span class="row-inner">
+              <IconTile size="sm" style="--tile: 32px; color: {TINTS[spec.kind]}"><Icon name={spec.icon} size={16} /></IconTile>
+              <span class="copy">
+                <span class="name bb-fit-box"><bb-fit>{stepLabel(t, spec)}</bb-fit></span>
+                <span class="details">
+                  <span class="summary bb-fit-box"><bb-fit>{stepSummary(t, spec)}</bb-fit></span>
+                  {#if searching}
+                    <span class="group-tag bb-fit-box"><bb-fit>{groupLabel(t, spec.group)}</bb-fit></span>
+                  {/if}
+                </span>
               </span>
+              {#if spec.premium}<PremiumMark size={32} />{/if}
+              {#if requirement}
+                <span class="requirement">
+                  <Chip as="span" tone="muted" class="bb-fit-box" style="display: flex"><bb-fit>{requirementText(t, requirement)}</bb-fit></Chip>
+                </span>
+              {/if}
             </span>
-            {#if spec.premium}<PremiumMark size={32} />{/if}
-            {#if requirement}
-              <span class="requirement">
-                <Chip as="span" tone="muted" class="bb-fit-box" style="display: flex; padding: 4px 6px"><bb-fit>{requirementText(t, requirement)}</bb-fit></Chip>
-              </span>
-            {/if}
-          </button>
+          </Button>
         {/each}
       </div>
     {:else}
-      <p class="empty">{t('flows.board.noStepsMatchSearch')}</p>
+      <Text size="sm" tone="muted" class="empty">{t('flows.board.noStepsMatchSearch')}</Text>
     {/each}
   </Scroller>
 </div>
@@ -229,30 +234,20 @@
     font-weight: 600;
     color: rgba(var(--bb-white-rgb), 0.92);
   }
-  .row {
+  .group :global(.row) {
+    height: 60px;
+    cursor: grab;
+  }
+  .row-inner {
+    text-align: left;
+    white-space: normal;
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 60px;
-    padding: 10px 8px;
-    border: 0;
-    border-radius: var(--bb-radius-sm);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: grab;
-    transition: background 0.15s ease;
+    width: 100%;
+    min-width: 0;
   }
-  .row:hover,
-  .row:focus-visible {
-    background: rgba(var(--bb-white-rgb), 0.06);
-  }
-  .row:focus-visible {
-    outline: 2px solid var(--bb-green-glow);
-    outline-offset: -2px;
-  }
-  .row:active {
+  .group :global(.row:active) {
     cursor: grabbing;
   }
   .copy {
@@ -262,8 +257,8 @@
     flex: 1;
     min-width: 0;
   }
-  .row[aria-disabled='true'] { cursor: not-allowed; }
-  .row[aria-disabled='true'] .copy { opacity: 0.6; }
+  .group :global(.row[aria-disabled='true']) { cursor: not-allowed; }
+  .group :global(.row[aria-disabled='true'] .copy) { opacity: 0.6; }
   .name {
     font-size: 15px;
     line-height: 19px;
@@ -285,10 +280,8 @@
     font-size: 12px;
   }
   .requirement { flex: 0 0 30%; }
-  .empty {
+  :global(.empty) {
     margin: 0;
     padding: 16px 8px;
-    font-size: 14px;
-    color: rgba(var(--bb-white-rgb), 0.92);
   }
 </style>

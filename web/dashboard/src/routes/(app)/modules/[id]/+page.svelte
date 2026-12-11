@@ -389,7 +389,7 @@
     </ol>
   </nav>
 
-  <PageHead eyebrow={t('modules.detailEyebrow')} description={modDescription}>{modLabel}</PageHead>
+  <PageHead eyebrow={t('modules.detailEyebrow')} description={modDescription} clip>{modLabel}</PageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('modules.degraded')}</AlertBanner>

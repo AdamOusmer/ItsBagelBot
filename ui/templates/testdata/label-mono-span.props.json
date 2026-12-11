@@ -1,0 +1,10 @@
+{
+  "template": "label",
+  "props": {
+    "Mono": true,
+    "As": "span"
+  },
+  "slots": {
+    "Content": "12"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "template": "social_rail",
+  "props": {
+    "Items": [
+      {
+        "Label": "Twitch",
+        "Href": "https://twitch.example.test",
+        "Icon": "twitch"
+      },
+      {
+        "Label": "GitHub",
+        "Href": "https://github.example.test",
+        "Icon": "github"
+      }
+    ],
+    "Label": "Social links"
+  },
+  "slots": {}
+}

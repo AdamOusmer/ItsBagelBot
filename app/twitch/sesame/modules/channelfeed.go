@@ -69,7 +69,7 @@ type feedRaid struct {
 // ChannelFeed normalizes Twitch events onto CHANNEL_EVENTS. It is independent of the alerts module:
 // no chat toggle, no viewer claims and no cooldowns.
 func ChannelFeed(d engine.Deps) module.Module {
-	m := module.NewModule("", module.KindCore).ProtectReplay().Alpha()
+	m := module.FromCatalog("channelfeed")
 	if d.Pub == nil || d.GiftBundles == nil {
 		return m.Build()
 	}

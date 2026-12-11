@@ -48,7 +48,7 @@ function builtinView(def: (typeof BUILTIN_COMMANDS)[number], row?: ModuleView): 
   const savedPerm = configString(row?.configs, 'permission');
   return {
     name: def.id,
-    aliases: def.aliases,
+    aliases: def.aliases && [...def.aliases],
     response: def.editable ? savedReply || def.preview : def.summary,
     is_active: row ? row.is_enabled : def.defaultActive,
     perm: parseKitPerm(savedPerm, def.defaultPerm),

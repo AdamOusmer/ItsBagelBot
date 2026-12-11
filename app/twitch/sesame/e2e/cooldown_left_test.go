@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/testdb"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/nats-io/nats.go"
@@ -301,7 +301,7 @@ func leftInFailedBranch(t *testing.T, r *cooldownRig) {
 
 func leftStaysLiteralInStoredValue(t *testing.T, r *cooldownRig) {
 	r.ifRecipe(t, uniqueChannel(51), []step{chatStep("saved {var:raw}")}, chatStep("won"))
-	owner := engine.VariableOwner{BroadcasterID: r.channel, Scope: automation.VariableScopeChannel}
+	owner := autocore.VariableOwner{BroadcasterID: r.channel, Scope: automation.VariableScopeChannel}
 	require.NoError(t, r.vars.VariableSet(context.Background(), owner, "raw", "{cooldown:left}"))
 	r.assertPasses(t, alice)
 	r.awaitChatTail(t, 2)

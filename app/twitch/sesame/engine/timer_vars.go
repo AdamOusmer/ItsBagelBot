@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
@@ -29,7 +30,7 @@ func timerRunIdentity(ref timerRef, firedAt time.Time) string {
 	return "timer:" + strconv.FormatUint(ref.broadcasterID, 10) + ":" + ref.id + ":" + strconv.FormatInt(firedAt.UnixNano(), 10)
 }
 
-func (p *Pipeline) timerChain(ctx context.Context, run timerRun, toks []tmpl.Token) scope.Chain {
+func (p *Pipeline) timerChain(ctx context.Context, run timerRun, toks []tmpl.Token) autocore.Chain {
 	regress := module.RegressStandard
 	if run.user.Premium() {
 		regress = module.RegressPremium
@@ -43,8 +44,8 @@ func (p *Pipeline) timerChain(ctx context.Context, run timerRun, toks []tmpl.Tok
 			MsgID:             timerRunIdentity(run.ref, run.firedAt),
 		},
 	}
-	chain := scope.Chain{
-		scope.Pure{Locale: run.locale},
+	chain := autocore.Chain{
+		autocore.Pure{Locale: run.locale},
 		p.chattersScope(c, toks),
 	}
 	if emotes, mounted := p.emotesScope(toks); mounted {
@@ -74,7 +75,7 @@ func (p *Pipeline) logTimerScopeFailure(ref timerRef) func(error) {
 func (p *Pipeline) expandTimerText(ctx context.Context, run timerRun, text string) string {
 	r := textRender{
 		lex:     tmpl.Lex,
-		chainOf: func(toks []tmpl.Token) scope.Chain { return p.timerChain(ctx, run, toks) },
+		chainOf: func(toks []tmpl.Token) autocore.Chain { return p.timerChain(ctx, run, toks) },
 		onErr:   p.logTimerScopeFailure(run.ref),
 	}
 	return r.expand(ctx, text)
@@ -83,7 +84,7 @@ func (p *Pipeline) expandTimerText(ctx context.Context, run timerRun, text strin
 func defangTimerSlashLines(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
-		lines[i] = trimLeftSlashSpace(line)
+		lines[i] = autocore.TrimLeadingSlashSpace(line)
 	}
 	return strings.Join(lines, "\n")
 }

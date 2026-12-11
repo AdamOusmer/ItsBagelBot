@@ -1,0 +1,20 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client", "node", "bun"],
+    "paths": {
+      "#lib": ["./resources/js/lib"],
+      "#lib/*": ["./resources/js/lib/*"],
+      "$app/env": ["../kit/inertia/env.ts"],
+      "$app/state": ["../kit/inertia/state.svelte.ts"],
+      "$app/navigation": ["../kit/inertia/navigation.ts"],
+      "$app/forms": ["../kit/inertia/forms.ts"]
+    }
+  },
+  "include": ["resources/js/**/*.ts", "resources/js/**/*.svelte", "vite.config.ts"]
+}

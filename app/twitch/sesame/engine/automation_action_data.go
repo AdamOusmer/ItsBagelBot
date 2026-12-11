@@ -10,6 +10,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/utils"
+	autocore "ItsBagelBot/pkg/automation"
 )
 
 const (
@@ -30,8 +31,8 @@ func (x *actionExec) saveLocal(rawName, value string) {
 	}
 }
 
-func (x *actionExec) variableOwner(scopeName string) (VariableOwner, error) {
-	owner := VariableOwner{BroadcasterID: x.run.BroadcasterID, Scope: scopeName}
+func (x *actionExec) variableOwner(scopeName string) (autocore.VariableOwner, error) {
+	owner := autocore.VariableOwner{BroadcasterID: x.run.BroadcasterID, Scope: scopeName}
 	if scopeName != automation.VariableScopeViewer {
 		return owner, nil
 	}
@@ -42,8 +43,8 @@ func (x *actionExec) variableOwner(scopeName string) (VariableOwner, error) {
 	return owner, nil
 }
 
-func (x *actionExec) variableWrite(s step, scopeName string, write func(VariableStore, VariableOwner) error) error {
-	store := x.p.automations.Variables
+func (x *actionExec) variableWrite(s step, scopeName string, write func(autocore.VariableStore, autocore.VariableOwner) error) error {
+	store := x.ports.variables
 	if store == nil {
 		return failure("no_variables")
 	}
@@ -70,27 +71,27 @@ func (x *actionExec) varSet(s step, p automation.VarSetAction) error {
 	if !automation.VariableValue(value).Fits() {
 		return limited("var_limit")
 	}
-	return x.variableWrite(s, p.Scope, func(store VariableStore, owner VariableOwner) error {
+	return x.variableWrite(s, p.Scope, func(store autocore.VariableStore, owner autocore.VariableOwner) error {
 		return store.VariableSet(x.ctx, owner, name, value)
 	})
 }
 
 func (x *actionExec) varAdd(s step, p automation.VarAddAction) error {
 	name, _ := automation.VariableName(p.Name)
-	return x.variableWrite(s, p.Scope, func(store VariableStore, owner VariableOwner) error {
+	return x.variableWrite(s, p.Scope, func(store autocore.VariableStore, owner autocore.VariableOwner) error {
 		return store.VariableAdd(x.ctx, owner, name, p.Amount)
 	})
 }
 
 func (x *actionExec) varDelete(s step, p automation.VarDeleteAction) error {
 	name, _ := automation.VariableName(p.Name)
-	return x.variableWrite(s, p.Scope, func(store VariableStore, owner VariableOwner) error {
+	return x.variableWrite(s, p.Scope, func(store autocore.VariableStore, owner autocore.VariableOwner) error {
 		return store.VariableDelete(x.ctx, owner, name)
 	})
 }
 
 func (x *actionExec) conditionVar(c automation.VarCondition) (bool, error) {
-	store := x.p.automations.Variables
+	store := x.ports.variables
 	if store == nil {
 		return false, nil
 	}
@@ -117,7 +118,7 @@ func (x *actionExec) conditionVar(c automation.VarCondition) (bool, error) {
 
 func (x *actionExec) textStep(_ step, p automation.TextStepAction) error {
 	operands := automation.TextOperands{Input: x.expand(p.Input), Arg1: x.expand(p.Arg1), Arg2: x.expand(p.Arg2)}
-	result, err := automation.ApplyText(p.Op, operands, x.p.automationIntN)
+	result, err := automation.ApplyText(p.Op, operands, x.ports.rand.automationIntN)
 	if err != nil {
 		return failure(err.Error())
 	}
@@ -137,7 +138,7 @@ func (x *actionExec) mathStep(_ step, p automation.MathAction) error {
 const randomUnitSteps = 1 << 53
 
 func (x *actionExec) randomUnit() float64 {
-	return float64(x.p.automationIntN(randomUnitSteps)) / randomUnitSteps
+	return float64(x.ports.rand.automationIntN(randomUnitSteps)) / randomUnitSteps
 }
 
 type fetchResult struct {

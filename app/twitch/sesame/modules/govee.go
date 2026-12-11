@@ -21,8 +21,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const goveeModuleName = "govee"
-
 // Never add the API key here: this blob is projected and cached in cleartext.
 type goveeConfig struct {
 	RewardID     string                 `json:"rewardId"`
@@ -55,7 +53,7 @@ func bindingsOf(c *module.Context) []goveeConfig {
 }
 
 func Govee(d engine.Deps) module.Module {
-	m := module.NewModule(goveeModuleName, module.KindOptIn).ProtectReplay()
+	m := module.FromCatalog("govee")
 	m.On(engine.RedemptionAddType, goveeRedemption(d))
 	return m.Build()
 }

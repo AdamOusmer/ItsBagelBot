@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+# Whitelist for the Laravel admin build context (the repository root). The last matching pattern wins.
+*
+!go.mod
+!go.sum
+!internal/adminauth
+!internal/domain
+!pkg
+!ui
+!locales
+!web/package.json
+!web/bun.lock
+!web/bunfig.toml
+!web/patches
+!web/tsconfig.base.json
+!web/sorted-readdir.mjs
+!web/kit
+!web/laravel
+!web/laravel-admin
+
+# Other members contribute only their manifest: --frozen-lockfile fails if a bun.lock member has no package.json.
+!web/dashboard/package.json
+!web/admin/package.json
+!web/marketing/package.json
+!web/docs/package.json
+!web/ai/package.json
+
+**/node_modules
+**/dist
+**/public/build
+**/test-results
+**/*.log
+**/*_test.go

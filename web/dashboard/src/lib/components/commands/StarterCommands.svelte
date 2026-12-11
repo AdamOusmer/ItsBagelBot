@@ -39,7 +39,7 @@
     gap: 8px;
     padding: 0 16px 24px;
   }
-  .starters-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .starters-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
   .starter { display: inline-flex; }
   @media (pointer: coarse), (max-width: 760px) {
     .starter { min-height: 44px; }

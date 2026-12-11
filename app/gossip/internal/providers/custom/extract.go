@@ -23,18 +23,12 @@ func buildPath(segments []string) (codec.Path, error) {
 	if len(full) > maxPathDepth {
 		return nil, fmt.Errorf("%w: deeper than %d", errPathInvalid, maxPathDepth)
 	}
-	out := make(codec.Path, 0, len(full))
 	for _, seg := range full {
 		if !validSegment(seg) {
 			return nil, fmt.Errorf("%w: %q", errPathInvalid, seg)
 		}
-		if isDigits(seg) {
-			out = append(out, "["+seg+"]")
-			continue
-		}
-		out = append(out, seg)
 	}
-	return out, nil
+	return codec.SegmentPath(full), nil
 }
 
 // Must match the segment grammar the console and commands service enforce.
@@ -47,18 +41,6 @@ func validSegment(s string) bool {
 		switch {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '_', c == '-':
 		default:
-			return false
-		}
-	}
-	return true
-}
-
-func isDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
 			return false
 		}
 	}
@@ -81,23 +63,9 @@ func splitTokenPath(defID string) (name string, tail []string) {
 }
 
 func extractValues(body []byte, path codec.Path) ([]string, error) {
-	if len(path) == 0 {
-		return []string{strings.TrimSpace(string(body))}, nil
-	}
-	v, kind, err := codec.ExtractValue(body, path)
+	value, err := codec.ExtractScalar(body, path)
 	if err != nil {
 		return nil, err
 	}
-	switch kind {
-	case codec.KindString:
-		s, perr := codec.ParseString(v)
-		if perr != nil {
-			return nil, perr
-		}
-		return []string{s}, nil
-	case codec.KindNumber, codec.KindBool:
-		return []string{string(v)}, nil
-	default:
-		return nil, fmt.Errorf("value at path is %s, not a scalar", kind)
-	}
+	return []string{value}, nil
 }

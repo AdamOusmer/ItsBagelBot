@@ -1,0 +1,13 @@
+{
+  "template": "bolota_slot",
+  "props": {
+    "Name": "oven_fresh",
+    "Size": 104,
+    "Palette": "green",
+    "Motion": "idle",
+    "Active": true,
+    "Gate": true,
+    "Bare": true
+  },
+  "slots": {}
+}

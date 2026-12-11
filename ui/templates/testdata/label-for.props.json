@@ -1,0 +1,9 @@
+{
+  "template": "label",
+  "props": {
+    "HtmlFor": "f"
+  },
+  "slots": {
+    "Content": "Name"
+  }
+}

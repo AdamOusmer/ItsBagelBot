@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/tmpl"
 )
 
@@ -29,7 +30,7 @@ type Store struct {
 	Peeks Peeks
 }
 
-func (s Store) Owns(v Var) bool {
+func (s Store) Owns(v autocore.Var) bool {
 	if s.Peeks == nil {
 		return false
 	}
@@ -42,7 +43,7 @@ func (s Store) Owns(v Var) bool {
 	return false
 }
 
-func (s Store) Plan(ctx context.Context, wants []Var) (Values, error) {
+func (s Store) Plan(ctx context.Context, wants []autocore.Var) (autocore.Values, error) {
 	out := &storeValues{peeked: make(map[string]string, len(wants))}
 	for _, v := range wants {
 		s.peekInto(ctx, out, v)
@@ -50,7 +51,7 @@ func (s Store) Plan(ctx context.Context, wants []Var) (Values, error) {
 	return out, nil
 }
 
-func (s Store) peekInto(ctx context.Context, out *storeValues, v Var) {
+func (s Store) peekInto(ctx context.Context, out *storeValues, v autocore.Var) {
 	ref, ok := counterRefOf(v)
 	if !ok {
 		return
@@ -67,7 +68,7 @@ type counterRef struct {
 	addressed bool
 }
 
-func counterRefOf(v Var) (counterRef, bool) {
+func counterRefOf(v autocore.Var) (counterRef, bool) {
 	if !v.HasPayload {
 		return counterRef{}, false
 	}
@@ -83,7 +84,7 @@ type storeValues struct {
 	peeked map[string]string
 }
 
-func (m *storeValues) Get(v Var) (string, bool) {
+func (m *storeValues) Get(v autocore.Var) (string, bool) {
 	ref, ok := counterRefOf(v)
 	if !ok {
 		return "", false

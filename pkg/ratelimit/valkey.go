@@ -103,8 +103,12 @@ type Spec struct {
 	profile        uint8
 }
 
+type tokenCount float64
+
+func (t tokenCount) wholePositive() bool { return t > 0 && t == tokenCount(math.Trunc(float64(t))) }
+
 func NewSpec(capacity, refillPerSecond float64) Spec {
-	if capacity <= 0 || refillPerSecond <= 0 || capacity != math.Trunc(capacity) {
+	if !tokenCount(capacity).wholePositive() || refillPerSecond <= 0 {
 		panic("ratelimit: capacity and refill rate must be positive")
 	}
 	ttl := int64(math.Ceil(capacity/refillPerSecond)) * 2
@@ -131,7 +135,7 @@ func NewSpec(capacity, refillPerSecond float64) Spec {
 		emergencyBurst: emergencyBurst,
 		emergencyRate:  emergencyRate,
 	}
-	spec.profile = detectProfile(spec.capacity, spec.refillPerSec)
+	spec.profile = spec.detectProfile()
 	return spec
 }
 
@@ -155,13 +159,13 @@ const (
 	profileHelixUser
 )
 
-func detectProfile(capacity int, refill float64) uint8 {
-	switch capacity {
+func (s Spec) detectProfile() uint8 {
+	switch s.capacity {
 	case 20:
 		return profileChat
 	case 100:
 		const chatModRefillFloor = 2.0
-		if refill > chatModRefillFloor {
+		if s.refillPerSec > chatModRefillFloor {
 			return profileChatMod
 		}
 		return profileHelixSystem
@@ -188,8 +192,12 @@ type BucketID struct {
 
 func (s Spec) ForKey(key string) Request { return Request{Key: key, Spec: s} }
 
-func (s Spec) ForDynamicKey(valkeyPrefix, scope, value string) Request {
-	return Request{DynamicPrefix: valkeyPrefix, Bucket: BucketID{Scope: scope, Value: value}, Spec: s}
+type KeyPrefix string
+
+type BucketScope string
+
+func (s Spec) ForDynamicKey(valkeyPrefix KeyPrefix, scope BucketScope, value string) Request {
+	return Request{DynamicPrefix: string(valkeyPrefix), Bucket: BucketID{Scope: string(scope), Value: value}, Spec: s}
 }
 
 func (r *Request) bucketID() BucketID {
@@ -234,7 +242,16 @@ func (l *Limiter) AllowOrdered(ctx context.Context, first, second Request) (deni
 }
 
 func (l *Limiter) AllowOrderedWithRetry(ctx context.Context, first, second Request) (uint8, time.Duration, error) {
-	res, err := l.runCheck(ctx, bucketCheck{first: first, second: &second, reportRetry: true})
+	return l.allowWithRetry(ctx, bucketCheck{first: first, second: &second, reportRetry: true})
+}
+
+func (l *Limiter) AllowWithRetry(ctx context.Context, req Request) (bool, time.Duration, error) {
+	denied, retry, err := l.allowWithRetry(ctx, bucketCheck{first: req, reportRetry: true})
+	return err == nil && denied == 0, retry, err
+}
+
+func (l *Limiter) allowWithRetry(ctx context.Context, check bucketCheck) (uint8, time.Duration, error) {
+	res, err := l.runCheck(ctx, check)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -245,12 +262,14 @@ func (l *Limiter) AllowOrderedWithRetry(ctx context.Context, first, second Reque
 	if len(decision) != 2 {
 		return 0, 0, errInvalidDecision
 	}
-	denied, err := bucketDecision(decision[0], 2)
-	return denied, bucketRetryAfter(decision[1]), err
+	denied, err := check.decision(decision[0])
+	return denied, retryAfterMS(decision[1]).duration(), err
 }
 
-func bucketRetryAfter(ms int64) time.Duration {
-	if ms < 0 || ms > math.MaxInt64/int64(time.Millisecond) {
+type retryAfterMS int64
+
+func (ms retryAfterMS) duration() time.Duration {
+	if ms < 0 || ms > math.MaxInt64/retryAfterMS(time.Millisecond) {
 		return 0
 	}
 	return time.Duration(ms) * time.Millisecond
@@ -265,27 +284,27 @@ func (l *Limiter) allow(ctx context.Context, check bucketCheck) (uint8, error) {
 	if err != nil {
 		return 0, err
 	}
-	return bucketDecision(result, check.count())
+	return check.decision(result)
 }
 
-func (l *Limiter) AllowEmergency(ctx context.Context, req Request, generation uint64, validFromMS int64) (bool, error) {
-	emergency := Request{Key: emergencyKey(req.valkeyKey(), generation), Spec: req.Spec.emergency()}
-	denied, err := l.allow(ctx, bucketCheck{first: emergency, originMS: validFromMS})
+type emergencyGrant struct {
+	generation  uint64
+	validFromMS int64
+}
+
+func (g emergencyGrant) request(req Request) Request {
+	key := req.valkeyKey() + ":emergency:g" + strconv.FormatUint(g.generation, 10)
+	return Request{Key: key, Spec: req.Spec.emergency()}
+}
+
+func (l *Limiter) allowEmergency(ctx context.Context, req Request, grant emergencyGrant) (bool, error) {
+	denied, err := l.allow(ctx, bucketCheck{first: grant.request(req), originMS: grant.validFromMS})
 	return denied == 0, err
 }
 
-func (l *Limiter) AllowEmergencyOrdered(ctx context.Context, first, second Request, generation uint64, validFromMS int64) (uint8, error) {
-	first = Request{Key: emergencyKey(first.valkeyKey(), generation), Spec: first.Spec.emergency()}
-	second = Request{Key: emergencyKey(second.valkeyKey(), generation), Spec: second.Spec.emergency()}
-	return l.allow(ctx, bucketCheck{first: first, second: &second, originMS: validFromMS})
-}
-
-func emergencyKey(key string, generation uint64) string {
-	return generationKey(key, "emergency", generation)
-}
-
-func generationKey(key, class string, generation uint64) string {
-	return key + ":" + class + ":g" + strconv.FormatUint(generation, 10)
+func (l *Limiter) allowEmergencyOrdered(ctx context.Context, first, second Request, grant emergencyGrant) (uint8, error) {
+	emergencySecond := grant.request(second)
+	return l.allow(ctx, bucketCheck{first: grant.request(first), second: &emergencySecond, originMS: grant.validFromMS})
 }
 
 type bucketCheck struct {
@@ -303,7 +322,7 @@ func (c bucketCheck) count() int {
 }
 
 func (l *Limiter) runCheck(ctx context.Context, check bucketCheck) (valkey.ValkeyResult, error) {
-	origin := originArg(check.originMS)
+	origin := check.originArg()
 	keys := [2]string{check.first.valkeyKey()}
 	first := check.first.Spec
 	args := [9]string{first.capacityArg, first.refillArg, first.ttlArg, origin}
@@ -327,16 +346,13 @@ func (l *Limiter) runCheck(ctx context.Context, check bucketCheck) (valkey.Valke
 
 var errInvalidDecision = errors.New("ratelimit: invalid script decision")
 
-func bucketDecision(result int64, count int) (uint8, error) {
-	if result < 0 || result > int64(count) {
+func (c bucketCheck) decision(result int64) (uint8, error) {
+	if result < 0 || result > int64(c.count()) {
 		return 0, errInvalidDecision
 	}
 	return uint8(result), nil
 }
 
-func originArg(originMS int64) string {
-	if originMS == 0 {
-		return "0"
-	}
-	return strconv.FormatInt(originMS, 10)
+func (c bucketCheck) originArg() string {
+	return strconv.FormatInt(c.originMS, 10)
 }

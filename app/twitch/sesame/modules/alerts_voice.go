@@ -52,8 +52,7 @@ type alertSpeech struct {
 }
 
 func AlertVoice(d engine.Deps) module.Module {
-	return module.NewModule("", module.KindCore).
-		ProtectReplay().
+	return module.FromCatalog("alertvoice").
 		On("channel.cheer", onAlertSpeech(d, "cheer", cheerSpeechInput)).
 		On("channel.subscription.message", onAlertSpeech(d, "sub", subSpeechInput)).
 		Build()

@@ -1,0 +1,7 @@
+{
+  "template": "empty_state",
+  "props": {
+    "Title": "No commands"
+  },
+  "slots": {}
+}

@@ -7,14 +7,16 @@ import (
 	"testing"
 	"time"
 
+	autocore "ItsBagelBot/pkg/automation"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 var pinnedNow = time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
 
-func fixedClock() Pure {
-	return Pure{Now: func() time.Time { return pinnedNow }}
+func fixedClock() autocore.Pure {
+	return autocore.Pure{Now: func() time.Time { return pinnedNow }}
 }
 
 func TestCountdownAndCountup(t *testing.T) {
@@ -35,7 +37,7 @@ func TestCountdownAndCountup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, render(t, tt.template, Chain{fixedClock()}, nil))
+			assert.Equal(t, tt.want, render(t, tt.template, autocore.Chain{fixedClock()}, nil))
 		})
 	}
 }
@@ -43,11 +45,11 @@ func TestCountdownAndCountup(t *testing.T) {
 func TestCountdownWordsItselfInTheBroadcasterLocale(t *testing.T) {
 	p := fixedClock()
 	p.Locale = "fr"
-	assert.Equal(t, "3 jours, 4 heures", render(t, "{countdown:2026-09-12T16:00:00Z}", Chain{p}, nil))
+	assert.Equal(t, "3 jours, 4 heures", render(t, "{countdown:2026-09-12T16:00:00Z}", autocore.Chain{p}, nil))
 }
 
 func TestCountdownDefaultsToTheWallClock(t *testing.T) {
-	got := render(t, "{countup:2020-01-01}", Chain{Pure{}}, nil)
+	got := render(t, "{countup:2020-01-01}", autocore.Chain{autocore.Pure{}}, nil)
 	assert.NotEmpty(t, got)
 	assert.NotContains(t, got, "{")
 }
@@ -55,12 +57,12 @@ func TestCountdownDefaultsToTheWallClock(t *testing.T) {
 func TestRepeatRefusesAnOverlongLine(t *testing.T) {
 	phrase := "123456789012345678901234"
 	require.Len(t, phrase, 24)
-	assert.Equal(t, "", render(t, "{repeat:20:"+phrase+"}", Chain{Pure{}}, nil))
-	assert.NotEmpty(t, render(t, "{repeat:20:"+phrase[:23]+"}", Chain{Pure{}}, nil))
+	assert.Equal(t, "", render(t, "{repeat:20:"+phrase+"}", autocore.Chain{autocore.Pure{}}, nil))
+	assert.NotEmpty(t, render(t, "{repeat:20:"+phrase[:23]+"}", autocore.Chain{autocore.Pure{}}, nil))
 }
 
 func TestPureResolvesEachSpanIndependently(t *testing.T) {
-	chain := Chain{Pure{}}
+	chain := autocore.Chain{autocore.Pure{}}
 	assert.Equal(t, "7", render(t, "{random:7-7}", chain, nil))
 	assert.Equal(t, "only", render(t, "{choice:only}", chain, nil))
 	assert.Equal(t, "{choice}", render(t, "{choice}", chain, nil), "no options named")

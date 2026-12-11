@@ -487,6 +487,7 @@
   }
   .actions-row {
     display: flex;
+    align-items: center;
     gap: 10px;
     justify-content: flex-end;
   }

@@ -1,0 +1,11 @@
+{
+  "template": "tag",
+  "props": {
+    "Tone": "live",
+    "Mark": "solid",
+    "Sweep": true
+  },
+  "slots": {
+    "Content": "Live only"
+  }
+}

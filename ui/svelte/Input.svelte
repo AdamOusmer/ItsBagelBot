@@ -13,6 +13,7 @@
     fill?: boolean;
     mono?: boolean;
     align?: 'start' | 'end';
+    variant?: 'default' | 'underline';
     class?: string;
     leading?: Snippet;
     trailing?: Snippet;
@@ -25,6 +26,7 @@
     fill = false,
     mono = false,
     align = 'start',
+    variant = 'default',
     class: className = '',
     leading,
     trailing,
@@ -38,6 +40,7 @@
       fill ? 'bb-input--fill' : null,
       mono ? 'bb-input--mono' : null,
       align === 'end' ? 'bb-input--end' : null,
+      variant === 'underline' ? 'bb-input--underline' : null,
       invalid ? 'bb-input--invalid' : null,
       className || null,
     ]

@@ -330,7 +330,7 @@
         <Card class="plan-card" tone="accent" raised>
           <div class="plan-head">
             <h3 class="plan-name">{t('billing.premium')}</h3>
-            <span class="plan-badge">{t('billing.priorityLane')}</span>
+            <Text as="span" size="xs" tone="muted">{t('billing.priorityLane')}</Text>
           </div>
           <p class="plan-price"><span class="plan-amt">{money}</span><span class="plan-suffix">{t('billing.perMonth')}</span></p>
           <p class="plan-desc">{t('billing.premiumDesc')}</p>
@@ -679,10 +679,6 @@
     font-size: var(--bb-text-xs);
     color: var(--bb-green-glow);
   }
-  .plan-badge {
-    font-size: var(--bb-text-xs);
-    color: var(--bb-muted);
-  }
   .plan-price {
     display: flex;
     flex-wrap: wrap;
@@ -839,6 +835,7 @@
   .premium-actions-row {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 12px;
   }
 

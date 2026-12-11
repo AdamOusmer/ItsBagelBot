@@ -15,23 +15,7 @@ const classes = ['bb-reading-progress', className].filter(Boolean).join(' ');
 <div class={classes} aria-hidden="true" {...rest}><span class="bb-reading-progress__fill"></span></div>
 
 <script>
-    import { mountReadingProgress } from '../lib/reading-progress';
+    import { enhanceReadingProgress } from '../lib/enhance/reading-progress';
 
-    let dispose: (() => void) | null = null;
-
-    function teardown(): void {
-        dispose?.();
-        dispose = null;
-    }
-
-    function setup(): void {
-        teardown();
-        const fill = document.querySelector<HTMLElement>('.bb-reading-progress__fill');
-        if (fill) dispose = mountReadingProgress(fill);
-    }
-
-    setup();
-    document.addEventListener('astro:page-load', setup);
-    document.addEventListener('astro:before-swap', teardown);
-    window.addEventListener('pagehide', teardown);
+    enhanceReadingProgress();
 </script>

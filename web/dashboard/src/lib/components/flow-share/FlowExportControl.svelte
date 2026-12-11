@@ -65,11 +65,11 @@
 <Modal bind:open title={t('automations.share.exportTitle')} onClose={close} {busy}>
   <div class="body">
     {#if summary}
-      <p>{t('automations.share.exportDone', { n: summary.exported ?? 0 })}</p>
-      {#if summary.needSetup}<p>{t('automations.share.exportNeedSetup', { n: summary.needSetup })}</p>{/if}
-      {#if summary.missing}<p>{t('automations.share.exportMissing', { n: summary.missing })}</p>{/if}
+      <p class="copy">{t('automations.share.exportDone', { n: summary.exported ?? 0 })}</p>
+      {#if summary.needSetup}<p class="copy">{t('automations.share.exportNeedSetup', { n: summary.needSetup })}</p>{/if}
+      {#if summary.missing}<p class="copy">{t('automations.share.exportMissing', { n: summary.missing })}</p>{/if}
       {#if summary.scrubbed?.length}
-        <p>{t('automations.share.exportScrubbed')}</p>
+        <p class="copy">{t('automations.share.exportScrubbed')}</p>
         <ul class="scrubbed">
           {#each scrubbedPlaces(summary.scrubbed) as place (`${place.name}:${place.step}:${place.type}`)}
             <li>
@@ -82,12 +82,12 @@
           {/each}
         </ul>
       {/if}
-      {#if summary.failed?.length}<p>{t('automations.share.exportFailed', { names: summary.failed.join(', ') })}</p>{/if}
+      {#if summary.failed?.length}<p class="copy">{t('automations.share.exportFailed', { names: summary.failed.join(', ') })}</p>{/if}
       <div class="foot">
         <Button onclick={close}>{t('automations.share.importClose')}</Button>
       </div>
     {:else}
-      <p>{t('automations.share.exportBody')}</p>
+      <p class="copy">{t('automations.share.exportBody')}</p>
       <div class="tools">
         <span class="count">{t('automations.share.exportSelected', { n: picked.length })}</span>
         <Button variant="ghost" size="sm" onclick={() => (selected = new Set(rows.map((row) => row.key)))}>{t('automations.share.exportSelectAll')}</Button>
@@ -115,7 +115,7 @@
     gap: 12px;
     min-width: 0;
   }
-  p {
+  .copy {
     margin: 0;
   }
   .scrubbed {
@@ -150,6 +150,7 @@
   }
   .foot {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
   }
 </style>

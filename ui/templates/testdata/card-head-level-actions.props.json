@@ -1,0 +1,10 @@
+{
+  "template": "card_head",
+  "props": {
+    "Title": "History",
+    "HeadingLevel": 2
+  },
+  "slots": {
+    "Actions": "<button>Clear</button>"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "template": "language_switcher",
+  "props": {
+    "Options": [
+      {
+        "Code": "en",
+        "Label": "EN",
+        "Title": "English",
+        "Flag": "gb",
+        "Current": true
+      },
+      {
+        "Code": "fr",
+        "Label": "FR",
+        "Title": "Français",
+        "Flag": "fr"
+      },
+      {
+        "Code": "eo",
+        "Label": "EO"
+      }
+    ],
+    "Label": "Language",
+    "Action": "/lang",
+    "Name": "to",
+    "Fields": {
+      "next": "/settings"
+    },
+    "Variant": "field",
+    "MenuId": "lang-form"
+  },
+  "slots": {}
+}

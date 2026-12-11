@@ -29,7 +29,7 @@ func (r *countingChannelReader) LoadChannel(_ context.Context, _ uint64, needMod
 
 func localePing() module.Module {
 	m := module.NewModule("", module.KindCore)
-	m.Command("ping").Everyone().Run(func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
+	m.Command("ping").Run(func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
 		c.EnsureLocale(ctx)
 		emit(&module.Output{Type: "chat", BroadcasterID: c.Env.BroadcasterUserID, Text: "locale=" + c.Locale})
 		return nil
@@ -88,7 +88,7 @@ func TestBakedCommandUsesOptionalChannelLoader(t *testing.T) {
 	reader := &countingChannelReader{countingReader: countingReader{fakeReader: fakeReader{user: projection.User{Locale: "fr"}}}}
 	pub := &fakePublisher{}
 	named := module.NewModule("named", module.KindDefault)
-	named.Command("named").Everyone().Run(func(context.Context, *module.Context, string, module.Emit) error { return nil })
+	named.Command("named").Run(func(context.Context, *module.Context, string, module.Emit) error { return nil })
 	p := newPipelineWith(pub, reader)
 	p.registry = NewRegistry(p.log, localePing(), named.Build())
 

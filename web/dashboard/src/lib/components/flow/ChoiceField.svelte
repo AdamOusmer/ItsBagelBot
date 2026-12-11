@@ -5,6 +5,7 @@
   import { invalidate } from '$app/navigation';
   import { page } from '$app/state';
   import { actionPayload, getI18n } from '@bagel/kit';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -140,11 +141,11 @@
       {#if result.problem}
         <Text size="sm" tone="muted">{problemText(field.source, result.problem)}</Text>
         {#if result.problem !== 'keyRejected'}
-          <button class="refresh" type="button" disabled={refreshing} onclick={retry}>{t('flows.choiceRetry')}</button>
+          <Button variant="ghost" size="sm" busy={refreshing} disabled={refreshing} onclick={retry}>{t('flows.choiceRetry')}</Button>
         {/if}
       {:else if result.options.length === 0}
         <Text size="sm" tone="muted">{emptyText(field.source)}</Text>
-        <button class="refresh" type="button" disabled={refreshing} onclick={retry}>{t('flows.choiceRetry')}</button>
+        <Button variant="ghost" size="sm" busy={refreshing} disabled={refreshing} onclick={retry}>{t('flows.choiceRetry')}</Button>
       {:else if value && !result.options.some((option) => option.value === value)}
         <Text size="sm" tone="muted">{missingText(field.source, savedName || value)}</Text>
       {/if}
@@ -162,8 +163,6 @@
     align-items: center;
     gap: 8px;
   }
-  .row { min-height: 40px; align-items: baseline; }
+  .row { min-height: 40px; align-items: center; }
   .loading { height: 40px; }
-  .refresh { flex: none; padding: 0; border: 0; background: none; color: var(--bb-white); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .refresh:disabled { opacity: 0.5; cursor: wait; }
 </style>
