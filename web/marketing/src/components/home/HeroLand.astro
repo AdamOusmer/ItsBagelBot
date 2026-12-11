@@ -1,0 +1,266 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import BolotaSvg from '../BolotaSvg.astro';
+import brandTokens from '@bagel/ui/styles/brand.css?raw';
+import { parts } from '@luzir/bolota';
+import { LAND_HEIGHT, LAND_LAYERS, crestAt, crestPath } from '../../lib/hero-land';
+
+interface Seat {
+    name: string;
+    layer: number;
+    x: number;
+    size: number;
+    palette: number;
+    hide?: number;
+    side?: boolean;
+}
+
+function token(name: string): string {
+    const value = brandTokens.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})\\s*;`))?.[1];
+    if (!value) throw new Error(`@bagel/ui brand.css has no color token --${name}`);
+    return value;
+}
+
+const palettes = ['bb-green-glow', 'bb-tan-light', 'bb-tan-pale'].map((head) => ({
+    head: token(head),
+    eye: token('bb-black'),
+}));
+
+const SEATS: Seat[] = [
+    { name: 'ttv_marguerite', layer: 0, x: 7, size: 44, palette: 1, side: true },
+    { name: 'glazed_val', layer: 0, x: 88, size: 50, palette: 0, hide: 0.28, side: true },
+
+    { name: 'noodle_arms', layer: 1, x: 22, size: 58, palette: 2, side: true },
+    { name: 'seedling_sky', layer: 1, x: 70, size: 62, palette: 0, hide: 0.28 },
+
+    { name: 'sesame_sam', layer: 2, x: 33, size: 84, palette: 1 },
+    { name: 'moonpie_mo', layer: 2, x: 92, size: 76, palette: 2, side: true },
+
+    { name: 'dusty_crumbs', layer: 3, x: 16, size: 120, palette: 0 },
+    { name: 'kiki_bakes', layer: 3, x: 79, size: 124, palette: 2 },
+
+    { name: 'ren_exe', layer: 4, x: 28, size: 172, palette: 2 },
+    { name: 'oven_fresh', layer: 4, x: 50, size: 290, palette: 0 },
+    { name: 'kassidy_mod', layer: 4, x: 86, size: 204, palette: 1 },
+];
+
+const RANK = ['seat--back', 'seat--back', 'seat--mid', 'seat--front', 'seat--front'];
+const DEPTHS = [6, 12, 20, 30, 44];
+const FOOT_PAD = 0.2;
+const PHONE_SPREAD = 0.3;
+
+function bottomAt(seat: Seat, x: number): number {
+    const feet = seat.hide === undefined
+        ? crestAt(seat.layer, x) + FOOT_PAD * seat.size
+        : crestAt(seat.layer + 1, x) + (seat.hide + FOOT_PAD) * seat.size;
+    return ((LAND_HEIGHT - feet) / LAND_HEIGHT) * 100;
+}
+
+function phoneX(seat: Seat): number {
+    return 50 + (seat.x - 50) * PHONE_SPREAD;
+}
+
+const layers = Array.from({ length: LAND_LAYERS }, (_, index) => {
+    const crest = crestPath(index);
+    return {
+        index,
+        crest,
+        fill: `${crest}V${LAND_HEIGHT + 100}H-100Z`,
+        seats: SEATS.filter((seat) => seat.layer === index).map((seat, i) => ({
+            seat,
+            rank: seat.x === 50 && index === LAND_LAYERS - 1 ? 'seat--hero' : RANK[index],
+            bottom: bottomAt(seat, seat.x),
+            phone: { x: phoneX(seat), bottom: bottomAt(seat, phoneX(seat)) },
+            delay: (index * 5 + i * 3) % 11,
+            inner: parts(seat.name, { size: seat.size, palette: palettes[seat.palette], background: false }).inner,
+        })),
+    };
+});
+---
+
+<div class="crowd land" aria-hidden="true">
+    {layers.map((layer) => (
+        <div class={`land-layer land-layer--${layer.index}`} style={`--depth: ${DEPTHS[layer.index]}`}>
+            <svg class="land-ridge" viewBox={`0 0 1600 ${LAND_HEIGHT}`} preserveAspectRatio="none">
+                <linearGradient id={`land-grad-${layer.index}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" class="land-top" />
+                    <stop offset="0.6" class="land-foot" />
+                </linearGradient>
+                <path d={layer.fill} fill={`url(#land-grad-${layer.index})`} />
+                <path class="land-rim" d={layer.crest} fill="none" vector-effect="non-scaling-stroke" />
+            </svg>
+            {layer.seats.map(({ seat, rank, bottom, phone, delay, inner }) => (
+                <div
+                    class:list={['seat', rank, seat.side && 'seat--wide', seat.hide !== undefined && 'seat--peek']}
+                    style={`--x: ${seat.x}%; --y: ${bottom.toFixed(2)}%; --px: ${phone.x.toFixed(2)}%; --py: ${phone.bottom.toFixed(2)}%; --s: ${seat.size}; --d: ${delay}`}
+                >
+                    <div class="bob">
+                        <BolotaSvg class="bolota" bolota={{ name: seat.name, size: seat.size, head: palettes[seat.palette].head, eye: palettes[seat.palette].eye, inner }} />
+                    </div>
+                </div>
+            ))}
+        </div>
+    ))}
+</div>
+
+<style>
+    .land {
+        --land-unit: calc(100cqw / 1600);
+        --land-scale: 1;
+
+        visibility: var(--hero-decor-visibility, visible);
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: max(100%, 177.78svh);
+        aspect-ratio: 16 / 9;
+        translate: -50% 0;
+        container-type: inline-size;
+        z-index: 1;
+        pointer-events: none;
+        opacity: max(0, calc(1 - var(--hero-p, 0) * 2.5));
+        will-change: opacity;
+    }
+
+    .land-layer {
+        position: absolute;
+        inset: 0;
+        transform: translate3d(0, calc(var(--hero-p, 0) * var(--depth) * 1svh), 0);
+        will-change: transform;
+    }
+
+    @supports (animation-timeline: scroll()) {
+        .land {
+            animation-name: land-fade;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: scroll(root block);
+            animation-range: 0px 100svh;
+        }
+
+        .land-layer {
+            animation-name: land-shift;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: scroll(root block);
+            animation-range: 0px 100svh;
+        }
+    }
+
+    @keyframes land-fade {
+        0% { opacity: 1; }
+        40% { opacity: 0; }
+        100% { opacity: 0; }
+    }
+
+    @keyframes land-shift {
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(0, calc(var(--depth) * 1svh), 0); }
+    }
+
+    .land-ridge {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        max-width: none;
+        height: 100%;
+        overflow: visible;
+    }
+
+    .land-layer--0 { --top: color-mix(in srgb, var(--bb-green-glow) 48%, var(--bb-black)); --foot: color-mix(in srgb, var(--bb-green-glow) 30%, var(--bb-black)); --rim: rgba(var(--bb-mint-glow-rgb), 0.5); }
+    .land-layer--1 { --top: color-mix(in srgb, var(--bb-green-light) 66%, var(--bb-black)); --foot: color-mix(in srgb, var(--bb-green-light) 44%, var(--bb-black)); --rim: rgba(var(--bb-green-glow-rgb), 0.45); }
+    .land-layer--2 { --top: color-mix(in srgb, var(--bb-green) 84%, var(--bb-black)); --foot: color-mix(in srgb, var(--bb-green) 58%, var(--bb-black)); --rim: rgba(var(--bb-green-glow-rgb), 0.32); }
+    .land-layer--3 { --top: color-mix(in srgb, var(--bb-green) 52%, var(--bb-black)); --foot: color-mix(in srgb, var(--bb-green) 34%, var(--bb-black)); --rim: rgba(var(--bb-green-glow-rgb), 0.22); }
+    .land-layer--4 { --top: color-mix(in srgb, var(--bb-green) 26%, var(--bb-black)); --foot: var(--bb-black); --rim: rgba(var(--bb-green-glow-rgb), 0.14); }
+
+    .land-top { stop-color: var(--top); }
+    .land-foot { stop-color: var(--foot); }
+
+    .land-rim {
+        stroke: var(--rim);
+        stroke-width: 1.25;
+    }
+
+    .land .seat {
+        position: absolute;
+        left: var(--x);
+        bottom: var(--y);
+        width: calc(var(--s) * var(--land-unit) * var(--land-scale));
+        height: calc(var(--s) * var(--land-unit) * var(--land-scale));
+        transform: translateX(-50%);
+        --hero-p: 0;
+    }
+
+    .land .bob {
+        width: 100%;
+        height: 100%;
+        animation:
+            riseIn 1.1s calc(0.5s + var(--d) * 0.09s) var(--bb-ease-out-back) both,
+            bob 6.5s calc(var(--d) * -0.7s) ease-in-out infinite alternate;
+        animation-play-state: var(--hero-animation-state, running), var(--hero-animation-state, running);
+    }
+
+    @keyframes riseIn {
+        from {
+            opacity: 0;
+            transform: translateY(70%) scale(0.86);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes bob {
+        from { translate: 0 0; }
+        to { translate: 0 -7px; }
+    }
+
+    .land .bolota {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        scale: 0.9;
+    }
+
+    .land .seat:not(.seat--peek)::before {
+        content: '';
+        position: absolute;
+        left: 14%;
+        right: 14%;
+        bottom: 14%;
+        height: 10%;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(var(--bb-black-rgb), 0.5), transparent);
+    }
+
+    @media (max-width: 900px) {
+        .land {
+            --land-scale: 0.62;
+        }
+
+        .land .seat {
+            left: var(--px);
+            bottom: var(--py);
+        }
+
+        .land .seat--wide {
+            display: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .land,
+        .land-layer {
+            animation: none;
+            transform: none;
+        }
+
+        .land .bob {
+            animation: none;
+        }
+    }
+</style>

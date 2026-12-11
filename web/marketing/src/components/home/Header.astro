@@ -2,15 +2,13 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import BolotaSvg from '../BolotaSvg.astro';
 import { getImage } from 'astro:assets';
 import Brand from '@bagel/ui/astro/Brand.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Text from '@bagel/ui/astro/Text.astro';
 import logoImage from '../../assets/LogoBOT.png';
-import LightField from '@bagel/ui/astro/LightField.astro';
-import brandTokens from '@bagel/ui/styles/brand.css?raw';
-import { parts } from '@luzir/bolota';
+import HeroLand from './HeroLand.astro';
+import HeroSky from './HeroSky.astro';
 
 import { getLangFromUrl, useTranslations, dashLoginHref, localizePath } from '../../i18n/ui';
 
@@ -18,80 +16,13 @@ const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const heroLogo = await getImage({ src: logoImage, width: 320, height: 320, format: 'webp' });
 
-function token(name: string): string {
-    const value = brandTokens.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})\\s*;`))?.[1];
-    if (!value) throw new Error(`@bagel/ui brand.css has no color token --${name}`);
-    return value;
-}
-
-const PALETTES = ['bb-green-glow', 'bb-tan-light', 'bb-tan-pale'].map((head) => ({
-    head: token(head),
-    eye: token('bb-black'),
-}));
-
-type Row = 'back' | 'mid' | 'front' | 'hero';
-
-interface Seat {
-    name: string;
-    x: number;
-    row: Row;
-    size: number;
-    palette: number;
-    wide?: boolean;
-}
-
-const SEATS: Seat[] = [
-    { name: 'ttv_marguerite', x: 3, row: 'back', size: 64, palette: 1, wide: true },
-    { name: 'noodle_arms', x: 13, row: 'back', size: 72, palette: 2, wide: true },
-    { name: 'glazed_val', x: 26, row: 'back', size: 60, palette: 0, wide: true },
-    { name: 'byte_sized_ben', x: 36, row: 'back', size: 70, palette: 1 },
-    { name: 'seedling_sky', x: 49, row: 'back', size: 58, palette: 2 },
-    { name: 'the_other_sam', x: 62, row: 'back', size: 66, palette: 2 },
-    { name: 'caramel_cass', x: 19, row: 'back', size: 56, palette: 0, wide: true },
-    { name: 'pixel_pavlova', x: 80, row: 'back', size: 60, palette: 1, wide: true },
-    { name: 'oven_mitt', x: 72, row: 'back', size: 74, palette: 0, wide: true },
-    { name: 'frosty_fern', x: 86, row: 'back', size: 62, palette: 1, wide: true },
-    { name: 'ash_runs_it', x: 97, row: 'back', size: 68, palette: 2, wide: true },
-
-    { name: 'lumen_tv', x: 6, row: 'mid', size: 104, palette: 2, wide: true },
-    { name: 'dusty_crumbs', x: 21, row: 'mid', size: 118, palette: 0 },
-    { name: 'sesame_sam', x: 36, row: 'mid', size: 96, palette: 1 },
-    { name: 'tobi_plays', x: 50, row: 'mid', size: 88, palette: 2, wide: true },
-    { name: 'crumb_lord', x: 64, row: 'mid', size: 110, palette: 1 },
-    { name: 'kiki_bakes', x: 79, row: 'mid', size: 122, palette: 2 },
-    { name: 'moonpie_mo', x: 94, row: 'mid', size: 100, palette: 0, wide: true },
-
-    { name: 'nightfall_jo', x: 11, row: 'front', size: 196, palette: 1 },
-    { name: 'ren_exe', x: 30, row: 'front', size: 172, palette: 2 },
-    { name: 'oven_fresh', x: 50, row: 'hero', size: 290, palette: 0 },
-    { name: 'mirafox', x: 70, row: 'front', size: 180, palette: 1 },
-    { name: 'kassidy_mod', x: 89, row: 'front', size: 204, palette: 2 },
-];
-
-const poses = SEATS.map((seat, i) => ({
-    seat,
-    delay: (i * 37) % 11,
-    inner: parts(seat.name, { size: seat.size, palette: PALETTES[seat.palette], background: false }).inner,
-}));
-
-const LAYERS: Row[][] = [['back'], ['mid'], ['front', 'hero']];
-const layers = LAYERS.map((rows) => ({
-    name: rows[0],
-    poses: poses.filter(({ seat }) => rows.includes(seat.row)),
-}));
-
 const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
 ---
 
 <header class="hero">
 
-    <div class="starfield" aria-hidden="true">
-        <LightField class="bb-light-field--bleed" />
-    </div>
-
-    <div class="bg" aria-hidden="true">
-        <div class="bb-orb bb-orb--halo bb-orb--green orb orb-1"><i class="bb-orb__pulse"></i></div>
-        <div class="bb-orb bb-orb--halo bb-orb--tan orb orb-2"><i class="bb-orb__pulse"></i></div>
+    <div class="sky" aria-hidden="true">
+        <HeroSky />
     </div>
 
     <div class="material">
@@ -111,22 +42,7 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         </div>
     </div>
 
-    <div class="crowd" aria-hidden="true">
-        {layers.map((layer) => (
-            <div class={`row row--${layer.name}`}>
-                {layer.poses.map(({ seat, delay, inner }) => (
-                    <div
-                        class:list={['seat', `seat--${seat.row}`, seat.wide && 'seat--wide']}
-                        style={`--x: ${seat.x}%; --s: ${seat.size}px; --d: ${delay}`}
-                    >
-                        <div class="bob">
-                            <BolotaSvg class="bolota" bolota={{ name: seat.name, size: seat.size, head: PALETTES[seat.palette].head, eye: PALETTES[seat.palette].eye, inner }} />
-                        </div>
-                    </div>
-                ))}
-            </div>
-        ))}
-    </div>
+    <HeroLand />
 
 </header>
 
@@ -395,8 +311,6 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
 
     .hero {
         --hero-pad-x: 40px;
-        --crowd-h: 360px;
-        --crowd-scale: 1;
 
         height: 100vh;
         height: 100svh;
@@ -432,48 +346,14 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         pointer-events: var(--hero-ui-pointer-events, auto);
     }
 
-    .starfield {
+    .sky {
         visibility: var(--hero-decor-visibility, visible);
         position: absolute;
         inset: 0;
-        z-index: -1;
+        z-index: -2;
         pointer-events: none;
-        opacity: max(0, calc(1 - var(--hero-p, 0) * 1.5));
+        opacity: max(0, calc(1 - var(--hero-p, 0) * 2.5));
         will-change: opacity;
-    }
-
-    .bg {
-        visibility: var(--hero-decor-visibility, visible);
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-    }
-
-    .orb {
-        --orb-scroll-glow: min(calc(var(--hero-p, 0) * 0.24), calc((1 - var(--hero-p, 0)) * 0.28));
-        --bb-orb-opacity: max(0, calc(0.16 - var(--hero-p, 0) * 0.16), var(--orb-scroll-glow));
-        --bb-orb-transform: scale(calc(1 - var(--hero-p, 0) * 0.82));
-        --bb-orb-will-change: var(--hero-orb-will-change, opacity, transform);
-        --bb-orb-core-opacity: min(calc(var(--hero-p, 0) * 1.2), calc((1 - var(--hero-p, 0)) * 1.1));
-        --bb-orb-core-scale: calc(0.42 + var(--hero-p, 0) * 1.35);
-        --bb-orb-core-will-change: var(--hero-orb-will-change, opacity, transform);
-        --bb-orb-play-state: var(--hero-animation-state, running);
-    }
-
-    .orb-1 {
-        width: 520px;
-        height: 520px;
-        top: -140px;
-        right: -80px;
-    }
-
-    .orb-2 {
-        width: 420px;
-        height: 420px;
-        bottom: -120px;
-        left: -100px;
-        --bb-orb-pulse-delay: 400ms;
     }
 
     .eyebrow {
@@ -574,54 +454,12 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         --btn-pad: 13px 16px;
     }
 
-    .crowd {
-        visibility: var(--hero-decor-visibility, visible);
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: var(--crowd-h);
-        z-index: 1;
-        pointer-events: none;
-    }
-
-    .row {
-        position: absolute;
-        inset: 0;
-        --row-out: min(1, calc(var(--hero-p, 0) / var(--row-exit)));
-        --row-travel: calc(var(--row-bottom) + var(--row-reach) * var(--crowd-scale) + 12px);
-        opacity: calc(1 - var(--row-out));
-        transform: translate3d(0, calc(var(--row-out) * var(--row-travel)), 0);
-        will-change: opacity, transform;
-    }
-
-    .row--back {
-        --row-bottom: 60%;
-        --row-reach: 74px;
-        --row-exit: 0.3;
-    }
-
-    .row--mid {
-        --row-bottom: 30%;
-        --row-reach: 122px;
-        --row-exit: 0.5;
-    }
-
-    .row--front {
-        --row-bottom: -8%;
-        --row-reach: 290px;
-        --row-exit: 0.7;
-    }
-
     /* Script-driven --hero-p lagged native scroll whenever the main thread dropped frames (every iOS address bar
        collapse); the keyframes are its formulas at their breakpoints. Longhands only: a minifier folds them into a
        shorthand Chrome drops. */
     @supports (animation-timeline: scroll()) {
         .material,
-        .starfield,
-        .orb,
-        .orb::after,
-        .row {
+        .sky {
             animation-timing-function: linear;
             animation-fill-mode: both;
             animation-timeline: scroll(root block);
@@ -632,21 +470,8 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
             animation-name: hero-material-out;
         }
 
-        .starfield {
-            animation-name: hero-fade-out;
-        }
-
-        .orb {
-            animation-name: hero-orb-out;
-        }
-
-        .orb::after {
-            animation-name: hero-orb-core;
-        }
-
-        .row {
-            animation-name: hero-row-out;
-            animation-range: 0px calc(var(--row-exit) * 100svh);
+        .sky {
+            animation-name: hero-sky-out;
         }
     }
 
@@ -656,74 +481,10 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         100% { opacity: 0; transform: scale(0.85); }
     }
 
-    @keyframes hero-fade-out {
+    @keyframes hero-sky-out {
         0% { opacity: 1; }
-        66.667% { opacity: 0; }
+        40% { opacity: 0; }
         100% { opacity: 0; }
-    }
-
-    @keyframes hero-orb-out {
-        0% { opacity: 0.16; transform: scale(1); }
-        40% { opacity: 0.096; transform: scale(0.672); }
-        53.846% { opacity: 0.1292; transform: scale(0.5585); }
-        100% { opacity: 0; transform: scale(0.18); }
-    }
-
-    @keyframes hero-orb-core {
-        0% { opacity: 0; transform: scale(0.42); }
-        47.826% { opacity: 0.5739; transform: scale(1.0657); }
-        100% { opacity: 0; transform: scale(1.77); }
-    }
-
-    @keyframes hero-row-out {
-        from { opacity: 1; transform: translate3d(0, 0, 0); }
-        to { opacity: 0; transform: translate3d(0, var(--row-travel), 0); }
-    }
-
-    .seat {
-        position: absolute;
-        left: var(--x);
-        bottom: var(--row-bottom);
-        width: calc(var(--s) * var(--crowd-scale));
-        height: calc(var(--s) * var(--crowd-scale));
-        transform: translateX(-50%);
-        opacity: var(--row-opacity, 1);
-        /* Do not inherit the scroll variables: they restyle every animated bolota subtree per frame. */
-        --hero-p: 0;
-        --row-out: 0;
-    }
-
-    .seat--back {
-        --row-opacity: 0.5;
-    }
-
-    .seat--mid {
-        --row-opacity: 0.8;
-    }
-
-    .seat--front {
-        --row-bottom: -6%;
-    }
-
-    .seat--hero {
-        z-index: 2;
-    }
-
-    .bob {
-        width: 100%;
-        height: 100%;
-        animation:
-            riseIn 1.1s calc(0.5s + var(--d) * 0.09s) var(--bb-ease-out-back) both,
-            bob 6.5s calc(var(--d) * -0.7s) ease-in-out infinite alternate;
-        animation-play-state: var(--hero-animation-state, running), var(--hero-animation-state, running);
-    }
-
-    .bolota {
-        display: block;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-        scale: 0.9;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -735,10 +496,6 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         .lede,
         .actions {
             opacity: 1;
-            animation: none;
-        }
-
-        .bob {
             animation: none;
         }
     }
@@ -754,25 +511,8 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
         }
     }
 
-    @keyframes riseIn {
-        from {
-            opacity: 0;
-            transform: translateY(70%) scale(0.86);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
-    @keyframes bob {
-        from { translate: 0 0; }
-        to { translate: 0 -7px; }
-    }
-
     @media (max-height: 820px) and (min-width: 901px) {
         .hero {
-            --crowd-h: 280px;
             padding-top: calc(var(--nav-offset) + 32px);
         }
 
@@ -794,18 +534,9 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
     @media (max-width: 900px) {
         .hero {
             --hero-pad-x: 20px;
-            --crowd-h: 40svh;
-            --crowd-scale: 0.74;
             height: auto;
             min-height: 100svh;
             padding: calc(var(--nav-offset) + 40px) var(--hero-pad-x) 0;
-        }
-
-        .crowd {
-            position: relative;
-            flex: 1 0 var(--crowd-h);
-            width: calc(100% + var(--hero-pad-x) * 2);
-            margin-top: 20px;
         }
 
         .eyebrow {
@@ -825,24 +556,11 @@ const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
             line-height: 1.55;
             margin-bottom: 28px;
         }
-
-        .seat--wide {
-            display: none;
-        }
-        .row--back {
-            --row-bottom: 78%;
-        }
-
-        .row--mid {
-            --row-bottom: 45%;
-        }
     }
 
     @media (max-width: 480px) {
         .hero {
             --hero-pad-x: 16px;
-            --crowd-h: 38svh;
-            --crowd-scale: 0.64;
             padding-top: calc(var(--nav-offset) + 32px);
         }
 
