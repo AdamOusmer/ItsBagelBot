@@ -18,7 +18,7 @@ import (
 )
 
 var (
-	versionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+-beta$`)
+	versionPattern = regexp.MustCompile(`^v\d+\.\d+\.\d+(-beta)?$`)
 	shaPattern     = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
@@ -110,7 +110,7 @@ func versionFormat(name string, v deploy.Version) error {
 	if v == "" || versionPattern.MatchString(string(v)) {
 		return nil
 	}
-	return fmt.Errorf("%s %q is not vX.Y.Z-beta: %w", name, v, ports.ErrInvalid)
+	return fmt.Errorf("%s %q is not vX.Y.Z or vX.Y.Z-beta: %w", name, v, ports.ErrInvalid)
 }
 
 func versionState(ctx context.Context, gh ports.GitHub, req deploy.StartRequest) error {
