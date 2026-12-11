@@ -7,11 +7,11 @@ import { RpcError } from '@bagel/kit/server/nats';
 
 stubSvelteKit();
 
-type Song = { title: string; artists: string; requester: string; joinedAt: number };
+type Song = { title: string; artists: string; requester: string; joinedAt: number; href: string };
 type View = { open: boolean; current: Song | null; up: Song[]; total: number; degraded: boolean };
 
-const now: Song = { title: 'Mr. Brightside', artists: 'The Killers', requester: 'alice', joinedAt: 1000 };
-const next: Song = { title: 'Human', artists: 'The Killers', requester: 'bob', joinedAt: 2000 };
+const now: Song = { title: 'Mr. Brightside', artists: 'The Killers', requester: 'alice', joinedAt: 1000, href: 'https://open.spotify.com/track/003FTlCpBTM4eKcQNdJbIb' };
+const next: Song = { title: 'Human', artists: 'The Killers', requester: 'bob', joinedAt: 2000, href: '' };
 
 let srEnabled: boolean | undefined;
 let moduleEnabled: () => Promise<boolean> = async () => true;

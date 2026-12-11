@@ -219,6 +219,7 @@
         flex-direction: column;
         border: 1px solid var(--bb-border);
         border-radius: var(--bb-radius-md);
+        overflow: hidden;
         background: var(--bb-elev-1);
         box-shadow: var(--bb-depth-1);
     }

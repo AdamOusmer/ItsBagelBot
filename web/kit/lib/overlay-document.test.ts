@@ -23,8 +23,17 @@ const customDocument = (over: object = {}) => ({
 });
 
 describe('overlay document fixtures', () => {
-  test.each(['valid/system.json', 'valid/custom.json'])('%s is valid', (name) => {
+  test.each(['valid/system.json', 'valid/custom.json', 'valid/songqueue.json'])('%s is valid', (name) => {
     expect(codeOf(fixture(name))).toBeNull();
+  });
+
+  test.each([
+    ['a powered document with songs', { ...fixture('valid/system.json'), songs: fixture('valid/songqueue.json').songs }],
+    ['a songqueue document with config', { ...fixture('valid/songqueue.json'), config: fixture('valid/system.json').config }],
+    ['a songqueue document with an unknown style', { ...fixture('valid/songqueue.json'), songs: { style: 'neon', up_next: true } }],
+    ['a songqueue document without songs', { ...fixture('valid/songqueue.json'), songs: undefined }]
+  ])('%s is invalid_config', (_name, document) => {
+    expect(codeOf(document)).toBe('invalid_config');
   });
 
   const invalid = readdirSync(new URL('invalid/', root)).filter((name) => name.endsWith('.json'));

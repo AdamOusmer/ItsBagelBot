@@ -76,6 +76,7 @@ type Deps struct {
 	Campaign       Campaign
 	Queue          QueueStore
 	SongQueue      SongQueueStore
+	SongWatch      SongWatcher
 	Draw           DrawStore
 	Duel           DuelStore
 	Quotes         QuotesStore

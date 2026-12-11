@@ -5,6 +5,7 @@ package overlaysrpc
 
 import (
 	"errors"
+	"strings"
 
 	"ItsBagelBot/internal/domain/overlays/feed"
 	"ItsBagelBot/internal/domain/rpc"
@@ -80,6 +81,29 @@ const stateSubjectRoot = "overlays.state."
 
 // StateSubject is the core NATS subject carrying one channel's stats, subathon and control frames; nothing is replayed.
 func StateSubject(userID string) string { return stateSubjectRoot + userID }
+
+const presenceSubjectRoot = "overlays.presence."
+
+// PresenceSubjects carries the gateway's open, alive and closed notices for every visual overlay stream.
+const PresenceSubjects = presenceSubjectRoot + "*"
+
+func PresenceUserID(subject string) (string, bool) {
+	return strings.CutPrefix(subject, presenceSubjectRoot)
+}
+
+type PresenceState string
+
+const (
+	PresenceOpen   PresenceState = "open"
+	PresenceAlive  PresenceState = "alive"
+	PresenceClosed PresenceState = "closed"
+)
+
+type Presence struct {
+	Template string        `json:"template"`
+	Session  string        `json:"session"`
+	State    PresenceState `json:"state"`
+}
 
 type StateFrame struct {
 	Type feed.Frame `json:"type"`

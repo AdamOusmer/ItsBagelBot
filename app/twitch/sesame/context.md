@@ -49,6 +49,7 @@ floor check is also in Sesame; there is no separate Outgress reply-safety layer.
 | Loyalty and watch windows | [engine/loyalty_tick.go](engine/loyalty_tick.go), [engine/loyalty_schedule.go](engine/loyalty_schedule.go), [engine/loyalty_reporter.go](engine/loyalty_reporter.go), [modules/loyalty.go](modules/loyalty.go) |
 | Raffles and giveaways | [engine/draw](engine/draw), [modules/draw.go](modules/draw.go), [modules/raffle.go](modules/raffle.go), [modules/giveaway.go](modules/giveaway.go) |
 | Queue, duel and song queue | Corresponding `modules/` entry and `engine/*_valkey.go` store |
+| Song watch (Spotify player sync while a song overlay is open) | [engine/songwatch](engine/songwatch), [engine/songqueue_watch.go](engine/songqueue_watch.go) |
 | External facts and lookups | `engine/*_rpc.go`, [engine/urlfetch.go](engine/urlfetch.go), [engine/gossip_rpc.go](engine/gossip_rpc.go) |
 | Incoming AutoMod | [automod/gate.go](automod/gate.go), [automod/config.go](automod/config.go), [engine/moderate.go](engine/moderate.go), [modules/automod.go](modules/automod.go) |
 | Manual sweep helpers | [engine/nuke.go](engine/nuke.go), [engine/recent.go](engine/recent.go), [engine/recent_valkey.go](engine/recent_valkey.go), [modules/moderation.go](modules/moderation.go) |
@@ -79,6 +80,20 @@ through Valkey and cold-owner RPC. Service cache TTL is bounded. Runtime game,
 cooldown, queue and roster stores have different lifetimes from SQL-owned settings.
 Timers and stream-live refreshers are wired in `main.go`; check these when behavior
 occurs without a viewer command.
+
+The song watch keeps a channel's song queue and song requests overlay in step
+with Spotify while an overlay page is open. Sesame queue-subscribes (`sesame-songs`)
+to `overlays.presence.<user id>` on its overlay connection: an `open` or `alive`
+notice for template `songqueue` counts the page for 90 seconds in
+`songwatch:pages:<id>`, a new page wakes the watch, and `closed` removes it. The
+song queue module also wakes it after each accepted request or skip. One replica
+holds a channel's lease per look and reads `spotify.playerqueue` with the track it
+last saw. Each look publishes a `songs` frame (`current`, `up_next`,
+`progress_ms`, `playing`, `at`) on `overlays.state.<user id>` and caches it in
+`songwatch:frame:<id>` for an hour, so an unchanged reply keeps the shown queue.
+It looks again in 10 seconds, or just after the playing track ends when that comes
+sooner, plus up to a second of jitter. A Spotify hold postpones the next look until
+the hold ends, and a channel with no counted page leaves the watch.
 
 Outgoing contract is [outgress.Message](../../../internal/domain/outgress/message.go).
 Premium/standard lane choice preserves ingress `Regress`; system jobs use the

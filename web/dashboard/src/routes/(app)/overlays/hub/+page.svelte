@@ -11,7 +11,7 @@
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import CreatePortal from './CreatePortal.svelte';
   import OverlayList from './OverlayList.svelte';
-  import PoweredBanner from './PoweredBanner.svelte';
+  import SystemBanner from './SystemBanner.svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -25,6 +25,7 @@
 
   const canCreate = $derived(!data.readOnly && !!data.overlays);
   const powered = $derived(data.overlays?.find((overlay) => overlay.template === 'powered'));
+  const songs = $derived(data.overlays?.find((overlay) => overlay.template === 'songqueue'));
   const custom = $derived(data.overlays?.filter((overlay) => overlay.kind === 'custom') ?? []);
 
   function openPortal(step: PortalStep) {
@@ -62,7 +63,8 @@
   {:else if !data.overlays}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
-    <PoweredBanner {powered} />
+    <SystemBanner overlay={powered} template="powered" href="/overlays/powered" title={t('overlays.banner.title')} line={t('overlays.banner.line')} />
+    <SystemBanner overlay={songs} template="songqueue" href="/overlays/songqueue" title={t('overlays.songsBanner.title')} line={t('overlays.songsBanner.line')} />
     <OverlayList overlays={custom} bind:busy={listBusy} onCreate={() => openPortal('start')} />
     <CreatePortal bind:open={portalOpen} bind:step={portalStep} />
   {/if}

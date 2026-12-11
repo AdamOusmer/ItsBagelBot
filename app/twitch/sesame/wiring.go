@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
+	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	"ItsBagelBot/app/twitch/sesame/internal/config"
 	"ItsBagelBot/app/twitch/sesame/internal/consumer"
 	"ItsBagelBot/app/twitch/sesame/modules"
@@ -84,6 +85,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 	winners := engine.NewGiveawayWinnersRPC(in.nc, cfg.ModulesRPCPrefix)
 	checker := engine.NewEligibility(rt.loyalty, followage, accountsRPC, winners)
 	recipeState := engine.NewRecipeStateRPC(in.nc, cfg.ModulesRPCPrefix)
+	songs := engine.NewValkeySongQueueStore(in.vc, 24*time.Hour, log)
 	return engine.Deps{
 		AutomationHook: &engine.AutomationHook{},
 		Analytics:      rt.analytics,
@@ -122,7 +124,8 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		Reputation:     engine.NewValkeyReputation(in.vc, 6*time.Hour, log),
 		Campaign:       engine.NewValkeyCampaign(in.vc, log),
 		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
-		SongQueue:      engine.NewValkeySongQueueStore(in.vc, 24*time.Hour, log),
+		SongQueue:      songs,
+		SongWatch:      newSongWatch(w, gossipRPC, songs),
 		Draw:           newDraw(w, rt, drawPorts{verifier: checker, winners: winners}),
 		Eligibility:    checker,
 		Duel:           rt.duel,
@@ -237,6 +240,16 @@ func announcementConfig(w wireCtx, proj projection.Reader) engine.AnnouncementCo
 func watchExpiry[T interface{ StartExpiryWatcher(context.Context) }](w wireCtx, store T) T {
 	go store.StartExpiryWatcher(w.ctx)
 	return store
+}
+
+func newSongWatch(w wireCtx, gossip engine.GossipCaller, songs engine.SongQueueStore) *songwatch.Watch {
+	log := w.log.Named("songwatch")
+	pages := &songPages{log: log}
+	observer := &engine.SpotifyQueueObserver{Gossip: gossip, Songs: songs, Pages: pages, Valkey: w.in.vc, Now: time.Now}
+	pages.watch = songwatch.New(w.in.vc, observer.Observe, log)
+	go pages.watch.Run(w.ctx)
+	go w.connectSongPages(pages)
+	return pages.watch
 }
 
 type drawPorts struct {

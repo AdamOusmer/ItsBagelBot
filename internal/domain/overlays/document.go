@@ -19,7 +19,10 @@ const (
 
 type Template string
 
-const TemplatePowered Template = "powered"
+const (
+	TemplatePowered Template = "powered"
+	TemplateSongs   Template = "songqueue"
+)
 
 type WidgetKind string
 
@@ -54,6 +57,7 @@ type Document struct {
 	Rev      int64                      `json:"rev"`
 	Template Template                   `json:"template,omitempty"`
 	Config   *overlaysrpc.PoweredConfig `json:"config,omitempty"`
+	Songs    *overlaysrpc.SongsConfig   `json:"songs,omitempty"`
 	Widgets  []Widget                   `json:"widgets,omitempty"`
 	Assets   map[string]Asset           `json:"assets,omitempty"`
 }

@@ -7,7 +7,7 @@ defmodule ControlsGateway.PoweredTest do
   alias ControlsGateway.TestSupport.HttpClient
 
   @assets Path.expand("../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2"}
+  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
   @page_headers %{
     "content-type" => "text/html; charset=utf-8",
     "cache-control" => "public, max-age=300",

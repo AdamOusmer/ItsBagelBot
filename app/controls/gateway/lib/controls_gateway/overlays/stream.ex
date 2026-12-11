@@ -8,7 +8,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   alias ControlsGateway.{Metrics, Overlay, SignedCookie, Subjects, Tts}
   alias ControlsGateway.Overlay.Feed
-  alias ControlsGateway.Overlays.{Delivery, Handle, Pending}
+  alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence}
   alias Platform.Nats.Planes
 
   @ping_ms 15_000
@@ -23,7 +23,8 @@ defmodule ControlsGateway.Overlays.Stream do
   @reconnect_max_ms 1_500
   @ping_frame ": ping\n\n"
   @custom "custom"
-  @state_frames ["stats", "credits", "credits_replace", "subathon", "control"]
+  @songs "songqueue"
+  @state_frames ["stats", "credits", "credits_replace", "subathon", "control", "songs"]
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}
   @streams ControlsGateway.Streams
@@ -111,7 +112,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp subscribe_offers(_state, _link), do: {:ok, %{offer_sid: nil, state_sid: nil}}
 
-  defp subscribe_state(state, user_id, @custom),
+  defp subscribe_state(state, user_id, accepts) when accepts in [@custom, @songs],
     do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id))
 
   defp subscribe_state(_state, _user_id, _accepts), do: {:ok, nil}
@@ -172,9 +173,15 @@ defmodule ControlsGateway.Overlays.Stream do
     :ok = :cowboy_req.stream_body(initial, :nofin, req)
     Process.send_after(self(), :ping, @ping_ms)
     schedule_check(state)
-    if state.state_sid, do: send(self(), :snapshot)
+    if state.accepts == @custom, do: send(self(), :snapshot)
+    announce_presence(state)
     {:cowboy_loop, req, state, :hibernate}
   end
+
+  defp announce_presence(%{kind: :overlay, accepts: accepts} = state) when is_binary(accepts),
+    do: Presence.start(self(), state.user_id, accepts)
+
+  defp announce_presence(_state), do: nil
 
   defp planes_missing(req, headers, %{kind: kind, session: session}) do
     Logger.warning("#{label(kind)} events planes unavailable", log_id(kind, session))

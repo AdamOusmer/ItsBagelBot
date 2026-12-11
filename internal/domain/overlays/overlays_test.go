@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/overlays"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/codec"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,7 +33,7 @@ func codeOf(err error) overlays.Code {
 }
 
 func TestParseValidFixtures(t *testing.T) {
-	for _, name := range []string{"valid/system.json", "valid/custom.json"} {
+	for _, name := range []string{"valid/system.json", "valid/songqueue.json", "valid/custom.json"} {
 		t.Run(name, func(t *testing.T) {
 			_, err := overlays.Parse(fixture(t, name))
 			assert.NoError(t, err)
@@ -142,6 +143,37 @@ func TestMigrate(t *testing.T) {
 
 	_, err = overlays.Migrate(fixture(t, "valid/custom.json"), library)
 	assert.Equal(t, overlays.CodeUnsupportedVersion, codeOf(err))
+}
+
+func TestSystemConfigBelongsToItsTemplate(t *testing.T) {
+	powered := overlaysrpc.DefaultPoweredConfig()
+	songs := overlaysrpc.DefaultSongsConfig()
+	unknownStyle := overlaysrpc.SongsConfig{Style: "neon"}
+	tests := []struct {
+		name     string
+		template overlays.Template
+		config   *overlaysrpc.PoweredConfig
+		songs    *overlaysrpc.SongsConfig
+		want     overlays.Code
+	}{
+		{"song settings", overlays.TemplateSongs, nil, &songs, ""},
+		{"unknown song style", overlays.TemplateSongs, nil, &unknownStyle, overlays.CodeInvalidConfig},
+		{"songs without settings", overlays.TemplateSongs, nil, nil, overlays.CodeInvalidConfig},
+		{"songs with badge settings", overlays.TemplateSongs, &powered, &songs, overlays.CodeInvalidConfig},
+		{"badge with song settings", overlays.TemplatePowered, &powered, &songs, overlays.CodeInvalidConfig},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := overlays.Document{
+				Version: overlays.Version, Kind: overlays.KindSystem, ID: "system-1", Name: "System",
+				Rev: 1, Template: tt.template, Config: tt.config, Songs: tt.songs,
+			}
+			raw, err := codec.Marshal(doc)
+			require.NoError(t, err)
+			_, err = overlays.Parse(raw)
+			assert.Equal(t, tt.want, codeOf(err))
+		})
+	}
 }
 
 func TestAllowed(t *testing.T) {
