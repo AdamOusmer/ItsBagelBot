@@ -30,7 +30,8 @@ const IDENTITY_TEXT = [
   '.bb-profile__head b',
   '.bb-profile-topbar__op-id b',
   '.bb-profile-rail__who b',
-  '.bb-topbar-ctx__text'
+  '.bb-topbar-ctx__text',
+  '.bb-topbar__clock'
 ].join(',');
 
 const MASK_SELECTOR = `${SECRET_SELECTOR},${IDENTITY_TEXT}`;

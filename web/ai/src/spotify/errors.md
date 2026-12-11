@@ -171,7 +171,7 @@ Tell the user:
 
 1. Copy both values again from the app's Settings page in the Spotify Developer Dashboard.
 2. Paste them with no spaces into "{{console:spotify.app.clientIdLabel}}" and "{{console:spotify.app.clientSecretLabel}}".
-3. Select "{{console:spotifySetup.checkKeys}}". Each field must be 32 letters and numbers: {{console:spotifySetup.keysFormat}}
+3. Select "{{console:spotifySetup.checkKeys}}" again.
 
 <a id="app-save-failed"></a>
 ### Could not save the Spotify app
