@@ -348,7 +348,8 @@ test.each([
   { result: 'no_link', status: 409, message: 'Create an OBS link before sending a test alert.' },
   { result: 'no_minutes', status: 409, message: 'You have no Premium voice minutes left.' },
   { result: 'rate_limited', status: 429, message: 'Wait 10 seconds between test alerts.' },
-  { result: 'disabled', status: 403, message: 'Premium voice is unavailable or turned off.' }
+  { result: 'disabled', status: 403, message: 'Premium voice is unavailable or turned off.' },
+  { result: 'no_overlay', status: 409, message: 'No OBS overlay is connected. Add the link as a browser source in OBS, then try again.' }
 ])('reports the test alert refusal $result', async ({ result, status, message }) => {
   spyOn(bus, 'rpc').mockResolvedValueOnce({ status: result });
   expect(await sendTestAlert(owner)).toMatchObject({ status, data: { testAlertError: message } });

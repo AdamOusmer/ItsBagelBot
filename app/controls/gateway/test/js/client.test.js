@@ -296,6 +296,27 @@ test('the events check opens v2 directly on 200 and exchanges the token on 401',
   }
 });
 
+test('a 204 from a stale cookie exchanges the held token once before stopping', async () => {
+  const cases = [
+    { name: 'new link accepted', heads: [204, 200], failStream: false, stops: [] },
+    { name: 'still refused after exchange', heads: [204, 204], failStream: true, stops: ['gone'] }
+  ];
+  for (const c of cases) {
+    const heads = [...c.heads];
+    const respond = (url, method) => (method === 'HEAD' ? reply(heads.length > 1 ? heads.shift() : heads[0]) : null);
+    const h = await open({ token: 'tok', respond });
+    if (c.failStream) {
+      h.sources[0].fail();
+      h.timers.fireLast();
+      await flush();
+    }
+    assert.deepEqual(
+      { name: c.name, sessions: h.sessions(), urls: h.sources.map((s) => s.url), stops: h.stops },
+      { name: c.name, sessions: 1, urls: [BASE + '/events'], stops: c.stops }
+    );
+  }
+});
+
 test('handoff closes the old stream only after the new one is ready', async () => {
   const cases = [
     { name: 'new ready', finish: (h) => h.sources[1].emit('ready', {}), oldClosed: true, sources: 2 },
@@ -474,6 +495,7 @@ test('503 and 429 wait at least retry-after', async () => {
 test('204 from the events check and 404 from the session stop for good', async () => {
   const cases = [
     { name: 'head 204', token: '', head: reply(204), session: null },
+    { name: 'head 204 with a revoked token', token: 'tok', head: reply(204), session: reply(404) },
     { name: 'session 404', token: 'tok', head: reply(401), session: reply(404) }
   ];
   for (const c of cases) {

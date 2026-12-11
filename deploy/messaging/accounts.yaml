@@ -580,6 +580,7 @@ accounts:
                         - $JS.API.DIRECT.GET.OBJ_TTS_CLIPS.$O.TTS_CLIPS.M.*
                         - overlays.premium.tts.*
                         - overlays.standard.tts.*
+                        - overlays.session.presence.*
                         - $JS.API.STREAM.INFO.OVERLAYS_PREMIUM
                         - $JS.API.STREAM.CREATE.OVERLAYS_PREMIUM
                         - $JS.API.STREAM.UPDATE.OVERLAYS_PREMIUM
@@ -610,6 +611,7 @@ accounts:
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.session.presence.reply.*
                         - overlays.presence.*
             gossip_jobs_bus:
                 publish:

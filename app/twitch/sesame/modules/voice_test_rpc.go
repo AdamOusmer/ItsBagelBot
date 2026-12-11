@@ -64,12 +64,9 @@ func (h *voiceTestRPC) trySend(ctx context.Context, id uint64, displayName strin
 	if !allowed {
 		return sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestRateLimited}, nil
 	}
-	allowance, err := voice.Check(ctx, h.nc, broadcaster)
-	if err != nil {
-		return sesamerpc.VoiceTestReply{}, err
-	}
-	if status := testAllowanceStatus(allowance); status != "" {
-		return sesamerpc.VoiceTestReply{Status: status}, nil
+	allowance, status, err := h.readiness(ctx, broadcaster)
+	if err != nil || status != "" {
+		return sesamerpc.VoiceTestReply{Status: status}, err
 	}
 	queued, err := h.publish(ctx, id, testSpeechSettings{speaker: displayName, voice: allowance.Settings.Voice})
 	if err != nil {
@@ -79,6 +76,21 @@ func (h *voiceTestRPC) trySend(ctx context.Context, id uint64, displayName strin
 		return sesamerpc.VoiceTestReply{Refusal: rpc.Refused(rpc.CodeInvalid, "name not allowed")}, nil
 	}
 	return sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestQueued}, nil
+}
+
+func (h *voiceTestRPC) readiness(ctx context.Context, broadcaster string) (voice.Access, sesamerpc.VoiceTestStatus, error) {
+	allowance, err := voice.Check(ctx, h.nc, broadcaster)
+	if err != nil {
+		return allowance, "", err
+	}
+	if status := testAllowanceStatus(allowance); status != "" {
+		return allowance, status, nil
+	}
+	connected, err := h.deps.AlertVoice.TTSConnected(ctx, broadcaster)
+	if err != nil || connected {
+		return allowance, "", err
+	}
+	return allowance, sesamerpc.VoiceTestNoOverlay, nil
 }
 
 func testAllowanceStatus(access voice.Access) sesamerpc.VoiceTestStatus {

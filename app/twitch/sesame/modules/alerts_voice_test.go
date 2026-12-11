@@ -33,6 +33,8 @@ func (v *capturedVoice) Enabled(context.Context, string) (bool, error) {
 	return v.enabled, nil
 }
 
+func (v *capturedVoice) TTSConnected(context.Context, string) (bool, error) { return true, nil }
+
 func (v *capturedVoice) Publish(_ context.Context, job voiceplan.AlertJob) error {
 	v.jobs = append(v.jobs, job)
 	return nil

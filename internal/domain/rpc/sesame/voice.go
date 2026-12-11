@@ -23,6 +23,7 @@ const (
 	VoiceTestNoMinutes   VoiceTestStatus = "no_minutes"
 	VoiceTestRateLimited VoiceTestStatus = "rate_limited"
 	VoiceTestDisabled    VoiceTestStatus = "disabled"
+	VoiceTestNoOverlay   VoiceTestStatus = "no_overlay"
 )
 
 type VoiceTestReply struct {
