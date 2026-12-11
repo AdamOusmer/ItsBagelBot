@@ -81,7 +81,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: controls-gateway
-          image: ghcr.io/adamousmer/itsbagelbot/controls-gateway:main-1796948122-9ce0e87729b0@sha256:02e5e920ae1dd21ab8fc513999f0294fa6c2009371086e46dfbe726db53a1d12
+          image: ghcr.io/adamousmer/itsbagelbot/controls-gateway:main-1796955210-9ee014b2671e@sha256:9a3bfd6b9a4d06aab37fa0eadbad99b6be85259d592adc87701085c17c2fa894
           imagePullPolicy: IfNotPresent
           env:
             - name: CONTROLS_GATEWAY_PORT
@@ -205,7 +205,7 @@ spec:
   routes:
     - match: >-
         Host(`overlay.itsbagelbot.com`) &&
-        PathRegexp(`^/+(tts|o)/+session/*$`)
+        PathRegexp(`^/+tts/+session/*$`)
       kind: Rule
       middlewares: [{name: overlay-session-ratelimit}, {name: strip-client-ip}]
       observability:

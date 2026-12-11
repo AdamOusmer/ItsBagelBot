@@ -19,7 +19,6 @@ defmodule ControlsGateway.Router do
   match("/tts/clip/:event_id", do: Tts.Http.handle(conn, :clip))
 
   match("/o", do: Overlay.Http.handle(conn, :page))
-  match("/o/session", do: Overlay.Http.handle(conn, :session))
   match("/o/doc", do: Overlay.Http.handle(conn, :doc))
   match("/o/ack", do: Overlay.Http.handle(conn, :ack))
   match("/o/progress", do: Overlay.Http.handle(conn, :progress))
