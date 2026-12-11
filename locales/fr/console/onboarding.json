@@ -13,7 +13,7 @@
   "emailsDecline": "Non merci",
   "emailsAccept": "Oui, écrivez-moi",
   "improveTitle": "Aidez à améliorer Bagel",
-  "improveBody": "Partagez des statistiques anonymisées sur les pages de configuration pour nous montrer où ça bloque. Les textes et les valeurs saisies restent masqués. Modifiable à tout moment dans Paramètres.",
+  "improveBody": "Partagez des statistiques anonymisées pour nous aider à améliorer le tableau de bord. Rien de ce que vous saisissez n’est partagé. Modifiable à tout moment dans Paramètres.",
   "improveDecline": "Refuser",
   "improveAccept": "Accepter",
   "choiceTitle": "Comment Bagel doit-il démarrer?",

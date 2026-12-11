@@ -17,6 +17,7 @@ import { count } from '@bagel/kit/server/analytics';
 import { safeReturnPath } from '@bagel/kit/return-path';
 import { needsConsent } from '#lib/server/consent';
 import { consentPath } from '#lib/server/consent-route';
+import { sessionReplay } from '#lib/server/session-replay';
 
 const BELL_PEEK = 5;
 
@@ -127,6 +128,7 @@ export const load: LayoutServerLoad = async ({ locals, url, route, request }) =>
     bell: loadBellPeek(s),
     authorizedDashboards,
     ...accountFlags(acc),
-    moduleFlags: flags
+    moduleFlags: flags,
+    replay: sessionReplay(locals)
   };
 };

@@ -28,9 +28,7 @@ type Account = ConsentState | null | undefined;
 type MaybeSession = Session | null | undefined;
 
 export function needsTerms(account: TermsState | null | undefined): boolean {
-  const version = account?.termsVersion ?? '';
-  if (version === '' && account?.onboarded) return false;
-  return version < TERMS_VERSION;
+  return !account?.termsVersion && !account?.onboarded;
 }
 
 export function businessMailingAddress(): string {

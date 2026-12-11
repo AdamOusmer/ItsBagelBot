@@ -171,6 +171,11 @@
   {/snippet}
   {@render children()}
 </ConsoleShell>
+{#if data.replay}
+  {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
+    <SessionReplay config={data.replay} />
+  {/await}
+{/if}
 
 <style>
   .bell-slot {

@@ -11,7 +11,7 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 
 1. The streamer goes live. Outgress checks for a scope gap and claims the one-time chat notice for that scope set before sending it.
 2. The streamer opens the dashboard. An owner session with a known scope gap redirects to `/auth/login?reauth=1`. Twitch asks for the new permissions.
-3. After sign-in, existing owners whose known terms version is below the current version are redirected to `/consent` on gated pages.
+3. A policy update never asks for consent again. Only an account that has never accepted any version and is not onboarded is sent to the terms screen.
 4. `/consent` shows two separate boxes and one button. After saving, the owner returns to the requested page.
 5. New owner signups redirect to `/welcome`. Its consent step shares the form and write path with `/consent`.
 
@@ -31,7 +31,7 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 - The `users.terms_version` projection carries the highest accepted version on the dashboard state read. The ledger always records the submitted version.
 - `marketing_consent` records express consent and the address HMAC. Changes to the contact address withdraw any grant. If the HMAC key is unavailable and the existing grant cannot be verified, saving the address also withdraws the grant.
 - `email_suppression` and opt-in/withdrawal counters by source ship with the marketing-email PRs, not here.
-- `terms_version` is the latest `updated` month in `web/marketing/src/content/legal/{terms,privacy}/en/meta.json`, formatted `YYYY-MM` and pinned by a test. The dashboard reads the exported constant to re-prompt owners after a policy update.
+- `terms_version` is the latest `updated` month in `web/marketing/src/content/legal/{terms,privacy}/en/meta.json`, formatted `YYYY-MM` and pinned by a test. New acceptances record it; it never re-prompts an owner who accepted an older version.
 - The `onboarded` flag tracks onboarding progress. Users returns an empty version for an account with no acceptance, which triggers the terms gate on a gated page.
 - Erasure: both tables go with the account.
 
@@ -49,7 +49,7 @@ Status: implemented on branch `feature/consent-reauth`. Date: 2026-11-20. Compan
 The [app layout](../../web/dashboard/src/routes/%28app%29/+layout.server.ts) checks in this order.
 
 1. Scope gap: existing redirect to `/auth/login?reauth=1`.
-2. For the account holder's own sign-in, any pending consent page redirects to `/consent?next=<path>`: known terms version below current, `session_replay` null, or `marketing_status` `none` while the opt-in is offered and `marketing_reachable` is true. Staff view-as sessions are never redirected. Delegates are redirected for terms only.
+2. For the account holder's own sign-in, any pending consent page redirects to `/consent?next=<path>`: no terms ever accepted on an account that is not onboarded, `session_replay` null, or `marketing_status` `none` while the opt-in is offered and `marketing_reachable` is true. Staff view-as sessions are never redirected. Delegates are redirected for terms only.
 3. Otherwise render.
 
 An older Users pod can omit `terms_version` during rollout. The layout treats the version as unknown and skips the terms redirect. The welcome flow still requires terms acceptance.

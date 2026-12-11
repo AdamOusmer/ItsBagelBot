@@ -192,9 +192,8 @@ test.each([
 });
 
 test.each([
-  { name: 'outdated terms with everything unanswered show the terms first', state: { termsVersion: '2026-11', marketingStatus: 'none', sessionReplay: null }, screen: 'terms' },
+  { name: 'older terms with everything unanswered skip the terms and show emails', state: { termsVersion: '2026-11', marketingStatus: 'none', sessionReplay: null }, screen: 'emails' },
   { name: 'unset product emails show only the emails page', state: { marketingStatus: 'none' }, screen: 'emails' },
-  { name: 'unset emails then analytics', state: { marketingStatus: 'none', sessionReplay: null }, screen: 'emails' },
   { name: 'unset emails are not asked without a mailing address', state: { marketingStatus: 'none', sessionReplay: null }, address: '', screen: 'improve' },
   { name: 'no contact email or address key hides the emails page', state: { marketingStatus: 'none', marketingReachable: false, sessionReplay: null }, screen: 'improve' },
   { name: 'no contact email and analytics answered asks nothing', state: { marketingStatus: 'none', marketingReachable: false }, landing: '/settings' },
@@ -204,7 +203,7 @@ test.each([
   { name: 'everything answered', state: {}, landing: '/settings' },
   { name: 'declined analytics is not asked again', state: { sessionReplay: false, marketingStatus: 'withdrawn' }, landing: '/settings' },
   { name: 'onboarded owner with legacy acceptance', state: { termsVersion: '' }, landing: '/settings' },
-  { name: 'delegate with outdated terms accepts their own terms', session: { delegate_of: '8' }, state: { termsVersion: '' , onboarded: false }, screen: 'terms' },
+  { name: 'delegate who never accepted terms accepts their own terms', session: { delegate_of: '8' }, state: { termsVersion: '' , onboarded: false }, screen: 'terms' },
   { name: 'delegate is never asked about emails or analytics', session: { delegate_of: '8' }, state: { marketingStatus: 'none', sessionReplay: null }, landing: '/settings' },
   { name: 'view-as is never asked', session: { impersonator_id: '9' }, state: { termsVersion: '' }, landing: '/' }
 ])('consent load: $name', async (row) => {
