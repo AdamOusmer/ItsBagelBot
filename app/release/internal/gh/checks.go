@@ -161,9 +161,9 @@ func (c *Client) reported(ctx context.Context, sha deploy.SHA, req requirement) 
 
 var actionsRunID = regexp.MustCompile(`/actions/runs/(\d+)/`)
 
-const dependabotRuns = "dynamic/dependabot/"
+const githubManagedRuns = "dynamic/"
 
-// Release and Dependabot runs report jobs on main's head without testing it: gating on them made preflight wait on itself or refuse a green main.
+// Release runs and GitHub-managed runs (Dependabot, CodeQL default setup) report on main's head without testing the build: gating on them made preflight wait on itself or refuse a green main.
 func (c *Client) ungatedJob(ctx context.Context, run *github.CheckRun) bool {
 	m := actionsRunID.FindStringSubmatch(run.GetDetailsURL())
 	if m == nil {
@@ -178,7 +178,7 @@ func (c *Client) ungatedJob(ctx context.Context, run *github.CheckRun) bool {
 		return false
 	}
 	ungated := path.Base(wr.GetPath()) == string(c.cfg.Deploy.ReleaseWorkflow) ||
-		strings.HasPrefix(wr.GetPath(), dependabotRuns)
+		strings.HasPrefix(wr.GetPath(), githubManagedRuns)
 	c.ungatedRuns.Store(id, ungated)
 	return ungated
 }
