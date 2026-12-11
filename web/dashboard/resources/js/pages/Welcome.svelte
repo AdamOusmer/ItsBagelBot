@@ -299,7 +299,7 @@
 
   {#key current.id}
     {#if current.id === 'hello'}
-      <SetupStep kicker={tr('onboarding.title')} title={tr('onboarding.heroTitle', { name: data.name })} body={tr('onboarding.heroBody', { login: data.login })} {dir} {instant} bind:heading={headingEl}>
+      <SetupStep class="nr-mask" kicker={tr('onboarding.title')} title={tr('onboarding.heroTitle', { name: data.name })} body={tr('onboarding.heroBody', { login: data.login })} {dir} {instant} bind:heading={headingEl}>
         <form class="switch" method="POST" action="/auth/logout">
           <Text as="span" size="sm" tone="muted">{tr('onboarding.notYourChannel')}</Text>
           <Button variant="ghost" size="sm" type="submit">{tr('onboarding.switchAccount')}</Button>

@@ -12,7 +12,7 @@ const BEACON = 'bam.nr-data.net';
 export const LOADER_SRC = 'https://js-agent.newrelic.com/nr-loader-full-1.325.1.min.js';
 export const LOADER_INTEGRITY = 'sha384-llGFqduDSwEpoydG1GFJRdASdXNzF8POS+RVTXb5BQonPh8twnB0DJ2uVRSh/JMu';
 
-export const SECRET_SELECTOR = [
+const SECRET_SELECTOR = [
   'input[type="password"]',
   '[name="client_id"]',
   '[name="client_secret"]',
@@ -25,15 +25,26 @@ export const SECRET_SELECTOR = [
   '.nr-block'
 ].join(',');
 
+const IDENTITY_TEXT = [
+  '.nr-mask',
+  '.bb-profile__head b',
+  '.bb-profile-topbar__op-id b',
+  '.bb-profile-rail__who b',
+  '.bb-topbar-ctx__text'
+].join(',');
+
+const MASK_SELECTOR = `${SECRET_SELECTOR},${IDENTITY_TEXT}`;
+const BLOCK_SELECTOR = `${SECRET_SELECTOR},.bolota`;
+
 export function replayInit() {
   return {
     privacy: { cookies_enabled: true },
     session_replay: {
       enabled: true,
       mask_all_inputs: false,
-      mask_text_selector: SECRET_SELECTOR,
+      mask_text_selector: MASK_SELECTOR,
       mask_input_options: { password: true },
-      block_selector: SECRET_SELECTOR,
+      block_selector: BLOCK_SELECTOR,
       collect_fonts: false,
       inline_images: false
     },

@@ -231,7 +231,7 @@
     compact
     eyebrow={t('overview.eyebrow')}
     description={t('overview.description')}
-  >{greeting}, <em>{data.displayName ?? data.login}</em></PageHead>
+  >{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
 
   {#await deferred(data.conn)}
     <BotStatusPanel loading logoSrc={logo} checkingText={t('overview.checking')} />
