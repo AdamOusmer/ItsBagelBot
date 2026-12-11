@@ -63,7 +63,7 @@
         </Button>
       </form>
     </div>
-    <div class="bb-collapse" class:is-open={!!url} aria-hidden={!url} inert={!url}>
+    <div class="bb-collapse nr-block" class:is-open={!!url} aria-hidden={!url} inert={!url}>
       <div>
         <CopySurface variant="well" text={url ?? ''} aria-label={t('voice.overlayLink')}
           disabled={busy} legacyFallback onCopy={(copied) => (failedUrl = copied ? undefined : url)} />

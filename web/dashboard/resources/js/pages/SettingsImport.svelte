@@ -218,7 +218,7 @@
             <Text size="sm"><TextLink variant="inline" href={spec.linkHref} external>{importText(spec.linkLabel)}</TextLink></Text>
           </div>
         {/if}
-        <div class="cred">
+        <div class="cred nr-block">
           {#if spec.secret}
             <Textarea
               rows={3}

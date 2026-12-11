@@ -30,7 +30,7 @@
   "customCursor": "Eigener Mauszeiger",
   "customCursorHint": "Zeige den animierten Mauszeiger in der gesamten Konsole. Schalte dies für den normalen Zeiger aus. Wird in deinem Konto gespeichert.",
   "sessionReplay": "Anonymisierte Nutzungsdaten",
-  "sessionReplayHint": "Hilft uns, das Dashboard zu verbessern. Deine Daten sind anonymisiert und nichts, was du eingibst, wird geteilt.",
+  "sessionReplayHint": "Hilft uns, das Dashboard zu verbessern. Deine Daten sind anonymisiert, und API-Schlüssel, Secrets und Passwörter bleiben verborgen.",
   "sessionReplaySaveError": "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
   "publicPages": "Öffentliche Seiten",
   "commandsPage": "Öffentliche Befehlsseite",

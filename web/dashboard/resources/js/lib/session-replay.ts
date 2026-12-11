@@ -12,16 +12,17 @@ const BEACON = 'bam.nr-data.net';
 export const LOADER_SRC = 'https://js-agent.newrelic.com/nr-loader-full-1.325.1.min.js';
 export const LOADER_INTEGRITY = 'sha384-llGFqduDSwEpoydG1GFJRdASdXNzF8POS+RVTXb5BQonPh8twnB0DJ2uVRSh/JMu';
 
-export const BLOCK_SELECTOR = [
+export const SECRET_SELECTOR = [
   'input[type="password"]',
-  'input[type="email"]',
-  '[autocomplete~="email"]',
   '[name="client_id"]',
   '[name="client_secret"]',
   '[name*="token"]',
   '[name*="secret"]',
-  '[name*="email"]',
-  '.bb-chat'
+  '[name*="api_key"]',
+  '[name*="apikey"]',
+  '[autocomplete="new-password"]',
+  '[autocomplete="current-password"]',
+  '.nr-block'
 ].join(',');
 
 export function replayInit() {
@@ -29,8 +30,10 @@ export function replayInit() {
     privacy: { cookies_enabled: true },
     session_replay: {
       enabled: true,
-      mask_all_inputs: true,
-      block_selector: BLOCK_SELECTOR,
+      mask_all_inputs: false,
+      mask_text_selector: SECRET_SELECTOR,
+      mask_input_options: { password: true },
+      block_selector: SECRET_SELECTOR,
       collect_fonts: false,
       inline_images: false
     },

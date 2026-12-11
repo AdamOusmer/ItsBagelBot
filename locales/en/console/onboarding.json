@@ -13,7 +13,7 @@
   "emailsDecline": "No thanks",
   "emailsAccept": "Yes, email me",
   "improveTitle": "Help improve Bagel",
-  "improveBody": "Share anonymized analytics to help us improve the dashboard. Nothing you type is shared. Change it anytime in Settings.",
+  "improveBody": "Share anonymized analytics to help us improve the dashboard. API keys, secrets and passwords stay hidden. Change it anytime in Settings.",
   "improveDecline": "Decline",
   "improveAccept": "Accept",
   "choiceTitle": "How should Bagel start?",

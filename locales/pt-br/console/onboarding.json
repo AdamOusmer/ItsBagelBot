@@ -13,7 +13,7 @@
   "emailsDecline": "Não, obrigado",
   "emailsAccept": "Sim, me envie e-mails",
   "improveTitle": "Ajude a melhorar o Bagel",
-  "improveBody": "Compartilhe análises anônimas para nos ajudar a melhorar o painel. Nada do que você digita é compartilhado. Mude quando quiser em Configurações.",
+  "improveBody": "Compartilhe análises anônimas para nos ajudar a melhorar o painel. Chaves de API, segredos e senhas ficam ocultos. Mude quando quiser em Configurações.",
   "improveDecline": "Recusar",
   "improveAccept": "Aceitar",
   "choiceTitle": "Como o Bagel deve começar?",

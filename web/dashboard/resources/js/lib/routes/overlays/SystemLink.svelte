@@ -27,7 +27,7 @@
   <div class="layer" class:visible={!url} aria-hidden={!!url}>
     <Text as="div" size="xs" tone={error ? 'danger' : 'muted'}><bb-fit mode="block">{error || t('overlays.linkHidden')}</bb-fit></Text>
   </div>
-  <div class="layer" class:visible={!!url} inert={!url}>
+  <div class="layer nr-block" class:visible={!!url} inert={!url}>
     {#if url}
       <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
         onCopy={(copied) => (error = copied ? '' : t('overlays.copyFailed'))} />
