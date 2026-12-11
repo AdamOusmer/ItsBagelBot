@@ -232,7 +232,7 @@
       <FileDrop label={t('automations.share.importDrop')} accept="application/json,.json" {file} onFileChange={choose} />
       <div class="state" aria-live="polite">
         {#if busy}<Spinner /> <span>{t('automations.share.importChecking')}</span>{/if}
-        {#each problem as text (text)}<Text as="p" tone="danger">{text}</Text>{/each}
+        {#each problem as text, i (i)}<Text as="p" tone="danger">{text}</Text>{/each}
       </div>
       <div class="foot">
         <Button variant="ghost" disabled={busy} onclick={close}>{t('common.cancel')}</Button>
@@ -255,7 +255,7 @@
           </li>
         {/each}
       </ul>
-      {#each problem as text (text)}<Text as="p" tone="danger">{text}</Text>{/each}
+      {#each problem as text, i (i)}<Text as="p" tone="danger">{text}</Text>{/each}
       <div class="foot">
         <Button variant="ghost" disabled={busy} onclick={reset}>{t('automations.share.importBack')}</Button>
         <Button {busy} disabled={selected.size === 0} onclick={commit}>{t('automations.share.importCta', { n: selected.size })}</Button>

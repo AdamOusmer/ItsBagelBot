@@ -37,10 +37,10 @@
     {@render body()}
     <span class="chips">
       {@render chips?.()}
-      {#each warnings as d (d.code + d.message)}
+      {#each warnings as d, i (i)}
         <Tag tone="alpha" title={d.message}>{d.message}</Tag>
       {/each}
-      {#each errors as d (d.code + d.message)}
+      {#each errors as d, i (i)}
         <Tag tone="danger" title={d.message}>{text.cannotImport(d.message)}</Tag>
       {/each}
       {#if collided}<Tag tone="danger">{text.alreadyExists()}</Tag>{/if}

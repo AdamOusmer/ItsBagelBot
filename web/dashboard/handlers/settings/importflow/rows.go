@@ -52,7 +52,7 @@ func quoteLabel(q importer.ManifestQuote) string {
 func (c *commit) clampGate(field gateField, value, idx int) int {
 	bounded := min(max(value, field.min), field.max)
 	if bounded != value {
-		message := fmt.Sprintf("timer %s %d clamped to %d", field.label, value, bounded)
+		message := fmt.Sprintf("timer %q %s %d clamped to %d", timerLabel(c.manifest.Timers[idx]), field.label, value, bounded)
 		c.diags = append(c.diags, importer.WarnDiag(idx, importer.CodeTimerGateClamped, message))
 	}
 	return bounded
@@ -65,7 +65,7 @@ func (c *commit) clampInterval(requested float64, idx int) float64 {
 		if interval == importer.MinTimerIntervalSeconds {
 			floor = " (engine floor)"
 		}
-		message := fmt.Sprintf("interval %ss clamped to %ss%s", importer.JSNumber(requested), importer.JSNumber(interval), floor)
+		message := fmt.Sprintf("timer %q interval %ss clamped to %ss%s", timerLabel(c.manifest.Timers[idx]), importer.JSNumber(requested), importer.JSNumber(interval), floor)
 		c.diags = append(c.diags, importer.WarnDiag(idx, importer.CodeIntervalClamped, message))
 	}
 	return interval
