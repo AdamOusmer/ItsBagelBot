@@ -16,7 +16,6 @@
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import CrossfadeLine from '../shared/CrossfadeLine.svelte';
 
   let {
@@ -78,7 +77,6 @@
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
   const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
   const statusText = $derived(saveError || setup.error);
-  const openParts = $derived(t('spotifySetup.stepOpen', { link: '\u0001' }).split('\u0001'));
 
   function edit() {
     edited = true;
@@ -117,7 +115,10 @@
     <Card flush>
       <ol class="sec steps">
         {#if screen === 'app'}
-          <li><span class="n">1</span><Text as="span" size="sm">{openParts[0]}<TextLink variant="inline" href={SPOTIFY_DASHBOARD} external label={t('spotifySetup.dashboardLink')} />{openParts[1]}</Text></li>
+          <li class="open">
+            <span class="n">1</span><Text as="span" size="sm">{t('spotifySetup.stepOpen', { link: t('spotifySetup.dashboardLink') })}</Text>
+            <ButtonLink variant="secondary" size="sm" href={SPOTIFY_DASHBOARD} target="_blank" rel="noopener noreferrer">{t('spotifySetup.openDashboard')}<Icon name="arrowUpRight" size={12} /></ButtonLink>
+          </li>
           <li><span class="n">2</span><Text as="span" size="sm">{t('spotifySetup.stepCreate')}</Text></li>
           {#if handoff}<li><span class="n">3</span><Text as="span" size="sm">{t('spotifySetup.stepUsers')}</Text></li>{/if}
         {:else}
@@ -192,6 +193,7 @@
   .sec + .sec { border-top: 1px solid rgba(var(--bb-tan-rgb), 0.08); }
   .steps { display: grid; gap: 10px; padding: 18px 24px; list-style: none; }
   .steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: baseline; gap: 12px; }
+  .steps li.open { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
   .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }

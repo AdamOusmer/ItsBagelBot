@@ -11,6 +11,7 @@
   "appBody": "Нужен Spotify Premium.",
   "stepOpen": "Откройте {link}.",
   "dashboardLink": "панель разработчика Spotify",
+  "openDashboard": "Открыть Spotify",
   "stepCreate": "Создайте приложение, вставьте это, сохраните.",
   "stepUsers": "Добавьте email стримера в User Management.",
   "appNameLabel": "Название приложения",

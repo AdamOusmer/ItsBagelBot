@@ -11,6 +11,7 @@
   "appBody": "Spotify Premium requis.",
   "stepOpen": "Ouvre le {link}.",
   "dashboardLink": "tableau de bord développeur Spotify",
+  "openDashboard": "Ouvrir Spotify",
   "stepCreate": "Crée l'app, colle ceci, enregistre.",
   "stepUsers": "Ajoute le courriel du streamer dans User Management.",
   "appNameLabel": "Nom de l'app",

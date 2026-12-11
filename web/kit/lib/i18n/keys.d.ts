@@ -7324,6 +7324,7 @@ export type KnownMessageKey =
   | 'spotifySetup.keysTitle'
   | 'spotifySetup.later'
   | 'spotifySetup.notNow'
+  | 'spotifySetup.openDashboard'
   | 'spotifySetup.phaseApp'
   | 'spotifySetup.phaseConnect'
   | 'spotifySetup.phaseTest'

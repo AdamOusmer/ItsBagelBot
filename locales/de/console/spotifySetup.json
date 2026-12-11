@@ -11,6 +11,7 @@
   "appBody": "Spotify Premium nötig.",
   "stepOpen": "Öffne das {link}.",
   "dashboardLink": "Spotify-Entwicklerdashboard",
+  "openDashboard": "Spotify öffnen",
   "stepCreate": "App erstellen, dies einfügen, speichern.",
   "stepUsers": "Füge die E-Mail des Streamers unter User Management hinzu.",
   "appNameLabel": "App-Name",
