@@ -7,7 +7,6 @@ export interface ReplayConfig {
   licenseKey: string;
 }
 
-const REPLAY_ROUTES: ReadonlySet<string> = new Set(['/welcome', '/welcome/import', '/(app)/songqueue']);
 const BEACON = 'bam.nr-data.net';
 
 export const LOADER_SRC = 'https://js-agent.newrelic.com/nr-loader-full-1.325.1.min.js';
@@ -24,8 +23,6 @@ export const BLOCK_SELECTOR = [
   '[name*="email"]',
   '.bb-chat'
 ].join(',');
-
-export const isReplayRoute = (routeId: string | null | undefined): boolean => !!routeId && REPLAY_ROUTES.has(routeId);
 
 export function replayInit() {
   return {

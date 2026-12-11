@@ -35,6 +35,7 @@
   import SectionPicker from '#lib/components/settings/SectionPicker.svelte';
   import DeleteAccountDialog from '#lib/components/settings/DeleteAccountDialog.svelte';
   import { busyEnhance } from '#lib/components/settings/busy-enhance';
+  import { replayStarted } from '#lib/session-replay';
   import { SITE } from '@bagel/kit/site-links';
   import { PAGE_ACTION, PAGE_DELAYED, PAGE_HINT, PAGE_HREF, PAGE_LABEL, PAGE_TOAST_OFF, PAGE_TOAST_ON, PUBLIC_PAGES, pageScope, type PublicPage } from '#lib/public-pages';
   import type { DelegationGrant, DeviceGrantView, NotificationWire } from '#lib/server/services';
@@ -66,7 +67,10 @@
   let replayBusy = $state(false);
   const submitReplay = busyEnhance(
     (busy) => (replayBusy = busy),
-    (result) => { if (result === 'error') toast('danger', t('settings.sessionReplaySaveError')); }
+    (result) => {
+      if (result === 'error') toast('danger', t('settings.sessionReplaySaveError'));
+      else if (!data.sessionReplay && replayStarted()) location.reload();
+    }
   );
   const pageRows = $derived(
     PUBLIC_PAGES.map((key) => ({

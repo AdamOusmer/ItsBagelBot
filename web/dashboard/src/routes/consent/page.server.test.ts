@@ -192,7 +192,7 @@ test.each([
 });
 
 test.each([
-  { name: 'outdated terms with everything unanswered show the terms first', state: { termsVersion: '2026-11', marketingStatus: 'none', sessionReplay: null }, screen: 'terms' },
+  { name: 'outdated terms with everything unanswered show the terms first', state: { termsVersion: '2026-10', marketingStatus: 'none', sessionReplay: null }, screen: 'terms' },
   { name: 'unset product emails show only the emails page', state: { marketingStatus: 'none' }, screen: 'emails' },
   { name: 'unset emails then analytics', state: { marketingStatus: 'none', sessionReplay: null }, screen: 'emails' },
   { name: 'unset emails are not asked without a mailing address', state: { marketingStatus: 'none', sessionReplay: null }, address: '', screen: 'improve' },
