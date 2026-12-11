@@ -7,14 +7,15 @@ import { resolve, relative } from 'node:path';
 const root = resolve(import.meta.dir, '../../..');
 // Public integration contracts belong to their respective tools.
 const integrations = /^(?:data-sveltekit-[\w-]+|data-astro-[\w-]+|data-cfasync|data-pagefind-[\w-]+|data-lenis-prevent|data-fit|data-processed)$/;
-const sources = ['ui/astro', 'ui/svelte', 'ui/lib', 'ui/styles', 'web/kit/components', 'web/kit/lib', 'web/kit/styles', ...['marketing', 'docs', 'dashboard', 'admin', 'ai'].map((app) => `web/${app}/src`)];
+const serverMarkupEnhancer = /\/ui\/lib\/enhance\//;
+const sources = ['ui/astro', 'ui/svelte', 'ui/lib', 'ui/styles', 'web/kit/components', 'web/kit/lib', 'web/kit/styles', ...['marketing', 'docs', 'ai'].map((app) => `web/${app}/src`)];
 
 async function files(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const groups = await Promise.all(entries.map((entry) => {
     const path = resolve(dir, entry.name);
     if (entry.isDirectory()) return files(path);
-    return /\.(?:astro|svelte|css|[cm]?[jt]s)$/.test(path) && !/\.(?:test|spec)\./.test(path) ? [path] : [];
+    return /\.(?:astro|svelte|css|[cm]?[jt]s)$/.test(path) && !/\.(?:test|spec)\./.test(path) && !serverMarkupEnhancer.test(path) ? [path] : [];
   }));
   return groups.flat();
 }

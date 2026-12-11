@@ -1,6 +1,6 @@
 # Dashboard (Laravel for Go)
 
-The streamer dashboard, ported from the SvelteKit app in `web/dashboard` to Laravel for Go (`go.laravel.com` v0.2.0) with Inertia and Svelte 5. Pages moved verbatim from the original; `web/dashboard` defines the behavior.
+The streamer dashboard, built on Laravel for Go (`go.laravel.com` v0.2.0) with Inertia and Svelte 5. It replaced the SvelteKit dashboard, whose pages moved verbatim; git history holds the original.
 
 The repository root `AGENTS.md` is binding and wins over anything here.
 

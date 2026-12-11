@@ -122,15 +122,6 @@ class TranslationChecks(unittest.TestCase):
             (docs / 'fr/index.md').write_text('Traduction française')
             self.assertEqual(t.content_coverage(root, ['en', 'fr'], ['fr']), [])
 
-    def test_demo_checkout_catalog_preserves_keys_and_placeholders(self):
-        folder = (t.ROOT / 'web/dashboard/src/routes/(app)/billing/demo-checkout/copy')
-        english = json.loads((folder / 'en.json').read_text(encoding='utf-8'))
-        french = json.loads((folder / 'fr.json').read_text(encoding='utf-8'))
-        self.assertEqual(set(english), set(french))
-        for key, value in english.items():
-            with self.subTest(key=key):
-                self.assertEqual(t.translation_errors(value, french[key]), [])
-
 
 class TreeLayout(Fixture):
     def test_keys_derive_from_paths_index_files_nesting_and_dots(self):

@@ -1,6 +1,6 @@
 # Admin (Laravel for Go)
 
-The staff admin console, ported from the SvelteKit app in `web/admin` to Laravel for Go (`go.laravel.com` v0.2.0) with Inertia and Svelte 5. Pages moved verbatim; `web/admin` defines the behavior.
+The staff admin console, built on Laravel for Go (`go.laravel.com` v0.2.0) with Inertia and Svelte 5. It replaced the SvelteKit admin, whose pages moved verbatim; git history holds the original.
 
 The repository root `AGENTS.md` is binding and wins over anything here. `web/dashboard/AGENTS.md` applies where it does not conflict.
 

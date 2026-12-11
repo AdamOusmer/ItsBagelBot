@@ -7,7 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
 const webRoot = resolve(import.meta.dir, '../..');
-const SURFACES = ['marketing/src', 'dashboard/src', 'admin/src', 'docs/src'];
+const SURFACES = ['marketing/src', 'dashboard/resources/js', 'admin/resources/js', 'docs/src'];
 
 const ELEMENTS = [
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -27,11 +27,6 @@ const ALLOWLIST = new Map([
       'breakpoint clamps, a .line/.glyph split the entrance animation drives), ' +
       'not a type size. The element is the animation. Moving it into the ' +
       'library would ship a landing-page motion to every surface.',
-  ],
-  [
-    'dashboard/src/routes/(public)/login/+page.svelte',
-    'The console half of the same hero wordmark, deliberately the same rig so ' +
-      'the two front doors match. Same reason: motion, not type.',
   ],
   [
     'marketing/src/components/guides/widgets/PathPicker.astro',
