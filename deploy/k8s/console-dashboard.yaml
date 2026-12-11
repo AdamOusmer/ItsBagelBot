@@ -78,7 +78,7 @@ spec:
       priorityClassName: bagel-edge
       containers:
         - name: console-dashboard
-          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:main-1796957460-297665c65897@sha256:745eba6341c4551b34b205d2a4b6341618db404c7840ad2d48ed59132c1c8895
+          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-e6f7366cb4bd@sha256:6fdf1d988eb6a7d9e7eb5474ab31baa463eb8e4ec6271dd01b630f6474bd035b
           imagePullPolicy: IfNotPresent
           env:
             - name: APP_ENV
