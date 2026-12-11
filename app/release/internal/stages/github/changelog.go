@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 
 	"ItsBagelBot/app/release/internal/ports"
@@ -59,7 +60,7 @@ func noEmptyHighlight(h map[string][]string) error {
 
 func newChangelogFile(cfg ports.Config, v deploy.Version, e *deploy.ChangelogEntry) changelogFile {
 	return changelogFile{
-		Tag: "beta", Version: v, Date: e.Date, Title: e.Title, Highlights: e.Highlights,
+		Tag: changelogTag(v), Version: v, Date: e.Date, Title: e.Title, Highlights: e.Highlights,
 		GitHub: releaseURL(cfg, v),
 	}
 }
@@ -239,4 +240,11 @@ func commitBranch(ctx context.Context, gh ports.GitHub, spec ports.CommitSpec) e
 	}
 	_, err = gh.CommitFiles(ctx, spec)
 	return err
+}
+
+func changelogTag(v deploy.Version) string {
+	if strings.HasSuffix(string(v), "-beta") {
+		return "beta"
+	}
+	return "release"
 }

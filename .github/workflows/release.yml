@@ -14,7 +14,7 @@ on:
         type: choice
         options: [release, hotfix, bump, rollback, reapply]
       version:
-        description: vX.Y.Z-beta (release, hotfix)
+        description: vX.Y.Z or vX.Y.Z-beta (release, hotfix)
         type: string
       rollback_to:
         description: Release to roll back to (rollback)

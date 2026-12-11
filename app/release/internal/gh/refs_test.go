@@ -43,6 +43,14 @@ func TestLatestTag(t *testing.T) {
 			want: tagOutcome{Ref: ports.TagRef{Name: "v0.10.0-beta", CommitSHA: "c1", ObjectSHA: "t1"}},
 		},
 		{
+			name: "a stable tag outranks the beta of the same version",
+			rt: routes{matching: reply(http.StatusOK, `[
+				{"ref":"refs/tags/v1.0.0","object":{"sha":"t1","type":"tag"}},
+				{"ref":"refs/tags/v1.0.0-beta","object":{"sha":"cb","type":"commit"}},
+				{"ref":"refs/tags/v0.10.0-beta","object":{"sha":"c9","type":"commit"}}]`), tagObjPath: tagObject},
+			want: tagOutcome{Ref: ports.TagRef{Name: "v1.0.0", CommitSHA: "c1", ObjectSHA: "t1"}},
+		},
+		{
 			name: "no beta tag is not found",
 			rt:   routes{matching: reply(http.StatusOK, `[{"ref":"refs/tags/v1","object":{"sha":"c","type":"commit"}}]`)},
 			want: tagOutcome{Kind: ports.ErrNotFound},

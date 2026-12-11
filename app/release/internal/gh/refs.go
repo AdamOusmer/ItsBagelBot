@@ -58,18 +58,21 @@ func (c *Client) MoveBranch(ctx context.Context, branch ports.Branch, sha deploy
 	}
 }
 
-var betaTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)-beta$`)
+var releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)(-beta)?$`)
 
-type semver [3]int
+type semver [4]int
 
-func parseBeta(ref *github.Reference) (semver, bool) {
-	m := betaTag.FindStringSubmatch(tagName(ref))
+func parseRelease(ref *github.Reference) (semver, bool) {
+	m := releaseTag.FindStringSubmatch(tagName(ref))
 	if m == nil {
 		return semver{}, false
 	}
 	var v semver
-	for i := range v {
+	for i := range 3 {
 		v[i], _ = strconv.Atoi(m[i+1])
+	}
+	if m[4] == "" {
+		v[3] = 1
 	}
 	return v, true
 }
@@ -86,14 +89,14 @@ func (c *Client) LatestTag(ctx context.Context) (ports.TagRef, error) {
 		return ports.TagRef{}, apiErr(resp, err)
 	}
 	var best *github.Reference
-	bestV := semver{-1, -1, -1}
+	bestV := semver{-1, -1, -1, -1}
 	for _, ref := range refs {
-		if v, ok := parseBeta(ref); ok && bestV.less(v) {
+		if v, ok := parseRelease(ref); ok && bestV.less(v) {
 			best, bestV = ref, v
 		}
 	}
 	if best == nil {
-		return ports.TagRef{}, fmt.Errorf("no vX.Y.Z-beta tag: %w", ports.ErrNotFound)
+		return ports.TagRef{}, fmt.Errorf("no vX.Y.Z or vX.Y.Z-beta tag: %w", ports.ErrNotFound)
 	}
 	return c.peel(ctx, best)
 }
