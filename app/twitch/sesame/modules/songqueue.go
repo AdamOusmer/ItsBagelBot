@@ -557,6 +557,7 @@ func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossipr
 			zap.String("query", query), qc.c.BID(), zap.Error(err))
 		return nil, qc.render("", "songqueue.err.upstream")
 	case len(reply.Tracks) == 0:
+		qc.log.Info("songqueue: no song matched", qc.c.BID(), zap.String("query", query))
 		return nil, qc.render("", "songqueue.search.none")
 	}
 	return &reply.Tracks[0], ""

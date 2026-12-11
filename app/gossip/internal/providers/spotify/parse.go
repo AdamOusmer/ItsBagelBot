@@ -46,7 +46,7 @@ func (r resolvedInput) cacheKey() string {
 		return "share:" + r.text
 	default:
 		// A new matcher must not reuse an old cached first-result selection.
-		return "text:v9:" + r.text
+		return "text:v10:" + r.text
 	}
 }
 

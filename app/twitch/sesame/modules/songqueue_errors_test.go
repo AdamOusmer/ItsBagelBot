@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/pkg/bus"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -192,4 +193,14 @@ func TestSongQueueGenericRepliesExpandPlaceholders(t *testing.T) {
 			assert.Contains(t, text, "@Cardistry")
 		})
 	}
+}
+
+func TestSongRequestWithoutMatchLogsTheQuery(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	deps := songDeps(&fakeSongQueue{}, srSearchGossip())
+	deps.Log = zap.New(core)
+	runChat(t, SongQueue(deps), chatCtx("42", "alice"), "!sr love story taylor swift")
+	misses := logs.FilterMessage("songqueue: no song matched").FilterField(zap.String("query", "love story taylor swift")).All()
+	require.Len(t, misses, 1)
+	assert.Equal(t, uint64(100), misses[0].ContextMap()["broadcaster_id"])
 }
