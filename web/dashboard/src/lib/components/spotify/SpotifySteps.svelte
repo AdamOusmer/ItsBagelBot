@@ -39,7 +39,6 @@
   } = $props();
 
   const SPOTIFY_DASHBOARD = 'https://developer.spotify.com/dashboard';
-  const KEY_FORMAT = /^[A-Za-z0-9]{32}$/;
   const SAMPLE = '!sr Daft Punk One More Time';
 
   const handoff = $derived(setup.handoffUrl !== '');
@@ -53,12 +52,9 @@
   let clientSecret = $state('');
   let edited = $state(false);
   let checking = $state(false);
-  let checked = $state(false);
   let saveError = $state('');
   let keysForm = $state<HTMLFormElement | null>(null);
   const saved = $derived(setup.app.present && !edited);
-  const idBad = $derived(checked && !KEY_FORMAT.test(clientId));
-  const secretBad = $derived(checked && !KEY_FORMAT.test(clientSecret));
 
   const t = (key: string, params?: Record<string, string>) => translate(locale, key, params);
   const titles = Object.freeze({
@@ -83,9 +79,7 @@
     saveError = '';
   }
 
-  const submit: SubmitFunction = ({ cancel }) => {
-    checked = true;
-    if (idBad || secretBad) return cancel();
+  const submit: SubmitFunction = () => {
     checking = true;
     saveError = '';
     return async ({ result }) => {
@@ -127,10 +121,10 @@
       </ol>
       {#if screen === 'keys'}
         <form class="sec keys" method="POST" action="/songqueue?/saveApp" use:enhance={submit} bind:this={keysForm}>
-          <Field label={t('spotify.app.clientIdLabel')} error={idBad ? t('spotifySetup.keysFormat') : undefined}>
+          <Field label={t('spotify.app.clientIdLabel')}>
             <Input fill mono name="client_id" bind:value={clientId} oninput={edit} autocomplete="off" spellcheck="false" />
           </Field>
-          <Field label={t('spotify.app.clientSecretLabel')} error={secretBad ? t('spotifySetup.keysFormat') : undefined}>
+          <Field label={t('spotify.app.clientSecretLabel')}>
             <Input fill mono name="client_secret" type="password" bind:value={clientSecret} oninput={edit} autocomplete="off" spellcheck="false" />
           </Field>
         </form>
