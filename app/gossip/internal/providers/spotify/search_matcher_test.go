@@ -180,12 +180,12 @@ func artistRegressions() []matcherCase {
 			finds(helloOriginal).withFirstWindow(searchTrack("abel", "Hello", "Abel"), helloOriginal),
 		retryTrack("closest title and credit on retry", "hello adel", filteredTrack("hello", "adel"),
 			searchTrack("other", "Skina", "Adel")).finds(helloOriginal).withFirstWindow(helloOriginal, searchTrack("other", "Skina", "Adel")),
-		pickIn("tied closest credits", "hello ade", "", searchTrack("aden", "Hello", "Aden"), searchTrack("adel", "Hello", "Adel")),
+		pickIn("tied closest credits keep Spotify order", "hello ade", "aden", searchTrack("aden", "Hello", "Aden"), searchTrack("adel", "Hello", "Adel")),
 		partialArtist("humble kendrick", "Humble", "Kendrick Lamar"),
 		partialArtist("7 rings ariana", "7 Rings", "Ariana Grande"),
 		partialArtist("levitating dua", "Levitating", "Dua Lipa"),
 		pickIn("exact artist beats partial", "home drake", "drake", searchTrack("nick", "Home", "Nick Drake"), searchTrack("drake", "Home", "Drake")),
-		pickIn("multiple partial credits", "home drake", "", searchTrack("nick", "Home", "Nick Drake"), searchTrack("other", "Home", "Drake Bell")),
+		pickIn("multiple partial credits keep Spotify order", "home drake", "nick",searchTrack("nick", "Home", "Nick Drake"), searchTrack("other", "Home", "Drake Bell")),
 		partialConfirmationConflict(),
 		pickIn("known credit blocks a fuzzy collaborator", "stay rihana and mikky ekko", "", searchTrack("near", "Stay", "Rihanna", "Mikky Ekko"), searchTrack("known", "Other Song", "Rihana")),
 		rejectTrack("partial credit cannot be derivative", "humble kendrick", "Humble", "Tribute to Kendrick Lamar"),
@@ -208,16 +208,16 @@ func artistConfirmationRegressions() []matcherCase {
 			withQueries("love story taylor swift", string(lookup), string(filteredTrack("love story", "taylor swift"))),
 		partialArtist("bad romance gaga", "Bad Romance", "Lady Gaga"),
 		partialArtist("espresso sabrina", "Espresso", "Sabrina Carpenter"),
-		pickIn("empty fuzzy artist confirmation", "hello adel", "", helloOriginal),
+		pickIn("fuzzy artist without confirmation", "hello adel", "hello", helloOriginal),
 		retryTrack("fuzzy confirmation returns competing credits", "hello adel", filteredTrack("hello", "adele"), helloOriginal).
-			finds(searchTrack("wrong", "Hello", "Adele", "Adelh")).withoutPick().
+			finds(searchTrack("wrong", "Hello", "Adele", "Adelh")).picks("hello").
 			withQueries("hello adel", string(filteredTrack("hello", "adele")), string(filteredTrack("hello", "adel")), "hello adele"),
 	}
 }
 
 func partialConfirmationConflict() matcherCase {
 	first := searchTrack("first", "Bad Romance", "Lady Gaga")
-	tc := pickIn("confirmation finds ambiguous credits", "bad romance gaga", "", first)
+	tc := pickIn("confirmation finds ambiguous credits", "bad romance gaga", "first", first)
 	tc.input.byQuery = map[string][]gossiprpc.SpotifyTrack{
 		`track:"bad romance" artist:"lady gaga"`: {first, searchTrack("other", "Bad Romance", "Gaga Duo")},
 	}
@@ -377,8 +377,10 @@ func recoveryRoundTwoRegressions() []matcherCase {
 	return []matcherCase{
 		retryTrack("source album indicates live audio", "honky tonk women rolling stones",
 			filteredTrack("honky tonk women", "rolling stones"), live).finds(studio),
-		pickIn("ambiguous credits on one track", "espresso sabrina", "", searchTrack("wrong", "Espresso", "Sabrina Carpenter", "Sabrina Claudio")),
-		pickIn("ambiguous credits reversed", "espresso sabrina", "", searchTrack("wrong", "Espresso", "Sabrina Claudio", "Sabrina Carpenter")),
+		pickIn("ambiguous credits on one track", "espresso sabrina", "right", searchTrack("right", "Espresso", "Sabrina Carpenter", "Sabrina Claudio")),
+		pickIn("ambiguous credits reversed", "espresso sabrina", "right", searchTrack("right", "Espresso", "Sabrina Claudio", "Sabrina Carpenter")),
+		pickIn("closest fuzzy title by the same artist", "superstiton stevie wonder", "one",
+			searchTrack("one", "Superstition", "Stevie Wonder"), searchTrack("two", "Superstitions", "Stevie Wonder")),
 		retryTrack("confirm fuzzy tie using narrowed window", "helo adele", filteredTrack("helo", "adele"),
 			helloOriginal).finds(helloOriginal).withFirstWindow(helloOriginal, searchTrack("help", "Help", "Adele")),
 		retryTrack("title-only radio edit checks for the original", "faded", `track:"faded"`, radio).finds(radio),
@@ -414,7 +416,11 @@ func (tc matcherCase) withFirstWindow(tracks ...gossiprpc.SpotifyTrack) matcherC
 }
 
 func (tc matcherCase) withoutPick() matcherCase {
-	tc.input.wantID = ""
+	return tc.picks("")
+}
+
+func (tc matcherCase) picks(id matcherID) matcherCase {
+	tc.input.wantID = string(id)
 	return tc
 }
 
