@@ -85,7 +85,6 @@ type OverlaysInternal struct {
 
 type Config struct {
 	AppEnv                 string
-	MailingAddress         string
 	ResendWebhookSecret    string
 	Nightbot               NightbotApp
 	EdgePurge              EdgeCredentials
@@ -115,7 +114,6 @@ type Config struct {
 func LoadConfig(env *config.Env) Config {
 	return Config{
 		AppEnv:              env.String("APP_ENV", "production"),
-		MailingAddress:      strings.TrimSpace(env.String("BUSINESS_MAILING_ADDRESS", "")),
 		ResendWebhookSecret: strings.TrimSpace(env.String("RESEND_WEBHOOK_SECRET", "")),
 		Nightbot: NightbotApp{
 			ClientID:     env.String("NIGHTBOT_CLIENT_ID", ""),

@@ -31,8 +31,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const mailingAddress = "1 Bagel Street, Montreal"
-
 type fakeSender struct {
 	mu       sync.Mutex
 	sent     []email.Message
@@ -81,7 +79,7 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(func() { repo.Close(context.Background()) })
 	f := &fixture{client: client, repo: repo, sender: &fakeSender{}}
 	f.svc = campaign.New(repo, f.sender, campaign.Settings{
-		From: "ItsBagelBot <news@example.test>", Origin: "https://dash.example.test/", MailingAddress: mailingAddress,
+		From: "ItsBagelBot <news@example.test>", Origin: "https://dash.example.test/",
 		Rate: 10000, Sleep: f.sleep,
 	}, zap.NewNop())
 	return f
@@ -187,7 +185,6 @@ func TestTickSendsLocalizedComplianceMailOnce(t *testing.T) {
 	require.Equal(t, repository.SendKey(approved.ID, 11), first.IdempotencyKey)
 	require.Equal(t, "List-Unsubscribe=One-Click", first.Headers["List-Unsubscribe-Post"])
 	require.True(t, strings.HasPrefix(first.Headers["List-Unsubscribe"], "<https://dash.example.test/u/v1.11."))
-	require.Contains(t, first.HTML, mailingAddress)
 	require.Contains(t, first.Text, "support@itsbagelbot.com")
 	require.Equal(t, consent.CampaignDone, f.status(t, approved.ID))
 	require.Equal(t, []marketingsend.Status{marketingsend.StatusSent, marketingsend.StatusSent}, f.sendStatuses(t))

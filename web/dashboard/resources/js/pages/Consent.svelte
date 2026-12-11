@@ -30,7 +30,7 @@
     {#if data.screen === 'terms' && data.consent}
       <TermsStep {...data.consent} kicker="" locale={i18n.locale} action={actionFor('terms')} serverError={form?.error} instant />
     {:else if data.screen === 'emails'}
-      <ConsentChoice topic="emails" locale={i18n.locale} mailingAddress={data.mailingAddress} kicker="" action={actionFor('marketing')} instant />
+      <ConsentChoice topic="emails" locale={i18n.locale} kicker="" action={actionFor('marketing')} instant />
     {:else}
       <ConsentChoice topic="improve" locale={i18n.locale} kicker="" action={actionFor('replay')} instant />
     {/if}

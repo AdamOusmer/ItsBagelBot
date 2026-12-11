@@ -17,11 +17,8 @@ func marketingAskable(account services.AccountState) bool {
 	return account.MarketingStatus == "none" && account.MarketingReachable
 }
 
-func NeedsMarketingChoice(svc *services.Services, account services.AccountState, s *session.Session) bool {
-	if !marketingAskable(account) {
-		return false
-	}
-	return session.IsSelfSignIn(s) && svc.Config.MailingAddress != ""
+func NeedsMarketingChoice(account services.AccountState, s *session.Session) bool {
+	return marketingAskable(account) && session.IsSelfSignIn(s)
 }
 
 func NeedsReplayChoice(account services.AccountState, s *session.Session) bool {
@@ -29,7 +26,7 @@ func NeedsReplayChoice(account services.AccountState, s *session.Session) bool {
 }
 
 func NeedsConsent(svc *services.Services, account services.AccountState, s *session.Session) bool {
-	return NeedsTerms(account) || NeedsMarketingChoice(svc, account, s) || NeedsReplayChoice(account, s)
+	return NeedsTerms(account) || NeedsMarketingChoice(account, s) || NeedsReplayChoice(account, s)
 }
 
 func SessionReplay(svc *services.Services, account services.AccountState, s *session.Session) *services.ReplayApp {

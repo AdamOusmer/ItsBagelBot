@@ -215,8 +215,6 @@ func marketing(c *call) *web.Response {
 		return c.fail(http.StatusForbidden, "Not allowed.")
 	case !marketingStatus(consent.MarketingStatus(c.form.Status)):
 		return c.fail(http.StatusBadRequest, "Invalid input.")
-	case c.form.Status == "granted" && c.svc.Config.MailingAddress == "":
-		return forms.Fail(c.r, http.StatusServiceUnavailable, map[string]any{"error": c.svc.Catalog.Translate(c.locale, "marketing.optInUnavailable", nil)})
 	}
 	if err := c.svc.SetMarketing(c.r.Context(), c.s, services.MarketingChoice{Status: consent.MarketingStatus(c.form.Status), Locale: string(c.locale)}); err != nil {
 		return c.upstreamFailed(err, upstream{op: "marketing_set", message: c.svc.Catalog.Translate(c.locale, "marketing.saveError", nil)})

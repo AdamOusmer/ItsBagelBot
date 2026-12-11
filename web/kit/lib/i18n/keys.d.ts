@@ -4823,7 +4823,6 @@ export type KnownMessageKey =
   | 'marketing.granted'
   | 'marketing.none'
   | 'marketing.optIn'
-  | 'marketing.optInUnavailable'
   | 'marketing.saveError'
   | 'marketing.switchLabel'
   | 'marketing.unknown'

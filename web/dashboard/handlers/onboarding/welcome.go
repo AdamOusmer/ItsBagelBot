@@ -63,20 +63,16 @@ func show(r *web.Request) *web.Response {
 	}
 	state := account(r, current.UserID)
 	accepted := !gate.NeedsTerms(state)
-	askEmails := gate.NeedsMarketingChoice(svc, state, current)
+	askEmails := gate.NeedsMarketingChoice(state, current)
 	svc.Count("onboarding.steps", "viewed")
 	var consentProp any
 	if !accepted {
 		consentProp = consent.Fields()
 	}
-	mailingAddress := ""
-	if askEmails {
-		mailingAddress = svc.Config.MailingAddress
-	}
 	return inertia.Render("Welcome", inertia.Props{
 		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login,
 		"connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
-		"askEmails": askEmails, "mailingAddress": mailingAddress,
+		"askEmails": askEmails,
 		"askReplay": gate.NeedsReplayChoice(state, current), "replay": gate.SessionReplay(svc, state, current),
 		"spotify": spotifySetup(r, svc, current.UserID),
 	})

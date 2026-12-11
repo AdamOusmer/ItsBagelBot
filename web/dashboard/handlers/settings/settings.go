@@ -58,7 +58,7 @@ func emailPreferences(r *web.Request, svc *services.Services, s *session.Session
 	if account, err := svc.AccountState(r.Context(), s.UserID); err == nil {
 		status = account.MarketingStatus
 	}
-	return map[string]any{"status": status, "mailingAddress": svc.Config.MailingAddress}
+	return map[string]any{"status": status}
 }
 
 func sessionReplayChoice(r *web.Request, svc *services.Services, s *session.Session) any {

@@ -108,7 +108,6 @@ export type ConsentPageData = {
   screen: 'terms' | 'emails' | 'improve';
   next: string;
   consent: Omit<ComponentProps<typeof TermsStep>, 'kicker' | 'locale' | 'action' | 'serverError' | 'instant'> | null;
-  mailingAddress: string;
 };
 
 export type StatsPageData ={ stats: PublicStats; boards: PublicBoards };

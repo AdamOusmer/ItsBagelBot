@@ -12,7 +12,6 @@
   type Props = {
     topic: 'emails' | 'improve';
     locale: Locale;
-    mailingAddress?: string;
     kicker: string;
     action: string;
     dir?: number;
@@ -21,7 +20,7 @@
     onsaved?: (data: Record<string, unknown> | undefined) => void;
   };
 
-  let { topic, locale, mailingAddress = '', kicker, action, dir = 1, instant = false, heading = $bindable(null), onsaved }: Props = $props();
+  let { topic, locale, kicker, action, dir = 1, instant = false, heading = $bindable(null), onsaved }: Props = $props();
   const t = (key: string) => translate(locale, key);
   const COPY = Object.freeze({
     emails: Object.freeze({ title: 'onboarding.emailsTitle', body: 'onboarding.emailsBody', decline: 'onboarding.emailsDecline', accept: 'onboarding.emailsAccept' }),
@@ -46,8 +45,8 @@
 
 <SetupStep {kicker} title={t(COPY[topic].title)} body={t(COPY[topic].body)} {dir} {instant} bind:heading>
   <form method="POST" {action} use:enhance={submit}>
-    {#if topic === 'emails' && mailingAddress}
-      <div class="disclosure"><Text size="xs" tone="muted" id="marketing-disclosure">{translate(locale, 'marketing.optIn', { address: mailingAddress, contact: SITE.supportEmail })}</Text></div>
+    {#if topic === 'emails'}
+      <div class="disclosure"><Text size="xs" tone="muted" id="marketing-disclosure">{translate(locale, 'marketing.optIn', { contact: SITE.supportEmail })}</Text></div>
     {/if}
     <div class="bb-setup-actions">
       <Button variant="ghost" type="submit" name="answer" value="no" disabled={busy}>{t(COPY[topic].decline)}</Button>

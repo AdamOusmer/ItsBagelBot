@@ -309,7 +309,7 @@
     {:else if current.id === 'consent' && data.consent}
       <TermsStep {...data.consent} kicker={tr('onboarding.phaseBasics')} {locale} action="?/consent" onback={back} onaccepted={onConsentSaved} {dir} {instant} bind:heading={headingEl} />
     {:else if current.id === 'emails'}
-      <ConsentChoice topic="emails" action="?/marketing" {locale} mailingAddress={data.mailingAddress} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={next} />
+      <ConsentChoice topic="emails" action="?/marketing" {locale} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={next} />
     {:else if current.id === 'improve'}
       <ConsentChoice topic="improve" action="?/replay" {locale} kicker={tr('onboarding.phaseBasics')} {dir} {instant} bind:heading={headingEl} onsaved={onReplaySaved} />
     {:else if current.id === 'type'}

@@ -63,7 +63,7 @@ func pendingScreen(svc *services.Services, account services.AccountState, curren
 	switch {
 	case gate.NeedsTerms(account):
 		return screenTerms
-	case gate.NeedsMarketingChoice(svc, account, current):
+	case gate.NeedsMarketingChoice(account, current):
 		return screenEmails
 	case gate.NeedsReplayChoice(account, current):
 		return screenImprove
@@ -71,13 +71,10 @@ func pendingScreen(svc *services.Services, account services.AccountState, curren
 	return ""
 }
 
-func screenProps(svc *services.Services, screen, next string) inertia.Props {
-	props := inertia.Props{"screen": screen, "next": next, "consent": nil, "mailingAddress": ""}
-	switch screen {
-	case screenTerms:
+func screenProps(screen, next string) inertia.Props {
+	props := inertia.Props{"screen": screen, "next": next, "consent": nil}
+	if screen == screenTerms {
 		props["consent"] = Fields()
-	case screenEmails:
-		props["mailingAddress"] = svc.Config.MailingAddress
 	}
 	return props
 }
@@ -97,7 +94,7 @@ func Show(r *web.Request) *web.Response {
 	if screen == "" {
 		return web.Redirect(next).WithStatus(http.StatusSeeOther)
 	}
-	return inertia.Render("Consent", screenProps(svc, screen, next))
+	return inertia.Render("Consent", screenProps(screen, next))
 }
 
 type submission struct {
@@ -239,7 +236,7 @@ func SubmitMarketing(r *web.Request, source domain.Source) (bool, *web.Response)
 	locale := middleware.RequestLocale(r)
 	return answer(r, "marketing_set", func(ctx context.Context, svc *services.Services, current *session.Session, yes bool) error {
 		account, _ := svc.AccountState(ctx, current.UserID)
-		if !gate.NeedsMarketingChoice(svc, account, current) {
+		if !gate.NeedsMarketingChoice(account, current) {
 			return nil
 		}
 		return svc.SetMarketing(ctx, current, services.MarketingChoice{Status: marketingStatus(yes), Source: source, Locale: string(locale)})

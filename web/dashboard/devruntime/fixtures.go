@@ -21,7 +21,6 @@ const (
 	ownerID           = "424242"
 	ownerLogin        = "itsmavey"
 	ownerDisplay      = "Mavey"
-	mailingPlaceholer = "Demo mailing address"
 	customOverlayBase = 100
 )
 
