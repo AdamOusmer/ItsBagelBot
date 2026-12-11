@@ -13,3 +13,9 @@ df2cee8532f2f71fc2471c2a2dddddd123178dd3:web/kit/lib/automations/flow-share-secr
 8c214a6255f50e6a0880b0e5b47a52c48a0809b5:web/laravel-admin/tests/feature/legacy_session_test.go:generic-api-key:24
 8c214a6255f50e6a0880b0e5b47a52c48a0809b5:web/laravel/tests/feature/session_test.go:generic-api-key:112
 8c214a6255f50e6a0880b0e5b47a52c48a0809b5:web/laravel/tests/feature/system_test.go:generic-api-key:110
+1db4a646022a252432e79a864836f78038a7b1ae:pkg/automation/flow_share_scrub_test.go:generic-api-key:51
+1db4a646022a252432e79a864836f78038a7b1ae:pkg/automation/flow_share_scrub_test.go:jwt:53
+1db4a646022a252432e79a864836f78038a7b1ae:pkg/automation/flow_share_scrub_test.go:github-pat:41
+1db4a646022a252432e79a864836f78038a7b1ae:web/admin/tests/feature/legacy_session_test.go:generic-api-key:24
+1db4a646022a252432e79a864836f78038a7b1ae:web/dashboard/tests/feature/system_test.go:generic-api-key:110
+1db4a646022a252432e79a864836f78038a7b1ae:web/dashboard/tests/feature/session_test.go:generic-api-key:112
