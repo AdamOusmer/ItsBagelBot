@@ -4,10 +4,15 @@
 package spotify
 
 import (
+	"cmp"
 	"context"
 	"slices"
+	"strings"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/monitor"
+
+	"go.uber.org/zap"
 )
 
 const maxTextSearchRequests = 4
@@ -84,7 +89,32 @@ func (p *api) searchText(ctx context.Context, tok accessToken, request textSearc
 	}
 	s.query = prepareTextQuery(request.raw, plan)
 	err := s.resolve(ctx, plan)
-	return s.reply(request.limit), err
+	reply := s.reply(request.limit)
+	if err == nil && len(reply.Tracks) == 0 {
+		monitor.TxnLogger(ctx, p.log).Info("spotify search refused", s.refusalFields(tok)...)
+	}
+	return reply, err
+}
+
+var refusalReasons = map[matchQuality]string{
+	blockedRecording: "unasked_version",
+	fallbackMatch:    "unasked_version",
+	partialMatch:     "partial_artist",
+}
+
+func (s *textSearch) refusalFields(tok accessToken) []zap.Field {
+	top := s.best.top()
+	fields := []zap.Field{
+		zap.String("broadcaster", tok.broadcaster),
+		zap.String("query", string(s.query.raw)),
+		zap.String("reason", cmp.Or(refusalReasons[top.score.quality], "no_match")),
+		zap.Int("searches", maxTextSearchRequests-s.remaining),
+		zap.Int("tracks_seen", len(s.observed)),
+	}
+	if top.track.track.ID != "" {
+		fields = append(fields, zap.String("closest", top.track.track.Name+" - "+strings.Join(top.track.artistNames, ", ")))
+	}
+	return fields
 }
 
 func (s *textSearch) resolve(ctx context.Context, plan []searchCandidate) error {

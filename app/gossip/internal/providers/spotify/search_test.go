@@ -15,6 +15,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func searchTrack(id, title string, artists ...string) gossiprpc.SpotifyTrack {
@@ -493,4 +495,29 @@ func TestSearchPlansFilteredAndPlainQueriesInOrder(t *testing.T) {
 			assert.Equal(t, tc.want, queries)
 		})
 	}
+}
+
+func TestSearchRefusalIsLogged(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	deps := providertest.Deps(providertest.NewMemStore())
+	deps.SpotifyKeys = fakeKeys{key: "rt-1"}
+	deps.Log = zap.New(core)
+	mint, _ := newMintServer(t, "tok-1")
+	p := New(Config{
+		BaseURL: providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeSearchTracks(t, w, searchTrack("live", "Hello - Live", "Adele"))
+		})),
+		AccountsURL: providertest.Upstream(t, mint),
+	}, deps)
+	reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "hello adele", Limit: 1})
+	require.Empty(t, reply.Tracks)
+	refusals := logs.FilterMessage("spotify search refused").All()
+	require.Len(t, refusals, 1)
+	fields := refusals[0].ContextMap()
+	assert.Equal(t, map[string]any{
+		"broadcaster": "2", "query": "hello adele", "reason": "unasked_version",
+		"closest": "Hello - Live - Adele",
+	}, map[string]any{
+		"broadcaster": fields["broadcaster"], "query": fields["query"], "reason": fields["reason"], "closest": fields["closest"],
+	})
 }
