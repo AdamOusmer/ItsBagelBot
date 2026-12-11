@@ -81,7 +81,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: controls-gateway
-          image: ghcr.io/adamousmer/itsbagelbot/controls-gateway:main-1796950858-fb058a24a5d9@sha256:e4e02d74e15a2bcc1cdf10f8cfe2e25584ed590f13f4c38482ec9e1eb25f22dd
+          image: ghcr.io/adamousmer/itsbagelbot/controls-gateway:main-1796955210-9ee014b2671e@sha256:9a3bfd6b9a4d06aab37fa0eadbad99b6be85259d592adc87701085c17c2fa894
           imagePullPolicy: IfNotPresent
           env:
             - name: CONTROLS_GATEWAY_PORT
