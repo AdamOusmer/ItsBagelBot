@@ -319,7 +319,7 @@ func parseDecimalInt(s string) (int, bool) {
 	if !decimalIntRe.MatchString(s) {
 		return 0, false
 	}
-	n, err := strconv.ParseInt(s, 10, 64)
+	n, err := strconv.ParseInt(s, 10, 0)
 	if err != nil {
 		return 0, false
 	}

@@ -42,11 +42,11 @@ func unsigned(value string) (int, bool) {
 	if value == "" || strings.Trim(value, "0123456789") != "" {
 		return 0, false
 	}
-	parsed, err := strconv.ParseUint(value, 10, 64)
+	parsed, err := strconv.Atoi(value)
 	if err != nil || parsed > kit.MaxSafeInteger {
 		return 0, false
 	}
-	return int(parsed), true
+	return parsed, true
 }
 
 func switchValue(value string) ErrKey {

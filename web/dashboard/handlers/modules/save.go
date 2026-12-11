@@ -62,7 +62,7 @@ func formRevision(form forms.Form) (int, bool) {
 	if !digits.MatchString(raw) {
 		return 0, false
 	}
-	revision, err := strconv.ParseInt(raw, 10, 64)
+	revision, err := strconv.ParseInt(raw, 10, 0)
 	return int(revision), err == nil && revision <= kit.MaxSafeInteger
 }
 

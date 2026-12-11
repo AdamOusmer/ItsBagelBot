@@ -483,8 +483,8 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
   }
 
   .bb-btn svg {
-    width: 14px;
-    height: 14px;
+    width: var(--btn-icon-size, 14px);
+    height: var(--btn-icon-size, 14px);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -549,6 +549,11 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
   .bb-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]):not(.is-done) {
     background: var(--bb-elev-1);
     border-color: transparent;
+    color: var(--bb-white);
+  }
+
+  .bb-btn--ghost.is-pressed {
+    background: var(--bb-elev-2);
     color: var(--bb-white);
   }
 
@@ -657,6 +662,20 @@ html,body{margin:0;min-height:100%;background:var(--bb-black);color:var(--bb-whi
     height: 40px;
     padding: 0;
     justify-content: center;
+  }
+
+  .bb-btn--round {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 24px rgba(var(--bb-shadow-rgb), 0.55);
+  }
+
+  .bb-btn--round svg {
+    width: 22px;
+    height: 22px;
   }
 
   .bb-btn--icon.bb-btn--sm {

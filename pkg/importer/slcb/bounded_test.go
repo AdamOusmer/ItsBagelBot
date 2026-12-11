@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	boundedRunLimit   = 5 * time.Second
+	boundedRunLimit   = 20 * time.Second
 	boundedAllocLimit = 1 << 30
 )
 

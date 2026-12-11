@@ -123,7 +123,7 @@ func parsePrefixedInt(s string) (float64, bool, bool) {
 	}
 	switch s[1] {
 	case 'x', 'X', 'b', 'B', 'o', 'O':
-		n, err := strconv.ParseInt(s, 0, 64)
+		n, err := strconv.ParseInt(s, 0, 0)
 		return float64(n), true, err == nil
 	}
 	return 0, false, false

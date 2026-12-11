@@ -83,7 +83,7 @@ func parseCount(s *services.Services, r *web.Request) (change, bool) {
 	if value == "" || strings.Trim(value, "0123456789") != "" {
 		return change{}, false
 	}
-	count, err := strconv.ParseInt(value, 10, 64)
+	count, err := strconv.ParseInt(value, 10, 0)
 	if err != nil || !validCount(count) {
 		return change{}, false
 	}
