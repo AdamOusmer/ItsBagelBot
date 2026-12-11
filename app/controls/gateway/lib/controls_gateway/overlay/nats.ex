@@ -29,19 +29,12 @@ defmodule ControlsGateway.Overlay.Nats do
 
   def check(session) do
     case resolve(session.token_hash) do
-      {:ok, overlay} -> verdict(overlay, same?(overlay, session))
+      {:ok, %{allowed: false}} -> {:denied, :alpha_required}
+      {:ok, overlay} -> {:ok, overlay}
       {:not_found, _reason} -> {:denied, :not_found}
       {:unavailable, _reason} -> :unavailable
     end
   end
-
-  defp same?(overlay, session) do
-    overlay.overlay_id == session.overlay_id and overlay.generation == session.generation
-  end
-
-  defp verdict(_overlay, false), do: {:denied, :not_found}
-  defp verdict(%{allowed: false}, true), do: {:denied, :alpha_required}
-  defp verdict(overlay, true), do: {:ok, overlay}
 
   defp overlay(reply) do
     with %{

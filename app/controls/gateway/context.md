@@ -71,8 +71,8 @@ The handle is `base64url(ack subject).base64url(HMAC-SHA256(cookie key,
 `POST /tts/progress {"handles": [...up to 32]}` need the session cookie and a
 JSON body, verify each handle for the session user and that the subject is an
 ack subject of the two overlay consumers, then publish `+ACK` or `+WPI`. The
-visual page uses the same handler at `POST /o/ack` and `POST /o/progress` with the
-`bb_o` cookie (which carries the `user_id`). `reason` is `played`, `duplicate`,
+visual page uses the same handler at `POST /o/ack` and `POST /o/progress` with its
+link token as a bearer; the gateway resolves the token for the `user_id`. `reason` is `played`, `duplicate`,
 `expired` or `dropped` (the page could not render the alert); any other value is 404. Every ack
 counts `Ack/Ack`, and the last three also count `Page/DuplicateSkipped`, `Page/Expired` or `Page/Dropped`. A bad
 handle is 404, no session is 401, success is 204, a failed publish is 503 and counts `Ack/Failed`. Each stream keeps the ack
@@ -135,24 +135,29 @@ visual stream so the page can sync after a gap. `key` is the base64url of the fi
 
 OBS opens `https://overlay.itsbagelbot.com/o#<token>`. `/powered#<token>` serves
 the same page and uses the same endpoints, so existing sources keep working.
-The token is 32 random bytes as unpadded base64url. The page holds it in memory,
-clears the fragment and posts it once as JSON to `POST /o/session`. The gateway
-sends the lowercase SHA-256 hex of the token to
-`rpc.internal.projector.overlays.resolve` on the RPC leaf and sets the signed
-`bb_o` cookie (`overlay_id`, `generation`, `token_hash`, `user_id`, `exp`; HttpOnly, Secure,
-SameSite=Lax, path `/o`, 30 days). `not_found` is 404, any other refusal or a
-missing responder is 503. Keep
-the token out of logs.
+The token is 32 random bytes as unpadded base64url. The page keeps it in the
+fragment and sends `Authorization: Bearer <token>` on every request, so each
+link answers for itself and several overlays in one browser or OBS never share
+state. The events stream is read with `fetch` because `EventSource` cannot send
+headers. The gateway sends the lowercase SHA-256 hex of the token to
+`rpc.internal.projector.overlays.resolve` on the RPC leaf (cached, dropped by the
+overlays invalidation feed). Keep the token out of logs; streams log a 12 character
+hash prefix as `overlay_ref`.
 
-`GET /o/doc` re-resolves the cookie's hash and returns
-`{"document", "revision", "premium"}` uncached. No cookie or an expired one is
-401. A rotated link or a changed generation is 403 `not_found`. An overlay the
+`POST /o/session` and the signed `bb_o` cookie (`token_hash`, `exp`; HttpOnly, Secure,
+SameSite=Lax, path `/o`, 30 days) remain only for pages loaded before bearer links;
+a bearer header always wins over the cookie. `not_found` is 404, any other refusal
+or a missing responder is 503.
+
+`GET /o/doc` resolves the token and returns
+`{"document", "revision", "premium"}` uncached. A missing or malformed bearer is
+401. An unknown or rotated link is 403 `not_found`. An overlay the
 account may not show is 403 `alpha_required`. Projector sets `allowed` and
 withholds the document when it is false, so the alpha rule lives there.
 `GET /o/events` is SSE through the same `Overlays.Stream` module as TTS. It opens only
 when the same check passes (otherwise 204), re-checks every five minutes
 (`overlay_check_ms` overrides it), sends `event: revision` when the revision moves and
-closes when the generation changes, the overlay is no longer allowed or the session
+closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses

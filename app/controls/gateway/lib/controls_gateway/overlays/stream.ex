@@ -138,6 +138,7 @@ defmodule ControlsGateway.Overlays.Stream do
       {:ok,
        %{
          user_id: overlay.user_id,
+         overlay_id: overlay.overlay_id,
          accepts: accepts(overlay.document),
          events: Feed.events(overlay.document),
          revision: overlay.revision
@@ -438,7 +439,7 @@ defmodule ControlsGateway.Overlays.Stream do
   end
 
   defp scope(%{kind: :tts}), do: "tts"
-  defp scope(%{session: session}), do: session.overlay_id
+  defp scope(state), do: state.overlay_id
 
   defp announce(req, %{revision: revision} = state, revision), do: continue(req, state)
 
@@ -470,7 +471,7 @@ defmodule ControlsGateway.Overlays.Stream do
   defp label(kind), do: Map.fetch!(@labels, kind)
   defp log_id(%{kind: kind, session: session}), do: log_id(kind, session)
   defp log_id(:tts, session), do: [user_id: session.user_id]
-  defp log_id(:overlay, session), do: [overlay_id: session.overlay_id]
+  defp log_id(:overlay, session), do: [overlay_ref: session.ref]
 
   defp stop(req, state, reason) do
     Metrics.count("Stream/Closed/#{reason}")

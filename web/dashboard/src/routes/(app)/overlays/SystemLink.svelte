@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack } from 'svelte';
+  import { invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -18,6 +19,7 @@
   function linked(next: string) {
     error = '';
     url = next;
+    void invalidateAll();
   }
 </script>
 
@@ -42,7 +44,7 @@
     gap: var(--bb-space-3);
     min-inline-size: 0;
   }
-  .layer { grid-area: 1 / 1; display: grid; align-items: center; min-inline-size: 0; opacity: 0; }
+  .layer { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-inline-size: 0; opacity: 0; }
   .layer.visible { opacity: 1; }
   @media (prefers-reduced-motion: no-preference) {
     .layer { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
