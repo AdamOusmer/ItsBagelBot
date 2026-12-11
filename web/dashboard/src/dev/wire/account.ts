@@ -22,10 +22,27 @@ function stateReply() {
     alpha: a.alpha,
     terms_version: a.termsVersion,
     marketing_status: a.marketingStatus,
+    marketing_reachable: a.marketingReachable,
+    session_replay: a.sessionReplay,
     creator_code: a.creatorCode,
     username: a.username,
     display_name: a.displayName
   };
+}
+
+function recordReplay(payload: Record<string, unknown>) {
+  demoAccountState.sessionReplay = payload.session_replay === true;
+  return { ok: true };
+}
+
+function recordTerms(payload: Record<string, unknown>) {
+  demoAccountState.termsVersion = String(payload.terms_version ?? '');
+  return { ok: true };
+}
+
+function recordMarketing(payload: Record<string, unknown>) {
+  demoAccountState.marketingStatus = payload.status === 'granted' ? 'granted' : 'withdrawn';
+  return { ok: true };
 }
 
 function markRead(payload: Record<string, unknown>) {
@@ -65,6 +82,9 @@ function resolveLogin(payload: Record<string, unknown>) {
 
 export const accountRoutes: Routes = {
   [`${SUB.dashboard}.state_get`]: stateReply,
+  [`${SUB.dashboard}.consent_set`]: recordTerms,
+  [`${SUB.dashboard}.marketing_set`]: recordMarketing,
+  [`${SUB.dashboard}.session_replay_set`]: recordReplay,
   [`${SUB.dashboard}.grant_has`]: () => ({ has_grant: true }),
   [`${SUB.dashboard}.login_resolve`]: resolveLogin,
   [`${SUB.dashboard}.marketing_token_get`]: () => ({ status: 'granted', masked_email: 'd***@example.com', locale: 'en' }),

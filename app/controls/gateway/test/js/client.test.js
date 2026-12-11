@@ -26,8 +26,9 @@ class FakeEventSource {
   static CLOSED = 2;
   static instances = [];
 
-  constructor(url) {
+  constructor(url, headers) {
     this.url = url;
+    this.headers = headers;
     this.readyState = 1;
     this.closed = false;
     this.listeners = {};
@@ -86,7 +87,7 @@ function fakeTimers(clock) {
   };
 }
 
-function harness({ token = '', random = () => 0.5, stored = null, store = new Map(), respond = () => null, hold = false, failWrites = false } = {}) {
+function harness({ token = '', random = () => 0.5, stored = null, store = new Map(), respond = () => null, hold = false, failWrites = false, headers } = {}) {
   FakeEventSource.instances = [];
   const clock = { now: START_MS };
   const timers = fakeTimers(clock);
@@ -94,7 +95,7 @@ function harness({ token = '', random = () => 0.5, stored = null, store = new Ma
   const h = { clock, timers, store, requests: [], alerts: [], stops: [], revisions: [], feeds: [], ctls: [] };
   const fetch = (url, init) => {
     const body = init.body ? JSON.parse(init.body) : null;
-    h.requests.push({ url, method: init.method, body });
+    h.requests.push({ url, method: init.method, body, headers: init.headers });
     const custom = respond(url, init.method);
     const fallback = url.endsWith('/events') ? reply(200) : reply(204);
     return Promise.resolve(custom || fallback);
@@ -116,6 +117,7 @@ function harness({ token = '', random = () => 0.5, stored = null, store = new Ma
     clearTimeout: (id) => timers.clear(id),
     random,
     basePath: BASE,
+    headers,
     token,
     onAlert: (alert, ctl) => {
       h.alerts.push(alert.event_id);
@@ -264,7 +266,7 @@ test('seen is keyed by overlay, merged across clients and pruned of expired entr
 
 test('feed frames reach onFeed with their name and data', async () => {
   const h = await open();
-  const frames = { snapshot: { stats: {} }, stats: { counts: {} }, credits: { cheer: [] }, subathon: { running: true }, control: { paused: false } };
+  const frames = { snapshot: { stats: {} }, stats: { counts: {} }, credits: { cheer: [] }, subathon: { running: true }, control: { paused: false }, songs: { current: null } };
   Object.entries(frames).forEach(([name, data]) => h.sources[0].emit(name, data));
   assert.deepEqual(h.feeds, Object.entries(frames));
 });
@@ -292,6 +294,27 @@ test('the events check opens v2 directly on 200 and exchanges the token on 401',
     assert.deepEqual(
       { name: c.name, sessions: h.sessions(), urls: h.sources.map((s) => s.url) },
       { name: c.name, sessions: c.sessions, urls: [BASE + '/events'] }
+    );
+  }
+});
+
+test('a 204 from a stale cookie exchanges the held token once before stopping', async () => {
+  const cases = [
+    { name: 'new link accepted', heads: [204, 200], failStream: false, stops: [] },
+    { name: 'still refused after exchange', heads: [204, 204], failStream: true, stops: ['gone'] }
+  ];
+  for (const c of cases) {
+    const heads = [...c.heads];
+    const respond = (url, method) => (method === 'HEAD' ? reply(heads.length > 1 ? heads.shift() : heads[0]) : null);
+    const h = await open({ token: 'tok', respond });
+    if (c.failStream) {
+      h.sources[0].fail();
+      h.timers.fireLast();
+      await flush();
+    }
+    assert.deepEqual(
+      { name: c.name, sessions: h.sessions(), urls: h.sources.map((s) => s.url), stops: h.stops },
+      { name: c.name, sessions: 1, urls: [BASE + '/events'], stops: c.stops }
     );
   }
 });
@@ -474,6 +497,7 @@ test('503 and 429 wait at least retry-after', async () => {
 test('204 from the events check and 404 from the session stop for good', async () => {
   const cases = [
     { name: 'head 204', token: '', head: reply(204), session: null },
+    { name: 'head 204 with a revoked token', token: 'tok', head: reply(204), session: reply(404) },
     { name: 'session 404', token: 'tok', head: reply(401), session: reply(404) }
   ];
   for (const c of cases) {
@@ -512,4 +536,87 @@ test('progress is posted for queued handles in batches of at most 32', async () 
   h.timers.advance(15000);
   const sizes = h.requests.filter((r) => r.url === BASE + '/progress').map((r) => r.body.handles.length);
   assert.deepEqual(sizes, [32, 32, 6]);
+});
+
+test('configured headers reach the events check, event source, acks and progress', async () => {
+  const headers = { Authorization: 'Bearer link-token' };
+  const h = await open({ headers, hold: true });
+  h.sources[0].emit('alert', frame('a'));
+  h.sources[0].emit('alert', frame('b'));
+  h.ctls[0].started();
+  h.timers.advance(15000);
+  await flush();
+  const seen = h.requests.map((r) => [r.method + ' ' + r.url, r.headers.Authorization]);
+  assert.deepEqual(
+    { sourceHeaders: h.sources[0].headers, seen },
+    {
+      sourceHeaders: headers,
+      seen: [
+        ['HEAD ' + BASE + '/events', 'Bearer link-token'],
+        ['POST ' + BASE + '/ack', 'Bearer link-token'],
+        ['POST ' + BASE + '/progress', 'Bearer link-token']
+      ]
+    }
+  );
+});
+
+function streamBody(chunks) {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
+      controller.close();
+    }
+  });
+}
+
+async function streamed({ chunks, status = 200, closeOnFirst = false }) {
+  const calls = [];
+  const context = vm.createContext({
+    AbortController,
+    TextDecoderStream,
+    fetch: (url, init) => {
+      calls.push({ url, headers: init.headers });
+      const body = status === 204 ? null : streamBody(chunks);
+      return Promise.resolve(new Response(body, { status }));
+    }
+  });
+  vm.runInContext(CLIENT_SOURCE, context);
+  const source = new context.createOverlayClient.HeaderEventSource('/tts/events', { Authorization: 'Bearer t' });
+  const got = [];
+  let errors = 0;
+  ['alert', 'ready'].forEach((name) => source.addEventListener(name, (message) => got.push([name, message.data])));
+  source.onerror = () => errors++;
+  if (closeOnFirst) source.close();
+  await flush();
+  return { calls, got, errors };
+}
+
+test('HeaderEventSource parses named events, sends headers and reports the end of the stream once', async () => {
+  const cases = [
+    {
+      name: 'multi-line data across chunk boundaries',
+      chunks: ['event: ale', 'rt\ndata: {"a":1,\ndata: "b":2}\n', '\n: ping\n\nevent: ready\ndata: x\n\n'],
+      expected: { got: [['alert', '{"a":1,\n"b":2}'], ['ready', 'x']], errors: 1 }
+    },
+    {
+      name: 'comments and blocks without data are skipped',
+      chunks: [': ping\n\nevent: alert\n\n: ping\n\n'],
+      expected: { got: [], errors: 1 }
+    },
+    { name: 'a 204 is an error', chunks: [], status: 204, expected: { got: [], errors: 1 } },
+    {
+      name: 'nothing is delivered after close',
+      chunks: ['event: alert\ndata: x\n\n'],
+      closeOnFirst: true,
+      expected: { got: [], errors: 0 }
+    }
+  ];
+  for (const c of cases) {
+    const result = await streamed(c);
+    assert.deepEqual(
+      { name: c.name, got: result.got, errors: result.errors, calls: result.calls },
+      { name: c.name, ...c.expected, calls: [{ url: '/tts/events', headers: { Authorization: 'Bearer t' } }] }
+    );
+  }
 });

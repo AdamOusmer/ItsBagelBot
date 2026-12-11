@@ -41,7 +41,7 @@ func (r *Users) SetContactEmail(ctx context.Context, id uint64, email string) er
 		if withdrawn {
 			w.projectMarketing(update, consent.Withdrawn)
 		}
-		change := consentChange{changed: withdrawn}
+		change := consentChange{changed: withdrawn || len(w.owner.EmailEnc) == 0}
 		if withdrawn {
 			change.marketing = &MarketingChoice{Status: consent.Withdrawn, Source: consent.AddressChanged}
 		}

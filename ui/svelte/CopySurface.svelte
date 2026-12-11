@@ -13,6 +13,7 @@
     copiedLabel?: string;
     announce?: string;
     variant?: 'card' | 'row' | 'well' | 'chip';
+    wrap?: boolean;
     label?: string;
     hint?: string;
     flashMs?: number;
@@ -28,6 +29,7 @@
     copiedLabel = i18n.t('action.copied'),
     announce,
     variant = 'card',
+    wrap = false,
     label,
     hint = i18n.t('action.copy'),
     flashMs,
@@ -45,7 +47,9 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const classes = $derived(
-    ['bb-copy', `bb-copy--${variant}`, copied ? 'is-copied' : null, className || null].filter(Boolean).join(' '),
+    ['bb-copy', `bb-copy--${variant}`, wrap ? 'bb-copy--wrap' : null, copied ? 'is-copied' : null, className || null]
+      .filter(Boolean)
+      .join(' '),
   );
   const iconOnly = $derived(variant === 'chip');
   const glyphs = $derived(variant === 'well' || iconOnly);

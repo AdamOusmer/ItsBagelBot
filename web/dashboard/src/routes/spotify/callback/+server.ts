@@ -6,8 +6,14 @@ import { rpc } from '@bagel/kit/server/nats';
 import { logger } from '@bagel/kit/server/logger';
 import { spotifyRedirectURI } from '#lib/server/oauth';
 import { SUB, auditDashboardImpersonation } from '#lib/server/services';
-import { setModuleEnabled } from '#lib/server/module-blob';
-import { SPOTIFY_STATE_COOKIE, requireSongqueueActor, songqueueFail } from '#lib/server/spotify-oauth';
+import { spotifyStore } from '#lib/server/spotify-store';
+import {
+  SPOTIFY_STATE_COOKIE,
+  requireSongqueueActor,
+  songqueueFail,
+  takeReturn,
+  type SpotifyReturn
+} from '#lib/server/spotify-oauth';
 
 interface SpotifyGrantReply {
   refreshToken?: string;
@@ -15,21 +21,23 @@ interface SpotifyGrantReply {
   warning?: string;
 }
 
-async function exchangeCode(uid: string, code: string): Promise<SpotifyGrantReply> {
+type Flow = { uid: string; back: SpotifyReturn };
+
+async function exchangeCode(flow: Flow, code: string): Promise<SpotifyGrantReply> {
   let reply: { refresh_token?: string; scopes?: string[]; warning?: string; error?: string };
   try {
     reply = await rpc(
       `${SUB.gossip}.spotify.exchange`,
-      { channel_id: uid, code, redirect_uri: spotifyRedirectURI() },
+      { channel_id: flow.uid, code, redirect_uri: spotifyRedirectURI() },
       10000
     );
   } catch (err) {
     logger.error({ err }, '[spotify-callback] code exchange unreachable');
-    songqueueFail('oauth');
+    songqueueFail('oauth', flow.back);
   }
   if (reply.error) {
     logger.warn({ err: reply.error }, '[spotify-callback] code exchange refused');
-    songqueueFail('oauth');
+    songqueueFail('oauth', flow.back);
   }
   return {
     refreshToken: reply.refresh_token || undefined,
@@ -38,30 +46,30 @@ async function exchangeCode(uid: string, code: string): Promise<SpotifyGrantRepl
   };
 }
 
-async function storeRefreshToken(uid: string, grant: SpotifyGrantReply): Promise<void> {
+async function storeRefreshToken(flow: Flow, grant: SpotifyGrantReply): Promise<void> {
   try {
     await rpc<{ error?: string }>(
       `${SUB.spotifyKey}.set`,
-      { user_id: uid, refresh_token: grant.refreshToken, scopes: grant.scopes },
+      { user_id: flow.uid, refresh_token: grant.refreshToken, scopes: grant.scopes },
       5000
     );
   } catch (err) {
     logger.error({ err }, '[spotify-callback] token store failed');
-    songqueueFail('store');
+    songqueueFail('store', flow.back);
   }
 }
 
-async function tokenPresent(uid: string): Promise<boolean> {
+async function tokenPresent(flow: Flow): Promise<boolean> {
   try {
-    const status = await rpc<{ present?: boolean }>(`${SUB.spotifyKey}.status`, { user_id: uid }, 3000);
+    const status = await rpc<{ present?: boolean }>(`${SUB.spotifyKey}.status`, { user_id: flow.uid }, 3000);
     return status.present === true;
   } catch {
-    songqueueFail('store');
+    songqueueFail('store', flow.back);
   }
 }
 
-async function requireStoredToken(uid: string): Promise<void> {
-  if (!(await tokenPresent(uid))) songqueueFail('notoken');
+async function requireStoredToken(flow: Flow): Promise<void> {
+  if (!(await tokenPresent(flow))) songqueueFail('notoken', flow.back);
 }
 
 function verifiedCode(
@@ -76,8 +84,12 @@ function verifiedCode(
   return code;
 }
 
+function connectedTarget(back: SpotifyReturn, warning: string | undefined): string {
+  return warning ? `${back}?connected=1&w=${encodeURIComponent(warning)}` : `${back}?connected=1`;
+}
+
 export const GET: RequestHandler = async ({ url, cookies, locals }) => {
-  const uid = requireSongqueueActor(locals);
+  const flow: Flow = { uid: requireSongqueueActor(locals), back: takeReturn(cookies) };
 
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -85,18 +97,18 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
   cookies.delete(SPOTIFY_STATE_COOKIE, { path: '/' });
 
   const error = url.searchParams.get('error');
-  if (error === 'access_denied') songqueueFail('declined');
-  if (error) songqueueFail('oauth');
+  if (error === 'access_denied') songqueueFail('declined', flow.back);
+  if (error) songqueueFail('oauth', flow.back);
 
   const accepted = verifiedCode(code, state, storedState);
-  if (!accepted) songqueueFail('state');
+  if (!accepted) songqueueFail('state', flow.back);
 
-  const firstConnect = !(await tokenPresent(uid));
-  const grant = await exchangeCode(uid, accepted);
-  if (grant.refreshToken) await storeRefreshToken(uid, grant);
-  else await requireStoredToken(uid);
-  if (firstConnect) await setModuleEnabled(uid, 'songqueue', true);
+  const firstConnect = !(await tokenPresent(flow));
+  const grant = await exchangeCode(flow, accepted);
+  if (grant.refreshToken) await storeRefreshToken(flow, grant);
+  else await requireStoredToken(flow);
+  if (firstConnect) await spotifyStore(flow.uid).enableOnConnect();
 
   auditDashboardImpersonation(locals.session, 'spotify:connect', '');
-  throw redirect(302, grant.warning ? `/songqueue?connected=1&w=${encodeURIComponent(grant.warning)}` : '/songqueue?connected=1');
+  throw redirect(302, connectedTarget(flow.back, grant.warning));
 };

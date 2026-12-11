@@ -44,22 +44,24 @@ defmodule ControlsGateway.OverlayRequest do
   end
 
   defp hash(body) do
-    case token(body) do
-      {:ok, token} -> {:ok, :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)}
-      :error -> {:not_found, :token_format}
+    with {:ok, %{"token" => token}} <- Jason.decode(body),
+         {:ok, hash} <- hash_token(token) do
+      {:ok, hash}
+    else
+      _ -> {:not_found, :token_format}
     end
   end
 
-  defp token(body) do
-    with {:ok, %{"token" => token}} when is_binary(token) and byte_size(token) == 43 <-
-           Jason.decode(body),
-         {:ok, raw} when byte_size(raw) == 32 <- Base.url_decode64(token, padding: false),
+  def hash_token(token) when is_binary(token) and byte_size(token) == 43 do
+    with {:ok, raw} when byte_size(raw) == 32 <- Base.url_decode64(token, padding: false),
          ^token <- Base.url_encode64(raw, padding: false) do
-      {:ok, token}
+      {:ok, :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)}
     else
       _ -> :error
     end
   end
+
+  def hash_token(_token), do: :error
 
   def request(requester, subject, body) do
     with {:ok, %{body: json}} <-

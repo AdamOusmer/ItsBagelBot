@@ -556,6 +556,7 @@ accounts:
                         - $JS.ACK.*.*.OVERLAYS_STANDARD.overlays-standard.>
                         - overlays.session.>
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
+                        - overlays.presence.*
                 subscribe:
                     allow:
                         - controls.tts.revoked.*
@@ -579,6 +580,7 @@ accounts:
                         - $JS.API.DIRECT.GET.OBJ_TTS_CLIPS.$O.TTS_CLIPS.M.*
                         - overlays.premium.tts.*
                         - overlays.standard.tts.*
+                        - overlays.session.presence.*
                         - $JS.API.STREAM.INFO.OVERLAYS_PREMIUM
                         - $JS.API.STREAM.CREATE.OVERLAYS_PREMIUM
                         - $JS.API.STREAM.UPDATE.OVERLAYS_PREMIUM
@@ -605,9 +607,12 @@ accounts:
                         - $JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs
+                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.session.presence.reply.*
+                        - overlays.presence.*
             gossip_jobs_bus:
                 publish:
                     allow:

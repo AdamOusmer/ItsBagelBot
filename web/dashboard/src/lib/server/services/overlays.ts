@@ -6,7 +6,7 @@ import { defineRead, defineWrite } from '@bagel/kit/server/service';
 import type { AlertControl, EventKind, Subathon } from '@bagel/kit/overlay-runtime';
 import type { OverlayDocument } from '@bagel/kit/overlay-document';
 import type { ServedDocument } from '@bagel/kit/overlay-editor';
-import { defaultPoweredConfig, type PoweredConfig } from '@bagel/kit/overlays';
+import { defaultPoweredConfig, defaultSongsConfig, type PoweredConfig, type SongsConfig } from '@bagel/kit/overlays';
 import { effectiveId } from '#lib/server/board';
 import type { Session } from '#lib/server/session';
 import { SUB } from './subjects';
@@ -20,13 +20,14 @@ export type OverlayView = {
   url?: string;
 };
 
-export type PoweredSettings = {
+export type SystemSettings = {
   id: number;
   config: PoweredConfig;
+  songs: SongsConfig;
   revision: number;
 };
 
-type OverlayWire = OverlayView & { document?: { config?: PoweredConfig } };
+type OverlayWire = OverlayView & { document?: { config?: PoweredConfig; songs?: SongsConfig } };
 
 const ownerOf = (session: Session) => ({ user_id: effectiveId(session) });
 const refOf = (session: Session, id: number) => ({ ...ownerOf(session), id });
@@ -51,10 +52,11 @@ const overlayOf = ({ id, kind, template, name, revision, url }: OverlayWire): Ov
   id, kind, template, name, revision, url
 });
 
-const settingsOf = ({ id, revision, document }: OverlayWire): PoweredSettings => ({
+const settingsOf = ({ id, revision, document }: OverlayWire): SystemSettings => ({
   id,
   revision,
-  config: document?.config ?? defaultPoweredConfig()
+  config: document?.config ?? defaultPoweredConfig(),
+  songs: document?.songs ?? defaultSongsConfig()
 });
 
 export const overlayList = defineRead({
@@ -75,13 +77,11 @@ export const overlayGet = defineRead({
   map: settingsOf
 });
 
+export type OverlaySave = { id: number; revision: number } & ({ config: PoweredConfig } | { songs: SongsConfig });
+
 export const overlaySave = defineWrite({
   subject: `${SUB.overlays}.overlay.save`,
-  request: (session: Session, save: { id: number; config: PoweredConfig; revision: number }) => ({
-    ...refOf(session, save.id),
-    config: save.config,
-    revision: save.revision
-  }),
+  request: (session: Session, { id, ...save }: OverlaySave) => ({ ...refOf(session, id), ...save }),
   map: settingsOf
 });
 

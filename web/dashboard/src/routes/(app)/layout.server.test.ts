@@ -3,7 +3,7 @@
 
 import { expect, mock, test } from 'bun:test';
 import { TERMS_VERSION } from '@bagel/kit/consent';
-import { stubSvelteKit } from '../../../test/sveltekit';
+import { privateEnv, stubSvelteKit } from '../../../test/sveltekit';
 import { captureAnalytics } from '../../../test/analytics';
 
 stubSvelteKit();
@@ -28,6 +28,10 @@ type GateCase = {
   path?: string;
   terms?: string;
   onboarded?: boolean;
+  replay?: boolean | null;
+  marketing?: string;
+  unreachable?: boolean;
+  address?: string;
   session?: Record<string, unknown>;
   missingScope?: boolean;
   method?: 'POST';
@@ -41,20 +45,31 @@ const gateCases: GateCase[] = [
   { name: 'state from an older Users pod omits the terms version', landing: null },
   { name: 'onboarded legacy acceptance keeps access', terms: '', landing: null },
   { name: 'an account that never onboarded needs current terms', terms: '', onboarded: false, landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
-  { name: 'an older accepted version needs current terms', terms: '2025-12', landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
-  { name: 'older terms allow opening settings', path: '/settings', terms: '2025-12', landing: null },
+  { name: 'an older accepted version keeps access', terms: '2025-12', landing: null },
   { name: 'older terms allow submitting a settings withdrawal', path: '/settings?/marketing', method: 'POST', terms: '2025-12', landing: null },
   { name: 'settings still checks Twitch scopes', path: '/settings', missingScope: true, terms: '2025-12', landing: '/auth/login?reauth=1&next=%2Fsettings' },
   { name: 'current terms', terms: TERMS_VERSION, landing: null },
   { name: 'newer terms during a rollback', terms: '9999-12', landing: null },
-  { name: 'unsafe return path', path: '//example.test', terms: '2025-12', landing: '/consent?next=%2F' },
-  { name: 'delegate with a scope gap and older terms accepts their own terms', session: { delegate_of: '2002' }, missingScope: true, terms: '2025-12', landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
+  { name: 'unsafe return path', path: '//example.test', terms: '', onboarded: false, landing: '/consent?next=%2F' },
+  { name: 'delegate with a scope gap who never accepted terms accepts their own terms', session: { delegate_of: '2002' }, missingScope: true, terms: '', onboarded: false, landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
   { name: 'delegate with current terms', session: { delegate_of: '2002' }, missingScope: true, terms: TERMS_VERSION, landing: null },
   { name: 'impersonation with a scope gap and older terms', session: { impersonator_id: '3003' }, missingScope: true, terms: '', landing: null },
+  { name: 'older terms and unanswered analytics ask only about analytics', terms: '2025-12', replay: null, landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
+  { name: 'current terms and unanswered analytics', terms: TERMS_VERSION, replay: null, landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
+  { name: 'current terms and declined analytics', terms: TERMS_VERSION, replay: false, landing: null },
+  { name: 'current terms and accepted analytics', terms: TERMS_VERSION, replay: true, landing: null },
+  { name: 'unset product emails with an opt-in offered', terms: TERMS_VERSION, replay: true, marketing: 'none', address: 'mail', landing: '/consent?next=%2Fcommands%3Ftab%3D1' },
+  { name: 'unset product emails without a contact email or address key', terms: TERMS_VERSION, replay: true, marketing: 'none', unreachable: true, address: 'mail', landing: null },
+  { name: 'unset product emails without an opt-in offered', terms: TERMS_VERSION, replay: true, marketing: 'none', landing: null },
+  { name: 'declined product emails', terms: TERMS_VERSION, replay: true, marketing: 'withdrawn', address: 'mail', landing: null },
+  { name: 'delegate is never asked about product emails', session: { delegate_of: '2002' }, terms: TERMS_VERSION, replay: true, marketing: 'none', address: 'mail', landing: null },
+  { name: 'unanswered analytics allows opening settings', path: '/settings', terms: TERMS_VERSION, replay: null, landing: null },
+  { name: 'delegate is never asked about analytics', session: { delegate_of: '2002' }, terms: TERMS_VERSION, replay: null, landing: null },
+  { name: 'view-as is never asked about analytics', session: { impersonator_id: '3003' }, terms: TERMS_VERSION, replay: null, landing: null },
   { name: 'an unreadable account state fails open', readFailed: true, landing: null },
   { name: 'a state marker without a value fails open', ghost: true, landing: null },
   {
-    name: 'a regular billing visit still needs terms', path: '/billing?subscribe=1', terms: '2025-12',
+    name: 'a regular billing visit still needs terms from a new signup', path: '/billing?subscribe=1', terms: '', onboarded: false,
     landing: '/consent?next=%2Fbilling%3Fsubscribe%3D1'
   },
   ...['/billing?checkout=complete', '/billing?checkout=cancelled'].map((path) => ({
@@ -65,10 +80,11 @@ const gateCases: GateCase[] = [
 function gateState(row: GateCase) {
   if (row.ghost) return { ghost: true };
   if (row.readFailed) return undefined;
-  return { value: { active: true, status: 'free', onboarded: row.onboarded ?? true, termsVersion: row.terms } };
+  return { value: { active: true, status: 'free', onboarded: row.onboarded ?? true, termsVersion: row.terms, sessionReplay: row.replay, marketingStatus: row.marketing, marketingReachable: !row.unreachable } };
 }
 
 test.each(gateCases)('dashboard gates: $name', async (row) => {
+  privateEnv.BUSINESS_MAILING_ADDRESS = row.address;
   const url = new URL(`https://dashboard.itsbagelbot.com${row.path ?? '/commands?tab=1'}`);
   const event = {
     locals: { session: { user_id: '1001', scopes: row.missingScope ? [] : granted(), ...row.session }, locale: 'en', accountState: gateState(row) },

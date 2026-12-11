@@ -55,7 +55,8 @@ test('a delegate gets a read-only page without calling the owner', async () => {
 });
 
 const linkCases: { action: Action; fields: Record<string, string>; subject: string; request: object }[] = [
-  { action: 'add', fields: {}, subject: 'add_template', request: { user_id: '42', template: 'powered' } },
+  { action: 'add', fields: { template: 'powered' }, subject: 'add_template', request: { user_id: '42', template: 'powered' } },
+  { action: 'add', fields: { template: 'songqueue' }, subject: 'add_template', request: { user_id: '42', template: 'songqueue' } },
   { action: 'rotate', fields: { id: '7' }, subject: 'rotate', request: { user_id: '42', id: 7 } }
 ];
 
@@ -64,6 +65,12 @@ test.each(linkCases)('$action returns the id, the one-time link and the revision
   const rpc = spyOn(bus, 'rpc').mockResolvedValueOnce({ ...system, url, revision: 10 });
   expect(await post(action, owner, fields)).toEqual({ id: 7, url, revision: 10 });
   expect(rpc.mock.calls).toEqual([[`rpc.overlays.overlay.${subject}`, request, WRITE_TIMEOUT_MS]]);
+});
+
+test.each<Record<string, string>>([{}, { template: 'custom' }])('adding refuses the template %o before calling the owner', async (fields) => {
+  const rpc = spyOn(bus, 'rpc');
+  expect(await post('add', owner, fields)).toMatchObject({ status: 400 });
+  expect(rpc).not.toHaveBeenCalled();
 });
 
 test('deleting asks the owner to drop the overlay', async () => {
@@ -84,7 +91,7 @@ test.each([
 
 test.each(['add', 'rotate', 'delete'] as const)('a failed %s says so', async (action) => {
   spyOn(bus, 'rpc').mockRejectedValueOnce(new Error('timeout'));
-  expect(await post(action, owner, { id: '7' })).toMatchObject({
+  expect(await post(action, owner, { id: '7', template: 'powered' })).toMatchObject({
     status: 503, data: { listError: 'Could not update your overlays. Try again.' }
   });
 });

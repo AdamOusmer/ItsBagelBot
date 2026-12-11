@@ -205,6 +205,11 @@ func MarketingStatusAt(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldMarketingStatusAt, v))
 }
 
+// SessionReplay applies equality check predicate on the "session_replay" field. It's identical to SessionReplayEQ.
+func SessionReplay(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldSessionReplay, v))
+}
+
 // TestAccount applies equality check predicate on the "test_account" field. It's identical to TestAccountEQ.
 func TestAccount(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldTestAccount, v))
@@ -1493,6 +1498,26 @@ func MarketingStatusAtIsNil() predicate.User {
 // MarketingStatusAtNotNil applies the NotNil predicate on the "marketing_status_at" field.
 func MarketingStatusAtNotNil() predicate.User {
 	return predicate.User(sql.FieldNotNull(FieldMarketingStatusAt))
+}
+
+// SessionReplayEQ applies the EQ predicate on the "session_replay" field.
+func SessionReplayEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldSessionReplay, v))
+}
+
+// SessionReplayNEQ applies the NEQ predicate on the "session_replay" field.
+func SessionReplayNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldSessionReplay, v))
+}
+
+// SessionReplayIsNil applies the IsNil predicate on the "session_replay" field.
+func SessionReplayIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldSessionReplay))
+}
+
+// SessionReplayNotNil applies the NotNil predicate on the "session_replay" field.
+func SessionReplayNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldSessionReplay))
 }
 
 // TestAccountEQ applies the EQ predicate on the "test_account" field.

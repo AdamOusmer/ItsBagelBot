@@ -19,6 +19,9 @@ const (
 
 const ThrottleTTL = 20 * time.Second
 
+// A pinned reply is served without polling the upstream, so a long Retry-After must not become an outage window.
+const maxThrottlePin = 5 * time.Minute
+
 func FriendlyUpstream(err error) (msg string, pin Pin) {
 	var ue *UpstreamError
 	if !errors.As(err, &ue) {
@@ -94,8 +97,5 @@ func honorRetryAfter(pin Pin, pinDur time.Duration, ue *UpstreamError) time.Dura
 	if pin != PinThrottle || ue == nil {
 		return pinDur
 	}
-	if ue.RetryAfter > pinDur {
-		return ue.RetryAfter
-	}
-	return pinDur
+	return min(max(ue.RetryAfter, pinDur), maxThrottlePin)
 }

@@ -24,6 +24,8 @@ type speechSink struct {
 
 func (s *speechSink) Enabled(context.Context, string) (bool, error) { return s.enabled, nil }
 
+func (s *speechSink) TTSConnected(context.Context, string) (bool, error) { return true, nil }
+
 func (s *speechSink) Publish(_ context.Context, job voiceplan.AlertJob) error {
 	s.jobs = append(s.jobs, job)
 	return nil

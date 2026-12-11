@@ -8,6 +8,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit';
   import type { QueueView } from '#lib/server/songqueue-view';
+  import { spotifyTrackHref } from '#lib/songqueue-snapshot';
 
   const TICK_MS = 1000;
 
@@ -86,15 +87,21 @@
   const isEmpty = $derived(!queue?.current && upRows.length === 0);
 </script>
 
-{#snippet track(row: { title: string; artists: string; requester: string })}
-  <strong>{row.title}</strong>
+{#snippet track(row: { tid: string; title: string; artists: string; requester: string })}
+  {@const href = spotifyTrackHref(row.tid)}
+  {#if href}
+    <a class="queue-link" {href} target="_blank" rel="noopener noreferrer"><strong>{row.title}</strong></a>
+  {:else}
+    <strong>{row.title}</strong>
+  {/if}
   {#if row.artists}<Text as="span" size="sm" tone="muted"> · {row.artists}</Text>{/if}
   {#if row.requester}<Text as="span" size="sm" tone="muted"> ({t('spotify.queue.askedBy')} {row.requester})</Text>{/if}
 {/snippet}
 
-<Card>
+<Card class="nr-block">
   <div class="queue-head">
     <Heading level={6} as="h2">{t('spotify.queue.title')}</Heading>
+    <img class="queue-source" src="/spotify/spotify-logo-white.svg" alt="Spotify" width="88" height="24" />
     <span class="queue-stamp" role="status"><Text as="span" size="xs" mono tone="muted">{refreshing ? t('spotify.queue.refreshing') : updatedLabel}</Text></span>
     <Button variant="ghost" type="button" busy={refreshing} onclick={onRefresh}>{t('spotify.queue.refresh')}</Button>
   </div>
@@ -125,7 +132,10 @@
 
 <style>
   .queue-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .queue-source { flex: none; width: 88px; height: 24px; margin-inline: 12px; }
   .queue-stamp { margin-left: auto; }
+  .queue-link { color: inherit; text-decoration: underline transparent; text-underline-offset: 3px; }
+  .queue-link:hover, .queue-link:focus-visible { text-decoration-color: currentColor; }
   .queue-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
   .queue-track { flex: 1 1 200px; min-width: 0; }
   .queue-time { min-width: 11ch; text-align: right; font-variant-numeric: tabular-nums; }

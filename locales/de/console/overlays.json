@@ -39,6 +39,23 @@
   "invalidAlign": "Wähle eine Position am Rand.",
   "listTitle": "Deine Overlays",
   "addPowered": "Powered by Bagel hinzufügen",
+  "addSongs": "Songwünsche hinzufügen",
+  "songsTitle": "Songwünsche",
+  "songsIntro": "Zeigt den Song, der auf Spotify läuft, und die nächsten Wünsche.",
+  "songsPreviewFrame": "Vorschau der Songwünsche",
+  "songStyle": "Stil",
+  "songStyleOption": {
+    "glass": "Glas",
+    "strip": "Leiste",
+    "deck": "Stapel"
+  },
+  "songUpNext": "Als Nächstes",
+  "songUpNextHint": "Zeigt die nächsten Wünsche unter dem Song.",
+  "invalidSongStyle": "Wähle einen Stil.",
+  "songsBanner": {
+    "title": "Songwünsche",
+    "line": "Zeigt, was auf Spotify läuft und was als Nächstes kommt."
+  },
   "subtitle": "Browserquellen-Overlays für deinen Stream.",
   "menuTitle": "Overlay-Aktionen",
   "menuFor": "Weitere Aktionen für {name}",
@@ -72,7 +89,7 @@
     "importCaption": "Bring einen Overlay-Export mit."
   },
   "linkHidden": "Links werden nur einmal angezeigt. Ersetze den Link, um einen neuen zu erhalten.",
-  "listEmpty": "Noch keine Overlays. Füge Powered by Bagel hinzu, um einen Link für OBS zu erhalten.",
+  "listEmpty": "Noch keine Overlays. Füge eines hinzu, um einen Link für OBS zu erhalten.",
   "listFailed": "Deine Overlays konnten nicht aktualisiert werden. Versuche es erneut.",
   "deleteTitle": "{name} löschen?",
   "deleteBody": "Der Link der Browserquelle funktioniert sofort nicht mehr.",

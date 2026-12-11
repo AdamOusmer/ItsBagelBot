@@ -25,8 +25,17 @@ defmodule ControlsGateway.OverlayTest do
     "config" => %{"every_minutes" => 15, "show_seconds" => 8}
   }
   @custom %{kind: "custom", premium: true, document: %{"version" => 2, "kind" => "custom"}}
+  @songs %{
+    template: "songqueue",
+    document: %{
+      "version" => 2,
+      "kind" => "system",
+      "template" => "songqueue",
+      "songs" => %{"style" => "glass", "up_next" => true}
+    }
+  }
   @ack "$JS.ACK.OVERLAYS_STANDARD.overlays-standard.1.1.1.1.0"
-  @env_keys [:overlay_cookie_key, :overlay_check_ms, :overlay_recheck_ms]
+  @env_keys [:overlay_cookie_key, :overlay_check_ms, :overlay_recheck_ms, :overlay_presence_ms]
   @overlay %{
     user_id: 7,
     overlay_id: 11,
@@ -44,6 +53,7 @@ defmodule ControlsGateway.OverlayTest do
     Application.put_env(:controls_gateway, :overlay_cookie_key, :crypto.strong_rand_bytes(32))
     Application.put_env(:controls_gateway, :overlay_check_ms, 600_000)
     Application.put_env(:controls_gateway, :overlay_recheck_ms, 100)
+    Application.put_env(:controls_gateway, :overlay_presence_ms, 200)
     on_exit(fn -> Enum.each(previous, &restore_env/1) end)
 
     Streams.provision(30_000_000_000)
@@ -74,7 +84,6 @@ defmodule ControlsGateway.OverlayTest do
   test "wrong methods are refused with the allowed method", %{http_port: port} do
     for {method, path, allow} <- [
           {"POST", "/o", "GET"},
-          {"GET", "/o/session", "POST"},
           {"GET", "/o/ack", "POST"},
           {"GET", "/o/progress", "POST"},
           {"POST", "/o/doc", "GET"},
@@ -85,28 +94,40 @@ defmodule ControlsGateway.OverlayTest do
     end
   end
 
-  test "session is signed and scoped to the overlay path", %{http_port: port} do
-    assert %{status: 204, headers: %{"set-cookie" => set_cookie}} = exchange(port, @token)
+  test "requests carry the link token as a bearer and anything else is 401", %{http_port: port} do
+    refused = [
+      [],
+      [signed(%{"token_hash" => sha(@token), "exp" => System.system_time(:second) + 60})],
+      [{"authorization", "Bearer short"}],
+      [{"authorization", "bearer " <> @token}],
+      [{"authorization", @token}]
+    ]
 
-    for attribute <- ["bb_o=", "HttpOnly", "Secure", "SameSite=Lax", "Path=/o", "Max-Age=2592000"] do
-      assert String.downcase(set_cookie) =~ String.downcase(attribute)
+    for path <- ["/o/doc", "/o/events"], headers <- refused do
+      assert %{status: 401} = HttpClient.request(port, "GET", path, headers: headers)
     end
 
-    refute String.downcase(set_cookie) =~ "domain="
-
-    for path <- ["/o/doc", "/o/events"] do
-      assert %{status: 401} =
-               HttpClient.request(port, "GET", path, headers: [{"cookie", "bb_o=forged"}])
-    end
+    assert %{status: 200} = HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
+    assert doc_reason(port, [link_header(@unknown)]) == "not_found"
   end
 
-  test "unknown tokens are 404, refusals are 503 and tokens never reach the logs", %{
+  test "each request answers for its own link, not for a session left by another", %{
+    http_port: port
+  } do
+    left = signed(%{"token_hash" => sha(@token), "exp" => System.system_time(:second) + 60})
+    assert doc_reason(port, [left, link_header(@unknown)]) == "not_found"
+    assert %{status: 404} = HttpClient.request(port, "POST", "/o/session")
+  end
+
+  test "unknown tokens are not found, refusals are 503 and tokens never reach the logs", %{
     http_port: port
   } do
     log =
       ExUnit.CaptureLog.capture_log([level: :debug], fn ->
-        assert %{status: 404} = exchange(port, @unknown)
-        assert %{status: 503} = exchange(port, @broken)
+        assert doc_reason(port, [link_header(@unknown)]) == "not_found"
+
+        assert %{status: 503} =
+                 HttpClient.request(port, "GET", "/o/doc", headers: [link_header(@broken)])
       end)
 
     for token <- [@unknown, @broken, @token], do: refute(log =~ token)
@@ -114,7 +135,7 @@ defmodule ControlsGateway.OverlayTest do
 
   test "a system overlay is allowed for a free account", %{http_port: port} do
     assert %{status: 200, headers: headers, body: body} =
-             HttpClient.request(port, "GET", "/o/doc", headers: [cookie(port)])
+             HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
 
     assert headers["cache-control"] == "no-store"
 
@@ -130,30 +151,18 @@ defmodule ControlsGateway.OverlayTest do
     http_port: port
   } do
     assert %{status: 403, body: body} =
-             HttpClient.request(port, "GET", "/o/doc", headers: [cookie(port)])
+             HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
 
     assert Jason.decode!(body) == %{"reason" => "alpha_required"}
   end
 
-  test "expired sessions are 401", %{http_port: port} do
-    expired = claims(%{"exp" => System.system_time(:second) - 10})
-    assert %{status: 401} = HttpClient.request(port, "GET", "/o/doc", headers: [signed(expired)])
-
-    fresh = claims(%{"exp" => System.system_time(:second) + 60})
-    assert %{status: 200} = HttpClient.request(port, "GET", "/o/doc", headers: [signed(fresh)])
-  end
-
-  test "a rotated link or generation is refused as not found", %{http_port: port, agent: agent} do
-    headers = [cookie(port)]
-    update_overlay(agent, &Map.put(&1, :generation, 6))
-    assert doc_reason(port, headers) == "not_found"
-
+  test "a rotated link is refused as not found", %{http_port: port, agent: agent} do
     update_overlay(agent, &Map.put(&1, :gone, true))
-    assert doc_reason(port, headers) == "not_found"
+    assert doc_reason(port, [link_header()]) == "not_found"
   end
 
   test "events open for a valid session and announce revisions", %{http_port: port, agent: agent} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.put(&1, :revision, 4))
     check_now()
     data = HttpClient.await(live, &String.contains?(&1.body, "event: revision\ndata: 4\n\n"))
@@ -161,7 +170,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "events announce time, key and revision once subscribed", %{http_port: port} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
 
     key =
       :crypto.hash(:sha256, "overlay:7:11")
@@ -174,7 +183,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "events accept offers for their own template only", %{http_port: port} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
 
     assert {:error, :no_responders} = offer("tts", %{"event_id" => "other"})
 
@@ -183,7 +192,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "an alert frame carries its id and the fields the page reads", %{http_port: port} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     expires_at = "2026-11-23T12:00:00Z"
 
     assert {:ok, %{body: ~s({"accepted":true})}} =
@@ -211,7 +220,7 @@ defmodule ControlsGateway.OverlayTest do
         {"the offer", nil, "2026-11-23T11:00:00Z"}
       ] do
     test "expires_at comes from #{name}", %{http_port: port} do
-      live = events(port, [cookie(port)])
+      live = events(port, [link_header()])
       data = alert_data("exp", unquote(from_data))
       assert {:ok, _reply} = offer("powered", data, %{expires_at: "2026-11-23T11:00:00Z"})
       live = HttpClient.await_alerts(live, 1)
@@ -221,25 +230,25 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "an alert is redelivered when its stream ends before the ack", %{http_port: port} do
-    cookie = cookie(port)
-    first = events(port, [cookie])
+    link = link_header()
+    first = events(port, [link])
     publish_alert("replayed")
     HttpClient.close(HttpClient.await_alerts(first, 1))
 
-    second = port |> reopen(cookie) |> HttpClient.await_alerts(1)
+    second = port |> reopen(link) |> HttpClient.await_alerts(1)
 
     assert [%{"event_id" => "replayed", "handle" => handle, "expires_at" => expires_at}] =
              HttpClient.alerts(second)
 
     assert {:ok, expires, _offset} = DateTime.from_iso8601(expires_at)
     assert DateTime.diff(expires, DateTime.utc_now()) in 240..300
-    assert %{status: 204} = post(port, "/o/ack", %{handle: handle}, [cookie])
+    assert %{status: 204} = post(port, "/o/ack", %{handle: handle}, [link])
     eventually(fn -> Streams.stored(:standard) == 0 end)
     HttpClient.close(second)
   end
 
   test "an alert written to a stream stays queued until the page acks it", %{http_port: port} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     publish_alert("unacked")
     live = HttpClient.await_alerts(live, 1)
     assert Streams.stored(:standard) == 1
@@ -266,21 +275,21 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "ack and progress need the session and handles signed for its user", %{http_port: port} do
-    cookie = cookie(port)
+    link = link_header()
     good = Handle.sign(7, @ack)
     foreign = Handle.sign(42, @ack)
 
     cases = [
       {"/o/ack", [], %{handle: good}, 401},
-      {"/o/ack", [cookie], %{handle: good}, 204},
-      {"/o/ack", [cookie], %{handle: foreign}, 404},
-      {"/o/ack", [cookie], %{handle: "nope"}, 404},
-      {"/o/ack", [cookie], %{handle: good, reason: "played"}, 204},
-      {"/o/ack", [cookie], %{handle: good, reason: "late"}, 404},
+      {"/o/ack", [link], %{handle: good}, 204},
+      {"/o/ack", [link], %{handle: foreign}, 404},
+      {"/o/ack", [link], %{handle: "nope"}, 404},
+      {"/o/ack", [link], %{handle: good, reason: "played"}, 204},
+      {"/o/ack", [link], %{handle: good, reason: "late"}, 404},
       {"/o/progress", [], %{handles: [good]}, 401},
-      {"/o/progress", [cookie], %{handles: [good]}, 204},
-      {"/o/progress", [cookie], %{handles: [good, foreign]}, 404},
-      {"/o/progress", [cookie], %{handles: List.duplicate(good, 33)}, 404}
+      {"/o/progress", [link], %{handles: [good]}, 204},
+      {"/o/progress", [link], %{handles: [good, foreign]}, 404},
+      {"/o/progress", [link], %{handles: List.duplicate(good, 33)}, 404}
     ]
 
     for {path, headers, body, status} <- cases do
@@ -289,7 +298,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "ack reasons are counted", %{http_port: port} do
-    cookie = cookie(port)
+    link = link_header()
     handle = Handle.sign(7, @ack)
 
     reasons = [
@@ -301,20 +310,20 @@ defmodule ControlsGateway.OverlayTest do
 
     for {reason, metrics} <- reasons do
       expected = Map.new(metrics, &{&1, counter(&1) + 1})
-      assert %{status: 204} = post(port, "/o/ack", %{handle: handle, reason: reason}, [cookie])
+      assert %{status: 204} = post(port, "/o/ack", %{handle: handle, reason: reason}, [link])
       assert Map.new(metrics, &{&1, counter(&1)}) == expected
     end
   end
 
   test "HEAD mirrors GET for every stream outcome", %{http_port: port, agent: agent} do
-    cookie = cookie(port)
+    link = link_header()
 
     cases = [
-      {%{}, [cookie], 200, nil},
+      {%{}, [link], 200, nil},
       {%{}, [], 401, nil},
-      {%{gone: true}, [cookie], 204, nil},
-      {%{down: true}, [cookie], 503, "15"},
-      {:planes, [cookie], 503, "1"}
+      {%{gone: true}, [link], 204, nil},
+      {%{down: true}, [link], 503, "15"},
+      {:planes, [link], 503, "1"}
     ]
 
     for {change, headers, status, retry_after} <- cases do
@@ -327,7 +336,7 @@ defmodule ControlsGateway.OverlayTest do
   test "HEAD during drain is a 503 with retry-after 5", %{http_port: port} do
     on_exit(&ControlsGateway.Drain.reset!/0)
     assert ControlsGateway.Drain.run() == :ok
-    response = HttpClient.request(port, "HEAD", "/o/events", headers: [cookie(port)])
+    response = HttpClient.request(port, "HEAD", "/o/events", headers: [link_header()])
     assert {response.status, response.headers["retry-after"]} == {503, "5"}
   end
 
@@ -335,17 +344,17 @@ defmodule ControlsGateway.OverlayTest do
     test "opening a stream while #{plane} is down is a 503 with a one second retry", %{
       http_port: port
     } do
-      cookie = cookie(port)
+      link = link_header()
       stop_supervised!(unquote(plane))
 
       assert %{status: 503, headers: %{"retry-after" => "1"}, body: ""} =
-               HttpClient.request(port, "GET", "/o/events", headers: [cookie])
+               HttpClient.request(port, "GET", "/o/events", headers: [link])
     end
   end
 
   test "a stream ends when its rpc connection drops", %{http_port: port} do
     put_env(:stream_force_close_ms, 300)
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     before = counter("Stream/Closed/rpc_down")
     Process.exit(Platform.Nats.connection_pid(:gnat_rpc), :kill)
     assert HttpClient.await(live, & &1.done).done
@@ -353,7 +362,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "an unavailable check is retried until the link answers", %{http_port: port, agent: agent} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.put(&1, :down, true))
     check_now()
     live = HttpClient.drain(live, 300)
@@ -364,7 +373,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "a stream survives an unavailable link check", %{http_port: port, agent: agent} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.put(&1, :down, true))
     check_now()
     refute HttpClient.drain(live, 400).done
@@ -374,14 +383,14 @@ defmodule ControlsGateway.OverlayTest do
   test "a stream ends when its NATS connection drops and the next one gets the offer", %{
     http_port: port
   } do
-    cookie = cookie(port)
-    live = events(port, [cookie])
+    link = link_header()
+    live = events(port, [link])
     before = counter("Stream/Closed/nats_down")
     Process.exit(Platform.Nats.connection_pid(:gnat_jetstream), :kill)
     assert HttpClient.await(live, & &1.done).done
     assert counter("Stream/Closed/nats_down") > before
 
-    next = reopen(port, cookie)
+    next = reopen(port, link)
 
     assert {:ok, %{body: ~s({"accepted":true})}} =
              offer("powered", %{"event_id" => "after-reconnect"})
@@ -389,9 +398,9 @@ defmodule ControlsGateway.OverlayTest do
     HttpClient.close(HttpClient.await_alerts(next, 1))
   end
 
-  test "events close when the generation changes", %{http_port: port, agent: agent} do
-    live = events(port, [cookie(port)])
-    update_overlay(agent, &Map.put(&1, :generation, 6))
+  test "events close when the link is rotated", %{http_port: port, agent: agent} do
+    live = events(port, [link_header()])
+    update_overlay(agent, &Map.put(&1, :gone, true))
     check_now()
     closed = HttpClient.await(live, & &1.done)
     assert closed.done
@@ -403,7 +412,7 @@ defmodule ControlsGateway.OverlayTest do
         {"an event for every user", :all, false}
       ] do
     test "#{name} ends a stream whose link check now fails", %{http_port: port, agent: agent} do
-      live = events(port, [cookie(port)])
+      live = events(port, [link_header()])
       Agent.update(agent, &Map.put(&1, :gone, true))
       keys = if unquote(keyed), do: [sha(@token)], else: []
 
@@ -425,7 +434,7 @@ defmodule ControlsGateway.OverlayTest do
     http_port: port,
     agent: agent
   } do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.put(&1, :down, true))
     keys = [sha(@token)]
     :ok = Platform.Invalidations.publish(ControlsGateway.Invalidations, "overlays", 7, keys)
@@ -444,7 +453,7 @@ defmodule ControlsGateway.OverlayTest do
     responder: responder
   } do
     put_env(:stream_force_close_ms, 60_000)
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.put(&1, :gone, true))
     old = Platform.Nats.connection_pid(:gnat_rpc)
     Process.exit(old, :kill)
@@ -458,7 +467,7 @@ defmodule ControlsGateway.OverlayTest do
   test "an offer of another kind gets no responders when only other kinds are open", %{
     http_port: port
   } do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     before = counter("Offer/NoResponders")
 
     {:ok, _} =
@@ -475,7 +484,7 @@ defmodule ControlsGateway.OverlayTest do
 
   @tag overlay: @custom
   test "a custom overlay without a template opens a stream and stays open", %{http_port: port} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     assert %{"key" => _key} = HttpClient.ready(live)
     live = HttpClient.drain(live, 500)
     refute live.done
@@ -491,7 +500,7 @@ defmodule ControlsGateway.OverlayTest do
     }
 
     serve_snapshot(snapshot)
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     frame = "event: snapshot\ndata: " <> Jason.encode!(snapshot) <> "\n\n"
     live = HttpClient.await(live, &String.contains?(&1.body, frame))
 
@@ -522,10 +531,32 @@ defmodule ControlsGateway.OverlayTest do
     HttpClient.close(live)
   end
 
+  @tag overlay: @songs
+  test "a song overlay announces itself open, alive and closed, and gets song frames", %{
+    http_port: port
+  } do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.presence.7")
+    live = events(port, [link_header()])
+    open = presence_notice("open")
+    assert open["template"] == "songqueue"
+    assert presence_notice("alive")["session"] == open["session"]
+
+    song = %{"current" => %{"id" => "t1", "title" => "Neon Tides"}, "up_next" => []}
+
+    :ok =
+      Gnat.pub(:gnat_jetstream, "overlays.state.7", Jason.encode!(%{type: "songs", data: song}))
+
+    frame = "event: songs\ndata: " <> Jason.encode!(song) <> "\n\n"
+    live = HttpClient.await(live, &String.contains?(&1.body, frame))
+
+    HttpClient.close(live)
+    assert presence_notice("closed")["session"] == open["session"]
+  end
+
   @tag overlay: @custom
   test "a template change sends the stream to reconnect", %{http_port: port, agent: agent} do
     serve_snapshot(%{})
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.merge(&1, %{kind: "system", premium: false, document: @document}))
     check_now()
     live = HttpClient.await(live, &String.contains?(&1.body, "event: reconnect\n"))
@@ -533,7 +564,7 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   test "events close when the overlay stops being allowed", %{http_port: port, agent: agent} do
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     update_overlay(agent, &Map.merge(&1, %{kind: "custom", allowed: false, document: nil}))
     check_now()
     closed = HttpClient.await(live, & &1.done)
@@ -544,7 +575,7 @@ defmodule ControlsGateway.OverlayTest do
   @tag overlay: %{kind: "custom", allowed: false, document: nil}
   test "events end with no content when the overlay is not allowed", %{http_port: port} do
     assert %{status: 204, body: ""} =
-             HttpClient.request(port, "GET", "/o/events", headers: [cookie(port)])
+             HttpClient.request(port, "GET", "/o/events", headers: [link_header()])
   end
 
   @tag overlay: @custom
@@ -553,7 +584,7 @@ defmodule ControlsGateway.OverlayTest do
     agent: agent
   } do
     serve_snapshot(%{})
-    live = events(port, [cookie(port)])
+    live = events(port, [link_header()])
     live = HttpClient.await(live, &String.contains?(&1.body, "event: snapshot\n"))
     update_overlay(agent, &Map.merge(&1, %{allowed: false, document: nil}))
     check_now()
@@ -564,7 +595,7 @@ defmodule ControlsGateway.OverlayTest do
     assert {:error, :no_responders} = offer("custom", %{"id" => "evt-10", "kind" => "follow"})
 
     assert %{status: 204, body: ""} =
-             HttpClient.request(port, "GET", "/o/events", headers: [cookie(port)])
+             HttpClient.request(port, "GET", "/o/events", headers: [link_header()])
   end
 
   defp serve_snapshot(snapshot) do
@@ -629,10 +660,10 @@ defmodule ControlsGateway.OverlayTest do
     )
   end
 
-  defp reopen(port, cookie, attempts \\ 40) do
+  defp reopen(port, link, attempts \\ 40) do
     client =
       port
-      |> HttpClient.open("GET", "/o/events", headers: [cookie])
+      |> HttpClient.open("GET", "/o/events", headers: [link])
       |> HttpClient.await(&(String.contains?(&1.body, ": ping\n\n") or &1.done))
 
     cond do
@@ -645,7 +676,19 @@ defmodule ControlsGateway.OverlayTest do
       true ->
         HttpClient.close(client)
         Process.sleep(100)
-        reopen(port, cookie, attempts - 1)
+        reopen(port, link, attempts - 1)
+    end
+  end
+
+  defp presence_notice(state) do
+    receive do
+      {:msg, %{topic: "overlays.presence.7", body: body}} ->
+        case Jason.decode!(body) do
+          %{"state" => ^state} = notice -> notice
+          _other -> presence_notice(state)
+        end
+    after
+      5_000 -> flunk("no #{state} presence notice")
     end
   end
 
@@ -675,29 +718,7 @@ defmodule ControlsGateway.OverlayTest do
     Jason.decode!(body)["reason"]
   end
 
-  defp exchange(port, token) do
-    HttpClient.request(port, "POST", "/o/session",
-      headers: [{"content-type", "application/json"}],
-      body: Jason.encode!(%{token: token})
-    )
-  end
-
-  defp cookie(port) do
-    %{status: 204, headers: %{"set-cookie" => set_cookie}} = exchange(port, @token)
-    {"cookie", set_cookie |> String.split(";", parts: 2) |> hd()}
-  end
-
-  defp claims(overrides) do
-    Map.merge(
-      %{
-        "overlay_id" => 11,
-        "generation" => 5,
-        "token_hash" => :crypto.hash(:sha256, @token) |> Base.encode16(case: :lower),
-        "user_id" => 7
-      },
-      overrides
-    )
-  end
+  defp link_header(token \\ @token), do: {"authorization", "Bearer " <> token}
 
   defp signed(claims) do
     key = Application.get_env(:controls_gateway, :overlay_cookie_key)

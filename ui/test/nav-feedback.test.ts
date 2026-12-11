@@ -459,6 +459,15 @@ describe('CopySurface', () => {
         `</span></span>${STATUS}`,
     },
     {
+      name: 'wrapping well fills its column',
+      props: { text: 'https://a.test/cb', variant: 'well', wrap: true, hint: 'Copy', copiedLabel: 'Copied' },
+      html:
+        '<span class="bb-copy-host"><button class="bb-copy bb-copy--well bb-copy--wrap" type="button">' +
+        '<span class="bb-copy__row"><span class="bb-copy__value">https://a.test/cb</span><span class="bb-copy__hint" aria-hidden="true">' +
+        `<span class="bb-copy__idle">${icon('copy', 12)}Copy</span><span class="bb-copy__done">${icon('check', 12)}Copied</span>` +
+        `</span></span>${STATUS}`,
+    },
+    {
       name: 'chip is icon only',
       props: { text: 'a@b.c', variant: 'chip', copiedLabel: 'Copied' },
       html:

@@ -1,7 +1,7 @@
 ---
 title: Error reference for AI assistants: {{console:setupAi.featureSpotify}} errors
 description: Every message the Spotify setup, the {{console:nav.songqueue}} page and chat can show, what it means, and what the user should do.
-updated: 2026-10-13
+updated: 2026-12-10
 kind: errors
 human: https://itsbagelbot.com/guides/spotify-song-requests/
 ---
@@ -47,7 +47,7 @@ Message: "{{console:setupAi.genericError}}"
 <a id="premium-required"></a>
 ### Premium required
 
-Message: "{{console:spotifySetup.premiumTitle}}". Also shown in chat as "{{chat:songqueue.err.premium}}"
+Message: "{{console:spotifySetup.premiumBody}}". Also shown in chat as "{{chat:songqueue.err.premium}}"
 
 Meaning: the connected Spotify account does not have Premium. Spotify only allows playback control for Premium accounts. The account that owns the Spotify app needs Premium too, and each app connects at most 5 accounts.
 
@@ -89,7 +89,7 @@ Meaning: Spotify rejected the Client ID, the Client Secret or the Redirect URI.
 Tell the user, one at a time:
 
 1. In the Spotify Developer Dashboard, open the app and its Settings. Compare the Client ID with the one in the dashboard.
-2. If the secret may be wrong, go back to "{{console:spotifySetup.railKeys}}", select "{{console:spotify.app.replace}}", and paste both values again from Spotify, with no spaces.
+2. If the secret may be wrong, go back to the "{{console:spotifySetup.railKeys}}" screen (or, once connected, the "{{console:spotify.app.title}}" card, then "{{console:spotify.app.replace}}"), and paste both values again from Spotify, with no spaces.
 3. Compare the "{{console:spotifySetup.redirectLabel}}" in the dashboard with the one saved in the Spotify app, character by character. No extra slash, no space.
 4. Select "{{console:spotify.connection.connectCta}}" again.
 
@@ -113,7 +113,7 @@ Message: "{{console:spotify.errors.noApp}}". Also: "{{console:spotify.connection
 
 Meaning: no Spotify app keys are saved yet.
 
-Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.saveContinue}}".
+Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.checkKeys}}".
 
 <a id="unconfigured"></a>
 ### Setup unavailable
@@ -171,7 +171,7 @@ Tell the user:
 
 1. Copy both values again from the app's Settings page in the Spotify Developer Dashboard.
 2. Paste them with no spaces into "{{console:spotify.app.clientIdLabel}}" and "{{console:spotify.app.clientSecretLabel}}".
-3. Select "{{console:spotifySetup.saveContinue}}".
+3. Select "{{console:spotifySetup.checkKeys}}". Each field must be 32 letters and numbers: {{console:spotifySetup.keysFormat}}
 
 <a id="app-save-failed"></a>
 ### Could not save the Spotify app
@@ -180,7 +180,7 @@ Message: "{{console:spotify.app.saveFailed}}"
 
 Meaning: the keys could not be saved.
 
-Tell the user to select "{{console:spotifySetup.saveContinue}}" again. If it keeps failing, check both values and try later.
+Tell the user to select "{{console:spotifySetup.checkKeys}}" again. If it keeps failing, check both values and try later.
 
 <a id="app-remove-failed"></a>
 ### Could not remove the Spotify app
@@ -194,7 +194,7 @@ Tell the user to wait a moment and try again. Removing the app also disconnects 
 
 Message: "{{console:spotifySetup.redirectMissing}}"
 
-Meaning: the dashboard cannot show the Redirect URI. "{{console:spotifySetup.appCreated}}" stays disabled.
+Meaning: the dashboard cannot show the Redirect URI. "{{console:spotifySetup.continue}}" stays disabled.
 
 Tell the user to wait and try again later. Do not give them a Redirect URI by hand.
 

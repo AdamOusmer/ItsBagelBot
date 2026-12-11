@@ -135,6 +135,7 @@ export { default as LinkRow } from './LinkRow.svelte';
 export { default as Pager } from './Pager.svelte';
 
 export { default as Stepper } from './Stepper.svelte';
+export { default as PhaseProgress } from './PhaseProgress.svelte';
 export { default as SetupStage } from './SetupStage.svelte';
 export { default as SetupStep } from './SetupStep.svelte';
 export { default as SetupNote } from './SetupNote.svelte';

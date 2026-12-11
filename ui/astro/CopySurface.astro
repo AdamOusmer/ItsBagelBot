@@ -7,11 +7,12 @@ import '../styles/elements/copy-surface.css';
 import { uiI18n } from './i18n';
 import Icon from './Icon.astro';
 
-interface Props extends Omit<HTMLAttributes<'button'>, 'text' | 'copiedLabel' | 'announce' | 'variant' | 'label' | 'hint' | 'flashMs' | 'legacyFallback' | 'class'> {
+interface Props extends Omit<HTMLAttributes<'button'>, 'text' | 'copiedLabel' | 'announce' | 'variant' | 'wrap' | 'label' | 'hint' | 'flashMs' | 'legacyFallback' | 'class'> {
     text: string;
     copiedLabel?: string;
     announce?: string;
     variant?: 'card' | 'row' | 'well' | 'chip';
+    wrap?: boolean;
     label?: string;
     hint?: string;
     flashMs?: number;
@@ -25,6 +26,7 @@ const {
     copiedLabel = t('action.copied'),
     announce,
     variant = 'card',
+    wrap = false,
     label,
     hint = t('action.copy'),
     flashMs,
@@ -32,7 +34,7 @@ const {
     class: className = '',
     ...rest
 } = Astro.props;
-const classes = ['bb-copy', `bb-copy--${variant}`, className].filter(Boolean).join(' ');
+const classes = ['bb-copy', `bb-copy--${variant}`, wrap ? 'bb-copy--wrap' : null, className].filter(Boolean).join(' ');
 const iconOnly = variant === 'chip';
 const glyphs = variant === 'well' || iconOnly;
 const hasChildren = Astro.slots.has('default');

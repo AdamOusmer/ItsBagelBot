@@ -23,7 +23,10 @@ Exchange limiting is Traefik's job (a per-address limit on the session routes); 
 minutes via `rpc.internal.projector.overlays.tts.check`. Only a definite `false`
 (or an expired cookie) closes the stream; an unavailable check keeps it and
 rechecks in 15 seconds. It subscribes to `controls.tts.revoked.<user_id>` on the
-RPC leaf so it can close immediately on revocation. Event requests register with
+RPC leaf so it can close immediately on revocation. Each open TTS stream also
+answers `overlays.session.presence.<user_id>` (queue group `presence`) with
+`{"accepted": true}`; sesame asks it before a dashboard test alert, and no
+responder means no overlay is connected. Event requests register with
 the shared drain before opening the stream. A stream starts with a jittered SSE
 `retry:` field of 1 to 3 seconds, then `event: ready` once it is
 subscribed, and receives a comment every 15 seconds while idle. When the projector
@@ -68,8 +71,8 @@ The handle is `base64url(ack subject).base64url(HMAC-SHA256(cookie key,
 `POST /tts/progress {"handles": [...up to 32]}` need the session cookie and a
 JSON body, verify each handle for the session user and that the subject is an
 ack subject of the two overlay consumers, then publish `+ACK` or `+WPI`. The
-visual page uses the same handler at `POST /o/ack` and `POST /o/progress` with the
-`bb_o` cookie (which carries the `user_id`). `reason` is `played`, `duplicate`,
+visual page uses the same handler at `POST /o/ack` and `POST /o/progress` with its
+link token as a bearer; the gateway resolves the token for the `user_id`. `reason` is `played`, `duplicate`,
 `expired` or `dropped` (the page could not render the alert); any other value is 404. Every ack
 counts `Ack/Ack`, and the last three also count `Page/DuplicateSkipped`, `Page/Expired` or `Page/Dropped`. A bad
 handle is 404, no session is 401, success is 204, a failed publish is 503 and counts `Ack/Failed`. Each stream keeps the ack
@@ -95,7 +98,9 @@ arguments, so `test/js/client.test.js` drives it with fakes
 - Connecting. Every connect, first or after any `EventSource` error (the client closes the stream and does not leave the retry to the browser), starts with
   `HEAD <base>/events`. A 200 opens `<base>/events` directly. A 401 with a
   held token runs `POST <base>/session` (404 stops for good; network errors,
-  429 and 5xx retry) and then opens the stream. A 204 stops for good. Any other
+  429 and 5xx retry) and then opens the stream. A 204 with a held token runs
+  that exchange once per page load, so a replaced link pasted over a cookie from
+  the old one connects, as the powered page does; any other 204 stops for good. Any other
   answer, including 503, retries and waits at least `Retry-After`. Retries wait
   500 ms to 1 s, doubling to a 15 s cap with full jitter, and reset on the first
   frame of any kind.
@@ -130,24 +135,24 @@ visual stream so the page can sync after a gap. `key` is the base64url of the fi
 
 OBS opens `https://overlay.itsbagelbot.com/o#<token>`. `/powered#<token>` serves
 the same page and uses the same endpoints, so existing sources keep working.
-The token is 32 random bytes as unpadded base64url. The page holds it in memory,
-clears the fragment and posts it once as JSON to `POST /o/session`. The gateway
-sends the lowercase SHA-256 hex of the token to
-`rpc.internal.projector.overlays.resolve` on the RPC leaf and sets the signed
-`bb_o` cookie (`overlay_id`, `generation`, `token_hash`, `user_id`, `exp`; HttpOnly, Secure,
-SameSite=Lax, path `/o`, 30 days). `not_found` is 404, any other refusal or a
-missing responder is 503. Keep
-the token out of logs.
+The token is 32 random bytes as unpadded base64url. The page keeps it in the
+fragment and sends `Authorization: Bearer <token>` on every request, so each
+link answers for itself and several overlays in one browser or OBS never share
+state. The events stream is read with `fetch` because `EventSource` cannot send
+headers. The gateway sends the lowercase SHA-256 hex of the token to
+`rpc.internal.projector.overlays.resolve` on the RPC leaf (cached, dropped by the
+overlays invalidation feed). Keep the token out of logs; streams log a 12 character
+hash prefix as `overlay_ref`.
 
-`GET /o/doc` re-resolves the cookie's hash and returns
-`{"document", "revision", "premium"}` uncached. No cookie or an expired one is
-401. A rotated link or a changed generation is 403 `not_found`. An overlay the
+`GET /o/doc` resolves the token and returns
+`{"document", "revision", "premium"}` uncached. A missing or malformed bearer is
+401. An unknown or rotated link is 403 `not_found`. An overlay the
 account may not show is 403 `alpha_required`. Projector sets `allowed` and
 withholds the document when it is false, so the alpha rule lives there.
 `GET /o/events` is SSE through the same `Overlays.Stream` module as TTS. It opens only
 when the same check passes (otherwise 204), re-checks every five minutes
 (`overlay_check_ms` overrides it), sends `event: revision` when the revision moves and
-closes when the generation changes, the overlay is no longer allowed or the session
+closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses
@@ -155,9 +160,13 @@ before reopening. It registers with the shared drain like TTS events. Each strea
 also subscribes to `overlays.session.<user_id>.<template>` (the resolve reply's `user_id`), so it
 receives only offers whose kind matches the overlay's template. A custom document accepts
 kind `custom`; its alert data is a feed event keyed by `id`, which becomes the frame's
-`event_id`. A custom stream also subscribes to the core subject `overlays.state.<user_id>`
+`event_id`. A custom or `songqueue` stream also subscribes to the core subject `overlays.state.<user_id>`
 (no queue group, no replay) and forwards `{"type","data"}` messages of type `stats`, `credits`,
-`subathon` or `control` as `event: <type>` frames, and right after `ready` it calls
+`credits_replace`, `subathon`, `control` or `songs` as `event: <type>` frames. Every overlay
+stream announces itself on `overlays.presence.<user_id>` over the hub connection as
+`{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
+(`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
+Right after `ready` a custom stream calls
 `rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
 `eventlist` or `chatbox` widget, 0 for the server default) and sends
 `event: snapshot`, retrying every `overlay_recheck_ms` while the RPC is unavailable. A
@@ -173,11 +182,16 @@ account's open sources.
 The page holds exactly one `<style>` and one `<script>` tag without attributes,
 (the shared client is inlined into that script at the `{{overlay_client}}` line) and the CSP carries their SHA-256 hashes, `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
-template module by `document.template` for system overlays. `powered` is the only
-one. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
+template module by `document.template` for system overlays: `powered`, and
+`songqueue` with three styles (`glass`, `strip`, `deck`) and optional up next.
+The song styles follow Spotify's branding rules: artwork stays square, unaltered and
+unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
+truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at
+least 70px wide with clear space of half its height) attributes the content.
+`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
 hashed from `priv/overlay/runtime.js`, built by `bun run overlay-runtime:build` in
 `web/kit`) and mounts it. `GET /o` carries a wider policy than `/powered`: `script-src
-'self'`, the CDN and Twitch image host, and `frame-src` for the sandbox origin
+'self'`, the CDN, Twitch and Spotify (`i.scdn.co`) image hosts, and `frame-src` for the sandbox origin
 (`overlay_sandbox_origin`, default `https://widgets.itsbagelbot.com`), which serves
 `GET /sandbox/<widget>` (`priv/overlay/frame.js` under a sandboxed CSP whose
 `frame-ancestors` lists the overlay origin, `overlay_origin`, and every ancestor the

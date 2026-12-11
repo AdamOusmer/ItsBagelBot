@@ -10,7 +10,7 @@ var createOverlayClient = (function () {
   const FIRST_RETRY_MS = 1000;
   const MAX_RETRY_MS = 15000;
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
-  const FEED_EVENTS = ['snapshot', 'stats', 'credits', 'credits_replace', 'subathon', 'control'];
+  const FEED_EVENTS = ['snapshot', 'stats', 'credits', 'credits_replace', 'subathon', 'control', 'songs'];
 
   function isOk(status) {
     return status >= 200 && status < 300;
@@ -97,6 +97,7 @@ var createOverlayClient = (function () {
 
     send(path, init) {
       const options = Object.assign({ credentials: 'same-origin', redirect: 'error', cache: 'no-store' }, init);
+      options.headers = Object.assign({}, options.headers, this.env.headers);
       return this.env.fetch(this.env.basePath + path, options).catch(() => null);
     }
 
@@ -136,6 +137,7 @@ var createOverlayClient = (function () {
       this.reconnectTimer = null;
       this.handoffTimer = null;
       this.progressTimer = null;
+      this.exchanged = false;
     }
 
     seenFor(key, carried) {
@@ -179,6 +181,7 @@ var createOverlayClient = (function () {
     }
 
     async exchange() {
+      this.exchanged = true;
       const response = await this.http.post('/session', { token: this.env.token });
       const status = response ? response.status : 0;
       if (isOk(status)) return 'ok';
@@ -210,11 +213,16 @@ var createOverlayClient = (function () {
       const response = await this.http.send('/events', { method: 'HEAD' });
       if (generation !== this.generation) return;
       const status = response ? response.status : 0;
-      if (status === 204) return this.finish('gone');
+      if (status === 204) return this.staleSession(handoff);
       if (isOk(status)) return this.attach(handoff);
       if (status === 401 && this.env.token) return this.exchangeThenOpen(handoff);
       this.floorMs = retryAfterMs(response, this.env.now());
       this.retryLater(handoff);
+    }
+
+    staleSession(handoff) {
+      if (!this.env.token || this.exchanged) return this.finish('gone');
+      return this.exchangeThenOpen(handoff);
     }
 
     retryLater(handoff) {
@@ -226,7 +234,7 @@ var createOverlayClient = (function () {
     }
 
     open() {
-      const source = new this.env.EventSource(this.env.basePath + '/events');
+      const source = new this.env.EventSource(this.env.basePath + '/events', this.env.headers);
       const handlers = {
         alert: (message) => this.receive(JSON.parse(message.data)),
         ready: (message) => this.ready(source, message),
@@ -354,7 +362,61 @@ var createOverlayClient = (function () {
     }
   }
 
-  return function createOverlayClient(env) {
+  class HeaderEventSource {
+    constructor(url, headers) {
+      this.listeners = {};
+      this.onerror = null;
+      this.closed = false;
+      this.controller = new AbortController();
+      this.run(url, headers);
+    }
+
+    addEventListener(name, listener) {
+      (this.listeners[name] = this.listeners[name] || []).push(listener);
+    }
+
+    close() {
+      this.closed = true;
+      this.controller.abort();
+    }
+
+    async run(url, headers) {
+      try {
+        const init = { headers: headers, cache: 'no-store', credentials: 'omit', redirect: 'error', signal: this.controller.signal };
+        const response = await fetch(url, init);
+        if (response.status !== 200 || !response.body) throw new Error('stream refused');
+        await this.read(response.body.pipeThrough(new TextDecoderStream()).getReader());
+      } catch (_) {}
+      if (!this.closed && this.onerror) this.onerror();
+    }
+
+    async read(reader) {
+      let buffer = '';
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) return;
+        const blocks = (buffer + chunk.value).split('\n\n');
+        buffer = blocks.pop();
+        blocks.forEach((block) => this.dispatch(block));
+      }
+    }
+
+    dispatch(block) {
+      let name = 'message';
+      const data = [];
+      block.split('\n').forEach((line) => {
+        if (line.startsWith('event:')) name = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+      });
+      if (data.length === 0 || this.closed) return;
+      const message = { data: data.join('\n') };
+      (this.listeners[name] || []).forEach((listener) => listener(message));
+    }
+  }
+
+  const create = function createOverlayClient(env) {
     return new OverlayClient(env);
   };
+  create.HeaderEventSource = HeaderEventSource;
+  return create;
 })();

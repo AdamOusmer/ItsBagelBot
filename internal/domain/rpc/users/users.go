@@ -254,13 +254,15 @@ type StateGetRequest struct {
 }
 
 type StateGetReply struct {
-	Active          bool                    `json:"active"`
-	Status          string                  `json:"status"`
-	Onboarded       bool                    `json:"onboarded"`
-	Locale          string                  `json:"locale"`
-	TermsVersion    string                  `json:"terms_version"`
-	MarketingStatus consent.MarketingStatus `json:"marketing_status"`
-	MaskedEmail     string                  `json:"masked_email,omitempty"`
+	Active             bool                    `json:"active"`
+	Status             string                  `json:"status"`
+	Onboarded          bool                    `json:"onboarded"`
+	Locale             string                  `json:"locale"`
+	TermsVersion       string                  `json:"terms_version"`
+	MarketingStatus    consent.MarketingStatus `json:"marketing_status"`
+	SessionReplay      *bool                   `json:"session_replay"`
+	MarketingReachable bool                    `json:"marketing_reachable"`
+	MaskedEmail        string                  `json:"masked_email,omitempty"`
 	rpc.Refusal
 }
 

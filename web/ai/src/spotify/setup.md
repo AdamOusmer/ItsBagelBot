@@ -1,7 +1,7 @@
 ---
 title: Setup reference for AI assistants: {{console:setupAi.featureSpotify}}
-description: Four dashboard steps to create a Spotify app, paste its Client ID and Client Secret, and connect a Spotify account. Read this first.
-updated: 2026-10-13
+description: Four dashboard screens to create a Spotify app, paste its Client ID and Client Secret, connect a Spotify account, and test a song request. Read this first.
+updated: 2026-12-10
 kind: setup
 human: https://itsbagelbot.com/guides/spotify-song-requests/
 ---
@@ -15,7 +15,7 @@ Then enable chat requests, a channel-points reward, or both.
 
 <audience>
 
-The user is in the {{console:common.appName}} dashboard, on the "{{console:nav.songqueue}}" page, running the Spotify setup. The setup shows until Spotify is connected. It has four steps, numbered 01 to 04 in the step indicator at the top right: "{{console:spotifySetup.railWelcome}}", "{{console:spotifySetup.railApp}}", "{{console:spotifySetup.railKeys}}", "{{console:spotifySetup.railConnect}}". {{console:setupAi.guideStep}}
+The user is in the {{console:common.appName}} dashboard, on the "{{console:nav.songqueue}}" page, running the Spotify setup. The setup shows until Spotify is connected, and once more right after connecting. A progress bar at the top shows three phases: "{{console:spotifySetup.phaseApp}}", "{{console:spotifySetup.phaseConnect}}", "{{console:spotifySetup.phaseTest}}". They cover four screens: "{{console:spotifySetup.railApp}}", "{{console:spotifySetup.railKeys}}", "{{console:spotifySetup.railSignIn}}", "{{console:spotifySetup.railTest}}". {{console:setupAi.guideStep}}
 
 </audience>
 
@@ -47,67 +47,56 @@ The user is in the {{console:common.appName}} dashboard, on the "{{console:nav.s
 </facts>
 
 <a id="step-1"></a>
-## Step 1: {{console:spotifySetup.railWelcome}}
+## Step 1: {{console:spotifySetup.railApp}}
 
-Step name: "{{console:spotifySetup.railWelcome}}". Page title: "{{console:spotifySetup.welcomeTitle}}"
-
-The page shows the note "{{console:spotifySetup.premiumTitle}}".
-
-1. Ask the user to confirm the requirements in "Before you start".
-2. Ask the user to select "{{console:spotifySetup.start}}".
-
-How to tell it worked: the step indicator moves to the next number ("{{console:spotifySetup.railApp}}") and the title reads "{{console:spotifySetup.appTitle}}"
-
-Common problems at this step:
-
-- Premium missing: see [Premium required](errors.md#premium-required).
-
-Ask the user to confirm completion or describe what they see before continuing.
-
-<a id="step-2"></a>
-## Step 2: {{console:spotifySetup.railApp}}
-
-Step name: "{{console:spotifySetup.railApp}}". Page title: "{{console:spotifySetup.appTitle}}"
+Step name: "{{console:spotifySetup.railApp}}" (phase "{{console:spotifySetup.phaseApp}}"). Page title: "{{console:spotifySetup.appTitle}}"
 
 The page says: {{console:spotifySetup.appBody}}
 
+The page lists numbered steps. The first is to open the "{{console:spotifySetup.dashboardLink}}" (a link). The second says: {{console:spotifySetup.stepCreate}} A moderator setting this up for a streamer also sees: {{console:spotifySetup.stepUsers}}
+
+Below the steps are copy rows. Each has a copy button.
+
+- "{{console:spotifySetup.appNameLabel}}": {{console:spotifySetup.appNameValue}}
+- "{{console:spotifySetup.descriptionLabel}}": {{console:spotifySetup.descriptionValue}}
+- "{{console:spotifySetup.redirectLabel}}": the Redirect URI.
+
 In the dashboard:
 
-1. Select "{{console:spotifySetup.developer}}". It opens https://developer.spotify.com/dashboard in a new tab.
-2. Under "{{console:spotifySetup.redirectLabel}}" the page shows a value. Select "{{console:spotify.app.redirectCopy}}". The button then reads "{{console:spotify.app.redirectCopied}}"
-3. Keep this tab open. Come back to it after the Spotify part.
+1. Select the "{{console:spotifySetup.dashboardLink}}" link. It opens https://developer.spotify.com/dashboard in a new tab.
+2. Keep this tab open. Come back to it after the Spotify part.
 
 In the Spotify Developer Dashboard (a separate site, a separate login):
 
 1. Log in with the Spotify account that will own the app. It needs Premium.
 2. Select "Create an App".
-3. Enter an app name and a description. Spotify shows both to people who connect through the app.
-4. If the form asks which API or SDK the app uses, tick "Web API". The form may differ by account. Tick it only if it appears.
-5. Accept the Developer Terms of Service and create the app.
-6. Open the app's settings ("Edit Settings" on the app page).
-7. Paste the copied value into the Redirect URIs field. Add it, then select "SAVE".
-8. Check the saved value against the dashboard value. It must match exactly: same letters, no extra slash, no space. Spotify requires https for redirect addresses and does not accept `localhost`. Use the value from the dashboard unchanged.
+3. Paste the app name and the description from the dashboard copy rows.
+4. Paste the copied "{{console:spotifySetup.redirectLabel}}" value into the Redirect URIs field. Add it.
+5. If the form asks which API or SDK the app uses, tick "Web API". The form may differ by account. Tick it only if it appears.
+6. Accept the Developer Terms of Service, then select "SAVE".
+7. Check the saved value against the dashboard value. It must match exactly: same letters, no extra slash, no space. Spotify requires https for redirect addresses and does not accept `localhost`. Use the value from the dashboard unchanged.
 
 Back in the dashboard:
 
-1. Select "{{console:spotifySetup.appCreated}}". The button is disabled while the Redirect URI is missing.
+1. Select "{{console:spotifySetup.continue}}". It stays disabled while the Redirect URI is missing. Use "{{console:spotifySetup.later}}" or the back button to leave this screen.
 
-How to tell it worked: the step indicator moves to the next number ("{{console:spotifySetup.railKeys}}") and the title reads "{{console:spotifySetup.credentialsTitle}}"
+How to tell it worked: the next screen opens ("{{console:spotifySetup.railKeys}}") and the title reads "{{console:spotifySetup.keysTitle}}"
 
 Common problems at this step:
 
+- Premium missing: see [Premium required](errors.md#premium-required).
 - No Redirect URI shown: see [Redirect URI unavailable](errors.md#redirect-missing).
 - Copy button failed: see [Copy failed](errors.md#redirect-copy-failed).
 - Spotify says the redirect URI is invalid or insecure: see [Spotify screen: invalid redirect URI](errors.md#spotify-invalid-redirect).
 
 Ask the user to confirm completion or describe what they see before continuing.
 
-<a id="step-3"></a>
-## Step 3: {{console:spotifySetup.railKeys}}
+<a id="step-2"></a>
+## Step 2: {{console:spotifySetup.railKeys}}
 
-Step name: "{{console:spotifySetup.railKeys}}". Page title: "{{console:spotifySetup.credentialsTitle}}"
+Step name: "{{console:spotifySetup.railKeys}}" (phase "{{console:spotifySetup.phaseConnect}}"). Page title: "{{console:spotifySetup.keysTitle}}"
 
-The page says: {{console:spotifySetup.credentialsBody}}
+The page lists a step: {{console:spotifySetup.stepSettings}}
 
 In the Spotify Developer Dashboard:
 
@@ -121,11 +110,11 @@ In the dashboard:
 1. Paste the first value into "{{console:spotify.app.clientIdLabel}}".
 2. Paste the second value into "{{console:spotify.app.clientSecretLabel}}". The dashboard says: {{console:spotify.app.clientSecretHint}}
 3. Paste with no spaces. Remind the user not to paste the secret into the AI chat.
-4. Select "{{console:spotifySetup.saveContinue}}".
+4. Each field must be 32 letters and numbers. Otherwise the field shows: {{console:spotifySetup.keysFormat}}
+5. Select "{{console:spotifySetup.checkKeys}}". This saves the keys. It checks the format only and does not check them with Spotify.
+6. The status shows "{{console:spotifySetup.checking}}" and then "{{console:spotifySetup.keysSaved}}". Select "{{console:spotifySetup.continue}}".
 
-If the app is already saved, the step shows "{{console:spotifySetup.saved}}" and the buttons "{{console:spotify.app.replace}}", "{{console:spotify.app.remove}}" and "{{console:onboardingImport.continue}}". Use "{{console:spotify.app.replace}}" to enter new keys. Select "{{console:onboardingImport.continue}}" to move on.
-
-How to tell it worked: the page shows "{{console:spotifySetup.saved}}" with the Client ID, and the step indicator moves to the next number ("{{console:spotifySetup.railConnect}}").
+How to tell it worked: the status shows "{{console:spotifySetup.keysSaved}}" and "{{console:spotifySetup.continue}}" opens the next screen ("{{console:spotifySetup.railSignIn}}").
 
 Common problems at this step:
 
@@ -134,23 +123,23 @@ Common problems at this step:
 
 Ask the user to confirm completion or describe what they see before continuing.
 
-<a id="step-4"></a>
-## Step 4: {{console:spotifySetup.railConnect}}
+<a id="step-3"></a>
+## Step 3: {{console:spotifySetup.railSignIn}}
 
-Step name: "{{console:spotifySetup.railConnect}}". Page title: "{{console:spotifySetup.connectTitle}}"
+Step name: "{{console:spotifySetup.railSignIn}}" (phase "{{console:spotifySetup.phaseConnect}}"). Page title: "{{console:spotifySetup.signInTitle}}"
 
-The page says: {{console:spotifySetup.connectBody}}
+The page says: {{console:spotifySetup.signInBody}}
 
-1. Select "{{console:spotify.connection.connectCta}}". Spotify opens a permission screen.
+1. Select "{{console:spotifySetup.signInCta}}". Spotify opens a permission screen.
 2. Log in to the Spotify account to connect. It needs Premium.
 3. Approve the permissions on Spotify's screen. Closing the screen without approving stops the connection.
 4. Spotify sends the user back to the dashboard.
 
-If the connecting account is not the account that owns the Spotify app, it must first be added to the app's allowed users. In the Spotify Developer Dashboard, open the app's Settings and look for the user list (the tab may be called "User Management" or "Users and Access"). Add the account name and its Spotify email. Do this before selecting "{{console:spotify.connection.connectCta}}".
+If the user is a moderator setting this up for the streamer, the screen is different. It shows "{{console:spotifySetup.handoffTitle}}" and a "{{console:spotifySetup.handoffLabel}}" copy row. The moderator copies the link and sends it to the streamer. The streamer opens it and connects their own Spotify account. After that the moderator selects "{{console:spotifySetup.handoffDone}}".
 
-How to tell it worked: the page shows "{{console:spotifySetup.saved}}" and then the title "{{console:spotifySetup.readyTitle}}" with the button "{{console:spotifySetup.readyCta}}". On the "{{console:nav.songqueue}}" page the "{{console:spotify.connection.title}}" area shows "{{console:spotify.connection.connectedPill}}" and the message "{{console:spotify.connection.connectedToast}}"
+If the connecting account is not the account that owns the Spotify app, it must first be added to the app's allowed users. In the Spotify Developer Dashboard, open the app's Settings and look for the user list (the tab may be called "User Management" or "Users and Access"). Add the account name and its Spotify email. Do this before selecting "{{console:spotifySetup.signInCta}}".
 
-Next: select "{{console:spotifySetup.readyCta}}". On the "{{console:nav.songqueue}}" page the user turns on "{{console:spotify.index.masterLabel}}", then chooses the chat command ("{{console:spotify.sr.enableLabel}}"), the channel-points reward ("{{console:spotify.redeem.enableLabel}}"), or both. "{{console:spotify.index.liveOnlyLabel}}" is on by default, so requests work only while the stream is live.
+How to tell it worked: Spotify sends the user back to the dashboard and the next screen opens ("{{console:spotifySetup.railTest}}").
 
 Common problems at this step:
 
@@ -165,6 +154,21 @@ Common problems at this step:
 - Setup unavailable: see [Setup unavailable](errors.md#unconfigured).
 - Spotify says the user is not registered, or the account lacks Premium: see [Spotify screen: user not registered](errors.md#spotify-user-not-registered) and [Premium required](errors.md#premium-required).
 
+Ask the user to confirm completion or describe what they see before continuing.
+
+<a id="step-4"></a>
+## Step 4: {{console:spotifySetup.railTest}}
+
+Step name: "{{console:spotifySetup.railTest}}" (phase "{{console:spotifySetup.phaseTest}}"). Page title: "{{console:spotifySetup.doneTitle}}"
+
+The page says: {{console:spotifySetup.doneBody}} It shows a copyable sample: `!sr Daft Punk One More Time`
+
+1. Copy the sample and type it in the Twitch chat while the stream is live.
+2. Select "{{console:spotifySetup.settingsCta}}" to open the song request settings.
+
+How to tell it worked: the song is added to the Spotify queue. On the "{{console:nav.songqueue}}" page the "{{console:spotify.connection.title}}" area shows "{{console:spotify.connection.connectedPill}}".
+
+Next: select "{{console:spotifySetup.settingsCta}}". On the "{{console:nav.songqueue}}" page the user turns on "{{console:spotify.index.masterLabel}}", then chooses the chat command ("{{console:spotify.sr.enableLabel}}"), the channel-points reward ("{{console:spotify.redeem.enableLabel}}"), or both. "{{console:spotify.index.liveOnlyLabel}}" is on by default, so requests work only while the stream is live.
 
 Ask the user to confirm completion or describe what they see before continuing.
 

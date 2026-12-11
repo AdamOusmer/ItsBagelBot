@@ -107,7 +107,7 @@
 
   <div class="line">
     <span class="line-label"><Text as="span" size="sm" tone="muted">{t('spotify.app.label')}</Text></span>
-    <Code>{app.clientId}</Code>
+    <Code class="nr-block">{app.clientId}</Code>
     <span class="line-actions">
       <Button variant="secondary" type="button" onclick={startReplace} disabled={replacing}>{t('spotify.app.replace')}</Button>
       <Button type="button" onclick={onRemoveApp} tone="danger">{t('spotify.app.remove')}</Button>

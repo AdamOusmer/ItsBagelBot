@@ -39,6 +39,23 @@
   "invalidAlign": "Choose a position on the edge.",
   "listTitle": "Your overlays",
   "addPowered": "Add Powered by Bagel",
+  "addSongs": "Add Song requests",
+  "songsTitle": "Song requests",
+  "songsIntro": "Shows the song playing on Spotify and the next requests.",
+  "songsPreviewFrame": "Song requests preview",
+  "songStyle": "Style",
+  "songStyleOption": {
+    "glass": "Glass",
+    "strip": "Strip",
+    "deck": "Deck"
+  },
+  "songUpNext": "Up next",
+  "songUpNextHint": "Show the next requests under the song.",
+  "invalidSongStyle": "Pick a style.",
+  "songsBanner": {
+    "title": "Song requests",
+    "line": "Shows what plays on Spotify and what is next."
+  },
   "subtitle": "Browser source overlays for your stream.",
   "menuTitle": "Overlay actions",
   "menuFor": "More actions for {name}",
@@ -72,7 +89,7 @@
     "importCaption": "Bring in an overlay export."
   },
   "linkHidden": "Links are shown once. Replace the link to get a new one.",
-  "listEmpty": "No overlays yet. Add Powered by Bagel to get a link for OBS.",
+  "listEmpty": "No overlays yet. Add one to get a link for OBS.",
   "listFailed": "Could not update your overlays. Try again.",
   "deleteTitle": "Delete {name}?",
   "deleteBody": "Its browser source link stops working at once.",

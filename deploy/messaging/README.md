@@ -32,6 +32,8 @@ hand each clip to the open overlay streams of that user.
 The worker also creates the `GOSSIP_JOBS` work-queue stream (subjects
 `gossip.jobs.>`, memory storage, ten-minute retention, three replicas) and its
 shared durable pull consumer `gossip-jobs`, and publishes `gossip.jobs.<kind>.<user_id>`.
+Sesame's `worker_tts_bus` also publishes `overlays.session.presence.<user_id>` and
+subscribes `overlays.session.presence.reply.*` to ask whether a TTS overlay stream is open.
 `gossip_jobs_bus` is the Gossip role in this account. It only binds: it pulls and
 acks `gossip-jobs`, writes clips to `OVERLAYS_MEDIA` and publishes
 `overlays.premium.>`. `cmd/natscreds` maps it to the `gossip` Doppler project as

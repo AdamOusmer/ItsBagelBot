@@ -5,7 +5,6 @@
   "connectTitle": "Подключить Spotify",
   "connectedHelp": "Ваш аккаунт Spotify подключён. Токен хранится на сервере в зашифрованном виде и здесь больше не показывается.",
   "connectedPill": "Подключено",
-  "connectedToast": "Spotify подключён.",
   "disconnect": "Отключить",
   "disconnectTitle": "Отключить Spotify?",
   "disconnectBody": "Bagel прекратит доступ к вашему аккаунту Spotify. Заказы песен будут недоступны до повторного подключения.",

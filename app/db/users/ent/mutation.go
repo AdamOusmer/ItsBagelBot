@@ -10434,6 +10434,7 @@ type UserMutation struct {
 	terms_version                *string
 	marketing_status             *user.MarketingStatus
 	marketing_status_at          *time.Time
+	session_replay               *bool
 	test_account                 *bool
 	alpha                        *bool
 	created_at                   *time.Time
@@ -11946,6 +11947,55 @@ func (m *UserMutation) ResetMarketingStatusAt() {
 	delete(m.clearedFields, user.FieldMarketingStatusAt)
 }
 
+// SetSessionReplay sets the "session_replay" field.
+func (m *UserMutation) SetSessionReplay(b bool) {
+	m.session_replay = &b
+}
+
+// SessionReplay returns the value of the "session_replay" field in the mutation.
+func (m *UserMutation) SessionReplay() (r bool, exists bool) {
+	v := m.session_replay
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSessionReplay returns the old "session_replay" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldSessionReplay(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSessionReplay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSessionReplay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSessionReplay: %w", err)
+	}
+	return oldValue.SessionReplay, nil
+}
+
+// ClearSessionReplay clears the value of the "session_replay" field.
+func (m *UserMutation) ClearSessionReplay() {
+	m.session_replay = nil
+	m.clearedFields[user.FieldSessionReplay] = struct{}{}
+}
+
+// SessionReplayCleared returns if the "session_replay" field was cleared in this mutation.
+func (m *UserMutation) SessionReplayCleared() bool {
+	_, ok := m.clearedFields[user.FieldSessionReplay]
+	return ok
+}
+
+// ResetSessionReplay resets all changes to the "session_replay" field.
+func (m *UserMutation) ResetSessionReplay() {
+	m.session_replay = nil
+	delete(m.clearedFields, user.FieldSessionReplay)
+}
+
 // SetTestAccount sets the "test_account" field.
 func (m *UserMutation) SetTestAccount(b bool) {
 	m.test_account = &b
@@ -12610,7 +12660,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 37)
+	fields := make([]string, 0, 38)
 	if m.username != nil {
 		fields = append(fields, user.FieldUsername)
 	}
@@ -12710,6 +12760,9 @@ func (m *UserMutation) Fields() []string {
 	if m.marketing_status_at != nil {
 		fields = append(fields, user.FieldMarketingStatusAt)
 	}
+	if m.session_replay != nil {
+		fields = append(fields, user.FieldSessionReplay)
+	}
 	if m.test_account != nil {
 		fields = append(fields, user.FieldTestAccount)
 	}
@@ -12796,6 +12849,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.MarketingStatus()
 	case user.FieldMarketingStatusAt:
 		return m.MarketingStatusAt()
+	case user.FieldSessionReplay:
+		return m.SessionReplay()
 	case user.FieldTestAccount:
 		return m.TestAccount()
 	case user.FieldAlpha:
@@ -12879,6 +12934,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldMarketingStatus(ctx)
 	case user.FieldMarketingStatusAt:
 		return m.OldMarketingStatusAt(ctx)
+	case user.FieldSessionReplay:
+		return m.OldSessionReplay(ctx)
 	case user.FieldTestAccount:
 		return m.OldTestAccount(ctx)
 	case user.FieldAlpha:
@@ -13127,6 +13184,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetMarketingStatusAt(v)
 		return nil
+	case user.FieldSessionReplay:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSessionReplay(v)
+		return nil
 	case user.FieldTestAccount:
 		v, ok := value.(bool)
 		if !ok {
@@ -13245,6 +13309,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldMarketingStatusAt) {
 		fields = append(fields, user.FieldMarketingStatusAt)
 	}
+	if m.FieldCleared(user.FieldSessionReplay) {
+		fields = append(fields, user.FieldSessionReplay)
+	}
 	return fields
 }
 
@@ -13291,6 +13358,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldMarketingStatusAt:
 		m.ClearMarketingStatusAt()
+		return nil
+	case user.FieldSessionReplay:
+		m.ClearSessionReplay()
 		return nil
 	}
 	return fmt.Errorf("unknown User nullable field %s", name)
@@ -13398,6 +13468,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldMarketingStatusAt:
 		m.ResetMarketingStatusAt()
+		return nil
+	case user.FieldSessionReplay:
+		m.ResetSessionReplay()
 		return nil
 	case user.FieldTestAccount:
 		m.ResetTestAccount()

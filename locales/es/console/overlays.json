@@ -39,6 +39,23 @@
   "invalidAlign": "Elige una posición en el borde.",
   "listTitle": "Tus overlays",
   "addPowered": "Añadir Powered by Bagel",
+  "addSongs": "Añadir peticiones de canciones",
+  "songsTitle": "Peticiones de canciones",
+  "songsIntro": "Muestra la canción que suena en Spotify y las próximas peticiones.",
+  "songsPreviewFrame": "Vista previa de las peticiones",
+  "songStyle": "Estilo",
+  "songStyleOption": {
+    "glass": "Cristal",
+    "strip": "Barra",
+    "deck": "Mazo"
+  },
+  "songUpNext": "A continuación",
+  "songUpNextHint": "Muestra las próximas peticiones bajo la canción.",
+  "invalidSongStyle": "Elige un estilo.",
+  "songsBanner": {
+    "title": "Peticiones de canciones",
+    "line": "Muestra lo que suena en Spotify y lo que sigue."
+  },
   "subtitle": "Overlays de fuente de navegador para tu directo.",
   "menuTitle": "Acciones del overlay",
   "menuFor": "Más acciones para {name}",
@@ -72,7 +89,7 @@
     "importCaption": "Trae la exportación de un overlay."
   },
   "linkHidden": "Los enlaces se muestran una sola vez. Reemplaza el enlace para obtener uno nuevo.",
-  "listEmpty": "Aún no hay overlays. Añade Powered by Bagel para obtener un enlace para OBS.",
+  "listEmpty": "Aún no hay overlays. Añade uno para obtener un enlace para OBS.",
   "listFailed": "No se pudieron actualizar tus overlays. Inténtalo de nuevo.",
   "deleteTitle": "¿Eliminar {name}?",
   "deleteBody": "El enlace de su fuente de navegador deja de funcionar al instante.",

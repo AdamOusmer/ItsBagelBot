@@ -147,7 +147,7 @@ async function collectObsControls(html: string) {
   let testDisabled: boolean | undefined;
   let firstStep = '';
   const rewriter = new HTMLRewriter()
-    .on('form[action="?/rotateOverlay"] button[type="submit"]', {
+    .on('form[action="?/rotateOverlay"] button', {
       text(chunk) { submitLabel += chunk.text; }
     })
     .on('form[action="?/testAlert"] button[type="submit"]', {

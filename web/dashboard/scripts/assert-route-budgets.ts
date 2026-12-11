@@ -39,7 +39,9 @@ const BUDGETS: Record<string, Budget> = {
   // measured 101324 B gzip on macOS, ~0.4% room.
   // js raised from 101700 (2026-11-24): merging main plus the alpha account field moves shared shell code, measured 102007 B
   // gzip on macOS, ~0.2% room.
-  '/(public)/login': { js: 102100, css: 23300, catalog: 2900, lazy: 0 },
+  // js raised from 102100 (2026-12-10): the song overlay route adds ~3 B to the route table and shared shell code
+  // drifted since 2026-11-24; CI measured 102153 B gzip (macOS 102159), ~0.2% room.
+  '/(public)/login': { js: 102400, css: 23300, catalog: 2900, lazy: 0 },
   // js raised from 118700 (2026-10-29) for the shared Glide rail selector (+128 B): measured 118765, ~2% room.
   // css raised from 44700 (2026-10-29) for the aurora footer in the shared stylesheet (+413 B): measured 44682, ~1% room.
   // css raised from 45200 (2026-10-29) for the shared .bb-prose style in typography.css (+213 B gzip there): CI measured 45295, ~1% room.
@@ -52,7 +54,9 @@ const BUDGETS: Record<string, Budget> = {
   // measured 123085 / 46202 on macOS, ~1% / ~1.5% room.
   // js and catalog raised from 124300 / 5000 (2026-11-21) for the integrated delegated/admin topbar context in the shared
   // Topbar and its locale copy: measured 125128 / 5065 B gzip on macOS, ~0.5% / ~2.5% room.
-  '/(app)': { js: 125800, css: 46900, catalog: 5200, lazy: 0 },
+  // js raised from 125800 (2026-12-11): opt-in analytics loads from the shared layout on every page, measured 125856 B
+  // gzip on macOS, ~0.4% room.
+  '/(app)': { js: 126400, css: 46900, catalog: 5200, lazy: 0 },
   // js raised from 138900 (2026-10-29): main already measured 138945, Glide adds 131 B for 139076, ~2% room.
   // css raised from 46000 (2026-10-29): main measured 45607, the aurora footer adds 413 B for 46020, ~1% room.
   // css raised from 46500 (2026-10-29) for the shared .bb-prose style in typography.css: CI measured 46697, ~1% room.
@@ -72,7 +76,9 @@ const BUDGETS: Record<string, Budget> = {
   // main alone. No alpha route code reaches this route.
   // js raised from 148900 (2026-11-24): merging main plus the alpha account field moves shared shell code, measured 149041 B
   // gzip on macOS, ~0.2% room.
-  '/(app)/commands': { js: 149200, css: 48900, catalog: 4600, lazy: 31200 },
+  // js raised from 149200 (2026-12-11): opt-in analytics in the shared layout plus main, measured 149451 B gzip on macOS,
+  // ~0.2% room.
+  '/(app)/commands': { js: 149800, css: 48900, catalog: 4600, lazy: 31200 },
   // js and css raised from 100000 / 21500 (2026-10-29) for the aurora footer: CI measured main at 99484 / 21152 and
   // this change at 100323 / 21571 (+839 / +419 B), ~1-2% room.
   // css raised from 22000 (2026-10-30) for the leaderboard-style title and orbs: measured 22146 B, ~1.6% room.

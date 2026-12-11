@@ -8,6 +8,7 @@
   import { SITE } from '@bagel/kit/site-links';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
+  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import StepList, { type StepItem } from '@bagel/ui/svelte/StepList.svelte';
@@ -32,6 +33,13 @@
     { id: 'keep', label: t('voice.overlayStepKeep'), state: 'pending' }
   ]);
   let failedUrl = $state<string>();
+  let rotateForm = $state<HTMLFormElement>();
+  let confirmReplace = $state(false);
+
+  function replaceLink() {
+    confirmReplace = false;
+    rotateForm?.requestSubmit();
+  }
   const status = $derived(error ?? (failedUrl && failedUrl === url ? t('voice.overlayCopyFailed') : ''));
 </script>
 
@@ -43,8 +51,9 @@
     <StepList {steps} fitCopy checklist />
     <TextLink href={`${SITE.web}/guides/premium-voice`} variant="quiet" label={t('voice.overlayGuide')} fit />
     <div class="overlay-actions">
-      <form method="POST" action="?/rotateOverlay" use:enhance={submit}>
-        <Button variant="secondary" size="sm" type="submit" {busy} {disabled}>
+      <form method="POST" action="?/rotateOverlay" use:enhance={submit} bind:this={rotateForm}>
+        <Button variant="secondary" size="sm" type={configured ? 'button' : 'submit'} {busy} {disabled}
+          onclick={configured ? () => (confirmReplace = true) : undefined}>
           <bb-fit class="overlay-action-label"><span data-fit="">{configured ? t('voice.overlayReplace') : t('voice.overlayCreate')}</span></bb-fit>
         </Button>
       </form>
@@ -68,6 +77,9 @@
     </div>
   </div>
 </Card>
+
+<ConfirmDialog bind:open={confirmReplace} title={t('voice.overlayReplaceTitle')} body={t('voice.overlayReplaceBody')}
+  confirmLabel={t('voice.overlayReplace')} tone="danger" onConfirm={replaceLink} />
 
 <style>
   .overlay {

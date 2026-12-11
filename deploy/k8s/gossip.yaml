@@ -173,7 +173,7 @@ spec:
               memory: 512Mi
       containers:
         - name: gossip
-          image: ghcr.io/adamousmer/itsbagelbot/gossip:main-1796273941-a3f11485230e@sha256:ffd1bdb488cba090aed3e93c18fccaef56682433a1ea40375216256d9bf535dc
+          image: ghcr.io/adamousmer/itsbagelbot/gossip:main-1796948122-9ce0e87729b0@sha256:89e46c8b3ca6f5e5e3dba3e3afe913166a7bb444bddad2038250532ac53ae5e5
           imagePullPolicy: IfNotPresent
           env:
             - name: GEMINI_TTS_TEMPERATURE

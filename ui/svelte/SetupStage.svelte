@@ -22,6 +22,7 @@
     orbs?: boolean;
     class?: string;
     start?: Snippet;
+    progress?: Snippet;
     trail?: Snippet;
     art?: Snippet;
     aside?: Snippet;
@@ -45,6 +46,7 @@
     orbs = true,
     class: className = '',
     start,
+    progress,
     trail,
     art,
     aside,
@@ -77,6 +79,7 @@
     {#if steps.length > 0}
       <Stepper compact {steps} {current} {maxStep} label={stepLabel} {onSelect} />
     {/if}
+    {#if progress}<div class="bb-setup-stage__progress">{@render progress()}</div>{/if}
     {#if trail}<div class="bb-setup-stage__trail">{@render trail()}</div>{/if}
   </header>
   <div class="bb-setup-stage__main">

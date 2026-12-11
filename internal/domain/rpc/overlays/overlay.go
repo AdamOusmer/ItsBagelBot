@@ -63,6 +63,7 @@ type OverlayRefRequest struct {
 type OverlaySaveRequest struct {
 	OverlayRefRequest
 	Config   PoweredConfig    `json:"config"`
+	Songs    SongsConfig      `json:"songs"`
 	Document codec.RawMessage `json:"document,omitempty"`
 	Revision uint64           `json:"revision"`
 }

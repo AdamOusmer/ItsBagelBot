@@ -307,12 +307,14 @@ type SpotifyNowPlayingReply struct {
 // SpotifyQueueReply is a fresh snapshot of the broadcaster's Spotify player.
 // It includes upcoming tracks so skipped requests can be retired between reads.
 type SpotifyQueueReply struct {
-	Current    *SpotifyTrack  `json:"current,omitempty"`
-	UpNext     []SpotifyTrack `json:"up_next,omitempty"`
-	ProgressMS int64          `json:"progress_ms,omitempty"`
-	DurationMS int64          `json:"duration_ms,omitempty"`
-	Playing    bool           `json:"playing,omitempty"`
-	Error      string         `json:"error,omitempty"`
+	Current      *SpotifyTrack  `json:"current,omitempty"`
+	UpNext       []SpotifyTrack `json:"up_next,omitempty"`
+	ProgressMS   int64          `json:"progress_ms,omitempty"`
+	DurationMS   int64          `json:"duration_ms,omitempty"`
+	Playing      bool           `json:"playing,omitempty"`
+	Unchanged    bool           `json:"unchanged,omitempty"`
+	RetryAfterMS int64          `json:"retry_after_ms,omitempty"`
+	Error        string         `json:"error,omitempty"`
 }
 
 type SpotifyExchangeReply struct {

@@ -5,7 +5,6 @@
   "connectTitle": "Spotify verbinden",
   "connectedHelp": "Dein Spotify-Konto ist verbunden. Das Token wird verschlüsselt auf dem Server gespeichert und hier nie wieder angezeigt.",
   "connectedPill": "Verbunden",
-  "connectedToast": "Spotify verbunden.",
   "disconnect": "Trennen",
   "disconnectTitle": "Spotify trennen?",
   "disconnectBody": "Bagel greift nicht mehr auf dein Spotify-Konto zu. Songwünsche bleiben nicht verfügbar, bis du es erneut verbindest.",

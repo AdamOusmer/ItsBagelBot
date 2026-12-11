@@ -2,45 +2,22 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule ControlsGateway.Overlay.Session do
-  alias ControlsGateway.SignedCookie
-  alias ControlsGateway.Tts.Session, as: UserSession
+  alias ControlsGateway.{OverlayRequest, SignedCookie}
 
-  @cookie "bb_o"
   @max_age 30 * 24 * 60 * 60
-  @cookie_options [
-    http_only: true,
-    secure: true,
-    same_site: "Lax",
-    path: "/o",
-    max_age: @max_age
-  ]
-
-  def put(conn, overlay, token_hash) do
-    claims = %{
-      "overlay_id" => overlay.overlay_id,
-      "generation" => overlay.generation,
-      "token_hash" => token_hash,
-      "user_id" => overlay.user_id,
-      "exp" => SignedCookie.now() + @max_age
-    }
-
-    SignedCookie.put(conn, @cookie, claims, @cookie_options)
-  end
 
   def read(source) do
-    with {:ok, claims} <- SignedCookie.read(source, @cookie),
-         %{
-           "overlay_id" => id,
-           "generation" => generation,
-           "token_hash" => hash,
-           "user_id" => user_id,
-           "exp" => exp
-         } <- claims,
-         true <- is_binary(hash) and UserSession.valid_user_id?(user_id) do
+    with "Bearer " <> token <- authorization(source),
+         {:ok, hash} <- OverlayRequest.hash_token(token) do
       {:ok,
-       %{overlay_id: id, generation: generation, token_hash: hash, user_id: user_id, exp: exp}}
+       %{token_hash: hash, ref: binary_part(hash, 0, 12), exp: SignedCookie.now() + @max_age}}
     else
       _ -> :error
     end
   end
+
+  defp authorization(%Plug.Conn{} = conn),
+    do: conn |> Plug.Conn.get_req_header("authorization") |> List.first()
+
+  defp authorization(req), do: :cowboy_req.header("authorization", req)
 end

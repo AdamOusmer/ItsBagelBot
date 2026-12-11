@@ -30,6 +30,12 @@ type voiceTestJobs chan voiceplan.AlertJob
 
 func (voiceTestJobs) Enabled(context.Context, string) (bool, error) { return true, nil }
 
+func (voiceTestJobs) TTSConnected(context.Context, string) (bool, error) { return true, nil }
+
+type noOverlay struct{ voiceTestJobs }
+
+func (noOverlay) TTSConnected(context.Context, string) (bool, error) { return false, nil }
+
 func (jobs voiceTestJobs) Publish(_ context.Context, job voiceplan.AlertJob) error {
 	jobs <- job
 	return nil
@@ -40,6 +46,7 @@ type voiceTestFixture struct {
 	settings  overlaysrpc.TtsSettingsReply
 	config    []byte
 	limit     voiceTestLimit
+	noOverlay bool
 }
 
 func (f voiceTestFixture) serve(t *testing.T) (*nats.Conn, voiceTestJobs) {
@@ -50,8 +57,12 @@ func (f voiceTestFixture) serve(t *testing.T) (*nats.Conn, voiceTestJobs) {
 	require.NoError(t, bus.Serve(wiring, usersrpc.VoiceCheckSubject, f.check))
 	require.NoError(t, bus.Serve(wiring, overlaysrpc.TtsSettingsSubject, f.ttsSettings))
 	jobs := make(voiceTestJobs, 3)
+	var voice engine.AlertVoicePublisher = jobs
+	if f.noOverlay {
+		voice = noOverlay{jobs}
+	}
 	d := engine.Deps{
-		AlertVoice: jobs, Log: log, Live: &fakeLive{live: false},
+		AlertVoice: voice, Log: log, Live: &fakeLive{live: false},
 		Proj: &fakeProj{
 			user:    projection.User{Locale: "fr"},
 			modules: []projection.ModuleView{{Name: "alerts", Configs: f.config}},
@@ -148,6 +159,13 @@ func TestVoiceTestAlertRPCRefusesWithoutQueueing(t *testing.T) {
 			assert.Empty(t, jobs)
 		})
 	}
+}
+
+func TestVoiceTestAlertRPCReportsAMissingOverlayWithoutQueueing(t *testing.T) {
+	fixture := voiceTestFixture{allowance: voiceTestAllowance(), settings: voiceTestSettings(), limit: allowVoiceTest, noOverlay: true}
+	nc, jobs := fixture.serve(t)
+	assert.Equal(t, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestNoOverlay}, requestVoiceTest(t, nc, voiceTestOwnerRequest()))
+	assert.Empty(t, jobs)
 }
 
 func TestVoiceTestAlertRPCRefusesBlockedName(t *testing.T) {

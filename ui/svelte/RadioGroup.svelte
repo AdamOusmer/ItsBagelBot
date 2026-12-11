@@ -17,6 +17,8 @@
     name: string;
     options: readonly { value: string; label: string; description?: string; meta?: string; disabled?: boolean }[];
     value: string;
+    multiple?: boolean;
+    values?: string[];
     label?: string;
     variant?: 'tabs' | 'cards' | 'rows';
     min?: string;
@@ -36,6 +38,8 @@
     name,
     options,
     value = $bindable(''),
+    multiple = false,
+    values = $bindable([]),
     label = i18n.t('choice.options'),
     variant = 'tabs',
     min,
@@ -88,6 +92,17 @@
   function repick(next: string) {
     if (next === value) onSelect?.(next);
   }
+
+  const isOn = (option: string) => (multiple ? values.includes(option) : value === option);
+
+  function toggle(option: string) {
+    values = values.includes(option) ? values.filter((v) => v !== option) : [...values, option];
+  }
+
+  function change(option: string) {
+    if (multiple) toggle(option);
+    else pick(option);
+  }
 </script>
 
 {#if variant === 'tabs'}
@@ -110,26 +125,26 @@
     {/each}
   </div>
 {:else}
-  <div class={choicesClass} role="radiogroup" aria-label={label} style={choicesStyle} {...rest}>
+  <div class={choicesClass} role={multiple ? 'group' : 'radiogroup'} aria-label={label} style={choicesStyle} {...rest}>
     {#each options as opt (opt.value)}
       <label class="bb-choice"
         ><input
           class="bb-choice__input"
-          type="radio"
+          type={multiple ? 'checkbox' : 'radio'}
           {name}
           value={opt.value}
-          checked={value === opt.value}
+          checked={isOn(opt.value)}
           disabled={opt.disabled}
           onclick={() => repick(opt.value)}
-          onchange={() => pick(opt.value)}
+          onchange={() => change(opt.value)}
         />{#if variant === 'cards'}<span class="bb-choice__top"
-            >{#if leading}<span class="bb-choice__lead">{@render leading(opt, value === opt.value)}</span>{/if}<span
+            >{#if leading}<span class="bb-choice__lead">{@render leading(opt, isOn(opt.value))}</span>{/if}<span
               class="bb-choice__tick"
               aria-hidden="true"><Icon name="check" size={14} /></span
             ></span
           >{/if}<span class="bb-choice__label">{opt.label}</span>{#if detail}<span class="bb-choice__swap"
             >{#if opt.description}<span class="bb-choice__desc">{opt.description}</span>{/if}<span class="bb-choice__desc bb-choice__detail"
-              >{@render detail(opt, value === opt.value)}</span
+              >{@render detail(opt, isOn(opt.value))}</span
             ></span
           >{:else if opt.description}<span class="bb-choice__desc">{opt.description}</span>{/if}{#if opt.meta}<span class="bb-choice__meta">{opt.meta}</span>{/if}</label
       >

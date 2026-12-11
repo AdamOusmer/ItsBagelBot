@@ -2,37 +2,63 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { redirect } from '@sveltejs/kit';
-import { consentFields, submitTerms } from '#lib/server/consent';
-import { loginPath, returnTo, skippedReason, termsAccepted } from '#lib/server/consent-route';
+import {
+  businessMailingAddress,
+  consentFields,
+  currentAccount,
+  needsMarketingChoice,
+  needsReplayChoice,
+  needsTerms,
+  submitMarketing,
+  submitReplay,
+  submitTerms
+} from '#lib/server/consent';
+import { consentPath, loginPath, returnTo } from '#lib/server/consent-route';
 import type { Session } from '#lib/server/session';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-async function consentPage(locals: App.Locals, session: Session, url: URL) {
-  const next = returnTo(url);
-  const skipped = skippedReason(url);
-  if (!(await termsAccepted(locals, session, skipped !== null))) {
-    return { consent: consentFields(locals), notice: null };
-  }
-  if (!skipped) throw redirect(303, next);
-  return { consent: null, notice: { skipped, next } };
+type Screen = 'terms' | 'emails' | 'improve';
+
+function pendingScreen(locals: App.Locals, session: Session): Screen | null {
+  const account = currentAccount(locals);
+  if (needsTerms(account)) return 'terms';
+  if (needsMarketingChoice(account, session)) return 'emails';
+  return needsReplayChoice(account, session) ? 'improve' : null;
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const session = locals.session;
-  if (!session) throw redirect(302, loginPath(returnTo(url)));
+  const next = returnTo(url);
+  if (!session) throw redirect(302, loginPath(next));
   if (session.impersonator_id) throw redirect(303, '/');
-  return consentPage(locals, session, url);
+  const screen = pendingScreen(locals, session);
+  if (!screen) throw redirect(303, next);
+  return { ...screenData(screen), next };
 };
 
+function screenData(screen: Screen) {
+  return {
+    screen,
+    consent: screen === 'terms' ? consentFields() : null,
+    mailingAddress: screen === 'emails' ? businessMailingAddress() : ''
+  };
+}
+
+function continueFrom(event: RequestEvent): never {
+  throw redirect(303, consentPath(returnTo(event.url)));
+}
+
 export const actions: Actions = {
-  default: async ({ locals, request, url }) => {
-    const result = await submitTerms({ locals, request }, 'consent');
-    if (!('uid' in result)) return result;
-    const next = returnTo(url);
-    if (result.marketingSkipped) {
-      const query = new URLSearchParams({ skipped: result.marketingSkipped, next });
-      throw redirect(303, `/consent?${query}`);
-    }
-    throw redirect(303, next);
+  terms: async (event) => {
+    const saved = await submitTerms(event, 'consent');
+    return 'uid' in saved ? continueFrom(event) : saved;
+  },
+  marketing: async (event) => {
+    const saved = await submitMarketing(event, 'consent');
+    return 'yes' in saved ? continueFrom(event) : saved;
+  },
+  replay: async (event) => {
+    const saved = await submitReplay(event);
+    return 'yes' in saved ? continueFrom(event) : saved;
   }
 };
