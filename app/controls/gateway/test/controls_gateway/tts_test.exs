@@ -404,6 +404,26 @@ defmodule ControlsGateway.TtsTest do
     assert %{status: 404} = HttpClient.request(port, "GET", "/tts/clip/foreign", headers: headers)
   end
 
+  test "an open stream answers the presence probe and a closed one leaves no responder", %{
+    http_port: port
+  } do
+    subject = "overlays.session.presence.#{@user_id}"
+
+    assert {:error, :no_responders} =
+             Gnat.request(:gnat_jetstream, subject, "", receive_timeout: 500)
+
+    live = events(port, [cookie(port)])
+
+    assert {:ok, %{body: ~s({"accepted":true})}} =
+             Gnat.request(:gnat_jetstream, subject, "", receive_timeout: 1_000)
+
+    HttpClient.close(live)
+
+    eventually(fn ->
+      Gnat.request(:gnat_jetstream, subject, "", receive_timeout: 500) == {:error, :no_responders}
+    end)
+  end
+
   test "revocation closes an open event stream", %{http_port: port} do
     live = events(port, [cookie(port)])
 

@@ -40,7 +40,7 @@ export const fromServed = (served: ServedDocument): OverlayDocument => ({ ...ser
 export function blankDocument(name: string, canvas: Canvas = DEFAULT_CANVAS): OverlayDocument {
   return {
     version: OVERLAY_VERSION, kind: 'custom', id: crypto.randomUUID(), name, rev: 0,
-    width: canvas.width, height: canvas.height, template: '', config: null, widgets: [], assets: {}
+    width: canvas.width, height: canvas.height, template: '', config: null, songs: null, widgets: [], assets: {}
   };
 }
 

@@ -11,4 +11,5 @@ const (
 	FrameControl        Frame = "control"
 	FrameCredits        Frame = "credits"
 	FrameCreditsReplace Frame = "credits_replace"
+	FrameSongs          Frame = "songs"
 )

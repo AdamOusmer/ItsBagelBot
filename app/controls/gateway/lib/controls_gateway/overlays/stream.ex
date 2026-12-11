@@ -8,7 +8,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   alias ControlsGateway.{Metrics, Overlay, SignedCookie, Subjects, Tts}
   alias ControlsGateway.Overlay.Feed
-  alias ControlsGateway.Overlays.{Delivery, Handle, Pending}
+  alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence}
   alias Platform.Nats.Planes
 
   @ping_ms 15_000
@@ -23,7 +23,8 @@ defmodule ControlsGateway.Overlays.Stream do
   @reconnect_max_ms 1_500
   @ping_frame ": ping\n\n"
   @custom "custom"
-  @state_frames ["stats", "credits", "credits_replace", "subathon", "control"]
+  @songs "songqueue"
+  @state_frames ["stats", "credits", "credits_replace", "subathon", "control", "songs"]
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}
   @streams ControlsGateway.Streams
@@ -71,8 +72,10 @@ defmodule ControlsGateway.Overlays.Stream do
     with {:ok, _} <- register_early(state),
          {:ok, revoked_sid} <- watch_revocation(state),
          {:ok, link} <- check(state.kind, state.session, state.rpc),
-         {:ok, offers} <- subscribe_offers(state, link) do
-      state = Map.merge(state, Map.merge(link, Map.put(offers, :revoked_sid, revoked_sid)))
+         {:ok, offers} <- subscribe_offers(state, link),
+         {:ok, presence_sid} <- answer_presence(state) do
+      sids = %{revoked_sid: revoked_sid, presence_sid: presence_sid}
+      state = Map.merge(state, Map.merge(link, Map.merge(offers, sids)))
       start(req, headers, state)
     else
       {:denied, reason} -> denied(req, headers, state, reason)
@@ -109,13 +112,21 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp subscribe_offers(_state, _link), do: {:ok, %{offer_sid: nil, state_sid: nil}}
 
-  defp subscribe_state(state, user_id, @custom),
+  defp subscribe_state(state, user_id, accepts) when accepts in [@custom, @songs],
     do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id))
 
   defp subscribe_state(_state, _user_id, _accepts), do: {:ok, nil}
 
   defp queue_group(:tts, _template), do: "tts"
   defp queue_group(:overlay, template), do: "overlay.#{template}"
+
+  defp answer_presence(%{kind: :tts, session: session, jetstream: jetstream}),
+    do:
+      Planes.subscribe(jetstream, self(), Subjects.tts_presence(session.user_id),
+        queue_group: "presence"
+      )
+
+  defp answer_presence(_state), do: {:ok, nil}
 
   defp watch_revocation(%{kind: :tts, session: session, rpc: rpc}),
     do: Planes.subscribe(rpc, self(), "controls.tts.revoked.#{session.user_id}")
@@ -162,9 +173,15 @@ defmodule ControlsGateway.Overlays.Stream do
     :ok = :cowboy_req.stream_body(initial, :nofin, req)
     Process.send_after(self(), :ping, @ping_ms)
     schedule_check(state)
-    if state.state_sid, do: send(self(), :snapshot)
+    if state.accepts == @custom, do: send(self(), :snapshot)
+    announce_presence(state)
     {:cowboy_loop, req, state, :hibernate}
   end
+
+  defp announce_presence(%{kind: :overlay, accepts: accepts} = state) when is_binary(accepts),
+    do: Presence.start(self(), state.user_id, accepts)
+
+  defp announce_presence(_state), do: nil
 
   defp planes_missing(req, headers, %{kind: kind, session: session}) do
     Logger.warning("#{label(kind)} events planes unavailable", log_id(kind, session))
@@ -194,6 +211,16 @@ defmodule ControlsGateway.Overlays.Stream do
 
   def info({:msg, %{sid: sid, gnat: pid}}, req, %{revoked_sid: sid, rpc: %{pid: pid}} = state),
     do: stop(req, state, :revoked)
+
+  def info(
+        {:msg, %{sid: sid, gnat: pid, reply_to: reply}},
+        req,
+        %{jetstream: %{pid: pid}, presence_sid: sid} = state
+      )
+      when is_binary(reply) do
+    Planes.publish(state.jetstream, reply, @accepted)
+    continue(req, state)
+  end
 
   def info(
         {:msg, %{sid: sid, gnat: pid, body: body}},

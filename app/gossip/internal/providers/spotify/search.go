@@ -13,15 +13,13 @@ import (
 const maxTextSearchRequests = 4
 
 type textSearchRequest struct {
-	raw         matchText
-	limit       int
-	broadcaster string
+	raw   matchText
+	limit int
 }
 
 type textSearch struct {
 	api       *api
 	token     accessToken
-	admit     func(context.Context) error
 	remaining int
 	paginated bool
 	sent      map[searchLookup]bool
@@ -77,7 +75,7 @@ func (s sourceWords) allowsTitleOnly(variant int) bool {
 func (p *api) searchText(ctx context.Context, tok accessToken, request textSearchRequest) (gossiprpc.SpotifySearchReply, error) {
 	plan := planTextSearch(request.raw)
 	s := textSearch{
-		api: p, token: tok, admit: p.rateAdmit(request.broadcaster), remaining: maxTextSearchRequests,
+		api: p, token: tok, remaining: maxTextSearchRequests,
 		sent: make(map[searchLookup]bool), name: viaText,
 		scorer: windowScorer{credits: &creditMemo{matches: make(map[creditIdentity]artistMatch), queries: make(map[phraseSlice]artistQuery)}},
 	}
@@ -168,9 +166,6 @@ func (s *textSearch) nextPage(ctx context.Context, candidate searchCandidate, fi
 func (s *textSearch) fetch(ctx context.Context, candidate searchCandidate) ([]catalogTrack, error) {
 	s.remaining--
 	s.sent[searchLookup{candidate.q, candidate.offset}] = true
-	if err := s.admit(ctx); err != nil {
-		return nil, err
-	}
 	window, err := s.api.runSearch(ctx, s.token, candidate)
 	s.observed = append(s.observed, window...)
 	s.scorer.parts = s.observed

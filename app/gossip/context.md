@@ -61,6 +61,7 @@ text limit come from `internal/domain/voiceplan`. Synthesis shapes text before a
 - Cache absence separately from infrastructure failure. Preserve deadline-based freshness for answers that expire at a real boundary such as a daily shop reset.
 - Never put decrypted fetch keys in projections, caches, or logs. Custom fetches revalidate destinations, bound extraction, and use channel/definition/host budgets.
 - Spotify credentials belong to each broadcaster's registered application and grant; do not introduce a fleet-wide Spotify application assumption.
+- Every Spotify Web API call goes through the provider's `do`, which spends the broadcaster's bucket and honors their hold. Spotify counts its quota per account, and a 429 holds every Spotify endpoint for that broadcaster for the full `Retry-After` (lockouts run past 15 hours). Pinned replies still stop at five minutes and then meet the hold again. `playerqueue` with `track_id` set to the last seen track reads only now playing and answers `unchanged` while that track plays.
 - WARP health checks listener reachability, not successful external traffic. Its failure degrades this service because direct providers can still answer.
 
 ## Focused validation

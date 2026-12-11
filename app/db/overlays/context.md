@@ -77,6 +77,9 @@ Other `ent/` files are generated from the schema.
 - `overlay` rows hold system and custom overlays: kind, template, name,
   SHA-256 token hash (same hashing as the TTS link), generation, the v2
   document and revision. One system overlay per account and template.
+  System templates are `powered` (document `config`) and `songqueue`
+  (document `songs`: `style` glass, strip or deck, and `up_next`); a
+  save carries only its template's settings.
 - Boot copies each `powered_overlay` row into a system overlay with the token
   hashed, insert-if-absent and without events; the old table stays readable.
 - `rpc.overlays.overlay.{list,add_template,get,save,rotate,delete}` are

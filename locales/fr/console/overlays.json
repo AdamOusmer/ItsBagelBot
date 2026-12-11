@@ -39,6 +39,23 @@
   "invalidAlign": "Choisissez une position sur le bord.",
   "listTitle": "Vos overlays",
   "addPowered": "Ajouter Powered by Bagel",
+  "addSongs": "Ajouter les demandes de morceaux",
+  "songsTitle": "Demandes de morceaux",
+  "songsIntro": "Affiche le morceau en cours sur Spotify et les prochaines demandes.",
+  "songsPreviewFrame": "Aperçu des demandes de morceaux",
+  "songStyle": "Style",
+  "songStyleOption": {
+    "glass": "Verre",
+    "strip": "Bandeau",
+    "deck": "Pile"
+  },
+  "songUpNext": "À suivre",
+  "songUpNextHint": "Affiche les prochaines demandes sous le morceau.",
+  "invalidSongStyle": "Choisissez un style.",
+  "songsBanner": {
+    "title": "Demandes de morceaux",
+    "line": "Affiche ce qui joue sur Spotify et la suite."
+  },
   "subtitle": "Overlays source navigateur pour votre stream.",
   "menuTitle": "Actions de l’overlay",
   "menuFor": "Plus d’actions pour {name}",
@@ -72,7 +89,7 @@
     "importCaption": "Apportez l’export d’un overlay."
   },
   "linkHidden": "Les liens ne s’affichent qu’une fois. Remplacez le lien pour en obtenir un nouveau.",
-  "listEmpty": "Aucun overlay pour l’instant. Ajoutez Powered by Bagel pour obtenir un lien pour OBS.",
+  "listEmpty": "Aucun overlay pour l’instant. Ajoutez-en un pour obtenir un lien pour OBS.",
   "listFailed": "Impossible de mettre à jour vos overlays. Réessayez.",
   "deleteTitle": "Supprimer {name} ?",
   "deleteBody": "Le lien de la source navigateur cesse de fonctionner aussitôt.",

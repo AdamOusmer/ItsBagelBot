@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "kind": "system",
+  "id": "songqueue-1",
+  "name": "Song requests",
+  "rev": 1,
+  "template": "songqueue",
+  "songs": {
+    "style": "glass",
+    "up_next": true
+  }
+}

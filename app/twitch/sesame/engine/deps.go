@@ -42,6 +42,7 @@ type QuotesStore interface {
 type AlertVoicePublisher interface {
 	Enabled(ctx context.Context, broadcasterID string) (bool, error)
 	Publish(context.Context, voiceplan.AlertJob) error
+	TTSConnected(ctx context.Context, broadcasterID string) (bool, error)
 }
 
 type Deps struct {
@@ -75,6 +76,7 @@ type Deps struct {
 	Campaign       Campaign
 	Queue          QueueStore
 	SongQueue      SongQueueStore
+	SongWatch      SongWatcher
 	Draw           DrawStore
 	Duel           DuelStore
 	Quotes         QuotesStore

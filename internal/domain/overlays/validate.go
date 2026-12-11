@@ -100,13 +100,27 @@ func validateSystem(doc Document) error {
 	if systemHasContent(doc) {
 		return fail(CodeSystemHasContent, "")
 	}
-	if doc.Template != TemplatePowered {
+	configOK, known := systemConfigs[doc.Template]
+	if !known {
 		return fail(CodeUnknownTemplate, "template")
 	}
-	if doc.Config == nil || doc.Config.Validate() != nil {
+	if !configOK(doc) {
 		return fail(CodeInvalidConfig, "config")
 	}
 	return nil
+}
+
+var systemConfigs = map[Template]func(Document) bool{
+	TemplatePowered: func(doc Document) bool { return doc.Songs == nil && validConfig(doc.Config) },
+	TemplateSongs:   func(doc Document) bool { return doc.Config == nil && validConfig(doc.Songs) },
+}
+
+func validConfig[C interface{ Validate() error }](config *C) bool {
+	return config != nil && (*config).Validate() == nil
+}
+
+func hasSystemFields(doc Document) bool {
+	return slices.Contains([]bool{doc.Template != "", doc.Config != nil, doc.Songs != nil}, true)
 }
 
 func systemHasContent(doc Document) bool {
@@ -114,7 +128,7 @@ func systemHasContent(doc Document) bool {
 }
 
 func validateCustom(doc Document) error {
-	if doc.Template != "" || doc.Config != nil {
+	if hasSystemFields(doc) {
 		return fail(CodeInvalidDocument, "template")
 	}
 	if !within(doc.Width, minCanvas, maxCanvas) || !within(doc.Height, minCanvas, maxCanvas) {

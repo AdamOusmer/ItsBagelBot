@@ -99,6 +99,7 @@ func TestBuildReplyShapesTheCachedAnswer(t *testing.T) {
 	badName := &core.UpstreamError{Status: 400, Message: "bad name"}
 	longRetry := &core.UpstreamError{Status: 429, RetryAfter: 90 * time.Second}
 	shortRetry := &core.UpstreamError{Status: 429, RetryAfter: 5 * time.Second}
+	lockout := &core.UpstreamError{Status: 429, RetryAfter: 15 * time.Hour}
 	refusedWithRetry := &core.UpstreamError{Status: 403, RetryAfter: 10 * time.Minute}
 	absentWithRetry := &core.UpstreamError{Status: 404, RetryAfter: 10 * time.Minute}
 	serverError := &core.UpstreamError{Status: 500}
@@ -114,6 +115,8 @@ func TestBuildReplyShapesTheCachedAnswer(t *testing.T) {
 			replyOutcome{Body: `{"error":"bad name"}`, TTL: negativeTTL, Friendly: badName}},
 		{"TestBuildReplyHonorsRetryAfter", longRetry, nil,
 			replyOutcome{Body: `{"error":"stats provider is rate limiting us, try again in a minute"}`, TTL: 90 * time.Second, Friendly: longRetry}},
+		{"TestBuildReplyHonorsRetryAfter: a lockout pins for five minutes at most", lockout, nil,
+			replyOutcome{Body: `{"error":"stats provider is rate limiting us, try again in a minute"}`, TTL: 5 * time.Minute, Friendly: lockout}},
 		{"TestBuildReplyHonorsRetryAfter: ThrottleTTL is the floor when Retry-After is shorter", shortRetry, nil,
 			replyOutcome{Body: `{"error":"stats provider is rate limiting us, try again in a minute"}`, TTL: core.ThrottleTTL, Friendly: shortRetry}},
 		{"TestBuildReplyDoesNotExtendNonThrottlePins: an uncached refusal ignores Retry-After", refusedWithRetry, &mapping{"not permitted", core.PinNone},

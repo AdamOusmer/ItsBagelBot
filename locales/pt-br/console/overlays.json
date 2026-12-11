@@ -39,6 +39,23 @@
   "invalidAlign": "Escolha uma posição na borda.",
   "listTitle": "Seus overlays",
   "addPowered": "Adicionar Powered by Bagel",
+  "addSongs": "Adicionar pedidos de músicas",
+  "songsTitle": "Pedidos de músicas",
+  "songsIntro": "Mostra a música tocando no Spotify e os próximos pedidos.",
+  "songsPreviewFrame": "Prévia dos pedidos de músicas",
+  "songStyle": "Estilo",
+  "songStyleOption": {
+    "glass": "Vidro",
+    "strip": "Faixa",
+    "deck": "Pilha"
+  },
+  "songUpNext": "A seguir",
+  "songUpNextHint": "Mostra os próximos pedidos abaixo da música.",
+  "invalidSongStyle": "Escolha um estilo.",
+  "songsBanner": {
+    "title": "Pedidos de músicas",
+    "line": "Mostra o que toca no Spotify e o que vem a seguir."
+  },
   "subtitle": "Overlays de fonte de navegador para sua live.",
   "menuTitle": "Ações do overlay",
   "menuFor": "Mais ações para {name}",
@@ -72,7 +89,7 @@
     "importCaption": "Traga a exportação de um overlay."
   },
   "linkHidden": "Os links aparecem uma única vez. Troque o link para obter um novo.",
-  "listEmpty": "Nenhum overlay ainda. Adicione o Powered by Bagel para obter um link para o OBS.",
+  "listEmpty": "Nenhum overlay ainda. Adicione um para obter um link para o OBS.",
   "listFailed": "Não foi possível atualizar seus overlays. Tente de novo.",
   "deleteTitle": "Excluir {name}?",
   "deleteBody": "O link da fonte de navegador deixa de funcionar na hora.",

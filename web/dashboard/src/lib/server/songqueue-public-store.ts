@@ -5,7 +5,7 @@
 import { replicaClient } from '@bagel/kit/server/valkey-store';
 import { decodeSongQueueDoc, songQueueKey, type SongQueueDoc, type SongQueueEntry } from '@bagel/kit/server/songqueue-store';
 import { valkeyGuard } from './valkey-guard';
-import { degradedSongQueue, MAX_SONG_ROWS, type SongQueuePublicView, type SongRow } from '../songqueue-snapshot';
+import { degradedSongQueue, MAX_SONG_ROWS, spotifyTrackHref, type SongQueuePublicView, type SongRow } from '../songqueue-snapshot';
 
 const guarded = valkeyGuard('valkey-songqueue-public', 'songqueue-public');
 
@@ -13,7 +13,8 @@ const publicRow = (entry: SongQueueEntry, now: number): SongRow => ({
   title: entry.title,
   artists: (entry.artists ?? []).join(', '),
   requester: entry.req_name,
-  joinedAt: entry.at > 0 ? entry.at : now
+  joinedAt: entry.at > 0 ? entry.at : now,
+  href: spotifyTrackHref(entry.tid)
 });
 
 export function publicSongQueue(doc: SongQueueDoc, now = Date.now()): SongQueuePublicView {

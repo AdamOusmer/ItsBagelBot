@@ -129,7 +129,8 @@ func (s *ValkeyDurableRuns) Finish(ctx context.Context, owner string, ref Durabl
 }
 
 func (s *ValkeyDurableRuns) Renew(ctx context.Context, owner string, lease time.Duration) error {
-	return durableReplicas.Renew(ctx, s.client, pkg_valkey.DueEntry{Member: owner, After: lease})
+	_, err := durableReplicas.Renew(ctx, s.client, pkg_valkey.DueEntry{Member: owner, After: lease})
+	return err
 }
 
 func (s *ValkeyDurableRuns) Release(ctx context.Context, owner string) error {

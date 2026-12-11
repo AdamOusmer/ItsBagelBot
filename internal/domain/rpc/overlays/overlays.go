@@ -91,6 +91,34 @@ func (c PoweredConfig) Validate() error {
 	return nil
 }
 
+type SongStyle string
+
+const (
+	SongStyleGlass SongStyle = "glass"
+	SongStyleStrip SongStyle = "strip"
+	SongStyleDeck  SongStyle = "deck"
+)
+
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck}
+
+type SongsConfig struct {
+	Style  SongStyle `json:"style"`
+	UpNext bool      `json:"up_next"`
+}
+
+func DefaultSongsConfig() SongsConfig {
+	return SongsConfig{Style: SongStyleGlass, UpNext: true}
+}
+
+var ErrSongStyle = errors.New("style must be glass, strip or deck")
+
+func (c SongsConfig) Validate() error {
+	if !slices.Contains(SongStyles, c.Style) {
+		return ErrSongStyle
+	}
+	return nil
+}
+
 func validDirections(list []Direction) bool {
 	return len(list) == 1 && slices.Contains(Directions, list[0])
 }

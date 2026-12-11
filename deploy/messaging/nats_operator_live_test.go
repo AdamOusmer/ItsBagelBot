@@ -54,7 +54,7 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.premium.tts.42"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.state.42"},
-			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.presence.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.premium.tts.42"},
 			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.session.42"},
 			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.standard.tts.42"},
@@ -83,6 +83,8 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{"BUS", "overlays_bus"}, "dlq.data.users.deleted"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.standard.custom.42"},
+			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.presence.42"},
 		} {
 			assert.NoError(t, server.publishOutcome(t, probe.role, probe.subject, 50*time.Millisecond), "%s should publish %s", probe.role.role, probe.subject)
 		}

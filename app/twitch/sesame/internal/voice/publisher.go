@@ -26,9 +26,14 @@ const (
 )
 
 type Publisher struct {
-	RPC  *nats.Conn
-	Jobs *bus.GossipJobs
-	Log  *zap.Logger
+	RPC      *nats.Conn
+	Jobs     *bus.GossipJobs
+	Presence bus.OverlayPresence
+	Log      *zap.Logger
+}
+
+func (p Publisher) TTSConnected(ctx context.Context, id string) (bool, error) {
+	return p.Presence.TTSConnected(ctx, id)
 }
 
 func (p Publisher) Enabled(ctx context.Context, id string) (bool, error) {

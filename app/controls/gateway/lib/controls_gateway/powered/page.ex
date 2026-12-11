@@ -58,7 +58,7 @@ defmodule ControlsGateway.Powered.Page do
 
     "default-src 'none'; script-src 'self' 'sha256-#{@script_hash}'; " <>
       "style-src 'sha256-#{@style_hash}'; " <>
-      "img-src 'self' #{@cdn} https://static-cdn.jtvnw.net; media-src #{@cdn}; " <>
+      "img-src 'self' #{@cdn} https://static-cdn.jtvnw.net https://i.scdn.co; media-src #{@cdn}; " <>
       "font-src 'self' #{@cdn}; connect-src 'self' #{@cdn}; frame-src #{origin}; " <>
       "base-uri 'none'; form-action 'none'; " <>
       "frame-ancestors " <> frame_ancestors()

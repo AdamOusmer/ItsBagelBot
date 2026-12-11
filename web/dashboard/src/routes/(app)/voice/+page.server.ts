@@ -174,7 +174,8 @@ const testAlertRefusals = {
   no_link: [409, 'voice.testNoLink'],
   no_minutes: [409, 'voice.testNoMinutes'],
   rate_limited: [429, 'voice.testRateLimited'],
-  disabled: [403, 'voice.testDisabled']
+  disabled: [403, 'voice.testDisabled'],
+  no_overlay: [409, 'voice.testNoOverlay']
 } as const;
 
 export const actions = {

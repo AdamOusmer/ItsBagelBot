@@ -7,8 +7,8 @@ import { bestEffort } from '@bagel/kit/server/best-effort';
 import { alphaActions, alphaOnly } from '#lib/server/alpha';
 import { hasOwnerAccess } from '#lib/server/owner';
 import { auditDashboardImpersonation } from '#lib/server/services/audit';
-import { overlayAddTemplate, overlayDelete, overlayList } from '#lib/server/services/overlays';
-import { linkAction, ownerRefusal, refId, rotateOverlay } from './overlay-actions';
+import { overlayDelete, overlayList } from '#lib/server/services/overlays';
+import { addTemplateOverlay, ownerRefusal, refId, rotateOverlay } from './overlay-actions';
 import type { Actions, PageServerLoad } from './$types';
 
 const liveLoad = (async ({ locals: { session } }) => {
@@ -20,13 +20,7 @@ const liveLoad = (async ({ locals: { session } }) => {
 export const load: PageServerLoad = alphaOnly(liveLoad);
 
 const liveActions = {
-  add: async ({ locals: { session, locale }, setHeaders }) => {
-    const refused = ownerRefusal(session, locale, 'listError');
-    if (refused || !session) return refused;
-
-    setHeaders({ 'cache-control': 'no-store' });
-    return linkAction(session, locale, () => overlayAddTemplate(session, 'powered'), 'overlays:add_template');
-  },
+  add: addTemplateOverlay,
   rotate: rotateOverlay,
   delete: async ({ locals: { session, locale }, request }) => {
     const refused = ownerRefusal(session, locale, 'listError');

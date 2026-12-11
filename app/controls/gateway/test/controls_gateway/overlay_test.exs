@@ -25,8 +25,17 @@ defmodule ControlsGateway.OverlayTest do
     "config" => %{"every_minutes" => 15, "show_seconds" => 8}
   }
   @custom %{kind: "custom", premium: true, document: %{"version" => 2, "kind" => "custom"}}
+  @songs %{
+    template: "songqueue",
+    document: %{
+      "version" => 2,
+      "kind" => "system",
+      "template" => "songqueue",
+      "songs" => %{"style" => "glass", "up_next" => true}
+    }
+  }
   @ack "$JS.ACK.OVERLAYS_STANDARD.overlays-standard.1.1.1.1.0"
-  @env_keys [:overlay_cookie_key, :overlay_check_ms, :overlay_recheck_ms]
+  @env_keys [:overlay_cookie_key, :overlay_check_ms, :overlay_recheck_ms, :overlay_presence_ms]
   @overlay %{
     user_id: 7,
     overlay_id: 11,
@@ -44,6 +53,7 @@ defmodule ControlsGateway.OverlayTest do
     Application.put_env(:controls_gateway, :overlay_cookie_key, :crypto.strong_rand_bytes(32))
     Application.put_env(:controls_gateway, :overlay_check_ms, 600_000)
     Application.put_env(:controls_gateway, :overlay_recheck_ms, 100)
+    Application.put_env(:controls_gateway, :overlay_presence_ms, 200)
     on_exit(fn -> Enum.each(previous, &restore_env/1) end)
 
     Streams.provision(30_000_000_000)
@@ -522,6 +532,28 @@ defmodule ControlsGateway.OverlayTest do
     HttpClient.close(live)
   end
 
+  @tag overlay: @songs
+  test "a song overlay announces itself open, alive and closed, and gets song frames", %{
+    http_port: port
+  } do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.presence.7")
+    live = events(port, [cookie(port)])
+    open = presence_notice("open")
+    assert open["template"] == "songqueue"
+    assert presence_notice("alive")["session"] == open["session"]
+
+    song = %{"current" => %{"id" => "t1", "title" => "Neon Tides"}, "up_next" => []}
+
+    :ok =
+      Gnat.pub(:gnat_jetstream, "overlays.state.7", Jason.encode!(%{type: "songs", data: song}))
+
+    frame = "event: songs\ndata: " <> Jason.encode!(song) <> "\n\n"
+    live = HttpClient.await(live, &String.contains?(&1.body, frame))
+
+    HttpClient.close(live)
+    assert presence_notice("closed")["session"] == open["session"]
+  end
+
   @tag overlay: @custom
   test "a template change sends the stream to reconnect", %{http_port: port, agent: agent} do
     serve_snapshot(%{})
@@ -646,6 +678,18 @@ defmodule ControlsGateway.OverlayTest do
         HttpClient.close(client)
         Process.sleep(100)
         reopen(port, cookie, attempts - 1)
+    end
+  end
+
+  defp presence_notice(state) do
+    receive do
+      {:msg, %{topic: "overlays.presence.7", body: body}} ->
+        case Jason.decode!(body) do
+          %{"state" => ^state} = notice -> notice
+          _other -> presence_notice(state)
+        end
+    after
+      5_000 -> flunk("no #{state} presence notice")
     end
   end
 

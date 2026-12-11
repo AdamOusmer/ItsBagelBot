@@ -123,6 +123,7 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			"$JS.ACK.*.*.OVERLAYS_STANDARD.overlays-standard.>",
 			"overlays.session.>",
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
+			"overlays.presence.*",
 		}},
 		Subscribe: &natsacl.PermissionSpec{Allow: []string{"controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "_INBOX.>"}},
 	}, role)
@@ -146,6 +147,7 @@ func TestTTSWriterPermissionsAreExact(t *testing.T) {
 			"$JS.API.DIRECT.GET.OBJ_TTS_CLIPS.$O.TTS_CLIPS.M.*",
 			"overlays.premium.tts.*",
 			"overlays.standard.tts.*",
+			"overlays.session.presence.*",
 			"$JS.API.STREAM.INFO.OVERLAYS_PREMIUM",
 			"$JS.API.STREAM.CREATE.OVERLAYS_PREMIUM",
 			"$JS.API.STREAM.UPDATE.OVERLAYS_PREMIUM",
@@ -172,8 +174,9 @@ func TestTTSWriterPermissionsAreExact(t *testing.T) {
 			"$JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs",
 			"$JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs",
 			"$JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs",
+			"overlays.state.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.session.presence.reply.*", "overlays.presence.*"}},
 	}, role)
 	for name, block := range busUserBlocks(t) {
 		assert.Equal(t, name == "worker_bus", block.grants("tts.jobs.*"))

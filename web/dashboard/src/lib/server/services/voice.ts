@@ -98,7 +98,7 @@ export const voiceSafetyGet = defineRead({
   map: (reply: VoiceSafety) => reply
 });
 
-type TestAlertStatus = 'queued' | 'no_link' | 'no_minutes' | 'rate_limited' | 'disabled';
+type TestAlertStatus = 'queued' | 'no_link' | 'no_minutes' | 'rate_limited' | 'disabled' | 'no_overlay';
 
 export const voiceTestAlert = defineWrite({
   subject: 'rpc.voice.test',

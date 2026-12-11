@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { POWERED_ORIGIN, defaultPoweredConfig } from '@bagel/kit/overlays';
+import { POWERED_ORIGIN, defaultPoweredConfig, defaultSongsConfig } from '@bagel/kit/overlays';
 import { stubSvelteKit } from '../../../../../test/sveltekit';
 
 stubSvelteKit();
@@ -27,7 +27,7 @@ afterEach(() => mock.restore());
 
 const getReply = { ...system, document: { config } };
 const form = { id: '7', every_minutes: '30', show_seconds: '8', directions: 'left', align: 'center', expected_rev: '9' };
-const loaded = { previewOrigin: POWERED_ORIGIN, powered: { id: 7, config, revision: 9 } };
+const loaded = { previewOrigin: POWERED_ORIGIN, powered: { id: 7, config, songs: defaultSongsConfig(), revision: 9 } };
 
 type Action = 'save' | 'rotate';
 

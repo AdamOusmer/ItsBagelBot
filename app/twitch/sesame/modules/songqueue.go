@@ -247,14 +247,7 @@ func (qc songQueueCmd) playerQueue(ctx context.Context) (gossiprpc.SpotifyQueueR
 }
 
 func (qc songQueueCmd) syncQueueSnapshot(ctx context.Context, reply gossiprpc.SpotifyQueueReply) {
-	player := engine.PlayerQueueIDs{UpcomingIDs: make([]string, 0, len(reply.UpNext))}
-	for _, entry := range reply.UpNext {
-		player.UpcomingIDs = append(player.UpcomingIDs, entry.ID)
-	}
-	if reply.Current != nil {
-		player.CurrentID = reply.Current.ID
-	}
-	if _, err := qc.store.SyncQueue(ctx, qc.c.BroadcasterID, player); err != nil {
+	if _, err := qc.store.SyncQueue(ctx, qc.c.BroadcasterID, engine.PlayerQueueIDsOf(reply)); err != nil {
 		qc.log.Warn("songqueue: player queue sync failed", qc.c.BID(), zap.Error(err))
 	}
 }
@@ -509,7 +502,17 @@ func (qc songQueueCmd) pushToPlayer(ctx context.Context, trackID string) string 
 		qc.log.Warn("songqueue: player queue push failed", qc.c.BID(), zap.Error(err))
 		return qc.render("", "songqueue.err.upstream")
 	}
+	wakeSongWatch(ctx, qc.deps, qc.c.BroadcasterID, qc.log)
 	return ""
+}
+
+func wakeSongWatch(ctx context.Context, d engine.Deps, channel uint64, log *zap.Logger) {
+	if d.SongWatch == nil {
+		return
+	}
+	if err := d.SongWatch.Wake(ctx, channel); err != nil {
+		log.Warn("songqueue: song watch wake failed", module.BIDField(channel), zap.Error(err))
+	}
 }
 
 func (qc songQueueCmd) skipPlayer(ctx context.Context) string {
@@ -527,6 +530,7 @@ func (qc songQueueCmd) skipPlayer(ctx context.Context) string {
 		qc.log.Warn("songqueue: player skip failed", qc.c.BID(), zap.Error(err))
 		return qc.render("", "songqueue.err.upstream")
 	}
+	wakeSongWatch(ctx, qc.deps, qc.c.BroadcasterID, qc.log)
 	return ""
 }
 

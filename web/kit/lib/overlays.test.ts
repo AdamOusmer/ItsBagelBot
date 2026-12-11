@@ -5,7 +5,8 @@ import { expect, test } from 'bun:test';
 import {
   DEFAULT_EVERY_MINUTES, DEFAULT_POWERED_ALIGN, DEFAULT_SHOW_SECONDS, MAX_EVERY_MINUTES, MAX_SHOW_SECONDS,
   MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS, POWERED_ORIGIN,
-  defaultPoweredConfig, poweredConfigError, poweredPreviewUrl, type PoweredConfig
+  SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
+  songsPreviewUrl, type PoweredConfig, type SongsConfig
 } from './overlays';
 
 const source = await Bun.file(new URL('../../../internal/domain/rpc/overlays/overlays.go', import.meta.url)).text();
@@ -57,6 +58,28 @@ test.each([
   { name: 'an unknown position', config: { ...base, align: 'middle' }, error: 'overlays.invalidAlign' }
 ])('validates $name', ({ config, error }) => {
   expect(poweredConfigError(config as PoweredConfig)).toBe(error as never);
+});
+
+test('song overlay styles match the Go contract', () => {
+  expect({ Styles: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
+    Styles: goValues('SongStyle'),
+    Default: { style: source.match(/Style:\s+SongStyle(\w+),/)?.[1]?.toLowerCase(), up_next: true }
+  });
+});
+
+test.each([
+  { name: 'every style', config: { style: 'deck', up_next: false }, error: null },
+  { name: 'an unknown style', config: { style: 'neon', up_next: true }, error: 'overlays.invalidSongStyle' }
+])('validates $name', ({ config, error }) => {
+  expect(songsConfigError(config as SongsConfig)).toBe(error as never);
+});
+
+test('the song preview link carries the style and the up next switch', () => {
+  const url = new URL(songsPreviewUrl({ style: 'deck', up_next: false }));
+  expect([url.origin + url.pathname, Object.fromEntries(url.searchParams)]).toEqual([
+    `${POWERED_ORIGIN}/o`, { preview: 'songqueue', style: 'deck', upnext: '0' }
+  ]);
+  expect(songsPreviewUrl(defaultSongsConfig(), 'http://localhost:1')).toBe('http://localhost:1/o?preview=songqueue&style=glass&upnext=1');
 });
 
 test('the preview link carries the look and the plan, never a token', () => {

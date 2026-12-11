@@ -8,6 +8,7 @@ import (
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -63,6 +64,43 @@ func TestOverlayRPCRefusals(t *testing.T) {
 			require.Equal(t, tc.want, reply.Code, reply.Error)
 		})
 	}
+}
+
+func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
+	nc := serve(t)
+	user := overlaysrpc.OverlayUserRequest{UserID: "1001"}
+	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject,
+		overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: user, Template: "songqueue"})
+	require.Equal(t, domainrpc.CodeOK, added.Code, added.Error)
+	ref := overlaysrpc.OverlayRefRequest{OverlayUserRequest: user, ID: added.ID}
+
+	cases := []struct {
+		name  string
+		songs overlaysrpc.SongsConfig
+		want  domainrpc.Code
+	}{
+		{"unknown style", overlaysrpc.SongsConfig{Style: "neon"}, domainrpc.CodeInvalid},
+		{"strip without up next", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleStrip}, domainrpc.CodeOK},
+	}
+	revision := added.Revision
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlaySaveSubject,
+				overlaysrpc.OverlaySaveRequest{OverlayRefRequest: ref, Songs: tc.songs, Revision: revision})
+			require.Equal(t, tc.want, saved.Code, saved.Error)
+		})
+	}
+	got := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayGetSubject, ref)
+	assert.JSONEq(t, `{"style":"strip","up_next":false}`, songsOf(t, got))
+}
+
+func songsOf(t *testing.T, view overlaysrpc.OverlayView) string {
+	t.Helper()
+	var doc struct {
+		Songs codec.RawMessage `json:"songs"`
+	}
+	require.NoError(t, codec.Unmarshal(view.Document, &doc))
+	return string(doc.Songs)
 }
 
 func TestOwnerOverlayLookupFollowsTheCurrentLink(t *testing.T) {

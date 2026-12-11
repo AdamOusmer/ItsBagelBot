@@ -37,9 +37,11 @@ type DueEntry struct {
 	After  time.Duration
 }
 
-func (i DueIndex) Renew(ctx context.Context, client valkey_go.Client, entry DueEntry) error {
+// Renew reports whether the member was absent before.
+func (i DueIndex) Renew(ctx context.Context, client valkey_go.Client, entry DueEntry) (bool, error) {
 	args := []string{entry.Member, strconv.FormatInt(entry.After.Milliseconds(), 10)}
-	return renewDueScript.Exec(ctx, client, []string{i.Key}, args).Error()
+	added, err := renewDueScript.Exec(ctx, client, []string{i.Key}, args).AsInt64()
+	return added > 0, err
 }
 
 // DueNotice names a member to make due at once and the channel that hears about it.

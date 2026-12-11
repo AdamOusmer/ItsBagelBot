@@ -159,7 +159,8 @@ func TestParseRetryAfter(t *testing.T) {
 }
 
 func TestParseRetryAfterIsBounded(t *testing.T) {
-	assert.Equal(t, maxRetryAfter, parseRetryAfter("86400"), "a well-formed day is capped, not obeyed")
+	assert.Equal(t, 24*time.Hour, parseRetryAfter("86400"), "a quota lockout of a day is obeyed")
+	assert.Equal(t, maxRetryAfter, parseRetryAfter("259200"), "three days is past any observed lockout")
 	assert.Equal(t, maxRetryAfter, parseRetryAfter("10000000000"), "the value that used to wrap to -2346317h")
 	assert.Equal(t, maxRetryAfter, parseRetryAfter("999999999999"))
 	assert.Positive(t, parseRetryAfter("10000000000"), "an overflowed delay must never read as negative")

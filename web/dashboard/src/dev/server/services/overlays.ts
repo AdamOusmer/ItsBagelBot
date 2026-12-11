@@ -8,8 +8,9 @@ import type {
   FeedAction,
   FeedControlArgs,
   FeedControlState,
+  OverlaySave,
   OverlayView,
-  PoweredSettings
+  SystemSettings
 } from '#lib/server/services/overlays';
 import {
   demoAssetDelete,
@@ -17,8 +18,8 @@ import {
   demoFeedControl,
   demoOverlayList,
   demoOverlayRotate,
-  demoPoweredSave,
-  demoPoweredView
+  demoSystemSave,
+  demoSystemView
 } from '../../fixtures';
 
 export * from '#lib/server/services/overlays';
@@ -35,22 +36,22 @@ export async function overlayList(): Promise<OverlayView[]> {
   return [...demoOverlayList(), ...custom];
 }
 
-export async function overlayAddTemplate(): Promise<OverlayView> {
-  return demoOverlayList()[0];
+export async function overlayAddTemplate(_session: unknown, template: string): Promise<OverlayView> {
+  return demoOverlayList().find((overlay) => overlay.template === template) ?? demoOverlayList()[0];
 }
 
-export async function overlayGet(): Promise<PoweredSettings> {
-  return demoPoweredView();
+export async function overlayGet(_session: unknown, id: number): Promise<SystemSettings> {
+  return demoSystemView(id);
 }
 
-export async function overlaySave(_session: unknown, save: { config: PoweredSettings['config'] }): Promise<PoweredSettings> {
-  demoPoweredSave(save.config);
-  return demoPoweredView();
+export async function overlaySave(_session: unknown, { id, revision: _revision, ...save }: OverlaySave): Promise<SystemSettings> {
+  demoSystemSave(id, save);
+  return demoSystemView(id);
 }
 
-export async function overlayRotate(): Promise<OverlayView> {
-  const rotated = demoOverlayRotate();
-  return { ...demoOverlayList()[0], ...rotated };
+export async function overlayRotate(_session: unknown, id: number): Promise<OverlayView> {
+  const rotated = demoOverlayRotate(id);
+  return { ...(demoOverlayList().find((overlay) => overlay.id === id) ?? demoOverlayList()[0]), ...rotated };
 }
 
 export async function overlayDelete(): Promise<void> {}
