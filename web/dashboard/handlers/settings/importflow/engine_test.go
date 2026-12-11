@@ -231,6 +231,28 @@ func clampWarnings(diags []importer.Diagnostic) int {
 	return warns
 }
 
+func TestCommitClampWarningsNameEachTimer(t *testing.T) {
+	manifest := importer.Manifest{Timers: []importer.ManifestTimer{
+		{Message: "first", IntervalSeconds: 600, MinChatLines: 500},
+		{Message: "second", IntervalSeconds: 600, MinChatLines: 500},
+	}}
+	res, err := commit(t, &fakeStore{}, manifest, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, d := range res.Diagnostics {
+		key := d.Code + d.Message
+		if seen[key] {
+			t.Fatalf("duplicate diagnostic %q", key)
+		}
+		seen[key] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("diagnostics = %d, want 2: %v", len(seen), res.Diagnostics)
+	}
+}
+
 func TestCommitAutomodOverflowReportsDroppedCount(t *testing.T) {
 	block := make([]string, 205)
 	for i := range block {

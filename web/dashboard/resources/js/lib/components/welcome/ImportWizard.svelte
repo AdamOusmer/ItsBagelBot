@@ -536,7 +536,7 @@
       {/if}
     {/if}
 
-      {#each session.manifestLevelDiags as d (d.code + d.message)}
+      {#each session.manifestLevelDiags as d, i (i)}
         <AlertBanner tone="warning" role="status">{d.message}</AlertBanner>
       {/each}
 
@@ -554,7 +554,7 @@
       {#if step === 'commands' && previewResult.manifest.commands?.length}
         <ImportGroup title={t('import.hCommands')} count={previewResult.manifest.commands.length}>
           <ul class="rows">
-            {#each previewResult.manifest.commands as c, i (c.name)}
+            {#each previewResult.manifest.commands as c, i (i)}
               <ImportRow {session} text={rowText} kind="commands" index={i} label={`!${c.name}`} collided={session.collidedCommands.has(normalizeName(c.name))}>
                 {#snippet body()}
                   <Text as="span" size="sm" tone="muted">{c.responses?.join(' / ')}</Text>
@@ -574,7 +574,7 @@
       {#if step === 'extras' && previewResult.manifest.timers?.length}
         <ImportGroup title={t('import.hTimers')} count={previewResult.manifest.timers.length}>
           <ul class="rows">
-            {#each previewResult.manifest.timers as tm, i (tm.message)}
+            {#each previewResult.manifest.timers as tm, i (i)}
               <ImportRow {session} text={rowText} kind="timers" index={i} ariaLabel={tm.message}>
                 {#snippet body()}
                   <Text as="span" size="sm" tone="muted">{tm.message}</Text>
@@ -591,7 +591,7 @@
       {#if step === 'extras' && previewResult.manifest.triggers?.length}
         <ImportGroup title={t('import.hTriggers')} count={previewResult.manifest.triggers.length}>
           <ul class="rows">
-            {#each previewResult.manifest.triggers as tg, i (tg.phrase)}
+            {#each previewResult.manifest.triggers as tg, i (i)}
               <ImportRow {session} text={rowText} kind="triggers" index={i} label={tg.phrase}>
                 {#snippet body()}
                   <Text as="span" size="sm" tone="muted">{tg.response}</Text>
@@ -650,7 +650,7 @@
         />
         {#if commitError}<ImportAlert message={commitError} />{/if}
         <ImportApplied tiles={session.appliedTiles} inline={compact.current} staggered style={APPLIED_STAGGER} />
-        {#each commitResult.diagnostics ?? [] as d (d.code + d.message)}
+        {#each commitResult.diagnostics ?? [] as d, i (i)}
           <AlertBanner tone={d.severity === 'error' ? 'danger' : 'warning'} role="status">{d.message}</AlertBanner>
         {/each}
       {:else}
