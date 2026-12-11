@@ -11,7 +11,10 @@ defmodule ControlsGateway.ProjectorCacheTest do
   @user_id 9
   @generation 2
   @caches [:overlay_resolve, :tts_resolve, :tts_check]
-  @sessions ["/tts/session", "/o/session"]
+  @probes %{
+    tts: %{subject: @tts <> "resolve", dead: 404, live: 204},
+    overlay: %{subject: @overlay_resolve, dead: 403, live: 200}
+  }
   @token Base.url_encode64(:binary.copy(<<81>>, 32), padding: false)
   @unknown Base.url_encode64(:binary.copy(<<82>>, 32), padding: false)
   @overlay %{
@@ -41,18 +44,18 @@ defmodule ControlsGateway.ProjectorCacheTest do
   end
 
   test "a dead link costs one resolve request per cache", %{http_port: port, projector: projector} do
-    for {path, subject} <- [{"/tts/session", @tts <> "resolve"}, {"/o/session", @overlay_resolve}] do
-      for _ <- 1..5, do: assert(%{status: 404} = exchange(port, path, @unknown))
+    for {kind, %{subject: subject, dead: dead}} <- @probes do
+      for _ <- 1..5, do: assert(probe(port, kind, @unknown) == dead)
       assert calls(projector, subject) == 1
     end
   end
 
   test "an unavailable reply is not stored", %{http_port: port, projector: projector} do
-    for path <- @sessions do
+    for {kind, %{live: live}} <- @probes do
       Agent.update(projector, &%{&1 | mode: :down})
-      assert %{status: 503} = exchange(port, path, @token)
+      assert probe(port, kind, @token) == 503
       Agent.update(projector, &%{&1 | mode: :up})
-      assert %{status: 204} = exchange(port, path, @token)
+      assert probe(port, kind, @token) == live
     end
   end
 
@@ -132,7 +135,7 @@ defmodule ControlsGateway.ProjectorCacheTest do
   end
 
   defp warm(port) do
-    assert %{status: 204} = exchange(port, "/o/session", @token)
+    assert probe(port, :overlay, @token) == 200
     assert %{status: 200} = port |> tts_cookie() |> then(&head(port, &1))
     assert Enum.all?(@caches, &(Platform.Cache.size(&1) == 1))
   end
@@ -144,6 +147,13 @@ defmodule ControlsGateway.ProjectorCacheTest do
       headers: [{"content-type", "application/json"}],
       body: Jason.encode!(%{token: token})
     )
+  end
+
+  defp probe(port, :tts, token), do: exchange(port, "/tts/session", token).status
+
+  defp probe(port, :overlay, token) do
+    headers = [{"authorization", "Bearer " <> token}]
+    HttpClient.request(port, "GET", "/o/doc", headers: headers).status
   end
 
   defp tts_cookie(port) do

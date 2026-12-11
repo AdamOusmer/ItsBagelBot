@@ -130,7 +130,7 @@ func TestOverlayRoutesLimitSessionPathsAndStripClientIP(t *testing.T) {
 	patterns := routes[session].sessionPatterns()
 	covered := map[string]bool{
 		"/tts/session": true, "/tts/session/": true, "//tts//session//": true,
-		"/o/session": true, "/o/session/": true, "//o/session": true,
+		"/o/session": false, "/o/session/": false,
 		"/tts/sessions": false, "/o/config": false, "/powered/session": false,
 		"/powered/config": false, "/powered/config/": false, "//powered//config": false,
 	}

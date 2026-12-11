@@ -84,7 +84,6 @@ defmodule ControlsGateway.OverlayTest do
   test "wrong methods are refused with the allowed method", %{http_port: port} do
     for {method, path, allow} <- [
           {"POST", "/o", "GET"},
-          {"GET", "/o/session", "POST"},
           {"GET", "/o/ack", "POST"},
           {"GET", "/o/progress", "POST"},
           {"POST", "/o/doc", "GET"},
@@ -98,7 +97,7 @@ defmodule ControlsGateway.OverlayTest do
   test "requests carry the link token as a bearer and anything else is 401", %{http_port: port} do
     refused = [
       [],
-      [{"cookie", "bb_o=forged"}],
+      [signed(%{"token_hash" => sha(@token), "exp" => System.system_time(:second) + 60})],
       [{"authorization", "Bearer short"}],
       [{"authorization", "bearer " <> @token}],
       [{"authorization", @token}]
@@ -115,32 +114,20 @@ defmodule ControlsGateway.OverlayTest do
   test "each request answers for its own link, not for a session left by another", %{
     http_port: port
   } do
-    headers = [legacy_cookie(port), link_header(@unknown)]
-    assert doc_reason(port, headers) == "not_found"
+    left = signed(%{"token_hash" => sha(@token), "exp" => System.system_time(:second) + 60})
+    assert doc_reason(port, [left, link_header(@unknown)]) == "not_found"
+    assert %{status: 404} = HttpClient.request(port, "POST", "/o/session")
   end
 
-  test "pages loaded before bearer links keep a signed session scoped to the overlay path", %{
-    http_port: port
-  } do
-    assert %{status: 204, headers: %{"set-cookie" => set_cookie}} = exchange(port, @token)
-
-    for attribute <- ["bb_o=", "HttpOnly", "Secure", "SameSite=Lax", "Path=/o", "Max-Age=2592000"] do
-      assert String.downcase(set_cookie) =~ String.downcase(attribute)
-    end
-
-    refute String.downcase(set_cookie) =~ "domain="
-
-    assert %{status: 200} =
-             HttpClient.request(port, "GET", "/o/doc", headers: [legacy_cookie(port)])
-  end
-
-  test "unknown tokens are 404, refusals are 503 and tokens never reach the logs", %{
+  test "unknown tokens are not found, refusals are 503 and tokens never reach the logs", %{
     http_port: port
   } do
     log =
       ExUnit.CaptureLog.capture_log([level: :debug], fn ->
-        assert %{status: 404} = exchange(port, @unknown)
-        assert %{status: 503} = exchange(port, @broken)
+        assert doc_reason(port, [link_header(@unknown)]) == "not_found"
+
+        assert %{status: 503} =
+                 HttpClient.request(port, "GET", "/o/doc", headers: [link_header(@broken)])
       end)
 
     for token <- [@unknown, @broken, @token], do: refute(log =~ token)
@@ -167,14 +154,6 @@ defmodule ControlsGateway.OverlayTest do
              HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
 
     assert Jason.decode!(body) == %{"reason" => "alpha_required"}
-  end
-
-  test "expired sessions are 401", %{http_port: port} do
-    expired = claims(%{"exp" => System.system_time(:second) - 10})
-    assert %{status: 401} = HttpClient.request(port, "GET", "/o/doc", headers: [signed(expired)])
-
-    fresh = claims(%{"exp" => System.system_time(:second) + 60})
-    assert %{status: 200} = HttpClient.request(port, "GET", "/o/doc", headers: [signed(fresh)])
   end
 
   test "a rotated link is refused as not found", %{http_port: port, agent: agent} do
@@ -739,21 +718,7 @@ defmodule ControlsGateway.OverlayTest do
     Jason.decode!(body)["reason"]
   end
 
-  defp exchange(port, token) do
-    HttpClient.request(port, "POST", "/o/session",
-      headers: [{"content-type", "application/json"}],
-      body: Jason.encode!(%{token: token})
-    )
-  end
-
   defp link_header(token \\ @token), do: {"authorization", "Bearer " <> token}
-
-  defp legacy_cookie(port) do
-    %{status: 204, headers: %{"set-cookie" => set_cookie}} = exchange(port, @token)
-    {"cookie", set_cookie |> String.split(";", parts: 2) |> hd()}
-  end
-
-  defp claims(overrides), do: Map.merge(%{"token_hash" => sha(@token)}, overrides)
 
   defp signed(claims) do
     key = Application.get_env(:controls_gateway, :overlay_cookie_key)

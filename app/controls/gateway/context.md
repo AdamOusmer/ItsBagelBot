@@ -144,11 +144,6 @@ headers. The gateway sends the lowercase SHA-256 hex of the token to
 overlays invalidation feed). Keep the token out of logs; streams log a 12 character
 hash prefix as `overlay_ref`.
 
-`POST /o/session` and the signed `bb_o` cookie (`token_hash`, `exp`; HttpOnly, Secure,
-SameSite=Lax, path `/o`, 30 days) remain only for pages loaded before bearer links;
-a bearer header always wins over the cookie. `not_found` is 404, any other refusal
-or a missing responder is 503.
-
 `GET /o/doc` resolves the token and returns
 `{"document", "revision", "premium"}` uncached. A missing or malformed bearer is
 401. An unknown or rotated link is 403 `not_found`. An overlay the
