@@ -1,0 +1,112 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package fabric_test
+
+import (
+	"context"
+	"slices"
+	"sync/atomic"
+	"testing"
+
+	"ItsBagelBot/internal/domain/invalidate"
+	"ItsBagelBot/pkg/bus"
+
+	"ItsBagelBot/web/dashboard/platform/fabric"
+	"ItsBagelBot/web/dashboard/platform/swr"
+)
+
+func loaded(f *fabric.Fabric, key string) bool {
+	var calls atomic.Int32
+	_, _ = fabric.ReadKey(context.Background(), f, key, fabric.PolicyEntity, func(context.Context) (string, error) {
+		calls.Add(1)
+		return "v", nil
+	})
+	return calls.Load() == 1
+}
+
+func seeded(keys ...string) *fabric.Fabric {
+	f := fabric.New(100, "cache.invalidate", nil, fabric.DashboardScopes())
+	for _, key := range keys {
+		f.Cache.Set(key, "v", swr.Policy(fabric.PolicyEntity))
+	}
+	return f
+}
+
+func TestApplyDropsTheScopeKeys(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  bus.InvalidationMessage
+		gone []string
+		kept []string
+	}{
+		{"status", bus.InvalidationMessage{Scope: "status", BroadcasterID: "1"}, []string{"state:1", "tier:1", "ban:1"}, []string{"state:2", "commands:1"}},
+		{"grant", bus.InvalidationMessage{Scope: "grant", BroadcasterID: "1"}, []string{"grant:1", "state:1"}, []string{"tier:1"}},
+		{"modules", bus.InvalidationMessage{Scope: "modules", BroadcasterID: "1"}, []string{"modules:1", "govee-devices:1", "govee-scenes:1"}, []string{"commands:1"}},
+		{"delegation", bus.InvalidationMessage{Scope: "delegation", BroadcasterID: "1"}, []string{"delegations:1:given", "delegation-token:abc"}, []string{"delegations:2"}},
+		{"page toggle", bus.InvalidationMessage{Scope: "commands_page", BroadcasterID: "1"}, []string{"state:1"}, []string{"commands:1"}},
+		{"unknown scope falls back to the whole user", bus.InvalidationMessage{Scope: "zzz", BroadcasterID: "1"}, []string{"state:1", "commands:1", "ban:1"}, []string{"state:2"}},
+		{"star id drops the family", bus.InvalidationMessage{Scope: "status", BroadcasterID: "*"}, []string{"state:1", "state:2", "tier:3"}, []string{"commands:1"}},
+		{"no-op scope", bus.InvalidationMessage{Scope: "loyalty", BroadcasterID: "1"}, nil, []string{"state:1"}},
+		{"rename drops logins", bus.InvalidationMessage{Scope: "rename", BroadcasterID: "1", Keys: []string{"Old_Name", "bad name!"}}, []string{"state:1", "login:old_name"}, []string{"login:bad name!"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := seeded(append(append([]string{}, c.gone...), c.kept...)...)
+			f.Apply(c.msg)
+			if survived := slices.DeleteFunc(slices.Clone(c.gone), func(key string) bool { return loaded(f, key) }); len(survived) > 0 {
+				t.Errorf("%v survived", survived)
+			}
+			if dropped := slices.DeleteFunc(slices.Clone(c.kept), func(key string) bool { return !loaded(f, key) }); len(dropped) > 0 {
+				t.Errorf("%v was dropped", dropped)
+			}
+		})
+	}
+}
+
+func TestApplyRunsRenameAndFreezeHooks(t *testing.T) {
+	f := seeded()
+	var renamed []string
+	var frozen []string
+	f.OnRename(func(id string, logins []string) { renamed = append(renamed, id+":"+logins[0]) })
+	f.OnLoyaltyFreeze(func(id string) { frozen = append(frozen, id) })
+
+	f.Apply(bus.InvalidationMessage{Scope: "rename", BroadcasterID: "1", Keys: []string{"New"}})
+	f.Apply(bus.InvalidationMessage{Scope: "loyalty", BroadcasterID: "2", Keys: []string{invalidate.LoyaltyFreezeMarker}})
+	f.Apply(bus.InvalidationMessage{Scope: "loyalty", BroadcasterID: "3"})
+
+	if len(renamed) != 1 || renamed[0] != "1:new" {
+		t.Errorf("rename hook: %v", renamed)
+	}
+	if len(frozen) != 1 || frozen[0] != "2" {
+		t.Errorf("freeze hook: %v", frozen)
+	}
+}
+
+func TestSilentScopesSkipObservers(t *testing.T) {
+	f := seeded()
+	var seen []string
+	f.OnApplied(func(e fabric.Applied) { seen = append(seen, e.Scope) })
+	f.Apply(bus.InvalidationMessage{Scope: "live", BroadcasterID: "1"})
+	f.Apply(bus.InvalidationMessage{Scope: "fetches", BroadcasterID: "1"})
+	f.Apply(bus.InvalidationMessage{Scope: "commands", BroadcasterID: "1"})
+	if len(seen) != 1 || seen[0] != "commands" {
+		t.Errorf("observers saw %v", seen)
+	}
+}
+
+func TestKeyLimits(t *testing.T) {
+	f := seeded()
+	var keys []string
+	f.OnApplied(func(e fabric.Applied) { keys = e.Keys })
+	many := make([]string, 0, 12)
+	for range 12 {
+		many = append(many, "k")
+	}
+	many[3] = ""
+	many[4] = string(make([]byte, 65))
+	f.Apply(bus.InvalidationMessage{Scope: "commands", BroadcasterID: "1", Keys: many})
+	if len(keys) != 8 {
+		t.Errorf("kept %d keys, want 8 (empty and over-long dropped, capped at 8)", len(keys))
+	}
+}

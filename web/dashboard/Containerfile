@@ -3,44 +3,51 @@
 
 # Build context is the repository root; build with this image's ignorefile, as CI does:
 #   podman build -f web/dashboard/Containerfile \
-#     --ignorefile web/dashboard/Containerfile.ignore -t cd-test .
-FROM docker.io/oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+#     --ignorefile web/dashboard/Containerfile.ignore -t cl-test .
+FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS assets
 WORKDIR /src
 COPY ui ui
-RUN cd ui && bun install --frozen-lockfile --production
-WORKDIR /src/web
-# bunfig.toml must be present for the install so the hoisted linker applies.
-COPY web/package.json web/bun.lock web/bunfig.toml ./
-COPY web/patches patches
-COPY web/tsconfig.base.json tsconfig.base.json
-COPY web/sorted-readdir.mjs sorted-readdir.mjs
-COPY web/kit/package.json kit/package.json
-COPY web/dashboard/package.json dashboard/package.json
-COPY web/admin/package.json admin/package.json
-COPY web/marketing/package.json marketing/package.json
-COPY web/docs/package.json docs/package.json
-# Skip the static sites' toolchain. Their manifests are still copied: --frozen-lockfile fails without every member's package.json.
-RUN bun install --frozen-lockfile --filter '!marketing' --filter '!docs'
-COPY web/kit kit
-COPY locales /src/locales
-COPY web/dashboard dashboard
-# Declared here, not at the top: it changes every commit, and every layer
-# after it is rebuilt, so the two bun installs above stay cacheable.
+COPY locales locales
+COPY web/kit web/kit
+COPY web/tsconfig.base.json web/sorted-readdir.mjs web/
+COPY web/dashboard/package.json web/dashboard/package-lock.json web/dashboard/
+RUN cd web/dashboard && npm ci --no-audit --no-fund
+COPY web/dashboard web/dashboard
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=$BUILD_VERSION
-RUN cd dashboard && bun run build && find build -name '*.map' -delete
-# Runtime externals: newrelic, iovalkey and pino (vite ssr.external), sirv (serve-node.js), sql.js (createRequire). A missing one fails only the route that loads it.
-RUN bun kit/scripts/runtime-node-modules.ts node_modules /runtime/node_modules newrelic iovalkey pino sirv sql.js
-# Distroless bun aborts on dlopen of newrelic's Node/V8 addons (502 on first request), so strip them here; the runtime stage has no shell.
-RUN bun kit/scripts/strip-newrelic-node-addons.ts /runtime/node_modules
+RUN cd web/dashboard && npm run build
+FROM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY web/dashboard/go.mod web/dashboard/go.sum web/dashboard/
+RUN cd web/dashboard && for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
+COPY internal/activity internal/activity
+COPY internal/adminauth internal/adminauth
+COPY internal/analytics internal/analytics
+COPY internal/chatvolume internal/chatvolume
+COPY internal/domain internal/domain
+COPY internal/projection internal/projection
+COPY internal/utils internal/utils
+COPY internal/watchtime internal/watchtime
+COPY pkg pkg
+COPY locales locales
+COPY ui/templates ui/templates
+COPY web/dashboard web/dashboard
+# cgo stays on: the Streamlabs Chatbot importer opens uploaded SQLite files through go-sqlite3, which needs glibc at run time.
+RUN cd web/dashboard && CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /dashboard .
 
-FROM docker.io/oven/bun:1.4.4-distroless@sha256:153a951ae40106e125898103e6e990ee0f38e6aee7f561029e26cf9fbed23470 AS run
+FROM gcr.io/distroless/base-debian12:nonroot@sha256:7f0c72cd138b442ae0deeb69c08b1acf5525439ba251a49ad93c320a061567e5
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=3000
-ENV BODY_SIZE_LIMIT=34M
-COPY --from=build /src/web/dashboard/build ./build
-COPY --from=build /runtime/node_modules ./node_modules
-COPY web/serve-node.js ./serve-node.js
+ENV APP_NAME=ItsBagelBot
+ENV APP_BASE_PATH=/app
+ENV LOCALES_DIR=/app/locales
+ENV SERVER_HOST=0.0.0.0
+ENV SESSION_DRIVER=valkey SESSION_COOKIE=bagel_session SESSION_LIFETIME=10080 SESSION_ENCRYPT=false CACHE_STORE=valkey
+COPY --from=build /dashboard /app/dashboard
+COPY --from=assets /src/web/dashboard/public /app/public
+COPY --from=build --chown=nonroot:nonroot /src/web/dashboard/storage /app/storage
+COPY locales /app/locales
+USER nonroot
 EXPOSE 3000
-CMD ["--import", "newrelic", "serve-node.js"]
+ENTRYPOINT ["/app/dashboard"]
+CMD ["serve:tls"]

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { Definition } from '../lib/automations/types.ts';
 import { consoleLocales, readConsoleTree } from '../lib/i18n/tree-fs.ts';
 import type { MessageTree } from '../lib/i18n/types.ts';
-import { rehearsalInputs } from '../../laravel/resources/js/lib/flow/rehearse-effects.ts';
+import { rehearsalInputs } from '../../dashboard/resources/js/lib/flow/rehearse-effects.ts';
 
 const GOLDEN = fileURLToPath(new URL('../../../pkg/automation/testdata/initial_scenarios.golden.jsonl', import.meta.url));
 const SAMPLE_KEYS = { resubMessage: 'flows.test.sampleResubMessage', streamTitle: 'flows.test.sampleStreamTitle' } as const;

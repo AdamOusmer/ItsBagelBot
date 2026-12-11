@@ -39,8 +39,6 @@ on:
           - controls-gateway
           - console-dashboard
           - console-admin
-          - console-dashboard-laravel
-          - console-admin-laravel
 
 # Queue, never cancel: pin commits land on main right after a merge and share
 # this group; cancelling killed the build those pins were waiting for.
@@ -193,27 +191,13 @@ jobs:
               "context": ".",
               "containerfile": "web/dashboard/Containerfile",
               "ignorefile": "web/dashboard/Containerfile.ignore",
-              "description": "ItsBagelBot console dashboard (SvelteKit SSR)"
+              "description": "ItsBagelBot console dashboard (Go, Inertia)"
             },
             {
               "image": "console-admin",
               "context": ".",
               "containerfile": "web/admin/Containerfile",
               "ignorefile": "web/admin/Containerfile.ignore",
-              "description": "ItsBagelBot console admin (SvelteKit SSR)"
-            },
-            {
-              "image": "console-dashboard-laravel",
-              "context": ".",
-              "containerfile": "web/laravel/Containerfile",
-              "ignorefile": "web/laravel/Containerfile.ignore",
-              "description": "ItsBagelBot console dashboard (Go, Inertia)"
-            },
-            {
-              "image": "console-admin-laravel",
-              "context": ".",
-              "containerfile": "web/laravel-admin/Containerfile",
-              "ignorefile": "web/laravel-admin/Containerfile.ignore",
               "description": "ItsBagelBot console admin (Go, Inertia)"
             }
           ]'
@@ -248,8 +232,6 @@ jobs:
             add "controls-gateway"
             add "console-dashboard"
             add "console-admin"
-            add "console-dashboard-laravel"
-            add "console-admin-laravel"
           }
 
           # The source files and package directories a service binary is built
@@ -313,14 +295,12 @@ jobs:
               # a sesame image without its matching projector.
               pkg/*|internal/*|locales/embed.go|locales/manifest.json|locales/*/chat/*)
                 shared_go+=("$path")
-                add "console-dashboard-laravel"
-                add "console-admin-laravel"
+                add "console-dashboard"
+                add "console-admin"
                 ;;
               locales/*/console/*)
                 add "console-dashboard"
                 add "console-admin"
-                add "console-dashboard-laravel"
-                add "console-admin-laravel"
                 ;;
               app/db/admin/*)
                 add "admin"
@@ -370,21 +350,13 @@ jobs:
               ui/*|web/kit/*|web/patches/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs|web/serve-node.js)
                 add "console-dashboard"
                 add "console-admin"
-                add "console-dashboard-laravel"
-                add "console-admin-laravel"
                 ;;
               web/dashboard/*)
                 add "console-dashboard"
+                add "console-admin"
                 ;;
               web/admin/*)
                 add "console-admin"
-                ;;
-              web/laravel/*)
-                add "console-dashboard-laravel"
-                add "console-admin-laravel"
-                ;;
-              web/laravel-admin/*)
-                add "console-admin-laravel"
                 ;;
             esac
           }

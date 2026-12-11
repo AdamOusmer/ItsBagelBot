@@ -13,10 +13,7 @@ import (
 var firstPartyImage = regexp.MustCompile(`(?m)^\s*(?:-\s+)?image:\s*["']?ghcr\.io/adamousmer/itsbagelbot/` +
 	`([a-z0-9][a-z0-9._/-]*):([A-Za-z0-9_][A-Za-z0-9._-]*)(@sha256:[0-9a-f]{64})?`)
 
-var awaitingFirstPin = map[string]string{
-	"console-dashboard-laravel": "console-dashboard.yaml: the first publish of the Go dashboard image fills in its tag@digest",
-	"console-admin-laravel":     "console-admin.yaml: the first publish of the Go admin image fills in its tag@digest",
-}
+var awaitingFirstPin = map[string]string{}
 
 func TestFirstPartyImagesArePinnedByDigest(t *testing.T) {
 	for _, filename := range manifestFilenames(t) {

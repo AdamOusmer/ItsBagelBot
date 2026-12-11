@@ -64,7 +64,7 @@ function report(locale, missing, extra) {
 }
 
 const VIEW_ROOTS = [
-  join(LOCALES_DIR, '..', 'web', 'laravel', 'resources', 'views'),
+  join(LOCALES_DIR, '..', 'web', 'dashboard', 'resources', 'views'),
   join(LOCALES_DIR, '..', 'ui', 'templates', 'views')
 ];
 const ACTION = /\{\{[^}]*\}\}/g;

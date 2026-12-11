@@ -1,0 +1,170 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package services
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"ItsBagelBot/internal/domain/rpc/manage"
+	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+
+	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/dashboard/platform/resilience"
+	"ItsBagelBot/web/dashboard/platform/rpc"
+)
+
+const (
+	subReadTimeout   = 2 * time.Second
+	subVerifyTimeout = 8 * time.Second
+	verifyReuse      = 30 * time.Second
+)
+
+var (
+	recentVerify    = newRecent[*Pending[ChannelSubState]](verifyReuse)
+	settingsBreaker = resilience.NewBreaker(3, 5*time.Second)
+)
+
+func (s *Services) NotificationMarkRead(ctx context.Context, userID, notificationID string) error {
+	request := notificationsrpc.MarkReadRequest{UserID: userID, NotificationID: notificationID}
+	if _, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Notifications + ".mark_read", Body: request, Timeout: rpc.WriteTimeout}); err != nil {
+		return err
+	}
+	s.Fabric.Invalidate("notifications:" + userID)
+	return nil
+}
+
+func (s *Services) NotificationMarkPeeked(ctx context.Context, userID twitchID) error {
+	request := notificationsrpc.MarkPeekedRequest{UserID: userID}
+	if _, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Notifications + ".mark_peeked", Body: request, Timeout: rpc.WriteTimeout}); err != nil {
+		return err
+	}
+	s.Fabric.Invalidate("notifications:" + userID)
+	return nil
+}
+
+func (s *Services) SetActive(ctx context.Context, userID twitchID, active bool) error {
+	return s.setState(ctx, "active_set", userID, usersrpc.ActiveSetRequest{BroadcasterUserID: userID, Active: active})
+}
+
+func (s *Services) RetryLifecycle(ctx context.Context, userID string) error {
+	request := usersrpc.StateGetRequest{BroadcasterUserID: userID}
+	if _, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("lifecycle_retry"), Body: request, Timeout: rpc.WriteTimeout}); err != nil {
+		return err
+	}
+	s.Fabric.Broadcast(ctx, "status", userID)
+	return nil
+}
+
+func (s *Services) PublishEventSubReconnect(ctx context.Context, broadcasterID string) error {
+	return s.publishEventSub(ctx, broadcasterID, map[string]string{"mode": "reconnect"}, false)
+}
+
+type SubStateOptions struct{ Verify, Repair bool }
+
+type ChannelSubState struct {
+	State        kit.SubState         `json:"state"`
+	Error        string               `json:"error"`
+	CheckedAt    *string              `json:"checkedAt"`
+	Verification *manage.Verification `json:"verification,omitempty"`
+}
+
+func knownSubState(raw string) bool {
+	switch kit.SubState(raw) {
+	case kit.SubOK, kit.SubPending, kit.SubFailing, kit.SubRevoked, kit.SubChatBanned:
+		return true
+	}
+	return false
+}
+
+func subStateFromReply(reply manage.ChannelReply) ChannelSubState {
+	state := ChannelSubState{State: kit.SubUnknown, Verification: reply.Verification}
+	if !reply.Found || reply.Channel == nil {
+		return state
+	}
+	if !knownSubState(reply.Channel.SubState) {
+		return state
+	}
+	checked := reply.Channel.SubCheckedAt.Format(time.RFC3339Nano)
+	state.State, state.Error, state.CheckedAt = kit.SubState(reply.Channel.SubState), reply.Channel.SubError, &checked
+	return state
+}
+
+func (s *Services) ChannelSubState(ctx context.Context, broadcasterID string, opts SubStateOptions) ChannelSubState {
+	timeout := subReadTimeout
+	if opts.Verify {
+		timeout = subVerifyTimeout
+	}
+	request := manage.ChannelRequest{BroadcasterID: broadcasterID, Verify: opts.Verify, Repair: opts.Repair}
+	reply, err := rpc.Request[manage.ChannelReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.OutgressRPC + ".channel.get", Body: request, Timeout: timeout})
+	if err != nil {
+		return ChannelSubState{State: kit.SubUnknown}
+	}
+	return subStateFromReply(reply)
+}
+
+func (s *Services) verifiedIfUnknown(ctx context.Context, uid string, stored ChannelSubState) ChannelSubState {
+	if stored.State != kit.SubUnknown {
+		return stored
+	}
+	detached := context.WithoutCancel(ctx)
+	verified := recentVerify.get(uid, func() *Pending[ChannelSubState] {
+		return spawn(func() ChannelSubState {
+			return s.ChannelSubState(detached, uid, SubStateOptions{Verify: true, Repair: true})
+		})
+	})
+	return verified.wait()
+}
+
+type ConnData struct {
+	Signals kit.ConnSignals `json:"signals"`
+	UI      kit.ConnUI      `json:"ui"`
+}
+
+type connReads struct {
+	grant    bool
+	grantErr error
+	state    StateReply
+	stateErr error
+	sub      ChannelSubState
+}
+
+func (s *Services) readConn(ctx context.Context, uid string) connReads {
+	var r connReads
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() { defer wg.Done(); r.grant, r.grantErr = s.HasGrant(ctx, uid) }()
+	go func() { defer wg.Done(); r.state, r.stateErr = s.StateReply(ctx, uid) }()
+	go func() { defer wg.Done(); r.sub = s.ChannelSubState(ctx, uid, SubStateOptions{}) }()
+	wg.Wait()
+	return r
+}
+
+func (s *Services) OverviewConn(ctx context.Context, uid string) ConnData {
+	reads := s.readConn(ctx, uid)
+	sub := s.verifiedIfUnknown(ctx, uid, reads.sub)
+	signals := kit.ConnSignals{Grant: kit.Tri{}, Active: kit.Tri{}, Status: "unknown", Sub: sub.State}
+	if reads.grantErr == nil {
+		signals.Grant = kit.Known(reads.grant)
+	}
+	if reads.stateErr == nil {
+		signals.Active = kit.Known(reads.state.Active)
+		signals.Status = string(normalizeStatus(reads.state.Status))
+		signals.Lifecycle = reads.state.LifecycleState()
+		signals.LifecycleRevision = reads.state.StateRevision
+		signals.AccountCreatedAt = reads.state.AccountCreatedAt
+	}
+	return ConnData{Signals: signals, UI: kit.ConnectionUI(signals)}
+}
+
+func (s *Services) OverviewShares(ctx context.Context, uid string) ([]bool, error) {
+	grants, err := s.DelegationList(ctx, uid)
+	consumed := make([]bool, len(grants))
+	for i, grant := range grants {
+		consumed[i] = grant.Consumed
+	}
+	return consumed, err
+}

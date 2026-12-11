@@ -1,0 +1,212 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package songqueue
+
+import (
+	"errors"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/cookie"
+	"go.laravel.com/web"
+	"go.uber.org/zap"
+
+	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
+	"ItsBagelBot/pkg/catalog"
+
+	"ItsBagelBot/web/dashboard/platform/cookies"
+	"ItsBagelBot/web/dashboard/platform/gate"
+	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/dashboard/services"
+)
+
+const (
+	loginPath           = "/login?next=/songqueue"
+	spotifyStateCookie  = "spotify_oauth_state"
+	spotifyReturnCookie = "spotify_oauth_return"
+	spotifyStateBytes   = 32
+	spotifyAuthorize    = "https://accounts.spotify.com/authorize?"
+	songqueuePath       = "/songqueue"
+	welcomePath         = "/welcome"
+)
+
+type connectSlug string
+
+type connectFailure struct{ slug connectSlug }
+
+func (f connectFailure) Error() string { return string(f.slug) }
+
+func failTo(slug connectSlug, back string) *web.Response {
+	return web.Redirect(back + "?e=" + string(slug))
+}
+
+func returnPath(welcome bool) string {
+	if welcome {
+		return welcomePath
+	}
+	return songqueuePath
+}
+
+func actor(r *web.Request) (current *session.Session, refused *web.Response) {
+	current = session.Current(r)
+	if refused = gate.GateModulePage(current, catalog.ModSongqueue); refused != nil {
+		return nil, refused
+	}
+	if current == nil {
+		return nil, web.Redirect(loginPath)
+	}
+	return current, nil
+}
+
+func authorizeURL(cfg services.Config, clientID, state string) string {
+	pairs := [][2]string{
+		{"response_type", "code"},
+		{"client_id", clientID},
+		{"redirect_uri", cfg.SpotifyRedirectURI},
+		{"state", state},
+		{"scope", strings.Join(cfg.SpotifyScopes, " ")},
+		{"show_dialog", "true"},
+	}
+	parts := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		parts = append(parts, pair[0]+"="+url.QueryEscape(pair[1]))
+	}
+	return spotifyAuthorize + strings.Join(parts, "&")
+}
+
+func Connect(r *web.Request) *web.Response {
+	current, refused := actor(r)
+	if refused != nil {
+		return refused
+	}
+	svc := services.From(r.Context())
+	back := returnPath(r.URL.Query().Get("return") == "welcome")
+	if svc.Config.SpotifyRedirectURI == "" {
+		return failTo("unconfigured", back)
+	}
+	app := NewStore(svc, current.EffectiveID()).App(r.Context())
+	if !app.Present {
+		return failTo("noapp", back)
+	}
+	state := oauth.RandomToken(spotifyStateBytes)
+	return web.Redirect(authorizeURL(svc.Config, app.ClientID, state)).
+		WithCookie(cookie.New(spotifyStateCookie, state, cookies.StateTTL)).
+		WithCookie(cookie.New(spotifyReturnCookie, back, cookies.StateTTL))
+}
+
+func tokenPresent(r *web.Request, svc *services.Services, userID string) (bool, error) {
+	status, err := svc.SpotifyStatus(r.Context(), userID)
+	if err != nil {
+		return false, connectFailure{"store"}
+	}
+	return status.Present, nil
+}
+
+type spotifyGrant struct {
+	refreshToken string
+	scopes       []string
+	warning      string
+}
+
+func exchangeCode(r *web.Request, svc *services.Services, userID, code string) (spotifyGrant, error) {
+	reply, err := svc.SpotifyExchange(r.Context(), userID, code)
+	if err != nil || reply.Error != "" {
+		svc.Log.Warn("spotify code exchange failed", zap.Error(err), zap.String("reply", reply.Error))
+		return spotifyGrant{}, connectFailure{"oauth"}
+	}
+	return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes, warning: reply.Warning}, nil
+}
+
+func requireStoredToken(r *web.Request, svc *services.Services, userID string) error {
+	present, err := tokenPresent(r, svc, userID)
+	if err == nil && !present {
+		err = connectFailure{"notoken"}
+	}
+	return err
+}
+
+func storeGrant(r *web.Request, svc *services.Services, userID string, grant spotifyGrant) error {
+	if grant.refreshToken == "" {
+		return requireStoredToken(r, svc, userID)
+	}
+	request := spotifyrpc.RefreshTokenSetRequest{UserID: userID, RefreshToken: grant.refreshToken, Scopes: grant.scopes}
+	if err := svc.SpotifySetToken(r.Context(), request); err != nil {
+		svc.Log.Error("spotify token store failed", zap.Error(err))
+		return connectFailure{"store"}
+	}
+	return nil
+}
+
+func enableSongRequests(r *web.Request, svc *services.Services, userID string) error {
+	_, err := NewStore(svc, userID).EnableOnConnect(r.Context())
+	return err
+}
+
+func finishConnect(r *web.Request, svc *services.Services, current *session.Session, code string) (string, error) {
+	userID := current.EffectiveID()
+	alreadyConnected, err := tokenPresent(r, svc, userID)
+	if err != nil {
+		return "", err
+	}
+	grant, err := exchangeCode(r, svc, userID, code)
+	if err != nil {
+		return "", err
+	}
+	if err := storeGrant(r, svc, userID, grant); err != nil {
+		return "", err
+	}
+	if !alreadyConnected {
+		if err := enableSongRequests(r, svc, userID); err != nil {
+			return "", err
+		}
+	}
+	svc.AuditImpersonation(r.Context(), current, "spotify:connect", "")
+	return grant.warning, nil
+}
+
+func connectedPath(back, warning string) string {
+	if warning == "" {
+		return back + "?connected=1"
+	}
+	return back + "?connected=1&w=" + url.QueryEscape(warning)
+}
+
+func failedConnect(svc *services.Services, err error, back string) *web.Response {
+	var failure connectFailure
+	if errors.As(err, &failure) {
+		return failTo(failure.slug, back)
+	}
+	svc.Log.Error("spotify callback failed", zap.Error(err))
+	return web.Fail(err)
+}
+
+func Callback(r *web.Request) *web.Response {
+	current, refused := actor(r)
+	if refused != nil {
+		return refused
+	}
+	back := returnPath(r.CookieValue(spotifyReturnCookie) == welcomePath)
+	return callbackResult(r, current, back).WithoutCookie(spotifyStateCookie).WithoutCookie(spotifyReturnCookie)
+}
+
+func callbackResult(r *web.Request, current *session.Session, back string) *web.Response {
+	switch r.URL.Query().Get("error") {
+	case "":
+	case "access_denied":
+		return failTo("declined", back)
+	default:
+		return failTo("oauth", back)
+	}
+	code := oauth.CallbackCode(r.URL.Query(), r.CookieValue(spotifyStateCookie))
+	if code == "" {
+		return failTo("state", back)
+	}
+	svc := services.From(r.Context())
+	warning, err := finishConnect(r, svc, current, code)
+	if err != nil {
+		return failedConnect(svc, err, back)
+	}
+	return web.Redirect(connectedPath(back, warning))
+}
