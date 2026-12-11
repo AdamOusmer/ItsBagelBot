@@ -32,28 +32,28 @@ defmodule ControlsGateway.CacheTest do
     %{projector: projector}
   end
 
-  test "repeated exchanges of a dead link cost one projector request", %{
+  test "repeated requests for a dead link cost one projector request", %{
     http_port: port,
     projector: projector
   } do
-    for _ <- 1..5, do: assert(%{status: 404} = exchange(port, @unknown))
+    for _ <- 1..5, do: assert(%{status: 403} = doc(port, @unknown))
     assert calls(projector) == 1
   end
 
-  test "an invalidation naming the token hash sends the next exchange to the projector", %{
+  test "an invalidation naming the token hash sends the next request to the projector", %{
     http_port: port,
     projector: projector
   } do
-    assert %{status: 404} = exchange(port, @unknown)
+    assert %{status: 403} = doc(port, @unknown)
     assert calls(projector) == 1
 
     eventually(fn ->
       :ok = Gnat.pub(:gnat_rpc, "cache.invalidate.overlays", invalidation(@unknown))
-      exchange(port, @unknown)
+      doc(port, @unknown)
       calls(projector) == 2
     end)
 
-    exchange(port, @unknown)
+    doc(port, @unknown)
     assert calls(projector) == 2
   end
 
@@ -62,13 +62,12 @@ defmodule ControlsGateway.CacheTest do
     http_port: port,
     projector: projector
   } do
-    cookie = cookie(port)
-    live = events(port, cookie)
+    live = events(port, link(@token))
     Process.sleep(200)
     Agent.update(projector, &%{&1 | mode: :down})
     before = calls(projector)
 
-    assert %{status: 200} = HttpClient.request(port, "GET", "/o/doc", headers: [cookie])
+    assert %{status: 200} = doc(port, @token)
     assert calls(projector) > before
 
     Registry.select(ControlsGateway.Connections, [{{:_, :"$1", :_}, [], [:"$1"]}])
@@ -78,23 +77,15 @@ defmodule ControlsGateway.CacheTest do
     HttpClient.close(live)
   end
 
-  defp events(port, cookie) do
+  defp events(port, header) do
     port
-    |> HttpClient.open("GET", "/o/events", headers: [cookie])
+    |> HttpClient.open("GET", "/o/events", headers: [header])
     |> HttpClient.await(&String.contains?(&1.body, ": ping\n\n"))
   end
 
-  defp exchange(port, token) do
-    HttpClient.request(port, "POST", "/o/session",
-      headers: [{"content-type", "application/json"}],
-      body: Jason.encode!(%{token: token})
-    )
-  end
+  defp doc(port, token), do: HttpClient.request(port, "GET", "/o/doc", headers: [link(token)])
 
-  defp cookie(port) do
-    %{status: 204, headers: %{"set-cookie" => set_cookie}} = exchange(port, @token)
-    {"cookie", set_cookie |> String.split(";", parts: 2) |> hd()}
-  end
+  defp link(token), do: {"authorization", "Bearer " <> token}
 
   defp invalidation(token) do
     Jason.encode!(%{broadcaster_id: "9", keys: [sha(token)]})

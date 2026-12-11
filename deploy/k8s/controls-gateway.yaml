@@ -205,7 +205,7 @@ spec:
   routes:
     - match: >-
         Host(`overlay.itsbagelbot.com`) &&
-        PathRegexp(`^/+(tts|o)/+session/*$`)
+        PathRegexp(`^/+tts/+session/*$`)
       kind: Rule
       middlewares: [{name: overlay-session-ratelimit}, {name: strip-client-ip}]
       observability:

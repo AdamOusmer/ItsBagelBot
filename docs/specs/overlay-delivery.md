@@ -168,7 +168,7 @@ in-memory map on it (`tts/throttle.ex`). That is removed:
 - The overlay `IngressRoute` gets the same pair the dashboard uses
   (`deploy/k8s/console-dashboard.yaml` `dashboard-auth-ratelimit`, `strip-client-ip`):
   - `overlay-session-ratelimit`: `rateLimit` average 10, period 1m, burst 10, keyed on
-    `CF-Connecting-IP`, on `/tts/session` and `/o/session` only (matched with
+    `CF-Connecting-IP`, on `/tts/session` only (matched with
     `PathRegexp` so trailing or repeated slashes cannot bypass it). Unlike the old gateway
     throttle, which refunded successful exchanges, Traefik counts every exchange: more than 10
     browser sources starting at once behind one address get a 429 and retry after
