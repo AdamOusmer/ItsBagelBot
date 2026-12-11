@@ -192,15 +192,17 @@ test.describe('ItsBagelBot site', () => {
         }
     });
 
-    test('contact shows support, the live status and the socials', async ({ page }) => {
+    test('contact shows Discord, support, the live status and the socials', async ({ page }) => {
         await page.route('https://status.itsbagelbot.com/**', (route) =>
             route.fulfill({ json: { data: { attributes: { aggregate_state: 'degraded' } } } }),
         );
         await page.goto('/contact');
 
         await expect(page.locator('h1')).toContainText('Talk to a human.');
-        await expect(page.locator('.lane')).toHaveCount(1);
-        await expect(page.locator('a[href="mailto:support@itsbagelbot.com"]')).toBeVisible();
+        await expect(page.locator('.lane')).toHaveCount(2);
+        for (const href of ['https://discord.gg/SZ2remwSDv', 'mailto:support@itsbagelbot.com']) {
+            await expect(page.locator(`.lane a[href="${href}"]`)).toBeVisible();
+        }
 
         const status = page.locator('.contact-status');
         await expect(status).toHaveClass(/is-degraded/);
