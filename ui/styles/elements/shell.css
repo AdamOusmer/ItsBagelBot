@@ -611,11 +611,6 @@
     flex: 0 1 auto;
     min-width: 0;
     height: 36px;
-    padding: 0 14px 0 4px;
-    border: 1px solid var(--bb-border);
-    border-radius: var(--bb-radius-pill);
-    corner-shape: round;
-    background: rgba(var(--bb-topbar-light-rgb), 0.1);
     font-family: var(--bb-font-body);
     font-size: 13px;
     line-height: 1.3;
