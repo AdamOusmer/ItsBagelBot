@@ -149,9 +149,9 @@ export function isRendered(el: HTMLElement): boolean {
   return el.checkVisibility?.() ?? el.getClientRects().length > 0;
 }
 
-export function focusAfterPaint(target: () => HTMLElement): () => void {
+export function focusAfterPaint(target: () => HTMLElement | null): () => void {
   let frame = requestAnimationFrame(() => {
-    frame = requestAnimationFrame(() => target().focus());
+    frame = requestAnimationFrame(() => target()?.focus());
   });
   return () => cancelAnimationFrame(frame);
 }
@@ -173,7 +173,7 @@ export function trapFocus(node: HTMLElement) {
   const visible = (el: HTMLElement) => el === document.activeElement || isRendered(el);
   const items = () => Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(visible);
 
-  const cancelFocus = focusAfterPaint(() => items()[0] ?? node);
+  const cancelFocus = focusAfterPaint(() => node.contains(document.activeElement) ? null : items()[0] ?? node);
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Tab') cycleFocus(e, node, items());

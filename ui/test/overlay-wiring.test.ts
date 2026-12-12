@@ -96,6 +96,20 @@ afterEach(() => {
 const asEl = (el: FakeElement) => el as unknown as HTMLElement;
 
 describe('trapFocus visibility', () => {
+  test('preserves a choice focused before the opening animation paints', () => {
+    globalThis.document = fakeDocument as unknown as Document;
+    let paint: FrameRequestCallback;
+    globalThis.requestAnimationFrame = (fn) => { paint = fn; return 1; };
+    const node = new FakeElement();
+    const choice = new FakeElement();
+    node.children = [new FakeElement(), choice];
+    trapFocus(asEl(node));
+    choice.focus();
+    paint!(0);
+    paint!(16);
+    expect(fakeDocument.activeElement).toBe(choice);
+  });
+
   test.each([
     ['a fixed-position control has no offsetParent yet stays in the trap', [null, true], true],
     ['checkVisibility false drops the control even with an offsetParent', [{}, false], false],

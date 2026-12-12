@@ -109,27 +109,33 @@ function blocked(source: URL, target: URL, resume: () => void): boolean {
 }
 
 function guardHistory(): void {
-  let position = 0;
-  let restoring = '';
+  let position: number = history.state?.page?.rememberedState?.position ?? 0;
+  let restoring: { href: string; resume?: () => void } | undefined;
   let replaying = '';
 
   router.on('beforeUpdate', ({ detail: { page } }) => {
     page.rememberedState = { ...page.rememberedState, position };
   });
   router.on('navigate', ({ detail }) => {
-    if (detail.type === 'visit') {
-      router.remember(++position, 'position');
-    } else {
+    if (detail.type === 'history') {
       position = history.state?.page?.rememberedState?.position ?? 0;
+      return;
     }
+    if (detail.type === 'visit') position++;
+    if (position) router.remember(position, 'position');
   });
 
   function handled(event: PopStateEvent) {
-    const restored = location.href === restoring;
+    const pending = restoring;
     const resumed = location.href === replaying;
-    restoring = replaying = '';
-    if (restored) event.stopImmediatePropagation();
-    return restored || resumed || !event.state?.page;
+    restoring = undefined;
+    replaying = '';
+    if (pending?.href === location.href) {
+      event.stopImmediatePropagation();
+      if (pending.resume) queueMicrotask(pending.resume);
+      return true;
+    }
+    return resumed || !event.state?.page;
   }
 
   addEventListener('popstate', (event) => {
@@ -138,13 +144,17 @@ function guardHistory(): void {
     const source = new URL(inertia.url, location.origin);
     const delta = (event.state.page.rememberedState?.position ?? 0) - position;
     if (!delta || source.href === target.href) return;
-    const resume = () => {
+    const replay = () => {
       replaying = target.href;
       history.go(delta);
     };
+    const resume = () => {
+      if (restoring) restoring.resume = replay;
+      else replay();
+    };
     if (blocked(source, target, resume)) {
       event.stopImmediatePropagation();
-      restoring = source.href;
+      restoring = { href: source.href };
       history.go(-delta);
     }
   }, true);
