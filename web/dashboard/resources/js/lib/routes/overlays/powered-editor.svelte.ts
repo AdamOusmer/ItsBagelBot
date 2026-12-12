@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { untrack } from 'svelte';
-import { beforeNavigate, invalidateAll } from '$app/navigation';
+import { beforeNavigate } from '$app/navigation';
 import { getI18n } from '@bagel/kit/i18n/context';
 import { defaultPoweredConfig, poweredPreviewUrl, type PoweredConfig } from '@bagel/kit/overlays';
 import { Autosave } from '#lib/autosave.svelte';
@@ -18,10 +18,7 @@ export function createPoweredEditor(data: () => PoweredData) {
   let config = $state.raw(saved);
   const autosave = new Autosave({
     revision: untrack(() => data().powered?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
-      syncPowered();
-    },
+    onConflict: syncPowered,
     text: { failed: () => t('overlays.saveFailed'), conflict: () => t('overlays.conflict') }
   });
 

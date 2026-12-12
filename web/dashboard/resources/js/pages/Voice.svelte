@@ -4,7 +4,7 @@
 
   import { untrack } from 'svelte';
   import { type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { beforeNavigate } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import {
     alertVoiceKeys, DEFAULT_VOICE, MAX_CLIP_SECONDS, type VoiceAlertKind
@@ -70,8 +70,7 @@
 
   const autosave = new Autosave({
     revision: untrack(() => data.alerts?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
+    onConflict: () => {
       values = loadedValues();
       savedVoice = values.voice;
       autosave.reset(data.alerts?.revision ?? 0);
@@ -83,8 +82,7 @@
   const commandSave = new Autosave({
     action: 'saveCommand',
     revision: untrack(() => (data.readOnly ? null : data.command)?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
+    onConflict: () => {
       commandValues = loadedCommand();
       commandSave.reset((data.readOnly ? null : data.command)?.revision ?? 0);
     },

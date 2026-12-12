@@ -4,8 +4,8 @@
   import { namespaceReplyTemplate, replyEnabled, type ActionOk } from '@bagel/kit';
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { untrack } from 'svelte';
-  import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { actionTarget, postAction, reseedOnChange } from '#lib/client-actions.svelte';
+  import { invalidateAll, trackPage } from '$app/navigation';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -128,14 +128,13 @@
     }
   }
 
-  async function runPatch(partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
+  type Patch = { partial: Record<string, string>; requested?: boolean; target: ReturnType<typeof actionTarget>; active: ReturnType<typeof trackPage> };
+
+  async function runPatch({ partial, requested, target, active }: Patch): Promise<PatchOutcome> {
     const en = requested ?? confirmedEnabled;
     const id = def.id;
-    const body = new FormData();
-    body.set('is_enabled', en ? 'on' : '');
-    body.set('expected_rev', String(rev));
-    body.set('partial', JSON.stringify(partial));
-    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body);
+    const body = { is_enabled: en ? 'on' : '', expected_rev: String(rev), partial: JSON.stringify(partial) };
+    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body, target);
     if (id !== def.id) return 'conflict';
     if (payload?.ok) {
       if (typeof payload.rev === 'number') rev = payload.rev;
@@ -143,6 +142,7 @@
       confirmedConfig = { ...confirmedConfig, ...partial };
       return 'saved';
     }
+    if (!(await active())) return 'conflict';
     if (payload?.conflict) {
       await reloadAfterConflict().catch(() => {});
       toast('danger', t('modules.patchConflict'));
@@ -157,9 +157,10 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
+    const edit = { partial, requested: en, target: actionTarget(), active: trackPage() };
     pendingWrites += 1;
     const result = writeChain
-      .then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const)
+      .then(() => generation === writeGeneration ? runPatch(edit) : 'conflict' as const)
       .finally(() => { pendingWrites -= 1; });
     writeChain = result.catch(() => {});
     return result;

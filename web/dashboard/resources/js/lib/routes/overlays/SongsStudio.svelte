@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack, type Snippet } from 'svelte';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { beforeNavigate } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { defaultSongsConfig, songsPreviewUrl, type SongsConfig } from '@bagel/kit/overlays';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
@@ -31,10 +31,7 @@
   const autosave = new Autosave({
     action: 'savesongs',
     revision: untrack(() => songs?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
-      syncSongs();
-    },
+    onConflict: syncSongs,
     text: { failed: () => t('overlays.saveFailed'), conflict: () => t('overlays.conflict') }
   });
 

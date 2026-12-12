@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { page } from '$app/state';
-import { postAction } from '#lib/client-actions.svelte';
+import { reloadPage, trackPage } from '$app/navigation';
+import { actionTarget, postAction } from '#lib/client-actions.svelte';
 import type { ActionOk } from '@bagel/kit';
 import { toast } from '@bagel/ui/svelte/toast';
 import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
@@ -20,8 +20,8 @@ export class Autosave {
   revision = $state(0);
 
   #action: string;
-  #path: string;
-  #onConflict: () => Promise<void>;
+  #target = actionTarget();
+  #onConflict: () => void;
   #text: { failed: () => string; conflict: () => string };
   #chain: Promise<unknown> = Promise.resolve();
   #generation = 0;
@@ -35,13 +35,12 @@ export class Autosave {
   constructor(options: {
     action?: string;
     revision: number;
-    onConflict: () => Promise<void>;
+    onConflict: () => void;
     text: { failed: () => string; conflict: () => string };
     detail?: (reply: SaveReply) => string | undefined;
   }) {
     this.revision = options.revision;
     this.#action = options.action ?? 'save';
-    this.#path = page.url.pathname;
     this.#onConflict = options.onConflict;
     this.#text = options.text;
     this.#detail = options.detail ?? (() => undefined);
@@ -56,17 +55,17 @@ export class Autosave {
     }
   }
 
-  async #write(fields: Record<string, string>): Promise<WriteOutcome> {
-    const body = new FormData();
-    for (const [name, value] of Object.entries(fields)) body.set(name, value);
-    body.set('expected_rev', String(this.revision));
-    const payload = await postAction<SaveReply>(this.#action, body, this.#path);
+  async #write(fields: Record<string, string>, active: ReturnType<typeof trackPage>): Promise<WriteOutcome> {
+    const body = { ...fields, expected_rev: String(this.revision) };
+    const payload = await postAction<SaveReply>(this.#action, body, this.#target);
     if (payload?.ok) {
       if (typeof payload.rev === 'number') this.revision = payload.rev;
       return 'saved';
     }
-    if (payload?.conflict) {
-      await this.#onConflict();
+    if (!(await active())) return 'dropped';
+    if (payload?.conflict && await reloadPage()) {
+      if (!(await active())) return 'dropped';
+      this.#onConflict();
       toast('danger', this.#text.conflict());
       return 'conflict';
     }
@@ -92,8 +91,9 @@ export class Autosave {
     this.#latest.set(key, ticket);
     this.#setStatus(key, 'saving');
     const generation = this.#generation;
+    const active = trackPage();
     const result = this.#chain.then((): Promise<WriteOutcome> | WriteOutcome =>
-      generation === this.#generation ? this.#write(fields) : 'dropped');
+      generation === this.#generation ? this.#write(fields, active) : 'dropped');
     this.#chain = result.catch(() => {});
     return { ticket, outcome: result.then((outcome) => this.#settle(key, ticket, outcome)) };
   }
