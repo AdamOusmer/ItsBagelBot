@@ -192,7 +192,7 @@
   }
   @container setup-stage (max-height: 625px) {
     .steps, .keys { padding: 6px 8px; gap: 5px; }
-    .steps :global(.instruction) { max-height: 32px; line-height: 1.2; }
+    .steps :global(.instruction) { display: grid; align-items: center; height: 32px; line-height: 1.2; }
     .copies { grid-template-columns: 29% minmax(0, 1fr); gap: 4px 6px; }
     .copies :global(.copy-label) { font-size: 11px; line-height: 1.2; }
   }
