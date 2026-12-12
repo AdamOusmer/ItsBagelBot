@@ -2,15 +2,7 @@
   "eyebrow": "Moderação em camadas",
   "title": "O que acontece antes de uma mensagem chegar ao chat.",
   "juryTitle": "Vários classificadores precisam concordar.",
-  "juryVerdict": "consenso",
-  "spam": "spam",
-  "hate": "ódio",
   "gatesTitle": "Filtros estáticos cuidam do óbvio.",
-  "gateRate": "frequência",
-  "gateShape": "formato",
-  "gateLink": "link",
-  "gatesPassed": "3 verificações aprovadas",
   "networkTitle": "Uma raid alerta todos os canais protegidos.",
-  "networkAlert": "assinatura de raid",
-  "networkStatus": "rede protegida"
+  "spamRemoved": "⌁ removido · spam de links · 0 espectadores viram"
 }

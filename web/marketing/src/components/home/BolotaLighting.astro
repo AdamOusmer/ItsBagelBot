@@ -1,0 +1,49 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+---
+
+<svg aria-hidden="true" width="0" height="0" class="paints">
+    <defs>
+        <linearGradient id="bolota-jade" gradientUnits="userSpaceOnUse" x1="34" y1="20" x2="55" y2="86">
+            <stop stop-color="var(--bb-mint)" />
+            <stop offset=".15" stop-color="color-mix(in srgb, var(--bb-green-glow) 66%, var(--bb-mint))" />
+            <stop offset=".49" stop-color="var(--bb-green-glow)" />
+            <stop offset=".92" stop-color="var(--bb-green-light)" />
+            <stop offset="1" stop-color="var(--bb-green-glow)" />
+        </linearGradient>
+        <linearGradient id="bolota-honey" gradientUnits="userSpaceOnUse" x1="29" y1="29" x2="53" y2="85">
+            <stop stop-color="var(--bb-tan-pale)" />
+            <stop offset=".48" stop-color="var(--bb-tan-light)" />
+            <stop offset=".93" stop-color="var(--bb-tan)" />
+            <stop offset="1" stop-color="var(--bb-tan-light)" />
+        </linearGradient>
+        <linearGradient id="bolota-pearl" gradientUnits="userSpaceOnUse" x1="33" y1="24" x2="60" y2="78">
+            <stop stop-color="var(--bb-white)" />
+            <stop offset=".57" stop-color="var(--bb-tan-pale)" />
+            <stop offset="1" stop-color="var(--bb-tan)" />
+        </linearGradient>
+        <radialGradient id="bolota-contact">
+            <stop stop-color="var(--bb-black)" stop-opacity=".84" />
+            <stop offset="1" stop-color="var(--bb-black)" stop-opacity="0" />
+        </radialGradient>
+    </defs>
+</svg>
+
+<style>
+    .paints { position: absolute; pointer-events: none; }
+</style>
+
+<style is:global>
+    :is(.strand, .podium, .eco__art) .live-bolota [fill="#62a593" i] {
+        fill: url(#bolota-jade) var(--bb-green-glow);
+    }
+
+    :is(.strand, .podium, .eco__art) .live-bolota [fill="#eadbbd" i] {
+        fill: url(#bolota-honey) var(--bb-tan-light);
+    }
+
+    :is(.strand, .podium, .eco__art) .live-bolota [fill="#f6efe1" i] {
+        fill: url(#bolota-pearl) var(--bb-tan-pale);
+    }
+</style>

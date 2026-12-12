@@ -2,6 +2,10 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { GAMES, gameExampleLines, valorantExampleLines } from '../../lib/landing';
+import Podium from './Podium.astro';
+import ChatWindow from '../guides/ChatWindow.astro';
+import Grid from '@bagel/ui/astro/Grid.astro';
 import { SITE } from '@bagel/kit/site-links';
 
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
@@ -11,365 +15,167 @@ import SectionHeading from '@bagel/ui/astro/SectionHeading.astro';
 import Text from '@bagel/ui/astro/Text.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
 import { getLangFromUrl, useTranslations, localizePath } from '../../i18n/ui';
-import BentoGrid from './BentoGrid.astro';
-import FeatureCard from './FeatureCard.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 
 const [legalShortBefore, legalShortAfter = ''] = t('games.legalShort').split('{terms}');
+
+const example = gameExampleLines('mcsr', lang).slice(0, 2);
+const games = [
+    { name: t('games.valTitle'), label: t('games.valCh'), path: '/valorant-stats', command: valorantExampleLines(lang)[0].text },
+    { name: t('footer.gameMcsr'), path: GAMES.mcsr.path, command: '!' + GAMES.mcsr.lookup.command },
+    { name: t('games.mcTitle'), label: t('games.mcCh'), path: GAMES.bedwars.path, command: '!' + GAMES.bedwars.lookup.command },
+    { name: t('games.fnTitle'), label: t('games.fnCh'), path: GAMES.fortnite.path, command: GAMES.fortnite.demo[1].typed },
+    { name: t('games.crTitle'), label: t('games.crCh'), path: GAMES.clashroyale.path, command: '!' + GAMES.clashroyale.lookup.command },
+];
 ---
 
-<Container class="games-wrap">
 <Section size="page" class="games" id="integrations">
-    <SectionHeading eyebrow={t('games.eyebrow')} title={t('games.title')} />
+    <Container class="home-wrap">
+        <Grid cols={2} stackAt="md" class="stage">
+            <span class="label" id="games-label"><bb-fit>{t('games.eyebrow')}</bb-fit></span>
+            <SectionHeading class="headline" variant="display" align="left" title={t('games.title')} />
+            <div class="art"><Podium /></div>
+            <ChatWindow
+                class="exchange"
+                title={t('footer.gameMcsr')}
+                kind={t('landing.exampleEyebrow')}
+                label={[t('landing.gameDemoCaption'), ...example.map(line => line.text)].join(' ')}
+                lines={example}
+                fitReplies
+            />
+        </Grid>
+        <Grid as="ul" cols={5} class="games-list" aria-labelledby="games-label">
+            {games.map(game => (
+                <li class="entry">
+                    <a class="game" href={localizePath(game.path, lang)} title={game.label}>
+                        <span class="name"><bb-fit mode="block" group="game-names">{game.name}</bb-fit></span>
+                        <span class="command"><bb-fit>{game.command}</bb-fit></span>
+                    </a>
+                </li>
+            ))}
+        </Grid>
 
-    <BentoGrid cols={4}>
-        <FeatureCard index={0} tone="gold" label={t('games.mcCh')} href={localizePath('/hypixel-bedwars-stats', lang)}>
-            <div slot="demo" class="games__demo games__demo--mc">
-                <div class="games-mc__group games-mc__group--bw">
-                    <span class="games-mc__line games-mc__line--bw">!bwstats player123</span>
-                    <span class="games__value fcard-value games-mc__value"><bb-fit>4.82</bb-fit></span>
-                    <div class="games-mc__stats games-mc__stats--bw">
-                        <span class="games-mc__stat"><b class="games-stat__key">Level</b> 402</span>
-                        <span class="games-mc__stat"><b class="games-stat__key">Wins</b> 2,541</span>
-                    </div>
-                </div>
-                <div class="games-mc__group games-mc__group--mcsr">
-                    <span class="games-mc__line games-mc__line--mcsr">!mcsr ranked</span>
-                    <div class="games-mc__stats games-mc__stats--mcsr">
-                        <span class="games-mc__stat"><b class="games-stat__key">Elo</b> 1520</span>
-                        <span class="games-mc__stat"><b class="games-stat__key">W/L</b> 142/98</span>
-                    </div>
-                </div>
-            </div>
-            {t('games.mcTitle')}
-        </FeatureCard>
-
-        <FeatureCard index={1} tone="green" label={t('games.fnCh')} href={localizePath('/fortnite-stats', lang)}>
-            <div slot="demo" class="games__demo games__demo--fn">
-                    <svg class="games-fn__scar" viewBox="0 0 220 72" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M10 32 L30 29 L30 47 L14 50 Z" />
-                        <path d="M14 36 L27 34.5" stroke-width="1.5" />
-                        <path d="M30 27 H134 V47 H30 Z" />
-                        <path d="M34 27 V22 H128 V27" />
-                        <path d="M44 22 v3 M56 22 v3 M68 22 v3 M80 22 v3 M92 22 v3 M104 22 v3 M116 22 v3" stroke-width="1.5" />
-                        <path d="M40 22 v-5 h7 v5" />
-                        <path d="M62 22 v-4" />
-                        <path d="M84 33 h20 v7 H84 Z" stroke-width="1.5" />
-                        <path d="M76 47 q1 9 10 9 h8" />
-                        <path d="M98 47 L94 64 L104 66 L109 47" />
-                        <path d="M112 47 C110 57 114 64 123 66 L133 62 C128 56 128 51 129 47 Z" />
-                        <path d="M134 31 H184 M134 41 H184" />
-                        <path d="M152 31 v-8 h7 v8" />
-                        <path d="M184 28 h16 l4 4 v6 l-4 4 h-12 Z" />
-                        <path d="M190 32 v8 M196 32 v8" stroke-width="1.5" />
-                    </svg>
-                <span class="games__value fcard-value games-fn__value"><bb-fit>1,200</bb-fit></span>
-                <div class="games-fn__meta">
-                    <span class="games-fn__rarity">Legendary</span>
-                </div>
-            </div>
-            {t('games.fnTitle')}
-        </FeatureCard>
-
-        <FeatureCard index={2} tone="gold" label={t('games.valCh')} href={localizePath('/valorant-stats', lang)}>
-            <div slot="demo" class="games__demo games__demo--val">
-                <span class="games-val__line">!val</span>
-                <span class="games__value fcard-value games-val__value"><bb-fit>Immortal 2</bb-fit></span>
-                <div class="games-val__stats">
-                    <span class="games-val__stat"><b class="games-stat__key">RR</b> 67</span>
-                    <span class="games-val__stat"><b class="games-stat__key">Peak</b> Immortal 1</span>
-                </div>
-            </div>
-            {t('games.valTitle')}
-        </FeatureCard>
-
-        <FeatureCard index={3} tone="green" label={t('games.crCh')} href={localizePath('/clash-royale-stats', lang)}>
-            <div slot="demo" class="games__demo games__demo--cr">
-                <span class="games-cr__line">!cr #P2LQ0GR</span>
-                <span class="games__value fcard-value games-cr__value"><bb-fit>60%</bb-fit></span>
-                <div class="games-cr__stats">
-                    <span class="games-cr__stat"><b class="games-stat__key">Level</b> 62</span>
-                    <span class="games-cr__stat"><b class="games-stat__key">W/L</b> 600/300</span>
-                </div>
-            </div>
-            {t('games.crTitle')}
-        </FeatureCard>
-    </BentoGrid>
-
-    <div class="games__foot">
-        <ButtonLink
-            class="games__req"
-            variant="secondary"
-            href={`${SITE.github}/issues/new`}
-            target="_blank"
-            rel="noopener noreferrer"
-        ><bb-fit>{t('games.reqTitle')}</bb-fit></ButtonLink>
-        <Text size="xs" mono tone="muted" class="games__legal"><bb-fit mode="block">{legalShortBefore}<TextLink
-            variant="inline"
-            href={localizePath('/terms', lang)}
-        >{t('games.legalTermsLabel')}</TextLink>{legalShortAfter}</bb-fit></Text>
-    </div>
+        <div class="games__foot">
+            <ButtonLink
+                class="games__req"
+                variant="secondary"
+                href={`${SITE.github}/issues/new`}
+                target="_blank"
+                rel="noopener noreferrer"
+            ><bb-fit>{t('games.reqTitle')}</bb-fit></ButtonLink>
+            <Text size="sm" tone="muted" class="games__legal"><bb-fit mode="block">{legalShortBefore}<TextLink
+                variant="inline"
+                href={localizePath('/terms', lang)}
+            >{t('games.legalTermsLabel')}</TextLink>{legalShortAfter}</bb-fit></Text>
+        </div>
+    </Container>
 </Section>
-</Container>
 
 <style>
     .games {
+        --section-pad: var(--home-space);
         --section-heading-lines: 2;
-        --section-heading-lines-phone: 3;
-        position: relative;
-        z-index: 3;
-        scroll-margin-top: calc(var(--nav-offset) + 16px);
+        scroll-margin-top: var(--nav-offset);
     }
 
-    .games__demo {
+    .stage {
+        column-gap: clamp(32px, 6vw, 80px);
+        row-gap: 0;
+    }
+
+    .label {
+        align-self: end;
+        color: var(--home-label);
+        font: 500 var(--bb-text-md)/1.5 var(--bb-font-body);
+    }
+
+    .headline { grid-column: 1; min-width: 0; margin: 12px 0 24px; }
+    .art { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+    .exchange { grid-column: 1; align-self: start; width: min(100%, 440px); --chat-reply-height: 2lh; }
+
+    .games-list {
+        padding: 0;
+        margin: clamp(12px, 2vw, 24px) 0 0;
+        list-style: none;
+        gap: 24px;
+    }
+
+    .entry, .name, .command { min-width: 0; }
+
+    .game {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: minmax(0, 1fr);
+        padding-block: 8px;
+        text-decoration: none;
+        color: var(--bb-paper);
+    }
+    .game:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 4px; }
+
+    .name {
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 12px;
-        height: 100%;
-        overflow: hidden;
-        font-family: var(--bb-font-mono);
-        font-size: 0.74rem;
+        justify-content: safe flex-end;
+        height: 2lh;
+        text-wrap: balance;
+        font: 500 clamp(1.125rem, 1.85vw, 1.3125rem)/1.35 var(--bb-font-body);
+        letter-spacing: var(--bb-tracking-tight);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-decoration-color: var(--bb-rule-strong);
+        text-underline-offset: 5px;
     }
 
-    .games__value {
-        display: block;
-        min-width: 0;
-        height: calc(1 * 1lh);
-        font-size: clamp(1.5rem, 2vw, 2rem);
-        line-height: 1;
-        white-space: nowrap;
-    }
-
-    .games-mc__value,
-    .games-val__value,
-    .games-cr__value {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-
-    .games-mc__value { animation: gamesFadeMcBw 12s ease-in-out infinite; }
-    .games-val__value { animation: gamesFadeVal 12s ease-in-out infinite; }
-    .games-cr__value { animation: gamesFadeCr 12s ease-in-out infinite; }
-
-    .games__demo--mc {
-        position: relative;
-    }
-
-    .games-mc__group {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 8px;
-    }
-
-    .games-mc__line {
-        color: var(--bb-tan-light);
-        font-weight: 500;
-        width: max-content;
-        border-right: 1px solid color-mix(in srgb, var(--bb-tan-light) 60%, transparent);
-        white-space: nowrap;
-        overflow: hidden;
-    }
-
-    .games-mc__line--bw {
-        animation: gamesTypeMcBw 12s steps(17) infinite;
-    }
-
-    .games-mc__line--mcsr {
-        opacity: 0;
-        animation: gamesTypeMcMcsr 12s steps(12) infinite;
-    }
-
-    .games-mc__stats {
-        display: flex;
-        gap: 12px;
-        color: var(--bb-green-glow);
-        opacity: 0;
-        transform: translateY(4px);
-    }
-
-    .games-mc__stats--bw {
-        animation: gamesFadeMcBw 12s ease-in-out infinite;
-    }
-
-    .games-mc__stats--mcsr {
-        animation: gamesFadeMcMcsr 12s ease-in-out infinite;
-    }
-
-    .games-stat__key {
-        color: var(--bb-muted);
-        font-weight: 400;
-        margin-right: 4px;
-    }
-
-    .games__demo--fn {
-        align-items: center;
-        gap: 8px;
-    }
-
-    .games-fn__scar {
-        width: 158px;
-        height: auto;
-        color: var(--bb-tan-light);
-        filter: drop-shadow(0 0 10px color-mix(in srgb, var(--bb-tan-light) 22%, transparent));
-        animation: gamesFnFloat 4.5s ease-in-out infinite;
-    }
-
-    .games-fn__value {
-        width: 100%;
-        text-align: center;
-    }
-
-    .games-fn__meta {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-
-    .games-fn__rarity {
-        color: var(--bb-green-glow);
-        font-size: 0.75rem;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-    }
-
-    .games-val__line,
-    .games-cr__line {
-        color: var(--bb-tan-light);
-        font-weight: 500;
-        width: max-content;
-        border-right: 1px solid color-mix(in srgb, var(--bb-tan-light) 60%, transparent);
-        white-space: nowrap;
-        overflow: hidden;
-    }
-
-    .games-val__stats,
-    .games-cr__stats {
-        display: flex;
-        gap: 12px;
-        color: var(--bb-green-glow);
-        opacity: 0;
-        transform: translateY(4px);
-    }
-
-    .games-val__line { animation: gamesTypeVal 12s steps(4) infinite; }
-    .games-cr__line { animation: gamesTypeCr 12s steps(12) infinite; }
-    .games-val__stats { animation: gamesFadeVal 12s ease-in-out infinite; }
-    .games-cr__stats { animation: gamesFadeCr 12s ease-in-out infinite; }
-
-    @keyframes gamesTypeMcBw {
-        0%, 4% { width: 0; opacity: 1; }
-        13%, 42% { width: 17ch; opacity: 1; }
-        47%, 100% { width: 17ch; opacity: 0; }
-    }
-
-    @keyframes gamesFadeMcBw {
-        0%, 14% { opacity: 0; transform: translateY(4px); }
-        20%, 42% { opacity: 1; transform: none; }
-        47%, 100% { opacity: 0; transform: translateY(4px); }
-    }
-
-    @keyframes gamesTypeMcMcsr {
-        0%, 52% { width: 0; opacity: 0; }
-        54% { width: 0; opacity: 1; }
-        62%, 92% { width: 12ch; opacity: 1; }
-        97%, 100% { width: 12ch; opacity: 0; }
-    }
-
-    @keyframes gamesFadeMcMcsr {
-        0%, 63% { opacity: 0; transform: translateY(4px); }
-        69%, 92% { opacity: 1; transform: none; }
-        97%, 100% { opacity: 0; transform: translateY(4px); }
-    }
-
-    @keyframes gamesFnFloat {
-        0%, 100% { transform: translateY(1.5px); }
-        50% { transform: translateY(-1.5px); }
-    }
-
-    @keyframes gamesTypeVal {
-        0%, 4% { width: 0; opacity: 1; }
-        20%, 88% { width: 4ch; opacity: 1; }
-        94%, 100% { width: 4ch; opacity: 0; }
-    }
-
-    @keyframes gamesFadeVal {
-        0%, 24% { opacity: 0; transform: translateY(4px); }
-        32%, 84% { opacity: 1; transform: none; }
-        92%, 100% { opacity: 0; transform: translateY(4px); }
-    }
-
-    @keyframes gamesTypeCr {
-        0%, 4% { width: 0; opacity: 1; }
-        16%, 88% { width: 12ch; opacity: 1; }
-        94%, 100% { width: 12ch; opacity: 0; }
-    }
-
-    @keyframes gamesFadeCr {
-        0%, 22% { opacity: 0; transform: translateY(4px); }
-        30%, 84% { opacity: 1; transform: none; }
-        92%, 100% { opacity: 0; transform: translateY(4px); }
-    }
+    .game:is(:hover, :focus-visible) .name { color: var(--bb-mint); text-decoration-color: currentColor; }
+    .command { color: var(--bb-tan-light); font: 400 14px/1.5 var(--bb-font-mono); }
 
     .games__foot {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 16px;
-        margin-top: 32px;
+        gap: var(--bb-space-7);
+        margin-top: clamp(32px, 4vw, 56px);
     }
 
     .games__req {
         --btn-w: 216px;
         --btn-justify: center;
+        flex: none;
     }
 
     .games__legal {
-        height: calc(var(--games-legal-lines, 3) * 1lh);
-        max-width: 720px;
-        text-align: center;
-        opacity: 0.75;
+        width: min(100%, 72ch);
+        min-width: 0;
+        height: calc(3 * 1lh);
+        color: var(--bb-muted-light);
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .games-mc__line {
-            animation: none;
-            border-right: none;
-        }
-        .games-mc__line--bw { width: 17ch; opacity: 1; }
-        .games-mc__stats--bw,
-        .games-mc__value,
-        .games-val__value,
-        .games-cr__value {
-            animation: none;
-            opacity: 1;
-            transform: none;
-        }
-        .games-mc__group--mcsr { display: none; }
-        .games-fn__scar { animation: none; }
-        .games-val__line,
-        .games-cr__line {
-            animation: none;
-            border-right: none;
-        }
-        .games-val__line { width: 4ch; opacity: 1; }
-        .games-cr__line { width: 12ch; opacity: 1; }
-        .games-val__stats,
-        .games-cr__stats {
-            animation: none;
-            opacity: 1;
-            transform: none;
-        }
+    @media (max-width: 960px) {
+        .games-list { gap: 14px; }
+        .exchange { --chat-reply-height: 3lh; }
     }
 
-    @media (max-width: 640px) {
-        .games-wrap { --container-pad: 20px; }
-        .games { --games-legal-lines: 4; }
-        .games-mc__stats { flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 760px) {
+        .stage, .games-list, .games__foot { max-width: 480px; margin-inline: auto; }
+        .stage { justify-items: center; }
+        .headline { width: 100%; text-align: center; margin-bottom: 16px; }
+        .art { grid-area: auto / 1; width: min(100%, 400px); }
+        .exchange { width: 100%; }
+        .games-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+        .game {
+            grid-template-columns: minmax(0, 1fr) 9ch;
+            align-items: center;
+            min-height: 48px;
+        }
+        .name { justify-content: safe center; }
+        .command { text-align: right; }
+        .games__foot {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: var(--bb-space-4);
+        }
+
+        .games__legal { height: calc(4 * 1lh); }
     }
 </style>

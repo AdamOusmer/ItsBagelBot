@@ -825,6 +825,15 @@ const REMAINING: {
       '<h2 class="bb-section-heading__title reveal-in" style="--reveal-i: 1"><bb-fit mode="block">Layers</bb-fit></h2></div>',
   },
   {
+    name: 'SectionHeading: display',
+    svelte: SvelteSectionHeading,
+    astro: AstroSectionHeading,
+    props: { title: 'Games', align: 'left', variant: 'display' },
+    html:
+      '<div class="bb-section-heading bb-section-heading--left bb-section-heading--display">' +
+      '<h2 class="bb-section-heading__title reveal-in" style="--reveal-i: 1"><bb-fit mode="block">Games</bb-fit></h2></div>',
+  },
+  {
     name: 'SectionHeading: bare',
     svelte: SvelteSectionHeading,
     astro: AstroSectionHeading,

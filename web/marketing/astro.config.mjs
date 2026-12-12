@@ -68,6 +68,7 @@ export default defineConfig({
   vite: {
     server: {
       allowedHosts: true,
+      fs: { allow: ['..', '../../ui/fonts'] },
     },
     // @bagel/ui installs its own copy; without this the footer ships a second bolota engine.
     resolve: {

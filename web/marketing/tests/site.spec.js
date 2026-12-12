@@ -49,40 +49,138 @@ test.describe('ItsBagelBot site', () => {
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     }
 
+    test('reduced motion keeps the hero still', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/');
+        await expect(page.locator('.hero .live-bolota')).toHaveCount(3);
+        await expect(page.locator('.hero [data-mo-live]')).toHaveCount(0);
+
+        await expect(page.locator('.hero .material')).toHaveCSS('animation-name', 'none');
+        const portrait = page.locator('.hero .portrait');
+        await expect(portrait.locator('.mascot').first()).toHaveCSS('animation-name', 'none');
+        for (const layer of ['.header-sky', '.sky', '.aurora']) {
+            const light = page.locator(`.hero ${layer}`);
+            await expect(light).toBeVisible();
+            await expect.poll(() => light.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+        }
+        for (const section of ['#spotify', '#quiet-work', '#safety-layers']) {
+            const target = page.locator(section);
+            await target.scrollIntoViewIfNeeded();
+            await expect.poll(() => target.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+        }
+    });
+
+    test('Spotify shows the request and animates the record without playing audio', async ({ page }) => {
+        await page.goto('/');
+        const spotify = page.locator('#spotify');
+        const record = spotify.locator('.listening');
+        const heading = spotify.getByRole('heading', { level: 2, name: 'Spotify song requests, run by chat.', exact: true });
+        const logo = heading.getByRole('img', { name: 'Spotify', exact: true });
+        await expect(logo).toBeVisible();
+        await expect.poll(() => logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+        await expect(spotify.locator('audio')).toHaveCount(0);
+        await expect(spotify.getByRole('button')).toHaveCount(0);
+        await record.scrollIntoViewIfNeeded();
+        await expect(record.locator('.dj')).toHaveAttribute('data-mo-live', '');
+        await expect(spotify.getByText('!sr', { exact: true })).toBeVisible();
+        await expect(spotify.locator('.record .widget:visible').first()).toContainText('Afterglow');
+        await expect(record.locator('.grooves')).not.toHaveCSS('animation-name', 'none');
+    });
+
+    test('Spotify cycles through the available overlay styles', async ({ page }) => {
+        await page.goto('/');
+        const sample = page.locator('#spotify .song-overlays');
+        await sample.locator('.scene').scrollIntoViewIfNeeded();
+        for (const style of ['strip', 'deck', 'glass']) {
+            await expect(sample).toHaveAttribute('data-style', style, { timeout: 8000 });
+            await expect(sample.getByRole('radio', { checked: true })).toHaveAttribute('value', style);
+            await expect(sample.locator(`[data-variant="${style}"]`)).toHaveCSS('opacity', '1');
+        }
+    });
+
+    test('Spotify overlay selection updates the inline sample', async ({ page }) => {
+        await page.goto('/#spotify');
+        const sample = page.locator('#spotify .song-overlays');
+        await expect(sample.locator('.controls').getByRole('link')).toHaveCount(0);
+        const styles = sample.getByRole('radio');
+        await styles.first().focus();
+        for (const style of ['glass', 'strip', 'deck']) {
+            await expect(sample).toHaveAttribute('data-style', style);
+            await expect(sample.locator(`[data-variant="${style}"]`)).toHaveCSS('opacity', '1');
+            await page.keyboard.press('ArrowRight');
+        }
+        await expect(sample).toHaveAttribute('data-style', 'glass');
+        await sample.getByRole('radio', { name: 'Deck' }).click();
+        await expect(sample).toHaveAttribute('data-style', 'deck');
+    });
+
+    test('setup details stay readable before and after scrolling into view', async ({ page }) => {
+        await page.goto('/');
+        const steps = page.locator('#how');
+        const details = steps.locator('.step__receipt');
+        const expected = ['oauth ✓ · scopes ✓ · 1.2s', 'modules: 6 active', 'itsbagelbot joined #your_channel'];
+        await expect(details).toHaveText(expected);
+        await steps.scrollIntoViewIfNeeded();
+        await expect(details).toHaveText(expected);
+    });
+
     test('home renders hero + Act II sections', async ({ page }) => {
         await page.goto('/');
 
-        await expect(page.locator('h1').first()).toContainText('The free Twitch chat bot.');
+        await expect(page.locator('.hero h1')).toHaveText('Your free all-in-one Twitch bot.');
+        const features = /Spotify.*Valorant.*MCSR/;
+        await expect(page.locator('.hero .summary')).toHaveText(features);
+        await expect(page.locator('.hero .listening')).toHaveCount(0);
+
+        await expect(page).toHaveTitle(features);
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', features);
+
+        const mascots = page.locator('.hero .live-bolota');
+        await expect(mascots).toHaveCount(3);
+        for (const mascot of await mascots.all()) {
+            await expect(mascot).toBeVisible();
+            await expect(mascot).toHaveAttribute('data-mo-live', '');
+        }
+        await expect(page.locator('.hero .announcement')).toHaveText('Fresh out of beta. v1.0.0 is here.');
 
         await expect(page.locator('#enc-section')).toHaveCount(1);
 
-        await expect(page.locator('main .bb-light-field')).toHaveCount(1);
-        await expect(page.locator('.starfield .bb-light-field')).toHaveCount(1);
-        await expect(page.locator('.seam')).toHaveCount(8);
-        await expect(page.locator('.seam__line').first()).toHaveCSS('animation-name', 'seam-draw');
-        await expect(page.locator('.seam__line').first()).toHaveCSS('animation-timeline', 'view()');
-        await expect(page.locator('#playground > *').nth(1)).toHaveCSS('animation-name', 'none');
-
-        const play = page.locator('#playground');
-        await expect(play.locator('h2')).toContainText('Try it here.');
-        await expect(play.locator('.play__chip[value]')).toHaveCount(4);
-        await expect(play.locator('.play__chip--spam')).toHaveCount(1);
-        await expect(play.locator('.play__feed .pmsg')).not.toHaveCount(0);
-
-        await play.locator('.play-input').fill('!bagel');
-        await play.locator('.play__send').click();
-        await expect(play.locator('.pmsg--you').last()).toContainText('!bagel');
-        await expect(play.locator('.pmsg--bot').last()).toContainText('fresh from the oven', { timeout: 5000 });
+        await expect(page.locator('.hero .header-sky .bb-light-field')).toHaveCount(1);
+        await expect(page.locator('.hero .aurora .bb-light-field')).toHaveCount(0);
+        await expect(page.locator('.hero .fold .dust').first()).toHaveCSS('animation-name', 'fall');
+        await expect(page.locator('.hero .bb-link__arrow, .stories .bb-link__arrow, .stories .fcard__go')).toHaveCount(0);
+        const mcsr = page.locator('#integrations a[href="/mcsr-ranked-stats/"]');
+        await expect(mcsr).toContainText('MCSR Ranked');
+        await expect(mcsr).toContainText('!elo');
+        const podium = page.locator('#integrations .podium');
+        await podium.scrollIntoViewIfNeeded();
+        await expect(podium.locator('[data-mo-live]')).toHaveCount(3);
+        const exchange = page.locator('#integrations .exchange');
+        await expect(exchange).toContainText('!elo Feinberg');
+        await expect(exchange).toContainText('1650 elo');
+        await expect(page.locator('#integrations .games-list a')).toHaveCount(5);
+        await expect(page.locator('#playground')).toHaveCount(0);
+        await expect(page.locator('.stories > section').first()).toHaveId('spotify');
 
         const quiet = page.locator('#quiet-work');
-        await expect(quiet.locator('.fcard')).toHaveCount(5);
         await expect(quiet).toContainText('The things it handles while you stream.');
-        await expect(quiet.locator('.fcard').first()).toContainText('Spotify song requests, run by chat.');
+        const tools = [
+            ['govee', 'Govee Lights', "Your lights, chat's remote."],
+            ['command-builder', 'Command Builder', 'It greets your regulars by name.'],
+            ['viewer-queue', 'Viewer queue', 'Your chat lines up to play.'],
+            ['giveaways', 'Giveaways', 'Every entry gets the same odds.'],
+        ];
+        for (const [path, name, description] of tools) {
+            await expect(quiet.getByRole('link', { name })).toHaveAttribute('href', `/${path}/`);
+            await expect(quiet.getByText(description)).toBeVisible();
+        }
 
         const safety = page.locator('#safety-layers');
-        await expect(safety.locator('.fcard')).toHaveCount(3);
-        await expect(safety).toContainText('Several classifiers have to agree.');
-        await expect(safety).toContainText('One raid warns every protected channel.');
+        await expect(safety.getByText('followers.example/boost')).toBeVisible();
+        await expect(safety.getByText(/removed · link spam/)).toBeVisible();
+        await safety.locator('.scene').scrollIntoViewIfNeeded();
+        await expect(safety.locator('[data-mo-live]')).toHaveCount(2);
+        await expect(page.locator('#quiet-work, #safety-layers').getByRole('radio')).toHaveCount(0);
 
         const how = page.locator('#how');
         await expect(how.locator('.step')).toHaveCount(3);
