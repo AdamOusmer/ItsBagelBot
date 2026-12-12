@@ -6,22 +6,28 @@ import { setImmediate } from 'node:timers/promises';
 
 const events = new EventTarget();
 const router = {
+  flushAll() {},
+  visit: mock(() => {}),
+  prefetch: mock(() => {}),
   on(name: string, callback: EventListener) {
     events.addEventListener(name, callback);
     return () => events.removeEventListener(name, callback);
   }
 };
 
-mock.module('@inertiajs/svelte', () => ({ page: {}, router }));
+mock.module('@inertiajs/svelte', () => ({ page: { url: '/giveaways', props: {} }, router }));
 const { observeVisits, trackPage } = await import('./navigation');
 
 const url = new URL('https://example.test/settings');
-const original = Object.getOwnPropertyDescriptor(globalThis, 'location');
-Object.defineProperty(globalThis, 'location', { value: url, configurable: true });
-afterAll(() => {
-  if (original) Object.defineProperty(globalThis, 'location', original);
-  else Reflect.deleteProperty(globalThis, 'location');
-});
+function browserGlobal(key: string, value: unknown) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { value, configurable: true });
+  afterAll(() => {
+    if (original) Object.defineProperty(globalThis, key, original);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
+browserGlobal('location', url);
 
 function navigate(path: string) {
   url.href = new URL(path, url).href;
@@ -107,4 +113,83 @@ test('Back changes the browser location before the previous editor mounts', asyn
   const active = trackPage();
   url.pathname = '/commands';
   expect(await active()).toBe(false);
+});
+
+class Form extends EventTarget {
+  method = 'post';
+  enctype = '';
+  isConnected = true;
+
+  getAttribute(name: string) {
+    return name === 'action' ? '?/save&name=a+b&sort=asc' : null;
+  }
+
+  cloneNode() { return this; }
+}
+
+class Link extends EventTarget {
+  href = 'https://example.test/settings';
+  relList = { contains: () => false };
+  policy = 'off';
+
+  getAttribute(name: string) { return name === 'data-sveltekit-preload-data' ? this.policy : null; }
+  closest() { return this; }
+  hasAttribute() { return false; }
+  querySelector() { return null; }
+}
+
+const document = new Link();
+for (const key of ['HTMLInputElement', 'HTMLButtonElement', 'HTMLElement']) browserGlobal(key, Form);
+browserGlobal('Element', Link);
+browserGlobal('document', document);
+browserGlobal('$state', (value: unknown) => value);
+const request = mock(() => Promise.resolve(Response.json({ ok: true })));
+browserGlobal('fetch', request);
+const { enhance, actionForm } = await import('./actions.svelte');
+
+test.each([
+  { to: '/settings', connected: false, keepQuery: true, delivered: false, applied: false },
+  { to: '/settings', connected: true, keepQuery: false, delivered: true, applied: false },
+  { to: '?sort=desc', connected: false, keepQuery: false, delivered: false, applied: false },
+  { to: '?sort=desc', connected: false, keepQuery: true, delivered: true, applied: false },
+  { to: '?name=a+b&sort=asc', connected: true, keepQuery: false, delivered: true, applied: true }
+])('a reply after visiting $to with connected=$connected and keepQuery=$keepQuery', async (row) => {
+  navigate('/giveaways?sort=asc&name=a%20b');
+  const reply = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(reply.promise);
+  const form = new Form();
+  actionForm.current = null;
+  const received = mock(() => {});
+  const binding = enhance(form as unknown as HTMLFormElement, (input) => {
+    input.keepQueryChanges = row.keepQuery;
+    return async ({ update }) => {
+      received();
+      await update({ reset: false, refreshAll: false });
+    };
+  });
+  form.dispatchEvent(new Event('submit'));
+  await setImmediate();
+  form.isConnected = row.connected;
+  navigate(row.to);
+  reply.resolve(Response.json({ ok: true }));
+  await setImmediate();
+  binding.destroy();
+  expect(received).toHaveBeenCalledTimes(Number(row.delivered));
+  expect(actionForm.current).toEqual(row.applied ? { ok: true } : null);
+  expect(router.visit).not.toHaveBeenCalled();
+});
+
+test('press loads route code but only an opted-in link prefetches page data', async () => {
+  const { defineRoutes } = await import('./routes');
+  const { interceptLinks } = await import('./links');
+  defineRoutes({ Settings: '/settings' });
+  const preload = mock(async () => {});
+  interceptLinks(preload);
+  for (const policy of ['off', 'hover']) {
+    document.policy = policy;
+    document.dispatchEvent(new Event('mousedown'));
+    expect(preload).toHaveBeenCalledWith('Settings');
+    expect(router.prefetch).toHaveBeenCalledTimes(Number(policy === 'hover'));
+    preload.mockClear();
+  }
 });
