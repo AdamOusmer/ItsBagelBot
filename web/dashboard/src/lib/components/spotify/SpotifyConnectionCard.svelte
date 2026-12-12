@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { enhance } from '$app/forms';
+  import { spotifyCredentials } from './spotify-credentials.svelte';
   import { copyText } from '@bagel/ui/lib/clipboard';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -15,12 +15,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import {
-    actionPayload,
-    getI18n,
-    toastFailure,
-    type ActionOk
-  } from '@bagel/kit';
+  import { getI18n } from '@bagel/kit';
 
   let {
     app,
@@ -38,16 +33,17 @@
     onDisconnect: () => void;
   } = $props();
 
-  const { t } = getI18n();
-  const failed = toastFailure(toast);
+  const i18n = getI18n();
+  const { t } = i18n;
+  const errorId = $props.id();
 
   let replacing = $state(false);
-  let saving = $state(false);
   let clientId = $state('');
   let clientSecret = $state('');
   const needsReconnect = $derived(scopeGap.length > 0 || grantRevoked);
 
   function startReplace() {
+    keys.reset();
     clientId = app.clientId;
     clientSecret = '';
     replacing = true;
@@ -57,22 +53,11 @@
     replacing = false;
   }
 
-  const appSubmit: SubmitFunction = () => {
-    const changed = clientId.trim() !== app.clientId;
-    saving = true;
-    return async ({ result }) => {
-      saving = false;
-      const payload = actionPayload<ActionOk>(result);
-      if (result.type !== 'success' || payload?.ok === false) {
-        failed(payload ?? undefined, t('spotify.app.saveFailed'));
-        return;
-      }
-      clientSecret = '';
-      replacing = false;
-      toast(changed ? 'info' : 'success', t(changed ? 'spotify.app.savedReconnect' : 'spotify.app.saved'));
-      await invalidateAll();
-    };
-  };
+  const keys = spotifyCredentials((id) => {
+    const changed = id !== app.clientId;
+    cancelReplace();
+    toast(changed ? 'info' : 'success', t(changed ? 'spotify.app.savedReconnect' : 'spotify.app.saved'));
+  }, () => i18n.locale, errorId);
 
   async function copyRedirect() {
     const copied = await copyText(redirectUri);
@@ -115,7 +100,7 @@
   </div>
 
   {#if replacing}
-    <form method="POST" action="?/saveApp" use:enhance={appSubmit} class="replace">
+    <form method="POST" action="?/saveApp" novalidate use:enhance={keys.submit} class="replace">
       <Text size="sm" tone="muted">
         {t('spotify.app.stepRedirect')}
         <Code>{redirectUri}</Code>
@@ -123,14 +108,15 @@
       </Text>
       <Text size="xs" tone="muted">{t('spotify.app.replaceReconnect')}</Text>
       <Field label={t('spotify.app.clientIdLabel')} hint={t('spotify.app.clientIdHint')}>
-        <Input fill name="client_id" bind:value={clientId} autocomplete="off" spellcheck="false" required />
+        <Input fill {...keys.input('client_id')} bind:value={clientId} />
       </Field>
       <Field label={t('spotify.app.clientSecretLabel')} hint={t('spotify.app.clientSecretHint')}>
-        <Input fill name="client_secret" type="password" bind:value={clientSecret} autocomplete="off" spellcheck="false" required />
+        <Input fill {...keys.input('client_secret')} type="password" bind:value={clientSecret} />
       </Field>
+      {#if keys.error}<AlertBanner id={errorId} tone="danger">{keys.error}</AlertBanner>{/if}
       <div class="line-actions">
-        <Button variant="primary" type="submit" busy={saving}>{t('spotify.app.save')}</Button>
-        <Button variant="ghost" type="button" onclick={cancelReplace} disabled={saving}>{t('spotify.app.cancel')}</Button>
+        <Button variant="primary" type="submit" busy={keys.busy}>{t('spotify.app.save')}</Button>
+        <Button variant="ghost" type="button" onclick={cancelReplace} disabled={keys.busy}>{t('spotify.app.cancel')}</Button>
       </div>
     </form>
   {/if}

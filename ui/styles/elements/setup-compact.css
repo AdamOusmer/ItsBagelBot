@@ -1,0 +1,149 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+@layer bb.tokens, bb.base, bb.elements, bb.app;
+
+@layer bb.elements {
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill .bb-setup-step--compact) {
+    box-sizing: border-box;
+    height: 100svh;
+    min-height: 0;
+  }
+
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill .bb-setup-step--compact) .bb-dock {
+    position: relative;
+  }
+
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill .bb-setup-step--compact) .bb-dock::before {
+    display: none;
+  }
+
+  .bb-setup-stage.bb-canvas-fill:has(.bb-setup-step--compact) {
+    height: auto;
+  }
+
+  .bb-setup-stage__main:has(.bb-setup-step--compact) {
+    --setup-gap: clamp(4px, 1.6cqh, 22px);
+    padding-top: var(--setup-gap);
+    grid-template-rows: minmax(0, var(--setup-art-h)) max-content;
+  }
+
+  .bb-setup-stage__main:has(.bb-setup-step--compact) .bb-setup-stage__art {
+    height: auto;
+  }
+
+  .bb-setup-stage__main:has(.bb-setup-step--compact) .bb-setup-stage__mascot {
+    height: min(240px, calc(100% / var(--setup-art-scale)));
+  }
+
+  .bb-setup-stage__main:has(.bb-setup-step--compact) .bb-setup-stage__mascot > svg {
+    height: 100%;
+  }
+
+  @container setup-stage (max-width: 760px) {
+    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__top {
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      padding-top: 6px;
+    }
+
+    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__progress {
+      position: static;
+      order: 1;
+      flex-basis: 100%;
+      translate: none;
+    }
+
+    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__foot {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      padding-block: 4px 8px;
+    }
+
+    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__foot-start {
+      display: none;
+    }
+  }
+
+  @container setup-stage (max-width: 760px) or (max-height: 690px) {
+    .bb-setup-step--compact {
+      --setup-step-gap: 7px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__title,
+    .bb-setup-step--compact .bb-setup-step__kicker {
+      margin-bottom: 5px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__controls {
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-setup-actions {
+      margin-top: 0;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__status {
+      margin-top: 4px;
+    }
+  }
+
+  @container setup-stage (max-height: 625px) {
+    .bb-setup-step--compact .bb-setup-step__kicker,
+    .bb-setup-step--compact .bb-setup-step__status:empty {
+      display: none;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__title {
+      font-size: 20px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__body {
+      --bb-text-md: 13px;
+    }
+  }
+
+  @container setup-stage (max-height: 480px) {
+    .bb-setup-step--compact .bb-setup-actions {
+      --btn-pad: 0 6px;
+      --btn-size: 13px;
+      gap: 6px;
+    }
+  }
+
+  @container setup-stage (max-width: 580px) {
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 8px 10px;
+    }
+
+    .bb-setup-step--compact .bb-copy__row {
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-copy__value {
+      font-size: 12px;
+    }
+  }
+
+  @container setup-stage (max-height: 625px) {
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 0 8px;
+      min-height: 32px;
+    }
+
+    .bb-setup-step--compact .bb-copy--wrap .bb-copy__value {
+      max-height: 30px;
+      padding-block: 2px;
+      line-height: 1.15;
+    }
+
+    .bb-setup-step--compact .bb-copy__hint {
+      font-size: 0;
+    }
+
+    .bb-setup-step--compact .bb-copy__hint > * {
+      gap: 0;
+    }
+  }
+}

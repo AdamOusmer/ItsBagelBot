@@ -7,9 +7,11 @@ import {
   SPOTIFY_QUOTA_TIERS,
   blankSpotifySr,
   blankSpotifyRedeem,
-  blankSpotifyQuotas
+  blankSpotifyQuotas,
+  translate
 } from '@bagel/kit';
 import type { SpotifySrPerm } from '#lib/server/spotify-store';
+import { credentialProblem } from '#lib/components/spotify/spotify-credentials';
 import { positiveCount, spotifyStore } from '#lib/server/spotify-store';
 import { done, storeMutator } from '#lib/server/reward-action';
 import { oneOf, parseRewardCore } from '#lib/server/reward-form';
@@ -77,11 +79,14 @@ const mutate = storeMutator('songqueue', spotifyStore, 'spotify');
 const asPerm = oneOf<SpotifySrPerm>(SPOTIFY_SR_PERMS, 'everyone');
 
 export const actions: Actions = {
-  saveApp: mutate('app', "That does not look like a Client ID and Client Secret. Copy both again from your app's Settings page in the Spotify Developer Dashboard, with no spaces.", async (store, f) => {
+  saveApp: mutate('app', 'Invalid request.', async (store, f, locale) => {
+    const problem = credentialProblem(f, locale);
+    if (problem) return fail(400, { ok: false, ...problem });
     const clientId = String(f.get('client_id') ?? '').trim();
     const clientSecret = String(f.get('client_secret') ?? '').trim();
-    if (!/^[A-Za-z0-9]{16,128}$/.test(clientId) || !/^[A-Za-z0-9]{16,128}$/.test(clientSecret)) return null;
-    return done(await store.saveApp(clientId, clientSecret), clientId);
+    const result = await store.saveApp(clientId, clientSecret);
+    if (!result.ok) return fail(502, { ok: false, error: translate(locale, 'spotify.app.saveFailed') });
+    return clientId;
   }),
 
   clearApp: mutate('app_clear', 'Invalid request.', async (store) => done(await store.clearApp(), '')),

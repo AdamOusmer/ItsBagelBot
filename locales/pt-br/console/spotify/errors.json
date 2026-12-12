@@ -4,7 +4,7 @@
   "declined": "Você fechou a tela de permissões do Spotify antes de aprová-las. Conecte novamente e aprove as permissões para terminar.",
   "noApp": "Adicione seu aplicativo Spotify antes de conectar sua conta.",
   "noToken": "O Spotify não enviou um novo token de login. Abra spotify.com/account/apps, remova o acesso do seu aplicativo, escolha Conectar Spotify e aceite novamente.",
-  "oauth": "O Spotify recusou o login. Confira se o ID do cliente e o segredo do cliente correspondem ao seu aplicativo Spotify e se a URI de redirecionamento mostrada nesta página está salva nesse aplicativo. Depois conecte novamente.",
+  "oauth": "O login no Spotify falhou. Tente de novo. Se o erro persistir, confira se as duas chaves e a URI de redirecionamento são do mesmo app do Spotify.",
   "state": "O link de login expirou ou foi reutilizado. Inicie a conexão novamente.",
   "store": "Não foi possível armazenar o token. Tente novamente em instantes.",
   "titleRequired": "Dê um título à recompensa.",
