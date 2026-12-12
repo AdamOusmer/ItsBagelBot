@@ -33,10 +33,16 @@ func TestRobotsPerHost(t *testing.T) {
 }
 
 func TestSitemapOnlyForStats(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t).WithoutRedirects()
 	want := `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://stats.itsbagelbot.com/</loc></url></urlset>`
 	client.Get("https://stats.itsbagelbot.com/sitemap.xml").AssertStatus(http.StatusOK).AssertSee(want)
-	client.Get("https://queue.itsbagelbot.com/sitemap.xml").AssertStatus(http.StatusNotFound)
+	for _, host := range []string{"dashboard", "queue", "commands", "leaderboard"} {
+		t.Run(host, func(t *testing.T) {
+			client.Get("https://"+host+".itsbagelbot.com/sitemap.xml").
+				AssertNotFound().
+				AssertHeader("Content-Type", "text/plain; charset=utf-8")
+		})
+	}
 }
 
 func TestWebhookRefusesWithoutAValidSignature(t *testing.T) {

@@ -127,7 +127,7 @@ func sitemap(r *web.Request) *web.Response {
 	host := kit.SeoHostOf(r.Hostname())
 	paths := sitemapPaths[host]
 	if len(paths) == 0 {
-		return web.Abortf(http.StatusNotFound, "Not found")
+		return plain(http.StatusNotFound, "Not found")
 	}
 	return seoResponse(sitemapBody(kit.SeoOrigin[host], paths), xmlType)
 }
