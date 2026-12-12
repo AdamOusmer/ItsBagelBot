@@ -187,6 +187,25 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
   form: HTMLFormElement,
   submit: SubmitFunction<Success, Failure> = () => {}
 ) {
+  async function deliver(
+    input: SubmitInput,
+    result: ActionResult,
+    callback: Callback<Success, Failure> | void,
+    active: ReturnType<typeof trackPage>
+  ) {
+    if (!(await active()) && !form.isConnected) return;
+    const outcome: SubmitResult<Success, Failure> = {
+      action: input.action,
+      formData: input.formData,
+      formElement: form,
+      result: result as ActionResult<Success, Failure>,
+      update: async (options) => {
+        if (await active()) await fallback(outcome as SubmitResult, options);
+      }
+    };
+    await (callback ? callback(outcome) : outcome.update());
+  }
+
   async function onSubmit(event: SubmitEvent) {
     const submitter = submitterOf(event);
     if (attribute(form, submitter, 'method').toLowerCase() !== 'post') return;
@@ -196,20 +215,11 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
     const formData = new FormData(form, submitter);
     const controller = new AbortController();
     let cancelled = false;
-    const callback = await submit({ action, formData, formElement: form, controller, submitter, cancel: () => (cancelled = true) });
+    const input = { action, formData, formElement: form, controller, submitter, cancel: () => (cancelled = true) };
+    const callback = await submit(input);
     if (cancelled) return;
     const result = await submitResult(action, bodyOf(formData, attribute(form, submitter, 'enctype')), controller);
-    if (!result) return;
-    const current = await active();
-    if (!current && !form.isConnected) return;
-    const outcome: SubmitResult<Success, Failure> = {
-      action,
-      formData,
-      formElement: form,
-      result: result as ActionResult<Success, Failure>,
-      update: (options) => current ? fallback(outcome as SubmitResult, options) : Promise.resolve()
-    };
-    await (callback ? callback(outcome) : outcome.update());
+    if (result) await deliver(input, result, callback, active);
   }
 
   form.addEventListener('submit', onSubmit);
