@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/handlers/commands"
@@ -50,10 +51,20 @@ func requireFound(found bool) error {
 	return nil
 }
 
-func hasEntries(counters []services.CounterDef, name string) bool {
-	return slices.ContainsFunc(counters, func(c services.CounterDef) bool {
-		return c.Name == name && c.Scope != services.ScopeChannel
-	})
+func selectedEntries(ctx context.Context, uid string, selected services.CounterDef, props inertia.Props) {
+	if rows, err := services.From(ctx).CounterEntries(ctx, uid, selected.Name, entriesShown); err == nil {
+		props["entries"] = rows
+	}
+	if selected.Scope == services.ScopeViewer {
+		return
+	}
+	id, _ := props["sourceID"].(string)
+	options, err := counterSources(ctx, uid, selected)
+	source, found := options.selected(id)
+	props["sources"] = options
+	props["sourceID"] = source.ID
+	stale := id != "" && !found
+	props["sourcesUnavailable"] = err != nil || stale
 }
 
 func showCounters(r *web.Request) *web.Response {
@@ -67,13 +78,19 @@ func showCounters(r *web.Request) *web.Response {
 			if err != nil {
 				return nil, err
 			}
-			entries := []services.CounterEntryView{}
-			if selected != "" && hasEntries(counters, selected) {
-				if rows, err := svc.CounterEntries(ctx, uid, selected, entriesShown); err == nil {
-					entries = rows
+			props := inertia.Props{
+				"counters": counters, "selected": selected, "entries": []services.CounterEntryView{},
+				"canImport": session.HasOwnerAccess(session.Current(r)),
+				"sourceID":  r.URL.Query().Get("reward"),
+			}
+
+			for _, c := range counters {
+				if c.Name == selected && c.Scope != services.ScopeChannel {
+					selectedEntries(ctx, uid, c, props)
+					break
 				}
 			}
-			return inertia.Props{"counters": counters, "selected": selected, "entries": entries}, nil
+			return props, nil
 		},
 		blank: func() inertia.Props {
 			return inertia.Props{"counters": []services.CounterDef{}, "selected": "", "entries": []services.CounterEntryView{}}
@@ -160,13 +177,13 @@ func bucketLabel(t services.CounterTarget) string {
 
 func resolveAddTarget(c call, scope services.CounterScope, login, command string) (services.CounterTarget, *outcome, error) {
 	rejected := invalid()
+	if scope != services.ScopeViewer && command == "" {
+		return services.CounterTarget{}, &rejected, nil
+	}
 	if scope == services.ScopeCommand {
-		if command == "" {
-			return services.CounterTarget{}, &rejected, nil
-		}
 		return services.CounterTarget{Command: command}, nil, nil
 	}
-	if login == "" {
+	if validate.Login(login) != nil {
 		return services.CounterTarget{}, &rejected, nil
 	}
 	ctx, svc := environment(c)
@@ -221,8 +238,11 @@ func addEntry(c call) (outcome, error) {
 	if err != nil || !hasBuckets(counter) {
 		return invalid(), err
 	}
-	command := services.NormalizeCounterName(c.Form.Text("command"))
-	target, early, err := resolveAddTarget(c, counter.Scope, lowerLogin(c.Form.Text("username")), command)
+	command, err := counterCommand(c, counter)
+	if err != nil {
+		return outcome{}, err
+	}
+	target, early, err := resolveAddTarget(c, counter.Scope, validate.NormalizeLogin(c.Form.Text("username")), command)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -276,12 +296,14 @@ func deleteCounter(c call) (outcome, error) {
 var invalidCounter = commands.ModuleActionOpts{Invalid: "Invalid counter."}
 
 var counterActions = map[string]web.Handler{
-	"create":      countersModule.action("create", invalidCounter, createCounter),
-	"set":         countersModule.action("set", invalidCounter, setCounter),
-	"addEntry":    countersModule.action("addEntry", invalidCounter, addEntry),
-	"rename":      countersModule.action("rename", invalidCounter, renameCounter),
-	"delete":      countersModule.action("delete", invalidCounter, deleteCounter),
-	"deleteEntry": countersModule.action("deleteEntry", invalidCounter, deleteEntry),
+	"previewEntries": countersModule.action("previewEntries", invalidCounter, processEntries(false)),
+	"importEntries":  countersModule.action("importEntries", invalidCounter, processEntries(true)),
+	"create":         countersModule.action("create", invalidCounter, createCounter),
+	"set":            countersModule.action("set", invalidCounter, setCounter),
+	"addEntry":       countersModule.action("addEntry", invalidCounter, addEntry),
+	"rename":         countersModule.action("rename", invalidCounter, renameCounter),
+	"delete":         countersModule.action("delete", invalidCounter, deleteCounter),
+	"deleteEntry":    countersModule.action("deleteEntry", invalidCounter, deleteEntry),
 }
 
 func counterAction(r *web.Request) *web.Response {

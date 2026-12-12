@@ -31,6 +31,7 @@
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import RewardRow from '#lib/components/channelpoints/RewardRow.svelte';
   import { namespaceRewardMessage, rewardDraftFrom, rewardErrors } from '#lib/components/channelpoints/reward-draft';
+  import { reseedOnChange } from '#lib/client-actions.svelte';
   import { warmOnIntent } from '#lib/warm-on-intent';
   import { reseedOnChange } from '#lib/client-actions.svelte';
   const loadRewardEditor = () => import('#lib/components/channelpoints/RewardEditor.svelte');
@@ -288,6 +289,11 @@
             {#key inspector.selectedId}
               {#await loadRewardEditor() then { default: RewardEditor }}
                 <RewardEditor bind:draft bind:counterOn bind:pointsOn attempted={validationAttempted} />
+                {#if selected?.counter && !inspector.dirty}
+                  <ButtonLink variant="secondary" block href={`/counters?c=${encodeURIComponent(selected.counter)}&reward=${encodeURIComponent(selected.id)}`}>
+                    {t('counters.manageValues')}
+                  </ButtonLink>
+                {/if}
               {/await}
             {/key}
           </Scroller>

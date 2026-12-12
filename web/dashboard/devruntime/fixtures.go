@@ -133,7 +133,7 @@ func counterEntries(name string) []object {
 		command = "hydrate"
 	}
 	return []object{
-		{"viewer_id": "101", "viewer_login": "sesame_sam", "viewer_name": "Sesame_Sam", "command": command, "value": "23"},
+		{"viewer_id": "503", "viewer_login": "sesame_sam", "viewer_name": "Sesame_Sam", "command": command, "value": "23"},
 		{"viewer_id": "102", "viewer_login": "bagel_fan", "viewer_name": "Bagel_Fan", "command": command, "value": "9"},
 	}
 }
@@ -210,6 +210,7 @@ func seedModuleConfigs() map[string]object {
 		"loyalty": object{"pointsName": "bagels"},
 		"channelpoints": object{"rewards": []object{
 			demoReward("demo-1", "Say hi", 100, object{"message": "{user} says hi!"}),
+			demoReward("hydrate", "Hydrate", 100, object{"counter": "redeems"}),
 			demoReward("demo-2", "Pick the next map", 2500, object{
 				"isUserInputRequired": true, "backgroundColor": "#1f69ff", "message": "{user} picked the next map: {input}",
 				"maxPerStreamEnabled": true, "maxPerStream": 1,
