@@ -18,6 +18,13 @@ export function defaultLayout(name: string): Layout[] {
   return groupOf(name) === '(app)' ? [RootLayout, AppLayout] : [RootLayout];
 }
 
+// WebKit keeps a failed module preload across document reloads until a fresh fetch replaces it.
+document.addEventListener('error', ({ target }) => {
+  if (!(target instanceof HTMLLinkElement) || target.rel !== 'modulepreload') return;
+  if (!target.href.startsWith(location.origin + '/build/assets/')) return;
+  void fetch(target.href, { cache: 'reload', keepalive: true, mode: 'same-origin' }).catch(() => {});
+}, true);
+
 // Vite remembers failed stylesheet URLs, so retrying in the same document can render an unstyled page.
 export const { preloadPage, resolvePage } = pageResolver(pages, () => {
   document.body.dataset.sveltekitReload = 'true';
