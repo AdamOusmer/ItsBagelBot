@@ -3,8 +3,9 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { namespaceReplyTemplate, type ActionOk } from '@bagel/kit';
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
+  import { untrack } from 'svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
-  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -56,6 +57,8 @@
   // svelte-ignore state_referenced_locally
   let config = $state<Record<string, string>>({ ...data.config });
   // svelte-ignore state_referenced_locally
+  let confirmedConfig = { ...data.config };
+  // svelte-ignore state_referenced_locally
   let rev = $state<number>(data.revision ?? 0);
 
   const isTriggers = $derived(def.id === MOD.triggers);
@@ -65,8 +68,15 @@
   const hasDeck = $derived(hasInspector || (def.commands?.length ?? 0) > 0);
 
   reseedOnChange(() => data.def.id, () => {
+    writeGeneration += 1;
     resetFromData();
     doClose();
+  });
+
+  $effect(() => {
+    const incoming = data.revision ?? 0;
+    if (pendingWrites > 0) return;
+    untrack(() => { if (incoming > rev) resetFromData(); });
   });
 
   let modStatus = $state<Record<string, SaveState>>({});
@@ -88,40 +98,52 @@
   type PatchOutcome = 'saved' | 'conflict' | 'failed';
   let writeChain: Promise<unknown> = Promise.resolve();
   let writeGeneration = 0;
+  let pendingWrites = $state(0);
   type RefetchEdits = { partial: Record<string, string>; enabled?: boolean };
   let refetchEdits: RefetchEdits | null = null;
 
   function resetFromData(edits?: RefetchEdits) {
+    const reply = selectedReply;
+    const keepDraft = inspectorDirty;
     confirmedEnabled = data.enabled;
+    confirmedConfig = { ...data.config };
     enabled = edits?.enabled ?? data.enabled;
-    config = { ...data.config, ...edits?.partial };
+    config = { ...confirmedConfig, ...edits?.partial };
     rev = data.revision ?? 0;
     rulesCtl.reset(config.rules ?? '');
+    if (reply && !keepDraft) editMessage = namespaceReplyTemplate(def.id, reply, config[reply.messageKey] ?? '');
   }
 
   async function reloadAfterConflict() {
     writeGeneration += 1;
     const edits: RefetchEdits = { partial: {} };
     refetchEdits = edits;
-    await invalidateAll();
-    refetchEdits = null;
-    resetFromData(edits);
+    const id = def.id;
+    try {
+      await invalidateAll();
+      if (id === def.id) resetFromData(edits);
+    } finally {
+      refetchEdits = null;
+    }
   }
 
   async function runPatch(partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
     const en = requested ?? confirmedEnabled;
+    const id = def.id;
     const body = new FormData();
     body.set('is_enabled', en ? 'on' : '');
     body.set('expected_rev', String(rev));
     body.set('partial', JSON.stringify(partial));
     const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body);
+    if (id !== def.id) return 'conflict';
     if (payload?.ok) {
       if (typeof payload.rev === 'number') rev = payload.rev;
       confirmedEnabled = en;
+      confirmedConfig = { ...confirmedConfig, ...partial };
       return 'saved';
     }
     if (payload?.conflict) {
-      await reloadAfterConflict();
+      await reloadAfterConflict().catch(() => {});
       toast('danger', t('modules.patchConflict'));
       return 'conflict';
     }
@@ -134,7 +156,10 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
-    const result = writeChain.then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const);
+    pendingWrites += 1;
+    const result = writeChain
+      .then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const)
+      .finally(() => { pendingWrites -= 1; });
     writeChain = result.catch(() => {});
     return result;
   }
@@ -144,11 +169,13 @@
     partial: Record<string, string>;
     enabled?: boolean;
     failText: string;
-    revert: () => void;
+    revert?: () => void;
     onSaved?: () => void;
   }) {
     setStatus(write.key, 'saving');
+    const id = def.id;
     const outcome = await patch(write.partial, write.enabled);
+    if (id !== def.id) return;
     if (outcome === 'saved') {
       ackSaved(write.key);
       write.onSaved?.();
@@ -156,9 +183,20 @@
     }
     flagError(write.key);
     if (outcome === 'failed') {
-      write.revert();
+      write.revert?.();
+      revertSettings(write.partial);
       toast('danger', write.failText);
     }
+  }
+
+  function revertSettings(partial: Record<string, string>) {
+    const next = { ...config };
+    for (const [key, attempted] of Object.entries(partial)) {
+      if (next[key] !== attempted) continue;
+      if (key in confirmedConfig) next[key] = confirmedConfig[key];
+      else delete next[key];
+    }
+    config = next;
   }
 
   let toggleTicket = 0;
@@ -187,8 +225,7 @@
     await optimisticWrite({
       key: `setting:${key}`,
       partial: { [key]: value.trim() },
-      failText: t('modules.saveFailed'),
-      revert: () => (config = { ...config, [key]: before })
+      failText: t('modules.saveFailed')
     });
   }
 
@@ -223,8 +260,7 @@
     await optimisticWrite({
       key: reply.key,
       partial: { [key]: next },
-      failText: t('modules.couldNotToggle', { label: tModuleReplyPart(t, def.id, reply, 'label') }),
-      revert: () => (config = { ...config, [key]: was ? 'on' : 'off' })
+      failText: t('modules.couldNotToggle', { label: tModuleReplyPart(t, def.id, reply, 'label') })
     });
   }
 
@@ -270,28 +306,27 @@
   function closeInspector() {
     discard.guard(doClose);
   }
-  beforeNavigate((nav) => {
-    if (!inspectorDirty || !nav.to) return;
-    nav.cancel();
-    const href = nav.to.url.href;
+  beforeNavigate(({ type, to, from, cancel, resume }) => {
+    if (!inspectorDirty || type === 'goto') return;
+    if (to && to.url.href === from?.url.href) return;
+    cancel();
+    if (type === 'leave') return;
     discard.guard(() => {
       doClose();
-      void goto(href);
+      resume();
     });
   });
 
   async function saveReply() {
     const r = selectedReply;
-    if (!r) return;
+    if (!r || busy) return;
     editMessage = namespaceReplyTemplate(def.id, r, editMessage);
-    const prev = config[r.messageKey];
     config = { ...config, [r.messageKey]: editMessage };
     busy = true;
     await optimisticWrite({
       key: r.key,
       partial: { [r.messageKey]: editMessage },
       failText: t('modules.saveFailed'),
-      revert: () => (config = { ...config, [r.messageKey]: prev ?? '' }),
       onSaved: () => toast('success', t('modules.saved', { label: modLabel }))
     });
     busy = false;
@@ -493,7 +528,7 @@
               <Text as="span" size="xs" tone="muted">{t('modules.triggerRulesHint')}</Text>
             </div>
             {#if locked}<span class="lock-hint"><PremiumMark /></span>{/if}
-            <Button variant="ghost" onclick={() => rulesCtl.add()} disabled={locked}>{t('modules.addTrigger')}</Button>
+            <Button variant="ghost" onclick={() => rulesCtl.add()} disabled={locked || busy}>{t('modules.addTrigger')}</Button>
           </div>
           <Divider flush />
           {#if ruleRows.length}
@@ -508,8 +543,8 @@
                     status={modStatus[reply.key] ?? 'idle'}
                     expanded={expanded === reply.key}
                     enabled={rulesCtl.rules[i].enabled}
-                    disabled={locked}
-                    onExpand={() => rulesCtl.open(i)}
+                    disabled={locked || busy}
+                    onExpand={() => { if (!busy) rulesCtl.open(i); }}
                     onToggle={() => rulesCtl.toggle(i)}
                   />
                 </li>

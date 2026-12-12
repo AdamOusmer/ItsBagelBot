@@ -13,6 +13,7 @@ import (
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -22,7 +23,6 @@ type Backend interface {
 	ListModules(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	ListModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error)
-	PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error
 	SongqueueRewardCall(ctx context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error)
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
 	SpotifyStatus(ctx context.Context, userID string) (spotifyrpc.RefreshTokenStatusReply, error)
@@ -110,7 +110,25 @@ func (s Store) patch(ctx context.Context, enabled bool, partial map[string]any) 
 }
 
 func (s Store) patchConfig(ctx context.Context, partial map[string]any) (Result, error) {
-	return succeeded, s.backend.PatchModuleConfig(ctx, s.userID, moduleName, partial)
+	return s.updateConfig(ctx, func(View) map[string]any { return partial })
+}
+
+func (s Store) updateConfig(ctx context.Context, fields func(View) map[string]any) (Result, error) {
+	for range 2 {
+		current, err := s.authoritative(ctx)
+		if err != nil {
+			return Result{}, err
+		}
+		patch := services.ModulePatch{UserID: s.userID, Name: moduleName, IsEnabled: current.Enabled, ExpectedRev: &current.Revision, Partial: fields(current)}
+		result, err := s.backend.PatchModule(ctx, patch)
+		if err != nil {
+			return Result{}, err
+		}
+		if !result.Conflict {
+			return succeeded, nil
+		}
+	}
+	return Result{}, rpc.Refusal("song request settings changed", rpc.CodeConflict)
 }
 
 func (s Store) rewards() rewardFlow { return rewardFlow{backend: s.backend, userID: s.userID} }
@@ -155,13 +173,11 @@ func (s Store) SaveDisabledTriggers(ctx context.Context, raw string) (Result, er
 }
 
 func (s Store) SetRedeemPath(ctx context.Context, enabled, allowOffline bool) (Result, error) {
-	current, err := s.authoritative(ctx)
-	if err != nil {
-		return Result{}, err
-	}
-	redeem := current.Redeem
-	redeem.Enabled, redeem.AllowOffline = enabled, allowOffline
-	return s.patch(ctx, current.Enabled, map[string]any{"redeem": serializeRedeem(redeem)})
+	return s.updateConfig(ctx, func(current View) map[string]any {
+		redeem := current.Redeem
+		redeem.Enabled, redeem.AllowOffline = enabled, allowOffline
+		return map[string]any{"redeem": serializeRedeem(redeem)}
+	})
 }
 
 func (s Store) DeleteReward(ctx context.Context) (Result, error) {
@@ -183,13 +199,11 @@ func (s Store) SaveReward(ctx context.Context, draft services.RewardCore) (Resul
 	}
 	save := rewardSave{draft: draft, existingID: initial.Redeem.RewardID}
 	return s.rewards().save(ctx, save, func(mirrored Reward) error {
-		latest, err := s.authoritative(ctx)
-		if err != nil {
-			return err
-		}
-		redeem := latest.Redeem
-		redeem.RewardID, redeem.OnRedeem, redeem.ReplyMessage, redeem.Reward = mirrored.RewardID, draft.OnRedeem, draft.ReplyMessage, &mirrored
-		_, err = s.patch(ctx, latest.Enabled, map[string]any{"redeem": serializeRedeem(redeem)})
+		_, err := s.updateConfig(ctx, func(current View) map[string]any {
+			redeem := current.Redeem
+			redeem.RewardID, redeem.OnRedeem, redeem.ReplyMessage, redeem.Reward = mirrored.RewardID, draft.OnRedeem, draft.ReplyMessage, &mirrored
+			return map[string]any{"redeem": serializeRedeem(redeem)}
+		})
 		return err
 	})
 }

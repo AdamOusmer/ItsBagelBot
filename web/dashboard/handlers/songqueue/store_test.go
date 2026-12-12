@@ -26,11 +26,12 @@ type fakeBackend struct {
 	player    gossiprpc.SpotifyPlayerReply
 	status    spotifyrpc.RefreshTokenStatusReply
 	statusErr error
+	revision  int
 }
 
 func (f *fakeBackend) rows(configs map[string]any) []projection.ModuleView {
 	raw, _ := codec.Marshal(configs)
-	return []projection.ModuleView{{Name: "songqueue", IsEnabled: f.enabled, Configs: raw}}
+	return []projection.ModuleView{{Name: "songqueue", IsEnabled: f.enabled, Configs: raw, Revision: f.revision}}
 }
 
 func (f *fakeBackend) ListModules(context.Context, string) ([]projection.ModuleView, error) {
@@ -45,18 +46,15 @@ func (f *fakeBackend) ListModulesForEditing(context.Context, string) ([]projecti
 }
 
 func (f *fakeBackend) PatchModule(_ context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
+	if patch.ExpectedRev != nil && *patch.ExpectedRev != f.revision {
+		return services.ModulePatchResult{Conflict: true, Rev: f.revision}, nil
+	}
 	f.enabled = patch.IsEnabled
 	for key, value := range patch.Partial {
 		f.configs[key] = value
 	}
-	return services.ModulePatchResult{}, nil
-}
-
-func (f *fakeBackend) PatchModuleConfig(_ context.Context, _, _ string, partial map[string]any) error {
-	for key, value := range partial {
-		f.configs[key] = value
-	}
-	return nil
+	f.revision++
+	return services.ModulePatchResult{Rev: f.revision}, nil
 }
 
 func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, _ manage.RewardRequest) (manage.RewardReply, error) {
@@ -161,6 +159,52 @@ func TestDisabledTriggersNormalizeAndSurviveLimitSaves(t *testing.T) {
 	}
 	if got := backend.configs["disabledTriggers"]; got != "song,sr" {
 		t.Errorf("disabledTriggers %v, want song,sr", got)
+	}
+}
+
+type disableDuringSave struct {
+	*fakeBackend
+	disabled bool
+}
+
+func (f *disableDuringSave) PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
+	if !f.disabled {
+		f.disabled = true
+		f.enabled = false
+		f.revision++
+	}
+	return f.fakeBackend.PatchModule(ctx, patch)
+}
+
+func TestSettingsSaveKeepsConcurrentModuleDisable(t *testing.T) {
+	cases := []struct {
+		name string
+		save func(context.Context, songqueue.Store) (songqueue.Result, error)
+		kept func(songqueue.View) bool
+	}{
+		{"limits", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
+			return s.SaveLimits(ctx, songqueue.Quotas{}, ptr(25))
+		}, func(v songqueue.View) bool { return samePtr(v.MaxDepth, ptr(25)) }},
+		{"chat requests", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
+			return s.SaveSr(ctx, songqueue.SrConfig{Enabled: true, Perm: "vip"})
+		}, func(v songqueue.View) bool { return v.Sr.Enabled && v.Sr.Perm == "vip" }},
+		{"reward requests", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
+			return s.SetRedeemPath(ctx, true, true)
+		}, func(v songqueue.View) bool { return v.Redeem.Enabled && v.Redeem.AllowOffline }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			backend := &disableDuringSave{fakeBackend: newBackend(map[string]any{})}
+			store := songqueue.NewStore(backend, "1")
+			ctx := t.Context()
+			if _, err := tc.save(ctx, store); err != nil {
+				t.Fatal(err)
+			}
+			view, err := store.Read(ctx)
+			if err != nil || view.Enabled || !tc.kept(view) {
+				t.Errorf("saved view = %+v, error = %v", view, err)
+			}
+		})
 	}
 }
 

@@ -7,6 +7,7 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import SwapStack from '@bagel/ui/svelte/SwapStack.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
+  import { actionPayload } from '../lib/action-result';
   import { getI18n } from '../lib/i18n/context';
 
   const { t } = getI18n();
@@ -31,15 +32,18 @@
 
   const uid = $props.id();
   const hintId = `master-hint-${uid}`;
+  let saving = $state(false);
 
-  const submit: SubmitFunction = () => {
-    const was = enabled;
-    enabled = !was;
+  const submit: SubmitFunction = ({ cancel, formData }) => {
+    if (saving) return cancel();
+    const next = !enabled;
+    formData.set(name, next ? 'on' : '');
+    saving = true;
     return async ({ result }) => {
-      if (result.type !== 'success') {
-        enabled = was;
-        toast('danger', failMessage);
-      }
+      saving = false;
+      const payload = actionPayload(result);
+      if (result.type === 'success' && payload?.ok !== false) enabled = next;
+      else toast('danger', payload?.error ?? failMessage);
     };
   };
 </script>
@@ -50,11 +54,11 @@
     {#snippet primary()}
       <AlertBanner tone="warning" role="status" flush strong>
         {t('modules.offBanner')}
-        {#snippet actions()}<Button type="submit">{t('modules.turnOn')}</Button>{/snippet}
+        {#snippet actions()}<Button type="submit" busy={saving}>{t('modules.turnOn')}</Button>{/snippet}
       </AlertBanner>
     {/snippet}
     {#snippet secondary()}
-      <SwitchRow type="submit" checked={enabled} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
+      <SwitchRow type="submit" checked={enabled} busy={saving} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
     {/snippet}
   </SwapStack>
 </form>

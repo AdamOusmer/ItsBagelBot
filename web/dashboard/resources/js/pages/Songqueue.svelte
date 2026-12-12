@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -50,7 +50,8 @@
   import SpotifyQueueCard from '#lib/components/spotify/SpotifyQueueCard.svelte';
   import SpotifyRewardRow from '#lib/components/spotify/SpotifyRewardRow.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
-  import { createTriggerToggle } from '#lib/client-actions.svelte';
+  import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
+  import { rebaseSongqueueDraft } from '#lib/songqueue-drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
@@ -74,85 +75,74 @@
     () => toast('danger', t('modules.saveFailed'))
   );
 
-  type QuotaDraft = Record<(typeof SPOTIFY_QUOTA_TIERS)[number], string>;
-  const quotaStrings = (q: SpotifyQuotas): QuotaDraft =>
-    Object.fromEntries(SPOTIFY_QUOTA_TIERS.map((tier) => [tier, String(q[tier] ?? '')])) as QuotaDraft;
+  type Limits = Record<(typeof SPOTIFY_QUOTA_TIERS)[number] | 'maxDepth', number | string | null>;
+  const limitFields = { everyone: 'quota_everyone', sub: 'quota_sub', vip: 'quota_vip', mod: 'quota_mod', maxDepth: 'max_depth' } as const;
+  const limitsFrom = (quotas: SpotifyQuotas, maxDepth: number | null): Limits => ({
+    everyone: quotas.everyone ?? null,
+    sub: quotas.sub ?? null,
+    vip: quotas.vip ?? null,
+    mod: quotas.mod ?? null,
+    maxDepth
+  });
 
   // svelte-ignore state_referenced_locally
   let enabled = $state<boolean>(data.enabled ?? false);
   // svelte-ignore state_referenced_locally
   let connected = $state<boolean>(data.connected ?? false);
-  // svelte-ignore state_referenced_locally
-  let scopeGap = $state<string[]>(data.scopeGap ?? []);
-  // svelte-ignore state_referenced_locally
-  let grantRevoked = $state<boolean>(data.needsReconnect ?? false);
+  const scopeGap = $derived<string[]>(data.scopeGap ?? []);
+  const grantRevoked = $derived<boolean>(data.needsReconnect ?? false);
   // svelte-ignore state_referenced_locally
   let sr = $state<SpotifySrConfig>(data.sr ?? blankSpotifySr());
   // svelte-ignore state_referenced_locally
   let redeem = $state<SpotifyRedeemConfig>(data.redeem ?? blankSpotifyRedeem());
+  const redeemHint = $derived(!redeem.rewardId
+    ? 'spotify.reward.noRewardBody'
+    : !enabled ? 'spotify.masterHintOff' : redeem.enabled ? 'spotify.redeem.enableOn' : 'spotify.redeem.enableOff');
   // svelte-ignore state_referenced_locally
-  let quotas = $state<SpotifyQuotas>(data.quotas ?? blankSpotifyQuotas());
+  let savedSr = $state<SpotifySrConfig>(data.sr ?? blankSpotifySr());
   // svelte-ignore state_referenced_locally
-  let quotaDraft = $state<QuotaDraft>(quotaStrings(data.quotas ?? blankSpotifyQuotas()));
+  let savedRedeemPath = $state(redeemPath(data.redeem ?? blankSpotifyRedeem()));
   // svelte-ignore state_referenced_locally
-  let maxDepth = $state<number | null>(data.maxDepth ?? null);
+  let savedLimits = $state(limitsFrom(data.quotas ?? blankSpotifyQuotas(), data.maxDepth ?? null));
   // svelte-ignore state_referenced_locally
-  let depthDraft = $state(String(data.maxDepth ?? ''));
+  let limits = $state<Limits>({ ...savedLimits });
   // svelte-ignore state_referenced_locally
   let app = $state<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
   // svelte-ignore state_referenced_locally
   let queue = $state<QueueView | null>(data.queue ?? null);
+  // svelte-ignore state_referenced_locally
   let queueAt = $state(Date.now());
+  const quotaDirty = $derived(Object.keys(limitFields).some((key) => {
+    const field = key as keyof Limits;
+    return String(limits[field] ?? '') !== String(savedLimits[field] ?? '');
+  }));
 
-  const depthDirty = $derived(String(depthDraft ?? '') !== String(maxDepth ?? ''));
-  const quotaDirty = $derived(
-    depthDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
-  );
-
-  function resetQuotas(nextQuotas: SpotifyQuotas, nextDepth: number | null) {
-    quotas = nextQuotas;
-    maxDepth = nextDepth;
-    quotaDraft = quotaStrings(nextQuotas);
-    depthDraft = String(nextDepth ?? '');
+  function applyLimits(next: Limits, baseline = savedLimits) {
+    limits = rebaseSongqueueDraft(limits, baseline, next);
+    savedLimits = next;
   }
 
-  $effect(() => {
-    enabled = data.enabled ?? false;
-  });
-  $effect(() => {
-    connected = data.connected ?? false;
-  });
-  $effect(() => {
-    scopeGap = data.scopeGap ?? [];
-  });
-  $effect(() => {
-    grantRevoked = data.needsReconnect ?? false;
-  });
-  $effect(() => {
-    app = data.app ?? { present: false, clientId: '' };
-  });
-  $effect(() => {
-    const next = data.sr ?? blankSpotifySr();
-    if (!untrack(() => srSync.busy)) sr = next;
-  });
-  $effect(() => {
-    const next = data.redeem ?? blankSpotifyRedeem();
-    if (!untrack(() => redeemSync.busy)) redeem = next;
-  });
-  $effect(() => {
-    const nextQuotas = data.quotas ?? blankSpotifyQuotas();
-    const nextDepth = data.maxDepth ?? null;
-    untrack(() => {
-      if (quotaDirty) {
-        quotas = nextQuotas;
-        maxDepth = nextDepth;
-      } else {
-        resetQuotas(nextQuotas, nextDepth);
-      }
-    });
-  });
-  $effect(() => {
-    queue = data.queue ?? null;
+  reseedOnChange(() => data.enabled, (next) => { enabled = next ?? false; });
+  reseedOnChange(() => data.connected, (next) => { connected = next ?? false; });
+  reseedOnChange(() => data.app, (next) => { app = next ?? { present: false, clientId: '' }; });
+  reseedOnChange(() => data.sr, (next) => untrack(() => {
+    savedSr = next ?? blankSpotifySr();
+    if (!srSync.busy) sr = { ...savedSr };
+  }));
+  reseedOnChange(() => data.redeem, (next) => untrack(() => {
+    const incoming = next ?? blankSpotifyRedeem();
+    savedRedeemPath = redeemPath(incoming);
+    redeem = redeemSync.busy ? { ...incoming, ...redeemPath(redeem) } : incoming;
+    rebaseReward(incoming);
+  }));
+  reseedOnChange(() => data.quotas, (next) => untrack(() => {
+    applyLimits(limitsFrom(next ?? blankSpotifyQuotas(), data.maxDepth ?? null));
+  }));
+  reseedOnChange(() => data.maxDepth, (next) => untrack(() => {
+    applyLimits({ ...savedLimits, maxDepth: next ?? null });
+  }));
+  reseedOnChange(() => data.queue, (next) => {
+    queue = next ?? null;
     queueAt = Date.now();
   });
 
@@ -256,7 +246,6 @@
     settled?: (ok: boolean) => boolean | void;
     onFail?: () => void;
     onOk?: () => void;
-    refreshed?: () => void;
   }) {
     return async ({ result }: { result: ActionResult }) => {
       const payload = actionPayload<SongQueueActionOk>(result);
@@ -270,8 +259,7 @@
       opts.onOk?.();
       if (!refresh) return;
       if (opts.ok) toast('success', opts.ok);
-      await invalidateAll();
-      opts.refreshed?.();
+      await invalidateAll().catch(() => {});
     };
   }
 
@@ -279,8 +267,8 @@
   let connectionBusy = $state(false);
   let connectionForm = $state<HTMLFormElement | null>(null);
 
-  const connectionSubmit: SubmitFunction = () => {
-    if (!connectionAction || connectionBusy) return;
+  const connectionSubmit: SubmitFunction = ({ cancel }) => {
+    if (!connectionAction || connectionBusy) return cancel();
     const clearing = connectionAction === 'clearApp';
     connectionBusy = true;
     return settle({
@@ -297,19 +285,25 @@
     });
   };
 
-  function settingsSubmit(sync: ReturnType<typeof createPathSync>, opts: {
-    fields: () => Record<string, string>;
+  function settingsSubmit<T>(sync: ReturnType<typeof createPathSync>, opts: {
+    snapshot: () => T;
+    fields: (value: T) => Record<string, string>;
+    acknowledge: (value: T) => void;
     fail: string;
     ok?: string;
     revert: () => void;
   }): SubmitFunction {
     return ({ formData }) => {
-      for (const [name, value] of Object.entries(opts.fields())) formData.set(name, value);
+      const submitted = opts.snapshot();
+      for (const [name, value] of Object.entries(opts.fields(submitted))) formData.set(name, value);
       return settle({
         fail: opts.fail,
         ok: opts.ok,
-        settled: (ok) => sync.settle(ok),
-        onFail: opts.revert
+        settled: (ok) => {
+          if (ok) opts.acknowledge(submitted);
+          return sync.settle();
+        },
+        onFail: () => { if (!sync.busy) opts.revert(); }
       });
     };
   }
@@ -336,14 +330,11 @@
         }
         submit();
       },
-      settle(ok: boolean) {
+      settle() {
         inFlight = false;
-        if (ok && queued) {
-          queued = false;
-          return !submit();
-        }
+        const needsSubmit = queued;
         queued = false;
-        return true;
+        return !needsSubmit || !submit();
       }
     };
   }
@@ -354,51 +345,50 @@
   const redeemToggled = () => redeemSync.trigger();
 
   const srSubmit = settingsSubmit(srSync, {
-    fields: () => ({
+    snapshot: () => ({ ...sr }),
+    fields: (sr) => ({
       sr_enabled: sr.enabled ? 'on' : '',
       sr_allow_offline: sr.allowOffline ? 'on' : '',
       perm: sr.perm
     }),
+    acknowledge: (value) => { savedSr = value; },
     fail: t('spotify.sr.saveFailed'),
     ok: t('spotify.sr.saved'),
-    revert: () => (sr = data.sr ?? blankSpotifySr())
+    revert: () => { sr = { ...savedSr }; }
   });
 
+  function redeemPath({ enabled, allowOffline }: SpotifyRedeemConfig) {
+    return { enabled, allowOffline };
+  }
+
   const redeemToggleSubmit = settingsSubmit(redeemSync, {
-    fields: () => ({
+    snapshot: () => redeemPath(redeem),
+    fields: (redeem) => ({
       redeem_enabled: redeem.enabled ? 'on' : '',
       redeem_allow_offline: redeem.allowOffline ? 'on' : ''
     }),
+    acknowledge: (value) => { savedRedeemPath = value; },
     fail: t('spotify.masterFail'),
-    revert: () => (redeem = data.redeem ?? blankSpotifyRedeem())
+    revert: () => { redeem = { ...redeem, ...savedRedeemPath }; }
   });
 
   let quotaSaving = $state(false);
-  const quotaSnapshot = () => JSON.stringify([quotaDraft, depthDraft]);
-  const quotasSubmit: SubmitFunction = () => {
+  const quotasSubmit: SubmitFunction = ({ cancel, formData }) => {
+    if (quotaSaving || !quotaDirty) return cancel();
+    const submitted = { ...limits };
+    const saved = { ...submitted };
+    for (const key of Object.keys(limitFields) as (keyof Limits)[]) {
+      const value = formData.get(limitFields[key]);
+      saved[key] = value ? Number(value) : null;
+    }
     quotaSaving = true;
-    const submitted = quotaSnapshot();
     return settle({
       fail: t('spotify.quota.saveFailed'),
       ok: t('spotify.quota.saved'),
-      settled: () => {
-        quotaSaving = false;
-      },
-      refreshed: () => {
-        if (quotaSnapshot() === submitted) resetQuotas(data.quotas ?? blankSpotifyQuotas(), data.maxDepth ?? null);
-      }
+      settled: () => { quotaSaving = false; },
+      onOk: () => applyLimits(saved, submitted)
     });
   };
-
-  let statusRetrying = $state(false);
-  async function retryStatus() {
-    statusRetrying = true;
-    try {
-      await invalidateAll();
-    } finally {
-      statusRetrying = false;
-    }
-  }
   function enableSr() {
     sr.enabled = true;
     srChanged();
@@ -424,6 +414,22 @@
     draft = null;
   }
   const discard = createDiscardGuard(() => inspector.dirty, doClose);
+  beforeNavigate(({ type, to, from, cancel, resume }) => {
+    if (!inspector.dirty || type === 'goto') return;
+    if (to && to.url.href === from?.url.href) return;
+    cancel();
+    if (type !== 'leave') discard.guard(resume);
+  });
+
+  function rebaseReward(incoming: SpotifyRedeemConfig) {
+    const committed = inspector.state.committed;
+    if (!draft || !committed || busy) return;
+    const next = spotifyDraftFor(incoming, t('spotify.reward.defaultTitle'));
+    const rebased = rebaseSongqueueDraft(draft, committed, next);
+    inspector.rebase(next);
+    draft = rebased;
+    inspector.edit(rebased);
+  }
 
   function openReward() {
     if (inspector.isOpen) {
@@ -437,8 +443,19 @@
   }
   const closeInspector = () => discard.guard(doClose);
 
+  let statusRetrying = $state(false);
+  async function retryStatus() {
+    if (statusRetrying) return;
+    statusRetrying = true;
+    try {
+      await invalidateAll().catch(() => {});
+    } finally {
+      statusRetrying = false;
+    }
+  }
+
   const saveSubmit: SubmitFunction = (input) => {
-    if (!draft) {
+    if (!draft || busy) {
       input.cancel();
       return;
     }
@@ -451,21 +468,26 @@
     for (const [name, value] of Object.entries(spotifyFormFields(draft))) input.formData.set(name, value);
     const requestId = inspector.beginSave()?.requestId;
     busy = true;
-    return settle({
+    const complete = settle({
       fail: t('spotify.toast.saveFailed'),
       ok: t('spotify.toast.saved'),
       settled: (ok) => {
-        busy = false;
         if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
       }
     });
+    return async (result) => {
+      await complete(result);
+      busy = false;
+      if (isOk(result.result, actionPayload(result.result))) rebaseReward(data.redeem ?? blankSpotifyRedeem());
+    };
   };
 
   let deletePending = $state(false);
   let deleting = $state(false);
   let deleteForm = $state<HTMLFormElement | null>(null);
 
-  const deleteSubmit: SubmitFunction = () => {
+  const deleteSubmit: SubmitFunction = ({ cancel }) => {
+    if (deleting || busy) return cancel();
     deleting = true;
     return settle({
       fail: t('spotify.toast.deleteFailed'),
@@ -591,8 +613,9 @@
       updatedAt={queueAt}
       refreshing={queueRefreshing}
       {skipping}
+      requestsEnabled={enabled}
       srEnabled={sr.enabled}
-      redeemEnabled={redeem.enabled}
+      redeemEnabled={redeem.enabled && !!redeem.rewardId}
       onRefresh={() => refreshQueue(true)}
       onSkip={() => skipForm?.requestSubmit()}
       onEnableSr={enableSr}
@@ -607,7 +630,7 @@
         <form method="POST" action="?/sr" use:enhance={srSubmit} bind:this={srForm}>
           {@render enableRow({
             label: t('spotify.sr.enableLabel'),
-            desc: sr.enabled ? t('spotify.sr.enableOn') : t('spotify.sr.enableOff'),
+            desc: enabled && sr.enabled ? t('spotify.sr.enableOn') : t(enabled ? 'spotify.sr.enableOff' : 'spotify.masterHintOff'),
             descId: 'spotify-sr-desc',
             checked: sr.enabled,
             onchange: (on) => { sr.enabled = on; srChanged(); }
@@ -643,12 +666,12 @@
               <Field label={t(QUOTA_LABEL_KEYS[tier])}>
                 <Input
                   fill
-                  name={`quota_${tier}`}
+                  name={limitFields[tier]}
                   type="number"
                   min={1}
                   step={1}
                   placeholder={t('spotify.quota.unlimited')}
-                  bind:value={quotaDraft[tier]}
+                  bind:value={() => limits[tier], (value) => (limits[tier] = value ?? null)}
                 />
               </Field>
             {/each}
@@ -662,7 +685,7 @@
                 min={1}
                 step={1}
                 placeholder={t('spotify.quota.unlimited')}
-                bind:value={depthDraft}
+                bind:value={() => limits.maxDepth, (value) => (limits.maxDepth = value ?? null)}
               />
             </Field>
           </div>
@@ -679,7 +702,7 @@
           <form method="POST" action="?/redeemToggle" use:enhance={redeemToggleSubmit} bind:this={redeemForm}>
             {@render enableRow({
               label: t('spotify.redeem.enableLabel'),
-              desc: redeem.enabled ? t('spotify.redeem.enableOn') : t('spotify.redeem.enableOff'),
+              desc: t(redeemHint),
               descId: 'spotify-redeem-desc',
               checked: redeem.enabled,
               onchange: (on) => { redeem.enabled = on; redeemToggled(); }

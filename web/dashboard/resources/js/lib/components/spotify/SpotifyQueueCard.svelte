@@ -17,6 +17,7 @@
     updatedAt,
     refreshing = false,
     skipping = false,
+    requestsEnabled,
     srEnabled,
     redeemEnabled,
     onRefresh,
@@ -27,6 +28,7 @@
     updatedAt: number;
     refreshing?: boolean;
     skipping?: boolean;
+    requestsEnabled: boolean;
     srEnabled: boolean;
     redeemEnabled: boolean;
     onRefresh: () => void;
@@ -76,7 +78,9 @@
   });
 
   const emptyBody = $derived(
-    srEnabled && redeemEnabled
+    !requestsEnabled
+      ? t('spotify.masterHintOff')
+      : srEnabled && redeemEnabled
       ? t('spotify.queue.emptyBoth')
       : srEnabled
         ? t('spotify.queue.emptySr')
@@ -123,7 +127,7 @@
     </ol>
   {:else if isEmpty}
     <EmptyState title={t('spotify.queue.empty')} body={emptyBody}>
-      {#if !srEnabled && !redeemEnabled}
+      {#if requestsEnabled && !srEnabled && !redeemEnabled}
         <Button variant="secondary" type="button" onclick={onEnableSr}>{t('spotify.queue.enableSr')}</Button>
       {/if}
     </EmptyState>

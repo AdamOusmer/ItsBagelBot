@@ -116,7 +116,20 @@ export class TriggerRules {
   }
 
   reset(raw: RuleSource) {
-    this.rules = parseRules(raw);
+    const previous = this.index === null ? undefined : this.rules[this.index];
+    const keepDraft = this.dirty();
+    const next = parseRules(raw);
+    this.rules = next;
+    if (!previous) return;
+    const matches = next.flatMap((rule, index) => rule.phrase === previous.phrase && rule.match === previous.match ? [index] : []);
+    if (matches.length === 1) {
+      this.select(matches[0], keepDraft);
+    } else if (keepDraft) {
+      this.index = -1;
+      this.host.expanded = 'rule:new';
+    } else {
+      this.host.doClose();
+    }
   }
 
   get deletePhrase(): string {
@@ -149,14 +162,17 @@ export class TriggerRules {
     const host = this.host;
     if (host.locked) return;
     if (host.expanded === `rule:${i}`) return host.closeInspector();
-    host.guard(() => {
-      const r = this.rules[i];
-      this.index = i;
-      this.phrase = r.phrase;
-      this.match = r.match;
-      host.editMessage = namespaceTrigger(r.response);
-      host.expanded = `rule:${i}`;
-    });
+    host.guard(() => this.select(i));
+  }
+
+  private select(index: number, keepDraft = false) {
+    const rule = this.rules[index];
+    this.index = index;
+    this.host.expanded = `rule:${index}`;
+    if (keepDraft) return;
+    this.phrase = rule.phrase;
+    this.match = rule.match;
+    this.host.editMessage = namespaceTrigger(rule.response);
   }
 
   add() {
@@ -180,7 +196,6 @@ export class TriggerRules {
     const draft: Rule = { phrase: this.phrase.trim(), response: host.editMessage, match: this.match, enabled: keepOn };
     const next = index === -1 ? [...this.rules, draft] : this.rules.map((r, i) => (i === index ? draft : r));
     await this.commit(next, host.expanded ?? 'rule', {
-      busy: true,
       onSaved: () => {
         if (this.index === -1) {
           this.index = next.length - 1;
@@ -218,7 +233,6 @@ export class TriggerRules {
       this.rules.filter((_, idx) => idx !== i),
       `rule:${i}`,
       {
-        busy: true,
         onSaved: () => {
           if (host.expanded === `rule:${i}`) host.doClose();
           this.toastSaved();
@@ -235,13 +249,14 @@ export class TriggerRules {
   private async commit(
     next: Rule[],
     key: RuleKey,
-    outcomeHandlers: { busy?: boolean; onSaved: () => void; failText: () => string }
+    outcomeHandlers: { onSaved: () => void; failText: () => string }
   ) {
     const host = this.host;
-    if (outcomeHandlers.busy) host.busy = true;
+    if (host.busy) return;
+    host.busy = true;
     host.setSaving(key);
     const outcome = await host.persist(serializeRules(next));
-    if (outcomeHandlers.busy) host.busy = false;
+    host.busy = false;
     if (outcome === 'saved') {
       this.rules = next;
       outcomeHandlers.onSaved();

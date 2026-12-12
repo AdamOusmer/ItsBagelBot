@@ -1,5 +1,5 @@
 {
-  "cancel": "Cancelar: devolver os pontos, sem entrar na fila",
+  "cancel": "Devolver os pontos após adicionar a música à fila",
   "fulfill": "Concluir: a música entra na fila (padrão)",
   "leave": "Deixar pendente para moderadores resolverem manualmente",
   "title": "Após o resgate"

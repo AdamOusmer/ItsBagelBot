@@ -60,12 +60,10 @@
     { value: 'all', label: t('modules.filterAll') },
     { value: 'on', label: t('modules.filterOn') }
   ]);
-  const seededOn = $derived(new Set((data.modules ?? []).filter((m) => m.enabled).map((m) => m.id)));
-
   const filtered = $derived(
     filterModuleIndex(items, { q: searchQuery, category: '', status: 'all' }, (def) =>
       [tModuleLabel(t, def), tModuleTagline(t, def), tModuleDescription(t, def)].join('\n')
-    ).filter((m) => statusFilter === 'all' || seededOn.has(m.def.id))
+    ).filter((m) => statusFilter === 'all' || m.enabled || modStatus[m.def.id] === 'saving')
   );
   const groups = $derived(groupModulesByCategory(filtered));
 
@@ -108,10 +106,6 @@
     ]);
   }
 
-  const confirmedToggles = new Map<string, boolean>();
-  const latestToggle = new Map<string, number>();
-  let toggleSeq = 0;
-
   function patchRow(id: string, patch: Partial<ModuleState>) {
     items = items.map((x) => (x.def.id === id ? { ...x, ...patch } : x));
   }
@@ -125,25 +119,20 @@
   const toggleSubmit: SubmitFunction = ({ formData, cancel }) => {
     const id = String(formData.get('name') ?? '');
     const m = items.find((x) => x.def.id === id);
-    if (!m) return cancel();
+    if (!m || pendingToggles.has(id)) return cancel();
     const want = formData.get('is_enabled') === 'on';
-    if (!pendingToggles.has(id)) confirmedToggles.set(id, m.enabled);
-    const ticket = ++toggleSeq;
-    latestToggle.set(id, ticket);
     pendingToggles.set(id, want);
     patchRow(id, { enabled: want });
     setStatus(id, 'saving');
     return async ({ result }) => {
       const payload = actionPayload<ActionOk & { enabled?: boolean; revision?: number }>(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      if (ok) confirmedToggles.set(id, payload.enabled ?? want);
-      const revision = Math.max(payload?.revision ?? 0, items.find((x) => x.def.id === id)?.revision ?? 0);
-      if (latestToggle.get(id) !== ticket) {
-        if (ok) patchRow(id, { revision });
-        return;
-      }
+      const incoming = data.modules?.find((row) => row.id === id);
+      const acknowledged = payload?.revision ?? m.revision ?? 0;
+      const revision = Math.max(acknowledged, items.find((x) => x.def.id === id)?.revision ?? 0);
+      const enabled = (incoming?.revision ?? 0) > acknowledged ? incoming?.enabled : undefined;
       pendingToggles.delete(id);
-      patchRow(id, { enabled: confirmedToggles.get(id) ?? !want, ...(ok ? { revision } : {}) });
+      patchRow(id, { enabled: enabled ?? (ok ? payload.enabled ?? want : m.enabled), ...(ok ? { revision } : {}) });
       if (ok) ackSaved(id);
       else toggleFailed(m);
     };
