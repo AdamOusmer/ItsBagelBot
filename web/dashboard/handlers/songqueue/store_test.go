@@ -6,6 +6,7 @@ package songqueue_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
@@ -169,8 +170,8 @@ func TestDisabledTriggersNormalizeAndSurviveLimitSaves(t *testing.T) {
 
 type disableDuringSave struct {
 	*fakeBackend
-	disabled      bool
-	replaceReward bool
+	disabled   bool
+	concurrent map[string]any
 }
 
 func (f *disableDuringSave) PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
@@ -178,9 +179,7 @@ func (f *disableDuringSave) PatchModule(ctx context.Context, patch services.Modu
 		f.disabled = true
 		f.enabled = false
 		f.revision++
-		if f.replaceReward {
-			f.configs["redeem"] = map[string]any{"rewardId": "replacement"}
-		}
+		maps.Copy(f.configs, f.concurrent)
 	}
 	return f.fakeBackend.PatchModule(ctx, patch)
 }
@@ -194,6 +193,9 @@ func TestSettingsSaveKeepsConcurrentModuleDisable(t *testing.T) {
 		{"limits", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
 			return s.SaveLimits(ctx, songqueue.Quotas{}, ptr(25))
 		}, func(v songqueue.View) bool { return samePtr(v.MaxDepth, ptr(25)) }},
+		{"disabled triggers", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
+			return s.SaveDisabledTriggers(ctx, "song")
+		}, func(v songqueue.View) bool { return v.DisabledTriggers == "song" }},
 		{"chat requests", func(ctx context.Context, s songqueue.Store) (songqueue.Result, error) {
 			return s.SaveSr(ctx, songqueue.SrConfig{Enabled: true, Perm: "vip"})
 		}, func(v songqueue.View) bool { return v.Sr.Enabled && v.Sr.Perm == "vip" }},
@@ -217,6 +219,24 @@ func TestSettingsSaveKeepsConcurrentModuleDisable(t *testing.T) {
 				t.Errorf("saved view = %+v", view)
 			}
 		})
+	}
+}
+
+func TestFirstConnectPreservesChatSettingsSavedDuringConnect(t *testing.T) {
+	backend := &disableDuringSave{fakeBackend: newBackend(map[string]any{}), concurrent: map[string]any{
+		"sr": map[string]any{"enabled": false, "perm": "mod", "allowOffline": true},
+	}}
+	store := songqueue.NewStore(backend, "1")
+	if _, err := store.EnableOnConnect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	view, err := store.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := songqueue.SrConfig{Perm: "mod", AllowOffline: true}
+	if !view.Enabled || view.Sr != want {
+		t.Errorf("saved view = %+v", view)
 	}
 }
 
@@ -296,7 +316,9 @@ func TestRewardChangeDoesNotOverwriteConcurrentReplacement(t *testing.T) {
 	for _, verb := range []string{"delete", "update"} {
 		t.Run(verb, func(t *testing.T) {
 			initial := newBackend(map[string]any{"redeem": map[string]any{"rewardId": "original"}})
-			backend := &disableDuringSave{fakeBackend: initial, replaceReward: true}
+			backend := &disableDuringSave{fakeBackend: initial, concurrent: map[string]any{
+				"redeem": map[string]any{"rewardId": "replacement"},
+			}}
 			store := songqueue.NewStore(backend, "1")
 			var err error
 			if verb == "delete" {

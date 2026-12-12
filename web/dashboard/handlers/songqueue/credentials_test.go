@@ -22,15 +22,16 @@ func TestSpotifyAppRequiresProviderAcceptance(t *testing.T) {
 	for _, tc := range []struct {
 		name, check, save string
 		status, writes    int
+		header            string
 		want              map[string]any
 	}{
-		{"valid", accepted, "{}", 200, 1, map[string]any{"ok": true}},
-		{"storage refused", accepted, `{"error":"refused"}`, 400, 1, map[string]any{"ok": false, "error": "refused"}},
-		{"invalid client", `{"error":"invalid_client"}`, "{}", 400, 0, map[string]any{"ok": false, "code": "invalid_client"}},
-		{"provider unavailable", `{"error":"unavailable"}`, "{}", 502, 0, unavailable},
-		{"incomplete reply", "{}", "{}", 502, 0, unavailable},
-		{"inconsistent reply", `{"error":"unavailable","app_accepted":true}`, "{}", 502, 0, unavailable},
-		{"old provider", `{"error":"missing authorization code"}`, "{}", 502, 0, unavailable},
+		{"valid", accepted, "{}", 200, 1, "success", map[string]any{"ok": true}},
+		{"storage refused", accepted, `{"error":"refused"}`, 400, 1, "failure", map[string]any{"ok": false, "error": "refused"}},
+		{"invalid client", `{"error":"invalid_client"}`, "{}", 400, 0, "failure", map[string]any{"ok": false, "code": "invalid_client"}},
+		{"provider unavailable", `{"error":"unavailable"}`, "{}", 502, 0, "failure", unavailable},
+		{"incomplete reply", "{}", "{}", 502, 0, "failure", unavailable},
+		{"inconsistent reply", `{"error":"unavailable","app_accepted":true}`, "{}", 502, 0, "failure", unavailable},
+		{"old provider", `{"error":"missing authorization code"}`, "{}", 502, 0, "failure", unavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := songRig(t)
@@ -41,11 +42,7 @@ func TestSpotifyAppRequiresProviderAcceptance(t *testing.T) {
 			body := map[string]string{"client_id": " " + testClientID, "client_secret": testSecret + " "}
 			res := g.Client.PostJSON("/songqueue?/saveApp", body).AssertStatus(tc.status)
 			res.AssertExactJSON(tc.want)
-			if tc.status == 200 {
-				res.AssertHeader(forms.ResultHeader, "success")
-			} else {
-				res.AssertHeader(forms.ResultHeader, "failure")
-			}
+			res.AssertHeader(forms.ResultHeader, tc.header)
 			assertAppCheck(t, g.Seen(check), g.UID)
 			if got := len(g.Seen(save)); got != tc.writes {
 				t.Errorf("credential writes = %d, want %d", got, tc.writes)

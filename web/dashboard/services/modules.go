@@ -5,6 +5,7 @@ package services
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
@@ -92,6 +93,8 @@ func (e ModuleConfigEdit) patch(ctx context.Context, store ModuleWriter) (Module
 	row, _ := moduleRow(rows, e.Name)
 	patch := ModulePatch{UserID: e.UserID, Name: e.Name, IsEnabled: row.IsEnabled, ExpectedRev: &row.Revision, Partial: e.Partial}
 	if e.Rebase != nil {
+		patch.Partial = make(map[string]any, len(e.Partial)+1)
+		maps.Copy(patch.Partial, e.Partial)
 		err = e.Rebase(row, &patch)
 	}
 	return patch, err

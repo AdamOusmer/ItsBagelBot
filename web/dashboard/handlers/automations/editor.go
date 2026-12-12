@@ -63,5 +63,5 @@ func ShowEditor(r *web.Request) *web.Response {
 
 var editorActions = forms.Actions{
 	"save": mutate("save", "Invalid automation.", saveDraft),
-	"run":  listActions["run"],
+	"run":  runAction,
 }

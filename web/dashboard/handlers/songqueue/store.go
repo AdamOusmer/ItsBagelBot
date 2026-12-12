@@ -141,7 +141,6 @@ func (s Store) EnableOnConnect(ctx context.Context) (Result, error) {
 
 func enableRequests(row projection.ModuleView, patch *services.ModulePatch) error {
 	patch.IsEnabled = true
-	patch.Partial = map[string]any{}
 	if asMap(asMap(configsOf(row))["sr"]) == nil {
 		patch.Partial["sr"] = serializeSr(readSr(nil))
 	}
@@ -194,7 +193,7 @@ func (s Store) editRedeem(ctx context.Context, expected *string, update func(*Re
 			return rpc.Refusal("reward changed", rpc.CodeConflict)
 		}
 		update(&redeem)
-		patch.Partial = map[string]any{"redeem": serializeRedeem(redeem)}
+		patch.Partial["redeem"] = serializeRedeem(redeem)
 		return nil
 	}})
 }

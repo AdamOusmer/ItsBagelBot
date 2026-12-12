@@ -179,11 +179,13 @@ var runAutomation = keyedAction("name", func(call commands.ModuleCall, name stri
 	return cmp.Or(result.Code, "failed"), err
 })
 
+var runAction = mutate("run", "Missing automation name.", runAutomation)
+
 var listActions = forms.Actions{
 	"toggle":     mutate("toggle", "Invalid input.", toggleModule),
 	"setEnabled": mutate("set_enabled", "Invalid input.", flipEnabled),
 	"remove":     mutate("remove", "Missing automation id.", removeAutomation),
-	"run":        mutate("run", "Missing automation name.", runAutomation),
+	"run":        runAction,
 }
 
 func saveDraft(call commands.ModuleCall) (commands.ModuleOutcome, error) {
