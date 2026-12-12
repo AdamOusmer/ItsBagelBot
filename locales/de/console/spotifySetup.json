@@ -22,7 +22,6 @@
   "redirectMissing": "Die Redirect URI ist auf unserer Seite gerade nicht verfügbar, deshalb kannst du noch nicht fortfahren. Versuche es später erneut.",
   "keysTitle": "Füge deine Schlüssel ein",
   "stepSettings": "Öffne Settings in deiner App.",
-  "keysFormat": "Muss aus 32 Buchstaben und Ziffern bestehen.",
   "keysSaved": "Schlüssel gespeichert",
   "checking": "Wird geprüft…",
   "checkKeys": "Schlüssel prüfen",

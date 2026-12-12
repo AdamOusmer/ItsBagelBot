@@ -22,7 +22,6 @@
   "redirectMissing": "The Redirect URI is unavailable on our side right now, so you cannot continue yet. Try again later.",
   "keysTitle": "Paste your keys",
   "stepSettings": "Open Settings in your app.",
-  "keysFormat": "Should be 32 letters and numbers.",
   "keysSaved": "Keys saved",
   "checking": "Checking…",
   "checkKeys": "Check keys",

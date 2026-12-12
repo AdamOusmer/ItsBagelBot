@@ -36,6 +36,6 @@ export function done(res: RewardOutcome, detail: string): string | MutationRefus
 }
 
 export function storeMutator<S>(modId: string, open: (uid: string) => S, auditAs?: string) {
-  return (op: string, invalid: string, run: (store: S, f: FormData) => Promise<string | null | MutationRefusal>) =>
-    moduleAction(modId, op, (uid, f) => run(open(uid), f), { invalid, auditAs });
+  return (op: string, invalid: string, run: (store: S, f: FormData, locale: App.Locals['locale']) => Promise<string | null | MutationRefusal>) =>
+    moduleAction(modId, op, (uid, f, locals) => run(open(uid), f, locals.locale), { invalid, auditAs });
 }

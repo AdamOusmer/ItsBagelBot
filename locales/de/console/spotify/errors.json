@@ -4,7 +4,7 @@
   "declined": "Du hast den Spotify-Berechtigungsbildschirm geschlossen, bevor du die Berechtigungen erteilt hast. Verbinde dich erneut und erteile die Berechtigungen, um die Verbindung abzuschließen.",
   "noApp": "Füge deine Spotify-App hinzu, bevor du dein Konto verbindest.",
   "noToken": "Spotify hat kein neues Anmeldetoken gesendet. Öffne spotify.com/account/apps, entferne den Zugriff für deine App, wähle dann Spotify verbinden und stimme erneut zu.",
-  "oauth": "Spotify hat die Anmeldung abgelehnt. Prüfe, ob die Client-ID und das Client-Secret zu deiner Spotify-App gehören und ob die auf dieser Seite angezeigte Weiterleitungs-URI in dieser App gespeichert ist. Verbinde dich dann erneut.",
+  "oauth": "Die Spotify-Anmeldung ist fehlgeschlagen. Versuche es erneut. Prüfe dann, ob beide Schlüssel und die Weiterleitungs-URI zur selben Spotify-App gehören.",
   "state": "Der Anmeldelink ist abgelaufen oder wurde erneut verwendet. Starte die Verbindung erneut.",
   "store": "Das Token konnte nicht gespeichert werden. Versuche es gleich noch mal.",
   "titleRequired": "Gib der Belohnung einen Titel.",

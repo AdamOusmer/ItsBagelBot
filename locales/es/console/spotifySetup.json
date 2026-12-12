@@ -22,7 +22,6 @@
   "redirectMissing": "La Redirect URI no está disponible de nuestro lado ahora mismo, así que aún no puedes continuar. Inténtalo más tarde.",
   "keysTitle": "Pega tus claves",
   "stepSettings": "Abre Settings en tu app.",
-  "keysFormat": "Deben ser 32 letras y números.",
   "keysSaved": "Claves guardadas",
   "checking": "Comprobando…",
   "checkKeys": "Comprobar claves",

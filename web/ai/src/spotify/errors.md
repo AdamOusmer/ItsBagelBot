@@ -80,11 +80,11 @@ Meaning: the sign-in link is no longer valid.
 Tell the user to select "{{console:spotify.connection.connectCta}}" again to start a new sign-in.
 
 <a id="oauth"></a>
-### Spotify refused the sign-in
+### Spotify sign-in did not finish
 
 Message: "{{console:spotify.errors.oauth}}"
 
-Meaning: Spotify rejected the Client ID, the Client Secret or the Redirect URI.
+Ask the user to start a fresh sign-in. A temporary error, mismatched keys or a different redirect URI can prevent the connection.
 
 Tell the user, one at a time:
 
@@ -163,15 +163,9 @@ Tell the user:
 <a id="app-credentials"></a>
 ### Keys do not look right
 
-Message: "{{console:serverErrors.appCredentials}}"
+The form names the field that needs attention, either "{{console:spotify.app.clientIdLabel}}" or "{{console:spotify.app.clientSecretLabel}}". Ask the user to copy the complete value for that field from their Spotify app settings. It must contain 16 to 128 letters (A-Z, a-z) and digits. The form trims spaces around the value. Spaces inside it and other symbols are invalid.
 
-Meaning: the Client ID or Client secret has the wrong shape, so nothing was saved. A common cause is an extra space or a partial copy.
-
-Tell the user:
-
-1. Copy both values again from the app's Settings page in the Spotify Developer Dashboard.
-2. Paste them with no spaces into "{{console:spotify.app.clientIdLabel}}" and "{{console:spotify.app.clientSecretLabel}}".
-3. Select "{{console:spotifySetup.checkKeys}}". Each field must be 32 letters and numbers: {{console:spotifySetup.keysFormat}}
+The form keeps the other value. Select "{{console:spotifySetup.checkKeys}}" again after correcting the field. Never ask for a secret in chat.
 
 <a id="app-save-failed"></a>
 ### Could not save the Spotify app
@@ -180,7 +174,7 @@ Message: "{{console:spotify.app.saveFailed}}"
 
 Meaning: the keys could not be saved.
 
-Tell the user to select "{{console:spotifySetup.checkKeys}}" again. If it keeps failing, check both values and try later.
+Ask the user to wait a moment and select "{{console:spotifySetup.checkKeys}}" again with the same values.
 
 <a id="app-remove-failed"></a>
 ### Could not remove the Spotify app
