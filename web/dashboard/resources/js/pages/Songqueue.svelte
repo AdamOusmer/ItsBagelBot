@@ -507,6 +507,25 @@
   </PageHead>
 {/snippet}
 
+{#snippet authorizationWarnings(inEditor: boolean)}
+  {#if missingScope}
+    <AlertBanner tone="warning">
+      {t('spotify.connection.twitchScopeGap')}
+      {#snippet actions()}
+        <ButtonLink variant="primary" href="/login?next=/songqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
+      {/snippet}
+    </AlertBanner>
+  {/if}
+  {#if missingSpotifyScope && (inEditor || scopeGap.length === 0)}
+    <AlertBanner tone="warning">
+      {t('spotify.connection.scopeGap')}
+      {#snippet actions()}
+        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+      {/snippet}
+    </AlertBanner>
+  {/if}
+{/snippet}
+
 {#snippet enableRow(opts: { label: string; desc: string; descId: string; checked: boolean; disabled?: boolean; onchange: (on: boolean) => void })}
   <div class="enable-row">
     <SwitchRow
@@ -567,22 +586,8 @@
     </AlertBanner>
   {/if}
 
-  {#if missingScope}
-    <AlertBanner tone="warning">
-      {t('spotify.connection.twitchScopeGap')}
-      {#snippet actions()}
-        <ButtonLink variant="primary" href="/login?next=/songqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
-      {/snippet}
-    </AlertBanner>
-  {/if}
-
-  {#if missingSpotifyScope && scopeGap.length === 0}
-    <AlertBanner tone="warning">
-      {t('spotify.connection.scopeGap')}
-      {#snippet actions()}
-        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
-      {/snippet}
-    </AlertBanner>
+  {#if !inspector.isOpen}
+    {@render authorizationWarnings(false)}
   {/if}
 
   <PageToolbar>
@@ -746,6 +751,7 @@
               bind:this={formEl}
             >
               <Scroller fill padding="16px" smooth>
+                {@render authorizationWarnings(true)}
                 {#await loadSpotifyRewardEditor() then { default: SpotifyRewardEditor }}
                   <SpotifyRewardEditor
                     bind:draft
