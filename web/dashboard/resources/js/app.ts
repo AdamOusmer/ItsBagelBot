@@ -3,8 +3,10 @@
 
 // The entry stylesheet always links first; app.css must stay here so its @layer order is declared before any block sheet.
 import '../css/app.css';
-import { createInertiaApp, http } from '@inertiajs/svelte';
+import { createInertiaApp, http, router } from '@inertiajs/svelte';
 import type { HttpRequestConfig } from '@inertiajs/core';
+import { isLocale, translate } from '@bagel/kit/i18n';
+import { toast } from '@bagel/ui/svelte/toast';
 import { installSvelteKitShim } from '@bagel/kit/inertia';
 import { hydrate, mount } from 'svelte';
 import { preloadPage, resolvePage } from './resolve';
@@ -31,6 +33,12 @@ function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
 installSvelteKitShim({ routes: routeIds, dependencies, preload: preloadPage });
 registerServiceWorker();
 http.onRequest(markInertiaRead);
+
+router.on('networkError', (event) => {
+  event.preventDefault();
+  const locale = document.documentElement.lang;
+  toast('danger', translate(isLocale(locale) ? locale : 'en', 'error.unavailableDescription'));
+});
 
 void createInertiaApp({
   progress: false,

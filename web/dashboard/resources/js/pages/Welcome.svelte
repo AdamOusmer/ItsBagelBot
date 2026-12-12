@@ -4,6 +4,7 @@
   import '@bagel/kit/styles/ui-console.css';
   import { onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { goto, onNavigate, pushState, replaceState } from '$app/navigation';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
@@ -174,7 +175,7 @@
       stepId = 'consent';
     }
     if (!importRequested) restoreTour();
-    if (page.url.search && !importLink) replaceState('/welcome', {});
+    if (page.url.search && !importLink) router.replace({ url: '/welcome', preserveState: true, preserveScroll: true });
     tourReady = true;
   });
 
