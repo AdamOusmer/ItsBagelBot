@@ -47,6 +47,11 @@ router.on('httpException', (event) => {
   reportVisitFailure(status);
 });
 
+// Vite remembers failed stylesheet URLs, so retrying in the same document can render an unstyled page.
+addEventListener('vite:preloadError', () => {
+  document.body.dataset.sveltekitReload = 'true';
+}, { once: true });
+
 router.on('networkError', (event) => {
   event.preventDefault();
   reportVisitFailure(0);
