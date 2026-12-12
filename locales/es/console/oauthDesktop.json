@@ -15,6 +15,9 @@
   "cancel": "Cancelar",
   "refusalImpersonator": "Esta sesión es una vista de personal y no puede aprobar una app de escritorio. Inicia sesión con tu propia cuenta para continuar.",
   "refusalDelegate": "Esta sesión tiene acceso delegado a otra cuenta y no puede aprobar una app de escritorio. Inicia sesión con tu propia cuenta para continuar.",
+  "signInAgain": "Vuelve a iniciar sesión para terminar de conectar la app de escritorio.",
+  "tooManyAttempts": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+  "unavailable": "No se pudo conectar la app de escritorio. Vuelve a intentarlo en un momento.",
   "approvedRedirecting": "Aprobado. Volviendo a la app…",
   "cancelledRedirecting": "Cancelado. Volviendo a la app…",
   "closeWindow": "Si no pasa nada en unos segundos, puedes cerrar esta ventana."

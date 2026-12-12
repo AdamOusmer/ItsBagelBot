@@ -61,7 +61,7 @@
   "staleOverwrite": "Save over it",
   "staleKeep": "Keep editing",
   "toggleFailed": "Could not change that recipe. Try again.",
-  "toggleStale": "This recipe changed somewhere else. Showing the latest.",
+  "toggleStale": "This recipe changed elsewhere. Your change was not applied.",
   "toggleNotFound": "This recipe no longer exists.",
   "discardTitle": "Discard your changes?",
   "discardBody": "This recipe has changes you have not saved.",

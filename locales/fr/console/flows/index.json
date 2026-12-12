@@ -61,7 +61,7 @@
   "staleOverwrite": "Écraser",
   "staleKeep": "Continuer la modification",
   "toggleFailed": "Impossible de modifier cette recette. Réessayez.",
-  "toggleStale": "Cette recette a été modifiée ailleurs. Affichage de la dernière version.",
+  "toggleStale": "Cette recette a été modifiée ailleurs. Votre modification n’a pas été appliquée.",
   "toggleNotFound": "Cette recette n’existe plus.",
   "discardTitle": "Abandonner vos modifications ?",
   "discardBody": "Cette recette comporte des modifications non enregistrées.",

@@ -15,6 +15,9 @@
   "cancel": "Annuler",
   "refusalImpersonator": "Cette session est une vue du personnel et ne peut pas approuver une application de bureau. Connectez-vous avec votre propre compte pour continuer.",
   "refusalDelegate": "Cette session a un accès délégué à un autre compte et ne peut pas approuver une application de bureau. Connectez-vous avec votre propre compte pour continuer.",
+  "signInAgain": "Reconnectez-vous pour terminer la connexion de l’application de bureau.",
+  "tooManyAttempts": "Trop de tentatives. Patientez un instant avant de réessayer.",
+  "unavailable": "Impossible de connecter l’application de bureau. Réessayez dans un instant.",
   "approvedRedirecting": "Approuvé. Retour vers l’application…",
   "cancelledRedirecting": "Annulé. Retour vers l’application…",
   "closeWindow": "Si rien ne se passe après quelques secondes, vous pouvez fermer cette fenêtre."

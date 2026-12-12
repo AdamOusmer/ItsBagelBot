@@ -61,7 +61,7 @@
   "staleOverwrite": "Überschreiben",
   "staleKeep": "Weiter bearbeiten",
   "toggleFailed": "Dieses Rezept konnte nicht geändert werden. Versuche es erneut.",
-  "toggleStale": "Dieses Rezept wurde anderswo geändert. Die neueste Version wird angezeigt.",
+  "toggleStale": "Dieses Rezept wurde anderswo geändert. Deine Änderung wurde nicht übernommen.",
   "toggleNotFound": "Dieses Rezept existiert nicht mehr.",
   "discardTitle": "Änderungen verwerfen?",
   "discardBody": "Dieses Rezept enthält ungespeicherte Änderungen.",

@@ -17,6 +17,7 @@
   "read": "Lida",
   "generate": "Gerar link",
   "reconnect": "Reconectar",
+  "askOwnerReconnect": "Peça ao dono do canal para reconectar a Twitch.",
   "done": "Concluído",
   "gotIt": "Entendi",
   "retry": "Tentar novamente",

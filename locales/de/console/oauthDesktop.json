@@ -15,6 +15,9 @@
   "cancel": "Abbrechen",
   "refusalImpersonator": "Diese Sitzung ist eine Mitarbeiter-Ansicht und kann keine Desktop-App bestätigen. Melde dich mit deinem eigenen Konto an, um fortzufahren.",
   "refusalDelegate": "Diese Sitzung hat delegierten Zugriff auf ein anderes Konto und kann keine Desktop-App bestätigen. Melde dich mit deinem eigenen Konto an, um fortzufahren.",
+  "signInAgain": "Melde dich erneut an, um die Desktop-App zu verbinden.",
+  "tooManyAttempts": "Zu viele Versuche. Warte kurz und versuche es erneut.",
+  "unavailable": "Die Desktop-App konnte nicht verbunden werden. Versuche es gleich noch einmal.",
   "approvedRedirecting": "Bestätigt. Du wirst zur App zurückgeleitet…",
   "cancelledRedirecting": "Abgebrochen. Du wirst zur App zurückgeleitet…",
   "closeWindow": "Falls in ein paar Sekunden nichts passiert, kannst du dieses Fenster schließen."

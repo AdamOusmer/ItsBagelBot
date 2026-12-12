@@ -17,6 +17,7 @@
   "read": "Gelesen",
   "generate": "Link generieren",
   "reconnect": "Erneut verbinden",
+  "askOwnerReconnect": "Bitte den Kanalinhaber, Twitch erneut zu verbinden.",
   "done": "Fertig",
   "gotIt": "Verstanden",
   "retry": "Erneut versuchen",

@@ -15,6 +15,9 @@
   "cancel": "Cancelar",
   "refusalImpersonator": "Esta sessão é uma visualização da equipe e não pode aprovar um app de desktop. Entre com sua própria conta para continuar.",
   "refusalDelegate": "Esta sessão tem acesso delegado a outra conta e não pode aprovar um app de desktop. Entre com sua própria conta para continuar.",
+  "signInAgain": "Entre novamente para terminar de conectar o app de desktop.",
+  "tooManyAttempts": "Muitas tentativas. Aguarde um momento e tente novamente.",
+  "unavailable": "Não foi possível conectar o app de desktop. Tente de novo em instantes.",
   "approvedRedirecting": "Aprovado. Retornando para o app…",
   "cancelledRedirecting": "Cancelado. Retornando para o app…",
   "closeWindow": "Se nada acontecer em alguns segundos, você pode fechar esta janela."

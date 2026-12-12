@@ -15,6 +15,9 @@
   "cancel": "Cancel",
   "refusalImpersonator": "This session is a staff view-as session and cannot approve a desktop app. Sign in with your own account to continue.",
   "refusalDelegate": "This session has delegated access to another account and cannot approve a desktop app. Sign in with your own account to continue.",
+  "signInAgain": "Sign in again to finish connecting the desktop app.",
+  "tooManyAttempts": "Too many attempts. Wait a moment and try again.",
+  "unavailable": "Could not connect the desktop app. Try again in a moment.",
   "approvedRedirecting": "Approved. Returning you to the app…",
   "cancelledRedirecting": "Cancelled. Returning you to the app…",
   "closeWindow": "If nothing happens in a few seconds, you can close this window."

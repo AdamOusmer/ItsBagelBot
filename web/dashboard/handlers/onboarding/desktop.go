@@ -121,21 +121,14 @@ func token(r *web.Request) *web.Response {
 	return tokenResponse(svc.DeviceTokenRefresh(r.Context(), request.refreshToken))
 }
 
-func sessionRefusal(s *session.Session) string {
+func sessionRefusal(s *session.Session) (kind any, key string) {
 	switch {
 	case s.Impersonating():
-		return "impersonator"
+		return "impersonator", "oauthDesktop.refusalImpersonator"
 	case !session.HasOwnerAccess(s):
-		return "delegate"
+		return "delegate", "oauthDesktop.refusalDelegate"
 	}
-	return ""
-}
-
-func refusalProp(s *session.Session) any {
-	if kind := sessionRefusal(s); kind != "" {
-		return kind
-	}
-	return nil
+	return nil, ""
 }
 
 func parseRefusal(parsed authorizeParse) *web.Response {
@@ -167,8 +160,9 @@ func authorizeShow(r *web.Request) *web.Response {
 	if current == nil {
 		return loginRedirect(r)
 	}
+	refusal, _ := sessionRefusal(current)
 	return inertia.Render("OauthDesktopAuthorize", inertia.Props{
-		"refusal": refusalProp(current),
+		"refusal": refusal,
 		"request": parsed.request,
 		"account": map[string]string{"login": current.Login, "displayName": current.DisplayName},
 	})
@@ -206,13 +200,13 @@ func decide(r *web.Request, outcome decision) *web.Response {
 	}
 	current := session.Current(r)
 	if current == nil {
-		return forms.Refusal(r, http.StatusUnauthorized, "Sign in again to finish this.")
+		return forms.Refusal(r, http.StatusUnauthorized, text(r, "oauthDesktop.signInAgain"))
 	}
-	if sessionRefusal(current) != "" {
-		return forms.Refusal(r, http.StatusForbidden, "This session cannot approve a device.")
+	if _, key := sessionRefusal(current); key != "" {
+		return forms.Refusal(r, http.StatusForbidden, text(r, key))
 	}
 	if _, over := overLimit(r.Context(), consentRateKey+current.UserID, consentLimit); over {
-		return forms.Refusal(r, http.StatusTooManyRequests, "Too many attempts. Wait a moment and try again.")
+		return forms.Refusal(r, http.StatusTooManyRequests, text(r, "oauthDesktop.tooManyAttempts"))
 	}
 	return outcome(r, current.UserID, parsed.request)
 }
@@ -223,7 +217,7 @@ func approve(r *web.Request, userID string, request authorizeRequest) *web.Respo
 		DeviceName: request.DeviceName, Platform: request.Platform,
 	})
 	if err != nil {
-		return forms.Refusal(r, http.StatusBadGateway, "Could not reach the account service. Try again in a moment.")
+		return forms.Refusal(r, http.StatusBadGateway, text(r, "oauthDesktop.unavailable"))
 	}
 	target := callbackURL(redirectURI(request.RedirectURI), "code", code, "state", request.State)
 	return forms.Ok(r, map[string]any{"ok": true, "action": "approved", "target": target})

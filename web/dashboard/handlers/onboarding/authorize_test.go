@@ -93,6 +93,28 @@ func TestAuthorizePageCleansTheDeviceName(t *testing.T) {
 	}
 }
 
+func TestDeviceApprovalUsesTheLocalizedRefusalForTheCurrentSession(t *testing.T) {
+	for _, tc := range []struct {
+		role, refusal string
+	}{
+		{"delegate", "delegate"},
+		{"viewas", "impersonator"},
+	} {
+		t.Run(tc.role, func(t *testing.T) {
+			g := newRig(t, tc.role)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			client := g.Client.WithCookie("locale", "fr")
+			fields := authorizeValues(nil)
+			client.Get(authorizePath+"?"+fields.Encode()).AssertProp("refusal", tc.refusal)
+			res := client.WithHeader("Accept", "application/json").Post(authorizePath+"?/approve", fields)
+			res.AssertStatus(403).AssertJSONPath("ok", false)
+			if !strings.Contains(res.Body, "Connectez-vous") {
+				t.Fatalf("expected French device refusal, got %s", res.Body)
+			}
+		})
+	}
+}
+
 func TestCancelReturnsAccessDeniedWithTheEscapedState(t *testing.T) {
 	g := tests.NewRig(t, nil)
 	g.AnswerState(t, `{"status":"free","active":true}`)

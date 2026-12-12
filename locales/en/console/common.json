@@ -17,6 +17,7 @@
   "read": "Read",
   "generate": "Generate link",
   "reconnect": "Reconnect",
+  "askOwnerReconnect": "Ask the channel owner to reconnect Twitch.",
   "done": "Done",
   "gotIt": "Got it",
   "retry": "Retry",

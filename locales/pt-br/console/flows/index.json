@@ -61,7 +61,7 @@
   "staleOverwrite": "Substituir",
   "staleKeep": "Continuar editando",
   "toggleFailed": "Não foi possível alterar essa receita. Tente novamente.",
-  "toggleStale": "Esta receita foi alterada em outro lugar. Mostrando a mais recente.",
+  "toggleStale": "Esta receita foi alterada em outro lugar. Sua alteração não foi aplicada.",
   "toggleNotFound": "Esta receita não existe mais.",
   "discardTitle": "Descartar suas alterações?",
   "discardBody": "Esta receita tem alterações que você não salvou.",

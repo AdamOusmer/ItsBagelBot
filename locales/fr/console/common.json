@@ -17,6 +17,7 @@
   "read": "Lu",
   "generate": "Générer le lien",
   "reconnect": "Reconnecter",
+  "askOwnerReconnect": "Demandez au propriétaire de la chaîne de reconnecter Twitch.",
   "done": "Terminé",
   "gotIt": "Compris",
   "retry": "Réessayer",
