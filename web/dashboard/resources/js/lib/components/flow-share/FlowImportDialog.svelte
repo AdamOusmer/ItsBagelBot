@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { untrack } from 'svelte';
+  import { trackPage } from '$app/navigation';
   import { getI18n, type MessageKey } from '@bagel/kit';
   import { MAX_FLOW_FILE_BYTES } from '@bagel/kit/automations/limits';
   import type { FlowImportEntryView, FlowImportResultView, FlowLanding, Issue, SetupNote } from '@bagel/kit/automations';
@@ -179,6 +180,7 @@
     const body = new FormData();
     body.set('file', file);
     for (const index of selected) body.append('index', String(index));
+    const active = trackPage();
     const reply = await postAction<FlowImportCommitReply>('flowImportCommit', body, path);
     busy = false;
     if (!reply?.ok || !reply.results) {
@@ -186,7 +188,7 @@
       return;
     }
     results = reply.results;
-    onImported?.();
+    if (await active()) onImported?.();
   }
 </script>
 

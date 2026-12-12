@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { reloadPage } from '$app/navigation';
+  import { reloadPage, trackPage } from '$app/navigation';
   import { SvelteSet } from 'svelte/reactivity';
   import { getI18n } from '@bagel/kit';
   import type { RunRecord } from '@bagel/kit/automations';
@@ -66,8 +66,10 @@
 
   async function loadRuns() {
     runsBusy = true;
-    const reply = await postAction<{ ok: boolean; runs?: RunRecord[] }>('runs', new FormData());
+    const active = trackPage();
+    const reply = await postAction<{ ok: boolean; runs?: RunRecord[] }>('runs', {});
     runsBusy = false;
+    if (!(await active())) return;
     if (reply?.ok) runs = reply.runs ?? [];
     else toast('danger', t('flows.recipe.runsFailed'));
   }
@@ -94,11 +96,9 @@
   async function toggleCard(flow: FlowCard, next: boolean) {
     const before = { enabled: flow.enabled, revision: flow.revision };
     changes[flow.id] = { enabled: next, revision: flow.revision };
-    const body = new FormData();
-    body.set('id', flow.id);
-    body.set('enabled', next ? '1' : '0');
-    body.set('revision', flow.revision);
-    const reply = await postAction<ToggleReply>('toggle', body);
+    const active = trackPage();
+    const reply = await postAction<ToggleReply>('toggle', { id: flow.id, enabled: next ? '1' : '0', revision: flow.revision });
+    if (!(await active())) return;
     if (reply?.ok) {
       changes[flow.id] = { enabled: reply.enabled, revision: reply.revision };
       for (const text of warningMessages(t, reply.warnings)) toast('info', text, { ttlMs: 7000 });
@@ -113,10 +113,10 @@
     const flow = pending;
     if (!flow || deleting) return;
     deleting = true;
-    const body = new FormData();
-    body.set('id', flow.id);
-    const reply = await postAction<DeleteReply>('remove', body);
+    const active = trackPage();
+    const reply = await postAction<DeleteReply>('remove', { id: flow.id });
     deleting = false;
+    if (!(await active())) return;
     pending = null;
     if (reply?.ok) {
       gone = [...gone, flow.id];

@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { objectToFormData } from '@inertiajs/core';
 import { untrack } from 'svelte';
 import { actionPayload, DISABLED_TRIGGERS_KEY, type ActionOk } from '@bagel/kit';
 import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
 import { actionFetch } from '@bagel/kit/inertia';
 
-export async function postAction<T = ActionOk>(action: string, body: FormData, path = ''): Promise<T | null> {
+export async function postAction<T = ActionOk>(action: string, body: FormData | Record<string, string>, path = ''): Promise<T | null> {
   try {
-    const result = await actionFetch(`${path}?/${action}`, body);
+    const data = body instanceof FormData ? body : objectToFormData(body);
+    const result = await actionFetch(`${path}?/${action}`, data);
     return actionPayload<T>(result) ?? null;
   } catch {
     return null;

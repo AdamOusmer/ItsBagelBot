@@ -669,10 +669,10 @@
   async function runNow() {
     if (!canRun || running) return;
     running = true;
-    const body = new FormData();
-    body.set('name', flow.name);
-    const reply = await postAction<{ ok: true } | RunFailure>('run', body);
+    const current = trackPage();
+    const reply = await postAction<{ ok: true } | RunFailure>('run', { name: flow.name });
     running = false;
+    if (!(await current())) return;
     if (!reply?.ok) {
       toast('danger', runError(reply), { ttlMs: 9000 });
       return;
@@ -705,11 +705,11 @@
     const before = flow.enabled;
     flow.enabled = next;
     if (!ref) return;
-    const body = new FormData();
-    body.set('id', flowRouteId(ref));
-    body.set('enabled', next ? '1' : '0');
-    body.set('revision', revision ?? '');
-    const reply = await postAction<ToggleReply>('toggle', body, '/flows');
+    const current = trackPage();
+    const reply = await postAction<ToggleReply>('toggle', {
+      id: flowRouteId(ref), enabled: next ? '1' : '0', revision: revision ?? ''
+    }, '/flows');
+    if (!(await current())) return;
     if (reply?.ok) {
       flow.enabled = reply.enabled;
       revision = reply.revision;

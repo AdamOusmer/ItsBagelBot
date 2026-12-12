@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import type { SubmitFunction } from '$app/forms';
-  import { goto, reloadPage } from '$app/navigation';
+  import { goto, reloadPage, trackPage } from '$app/navigation';
   import { SvelteSet } from 'svelte/reactivity';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -15,9 +15,8 @@
   import { actionPayload, getI18n, MasterToggle, type ActionOk, type MessageKey } from '@bagel/kit';
   import type { Automation } from '@bagel/kit/automations';
   import AutomationRow from '#lib/components/automations/AutomationRow.svelte';
-  import { actionFetch } from '@bagel/kit/inertia';
   import type { AutomationsPageData } from '#lib/wire/automations';
-  import { reseedOnChange } from '#lib/client-actions.svelte';
+  import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
 
   type Payload = ActionOk & { code?: string; enabled?: boolean; revision?: number };
 
@@ -40,16 +39,8 @@
   const toggling = new SvelteSet<string>();
   let pendingDelete = $state<Automation | null>(null);
 
-  const failure = (payload: Payload | undefined, fallback: MessageKey) =>
+  const failure = (payload: Payload | null | undefined, fallback: MessageKey) =>
     toast('danger', t(payload?.code ? (`automations.err.${payload.code}` as MessageKey) : fallback));
-
-  async function post(action: string, fields: Record<string, string>): Promise<Payload | undefined> {
-    const body = new FormData();
-    for (const [key, value] of Object.entries(fields)) body.set(key, value);
-    return actionFetch(`?/${action}`, body)
-      .then((result) => actionPayload<Payload>(result))
-      .catch(() => undefined);
-  }
 
   function patchRow(id: string, patch: Partial<Pick<Automation, 'enabled' | 'revision'>>) {
     automations = automations.map((row) => (row.id === id ? { ...row, ...patch } : row));
@@ -82,7 +73,9 @@
   }
 
   async function runNow(item: Automation) {
-    const res = await post('run', { name: item.name });
+    const active = trackPage();
+    const res = await postAction<Payload>('run', { name: item.name });
+    if (!(await active())) return;
     if (res?.ok) toast('success', t('automations.toastRunQueued'));
     else failure(res, 'automations.err.failed');
   }
@@ -91,7 +84,9 @@
     const item = pendingDelete;
     pendingDelete = null;
     if (!item) return;
-    const res = await post('remove', { id: item.id });
+    const active = trackPage();
+    const res = await postAction<Payload>('remove', { id: item.id });
+    if (!(await active())) return;
     if (res?.ok) {
       toast('success', t('automations.toastDeleted'));
       await reloadPage();

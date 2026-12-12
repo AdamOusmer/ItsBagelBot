@@ -1,18 +1,18 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { reloadPage } from '$app/navigation';
+  import { reloadPage, trackPage } from '$app/navigation';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { actionPayload, getI18n, type MessageKey } from '@bagel/kit';
+  import { getI18n, type ActionOk, type MessageKey } from '@bagel/kit';
   import AutomationEditor from '#lib/components/automations/AutomationEditor.svelte';
   import RunsPanel from '#lib/components/automations/RunsPanel.svelte';
   import { MANUAL_RUN_TRIGGERS } from '#lib/components/automations/model';
-  import { actionFetch } from '@bagel/kit/inertia';
+  import { postAction } from '#lib/client-actions.svelte';
   import type { AutomationEditorPageData } from '#lib/wire/automations';
 
   let data: AutomationEditorPageData = $props();
@@ -30,15 +30,15 @@
   async function runNow() {
     if (!automation) return;
     running = true;
-    const body = new FormData();
-    body.set('name', automation.name);
-    const res = await actionFetch('?/run', body)
-      .then((result) => actionPayload<{ ok?: boolean; code?: string }>(result))
-      .catch(() => undefined);
+    const active = trackPage();
+    const res = await postAction<ActionOk & { code?: string }>('run', { name: automation.name });
     running = false;
+    if (!(await active())) return;
     if (res?.ok) toast('success', t('automations.toastRunQueued'));
     else toast('danger', t(`automations.err.${res?.code ?? 'failed'}` as MessageKey));
-    setTimeout(refresh, 1200);
+    setTimeout(async () => {
+      if (await active()) await refresh();
+    }, 1200);
   }
 
   async function refresh() {
