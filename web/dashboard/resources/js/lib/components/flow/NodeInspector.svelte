@@ -75,13 +75,14 @@
     const root = panel;
     if (!root) return;
     const key = focusField;
-    void tick().then(() => {
+    const frame = requestAnimationFrame(() => {
       const target = key ? fieldElements[key] : undefined;
       const field = target?.inert ? undefined : target;
       const control = field?.querySelector<HTMLElement>('input, textarea, select, button');
       const fields = Array.from(root.querySelectorAll<HTMLElement>('.scroll :is(input, textarea, select, button):not(:disabled, [tabindex="-1"], [inert] *)'));
       (control ?? field ?? fields.find((el) => el.getClientRects().length > 0) ?? root).focus();
     });
+    return () => cancelAnimationFrame(frame);
   });
   const uid = $props.id();
   const KIND_TINT: Record<FlowKind, string> = {

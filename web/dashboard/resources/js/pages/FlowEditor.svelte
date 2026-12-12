@@ -410,7 +410,7 @@
     if (back) void tick().then(() => back.isConnected && back.focus({ preventScroll: true }));
   }
 
-  function openSettings(id: string) {
+  function openSettings(id: string, field?: string) {
     if (!wideBoard) {
       returnToTestRun = testRunOpen || returnToTestRun;
       testRunOpen = false;
@@ -418,7 +418,8 @@
     }
     selectedId = id;
     inspecting = true;
-    if (!testRunOpen) inspectFocus++;
+    inspectField = field;
+    if (field || !testRunOpen) inspectFocus++;
     void tick().then(() => canvas?.revealNode(id));
   }
 
@@ -541,8 +542,8 @@
   function stepAdded(id: string) {
     if (!matchMedia(PHONE_QUERY).matches) return openSettings(id);
     const node = flow.nodes.find((entry) => entry.id === id);
-    inspectField = node && missingField(node);
-    if (inspectField) return openSettings(id);
+    const field = node && missingField(node);
+    if (field) return openSettings(id, field);
     selectedId = id;
     void tick().then(() => canvas?.focusNode(id));
   }
@@ -578,11 +579,6 @@
   });
 
   const discard = guardEdits(() => dirty);
-
-  function focusStep(id: string) {
-    openSettings(id);
-    canvas?.focusNode(id);
-  }
 
   function announceWarnings(warnings: Extract<SaveReply, { ok: true }>['warnings']) {
     for (const text of warningMessages(t, warnings)) toast('info', text, { ttlMs: 8000 });
@@ -628,9 +624,9 @@
     const message = saveMessage(t, reply);
     failSave(step ? `${message} ${t('flows.saveStep')}` : message);
     if (!step) return;
-    inspectField = issues.find((issue) => issue.nodeId === step && issue.fieldKey)?.fieldKey;
+    const field = issues.find((issue) => issue.nodeId === step && issue.fieldKey)?.fieldKey;
     testRunOpen = false;
-    focusStep(step);
+    openSettings(step, field);
   }
 
   function failSave(message: string) {
@@ -688,7 +684,7 @@
     await tick();
     flow.enabled = false;
     toast('danger', t('flows.setup.refused'), { ttlMs: 9000 });
-    focusStep(step);
+    openSettings(step);
   }
 
   async function setEnabled(next: boolean) {
@@ -864,7 +860,7 @@
   {#if testRunOpen}
     <div class="panel-slot">
     {#await loadTestRun() then { default: TestRunPanel }}
-      <TestRunPanel view={rehearsal} status={rehearsalStatus} onRetry={retryRehearsal} {overrides} onScenario={changeScenario} onOverride={changeOverride} onSelect={(id, fieldKey) => { inspectField = fieldKey; openSettings(id); }} onClose={closeTestRun} />
+      <TestRunPanel view={rehearsal} status={rehearsalStatus} onRetry={retryRehearsal} {overrides} onScenario={changeScenario} onOverride={changeOverride} onSelect={openSettings} onClose={closeTestRun} />
     {/await}
     </div>
   {:else if recipeOpen}
