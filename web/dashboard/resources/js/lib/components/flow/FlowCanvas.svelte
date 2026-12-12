@@ -1081,7 +1081,7 @@
   {/if}
 
   {#if connecting}
-    <div class="connect-hint" bind:this={hintEl} role="status">
+    <div class="connect-hint" bind:this={hintEl} role="status" style:top="{viewportInset.top}px">
       <span>{t('flows.connectHint')}</span>
       <Button variant="ghost" onclick={() => (connecting = null)}>{t('flows.connectCancel')}</Button>
     </div>
@@ -1349,7 +1349,6 @@
   }
   .connect-hint {
     position: absolute;
-    top: calc(var(--editor-top) + 80px);
     left: 50%;
     z-index: 5;
     display: flex;
