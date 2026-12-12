@@ -139,7 +139,6 @@
   }
 
   .bb-editor-stage__panel {
-    transition-property: none;
     position: absolute;
     top: calc(var(--stage-top, 0px) + 80px);
     bottom: 16px;
