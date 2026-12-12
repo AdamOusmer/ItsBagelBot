@@ -23,7 +23,7 @@ export class Autosave {
   #text: { failed: () => string; conflict: () => string };
   #chain: Promise<unknown> = Promise.resolve();
   #generation = 0;
-  #pending = new Map<string, { fields: Record<string, string>; timer: ReturnType<typeof setTimeout> }>();
+  #pending = new Map<string, { run: () => void; timer: ReturnType<typeof setTimeout> }>();
   #resets = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(options: {
@@ -81,21 +81,19 @@ export class Autosave {
     return result.then((outcome) => this.#settle(key, outcome));
   }
 
-  schedule(key: string, fields: Record<string, string>, delayMs = DEFAULT_DEBOUNCE_MS): void {
+  schedule(key: string, fields: Record<string, string>, delayMs = DEFAULT_DEBOUNCE_MS, settled?: (outcome: SaveOutcome) => void): void {
     clearTimeout(this.#pending.get(key)?.timer);
-    const timer = setTimeout(() => {
+    const run = () => {
       this.#pending.delete(key);
-      void this.save(key, fields);
-    }, delayMs);
-    this.#pending.set(key, { fields, timer });
+      void this.save(key, fields).then(settled);
+    };
+    this.#pending.set(key, { run, timer: setTimeout(run, delayMs) });
   }
 
   async flush(): Promise<void> {
-    const due = [...this.#pending];
-    this.#pending.clear();
-    for (const [key, { fields, timer }] of due) {
+    for (const { run, timer } of this.#pending.values()) {
       clearTimeout(timer);
-      void this.save(key, fields);
+      run();
     }
     await this.#chain;
   }

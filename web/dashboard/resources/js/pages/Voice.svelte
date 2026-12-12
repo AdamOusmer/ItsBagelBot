@@ -55,6 +55,8 @@
 
   let values = $state(untrack(loadedValues));
 
+  let savedVoice = untrack(() => values.voice);
+
   function loadedCommand(): Record<string, string> {
     const command = data.readOnly ? null : data.command;
     return { ...command?.config, enabled: String(command?.enabled ?? false) };
@@ -71,6 +73,7 @@
     onConflict: async () => {
       await invalidateAll();
       values = loadedValues();
+      savedVoice = values.voice;
       autosave.reset(data.alerts?.revision ?? 0);
     },
     text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') }
@@ -101,6 +104,14 @@
     if (value === before) return;
     values[key] = value;
     if (await autosave.save(key, { [key]: value }) === 'failed') values[key] = before;
+  }
+
+  function selectVoice(voice: string) {
+    values.voice = voice;
+    autosave.schedule('voice', { voice }, 260, (outcome) => {
+      if (outcome === 'saved') savedVoice = voice;
+      if (outcome === 'failed' && values.voice === voice) values.voice = savedVoice;
+    });
   }
 
   function alertStatus(kind: VoiceAlertKind): SaveState {
@@ -140,10 +151,20 @@
     if (form?.testAlertError) toast('danger', form.testAlertError);
   });
 
-  const submitVoice = (action: VoiceAction): SubmitFunction => ({ cancel }) => {
+  async function voiceReady() {
+    const selected = values.voice;
+    await autosave.flush();
+    return selected === values.voice && selected === savedVoice;
+  }
+
+  const submitVoice = (action: VoiceAction): SubmitFunction => async ({ cancel }) => {
     if (pending) return cancel();
     pending = action;
     if (action === 'rotateOverlay') overlayError = undefined;
+    if (action === 'testAlert' && !await voiceReady()) {
+      pending = null;
+      return cancel();
+    }
     return async ({ update, result }) => {
       try {
         if (result.type === 'success' && typeof result.data?.overlayUrl === 'string') overlayUrl = result.data.overlayUrl;
@@ -178,7 +199,7 @@
   <section class="screen active split">
     <aside class="split-side" bind:this={side} style="--side-top: {sideTop}px; --side-bottom: {sideBottom}px">
       {@render title()}
-      <VoiceStage {allowance} voice={values.voice} onVoice={(voice) => change('voice', voice)} />
+      <VoiceStage {allowance} voice={values.voice} onVoice={selectVoice} />
     </aside>
     <div class="split-main">
       <PageNotice tone="warning" visible={paused}>{pausedCopy}</PageNotice>
