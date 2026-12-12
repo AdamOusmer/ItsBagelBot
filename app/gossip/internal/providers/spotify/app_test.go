@@ -61,13 +61,19 @@ func assertAppGrant(t *testing.T, r *http.Request) {
 }
 
 func TestAppGrantHonorsThrottleAndRejectsMixedGrants(t *testing.T) {
-	var log pathLog
-	p := newTestProvider(t, nil, http.NotFoundHandler(), log.wrap(providertest.Respond(http.StatusTooManyRequests, "")))
+	accounts := providertest.NewSequence(t,
+		providertest.Reply{Status: http.StatusTooManyRequests},
+		providertest.Reply{Body: `{"access_token":"live","expires_in":3600}`})
+	api := providertest.Respond(200, `{"queue":[{"id":"existing","name":"Existing track"}]}`)
+	p := newTestProvider(t, fakeKeys{key: "rt-1"}, api, accounts)
 	req := gossiprpc.Request{ChannelID: "2", SpotifyApp: &gossiprpc.SpotifyApp{ClientID: "app", ClientSecret: "secret"}}
 	for _, code := range []string{"mixed", "", ""} {
 		req.Code = code
 		reply := providertest.Call[gossiprpc.SpotifyExchangeReply](t, p, "exchange", req)
 		assert.NotEmpty(t, reply.Error)
 	}
-	assert.Equal(t, []string{"/api/token"}, log.seen())
+	assert.Equal(t, 1, accounts.Hits())
+	queue := providertest.Call[gossiprpc.SpotifyQueueReply](t, p, "playerqueue", gossiprpc.Request{ChannelID: req.ChannelID})
+	assert.Empty(t, queue.Error)
+	assert.Len(t, queue.UpNext, 1)
 }

@@ -29,7 +29,10 @@ func (rt *runtime) integrationRoutes() map[string]route {
 		spotify + ".app.set":    rt.spotifyAppSet,
 		spotify + ".app.clear":  rt.setKey("spotifyApp", false),
 		gossip + ".spotify.exchange": func(body object) any {
-			return object{"app_accepted": body["spotify_app"] != nil}
+			if body["spotify_app"] == nil {
+				return object{"error": "unavailable"}
+			}
+			return object{"app_accepted": true}
 		},
 		gossip + ".spotify.playerqueue":    func(object) any { return object{"error": "unavailable"} },
 		outgress + ".channelpoints.create": rt.rewardReply,

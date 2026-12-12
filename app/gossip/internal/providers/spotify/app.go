@@ -19,21 +19,21 @@ const checkUnavailable = "Spotify app validation unavailable"
 
 func (p *api) checkApp(ctx context.Context, req gossiprpc.Request) gossiprpc.SpotifyExchangeReply {
 	app := req.SpotifyApp
-	broadcaster := strings.TrimSpace(req.ChannelID)
+	scope := "checkapp:" + strings.TrimSpace(req.ChannelID)
 	if req.Code != "" || req.RedirectURI != "" {
 		return gossiprpc.SpotifyExchangeReply{Error: "bad request"}
 	}
 	if app.ClientID == "" || app.ClientSecret == "" {
 		return gossiprpc.SpotifyExchangeReply{Error: gossiprpc.SpotifyCodeInvalidClient}
 	}
-	if err := p.admit(ctx, broadcaster); err != nil {
+	if err := p.admit(ctx, scope); err != nil {
 		return gossiprpc.SpotifyExchangeReply{Error: checkUnavailable}
 	}
 	check := tokenRequest(url.Values{"grant_type": {"client_credentials"}})
 	check.Headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(app.ClientID+":"+app.ClientSecret))
 	check.DecodeError = func(upstream *core.UpstreamError, _ []byte) error { return upstream }
 	_, err := p.postToken(ctx, check)
-	p.holdOnThrottle(ctx, broadcaster, err)
+	p.holdOnThrottle(ctx, scope, err)
 	return appCheckReply(err)
 }
 
