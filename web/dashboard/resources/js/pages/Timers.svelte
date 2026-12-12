@@ -139,14 +139,12 @@
       const payload = actionPayload(result);
       const ok = result.type === 'success' && payload?.ok === true;
       const applied = started ? inspector.resolved(started.requestId, { type: ok ? 'success' : 'error' }) : false;
-      if (ok) {
+      if (applied && ok) {
         toast('success', t(wasCreating ? 'timers.toastCreated' : 'timers.toastSaved'));
-        const created = wasCreating && applied ? started : null;
-        if (created) settleCreated(created.snapshot);
-        await reloadPage();
-      } else {
-        failed(payload, t('timers.toastSaveFailed'));
+        if (wasCreating && started) settleCreated(started.snapshot);
       }
+      if (applied && !ok) failed(payload, t('timers.toastSaveFailed'));
+      if (ok) await reloadPage();
       finishWrite();
     };
   };

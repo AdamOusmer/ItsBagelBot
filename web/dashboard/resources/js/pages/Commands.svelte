@@ -214,7 +214,8 @@
   let expanded = $state<string | null>(null);
   let editorDraft = $state<CommandDraft | null>(null);
   let serverErrors = $state<CommandErrors | null>(null);
-  let busy = $state(false);
+  let savingEditor = $state<number | null>(null);
+  const busy = $derived(savingEditor !== null);
   let deleting = $state<ReadonlySet<string>>(new Set());
   let draftVersion = $state(0);
 
@@ -457,6 +458,7 @@
 
   const saveSubmit: SubmitFunction = ({ formData, cancel }) => {
     const d = editorDraft;
+    if (busy) return cancel();
     if (!d || deleting.has(d.originalName)) return cancel();
     expectEcho(data.board);
     const key = normName(d.name);
@@ -468,11 +470,11 @@
     formData.set('is_active', isActive ? 'on' : '');
 
     const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
-    busy = true;
+    savingEditor = submittedGen;
     setStatus(key, 'saving');
 
     return async ({ result }) => {
-      busy = false;
+      savingEditor = null;
       const payload = actionPayload<ActionResult>(result);
       const stillOpen = editorGen === submittedGen;
 
@@ -484,7 +486,7 @@
       replaceRows(key, currentName, prevRows);
       delete rowStatus[key];
       setStatus(currentName, 'error');
-      reportSaveFailure(payload, stillOpen);
+      if (stillOpen) reportSaveFailure(payload);
     };
   };
 
@@ -539,11 +541,9 @@
     editorGen++;
   }
 
-  function reportSaveFailure(payload: ActionResult | undefined, stillOpen: boolean) {
-    const errs = saveFailureErrors(payload, t);
-    if (stillOpen) serverErrors = errs;
-    if (errs && stillOpen) return;
-    failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
+  function reportSaveFailure(payload: ActionResult | undefined) {
+    serverErrors = saveFailureErrors(payload, t);
+    if (!serverErrors) failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
   }
 
   function linger(names: Iterable<string>) {
@@ -811,8 +811,10 @@
   }
 
   type FooterStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+  const canSubmit = $derived(!busy && !deleting.has(editorDraft?.originalName ?? ''));
+
   function footerStatus(): FooterStatus {
-    if (busy) return 'saving';
+    if (savingEditor === editorGen) return 'saving';
     const s = rowStatus[expanded ?? ''] ?? 'idle';
     if (s === 'error' && serverErrors) return 'idle';
     return s === 'live' ? 'saved' : (s as FooterStatus);
@@ -1036,7 +1038,7 @@
                 {serverErrors}
                 status={footerStatus()}
                 dirty={isDirty}
-                canSave={!deleting.has(editorDraft.originalName) && (editorDraft.edit ? isDirty : true)}
+                canSave={canSubmit && (!editorDraft.edit || isDirty)}
                 {fetchDefs}
                 {fetchKeys}
                 onFetchDefsChanged={(next) => (fetchDefs = next)}

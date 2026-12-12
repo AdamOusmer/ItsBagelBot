@@ -194,11 +194,11 @@
       const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
       if (!ok) {
         busy = false;
-        failed(payload, t(wasCreating ? 'quotes.toastAddFailed' : 'quotes.toastEditFailed'));
+        if (applied) failed(payload, t(wasCreating ? 'quotes.toastAddFailed' : 'quotes.toastEditFailed'));
         return;
       }
       if (payload?.quote) quotes = upsertQuote(quotes, payload.quote);
-      toast('success', t(wasCreating ? 'quotes.toastAdded' : 'quotes.toastEdited'));
+      if (applied) toast('success', t(wasCreating ? 'quotes.toastAdded' : 'quotes.toastEdited'));
       if (wasCreating && applied) {
         settleCreated(payload?.quote);
       }
