@@ -17,5 +17,6 @@
   "title": "Verbindung",
   "accountLabel": "Konto",
   "needsReconnectPill": "Erneute Verbindung nötig",
-  "grantRevoked": "Spotify akzeptiert diese Verbindung nicht mehr, daher sind Songwünsche pausiert. Verbinde sie erneut, um sie fortzusetzen."
+  "grantRevoked": "Spotify akzeptiert diese Verbindung nicht mehr, daher sind Songwünsche pausiert. Verbinde sie erneut, um sie fortzusetzen.",
+  "statusUnknown": "Deine Spotify-Verbindung konnte gerade nicht geprüft werden. Deine Songwunsch-Einstellungen bleiben unverändert."
 }

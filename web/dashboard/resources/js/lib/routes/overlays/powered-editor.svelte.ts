@@ -48,9 +48,9 @@ export function createPoweredEditor(data: () => PoweredData) {
     get config() { return config; },
     get previewSrc() { return previewSrc; },
     get saveState() { return saveState; },
-    change(key: keyof PoweredConfig, next: PoweredConfig) {
+    change(_: keyof PoweredConfig, next: PoweredConfig) {
       config = next;
-      autosave.schedule(key, { ...poweredFields(next), id: String(data().powered?.id ?? 0) });
+      autosave.schedule('powered', { ...poweredFields(next), id: String(data().powered?.id ?? 0) });
     },
     flush: () => autosave.flush()
   };

@@ -34,15 +34,18 @@ func TestQuotesNumberGrammarAndPermUsesPatch(t *testing.T) {
 	}
 }
 
-func TestTimersEndsAtLayoutsAndPatch(t *testing.T) {
+func TestTimerCreatePatch(t *testing.T) {
 	cases := []struct {
-		name   string
-		endsAt string
-		want   string
+		name    string
+		endsAt  string
+		restore string
+		want    string
 	}{
-		{"datetime local", "2026-09-30T14:30", `"endsAt":"2026-09-30T14:30:00.000Z"`},
-		{"space datetime", "2026-09-30 14:30:00", `"endsAt":"2026-09-30T14:30:00.000Z"`},
-		{"rfc1123", "Wed, 30 Sep 2026 14:30:00 GMT", `"endsAt":"2026-09-30T14:30:00.000Z"`},
+		{"datetime local", "2026-09-30T14:30", "", `"endsAt":"2026-09-30T14:30:00.000Z"`},
+		{"space datetime", "2026-09-30 14:30:00", "", `"endsAt":"2026-09-30T14:30:00.000Z"`},
+		{"rfc1123", "Wed, 30 Sep 2026 14:30:00 GMT", "", `"endsAt":"2026-09-30T14:30:00.000Z"`},
+		{"first timer enables the module", "", "", `"is_enabled":true`},
+		{"undo keeps a disabled module off", "", "1", `"is_enabled":false`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,7 +53,8 @@ func TestTimersEndsAtLayoutsAndPatch(t *testing.T) {
 			g.Answer(t, g.Svc.Config.Subjects.Projector+".modules.get", `{"modules":[]}`)
 			g.Answer(t, g.Svc.Config.Subjects.Modules+".patch", `{"modules":[]}`)
 			g.Client.PostJSON("/timers?/create", map[string]any{
-				"timer": `{"id":"","message":"hi","intervalSeconds":600,"endsAt":"` + c.endsAt + `"}`,
+				"timer":   `{"id":"","message":"hi","intervalSeconds":600,"endsAt":"` + c.endsAt + `"}`,
+				"restore": c.restore,
 			}).AssertOK()
 			seen := g.Seen(g.Svc.Config.Subjects.Modules + ".patch")
 			if len(seen) != 1 || !strings.Contains(seen[0], c.want) {

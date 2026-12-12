@@ -274,6 +274,7 @@ func (c *importCall) commit() *web.Response {
 	if err := unmarshalManifest(c.form.Manifest, &manifest); err != nil {
 		return c.refuse("commit", http.StatusBadRequest, "The selection could not be decoded. Run the preview again.")
 	}
+	requestedTerms := manifest.Automod != nil
 	if refused := c.restrictAutomod("commit", &manifest); refused != nil {
 		return refused
 	}
@@ -286,6 +287,13 @@ func (c *importCall) commit() *web.Response {
 	})
 	if err != nil {
 		return c.failure("commit", http.StatusBadGateway, map[string]any{"error": c.text(importerDown), "code": "unavailable"})
+	}
+	return c.commitResult(source, result, requestedTerms && manifest.Automod == nil)
+}
+
+func (c *importCall) commitResult(source string, result importer.CommitResponse, termsDenied bool) *web.Response {
+	if termsDenied {
+		result.Failed = append(result.Failed, importer.FailedItem{Kind: importer.FailedAutomod, Name: "automod", Reason: importer.ReasonModule})
 	}
 	res := forms.Ok(c.r, map[string]any{"ok": true, "step": "commit", "commit": result})
 	if importer.Source(source) == importer.SourceNightbot {

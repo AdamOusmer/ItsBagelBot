@@ -54,6 +54,12 @@
 
   type Step = 'pick' | 'instructions' | 'review' | 'done';
 
+  const DONE_TITLE = {
+    complete: 'import.doneTitle',
+    partial: 'import.doneTitlePartial',
+    none: 'import.doneTitleNone'
+  } as const;
+
   const session = new ImportSession();
   session.configure({ t: importText, isConnected: () => sourceConnected });
   session.source = deepLinkSource();
@@ -150,7 +156,7 @@
     strategy ? strategy.label : t('import.railPickPending'),
     session.inputDetail(inputSpec),
     previewResult ? session.selectionLine : t('import.railReviewPending'),
-    commitResult ? t('import.railDone') : ''
+    !commitResult ? '' : session.outcome === 'none' ? t('import.nothingApplied') : t('import.railDone')
   ]);
   const railSteps = $derived(STAGES.map((key, i) => ({ label: t(key), detail: railDetail[i] })));
 
@@ -312,6 +318,16 @@
         </ImportGroup>
       {/if}
 
+      {#if session.automodTerms > 0}
+        <ImportGroup title={t('import.hAutomod')} count={session.automodTerms}>
+          <div class="group-note">
+            <Checkbox disabled={submitting} bind:checked={() => session.automodPicked, (on) => session.setAutomod(on)} name="automod" value="on">
+              {t('import.automodPick', { n: session.automodTerms })}
+            </Checkbox>
+          </div>
+        </ImportGroup>
+      {/if}
+
       {#if commitError}<ImportAlert message={commitError} />{/if}
 
       <ImportCommitBar
@@ -325,7 +341,7 @@
   {:else if step === 'done'}
     <Card>
       <span class="done-blob">
-        <MarkBadge tone="success" size="lg">
+        <MarkBadge tone={session.outcome === 'complete' ? 'success' : undefined} size="lg">
           <Bolota
             name={page.data.displayName ?? page.data.login ?? 'ItsBagelBot'}
             size={58}
@@ -336,16 +352,18 @@
           />
         </MarkBadge>
       </span>
-      <div class="step-title"><Heading level={6} as="h2">{t('import.doneTitle')}</Heading></div>
+      <div class="step-title"><Heading level={6} as="h2">{t(DONE_TITLE[session.outcome ?? 'none'])}</Heading></div>
       {#if commitResult}
         <div class="hint">
           <Text size="sm" tone="muted">
-            {t('import.doneLine', {
-              c: commitResult.applied.commands,
-              tm: commitResult.applied.timers,
-              tg: commitResult.applied.triggers,
-              q: commitResult.applied.quotes
-            })}
+            {session.outcome === 'none'
+              ? t('import.nothingApplied')
+              : t('import.doneLine', {
+                  c: commitResult.applied.commands,
+                  tm: commitResult.applied.timers,
+                  tg: commitResult.applied.triggers,
+                  q: commitResult.applied.quotes
+                })}
           </Text>
         </div>
         <ImportSkipped skipped={commitResult.skipped} {locale} />

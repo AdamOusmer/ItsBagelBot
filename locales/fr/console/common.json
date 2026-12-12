@@ -1,4 +1,5 @@
 {
+  "boardChanged": "La chaîne active a changé dans un autre onglet. Copiez vos modifications avant de recharger la page.",
   "loading": "Chargement…",
   "skipToContent": "Passer au contenu",
   "breadcrumb": "Fil d’Ariane",

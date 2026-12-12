@@ -1,4 +1,5 @@
 {
+  "boardChanged": "Der aktive Kanal wurde in einem anderen Tab gewechselt. Kopiere deine Änderungen vor dem Neuladen.",
   "loading": "Wird geladen…",
   "skipToContent": "Zum Inhalt springen",
   "breadcrumb": "Navigationspfad",

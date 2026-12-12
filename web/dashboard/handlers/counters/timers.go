@@ -37,7 +37,7 @@ func createTimer(c call) (outcome, error) {
 		return invalid(), nil
 	}
 	ctx, svc := environment(c)
-	return done(draft.Message), svc.CreateTimer(ctx, c.UserID, *draft)
+	return done(draft.Message), svc.CreateTimer(ctx, c.UserID, *draft, c.Form.Text("restore") == "1")
 }
 
 func updateTimer(c call) (outcome, error) {

@@ -17,5 +17,6 @@
   "title": "Connexion",
   "accountLabel": "Compte",
   "needsReconnectPill": "Reconnexion requise",
-  "grantRevoked": "Spotify n'accepte plus cette connexion, les demandes de chansons sont donc en pause. Reconnectez-vous pour les reprendre."
+  "grantRevoked": "Spotify n'accepte plus cette connexion, les demandes de chansons sont donc en pause. Reconnectez-vous pour les reprendre.",
+  "statusUnknown": "Impossible de vérifier votre connexion Spotify pour le moment. Vos réglages de demandes de chansons restent inchangés."
 }

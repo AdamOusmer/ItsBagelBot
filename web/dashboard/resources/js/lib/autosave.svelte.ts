@@ -25,17 +25,23 @@ export class Autosave {
   #generation = 0;
   #pending = new Map<string, { fields: Record<string, string>; timer: ReturnType<typeof setTimeout> }>();
   #resets = new Map<string, ReturnType<typeof setTimeout>>();
+  #detail: (reply: SaveReply) => string | undefined;
+  #sequence = 0;
+  #latest = new Map<string, number>();
+  #confirmed = new Map<string, string>();
 
   constructor(options: {
     action?: string;
     revision: number;
     onConflict: () => Promise<void>;
     text: { failed: () => string; conflict: () => string };
+    detail?: (reply: SaveReply) => string | undefined;
   }) {
     this.revision = options.revision;
     this.#action = options.action ?? 'save';
     this.#onConflict = options.onConflict;
     this.#text = options.text;
+    this.#detail = options.detail ?? (() => undefined);
   }
 
   #setStatus(key: string, state: SaveState, resetAfterMs?: number) {
@@ -61,24 +67,51 @@ export class Autosave {
       toast('danger', this.#text.conflict());
       return 'conflict';
     }
-    toast('danger', this.#text.failed());
+    toast('danger', this.#failureMessage(payload));
     return 'failed';
   }
 
-  #settle(key: string, outcome: WriteOutcome): SaveOutcome {
-    if (outcome === 'saved') this.#setStatus(key, 'saved', SAVED_RESET_MS);
-    else if (outcome === 'dropped') this.#setStatus(key, 'idle');
-    else this.#setStatus(key, 'error', ERROR_RESET_MS);
+  #failureMessage(payload: SaveReply | null): string {
+    return (payload && this.#detail(payload)) || this.#text.failed();
+  }
+
+  #settle(key: string, ticket: number, outcome: WriteOutcome): SaveOutcome {
+    if (this.#latest.get(key) === ticket) {
+      if (outcome === 'saved') this.#setStatus(key, 'saved', SAVED_RESET_MS);
+      else if (outcome === 'dropped') this.#setStatus(key, 'idle');
+      else this.#setStatus(key, 'error', ERROR_RESET_MS);
+    }
     return outcome === 'dropped' ? 'conflict' : outcome;
   }
 
-  save(key: string, fields: Record<string, string>): Promise<SaveOutcome> {
+  #enqueue(key: string, fields: Record<string, string>): { ticket: number; outcome: Promise<SaveOutcome> } {
+    const ticket = ++this.#sequence;
+    this.#latest.set(key, ticket);
     this.#setStatus(key, 'saving');
     const generation = this.#generation;
     const result = this.#chain.then((): Promise<WriteOutcome> | WriteOutcome =>
       generation === this.#generation ? this.#write(fields) : 'dropped');
     this.#chain = result.catch(() => {});
-    return result.then((outcome) => this.#settle(key, outcome));
+    return { ticket, outcome: result.then((outcome) => this.#settle(key, ticket, outcome)) };
+  }
+
+  save(key: string, fields: Record<string, string>): Promise<SaveOutcome> {
+    return this.#enqueue(key, fields).outcome;
+  }
+
+  async change(key: string, edit: { value: string; before: string; apply: (value: string) => void }): Promise<SaveOutcome> {
+    if (!this.#confirmed.has(key)) this.#confirmed.set(key, edit.before);
+    edit.apply(edit.value);
+    const generation = this.#generation;
+    const { ticket, outcome } = this.#enqueue(key, { [key]: edit.value });
+    const settled = await outcome;
+    if (generation !== this.#generation) return settled;
+    if (settled === 'saved') this.#confirmed.set(key, edit.value);
+    if (this.#latest.get(key) !== ticket) return settled;
+    const confirmed = this.#confirmed.get(key);
+    this.#confirmed.delete(key);
+    if (settled === 'failed' && confirmed !== undefined) edit.apply(confirmed);
+    return settled;
   }
 
   schedule(key: string, fields: Record<string, string>, delayMs = DEFAULT_DEBOUNCE_MS): void {
@@ -104,6 +137,7 @@ export class Autosave {
     this.#generation += 1;
     for (const { timer } of this.#pending.values()) clearTimeout(timer);
     this.#pending.clear();
+    this.#confirmed.clear();
     this.revision = revision;
   }
 }

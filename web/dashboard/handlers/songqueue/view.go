@@ -64,6 +64,7 @@ type Grant struct {
 	Connected      bool
 	Scopes         []string
 	NeedsReconnect bool
+	Unknown        bool
 }
 
 type App struct {

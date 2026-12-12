@@ -103,6 +103,7 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props := viewProps(view)
 	props["queue"] = queueView(ctx, svc, userID, grant.Connected)
 	props["connected"] = grant.Connected
+	props["grantUnknown"] = grant.Unknown
 	props["scopeGap"] = scopeGap
 	props["needsReconnect"] = grant.Connected && grant.NeedsReconnect
 	props["app"] = app
@@ -142,6 +143,7 @@ func blankProps(r *web.Request) inertia.Props {
 	props := viewProps(blankView())
 	props["queue"] = QueueView{Up: []QueueRow{}}
 	props["connected"] = false
+	props["grantUnknown"] = false
 	props["scopeGap"] = []string{}
 	props["needsReconnect"] = false
 	props["app"] = App{}

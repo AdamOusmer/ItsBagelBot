@@ -17,5 +17,6 @@
   "title": "Connection",
   "accountLabel": "Account",
   "needsReconnectPill": "Reconnect needed",
-  "grantRevoked": "Spotify no longer accepts this connection, so song requests are paused. Reconnect to resume them."
+  "grantRevoked": "Spotify no longer accepts this connection, so song requests are paused. Reconnect to resume them.",
+  "statusUnknown": "Could not check your Spotify connection right now. Your song request settings are unchanged."
 }

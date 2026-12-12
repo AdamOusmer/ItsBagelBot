@@ -44,7 +44,7 @@ func Enter(r *web.Request) *web.Response {
 		return web.Redirect("/settings?e=access")
 	}
 	entered := *current
-	entered.Role, entered.Scopes = session.RoleStreamer, nil
+	entered.Role = session.RoleStreamer
 	entered.DelegateOf, entered.DelegateLogin, entered.Sections = grant.OwnerUserID, grant.OwnerLogin, grant.Sections
 	session.Put(r, entered)
 	if len(grant.Sections) > 0 {
@@ -57,7 +57,7 @@ func Exit(r *web.Request) *web.Response {
 	if current := session.Current(r); current != nil && !session.HasOwnerAccess(current) {
 		own := session.Session{
 			UserID: current.UserID, Login: current.Login, DisplayName: current.DisplayName, Role: session.RoleStreamer,
-			SID: current.SID, IssuedAt: current.IssuedAt, ExpiresAt: current.ExpiresAt,
+			Scopes: current.Scopes, SID: current.SID, IssuedAt: current.IssuedAt, ExpiresAt: current.ExpiresAt,
 		}
 		session.Put(r, own)
 	}

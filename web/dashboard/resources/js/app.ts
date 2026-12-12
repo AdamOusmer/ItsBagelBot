@@ -3,7 +3,7 @@
 
 // The entry stylesheet always links first; app.css must stay here so its @layer order is declared before any block sheet.
 import '../css/app.css';
-import { createInertiaApp, http } from '@inertiajs/svelte';
+import { createInertiaApp, http, page } from '@inertiajs/svelte';
 import type { HttpRequestConfig } from '@inertiajs/core';
 import { installSvelteKitShim } from '@bagel/kit/inertia';
 import { hydrate, mount } from 'svelte';
@@ -24,6 +24,7 @@ function registerServiceWorker(): void {
 function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
   if (config.method !== 'get' || !config.headers?.['X-Inertia']) return config;
   const url = new URL(config.url, location.href);
+  if (typeof page.props.board === 'string') config.headers['X-Dashboard-Board'] = page.props.board;
   url.searchParams.set('inertia', '');
   return { ...config, url: url.href };
 }

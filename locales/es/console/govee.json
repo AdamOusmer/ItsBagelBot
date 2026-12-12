@@ -98,5 +98,6 @@
   "noLightsCta": "Actualizar luces",
   "errCost": "Introduce un número entero de puntos, al menos 1.",
   "errCooldown": "Introduce un tiempo de espera de entre 0 segundos y 7 días.",
-  "keyCardTitle": "Conexión con Govee"
+  "keyCardTitle": "Conexión con Govee",
+  "keyStatusUnknown": "No se pudo comprobar tu clave de Govee ahora mismo. Tus luces y recompensas guardadas no cambian."
 }

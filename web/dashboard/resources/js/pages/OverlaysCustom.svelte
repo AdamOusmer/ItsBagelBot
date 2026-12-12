@@ -58,22 +58,33 @@
   const media = dashboardMedia();
   const discard = createDiscardGuard(() => dirty);
 
+  let passage: string | null = null;
+
+  function pass(target: URL, replaceState = false): void {
+    passage = target.href;
+    void goto(target, { replaceState });
+  }
+
   beforeNavigate(({ cancel, to, type }) => {
-    if (!dirty || type === 'goto') return;
+    if (to && to.url.href === passage) {
+      passage = null;
+      return;
+    }
+    if (!dirty) return;
     cancel();
     if (type === 'leave' || !to) return;
     const target = to.url;
-    discard.guard(() => void goto(target));
+    discard.guard(() => pass(target));
   });
 
-  function savedUrl(id: number): string {
-    return `/overlays/custom?${new URLSearchParams({ id: String(id) })}`;
+  function savedUrl(id: number): URL {
+    return new URL(`/overlays/custom?${new URLSearchParams({ id: String(id) })}`, location.href);
   }
 
   async function save(doc: OverlayDocument): Promise<SaveOutcome> {
     const reply = await postSave(overlayId, doc);
     if (!reply.ok) return { ok: false, error: reply.error || t('overlayEditor.save.failed') };
-    if (overlayId === 0) void goto(savedUrl(reply.id), { replaceState: true });
+    if (overlayId === 0) pass(savedUrl(reply.id), true);
     overlayId = reply.id;
     return reply;
   }

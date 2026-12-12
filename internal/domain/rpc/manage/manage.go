@@ -97,6 +97,7 @@ type RewardRequest struct {
 	BroadcasterID string  `json:"broadcaster_id"`
 	RewardID      string  `json:"reward_id,omitempty"`
 	Reward        *Reward `json:"reward,omitempty"`
+	IsEnabled     *bool   `json:"is_enabled,omitempty"`
 }
 
 type RewardReply struct {

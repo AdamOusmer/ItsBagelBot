@@ -35,7 +35,17 @@
     connectionPollSettled,
     type ConnectionPollGoal
   } from '#lib/connection-poll';
-  import { LIVE_STALE_MS, isFreshChannel, mergeLive, type LiveLanes } from '#lib/overview-live';
+  import {
+    LIVE_LANES,
+    LIVE_STALE_MS,
+    degradedStreamMeta,
+    isFreshChannel,
+    mergeLive,
+    okLanes,
+    type LiveLane,
+    type LiveLanes,
+    type LiveSnapshot
+  } from '#lib/overview-live';
   import { deferred } from '@bagel/kit/inertia';
   let data = $props();
 
@@ -75,33 +85,44 @@
   });
 
   let live = $state.raw<LiveLanes>({});
-  let liveStale = $state(false);
-  let staleTimer: ReturnType<typeof setTimeout> | undefined;
+  let staleLanes = $state.raw<ReadonlySet<LiveLane>>(new Set());
+  const laneTimers = new Map<LiveLane, ReturnType<typeof setTimeout>>();
+  const STREAM_LANES: LiveLane[] = ['stream', 'counters', 'volume'];
+  const streamStale = $derived(STREAM_LANES.some((lane) => staleLanes.has(lane)));
 
-  function armStale() {
-    clearTimeout(staleTimer);
-    staleTimer = setTimeout(() => (liveStale = true), LIVE_STALE_MS);
+  function armLane(lane: LiveLane) {
+    clearTimeout(laneTimers.get(lane));
+    laneTimers.set(lane, setTimeout(() => (staleLanes = new Set([...staleLanes, lane])), LIVE_STALE_MS));
+  }
+
+  function freshen(lanes: LiveLane[]) {
+    for (const lane of lanes) armLane(lane);
+    if (lanes.some((lane) => staleLanes.has(lane))) {
+      staleLanes = new Set([...staleLanes].filter((lane) => !lanes.includes(lane)));
+    }
   }
 
   function onLiveFrame(raw: string) {
+    let lanes: LiveLane[];
     try {
-      live = mergeLive(live, JSON.parse(raw));
+      const next: LiveSnapshot = JSON.parse(raw);
+      live = mergeLive(live, next);
+      lanes = okLanes(next);
     } catch {
       return;
     }
-    liveStale = false;
-    armStale();
+    freshen(lanes);
   }
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;
-    armStale();
+    for (const lane of LIVE_LANES) armLane(lane);
     const stop = visibleEventSource('/overview/stream', (es) => {
       es.addEventListener('live', (e) => onLiveFrame((e as MessageEvent).data));
     });
     return () => {
       stop();
-      clearTimeout(staleTimer);
+      for (const timer of laneTimers.values()) clearTimeout(timer);
     };
   });
 
@@ -261,16 +282,17 @@
       <SkeletonStack rows={1} height="316px" />
     </section>
   {:then [meta, counters, volume, cd, c, md]}
-    {@const fresh = isFreshChannel(meta, cd)}
+    {@const currentMeta = live.stream ?? meta}
+    {@const fresh = isFreshChannel(currentMeta, cd)}
     {#if fresh}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={live.stream ?? meta}
+      meta={staleLanes.has('stream') ? degradedStreamMeta() : currentMeta}
       counters={live.counters ?? counters}
       volume={live.volume ?? volume}
       {now}
-      stale={liveStale}
+      stale={streamStale}
       slim={fresh}
     />
   {/await}
@@ -280,7 +302,7 @@
       {#await deferred(data.feed)}
         <Skeleton variant="block" height="420px" />
       {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={liveStale} />
+        <ActivityLog feed={live.feed ?? feed} stale={staleLanes.has('feed')} />
       {/await}
     {/snippet}
 

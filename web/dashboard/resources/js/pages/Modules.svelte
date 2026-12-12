@@ -108,29 +108,46 @@
     ]);
   }
 
-  const toggleSubmit =
-    (m: ModuleState): SubmitFunction =>
-    () => {
-      const was = m.enabled;
-      pendingToggles.set(m.def.id, !was);
-      items = items.map((x) => (x.def.id === m.def.id ? { ...x, enabled: !was } : x));
-      setStatus(m.def.id, 'saving');
-      return async ({ result }) => {
-        const payload = actionPayload<ActionOk & { revision?: number }>(result);
-        pendingToggles.delete(m.def.id);
-        if (result.type === 'success' && payload?.ok) {
-          items = items.map((x) => x.def.id === m.def.id
-            ? { ...x, enabled: !was, revision: payload.revision ?? x.revision }
-            : x);
-          ackSaved(m.def.id);
-        } else {
-          items = items.map((x) => (x.def.id === m.def.id ? { ...x, enabled: was } : x));
-          setStatus(m.def.id, 'error');
-          timers.set(m.def.id, [setTimeout(() => (modStatus = { ...modStatus, [m.def.id]: 'idle' }), 4000)]);
-          toast('danger', t('modules.couldNotToggle', { label: tModuleLabel(t, m.def) }));
-        }
-      };
+  const confirmedToggles = new Map<string, boolean>();
+  const latestToggle = new Map<string, number>();
+  let toggleSeq = 0;
+
+  function patchRow(id: string, patch: Partial<ModuleState>) {
+    items = items.map((x) => (x.def.id === id ? { ...x, ...patch } : x));
+  }
+
+  function toggleFailed(m: ModuleState) {
+    setStatus(m.def.id, 'error');
+    timers.set(m.def.id, [setTimeout(() => (modStatus = { ...modStatus, [m.def.id]: 'idle' }), 4000)]);
+    toast('danger', t('modules.couldNotToggle', { label: tModuleLabel(t, m.def) }));
+  }
+
+  const toggleSubmit: SubmitFunction = ({ formData, cancel }) => {
+    const id = String(formData.get('name') ?? '');
+    const m = items.find((x) => x.def.id === id);
+    if (!m) return cancel();
+    const want = formData.get('is_enabled') === 'on';
+    if (!pendingToggles.has(id)) confirmedToggles.set(id, m.enabled);
+    const ticket = ++toggleSeq;
+    latestToggle.set(id, ticket);
+    pendingToggles.set(id, want);
+    patchRow(id, { enabled: want });
+    setStatus(id, 'saving');
+    return async ({ result }) => {
+      const payload = actionPayload<ActionOk & { enabled?: boolean; revision?: number }>(result);
+      const ok = result.type === 'success' && payload?.ok === true;
+      if (ok) confirmedToggles.set(id, payload.enabled ?? want);
+      const revision = Math.max(payload?.revision ?? 0, items.find((x) => x.def.id === id)?.revision ?? 0);
+      if (latestToggle.get(id) !== ticket) {
+        if (ok) patchRow(id, { revision });
+        return;
+      }
+      pendingToggles.delete(id);
+      patchRow(id, { enabled: confirmedToggles.get(id) ?? !want, ...(ok ? { revision } : {}) });
+      if (ok) ackSaved(id);
+      else toggleFailed(m);
     };
+  };
 
   let searchInput = $state<HTMLInputElement | undefined>(undefined);
   function onKey(e: KeyboardEvent) {
@@ -193,7 +210,7 @@
             </header>
             <div class="mods__rows">
               {#each group.modules as m (m.def.id)}
-                <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} toggleSubmit={toggleSubmit(m)} />
+                <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} {toggleSubmit} />
               {/each}
             </div>
           </Card>
