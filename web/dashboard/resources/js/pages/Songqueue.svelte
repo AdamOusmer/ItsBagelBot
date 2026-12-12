@@ -264,6 +264,10 @@
     };
   }
 
+  function rememberApp(clientId: string) {
+    app = { present: true, clientId };
+  }
+
   let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
   let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
   let connectionBusy = $state(false);
@@ -550,6 +554,7 @@
 </section>
 {:else if !connected || data.justConnected}
   <SpotifySetup
+    onAppSaved={rememberApp}
     name={data.displayName}
     {connected}
     setup={{
@@ -599,6 +604,7 @@
   <div class="setup">
     <SpotifyConnectionCard
       bind:this={connectionCard}
+      onAppSaved={rememberApp}
       {app}
       {scopeGap}
       {grantRevoked}

@@ -94,7 +94,7 @@ Ask the user to confirm completion or describe what they see before continuing.
 <a id="step-2"></a>
 ## Step 2: {{console:spotifySetup.railKeys}}
 
-Step name: "{{console:spotifySetup.railKeys}}" (phase "{{console:spotifySetup.phaseConnect}}"). Page title: "{{console:spotifySetup.keysTitle}}"
+Step name: "{{console:spotifySetup.railKeys}}" (phase "{{console:spotifySetup.phaseApp}}"). Page title: "{{console:spotifySetup.keysTitle}}"
 
 The page lists a step: {{console:spotifySetup.stepSettings}}
 
@@ -112,10 +112,9 @@ In the dashboard:
 3. Paste with no spaces. Remind the user not to paste the secret into the AI chat.
 4. Select "{{console:spotifySetup.connect}}". Bagel checks the credentials with Spotify before saving them. When Spotify accepts the keys, the permission screen opens automatically.
 
-If the keys are refused, the form stays open. Check both values and try again. When a moderator is helping, the streamer gets a link to complete sign-in.
+When a moderator is helping, they send the streamer a link to complete sign-in.
 
-- Keys rejected as malformed: see [Keys do not look right](errors.md#app-credentials).
-- Save failed: see [Could not save the Spotify app](errors.md#app-save-failed).
+If Spotify refuses the keys, the form stays open. Check both values against [Keys do not look right](errors.md#app-credentials) and try again. For other errors, see [Could not save the Spotify app](errors.md#app-save-failed).
 
 Ask the user to confirm completion or describe what they see before continuing.
 

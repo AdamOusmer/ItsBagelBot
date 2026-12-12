@@ -24,6 +24,7 @@
     grantRevoked = false,
     redirectUri,
     handoffUrl,
+    onAppSaved,
     onRemoveApp,
     onDisconnect
   }: {
@@ -32,6 +33,7 @@
     grantRevoked?: boolean;
     redirectUri: string;
     handoffUrl: string;
+    onAppSaved: (clientId: string) => void;
     onRemoveApp: () => void;
     onDisconnect: () => void;
   } = $props();
@@ -54,7 +56,8 @@
     replacing = false;
   }
 
-  export const connect = spotifyConnect(() => {
+  export const connect = spotifyConnect((id) => {
+    onAppSaved(id);
     cancelReplace();
     if (!handoffUrl) return '/spotify/connect';
     toast('success', t('spotify.app.saved'));

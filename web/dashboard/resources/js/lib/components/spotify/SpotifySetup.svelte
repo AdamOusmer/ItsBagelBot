@@ -11,7 +11,12 @@
   import SpotifySteps from './SpotifySteps.svelte';
   import { SPOTIFY_RAIL_KEYS, SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
 
-  let { name, setup, connected }: { name: string; setup: SpotifySetupData; connected: boolean } = $props();
+  let { name, setup, connected, onAppSaved }: {
+    name: string;
+    setup: SpotifySetupData;
+    connected: boolean;
+    onAppSaved: (clientId: string) => void;
+  } = $props();
   const i18n = getI18n();
   const { t } = i18n;
 
@@ -57,6 +62,6 @@
     {#if screen !== 'done'}<SetupAskAi feature="spotify" step={steps[index].label} stepIndex={index} error={setup.error} redirectUri={setup.redirectUri} />{/if}
   {/snippet}
   {#key screen}
-    <SpotifySteps mode="standalone" {screen} {dir} {setup} locale={i18n.locale} onmove={move} onskip={() => goto('/modules')} onfinish={() => goto('/songqueue')} />
+    <SpotifySteps mode="standalone" {screen} {dir} {setup} locale={i18n.locale} onmove={move} {onAppSaved} onskip={() => goto('/modules')} onfinish={() => goto('/songqueue')} />
   {/key}
 </SetupStage>

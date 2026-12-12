@@ -3,7 +3,6 @@
 
 import { tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
-import { reloadPage } from '$app/navigation';
 import { actionPayload, type ActionOk } from '@bagel/kit';
 
 type Reply = ActionOk & { code?: string };
@@ -14,7 +13,7 @@ function refusal(reply: Reply | undefined, t: Translate): string {
   return reply?.error || t('spotify.app.saveFailed');
 }
 
-export function spotifyConnect(accepted: () => string | null, t: Translate) {
+export function spotifyConnect(accepted: (clientId: string) => string | null, t: Translate) {
   let busy = $state(false);
   let error = $state('');
 
@@ -22,24 +21,25 @@ export function spotifyConnect(accepted: () => string | null, t: Translate) {
     error = '';
   }
 
-  const submit: SubmitFunction = ({ cancel, formElement }) => {
+  function ready() {
+    busy = false;
+  }
+
+  const submit: SubmitFunction = ({ cancel, formElement, formData }) => {
     if (busy) return cancel();
     busy = true;
     clearError();
     return async ({ result }) => {
-      busy = false;
-      if (!formElement.isConnected) return;
+      if (!formElement.isConnected) return ready();
       const reply = actionPayload<Reply>(result);
       if (result.type !== 'success' || reply?.ok !== true) {
         error = refusal(reply, t);
-        return;
+        return ready();
       }
-      const href = accepted();
-      if (!href) {
-        await reloadPage();
-        return;
-      }
+      const href = accepted(String(formData.get('client_id')).trim());
+      if (!href) return ready();
       await tick();
+      window.addEventListener('pagehide', ready, { once: true });
       window.location.assign(href);
     };
   };

@@ -92,8 +92,9 @@
   const langOptions = $derived(
     LOCALES.map((code) => ({ code, label: code.toUpperCase(), title: page.data.localeNames?.[code] ?? code, flag: localeFlag(code), current: code === locale }))
   );
+  let spotifyApp = $derived(data.spotify.app);
   const spotifySetup = $derived({
-    app: data.spotify.app,
+    app: spotifyApp,
     redirectUri: data.spotify.redirectUri,
     handoffUrl: '',
     error: data.spotify.errorSlug ? tr(SPOTIFY_ERROR_KEYS[data.spotify.errorSlug] ?? 'spotify.errors.oauth') : '',
@@ -347,6 +348,7 @@
         screen={spotifyScreen}
         {dir}
         setup={spotifySetup}
+        onAppSaved={(clientId) => (spotifyApp = { present: true, clientId })}
         {locale}
         onmove={(screen) => go(`spotify:${screen}`)}
         onskip={() => skipFeature('songqueue')}

@@ -25,6 +25,7 @@
     setup,
     locale,
     onmove,
+    onAppSaved,
     onskip,
     onfinish
   }: {
@@ -34,6 +35,7 @@
     setup: SpotifySetupData;
     locale: Locale;
     onmove: (to: SpotifyScreen) => void;
+    onAppSaved: (clientId: string) => void;
     onskip: () => void;
     onfinish: () => void;
   } = $props();
@@ -69,11 +71,13 @@
   const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
   const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
-  const connect = spotifyConnect(() => {
+  const connect = spotifyConnect((id) => {
+    onAppSaved(id);
     clientSecret = '';
     edited = false;
+    if (!handoff) return connectHref;
     onmove('signin');
-    return handoff ? null : connectHref;
+    return null;
   }, t);
   const statusText = $derived(connect.error || setup.error);
 
@@ -150,7 +154,7 @@
     {:else if screen === 'keys' && handoff}
       <Button onclick={next}>{t('spotifySetup.continue')}</Button>
     {:else if screen === 'keys'}
-      <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.connect')}</ButtonLink>
+      <ButtonLink href={connectHref} disabled={connect.busy} data-sveltekit-reload>{t('spotifySetup.connect')}</ButtonLink>
     {:else if screen === 'signin' && handoff}
       <Button onclick={() => reloadPage()}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}
