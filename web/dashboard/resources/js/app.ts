@@ -42,7 +42,8 @@ function reportVisitFailure(status: number): void {
 
 router.on('httpException', (event) => {
   const { status, headers } = event.detail.response;
-  if (headers['x-inertia'] || status < 400) return;
+  if (headers['x-inertia']) return;
+  if (status !== 429 && status < 500) return;
   event.preventDefault();
   reportVisitFailure(status);
 });
