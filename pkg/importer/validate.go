@@ -35,6 +35,7 @@ const (
 	CodeQuoteTextInvalid       = "quote_text_invalid"
 	CodeQuoteDateInvalid       = "quote_date_invalid"
 	CodeAutomodTermsTooMany    = "automod_terms_too_many"
+	CodeAutomodPremiumExcluded = "automod_premium_excluded"
 	CodeModuleReadFailed       = "module_read_failed"
 	CodeWriteFailed            = "write_failed"
 	CodeCommandTooMany         = "command_too_many"

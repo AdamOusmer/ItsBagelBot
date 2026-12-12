@@ -74,8 +74,6 @@ func scoped(cookie *http.Cookie, path string) *http.Cookie {
 	return cookie
 }
 
-func importOwner(r *web.Request) bool { return session.HasOwnerAccess(session.Current(r)) }
-
 func wizardPath(welcome bool) string {
 	if welcome {
 		return welcomeWizard

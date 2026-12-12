@@ -174,7 +174,7 @@ func (p PublicRequest) nav(loginHref string, mobileFooter template.HTML) map[str
 		home += "/" + string(p.Locale) + "/"
 	}
 	if loginHref == "" {
-		loginHref = p.dashboardHref("/auth/login")
+		loginHref = p.dashboardHref(TwitchLoginPath)
 	}
 	return map[string]any{
 		"Brand":        map[string]any{"Title": "ItsBagelBot", "Href": home, "LogoSrc": logoPath, "LogoAlt": ""},

@@ -33,7 +33,7 @@ func importForm(source, manifest string) url.Values {
 
 func assertAutoModExclusion(t *testing.T, diagnostics []importer.Diagnostic, premium bool) {
 	t.Helper()
-	warning := importer.WarnDiag(-1, "automod_premium_excluded", "AutoMod terms were excluded. Importing them requires Premium.")
+	warning := importer.WarnDiag(-1, importer.CodeAutomodPremiumExcluded, "AutoMod terms were excluded. Importing them requires Premium.")
 	if premium {
 		assert.NotContains(t, diagnostics, warning)
 		return
@@ -130,6 +130,31 @@ func TestImportActionStatuses(t *testing.T) {
 			if err := codec.Unmarshal([]byte(res.Body), &body); err != nil || body["step"] != c.action {
 				t.Errorf("body = %.200s, want JSON with step %q", res.Body, c.action)
 			}
+		})
+	}
+}
+
+func TestImportCallbackOnlyConsumesTheCurrentOwnersChallenge(t *testing.T) {
+	const provider = string(importer.SourceNightbot)
+	const callback = "/settings/import/" + provider + "/callback?error=access_denied&state=challenge"
+	const failed = "/settings/import?source=" + provider + "&e=nb_oauth"
+	for _, tc := range []struct {
+		name, token, target string
+	}{
+		{"stale", "earlier", failed},
+		{"other account", "challenge:other", failed},
+		{"delegate", "challenge", "/"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newRig := tests.NewRig
+			if tc.target == "/" {
+				newRig = tests.NewDelegateRig
+			}
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			client := g.Client.WithCookie("nb_oauth_state", tc.token).WithCookie("nb_import_return", "welcome")
+			res := client.Get(callback).AssertRedirect(tc.target)
+			res.AssertCookieMissing("nb_oauth_state").AssertCookieMissing("nb_import_return")
 		})
 	}
 }

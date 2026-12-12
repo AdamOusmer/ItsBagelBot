@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/platform/cookies"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
@@ -24,7 +25,7 @@ func Accept(r *web.Request) *web.Response {
 	if view == nil || view.Consumed {
 		return web.Redirect("/login?e=link")
 	}
-	return web.Redirect("/auth/login").WithCookie(cookie.New(cookies.PendingDelegation, token, cookies.StateTTL))
+	return web.Redirect(kit.TwitchLoginPath).WithCookie(cookie.New(cookies.PendingDelegation, token, cookies.StateTTL))
 }
 
 func Enter(r *web.Request) *web.Response {

@@ -90,7 +90,7 @@ func ConnectedSources(r *web.Request) map[importer.Source]bool {
 }
 
 func showImport(r *web.Request) *web.Response {
-	if !importOwner(r) {
+	if !session.HasOwnerAccess(session.Current(r)) {
 		return redirectHome()
 	}
 	return inertia.Render("SettingsImport", inertia.Props{"connected": ConnectedSources(r)})
@@ -217,18 +217,15 @@ func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest, d
 		return nil
 	}
 	manifest.Automod = nil
-	premiumExcluded := message == gate.PremiumOnly
-	if premiumExcluded {
+	if message == gate.PremiumOnly {
 		message = c.svc.Catalog.Translate(c.locale, "import.automodPremiumExcluded", nil)
-	}
-	if importer.IsEmptyStats(importer.StatsOf(manifest)) {
-		return c.refuse(step, status, message)
-	}
-	if premiumExcluded {
 		*diags = slices.DeleteFunc(*diags, func(d importer.Diagnostic) bool {
 			return d.Code == importer.CodeAutomodTermsTooMany
 		})
-		*diags = append(*diags, importer.WarnDiag(-1, "automod_premium_excluded", message))
+		*diags = append(*diags, importer.WarnDiag(-1, importer.CodeAutomodPremiumExcluded, message))
+	}
+	if importer.IsEmptyStats(importer.StatsOf(manifest)) {
+		return c.refuse(step, status, message)
 	}
 	return nil
 }

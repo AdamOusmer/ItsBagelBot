@@ -51,8 +51,8 @@ func splitState(returned string) (state, via string) {
 	return returned[:at], returned[at+1:]
 }
 
-func skipAuthorize(current *session.Session, reauthID, pendingDelegation string) bool {
-	return current != nil && reauthID == "" && pendingDelegation == ""
+func skipAuthorize(r *web.Request, current *session.Session, reauth bool) bool {
+	return current != nil && !reauth && r.CookieValue(cookies.PendingDelegation) == ""
 }
 
 func Login(r *web.Request) *web.Response {
@@ -64,7 +64,7 @@ func Login(r *web.Request) *web.Response {
 	if query.Get("reauth") == "1" && session.IsSelfSignIn(current) {
 		reauthID = current.UserID
 	}
-	if skipAuthorize(current, reauthID, r.CookieValue(cookies.PendingDelegation)) {
+	if skipAuthorize(r, current, reauthID != "") {
 		return web.Redirect(cmp.Or(next, "/"))
 	}
 	state, nonce, via := oauth.RandomToken(stateBytes), oauth.RandomToken(nonceBytes), loginVia(r)
