@@ -502,5 +502,6 @@
   .st-counter .st-counter__card { padding-inline: var(--bb-space-5); }
   .st-board .st-board__card { padding-inline: var(--bb-space-4); }
   .st-mate { scale: 0.7; transform-origin: bottom center; }
+  .st-mate--4 { left: 80%; }
   .st-tagline { height: calc(3 * 1lh); }
 }

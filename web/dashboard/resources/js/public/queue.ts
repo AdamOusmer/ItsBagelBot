@@ -6,7 +6,7 @@ import { livePoll } from '@bagel/ui/lib/live-poll';
 import { parseSnapshot, waitedSeconds } from '#lib/queue-snapshot';
 import { parseSongSnapshot } from '#lib/songqueue-snapshot';
 import { waitLabeler } from '#lib/wait-label';
-import { fillText, pageConfig, setText, slot } from './config';
+import { fetchJson, fillText, pageConfig, setText, slot } from './config';
 
 const POLL_MS = 3000;
 const CLOCK_MS = 5000;
@@ -123,6 +123,7 @@ class Board {
   start(): void {
     this.bindSearch();
     setInterval(() => {
+      if (document.hidden) return;
       this.nowMs = Date.now() + this.clockOffset;
       this.render();
     }, CLOCK_MS);
@@ -136,11 +137,9 @@ class Board {
   private async poll(): Promise<boolean> {
     if (document.hidden) return false;
     try {
-      const res = await fetch(this.root.dataset.pollUrl ?? '', { headers: { accept: 'application/json' } });
-      this.apply(res.ok ? await res.json() : null);
+      this.apply(await fetchJson(this.root.dataset.pollUrl ?? ''));
     } catch {
-      this.trouble = true;
-      this.render();
+      this.apply(null);
     }
     return false;
   }
@@ -214,8 +213,12 @@ class Board {
     }
   }
 
-  private visible(): Row[] {
-    return this.needle ? this.view.rows.filter((row) => row.search.includes(this.needle)) : this.view.rows;
+  private visible(): Map<string, number> {
+    const shown = new Map<string, number>();
+    this.view.rows.forEach((row, index) => {
+      if (!this.needle || row.search.includes(this.needle)) shown.set(row.key, index);
+    });
+    return shown;
   }
 
   private renderRows(waits: number[]): void {
@@ -223,19 +226,21 @@ class Board {
     const template = this.root.querySelector<HTMLTemplateElement>('template[data-row-template]');
     if (!table || !template) return;
     const shown = this.visible();
-    const longest = Math.max(1, ...waits);
-    const keep = new Set(shown.map((row) => row.key));
+    const longest = waits.reduce((max, wait) => Math.max(max, wait), 1);
     for (const [key, el] of this.rows) {
-      if (keep.has(key)) continue;
+      if (shown.has(key)) continue;
       el.remove();
       this.rows.delete(key);
     }
-    shown.forEach((row) => {
-      const index = this.view.rows.indexOf(row);
-      this.place(table, template, row, { position: index + 1, waited: waits[index] ?? 0, longest });
-    });
-    table.hidden = shown.length === 0;
-    this.renderEmpty(shown.length === 0);
+    let next = table.querySelector('[data-key]');
+    for (const index of shown.values()) {
+      const row = this.view.rows[index];
+      const el = this.renderRow(template, row, { position: index + 1, waited: waits[index], longest });
+      if (el !== next) table.insertBefore(el, next);
+      next = el.nextElementSibling;
+    }
+    table.hidden = shown.size === 0;
+    this.renderEmpty(shown.size === 0);
     fillBolotas(table);
   }
 
@@ -243,11 +248,12 @@ class Board {
     const known = this.rows.get(key);
     if (known) return known;
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+    el.dataset.key = key;
     this.rows.set(key, el);
     return el;
   }
 
-  private place(table: HTMLElement, template: HTMLTemplateElement, row: Row, spot: Spot): void {
+  private renderRow(template: HTMLTemplateElement, row: Row, spot: Spot): HTMLElement {
     const { position, waited, longest } = spot;
     const el = this.rowElement(template, row.key);
     el.classList.toggle('qp-row--next', position === 1);
@@ -258,8 +264,8 @@ class Board {
     setText(el, 'detail', row.detail);
     setText(el, 'wait', this.wait(waited));
     const face = slot<HTMLElement>(el, 'face');
-    if (face) face.dataset.bolota = row.face;
-    table.appendChild(el);
+    if (face && face.dataset.bolota !== row.face) face.dataset.bolota = row.face;
+    return el;
   }
 
   private renderEmpty(none: boolean): void {

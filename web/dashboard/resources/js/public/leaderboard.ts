@@ -6,22 +6,23 @@ import { boardHref, cleanQuery } from '#lib/leaderboard-board';
 
 const DEBOUNCE_MS = 250;
 
-let pending: AbortController | undefined;
+let pending: { query: string; controller: AbortController } | undefined;
 
 function swapBoard(html: string): void {
   const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-board]');
   const current = document.querySelector('[data-board]');
-  if (!next || !current) return;
+  if (!next || !current) throw new Error('Missing leaderboard results');
   current.replaceWith(next);
   fillBolotas(next);
   localizeTimes();
 }
 
 async function show(query: string): Promise<void> {
+  if (pending?.query === query) return;
   const href = boardHref(query, location.pathname);
-  pending?.abort();
+  pending?.controller.abort();
   const request = new AbortController();
-  pending = request;
+  pending = { query, controller: request };
   try {
     const res = await fetch(href, { headers: { accept: 'text/html' }, signal: request.signal });
     if (!res.ok) throw new Error(`Leaderboard search failed: ${res.status}`);
@@ -31,24 +32,14 @@ async function show(query: string): Promise<void> {
     history.replaceState(history.state, '', href);
   } catch {
     if (!request.signal.aborted) location.assign(href);
+  } finally {
+    if (pending?.controller === request) pending = undefined;
   }
 }
 
 function changed(query: string): boolean {
   const params = new URLSearchParams(location.search);
   return query !== cleanQuery(params.get('q')) || params.has('page');
-}
-
-function debounced(input: HTMLInputElement): () => void {
-  let timer = 0;
-  return () => {
-    pending?.abort();
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      const query = cleanQuery(input.value);
-      if (changed(query)) void show(query);
-    }, DEBOUNCE_MS);
-  };
 }
 
 function localizeTimes(): void {
@@ -66,9 +57,16 @@ export function mount(): void {
   const form = document.querySelector<HTMLFormElement>('[data-board-search]');
   const input = form?.querySelector<HTMLInputElement>('input[name="q"]');
   if (!form || !input) return;
-  input.addEventListener('input', debounced(input));
+  let timer = 0;
+  input.addEventListener('input', () => {
+    const query = cleanQuery(input.value);
+    if (pending?.query !== query) pending?.controller.abort();
+    window.clearTimeout(timer);
+    if (changed(query)) timer = window.setTimeout(() => void show(query), DEBOUNCE_MS);
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    window.clearTimeout(timer);
     void show(cleanQuery(input.value));
   });
 }

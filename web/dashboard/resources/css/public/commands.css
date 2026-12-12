@@ -34,27 +34,6 @@
   text-shadow: 0 0 18px rgba(var(--bb-green-glow-rgb), 0.45);
 }
 
-.cm-title {
-  margin: 0;
-  font-family: var(--bb-font-display);
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
-  font-weight: 500;
-  letter-spacing: var(--bb-tracking-display);
-  line-height: 1.04;
-}
-
-.cm-title--mid { font-size: clamp(2.25rem, 4.8vw, 3.5rem); }
-.cm-title--long { font-size: clamp(1.9rem, 3.6vw, 2.75rem); }
-
-.cm-word {
-  display: inline-block;
-  background: linear-gradient(180deg, var(--bb-white) 40%, rgba(var(--bb-tan-light-rgb), 0.55));
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 36px rgba(var(--bb-tan-rgb), 0.18));
-}
-
 .cm-tagline {
   width: min(100%, 52ch);
   margin: 0;
