@@ -31,10 +31,23 @@ test.each([
   { title: 'retry after a rollback', events: ['ArrowRight', 'keyup', 10, 'ArrowRight', 'keyup'], changes: [11, 11] },
   { title: 'blur after a server refresh', events: [14, 'blur'], changes: [] },
   { title: 'a held key then blur and release', events: ['ArrowRight', 'ArrowRight', 'blur', 'keyup'], changes: [12] },
-  { title: 'returning to the starting value', events: ['ArrowRight', 'ArrowLeft', 'keyup'], changes: [] }
+  { title: 'returning to the starting value', events: ['ArrowRight', 'ArrowLeft', 'keyup'], changes: [] },
+  { title: 'blur during a drag', events: ['pointerdown', 'blur', 'pointermove', 'lostpointercapture'], changes: [31] },
+  { title: 'drag while holding a key', events: ['ArrowRight', 'pointerdown', 'keyup', 'lostpointercapture'], changes: [11] }
 ])('slider commits only user changes on $title', ({ events, changes }) => {
-  const thumb = new EventTarget();
-  const rail = Object.assign(new EventTarget(), { querySelector: () => thumb });
+  const thumb = Object.assign(new EventTarget(), {
+    setPointerCapture() {}, hasPointerCapture: () => true, focus() {}
+  });
+  const classes = new Set<string>();
+  const rail = Object.assign(new EventTarget(), {
+    querySelector: () => thumb,
+    getBoundingClientRect: () => RAIL,
+    classList: {
+      add: (name: string) => classes.add(name),
+      remove: (name: string) => classes.delete(name),
+      contains: (name: string) => classes.has(name)
+    }
+  });
   let value = 10;
   const saved: number[] = [];
   const unmount = mountSlider(rail as unknown as HTMLElement, {
@@ -47,7 +60,10 @@ test.each([
   for (const action of events) {
     if (typeof action === 'number') value = action;
     else if (action.startsWith('Arrow')) thumb.dispatchEvent(Object.assign(new Event('keydown'), { key: action }));
-    else thumb.dispatchEvent(new Event(action));
+    else if (action.startsWith('pointer')) {
+      const clientX = action === 'pointerdown' ? 134 : 200;
+      rail.dispatchEvent(Object.assign(new Event(action), { pointerId: 1, button: 0, clientX }));
+    } else thumb.dispatchEvent(new Event(action));
   }
   unmount();
   expect(saved).toEqual(changes);

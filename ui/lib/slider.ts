@@ -59,7 +59,7 @@ export function mountSlider(rail: HTMLElement, host: SliderHost): () => void {
     if (next !== host.value()) host.input(next);
   };
   const settle = (): void => {
-    if (start === undefined) return;
+    if (start === undefined || rail.classList.contains('is-dragging')) return;
     const initial = start;
     start = undefined;
     const now = host.value();
@@ -70,7 +70,7 @@ export function mountSlider(rail: HTMLElement, host: SliderHost): () => void {
   const onDown = (event: PointerEvent): void => {
     if (host.range().disabled || event.button !== 0) return;
     event.preventDefault();
-    start = host.value();
+    start ??= host.value();
     thumb.setPointerCapture(event.pointerId);
     rail.classList.add('is-dragging');
     follow(event);
