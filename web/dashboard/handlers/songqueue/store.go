@@ -27,6 +27,7 @@ type Backend interface {
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
 	SpotifyStatus(ctx context.Context, userID string) (spotifyrpc.RefreshTokenStatusReply, error)
 	SpotifyAppStatus(ctx context.Context, userID string) (spotifyrpc.AppStatusReply, error)
+	SpotifyExchange(ctx context.Context, request gossiprpc.Request) (gossiprpc.SpotifyExchangeReply, error)
 	SpotifyAppSet(ctx context.Context, request spotifyrpc.AppSetRequest) (spotifyrpc.RefreshTokenMutateReply, error)
 	SpotifyAppClear(ctx context.Context, userID string) (spotifyrpc.RefreshTokenMutateReply, error)
 	SpotifyClear(ctx context.Context, userID string) (spotifyrpc.RefreshTokenMutateReply, error)
@@ -93,6 +94,17 @@ func replyResult(reply spotifyrpc.RefreshTokenMutateReply, err error) (Result, e
 }
 
 func (s Store) SaveApp(ctx context.Context, clientID, clientSecret string) (Result, error) {
+	app := gossiprpc.SpotifyApp{ClientID: clientID, ClientSecret: clientSecret}
+	reply, err := s.backend.SpotifyExchange(ctx, gossiprpc.Request{ChannelID: s.userID, SpotifyApp: &app})
+	if err != nil {
+		return Result{}, err
+	}
+	if reply.Error == gossiprpc.SpotifyCodeInvalidClient {
+		return Result{Code: reply.Error}, nil
+	}
+	if !reply.AppAccepted || reply.Error != "" {
+		return Result{}, rpc.Refusal("Spotify app validation unavailable", rpc.CodeUnavailable)
+	}
 	return replyResult(s.backend.SpotifyAppSet(ctx, spotifyrpc.AppSetRequest{UserID: s.userID, ClientID: clientID, ClientSecret: clientSecret}))
 }
 

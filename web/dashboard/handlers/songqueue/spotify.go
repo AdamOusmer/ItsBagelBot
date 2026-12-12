@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	"ItsBagelBot/pkg/catalog"
 
@@ -111,7 +112,7 @@ type spotifyGrant struct {
 }
 
 func exchangeCode(r *web.Request, svc *services.Services, userID, code string) (spotifyGrant, error) {
-	reply, err := svc.SpotifyExchange(r.Context(), userID, code)
+	reply, err := svc.SpotifyExchange(r.Context(), gossiprpc.Request{ChannelID: userID, Code: code})
 	if err != nil || reply.Error != "" {
 		svc.Log.Warn("spotify code exchange failed", zap.Error(err), zap.String("reply", reply.Error))
 		return spotifyGrant{}, connectFailure{"oauth"}

@@ -4,61 +4,70 @@
 package songqueue_test
 
 import (
-	"encoding/base64"
+	"encoding/json"
 	"testing"
 
-	"go.laravel.com/httpclienttest"
-
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/web/dashboard/platform/forms"
 )
 
 const (
-	spotifyTokenURL = "https://accounts.spotify.com/api/token"
-	testClientID    = "0123456789abcdef"
-	testSecret      = "fedcba9876543210"
+	testClientID = "0123456789abcdef"
+	testSecret   = "fedcba9876543210"
 )
 
 func TestSpotifyAppRequiresProviderAcceptance(t *testing.T) {
-	token := httpclienttest.JSON(map[string]string{"access_token": "app-token"})
+	const accepted = `{"app_accepted":true}`
+	unavailable := map[string]any{"ok": false, "error": "Could not update. Try again in a moment."}
 	for _, tc := range []struct {
-		name           string
-		response       httpclienttest.Response
-		save           string
-		status, writes int
+		name, check, save string
+		status, writes    int
+		want              map[string]any
 	}{
-		{"valid", token, "{}", 200, 1},
-		{"storage refused", token, `{"error":"refused"}`, 400, 1},
-		{"invalid client", httpclienttest.Status(400), "{}", 400, 0},
-		{"wrong secret", httpclienttest.Status(401), "{}", 400, 0},
-		{"app blocked", httpclienttest.Status(403), "{}", 400, 0},
-		{"provider unavailable", httpclienttest.Status(503), "{}", 502, 0},
-		{"provider throttled", httpclienttest.Status(429), "{}", 502, 0},
-		{"empty token", httpclienttest.JSON(map[string]string{}), "{}", 502, 0},
-		{"redirect", httpclienttest.Status(302).WithHeader("Location", "https://example.invalid"), "{}", 502, 0},
+		{"valid", accepted, "{}", 200, 1, map[string]any{"ok": true}},
+		{"storage refused", accepted, `{"error":"refused"}`, 400, 1, map[string]any{"ok": false, "error": "refused"}},
+		{"invalid client", `{"error":"invalid_client"}`, "{}", 400, 0, map[string]any{"ok": false, "code": "invalid_client"}},
+		{"provider unavailable", `{"error":"unavailable"}`, "{}", 502, 0, unavailable},
+		{"incomplete reply", "{}", "{}", 502, 0, unavailable},
+		{"inconsistent reply", `{"error":"unavailable","app_accepted":true}`, "{}", 502, 0, unavailable},
+		{"old provider", `{"error":"missing authorization code"}`, "{}", 502, 0, unavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := songRig(t)
-			api := httpclienttest.New(g.Client).PreventStrayRequests().Respond(spotifyTokenURL, tc.response)
-			subject := g.Svc.Config.Subjects.SpotifyKey + ".app.set"
-			g.Answer(t, subject, tc.save)
+			check := g.Svc.Config.Subjects.Gossip + ".spotify.exchange"
+			save := g.Svc.Config.Subjects.SpotifyKey + ".app.set"
+			g.Answer(t, check, tc.check)
+			g.Answer(t, save, tc.save)
 			body := map[string]string{"client_id": " " + testClientID, "client_secret": testSecret + " "}
 			res := g.Client.PostJSON("/songqueue?/saveApp", body).AssertStatus(tc.status)
+			res.AssertExactJSON(tc.want)
 			if tc.status == 200 {
-				res.AssertHeader(forms.ResultHeader, "success").AssertExactJSON(map[string]any{"ok": true})
+				res.AssertHeader(forms.ResultHeader, "success")
 			} else {
-				res.AssertHeader(forms.ResultHeader, "failure").AssertJSONPath("ok", false)
+				res.AssertHeader(forms.ResultHeader, "failure")
 			}
-			api.AssertSentCount(1)
-			api.AssertSent(spotifyClientGrant)
-			if got := len(g.Seen(subject)); got != tc.writes {
+			assertAppCheck(t, g.Seen(check), g.UID)
+			if got := len(g.Seen(save)); got != tc.writes {
 				t.Errorf("credential writes = %d, want %d", got, tc.writes)
 			}
 		})
 	}
 }
 
-func spotifyClientGrant(r *httpclienttest.Request) bool {
-	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(testClientID+":"+testSecret))
-	return r.Method == "POST" && r.URL == spotifyTokenURL &&
-		r.HasHeader("Authorization", auth) && string(r.Body) == "grant_type=client_credentials"
+func assertAppCheck(t *testing.T, requests []string, userID string) {
+	t.Helper()
+	if len(requests) != 1 {
+		t.Fatalf("expected one app check, got %d", len(requests))
+	}
+	var check gossiprpc.Request
+	if err := json.Unmarshal([]byte(requests[0]), &check); err != nil {
+		t.Fatal(err)
+	}
+	want := gossiprpc.SpotifyApp{ClientID: testClientID, ClientSecret: testSecret}
+	if check.SpotifyApp == nil || *check.SpotifyApp != want {
+		t.Fatal("did not check the submitted app")
+	}
+	if check.ChannelID != userID || check.Code+check.RedirectURI != "" {
+		t.Error("app check sent the wrong account or authorization grant")
+	}
 }

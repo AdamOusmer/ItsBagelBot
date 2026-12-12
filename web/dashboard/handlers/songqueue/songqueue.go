@@ -25,7 +25,6 @@ import (
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/oauth"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
@@ -319,13 +318,6 @@ func runSaveApp(ctx context.Context, store Store, form actionForm) (outcome, err
 	clientID, clientSecret := importer.TrimJS(form.ClientID), importer.TrimJS(form.ClientSecret)
 	if !credentialShape.MatchString(clientID) || !credentialShape.MatchString(clientSecret) {
 		return invalidInput, nil
-	}
-	accepted, err := oauth.CheckSpotifyApp(ctx, clientID, clientSecret)
-	if err != nil {
-		return outcome{}, err
-	}
-	if !accepted {
-		return settle(Result{Code: "invalid_client"}, ""), nil
 	}
 	result, err := store.SaveApp(ctx, clientID, clientSecret)
 	return settle(result, clientID), err

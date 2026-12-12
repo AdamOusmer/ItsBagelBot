@@ -72,6 +72,10 @@ func (f *fakeBackend) SpotifyAppStatus(context.Context, string) (spotifyrpc.AppS
 	return spotifyrpc.AppStatusReply{}, nil
 }
 
+func (f *fakeBackend) SpotifyExchange(context.Context, gossiprpc.Request) (gossiprpc.SpotifyExchangeReply, error) {
+	return gossiprpc.SpotifyExchangeReply{AppAccepted: true}, nil
+}
+
 func (f *fakeBackend) SpotifyAppSet(context.Context, spotifyrpc.AppSetRequest) (spotifyrpc.RefreshTokenMutateReply, error) {
 	return spotifyrpc.RefreshTokenMutateReply{}, nil
 }
