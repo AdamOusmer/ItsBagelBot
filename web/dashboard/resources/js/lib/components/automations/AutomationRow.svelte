@@ -17,12 +17,14 @@
   let {
     automation,
     usable,
+    toggling,
     toggleSubmit,
     onRun,
     onDelete
   }: {
     automation: Automation;
     usable: boolean;
+    toggling: boolean;
     toggleSubmit: SubmitFunction;
     onRun: () => void;
     onDelete: () => void;
@@ -56,7 +58,7 @@
       <input type="hidden" name="id" value={automation.id} />
       <input type="hidden" name="revision" value={automation.revision} />
       <input type="hidden" name="enabled" value={automation.enabled ? '' : 'on'} />
-      <Switch type="submit" checked={automation.enabled} disabled={!usable} label={t('automations.toggleAria', { name: automation.name })} />
+      <Switch type="submit" checked={automation.enabled} disabled={!usable} busy={toggling} label={t('automations.toggleAria', { name: automation.name })} />
     </form>
     <RowDeleteButton label={t('automations.deleteAria', { name: automation.name })} disabled={!usable} onclick={onDelete} />
   {/snippet}

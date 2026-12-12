@@ -92,7 +92,7 @@ func saveAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	outcome, savedID, err := saveDraft(commands.ModuleCall{Request: r, UserID: a.uid, Form: form})
+	outcome, err := saveDraft(commands.ModuleCall{Request: r, UserID: a.uid, Form: form})
 	switch {
 	case err != nil:
 		svc.Log.Error("[automations] save failed", zap.Error(err))
@@ -103,7 +103,7 @@ func saveAction(r *web.Request) *web.Response {
 		return forms.Fail(r, http.StatusBadRequest, map[string]any{"ok": false, "error": a.tr("Invalid automation.")})
 	}
 	svc.AuditImpersonation(r.Context(), cur, "automations:save", outcome.Detail)
-	return forms.Ok(r, map[string]any{"ok": true, "id": savedID})
+	return forms.Ok(r, outcome.Payload)
 }
 
 func EditorAction(r *web.Request) *web.Response {

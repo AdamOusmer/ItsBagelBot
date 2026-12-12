@@ -128,7 +128,8 @@ func flipEnabled(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 		return commands.ModuleOutcome{}, err
 	}
 	if written.OK {
-		return commands.ModuleOutcome{Detail: written.Automation.Name}, nil
+		row := written.Automation
+		return commands.ModuleOutcome{Detail: row.Name, Payload: map[string]any{"enabled": row.Enabled, "revision": row.Revision}}, nil
 	}
 	if written.Code == "not_found" {
 		return refuse("not_found", nil, false), nil
@@ -187,23 +188,24 @@ func ListAction(r *web.Request) *web.Response {
 	return run(r)
 }
 
-func saveDraft(call commands.ModuleCall) (outcome commands.ModuleOutcome, savedID string, err error) {
+func saveDraft(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	draft, ok := parseDraft(call.Form)
 	if !ok {
-		return commands.ModuleOutcome{Invalid: true}, "", nil
+		return commands.ModuleOutcome{Invalid: true}, nil
 	}
 	if flow.ClassifyFlow(draft.Definition).Layer != "automation" {
-		return refuse("belongs_elsewhere", []domain.Issue{{Path: "definition", Code: "belongs_elsewhere"}}, false), "", nil
+		return refuse("belongs_elsewhere", []domain.Issue{{Path: "definition", Code: "belongs_elsewhere"}}, false), nil
 	}
 	svc := services.From(call.Request.Context())
 	written, err := svc.AutomationUpsert(call.Request.Context(), call.UserID, draft)
 	if err != nil {
-		return commands.ModuleOutcome{}, "", err
+		return commands.ModuleOutcome{}, err
 	}
 	if !written.OK {
-		return upsertRefusal(written), "", nil
+		return upsertRefusal(written), nil
 	}
-	return commands.ModuleOutcome{Detail: written.Automation.Name}, written.Automation.ID, nil
+	row := written.Automation
+	return commands.ModuleOutcome{Detail: row.Name, Payload: map[string]any{"ok": true, "id": row.ID, "revision": row.Revision}}, nil
 }
 
 func parseDraft(form forms.Form) (services.AutomationInput, bool) {

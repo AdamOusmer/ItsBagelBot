@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { SubmitFunction } from '$app/forms';
   import { goto, invalidateAll } from '$app/navigation';
+  import { SvelteSet } from 'svelte/reactivity';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -18,7 +19,7 @@
   import type { AutomationsPageData } from '#lib/wire/automations';
   import { reseedOnChange } from '#lib/client-actions.svelte';
 
-  type Payload = ActionOk & { code?: string };
+  type Payload = ActionOk & { code?: string; enabled?: boolean; revision?: number };
 
   let data: AutomationsPageData = $props();
   const { t } = getI18n();
@@ -36,6 +37,7 @@
 
   const usable = $derived(enabled && !data.degraded);
   const rows = $derived(automations.toSorted((a, b) => a.name.localeCompare(b.name)));
+  const toggling = new SvelteSet<string>();
   let pendingDelete = $state<Automation | null>(null);
 
   const failure = (payload: Payload | undefined, fallback: MessageKey) =>
@@ -49,22 +51,35 @@
       .catch(() => undefined);
   }
 
+  function patchRow(id: string, patch: Partial<Pick<Automation, 'enabled' | 'revision'>>) {
+    automations = automations.map((row) => (row.id === id ? { ...row, ...patch } : row));
+  }
+
   const toggleSubmit =
     (item: Automation): SubmitFunction =>
-    () => {
-      const was = item.enabled;
-      automations = automations.map((a) => (a.id === item.id ? { ...a, enabled: !was } : a));
+    ({ cancel }) => {
+      if (toggling.has(item.id)) return cancel();
+      toggling.add(item.id);
+      patchRow(item.id, { enabled: !item.enabled });
       return async ({ result }) => {
-        const payload = actionPayload<Payload>(result);
-        if (result.type === 'success' && payload?.ok) {
-          await invalidateAll();
-          return;
+        try {
+          await finishToggle(item, result.type === 'success', actionPayload<Payload>(result));
+        } finally {
+          toggling.delete(item.id);
         }
-        automations = automations.map((a) => (a.id === item.id ? { ...a, enabled: was } : a));
-        failure(payload, 'automations.toastToggleFailed');
-        if (payload?.code === 'conflict') await invalidateAll();
       };
     };
+
+  async function finishToggle(item: Automation, success: boolean, payload: Payload | undefined) {
+    if (success && payload?.ok) {
+      patchRow(item.id, { enabled: payload.enabled ?? !item.enabled, revision: payload.revision ?? item.revision });
+      await invalidateAll();
+      return;
+    }
+    patchRow(item.id, { enabled: item.enabled });
+    failure(payload, 'automations.toastToggleFailed');
+    if (payload?.code === 'conflict') await invalidateAll();
+  }
 
   async function runNow(item: Automation) {
     const res = await post('run', { name: item.name });
@@ -115,6 +130,7 @@
         <AutomationRow
           automation={item}
           {usable}
+          toggling={toggling.has(item.id)}
           toggleSubmit={toggleSubmit(item)}
           onRun={() => runNow(item)}
           onDelete={() => (pendingDelete = item)}

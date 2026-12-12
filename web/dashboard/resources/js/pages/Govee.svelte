@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import { deferred } from '@bagel/kit/inertia';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -180,7 +180,14 @@
   }
   const discard = createDiscardGuard(() => inspector.dirty, doClose);
 
+  beforeNavigate(({ cancel, resume, type }) => {
+    if (!inspector.dirty) return;
+    cancel();
+    if (type !== 'leave') discard.guard(resume);
+  });
+
   function openLight(d: GoveeDevice) {
+    if (busy) return;
     if (selected?.device === d.device) {
       closeInspector();
       return;
@@ -197,7 +204,7 @@
     });
   }
   function closeInspector() {
-    discard.guard(doClose);
+    if (!busy) discard.guard(doClose);
   }
 
   function groupOptions(lights: GoveeDevice[], group: GoveeGroup | null): GoveeLight[] {
@@ -207,6 +214,7 @@
   }
 
   function openGroup(lights: GoveeDevice[], group: GoveeGroup | null) {
+    if (busy) return;
     const rewardId = group?.rewardId ?? '';
     if (selectedGroup?.rewardId === rewardId) {
       closeInspector();
@@ -231,7 +239,7 @@
   }
 
   const saveSubmit: SubmitFunction = (input) => {
-    if (!draft) {
+    if (!draft || busy) {
       input.cancel();
       return;
     }
@@ -246,17 +254,21 @@
     const requestId = inspector.beginSave()?.requestId;
     busy = true;
     return async ({ result }) => {
-      busy = false;
       const payload = actionPayload<GoveeActionOk>(result);
       const ok = isOk(result, payload);
       if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
       if (!ok) {
+        busy = false;
         failed(payload, t('govee.toastSaveFailed'));
         return;
       }
       if (createdGroup) doClose();
       toast('success', t('govee.toastSaved'));
-      await invalidateAll();
+      try {
+        await invalidateAll();
+      } finally {
+        busy = false;
+      }
     };
   };
 
@@ -463,7 +475,7 @@
                 <input type="hidden" name="sku" value={selected.sku} />
                 <input type="hidden" name="deviceName" value={selected.name} />
               {/if}
-              <Scroller fill padding="16px" smooth>
+              <Scroller fill padding="16px" smooth inert={busy}>
                 {#key selected?.device ?? `group:${selectedGroup?.rewardId}`}
                   {#await loadGoveeRewardEditor() then { default: GoveeRewardEditor }}
                     <GoveeRewardEditor
@@ -482,7 +494,7 @@
                 {/key}
               </Scroller>
               <EditorFooter
-                status={inspector.status}
+                status={busy ? 'saving' : inspector.status}
                 dirty={inspector.dirty}
                 canSave={canSave && !busy}
                 saveLabel={isNew ? t('govee.create') : t('govee.saveChanges')}

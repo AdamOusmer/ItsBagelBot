@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount, tick, untrack } from 'svelte';
-  import { beforeNavigate, goto, invalidate } from '$app/navigation';
+  import { beforeNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -69,13 +69,14 @@
   const { t, locale } = getI18n();
 
   const starter = untrack(() => data.routeId === 'new' ? starterFlow(page.url.searchParams.get('starter'), t) : null);
-  const opened = untrack(() => {
-    const draft = structuredClone(starter ?? data.flow ?? newFlow(''));
+  function openDraft(seed: Flow): Flow {
+    const draft = structuredClone(seed);
     const positions = tidy(draft);
     for (const node of draft.nodes) Object.assign(node, positions.get(node.id));
+    draft.name ||= t('flows.page.untitled');
     return draft;
-  });
-  let flow = $state<Flow>({ ...opened, name: opened.name || t('flows.page.untitled') });
+  }
+  let flow = $state(openDraft(untrack(() => starter ?? data.flow ?? newFlow(''))));
   const contentOf = (f: Pick<Flow, 'name' | 'queue' | 'edges' | 'nodes'>) =>
     JSON.stringify({ name: f.name, queue: f.queue ?? '', edges: f.edges, nodes: f.nodes.map((n) => ({ id: n.id, type: n.type, config: n.config })) });
 
@@ -83,12 +84,14 @@
   const drawable = untrack(() => data.flow !== null);
   let ref = $state(untrack(() => data.ref));
   let revision = $state(untrack(() => data.revision));
-  let saving = $state(false);
+  let saveInProgress = $state<'update' | 'transition' | null>(null);
+  const saving = $derived(saveInProgress !== null);
+  const transitioning = $derived(saveInProgress === 'transition');
+  let toggling = $state(false);
   let running = $state(false);
   let runsRevision = $state(0);
   let staleLatest = $state<string | null>(null);
   let upgrade = $state<UpgradeReport | null>(null);
-  let leaving = false;
   let selectedId = $state<string | null>(null);
   let testRunOpen = $state(false);
   let returnToTestRun = false;
@@ -175,7 +178,7 @@
   let runReturn: HTMLElement | null = null;
   let recipeReturn: HTMLElement | null = null;
 
-  const edits = new FlowHistory(untrack(() => flow));
+  let edits = new FlowHistory(untrack(() => flow));
   let canUndo = $state(false);
   let canRedo = $state(false);
   let deletionToast: { id: number; entry: object | null } | null = null;
@@ -200,7 +203,7 @@
   const trigger = $derived(rehearsalDraft.flow.nodes.find((node) => specFor(node.type)?.kind === 'trigger'));
   const triggerKind = $derived(`${trigger?.type}:${trigger?.config.variant ?? ''}`);
   const isManual = $derived(trigger?.type === 'schedule.manual');
-  const canRun = $derived(isManual && ref?.layer === 'automation' && !dirty && !saving);
+  const canRun = $derived(isManual && ref?.layer === 'automation' && !dirty && !saving && !toggling);
 
   $effect(() => {
     if (triggerKind) untrack(() => { scenario = scenarioPatches(rehearsal.fields, scenario); });
@@ -515,6 +518,7 @@
     if (!s || e.isComposing) return;
     const target = e.target as HTMLElement | null;
     if (s.id === 'save') e.preventDefault();
+    if (transitioning) return;
     if (!allowed(s, target, scopes)) return;
     if (e.repeat && !s.repeat) return;
     if (run(s, e)) e.preventDefault();
@@ -573,17 +577,12 @@
     return () => drag.destroy();
   });
 
-  const discard = createDiscardGuard(() => dirty && !leaving);
+  const discard = createDiscardGuard(() => dirty);
 
-  beforeNavigate(({ cancel, to, type }) => {
-    if (!dirty || leaving) return;
+  beforeNavigate(({ cancel, resume, type }) => {
+    if (!dirty) return;
     cancel();
-    if (type === 'leave' || !to) return;
-    const target = to.url;
-    discard.guard(() => {
-      leaving = true;
-      void goto(target);
-    });
+    if (type !== 'leave') discard.guard(resume);
   });
 
   function focusStep(id: string) {
@@ -600,11 +599,10 @@
     for (const node of drawn.nodes) if (node.type === 'twitch.reward') node.config.reward = rewardId;
   }
 
-  function saved(reply: Extract<SaveReply, { ok: true }>, sent: Flow) {
+  async function saved(reply: Extract<SaveReply, { ok: true }>, sent: Flow) {
     if (saveErrorToast) dismissToast(saveErrorToast);
     saveErrorToast = undefined;
     issues = [];
-    void invalidate('flows:choices');
     ref = parseFlowRouteId(reply.id);
     revision = reply.revision;
     if (flow.name === sent.name) flow.name = reply.name;
@@ -613,7 +611,9 @@
     baseline = contentOf({ ...sent, name: reply.name });
     toast('success', t('flows.saved', { name: reply.name }), { ttlMs: sheetMode ? 2000 : undefined });
     announceWarnings(reply.warnings);
-    if (reply.id !== page.params.id) void goto(`/flows/${reply.id}`, { replaceState: true });
+    await tick();
+    if (reply.id !== page.params.id) await goto(`/flows/${reply.id}`, { replaceState: true });
+    else await invalidate('flows:choices');
   }
 
   function refused(reply: Extract<SaveReply, { ok: false }>) {
@@ -645,16 +645,24 @@
   }
 
   async function save(extra: { revision?: string; confirmUpgrade?: boolean } = {}) {
-    if (saving) return;
-    saving = true;
+    if (saving || toggling) return;
+    saveInProgress = !ref || extra.confirmUpgrade ? 'transition' : 'update';
     const sent = $state.snapshot(flow) as Flow;
     const body = new FormData();
     body.set('payload', JSON.stringify({ flow: sent, ref, expectedRevision: extra.revision ?? revision ?? undefined, confirmUpgrade: extra.confirmUpgrade }));
-    const reply = await postAction<SaveReply>('save', body);
-    saving = false;
-    if (!reply) failSave(t('flows.saveFailed'));
-    else if (reply.ok) saved(reply, sent);
-    else refused(reply);
+    try {
+      const reply = await postAction<SaveReply>('save', body);
+      if (reply?.ok) {
+        await saved(reply, sent);
+        return;
+      }
+      saveInProgress = null;
+      await tick();
+      if (reply) refused(reply);
+      else failSave(t('flows.saveFailed'));
+    } finally {
+      saveInProgress = null;
+    }
   }
 
   type RunFailure = { ok: false; code: string; error?: string };
@@ -690,6 +698,16 @@
   }
 
   async function setEnabled(next: boolean) {
+    if (saving || toggling) return;
+    toggling = true;
+    try {
+      await toggleLive(next);
+    } finally {
+      toggling = false;
+    }
+  }
+
+  async function toggleLive(next: boolean) {
     const unfinished = next ? flow.nodes.find(awaitingSetup) : undefined;
     if (unfinished) return refuseUntilSetUp(unfinished.id);
     const before = flow.enabled;
@@ -701,12 +719,26 @@
     body.set('revision', revision ?? '');
     const reply = await postAction<ToggleReply>('toggle', body, '/flows');
     if (reply?.ok) {
+      flow.enabled = reply.enabled;
       revision = reply.revision;
       announceWarnings(reply.warnings);
       return;
     }
     flow.enabled = before;
     toast('danger', reply ? toggleMessage(t, reply) : t('flows.toggleFailed'));
+    if (reply?.ok === false && reply.reason === 'conflict') await refreshAfterConflict();
+  }
+
+  async function refreshAfterConflict() {
+    await invalidateAll();
+    if (dirty || !data.flow || revision === data.revision) return;
+    flow = openDraft(data.flow);
+    revision = data.revision;
+    baseline = contentOf(flow);
+    edits = new FlowHistory(flow);
+    graphRevision++;
+    refreshHistory();
+    selectedId = null;
   }
 
   async function testRun() {
@@ -765,7 +797,7 @@
 
 <svelte:head><title>{flow.name} · {data.navLabels['nav.flows']} · ItsBagelBot</title></svelte:head>
 
-<svelte:window onkeydown={onKeyDown} onbeforeunload={(e) => dirty && !leaving && e.preventDefault()} />
+<svelte:window onkeydown={onKeyDown} />
 
 {#snippet topStart()}
   <ButtonLink class="back" variant="ghost" href="/flows" aria-label={data.navLabels['nav.flows']}>
@@ -779,6 +811,7 @@
   <div class="live-control">
   <Switch
     checked={flow.enabled}
+    busy={saving || toggling}
     label={switchLabel}
     title={switchLabel}
     onCheckedChange={(next) => void setEnabled(next)}
@@ -791,7 +824,7 @@
       <Icon name="send" size={14} /> <span class="run-text bb-fit-box"><bb-fit>{t('flows.board.runNow')}</bb-fit></span>
     </Button>
   </div>
-  <Button class="save-button" variant="primary" disabled={!dirty} busy={saving} onclick={() => void save()}><bb-fit>{t('flows.page.save')}</bb-fit></Button>
+  <Button class="save-button" variant="primary" disabled={!dirty || toggling} busy={saving} onclick={() => void save()}><bb-fit>{t('flows.page.save')}</bb-fit></Button>
 {/snippet}
 
 {#snippet rail()}
@@ -874,6 +907,8 @@
 {#if drawable}
 <EditorStage
   class="bb-editor-stage--compact-panels"
+  inert={transitioning}
+  aria-busy={saving}
   stackBar
   style="--editor-panel-right: {testRunOpen && inspectorVisible ? 'min(720px, calc(100vw - 112px))' : '360px'}"
   height="100dvh"

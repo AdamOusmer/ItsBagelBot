@@ -1,20 +1,32 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { enhance } from '$app/forms';
-  import { getI18n } from '@bagel/kit';
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import { actionPayload, getI18n, type ActionOk } from '@bagel/kit';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import { webHref } from '@bagel/kit/site-links';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import HaloPanel from '@bagel/ui/svelte/HaloPanel.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
   import { FLOWS_DOCS_PATH } from '#lib/flow/links';
   import Icon from './FlowIcon.svelte';
 
   let { name, ondismiss }: { name: string; ondismiss: () => void } = $props();
 
   const { t, locale } = getI18n();
+  let dismissing = $state(false);
+
+  const dismiss: SubmitFunction = ({ cancel }) => {
+    if (dismissing) return cancel();
+    dismissing = true;
+    return async ({ result }) => {
+      dismissing = false;
+      if (result.type === 'success' && actionPayload<ActionOk>(result)?.ok) ondismiss();
+      else toast('danger', t('serverErrors.updateRetry'));
+    };
+  };
 
   const GREEN = { head: '#62a593', eye: '#111113' };
 
@@ -41,15 +53,8 @@
       <div class="pitch rise" style="--i: 1">
         <p class="lead">{t('flows.introLead')}</p>
         <div class="actions">
-          <form
-            method="POST"
-            action="?/dismissIntro"
-            use:enhance={() => {
-              ondismiss();
-              return async () => {};
-            }}
-          >
-            <Button variant="primary" type="submit">{t('flows.introCta')}</Button>
+          <form method="POST" action="?/dismissIntro" use:enhance={dismiss}>
+            <Button variant="primary" type="submit" busy={dismissing}>{t('flows.introCta')}</Button>
           </form>
           {#if FLOWS_DOCS_PATH}
             <TextLink variant="inline" href={webHref(locale, FLOWS_DOCS_PATH)} external>{t('flows.introDocs')}</TextLink>

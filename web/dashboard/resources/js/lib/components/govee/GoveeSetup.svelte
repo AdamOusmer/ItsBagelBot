@@ -68,20 +68,24 @@
     await tick();
     heading?.focus({ preventScroll: true });
   }
-  const submit: SubmitFunction = () => {
+  const submit: SubmitFunction = ({ cancel }) => {
+    if (saving) return cancel();
     saving = true;
     saveError = '';
     notice = '';
     return async ({ result }) => {
-      saving = false;
-      const payload = actionPayload<ActionOk & { code?: string }>(result);
-      if (result.type !== 'success' || payload?.ok === false) {
-        saveError = payload?.code === 'key_invalid' ? t('govee.keyInvalid') : payload?.error ?? t('govee.keySaveFailed');
-        return;
+      try {
+        const payload = actionPayload<ActionOk & { code?: string }>(result);
+        if (result.type !== 'success' || payload?.ok === false) {
+          saveError = payload?.code === 'key_invalid' ? t('govee.keyInvalid') : payload?.error ?? t('govee.keySaveFailed');
+          return;
+        }
+        if (payload?.code === 'key_unchecked') notice = t('govee.keyUnchecked');
+        await invalidateAll();
+        await finish();
+      } finally {
+        saving = false;
       }
-      if (payload?.code === 'key_unchecked') notice = t('govee.keyUnchecked');
-      await invalidateAll();
-      await finish();
     };
   };
   async function refreshLights() {

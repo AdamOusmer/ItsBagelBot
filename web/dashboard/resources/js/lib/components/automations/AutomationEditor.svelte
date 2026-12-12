@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -36,7 +36,7 @@
     normalizeDefinition
   } from './model';
 
-  type SaveResult = { ok?: boolean; id?: string; code?: string; conflict?: boolean; issues?: Issue[] };
+  type SaveResult = { ok?: boolean; id?: string; revision?: number; code?: string; conflict?: boolean; issues?: Issue[] };
 
   let {
     automation,
@@ -83,10 +83,13 @@
       : 'automation'
   );
 
-  const discard = createDiscardGuard(
-    () => dirty,
-    () => void goto('/automations')
-  );
+  const discard = createDiscardGuard(() => dirty);
+
+  beforeNavigate(({ cancel, resume, type }) => {
+    if (!dirty) return;
+    cancel();
+    if (type !== 'leave') discard.guard(resume);
+  });
 
   function reseed() {
     if (!automation) return;
@@ -123,9 +126,14 @@
   async function saved(payload: SaveResult, submittedKey: string) {
     toast('success', t(creating ? 'automations.toastCreated' : 'automations.toastSaved'));
     baseline = submittedKey;
-    if (creating && payload.id) await goto(`/automations/${payload.id}`, { replaceState: true, invalidateAll: true });
-    else await invalidateAll();
-    status = dirty ? 'idle' : 'saved';
+    revision = payload.revision ?? revision;
+    rejected = null;
+    try {
+      if (creating && payload.id) await goto(`/automations/${encodeURIComponent(payload.id)}`, { replaceState: true, invalidateAll: true });
+      else await invalidateAll();
+    } finally {
+      status = dirty ? 'idle' : 'saved';
+    }
   }
 
   function rejectedBy(payload: SaveResult | undefined, submittedKey: string) {
@@ -242,7 +250,7 @@
     savedLabel={t('automations.saved')}
     errorLabel={t('automations.saveFailed')}
     dirtyLabel={t('automations.unsaved')}
-    onCancel={() => discard.guard(() => void goto('/automations'))}
+    onCancel={() => void goto('/automations')}
   />
 </form>
 

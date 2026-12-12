@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { invalidateAll } from '$app/navigation';
+  import { SvelteSet } from 'svelte/reactivity';
   import { getI18n } from '@bagel/kit';
   import type { RunRecord } from '@bagel/kit/automations';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -34,6 +35,7 @@
   let introDismissed = $state(false);
 
   let changes = $state<Record<string, { enabled: boolean; revision: string }>>({});
+  const toggling = new SvelteSet<string>();
   let gone = $state<string[]>([]);
   let pending = $state<FlowCard | null>(null);
   let deleting = $state(false);
@@ -80,6 +82,16 @@
   }
 
   async function toggle(flow: FlowCard, next: boolean) {
+    if (toggling.has(flow.id)) return;
+    toggling.add(flow.id);
+    try {
+      await toggleCard(flow, next);
+    } finally {
+      toggling.delete(flow.id);
+    }
+  }
+
+  async function toggleCard(flow: FlowCard, next: boolean) {
     const before = { enabled: flow.enabled, revision: flow.revision };
     changes[flow.id] = { enabled: next, revision: flow.revision };
     const body = new FormData();
@@ -159,10 +171,11 @@
             <span class="facts">{facts(flow)}</span>
             <span class="controls">
               {#if flow.deletable}
-                <RowDeleteButton label={t('flows.deleteLabel', { name: flow.name })} onclick={() => (pending = flow)} />
+                <RowDeleteButton label={t('flows.deleteLabel', { name: flow.name })} disabled={toggling.has(flow.id)} onclick={() => (pending = flow)} />
               {/if}
               <Switch
                 checked={flow.enabled}
+                busy={toggling.has(flow.id)}
                 label={flow.enabled ? t('flows.page.turnOff', { name: flow.name }) : t('flows.page.turnOn', { name: flow.name })}
                 onCheckedChange={(next) => void toggle(flow, next)}
               />

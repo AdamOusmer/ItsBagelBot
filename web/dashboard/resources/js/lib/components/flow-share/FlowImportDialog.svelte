@@ -229,7 +229,7 @@
   <div class="body">
     {#if stage === 'choose'}
       <p class="copy">{t('automations.share.importBody')}</p>
-      <FileDrop label={t('automations.share.importDrop')} accept="application/json,.json" {file} onFileChange={choose} />
+      <FileDrop label={t('automations.share.importDrop')} accept="application/json,.json" {file} disabled={busy} onFileChange={choose} />
       <div class="state" aria-live="polite">
         {#if busy}<Spinner /> <span>{t('automations.share.importChecking')}</span>{/if}
         {#each problem as text, i (i)}<Text as="p" tone="danger">{text}</Text>{/each}
