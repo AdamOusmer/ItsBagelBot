@@ -78,11 +78,16 @@ spec:
       priorityClassName: bagel-edge
       containers:
         - name: console-dashboard
-          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-e6f7366cb4bd@sha256:6fdf1d988eb6a7d9e7eb5474ab31baa463eb8e4ec6271dd01b630f6474bd035b
+          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-e6f7366cb4bd@sha256:03027790c1d8c2fa4deca476dba0c9aa70b503db0c430ed2c04347a7d82d20db
           imagePullPolicy: IfNotPresent
           env:
-            - name: PORT
-              value: "3000"
+            - name: APP_ENV
+              value: production
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dashboard-env
+                  key: APP_KEY
             - name: TLS_CERT_FILE
               value: /etc/console/tls/tls.crt
             - name: TLS_KEY_FILE
@@ -91,12 +96,6 @@ spec:
               value: /etc/nats-client/tls/tls.crt
             - name: NATS_CLIENT_KEY_FILE
               value: /etc/nats-client/tls/tls.key
-            - name: NODE_ENV
-              value: production
-            - name: PROTOCOL_HEADER
-              value: x-forwarded-proto
-            - name: HOST_HEADER
-              value: x-forwarded-host
             # Overrides the secret's stale NATS_HOST, which does not resolve here.
             - name: NATS_URL
               value: tls://nats-leaf.messaging:4222
@@ -114,9 +113,28 @@ spec:
                   key: ca.pem
             - name: VALKEY_ADDR
               # Authoritative: Doppler's copy names a dead host, and explicit env beats envFrom.
-              value: valkey-local.cache.svc.cluster.local:6380
-            - name: VALKEY_SENTINEL_ADDR
               value: valkey.cache.svc.cluster.local:26380
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: VALKEY_LOCAL_ADDR
+              value: valkey-local.cache.svc.cluster.local:6380
+            - name: GOMEMLIMIT
+              value: 400MiB
+            - name: NEW_RELIC_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dashboard-env
+                  key: NEW_RELIC_LICENSE_KEY
+            - name: OTEL_SERVICE_NAME
+              value: console-dashboard
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: https://otlp.nr-data.net
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              value: api-key=$(NEW_RELIC_LICENSE_KEY)
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=production
             - name: VALKEY_TLS_SERVER_NAME
               value: valkey.cache.svc.cluster.local
             - name: VALKEY_TLS_CLIENT_CERT_FILE
@@ -164,68 +182,6 @@ spec:
                 secretKeyRef:
                   name: dashboard-env
                   key: IMPERSONATION_PUBLIC_KEY
-            - name: NEW_RELIC_APP_NAME
-              value: console-dashboard
-            - name: NEW_RELIC_NO_CONFIG_FILE
-              value: "true"
-            - name: NEW_RELIC_DISTRIBUTED_TRACING_ENABLED
-              value: "true"
-            - name: NEW_RELIC_LOG
-              value: stdout
-            - name: NEW_RELIC_LOG_LEVEL
-              value: info
-            - name: NEW_RELIC_SPAN_EVENTS_ENABLED
-              value: "true"
-            - name: NEW_RELIC_CODE_LEVEL_METRICS_ENABLED
-              value: "false"
-            - name: NEW_RELIC_APPLICATION_LOGGING_FORWARDING_ENABLED
-              value: "false"
-            - name: NEW_RELIC_APPLICATION_LOGGING_LOCAL_DECORATING_ENABLED
-              value: "true"
-            - name: NEW_RELIC_APPLICATION_LOGGING_METRICS_ENABLED
-              value: "true"
-            - name: NEW_RELIC_ATTRIBUTES_EXCLUDE
-              value: "request.*,response.*,http.url,http.target,http.host,client.address,net.*"
-            - name: NEW_RELIC_STRIP_EXCEPTION_MESSAGES_ENABLED
-              value: "true"
-            - name: NEW_RELIC_ALLOW_ALL_HEADERS
-              value: "false"
-            - name: NEW_RELIC_ERROR_COLLECTOR_EXPECTED_ERROR_CODES
-              value: "400-499"
-            - name: NEW_RELIC_IGNORING_RULES
-              value: "^/healthz$,^/readyz$"
-            - name: NEW_RELIC_INSTRUMENTATION_FS_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_DNS_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_NET_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_ZLIB_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_CHILD_PROCESS_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_CRYPTO_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_HTTP2_ENABLED
-              value: "false"
-            - name: NEW_RELIC_INSTRUMENTATION_UNDICI_ENABLED
-              value: "false"
-            - name: NEW_RELIC_LABELS
-              value: "service:console-dashboard;tier:web;component:ssr"
-            - name: NEW_RELIC_PROCESS_HOST_DISPLAY_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            - name: NEW_RELIC_UTILIZATION_DETECT_AWS
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_GCP
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_AZURE
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_AZUREFUNCTION
-              value: "false"
-            - name: NEW_RELIC_UTILIZATION_DETECT_PCF
-              value: "false"
           envFrom:
             - secretRef:
                 name: dashboard-env
@@ -235,6 +191,7 @@ spec:
             - {name: nats-client-tls, mountPath: /etc/nats-client/tls, readOnly: true}
             - {name: tls, mountPath: /etc/console/tls, readOnly: true}
             - {name: valkey-client-tls, mountPath: /etc/valkey/client-tls, readOnly: true}
+            - {name: storage, mountPath: /app/storage}
           resources:
             requests:
               cpu: 25m
@@ -268,6 +225,9 @@ spec:
           effect: NoExecute
           tolerationSeconds: 60
       volumes:
+        - name: storage
+          emptyDir:
+            sizeLimit: 64Mi
         - name: nats-client-tls
           secret:
             secretName: nats-client-tls
@@ -335,7 +295,7 @@ spec:
       services:
         - name: console-dashboard
           port: 443
-          # HTTPS to the backend: serve-node.js now terminates TLS, so traefik
+          # HTTPS to the backend: the app terminates TLS (serve:tls), so traefik
           # re-encrypts via the ServersTransport below (rootCAs = the cert's own
           # fleet-CA ca.crt). This makes the traefik->console hop TLS end-to-end.
           scheme: https
