@@ -27,16 +27,20 @@ test.each([
   expect(actual).toBe(expected);
 });
 
+const PRESS = { type: 'pointerdown', clientX: 134 };
+const DRAG = { type: 'pointermove', clientX: 200 };
+
 test.each([
   { title: 'retry after a rollback', events: ['ArrowRight', 'keyup', 10, 'ArrowRight', 'keyup'], changes: [11, 11] },
   { title: 'blur after a server refresh', events: [14, 'blur'], changes: [] },
   { title: 'a held key then blur and release', events: ['ArrowRight', 'ArrowRight', 'blur', 'keyup'], changes: [12] },
   { title: 'returning to the starting value', events: ['ArrowRight', 'ArrowLeft', 'keyup'], changes: [] },
-  { title: 'blur during a drag', events: ['pointerdown', 'blur', 'pointermove', 'lostpointercapture'], changes: [31] },
-  { title: 'drag while holding a key', events: ['ArrowRight', 'pointerdown', 'keyup', 'lostpointercapture'], changes: [11] }
+  { title: 'blur during a drag', events: [PRESS, 'blur', DRAG, 'lostpointercapture'], changes: [31] },
+  { title: 'press while holding a key', events: ['ArrowRight', PRESS, 'keyup', 'lostpointercapture'], changes: [11] },
+  { title: 'drag while holding a key', events: ['ArrowRight', PRESS, 'keyup', DRAG, 'lostpointercapture'], changes: [31] },
 ])('slider commits only user changes on $title', ({ events, changes }) => {
   const thumb = Object.assign(new EventTarget(), {
-    setPointerCapture() {}, hasPointerCapture: () => true, focus() {}
+    setPointerCapture() {}, hasPointerCapture: () => true, focus() {},
   });
   const classes = new Set<string>();
   const rail = Object.assign(new EventTarget(), {
@@ -45,8 +49,8 @@ test.each([
     classList: {
       add: (name: string) => classes.add(name),
       remove: (name: string) => classes.delete(name),
-      contains: (name: string) => classes.has(name)
-    }
+      contains: (name: string) => classes.has(name),
+    },
   });
   let value = 10;
   const saved: number[] = [];
@@ -54,16 +58,15 @@ test.each([
     range: () => RANGE,
     value: () => value,
     input: (next) => { value = next; },
-    change: (next) => saved.push(next)
+    change: (next) => saved.push(next),
   });
 
   for (const action of events) {
     if (typeof action === 'number') value = action;
-    else if (action.startsWith('Arrow')) thumb.dispatchEvent(Object.assign(new Event('keydown'), { key: action }));
-    else if (action.startsWith('pointer')) {
-      const clientX = action === 'pointerdown' ? 134 : 200;
-      rail.dispatchEvent(Object.assign(new Event(action), { pointerId: 1, button: 0, clientX }));
-    } else thumb.dispatchEvent(new Event(action));
+    else if (typeof action === 'object') {
+      rail.dispatchEvent(Object.assign(new Event(action.type), { pointerId: 1, button: 0, clientX: action.clientX }));
+    } else if (action.startsWith('Arrow')) thumb.dispatchEvent(Object.assign(new Event('keydown'), { key: action }));
+    else thumb.dispatchEvent(new Event(action));
   }
   unmount();
   expect(saved).toEqual([...changes]);
