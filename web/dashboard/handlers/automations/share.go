@@ -18,7 +18,6 @@ import (
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -195,22 +194,13 @@ func (a actor) readFile() (sharedFile, *web.Response) {
 	return sharedFile{text: string(body), indexes: selection(forms.Form{"index": form.Index}.All("index"))}, nil
 }
 
-func validIndex(index int) bool { return index >= 0 && index < flow.MaxFlowsPerFile }
-
-func parseSelectionIndex(value string) (int, bool) {
-	number, ok := forms.JSNumber(value)
-	if !ok || !kit.IsSafeWhole(number) {
-		return 0, false
-	}
-	index := int(number)
-	return index, validIndex(index)
-}
+func validIndex(index int64) bool { return index >= 0 && index < flow.MaxFlowsPerFile }
 
 func selection(values []string) []int {
 	picked := []int{}
 	for _, value := range values {
-		if index, ok := parseSelectionIndex(value); ok {
-			picked = append(picked, index)
+		if index, ok := safeInteger(value); ok && validIndex(index) {
+			picked = append(picked, int(index))
 		}
 	}
 	return picked

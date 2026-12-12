@@ -38,3 +38,10 @@ func TestAutomationWritesReturnTheStoredRevision(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomationActionsStayOnTheirOwnRoutes(t *testing.T) {
+	g := premiumRig(t)
+	for _, path := range []string{"/automations?/save", "/automations/qa?/setEnabled", "/automations/qa?/remove"} {
+		g.Client.PostJSON(path, map[string]string{}).AssertNotFound()
+	}
+}

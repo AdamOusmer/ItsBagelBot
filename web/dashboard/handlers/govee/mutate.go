@@ -52,7 +52,7 @@ func keyOutcome(result services.GoveeKeyResult) outcome {
 	return outcome{}
 }
 
-var operations = map[string]web.Handler{
+var operations = forms.Actions{
 	"saveKey":      action("key_set", "Enter your Govee API key.", saveKey),
 	"clearKey":     action("key_clear", "Invalid request.", clearKey),
 	"saveReward":   action("reward", "Pick a light first.", saveReward),
@@ -64,15 +64,6 @@ var operations = map[string]web.Handler{
 
 func action(op, invalid string, run commands.ModuleMutation) web.Handler {
 	return commands.ModuleAction(catalog.ModGovee, op, run, commands.ModuleActionOpts{Invalid: invalid})
-}
-
-func Action(r *web.Request) *web.Response {
-	name := forms.ActionName(r)
-	handle, known := operations[name]
-	if !known {
-		return forms.UnknownAction(name)
-	}
-	return handle(r)
 }
 
 func saveKey(c call) (outcome, error) {

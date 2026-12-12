@@ -30,9 +30,9 @@ const (
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/automations", ShowList)
-	r.Post("/automations", ListAction)
+	r.Post("/automations", listActions.Handle)
 	r.Get("/automations/{id}", ShowEditor)
-	r.Post("/automations/{id}", EditorAction)
+	r.Post("/automations/{id}", editorActions.Handle)
 	r.Get("/flows", ShowFlows)
 	r.Post("/flows", FlowsAction).Limits(web.Limits{Uploads: flowsUploadLimit})
 	r.Get("/flows/{id}", ShowFlowEditor)
@@ -72,15 +72,22 @@ func upsertRefusal(w services.AutomationWrite) commands.ModuleOutcome {
 	return refuse(code, w.Issues, w.Conflict)
 }
 
+func safeInteger(raw string) (int64, bool) {
+	number, ok := forms.JSNumber(raw)
+	if !ok || !kit.IsSafeWhole(number) {
+		return 0, false
+	}
+	return int64(number), true
+}
+
 func parseRevision(raw string) *int64 {
 	if raw == "" {
 		return nil
 	}
-	number, ok := forms.JSNumber(raw)
-	if !ok || !kit.IsSafeWhole(number) {
+	revision, ok := safeInteger(raw)
+	if !ok {
 		return nil
 	}
-	revision := int64(number)
 	return &revision
 }
 
@@ -172,20 +179,11 @@ var runAutomation = keyedAction("name", func(call commands.ModuleCall, name stri
 	return cmp.Or(result.Code, "failed"), err
 })
 
-var listActions = map[string]func(*web.Request) *web.Response{
+var listActions = forms.Actions{
 	"toggle":     mutate("toggle", "Invalid input.", toggleModule),
 	"setEnabled": mutate("set_enabled", "Invalid input.", flipEnabled),
 	"remove":     mutate("remove", "Missing automation id.", removeAutomation),
 	"run":        mutate("run", "Missing automation name.", runAutomation),
-}
-
-func ListAction(r *web.Request) *web.Response {
-	name := forms.ActionName(r)
-	run, ok := listActions[name]
-	if !ok {
-		return forms.UnknownAction(name)
-	}
-	return run(r)
 }
 
 func saveDraft(call commands.ModuleCall) (commands.ModuleOutcome, error) {
@@ -205,7 +203,7 @@ func saveDraft(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 		return upsertRefusal(written), nil
 	}
 	row := written.Automation
-	return commands.ModuleOutcome{Detail: row.Name, Payload: map[string]any{"ok": true, "id": row.ID, "revision": row.Revision}}, nil
+	return commands.ModuleOutcome{Detail: row.Name, Payload: map[string]any{"id": row.ID, "revision": row.Revision}}, nil
 }
 
 func parseDraft(form forms.Form) (services.AutomationInput, bool) {

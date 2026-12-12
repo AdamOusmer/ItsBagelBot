@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/handlers/commands"
+	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -66,13 +67,9 @@ func toggleTimers(c call) (outcome, error) {
 
 var invalidTimer = commands.ModuleActionOpts{Invalid: "Invalid timer."}
 
-var timerActions = map[string]web.Handler{
+var timerActions = forms.Actions{
 	"create": timersModule.action("create", invalidTimer, createTimer),
 	"update": timersModule.action("update", invalidTimer, updateTimer),
 	"delete": timersModule.action("delete", commands.ModuleActionOpts{Invalid: "Missing timer id."}, deleteTimer),
 	"toggle": timersModule.action("toggle", invalidTimer, toggleTimers),
-}
-
-func timerAction(r *web.Request) *web.Response {
-	return dispatch(r, timerActions)
 }

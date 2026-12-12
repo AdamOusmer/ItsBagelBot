@@ -37,7 +37,7 @@ const (
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/loyalty", showLoyalty)
-	r.Post("/loyalty", loyaltyAction).Timeout(freezeActionTimeout)
+	r.Post("/loyalty", loyaltyActions.Handle).Timeout(freezeActionTimeout)
 	r.Get("/giveaways", showGiveaways)
 	r.Post("/giveaways", giveawayAction)
 }
@@ -151,7 +151,7 @@ func act(op, invalid string, run commands.ModuleMutation) func(*web.Request) *we
 	return commands.ModuleAction(catalog.ModLoyalty, op, run, commands.ModuleActionOpts{Invalid: invalid})
 }
 
-var loyaltyActions = map[string]func(*web.Request) *web.Response{
+var loyaltyActions = forms.Actions{
 	"toggle":       act("toggle", "Invalid settings.", toggle),
 	"save":         act("save", "Invalid settings.", save),
 	"triggers":     act("triggers", "Invalid settings.", triggers),
@@ -159,14 +159,6 @@ var loyaltyActions = map[string]func(*web.Request) *web.Response{
 	"freeze":       act("freeze", "Invalid request.", freeze),
 	"unfreeze":     act("unfreeze", "", unfreeze),
 	"gameSettings": saveGameSettings,
-}
-
-func loyaltyAction(r *web.Request) *web.Response {
-	name := forms.ActionName(r)
-	if handle, ok := loyaltyActions[name]; ok {
-		return handle(r)
-	}
-	return forms.UnknownAction(name)
 }
 
 func toggle(call commands.ModuleCall) (commands.ModuleOutcome, error) {

@@ -170,7 +170,7 @@ func setQuoteTriggers(c call) (outcome, error) {
 	return outcome{Detail: cmp.Or(normalized, "all-on"), Payload: map[string]any{catalog.DisabledTriggersKey: normalized}}, err
 }
 
-var quoteActions = map[string]web.Handler{
+var quoteActions = forms.Actions{
 	"add":      quotesModule.action("add", commands.ModuleActionOpts{Failure: "Could not save the quote."}, addQuote),
 	"edit":     quotesModule.action("edit", commands.ModuleActionOpts{Failure: "Could not update the quote."}, editQuote),
 	"delete":   quotesModule.action("delete", commands.ModuleActionOpts{Failure: "Could not delete the quote."}, deleteQuote),
@@ -180,7 +180,3 @@ var quoteActions = map[string]web.Handler{
 }
 
 var bareQuote = commands.ModuleActionOpts{Bare: true}
-
-func quoteAction(r *web.Request) *web.Response {
-	return dispatch(r, quoteActions)
-}

@@ -20,7 +20,7 @@ import (
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/govee", Show)
-	r.Post("/govee", Action)
+	r.Post("/govee", operations.Handle)
 }
 
 func blankPage() inertia.Props {

@@ -5,22 +5,17 @@ package automations
 
 import (
 	"errors"
-	"net/http"
 	"sync"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
-	"go.uber.org/zap"
 
 	domain "ItsBagelBot/internal/domain/automation"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/pkg/catalog"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -66,53 +61,7 @@ func ShowEditor(r *web.Request) *web.Response {
 	return moduleLoad(r, "AutomationEditor", func(a actor) (inertia.Props, error) { return readEditor(a, id) }, func() inertia.Props { return blankEditor(id) })
 }
 
-func saveGuard(r *web.Request) (actor, *web.Response) {
-	a, ok := newActor(r)
-	var denied *web.Response
-	if ok {
-		denied = a.deniedFail()
-	}
-	if denied == nil {
-		denied = gate.GateModulePage(session.Current(r), catalog.ModAutomations)
-	}
-	if denied == nil && !ok {
-		denied = forms.Fail(r, http.StatusUnauthorized, map[string]any{"ok": false, "error": "Not signed in."})
-	}
-	return a, denied
-}
-
-func saveAction(r *web.Request) *web.Response {
-	svc := services.From(r.Context())
-	cur := session.Current(r)
-	a, denied := saveGuard(r)
-	if denied != nil {
-		return denied
-	}
-	form, err := forms.ReadForm(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	outcome, err := saveDraft(commands.ModuleCall{Request: r, UserID: a.uid, Form: form})
-	switch {
-	case err != nil:
-		svc.Log.Error("[automations] save failed", zap.Error(err))
-		return forms.Fail(r, rpc.ClientStatus(err), map[string]any{"ok": false, "error": a.tr("Could not update. Try again in a moment.")})
-	case outcome.Refusal != nil:
-		return forms.Fail(r, outcome.Refusal.Status, outcome.Refusal.Data)
-	case outcome.Invalid:
-		return forms.Fail(r, http.StatusBadRequest, map[string]any{"ok": false, "error": a.tr("Invalid automation.")})
-	}
-	svc.AuditImpersonation(r.Context(), cur, "automations:save", outcome.Detail)
-	return forms.Ok(r, outcome.Payload)
-}
-
-func EditorAction(r *web.Request) *web.Response {
-	switch name := forms.ActionName(r); name {
-	case "save":
-		return saveAction(r)
-	case "run":
-		return mutate("run", "Missing automation name.", runAutomation)(r)
-	default:
-		return forms.UnknownAction(name)
-	}
+var editorActions = forms.Actions{
+	"save": mutate("save", "Invalid automation.", saveDraft),
+	"run":  listActions["run"],
 }

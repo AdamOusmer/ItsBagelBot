@@ -33,11 +33,11 @@ var errUnknownCounter = &rpc.Error{Message: "unknown counter", Code: rpc.CodeNot
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/counters", showCounters)
-	r.Post("/counters", counterAction)
+	r.Post("/counters", counterActions.Handle)
 	r.Get("/timers", showTimers)
-	r.Post("/timers", timerAction)
+	r.Post("/timers", timerActions.Handle)
 	r.Get("/quotes", showQuotes)
-	r.Post("/quotes", quoteAction)
+	r.Post("/quotes", quoteActions.Handle)
 }
 
 func RegisterAPI(r *routing.Router, _ *services.Services) {
@@ -295,7 +295,7 @@ func deleteCounter(c call) (outcome, error) {
 
 var invalidCounter = commands.ModuleActionOpts{Invalid: "Invalid counter."}
 
-var counterActions = map[string]web.Handler{
+var counterActions = forms.Actions{
 	"previewEntries": countersModule.action("previewEntries", invalidCounter, processEntries(false)),
 	"importEntries":  countersModule.action("importEntries", invalidCounter, processEntries(true)),
 	"create":         countersModule.action("create", invalidCounter, createCounter),
@@ -304,8 +304,4 @@ var counterActions = map[string]web.Handler{
 	"rename":         countersModule.action("rename", invalidCounter, renameCounter),
 	"delete":         countersModule.action("delete", invalidCounter, deleteCounter),
 	"deleteEntry":    countersModule.action("deleteEntry", invalidCounter, deleteEntry),
-}
-
-func counterAction(r *web.Request) *web.Response {
-	return dispatch(r, counterActions)
 }

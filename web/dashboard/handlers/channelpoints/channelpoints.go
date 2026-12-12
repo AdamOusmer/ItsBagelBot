@@ -41,8 +41,8 @@ var mutations = map[string]mutation{
 
 var visibilityValues = map[string]bool{"true": true, "false": false}
 
-var actions = func() map[string]func(*web.Request) *web.Response {
-	built := make(map[string]func(*web.Request) *web.Response, len(mutations))
+var actions = func() forms.Actions {
+	built := make(forms.Actions, len(mutations))
 	for name, m := range mutations {
 		built[name] = commands.ModuleAction(module, name, m.run, commands.ModuleActionOpts{Invalid: m.invalid})
 	}
@@ -51,7 +51,7 @@ var actions = func() map[string]func(*web.Request) *web.Response {
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/channelpoints", Show)
-	r.Post("/channelpoints", Action)
+	r.Post("/channelpoints", actions.Handle)
 }
 
 func Show(r *web.Request) *web.Response {
@@ -67,15 +67,6 @@ func Show(r *web.Request) *web.Response {
 		return inertia.Render("Channelpoints", inertia.Props{"enabled": false, "rewards": []services.Reward{}, "degraded": true})
 	}
 	return inertia.Render("Channelpoints", inertia.Props{"enabled": view.Enabled, "rewards": view.Rewards})
-}
-
-func Action(r *web.Request) *web.Response {
-	name := forms.ActionName(r)
-	handle, ok := actions[name]
-	if !ok {
-		return forms.UnknownAction(name)
-	}
-	return handle(r)
 }
 
 func done(result services.RewardResult, detail string) commands.ModuleOutcome {

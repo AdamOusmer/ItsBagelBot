@@ -13,7 +13,6 @@ import (
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
@@ -47,15 +46,6 @@ const (
 
 func (m moduleID) action(op string, opts commands.ModuleActionOpts, run commands.ModuleMutation) web.Handler {
 	return commands.ModuleAction(string(m), op, run, opts)
-}
-
-func dispatch(r *web.Request, actions map[string]web.Handler) *web.Response {
-	name := forms.ActionName(r)
-	handle, ok := actions[name]
-	if !ok {
-		return forms.UnknownAction(name)
-	}
-	return handle(r)
 }
 
 type page struct {

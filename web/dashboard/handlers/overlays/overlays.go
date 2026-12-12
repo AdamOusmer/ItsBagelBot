@@ -31,37 +31,27 @@ const (
 	errorKey     = "error"
 )
 
-type actionSet map[string]web.Handler
-
-func (set actionSet) handle(r *web.Request) *web.Response {
-	name := forms.ActionName(r)
-	if run, ok := set[name]; ok {
-		return run(r)
-	}
-	return forms.UnknownAction(name)
-}
-
 var (
-	rootActions = actionSet{"save": savePowered, "savesongs": saveSongs, "add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
-	hubActions  = actionSet{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
-	poweredActs = actionSet{"save": savePowered, "rotate": rotateLink}
-	songsActs   = actionSet{"savesongs": saveSongs, "rotate": rotateLink}
-	customActs  = actionSet{"save": saveCustom}
+	rootActions = forms.Actions{"save": savePowered, "savesongs": saveSongs, "add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
+	hubActions  = forms.Actions{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
+	poweredActs = forms.Actions{"save": savePowered, "rotate": rotateLink}
+	songsActs   = forms.Actions{"savesongs": saveSongs, "rotate": rotateLink}
+	customActs  = forms.Actions{"save": saveCustom}
 )
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/overlays", showRoot)
-	r.Post("/overlays", rootActions.handle)
+	r.Post("/overlays", rootActions.Handle)
 
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
-	alpha.Post(hubPath, hubActions.handle)
+	alpha.Post(hubPath, hubActions.Handle)
 	alpha.Get(poweredPath, showPowered)
-	alpha.Post(poweredPath, poweredActs.handle)
+	alpha.Post(poweredPath, poweredActs.Handle)
 	alpha.Get(songsPath, showSongs)
-	alpha.Post(songsPath, songsActs.handle)
+	alpha.Post(songsPath, songsActs.Handle)
 	alpha.Get("/overlays/custom", showCustom)
-	alpha.Post("/overlays/custom", customActs.handle)
+	alpha.Post("/overlays/custom", customActs.Handle)
 }
 
 func RegisterAPI(r *routing.Router, _ *services.Services) {

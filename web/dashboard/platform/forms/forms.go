@@ -22,6 +22,16 @@ type Result struct {
 	Data   map[string]any `json:"data"`
 }
 
+type Actions map[string]web.Handler
+
+func (actions Actions) Handle(r *web.Request) *web.Response {
+	name := ActionName(r)
+	if run, ok := actions[name]; ok {
+		return run(r)
+	}
+	return UnknownAction(name)
+}
+
 func ActionName(r *web.Request) string {
 	for key := range r.URL.Query() {
 		if name, ok := strings.CutPrefix(key, "/"); ok && name != "" {
