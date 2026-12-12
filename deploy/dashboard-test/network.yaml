@@ -1,0 +1,116 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dashboard-test
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-ingress
+  namespace: dashboard-test
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dashboard-test-hub
+  namespace: messaging
+spec:
+  podSelector:
+    matchLabels:
+      app: nats
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dashboard-test
+      podSelector:
+        matchLabels:
+          app: console-dashboard
+    ports:
+    - protocol: TCP
+      port: 4222
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dashboard-test-leaf
+  namespace: messaging
+spec:
+  podSelector:
+    matchLabels:
+      app: nats-leaf
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dashboard-test
+      podSelector:
+        matchLabels:
+          app: console-dashboard
+    ports:
+    - protocol: TCP
+      port: 4222
+    - protocol: TCP
+      port: 4223
+    - protocol: TCP
+      port: 8222
+    - protocol: TCP
+      port: 8223
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dashboard-test-valkey
+  namespace: cache
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: valkey
+      app.kubernetes.io/component: node
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dashboard-test
+      podSelector:
+        matchLabels:
+          app: console-dashboard
+    ports:
+    - protocol: TCP
+      port: 6380
+    - protocol: TCP
+      port: 26380
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dashboard-test-overlays
+  namespace: db
+spec:
+  podSelector:
+    matchLabels:
+      app: overlays
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dashboard-test
+      podSelector:
+        matchLabels:
+          app: console-dashboard
+    ports:
+    - protocol: TCP
+      port: 8081

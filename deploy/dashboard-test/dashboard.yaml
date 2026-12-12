@@ -1,0 +1,261 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: console-dashboard
+  namespace: dashboard-test
+spec:
+  minReadySeconds: 10
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: console-dashboard
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: console-dashboard
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: role
+                operator: NotIn
+                values:
+                - worker
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: APP_URL
+          value: https://dashboard-test.itsbagelbot.com
+        - name: ORIGIN
+          value: https://dashboard-test.itsbagelbot.com
+        - name: DASHBOARD_BASE_URL
+          value: https://dashboard-test.itsbagelbot.com
+        - name: TWITCH_REDIRECT_URI
+          value: https://dashboard-test.itsbagelbot.com/auth/callback
+        - name: SPOTIFY_REDIRECT_URI
+          value: https://dashboard-test.itsbagelbot.com/spotify/callback
+        - name: NIGHTBOT_REDIRECT_URI
+          value: https://dashboard-test.itsbagelbot.com/settings/import/nightbot/callback
+        - name: APP_ENV
+          value: production
+        - name: APP_KEY
+          valueFrom:
+            secretKeyRef:
+              key: APP_KEY
+              name: dashboard-env
+        - name: TLS_CERT_FILE
+          value: "/etc/console/tls/tls.crt"
+        - name: TLS_KEY_FILE
+          value: "/etc/console/tls/tls.key"
+        - name: NATS_CLIENT_CERT_FILE
+          value: "/etc/nats-client/tls/tls.crt"
+        - name: NATS_CLIENT_KEY_FILE
+          value: "/etc/nats-client/tls/tls.key"
+        - name: NATS_URL
+          value: tls://nats-leaf.messaging:4222
+        - name: NATS_HUB_URL
+          value: tls://nats.messaging:4222
+        - name: NATS_CA_PEM
+          valueFrom:
+            configMapKeyRef:
+              key: ca.pem
+              name: fleet-ca
+        - name: VALKEY_TLS_CA_PEM
+          valueFrom:
+            configMapKeyRef:
+              key: ca.pem
+              name: fleet-ca
+        - name: VALKEY_ADDR
+          value: valkey.cache.svc.cluster.local:26380
+        - name: NODE_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        - name: VALKEY_LOCAL_ADDR
+          value: valkey-local.cache.svc.cluster.local:6380
+        - name: GOMEMLIMIT
+          value: 400MiB
+        - name: VALKEY_TLS_SERVER_NAME
+          value: valkey.cache.svc.cluster.local
+        - name: VALKEY_TLS_CLIENT_CERT_FILE
+          value: "/etc/valkey/client-tls/tls.crt"
+        - name: VALKEY_TLS_CLIENT_KEY_FILE
+          value: "/etc/valkey/client-tls/tls.key"
+        - name: NATS_RPC_URL
+          value: tls://nats-leaf.messaging:4222
+        - name: NATS_LEAF_URL
+          value: tls://nats-leaf.messaging:4222
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: NATS_LOCAL_LEAF_HEALTH_URL
+          value: https://nats-leaf-local.messaging:8222/healthz
+        - name: OVERLAYS_INTERNAL_URL
+          value: https://overlays.db.svc.cluster.local:8081
+        - name: OVERLAYS_INTERNAL_CA_PEM
+          valueFrom:
+            configMapKeyRef:
+              key: ca.pem
+              name: fleet-ca
+        - name: TWITCH_BOT_USER_ID
+          valueFrom:
+            secretKeyRef:
+              key: TWITCH_BOT_USER_ID
+              name: outgress-env
+        - name: DASHBOARD_L1_CACHE_CAPACITY
+          value: '5000'
+        - name: NATS_PROJECTOR_DASHBOARD_SUBJECT_PREFIX
+          value: rpc.projector.dashboard
+        - name: NATS_NOTIFICATIONS_SUBJECT_PREFIX
+          value: rpc.notifications
+        - name: SESSION_KEY
+          valueFrom:
+            secretKeyRef:
+              key: DASHBOARD_SESSION_KEY
+              name: dashboard-env
+        - name: IMPERSONATION_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              key: IMPERSONATION_PUBLIC_KEY
+              name: dashboard-env
+        envFrom:
+        - secretRef:
+            name: dashboard-env
+        image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-b39db49bb6a8@sha256:314466f50e56a6795915a596bf5658a97cee3d143fcc851f1e02e5eea3cc33bc
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 10
+        livenessProbe:
+          httpGet:
+            path: "/healthz"
+            port: 3000
+            scheme: HTTPS
+          periodSeconds: 30
+        name: console-dashboard
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          failureThreshold: 15
+          httpGet:
+            path: "/readyz"
+            port: 3000
+            scheme: HTTPS
+          periodSeconds: 2
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+          requests:
+            cpu: 25m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: "/etc/nats-client/tls"
+          name: nats-client-tls
+          readOnly: true
+        - mountPath: "/etc/console/tls"
+          name: tls
+          readOnly: true
+        - mountPath: "/etc/valkey/client-tls"
+          name: valkey-client-tls
+          readOnly: true
+        - mountPath: "/app/storage"
+          name: storage
+      - name: cloudflared
+        image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+        args:
+        - tunnel
+        - "--no-autoupdate"
+        - "--metrics"
+        - 0.0.0.0:2000
+        - run
+        - "--token-file"
+        - "/etc/connector/token"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - name: fleet
+          mountPath: "/etc/fleet"
+          readOnly: true
+        - name: connector
+          mountPath: "/etc/connector"
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: "/ready"
+            port: 2000
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+      dnsConfig:
+        options:
+        - name: ndots
+          value: '1'
+        - name: single-request-reopen
+        - name: timeout
+          value: '1'
+        - name: attempts
+          value: '3'
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+        - name: net.ipv4.tcp_slow_start_after_idle
+          value: '0'
+        - name: net.ipv4.tcp_rto_min_us
+          value: '10000'
+      terminationGracePeriodSeconds: 45
+      tolerations:
+      - effect: NoExecute
+        key: node.kubernetes.io/unreachable
+        operator: Exists
+        tolerationSeconds: 60
+      - effect: NoExecute
+        key: node.kubernetes.io/not-ready
+        operator: Exists
+        tolerationSeconds: 60
+      volumes:
+      - emptyDir:
+          sizeLimit: 64Mi
+        name: storage
+      - name: nats-client-tls
+        secret:
+          secretName: nats-client-tls
+      - name: tls
+        secret:
+          secretName: console-dashboard-tls
+      - name: valkey-client-tls
+        secret:
+          secretName: valkey-client-tls
+      - name: fleet
+        configMap:
+          name: fleet-ca
+      - name: connector
+        secret:
+          secretName: dashboard-tunnel
