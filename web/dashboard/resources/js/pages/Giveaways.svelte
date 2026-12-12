@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { reloadPage } from '$app/navigation';
+  import { reloadPage, trackPage } from '$app/navigation';
   import type { SubmitFunction } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
@@ -119,11 +119,13 @@
     body.set('expected_rev', String(data.revision));
     body.set('is_enabled', nextEnabled ? 'on' : 'off');
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    const active = trackPage();
     setting = key;
     statuses[key] = 'saving';
     poll?.abort();
     try {
       const result = await postAction(action, body);
+      if (!(await active())) return;
       if (!result?.ok) toast('danger', result?.error ?? t('giveaways.actionFailed'));
       statuses[key] = result?.ok ? 'saved' : 'error';
       await reloadPage(settingsKey);

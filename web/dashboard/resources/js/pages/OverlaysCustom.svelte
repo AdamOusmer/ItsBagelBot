@@ -2,8 +2,8 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { goto } from '$app/navigation';
-  import { page, trackPage } from '$app/state';
+  import { goto, trackPage } from '$app/navigation';
+  import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { actionFetch, guardEdits } from '@bagel/kit/inertia';
@@ -55,11 +55,11 @@
     });
   });
 
-  const active = trackPage();
   const media = dashboardMedia();
   const discard = guardEdits(() => dirty);
 
   async function save(doc: OverlayDocument): Promise<SaveOutcome> {
+    const active = trackPage();
     const draft = seed;
     const reply = await postSave(overlayId, doc, actionFetch);
     if (!reply.ok) return { ok: false, error: reply.error || t('overlayEditor.save.failed') };

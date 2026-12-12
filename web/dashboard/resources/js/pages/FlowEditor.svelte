@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount, tick, untrack } from 'svelte';
-  import { goto, reloadPage } from '$app/navigation';
+  import { goto, reloadPage, trackPage } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -637,11 +637,13 @@
   async function save(extra: { revision?: string; confirmUpgrade?: boolean } = {}) {
     if (saving || toggling) return;
     saveInProgress = !ref || extra.confirmUpgrade ? 'transition' : 'update';
+    const current = trackPage();
     const sent = $state.snapshot(flow) as Flow;
     const body = new FormData();
     body.set('payload', JSON.stringify({ flow: sent, ref, expectedRevision: extra.revision ?? revision ?? undefined, confirmUpgrade: extra.confirmUpgrade }));
     try {
       const reply = await postAction<SaveReply>('save', body);
+      if (!(await current())) return;
       if (reply?.ok) {
         await saved(reply, sent);
         return;

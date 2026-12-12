@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { trackPage } from '$app/state';
+  import { trackPage } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { ImportFailure, type ImportReport } from '@bagel/kit/overlay-editor';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -14,7 +14,7 @@
   let { onimported }: { onimported?: (id: number) => void } = $props();
 
   const { t } = getI18n();
-  const active = trackPage();
+  let panel = $state<HTMLDivElement>();
   let file = $state<File | null>(null);
   let report = $state<ImportReport | null>(null);
   let busy = $state(false);
@@ -47,13 +47,15 @@
     const chosen = file;
     if (!chosen) return Promise.resolve();
     return run(async () => {
+      const active = trackPage();
       const result = await importArchive(chosen, false);
-      if (result.overlay_id && await active()) onimported?.(result.overlay_id);
+      if (!(await active())) return;
+      if (result.overlay_id && panel?.isConnected) onimported?.(result.overlay_id);
     });
   }
 </script>
 
-<div class="import">
+<div class="import" bind:this={panel}>
   <div class="lead bb-fit-box">
     <Text as="p" size="sm" tone="muted"><bb-fit mode="block">{t('overlayEditor.import.hint')}</bb-fit></Text>
   </div>

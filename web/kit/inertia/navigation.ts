@@ -82,21 +82,28 @@ function isPrefetch(visit: Visit): boolean {
   return visit.prefetch === true;
 }
 
+let visitId: string | undefined;
+let pageVersion = 0;
+
+export function trackPage() {
+  const version = pageVersion;
+  return async () => {
+    while (visitId) await completion(visitId);
+    return version === pageVersion;
+  };
+}
+
 export function observeVisits(change: (to: URL | null) => void) {
-  let current: string | undefined;
   router.on('start', ({ detail: { visit } }) => {
     if (visit.async || isPrefetch(visit)) return;
-    current = visit.id;
+    visitId = visit.id;
     change(new URL(visit.url));
   });
   router.on('finish', ({ detail: { visit } }) => {
-    if (visit.id !== current) return;
-    current = undefined;
+    if (visit.id !== visitId) return;
+    visitId = undefined;
     change(null);
   });
-  return async () => {
-    while (current) await completion(current);
-  };
 }
 
 export function afterNavigate(callback: (navigation: Navigation) => void): void {
@@ -126,6 +133,7 @@ function blocked(source: URL, target: URL, resume: () => void): boolean {
 }
 
 function guardHistory(): void {
+  let pathname = location.pathname;
   let position: number = history.state?.page?.rememberedState?.position ?? 0;
   let restoring: { href: string; resume?: () => void } | undefined;
   let replaying = '';
@@ -134,6 +142,8 @@ function guardHistory(): void {
     page.rememberedState = { ...page.rememberedState, position };
   });
   router.on('navigate', ({ detail }) => {
+    if (pathname !== location.pathname) pageVersion++;
+    pathname = location.pathname;
     if (detail.type === 'history') {
       position = history.state?.page?.rememberedState?.position ?? 0;
       return;

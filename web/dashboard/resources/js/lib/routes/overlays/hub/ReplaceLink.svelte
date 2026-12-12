@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { trackPage } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -15,7 +14,6 @@
   } = $props();
 
   const { t } = getI18n();
-  const active = trackPage();
 
   function record(result: { type: string; data?: Record<string, unknown> }) {
     if (result.type === 'success' && typeof result.data?.url === 'string') onLink(result.data.url);
@@ -27,7 +25,7 @@
     busy = true;
     return async ({ result }) => {
       try {
-        if (await active()) record(result);
+        record(result);
       } finally {
         busy = false;
       }

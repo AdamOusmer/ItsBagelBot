@@ -3,7 +3,7 @@
 
 import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
-import { reloadPage } from './navigation';
+import { reloadPage, trackPage } from './navigation';
 
 type Data = Record<string, unknown>;
 
@@ -192,13 +192,14 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
     if (attribute(form, submitter, 'method').toLowerCase() !== 'post') return;
     event.preventDefault();
     const action = actionURL(submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? '');
+    const active = trackPage();
     const formData = new FormData(form, submitter);
     const controller = new AbortController();
     let cancelled = false;
     const callback = await submit({ action, formData, formElement: form, controller, submitter, cancel: () => (cancelled = true) });
     if (cancelled) return;
     const result = await submitResult(action, bodyOf(formData, attribute(form, submitter, 'enctype')), controller);
-    if (!result) return;
+    if (!result || !(await active())) return;
     const outcome: SubmitResult<Success, Failure> = {
       action,
       formData,

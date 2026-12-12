@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { reloadPage } from '$app/navigation';
+  import { reloadPage, trackPage } from '$app/navigation';
   import { getI18n, type CounterDef, type ActionOk } from '@bagel/kit';
   import { IMPORT_STRATEGIES } from '@bagel/kit/importer/strategy';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -87,11 +87,13 @@
     if (apply && changed) return;
     busy = true;
     error = '';
+    const active = trackPage();
     const target = destination;
     const body = requestBody(apply);
     const result = await postAction<ActionOk & { rows: Row[] }>(apply ? 'importEntries' : 'previewEntries', body);
     busy = false;
     credential = '';
+    if (!(await active())) return;
     if (!result?.ok) {
       error = failure(result);
       return;

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { onDestroy } from 'svelte';
 import { page as inertia, router } from '@inertiajs/svelte';
 import { actionForm } from './actions.svelte';
 import { observeVisits } from './navigation';
@@ -67,17 +66,6 @@ export const page = {
   }
 };
 
-let waitForNavigation: () => Promise<void>;
-
-export function trackPage() {
-  let mounted = true;
-  onDestroy(() => { mounted = false; });
-  return async () => {
-    if (mounted) await waitForNavigation();
-    return mounted && onPath(currentURL());
-  };
-}
-
 export const navigating = $state({ to: null as { url: URL } | null, from: null as { url: URL } | null });
 
 const VERSION_URL = '/_app/version.json';
@@ -105,7 +93,7 @@ export function startPageSync(): void {
   router.on('navigate', () => {
     hash.current = location.hash;
   });
-  waitForNavigation = observeVisits((to) => {
+  observeVisits((to) => {
     navigating.from = to ? { url: currentURL() } : null;
     navigating.to = to ? { url: to } : null;
   });

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { reloadPage } from '$app/navigation';
+  import { reloadPage, trackPage } from '$app/navigation';
   import { untrack } from 'svelte';
   import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
@@ -53,7 +53,9 @@
     activeSave = key;
     statuses[key] = 'saving';
     try {
+      const active = trackPage();
       const result = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('gameSettings', form);
+      if (!(await active())) return false;
       if (result?.ok) {
         rev = result.rev ?? rev;
         enabled = nextEnabled;

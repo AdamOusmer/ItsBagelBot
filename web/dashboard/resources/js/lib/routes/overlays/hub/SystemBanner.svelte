@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { trackPage } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -26,7 +25,6 @@
   } = $props();
 
   const { t } = getI18n();
-  const active = trackPage();
   const green = { head: '#8cc4b2', eye: '#111113' };
 
   let url = $state('');
@@ -52,7 +50,7 @@
     error = '';
     return async ({ result }) => {
       try {
-        if (await active()) await settleAdd(result);
+        await settleAdd(result);
       } finally {
         adding = false;
       }
