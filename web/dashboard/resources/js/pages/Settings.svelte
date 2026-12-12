@@ -79,11 +79,8 @@
   let retrying = $state(false);
   async function retryLoad() {
     retrying = true;
-    try {
-      await invalidateAll();
-    } finally {
-      retrying = false;
-    }
+    await invalidateAll().catch(() => undefined);
+    retrying = false;
   }
   const pageRows = $derived(
     PUBLIC_PAGES.map((key) => ({
