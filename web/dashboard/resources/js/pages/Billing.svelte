@@ -123,7 +123,7 @@
   function billingIntent() {
     const url = new URL(window.location.href);
     const checkout = url.searchParams.get('checkout');
-    const subscribe = url.searchParams.get('subscribe') === '1';
+    const subscribe = data.autostart && url.searchParams.get('subscribe') === '1';
     for (const key of ['from', 'subscribe', 'checkout']) url.searchParams.delete(key);
     if (url.href !== window.location.href) replaceState(url, {});
     return { checkout, subscribe };
@@ -195,7 +195,7 @@
   onMount(() => {
     const { checkout, subscribe } = billingIntent();
     if (checkout === null) {
-      if (subscribe && data.autostart && !subscribeLocked) subscribeForm?.submit();
+      if (subscribe && !subscribeLocked) subscribeForm?.submit();
       return;
     }
     const intent = readIntent();

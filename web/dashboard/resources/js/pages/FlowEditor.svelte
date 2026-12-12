@@ -723,7 +723,8 @@
 
   async function refreshAfterConflict() {
     if (!(await reloadPage())) return;
-    if (dirty || !data.flow || revision === data.revision) return;
+    if (dirty || revision === data.revision) return;
+    if (!data.flow) return;
     flow = openDraft(data.flow);
     revision = data.revision;
     baseline = contentOf(flow);

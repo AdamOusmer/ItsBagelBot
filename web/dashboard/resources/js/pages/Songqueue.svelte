@@ -422,8 +422,9 @@
   const discard = guardEdits(() => inspector.dirty, { onDiscard: doClose });
 
   function rebaseReward(incoming: SpotifyRedeemConfig) {
+    if (busy) return;
     const committed = inspector.state.committed;
-    if (!draft || !committed || busy) return;
+    if (!draft || !committed) return;
     const next = spotifyDraftFor(incoming, t('spotify.reward.defaultTitle'));
     const rebased = rebaseSongqueueDraft(draft, committed, next);
     inspector.rebase(next);
