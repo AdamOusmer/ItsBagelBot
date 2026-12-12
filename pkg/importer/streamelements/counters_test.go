@@ -17,6 +17,9 @@ func TestCounterRows(t *testing.T) {
 	}{
 		{"username,value\r\n@Alice_2,00042", "", CounterRow{"@Alice_2", "alice_2", "00042"}},
 		{"checkin_View_er\t0", "", CounterRow{"checkin_View_er", "view_er", "0"}},
+		{"alice,5", " {USER} ", CounterRow{"alice", "alice", "5"}},
+		{"alice-tail,5", "{user}-tail", CounterRow{"alice-tail", "alice", "5"}},
+		{"daily-alice,5", "daily-{user}", CounterRow{"daily-alice", "alice", "5"}},
 		{"daily-alice-end;123", "daily-{user}-end", CounterRow{"daily-alice-end", "alice", "123"}},
 		{`[{"name":"bob_checkins","count":9223372036854775807}]`, "", CounterRow{"bob_checkins", "bob", "9223372036854775807"}},
 		{`{"counters":[{"counter":"deaths","value":"2"}]}`, "", CounterRow{"deaths", "", "2"}},
@@ -26,6 +29,13 @@ func TestCounterRows(t *testing.T) {
 		got, err := (CounterSource{Input: tc.input, Pattern: tc.pattern}).Read(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, []CounterRow{tc.want}, got)
+	}
+}
+
+func TestCounterSourceRejectsAmbiguousPatterns(t *testing.T) {
+	for _, pattern := range []string{"daily", "{user}{user}", "{viewer}", "{user:login}", "{user}-{other}"} {
+		_, err := (CounterSource{Pattern: pattern, Input: "alice,5"}).Read(t.Context())
+		require.Error(t, err, pattern)
 	}
 }
 
