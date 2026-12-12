@@ -63,4 +63,7 @@
 
 <style>
   .tf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: start; }
+  @media (max-width: 760px) {
+    .tf { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

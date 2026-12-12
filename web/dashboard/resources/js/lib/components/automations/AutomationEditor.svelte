@@ -278,4 +278,11 @@
   .add-type { min-width: 0; }
   .notice-wrap { --bb-collapse-gap: 20px; }
   .notice { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+  @media (max-width: 760px) {
+    .basics { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .basics-on { padding-top: 0; }
+    .add-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .slot { grid-column: 1 / -1; }
+    .notice { flex-wrap: wrap; }
+  }
 </style>

@@ -175,4 +175,13 @@
   .br-add { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 40px; }
   .al-add { display: grid; grid-template-columns: 260px auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 40px; }
   .al-add-type { min-width: 0; }
+  @media (max-width: 760px) {
+    .ar-head { grid-template-columns: 28px minmax(0, 1fr); }
+    .ar-head > .ar-note { grid-column: 1 / -1; grid-row: 2; }
+    .ar-tools { grid-column: 1 / -1; flex-wrap: wrap; width: auto; }
+    .nest { padding-left: 8px; }
+    .br-head { grid-template-columns: minmax(0, 1fr) minmax(0, 90px) 32px; }
+    .br-head > .ar-note { grid-column: 1 / -1; grid-row: 2; }
+    .al-add { grid-template-columns: minmax(0, 1fr) auto; }
+  }
 </style>
