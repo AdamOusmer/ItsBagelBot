@@ -16,7 +16,6 @@
     position: relative;
     isolation: isolate;
     width: 100%;
-    height: 100svh;
     container: setup-stage / size;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -24,8 +23,8 @@
     overflow: clip;
   }
 
-  .bb-setup-stage.bb-canvas-fill {
-    height: auto;
+  .bb-setup-stage:not(.bb-canvas-fill) {
+    height: 100svh;
   }
 
   .bb-setup-stage--wide {
@@ -224,16 +223,6 @@
       --setup-art-hero: 0.34;
     }
 
-    .bb-setup-stage__foot {
-      grid-template-columns: auto auto;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .bb-setup-stage__foot-start {
-      display: none;
-    }
-
     .bb-setup-stage__top {
       flex-wrap: nowrap;
       padding-top: 8px;
@@ -257,15 +246,8 @@
   }
 
   .bb-setup-stage__main:has(.bb-setup-step--compact) {
-    --setup-gap: clamp(6px, 2cqh, 22px);
+    --setup-gap: clamp(4px, 1.6cqh, 22px);
     padding-top: var(--setup-gap);
-  }
-
-  @container setup-stage (max-height: 480px) {
-    .bb-setup-stage__main:has(.bb-setup-step--compact) {
-      --setup-art-h: 0px;
-      --setup-gap: 4px;
-    }
   }
 
   @container setup-stage (max-width: 760px) {
@@ -282,13 +264,14 @@
       translate: none;
     }
 
-    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__foot {
+    .bb-setup-stage__foot {
       grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
       gap: 6px;
       padding-block: 4px 8px;
     }
 
-    .bb-setup-stage:has(.bb-setup-step--compact) .bb-setup-stage__foot-start {
+    .bb-setup-stage__foot-start {
       display: none;
     }
   }

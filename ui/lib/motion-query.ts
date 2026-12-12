@@ -13,20 +13,16 @@ const ABSENT: MotionQuery = {
     removeEventListener() {},
 };
 
-function query(feature: string): MotionQuery {
+export function mediaQuery(feature: string): MotionQuery {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return ABSENT;
     return window.matchMedia(feature);
 }
 
-export function mediaQuery(feature: string): MotionQuery {
-    return query(feature);
-}
+export const reduceMotion: MotionQuery = /* @__PURE__ */ mediaQuery('(prefers-reduced-motion: reduce)');
 
-export const reduceMotion: MotionQuery = query('(prefers-reduced-motion: reduce)');
+const touchOnly = /* @__PURE__ */ mediaQuery('(hover: none) and (pointer: coarse)');
 
-const touchOnly = query('(hover: none) and (pointer: coarse)');
-
-export const finePointer: MotionQuery = query('(hover: hover) and (pointer: fine)');
+export const finePointer: MotionQuery = /* @__PURE__ */ mediaQuery('(hover: hover) and (pointer: fine)');
 
 export function prefersReducedMotion(): boolean {
     return reduceMotion.matches;

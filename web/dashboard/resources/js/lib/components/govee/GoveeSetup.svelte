@@ -198,5 +198,6 @@
   @container setup-stage (max-height: 480px) {
     .block, .key-form { gap: 5px; }
     .path-arrow { margin-inline: 4px; }
+    .lights-found { --bb-text-sm: 12px; min-height: 0; padding: 8px 12px; gap: 4px; }
   }
 </style>

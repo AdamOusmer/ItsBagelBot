@@ -203,6 +203,41 @@
     white-space: nowrap;
   }
 
+  @container setup-stage (max-width: 580px) {
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 8px 10px;
+    }
+
+    .bb-setup-step--compact .bb-copy__row {
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-copy__value {
+      font-size: 12px;
+    }
+  }
+
+  @container setup-stage (max-height: 625px) {
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 0 8px;
+      min-height: 32px;
+    }
+
+    .bb-setup-step--compact .bb-copy--wrap .bb-copy__value {
+      max-height: 30px;
+      padding-block: 2px;
+      line-height: 1.15;
+    }
+
+    .bb-setup-step--compact .bb-copy__hint {
+      font-size: 0;
+    }
+
+    .bb-setup-step--compact .bb-copy__hint > * {
+      gap: 0;
+    }
+  }
+
   .bb-copy--row {
     display: block;
     width: 100%;
