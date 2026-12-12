@@ -858,6 +858,7 @@
     <PageHead eyebrow={t('commands.eyebrow')} description={t('commands.description')}>
       {t('commands.titlePre')}<em>{t('commands.titleEm')}</em>
       {#snippet trailing()}
+        {@const busiest = model.busiest ? `!${model.busiest.name}` : undefined}
         <div class="deck-meta">
           <div class="deck-stat-block">
             <Divider flush />
@@ -875,7 +876,9 @@
               <div class="ds-cell">
                 {@render statLabel(t('commands.statBusiest'))}
                 <dd>
-                  <Text as="span" mono tone="accent" class="stat-name"><bb-fit mode="block"><span data-fit>{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</span></bb-fit></Text>
+                  <Text as="span" mono tone="accent" class="stat-name" title={busiest}>
+                    <bb-fit mode="block" class="stat-name-fit"><span data-fit>{busiest ?? t('commands.statNone')}</span></bb-fit>
+                  </Text>
                 </dd>
               </div>
             </dl>
@@ -1122,6 +1125,7 @@
   .ds-cell { min-inline-size: 0; white-space: nowrap; }
   .deck-stats :global(.stat-label),
   .deck-stats :global(.stat-name) { display: block; min-inline-size: 0; max-inline-size: 100%; }
+  .stat-name-fit { overflow: hidden; text-overflow: ellipsis; }
   .deck-stats dt { margin-bottom: 8px; }
   .deck-stats dd { margin: 0; display: flex; align-items: baseline; gap: 4px; }
   .deck-stats .big {
