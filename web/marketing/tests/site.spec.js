@@ -255,38 +255,19 @@ test.describe('ItsBagelBot site', () => {
         await expect(page.getByText('not the same as open source')).toHaveCount(1);
     });
 
-    test('static gates open in sync with the message', async ({ page }) => {
-        await page.goto('/');
-        await page.locator('.gates__lane').scrollIntoViewIfNeeded();
-
-        const samples = await page.evaluate(() => {
-            const lane = document.querySelector('.gates__lane');
-            const packet = document.querySelector('.gates__packet');
-            const gates = [...document.querySelectorAll('.gates__gate i')];
-            if (!lane || !packet) return [];
-            if (gates.length !== 3) return [];
-
-            const animated = [packet, ...gates];
-            const animations = animated.map((element) => element.getAnimations()[0]);
-            animations.forEach((animation) => animation.pause());
-
-            return [1764, 3348, 4788].map((time) => {
-                animations.forEach((animation) => { animation.currentTime = time; });
-                const laneRect = lane.getBoundingClientRect();
-                const packetRect = packet.getBoundingClientRect();
-                return {
-                    packet: (packetRect.left - laneRect.left) / laneRect.width,
-                    gates: gates.map((gate) => gate.getBoundingClientRect().height),
-                };
-            });
+    test('rain falls on both sides of the shelter', async ({ page }) => {
+        await page.goto('/#safety-layers');
+        const scene = page.locator('#safety-layers .umbrella');
+        await scene.scrollIntoViewIfNeeded();
+        const sides = await scene.evaluate(svg => {
+            const canopy = svg.querySelector('[fill="url(#canopy)"]').getBoundingClientRect();
+            const drops = Array.from(svg.querySelectorAll('.drop'), drop => drop.getBoundingClientRect());
+            return [
+                drops.some(rect => rect.right < canopy.left),
+                drops.some(rect => rect.left > canopy.right),
+            ];
         });
-
-        expect(samples).toHaveLength(3);
-        for (const [index, sample] of samples.entries()) {
-            expect(sample.packet).toBeGreaterThan([0.14, 0.35, 0.56][index]);
-            expect(sample.packet).toBeLessThan([0.26, 0.47, 0.68][index]);
-            expect(sample.gates[index]).toBeLessThan(25);
-        }
+        expect(sides).toEqual([true, true]);
     });
 
     test('contact shows Discord, support, the live status and the socials', async ({ page }) => {

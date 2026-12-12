@@ -55,11 +55,12 @@ const t = useTranslations(getLangFromUrl(Astro.url));
         gap: 8px;
         min-height: 44px;
         align-self: flex-start;
-        max-width: 100%;
+        width: 100%;
         color: var(--bb-muted-light);
     }
 
     .label-text { min-width: 0; }
+    .story-link.label { width: min(100%, 15rem); }
 
     .title {
         width: min(100%, 18em);

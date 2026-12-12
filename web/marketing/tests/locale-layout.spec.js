@@ -12,7 +12,7 @@ const VIEWPORTS = [
     { width: 390, height: 844 },
 ];
 const SKIP = [
-    'script', 'style', 'svg *', 'canvas', '[popover]', '.bb-mobile-menu *', '.play__feed *', '.bb-skip-link',
+    'script', 'style', 'svg *', 'canvas', '[popover]', '.bb-mobile-menu *', '.bb-skip-link',
     '.cb-chat .bb-chat__line', '.cb-chat .bb-chat__line *',
     'bb-fit', 'bb-fit *',
 ].join(', ');

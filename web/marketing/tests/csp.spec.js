@@ -87,9 +87,9 @@ test('Cloudflare scripts and site interactions work across client navigation', a
         await expect(page.locator('html')).toHaveAttribute(`data-${flag}`, 'loaded');
     }
     await expect(page.locator('html')).toHaveAttribute('data-bootstrap', '/');
-    await page.locator('.play-input').fill('!bagel');
-    await page.locator('.play__send').click();
-    await expect(page.locator('.pmsg--bot').last()).toContainText('fresh from the oven');
+    const overlays = page.locator('#spotify .song-overlays');
+    await overlays.getByRole('radio', { name: 'Deck' }).click();
+    await expect(overlays.locator('.variant.deck')).toHaveCSS('opacity', '1');
 
     // A document reload would discard this marker, so this verifies actual swaps.
     await page.evaluate(() => { window.__cspNavigationMarker = true; });
