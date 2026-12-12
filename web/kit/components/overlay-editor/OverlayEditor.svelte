@@ -221,7 +221,7 @@
     ['escape', dismiss]
   ]);
 
-  function shortcut(event: KeyboardEvent) {
+  function editorShortcut(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
     if (command && key === 's') event.preventDefault();
@@ -233,7 +233,7 @@
 
   function keyboard(event: KeyboardEvent): void {
     if (event.isComposing || event.defaultPrevented) return;
-    const run = shortcut(event);
+    const run = editorShortcut(event);
     if (!run) return;
     event.preventDefault();
     run(event);
