@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/layout.css';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -75,6 +75,12 @@
 
   const discard = createDiscardGuard(() => inspector.dirty, doClose);
 
+  beforeNavigate(({ cancel, resume, type }) => {
+    if (type === 'goto' || !inspector.dirty) return;
+    cancel();
+    if (type !== 'leave') discard.guard(resume);
+  });
+
   function openDraft(id: string, reward: ChannelPointReward) {
     validationAttempted = false;
     const base = rewardDraftFrom(reward);
@@ -117,10 +123,11 @@
   }
 
   const saveSubmit: SubmitFunction = (input) => {
-    if (busy || !draft) {
+    if (!draft || busy) {
       input.cancel();
       return;
     }
+    if (toggling[draft.id]) return input.cancel();
     if (Object.keys(rewardErrors(draft, counterOn, pointsOn)).length) {
       validationAttempted = true;
       input.cancel();
@@ -161,7 +168,7 @@
     (r: ChannelPointReward): SubmitFunction =>
     (input) => {
       const was = r.isEnabled;
-      if (toggling[r.id]) return input.cancel();
+      if (rewardPending(r.id)) return input.cancel();
       toggling[r.id] = true;
       const setEnabled = (isEnabled: boolean) => {
         rewards = rewards.map((x) => (x.id === r.id ? { ...x, isEnabled } : x));
@@ -179,6 +186,11 @@
         failed(payload, t('channelpoints.toastToggleFailed'));
       };
     };
+
+  function rewardPending(id: string): boolean {
+    const saving = busy && inspector.selectedId === id;
+    return !!toggling[id] || saving;
+  }
 
   let deleteTarget = $state<ChannelPointReward | null>(null);
   let deleting = $state(false);
@@ -256,7 +268,7 @@
               expanded={inspector.selectedId === r.id}
               onExpand={() => openEdit(r)}
               onDelete={() => (deleteTarget = r)}
-              pending={toggling[r.id]}
+              pending={rewardPending(r.id)}
               toggleSubmit={toggleSubmit(r)}
             />
           {/each}
@@ -299,7 +311,7 @@
           <EditorFooter
             status={inspector.status}
             dirty={inspector.dirty}
-            canSave={canSave && !busy}
+            canSave={canSave && !busy && !toggling[draft.id]}
             saveLabel={creating ? t('channelpoints.create') : t('channelpoints.saveChanges')}
             cancelLabel={t('common.cancel')}
             savingLabel={t('channelpoints.saving')}

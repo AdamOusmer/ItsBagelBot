@@ -77,9 +77,9 @@
     <form method="POST" action="?/visibility" use:enhance={toggleSubmit}>
       <input type="hidden" name="id" value={r.id} />
       <input type="hidden" name="is_enabled" value={String(!r.isEnabled)} />
-      <Switch disabled={pending} type="submit" checked={r.isEnabled} label={t('channelpoints.toggleAria', { name: r.title })} />
+      <Switch busy={pending} type="submit" checked={r.isEnabled} label={t('channelpoints.toggleAria', { name: r.title })} />
     </form>
-    <RowDeleteButton label={t('channelpoints.deleteAria', { name: r.title })} onclick={onDelete} />
+    <RowDeleteButton label={t('channelpoints.deleteAria', { name: r.title })} disabled={pending} onclick={onDelete} />
   {/snippet}
 </ManagementRow>
 

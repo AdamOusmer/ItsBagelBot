@@ -43,7 +43,7 @@
     if (!activeSave && incoming.revision > rev) syncSettings(incoming);
   });
 
-  async function save(key: string, partial: Record<string, string>, nextEnabled = on) {
+  async function save(key: string, partial: Record<string, string>, nextEnabled = enabled) {
     if (disabled) return false;
     const form = new FormData();
     form.set('name', def.id);

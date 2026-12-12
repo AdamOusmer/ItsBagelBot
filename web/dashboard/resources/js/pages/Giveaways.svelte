@@ -1,19 +1,21 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidate } from '$app/navigation';
+  import { beforeNavigate, invalidate } from '$app/navigation';
   import type { SubmitFunction } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
   import { DISABLED_TRIGGERS_KEY, getI18n, MOD, moduleDef, type ModuleField } from '@bagel/kit';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Pager from '@bagel/ui/svelte/Pager.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
+  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { postAction } from '#lib/client-actions.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
@@ -39,11 +41,22 @@
   let busy = $state(false);
   let setting = $state('');
   let statuses = $state<Record<string, SaveState>>({});
+  let startDirty = $state(false);
+  let presetDirty = $state(false);
   let poll: AbortController | undefined;
   const openRound = $derived(live.rounds.some((round) => round.phase === 'open'));
   const blocked = $derived(live.degraded || openRound || data.degraded);
   const availabilityNotice = $derived(live.degraded ? t('giveaways.liveUnavailable') : t('giveaways.settingsUnavailable'));
   const notice = $derived(form?.error || (live.degraded || data.degraded ? availabilityNotice : ''));
+  const dirty = $derived(startDirty || presetDirty);
+  const discard = createDiscardGuard(() => dirty);
+
+  beforeNavigate(({ cancel, resume, to, type }) => {
+    if (!dirty || type === 'goto') return;
+    if (to?.url.pathname === page.url.pathname) return;
+    cancel();
+    if (type !== 'leave') discard.guard(resume);
+  });
 
   const idle = () => !(busy || setting);
   const pollable = () => idle() && !document.hidden;
@@ -94,7 +107,11 @@
     poll?.abort();
     return async ({ result, update }) => {
       try {
-        await update({ reset: false, refreshAll: false });
+        if (result.type === 'error') {
+          toast('danger', t('giveaways.actionFailed'));
+          return;
+        }
+        await update({ reset: false, refreshAll: false, navigate: false });
         if (refreshAfter(result)) await invalidate(refreshKey(action));
       } finally {
         busy = false;
@@ -137,7 +154,7 @@
   <Card>
     <div class="section">
       <CardHead title={t('giveaways.new')} headingLevel={2} />
-      <StartForm config={data.config} enabled={data.enabled} {blocked} busy={busy || !!setting} {submit} />
+      <StartForm config={data.config} enabled={data.enabled} {blocked} busy={busy || !!setting} bind:draftDirty={startDirty} {submit} />
     </div>
   </Card>
 
@@ -145,7 +162,8 @@
     <LivePanel {round} {now} busy={busy || !!setting || live.degraded} {submit} />
   {/each}
 
-  <PresetEditor config={data.config} revision={data.revision} enabled={data.enabled} {busy} locked={data.degraded || !!setting} {submit} />
+  <PresetEditor config={data.config} revision={data.revision} enabled={data.enabled} {busy} locked={data.degraded || !!setting}
+    bind:draftDirty={presetDirty} {submit} />
 
   <Card flush>
     <div class="settingsHead">
@@ -181,6 +199,17 @@
     </PastWinners>
   </section>
 </div>
+
+<ConfirmDialog
+  open={discard.open}
+  title={t('modules.discardTitle')}
+  body={t('modules.discardBody')}
+  confirmLabel={t('modules.discard')}
+  cancelLabel={t('modules.keepEditing')}
+  onCancel={discard.cancel}
+  onConfirm={discard.confirm}
+  tone="danger"
+/>
 
 <style>
   .pageContent { display: flex; flex-direction: column; min-width: 0; gap: var(--bb-space-5); }

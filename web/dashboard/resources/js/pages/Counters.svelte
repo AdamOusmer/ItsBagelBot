@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -182,16 +182,28 @@
     }
   }
 
-  const discard = createDiscardGuard(
-    () =>
-      inspector.dirty ||
-      importDirty ||
-      sub.addValue !== '0' ||
-      Object.keys(entryEdits).length > 0 ||
-      [sub.renameValue, sub.addUser, sub.addCommand].some((value) => value.trim() !== ''),
-    () => present(null, null)
+  const dirty = $derived(
+    inspector.dirty ||
+    importDirty ||
+    sub.addValue !== '0' ||
+    Object.keys(entryEdits).length > 0 ||
+    [sub.renameValue, sub.addUser, sub.addCommand].some((value) => value.trim() !== '')
   );
+  const discard = createDiscardGuard(() => dirty, () => present(null, null));
   const guarded = discard.guard;
+
+  beforeNavigate(({ cancel, resume, type }) => {
+    if (!dirty || type === 'goto') return;
+    cancel();
+    if (type !== 'leave') guarded(resume);
+  });
+
+  afterNavigate(({ type }) => {
+    if (type !== 'popstate' || expanded === data.selected) return;
+    const counters: CounterDef[] = data.counters ?? [];
+    const restored = counters.find((c) => c.name === data.selected && c.scope !== 'channel');
+    present(restored?.name ?? null, null);
+  });
 
   function syncSelection(name: string | null) {
     if (name) void goto(`/counters?c=${encodeURIComponent(name)}`, { reset: false });

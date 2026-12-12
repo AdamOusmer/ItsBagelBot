@@ -14,12 +14,13 @@
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import type { GiveawayConfig, GiveawayPreset, GiveawayRules } from '#lib/channel-giveaway';
 
-  let { config, revision, enabled, busy, locked, submit }: {
+  let { config, revision, enabled, busy, locked, draftDirty = $bindable(false), submit }: {
     config: GiveawayConfig;
     revision: number;
     enabled: boolean;
     busy: boolean;
     locked: boolean;
+    draftDirty?: boolean;
     submit: SubmitFunction;
   } = $props();
 
@@ -47,6 +48,7 @@
   const invalidDraft = $derived(drafts.some(({ rules }) => invalidLuck(rules.sub_luck_percent)));
 
   $effect(() => {
+    draftDirty = dirty;
     if (!stale) expected = revision;
     else if (!dirty) reset();
   });

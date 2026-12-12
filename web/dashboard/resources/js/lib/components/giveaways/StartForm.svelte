@@ -10,17 +10,21 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { EligibleCount, GiveawayConfig } from '#lib/channel-giveaway';
 
-  let { config, enabled, blocked, busy, submit }: {
+  let { config, enabled, blocked, busy, draftDirty = $bindable(false), submit }: {
     config: GiveawayConfig;
     enabled: boolean;
     blocked: boolean;
     busy: boolean;
+    draftDirty?: boolean;
     submit: SubmitFunction;
   } = $props();
 
   const { t, locale } = getI18n();
   const number = new Intl.NumberFormat(locale);
 
+  type Draft = { prize: string; winners: number | null; windowSeconds: number | null };
+  const emptyDraft = (): Draft => ({ prize: '', winners: null, windowSeconds: null });
+  let draft = $state(emptyDraft());
   let chosen = $state('');
   let count = $state<EligibleCount | null>();
   const preset = $derived(config.presets.some((item) => item.name === chosen) ? chosen : '');
@@ -30,6 +34,25 @@
   ]);
 
   const countable = () => enabled && !blocked;
+
+  $effect(() => {
+    const hasValues = draft.winners != null || draft.windowSeconds != null;
+    draftDirty = !!(preset || draft.prize.trim() || hasValues);
+  });
+
+  const start: SubmitFunction = async (event) => {
+    const finish = await submit(event);
+    return async (outcome) => {
+      try {
+        await finish?.(outcome);
+      } finally {
+        if (outcome.result.type === 'success') {
+          draft = emptyDraft();
+          chosen = '';
+        }
+      }
+    };
+  };
 
   $effect(() => {
     const selected = preset;
@@ -56,20 +79,20 @@
   }
 </script>
 
-<form method="POST" action="?/start" use:enhance={submit} class="start">
+<form method="POST" action="?/start" use:enhance={start} class="start">
   <div class="fields">
     <Field fitCopy label={t('giveaways.preset')}>
       <Select name="preset" value={preset} options={presets} label={t('giveaways.preset')}
         onchange={(event) => { chosen = event.currentTarget.value; }} fill disabled={blocked || busy} />
     </Field>
     <Field fitCopy label={t('giveaways.prize')}>
-      <Input name="prize" maxlength={pins.giveawayPrizeMaxLen} placeholder={config.fields.defaultPrize || t('giveaways.prize')} fill disabled={blocked || busy} />
+      <Input name="prize" maxlength={pins.giveawayPrizeMaxLen} placeholder={config.fields.defaultPrize || t('giveaways.prize')} fill disabled={blocked || busy} bind:value={draft.prize} />
     </Field>
     <Field fitCopy label={t('giveaways.winners')}>
-      <Input name="winners" type="number" min={1} max={pins.maxWinners} placeholder={config.fields.winners} fill disabled={blocked || busy} />
+      <Input name="winners" type="number" min={1} max={pins.maxWinners} placeholder={config.fields.winners} fill disabled={blocked || busy} bind:value={draft.winners} />
     </Field>
     <Field fitCopy label={t('giveaways.entrySeconds')}>
-      <Input name="window_seconds" type="number" min={pins.giveawayMinEntryWindow} max={pins.maxOpen} placeholder={config.fields.windowSeconds} fill disabled={blocked || busy} />
+      <Input name="window_seconds" type="number" min={pins.giveawayMinEntryWindow} max={pins.maxOpen} placeholder={config.fields.windowSeconds} fill disabled={blocked || busy} bind:value={draft.windowSeconds} />
     </Field>
   </div>
   <div class="footer">
