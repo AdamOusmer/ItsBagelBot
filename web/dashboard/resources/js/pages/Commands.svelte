@@ -385,7 +385,7 @@
     if (url.searchParams.get('compose') !== '1') return;
     stageComposeLink(parseComposeLink(url.searchParams));
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
-    setTimeout(() => replaceState(url, {}), 0);
+    replaceState(url, {});
   });
 
   function stageComposeLink(link: ComposeLink) {

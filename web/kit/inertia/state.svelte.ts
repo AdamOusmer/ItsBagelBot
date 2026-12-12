@@ -11,7 +11,6 @@ type ErrorProp = { status?: number; message?: string } | undefined;
 type FlashedForm = { status?: number; data?: Record<string, unknown> } | undefined;
 type Loose = Record<string, any>;
 
-const shallow = $state<{ current: Loose; url: string | null }>({ current: {}, url: null });
 const snapshotProps = propsSnapshotter();
 const plainData: Loose = $derived(snapshotProps(inertia.props));
 const hash = $state({ current: typeof location === 'undefined' ? '' : location.hash });
@@ -22,7 +21,7 @@ function origin(): string {
 }
 
 function currentURL(): URL {
-  const url = new URL(shallow.url ?? inertia.url ?? '/', origin());
+  const url = new URL(inertia.url ?? '/', origin());
   if (!url.hash && onPath(url)) url.hash = hash.current;
   return url;
 }
@@ -63,7 +62,7 @@ export const page = {
     return actionForm.current ?? flashedForm()?.data ?? null;
   },
   get state(): Loose {
-    return (inertia.flash?.state as Loose | undefined) ?? shallow.current;
+    return (inertia.flash?.state as Loose | undefined) ?? {};
   }
 };
 
@@ -88,17 +87,11 @@ async function checkVersion(): Promise<boolean> {
 
 export const updated = $state({ current: false, check: checkVersion });
 
-export function setShallow(url: string | null, state: Loose): void {
-  shallow.url = url;
-  shallow.current = state;
-}
-
 export function startPageSync(): void {
   addEventListener('hashchange', () => (hash.current = location.hash));
   setInterval(() => void updated.check(), VERSION_POLL_MS);
   router.on('navigate', () => {
     hash.current = location.hash;
-    setShallow(null, {});
   });
   router.on('start', (event) => {
     if (isPrefetch(event.detail.visit)) return;

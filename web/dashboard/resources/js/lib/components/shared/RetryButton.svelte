@@ -7,19 +7,16 @@
 
   const { t } = getI18n();
 
-  let { class: className = '' }: { class?: string } = $props();
+  let { label }: { label?: string } = $props();
 
   let busy = $state(false);
 
   async function retry() {
     if (busy) return;
     busy = true;
-    try {
-      await invalidateAll();
-    } finally {
-      busy = false;
-    }
+    await invalidateAll().catch(() => {});
+    busy = false;
   }
 </script>
 
-<Button variant="secondary" type="button" class={className} busy={busy} onclick={retry}>{t('overview.retry')}</Button>
+<Button variant="secondary" type="button" {busy} onclick={retry}>{label ?? t('overview.retry')}</Button>

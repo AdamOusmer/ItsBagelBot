@@ -4,7 +4,6 @@
 import { page as inertia, router } from '@inertiajs/svelte';
 import type { Page } from '@inertiajs/core';
 import { onMount, tick } from 'svelte';
-import { setShallow } from './state.svelte';
 
 type Endpoint = { url: URL } | null;
 type NavigationType = 'enter' | 'form' | 'leave' | 'link' | 'goto' | 'popstate';
@@ -247,16 +246,20 @@ export function invalidate(dependency: Dependency): Promise<void> {
   return reload(typeof dependency === 'string' ? dependencyProps[dependency] : undefined);
 }
 
-function shallow(method: 'pushState' | 'replaceState', url: string | URL, state: Record<string, unknown>): void {
+function shallow(url: string | URL, state: Record<string, unknown>) {
   const target = new URL(String(url), location.href);
-  history[method](history.state, '', target);
-  setShallow(target.pathname + target.search + target.hash, state);
+  return {
+    url: target.pathname + target.search + target.hash,
+    flash: { state },
+    preserveScroll: true,
+    preserveState: true
+  };
 }
 
 export function pushState(url: string | URL, state: Record<string, unknown>): void {
-  shallow('pushState', url, state);
+  router.push(shallow(url, state));
 }
 
 export function replaceState(url: string | URL, state: Record<string, unknown>): void {
-  shallow('replaceState', url, state);
+  router.replace(shallow(url, state));
 }

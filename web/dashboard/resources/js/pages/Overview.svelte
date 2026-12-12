@@ -23,7 +23,7 @@
   import TopCommands from '#lib/components/overview/TopCommands.svelte';
   import SetupProgress from '#lib/components/overview/SetupProgress.svelte';
   import StreamSection from '#lib/components/overview/StreamSection.svelte';
-  import RetryButton from '#lib/components/overview/RetryButton.svelte';
+  import RetryButton from '#lib/components/shared/RetryButton.svelte';
   import ActivityLog from '#lib/components/overview/ActivityLog.svelte';
   import AnsweredTonight from '#lib/components/overview/AnsweredTonight.svelte';
   import PremiumStrip from '#lib/components/overview/PremiumStrip.svelte';
@@ -301,13 +301,13 @@
     <PremiumStrip />
   {/if}
 
-  {#if !streamReady || !digestReady}
+  {#if !streamReady}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
       <span class="bb-sr-only">{t('overview.loadingStream')}</span>
       <SkeletonStack rows={1} height="316px" />
     </section>
   {:else}
-    {@const fresh = isFreshChannel(stream, data.commands)}
+    {@const fresh = !!digestReady && isFreshChannel(stream, data.commands)}
     {#if fresh}
       {@render setup(data.conn, data.commands.total > 0, data.modules.switchedOn > 0)}
     {/if}

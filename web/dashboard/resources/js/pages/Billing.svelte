@@ -23,6 +23,7 @@
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n, containsLink } from '@bagel/kit';
+  import RetryButton from '#lib/components/shared/RetryButton.svelte';
   import CelebrationModal from '#lib/components/billing/CelebrationModal.svelte';
   import { reseedOnChange } from '#lib/client-actions.svelte';
   import { fmtDateTime } from '@bagel/kit/format';
@@ -48,17 +49,6 @@
   const ACTIVATION_WINDOW_MS = 30000;
 
   let awaitingActivation = $state(false);
-  let refreshing = $state(false);
-
-  async function refreshStatus() {
-    refreshing = true;
-    try {
-      await invalidateAll();
-    } finally {
-      refreshing = false;
-    }
-  }
-
   const isVip = $derived(account?.status === 'vip');
   const isPaid = $derived(account?.status === 'paid' || isVip);
   const staffGrant = $derived(account?.status === 'paid' && account?.source === 'admin');
@@ -130,11 +120,13 @@
     }
   }
 
-  function stripCheckoutParam() {
+  function billingIntent() {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('checkout')) return;
-    url.searchParams.delete('checkout');
-    replaceState(url, {});
+    const checkout = url.searchParams.get('checkout');
+    const subscribe = url.searchParams.get('subscribe') === '1';
+    for (const key of ['from', 'subscribe', 'checkout']) url.searchParams.delete(key);
+    if (url.href !== window.location.href) replaceState(url, {});
+    return { checkout, subscribe };
   }
 
   function openGift() {
@@ -177,21 +169,6 @@
     router.post('?/cancel', {}, { onFinish: () => (cancelling = false) });
   }
 
-  onMount(() => {
-    if (!page.url.searchParams.has('from')) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('from');
-    replaceState(url, {});
-  });
-
-  onMount(() => {
-    if (!data.autostart || !page.url.searchParams.has('subscribe')) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('subscribe');
-    replaceState(url, {});
-    if (!subscribeLocked && !page.url.searchParams.has('checkout')) subscribeForm?.submit();
-  });
-
   function watchActivation(): () => void {
     awaitingActivation = true;
     return livePoll(
@@ -216,13 +193,18 @@
   });
 
   onMount(() => {
-    if (page.url.searchParams.get('checkout') !== 'complete') return;
-
+    const { checkout, subscribe } = billingIntent();
+    if (checkout === null) {
+      if (subscribe && data.autostart && !subscribeLocked) subscribeForm?.submit();
+      return;
+    }
     const intent = readIntent();
+    if (checkout === 'cancelled') toast('danger', t('billing.toastCheckoutCancelled'));
+    if (checkout !== 'complete') return;
+
     celebrateKind = intent?.kind ?? 'premium';
     celebrateRecipient = intent?.recipient ?? '';
     celebrateOpen = true;
-    stripCheckoutParam();
 
     if (celebrateKind === 'gift') {
       toast('success', t('billing.toastGiftSent'));
@@ -237,14 +219,6 @@
     iso
       ? new Date(iso).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'long', day: 'numeric' })
       : '';
-
-  let checkoutToasted = false;
-  $effect(() => {
-    if (checkoutToasted) return;
-    if (page.url.searchParams.get('checkout') !== 'cancelled') return;
-    checkoutToasted = true;
-    toast('danger', t('billing.toastCheckoutCancelled'));
-  });
 
   reseedOnChange(() => form, (next) => {
     if (!next) return;
@@ -282,14 +256,14 @@
     <AlertBanner>
       {t('billing.degraded')}
       {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+        <RetryButton label={t('billing.refreshStatus')} />
       {/snippet}
     </AlertBanner>
   {:else if activationStalled}
     <AlertBanner tone="warning">
       {t('billing.paymentSlowBody')}
       {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+        <RetryButton label={t('billing.refreshStatus')} />
       {/snippet}
     </AlertBanner>
   {/if}
@@ -297,7 +271,7 @@
     <AlertBanner>
       {t('billing.prizeUnavailable')}
       {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+        <RetryButton label={t('billing.refreshStatus')} />
       {/snippet}
     </AlertBanner>
   {/if}

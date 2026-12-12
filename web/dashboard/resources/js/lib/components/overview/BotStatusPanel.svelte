@@ -4,7 +4,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import RetryButton from './RetryButton.svelte';
+  import RetryButton from '../shared/RetryButton.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
