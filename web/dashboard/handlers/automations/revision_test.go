@@ -50,6 +50,21 @@ func TestAutomationActionsStayOnTheirOwnRoutes(t *testing.T) {
 	}
 }
 
+func TestLockedAutomationPagesRedirectAndActionsStayInPlace(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	g.AnswerState(t, `{"status":"free","active":true}`)
+	client := g.Client.WithCookie("locale", "fr")
+	client.Get("/automations").AssertRedirect("/modules")
+	client.Get("/automations/qa").AssertRedirect("/modules")
+	message := g.Svc.Catalog.Translate("fr", "serverErrors.premiumOnly", nil)
+	for _, path := range []string{
+		"/automations?/toggle", "/automations?/setEnabled", "/automations?/remove",
+		"/automations?/run", "/automations/qa?/run", "/automations/qa?/save",
+	} {
+		client.PostJSON(path, automationDraft).AssertForbidden().AssertJSONPath("error", message)
+	}
+}
+
 func TestAutomationSaveRejectsLockedAndStaleDrafts(t *testing.T) {
 	for _, tc := range []struct {
 		name, state    string

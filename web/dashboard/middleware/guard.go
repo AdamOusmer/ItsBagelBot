@@ -160,7 +160,7 @@ func DelegateScope() web.Middleware {
 		if refused := delegateScope(current, r.URL.Path); refused != nil {
 			return refused
 		}
-		if moduleBlocked(r, services.From(r.Context()), current) {
+		if readOnly(r) && moduleBlocked(r, services.From(r.Context()), current) {
 			return see("/modules")
 		}
 		return next(r)

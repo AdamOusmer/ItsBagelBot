@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -95,10 +96,11 @@ func TestAuthorizePageCleansTheDeviceName(t *testing.T) {
 
 func TestDeviceApprovalUsesTheLocalizedRefusalForTheCurrentSession(t *testing.T) {
 	for _, tc := range []struct {
-		role, refusal string
+		role, refusal, key string
+		locale             kit.Locale
 	}{
-		{"delegate", "delegate"},
-		{"viewas", "impersonator"},
+		{"delegate", "delegate", "oauthDesktop.refusalDelegate", "fr"},
+		{"viewas", "impersonator", "oauthDesktop.refusalImpersonator", kit.DefaultLocale},
 	} {
 		t.Run(tc.role, func(t *testing.T) {
 			g := newRig(t, tc.role)
@@ -107,10 +109,8 @@ func TestDeviceApprovalUsesTheLocalizedRefusalForTheCurrentSession(t *testing.T)
 			fields := authorizeValues(nil)
 			client.Get(authorizePath+"?"+fields.Encode()).AssertProp("refusal", tc.refusal)
 			res := client.WithHeader("Accept", "application/json").Post(authorizePath+"?/approve", fields)
-			res.AssertStatus(403).AssertJSONPath("ok", false)
-			if !strings.Contains(res.Body, "Connectez-vous") {
-				t.Fatalf("expected French device refusal, got %s", res.Body)
-			}
+			message := g.Svc.Catalog.Translate(tc.locale, tc.key, nil)
+			res.AssertStatus(403).AssertJSONPath("ok", false).AssertJSONPath("error", message)
 		})
 	}
 }

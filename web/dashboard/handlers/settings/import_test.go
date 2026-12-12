@@ -146,7 +146,7 @@ func TestImportCallbackOnlyConsumesTheCurrentOwnersChallenge(t *testing.T) {
 	}{
 		{"stale", "earlier", failed, false},
 		{"other account", "challenge:other", failed, false},
-		{"delegate", "challenge", "/", true},
+		{"delegate without sections", "", "/delegate/exit", true},
 		{"declined", "", welcome, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,7 +156,7 @@ func TestImportCallbackOnlyConsumesTheCurrentOwnersChallenge(t *testing.T) {
 			}
 			g := newRig(t, nil)
 			g.AnswerState(t, `{"status":"free","active":true}`)
-			token := cmp.Or(tc.token, "challenge:"+g.UID)
+			token := cmp.Or(tc.token, "challenge:"+cmp.Or(g.OwnerID, g.UID))
 			client := g.Client.WithCookie("nb_oauth_state", token).WithCookie("nb_import_return", "welcome")
 			res := client.Get(callback).AssertRedirect(tc.target)
 			if tc.target == welcome {
