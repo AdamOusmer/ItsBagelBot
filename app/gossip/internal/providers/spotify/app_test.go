@@ -25,6 +25,8 @@ func TestAppGrantChecksCredentialsWithoutReturningAToken(t *testing.T) {
 	}{
 		{"accepted", 200, `{"access_token":"private","refresh_token":"secret"}`, ok},
 		{"invalid client", 400, `{"error":"invalid_client"}`, refused},
+		{"unsupported grant", 400, `{"error":"unsupported_grant_type"}`, unavailable},
+		{"malformed failure", 400, "{", unavailable},
 		{"unauthorized", 401, "", refused},
 		{"forbidden", 403, "", refused},
 		{"empty token", 200, "{}", unavailable},

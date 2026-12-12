@@ -26,17 +26,19 @@ export function spotifyConnect(accepted: (clientId: string) => string | null, t:
     busy = true;
     clearError();
     return async ({ result }) => {
-      if (!formElement.isConnected) return;
-      const reply = actionPayload<Reply>(result);
-      if (result.type !== 'success' || reply?.ok !== true) {
-        error = refusal(reply, t);
+      try {
+        if (!formElement.isConnected) return;
+        const reply = actionPayload<Reply>(result);
+        if (result.type !== 'success' || reply?.ok !== true) {
+          error = refusal(reply, t);
+          return;
+        }
+        const href = accepted(String(formData.get('client_id')).trim());
+        await tick();
+        if (href) window.location.assign(href);
+      } finally {
         busy = false;
-        return;
       }
-      const href = accepted(String(formData.get('client_id')).trim());
-      await tick();
-      busy = false;
-      if (href) window.location.assign(href);
     };
   };
 

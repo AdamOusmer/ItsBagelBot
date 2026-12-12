@@ -19,19 +19,18 @@ const checkUnavailable = "Spotify app validation unavailable"
 
 func (p *api) checkApp(ctx context.Context, req gossiprpc.Request) gossiprpc.SpotifyExchangeReply {
 	app := req.SpotifyApp
-	scope := "checkapp:" + strings.TrimSpace(req.ChannelID)
 	if req.Code != "" || req.RedirectURI != "" {
 		return gossiprpc.SpotifyExchangeReply{Error: "bad request"}
 	}
 	if app.ClientID == "" || app.ClientSecret == "" {
 		return gossiprpc.SpotifyExchangeReply{Error: gossiprpc.SpotifyCodeInvalidClient}
 	}
+	scope := "checkapp:" + strings.TrimSpace(req.ChannelID)
 	if err := p.admit(ctx, scope); err != nil {
 		return gossiprpc.SpotifyExchangeReply{Error: checkUnavailable}
 	}
 	check := tokenRequest(url.Values{"grant_type": {"client_credentials"}})
 	check.Headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(app.ClientID+":"+app.ClientSecret))
-	check.DecodeError = func(upstream *core.UpstreamError, _ []byte) error { return upstream }
 	_, err := p.postToken(ctx, check)
 	p.holdOnThrottle(ctx, scope, err)
 	return appCheckReply(err)
@@ -45,8 +44,9 @@ func appCheckReply(err error) gossiprpc.SpotifyExchangeReply {
 	if !errors.As(err, &upstream) {
 		return gossiprpc.SpotifyExchangeReply{Error: checkUnavailable}
 	}
-	switch upstream.Status {
-	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
+	invalid := upstream.Status == http.StatusBadRequest && upstream.Message == gossiprpc.SpotifyCodeInvalidClient
+	switch {
+	case invalid, upstream.Status == http.StatusUnauthorized, upstream.Status == http.StatusForbidden:
 		return gossiprpc.SpotifyExchangeReply{Error: gossiprpc.SpotifyCodeInvalidClient}
 	}
 	return gossiprpc.SpotifyExchangeReply{Error: checkUnavailable}
