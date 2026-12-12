@@ -6,15 +6,12 @@ package settings
 import (
 	"cmp"
 	"encoding/base64"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/pkg/catalog"
@@ -36,8 +33,6 @@ const (
 
 	importerDown = "The importer service did not answer. Try again in a moment."
 )
-
-var importRate = rate.Per(10, time.Minute)
 
 type importForm struct {
 	Source     string      `json:"source"`
@@ -66,9 +61,7 @@ func (c *importCall) gate(step string) *web.Response {
 	if !session.HasOwnerAccess(c.s) {
 		return c.refuse(step, http.StatusForbidden, "Not allowed.")
 	}
-	_, err := rate.Attempt(c.r.Context(), "import:"+c.s.UserID, importRate)
-	var limited *rate.TooManyAttemptsError
-	if errors.As(err, &limited) {
+	if gate.ImportLimited(c.r.Context(), c.s.UserID) {
 		return c.failure(step, http.StatusTooManyRequests, map[string]any{
 			"error": c.text("Too many import attempts. Wait a minute and try again."), "code": "rate_limited",
 		})

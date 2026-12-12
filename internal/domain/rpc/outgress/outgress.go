@@ -22,19 +22,23 @@ type FollowageReply struct {
 	RetryAtUnixMilli int64     `json:"retry_at_unix_milli,omitempty"`
 }
 
+const MaxUserLookup = 100
+
 type AccountAgeRequest struct {
-	TargetID    string `json:"target_id,omitempty"`
-	TargetLogin string `json:"target_login,omitempty"`
+	TargetLogins []string `json:"target_logins,omitempty"`
+	TargetID     string   `json:"target_id,omitempty"`
+	TargetLogin  string   `json:"target_login,omitempty"`
 }
 
 type AccountAgeReply struct {
-	TargetID         string    `json:"target_id,omitempty"`
-	Login            string    `json:"login,omitempty"`
-	DisplayName      string    `json:"display_name,omitempty"`
-	UserFound        bool      `json:"user_found"`
-	CreatedAt        time.Time `json:"created_at,omitempty"`
-	Error            string    `json:"error,omitempty"`
-	RetryAtUnixMilli int64     `json:"retry_at_unix_milli,omitempty"`
+	ViewerIDs        map[string]string `json:"viewer_ids,omitempty"`
+	TargetID         string            `json:"target_id,omitempty"`
+	Login            string            `json:"login,omitempty"`
+	DisplayName      string            `json:"display_name,omitempty"`
+	UserFound        bool              `json:"user_found"`
+	CreatedAt        time.Time         `json:"created_at,omitempty"`
+	Error            string            `json:"error,omitempty"`
+	RetryAtUnixMilli int64             `json:"retry_at_unix_milli,omitempty"`
 }
 
 type UptimeRequest struct {

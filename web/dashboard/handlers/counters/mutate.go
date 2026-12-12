@@ -6,7 +6,6 @@ package counters
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -80,8 +79,4 @@ func (p page) render(r *web.Request) *web.Response {
 		props["degraded"] = true
 	}
 	return inertia.Render(p.component, props)
-}
-
-func lowerLogin(raw string) string {
-	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "@"))
 }
