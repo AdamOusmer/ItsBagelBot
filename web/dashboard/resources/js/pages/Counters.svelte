@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { afterNavigate, goto, reloadPage } from '$app/navigation';
+  import { afterNavigate, goto, reloadPage, trackPage } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -39,8 +39,7 @@
     type CounterEntryView,
     type CounterScope,
     actionPayload,
-    toastFailure,
-    type ActionOk
+    toastFailure
   } from '@bagel/kit';
   import CounterRow from '#lib/components/counters/CounterRow.svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
@@ -87,17 +86,11 @@
     viewer_command: t('counters.scopeViewerCommand')
   };
 
-  async function postSet(
-    name: string,
-    value: string,
-    target?: { viewerId?: string; command?: string }
-  ): Promise<ActionOk | null> {
-    const body = new FormData();
-    body.set('name', name);
-    body.set('value', String(value));
-    if (target?.viewerId && target.viewerId !== '0') body.set('viewer_id', target.viewerId);
-    if (target?.command) body.set('command', target.command);
-    return postAction('set', body);
+  function postSet(name: string, value: string, entry: CounterEntryView) {
+    const fields: Record<string, string> = { name, value };
+    if (entry.viewerId && entry.viewerId !== '0') fields.viewer_id = entry.viewerId;
+    if (entry.command) fields.command = entry.command;
+    return postAction('set', fields);
   }
 
   function focusSelect(node: HTMLElement) {
@@ -156,10 +149,11 @@
     savedCommand: '',
     addValue: '0',
     adding: false,
+    entrySaving: null as string | null,
+    entryEdits: {} as Record<string, string>,
     addAttempted: false
   });
   let sub = $state(blankSub());
-  let entryEdits = $state<Record<string, string>>({});
   const sourceID = $derived(sources.length > 1 && sub.sourceID ? sub.sourceID : data.sourceID ?? '');
   const source = $derived(sources.find((s) => s.value === sourceID));
   const command = $derived(sources.length ? source?.label ?? '' : sub.addCommand);
@@ -168,7 +162,6 @@
     expanded = id;
     attempted = false;
     sub = blankSub();
-    entryEdits = {};
     importOpen = false;
     importMounted = false;
     importDirty = false;
@@ -185,7 +178,7 @@
     inspector.dirty ||
     importDirty ||
     sub.addValue !== '0' ||
-    Object.keys(entryEdits).length > 0 ||
+    Object.keys(sub.entryEdits).length > 0 ||
     sub.addCommand.trim() !== sub.savedCommand ||
     [sub.renameValue, sub.addUser].some((value) => value.trim() !== '')
   );
@@ -345,22 +338,25 @@
   );
   type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'> & { name: string };
 
-  async function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
+  async function reportEntry(name: string, kind: 'success' | 'danger', message: string) {
+    const current = data.selected === name;
+    toast(kind, current ? message : `${name} · ${message}`);
+    if (current && kind === 'success') await reloadPage();
+  }
+
+  function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
     submitted.adding = false;
-    const label = (message: string) => submitted === sub ? message : `${value.name} · ${message}`;
     const payload = actionPayload(result);
     if (result.type === 'success' && payload?.ok) {
-      toast('success', label(t('counters.toastAdded')));
       if (submitted.addUser === value.addUser) submitted.addUser = '';
       if (submitted.addValue === value.addValue) submitted.addValue = '0';
       submitted.savedCommand = value.addCommand.trim();
       submitted.addAttempted = false;
-      if (data.selected === value.name) await reloadPage();
-      return;
+      return reportEntry(value.name, 'success', t('counters.toastAdded'));
     }
     const error = payload?.error;
     const message = error === 'unknown_user' ? t('counters.errUnknownUser') : (error ?? t('counters.toastFailed'));
-    toast('danger', label(message));
+    return reportEntry(value.name, 'danger', message);
   }
 
   const addSubmit: SubmitFunction = (input) => {
@@ -383,16 +379,14 @@
     return ({ result }) => entryAdded(result, submitted, { name, addUser, addValue, addCommand });
   };
 
-  let entrySaving = $state<string | null>(null);
-
   function entryKey(e: CounterEntryView): string {
     return e.viewerId + ':' + e.command;
   }
 
   function editEntry(e: CounterEntryView, value: string) {
     const key = entryKey(e);
-    if (value === e.value && entrySaving !== key) delete entryEdits[key];
-    else entryEdits[key] = value;
+    if (value === e.value && sub.entrySaving !== key) delete sub.entryEdits[key];
+    else sub.entryEdits[key] = value;
   }
 
   function entryEditable(scope: CounterScope, e: CounterEntryView): boolean {
@@ -400,13 +394,13 @@
   }
 
   function entryDraftValue(e: CounterEntryView): string | null {
-    const raw = entryEdits[entryKey(e)];
+    const raw = sub.entryEdits[entryKey(e)];
     if (raw === undefined || raw.trim() === '') return null;
     return parseCounterValue(raw);
   }
 
   function entryInvalid(e: CounterEntryView): boolean {
-    const raw = entryEdits[entryKey(e)];
+    const raw = sub.entryEdits[entryKey(e)];
     return raw !== undefined && raw.trim() !== '' && parseCounterValue(raw) === null;
   }
 
@@ -422,20 +416,19 @@
   async function saveEntry(c: CounterDef, e: CounterEntryView) {
     const key = entryKey(e);
     const next = entryDraftValue(e);
-    if (entrySaving !== null) return;
+    if (sub.entrySaving !== null) return;
     if (next === null || next === e.value) return;
-    const edits = entryEdits;
+    const active = trackPage();
+    const sheet = sub;
+    const edits = sheet.entryEdits;
     const submitted = edits[key];
-    entrySaving = key;
-    const payload = await postSet(c.name, next, { viewerId: e.viewerId, command: e.command });
-    entrySaving = null;
-    if (payload?.ok) {
-      toast('success', t('counters.toastSet'));
-      if (edits[key] === submitted) delete edits[key];
-      await reloadPage();
-    } else {
-      failed(payload, t('counters.toastFailed'));
-    }
+    sheet.entrySaving = key;
+    const payload = await postSet(c.name, next, e);
+    sheet.entrySaving = null;
+    if (!(await active('path'))) return;
+    if (!payload?.ok) return reportEntry(c.name, 'danger', payload?.error ?? t('counters.toastFailed'));
+    if (edits[key] === submitted) delete edits[key];
+    await reportEntry(c.name, 'success', t('counters.toastSet'));
   }
 
   function entryLabel(e: CounterEntryView): string {
@@ -784,7 +777,7 @@
                                   invalid={entryInvalid(e)}
                                   aria-invalid={entryInvalid(e) ? 'true' : undefined}
                                   aria-describedby="counter-entry-err"
-                                  value={entryEdits[entryKey(e)] ?? e.value}
+                                  value={sub.entryEdits[entryKey(e)] ?? e.value}
                                   oninput={(ev: Event & { currentTarget: HTMLInputElement }) => editEntry(e, ev.currentTarget.value)}
                                   onkeydown={(ev: KeyboardEvent) => {
                                     if (ev.key === 'Enter') void saveEntry(selected, e);
@@ -794,7 +787,7 @@
                                   <IconButton
                                     size="sm"
                                     label={t('counters.set')}
-                                    disabled={!entryDirty(e) || entrySaving !== null}
+                                    disabled={!entryDirty(e) || sub.entrySaving !== null}
                                     onclick={() => saveEntry(selected, e)}
                                   ><Icon name="check" size={15} /></IconButton>
                                 </span>
