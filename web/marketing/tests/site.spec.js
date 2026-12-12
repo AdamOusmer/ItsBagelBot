@@ -92,9 +92,8 @@ test.describe('ItsBagelBot site', () => {
         const sample = page.locator('#spotify .song-overlays');
         await sample.locator('.scene').scrollIntoViewIfNeeded();
         for (const style of ['strip', 'deck', 'glass']) {
-            await expect(sample).toHaveAttribute('data-style', style, { timeout: 8000 });
-            await expect(sample.getByRole('radio', { checked: true })).toHaveAttribute('value', style);
-            await expect(sample.locator(`[data-variant="${style}"]`)).toHaveCSS('opacity', '1');
+            await expect(sample.getByRole('radio', { checked: true })).toHaveAttribute('value', style, { timeout: 8000 });
+            await expect(sample.locator(`.variant.${style}`)).toHaveCSS('opacity', '1');
         }
     });
 
@@ -105,13 +104,13 @@ test.describe('ItsBagelBot site', () => {
         const styles = sample.getByRole('radio');
         await styles.first().focus();
         for (const style of ['glass', 'strip', 'deck']) {
-            await expect(sample).toHaveAttribute('data-style', style);
-            await expect(sample.locator(`[data-variant="${style}"]`)).toHaveCSS('opacity', '1');
+            await expect(sample.getByRole('radio', { checked: true })).toHaveAttribute('value', style);
+            await expect(sample.locator(`.variant.${style}`)).toHaveCSS('opacity', '1');
             await page.keyboard.press('ArrowRight');
         }
-        await expect(sample).toHaveAttribute('data-style', 'glass');
+        await expect(sample.locator('.variant.glass')).toHaveCSS('opacity', '1');
         await sample.getByRole('radio', { name: 'Deck' }).click();
-        await expect(sample).toHaveAttribute('data-style', 'deck');
+        await expect(sample.locator('.variant.deck')).toHaveCSS('opacity', '1');
     });
 
     test('setup details stay readable before and after scrolling into view', async ({ page }) => {

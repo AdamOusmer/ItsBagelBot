@@ -21,13 +21,13 @@ const options = SONG_STYLES.map(value => ({
 }));
 ---
 
-<bb-song-overlays class="song-overlays" data-style={config.style}>
+<bb-song-overlays class="song-overlays">
     <div class="intro"><slot name="intro" /></div>
     <div class="record">
         <slot name="record" />
         <div class="scene" aria-hidden="true">
             {SONG_STYLES.map(style => (
-                <div class="variant" data-variant={style}>
+                <div class:list={['variant', style]}>
                     <div class="widget">
                         <div class="queue">
                             <span class="next"><bb-fit>{t('quietWork.upNext')}</bb-fit></span>
@@ -73,7 +73,7 @@ const options = SONG_STYLES.map(value => ({
             let timer: number | undefined;
 
             const advance = () => {
-                const active = options.findIndex(option => option.value === this.dataset.style);
+                const active = options.findIndex(option => option.getAttribute('aria-checked') === 'true');
                 options[(active + 1) % options.length].click();
             };
 
@@ -85,12 +85,6 @@ const options = SONG_STYLES.map(value => ({
                 if (styles.matches(':hover')) return;
                 timer = window.setInterval(advance, PREVIEW_MS);
             };
-
-            styles.addEventListener('click', event => {
-                const option = (event.target as Element).closest<HTMLButtonElement>('[role="radio"]');
-                if (!option) return;
-                this.dataset.style = option.value;
-            }, { signal });
 
             const observer = new IntersectionObserver(([entry]) => {
                 visible = entry.intersectionRatio >= .5;
@@ -182,9 +176,9 @@ const options = SONG_STYLES.map(value => ({
         opacity: 0;
     }
 
-    [data-style="glass"] [data-variant="glass"],
-    [data-style="strip"] [data-variant="strip"],
-    [data-style="deck"] [data-variant="deck"] {
+    .song-overlays:has(:global([value="glass"][aria-checked="true"])) .glass,
+    .song-overlays:has(:global([value="strip"][aria-checked="true"])) .strip,
+    .song-overlays:has(:global([value="deck"][aria-checked="true"])) .deck {
         visibility: visible;
         opacity: 1;
     }
@@ -250,14 +244,14 @@ const options = SONG_STYLES.map(value => ({
         background: var(--bb-green-glow);
     }
 
-    [data-variant="deck"] .queue {
+    .deck .queue {
         display: flex;
         flex-direction: column-reverse;
         padding: 0;
         background: none;
     }
 
-    [data-variant="deck"] .row {
+    .deck .row {
         height: 42px;
         padding: 0 14px 10px;
         margin-top: -10px;
@@ -268,9 +262,9 @@ const options = SONG_STYLES.map(value => ({
         width: 95%;
     }
 
-    [data-variant="deck"] .next { display: none; }
+    .deck .next { display: none; }
 
-    [data-variant="strip"] .widget {
+    .strip .widget {
         display: flex;
         flex-direction: row-reverse;
         align-items: center;
@@ -278,13 +272,13 @@ const options = SONG_STYLES.map(value => ({
         background: var(--bb-card-bg);
     }
 
-    [data-variant="strip"] .now {
+    .strip .now {
         flex: 1;
         background: radial-gradient(ellipse at top left, var(--bb-glow-tan), transparent);
         box-shadow: none;
     }
 
-    [data-variant="strip"] .queue {
+    .strip .queue {
         width: 46%;
         margin: 0;
         padding: 0 10px;
@@ -296,10 +290,10 @@ const options = SONG_STYLES.map(value => ({
         background: none;
     }
 
-    [data-variant="strip"] .requester { display: none; }
+    .strip .requester { display: none; }
 
     @container (max-width: 360px) {
-        [data-variant="strip"] .art { display: none; }
+        .strip .art { display: none; }
     }
 
     @media (max-width: 900px) {
