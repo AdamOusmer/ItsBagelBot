@@ -73,7 +73,7 @@ type LenisWindow = { __lenis?: unknown };
 
 (globalThis as { window?: unknown }).window = globalThis as unknown as Window;
 
-const { loadScrollEngine } = await import("../lib/smooth-scroll");
+const { loadScrollEngine, syncSmoothScroll } = await import("../lib/smooth-scroll");
 const { createPaneScroll, createSmoothScroll, getSmoothScroll } = await import("../lib/lenis");
 
 type SeenOptions = Record<string, unknown> & {
@@ -172,6 +172,15 @@ describe("createSmoothScroll", () => {
     expect(await loadScrollEngine()).toBeNull();
     expect(createSmoothScroll()).toBeNull();
     expect([constructed, subscriptions, getSmoothScroll()]).toEqual([0, 0, undefined]);
+  });
+
+  test("keeps a running scroller aligned after a motion preference change", () => {
+    const handle = start();
+    const scroll = mock(() => {});
+    handle.lenis.scrollTo = scroll;
+    reduced = true;
+    syncSmoothScroll(140);
+    expect(scroll).toHaveBeenCalledWith(140, { immediate: true });
   });
 
   test("adopts an already-running scroller even under reduced motion", () => {

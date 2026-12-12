@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { loadScrollEngine } from './smooth-scroll';
+import { prefersReducedMotion } from './motion-query';
+import { getSmoothScroll } from './scroll-state';
 import { bezier, tween } from './tween';
 
 export interface TopDownMenuElements {
@@ -211,11 +212,10 @@ export function mountHomeLogo(logo: HTMLAnchorElement): () => void {
     event.preventDefault();
     window.history.replaceState(window.history.state, '', target.pathname || '/');
 
-    void loadScrollEngine().then((engine) => {
-      const scroller = engine?.getSmoothScroll();
-      if (scroller) scroller.scrollTo(0, { duration: 0.9 });
-      else window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    const scroller = getSmoothScroll();
+    const reduced = prefersReducedMotion();
+    if (scroller) scroller.scrollTo(0, { duration: 0.9, immediate: reduced });
+    else window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
   };
 
   logo.addEventListener('click', onClick);

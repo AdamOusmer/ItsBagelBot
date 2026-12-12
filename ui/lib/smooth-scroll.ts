@@ -3,8 +3,7 @@
 
 import type Lenis from 'lenis';
 import { prefersNativeScroll } from './motion-query';
-
-type LenisWindow = Window & { __lenis?: Lenis };
+import { getSmoothScroll } from './scroll-state';
 
 const waiting = new Set<(lenis: Lenis) => void>();
 
@@ -19,16 +18,12 @@ export async function initLenis(): Promise<() => void> {
   return smooth?.destroy ?? (() => {});
 }
 
-export async function resetSmoothScroll(): Promise<void> {
-  (await loadScrollEngine())?.getSmoothScroll()?.scrollTo(0, { immediate: true });
-}
-
-export async function syncSmoothScroll(): Promise<void> {
-  (await loadScrollEngine())?.getSmoothScroll()?.scrollTo(window.scrollY, { immediate: true });
+export function syncSmoothScroll(top: number): void {
+  getSmoothScroll()?.scrollTo(top, { immediate: true });
 }
 
 export function onSmoothScroll(fn: (lenis: Lenis) => void): () => void {
-  const existing = typeof window === 'undefined' ? undefined : (window as LenisWindow).__lenis;
+  const existing = getSmoothScroll();
   if (existing) {
     fn(existing);
     return () => {};

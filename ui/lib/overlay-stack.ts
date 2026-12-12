@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { getSmoothScroll } from './scroll-state';
+
 export const MOBILE_QUERY = '(max-width: 639px)';
 
 let seq = 0;
@@ -60,7 +62,7 @@ export function overlayShell(node: HTMLElement) {
 function acquireLock(): void {
   prevOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
-  (window as unknown as { __lenis?: { stop(): void } }).__lenis?.stop();
+  getSmoothScroll()?.stop();
   for (const child of Array.from(document.body.children)) {
     if (shells.has(child)) continue;
     child.setAttribute('inert', '');
@@ -71,7 +73,7 @@ function acquireLock(): void {
 
 function releaseLock(): void {
   document.body.style.overflow = prevOverflow;
-  (window as unknown as { __lenis?: { start(): void } }).__lenis?.start();
+  getSmoothScroll()?.start();
   for (const el of inerted) el.removeAttribute('inert');
   inerted.length = 0;
   locked = false;
@@ -160,7 +162,10 @@ export function focusAfterPaint(target: () => HTMLElement | null): () => void {
 }
 
 function cycleFocus(event: KeyboardEvent, node: HTMLElement, items: HTMLElement[]) {
-  if (!items.length) return event.preventDefault();
+  if (!items.length) {
+    event.preventDefault();
+    return;
+  }
   const first = items[0];
   const last = items[items.length - 1];
   const active = document.activeElement;

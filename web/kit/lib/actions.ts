@@ -3,4 +3,4 @@
 
 export { countUp } from '@bagel/ui/lib/count-up';
 
-export { initLenis, resetSmoothScroll, syncSmoothScroll } from '@bagel/ui/lib/smooth-scroll';
+export { initLenis, syncSmoothScroll } from '@bagel/ui/lib/smooth-scroll';

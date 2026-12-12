@@ -4,6 +4,7 @@
 import Lenis, { type LenisOptions } from 'lenis';
 
 import { prefersNativeScroll } from './motion-query';
+import { getSmoothScroll, type LenisWindow } from './scroll-state';
 import { createNestedScrollGate } from './nested-scroll';
 import { subscribe, wake, type Tick } from './raf-loop';
 
@@ -11,7 +12,7 @@ const LERP = 0.1;
 
 const SHARED_OPTIONS = { lerp: LERP, smoothWheel: true, syncTouch: false } satisfies LenisOptions;
 
-type LenisWindow = Window & { __lenis?: Lenis };
+export { getSmoothScroll };
 
 export type SmoothScrollOptions = Pick<LenisOptions, 'prevent' | 'virtualScroll'>;
 
@@ -61,7 +62,7 @@ function driveLenis(lenis: Lenis): () => void {
 export function createSmoothScroll(options: SmoothScrollOptions = {}): SmoothScroll | null {
     if (typeof window === 'undefined') return null;
 
-    const existing = (window as LenisWindow).__lenis;
+    const existing = getSmoothScroll();
     if (existing) return { lenis: existing, destroy: () => {} };
 
     if (prefersNativeScroll()) return null;
@@ -82,7 +83,7 @@ export function createSmoothScroll(options: SmoothScrollOptions = {}): SmoothScr
         lenis,
         destroy() {
             unsubscribe();
-            if ((window as LenisWindow).__lenis === lenis) delete (window as LenisWindow).__lenis;
+            if (getSmoothScroll() === lenis) delete (window as LenisWindow).__lenis;
             lenis.destroy();
         },
     };
@@ -110,9 +111,4 @@ export function createPaneScroll(wrapper: HTMLElement): SmoothScroll | null {
             lenis.destroy();
         },
     };
-}
-
-export function getSmoothScroll(): Lenis | undefined {
-    if (typeof window === 'undefined') return undefined;
-    return (window as LenisWindow).__lenis;
 }
