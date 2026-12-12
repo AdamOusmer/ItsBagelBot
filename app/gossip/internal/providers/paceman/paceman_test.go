@@ -72,6 +72,7 @@ const (
 		"pbs": {"daily": null, "weekly": null, "monthly": null, "allTime": null}
 	}`
 	notFoundBody = `{"error":"unknown player"}`
+	notFound     = "player not found on PaceMan, which only tracks runners using the PaceMan mod"
 )
 
 func sessionUpstream(t testing.TB, stats, nethers string) http.HandlerFunc {
@@ -106,7 +107,7 @@ func TestSessionReplies(t *testing.T) {
 				}},
 			{Name: "answers an upstream 4xx as an unknown player", Req: gossiprpc.Request{Account: "ghost"},
 				Upstream: providertest.Respond(http.StatusNotFound, notFoundBody),
-				Want:     gossiprpc.PacemanSessionReply{Player: "ghost", Error: "player not found"}},
+				Want:     gossiprpc.PacemanSessionReply{Player: "ghost", Error: notFound}},
 			{Name: "rejects a missing account before any upstream call", Req: gossiprpc.Request{},
 				Upstream: providertest.Forbid(t),
 				Want:     gossiprpc.PacemanSessionReply{Error: "missing account"}},
@@ -203,7 +204,7 @@ func TestNethersReplies(t *testing.T) {
 				Want:     gossiprpc.PacemanNethersReply{Player: "Newbie", Empty: true, Avg: "0:00"}},
 			{Name: "answers an upstream 4xx as an unknown player", Req: gossiprpc.Request{Account: "ghost"},
 				Upstream: providertest.Respond(http.StatusBadRequest, `{"error":"bad request"}`),
-				Want:     gossiprpc.PacemanNethersReply{Player: "ghost", Error: "player not found"}},
+				Want:     gossiprpc.PacemanNethersReply{Player: "ghost", Error: notFound}},
 			{Name: "rejects a missing account before any upstream call", Req: gossiprpc.Request{},
 				Upstream: providertest.Forbid(t),
 				Want:     gossiprpc.PacemanNethersReply{Error: "missing account"}},
@@ -218,7 +219,7 @@ func TestLastFortReplies(t *testing.T) {
 				Want:     gossiprpc.PacemanLastFortReply{Player: "Feinberg", Empty: true}},
 			{Name: "answers an upstream 4xx as an unknown player", Req: gossiprpc.Request{Account: "ghost"},
 				Upstream: providertest.Respond(http.StatusBadRequest, notFoundBody),
-				Want:     gossiprpc.PacemanLastFortReply{Player: "ghost", Error: "player not found"}},
+				Want:     gossiprpc.PacemanLastFortReply{Player: "ghost", Error: notFound}},
 			{Name: "rejects a missing account before any upstream call", Req: gossiprpc.Request{},
 				Upstream: providertest.Forbid(t),
 				Want:     gossiprpc.PacemanLastFortReply{Error: "missing account"}},
@@ -280,7 +281,7 @@ func TestPersonalBestReplies(t *testing.T) {
 				Want:     gossiprpc.PacemanPersonalBestReply{Player: "Newbie", Window: "daily", Empty: true}},
 			{Name: "answers an upstream 4xx as an unknown player", Req: gossiprpc.Request{Account: "ghost"},
 				Upstream: providertest.Respond(http.StatusNotFound, `Failed to find user with uuid: UNKNOWN`),
-				Want:     gossiprpc.PacemanPersonalBestReply{Player: "ghost", Window: "all-time", Error: "player not found"}},
+				Want:     gossiprpc.PacemanPersonalBestReply{Player: "ghost", Window: "all-time", Error: notFound}},
 			{Name: "rejects a missing account before any upstream call", Req: gossiprpc.Request{},
 				Upstream: providertest.Forbid(t),
 				Want:     gossiprpc.PacemanPersonalBestReply{Window: "all-time", Error: "missing account"}},

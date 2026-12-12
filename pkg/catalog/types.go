@@ -58,6 +58,7 @@ type ReplyToken struct {
 type Reply struct {
 	Key            string       `json:"key"`
 	Label          string       `json:"label"`
+	Group          string       `json:"group,omitempty"`
 	Tagline        string       `json:"tagline"`
 	Event          string       `json:"event"`
 	MessageKey     string       `json:"messageKey"`
