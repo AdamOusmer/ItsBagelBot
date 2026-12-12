@@ -35,11 +35,6 @@ func freshCookie(r *web.Request, id string, set bool) *http.Cookie {
 	return fresh
 }
 
-func moduleOn(rows []contract.ModuleView, name string) bool {
-	row := commands.ModuleRow(rows, name)
-	return row != nil && row.IsEnabled
-}
-
 func requiredModulesOff(def catalog.ModuleDef, rows []contract.ModuleView) []string {
 	off := []string{}
 	for _, field := range def.Settings {
@@ -54,7 +49,8 @@ func needsEnabling(rows []contract.ModuleView, off []string, required string) bo
 	if required == "" || slices.Contains(off, required) {
 		return false
 	}
-	return !moduleOn(rows, required)
+	row := commands.ModuleRow(rows, required)
+	return row == nil || !row.IsEnabled
 }
 
 func voiceAllowed(def catalog.ModuleDef, premium func() bool) bool {
@@ -81,7 +77,7 @@ func Show(r *web.Request) *web.Response {
 	if res := gate.GateModulePage(cur, def.ID); res != nil {
 		return res
 	}
-	props := inertia.Props{"def": def, "locked": locked, "voiceAllowed": allowed, "enabled": def.DefaultEnabled, "config": map[string]string{}, "revision": 0, "requiresOff": []string{}}
+	props := inertia.Props{"def": def, "locked": locked, "voiceAllowed": allowed, "requiresOff": []string{}}
 	fresh := r.CookieValue(freshReadCookie) != ""
 	fillProps(r, cur.EffectiveID(), def, props)
 	res := inertia.Render("ModuleEditor", props)
@@ -98,18 +94,13 @@ func fillProps(r *web.Request, userID string, def catalog.ModuleDef, props inert
 		read = svc.ListModulesForEditing
 	}
 	rows, err := read(r.Context(), userID)
+	var row *contract.ModuleView
 	if err != nil {
 		props["degraded"] = true
-		return
+	} else {
+		row = commands.ModuleRow(rows, def.ID)
+		props["requiresOff"] = requiredModulesOff(def, rows)
 	}
-	fill(props, def, rows)
-}
-
-func fill(props inertia.Props, def catalog.ModuleDef, rows []contract.ModuleView) {
-	row := commands.ModuleRow(rows, def.ID)
-	props["config"], props["revision"] = services.ModuleEditState(row)
-	if row != nil {
-		props["enabled"] = row.IsEnabled
-	}
-	props["requiresOff"] = requiredModulesOff(def, rows)
+	settings := services.EditorSettings(def, row)
+	props["enabled"], props["config"], props["revision"] = settings.Enabled, settings.Config, settings.Revision
 }

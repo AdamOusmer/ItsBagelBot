@@ -5,6 +5,7 @@ package settings_test
 
 import (
 	"bytes"
+	"cmp"
 	"net/url"
 	"testing"
 
@@ -138,22 +139,30 @@ func TestImportCallbackOnlyConsumesTheCurrentOwnersChallenge(t *testing.T) {
 	const provider = string(importer.SourceNightbot)
 	const callback = "/settings/import/" + provider + "/callback?error=access_denied&state=challenge"
 	const failed = "/settings/import?source=" + provider + "&e=nb_oauth"
+	const welcome = "/welcome?import=1&source=" + provider + "&e=nb_oauth"
 	for _, tc := range []struct {
 		name, token, target string
+		delegate            bool
 	}{
-		{"stale", "earlier", failed},
-		{"other account", "challenge:other", failed},
-		{"delegate", "challenge", "/"},
+		{"stale", "earlier", failed, false},
+		{"other account", "challenge:other", failed, false},
+		{"delegate", "challenge", "/", true},
+		{"declined", "", welcome, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			newRig := tests.NewRig
-			if tc.target == "/" {
+			if tc.delegate {
 				newRig = tests.NewDelegateRig
 			}
 			g := newRig(t, nil)
 			g.AnswerState(t, `{"status":"free","active":true}`)
-			client := g.Client.WithCookie("nb_oauth_state", tc.token).WithCookie("nb_import_return", "welcome")
+			token := cmp.Or(tc.token, "challenge:"+g.UID)
+			client := g.Client.WithCookie("nb_oauth_state", token).WithCookie("nb_import_return", "welcome")
 			res := client.Get(callback).AssertRedirect(tc.target)
+			if tc.target == welcome {
+				res.AssertCookieExpired("nb_oauth_state").AssertCookieExpired("nb_import_return")
+				return
+			}
 			res.AssertCookieMissing("nb_oauth_state").AssertCookieMissing("nb_import_return")
 		})
 	}

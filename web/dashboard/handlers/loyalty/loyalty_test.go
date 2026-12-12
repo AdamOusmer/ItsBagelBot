@@ -167,7 +167,7 @@ func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
 			g := newRig(t)
 			g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
 			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
-			g.Client.PostJSON("/loyalty?/"+tc.action, tc.body).AssertStatus(409)
+			g.Client.PostJSON("/loyalty?/"+tc.action, tc.body).AssertStatus(409).AssertJSONPath("ok", false)
 			if got := len(g.Seen(subject)); got != tc.writes {
 				t.Fatalf("%d patches, want %d", got, tc.writes)
 			}
