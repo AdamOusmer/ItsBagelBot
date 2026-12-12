@@ -343,14 +343,14 @@
       ? t('counters.errAddCommand')
       : undefined
   );
-  type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'>;
+  type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'> & { name: string };
 
   async function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
-    if (submitted !== sub) return;
     submitted.adding = false;
+    const label = (message: string) => submitted === sub ? message : `${value.name} · ${message}`;
     const payload = actionPayload(result);
     if (result.type === 'success' && payload?.ok) {
-      toast('success', t('counters.toastAdded'));
+      toast('success', label(t('counters.toastAdded')));
       if (submitted.addUser === value.addUser) submitted.addUser = '';
       if (submitted.addValue === value.addValue) submitted.addValue = '0';
       submitted.savedCommand = value.addCommand.trim();
@@ -359,7 +359,8 @@
       return;
     }
     const error = payload?.error;
-    toast('danger', error === 'unknown_user' ? t('counters.errUnknownUser') : (error ?? t('counters.toastFailed')));
+    const message = error === 'unknown_user' ? t('counters.errUnknownUser') : (error ?? t('counters.toastFailed'));
+    toast('danger', label(message));
   }
 
   const addSubmit: SubmitFunction = (input) => {
@@ -374,10 +375,12 @@
     input.formData.set('command', command);
     input.formData.set('scope', selected?.scope ?? '');
     if (source) input.formData.set('source_id', source.value);
+    input.keepQueryChanges = true;
     sub.adding = true;
+    const name = String(input.formData.get('name'));
     const submitted = sub;
     const { addUser, addValue, addCommand } = sub;
-    return ({ result }) => entryAdded(result, submitted, { addUser, addValue, addCommand });
+    return ({ result }) => entryAdded(result, submitted, { name, addUser, addValue, addCommand });
   };
 
   let entrySaving = $state<string | null>(null);
