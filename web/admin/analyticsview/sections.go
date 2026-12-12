@@ -62,9 +62,10 @@ func stepOf(values []int64) func(int64, int, string) *Phrase {
 }
 
 func (c ctx) growth() Growth {
-	life := byDim(c.counter("lifecycle"), 0)
+	lifecycle := c.counter("lifecycle")
+	life := byDim(lifecycle, 0)
 	presets := byDim(c.counter("onboarding.preset"), 0)
-	bot := snapshots(inRange(pick(c.r.levels, "accounts.bot_enabled"), c.cur))
+	bot := snapshots(inRange(c.levels["accounts.bot_enabled"], c.cur))
 	funnelValues := make([]int64, len(funnelDims))
 	for i, id := range funnelDims {
 		funnelValues[i] = life[id]
@@ -74,8 +75,8 @@ func (c ctx) growth() Growth {
 	presetSpec := newBarSpec(nil, "preset", orderValue)
 	presetSpec.secondary = ofShare("ofTotal", countNum(presets.total()))
 	return Growth{
-		Signups:       c.daily(withDim(pick(c.r.counters, "lifecycle"), "signup", 0)),
-		GainLoss:      gainLoss(c.r.counters, c.cur),
+		Signups:       c.daily(withDim(c.counters["lifecycle"], "signup", 0)),
+		GainLoss:      gainLoss(lifecycle, c.cur),
 		Stops:         c.stopFlow(),
 		Inactive:      c.inactiveFlow(),
 		Dormant:       c.dormantFlow(),
@@ -94,7 +95,7 @@ func (c ctx) growth() Growth {
 }
 
 func (c ctx) engagement() Engagement {
-	series := func(metric metricName) Series { return c.daily(pick(c.r.counters, metric)) }
+	series := func(metric metricName) Series { return c.daily(c.counters[metric]) }
 	count := func(metric metricName) int64 { return sum(c.counter(metric)) }
 	messages, answered := count("chat.messages"), count("chat.answered")
 	return Engagement{
@@ -123,11 +124,11 @@ func cohortLine(line cohortRow) CohortLine {
 }
 
 func (c ctx) retention() Retention {
-	from := c.r.end
-	if first, _, ok := bounds(c.r.cohortDays); ok {
+	from := c.end
+	if first, _, ok := bounds(c.cohortDays); ok {
 		from = first
 	}
-	lines := cohorts(c.r.cohortWeeks, c.r.cohortDays, dateRange{from, c.r.end}, horizon)
+	lines := cohorts(c.cohortWeeks, c.cohortDays, dateRange{from, c.end}, horizon)
 	lines = lines[:min(len(lines), retentionWeeks)]
 	rows := make([]CohortLine, len(lines))
 	for i, line := range lines {
@@ -296,10 +297,10 @@ func (c ctx) features() Features {
 }
 
 func (c ctx) builtIn() DataTable {
-	uses := pick(c.r.counters, "command.uses")
+	uses := c.counters["command.uses"]
 	window := byDim(inRange(uses, c.cur), 0)
 	delete(window, "custom")
-	start := lastClosedStart(c.r.end, unitWeek)
+	start := lastClosedStart(c.end, unitWeek)
 	week := byDim(inRange(uses, dateRange{start, addDays(start, 6)}), 0)
 	channels := byDim(c.weekly("command.channels"), 0)
 	entries := entriesOf(window, nil)
@@ -405,19 +406,19 @@ func (c ctx) recipes() Recipes {
 	return Recipes{
 		Runs:     bars(byDim(runs, 0), newBarSpec(enums["trigger"], "trigger", orderValue)),
 		Outcomes: c.recipeOutcomes(runs),
-		Channels: c.distinctKpi(c.r.week, "recipe.channels", "recipeChannelsWeek", unitWeek),
+		Channels: c.distinctKpi(c.week["recipe.channels"], "recipeChannelsWeek", unitWeek),
 		Totals:   c.dimensionTable(c.level("recipes.total"), []string{"on", "off"}, "trigger"),
 	}
 }
 
 func (c ctx) providers() DataTable {
 	rows := c.counter("provider.calls")
+	successes := byDim(withDim(rows, "ok", 1), 0)
 	entries := entriesOf(byDim(rows, 0), nil)
 	sortEntries(entries, orderValue)
 	out := make([]TableRow, len(entries))
 	for i, e := range entries {
-		ok := sum(withDim(withDim(rows, dimValue(e.id), 0), "ok", 1))
-		out[i] = tableRow(rowID(e.id), textName(e.id), fmtCount(countNum(e.value)), pct(countNum(e.value-ok), countNum(e.value)))
+		out[i] = tableRow(rowID(e.id), textName(e.id), fmtCount(countNum(e.value)), pct(countNum(e.value-successes[e.id]), countNum(e.value)))
 	}
 	return DataTable{Columns: []string{"calls", "errorShare"}, Rows: out}
 }
@@ -432,7 +433,7 @@ func (c ctx) reliability() Reliability {
 	blockSpec.secondary = ofShare("ofAttempts", countNum(attempts))
 	return Reliability{
 		Drops:      c.dimensionTable(c.counter("outgress.dropped"), enums["drop"], "send"),
-		DailyDrops: c.daily(pick(c.r.counters, "outgress.dropped")),
+		DailyDrops: c.daily(c.counters["outgress.dropped"]),
 		Providers:  c.providers(),
 		Songs:      bars(byDim(songs, 0), songSpec),
 		SongFacts:  facts("songSuccess", pct(countNum(sum(withDim(songs, "queued", 0))), countNum(sum(songs)))),

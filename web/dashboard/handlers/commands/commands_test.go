@@ -133,6 +133,29 @@ func TestPageListsCustomCommandsBesideBuiltins(t *testing.T) {
 	}
 }
 
+func TestCommandEditorLoadsFetchesOnDemand(t *testing.T) {
+	g := newRig(t)
+	subject := g.Svc.Config.Subjects.Commands + ".fetch_list"
+	g.AnswerFunc(t, subject, func([]byte) string {
+		if len(g.Seen(subject)) == 1 {
+			return "{"
+		}
+		return `{"fetches":[{"name":"weather"}],"keys":[{"label":"forecast"}]}`
+	})
+	g.Answer(t, g.Svc.Config.Subjects.Projector+".commands.get", `{"commands":[]}`)
+	g.Answer(t, g.Svc.Config.Subjects.Projector+".modules.get", `{"modules":[]}`)
+	page := g.Client.Get("/commands").AssertOK().AssertPropMissing("fetches")
+	if seen := g.Seen(subject); len(seen) != 0 {
+		t.Fatalf("list requested editor metadata: %v", seen)
+	}
+	page.ReloadOnly("fetches").AssertOK().AssertProp("fetches", nil)
+	editor := page.ReloadOnly("fetches").AssertOK()
+	editor.AssertPropMissing("commands").AssertProp("fetches.defs.0.name", "weather").AssertProp("fetches.keys.0.label", "forecast")
+	if seen := g.Seen(subject); len(seen) != 2 || !strings.Contains(seen[1], g.UID) {
+		t.Fatalf("editor requests = %v, want a retry for %s", seen, g.UID)
+	}
+}
+
 func TestSaveFetchInsertionOrderAndTranslation(t *testing.T) {
 	g := newRig(t)
 	g.Answer(t, g.Svc.Config.Subjects.Commands+".fetch_list", `{"fetches":[{"name":"weather"}],"keys":[]}`)

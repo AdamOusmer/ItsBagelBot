@@ -15,12 +15,9 @@ type Panel[T any] struct {
 }
 
 func Build(r services.AnalyticsReads) View {
-	c := newCtx(readSet{
-		end: dayKey(r.End), days: r.Days, counters: r.Counters, levels: r.Levels, week: r.Week,
-		month: r.Month, cohortWeeks: r.CohortWeeks, cohortDays: r.CohortDays,
-	})
+	c := newCtx(r)
 	return View{
-		Empty:       c.isEmpty(),
+		Empty:       len(r.Counters)+len(r.Levels)+len(r.Week)+len(r.Month)+len(r.CohortWeeks)+len(r.CohortDays) == 0,
 		Period:      Period{Start: string(c.cur.from), End: string(c.cur.to)},
 		Kpis:        c.kpis(),
 		Growth:      c.growth(),
@@ -34,11 +31,6 @@ func Build(r services.AnalyticsReads) View {
 		Recipes:     c.recipes(),
 		Reliability: c.reliability(),
 	}
-}
-
-func (c ctx) isEmpty() bool {
-	r := c.r
-	return len(r.counters)+len(r.levels)+len(r.week)+len(r.month)+len(r.cohortWeeks)+len(r.cohortDays) == 0
 }
 
 type DonationsView struct {

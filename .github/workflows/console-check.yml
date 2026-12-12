@@ -88,7 +88,6 @@ jobs:
         run: npm run check
 
       - name: Test
-        if: matrix.app == 'admin'
         working-directory: web/${{ matrix.app }}
         run: npm test
 

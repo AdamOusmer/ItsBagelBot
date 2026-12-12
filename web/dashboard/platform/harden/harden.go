@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/web"
 )
 
-// Keep in sync with BASE_DIRECTIVES in web/kit/svelte-config.js.
 var baseDirectives = []string{
 	"default-src 'self'",
 	"script-src 'self' https://js-agent.newrelic.com",

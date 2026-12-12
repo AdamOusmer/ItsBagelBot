@@ -5,8 +5,7 @@
   import AnalyticsSection from './AnalyticsSection.svelte';
   import AnalyticsTable from './AnalyticsTable.svelte';
   import AnalyticsRanking from './AnalyticsRanking.svelte';
-  import type { AnalyticsView } from '#lib/analytics-page';
-  import type { DonationsView } from '#lib/donations-view';
+  import type { AnalyticsView, DonationsView } from '#lib/analytics-page';
   import { getI18n } from '@bagel/kit/i18n/context';
 
   let { revenue, donations, donationsError }: { revenue?: AnalyticsView['revenue']; donations?: DonationsView; donationsError?: boolean; } = $props();

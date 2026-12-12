@@ -21,6 +21,7 @@ import (
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
+	"ItsBagelBot/web/dashboard/platform/lazyprop"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -49,29 +50,25 @@ func publicPageState(ctx context.Context, svc *services.Services, cur *session.S
 }
 
 type pageData struct {
-	commands []contract.CommandView
-	modules  []contract.ModuleView
-	fetches  FetchLists
-	public   publicPage
-	err      error
+	commands []commandView
+	public   *publicPage
+	degraded bool
 }
 
 func loadPage(ctx context.Context, svc *services.Services, cur *session.Session, uid string) pageData {
-	var data pageData
+	var commands []contract.CommandView
+	var modules []contract.ModuleView
+	var public publicPage
+	var err error
 	var wg sync.WaitGroup
-	wg.Add(4)
-	go func() { defer wg.Done(); data.commands, data.err = svc.ListCommands(ctx, uid) }()
-	go func() { defer wg.Done(); data.modules, _ = svc.ListModules(ctx, uid) }()
-	go func() {
-		defer wg.Done()
-		var err error
-		if data.fetches, err = fetchList(ctx, uid); err != nil {
-			data.fetches = FetchLists{Defs: []any{}, Keys: []any{}}
-		}
-	}()
-	go func() { defer wg.Done(); data.public = publicPageState(ctx, svc, cur, uid) }()
+	wg.Go(func() { commands, err = svc.ListCommands(ctx, uid) })
+	wg.Go(func() { modules, _ = svc.ListModules(ctx, uid) })
+	wg.Go(func() { public = publicPageState(ctx, svc, cur, uid) })
 	wg.Wait()
-	return data
+	if err != nil {
+		return pageData{commands: mergeCommands(nil, nil), degraded: true}
+	}
+	return pageData{commands: mergeCommands(commands, modules), public: &public}
 }
 
 func Show(r *web.Request) *web.Response {
@@ -84,15 +81,20 @@ func Show(r *web.Request) *web.Response {
 		return web.Redirect("/login")
 	}
 	uid := cur.EffectiveID()
-	data := loadPage(r.Context(), svc, cur, uid)
-	if data.err != nil {
-		return inertia.Render("Commands", inertia.Props{
-			"commands": mergeCommands(nil, nil), "defs": []any{}, "keys": []any{}, "board": uid, "degraded": true, "publicPage": nil,
-		})
-	}
+	data := sync.OnceValue(func() pageData { return loadPage(r.Context(), svc, cur, uid) })
 	return inertia.Render("Commands", inertia.Props{
-		"commands": mergeCommands(data.commands, data.modules), "defs": data.fetches.Defs, "keys": data.fetches.Keys,
-		"board": uid, "publicPage": data.public,
+		"board":      uid,
+		"commands":   lazyprop.Pick(data, func(p pageData) []commandView { return p.commands }),
+		"publicPage": lazyprop.Pick(data, func(p pageData) *publicPage { return p.public }),
+		"degraded":   lazyprop.Pick(data, func(p pageData) bool { return p.degraded }),
+		"fetches": inertia.Optional(func(ctx context.Context) (*services.FetchList, error) {
+			list, err := svc.FetchList(ctx, uid, false)
+			if err != nil {
+				svc.Log.Error("[commands] fetch list failed", zap.Error(err))
+				return nil, nil
+			}
+			return &list, nil
+		}),
 	})
 }
 

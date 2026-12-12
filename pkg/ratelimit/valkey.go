@@ -19,8 +19,8 @@ local count = #KEYS
 if count < 1 or count > 2 then
     return redis.error_reply("token bucket requires one or two keys")
 end
-local report_retry = #ARGV == count * 4 + 1 and ARGV[#ARGV] == "retry"
-if #ARGV ~= count * 4 and not report_retry then
+local report_retry = #ARGV == count * 3 + 1 and ARGV[#ARGV] == "retry"
+if #ARGV ~= count * 3 and not report_retry then
     return redis.error_reply("invalid token bucket arguments")
 end
 
@@ -31,12 +31,11 @@ local states = {}
 -- Read and validate every key before writing either key. redis.pcall turns a
 -- WRONGTYPE into a value we can return before any state has changed.
 for i = 1, count do
-    local offset = ((i - 1) * 4)
+    local offset = ((i - 1) * 3)
     local capacity = tonumber(ARGV[offset + 1])
     local refill_per_ms = tonumber(ARGV[offset + 2])
     local ttl_s = tonumber(ARGV[offset + 3])
-    local empty_origin_ms = tonumber(ARGV[offset + 4])
-    if not capacity or capacity <= 0 or not refill_per_ms or refill_per_ms <= 0 or not ttl_s or ttl_s <= 0 or not empty_origin_ms or empty_origin_ms < 0 then
+    if not capacity or capacity <= 0 or not refill_per_ms or refill_per_ms <= 0 or not ttl_s or ttl_s <= 0 then
         return redis.error_reply("invalid token bucket spec")
     end
 
@@ -48,11 +47,7 @@ for i = 1, count do
     local tokens = tonumber(bucket[1])
     local last_ms = tonumber(bucket[2])
     if not tokens or not last_ms then
-        if empty_origin_ms == 0 then
-            tokens = capacity
-        else
-            tokens = math.min(capacity, math.max(0, now_ms - empty_origin_ms) * refill_per_ms)
-        end
+        tokens = capacity
         last_ms = now_ms
     end
 
@@ -72,7 +67,7 @@ end
 if denied ~= 0 then
     -- Atomic evaluation: if any bucket denies, do not consume tokens from any bucket.
     if report_retry then
-        local refill_per_ms = tonumber(ARGV[(denied - 1) * 4 + 2])
+        local refill_per_ms = tonumber(ARGV[(denied - 1) * 3 + 2])
         return {denied, math.ceil((1 - states[denied].tokens) / refill_per_ms)}
     end
     return denied
@@ -95,12 +90,8 @@ type Spec struct {
 	refillArg   string
 	ttlArg      string
 
-	capacity       int
-	refillPerSec   float64
-	emergencyArgs  [3]string
-	emergencyBurst int
-	emergencyRate  float64
-	profile        uint8
+	capacity     int
+	refillPerSec float64
 }
 
 type tokenCount float64
@@ -112,69 +103,12 @@ func NewSpec(capacity, refillPerSecond float64) Spec {
 		panic("ratelimit: capacity and refill rate must be positive")
 	}
 	ttl := int64(math.Ceil(capacity/refillPerSecond)) * 2
-	emergencyBurst := int(math.Floor(capacity * 0.10))
-	if emergencyBurst < 1 {
-		emergencyBurst = 1
-	}
-	if emergencyBurst > int(capacity) {
-		emergencyBurst = int(capacity)
-	}
-	emergencyRate := refillPerSecond * (float64(emergencyBurst) / capacity)
-	emergencyTTL := int64(math.Ceil(float64(emergencyBurst)/emergencyRate)) * 2
-	spec := Spec{
+	return Spec{
 		capacityArg:  strconv.FormatFloat(capacity, 'f', -1, 64),
 		refillArg:    strconv.FormatFloat(refillPerSecond/1000.0, 'g', -1, 64),
 		ttlArg:       strconv.FormatInt(ttl, 10),
 		capacity:     int(capacity),
 		refillPerSec: refillPerSecond,
-		emergencyArgs: [3]string{
-			strconv.Itoa(emergencyBurst),
-			strconv.FormatFloat(emergencyRate/1000.0, 'g', -1, 64),
-			strconv.FormatInt(emergencyTTL, 10),
-		},
-		emergencyBurst: emergencyBurst,
-		emergencyRate:  emergencyRate,
-	}
-	spec.profile = spec.detectProfile()
-	return spec
-}
-
-func (s Spec) emergency() Spec {
-	return Spec{
-		capacityArg:  s.emergencyArgs[0],
-		refillArg:    s.emergencyArgs[1],
-		ttlArg:       s.emergencyArgs[2],
-		capacity:     s.emergencyBurst,
-		refillPerSec: s.emergencyRate,
-		profile:      s.profile,
-	}
-}
-
-const (
-	profileUnknown uint8 = iota
-	profileChat
-	profileChatMod
-	profileHelixGeneral
-	profileHelixSystem
-	profileHelixUser
-)
-
-func (s Spec) detectProfile() uint8 {
-	switch s.capacity {
-	case 20:
-		return profileChat
-	case 100:
-		const chatModRefillFloor = 2.0
-		if s.refillPerSec > chatModRefillFloor {
-			return profileChatMod
-		}
-		return profileHelixSystem
-	case 700:
-		return profileHelixGeneral
-	case 800:
-		return profileHelixUser
-	default:
-		return profileUnknown
 	}
 }
 
@@ -287,30 +221,9 @@ func (l *Limiter) allow(ctx context.Context, check bucketCheck) (uint8, error) {
 	return check.decision(result)
 }
 
-type emergencyGrant struct {
-	generation  uint64
-	validFromMS int64
-}
-
-func (g emergencyGrant) request(req Request) Request {
-	key := req.valkeyKey() + ":emergency:g" + strconv.FormatUint(g.generation, 10)
-	return Request{Key: key, Spec: req.Spec.emergency()}
-}
-
-func (l *Limiter) allowEmergency(ctx context.Context, req Request, grant emergencyGrant) (bool, error) {
-	denied, err := l.allow(ctx, bucketCheck{first: grant.request(req), originMS: grant.validFromMS})
-	return denied == 0, err
-}
-
-func (l *Limiter) allowEmergencyOrdered(ctx context.Context, first, second Request, grant emergencyGrant) (uint8, error) {
-	emergencySecond := grant.request(second)
-	return l.allow(ctx, bucketCheck{first: grant.request(first), second: &emergencySecond, originMS: grant.validFromMS})
-}
-
 type bucketCheck struct {
 	first       Request
 	second      *Request
-	originMS    int64
 	reportRetry bool
 }
 
@@ -322,22 +235,20 @@ func (c bucketCheck) count() int {
 }
 
 func (l *Limiter) runCheck(ctx context.Context, check bucketCheck) (valkey.ValkeyResult, error) {
-	origin := check.originArg()
 	keys := [2]string{check.first.valkeyKey()}
 	first := check.first.Spec
-	args := [9]string{first.capacityArg, first.refillArg, first.ttlArg, origin}
+	args := [7]string{first.capacityArg, first.refillArg, first.ttlArg}
 	if second := check.second; second != nil {
 		keys[1] = second.valkeyKey()
-		args[4] = second.Spec.capacityArg
-		args[5] = second.Spec.refillArg
-		args[6] = second.Spec.ttlArg
-		args[7] = origin
+		args[3] = second.Spec.capacityArg
+		args[4] = second.Spec.refillArg
+		args[5] = second.Spec.ttlArg
 	}
 	count := check.count()
 	if keys[0] == "" || keys[count-1] == "" {
 		return valkey.ValkeyResult{}, errEmptyKey
 	}
-	argv := args[:count*4]
+	argv := args[:count*3]
 	if check.reportRetry {
 		argv = append(argv, "retry")
 	}
@@ -351,8 +262,4 @@ func (c bucketCheck) decision(result int64) (uint8, error) {
 		return 0, errInvalidDecision
 	}
 	return uint8(result), nil
-}
-
-func (c bucketCheck) originArg() string {
-	return strconv.FormatInt(c.originMS, 10)
 }

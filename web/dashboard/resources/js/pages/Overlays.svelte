@@ -2,16 +2,12 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { untrack } from 'svelte';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { defaultPoweredConfig, poweredPreviewUrl, type PoweredConfig } from '@bagel/kit/overlays';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
-  import { Autosave } from '#lib/autosave.svelte';
-  import { poweredFields } from '#lib/routes/overlays/powered-form';
+  import { createPoweredEditor } from '#lib/routes/overlays/powered-editor.svelte';
   import OverlayList from '#lib/routes/overlays/OverlayList.svelte';
   import PoweredControls from '#lib/routes/overlays/PoweredControls.svelte';
   import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
@@ -22,46 +18,14 @@
   let data: OverlaysPageData = $props();
   const { t } = getI18n();
 
-  const loadedConfig = (): PoweredConfig => structuredClone(data.powered?.config ?? defaultPoweredConfig());
-
-  let config = $state(untrack(loadedConfig));
+  const powered = createPoweredEditor(() => data);
   let songsSaveState = $state<SaveState>('idle');
   let flushSongs = $state<() => Promise<void>>();
 
-  const autosave = new Autosave({
-    revision: untrack(() => data.powered?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
-      syncPowered();
-    },
-    text: { failed: () => t('overlays.saveFailed'), conflict: () => t('overlays.conflict') }
-  });
-
-  const previewSrc = $derived(poweredPreviewUrl(config, data.isPremium === true, data.previewOrigin));
-  const SAVE_PRIORITY: SaveState[] = ['error', 'saving', 'saved'];
-  const saveState = $derived(SAVE_PRIORITY.find((state) => Object.values(autosave.status).includes(state)) ?? 'idle');
-
-  function syncPowered() {
-    config = loadedConfig();
-    autosave.reset(data.powered?.revision ?? 0);
-  }
-
-  $effect(() => {
-    void data.powered;
-    untrack(syncPowered);
-  });
-
-  function change(key: keyof PoweredConfig, next: PoweredConfig) {
-    config = next;
-    autosave.schedule(key, { ...poweredFields(next), id: String(data.powered?.id ?? 0) });
-  }
-
   async function flushAll() {
-    await autosave.flush();
+    await powered.flush();
     await flushSongs?.();
   }
-
-  beforeNavigate(() => void autosave.flush());
 </script>
 
 <svelte:head><title>{t('nav.overlays')}</title></svelte:head>
@@ -80,13 +44,13 @@
   {:else}
     <OverlayList overlays={data.overlays} beforeChange={flushAll} />
     {#if data.powered}
-      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} {saveState}>
+      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} saveState={powered.saveState}>
         <div class="studio-grid">
           <div class="studio-main">
-            <PoweredPreview src={previewSrc} />
+            <PoweredPreview src={powered.previewSrc} />
           </div>
           <div class="studio-side">
-            <PoweredControls {config} onChange={change} />
+            <PoweredControls config={powered.config} onChange={powered.change} />
           </div>
         </div>
       </StudioFrame>

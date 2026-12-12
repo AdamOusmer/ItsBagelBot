@@ -228,6 +228,7 @@ func TestFetchTimeoutAbortsSlowUpstream(t *testing.T) {
 }
 
 func TestFetchCredentialGate(t *testing.T) {
+	rec := serveKappa(t, http.NotFound)
 	const notJWT = "does not look like a StreamElements JWT"
 	cases := []struct {
 		name string
@@ -239,7 +240,7 @@ func TestFetchCredentialGate(t *testing.T) {
 		{"no dots", "justatoken", notJWT},
 		{"two segments", "eyJhbGciOi.c2ln", notJWT},
 		{"empty segments", "..", notJWT},
-		{"over the length cap", strings.Repeat("a.", 2100) + "b", notJWT},
+		{"one byte over the length cap", "a.b." + strings.Repeat("c", maxCredentialLen-3), notJWT},
 		{"blank credential", "   ", "credential"},
 	}
 	for _, tc := range cases {
@@ -249,6 +250,9 @@ func TestFetchCredentialGate(t *testing.T) {
 				t.Fatalf("err = %v", err)
 			}
 		})
+	}
+	if calls := rec.snapshot(); len(calls) != 0 {
+		t.Errorf("invalid credentials reached the transport %d times", len(calls))
 	}
 }
 

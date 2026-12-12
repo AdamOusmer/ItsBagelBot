@@ -27,7 +27,6 @@
   "composeReplace": "Vous avez déjà !{name}. Cette création remplacera sa réponse et ses réglages.",
   "toastCreated": "Commande !{name} créée.",
   "toastUpdated": "Commande !{name} mise à jour.",
-  "toastDeleted": "Commande !{name} supprimée.",
   "toastRestored": "Commande !{name} restaurée.",
   "toastDeletedShort": "!{name} supprimée.",
   "undo": "Annuler",
@@ -115,6 +114,5 @@
       "response": "Petit rappel : buvez un peu d'eau et étirez-vous. Le chat aussi, oui."
     }
   },
-  "sortRecent": "Ajoutées récemment",
-  "toastRestoredResets": "Commande !{name} restaurée. Son compteur d'utilisation est reparti de zéro."
+  "sortRecent": "Ajoutées récemment"
 }

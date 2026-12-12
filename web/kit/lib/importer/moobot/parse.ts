@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import type { Perm } from '../../types';
 import type {
   ImportDiagnostic,
   ImportManifest,
@@ -9,24 +10,25 @@ import type {
   ManifestTimer
 } from '../types';
 
+import {
+  canonicalizeResponse,
+  clampCooldown,
+  CODE as sharedCode,
+  mapPermission,
+  normalizeName,
+  PERM_TIERS,
+  warnDiag
+} from '../validate';
 import { translateTags } from './tags';
 import type { TagContext, TagResult, TextOption } from './tags';
 
 const CODE = {
-  moduleReadFailed: 'module_read_failed',
-  nameInvalid: 'command_name_invalid',
-  aliasInvalid: 'command_alias_invalid',
-  permissionUnmapped: 'command_permission_unmapped',
+  ...sharedCode,
   permissionWidened: 'command_permission_widened',
   permissionCollapsed: 'command_permission_collapsed',
-  variableUnmapped: 'command_variable_unmapped',
   fetchUrlAbsent: 'command_fetch_url_absent',
   countRemapped: 'command_count_remapped',
   positionalFallbackLost: 'command_positional_fallback_lost',
-  responseTruncated: 'command_response_truncated',
-  responseLineDropped: 'command_response_line_dropped',
-  intervalClamped: 'timer_interval_clamped',
-  timerMessageEmpty: 'timer_message_empty',
   commandDisabledImported: 'command_disabled_imported',
   permissionGroupsSkipped: 'permission_groups_skipped',
   responseOverridesSkipped: 'response_overrides_skipped',
@@ -54,73 +56,13 @@ export class MoobotExportError extends Error {
   }
 }
 
-const encoder = new TextEncoder();
-const byteLen = (s: string): number => encoder.encode(s).length;
-
-const MAX_RESPONSE_LINE_BYTES = 500;
-const MAX_RESPONSE_LINES = 5;
-const MAX_COOLDOWN_SECONDS = 86400;
-
 function q(s: string): string {
   return JSON.stringify(s);
-}
-
-function warnDiag(item_index: number, code: string, message: string): ImportDiagnostic {
-  return { severity: 'warn', item_index, code, message };
 }
 
 function errDiag(item_index: number, code: string, message: string): ImportDiagnostic {
   return { severity: 'error', item_index, code, message };
 }
-
-export function normalizeName(name: string): string {
-  return name.trim().replace(/^!/, '').trim().toLowerCase();
-}
-
-function truncateLineBytes(line: string, limit: number): string {
-  let bytes = 0;
-  let out = '';
-  for (const ch of line) {
-    const n = byteLen(ch);
-    if (bytes + n > limit) break;
-    bytes += n;
-    out += ch;
-  }
-  return out;
-}
-
-function canonicalizeResponse(raw: string, itemIndex: number): {
-  lines: string[];
-  diags: ImportDiagnostic[];
-} {
-  const diags: ImportDiagnostic[] = [];
-  const lines: string[] = [];
-  for (const piece of raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')) {
-    let line = piece.trim();
-    if (line === '') continue;
-    if (byteLen(line) > MAX_RESPONSE_LINE_BYTES) {
-      const cut = truncateLineBytes(line, MAX_RESPONSE_LINE_BYTES);
-      diags.push(warnDiag(itemIndex, CODE.responseTruncated,
-        `response line cut from ${byteLen(line)} to ${byteLen(cut)} bytes (Twitch per-message limit)`));
-      line = cut;
-    }
-    lines.push(line);
-  }
-  if (lines.length > MAX_RESPONSE_LINES) {
-    const extra = lines.length - MAX_RESPONSE_LINES;
-    diags.push(warnDiag(itemIndex, CODE.responseLineDropped,
-      `${extra} response line(s) dropped past the ${MAX_RESPONSE_LINES}-line limit`));
-    lines.length = MAX_RESPONSE_LINES;
-  }
-  return { lines, diags };
-}
-
-function clampCooldown(seconds: number): number {
-  if (seconds <= 0) return 0;
-  return Math.min(seconds, MAX_COOLDOWN_SECONDS);
-}
-
-const PERM_RANK = ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'];
 
 type MoobotUsergroup = 0 | 1 | 2 | 3 | 4;
 
@@ -132,64 +74,30 @@ const USERGROUP_LABELS: Partial<Record<MoobotUsergroup, string>> = {
   4: 'subscribers'
 };
 
-const PERMISSION_ALIASES: Record<string, string> = {
-  everyone: 'everyone',
-  viewers: 'everyone',
-  moderators: 'mod',
-  editors: 'mod',
-  regulars: 'everyone',
-  subscribers: 'sub'
-};
-
-function mapPermission(label: string): { perm: string; recognized: boolean } {
-  const key = label.trim().toLowerCase();
-  if (key === '') return { perm: 'everyone', recognized: true };
-  const mapped = PERMISSION_ALIASES[key];
-  if (mapped) return { perm: mapped, recognized: true };
-  return { perm: 'everyone', recognized: false };
-}
-
-function widestTier(tiers: string[]): string {
-  let best = PERM_RANK[0];
-  let bestIdx = PERM_RANK.length;
-  for (const tier of tiers) {
-    const i = PERM_RANK.indexOf(tier);
-    if (i >= 0 && i < bestIdx) {
-      bestIdx = i;
-      best = tier;
-    }
-  }
-  return best;
-}
-
 interface PermResult {
-  perm: string;
+  perm?: Perm;
   diags: ImportDiagnostic[];
 }
 
 function resolveTriggerGroups(ids: number[], itemIndex: number): PermResult {
-  if (ids.length === 0) return { perm: '', diags: [] };
+  if (ids.length === 0) return { diags: [] };
   const diags: ImportDiagnostic[] = [];
-  const distinct: string[] = [];
-  const seen = new Set<string>();
+  const distinct = new Set<Perm>();
   const labels: string[] = [];
   for (const id of ids) {
     const resolved = resolveOneGroup(id, itemIndex, diags);
     labels.push(resolved.label);
-    if (!seen.has(resolved.perm)) {
-      seen.add(resolved.perm);
-      distinct.push(resolved.perm);
-    }
+    distinct.add(resolved.perm);
   }
-  const perm = widestTier(distinct);
-  if (distinct.length > 1) {
+  const perm = PERM_TIERS.find((tier) => distinct.has(tier)) ?? 'everyone';
+  if (distinct.size > 1) {
     diags.push(warnDiag(itemIndex, CODE.permissionCollapsed,
       `allowed groups [${labels.join(', ')}] collapse to the widest tier ${q(perm)}; the narrower restrictions are lost`));
   }
   return { perm, diags };
 }
 
-function resolveOneGroup(id: number, itemIndex: number, diags: ImportDiagnostic[]): { perm: string; label: string } {
+function resolveOneGroup(id: number, itemIndex: number, diags: ImportDiagnostic[]): { perm: Perm; label: string } {
   let label = USERGROUP_LABELS[id as MoobotUsergroup];
   if (label === undefined) {
     diags.push(warnDiag(itemIndex, CODE.permissionUnmapped, `unknown user group id ${id} treated as everyone`));
@@ -250,16 +158,10 @@ interface RawTimer {
 const asStr = (v: unknown): string => (typeof v === 'string' ? v : '');
 const asNum = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const asObjArray = (v: unknown): Record<string, unknown>[] =>
-  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)) : [];
-
-function stripBom(bytes: Uint8Array): Uint8Array {
-  return bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
-    ? bytes.subarray(3)
-    : bytes;
-}
+  Array.isArray(v) ? v.filter(isPlainObject) : [];
 
 function decodeJson(bytes: Uint8Array): unknown {
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(stripBom(bytes));
+  const text = new TextDecoder().decode(bytes).replace(/^\uFEFF/, '');
   return JSON.parse(text);
 }
 
@@ -282,15 +184,14 @@ function decodeEnvelope(bytes: Uint8Array): Record<string, unknown>[] {
   if (typeof doc.version !== 'number' || doc.version !== ENVELOPE_VERSION) {
     const v = typeof doc.version === 'number' ? String(doc.version) : '<absent>';
     throw new MoobotExportError(`importer/moobot: unsupported export version ${v} (want ${ENVELOPE_VERSION})`);
-  }  if (doc.type !== ENVELOPE_TYPE) {
+  }
+  if (doc.type !== ENVELOPE_TYPE) {
     throw new MoobotExportError(`importer/moobot: not a settings export (type ${q(asStr(doc.type))})`);
   }
   if (!Array.isArray(doc.settings)) {
     throw new MoobotExportError('importer/moobot: export carries no settings array');
   }
-  return doc.settings.filter(
-    (s): s is Record<string, unknown> => s !== null && typeof s === 'object' && !Array.isArray(s)
-  );
+  return doc.settings.filter(isPlainObject);
 }
 
 export function detectMoobot(bytes: Uint8Array): boolean {
@@ -300,17 +201,7 @@ export function detectMoobot(bytes: Uint8Array): boolean {
   } catch {
     return false;
   }
-  if (sections.length === 0) return false;
-  return sections.some((s) => {
-    const t = asStr(s.type);
-    return (
-      t === MOOBOT_SECTIONS.commands ||
-      t === MOOBOT_SECTIONS.aliases ||
-      t === MOOBOT_SECTIONS.timers ||
-      t === MOOBOT_SECTIONS.permGroups ||
-      t === MOOBOT_SECTIONS.respOverrides
-    );
-  });
+  return sections.some((s) => Object.hasOwn(SECTION_PARSERS, asStr(s.type)));
 }
 
 function sectionDiag(secType: string, err: unknown): ImportDiagnostic {
@@ -452,7 +343,7 @@ function parseCommandItem(item: RawCommand, pos: number, state: ParseState): voi
 
 function applyCommandPermission(item: RawCommand, idx: number, cmd: ManifestCommand, state: ParseState): void {
   const { perm, diags: permDiags } = resolveTriggerGroups(numOfList(item.trigger_usergroups), idx);
-  if (perm !== '') cmd.permission = perm as ManifestCommand['permission'];
+  if (perm) cmd.permission = perm;
   state.diags.push(...permDiags);
 }
 

@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { formatCounterValue } from '@bagel/kit/validation';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
   import { invalidate, replaceState } from '$app/navigation';
   import { expectEcho } from '#lib/local-write';
@@ -55,7 +55,7 @@
   import StarterCommands from '#lib/components/commands/StarterCommands.svelte';
   import { rovingList } from '#lib/components/commands/roving';
   import { COMPOSE_PARAMS, parseComposeLink, type ComposeLink } from '#lib/components/commands/compose-link';
-  import { STATE_FILTERS, hasCreatedAt, listCommands, stateCounts, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
+  import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
   import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
   import { loadDraft, clearDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft } from '#lib/components/commands/drafts';
@@ -72,11 +72,8 @@
   // svelte-ignore state_referenced_locally
   let items = $state.raw<CommandView[]>(data.commands ?? []);
 
-  // svelte-ignore state_referenced_locally
-  let fetchDefs = $state<SourceDef[]>(data.defs ?? []);
-
-  reseedOnChange(() => data.commands, (next) => (items = next ?? []));
-  reseedOnChange(() => data.defs, (next) => (fetchDefs = next ?? []));
+  let fetchDefs = $derived<SourceDef[]>(data.fetches?.defs ?? []);
+  const fetchKeys = $derived<{ label: string }[]>(data.fetches?.keys ?? []);
 
   type ActionResult = SaveFailure & {
     ok: boolean;
@@ -85,64 +82,62 @@
     original?: string;
     silent?: boolean;
     error?: string;
-    restored?: boolean;
-    commands?: CommandView[];
+    command?: CommandView;
     op?: 'enable' | 'disable' | 'delete';
-    results?: { name: string; ok: boolean }[];
+    results?: BulkResult[];
   };
 
+  function replaceRows(name: string, original: string | undefined, next: CommandView[]) {
+    const kept: CommandView[] = [];
+    const removed: CommandView[] = [];
+    for (const c of items) {
+      if (c.name === name || c.name === original) removed.push(c);
+      else kept.push(c);
+    }
+    kept.push(...next);
+    items = kept;
+    return removed;
+  }
+
   function applyResult(d: ActionResult) {
-    if (!d.ok) {
-      if (d.error) toast('danger', d.error);
-      return;
-    }
-    if (d.action === 'deleted') {
-      items = items.filter((c) => c.name !== d.name);
-    } else {
-      const next = d.commands?.find((c) => c.name === d.name);
-      if (next) {
-        const without = items.filter((c) => c.name !== d.name && c.name !== d.original);
-        items = [...without, d.action === 'updated' ? keepStats(next, d) : next];
-      }
-    }
+    const row = d.command;
+    if (!row) return;
+    const prev = model.byName.get(row.name) ?? model.byName.get(d.original ?? '');
+    const next = d.action === 'updated'
+      ? { ...row, uses: row.uses ?? prev?.uses, created_at: row.created_at ?? prev?.created_at }
+      : row;
+    replaceRows(row.name, d.original, [next]);
     if (!d.silent) {
-      const key =
-        d.action === 'deleted'
-          ? 'commands.toastDeleted'
-          : d.action === 'created'
-            ? 'commands.toastCreated'
-            : 'commands.toastUpdated';
-      toast('success', t(key, { name: d.name ?? '' }));
+      const key = d.action === 'created' ? 'commands.toastCreated' : 'commands.toastUpdated';
+      toast('success', t(key, { name: row.name }));
     }
   }
 
-  function keepStats(next: CommandView, d: ActionResult): CommandView {
-    const prev = items.find((c) => c.name === d.name) ?? items.find((c) => c.name === d.original);
-    return { ...next, uses: next.uses ?? prev?.uses, created_at: next.created_at ?? prev?.created_at };
-  }
-
-  let rowStatus = $state<Record<string, SaveState>>({});
+  const rowStatus = $state<Record<string, SaveState>>({});
   const rowEls = $state<Record<string, HTMLElement | null>>({});
-  const statusTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  const statusTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  function clearTimers(name: string) {
-    for (const timer of statusTimers.get(name) ?? []) clearTimeout(timer);
+  reseedOnChange(() => data.commands, (next) => {
+    items = next ?? [];
+    for (const name of Object.keys(rowStatus)) {
+      if (rowStatus[name] === 'saving') delete rowStatus[name];
+    }
+  });
+
+  onDestroy(() => {
+    for (const timer of statusTimers.values()) clearTimeout(timer);
+  });
+
+  function setStatus(name: string, state: 'saving' | 'saved' | 'error') {
+    clearTimeout(statusTimers.get(name));
     statusTimers.delete(name);
-  }
-
-  function setStatus(name: string, s: SaveState) {
-    clearTimers(name);
-    rowStatus = { ...rowStatus, [name]: s };
-  }
-
-  function ackSaved(name: string) {
-    setStatus(name, 'saved');
-    statusTimers.set(name, [setTimeout(() => (rowStatus = { ...rowStatus, [name]: 'idle' }), 3000)]);
-  }
-
-  function flagError(name: string) {
-    setStatus(name, 'error');
-    statusTimers.set(name, [setTimeout(() => (rowStatus = { ...rowStatus, [name]: 'idle' }), 4000)]);
+    rowStatus[name] = state;
+    if (state === 'saving') return;
+    const timer = setTimeout(() => {
+      delete rowStatus[name];
+      statusTimers.delete(name);
+    }, state === 'saved' ? 3000 : 4000);
+    statusTimers.set(name, timer);
   }
 
   const STATE_LABEL_KEYS = {
@@ -165,7 +160,11 @@
   });
 
   const numberFormat = $derived(new Intl.NumberFormat(locale));
-  const counts = $derived(stateCounts(items, { perm: permFilter as PermFilter, search }));
+  const model = $derived(indexCommands(items));
+  const sorted = $derived(model.sorted(sortKey as SortKey));
+  const { counts, rows, custom, builtin, usesMax } = $derived(
+    listCommands(sorted, { state: stateFilter, perm: permFilter as PermFilter, search, keep: lingering })
+  );
   const stateOptions = $derived(
     STATE_FILTERS.map((f) =>
       t('commands.filterWithCount', { label: t(STATE_LABEL_KEYS[f]), count: numberFormat.format(counts[f]) })
@@ -178,16 +177,12 @@
   const sortOptions = $derived([
     { value: 'uses', label: t('commands.sortUses') },
     { value: 'name', label: t('commands.sortName') },
-    ...(hasCreatedAt(items) ? [{ value: 'recent', label: t('commands.sortRecent') }] : [])
+    ...(model.hasCreatedAt ? [{ value: 'recent', label: t('commands.sortRecent') }] : [])
   ]);
   const permOptions = $derived([
     { value: 'all', label: t('commands.permAll') },
     ...PERMS.map((p) => ({ value: p, label: tPerm(t, p) }))
   ]);
-
-  const rows = $derived(
-    listCommands(items, { state: stateFilter, perm: permFilter as PermFilter, sort: (sortKey === 'recent' && !hasCreatedAt(items) ? 'uses' : sortKey) as SortKey, search, keep: lingering })
-  );
 
   const groups = $derived(
     [
@@ -195,32 +190,23 @@
         key: 'custom',
         label: t('commands.groupYours'),
         note: t('commands.groupYoursNote'),
-        rows: rows.filter((c) => !c.builtin)
+        rows: custom
       },
       {
         key: 'builtin',
         label: t('commands.groupBuiltin'),
         note: t('commands.groupBuiltinNote'),
-        rows: rows.filter((c) => c.builtin)
+        rows: builtin
       }
     ].filter((g) => g.rows.length > 0)
   );
 
   const showStarters = $derived(
     !data.degraded &&
-      !items.some((c) => !c.builtin) &&
+      model.customNames.length === 0 &&
       (stateFilter === 'all' || stateFilter === 'custom') &&
       permFilter === 'all' &&
       search === ''
-  );
-
-  const usesMax = $derived(rows.reduce((max, c) => usesCount(c) > max ? usesCount(c) : max, 1n));
-
-  const fires = $derived(items.reduce((n, c) => n + usesCount(c), 0n));
-  const busiest = $derived(
-    items.length === 0
-      ? null
-      : items.reduce((top, c) => (usesCount(c) > usesCount(top) ? c : top))
   );
 
   const NEW = '__new__';
@@ -229,6 +215,17 @@
   let serverErrors = $state<CommandErrors | null>(null);
   let busy = $state(false);
   let draftVersion = $state(0);
+
+  const needsFetches = $derived(editorDraft !== null && !editorDraft.builtin && !data.fetches);
+  $effect(() => {
+    if (needsFetches) void loadEditorFetches();
+  });
+
+  async function loadEditorFetches() {
+    await invalidate('commands:fetches').catch(() => {});
+    await tick();
+    if (needsFetches) toast('danger', t('commands.errUnavailable'));
+  }
 
   function blankDraft(): CommandDraft {
     return {
@@ -270,7 +267,7 @@
   const committedDraft = $derived.by<CommandDraft | null>(() => {
     if (!editorDraft || editorDraft.builtin) return null;
     if (editorDraft.edit) {
-      const cmd = items.find((c) => c.name === editorDraft!.originalName);
+      const cmd = model.byName.get(editorDraft.originalName);
       return cmd ? fromView(cmd) : null;
     }
     return blankDraft();
@@ -301,22 +298,21 @@
   function doOpenEdit(c: CommandView) {
     serverErrors = null;
     openerKey = c.name;
+    expanded = c.name;
+    editorGen++;
     if (c.builtin) {
       editorDraft = { ...blankDraft(), edit: true, name: c.name, originalName: c.name, is_active: c.is_active, builtin: true };
-      expanded = c.name;
-      editorGen++;
       return;
     }
     editorDraft = overlayLiveActive(loadDraft({ board: data.board, name: c.name, edit: true }) ?? fromView(c), c.is_active);
-    expanded = c.name;
-    editorGen++;
   }
 
   $effect(() => {
     const d = editorDraft;
     const live =
-      d && d.edit && !d.builtin ? items.find((c) => c.name === d.originalName) : undefined;
-    if (!d || !live || d.is_active === live.is_active) return;
+      d && d.edit && !d.builtin ? model.byName.get(d.originalName) : undefined;
+    if (!d || !live) return;
+    if (d.is_active === live.is_active) return;
     untrack(() => {
       editorDraft = overlayLiveActive(d, live.is_active);
     });
@@ -332,6 +328,7 @@
 
   function doCloseEditor() {
     const key = openerKey;
+    editorGen++;
     expanded = null;
     editorDraft = null;
     serverErrors = null;
@@ -347,7 +344,7 @@
   const canCreateTyped = $derived(
     typedName.length > 1 &&
       typedName.length <= COMMAND_NAME_MAX &&
-      !items.some((c) => c.name === typedName) &&
+      !model.byName.has(typedName) &&
       !BUILTIN_NAMES.has(typedName)
   );
   function createTyped() {
@@ -359,9 +356,13 @@
     discard.guard(() => doOpenNew({ name: normName(starter.name), response: starter.response }));
   }
 
-  const customNames = $derived(items.filter((c) => !c.builtin).map((c) => c.name));
+  function matchingCustom(name: string) {
+    const row = model.byName.get(name);
+    return row?.builtin ? undefined : row;
+  }
+
   function openExisting(name: string) {
-    const c = items.find((x) => !x.builtin && x.name === name);
+    const c = matchingCustom(name);
     if (c) discard.guard(() => doOpenEdit(c));
   }
 
@@ -374,7 +375,6 @@
 
   let composeDraft = $state<CommandDraft | null>(null);
   let composeBusy = $state(false);
-  const matchingCustom = (name: string) => items.find((c) => !c.builtin && c.name === name);
   const composeReplaces = $derived(composeDraft !== null && !!matchingCustom(composeDraft.name));
 
   onMount(() => {
@@ -412,7 +412,7 @@
     if (!d || composeBusy) return;
     composeBusy = true;
     const existing = matchingCustom(d.name);
-    const view = composeView(d, existing);
+    const view = optimisticView(d, d.name, existing?.is_active ?? true, existing);
     const body = formDataFor(view);
     if (existing) {
       body.set('edit', '1');
@@ -426,29 +426,15 @@
       landCompose(view, payload);
       return;
     }
-    flagError(d.name);
+    setStatus(d.name, 'error');
     showNewEditor(saveFailureErrors(payload, t), d);
     if (!serverErrors) failed(payload, t('commands.toastSaveFailed'));
   }
 
-  function composeView(d: CommandDraft, existing: CommandView | undefined): CommandView {
-    return {
-      name: d.name,
-      aliases: d.aliases,
-      response: d.response,
-      is_active: existing ? existing.is_active : true,
-      stream_online_only: false,
-      perm: d.perm,
-      cooldown: d.cooldown,
-      user_cooldown: d.user_cooldown,
-      allowed_user_id: ''
-    };
-  }
-
   function landCompose(view: CommandView, payload: ActionResult) {
     applyResult(payload);
-    if (!items.some((c) => c.name === view.name)) items = [...items, view];
-    ackSaved(view.name);
+    if (!payload.command) replaceRows(view.name, undefined, [view]);
+    setStatus(view.name, 'saved');
   }
   function openEdit(c: CommandView) {
     if (expanded === c.name) {
@@ -471,30 +457,29 @@
     const d = editorDraft;
     if (!d) return;
     const key = normName(d.name);
-    const orig = d.edit ? normName(d.originalName) : undefined;
-    const submittedExpanded = expanded;
-
-    const live = items.find((c) => c.name === (orig ?? key));
+    const currentName = d.edit ? normName(d.originalName) : key;
+    const submittedGen = editorGen;
+    const live = model.byName.get(currentName);
     const isActive = persistCommandActive(d.edit, d.is_active, live?.is_active);
     formData.set('is_active', isActive ? 'on' : '');
 
-    const prevRows = items.filter((c) => c.name === key || c.name === orig);
-    items = [...items.filter((c) => c.name !== key && c.name !== orig), optimisticView(d, key, isActive, live)];
+    const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
     busy = true;
     setStatus(key, 'saving');
 
     return async ({ result }) => {
       busy = false;
       const payload = actionPayload<ActionResult>(result);
-      const stillOpen = expanded === submittedExpanded;
+      const stillOpen = editorGen === submittedGen;
 
       if (result.type === 'success' && payload?.ok) {
         landSave(d, key, payload, stillOpen);
         return;
       }
 
-      items = [...items.filter((c) => c.name !== key && c.name !== orig), ...prevRows];
-      flagError(orig ?? key);
+      replaceRows(key, currentName, prevRows);
+      delete rowStatus[key];
+      setStatus(currentName, 'error');
       reportSaveFailure(payload, stillOpen);
     };
   };
@@ -519,9 +504,9 @@
   function landSave(d: CommandDraft, key: string, payload: ActionResult, stillOpen: boolean) {
     applyResult({ ...payload, silent: true });
     clearDraft(draftRef(data.board, d));
-    ackSaved(key);
+    setStatus(key, 'saved');
     if (!stillOpen) return;
-    const saved = items.find((c) => c.name === key);
+    const saved = model.byName.get(key);
     if (!saved) {
       doCloseEditor();
       return;
@@ -540,37 +525,59 @@
     failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
   }
 
-  function linger(names: string[]) {
+  function linger(names: Iterable<string>) {
     lingering = new Set([...lingering, ...names]);
   }
 
   type FailKey = 'commands.toastToggleFailed' | 'commands.toastSaveFailed';
 
-  function settleRow(name: string, before: CommandView, payload: ActionResult | null | undefined, failKey: FailKey) {
+  function forgetMissing(name: string) {
+    if (expanded === name) doCloseEditor();
+    delete rowStatus[name];
+  }
+
+  function removeMissing(row: CommandView) {
+    items = items.filter((x) => x !== row);
+    forgetMissing(row.name);
+    if (selected.has(row.name)) toggleSelect(row.name);
+  }
+
+  function patchRow(before: CommandView, patch: Partial<CommandView>, failKey: FailKey) {
+    const { name } = before;
+    const next = { ...before, ...patch };
+    items = items.map((x) => (x === before ? next : x));
+    if ('is_active' in patch) linger([name]);
+    setStatus(name, 'saving');
+
+    return (payload: ActionResult | null | undefined) => settleRow(before, next, payload, failKey);
+  }
+
+  function settleRow(before: CommandView, next: CommandView, payload: ActionResult | null | undefined, failKey: FailKey) {
+    const { name } = next;
+    if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
       applyResult(payload);
-      ackSaved(name);
+      setStatus(name, 'saved');
       return;
     }
-    items = items.map((x) => (x.name === name ? before : x));
-    flagError(name);
-    toast('danger', payload?.error ?? t(failKey));
+    if (payload?.code === 'missing') {
+      removeMissing(next);
+    } else {
+      items = items.map((x) => (x === next ? before : x));
+      setStatus(name, 'error');
+    }
+    failed(payload, t(failKey));
   }
 
   const rowSubmit =
-    (c: CommandView, patch: (formData: FormData, row: CommandView) => Partial<CommandView>, failKey: FailKey, lingers = false): SubmitFunction =>
+    (c: CommandView, patch: (formData: FormData, row: CommandView) => Partial<CommandView>, failKey: FailKey): SubmitFunction =>
     ({ formData }) => {
-      const before = { ...c };
-      items = items.map((x) => (x.name === c.name ? { ...x, ...patch(formData, x) } : x));
-      if (lingers) linger([c.name]);
-      setStatus(c.name, 'saving');
-      return async ({ result }) => {
-        settleRow(c.name, before, actionPayload<ActionResult>(result), failKey);
-      };
+      const settle = patchRow(c, patch(formData, c), failKey);
+      return ({ result }) => settle(actionPayload<ActionResult>(result));
     };
 
   const toggleSubmit = (c: CommandView) =>
-    rowSubmit(c, (_, row) => ({ is_active: !row.is_active }), 'commands.toastToggleFailed', true);
+    rowSubmit(c, (_, row) => ({ is_active: !row.is_active }), 'commands.toastToggleFailed');
   const replySubmit = (c: CommandView) =>
     rowSubmit(c, (formData) => ({ response: String(formData.get('reply') ?? '') }), 'commands.toastSaveFailed');
   const accessSubmit = (c: CommandView) =>
@@ -597,20 +604,31 @@
   }
 
   async function restore(snapshot: CommandView) {
-    items = [...items.filter((x) => x.name !== snapshot.name), snapshot];
+    if (model.byName.has(snapshot.name)) {
+      toast('danger', t('commands.errNameTaken', { name: snapshot.name }));
+      return;
+    }
+    replaceRows(snapshot.name, undefined, [snapshot]);
     setStatus(snapshot.name, 'saving');
     const body = formDataFor(snapshot);
-    if (usesCount(snapshot) > 0n) body.set('restore_uses', String(usesCount(snapshot)));
+    body.set('restore', '1');
+    body.set('restore_uses', String(usesCount(snapshot)));
     const payload = await postAction('save', body);
-    if (payload?.ok) {
-      applyResult({ ...payload, silent: true });
-      ackSaved(snapshot.name);
-      const lostUses = usesCount(snapshot) > 0n && payload.restored !== true;
-      toast('success', t(lostUses ? 'commands.toastRestoredResets' : 'commands.toastRestored', { name: snapshot.name }));
-    } else {
-      flagError(snapshot.name);
-      toast('danger', t('commands.toastCouldNotRestore', { name: snapshot.name }));
+    if (!payload?.ok) {
+      if (model.byName.get(snapshot.name) === snapshot) removeMissing(snapshot);
+      const key = payload?.code === 'name_taken' ? 'commands.errNameTaken' : 'commands.toastCouldNotRestore';
+      toast('danger', t(key, { name: snapshot.name }));
+      return;
     }
+    landRestore(snapshot, payload);
+  }
+
+  function landRestore(snapshot: CommandView, payload: ActionResult) {
+    if (model.byName.get(snapshot.name) === snapshot) {
+      applyResult({ ...payload, silent: true });
+      setStatus(snapshot.name, 'saved');
+    }
+    toast('success', t('commands.toastRestored', { name: snapshot.name }));
   }
 
   const UNDO_TTL_MS = 10_000;
@@ -622,21 +640,20 @@
     clearDraft({ board: data.board, name: c.name, edit: true });
     draftVersion++;
 
-    let undone = false;
+    const body = new FormData();
+    body.set('name', c.name);
+    const deletion = postAction('delete', body);
     toast('success', t('commands.toastDeletedShort', { name: c.name }), {
       ttlMs: UNDO_TTL_MS,
       undoLabel: t('commands.undo'),
-      onUndo: () => {
-        undone = true;
-        void restore(snapshot);
+      onUndo: async () => {
+        if ((await deletion)?.ok) await restore(snapshot);
       }
     });
 
-    const body = new FormData();
-    body.set('name', c.name);
-    const payload = await postAction('delete', body);
-    if (!payload?.ok && !undone) {
-      items = [...items.filter((x) => x.name !== snapshot.name), snapshot];
+    const payload = await deletion;
+    if (!payload?.ok) {
+      if (!model.byName.has(c.name)) items = [...items, snapshot];
       toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
     }
   }
@@ -646,7 +663,7 @@
   let bulkBusy = $state(false);
   let bulkDeleteOpen = $state(false);
 
-  const selectedCustom = $derived([...selected].filter((n) => items.some((c) => c.name === n && !c.builtin)));
+  const selectedCustom = $derived([...selected].filter(matchingCustom));
 
   function toggleSelect(name: string) {
     const next = new Set(selected);
@@ -676,45 +693,50 @@
     delete: 'commands.bulkDeleted'
   } as const;
 
-  function applyBulk(op: BulkOp, names: string[]) {
-    const set = new Set(names);
+  function applyBulk(op: BulkOp, names: ReadonlySet<string>) {
     items =
       op === 'delete'
-        ? items.filter((c) => !set.has(c.name))
-        : items.map((c) => (set.has(c.name) ? { ...c, is_active: op === 'enable' } : c));
+        ? items.filter((c) => !names.has(c.name))
+        : items.map((c) => (names.has(c.name) ? { ...c, is_active: op === 'enable' } : c));
     if (op !== 'delete') linger(names);
     for (const n of names) setStatus(n, 'saving');
   }
 
-  function revertBulk(before: CommandView[], failedNames: Set<string>) {
-    const back = before.filter((c) => failedNames.has(c.name));
-    items = [...items.filter((c) => !failedNames.has(c.name)), ...back];
+  function settleBulk(op: BulkOp, before: CommandView[], pending: Map<string, CommandView>, payload: ActionResult | null) {
+    const results = payload?.ok ? payload.results : undefined;
+    const outcome = bulkOutcome(before, pending, model.byName, results);
+    const { saved, retry, missing } = outcome;
+    saved.forEach((name) => setStatus(name, 'saved'));
+    retry.forEach((row) => setStatus(row.name, 'error'));
+    missing.forEach(forgetMissing);
+    if (retry.size || missing.size) {
+      const kept = items.filter((c) => !retry.has(c.name) && !missing.has(c.name));
+      items = [...kept, ...retry.values()];
+    }
+    selected = new Set(retry.keys());
+    if (results) reportBulk(op, outcome);
+    else toast('danger', t('commands.bulkFailed'));
   }
 
-  function settleBulk(op: BulkOp, before: CommandView[], payload: ActionResult | null) {
-    const results = payload?.ok && payload.results ? payload.results : before.map((c) => ({ name: c.name, ok: false }));
-    const failedNames = new Set(results.filter((r) => !r.ok).map((r) => r.name));
-    const doneCount = results.length - failedNames.size;
-    revertBulk(before, failedNames);
-    for (const r of results) (r.ok ? ackSaved : flagError)(r.name);
-    selected = failedNames;
-    if (!payload?.ok) toast('danger', t('commands.bulkFailed'));
-    else if (doneCount > 0) toast('success', t(BULK_DONE_KEYS[op], { count: numberFormat.format(doneCount) }));
-    if (payload?.ok && failedNames.size > 0) toast('danger', t('commands.bulkPartial', { failed: numberFormat.format(failedNames.size) }));
+  function reportBulk(op: BulkOp, { saved, retry, missing }: ReturnType<typeof bulkOutcome>) {
+    if (saved.length) toast('success', t(BULK_DONE_KEYS[op], { count: numberFormat.format(saved.length) }));
+    if (retry.size) toast('danger', t('commands.bulkPartial', { failed: numberFormat.format(retry.size) }));
+    if (missing.size) toast('danger', t('commands.toastToggleFailed'));
   }
 
   async function runBulk(op: BulkOp) {
-    const names = op === 'delete' ? selectedCustom : [...selected];
-    if (names.length === 0 || bulkBusy) return;
+    const names = op === 'delete' ? new Set(selectedCustom) : selected;
+    if (names.size === 0 || bulkBusy) return;
     bulkBusy = true;
-    const before = items.filter((c) => names.includes(c.name));
-    if (expanded && names.includes(expanded)) doCloseEditor();
+    const before = items.filter((c) => names.has(c.name));
+    if (expanded && names.has(expanded)) doCloseEditor();
     applyBulk(op, names);
+    const pending = model.byName;
     const body = new FormData();
     body.set('op', op);
     for (const n of names) body.append('name', n);
     const payload = await postAction('bulk', body);
-    settleBulk(op, before, payload);
+    settleBulk(op, before, pending, payload);
     bulkBusy = false;
   }
 
@@ -730,30 +752,27 @@
       rowEls[name]?.querySelector('form')?.requestSubmit();
     },
     onDelete(name: string) {
-      const c = items.find((x) => x.name === name);
-      if (c && !c.builtin && !selecting) void requestDelete(c);
+      if (selecting) return;
+      const c = matchingCustom(name);
+      if (c) void requestDelete(c);
     },
     rowOf(el: Element) {
       return Object.keys(rowEls).find((name) => rowEls[name]?.contains(el)) ?? '';
     }
   };
 
-  const activeCount = $derived(items.filter((c) => c.is_active).length);
-
   const selectedCmd = $derived(
-    expanded && expanded !== NEW ? items.find((c) => c.name === expanded) : undefined
+    expanded && expanded !== NEW ? model.byName.get(expanded) : undefined
   );
 
   function setSelectedActive(next: boolean) {
-    const c = selectedCmd;
-    if (!c || c.builtin || c.is_active === next) return;
-    const before = { ...c };
-    items = items.map((x) => (x.name === c.name ? { ...x, is_active: next } : x));
-    linger([c.name]);
-    setStatus(c.name, 'saving');
-    void postAction('toggle', formDataFor({ ...c, is_active: next })).then((payload) => {
-      settleRow(c.name, before, payload, 'commands.toastToggleFailed');
-    });
+    const c = matchingCustom(expanded ?? '');
+    if (!c || c.is_active === next) return;
+    const settle = patchRow(c, { is_active: next }, 'commands.toastToggleFailed');
+    const body = new FormData();
+    body.set('name', c.name);
+    body.set('is_active', next ? 'on' : '');
+    void postAction('toggle', body).then(settle);
   }
 
   type FooterStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
@@ -765,27 +784,30 @@
 
   let searchInput = $state<HTMLInputElement | undefined>(undefined);
 
+  const createOnEnter = $derived(canCreateTyped && rows.length === 0);
+  const canExitSelection = $derived(selecting && !editorDraft);
+  const dialogOpen = $derived(!!composeDraft || discard.open || bulkDeleteOpen);
+
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       if (search) search = '';
       else searchInput?.blur();
-    } else if (e.key === 'Enter' && canCreateTyped && rows.length === 0) {
+    } else if (e.key === 'Enter' && createOnEnter) {
       e.preventDefault();
       createTyped();
     }
   }
 
   function onKey(e: KeyboardEvent) {
-    if (composeDraft !== null || discard.open || bulkDeleteOpen) return;
-    if (!isShortcut(e)) return;
-    if (e.key === 'Escape' && selecting && !editorDraft) {
+    if (dialogOpen || !isShortcut(e)) return;
+    if (e.key === 'Escape' && canExitSelection) {
       exitSelect();
     } else if (e.key === '/') {
       e.preventDefault();
       searchInput?.focus();
-    } else if (e.key === 'n' || e.key === 'N') {
+    } else if (e.key.toLowerCase() === 'n') {
       e.preventDefault();
       openNew();
     }
@@ -801,17 +823,17 @@
       <dl class="deck-stats">
         <div class="ds-cell">
           <dt><Label mono as="span">{t('commands.statActive')}</Label></dt>
-          <dd><span class="big">{activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
+          <dd><span class="big">{model.activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
         </div>
         <Divider vertical flush />
         <div class="ds-cell">
           <dt><Label mono as="span">{t('commands.statFires')}</Label></dt>
-          <dd><span class="big">{formatCounterValue(fires.toString())}</span></dd>
+          <dd><span class="big">{formatCounterValue(model.fires.toString())}</span></dd>
         </div>
         <Divider vertical flush />
         <div class="ds-cell">
           <dt><Label mono as="span">{t('commands.statBusiest')}</Label></dt>
-          <dd><Text as="span" mono tone="accent">{busiest ? `!${busiest.name}` : t('commands.statNone')}</Text></dd>
+          <dd><Text as="span" mono tone="accent">{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</Text></dd>
         </div>
       </dl>
       <Divider flush />
@@ -966,13 +988,13 @@
                 dirty={isDirty}
                 canSave={editorDraft.edit ? isDirty : true}
                 {fetchDefs}
-                fetchKeys={data.keys ?? []}
+                {fetchKeys}
                 onFetchDefsChanged={(next) => (fetchDefs = next)}
                 onCancel={closeEditor}
                 onSubmit={saveSubmit}
                 liveActive={selectedCmd?.is_active ?? editorDraft.is_active}
                 onToggleActive={setSelectedActive}
-                {customNames}
+                customNames={model.customNames}
                 onOpenExisting={openExisting}
               />
             {/await}

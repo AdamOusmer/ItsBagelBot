@@ -29,11 +29,6 @@ const (
 
 var testBlockingFields = []string{"url", "path", "kind", "key_label"}
 
-type FetchLists struct {
-	Defs any
-	Keys any
-}
-
 type FetchOutcome struct {
 	OK     bool
 	Status int
@@ -63,15 +58,6 @@ func parseDefForm(form forms.Form) defForm {
 		OriginalName:   original,
 		Renamed:        edit && original != "" && original != name,
 	}
-}
-
-func fetchList(ctx context.Context, userID string) (FetchLists, error) {
-	list, err := services.From(ctx).FetchList(ctx, userID, false)
-	return FetchLists{Defs: list.Defs, Keys: list.Keys}, err
-}
-
-func recipeTimeLeftNames(ctx context.Context, userID string) (map[string]bool, error) {
-	return services.From(ctx).AutomationTimeLeftNames(ctx, userID)
 }
 
 func fetchFailure(status int, body map[string]any) FetchOutcome {

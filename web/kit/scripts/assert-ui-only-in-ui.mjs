@@ -15,7 +15,7 @@ const ALLOWLIST = new Map([
   ],
   [
     'LoginHero.svelte',
-    'the sign-in page itself, rendered verbatim by the dashboard and admin login routes',
+    'source of the shared sign-in artwork used by the Go fixture generator',
   ],
 ]);
 

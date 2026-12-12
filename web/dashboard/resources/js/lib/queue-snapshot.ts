@@ -1,17 +1,9 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-export const MAX_QUEUE_ENTRIES = 100;
+type QueueEntry = { login: string; joinedAt: number };
 
-export type QueueEntry = { login: string; joinedAt: number };
-
-export type QueueView = { open: boolean; total: number; entries: QueueEntry[]; degraded: boolean };
-
-export type QueueSnapshot = QueueView & { at: number };
-
-export const degradedQueue = (): QueueView => ({ open: false, total: 0, entries: [], degraded: true });
-
-export const snapshotOf = (view: QueueView, at: number): QueueSnapshot => ({ ...view, at });
+type QueueSnapshot = { open: boolean; total: number; entries: QueueEntry[]; degraded: boolean; at: number };
 
 function validEntry(raw: unknown): raw is QueueEntry {
   const entry = raw as Partial<QueueEntry> | null;

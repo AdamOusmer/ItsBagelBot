@@ -19,10 +19,10 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
+	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -41,16 +41,16 @@ type parsedCommand struct {
 	bumpCounter   string
 }
 
-func parseAliases(f forms.Form) []string {
+func uniqueNames(values []string) []string {
 	seen := map[string]bool{}
-	aliases := []string{}
-	for _, raw := range f.All("aliases") {
+	names := make([]string, 0, len(values))
+	for _, raw := range values {
 		if a := normName(raw); a != "" && !seen[a] {
 			seen[a] = true
-			aliases = append(aliases, a)
+			names = append(names, a)
 		}
 	}
-	return aliases
+	return names
 }
 
 func parseCommand(f forms.Form) parsedCommand {
@@ -59,7 +59,7 @@ func parseCommand(f forms.Form) parsedCommand {
 	bump := normName(f.Text("bump_counter"))
 	return parsedCommand{
 		input: services.CommandInput{
-			Name: normName(f.Text("name")), Aliases: parseAliases(f), Response: normalizeCommandResponse(responseText(f.Text("response"))),
+			Name: normName(f.Text("name")), Aliases: uniqueNames(f.All("aliases")), Response: normalizeCommandResponse(responseText(f.Text("response"))),
 			Perm: parsePerm(f.Text("perm"), string(catalog.PermEveryone)), Cooldown: toUint(cooldown), UserCooldown: toUint(userCooldown),
 			AllowedUserID: allowed, StreamOnlineOnly: f.Checked("stream_online_only"), BumpCounter: bump,
 		},
@@ -68,20 +68,12 @@ func parseCommand(f forms.Form) parsedCommand {
 }
 
 func parseRestoreUses(raw string) int64 {
-	n, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-	if err != nil || !isFinite(n) {
+	n, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
 		return 0
 	}
-	n = math.Floor(n)
-	if isSafePositive(n) {
-		return int64(n)
-	}
-	return 0
+	return max(n, 0)
 }
-
-func isFinite(n float64) bool { return !math.IsNaN(n) && !math.IsInf(n, 0) }
-
-func isSafePositive(n float64) bool { return n > 0 && n <= kit.MaxSafeInteger }
 
 type saveForm struct {
 	cmd          parsedCommand
@@ -97,6 +89,7 @@ func parseSaveForm(f forms.Form) saveForm {
 	cmd.input.IsActive = f.Checked("is_active")
 	if !isEdit {
 		cmd.input.RestoreUses = parseRestoreUses(f.Text("restore_uses"))
+		cmd.input.Restore = f.Text("restore") == "1" || cmd.input.RestoreUses > 0
 	}
 	return saveForm{cmd: cmd, isEdit: isEdit, originalName: original, renamed: isEdit && original != "" && original != cmd.input.Name}
 }
@@ -115,13 +108,6 @@ func (s saveForm) validation() fieldErrors {
 	})
 }
 
-func nonNil(rows []contract.CommandView) []contract.CommandView {
-	if rows == nil {
-		return []contract.CommandView{}
-	}
-	return rows
-}
-
 func guardSave(c actionCtx, s saveForm) *web.Response {
 	ctx := c.r.Context()
 	var (
@@ -131,7 +117,7 @@ func guardSave(c actionCtx, s saveForm) *web.Response {
 		wg                  sync.WaitGroup
 	)
 	wg.Go(func() { existing, listErr = c.svc.ListCommands(ctx, c.uid) })
-	wg.Go(func() { recipes, recipesErr = recipeTimeLeftNames(ctx, c.uid) })
+	wg.Go(func() { recipes, recipesErr = c.svc.AutomationTimeLeftNames(ctx, c.uid) })
 	wg.Wait()
 	if err := errors.Join(listErr, recipesErr); err != nil {
 		c.svc.Log.Error("[commands] save-guard failed")
@@ -144,6 +130,10 @@ func guardSave(c actionCtx, s saveForm) *web.Response {
 	if conflict == nil {
 		return nil
 	}
+	return c.saveConflict(*conflict)
+}
+
+func (c actionCtx) saveConflict(conflict saveConflict) *web.Response {
 	return forms.Fail(c.r, http.StatusConflict, map[string]any{
 		"ok": false, "code": string(conflict.Code), "field": conflict.Code.field(), "conflict": conflict.Name,
 	})
@@ -158,7 +148,10 @@ func saveCommand(c actionCtx) *web.Response {
 	if blocked := guardSave(c, s); blocked != nil {
 		return blocked
 	}
-	res, err := c.svc.UpsertCommand(c.r.Context(), c.uid, s.cmd.input, s.renameFrom())
+	row, err := c.svc.UpsertCommand(c.r.Context(), c.uid, s.cmd.input, s.renameFrom())
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return c.saveConflict(saveConflict{Code: conflictNameTaken, Name: s.cmd.input.Name})
+	}
 	if err != nil {
 		return c.failed(err, "save")
 	}
@@ -167,7 +160,7 @@ func saveCommand(c actionCtx) *web.Response {
 		action, audit = "updated", "command:update"
 	}
 	c.audit(audit, s.cmd.input.Name)
-	data := map[string]any{"ok": true, "action": action, "name": s.cmd.input.Name, "restored": res.Restored, "commands": nonNil(res.Commands)}
+	data := map[string]any{"ok": true, "action": action, "name": s.cmd.input.Name, "restored": s.cmd.input.Restore, "command": commandView{commandRow: row}}
 	if s.renamed {
 		data["original"] = s.originalName
 	}
@@ -175,40 +168,30 @@ func saveCommand(c actionCtx) *web.Response {
 }
 
 func toggleCommand(c actionCtx) *web.Response {
-	cmd := parseCommand(c.form)
-	cmd.input.IsActive = c.form.Checked("is_active")
-	res, err := c.svc.UpsertCommand(c.r.Context(), c.uid, cmd.input, "")
+	name := normName(c.form.Text("name"))
+	active := c.form.Checked("is_active")
+	row, err := c.svc.SetCommandActive(c.r.Context(), c.uid, name, active)
+	if rpc.CodeOf(err) == rpc.CodeNotFound {
+		return forms.Fail(c.r, http.StatusNotFound, map[string]any{"ok": false, "code": "missing"})
+	}
 	if err != nil {
 		return c.failed(err, "toggle")
 	}
-	c.audit("command:toggle", fmt.Sprintf("%s=%t", cmd.input.Name, cmd.input.IsActive))
-	return forms.Ok(c.r, map[string]any{"ok": true, "action": "updated", "name": cmd.input.Name, "commands": nonNil(res.Commands), "silent": true})
+	c.audit("command:toggle", fmt.Sprintf("%s=%t", name, active))
+	return silentUpdate(c, commandView{commandRow: row})
 }
 
 func deleteCommand(c actionCtx) *web.Response {
 	name := c.form.Text("name")
-	commands, err := c.svc.DeleteCommand(c.r.Context(), c.uid, name)
-	if err != nil {
+	if err := c.svc.DeleteCommand(c.r.Context(), c.uid, name); err != nil {
 		return c.failed(err, "delete")
 	}
 	c.audit("command:delete", name)
-	return forms.Ok(c.r, map[string]any{"ok": true, "action": "deleted", "name": name, "commands": nonNil(commands)})
-}
-
-func bulkNames(f forms.Form) []string {
-	seen := map[string]bool{}
-	names := []string{}
-	for _, raw := range f.All("name") {
-		if n := normName(raw); n != "" && !seen[n] {
-			seen[n] = true
-			names = append(names, n)
-		}
-	}
-	return names
+	return forms.Ok(c.r, map[string]any{"ok": true, "action": "deleted", "name": name})
 }
 
 func bulkCommands(c actionCtx) *web.Response {
-	op, names := bulkOp(c.form.Text("op")), bulkNames(c.form)
+	op, names := bulkOp(c.form.Text("op")), uniqueNames(c.form.All("name"))
 	if !validBulk(op, names) {
 		return c.refuse(http.StatusBadRequest, "Invalid input.")
 	}
@@ -273,8 +256,8 @@ func currentEnabled(def catalog.BuiltinCommand, row *contract.ModuleView) bool {
 	return row.IsEnabled
 }
 
-func builtinDone(c actionCtx, name string, view commandView) *web.Response {
-	return forms.Ok(c.r, map[string]any{"ok": true, "action": "updated", "name": name, "commands": []commandView{view}, "silent": true})
+func silentUpdate(c actionCtx, view commandView) *web.Response {
+	return forms.Ok(c.r, map[string]any{"ok": true, "action": "updated", "name": view.Name, "command": view, "silent": true})
 }
 
 func toggleBuiltin(c actionCtx) *web.Response {
@@ -292,7 +275,7 @@ func toggleBuiltin(c actionCtx) *web.Response {
 		return c.failed(err, "toggleBuiltin")
 	}
 	c.audit("command:builtin_toggle", fmt.Sprintf("%s=%t", name, active))
-	return builtinDone(c, name, view)
+	return silentUpdate(c, view)
 }
 
 func saveBuiltinReply(c actionCtx) *web.Response {
@@ -312,7 +295,7 @@ func saveBuiltinReply(c actionCtx) *web.Response {
 		return c.failed(err, "saveBuiltinReply")
 	}
 	c.audit("command:builtin_reply", name)
-	return builtinDone(c, name, view)
+	return silentUpdate(c, view)
 }
 
 func saveBuiltinAccess(c actionCtx) *web.Response {
@@ -329,5 +312,5 @@ func saveBuiltinAccess(c actionCtx) *web.Response {
 		return c.failed(err, "saveBuiltinAccess")
 	}
 	c.audit("command:builtin_access", name+"="+perm)
-	return builtinDone(c, name, view)
+	return silentUpdate(c, view)
 }

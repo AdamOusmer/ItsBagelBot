@@ -8,7 +8,6 @@ import { groupOf, plainProps } from '@bagel/kit/inertia';
 import type { Component } from 'svelte';
 import RootLayout from './layouts/RootLayout.svelte';
 import AppLayout from './layouts/AppLayout.svelte';
-import PublicLayout from './layouts/PublicLayout.svelte';
 
 type PageModule = () => Promise<ResolvedComponent>;
 type Layout = Component<any>;
@@ -18,13 +17,8 @@ const pages: Record<string, PageModule> = import.meta.env.DEV
   ? import.meta.glob<ResolvedComponent>('./pages/**/*.svelte')
   : import.meta.glob<ResolvedComponent>(['./pages/**/*.svelte', '!./pages/BillingDemoCheckout.svelte']);
 
-const groupLayouts: Record<string, Layout[]> = {
-  '(app)': [RootLayout, AppLayout],
-  '(public)': [RootLayout, PublicLayout]
-};
-
 function defaultLayout(name: string): Layout[] {
-  return groupLayouts[groupOf(name) ?? ''] ?? [RootLayout];
+  return groupOf(name) === '(app)' ? [RootLayout, AppLayout] : [RootLayout];
 }
 
 export function preloadPage(name: string): Promise<unknown> {

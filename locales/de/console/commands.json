@@ -27,7 +27,6 @@
   "composeReplace": "!{name} ist bereits vorhanden. Die Erstellung ersetzt die Antwort und Einstellungen.",
   "toastCreated": "Befehl !{name} erstellt.",
   "toastUpdated": "Befehl !{name} aktualisiert.",
-  "toastDeleted": "Befehl !{name} gelöscht.",
   "toastRestored": "Befehl !{name} wiederhergestellt.",
   "toastDeletedShort": "!{name} gelöscht.",
   "undo": "Rückgängig",
@@ -115,6 +114,5 @@
       "response": "Kurze Erinnerung: Trink etwas Wasser und streck dich. Chat, das gilt auch für euch."
     }
   },
-  "sortRecent": "Kürzlich hinzugefügt",
-  "toastRestoredResets": "Befehl !{name} wiederhergestellt. Der Nutzungszähler hat von vorn begonnen."
+  "sortRecent": "Kürzlich hinzugefügt"
 }

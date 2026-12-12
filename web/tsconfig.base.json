@@ -11,5 +11,5 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true
   },
-  "files": ["./kit/types/newrelic.d.ts", "./kit/lib/importer/sql-js.d.ts", "./kit/types/i18n-catalogs.d.ts"]
+  "files": ["./kit/types/i18n-catalogs.d.ts"]
 }

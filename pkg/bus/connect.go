@@ -16,8 +16,6 @@ import (
 	"ItsBagelBot/pkg/tlsenv"
 )
 
-// Connection planes are mirrored in web/kit/lib/server/nats.ts; change both together.
-
 func JSDomain() string { return env.Get("NATS_JS_DOMAIN", "hub") }
 
 type clientName string

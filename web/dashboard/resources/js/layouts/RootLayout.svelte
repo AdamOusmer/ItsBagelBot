@@ -11,22 +11,19 @@
 
   const DEFAULT_TITLE = $derived(translate(data.locale, 'meta.defaultTitle'));
   const DEFAULT_DESC = $derived(translate(data.locale, 'meta.defaultDescription'));
-  const ownHead = $derived(page.route.id?.startsWith('/(public)/') ?? false);
 </script>
 
 <svelte:head>
   <title>{DEFAULT_TITLE}</title>
-  {#if !ownHead}
-    <meta name="description" content={DEFAULT_DESC} />
-    <meta property="og:title" content={DEFAULT_TITLE} />
-    <meta property="og:description" content={DEFAULT_DESC} />
-    <meta name="twitter:title" content={DEFAULT_TITLE} />
-    <meta name="twitter:description" content={DEFAULT_DESC} />
-  {/if}
+  <meta name="description" content={DEFAULT_DESC} />
+  <meta property="og:title" content={DEFAULT_TITLE} />
+  <meta property="og:description" content={DEFAULT_DESC} />
+  <meta name="twitter:title" content={DEFAULT_TITLE} />
+  <meta name="twitter:description" content={DEFAULT_DESC} />
 </svelte:head>
 
 {#key data.locale}
-  <RootShell locale={data.locale} cursorEnabled={data.cursorEnabled} orbs={page.route.id !== '/(public)/login'}>
+  <RootShell locale={data.locale} cursorEnabled={data.cursorEnabled}>
     {@render children()}
     <InstallAppPrompt />
     <ToastHost />

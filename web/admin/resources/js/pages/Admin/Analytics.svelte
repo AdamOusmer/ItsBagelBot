@@ -11,8 +11,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { livePoll } from '@bagel/kit/live-poll';
-  import { ANALYTICS_DATA, ANALYTICS_REFRESH_MS, type AnalyticsView } from '#lib/analytics-page';
-  import type { DonationsView } from '#lib/donations-view';
+  import { ANALYTICS_DATA, ANALYTICS_REFRESH_MS, type AnalyticsView, type DonationsView } from '#lib/analytics-page';
   import { deferred } from '@bagel/kit/inertia';
   import { applyStreamed } from '#lib/streamed-load';
   import AnalyticsAudience from '#lib/components/analytics/AnalyticsAudience.svelte';

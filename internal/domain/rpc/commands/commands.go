@@ -3,9 +3,10 @@
 
 package commandsrpc
 
-import "ItsBagelBot/internal/domain/rpc"
-
-import "ItsBagelBot/internal/domain/rpc/projection"
+import (
+	"ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/internal/domain/rpc/projection"
+)
 
 type DashboardRequest struct {
 	UserID           string   `json:"user_id"`
@@ -26,5 +27,16 @@ type DashboardRequest struct {
 type DashboardReply struct {
 	Commands []projection.CommandView `json:"commands"`
 	Restored bool                     `json:"restored,omitempty"`
+	rpc.Refusal
+}
+
+type SetActiveRequest struct {
+	UserID   string `json:"user_id"`
+	Name     string `json:"name"`
+	IsActive bool   `json:"is_active"`
+}
+
+type SetActiveReply struct {
+	Command projection.CommandView `json:"command"`
 	rpc.Refusal
 }

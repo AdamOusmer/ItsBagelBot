@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// web/kit/lib/server/analytics.ts writes the counter layout; change both together.
 const (
 	keyPrefix   = "an:"
 	fieldSep    = "|"
