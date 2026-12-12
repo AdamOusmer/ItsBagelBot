@@ -149,20 +149,20 @@ export function isRendered(el: HTMLElement): boolean {
   return el.checkVisibility?.() ?? el.getClientRects().length > 0;
 }
 
+export function focusAfterPaint(target: () => HTMLElement): () => void {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => target().focus());
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 export function trapFocus(node: HTMLElement) {
   const opener = document.activeElement as HTMLElement | null;
 
   const visible = (el: HTMLElement) => el === document.activeElement || isRendered(el);
   const items = () => Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(visible);
 
-  let raf2 = 0;
-  const raf = requestAnimationFrame(() => {
-    raf2 = requestAnimationFrame(() => {
-      const first = items()[0];
-      if (first) first.focus();
-      else node.focus();
-    });
-  });
+  const cancelFocus = focusAfterPaint(() => items()[0] ?? node);
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== 'Tab') return;
@@ -186,8 +186,7 @@ export function trapFocus(node: HTMLElement) {
 
   return {
     destroy() {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(raf2);
+      cancelFocus();
       node.removeEventListener('keydown', onKeydown);
       if (opener && document.contains(opener)) opener.focus();
     }
