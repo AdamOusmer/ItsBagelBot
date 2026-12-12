@@ -14,7 +14,7 @@
     pushOverlay,
     removeOverlay,
     isTopmost,
-    overlayIndex,
+    overlayZIndex,
     hasOpenOverlay,
     overlayShell,
     portal,
@@ -51,8 +51,7 @@
   const sheetQuery = mediaQuery(SHEET_QUERY);
 
   let isSheet = $state(sheetQuery.matches);
-  let overlayId = 0;
-  let zIndex = $state(220);
+  let overlayId = $state(0);
 
   $effect(() => {
     const update = () => (isSheet = sheetQuery.matches);
@@ -72,7 +71,6 @@
     if (open && isSheet) {
       const id = pushOverlay();
       overlayId = id;
-      zIndex = 220 + overlayIndex(id) * 10;
       return () => removeOverlay(id);
     }
   });
@@ -132,7 +130,7 @@
 
 {#if open}
   {#if isSheet}
-    <div class="bb-sheet-shell" style="z-index: {zIndex}" use:portal use:overlayShell>
+    <div class="bb-sheet-shell" style:z-index={overlayZIndex(overlayId)} use:portal use:overlayShell>
       <button class="bb-sheet-shell__scrim" type="button" aria-label={closeLabel} onclick={requestClose}
       ></button>
       <div

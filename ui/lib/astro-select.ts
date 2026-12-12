@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 import { createTypeahead, filterSelectOptions, nextEnabledOption, optionIndexAt, SELECT_NAVIGATION_KEYS, type SelectDirection, type SelectOption } from './select';
 import { naturalHeight, placeDropdown, type DropdownPlacement } from './dropdown-placement';
-import { MOBILE_QUERY, pushOverlay, removeOverlay, isTopmost, overlayIndex, trapFocus, registerOverlayAnchor, registerOverlayShell, overlayContains } from './overlay-stack';
+import { MOBILE_QUERY, pushOverlay, removeOverlay, isTopmost, overlayZIndex, trapFocus, registerOverlayAnchor, registerOverlayShell, overlayContains } from './overlay-stack';
 
 interface SelectConfig {
   value?: string;
@@ -146,7 +146,7 @@ function mountMobilePanel(panel: HTMLDivElement, label: string, close: () => voi
   panel.classList.add('bb-picker-panel--sheet'); panel.setAttribute('aria-modal', 'true');
   registerOverlayShell(shell);
   shell.append(scrim, panel); document.body.append(shell);
-  const overlayId = pushOverlay(); shell.style.zIndex = String(300 + overlayIndex(overlayId) * 10);
+  const overlayId = pushOverlay(); shell.style.zIndex = String(overlayZIndex(overlayId));
   return { shell, overlayId };
 }
 

@@ -11,7 +11,7 @@
   import '../styles/elements/picker-panel.css';
   import { mediaQuery } from '../lib/motion-query';
   import { naturalHeight, placeDropdown, type DropdownPlacement } from '../lib/dropdown-placement';
-  import { MOBILE_QUERY, overlayShell, portal, pushOverlay, removeOverlay, isTopmost, overlayIndex, trapFocus, registerOverlayAnchor, overlayContains, wirePopupAnchor, focusWithin, FOCUSABLE } from '../lib/overlay-stack';
+  import { MOBILE_QUERY, overlayShell, portal, pushOverlay, removeOverlay, isTopmost, overlayZIndex, trapFocus, registerOverlayAnchor, overlayContains, wirePopupAnchor, focusWithin, FOCUSABLE } from '../lib/overlay-stack';
 
   const uid = $props.id();
 
@@ -80,8 +80,7 @@
   let pos = $state<DropdownPlacement>({ top: 0, left: 0, width: 0, maxHeight: 0 });
   let panelEl = $state<HTMLDivElement>();
   const rootOf = (panel: HTMLElement) => (isSheet && panel.parentElement) || panel;
-  let overlayId = 0;
-  let zIndex = $state(300);
+  let overlayId = $state(0);
 
   $effect(() => {
     const mq = sheetQuery;
@@ -95,7 +94,6 @@
     if (!open || !isSheet) return;
     const id = pushOverlay();
     overlayId = id;
-    zIndex = 300 + overlayIndex(id) * 10;
     return () => removeOverlay(id);
   });
 
@@ -174,7 +172,7 @@
 
 {#if open}
   {#if isSheet}
-    <div class="bb-picker-panel__shell" style="z-index: {zIndex}" use:portal use:overlayShell>
+    <div class="bb-picker-panel__shell" style:z-index={overlayZIndex(overlayId)} use:portal use:overlayShell>
       <button class="bb-picker-panel__scrim" type="button" tabindex="-1" aria-hidden="true" onclick={requestClose}></button>
       <div class="bb-picker-panel bb-picker-panel--sheet" data-lenis-prevent role="dialog" aria-modal="true" aria-label={label} {id} bind:this={panelEl} tabindex="-1" use:trapFocus>
         <span class="bb-picker-panel__grabber" aria-hidden="true"></span>

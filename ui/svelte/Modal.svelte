@@ -10,7 +10,7 @@
     pushOverlay,
     removeOverlay,
     isTopmost,
-    overlayIndex,
+    overlayZIndex,
     overlayShell,
     portal,
     trapFocus,
@@ -60,14 +60,12 @@
 
   const uid = $props.id();
   const titleId = `bb-modal-title-${uid}`;
-  let overlayId = 0;
-  let zIndex = $state(200);
+  let overlayId = $state(0);
 
   $effect(() => {
     if (!open) return;
     const id = pushOverlay();
     overlayId = id;
-    zIndex = 200 + overlayIndex(id) * 10;
     return () => removeOverlay(id);
   });
 
@@ -95,7 +93,7 @@
 />
 
 {#if open}
-  <div class={classes} style="z-index: {zIndex}" use:portal use:overlayShell {...rest}><button
+  <div class={classes} style:z-index={overlayZIndex(overlayId)} use:portal use:overlayShell {...rest}><button
       class="bb-modal__backdrop"
       type="button"
       aria-label={closeLabel}

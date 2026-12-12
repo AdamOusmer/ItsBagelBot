@@ -4,28 +4,29 @@
 export const MOBILE_QUERY = '(max-width: 639px)';
 
 let seq = 0;
-const stack: number[] = [];
+const FIRST_LAYER = 200;
+const stack: { id: number; zIndex: number }[] = [];
 
 export function pushOverlay(): number {
   const id = ++seq;
-  stack.push(id);
+  const top = stack.at(-1);
+  stack.push({ id, zIndex: top ? top.zIndex + 1 : FIRST_LAYER });
   applyLock();
   return id;
 }
 
 export function removeOverlay(id: number): void {
-  const i = stack.indexOf(id);
+  const i = stack.findIndex((layer) => layer.id === id);
   if (i >= 0) stack.splice(i, 1);
   applyLock();
 }
 
 export function isTopmost(id: number): boolean {
-  return stack.length > 0 && stack[stack.length - 1] === id;
+  return stack.at(-1)?.id === id;
 }
 
-export function overlayIndex(id: number): number {
-  const i = stack.indexOf(id);
-  return i < 0 ? 0 : i;
+export function overlayZIndex(id: number): number {
+  return stack.findLast((layer) => layer.id === id)?.zIndex ?? FIRST_LAYER;
 }
 
 export function hasOpenOverlay(): boolean {
