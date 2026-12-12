@@ -58,7 +58,7 @@ function visitType(id?: string): NavigationType {
   return id && programmatic?.id === id ? 'goto' : 'link';
 }
 
-export function completion(id: string): Promise<void> {
+function completion(id: string): Promise<void> {
   return new Promise((resolve) => {
     const stop = router.on('finish', ({ detail }) => {
       if (detail.visit.id !== id) return;
@@ -78,8 +78,25 @@ function isReload(visit: Visit): boolean {
   return visit.preserveState === true && new URL(visit.url).href === location.href;
 }
 
-export function isPrefetch(visit: Visit): boolean {
+function isPrefetch(visit: Visit): boolean {
   return visit.prefetch === true;
+}
+
+export function observeVisits(change: (to: URL | null) => void) {
+  let current: string | undefined;
+  router.on('start', ({ detail: { visit } }) => {
+    if (visit.async || isPrefetch(visit)) return;
+    current = visit.id;
+    change(new URL(visit.url));
+  });
+  router.on('finish', ({ detail: { visit } }) => {
+    if (visit.id !== current) return;
+    current = undefined;
+    change(null);
+  });
+  return async () => {
+    while (current) await completion(current);
+  };
 }
 
 export function afterNavigate(callback: (navigation: Navigation) => void): void {

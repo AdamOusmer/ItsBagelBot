@@ -4,7 +4,7 @@
 import { onDestroy } from 'svelte';
 import { page as inertia, router } from '@inertiajs/svelte';
 import { actionForm } from './actions.svelte';
-import { completion, isPrefetch } from './navigation';
+import { observeVisits } from './navigation';
 import { propsSnapshotter } from './stable-props.svelte';
 import { paramsOf, routeIdOf } from './routes';
 
@@ -67,13 +67,13 @@ export const page = {
   }
 };
 
-let activeVisit: string | undefined;
+let waitForNavigation: () => Promise<void>;
 
 export function trackPage() {
   let mounted = true;
   onDestroy(() => { mounted = false; });
   return async () => {
-    while (mounted && activeVisit) await completion(activeVisit);
+    if (mounted) await waitForNavigation();
     return mounted && onPath(currentURL());
   };
 }
@@ -105,16 +105,8 @@ export function startPageSync(): void {
   router.on('navigate', () => {
     hash.current = location.hash;
   });
-  router.on('start', (event) => {
-    if (isPrefetch(event.detail.visit)) return;
-    activeVisit = event.detail.visit.id;
-    navigating.from = { url: currentURL() };
-    navigating.to = { url: new URL(event.detail.visit.url) };
-  });
-  router.on('finish', (event) => {
-    if (event.detail.visit.id !== activeVisit) return;
-    activeVisit = undefined;
-    navigating.to = null;
-    navigating.from = null;
+  waitForNavigation = observeVisits((to) => {
+    navigating.from = to ? { url: currentURL() } : null;
+    navigating.to = to ? { url: to } : null;
   });
 }
