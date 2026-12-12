@@ -355,7 +355,7 @@
       if (submitted.addValue === value.addValue) submitted.addValue = '0';
       submitted.savedCommand = value.addCommand.trim();
       submitted.addAttempted = false;
-      await reloadPage();
+      if (data.selected === value.name) await reloadPage();
       return;
     }
     const error = payload?.error;
