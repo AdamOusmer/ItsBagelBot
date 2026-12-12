@@ -30,6 +30,7 @@
     MasterToggle,
     getI18n,
     GOVEE_GROUP_MIN_LIGHTS,
+    type GoveeBinding,
     type GoveeDevice,
     type GoveeGroup,
     type GoveeLight,
@@ -58,26 +59,31 @@
   let enabled = $state<boolean>(data.enabled ?? false);
   // svelte-ignore state_referenced_locally
   let keyPresent = $state<boolean>(data.keyPresent ?? false);
+  const keyUnknown = $derived<boolean>(data.keyUnknown ?? false);
+  const linked = $derived(keyPresent || keyUnknown);
   // svelte-ignore state_referenced_locally
-  let setupOpen = $state(!(data.keyPresent ?? false));
-  const showSetup = $derived(!data.degraded && (!keyPresent || setupOpen));
+  let setupOpen = $state(!(data.keyPresent || data.keyUnknown));
+  const showSetup = $derived(!data.degraded && !keyUnknown && (!keyPresent || setupOpen));
   // svelte-ignore state_referenced_locally
-  let bindings = $state([...(data.bindings ?? [])]);
+  let bindings = $state<GoveeBinding[]>([...(data.bindings ?? [])]);
   // svelte-ignore state_referenced_locally
-  let groups = $state([...(data.groups ?? [])]);
-  // svelte-ignore state_referenced_locally
-  let seed = data;
+  let groups = $state<GoveeGroup[]>([...(data.groups ?? [])]);
   $effect(() => {
-    if (data !== seed) {
-      seed = data;
-      enabled = data.enabled ?? false;
-      keyPresent = data.keyPresent ?? false;
-      bindings = [...(data.bindings ?? [])];
-      groups = [...(data.groups ?? [])];
-    }
+    enabled = data.enabled ?? false;
+  });
+  $effect(() => {
+    keyPresent = data.keyPresent ?? false;
+  });
+  $effect(() => {
+    bindings = [...(data.bindings ?? [])];
+  });
+  $effect(() => {
+    groups = [...(data.groups ?? [])];
   });
 
   const bindingFor = (deviceId: string) => bindings.find((b) => b.device === deviceId) ?? null;
+  const savedDevice = (b: GoveeBinding): GoveeDevice => ({ device: b.device, sku: b.sku, name: b.deviceName, color: true });
+  const unlisted = (lights: GoveeDevice[]) => bindings.filter((b) => !lights.some((d) => d.device === b.device));
 
   let missingScope = $state(false);
 
@@ -291,6 +297,47 @@
   </div>
 {/snippet}
 
+{#snippet savedLinks(lights: GoveeDevice[])}
+  {@const extra = unlisted(lights)}
+  {#if extra.length}
+    <div>
+      {#each extra as b (b.device)}
+        <GoveeLightRow
+          name={b.deviceName || b.device}
+          detail={b.sku}
+          binding={b}
+          expanded={selected?.device === b.device}
+          onExpand={() => openLight(savedDevice(b))}
+          onDelete={() => deleteLight(savedDevice(b))}
+        />
+      {/each}
+    </div>
+  {/if}
+  {#if groups.length || lights.length}
+    <div class="groups">
+      <div class="groups-lead">
+        <div class="groups-title">
+          <Heading level={6} as="h2">{t('govee.groupsTitle')}</Heading>
+          <Text size="sm" tone="muted">{t('govee.groupsBody')}</Text>
+        </div>
+        {#if lights.length >= GOVEE_GROUP_MIN_LIGHTS}
+          <Button variant="secondary" type="button" onclick={() => openGroup(lights, null)}>{t('govee.groupNew')}</Button>
+        {/if}
+      </div>
+      {#each groups as g (g.rewardId)}
+        <GoveeLightRow
+          name={g.name}
+          detail={t('govee.groupLightCount', { n: g.lights.length })}
+          binding={g}
+          expanded={selectedGroup?.rewardId === g.rewardId}
+          onExpand={() => openGroup(lights, g)}
+          onDelete={() => deleteGroup(g.rewardId, g.name)}
+        />
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 {#if showSetup}
   <GoveeSetup name={data.displayName} devices={deferred(data.devices)} onFinish={() => (setupOpen = false)} />
 {:else}
@@ -327,11 +374,16 @@
 
   <Card>
     <div class="key-card">
-      <Heading level={6} as="h2">{keyPresent ? t('govee.keyCardTitle') : t('govee.keyTitle')}</Heading>
+      <Heading level={6} as="h2">{linked ? t('govee.keyCardTitle') : t('govee.keyTitle')}</Heading>
       {#if keyPresent}
         <div class="row">
           <Tag tone="live" mark="solid">{t('govee.keyOnFile')}</Tag>
           <Button type="button" onclick={() => (keyRemovePending = true)} tone="danger">{t('govee.keyRemove')}</Button>
+        </div>
+      {:else if keyUnknown}
+        <div class="row" role="status">
+          <Text size="sm" tone="muted">{t('govee.keyStatusUnknown')}</Text>
+          <Button variant="secondary" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.devicesRetry')}</Button>
         </div>
       {:else}
         <Text size="sm" tone="muted">
@@ -347,7 +399,7 @@
     </div>
   </Card>
 
-  {#if keyPresent}
+  {#if linked}
     <div class="lights">
       <DeckLayout inspecting={inspector.isOpen} width="440px">
         <div class="deck-lead">
@@ -382,30 +434,11 @@
                   />
                 {/each}
               </div>
-              <div class="groups">
-                <div class="groups-lead">
-                  <div class="groups-title">
-                    <Heading level={6} as="h2">{t('govee.groupsTitle')}</Heading>
-                    <Text size="sm" tone="muted">{t('govee.groupsBody')}</Text>
-                  </div>
-                  {#if lights.length >= GOVEE_GROUP_MIN_LIGHTS}
-                    <Button variant="secondary" type="button" onclick={() => openGroup(lights, null)}>{t('govee.groupNew')}</Button>
-                  {/if}
-                </div>
-                {#each groups as g (g.rewardId)}
-                  <GoveeLightRow
-                    name={g.name}
-                    detail={t('govee.groupLightCount', { n: g.lights.length })}
-                    binding={g}
-                    expanded={selectedGroup?.rewardId === g.rewardId}
-                    onExpand={() => openGroup(lights, g)}
-                    onDelete={() => deleteGroup(g.rewardId, g.name)}
-                  />
-                {/each}
-              </div>
             {/if}
+            {@render savedLinks(lights)}
           {:catch}
             {@render devicesError()}
+            {@render savedLinks([])}
           {/await}
         </DeckList>
 

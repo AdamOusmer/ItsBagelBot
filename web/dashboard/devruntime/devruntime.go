@@ -37,7 +37,7 @@ const (
 
 var sessions = lsession.NewMemoryStore(bagelsession.TTL)
 
-func Build(env *config.Env, _ *laravel.App) *services.Services {
+func Build(env *config.Env, app *laravel.App) *services.Services {
 	cfg := withDefaults(services.LoadConfig(env), env)
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
 	if err != nil {
@@ -49,7 +49,7 @@ func Build(env *config.Env, _ *laravel.App) *services.Services {
 	} else {
 		client = unreachableValkey()
 	}
-	built, err := services.Assemble(cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(newRuntime(cfg)), Valkey: client, Catalog: catalog})
+	built, err := services.Assemble(cfg, logger.New("development"), services.Backends{App: app, NATS: startFixtureBus(newRuntime(cfg)), Valkey: client, Catalog: catalog})
 	if err != nil {
 		log.Fatalf("dev runtime: services: %v", err)
 	}

@@ -128,6 +128,13 @@ export type LiveLanes = Partial<LiveSnapshot>;
 
 export const LIVE_STALE_MS = 15_000;
 
+export const LIVE_LANES = ['stream', 'counters', 'volume', 'feed', 'answered'] as const satisfies readonly (keyof LiveSnapshot)[];
+export type LiveLane = (typeof LIVE_LANES)[number];
+
+export function okLanes(next: Partial<LiveSnapshot>): LiveLane[] {
+  return LIVE_LANES.filter((lane) => next[lane]?.ok === true);
+}
+
 export function mergeLive(prev: LiveLanes, next: LiveSnapshot): LiveLanes {
   const merged: Record<string, unknown> = { ...prev };
   for (const [lane, value] of Object.entries(next)) {

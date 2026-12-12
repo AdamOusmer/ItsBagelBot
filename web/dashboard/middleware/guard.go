@@ -4,6 +4,7 @@
 package middleware
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/session"
@@ -96,7 +98,22 @@ func moduleBlocked(r *web.Request, svc *services.Services, s *session.Session) b
 	return gate.ModuleLocked(r.Context(), svc, s, def)
 }
 
+func boardChanged(r *web.Request, s *session.Session) bool {
+	board := r.Header.Get("X-Dashboard-Board")
+	if r.Method == http.MethodPost && r.URL.Path == "/billing" {
+		board = cmp.Or(board, r.URL.Query().Get("board"))
+	}
+	return board != "" && board != s.EffectiveID()
+}
+
 func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Response {
+	if boardChanged(r, s) {
+		body := map[string]any{"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged")}
+		if !readOnly(r) {
+			return forms.Fail(r, http.StatusConflict, body)
+		}
+		return web.JSON(body).WithStatus(http.StatusConflict)
+	}
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
 		return see("/login?e=" + slug)

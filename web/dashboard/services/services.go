@@ -44,7 +44,7 @@ type Services struct {
 	identity    *Identity
 }
 
-func New(env *config.Env, _ *laravel.App) *Services {
+func New(env *config.Env, app *laravel.App) *Services {
 	cfg := LoadConfig(env)
 	log := logger.New(env.String("APP_ENV", "production")).Named(natsClientName)
 
@@ -60,12 +60,13 @@ func New(env *config.Env, _ *laravel.App) *Services {
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
 	fatalIf(log, err, "load locale catalogs")
 
-	s, err := Assemble(cfg, log, Backends{NATS: nc, Valkey: client, Catalog: catalog})
+	s, err := Assemble(cfg, log, Backends{App: app, NATS: nc, Valkey: client, Catalog: catalog})
 	fatalIf(log, err, "start cache invalidation listener")
 	return s
 }
 
 type Backends struct {
+	App     *laravel.App
 	NATS    *nats.Conn
 	Valkey  valkey_go.Client
 	Catalog *kit.Catalog
@@ -88,7 +89,7 @@ func Assemble(cfg Config, log *zap.Logger, b Backends) (*Services, error) {
 		Analytics:   analytics.New(b.Valkey, log),
 		Catalog:     b.Catalog,
 	}
-	s.EdgePurger = newEdgePurger(s)
+	s.EdgePurger = newEdgePurger(s, b.App)
 	s.identity = newIdentity(s)
 	fab.OnRename(func(userID string, logins []string) {
 		go s.EdgePurger.PurgeRenamedChannel(context.Background(), userID, logins...)

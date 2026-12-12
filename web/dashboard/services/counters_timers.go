@@ -158,7 +158,7 @@ func timerID(row json.RawMessage) string {
 	return head.ID
 }
 
-func (s *Services) CreateTimer(ctx context.Context, userID string, draft TimerDef) error {
+func (s *Services) CreateTimer(ctx context.Context, userID string, draft TimerDef, restore bool) error {
 	if draft.ID == "" {
 		draft.ID = uuid.NewString()
 	}
@@ -170,7 +170,10 @@ func (s *Services) CreateTimer(ctx context.Context, userID string, draft TimerDe
 	if err != nil {
 		return err
 	}
-	enabled := len(cur.Timers) == 0 || cur.Enabled
+	enabled := cur.Enabled
+	if !restore && len(cur.Timers) == 0 {
+		enabled = true
+	}
 	return s.writeTimers(ctx, userID, enabled, append(cur.Timers, row))
 }
 

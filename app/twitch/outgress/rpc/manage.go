@@ -179,15 +179,23 @@ func twitchUnauthorized(err error) bool {
 }
 
 func (m *Manage) handleAccountAge(ctx context.Context, req outgressrpc.AccountAgeRequest) outgressrpc.AccountAgeReply {
-	log := monitor.TxnLogger(ctx, m.log)
-	if req.TargetID == "" && req.TargetLogin == "" {
+	if len(req.TargetLogins) > outgressrpc.MaxUserLookup {
 		return outgressrpc.AccountAgeReply{Error: "bad request"}
 	}
 	ctx = m.withLookupBudget(ctx, twitch.IdentityApp)
+	if len(req.TargetLogins) != 0 {
+		ids, err := m.twitch.UserIDsByLogin(ctx, req.TargetLogins)
+		if err != nil {
+			return m.accountLookupError(ctx, err)
+		}
+		return outgressrpc.AccountAgeReply{ViewerIDs: ids}
+	}
+	if req.TargetID == "" && req.TargetLogin == "" {
+		return outgressrpc.AccountAgeReply{Error: "bad request"}
+	}
 	user, found, err := m.twitch.LookupUser(ctx, req.TargetID, req.TargetLogin)
 	if err != nil {
-		log.Warn("accountage lookup failed", zap.Error(err))
-		return outgressrpc.AccountAgeReply{Error: "lookup failed", RetryAtUnixMilli: lookupRetryAt(err)}
+		return m.accountLookupError(ctx, err)
 	}
 	if !found {
 		return outgressrpc.AccountAgeReply{UserFound: false}
@@ -199,6 +207,11 @@ func (m *Manage) handleAccountAge(ctx context.Context, req outgressrpc.AccountAg
 		UserFound:   true,
 		CreatedAt:   user.CreatedAt,
 	}
+}
+
+func (m *Manage) accountLookupError(ctx context.Context, err error) outgressrpc.AccountAgeReply {
+	monitor.TxnLogger(ctx, m.log).Warn("accountage lookup failed", zap.Error(err))
+	return outgressrpc.AccountAgeReply{Error: "lookup failed", RetryAtUnixMilli: lookupRetryAt(err)}
 }
 
 func (m *Manage) withLookupBudget(ctx context.Context, identity twitch.Identity) context.Context {

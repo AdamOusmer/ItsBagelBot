@@ -66,7 +66,10 @@ func sessionReplayChoice(r *web.Request, svc *services.Services, s *session.Sess
 		return nil
 	}
 	account, err := svc.AccountState(r.Context(), s.UserID)
-	return err == nil && account.SessionReplay != nil && *account.SessionReplay
+	if err != nil {
+		return map[string]any{"enabled": nil}
+	}
+	return map[string]any{"enabled": account.SessionReplay != nil && *account.SessionReplay}
 }
 
 func savedLocale(raw string, err error) string {
@@ -122,6 +125,13 @@ func nonNil[T any](items []T) []T {
 	return items
 }
 
+func knownList[T any](o *outcome[[]T]) any {
+	if o.err != nil {
+		return nil
+	}
+	return nonNil(o.value)
+}
+
 func show(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	s := session.Current(r)
@@ -131,8 +141,8 @@ func show(r *web.Request) *web.Response {
 	memo := sync.OnceValue(func() pageData { return loadPage(r, svc, s.UserID) })
 	prop := func(pick func(pageData) any) *inertia.Prop { return lazyprop.Pick(memo, pick) }
 	return inertia.Render("Settings", inertia.Props{
-		"given":             prop(func(d pageData) any { return nonNil(d.given.or(nil)) }),
-		"received":          prop(func(d pageData) any { return nonNil(d.access.or(nil)) }),
+		"given":             prop(func(d pageData) any { return knownList(d.given) }),
+		"received":          prop(func(d pageData) any { return knownList(d.access) }),
 		"grantableSections": kit.GrantableSections,
 		"notifications":     prop(func(d pageData) any { return nonNil(d.notifications.or(services.NotificationsView{}).Notifications) }),
 		"savedLocale":       prop(func(d pageData) any { return savedLocale(d.locale.value, d.locale.err) }),

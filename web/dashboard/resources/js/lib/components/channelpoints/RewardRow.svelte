@@ -19,6 +19,7 @@
     expanded = false,
     onExpand,
     onDelete,
+    pending = false,
     toggleSubmit
   }: {
     reward: ChannelPointReward;
@@ -26,12 +27,12 @@
     expanded?: boolean;
     onExpand: () => void;
     onDelete: () => void;
+    pending?: boolean;
     toggleSubmit: SubmitFunction;
   } = $props();
 
   const r = $derived(reward);
   const idx = $derived(index !== undefined ? String(index).padStart(2, '0') : '');
-  const togglePayload = $derived(JSON.stringify({ ...r, isEnabled: !r.isEnabled }));
 </script>
 
 <ManagementRow as="li" selected={expanded} {expanded} controls="reward-editor" onSelect={onExpand}>
@@ -73,9 +74,10 @@
     </span>
   {/snippet}
   {#snippet actions()}
-    <form method="POST" action="?/update" use:enhance={toggleSubmit}>
-      <input type="hidden" name="reward" value={togglePayload} />
-      <Switch type="submit" checked={r.isEnabled} label={t('channelpoints.toggleAria', { name: r.title })} />
+    <form method="POST" action="?/visibility" use:enhance={toggleSubmit}>
+      <input type="hidden" name="id" value={r.id} />
+      <input type="hidden" name="is_enabled" value={String(!r.isEnabled)} />
+      <Switch disabled={pending} type="submit" checked={r.isEnabled} label={t('channelpoints.toggleAria', { name: r.title })} />
     </form>
     <RowDeleteButton label={t('channelpoints.deleteAria', { name: r.title })} onclick={onDelete} />
   {/snippet}

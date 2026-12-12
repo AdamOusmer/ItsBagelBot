@@ -160,7 +160,7 @@ func saveCommand(c actionCtx) *web.Response {
 		action, audit = "updated", "command:update"
 	}
 	c.audit(audit, s.cmd.input.Name)
-	data := map[string]any{"ok": true, "action": action, "name": s.cmd.input.Name, "restored": s.cmd.input.Restore, "command": commandView{commandRow: row}}
+	data := map[string]any{"ok": true, "action": action, "name": s.cmd.input.Name, "restored": s.cmd.input.Restore, "command": commandView{commandRow: commandRow(row)}}
 	if s.renamed {
 		data["original"] = s.originalName
 	}
@@ -178,7 +178,7 @@ func toggleCommand(c actionCtx) *web.Response {
 		return c.failed(err, "toggle")
 	}
 	c.audit("command:toggle", fmt.Sprintf("%s=%t", name, active))
-	return silentUpdate(c, commandView{commandRow: row})
+	return silentUpdate(c, commandView{commandRow: commandRow(row)})
 }
 
 func deleteCommand(c actionCtx) *web.Response {

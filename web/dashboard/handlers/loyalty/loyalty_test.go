@@ -120,6 +120,47 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 	}
 }
 
+func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
+	stored := `[{"name":"loyalty","is_enabled":true,"revision":7,"configs":{"pointsName":"old","disabledTriggers":"points"}}]`
+	cases := []struct {
+		name        string
+		action      string
+		fields      map[string]any
+		wantEnabled bool
+		wantRev     *int
+		wantConfigs string
+	}{
+		{"toggle writes only the flag", "toggle", map[string]any{"is_enabled": "false"}, false, nil, `{}`},
+		{"save keeps the stored flag and triggers", "save", map[string]any{"config": `{"pointsName":"new"}`}, true, new(7), ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			g.modules(stored)
+			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
+			g.Client.PostJSON("/loyalty?/"+c.action, c.fields)
+			var sent modulesrpc.DashboardRequest
+			if !g.only(subject, &sent) {
+				t.Fatal("no patch sent")
+			}
+			configs := map[string]any{}
+			_ = json.Unmarshal(sent.Configs, &configs)
+			_, hasTriggers := configs["disabledTriggers"]
+			got := [4]any{sent.IsEnabled, reflect.DeepEqual(sent.ExpectedRev, c.wantRev), hasTriggers, c.wantConfigs == "" || string(sent.Configs) == c.wantConfigs}
+			if got != [4]any{c.wantEnabled, true, false, true} {
+				t.Fatalf("sent %+v configs %s", sent, sent.Configs)
+			}
+		})
+	}
+}
+
+func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
+	g := newRig(t)
+	g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
+	g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
+	g.Client.PostJSON("/loyalty?/save", map[string]any{"config": `{"pointsName":"new"}`}).AssertStatus(409)
+}
+
 func TestLoyaltyPageNormalizesRaffleMidCount(t *testing.T) {
 	g := newRig(t)
 	g.modules(`[{"name":"loyalty","is_enabled":true},{"name":"raffle","is_enabled":true,"revision":4,"configs":{"bareRaffle":"split","midCountEnabled":false}}]`)
@@ -231,6 +272,23 @@ func TestGiveawaysPageReadsStoredToggles(t *testing.T) {
 	maps.DeleteFunc(fields, func(key, _ string) bool { _, kept := want[key]; return !kept })
 	if !reflect.DeepEqual(fields, want) {
 		t.Fatalf("fields %v, want %v", fields, want)
+	}
+}
+
+func TestGiveawaySettingsReloadReadsOnlySettings(t *testing.T) {
+	g := newRig(t)
+	g.modules(`[{"name":"giveaway","is_enabled":true,"revision":5}]`)
+	live := g.answer(drawrpc.GiveawayPrefix+"."+drawrpc.VerbGiveawayLive, `{"rounds":[]}`)
+	recent := g.answer(g.Svc.Config.Subjects.Modules+modulesrpc.GiveawaySuffix+"."+modulesrpc.VerbGiveawayRecent, `{}`)
+	visit := g.Client.WithHeader("X-Inertia", "true")
+	version := visit.Get("/giveaways").Header.Get("X-Inertia-Version")
+	before := len(g.Seen(live)) + len(g.Seen(recent))
+	partial := visit.WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Partial-Component", "Giveaways").
+		WithHeader("X-Inertia-Partial-Data", "enabled,revision")
+	body := partial.Get("/giveaways").AssertOK().Body
+	if !strings.Contains(body, `"revision":5`) || len(g.Seen(live))+len(g.Seen(recent)) != before {
+		t.Fatalf("settings reload body %s or read live and history", body)
 	}
 }
 

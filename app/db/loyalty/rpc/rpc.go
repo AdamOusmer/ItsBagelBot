@@ -61,6 +61,7 @@ func Subscribe(w Wiring, prefix string) error {
 		bus.At("counter.get", l.handleCounterGet),
 		bus.At("counter.create", l.handleCounterCreate),
 		bus.At("counter.set", l.handleCounterSet),
+		bus.At(loyaltyrpc.VerbCounterImport, l.handleCounterImport),
 		bus.At("counter.rename", l.handleCounterRename),
 		bus.At("counter.delete", l.handleCounterDelete),
 		bus.At("counter.entry.delete", l.handleCounterEntryDelete),
@@ -348,6 +349,21 @@ func (l *loyaltyRPC) handleCounterSet(ctx context.Context, req loyaltyrpc.Reques
 		l.counterChanged(userID, req.Name)
 	}
 	return l.foundReply("loyalty counter.set", found, err)
+}
+
+func (l *loyaltyRPC) handleCounterImport(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {
+	userID, _, ok, reply := parseIDs(req, false)
+	if !ok {
+		return reply
+	}
+	existing, err := l.repo.ImportCounter(ctx, repository.CounterRef{UserID: userID, Name: req.Name}, req)
+	if err != nil {
+		return l.fail("loyalty counter.import", err)
+	}
+	if req.Apply && len(existing) < len(req.Entries) {
+		l.counterChanged(userID, req.Name)
+	}
+	return loyaltyrpc.Reply{Found: true, Entries: existing}
 }
 
 func (l *loyaltyRPC) handleCounterRename(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {

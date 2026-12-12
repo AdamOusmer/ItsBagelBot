@@ -3,8 +3,10 @@
 
 // The entry stylesheet always links first; app.css must stay here so its @layer order is declared before any block sheet.
 import '../css/app.css';
-import { createInertiaApp, http } from '@inertiajs/svelte';
+import { createInertiaApp, http, page, router } from '@inertiajs/svelte';
 import type { HttpRequestConfig } from '@inertiajs/core';
+import { isLocale, translate } from '@bagel/kit/i18n';
+import { toast } from '@bagel/ui/svelte/toast';
 import { installSvelteKitShim } from '@bagel/kit/inertia';
 import { hydrate, mount } from 'svelte';
 import { preloadPage, resolvePage } from './resolve';
@@ -24,6 +26,7 @@ function registerServiceWorker(): void {
 function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
   if (config.method !== 'get' || !config.headers?.['X-Inertia']) return config;
   const url = new URL(config.url, location.href);
+  if (typeof page.props.board === 'string') config.headers['X-Dashboard-Board'] = page.props.board;
   url.searchParams.set('inertia', '');
   return { ...config, url: url.href };
 }
@@ -31,6 +34,30 @@ function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
 installSvelteKitShim({ routes: routeIds, dependencies, preload: preloadPage });
 registerServiceWorker();
 http.onRequest(markInertiaRead);
+
+function reportVisitFailure(status: number): void {
+  const locale = document.documentElement.lang;
+  const key = status === 429 ? 'error.rateLimitedDescription' : 'error.unavailableDescription';
+  toast('danger', translate(isLocale(locale) ? locale : 'en', key));
+}
+
+router.on('httpException', (event) => {
+  const { status, headers } = event.detail.response;
+  if (headers['x-inertia']) return;
+  if (status !== 429 && status < 500) return;
+  event.preventDefault();
+  reportVisitFailure(status);
+});
+
+// Vite remembers failed stylesheet URLs, so retrying in the same document can render an unstyled page.
+addEventListener('vite:preloadError', () => {
+  document.body.dataset.sveltekitReload = 'true';
+}, { once: true });
+
+router.on('networkError', (event) => {
+  event.preventDefault();
+  reportVisitFailure(0);
+});
 
 void createInertiaApp({
   progress: false,

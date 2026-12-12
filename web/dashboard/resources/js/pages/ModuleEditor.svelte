@@ -53,6 +53,8 @@
   // svelte-ignore state_referenced_locally
   let enabled = $state(data.enabled);
   // svelte-ignore state_referenced_locally
+  let confirmedEnabled = data.enabled;
+  // svelte-ignore state_referenced_locally
   let config = $state<Record<string, string>>({ ...data.config });
   // svelte-ignore state_referenced_locally
   let rev = $state<number>(data.revision ?? 0);
@@ -91,6 +93,7 @@
   let refetchEdits: RefetchEdits | null = null;
 
   function resetFromData(edits?: RefetchEdits) {
+    confirmedEnabled = data.enabled;
     enabled = edits?.enabled ?? data.enabled;
     config = { ...data.config, ...edits?.partial };
     rev = data.revision ?? 0;
@@ -106,7 +109,8 @@
     resetFromData(edits);
   }
 
-  async function runPatch(partial: Record<string, string>, en: boolean): Promise<PatchOutcome> {
+  async function runPatch(partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
+    const en = requested ?? confirmedEnabled;
     const body = new FormData();
     body.set('is_enabled', en ? 'on' : '');
     body.set('expected_rev', String(rev));
@@ -114,6 +118,7 @@
     const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body);
     if (payload?.ok) {
       if (typeof payload.rev === 'number') rev = payload.rev;
+      confirmedEnabled = en;
       return 'saved';
     }
     if (payload?.conflict) {
@@ -124,10 +129,10 @@
     return 'failed';
   }
 
-  function patch(partial: Record<string, string>, en: boolean): Promise<PatchOutcome> {
+  function patch(partial: Record<string, string>, en?: boolean): Promise<PatchOutcome> {
     if (refetchEdits) {
       Object.assign(refetchEdits.partial, partial);
-      refetchEdits.enabled = en;
+      if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
     const result = writeChain.then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const);
@@ -138,12 +143,13 @@
   async function optimisticWrite(write: {
     key: string;
     partial: Record<string, string>;
+    enabled?: boolean;
     failText: string;
     revert: () => void;
     onSaved?: () => void;
   }) {
     setStatus(write.key, 'saving');
-    const outcome = await patch(write.partial, enabled);
+    const outcome = await patch(write.partial, write.enabled);
     if (outcome === 'saved') {
       ackSaved(write.key);
       write.onSaved?.();
@@ -156,14 +162,18 @@
     }
   }
 
+  let toggleTicket = 0;
   async function toggleModule() {
-    const before = enabled;
+    const ticket = ++toggleTicket;
     enabled = !enabled;
     await optimisticWrite({
       key: 'module',
       partial: {},
+      enabled,
       failText: t('modules.couldNotToggle', { label: modLabel }),
-      revert: () => (enabled = before)
+      revert: () => {
+        if (ticket === toggleTicket) enabled = confirmedEnabled;
+      }
     });
   }
 
@@ -326,7 +336,7 @@
     ackSaved,
     flagError,
     persist: async (serialized) => {
-      const outcome = await patch({ rules: serialized }, enabled);
+      const outcome = await patch({ rules: serialized });
       if (outcome === 'saved') config = { ...config, rules: serialized };
       return outcome;
     }

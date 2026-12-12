@@ -58,7 +58,7 @@
   import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
   import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
-  import { loadDraft, clearDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft } from '#lib/components/commands/drafts';
+  import { loadDraft, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadCommandEditor = () => import('#lib/components/commands/CommandEditor.svelte');
   const loadBuiltinInspector = () => import('#lib/components/commands/BuiltinInspector.svelte');
@@ -459,6 +459,7 @@
     const key = normName(d.name);
     const currentName = d.edit ? normName(d.originalName) : key;
     const submittedGen = editorGen;
+    const submitted = $state.snapshot(d) as CommandDraft;
     const live = model.byName.get(currentName);
     const isActive = persistCommandActive(d.edit, d.is_active, live?.is_active);
     formData.set('is_active', isActive ? 'on' : '');
@@ -473,7 +474,7 @@
       const stillOpen = editorGen === submittedGen;
 
       if (result.type === 'success' && payload?.ok) {
-        landSave(d, key, payload, stillOpen);
+        landSave(submitted, key, payload, stillOpen);
         return;
       }
 
@@ -501,20 +502,37 @@
     };
   }
 
-  function landSave(d: CommandDraft, key: string, payload: ActionResult, stillOpen: boolean) {
+  function landSave(submitted: CommandDraft, key: string, payload: ActionResult, stillOpen: boolean) {
     applyResult({ ...payload, silent: true });
-    clearDraft(draftRef(data.board, d));
     setStatus(key, 'saved');
+    const current = stillOpen ? editorDraft : loadDraft(draftRef(data.board, submitted));
+    const editedSince = current !== null && !draftsMatch(current, submitted, submitted.edit);
+    if (!editedSince) clearDraft(draftRef(data.board, submitted));
     if (!stillOpen) return;
     const saved = model.byName.get(key);
     if (!saved) {
       doCloseEditor();
       return;
     }
+    serverErrors = null;
+    if (current && editedSince) {
+      keepEditing(current, key);
+      return;
+    }
     editorDraft = fromView(saved);
     expanded = key;
     openerKey = key;
-    serverErrors = null;
+    editorGen++;
+  }
+
+  function keepEditing(current: CommandDraft, key: string) {
+    if (current.edit && current.originalName === key) return;
+    const next: CommandDraft = { ...($state.snapshot(current) as CommandDraft), edit: true, originalName: key };
+    clearDraft(draftRef(data.board, current));
+    saveDraft(draftRef(data.board, next), next);
+    editorDraft = next;
+    expanded = key;
+    openerKey = key;
     editorGen++;
   }
 
@@ -603,7 +621,11 @@
     return body;
   }
 
-  async function restore(snapshot: CommandView) {
+  function editRef(name: string): DraftRef {
+    return { board: data.board, name, edit: true };
+  }
+
+  async function restore(snapshot: CommandView, draft: CommandDraft | null) {
     if (model.byName.has(snapshot.name)) {
       toast('danger', t('commands.errNameTaken', { name: snapshot.name }));
       return;
@@ -619,6 +641,10 @@
       const key = payload?.code === 'name_taken' ? 'commands.errNameTaken' : 'commands.toastCouldNotRestore';
       toast('danger', t(key, { name: snapshot.name }));
       return;
+    }
+    if (draft) {
+      saveDraft(editRef(snapshot.name), draft);
+      draftVersion++;
     }
     landRestore(snapshot, payload);
   }
@@ -637,25 +663,28 @@
     const snapshot = { ...c, aliases: [...(c.aliases ?? [])] };
     items = items.filter((x) => x.name !== c.name);
     if (expanded === c.name) doCloseEditor();
-    clearDraft({ board: data.board, name: c.name, edit: true });
-    draftVersion++;
 
     const body = new FormData();
     body.set('name', c.name);
     const deletion = postAction('delete', body);
+    let recovered: CommandDraft | null = null;
     toast('success', t('commands.toastDeletedShort', { name: c.name }), {
       ttlMs: UNDO_TTL_MS,
       undoLabel: t('commands.undo'),
       onUndo: async () => {
-        if ((await deletion)?.ok) await restore(snapshot);
+        if ((await deletion)?.ok) await restore(snapshot, recovered);
       }
     });
 
     const payload = await deletion;
-    if (!payload?.ok) {
-      if (!model.byName.has(c.name)) items = [...items, snapshot];
-      toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
+    draftVersion++;
+    if (payload?.ok) {
+      recovered = loadDraft(editRef(c.name));
+      clearDraft(editRef(c.name));
+      return;
     }
+    if (!model.byName.has(c.name)) items = [...items, snapshot];
+    toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
   }
 
   let selecting = $state(false);

@@ -21,6 +21,7 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
+	laravel "go.laravel.com"
 	"go.uber.org/zap"
 
 	"ItsBagelBot/web/dashboard/platform/edgepurge"
@@ -39,9 +40,9 @@ var (
 	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: "modules", Policy: fabric.PolicyProjected}
 )
 
-func newEdgePurger(s *Services) *edgepurge.Purger {
+func newEdgePurger(s *Services, app *laravel.App) *edgepurge.Purger {
 	zone := edgepurge.Zone{ID: s.Config.EdgePurge.ZoneID, Token: s.Config.EdgePurge.Token}
-	return edgepurge.New(s.accountUsername, zone, s.Log)
+	return edgepurge.New(app, s.accountUsername, zone, s.Log)
 }
 
 type CommandInput struct {

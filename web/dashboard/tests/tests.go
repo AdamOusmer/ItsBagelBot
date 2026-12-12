@@ -53,7 +53,7 @@ func NewWithNATS(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client,
 		t.Skip("VALKEY_TEST_ADDR not set: Valkey-backed tests run only against a local valkey-server")
 	}
 	conn := bustest.NATS(t)
-	build := func(env *config.Env, _ *laravel.App) *services.Services {
+	build := func(env *config.Env, app *laravel.App) *services.Services {
 		client, err := pkgvalkey.NewClient(addr, "")
 		if err != nil {
 			t.Fatalf("valkey: %v", err)
@@ -62,7 +62,7 @@ func NewWithNATS(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client,
 		if err != nil {
 			t.Fatalf("locales: %v", err)
 		}
-		built, err := services.Assemble(services.LoadConfig(env), zap.NewNop(), services.Backends{NATS: conn, Valkey: client, Catalog: catalog})
+		built, err := services.Assemble(services.LoadConfig(env), zap.NewNop(), services.Backends{App: app, NATS: conn, Valkey: client, Catalog: catalog})
 		if err != nil {
 			t.Fatalf("services: %v", err)
 		}

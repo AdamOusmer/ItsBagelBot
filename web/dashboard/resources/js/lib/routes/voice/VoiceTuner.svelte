@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import type { Snippet } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AudioOrb from '@bagel/ui/svelte/AudioOrb.svelte';
   import VoiceWheel from './VoiceWheel.svelte';
@@ -32,7 +32,11 @@
     return node;
   }
 
+  let preview: ReturnType<typeof setTimeout>;
+  onDestroy(() => clearTimeout(preview));
+
   function play(next: string) {
+    clearTimeout(preview);
     if (!audio) return;
     analyser ??= connect(audio);
     void (analyser.context as AudioContext).resume();
@@ -42,16 +46,20 @@
     }
     audio.src = `/voice-previews/${locale}/${next}.mp3`;
     playing = next;
-    void audio.play().catch(() => (playing = null));
+    void audio.play().catch(() => {
+      if (playing === next) playing = null;
+    });
   }
 
   function select(next: string) {
     onVoice(next);
-    if (autoplay && playing !== next) play(next);
+    clearTimeout(preview);
+    if (playing && playing !== next) audio?.pause();
+    if (autoplay) preview = setTimeout(() => play(next), 260);
   }
 </script>
 
-<audio bind:this={audio} preload="none" onpause={() => (playing = null)} onended={() => (playing = null)}></audio>
+<audio bind:this={audio} preload="none" onpause={() => { if (audio?.paused) playing = null; }} onended={() => (playing = null)}></audio>
 
 <div class="orb-slot" class:sized={!!orbSize} style:--orb-size={orbSize}>
   <div class="orb-fit"><AudioOrb {analyser} /></div>

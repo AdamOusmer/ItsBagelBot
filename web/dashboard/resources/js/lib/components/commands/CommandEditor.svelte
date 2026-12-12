@@ -30,7 +30,7 @@
   import type { SourceDef } from './fetches/FetchSourcePicker.svelte';
   import ChatPreview from './ChatPreview.svelte';
   import { nameConflict } from './name-conflict';
-  import { draftRef, draftsMatch, flushDraft, loadDraft, saveDraft, saveDraftSoon, type BoardId, type CommandDraft } from './drafts';
+  import { clearDraft, draftRef, flushDraft, saveDraftSoon, type BoardId, type CommandDraft } from './drafts';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
 
   let {
@@ -110,16 +110,14 @@
 
   // svelte-ignore state_referenced_locally
   const ref = draftRef(board, draft);
-  const initial = $state.snapshot(draft);
-  const storedAtOpen = loadDraft(ref);
   $effect(() => {
-    const current = $state.snapshot(draft);
-    if (draftsMatch(current, initial, current.edit)) saveDraft(ref, storedAtOpen);
-    else saveDraftSoon(ref, current);
+    if (dirty || busy) saveDraftSoon(ref, $state.snapshot(draft));
+    else clearDraft(ref);
   });
   onDestroy(() => flushDraft(ref));
 
   const submit: SubmitFunction = (input) => {
+    if (busy) return input.cancel();
     chips?.commit();
     clientErrors = validateCommand({
       name: normName(draft.name),

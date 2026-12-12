@@ -56,9 +56,9 @@
     untrack(syncSongs);
   });
 
-  function change(key: keyof SongsConfig, next: SongsConfig) {
+  function change(_: keyof SongsConfig, next: SongsConfig) {
     config = next;
-    autosave.schedule(key, { ...songsFields(next), id: String(songs?.id ?? 0) });
+    autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) });
   }
 
   beforeNavigate(() => void autosave.flush());

@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
@@ -22,7 +21,7 @@
 <StudioFrame page titleId="songs-title" title={t('overlays.songsTitle')} intro={t('overlays.songsIntro')} {saveState}>
   {#if data.songs}
     <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} bind:saveState>
-      <SystemLink id={data.songs.id} initial={page.state?.songsLink ?? ''} />
+      <SystemLink id={data.songs.id} />
     </SongsStudio>
   {:else}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>

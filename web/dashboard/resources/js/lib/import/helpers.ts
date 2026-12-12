@@ -12,6 +12,7 @@ import type {
   ImportStats,
   PreviewResponse
 } from '@bagel/kit';
+import { pickedAutomod } from './automod';
 
 export type RowKind = 'commands' | 'timers' | 'triggers' | 'quotes';
 export type Selection = Record<string, boolean>;
@@ -103,7 +104,7 @@ export function buildSelectedManifest(preview: PreviewResponse | null, selected:
     const picked = rowsOf(m, kind).filter((_, i) => isChecked(selected, kind, i));
     out[kind] = picked.length ? picked : undefined;
   }
-  if (m.automod && countPicked(m, selected) > 0) out.automod = m.automod;
+  out.automod = pickedAutomod(m, selected);
   return JSON.stringify(out);
 }
 

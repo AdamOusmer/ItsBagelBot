@@ -16,6 +16,7 @@
   import AutomationRow from '#lib/components/automations/AutomationRow.svelte';
   import { actionFetch } from '@bagel/kit/inertia';
   import type { AutomationsPageData } from '#lib/wire/automations';
+  import { reseedOnChange } from '#lib/client-actions.svelte';
 
   type Payload = ActionOk & { code?: string };
 
@@ -26,13 +27,11 @@
   let automations = $state<Automation[]>(data.automations ?? []);
   // svelte-ignore state_referenced_locally
   let enabled = $state<boolean>(data.enabled ?? false);
-  // svelte-ignore state_referenced_locally
-  let seed = data;
-  $effect(() => {
-    if (data === seed) return;
-    seed = data;
-    automations = data.automations ?? [];
-    enabled = data.enabled ?? false;
+  reseedOnChange(() => data.automations, (next) => {
+    automations = next ?? [];
+  });
+  reseedOnChange(() => data.enabled, (next) => {
+    enabled = next ?? false;
   });
 
   const usable = $derived(enabled && !data.degraded);

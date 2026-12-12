@@ -6,6 +6,7 @@ package services
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -141,12 +142,13 @@ func (s *Services) CreateCounter(ctx context.Context, userID twitchID, name stri
 
 func (s *Services) SetCounter(ctx context.Context, userID twitchID, write CounterWrite) (bool, error) {
 	reply, err := s.loyalty(ctx, verbCounterSet, loyaltyrpc.Request{
-		UserID:       userID,
-		Name:         write.Name,
-		CounterValue: write.Value,
-		ViewerID:     write.Target.ViewerID,
-		Command:      write.Target.Command,
-		ViewerLogin:  write.Target.ViewerLogin,
+		UserID:        userID,
+		Name:          write.Name,
+		CounterValue:  write.Value,
+		ViewerID:      write.Target.ViewerID,
+		Command:       write.Target.Command,
+		ViewerLogin:   write.Target.ViewerLogin,
+		RequireTarget: write.Target.ViewerID != "" || write.Target.Command != "",
 	})
 	return reply.Found, err
 }
@@ -163,8 +165,17 @@ func (s *Services) GetCounter(ctx context.Context, userID twitchID, name string)
 
 func (s *Services) ResolveViewerID(ctx context.Context, login string) (string, error) {
 	reply, err := s.AccountAge(ctx, outgressrpc.AccountAgeRequest{TargetLogin: login})
-	if err != nil || !reply.UserFound {
+	if err != nil {
 		return "", err
+	}
+	if reply.Error != "" {
+		return "", errors.New("viewer lookup failed")
+	}
+	if !accountResolved(reply) {
+		return "", nil
+	}
+	if reply.Login != "" && !strings.EqualFold(reply.Login, login) {
+		return "", nil
 	}
 	return reply.TargetID, nil
 }
@@ -200,4 +211,34 @@ func (s *Services) CounterEntries(ctx context.Context, userID twitchID, name str
 		})
 	}
 	return out, nil
+}
+
+func (s *Services) ImportCounterEntries(ctx context.Context, req loyaltyrpc.Request) (map[string]string, error) {
+	reply, err := s.loyalty(ctx, loyaltyrpc.VerbCounterImport, req)
+	if err != nil {
+		return nil, err
+	}
+	if !reply.Found {
+		return nil, errors.New("counter unavailable")
+	}
+	existing := make(map[string]string, len(reply.Entries))
+	for _, row := range reply.Entries {
+		existing[row.ViewerID] = strconv.FormatInt(row.Value, 10)
+	}
+	return existing, nil
+}
+
+func (s *Services) ResolveViewerIDs(ctx context.Context, logins []string) (map[string]string, error) {
+	ids := make(map[string]string, len(logins))
+	for batch := range slices.Chunk(logins, outgressrpc.MaxUserLookup) {
+		reply, err := s.AccountAge(ctx, outgressrpc.AccountAgeRequest{TargetLogins: batch})
+		if err != nil {
+			return nil, err
+		}
+		if reply.Error != "" {
+			return nil, errors.New("viewer lookup failed")
+		}
+		maps.Copy(ids, reply.ViewerIDs)
+	}
+	return ids, nil
 }

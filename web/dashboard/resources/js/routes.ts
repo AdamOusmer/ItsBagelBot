@@ -38,6 +38,8 @@ export const routeIds: Record<string, string> = {
 export const dependencies: Record<string, string[]> = {
   'commands:fetches': ['fetches'],
   'giveaways:live': ['live', 'serverNow'],
+  'giveaways:settings': ['enabled', 'revision', 'config', 'disabledTriggers', 'degraded'],
+  'giveaways:rounds': ['live', 'serverNow', 'history'],
   'flows:govee': ['govee'],
   'flows:choices': ['rewards', 'manageableRewards', 'counters', 'namedCooldowns', 'namedCountdowns', 'recipes']
 };
