@@ -376,7 +376,7 @@ test.describe('ItsBagelBot site', () => {
 
         await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(0);
         const favicon = await page.locator('link[rel="icon"][sizes="32x32"]').getAttribute('href');
-        expect(favicon).toBe('/favicon-32x32.png?v=bot-1');
+        expect(favicon).toBe('/favicon-32x32.png?v=bot-2');
         const response = await request.get(favicon);
         expect(response.ok()).toBeTruthy();
 
