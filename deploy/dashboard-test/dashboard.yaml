@@ -131,7 +131,7 @@ spec:
         envFrom:
         - secretRef:
             name: dashboard-env
-        image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-b39db49bb6a8@sha256:314466f50e56a6795915a596bf5658a97cee3d143fcc851f1e02e5eea3cc33bc
+        image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-f1eaac0fcdad@sha256:8c540baae589e2342a7402b1317876eee15c6e75e56578f41ccd67087e58852a
         imagePullPolicy: IfNotPresent
         lifecycle:
           preStop:
