@@ -49,7 +49,9 @@
     if (type === 'enter' || type === 'popstate') return;
     if (from?.url.pathname === to?.url.pathname && from?.url.hash === to?.url.hash) return;
     const id = to?.url.hash.slice(1);
+    const focused = document.activeElement;
     requestAnimationFrame(() => {
+      if (document.activeElement !== focused && document.activeElement !== document.body) return;
       const target = id ? document.getElementById(id) : null;
       target?.focus();
       if (target && document.activeElement === target) return;
