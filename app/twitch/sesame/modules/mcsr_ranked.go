@@ -287,7 +287,7 @@ var mcsrPbWindows = map[string]bool{
 func parseMcsrPbArgs(args string) (window, rest string) {
 	fields := strings.Fields(args)
 	if len(fields) == 0 {
-		return "", ""
+		return "ranked", ""
 	}
 	first := strings.ToLower(fields[0])
 	if mcsrPbWindows[first] {

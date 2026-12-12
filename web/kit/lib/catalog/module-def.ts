@@ -50,6 +50,7 @@ export function replyTokens(
 export interface ModuleReply {
   key: string;
   label: string;
+  group?: string;
   tagline: string;
   event: string;
   messageKey: string;
