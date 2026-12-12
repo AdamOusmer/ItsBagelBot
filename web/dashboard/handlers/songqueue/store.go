@@ -13,6 +13,7 @@ import (
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -27,6 +28,7 @@ type Backend interface {
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
 	SpotifyStatus(ctx context.Context, userID string) (spotifyrpc.RefreshTokenStatusReply, error)
 	SpotifyAppStatus(ctx context.Context, userID string) (spotifyrpc.AppStatusReply, error)
+	SpotifyExchange(ctx context.Context, request gossiprpc.Request) (gossiprpc.SpotifyExchangeReply, error)
 	SpotifyAppSet(ctx context.Context, request spotifyrpc.AppSetRequest) (spotifyrpc.RefreshTokenMutateReply, error)
 	SpotifyAppClear(ctx context.Context, userID string) (spotifyrpc.RefreshTokenMutateReply, error)
 	SpotifyClear(ctx context.Context, userID string) (spotifyrpc.RefreshTokenMutateReply, error)
@@ -65,7 +67,7 @@ func (s Store) authoritative(ctx context.Context) (View, error) {
 func (s Store) Grant(ctx context.Context) Grant {
 	status, err := s.backend.SpotifyStatus(ctx, s.userID)
 	if err != nil {
-		return Grant{Scopes: []string{}}
+		return Grant{Scopes: []string{}, Unknown: true}
 	}
 	scopes := status.Scopes
 	if scopes == nil {
@@ -93,7 +95,25 @@ func replyResult(reply spotifyrpc.RefreshTokenMutateReply, err error) (Result, e
 }
 
 func (s Store) SaveApp(ctx context.Context, clientID, clientSecret string) (Result, error) {
-	return replyResult(s.backend.SpotifyAppSet(ctx, spotifyrpc.AppSetRequest{UserID: s.userID, ClientID: clientID, ClientSecret: clientSecret}))
+	app := gossiprpc.SpotifyApp{ClientID: clientID, ClientSecret: clientSecret}
+	reply, err := s.backend.SpotifyExchange(ctx, gossiprpc.Request{ChannelID: s.userID, SpotifyApp: &app})
+	if err != nil {
+		return Result{}, err
+	}
+	if reply.Error == gossiprpc.SpotifyCodeInvalidClient {
+		return Result{Code: reply.Error}, nil
+	}
+	if !reply.AppAccepted || reply.Error != "" {
+		return Result{}, rpc.Refusal("Spotify app validation unavailable", rpc.CodeUnavailable)
+	}
+	saved, err := s.backend.SpotifyAppSet(ctx, spotifyrpc.AppSetRequest{UserID: s.userID, ClientID: clientID, ClientSecret: clientSecret})
+	if err != nil {
+		return Result{Code: appSaveFailed}, err
+	}
+	if saved.Error != "" {
+		return Result{Code: appSaveFailed}, rpc.Refusal("Spotify app storage refused", rpc.CodeUnavailable)
+	}
+	return succeeded, nil
 }
 
 func (s Store) ClearApp(ctx context.Context) (Result, error) {

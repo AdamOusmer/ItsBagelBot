@@ -6,7 +6,6 @@ package songqueue
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"time"
@@ -16,8 +15,8 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/catalog"
-	"ItsBagelBot/pkg/importer"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/dashboard/handlers/channelpoints"
@@ -25,23 +24,13 @@ import (
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
+	"ItsBagelBot/web/dashboard/platform/oauth"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const (
-	invalidRequest     = "Invalid request."
-	invalidReward      = "Invalid reward."
-	notSignedIn        = "Not signed in."
-	updateRetry        = "Could not update. Try again in a moment."
-	appCredentialsText = "That does not look like a Client ID and Client Secret. Copy both again from your app's Settings page in the Spotify Developer Dashboard, with no spaces."
-)
-
-var (
-	connectErrors   = []string{"state", "oauth", "notoken", "noapp", "unconfigured", "store", "declined"}
-	connectWarnings = []string{"owner_premium", "not_registered"}
-)
+const notSignedIn = "Not signed in."
 
 func RegisterApp(r *routing.Router, _ *services.Services) {
 	r.Get("/songqueue", show)
@@ -76,13 +65,6 @@ func queueView(ctx context.Context, svc *services.Services, userID string, conne
 	return ShapeQueue(doc, svc.SpotifyPlayerQueue(ctx, userID), time.Now().UnixMilli())
 }
 
-func queryChoice(r *web.Request, key string, allowed []string) string {
-	if value := r.URL.Query().Get(key); slices.Contains(allowed, value) {
-		return value
-	}
-	return ""
-}
-
 func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.Props, error) {
 	ctx := r.Context()
 	store := NewStore(svc, userID)
@@ -92,10 +74,7 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	}
 	grant, app := store.Grant(ctx), store.App(ctx)
 	redirectURI := svc.Config.SpotifyRedirectURI
-	errorSlug := queryChoice(r, "e", connectErrors)
-	if errorSlug == "" && redirectURI == "" {
-		errorSlug = "unconfigured"
-	}
+	errorSlug, warning := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
 	scopeGap := []string{}
 	if grant.Connected {
 		scopeGap = missingScopes(svc.Config.SpotifyScopes, grant.Scopes)
@@ -103,13 +82,14 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props := viewProps(view)
 	props["queue"] = queueView(ctx, svc, userID, grant.Connected)
 	props["connected"] = grant.Connected
+	props["grantUnknown"] = grant.Unknown
 	props["scopeGap"] = scopeGap
 	props["needsReconnect"] = grant.Connected && grant.NeedsReconnect
 	props["app"] = app
 	props["redirectUri"] = redirectURI
 	props["justConnected"] = r.URL.Query().Get("connected") == "1"
 	props["errorSlug"] = errorSlug
-	props["connectWarning"] = queryChoice(r, "w", connectWarnings)
+	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	return props, nil
 }
@@ -139,16 +119,18 @@ func viewProps(view View) inertia.Props {
 }
 
 func blankProps(r *web.Request) inertia.Props {
+	_, warning := oauth.SpotifyFeedback(r.URL.Query(), "")
 	props := viewProps(blankView())
 	props["queue"] = QueueView{Up: []QueueRow{}}
 	props["connected"] = false
+	props["grantUnknown"] = false
 	props["scopeGap"] = []string{}
 	props["needsReconnect"] = false
 	props["app"] = App{}
 	props["redirectUri"] = ""
 	props["justConnected"] = false
 	props["errorSlug"] = ""
-	props["connectWarning"] = queryChoice(r, "w", connectWarnings)
+	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	props["degraded"] = true
 	return props
@@ -231,20 +213,15 @@ type refusal struct {
 }
 
 type outcome struct {
-	detail  string
-	invalid bool
-	refused *refusal
+	detail      string
+	credentials *credentialIssue
+	refused     *refusal
 }
 
 type operation struct {
-	audit   string
-	invalid string
-	run     func(ctx context.Context, store Store, form actionForm) (outcome, error)
+	audit string
+	run   func(ctx context.Context, store Store, form actionForm) (outcome, error)
 }
-
-var credentialShape = regexp.MustCompile(`^[A-Za-z0-9]{16,128}$`)
-
-var invalidInput = outcome{invalid: true}
 
 func settle(result Result, detail string) outcome {
 	if result.OK {
@@ -312,15 +289,6 @@ func countText(count *int) string {
 	return strconv.Itoa(*count)
 }
 
-func runSaveApp(ctx context.Context, store Store, form actionForm) (outcome, error) {
-	clientID, clientSecret := importer.TrimJS(form.ClientID), importer.TrimJS(form.ClientSecret)
-	if !credentialShape.MatchString(clientID) || !credentialShape.MatchString(clientSecret) {
-		return invalidInput, nil
-	}
-	result, err := store.SaveApp(ctx, clientID, clientSecret)
-	return settle(result, clientID), err
-}
-
 func runClearApp(ctx context.Context, store Store, _ actionForm) (outcome, error) {
 	result, err := store.ClearApp(ctx)
 	return settle(result, ""), err
@@ -385,24 +353,43 @@ func runTriggers(ctx context.Context, store Store, form actionForm) (outcome, er
 }
 
 var operations = map[string]operation{
-	"saveApp":      {"app", appCredentialsText, runSaveApp},
-	"clearApp":     {"app_clear", invalidRequest, runClearApp},
-	"toggle":       {"toggle", invalidRequest, runToggle},
-	"sr":           {"sr", invalidRequest, runSr},
-	"quotas":       {"quotas", invalidRequest, runQuotas},
-	"redeemToggle": {"redeem_toggle", invalidRequest, runRedeemToggle},
-	"saveReward":   {"reward", invalidReward, runSaveReward},
-	"deleteReward": {"reward_delete", invalidRequest, runDeleteReward},
-	"disconnect":   {"disconnect", invalidRequest, runDisconnect},
-	"skip":         {"skip", invalidRequest, runSkip},
-	"triggers":     {"triggers", invalidRequest, runTriggers},
+	"saveApp":      {"app", runSaveApp},
+	"clearApp":     {"app_clear", runClearApp},
+	"toggle":       {"toggle", runToggle},
+	"sr":           {"sr", runSr},
+	"quotas":       {"quotas", runQuotas},
+	"redeemToggle": {"redeem_toggle", runRedeemToggle},
+	"saveReward":   {"reward", runSaveReward},
+	"deleteReward": {"reward_delete", runDeleteReward},
+	"disconnect":   {"disconnect", runDisconnect},
+	"skip":         {"skip", runSkip},
+	"triggers":     {"triggers", runTriggers},
 }
 
 func answerRefusal(r *web.Request, svc *services.Services, status int, data map[string]any) *web.Response {
-	if message, ok := data["error"].(string); ok && message != "" {
+	if data["code"] == gossiprpc.SpotifyCodeInvalidClient {
+		data["error"] = middleware.Translate(r, "spotify.app.invalidKeys")
+	} else if message, ok := data["error"].(string); ok && message != "" {
 		data["error"] = actionerrors.Translate(svc.Catalog, middleware.RequestLocale(r), message)
 	}
 	return forms.Fail(r, status, data)
+}
+
+func actionResult(r *web.Request, op operation, out outcome, err error) *web.Response {
+	svc := services.From(r.Context())
+	if err != nil {
+		svc.Log.Error("songqueue action failed", zap.String("op", op.audit), zap.Error(err))
+	}
+	switch {
+	case out.credentials != nil:
+		return out.credentials.response(r, err)
+	case err != nil:
+		return forms.Refusal(r, rpc.ClientStatus(err), middleware.Translate(r, "serverErrors.updateRetry"))
+	case out.refused != nil:
+		return answerRefusal(r, svc, out.refused.status, out.refused.data)
+	}
+	svc.AuditImpersonation(r.Context(), session.Current(r), "spotify:"+op.audit, out.detail)
+	return forms.Ok(r, map[string]any{"ok": true})
 }
 
 func action(r *web.Request) *web.Response {
@@ -424,16 +411,5 @@ func action(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	out, err := op.run(r.Context(), NewStore(svc, current.EffectiveID()), form)
-	if err != nil {
-		svc.Log.Error("songqueue action failed", zap.String("op", op.audit), zap.Error(err))
-		return answerRefusal(r, svc, rpc.ClientStatus(err), map[string]any{"ok": false, "error": updateRetry})
-	}
-	switch {
-	case out.invalid:
-		return answerRefusal(r, svc, http.StatusBadRequest, map[string]any{"ok": false, "error": op.invalid})
-	case out.refused != nil:
-		return answerRefusal(r, svc, out.refused.status, out.refused.data)
-	}
-	svc.AuditImpersonation(r.Context(), current, "spotify:"+op.audit, out.detail)
-	return forms.Ok(r, map[string]any{"ok": true})
+	return actionResult(r, op, out, err)
 }

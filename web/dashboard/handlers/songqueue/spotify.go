@@ -12,11 +12,10 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
-	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/oauth"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
@@ -51,11 +50,11 @@ func returnPath(welcome bool) string {
 
 func actor(r *web.Request) (current *session.Session, refused *web.Response) {
 	current = session.Current(r)
-	if refused = gate.GateModulePage(current, catalog.ModSongqueue); refused != nil {
-		return nil, refused
-	}
 	if current == nil {
 		return nil, web.Redirect(loginPath)
+	}
+	if !session.HasOwnerAccess(current) {
+		return nil, web.Redirect("/")
 	}
 	return current, nil
 }
@@ -92,7 +91,7 @@ func Connect(r *web.Request) *web.Response {
 	}
 	state := oauth.RandomToken(spotifyStateBytes)
 	return web.Redirect(authorizeURL(svc.Config, app.ClientID, state)).
-		WithCookie(cookie.New(spotifyStateCookie, state, cookies.StateTTL)).
+		WithCookie(oauth.StateCookie(spotifyStateCookie, state, current.EffectiveID())).
 		WithCookie(cookie.New(spotifyReturnCookie, back, cookies.StateTTL))
 }
 
@@ -111,12 +110,15 @@ type spotifyGrant struct {
 }
 
 func exchangeCode(r *web.Request, svc *services.Services, userID, code string) (spotifyGrant, error) {
-	reply, err := svc.SpotifyExchange(r.Context(), userID, code)
-	if err != nil || reply.Error != "" {
-		svc.Log.Warn("spotify code exchange failed", zap.Error(err), zap.String("reply", reply.Error))
-		return spotifyGrant{}, connectFailure{"oauth"}
+	reply, err := svc.SpotifyExchange(r.Context(), gossiprpc.Request{ChannelID: userID, Code: code})
+	if err == nil && reply.Error == "" {
+		return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes, warning: reply.Warning}, nil
 	}
-	return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes, warning: reply.Warning}, nil
+	svc.Log.Warn("spotify code exchange failed", zap.Error(err), zap.String("reply", reply.Error))
+	if err == nil && reply.Error == gossiprpc.SpotifyCodeInvalidClient {
+		return spotifyGrant{}, connectFailure{gossiprpc.SpotifyCodeInvalidClient}
+	}
+	return spotifyGrant{}, connectFailure{"oauth"}
 }
 
 func requireStoredToken(r *web.Request, svc *services.Services, userID string) error {
@@ -187,6 +189,10 @@ func Callback(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	userID, ok := oauth.MatchState(r.URL.Query().Get("state"), r.CookieValue(spotifyStateCookie))
+	if !ok || userID != current.EffectiveID() {
+		return failTo("state", songqueuePath)
+	}
 	back := returnPath(r.CookieValue(spotifyReturnCookie) == welcomePath)
 	return callbackResult(r, current, back).WithoutCookie(spotifyStateCookie).WithoutCookie(spotifyReturnCookie)
 }
@@ -196,10 +202,12 @@ func callbackResult(r *web.Request, current *session.Session, back string) *web.
 	case "":
 	case "access_denied":
 		return failTo("declined", back)
+	case gossiprpc.SpotifyCodeInvalidClient:
+		return failTo(gossiprpc.SpotifyCodeInvalidClient, back)
 	default:
 		return failTo("oauth", back)
 	}
-	code := oauth.CallbackCode(r.URL.Query(), r.CookieValue(spotifyStateCookie))
+	code := r.URL.Query().Get("code")
 	if code == "" {
 		return failTo("state", back)
 	}

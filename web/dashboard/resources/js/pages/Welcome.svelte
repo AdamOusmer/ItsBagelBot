@@ -4,6 +4,7 @@
   import '@bagel/kit/styles/ui-console.css';
   import { onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { goto, onNavigate, pushState, replaceState } from '$app/navigation';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
@@ -31,7 +32,7 @@
   import ImportWizard from '#lib/components/welcome/ImportWizard.svelte';
   import LinkAccountStep from '#lib/components/welcome/LinkAccountStep.svelte';
   import SpotifySteps from '#lib/components/spotify/SpotifySteps.svelte';
-  import { SPOTIFY_ERROR_KEYS, SPOTIFY_WARNING_KEYS, type SpotifyScreen } from '#lib/components/spotify/spotify-setup';
+  import { spotifyFeedback, type SpotifyScreen } from '#lib/components/spotify/spotify-setup';
   import { FEATURE_KEYS, PHASE_LABELS, SETUPS, STEP_LABELS, featureOf, flowSteps, parseTour, type Setup } from '#lib/components/welcome/onboarding-flow';
   import { SETUP_FEATURES, isLinkFeature, type SetupFeature } from '#lib/onboarding-features';
   import type { ReplayConfig } from '#lib/session-replay';
@@ -94,8 +95,7 @@
     app: data.spotify.app,
     redirectUri: data.spotify.redirectUri,
     handoffUrl: '',
-    error: data.spotify.errorSlug ? tr(SPOTIFY_ERROR_KEYS[data.spotify.errorSlug] ?? 'spotify.errors.oauth') : '',
-    warning: data.spotify.connectWarning ? tr(SPOTIFY_WARNING_KEYS[data.spotify.connectWarning]) : ''
+    ...spotifyFeedback(data.spotify.errorSlug, data.spotify.connectWarning, tr)
   });
 
   function go(id: string) {
@@ -147,7 +147,8 @@
     if (!consentSaved) return 'hello';
     const pending = steps.findIndex((s) => UNANSWERED.has(s.id));
     if (pending >= 0 && steps.findIndex((s) => s.id === step) > pending) return steps[pending].id;
-    return step === 'spotify:signin' && data.spotify.connected ? 'spotify:done' : step;
+    if (step === 'spotify:signin' && spotifySetup.invalidClient) return spotifyTarget('spotify:keys');
+    return spotifyTarget(step);
   }
 
   function restoreTour() {
@@ -174,7 +175,7 @@
       stepId = 'consent';
     }
     if (!importRequested) restoreTour();
-    if (page.url.search && !importLink) replaceState('/welcome', {});
+    if (page.url.search && !importLink) router.replace({ url: '/welcome', preserveState: true, preserveScroll: true });
     tourReady = true;
   });
 
