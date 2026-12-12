@@ -91,7 +91,9 @@
 
 {#snippet copyRow(label: string, text: string)}
   <Text as="span" size="sm" tone="muted" class="copy-label">{label}</Text>
-  <CopySurface variant="well" wrap {text} title={text} hint={t('common.copy')} copiedLabel={t('common.copied')} />
+  <CopySurface variant="well" wrap {text} hint={t('common.copy')} copiedLabel={t('common.copied')}>
+    <bb-fit mode="block">{text}</bb-fit>
+  </CopySurface>
 {/snippet}
 
 <SetupStep class="bb-setup-step--compact" kicker="Spotify" {title} {body} {dir}>
@@ -99,14 +101,14 @@
     <Card flush>
       <ol class="sec steps">
         {#if screen === 'app'}
-          <li class="open">
-            <span class="n">1</span><Text as="span" size="sm" class="instruction">{t('spotifySetup.stepOpen', { link: t('spotifySetup.dashboardLink') })}</Text>
+          <li class="step open">
+            <span class="n">1</span><Text as="span" size="sm" class="instruction"><bb-fit mode="block">{t('spotifySetup.stepOpen', { link: t('spotifySetup.dashboardLink') })}</bb-fit></Text>
             <ButtonLink variant="secondary" size="sm" href={SPOTIFY_DASHBOARD} target="_blank" rel="noopener noreferrer">{t('spotifySetup.openDashboard')}<Icon name="arrowUpRight" size={12} /></ButtonLink>
           </li>
-          <li><span class="n">2</span><Text as="span" size="sm">{t('spotifySetup.stepCreate')}</Text></li>
-          {#if handoff}<li><span class="n">3</span><Text as="span" size="sm">{t('spotifySetup.stepUsers')}</Text></li>{/if}
+          <li class="step"><span class="n">2</span><Text as="span" size="sm"><bb-fit>{t('spotifySetup.stepCreate')}</bb-fit></Text></li>
+          {#if handoff}<li class="step"><span class="n">3</span><Text as="span" size="sm"><bb-fit>{t('spotifySetup.stepUsers')}</bb-fit></Text></li>{/if}
         {:else}
-          <li><span class="n">1</span><Text as="span" size="sm">{t('spotifySetup.stepSettings')}</Text></li>
+          <li class="step"><span class="n">1</span><Text as="span" size="sm"><bb-fit>{t('spotifySetup.stepSettings')}</bb-fit></Text></li>
         {/if}
       </ol>
       {#if screen === 'keys'}
@@ -178,22 +180,21 @@
   .sec { margin: 0; }
   .sec + .sec { border-top: 1px solid rgba(var(--bb-tan-rgb), 0.08); }
   .steps { display: grid; gap: 10px; padding: 18px 24px; list-style: none; }
-  .steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: baseline; gap: 12px; }
-  .steps li.open { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
+  .step { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: baseline; gap: 12px; }
+  .step.open { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
   .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); corner-shape: round; background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
   .solo { display: grid; justify-items: center; }
   @container setup-stage (max-width: 580px) {
     .steps, .keys { padding: 10px 12px; gap: 7px; }
-    .steps li { gap: 8px; }
+    .step { gap: 8px; }
     .keys { grid-template-columns: minmax(0, 1fr); }
     .copies { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   }
   @container setup-stage (max-height: 625px) {
     .steps, .keys { padding: 6px 8px; gap: 5px; }
-    .steps li.open { grid-template-columns: 20px minmax(0, 1fr); justify-items: start; }
-    .steps :global(.instruction) { display: none; }
+    .steps :global(.instruction) { max-height: 32px; line-height: 1.2; }
     .copies { grid-template-columns: 29% minmax(0, 1fr); gap: 4px 6px; }
     .copies :global(.copy-label) { font-size: 11px; line-height: 1.2; }
   }

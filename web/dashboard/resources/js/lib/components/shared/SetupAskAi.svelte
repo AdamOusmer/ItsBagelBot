@@ -48,7 +48,17 @@
 </div>
 
 <style>
-  .ask-ai { --btn-justify: center; width: min(100%, 244px); min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 6px; height: 64px; text-align: center; }
+  .ask-ai {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: start;
+    gap: 6px;
+    width: min(100%, 244px);
+    height: 64px;
+    min-width: 0;
+    text-align: center;
+  }
   .ask-ai-links { display: flex; align-items: center; justify-content: center; gap: 16px; }
   @media (max-width: 760px), (max-height: 700px) {
     .ask-ai { height: auto; }

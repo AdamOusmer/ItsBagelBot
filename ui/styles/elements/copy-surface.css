@@ -203,40 +203,6 @@
     white-space: nowrap;
   }
 
-  @container setup-stage (max-width: 580px) {
-    .bb-copy--well.bb-copy--wrap {
-      padding: 8px 10px;
-    }
-
-    .bb-copy--wrap .bb-copy__row {
-      gap: 6px;
-    }
-
-    .bb-copy--wrap .bb-copy__value {
-      font-size: 12px;
-    }
-  }
-
-  @container setup-stage (max-height: 625px) {
-    .bb-copy--well.bb-copy--wrap {
-      padding: 5px 8px;
-      min-height: 32px;
-    }
-
-    .bb-copy--wrap .bb-copy__value {
-      white-space: nowrap;
-    }
-
-    .bb-copy--wrap .bb-copy__hint {
-      font-size: 0;
-    }
-
-    .bb-copy--wrap .bb-copy__idle,
-    .bb-copy--wrap .bb-copy__done {
-      gap: 0;
-    }
-  }
-
   .bb-copy--row {
     display: block;
     width: 100%;

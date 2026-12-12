@@ -123,12 +123,17 @@
   }
 
   .bb-shell:has(.bb-setup-stage.bb-canvas-fill) {
+    box-sizing: border-box;
     height: 100svh;
     min-height: 0;
   }
 
   .bb-shell:has(.bb-setup-stage.bb-canvas-fill) .bb-dock {
     position: relative;
+  }
+
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill) .bb-dock::before {
+    display: none;
   }
 
   .bb-rail {

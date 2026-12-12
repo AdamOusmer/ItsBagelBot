@@ -188,6 +188,20 @@
     }
   }
 
+  @container setup-stage (max-width: 580px) {
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 8px 10px;
+    }
+
+    .bb-setup-step--compact .bb-copy__row {
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-copy__value {
+      font-size: 12px;
+    }
+  }
+
   @container setup-stage (max-height: 625px) {
     .bb-setup-step--compact .bb-setup-step__kicker,
     .bb-setup-step--compact .bb-setup-step__status:empty {
@@ -200,6 +214,25 @@
 
     .bb-setup-step--compact .bb-setup-step__body {
       --bb-text-md: 13px;
+    }
+
+    .bb-setup-step--compact .bb-copy--wrap {
+      padding: 2px 8px;
+      min-height: 32px;
+    }
+
+    .bb-setup-step--compact .bb-copy__value {
+      max-height: 26px;
+      line-height: 1.15;
+    }
+
+    .bb-setup-step--compact .bb-copy__hint {
+      font-size: 0;
+    }
+
+    .bb-setup-step--compact .bb-copy__idle,
+    .bb-setup-step--compact .bb-copy__done {
+      gap: 0;
     }
   }
 
