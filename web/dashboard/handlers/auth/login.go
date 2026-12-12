@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	stateBytes = 32
-	nonceBytes = 16
+	stateBytes   = 32
+	nonceBytes   = 16
+	reauthReturn = "reauth:"
 )
 
 func client(svc *services.Services) oauth.Client {
@@ -55,6 +56,11 @@ func skipAuthorize(r *web.Request) bool {
 	return session.Current(r) != nil && pendingDelegation == "" && r.URL.Query().Get("reauth") != "1"
 }
 
+func loginReturn(r *web.Request) (string, bool) {
+	path, reauth := strings.CutPrefix(r.CookieValue(cookies.LoginNext), reauthReturn)
+	return safeNextPath(path), reauth
+}
+
 func Login(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	query := r.URL.Query()
@@ -66,10 +72,15 @@ func Login(r *web.Request) *web.Response {
 		return web.Redirect(next)
 	}
 	state, nonce, via := oauth.RandomToken(stateBytes), oauth.RandomToken(nonceBytes), loginVia(r)
-	target := client(svc).AuthorizeURL(state+"."+via, nonce, kit.TwitchScopes(svc.Config.LoginScopes))
+	twitch := client(svc)
+	twitch.ForceVerify = query.Get("reauth") == "1"
+	target := twitch.AuthorizeURL(state+"."+via, nonce, kit.TwitchScopes(svc.Config.LoginScopes))
 	res := web.Redirect(target).
 		WithCookie(cookie.New(cookies.OAuthState, state, cookies.StateTTL)).
 		WithCookie(cookie.New(cookies.OAuthNonce, nonce, cookies.StateTTL))
+	if twitch.ForceVerify {
+		next = reauthReturn + next
+	}
 	if next != "" {
 		res = res.WithCookie(cookie.New(cookies.LoginNext, next, cookies.StateTTL))
 	} else {

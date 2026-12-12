@@ -44,8 +44,15 @@ func newLoginView(r *web.Request) loginView {
 	if key, ok := loginNotices[query.Get("e")]; ok {
 		view.Notice = middleware.Translate(r, key)
 	}
+	retry := url.Values{}
 	if next := query.Get("next"); next != "" {
-		view.LoginHref += "?next=" + url.QueryEscape(next)
+		retry.Set("next", next)
+	}
+	if query.Get("reauth") == "1" {
+		retry.Set("reauth", "1")
+	}
+	if len(retry) > 0 {
+		view.LoginHref += "?" + retry.Encode()
 	}
 	view.TitleLabel = middleware.Translate(r, "login.title1") + " " + middleware.Translate(r, "login.title2")
 	view.TitleWords = strings.Split(view.TitleLabel, " ")

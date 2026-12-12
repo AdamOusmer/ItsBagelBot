@@ -506,7 +506,9 @@
     <AlertBanner tone="warning">
       {t('spotify.connection.twitchScopeGap')}
       {#snippet actions()}
-        <ButtonLink variant="primary" href="/login?next=/songqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
+        {#if data.canReconnectTwitch}
+          <ButtonLink variant="primary" href="/auth/login?reauth=1&next=%2Fsongqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
+        {/if}
       {/snippet}
     </AlertBanner>
   {/if}

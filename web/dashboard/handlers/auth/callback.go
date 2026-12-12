@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -46,9 +47,16 @@ type signIn struct {
 	prior  prior
 }
 
-func reject(svc *services.Services, step loginFailure) *web.Response {
+func reject(svc *services.Services, step loginFailure, next string, reauth bool) *web.Response {
 	svc.Count("auth.login", string(step))
-	return web.Redirect("/login?e=" + string(step))
+	query := url.Values{"e": {string(step)}}
+	if reauth {
+		query.Set("reauth", "1")
+		if next != "" {
+			query.Set("next", next)
+		}
+	}
+	return web.Redirect("/login?" + query.Encode())
 }
 
 func isBot(svc *services.Services, tokens oauth.Tokens) bool {
@@ -240,7 +248,10 @@ func registerAccount(r *web.Request, svc *services.Services, in signIn) (signup 
 		grant.Scopes = in.tokens.Scopes
 	}
 	if err := svc.SaveGrant(ctx, id.userID, grant); err != nil {
-		svc.Log.Error("callback: grant_save failed (non-fatal)", zap.Error(err))
+		svc.Log.Error("callback: grant_save failed", zap.Error(err))
+		if _, reauth := loginReturn(r); reauth {
+			return false, failRetry
+		}
 	}
 	return signup, ""
 }
@@ -292,7 +303,7 @@ func finished(res *web.Response, extra []*http.Cookie) *web.Response {
 
 func Callback(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
-	next := safeNextPath(r.CookieValue(cookies.LoginNext))
+	next, reauth := loginReturn(r)
 	nonce := r.CookieValue(cookies.OAuthNonce)
 	code, failure := gate(r, r.CookieValue(cookies.OAuthState), nonce)
 	var done loginResult
@@ -300,10 +311,14 @@ func Callback(r *web.Request) *web.Response {
 		done, failure = completeLogin(r, svc, code, nonce)
 	}
 	if done.err != nil {
+		if reauth {
+			svc.Log.Error("callback: reauthorization failed", zap.Error(done.err))
+			return finished(reject(svc, failRetry, next, reauth), done.cookies)
+		}
 		return web.Fail(done.err)
 	}
 	if failure != "" {
-		return finished(reject(svc, failure), done.cookies)
+		return finished(reject(svc, failure, next, reauth), done.cookies)
 	}
 	svc.Count("auth.login", "ok")
 	return finished(web.Redirect(cmp.Or(done.landing, landingFor(next, done.signup))), done.cookies)

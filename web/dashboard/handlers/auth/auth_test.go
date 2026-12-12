@@ -4,6 +4,7 @@
 package auth_test
 
 import (
+	"html"
 	"net/url"
 	"strings"
 	"testing"
@@ -53,6 +54,43 @@ func TestLoginKeepsOnlySameSiteReturnPaths(t *testing.T) {
 		if live != c.kept {
 			t.Errorf("next %q: cookie %q, kept = %v, want %v", c.next, set, live, c.kept)
 		}
+	}
+}
+
+func TestTwitchReauthorizationRetryKeepsSongRequestsReturn(t *testing.T) {
+	client := tests.NewRig(t, nil).Client
+	client.Get("/login?next=/songqueue").AssertRedirect("/")
+	client.Get("/auth/login?next=/songqueue").AssertRedirect("/songqueue")
+
+	const start = "/auth/login?next=%2Fsongqueue&reauth=1"
+	const failed = "/login?e=declined&next=%2Fsongqueue&reauth=1"
+	first := client.Get(start).AssertStatus(302)
+	assertTwitchReauthorization(t, first.Header.Get("Location"))
+	client.Get("/auth/callback?error=access_denied").AssertRedirect(failed)
+	retry := client.Get(failed).AssertOK()
+	if !strings.Contains(html.UnescapeString(retry.Body), `href="`+start+`"`) {
+		t.Fatal("retry link lost the reauthorization flag or Song Requests return path")
+	}
+
+	second := client.Get(start).AssertStatus(302)
+	assertTwitchReauthorization(t, second.Header.Get("Location"))
+	if second.Header.Get("Location") == first.Header.Get("Location") {
+		t.Fatal("retry reused the first OAuth challenge")
+	}
+}
+
+func assertTwitchReauthorization(t *testing.T, raw string) {
+	t.Helper()
+	location, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("invalid authorization URL: %v", err)
+	}
+	query := location.Query()
+	if location.Host != "id.twitch.tv" || location.Path != "/oauth2/authorize" {
+		t.Fatalf("unexpected authorization endpoint: %s%s", location.Host, location.Path)
+	}
+	if query.Get("force_verify") != "true" || !strings.Contains(query.Get("scope"), "channel:manage:redemptions") {
+		t.Fatal("authorization did not request consent for managing redemptions")
 	}
 }
 
