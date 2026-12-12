@@ -87,7 +87,11 @@ func TestQuotePermissionUsesTheLatestSwitchAfterAConflict(t *testing.T) {
 		return `{"rev":8}`
 	})
 	g.Client.PostJSON("/quotes?/perm", map[string]string{"kind": "add", "perm": "vip"}).AssertOK()
-	writes := g.Seen(patch)
+	assertPermissionRetry(t, g.Seen(patch))
+}
+
+func assertPermissionRetry(t *testing.T, writes []string) {
+	t.Helper()
 	if len(writes) != 2 {
 		t.Fatalf("got %d writes, want one retry", len(writes))
 	}

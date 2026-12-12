@@ -28,13 +28,13 @@ func moduleRow(rows []contract.ModuleView, name string) (contract.ModuleView, bo
 	return rows[at], true
 }
 
-func (s *Services) ModuleParentEnabled(ctx context.Context, userID, parentID string) (bool, error) {
+func (s *Services) ModuleParentEnabled(ctx context.Context, userID twitchID, parentID string) (bool, error) {
 	rows, err := s.ListModules(ctx, userID)
 	row, _ := moduleRow(rows, parentID)
 	return row.IsEnabled, err
 }
 
-func (s *Services) DisableChildren(ctx context.Context, userID, parentID string) error {
+func (s *Services) DisableChildren(ctx context.Context, userID twitchID, parentID string) error {
 	rows, err := s.ListModules(ctx, userID)
 	if err != nil {
 		return err
@@ -51,7 +51,7 @@ func (s *Services) DisableChildren(ctx context.Context, userID, parentID string)
 	return nil
 }
 
-func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset catalog.FeaturePreset, picked []string) ([]catalog.FeatureChange, error) {
+func (s *Services) ApplyFeaturePreset(ctx context.Context, userID twitchID, preset catalog.FeaturePreset, picked []string) ([]catalog.FeatureChange, error) {
 	if preset == catalog.PresetImport {
 		return nil, nil
 	}
@@ -111,7 +111,7 @@ func (e ModuleConfigEdit) Apply(ctx context.Context, store ModuleWriter) error {
 	return rpc.Refusal("module settings changed", rpc.CodeConflict)
 }
 
-func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
+func (s *Services) PatchModuleConfig(ctx context.Context, userID twitchID, name string, partial map[string]any) error {
 	edit := ModuleConfigEdit{UserID: userID, Name: name, Partial: partial}
 	return edit.Apply(ctx, s)
 }
