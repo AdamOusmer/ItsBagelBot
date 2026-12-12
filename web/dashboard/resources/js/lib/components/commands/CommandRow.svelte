@@ -37,6 +37,7 @@
     expanded = false,
     selecting = false,
     checked = false,
+    deleting = false,
     rowEl = $bindable<HTMLElement | null>(null),
     onExpand,
     onDelete,
@@ -50,6 +51,7 @@
     expanded?: boolean;
     selecting?: boolean;
     checked?: boolean;
+    deleting?: boolean;
     rowEl?: HTMLElement | null;
     onExpand: () => void;
     onDelete: () => void;
@@ -151,11 +153,11 @@
         <input type="hidden" name="name" value={c.name} />
         <input type="hidden" name="is_active" value={c.is_active ? '' : 'on'} />
         <span class="premium-lock">{#if c.premium}<PremiumMark size={30} />{/if}</span>
-        <Switch type="submit" checked={c.is_active} busy={saving} disabled={locked} label={t('commandRow.toggleAria', { name: c.name })} />
+        <Switch type="submit" checked={c.is_active} busy={saving || deleting} disabled={locked} label={t('commandRow.toggleAria', { name: c.name })} />
       </form>
       <span class="state-compact"><SaveStatus state={status} compact aria-label={statusLabel} {...statusLabels} /></span>
       {#if !c.builtin}
-        <RowDeleteButton label={t('commandRow.deleteAria', { name: c.name })} onclick={onDelete} />
+        <RowDeleteButton label={t('commandRow.deleteAria', { name: c.name })} disabled={saving || deleting} onclick={onDelete} />
       {:else}
         <span class="mini-spacer" aria-hidden="true"></span>
       {/if}

@@ -17,6 +17,7 @@
     timer,
     index = undefined as number | undefined,
     expanded = false,
+    busy = false,
     onExpand,
     onDelete,
     toggleSubmit
@@ -24,6 +25,7 @@
     timer: TimerDef;
     index?: number;
     expanded?: boolean;
+    busy?: boolean;
     onExpand: () => void;
     onDelete: () => void;
     toggleSubmit: SubmitFunction;
@@ -85,9 +87,9 @@
   {#snippet actions()}
     <form method="POST" action="?/update" use:enhance={toggleSubmit}>
       <input type="hidden" name="timer" value={togglePayload} />
-      <Switch type="submit" checked={r.enabled} label={t('timers.toggleAria', { name: r.message })} />
+      <Switch type="submit" checked={r.enabled} disabled={busy} label={t('timers.toggleAria', { name: r.message })} />
     </form>
-    <RowDeleteButton label={t('timers.deleteAria', { name: r.message })} onclick={onDelete} />
+    <RowDeleteButton label={t('timers.deleteAria', { name: r.message })} disabled={busy} onclick={onDelete} />
   {/snippet}
 </ManagementRow>
 

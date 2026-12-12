@@ -32,7 +32,7 @@
   "undo": "Rückgängig",
   "toastRestoreDraft": "Dein ungespeicherter Entwurf wurde wiederhergestellt.",
   "toastRestoreEdits": "Deine ungespeicherten Änderungen wurden wiederhergestellt.",
-  "toastSaveFailed": "Speichern fehlgeschlagen. Netzwerkfehler.",
+  "toastSaveFailed": "Speichern fehlgeschlagen.",
   "toastToggleFailed": "Umschalten fehlgeschlagen.",
   "toastCouldNotRestore": "!{name} konnte nicht wiederhergestellt werden. Erstelle den Befehl manuell neu.",
   "toastDeleteFailed": "Löschen von !{name} fehlgeschlagen.",

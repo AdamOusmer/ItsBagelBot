@@ -11,11 +11,13 @@
   let {
     aliases = $bindable<string[]>([]),
     draft = $bindable(''),
-    commandName = ''
+    commandName = '',
+    describedby
   }: {
     aliases: string[];
     draft: string;
     commandName?: string;
+    describedby?: string;
   } = $props();
 
   export function commit(): void {
@@ -45,6 +47,9 @@
 <Input
   fill
   aria-label={t('commandEditor.altNames')}
+  invalid={!!describedby}
+  aria-invalid={describedby ? 'true' : undefined}
+  aria-describedby={describedby}
   placeholder={t('commandEditor.aliasPlaceholder')}
   bind:value={draft}
   onkeydown={onKey}

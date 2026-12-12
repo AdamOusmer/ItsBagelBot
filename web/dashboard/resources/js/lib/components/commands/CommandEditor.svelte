@@ -6,7 +6,6 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
-  import FieldError from '@bagel/ui/svelte/FieldError.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -93,6 +92,10 @@
     ...(conflictMessage ? { name: conflictMessage } : {})
   });
 
+  $effect(() => {
+    if (formEl && serverErrors) void focusFirstInvalid(formEl);
+  });
+
   let nameEl = $state<HTMLInputElement>();
   function setNameEl(node: HTMLInputElement) {
     nameEl = node;
@@ -172,12 +175,17 @@
   >{t('commands.openExisting')}</Button>
   </div>
 
-  <Field label={t('commandEditor.altNames')} tag={t('common.optional')}>
-    <AliasChips bind:this={chips} bind:aliases={draft.aliases} bind:draft={aliasDraft} commandName={draft.name} />
+  <Field label={t('commandEditor.altNames')} tag={t('common.optional')} error={errors.aliases} errorId="command-aliases-err">
+    <AliasChips
+      bind:this={chips}
+      bind:aliases={draft.aliases}
+      bind:draft={aliasDraft}
+      commandName={draft.name}
+      describedby={errors.aliases ? 'command-aliases-err' : undefined}
+    />
     {#each draft.aliases as a}
       <input type="hidden" name="aliases" value={a} />
     {/each}
-    <FieldError message={errors.aliases} />
   </Field>
 
   <Field label={t('commandEditor.response')} error={errors.response} errorId="command-response-err">

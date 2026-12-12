@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
@@ -35,7 +35,7 @@
     type ActionOk
   } from '@bagel/kit';
   import { QUOTES_MODULE } from '@bagel/kit/catalog/quotes';
-  import type { QuoteView } from '#lib/wire/quotes';
+  import { upsertQuote, type QuoteView } from '#lib/wire/quotes';
   import QuoteRow from '#lib/components/quotes/QuoteRow.svelte';
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
@@ -129,7 +129,7 @@
   });
 
   const creating = $derived(inspector.selectedId === NEW);
-  const canSave = $derived(creating || inspector.dirty);
+  const canSave = $derived(!busy && (creating || inspector.dirty));
   const selectedQuote = $derived(
     inspector.selectedId && !creating
       ? (quotes.find((quote) => String(quote.number) === inspector.selectedId) ?? null)
@@ -141,6 +141,12 @@
     draft = null;
   });
   const guarded = discard.guard;
+
+  beforeNavigate(({ cancel, resume, willUnload }) => {
+    if (!inspector.dirty) return;
+    cancel();
+    if (!willUnload) guarded(resume);
+  });
 
   function present(id: string, next: QuoteDraft) {
     validationAttempted = false;
@@ -177,6 +183,7 @@
   }
 
   const saveSubmit: SubmitFunction = (input) => {
+    if (busy) return input.cancel();
     if (invalidDraft(draft)) {
       validationAttempted = true;
       input.cancel();
@@ -187,29 +194,27 @@
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
-      busy = false;
       const payload = actionPayload<QuoteActionOk>(result);
       const ok = result.type === 'success' && payload?.ok === true;
       const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
       if (!ok) {
+        busy = false;
         failed(payload, t(wasCreating ? 'quotes.toastAddFailed' : 'quotes.toastEditFailed'));
         return;
       }
+      if (payload?.quote) quotes = upsertQuote(quotes, payload.quote);
       toast('success', t(wasCreating ? 'quotes.toastAdded' : 'quotes.toastEdited'));
       if (wasCreating && applied) {
         settleCreated(payload?.quote);
-      } else if (payload?.quote) {
-        const updated = payload.quote;
-        quotes = quotes.map((quote) => (quote.number === updated.number ? updated : quote));
       }
-      await invalidateAll();
+      await invalidateAll().catch(() => {});
+      busy = false;
     };
   };
 
   function settleCreated(created: QuoteView | undefined) {
     const latest = inspector.dirty ? draft : null;
     if (created && latest) {
-      quotes = [...quotes.filter((quote) => quote.number !== created.number), created];
       inspector.open(String(created.number), quoteDraft(created));
       inspector.edit({ ...latest });
       return;
@@ -266,7 +271,7 @@
           }
           toast('success', t('quotes.toastDeleted'));
         }
-        await invalidateAll();
+        await invalidateAll().catch(() => {});
         return;
       }
       failed(payload, t('quotes.toastDeleteFailed'));

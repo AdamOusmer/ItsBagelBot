@@ -32,7 +32,7 @@
   "undo": "Отменить",
   "toastRestoreDraft": "Несохранённый черновик восстановлен.",
   "toastRestoreEdits": "Несохранённые изменения восстановлены.",
-  "toastSaveFailed": "Не удалось сохранить. Ошибка сети.",
+  "toastSaveFailed": "Не удалось сохранить.",
   "toastToggleFailed": "Не удалось переключить.",
   "toastCouldNotRestore": "Не удалось восстановить !{name}. Создайте её заново вручную.",
   "toastDeleteFailed": "Не удалось удалить !{name}.",

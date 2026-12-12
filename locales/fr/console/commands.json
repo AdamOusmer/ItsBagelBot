@@ -32,7 +32,7 @@
   "undo": "Annuler",
   "toastRestoreDraft": "Votre brouillon non enregistré a été restauré.",
   "toastRestoreEdits": "Vos modifications non enregistrées ont été restaurées.",
-  "toastSaveFailed": "Échec de l'enregistrement. Erreur réseau.",
+  "toastSaveFailed": "Échec de l'enregistrement.",
   "toastToggleFailed": "Échec du basculement.",
   "toastCouldNotRestore": "Impossible de restaurer !{name}. Recréez-la manuellement.",
   "toastDeleteFailed": "Échec de la suppression de !{name}.",

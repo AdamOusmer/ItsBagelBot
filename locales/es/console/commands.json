@@ -32,7 +32,7 @@
   "undo": "Deshacer",
   "toastRestoreDraft": "Se restauró tu borrador sin guardar.",
   "toastRestoreEdits": "Se restauraron tus cambios sin guardar.",
-  "toastSaveFailed": "No se pudo guardar. Error de red.",
+  "toastSaveFailed": "No se pudo guardar.",
   "toastToggleFailed": "No se pudo cambiar el estado.",
   "toastCouldNotRestore": "No se pudo restaurar !{name}. Vuelve a crearlo manualmente.",
   "toastDeleteFailed": "No se pudo eliminar !{name}.",

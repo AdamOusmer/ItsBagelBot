@@ -18,10 +18,12 @@
 
   let {
     draft = $bindable<TimerDef>(),
-    attempted = false
+    attempted = false,
+    activeLocked = false
   }: {
     draft: TimerDef;
     attempted?: boolean;
+    activeLocked?: boolean;
   } = $props();
 
   const { t } = getI18n();
@@ -141,7 +143,7 @@
     <SwitchRow
       control="end"
       checked={!draft.allowOffline}
-      onchange={(v) => (draft.allowOffline = !v)}
+      onCheckedChange={(v) => (draft.allowOffline = !v)}
       label={t('timers.fieldLiveOnly')}
       hint={t('timers.fieldLiveOnlyHint')}
       hintId="timer-liveonly-desc"
@@ -149,7 +151,7 @@
   </div>
 
   <div class="check">
-    <Checkbox bind:checked={draft.enabled}>{t('timers.active')}</Checkbox>
+    <Checkbox bind:checked={draft.enabled} disabled={activeLocked}>{t('timers.active')}</Checkbox>
   </div>
 </div>
 

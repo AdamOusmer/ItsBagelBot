@@ -4,7 +4,8 @@
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidate, replaceState } from '$app/navigation';
+  import { beforeNavigate, invalidate, replaceState } from '$app/navigation';
+  import { page } from '$app/state';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
@@ -214,6 +215,7 @@
   let editorDraft = $state<CommandDraft | null>(null);
   let serverErrors = $state<CommandErrors | null>(null);
   let busy = $state(false);
+  let deleting = $state<ReadonlySet<string>>(new Set());
   let draftVersion = $state(0);
 
   const needsFetches = $derived(editorDraft !== null && !editorDraft.builtin && !data.fetches);
@@ -283,6 +285,16 @@
       draftVersion++;
     }
   );
+
+  beforeNavigate(({ cancel, resume, willUnload }) => {
+    if (!isDirty) return;
+    cancel();
+    if (willUnload) return;
+    discard.guard(() => {
+      doCloseEditor();
+      resume();
+    });
+  });
 
   let openerKey = NEW;
   const NEW_BUTTON_ID = 'commands-new';
@@ -452,10 +464,10 @@
     return draftedNames(data.board);
   });
 
-  const saveSubmit: SubmitFunction = ({ formData }) => {
-    expectEcho(data.board);
+  const saveSubmit: SubmitFunction = ({ formData, cancel }) => {
     const d = editorDraft;
-    if (!d) return;
+    if (!d || deleting.has(d.originalName)) return cancel();
+    expectEcho(data.board);
     const key = normName(d.name);
     const currentName = d.edit ? normName(d.originalName) : key;
     const submittedGen = editorGen;
@@ -603,7 +615,7 @@
 
   function postAction(action: string, body: FormData): Promise<ActionResult | null> {
     expectEcho(data.board);
-    return postActionShared<ActionResult>(action, body);
+    return postActionShared<ActionResult>(action, body, '/commands');
   }
 
   function formDataFor(c: CommandView): FormData {
@@ -625,7 +637,11 @@
     return { board: data.board, name, edit: true };
   }
 
-  async function restore(snapshot: CommandView, draft: CommandDraft | null) {
+  async function restore(snapshot: CommandView, draft: CommandDraft | null, ref: DraftRef) {
+    if (page.data.board !== ref.board) {
+      toast('danger', t('common.boardChanged'));
+      return;
+    }
     if (model.byName.has(snapshot.name)) {
       toast('danger', t('commands.errNameTaken', { name: snapshot.name }));
       return;
@@ -643,7 +659,7 @@
       return;
     }
     if (draft) {
-      saveDraft(editRef(snapshot.name), draft);
+      saveDraft(ref, draft);
       draftVersion++;
     }
     landRestore(snapshot, payload);
@@ -660,31 +676,30 @@
   const UNDO_TTL_MS = 10_000;
 
   async function requestDelete(c: CommandView) {
+    if (deleting.has(c.name) || rowStatus[c.name] === 'saving') return;
     const snapshot = { ...c, aliases: [...(c.aliases ?? [])] };
-    items = items.filter((x) => x.name !== c.name);
-    if (expanded === c.name) doCloseEditor();
-
+    const ref = editRef(c.name);
     const body = new FormData();
     body.set('name', c.name);
-    const deletion = postAction('delete', body);
-    let recovered: CommandDraft | null = null;
+    deleting = new Set(deleting).add(c.name);
+    const payload = await postAction('delete', body);
+    const pending = new Set(deleting);
+    pending.delete(c.name);
+    deleting = pending;
+    if (!payload?.ok) {
+      toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
+      return;
+    }
+    const recovered = loadDraft(ref);
+    items = items.filter((x) => x.name !== c.name);
+    if (expanded === c.name) doCloseEditor();
+    clearDraft(ref);
+    draftVersion++;
     toast('success', t('commands.toastDeletedShort', { name: c.name }), {
       ttlMs: UNDO_TTL_MS,
       undoLabel: t('commands.undo'),
-      onUndo: async () => {
-        if ((await deletion)?.ok) await restore(snapshot, recovered);
-      }
+      onUndo: () => restore(snapshot, recovered, ref)
     });
-
-    const payload = await deletion;
-    draftVersion++;
-    if (payload?.ok) {
-      recovered = loadDraft(editRef(c.name));
-      clearDraft(editRef(c.name));
-      return;
-    }
-    if (!model.byName.has(c.name)) items = [...items, snapshot];
-    toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
   }
 
   let selecting = $state(false);
@@ -808,6 +823,7 @@
   function footerStatus(): FooterStatus {
     if (busy) return 'saving';
     const s = rowStatus[expanded ?? ''] ?? 'idle';
+    if (s === 'error' && serverErrors) return 'idle';
     return s === 'live' ? 'saved' : (s as FooterStatus);
   }
 
@@ -940,6 +956,7 @@
                   expanded={!selecting && expanded === c.name}
                   {selecting}
                   checked={selected.has(c.name)}
+                  deleting={deleting.has(c.name)}
                   bind:rowEl={() => rowEls[c.name] ?? null, (element) => (rowEls[c.name] = element)}
                   onExpand={() => onRowActivate(c)}
                   onDelete={() => requestDelete(c)}
@@ -1015,7 +1032,7 @@
                 {serverErrors}
                 status={footerStatus()}
                 dirty={isDirty}
-                canSave={editorDraft.edit ? isDirty : true}
+                canSave={!deleting.has(editorDraft.originalName) && (editorDraft.edit ? isDirty : true)}
                 {fetchDefs}
                 {fetchKeys}
                 onFetchDefsChanged={(next) => (fetchDefs = next)}

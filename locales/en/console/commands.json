@@ -32,7 +32,7 @@
   "undo": "Undo",
   "toastRestoreDraft": "Restored your unsaved draft.",
   "toastRestoreEdits": "Restored your unsaved edits.",
-  "toastSaveFailed": "Save failed. Network error.",
+  "toastSaveFailed": "Save failed.",
   "toastToggleFailed": "Toggle failed.",
   "toastCouldNotRestore": "Could not restore !{name}. Recreate it manually.",
   "toastDeleteFailed": "Delete of !{name} failed.",

@@ -32,7 +32,7 @@
   "undo": "Desfazer",
   "toastRestoreDraft": "Seu rascunho não salvo foi restaurado.",
   "toastRestoreEdits": "Suas edições não salvas foram restauradas.",
-  "toastSaveFailed": "Falha ao salvar. Erro de rede.",
+  "toastSaveFailed": "Falha ao salvar.",
   "toastToggleFailed": "Falha ao alterar o estado.",
   "toastCouldNotRestore": "Não foi possível restaurar !{name}. Recrie-o manualmente.",
   "toastDeleteFailed": "Falha ao excluir !{name}.",

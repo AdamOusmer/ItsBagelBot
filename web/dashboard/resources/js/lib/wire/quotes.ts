@@ -7,3 +7,7 @@ export interface QuoteView {
   added_by?: string;
   created_at: string;
 }
+
+export function upsertQuote(quotes: readonly QuoteView[], saved: QuoteView): QuoteView[] {
+  return [...quotes.filter((quote) => quote.number !== saved.number), saved];
+}

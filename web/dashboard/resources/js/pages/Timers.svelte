@@ -2,7 +2,8 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -29,6 +30,7 @@
   import TimerRow from '#lib/components/timers/TimerRow.svelte';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
   import { firstTimerError } from '#lib/timer-validation';
+  import { timerEnabledForSave } from '#lib/components/timers/timer-draft';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadTimerEditor = () => import('#lib/components/timers/TimerEditor.svelte');
@@ -53,6 +55,8 @@
   const inspector = createInspector<TimerDef>();
   let draft = $state<TimerDef | null>(null);
   let busy = $state(false);
+  let toggling = $state<string | null>(null);
+  const pendingUndos: { timer: TimerDef; board: string }[] = [];
   let validationAttempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
   let editorSession = $state(0);
@@ -63,13 +67,19 @@
   });
 
   const creating = $derived(inspector.selectedId === NEW);
-  const canSave = $derived(creating || inspector.dirty);
+  const canSave = $derived(!busy && (creating || inspector.dirty));
 
   const discard = createDiscardGuard(() => inspector.dirty, () => {
     inspector.reset();
     draft = null;
   });
   const guarded = discard.guard;
+
+  beforeNavigate(({ cancel, resume, willUnload }) => {
+    if (!inspector.dirty) return;
+    cancel();
+    if (!willUnload) guarded(resume);
+  });
 
   function openNew() {
     guarded(() => {
@@ -112,17 +122,25 @@
   const failed = toastFailure(toast);
 
   const saveSubmit: SubmitFunction = (input) => {
+    if (busy) return input.cancel();
     if (!draft || firstTimerError(draft)) {
       validationAttempted = true;
       input.cancel();
       void focusFirstInvalid(formEl);
       return;
     }
+    const live = timers.find((timer) => timer.id === draft?.id);
+    const enabled = timerEnabledForSave(draft.enabled, inspector.state.committed?.enabled, live?.enabled);
+    if (draft.enabled !== enabled) {
+      draft.enabled = enabled;
+      inspector.rebase({ enabled });
+    }
+    input.formData.set('timer', JSON.stringify(draft));
+    inspector.edit({ ...draft });
     const started = inspector.beginSave();
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
-      busy = false;
       const payload = actionPayload(result);
       const ok = result.type === 'success' && payload?.ok === true;
       const applied = started ? inspector.resolved(started.requestId, { type: ok ? 'success' : 'error' }) : false;
@@ -130,52 +148,84 @@
         toast('success', t(wasCreating ? 'timers.toastCreated' : 'timers.toastSaved'));
         const created = wasCreating && applied ? started : null;
         if (created) settleCreated(created.snapshot);
-        await invalidateAll();
+        await invalidateAll().catch(() => {});
       } else {
         failed(payload, t('timers.toastSaveFailed'));
       }
+      finishWrite();
     };
   };
 
+  function setTimerEnabled(id: string, next: boolean) {
+    timers = timers.map((timer) => (timer.id === id ? { ...timer, enabled: next } : timer));
+    if (draft?.id !== id) return;
+    draft.enabled = next;
+    inspector.rebase({ enabled: next });
+  }
+
   const toggleSubmit =
     (tmr: TimerDef): SubmitFunction =>
-    () => {
-      const was = tmr.enabled;
-      timers = timers.map((x) => (x.id === tmr.id ? { ...x, enabled: !was } : x));
+    ({ cancel }) => {
+      if (busy) return cancel();
+      const next = !tmr.enabled;
+      toggling = tmr.id;
+      busy = true;
       return async ({ result }) => {
         const payload = actionPayload(result);
-        if (result.type === 'success' && payload?.ok) return;
-        timers = timers.map((x) => (x.id === tmr.id ? { ...x, enabled: was } : x));
-        failed(payload, t('timers.toastToggleFailed'));
+        if (result.type === 'success' && payload?.ok) setTimerEnabled(tmr.id, next);
+        else failed(payload, t('timers.toastToggleFailed'));
+        toggling = null;
+        finishWrite();
       };
     };
 
   async function onDelete(tmr: TimerDef) {
+    if (busy) return;
+    busy = true;
+    const board = data.board as string;
+    const fd = new FormData();
+    fd.set('id', tmr.id);
+    const res = await postAction('delete', fd);
+    if (!res?.ok) {
+      failed(res ?? undefined, t('timers.toastDeleteFailed'));
+      finishWrite();
+      return;
+    }
     timers = timers.filter((x) => x.id !== tmr.id);
     if (inspector.selectedId === tmr.id) {
       inspector.reset();
       draft = null;
     }
-    const fd = new FormData();
-    fd.set('id', tmr.id);
-    const res = await postAction('delete', fd);
-    if (!res?.ok) {
-      timers = [...timers, tmr];
-      failed(res ?? undefined, t('timers.toastDeleteFailed'));
-      return;
-    }
     toast('success', t('timers.toastDeleted'), {
       undoLabel: t('timers.undo'),
-      onUndo: () => undoDelete(tmr)
+      onUndo: () => {
+        pendingUndos.push({ timer: tmr, board });
+        if (!busy) finishWrite();
+      }
     });
+    finishWrite();
   }
-  async function undoDelete(tmr: TimerDef) {
+
+  function finishWrite() {
+    busy = false;
+    const next = pendingUndos.shift();
+    if (next) void undoDelete(next.timer, next.board);
+  }
+
+  async function undoDelete(tmr: TimerDef, board: string) {
+    if (page.data.board !== board) {
+      toast('danger', t('common.boardChanged'));
+      finishWrite();
+      return;
+    }
+    busy = true;
     const fd = new FormData();
     fd.set('timer', JSON.stringify(tmr));
     fd.set('restore', '1');
-    const res = await postAction('create', fd);
-    if (res?.ok) await invalidateAll();
-    else failed(res ?? undefined, t('timers.toastDeleteFailed'));
+    const res = await postAction('create', fd, '/timers');
+    if (!res?.ok) failed(res ?? undefined, t('timers.toastDeleteFailed'));
+    else if (location.pathname === '/timers') await invalidateAll().catch(() => {});
+    finishWrite();
   }
 </script>
 
@@ -214,6 +264,7 @@
             timer={tmr}
             index={i + 1}
             expanded={inspector.selectedId === tmr.id}
+            {busy}
             onExpand={() => openEdit(tmr)}
             onDelete={() => onDelete(tmr)}
             toggleSubmit={toggleSubmit(tmr)}
@@ -247,7 +298,7 @@
           <Scroller fill padding="16px" smooth>
             {#key editorSession}
               {#await loadTimerEditor() then { default: TimerEditor }}
-                <TimerEditor bind:draft attempted={validationAttempted} />
+                <TimerEditor bind:draft attempted={validationAttempted} activeLocked={toggling === draft.id} />
               {/await}
             {/key}
           </Scroller>

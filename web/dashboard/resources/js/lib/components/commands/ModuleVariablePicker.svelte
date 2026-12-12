@@ -43,7 +43,7 @@
       <Field label={t('commandEditor.variableModule')}>
         <Select fill bind:value={moduleId} options={MODULE_VARIABLES.map((v) => ({ value: v.head, label: t(`vars.${v.id}.name`) }))} />
       </Field>
-      <Text size="xs" tone="muted">{t('commandEditor.moduleVariableRequires', { module: selectedName })} <TextLink variant="inline" href={moduleLink}>{t('commandEditor.manageModules')}</TextLink></Text>
+      <Text size="xs" tone="muted">{t('commandEditor.moduleVariableRequires', { module: selectedName })} <TextLink variant="inline" href={moduleLink} onclick={() => (open = false)}>{t('commandEditor.manageModules')}</TextLink></Text>
       {#if parentModule}<Text size="xs" tone="muted">{t('commandEditor.moduleVariableParentRequires', { module: tModuleLabel(t, parentModule) })}</Text>{/if}
       <Text size="xs" tone="muted">{t('commandEditor.moduleVariableContext')}</Text>
       <ul class="variables">
