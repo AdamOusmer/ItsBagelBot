@@ -13,9 +13,9 @@
     moduleCommandTriggerMap,
     moduleDef,
     parseDisabledTriggers,
+    replyEnabled,
     toggleTriggersInList,
     type ModuleCommandInfo,
-    type ModuleReply,
     type Perm
   } from '@bagel/kit';
   import ModuleCommandRow from './ModuleCommandRow.svelte';
@@ -36,7 +36,7 @@
     locked = false,
     status = 'idle' as SaveState,
     onDisabledTriggersChange = undefined,
-    replyOn = undefined
+    replyConfig
   }: {
     commands: readonly ModuleCommandInfo[];
     moduleId: string;
@@ -49,7 +49,7 @@
     locked?: boolean;
     status?: SaveState;
     onDisabledTriggersChange?: (next: string) => void;
-    replyOn?: (reply: ModuleReply) => boolean;
+    replyConfig?: Record<string, string>;
   } = $props();
 
   let activeRow = $state<string | null>(null);
@@ -74,11 +74,14 @@
     return headOff.get(commandHeadTrigger(command)) === true;
   }
 
-  function replyOff(command: ModuleCommandInfo): boolean {
-    if (!command.enableKey || !replyOn) return false;
-    const reply = def?.replies.find((r) => r.enableKey === command.enableKey);
-    return reply ? !replyOn(reply) : false;
-  }
+  const offReplies = $derived.by(() => {
+    const off = new Set<string>();
+    if (!replyConfig || !def) return off;
+    for (const reply of def.replies) {
+      if (reply.enableKey && !replyEnabled(reply, replyConfig)) off.add(reply.enableKey);
+    }
+    return off;
+  });
 
   function toggle(rowTrigger: string, triggers: readonly string[], enabled: boolean) {
     if (!onDisabledTriggersChange) return;
@@ -106,7 +109,7 @@
           triggers={interactive ? owned : []}
           disabledTriggers={disabledSet}
           parentOff={isParentOff(command, owned)}
-          replyOff={replyOff(command)}
+          replyOff={!!command.enableKey && offReplies.has(command.enableKey)}
           {locked}
           status={activeRow === command.trigger ? status : 'idle'}
           onToggleTrigger={interactive ? (tr, on) => toggle(command.trigger, [tr], on) : undefined}

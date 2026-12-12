@@ -7,7 +7,7 @@
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
-  import { DISABLED_TRIGGERS_KEY, getI18n, namespaceReplyTemplate, tModuleLabel, tModuleTagline, type ActionOk, type ModuleDef, type ModuleField, type ModuleReply } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, namespaceReplyTemplate, replyEnabled, tModuleLabel, tModuleTagline, type ActionOk, type ModuleDef, type ModuleField, type ModuleReply } from '@bagel/kit';
   import { postAction } from '#lib/client-actions.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
@@ -27,7 +27,7 @@
   let enabled = $state(untrack(() => settings.enabled));
   let activeSave = $state<string | null>(null);
   let statuses = $state<Record<string, SaveState>>({});
-  let selectedReply = $state<ModuleReply | null>(null);
+  let expanded = $state<string | null>(null);
   let message = $state('');
   const on = $derived(loyaltyOn && enabled);
   const disabled = $derived(activeSave !== null);
@@ -79,22 +79,15 @@
     void save(`setting:${field.key}`, { [field.key]: value });
   }
 
-  function replyOn(reply: ModuleReply): boolean {
-    const value = config[reply.enableKey ?? ''];
-    if (value === 'on') return true;
-    if (value === 'off') return false;
-    return !reply.defaultOff;
-  }
-
   function openReply(reply: ModuleReply) {
     if (activeSave) return;
     message = namespaceReplyTemplate(def.id, reply, config[reply.messageKey] ?? '');
-    selectedReply = selectedReply === reply ? null : reply;
+    expanded = expanded === reply.key ? null : reply.key;
   }
 
   async function saveReply(reply: ModuleReply) {
     const value = namespaceReplyTemplate(def.id, reply, message);
-    if (await save(reply.key, { [reply.messageKey]: value })) selectedReply = null;
+    if (await save(reply.key, { [reply.messageKey]: value })) expanded = null;
   }
 </script>
 
@@ -122,15 +115,15 @@
       {reply}
       message={config[reply.messageKey] ?? ''}
       status={statuses[reply.key] ?? 'idle'}
-      expanded={selectedReply === reply}
-      enabled={reply.enableKey ? replyOn(reply) : undefined}
+      expanded={expanded === reply.key}
+      enabled={reply.enableKey ? replyEnabled(reply, config) : undefined}
       {disabled}
       onExpand={() => openReply(reply)}
-      onToggle={() => reply.enableKey && save(reply.key, { [reply.enableKey]: replyOn(reply) ? 'off' : 'on' })}
+      onToggle={() => reply.enableKey && save(reply.key, { [reply.enableKey]: replyEnabled(reply, config) ? 'off' : 'on' })}
     />
-    {#if selectedReply === reply}
+    {#if expanded === reply.key}
       <ReplyEditor moduleId={def.id} {reply} bind:message busy={activeSave === reply.key}
-        onCancel={() => (selectedReply = null)} onSave={() => saveReply(reply)} />
+        onCancel={() => (expanded = null)} onSave={() => saveReply(reply)} />
     {/if}
   {/each}
   <ModuleCommandList
@@ -141,6 +134,6 @@
     locked={disabled}
     status={statuses['triggers'] ?? 'idle'}
     onDisabledTriggersChange={(next) => void save('triggers', { [DISABLED_TRIGGERS_KEY]: next })}
-    {replyOn}
+    replyConfig={config}
   />
 </Disclosure>

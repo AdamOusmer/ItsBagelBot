@@ -1,9 +1,15 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { ModuleCommandInfo, ModuleDef } from './module-def';
+import type { ModuleCommandInfo, ModuleDef, ModuleReply } from './module-def';
 
 export const DISABLED_TRIGGERS_KEY = 'disabledTriggers';
+
+export function replyEnabled(reply: Pick<ModuleReply, 'enableKey' | 'defaultOff'>, config: Record<string, string>): boolean {
+  const value = reply.enableKey && config[reply.enableKey];
+  if (value === 'on' || value === 'off') return value === 'on';
+  return !reply.defaultOff;
+}
 
 export function normalizeTrigger(raw: string): string {
   const stripped = raw.trim().replace(/^!/, '');

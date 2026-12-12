@@ -14,6 +14,17 @@ import {
   toggleTriggersInList
 } from './index';
 import type { ModuleDef } from './module-def';
+import { replyEnabled } from './module-triggers';
+
+test.each([
+  { value: 'on', defaultOff: true, expected: true },
+  { value: 'off', defaultOff: false, expected: false },
+  { value: '', defaultOff: false, expected: true },
+  { value: '', defaultOff: true, expected: false }
+])('reply state for $value with defaultOff=$defaultOff', ({ value, defaultOff, expected }) => {
+  const reply = { enableKey: 'enabled', defaultOff };
+  expect(replyEnabled(reply, { enabled: value })).toBe(expected);
+});
 
 describe('normalizeTrigger and commandHeadTrigger', () => {
   test.each([

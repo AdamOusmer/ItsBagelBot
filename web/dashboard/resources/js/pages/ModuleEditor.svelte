@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { namespaceReplyTemplate, type ActionOk } from '@bagel/kit';
+  import { namespaceReplyTemplate, replyEnabled, type ActionOk } from '@bagel/kit';
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { untrack } from 'svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
@@ -229,13 +229,6 @@
     });
   }
 
-  function replyOn(reply: ModuleReply): boolean {
-    const v = config[reply.enableKey ?? ''] ?? '';
-    if (v === 'on') return true;
-    if (v === 'off') return false;
-    return !reply.defaultOff;
-  }
-
   function voiceControl(reply: ModuleReply) {
     const kind = reply.voiceAlert;
     if (!kind) return undefined;
@@ -243,7 +236,7 @@
     const value = config[key];
     return {
       kind,
-      chatOn: enabled && replyOn(reply),
+      chatOn: enabled && replyEnabled(reply, config),
       checked: value === 'true' || (value !== 'false' && ALERT_VOICE_DEFAULTS[kind].enabled),
       allowed: data.voiceAllowed,
       status: modStatus[`setting:${key}`] ?? 'idle',
@@ -254,7 +247,7 @@
   async function toggleReply(reply: ModuleReply) {
     if (!reply.enableKey) return;
     const key = reply.enableKey;
-    const was = replyOn(reply);
+    const was = replyEnabled(reply, config);
     const next = was ? 'off' : 'on';
     config = { ...config, [key]: next };
     await optimisticWrite({
@@ -563,7 +556,7 @@
                   index={i + 1}
                   status={modStatus[reply.key] ?? 'idle'}
                   expanded={expanded === reply.key}
-                  enabled={reply.enableKey ? replyOn(reply) : undefined}
+                  enabled={reply.enableKey ? replyEnabled(reply, config) : undefined}
                   disabled={locked}
                   onExpand={() => openReply(reply)}
                   onToggle={() => toggleReply(reply)}
@@ -587,7 +580,7 @@
           {locked}
           status={modStatus[`setting:${DISABLED_TRIGGERS_KEY}`] ?? 'idle'}
           onDisabledTriggersChange={(next) => saveConfigValue(DISABLED_TRIGGERS_KEY, next)}
-          {replyOn}
+          replyConfig={config}
         />
       </DeckList>
 
