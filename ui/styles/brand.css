@@ -73,6 +73,7 @@
     --bb-tracking-eyebrow: 0.18em;
 
     --bb-nav-height: 76px;
+    --bb-dock-clearance: 108px;
     --bb-topbar-height: calc(58px + env(safe-area-inset-top, 0px));
     --bb-content-max: 1200px;
 
