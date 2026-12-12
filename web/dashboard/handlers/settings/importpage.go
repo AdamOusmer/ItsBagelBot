@@ -4,6 +4,7 @@
 package settings
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -16,11 +17,13 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/dashboard/handlers/settings/importflow"
 	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -207,6 +210,25 @@ func (c *importCall) engine() importflow.Engine {
 	return importflow.Engine{Store: importflow.RPCStore{Svc: c.svc}, Legs: importLegs()}
 }
 
+func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest) *web.Response {
+	if manifest.Automod == nil {
+		return nil
+	}
+	def, ok := catalog.Module(catalog.ModAutomod)
+	if !ok {
+		return c.refuse(step, http.StatusForbidden, "Not allowed.")
+	}
+	status, message := gate.ModuleWriteDenial(c.r.Context(), c.svc, c.s, def)
+	if status == 0 {
+		return nil
+	}
+	manifest.Automod = nil
+	if importer.IsEmptyStats(importer.StatsOf(manifest)) {
+		return c.refuse(step, status, message)
+	}
+	return nil
+}
+
 func (c *importCall) preview() *web.Response {
 	if refused := c.gate("preview"); refused != nil {
 		return refused
@@ -231,11 +253,11 @@ func (c *importCall) preview() *web.Response {
 		return c.failure("preview", http.StatusBadGateway, map[string]any{"error": c.text(importerDown), "code": "unavailable"})
 	}
 	if result.Manifest == nil {
-		message := result.Error
-		if message == "" {
-			message = "Nothing could be imported from that source."
-		}
+		message := cmp.Or(result.Error, "Nothing could be imported from that source.")
 		return c.refuse("preview", http.StatusUnprocessableEntity, message)
+	}
+	if refused := c.restrictAutomod("preview", result.Manifest); refused != nil {
+		return refused
 	}
 	c.svc.Count("import.runs", string(source), "preview_ok")
 	return forms.Ok(c.r, map[string]any{"ok": true, "step": "preview", "source": source, "preview": result})
@@ -251,6 +273,9 @@ func (c *importCall) commit() *web.Response {
 	var manifest importer.Manifest
 	if err := unmarshalManifest(c.form.Manifest, &manifest); err != nil {
 		return c.refuse("commit", http.StatusBadRequest, "The selection could not be decoded. Run the preview again.")
+	}
+	if refused := c.restrictAutomod("commit", &manifest); refused != nil {
+		return refused
 	}
 	source := ""
 	if importer.IsSource(c.form.Source) {
