@@ -1,15 +1,17 @@
 {
   "eyebrow": "The quiet work",
   "title": "The things it handles while you stream.",
-  "goveeReward": "PrincessBarney redeemed · sunset",
   "goveeTitle": "Your lights, chat's remote.",
-  "cmdOut": "welcome in, PrincessBarney. grab a seat 🥯",
   "cmdTitle": "It greets your regulars by name.",
   "songTitle": "Spotify song requests, run by chat.",
-  "songNow": "now playing",
-  "songAck": "queued · #2",
   "upNext": "up next",
   "queueTitle": "Your chat lines up to play.",
-  "winLabel": "winner",
-  "winTitle": "Every entry gets the same odds."
+  "winTitle": "Every entry gets the same odds.",
+  "songBody": "Viewers type !sr and a song name in chat. ItsBagelBot adds the track to your Spotify queue.",
+  "songLink": "Explore song requests",
+  "overlayTitle": "Spotify overlays for OBS",
+  "overlayBody": "Show what’s playing and who requested it. Pick a style to see how the queue looks on stream.",
+  "overlayGlass": "Glass",
+  "overlayStrip": "Strip",
+  "overlayDeck": "Deck"
 }

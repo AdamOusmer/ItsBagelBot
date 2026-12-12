@@ -154,8 +154,8 @@ func TestMcsrPbCommand(t *testing.T) {
 		return mcsrCall("paceman.personal_best", gossiprpc.Request{Account: account, TimeWindow: window})
 	}
 	runGossipCases(t, []gossipCase{
-		{name: "a bare pb is the all time best", chat: mcsrChat("!pb", account), replies: pb("Feinberg", "all-time", "6:10.012", false),
-			exact: "Feinberg: 6:10.012 (all-time PB)", call: pbCall("Feinberg", "")},
+		{name: "a bare pb is the ranked season best", chat: mcsrChat("!pb", account), replies: ranked(gossiprpc.McsrUserReply{Nickname: "Feinberg", BestTimeMS: 595036}),
+			exact: "Feinberg: 9:55.036 (ranked PB)", call: mcsrCall("mcsr.user", gossiprpc.Request{Account: "Feinberg"})},
 		{name: "pb takes a daily window", chat: mcsrChat("!pb daily", account), replies: pb("Feinberg", "daily", "6:40.123", false),
 			exact: "Feinberg: 6:40.123 (daily PB)", call: pbCall("Feinberg", "daily")},
 		{name: "pb takes a weekly window", chat: mcsrChat("!pb weekly", account), replies: pb("Feinberg", "weekly", "6:40.123", false),
@@ -181,7 +181,7 @@ func TestMcsrPbCommand(t *testing.T) {
 			call: mcsrCall("mcsr.user", gossiprpc.Request{Account: testUUID})},
 		{name: "an unrated ranked pb says none yet", chat: mcsrChat("!pb ranked", `{"account":"Newbie"}`), replies: ranked(gossiprpc.McsrUserReply{Nickname: "Newbie", Elo: -1}),
 			exact: "Newbie: no personal best yet (ranked)"},
-		{name: "pb toggled off stays silent", chat: mcsrChat("!pb", `{"pbEnabled":"off"}`), replies: pb("Feinberg", "", "6:10.012", false), silent: true},
+		{name: "pb toggled off stays silent", chat: mcsrChat("!pb", `{"pbEnabled":"off"}`), replies: ranked(gossiprpc.McsrUserReply{Nickname: "Feinberg", BestTimeMS: 595036}), silent: true},
 		{name: "an upstream rejection chats the typed player", chat: mcsrChat("!pb ghostplayer", ""), err: bus.RPCReplyError{Message: "player not found"},
 			exact: "ghostplayer: player not found"},
 	})

@@ -59,6 +59,7 @@ export { default as Brand } from './Brand.astro';
 export { default as Dock } from './Dock.astro';
 export { default as EditorFooter } from './EditorFooter.astro';
 export { default as Footer } from './Footer.astro';
+export { default as FooterSky } from './FooterSky.astro';
 export { default as Hamburger } from './Hamburger.astro';
 export { default as LanguageSwitcher } from './LanguageSwitcher.astro';
 export { default as MobileMenu } from './MobileMenu.astro';

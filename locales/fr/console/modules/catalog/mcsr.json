@@ -1,7 +1,7 @@
 {
   "label": "MCSR Ranked",
   "tagline": "Elo classé et stats de session par stream pour les runners MCSR.",
-  "description": "Commandes viewers via l'API MCSR Ranked : !elo affiche la cote actuelle et le bilan de saison ; !session affiche l'elo et les victoires/défaites depuis le début du stream, en photographiant votre standing dès que vous passez en live. !elo peut nommer n'importe quel joueur (ex. « !elo Feinberg ») ; !session suit toujours votre compte lié. !lastmatch montre le match le plus récent ; !record compare le face-à-face de deux joueurs ; !lb montre le top 5 du classement elo, points de phase ou palmarès ; !race montre le leader de la course de la semaine et votre temps. !elo, !lastmatch, !record et !lb acceptent tous un « season:11 » à la fin pour une saison passée. !pace, !nethers et !lastfort tirent les splits live de PaceMan.gg pour le même compte lié. !pb montre un record personnel : quotidien/hebdomadaire/mensuel depuis PaceMan, ou « ranked » pour le meilleur de saison MCSR Ranked ; un nom de joueur peut suivre n'importe lequel, ou rester seul pour le meilleur PaceMan de tous les temps.",
+  "description": "Commandes viewers via l'API MCSR Ranked : !elo affiche la cote actuelle et le bilan de saison ; !session affiche l'elo et les victoires/défaites depuis le début du stream, en photographiant votre standing dès que vous passez en live. !elo peut nommer n'importe quel joueur (ex. « !elo Feinberg ») ; !session suit toujours votre compte lié. !lastmatch montre le match le plus récent ; !record compare le face-à-face de deux joueurs ; !lb montre le top 5 du classement elo, points de phase ou palmarès ; !race montre le leader de la course de la semaine et votre temps. !elo, !lastmatch, !record et !lb acceptent tous un « season:11 » à la fin pour une saison passée. !pace, !nethers et !lastfort tirent les splits live de PaceMan.gg pour le même compte lié. !pb seul montre le meilleur de saison MCSR Ranked ; quotidien/hebdomadaire/mensuel viennent de PaceMan ; un nom de joueur peut suivre n'importe lequel, ou rester seul pour le meilleur PaceMan de tous les temps. PaceMan ne suit que les joueurs qui utilisent le mod PaceMan.",
   "settings": {
     "account": {
       "label": "Compte Minecraft lié",
@@ -23,11 +23,11 @@
       "defaultMessage": "{player} cette session : {nethers} entrées dans le Nether (moyenne {nether}) · bastion {bastion} · forteresse {fortress} · premier portail {firstportal} · {nph} entrées/h"
     },
     "nethers": {
-      "tagline": "Nombre d'entrées Nether et pace de la session en cours.",
+      "tagline": "Nombre d'entrées Nether et pace de la session en cours, depuis PaceMan.gg.",
       "defaultMessage": "{player} : {nethers} entrées dans le Nether cette session (moyenne {nether}) · {nph} entrées/h"
     },
     "lastfort": {
-      "tagline": "Splits de la run la plus récente qui a atteint une forteresse ou un bastion.",
+      "tagline": "Splits de la run la plus récente qui a atteint une forteresse ou un bastion, depuis PaceMan.gg.",
       "defaultMessage": "Dernière forteresse de {player} : Nether {nether} · bastion {bastion} · forteresse {fortress} · premier portail {firstportal} · fort {stronghold} · il y a {ago}"
     },
     "lastmatch": {
@@ -49,8 +49,8 @@
       "defaultMessage": "#1 {leader} ({leadertime}) · {player}: {time} (#{rank})"
     },
     "pb": {
-      "tagline": "Meilleur temps : PaceMan quotidien/hebdomadaire/mensuel/tous temps, ou le meilleur de saison MCSR Ranked.",
-      "event": "!pb [daily|weekly|monthly|ranked] [joueur]",
+      "tagline": "Meilleur temps : le meilleur de saison MCSR Ranked, ou PaceMan quotidien/hebdomadaire/mensuel/tous temps.",
+      "event": "!pb [ranked|daily|weekly|monthly] [joueur]",
       "defaultMessage": "{player} : {time} (record personnel, {window})"
     }
   },
@@ -61,9 +61,9 @@
     "record": "Compare les victoires en face-à-face MCSR Ranked.",
     "lb": "Affiche le top 5 du classement MCSR Ranked.",
     "race": "Affiche le leader de la course de la semaine et votre temps.",
-    "pb": "Affiche le meilleur temps PaceMan ou MCSR Ranked.",
+    "pb": "Affiche le meilleur temps MCSR Ranked ou PaceMan.",
     "pace": "Affiche les moyennes de splits de la session PaceMan.",
-    "nethers": "Affiche le nombre d'entrées Nether et le rythme de la session.",
-    "lastfort": "Affiche les splits de la dernière run atteignant une structure."
+    "nethers": "Affiche le nombre d'entrées Nether et le rythme de la session PaceMan.",
+    "lastfort": "Affiche les splits PaceMan de la dernière run atteignant une structure."
   }
 }

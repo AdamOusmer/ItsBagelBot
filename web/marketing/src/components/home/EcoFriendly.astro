@@ -4,21 +4,52 @@
 
 import Eyebrow from '@bagel/ui/astro/Eyebrow.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
-import Icon from '@bagel/ui/astro/Icon.astro';
+import { sleepy } from '@luzir/bolota/expression';
+import BolotaSvg from '../BolotaSvg.astro';
+import { staticBolota } from '../../lib/bolota';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
 import { getLangFromUrl, useTranslations, localizePath } from '../../i18n/ui';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
+const sleeper = staticBolota('lights_34', 160, 'tan', sleepy);
 ---
 
 <section class="eco" id="eco-friendly">
-    <div class="eco__leaf-wrap reveal-in" aria-hidden="true">
-        <Icon name="leaf" size={96} strokeWidth={1.5} class="eco__leaf" />
+    <div class="eco__art reveal-in">
+        <svg aria-hidden="true" class="eco__leaf" viewBox="0 0 420 320" fill="none">
+            <defs>
+                <linearGradient id="eco-fold" x2="0" y2="1">
+                    <stop stop-color="var(--bb-green-glow)" />
+                    <stop offset="1" stop-color="var(--bb-green)" stop-opacity=".22" />
+                </linearGradient>
+                <linearGradient id="eco-front" x2=".12" y2="1">
+                    <stop stop-color="var(--bb-green-glow)" />
+                    <stop offset=".54" stop-color="var(--bb-green)" />
+                    <stop offset="1" stop-color="var(--bb-black)" />
+                </linearGradient>
+            </defs>
+            <path fill="url(#eco-fold)" d="M70 212C161 103 237 208 371 91Q251 280 70 212Z" />
+            <ellipse cx="190" cy="193" rx="70" ry="21" fill="url(#bolota-contact)" transform="rotate(-9 190 193)" />
+            <g fill="var(--bb-tan-light)">
+                <circle cx="78" cy="138" r="2" />
+                <circle cx="314" cy="74" r="1.5" />
+                <circle cx="306" cy="258" r="2" />
+                <path d="M107 67q0 9-9 9 9 0 9 9 0-9 9-9-9 0-9-9M321 208q0 7-7 7 7 0 7 7 0-7 7-7-7 0-7-7" />
+            </g>
+        </svg>
+        <BolotaSvg class="eco__sleeper" bolota={sleeper} expression="sleepy" />
+        <svg aria-hidden="true" class="eco__leaf" viewBox="0 0 420 320" fill="none">
+            <path fill="url(#eco-front)" d="M70 212C170 189 246 239 371 91C337 247 186 307 70 212Z" />
+            <g stroke="var(--bb-green-glow)" stroke-linecap="round">
+                <path stroke-width="2" d="M26 239C103 155 205 288 371 91" />
+                <path opacity=".62" d="M117 207Q144 235 181 246M181 207Q204 225 234 231M247 193Q266 201 284 200" />
+            </g>
+        </svg>
+        <Eyebrow tone="go" class="eco__eyebrow reveal-in"><bb-fit>{t('ecoFriendly.eyebrow')}</bb-fit></Eyebrow>
     </div>
     <div class="eco__body">
-        <Eyebrow tone="go" class="eco__eyebrow reveal-in"><bb-fit>{t('ecoFriendly.eyebrow')}</bb-fit></Eyebrow>
-        <Heading level={2} variant="title" class="eco__title reveal-in"><bb-fit mode="block">{t('ecoFriendly.title')}</bb-fit></Heading>
+        <Heading level={2} variant="section" class="eco__title reveal-in"><bb-fit mode="block">{t('ecoFriendly.title')}</bb-fit></Heading>
         <p class="eco__lead reveal-in"><bb-fit mode="block">{t('ecoFriendly.statsLead')}</bb-fit></p>
         <div class="eco__stats reveal-in">
             <span class="eco__stat">
@@ -30,45 +61,43 @@ const t = useTranslations(lang);
                 <span class="eco__key"><bb-fit>{t('ecoFriendly.statDash')}</bb-fit></span>
             </span>
         </div>
-        <TextLink variant="arrow" tone="go" class="eco__more reveal-in" href={localizePath('/green-hosting', lang)}><span class="eco__more-text"><bb-fit>{t('ecoFriendly.more')}</bb-fit></span></TextLink>
+        <TextLink variant="inline" class="story-link reveal-in" href={localizePath('/green-hosting', lang)}><span class="eco__more-text"><bb-fit>{t('ecoFriendly.more')}</bb-fit></span></TextLink>
     </div>
 </section>
 
 <style>
     .eco {
         position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 56px;
-        max-width: var(--bb-content-max);
-        margin: 0 auto;
-        padding: var(--bb-space-section) 24px;
         z-index: 3;
+        display: grid;
+        grid-template-columns: 4fr 5fr;
+        align-items: center;
+        gap: clamp(32px, 6vw, 80px);
+        width: min(var(--home-width), 100% - 2 * var(--home-gutter));
+        margin: 0 auto;
+        padding-block: var(--home-space);
         scroll-margin-top: calc(var(--nav-offset) + 16px);
     }
 
-    .eco__leaf-wrap {
-        --reveal-i: 0;
-        display: grid;
-        place-items: center;
-        flex: none;
-        width: 200px;
-        height: 200px;
-        border-radius: 50%;
-        corner-shape: round;
-        background: radial-gradient(closest-side, rgba(var(--bb-green-glow-rgb), 0.14), transparent);
+    .eco__art {
+        position: relative;
+        aspect-ratio: 420 / 320;
+        width: 100%;
     }
 
-    .eco__leaf-wrap :global(.eco__leaf) {
-        width: 96px;
-        height: 96px;
-        color: var(--bb-green-glow);
-        filter: drop-shadow(0 0 16px rgba(var(--bb-green-glow-rgb), 0.4));
-        stroke-dasharray: 64;
-        stroke-dashoffset: 64;
-        transform-origin: bottom left;
-        animation: drawLeaf 3s ease-out forwards, ecoSway 4s ease-in-out infinite;
+    .eco__leaf {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+    }
+
+    .eco__art :global(.eco__sleeper) {
+        position: absolute;
+        width: 38.1%;
+        left: 45.24%;
+        top: 53.44%;
+        translate: -50% -50%;
+        rotate: -12deg;
     }
 
     .eco__body {
@@ -76,105 +105,92 @@ const t = useTranslations(lang);
         flex-direction: column;
         align-items: flex-start;
         gap: 16px;
-        width: min(100%, 520px);
+        min-width: 0;
     }
 
-    .eco__eyebrow { --reveal-i: 1; height: 1lh; }
-
-    .eco__title {
-        --reveal-i: 2;
+    .eco__art :global(.eco__eyebrow) {
+        position: absolute;
+        bottom: 1%;
+        left: 0;
+        justify-content: center;
+        text-align: center;
         width: 100%;
-        height: calc(var(--eco-title-lines, 1) * 1lh);
-        margin: 0;
+        height: 1lh;
+        font: 500 var(--bb-text-md)/1.4 var(--bb-font-body);
+        letter-spacing: .02em;
+        text-transform: none;
+        color: var(--home-label);
+    }
+
+    .eco__body :global(.eco__title) {
+        --reveal-i: 2;
+        width: min(100%, 12em);
+        height: 2lh;
+        font-size: var(--home-title-size);
+        font-weight: 500;
     }
 
     .eco__lead {
         --reveal-i: 3;
-        width: 100%;
-        height: calc(2 * 1lh);
+        width: min(100%, 42ch);
+        height: 2lh;
         margin: 0;
-        font-size: var(--bb-text-sm);
-        color: var(--bb-muted);
+        font-size: clamp(16px, 1.6vw, 18px);
+        line-height: 1.55;
+        color: var(--bb-muted-light);
+        text-wrap: balance;
     }
 
     .eco__stats {
         --reveal-i: 3;
-        display: flex;
-        gap: 40px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: min(100%, 440px);
+        margin-block: 8px 16px;
+        gap: 16px;
     }
 
     .eco__stat {
         display: flex;
         flex-direction: column;
         gap: 8px;
+        color: var(--bb-mint);
     }
 
+    .eco__stat + .eco__stat { color: var(--bb-tan); }
+
     .eco__value {
-        display: block;
-        width: 3.6em;
-        height: 1lh;
-        font-family: var(--bb-font-display);
-        font-size: 2.6rem;
-        font-weight: 500;
-        line-height: 1;
-        background: var(--bb-green-gradient);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        -webkit-text-fill-color: transparent;
+        font: 500 clamp(48px, 7vw, 84px)/1 var(--bb-font-display);
+        letter-spacing: var(--bb-tracking-display);
     }
 
     .eco__key {
-        display: block;
-        width: 100%;
         height: 1lh;
-        font-family: var(--bb-font-mono);
-        font-size: var(--bb-text-xs);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--bb-muted);
-    }
-
-    .eco__body :global(.eco__more) {
-        --reveal-i: 4;
-        height: 1lh;
+        font-size: var(--bb-text-sm);
+        color: var(--bb-muted-soft);
     }
 
     .eco__more-text {
         display: inline-block;
-        width: 150px;
+        max-width: 180px;
         height: 1lh;
-        text-align: start;
     }
 
-    @media (max-width: 720px) {
-        .eco__more-text { text-align: center; }
-    }
-
-    @keyframes drawLeaf {
-        to { stroke-dashoffset: 0; }
-    }
-
-    @keyframes ecoSway {
-        0%, 100% { transform: rotate(0deg); }
-        50% { transform: rotate(12deg); }
-    }
-
-    @media (max-width: 720px) {
+    @media (max-width: 760px) {
         .eco {
-            --eco-title-lines: 2;
-            flex-direction: column;
-            gap: 24px;
+            grid-template-columns: minmax(0, 1fr);
+            justify-items: center;
             text-align: center;
+            gap: 12px;
         }
-        .eco__leaf-wrap { width: 140px; height: 140px; }
-        .eco__leaf-wrap :global(.eco__leaf) { width: 72px; height: 72px; }
-        .eco__body { align-items: center; }
-        .eco__stats { gap: 24px; }
-        .eco__value { font-size: 2rem; }
+
+        .eco__art { width: min(75%, 264px); }
+        .eco__body { align-items: center; width: min(100%, 480px); }
+        .eco__stats { max-width: 360px; margin-bottom: 4px; }
+        .eco__value { font-size: clamp(44px, 13vw, 64px); }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .eco__leaf-wrap :global(.eco__leaf) { animation: none; transform: none; stroke-dashoffset: 0; }
+    @media (max-width: 420px) {
+        .eco__lead { height: 3lh; }
     }
 </style>

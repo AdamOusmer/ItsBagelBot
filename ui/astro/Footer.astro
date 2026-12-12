@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 import '../styles/elements/footer.css';
+import FooterSky from './FooterSky.astro';
 import Brand from './Brand.astro';
 import NavLink from './NavLink.astro';
 import { FOOTER_CREW } from '../lib/footer-crew';
@@ -20,7 +21,7 @@ const { brand, columns = [], legal = [], copyright, note, studio } = Astro.props
 const colophon = ((await Astro.slots.render('colophon')) ?? '').trim();
 ---
 
-<footer class="bb-footer"><div class="bb-footer__sky" aria-hidden="true"><span class="bb-footer__grain"></span><span class="bb-footer__aurora"><span class="bb-footer__band"></span><span class="bb-footer__band"></span><span class="bb-footer__band"></span></span></div><div class="bb-footer__top"><div class="bb-footer__id">{studio && <p class="bb-footer__studio"><bb-fit>{studio}</bb-fit></p>}</div><div class="bb-footer__cols">{columns.map((column, i) => (
+<footer class="bb-footer"><FooterSky /><div class="bb-footer__top"><div class="bb-footer__id">{studio && <p class="bb-footer__studio"><bb-fit>{studio}</bb-fit></p>}</div><div class="bb-footer__cols">{columns.map((column, i) => (
   <div class="bb-footer__col"><div class="bb-footer__group"><p class="bb-footer__col-title"><bb-fit group="bb-footer-titles">{column.title}</bb-fit></p>{column.links.map((link) => (
     <NavLink href={link.href} label={link.label} external={link.external} fit fitGroup={`bb-footer-links-${i}`} />
   ))}</div></div>

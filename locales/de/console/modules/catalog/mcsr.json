@@ -1,7 +1,7 @@
 {
   "label": "MCSR Ranked",
   "tagline": "Ranked-Elo und Sitzungsstatistiken pro Stream für MCSR-Runner.",
-  "description": "Zuschauerbefehle über die MCSR Ranked API: !elo zeigt die aktuelle Wertung und Saisonbilanz; !session zeigt Elo sowie Siege/Niederlagen seit Stream-Beginn und hält deinen Stand beim Live-Start fest. !elo kann beliebige Spieler nennen (z. B. \"!elo Feinberg\"); !session verfolgt immer dein verknüpftes Konto. !lastmatch zeigt das letzte Match; !record vergleicht die direkte Bilanz zweier Spieler; !lb zeigt die Top 5 der Elo-, Phasenpunkte- oder Rekordrangliste; !race zeigt die Führung im Wochenrennen und deine eigene Zeit. !elo, !lastmatch, !record und !lb akzeptieren am Ende \"season:11\", um eine frühere Saison anzusehen. !pace, !nethers und !lastfort rufen Live-Speedrun-Zwischenzeiten von PaceMan.gg für dasselbe verknüpfte Konto ab. !pb zeigt eine persönliche Bestzeit: daily/weekly/monthly von PaceMan oder \"ranked\" für die Saisonbestzeit in MCSR Ranked; ein Spielername kann danach stehen oder allein für die PaceMan-Bestzeit aller Zeiten.",
+  "description": "Zuschauerbefehle über die MCSR Ranked API: !elo zeigt die aktuelle Wertung und Saisonbilanz; !session zeigt Elo sowie Siege/Niederlagen seit Stream-Beginn und hält deinen Stand beim Live-Start fest. !elo kann beliebige Spieler nennen (z. B. \"!elo Feinberg\"); !session verfolgt immer dein verknüpftes Konto. !lastmatch zeigt das letzte Match; !record vergleicht die direkte Bilanz zweier Spieler; !lb zeigt die Top 5 der Elo-, Phasenpunkte- oder Rekordrangliste; !race zeigt die Führung im Wochenrennen und deine eigene Zeit. !elo, !lastmatch, !record und !lb akzeptieren am Ende \"season:11\", um eine frühere Saison anzusehen. !pace, !nethers und !lastfort rufen Live-Speedrun-Zwischenzeiten von PaceMan.gg für dasselbe verknüpfte Konto ab. !pb allein zeigt die Saisonbestzeit in MCSR Ranked; daily/weekly/monthly kommen von PaceMan; ein Spielername kann danach stehen oder allein für die PaceMan-Bestzeit aller Zeiten. PaceMan erfasst nur Runner mit dem PaceMan-Mod.",
   "settings": {
     "account": {
       "label": "Verknüpftes Minecraft-Konto",
@@ -23,11 +23,11 @@
       "defaultMessage": "{player} in dieser Sitzung: Nether-Eintritte: {nethers} (Ø {nether}) · Bastion {bastion} · Festung {fortress} · fp {firstportal} · {nph} nph"
     },
     "nethers": {
-      "tagline": "Anzahl und Zwischenzeiten der Nether-Eintritte in der aktuellen Sitzung.",
+      "tagline": "Anzahl und Zwischenzeiten der Nether-Eintritte in der aktuellen Sitzung, von PaceMan.gg.",
       "defaultMessage": "{player}: Nether-Eintritte in dieser Sitzung: {nethers} (Ø {nether}) · {nph} nph"
     },
     "lastfort": {
-      "tagline": "Zwischenzeiten des letzten Runs, der eine Festung oder Bastion erreicht hat.",
+      "tagline": "Zwischenzeiten des letzten Runs, der eine Festung oder Bastion erreicht hat, von PaceMan.gg.",
       "defaultMessage": "{player}, letzte Festung: Nether {nether} · Bastion {bastion} · Festung {fortress} · fp {firstportal} · sh {stronghold} · Zeit seitdem: {ago}"
     },
     "lastmatch": {
@@ -49,8 +49,8 @@
       "defaultMessage": "#1 {leader} ({leadertime}) · {player}: {time} (#{rank})"
     },
     "pb": {
-      "tagline": "Persönliche Bestzeit: PaceMan täglich/wöchentlich/monatlich/gesamt oder die Saisonbestzeit in MCSR Ranked.",
-      "event": "!pb [daily|weekly|monthly|ranked] [player]",
+      "tagline": "Persönliche Bestzeit: die Saisonbestzeit in MCSR Ranked oder PaceMan täglich/wöchentlich/monatlich/gesamt.",
+      "event": "!pb [ranked|daily|weekly|monthly] [player]",
       "defaultMessage": "{player}: {time} ({window} PB)"
     }
   },
@@ -61,9 +61,9 @@
     "record": "Vergleicht direkte Siege in MCSR Ranked.",
     "lb": "Zeigt die Top 5 der MCSR Ranked-Rangliste.",
     "race": "Zeigt die Führung im Wochenrennen und deine Zeit.",
-    "pb": "Zeigt die persönliche Bestzeit bei PaceMan oder MCSR Ranked.",
+    "pb": "Zeigt die persönliche Bestzeit bei MCSR Ranked oder PaceMan.",
     "pace": "Zeigt durchschnittliche PaceMan-Zwischenzeiten der Sitzung.",
-    "nethers": "Zeigt Anzahl und Tempo der Nether-Eintritte in dieser Sitzung.",
-    "lastfort": "Zeigt Zwischenzeiten des letzten Runs mit Struktur."
+    "nethers": "Zeigt Anzahl und Tempo der Nether-Eintritte in dieser PaceMan-Sitzung.",
+    "lastfort": "Zeigt PaceMan-Zwischenzeiten des letzten Runs mit Struktur."
   }
 }

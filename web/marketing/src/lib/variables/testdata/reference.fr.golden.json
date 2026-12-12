@@ -4784,6 +4784,45 @@
       "{mcsr:session:losses}",
       "{mcsr:session:draws}",
       "{mcsr:session:matches}",
+      "{mcsr:lastmatch:player}",
+      "{mcsr:opponent}",
+      "{mcsr:lastmatch:opponent}",
+      "{mcsr:result}",
+      "{mcsr:lastmatch:result}",
+      "{mcsr:time}",
+      "{mcsr:lastmatch:time}",
+      "{mcsr:seed}",
+      "{mcsr:lastmatch:seed}",
+      "{mcsr:structure}",
+      "{mcsr:lastmatch:structure}",
+      "{mcsr:lastmatch:elochange}",
+      "{mcsr:ago}",
+      "{mcsr:lastmatch:ago}",
+      "{mcsr:playera}",
+      "{mcsr:record:playera}",
+      "{mcsr:playerb}",
+      "{mcsr:record:playerb}",
+      "{mcsr:winsa}",
+      "{mcsr:record:winsa}",
+      "{mcsr:winsb}",
+      "{mcsr:record:winsb}",
+      "{mcsr:played}",
+      "{mcsr:record:played}",
+      "{mcsr:board}",
+      "{mcsr:lb:board}",
+      "{mcsr:list}",
+      "{mcsr:lb:list}",
+      "{mcsr:leader}",
+      "{mcsr:race:leader}",
+      "{mcsr:leadertime}",
+      "{mcsr:race:leadertime}",
+      "{mcsr:race:player}",
+      "{mcsr:race:time}",
+      "{mcsr:race:rank}",
+      "{mcsr:pb:player}",
+      "{mcsr:pb:time}",
+      "{mcsr:window}",
+      "{mcsr:pb:window}",
       "{mcsr:pace:player}",
       "{mcsr:nethers}",
       "{mcsr:pace:nethers}",
@@ -4819,46 +4858,7 @@
       "{mcsr:lastfort:stronghold}",
       "{mcsr:lastfort:end}",
       "{mcsr:lastfort:finish}",
-      "{mcsr:ago}",
-      "{mcsr:lastfort:ago}",
-      "{mcsr:lastmatch:player}",
-      "{mcsr:opponent}",
-      "{mcsr:lastmatch:opponent}",
-      "{mcsr:result}",
-      "{mcsr:lastmatch:result}",
-      "{mcsr:time}",
-      "{mcsr:lastmatch:time}",
-      "{mcsr:seed}",
-      "{mcsr:lastmatch:seed}",
-      "{mcsr:structure}",
-      "{mcsr:lastmatch:structure}",
-      "{mcsr:lastmatch:elochange}",
-      "{mcsr:lastmatch:ago}",
-      "{mcsr:playera}",
-      "{mcsr:record:playera}",
-      "{mcsr:playerb}",
-      "{mcsr:record:playerb}",
-      "{mcsr:winsa}",
-      "{mcsr:record:winsa}",
-      "{mcsr:winsb}",
-      "{mcsr:record:winsb}",
-      "{mcsr:played}",
-      "{mcsr:record:played}",
-      "{mcsr:board}",
-      "{mcsr:lb:board}",
-      "{mcsr:list}",
-      "{mcsr:lb:list}",
-      "{mcsr:leader}",
-      "{mcsr:race:leader}",
-      "{mcsr:leadertime}",
-      "{mcsr:race:leadertime}",
-      "{mcsr:race:player}",
-      "{mcsr:race:time}",
-      "{mcsr:race:rank}",
-      "{mcsr:pb:player}",
-      "{mcsr:pb:time}",
-      "{mcsr:window}",
-      "{mcsr:pb:window}"
+      "{mcsr:lastfort:ago}"
     ],
     "examples": [
       {
@@ -4979,6 +4979,201 @@
       {
         "syntax": "{mcsr:session:matches}",
         "output": "4",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:player}",
+        "output": "Feinberg",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:opponent}",
+        "output": "lowk3y_",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:opponent}",
+        "output": "lowk3y_",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:result}",
+        "output": "won",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:result}",
+        "output": "won",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:time}",
+        "output": "11:03.135",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:time}",
+        "output": "11:03.135",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:seed}",
+        "output": "Desert Temple",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:seed}",
+        "output": "Desert Temple",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:structure}",
+        "output": "Treasure",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:structure}",
+        "output": "Treasure",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:elochange}",
+        "output": "+21",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:ago}",
+        "output": "2m",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lastmatch:ago}",
+        "output": "2m",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:playera}",
+        "output": "Feinberg",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:record:playera}",
+        "output": "Feinberg",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:playerb}",
+        "output": "lowk3y_",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:record:playerb}",
+        "output": "lowk3y_",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:winsa}",
+        "output": "20",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:record:winsa}",
+        "output": "20",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:winsb}",
+        "output": "14",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:record:winsb}",
+        "output": "14",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:played}",
+        "output": "34",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:record:played}",
+        "output": "34",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:board}",
+        "output": "Elo",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lb:board}",
+        "output": "Elo",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:list}",
+        "output": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:lb:list}",
+        "output": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:leader}",
+        "output": "gharfyy",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:race:leader}",
+        "output": "gharfyy",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:leadertime}",
+        "output": "2:27.374",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:race:leadertime}",
+        "output": "2:27.374",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:race:player}",
+        "output": "Feinberg",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:race:time}",
+        "output": "2:40.000",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:race:rank}",
+        "output": "2",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:pb:player}",
+        "output": "Feinberg",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:pb:time}",
+        "output": "9:55.036",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:window}",
+        "output": "ranked",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{mcsr:pb:window}",
+        "output": "ranked",
         "surfaceId": "custom"
       },
       {
@@ -5157,203 +5352,8 @@
         "surfaceId": "custom"
       },
       {
-        "syntax": "{mcsr:ago}",
-        "output": "12m",
-        "surfaceId": "custom"
-      },
-      {
         "syntax": "{mcsr:lastfort:ago}",
         "output": "12m",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:player}",
-        "output": "Feinberg",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:opponent}",
-        "output": "lowk3y_",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:opponent}",
-        "output": "lowk3y_",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:result}",
-        "output": "won",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:result}",
-        "output": "won",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:time}",
-        "output": "11:03.135",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:time}",
-        "output": "11:03.135",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:seed}",
-        "output": "Desert Temple",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:seed}",
-        "output": "Desert Temple",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:structure}",
-        "output": "Treasure",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:structure}",
-        "output": "Treasure",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:elochange}",
-        "output": "+21",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lastmatch:ago}",
-        "output": "2m",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:playera}",
-        "output": "Feinberg",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:record:playera}",
-        "output": "Feinberg",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:playerb}",
-        "output": "lowk3y_",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:record:playerb}",
-        "output": "lowk3y_",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:winsa}",
-        "output": "20",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:record:winsa}",
-        "output": "20",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:winsb}",
-        "output": "14",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:record:winsb}",
-        "output": "14",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:played}",
-        "output": "34",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:record:played}",
-        "output": "34",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:board}",
-        "output": "Elo",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lb:board}",
-        "output": "Elo",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:list}",
-        "output": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:lb:list}",
-        "output": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:leader}",
-        "output": "gharfyy",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:race:leader}",
-        "output": "gharfyy",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:leadertime}",
-        "output": "2:27.374",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:race:leadertime}",
-        "output": "2:27.374",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:race:player}",
-        "output": "Feinberg",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:race:time}",
-        "output": "2:40.000",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:race:rank}",
-        "output": "2",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:pb:player}",
-        "output": "Feinberg",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:pb:time}",
-        "output": "6:40.123",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:window}",
-        "output": "daily",
-        "surfaceId": "custom"
-      },
-      {
-        "syntax": "{mcsr:pb:window}",
-        "output": "daily",
         "surfaceId": "custom"
       },
       {
@@ -5618,12 +5618,12 @@
       },
       {
         "syntax": "{mcsr:time}",
-        "output": "6:40.123",
+        "output": "9:55.036",
         "surfaceId": "mcsr-pb"
       },
       {
         "syntax": "{mcsr:window}",
-        "output": "daily",
+        "output": "ranked",
         "surfaceId": "mcsr-pb"
       }
     ],

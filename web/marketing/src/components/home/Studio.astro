@@ -1,0 +1,312 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { curious, attentive } from '@luzir/bolota/expression';
+import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
+import FooterSky from '@bagel/ui/astro/FooterSky.astro';
+import BolotaSvg from '../BolotaSvg.astro';
+import Header from './Header.astro';
+import { staticBolota } from '../../lib/bolota';
+
+const folds = [
+    {
+        period: 17, phase: -10,
+        edge: [[34, 64], [39, 65], [47, 66], [51, 66], [57, 67], [61, 68], [65, 68], [72, 66]],
+    },
+    {
+        period: 19, phase: -14,
+        edge: [[27, 64], [32, 69], [35, 71], [41, 73], [45, 73], [51, 72], [56, 72], [62, 70], [68, 68], [73, 66]],
+    },
+    {
+        period: 16, phase: -17,
+        edge: [[30, 64], [36, 65], [66, 78], [72, 76]],
+    },
+    {
+        period: 18, phase: -22,
+        edge: [[26, 76], [31, 75], [37, 69], [40, 67], [46, 62], [53, 55], [57, 49], [62, 46], [66, 48], [73, 49]],
+    },
+    {
+        period: 21, phase: -27,
+        edge: [[28, 50], [35, 50], [40, 48], [43, 45], [48, 39], [52, 36], [58, 34], [63, 34]],
+    },
+];
+
+const cast = [
+    { pose: 'idle', face: staticBolota('oven_fresh', 444, 'green') },
+    { pose: 'curious', face: staticBolota('sesame_742', 390, 'tan', curious) },
+    { pose: 'attentive', face: staticBolota('mirafox', 264, 'pale', attentive) },
+];
+---
+
+<div class="studio">
+    <Header>
+        <div slot="scene" class="header-sky"><AmbientSky position="contained" stillStars warmth={0.55} /></div>
+        <div slot="scene" class="sky" aria-hidden="true"><FooterSky /></div>
+        <div slot="scene" class="starfield portrait" aria-hidden="true">
+            <div class="aurora">
+                {folds.map(({ period, phase, edge }, index) => (
+                    <div class="fold" style={`--i:${index}; --period:${period}s; --phase:${phase}s`}>
+                        <div class="veil"></div>
+                        {edge.map(([x, y]) => (
+                            <span class="dust" style={`left:${x}%; top:${y}%; --lag:-${(x * 13 + y * 7) % 47 / 10}s`}></span>
+                        ))}
+                    </div>
+                ))}
+            </div>
+            {cast.map(({ pose, face }) => (
+                <BolotaSvg class={`mascot ${pose}`} follow bolota={face} expression={pose} />
+            ))}
+        </div>
+    </Header>
+</div>
+
+<style>
+    .studio :global(.hero) {
+        align-content: center;
+        padding: max(calc(var(--nav-offset) + 26px), 12svh) var(--hero-pad-x) 3svh;
+        gap: clamp(8px, 1.5svh, 16px);
+        background:
+            linear-gradient(180deg, rgba(0,0,0,.22) 70%, transparent),
+            var(--bb-bg-0);
+    }
+
+    .studio :global(.material) {
+        z-index: 1;
+        max-width: 780px;
+        container-type: inline-size;
+    }
+
+    .studio :global(.announcement) {
+        margin-bottom: clamp(18px, 2.4svh, 22px);
+        font-size: 16px;
+    }
+
+    .studio :global(.eyebrow) {
+        --hero-brand-size: min(11.25cqi, 9.5svh);
+    }
+
+    .studio :global(.headline) {
+        margin-top: clamp(18px, 2.6svh, 24px);
+        font-size: clamp(24px, 2.2vw, 32px);
+    }
+
+    .studio :global(.summary) {
+        width: min(100%, 630px);
+        color: color-mix(in srgb, var(--bb-muted-soft), var(--bb-white) 25%);
+        margin: 10px 0 clamp(24px, 3.6svh, 32px);
+    }
+
+    .studio :global(.sentence) { display: block; }
+
+    .studio :global(.actions) {
+        flex-direction: row;
+        gap: 28px;
+    }
+
+    .studio :global(.cta) {
+        --btn-size: 16px;
+        --btn-w: 200px;
+        --btn-min-h: 52px;
+    }
+
+    .studio :global(.import) {
+        --text-link-size: 16px;
+        --text-link-rest: var(--bb-muted-soft);
+        width: 180px;
+        min-width: 0;
+    }
+
+    @container (max-width: 455px) {
+        .studio :global(.summary) { height: 3lh; }
+        .studio :global(.sentence) { display: inline; }
+    }
+
+    .portrait {
+        position: relative;
+        isolation: isolate;
+        width: min(110%, 52svh, 600px);
+        aspect-ratio: 5 / 4;
+    }
+
+    .header-sky {
+        --ambient-dawn-height: 100%;
+        --ambient-dawn-bottom: 26%;
+        --ambient-tan-bottom: calc(100% - 250px);
+        position: absolute;
+        inset: 0 0 auto;
+        height: min(42%, 420px);
+        z-index: -1;
+        opacity: .6;
+        pointer-events: none;
+        mask-image: radial-gradient(ellipse 58% 100% at 50% 0%, black 22%, transparent);
+    }
+
+    .sky {
+        --bb-footer-bg: var(--bb-bg-0);
+        position: absolute;
+        z-index: -2;
+        inset: 0;
+        scale: 1 -1;
+        opacity: .56;
+        pointer-events: none;
+        mask-image:
+            linear-gradient(transparent 1%, black 24%, transparent 86%),
+            linear-gradient(90deg, transparent 20%, rgba(0,0,0,.15) 27%, black 43% 57%, rgba(0,0,0,.15) 73%, transparent 80%);
+        mask-composite: intersect;
+    }
+
+    .portrait::before {
+        content: '';
+        position: absolute;
+        inset: 0 -50%;
+        background:
+            radial-gradient(ellipse 9% 3% at 40% 78%, rgba(0,0,0,.72), transparent),
+            radial-gradient(ellipse 10.5% 4% at 53.5% 71%, rgba(0,0,0,.62), transparent),
+            radial-gradient(ellipse 7% 2.5% at 62% 84%, rgba(0,0,0,.68), transparent),
+            radial-gradient(ellipse 13.5% 10% at 40% 76%, rgba(var(--bb-tan-rgb), .36), transparent),
+            radial-gradient(ellipse 9.5% 7% at 62% 82%, rgba(var(--bb-tan-light-rgb), .19), transparent),
+            radial-gradient(ellipse 26% 14% at 53.5% 73%, rgba(var(--bb-green-glow-rgb), .45), transparent);
+    }
+
+    .aurora {
+        --light: url('../../assets/bolota-aurora.avif');
+        position: absolute;
+        z-index: -1;
+        inset: -19% -62.5% 7%;
+        background: var(--light) center / 100% 100% no-repeat;
+        pointer-events: none;
+        perspective: clamp(720px, 95vw, 1600px);
+    }
+
+    .mascot {
+        position: absolute;
+        --mo-track-travel: 1.6;
+        pointer-events: none;
+        aspect-ratio: 1;
+        translate: -50% -50%;
+    }
+
+    .idle { width: 74%; left: 59%; top: 42%; }
+    .curious { width: 65%; left: 30%; top: 55%; }
+    .attentive { width: 44%; left: 74%; top: 71%; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        @supports (mask-composite: intersect) {
+            .aurora { background: none; }
+
+            .fold {
+                position: absolute;
+                inset-block: 0;
+                left: calc(var(--i) * 100% / 6);
+                width: calc(100% / 3);
+                animation: undulate var(--period) ease-in-out var(--phase) infinite;
+            }
+
+            .veil {
+                position: absolute;
+                inset: 0;
+                mask-image: var(--light), linear-gradient(90deg, transparent, black 48% 52%, transparent);
+                mask-size: 300% 100%, 100% 100%;
+                mask-position: calc(var(--i) * 25%) center, center;
+                mask-repeat: no-repeat;
+                mask-composite: intersect;
+            }
+
+            .veil::before {
+                content: '';
+                position: absolute;
+                inset: 0 auto 0 0;
+                width: 200%;
+                background-image:
+                    radial-gradient(ellipse 16% 56% at 24% 63%, #ffe2a9bd, #f6b76f73 50%, transparent),
+                    radial-gradient(ellipse 17% 68% at 74% 48%, #a4fbe4bd, #54d4b273 46%, transparent),
+                    linear-gradient(90deg, #92966e, #daab69 17% 29%, #ac8958 41%, #409886 58%, #6fbeac 74%, #409886 89%, #92966e);
+                background-size: 50% 100%;
+                background-position: calc(var(--i) * -50%) center;
+                animation: spectrum 9.5s linear infinite;
+            }
+
+            .dust {
+                position: absolute;
+                width: 2px;
+                height: 18%;
+                color: var(--bb-tan-light);
+                animation: fall 4.2s linear var(--lag) infinite;
+            }
+
+            .dust::before {
+                content: '';
+                display: block;
+                aspect-ratio: 1;
+                border-radius: 50%;
+                background: currentColor;
+                box-shadow: 0 0 5px currentColor;
+            }
+
+            .fold:nth-child(n+4) .dust { color: var(--bb-mint); }
+            .dust:nth-child(2n) { width: 1.5px; animation-duration: 3.7s; }
+            .dust:nth-child(3n) { height: 22%; animation-duration: 5.3s; }
+        }
+
+        .idle { animation: listen 14s ease-in-out infinite; }
+        .curious { animation: listen 14s ease-in-out -11s infinite reverse; }
+        .attentive { animation: hop 14s ease-in-out -7s infinite; }
+        .paused .fold, .paused .veil::before, .paused .dust, .paused .mascot {
+            animation-play-state: paused;
+        }
+    }
+
+    @keyframes fall {
+        0% { opacity: 0; transform: translateY(0); }
+        8% { opacity: .76; }
+        40% { opacity: .42; }
+        78% { opacity: 0; }
+        100% { opacity: 0; transform: translateY(100%); }
+    }
+
+    @keyframes undulate {
+        0%, 100% { transform: translate3d(-1.5%, 1.25%, -8px) rotateY(-1deg); }
+        50% { transform: translate3d(1.5%, -1.25%, 10px) rotateY(1deg); }
+    }
+
+    @keyframes spectrum {
+        from { transform: translateX(0); }
+        to { transform: translateX(-50%); }
+    }
+
+    @keyframes listen {
+        0%, 24%, 57%, 100% { transform: translateY(29%) rotate(0) translateY(-29%); }
+        34%, 42% { transform: translateY(29%) rotate(-4deg) translateY(-29%); }
+        76%, 84% { transform: translateY(29%) rotate(2deg) translateY(-29%); }
+    }
+
+    @keyframes hop {
+        0%, 62%, 68%, 100% { transform: translateY(0); }
+        64% { transform: translateY(-5%); }
+        66% { transform: translateY(0); }
+        67% { transform: translateY(-1%); }
+    }
+
+    @media (max-width: 900px) {
+        .studio :global(.hero) {
+            padding: max(calc(var(--nav-offset) + 20px), 12svh) 24px 5svh;
+        }
+        .studio :global(.material) { max-width: 520px; }
+        .studio :global(.announcement) { margin-bottom: 20px; font-size: 15px; }
+        .studio :global(.headline) { font-size: 22px; margin-top: 18px; }
+        .studio :global(.summary) { margin: 12px 0 22px; }
+        .studio :global(.actions) { gap: 12px; }
+        .studio :global(.cta) { --btn-w: 168px; --btn-size: 14px; --btn-min-h: 48px; }
+        .studio :global(.import) { --text-link-size: 14px; width: 142px; }
+        .portrait { width: min(110%, 48svh, 480px); }
+        .sky { opacity: .42; }
+    }
+
+    @media (max-width: 369px) {
+        .studio :global(.hero) { padding-inline: 16px; }
+        .studio :global(.actions) { flex-direction: column; gap: 4px; }
+        .studio :global(.cta) { --btn-w: 176px; }
+        .studio :global(.import) { width: 168px; }
+    }
+</style>

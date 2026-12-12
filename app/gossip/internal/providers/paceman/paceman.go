@@ -140,7 +140,7 @@ func friendlyError(err error) string {
 	case ue.Status == 429:
 		return "PaceMan is busy, try again in a minute"
 	case ue.Status >= 400 && ue.Status < 500:
-		return "player not found"
+		return "player not found on PaceMan, which only tracks runners using the PaceMan mod"
 	}
 	return ""
 }

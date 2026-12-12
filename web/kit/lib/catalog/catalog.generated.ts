@@ -1414,13 +1414,14 @@ export const GENERATED_MODULES = {
     "id": "mcsr",
     "label": "MCSR Ranked",
     "tagline": "Ranked elo and per-stream session stats for MCSR runners.",
-    "description": "Viewer commands backed by the MCSR Ranked API: !elo shows the current rating and season record; !session shows elo and wins/losses since the stream started, snapshotting your standing the moment you go live. !elo can name any player (e.g. \"!elo Feinberg\"); !session always tracks your linked account. !lastmatch shows the most recent match; !record compares two players' head-to-head record; !lb shows the top 5 of the elo, phase-point or record leaderboard; !race shows the weekly race leader and your own time. !elo, !lastmatch, !record and !lb all accept a trailing \"season:11\" to look at a past season. !pace, !nethers and !lastfort pull live speedrun splits from PaceMan.gg for the same linked account. !pb shows a personal best: daily/weekly/monthly from PaceMan, or \"ranked\" for the MCSR Ranked season best; a player name can follow any of those, or stand alone for the all-time PaceMan best.",
+    "description": "Viewer commands backed by the MCSR Ranked API: !elo shows the current rating and season record; !session shows elo and wins/losses since the stream started, snapshotting your standing the moment you go live. !elo can name any player (e.g. \"!elo Feinberg\"); !session always tracks your linked account. !lastmatch shows the most recent match; !record compares two players' head-to-head record; !lb shows the top 5 of the elo, phase-point or record leaderboard; !race shows the weekly race leader and your own time. !elo, !lastmatch, !record and !lb all accept a trailing \"season:11\" to look at a past season. !pace, !nethers and !lastfort pull live speedrun splits from PaceMan.gg for the same linked account. !pb alone shows the MCSR Ranked season best; daily/weekly/monthly pull from PaceMan; a player name can follow any of those, or stand alone for the all-time PaceMan best. PaceMan only tracks runners using the PaceMan mod.",
     "category": "Stats",
     "defaultEnabled": false,
     "replies": [
       {
         "key": "elo",
         "label": "!elo",
+        "group": "MCSR Ranked",
         "tagline": "Current elo, rank and season record.",
         "event": "!elo",
         "messageKey": "eloMessage",
@@ -1473,6 +1474,7 @@ export const GENERATED_MODULES = {
       {
         "key": "session",
         "label": "!session",
+        "group": "MCSR Ranked",
         "tagline": "Elo and record since the stream started.",
         "event": "!session",
         "messageKey": "sessionMessage",
@@ -1518,8 +1520,190 @@ export const GENERATED_MODULES = {
         ]
       },
       {
+        "key": "lastmatch",
+        "label": "!lastmatch",
+        "group": "MCSR Ranked",
+        "tagline": "The most recent match: opponent, result, seed and elo change.",
+        "event": "!lastmatch",
+        "messageKey": "lastMatchMessage",
+        "enableKey": "lastMatchEnabled",
+        "defaultMessage": "{mcsr:player} vs {mcsr:opponent}: {mcsr:result} · {mcsr:time} · {mcsr:seed} {mcsr:structure} · {mcsr:elochange} elo · {mcsr:ago} ago",
+        "command": "lastmatch",
+        "tokens": [
+          {
+            "name": "mcsr:player",
+            "sample": "Feinberg",
+            "hintKey": "replyVars.mcsr.lastmatch.player.hint"
+          },
+          {
+            "name": "mcsr:opponent",
+            "sample": "lowk3y_",
+            "hintKey": "replyVars.mcsr.lastmatch.opponent.hint"
+          },
+          {
+            "name": "mcsr:result",
+            "sample": "won",
+            "hintKey": "replyVars.mcsr.lastmatch.result.hint"
+          },
+          {
+            "name": "mcsr:time",
+            "sample": "11:03.135",
+            "hintKey": "replyVars.mcsr.lastmatch.time.hint"
+          },
+          {
+            "name": "mcsr:seed",
+            "sample": "Desert Temple",
+            "hintKey": "replyVars.mcsr.lastmatch.seed.hint"
+          },
+          {
+            "name": "mcsr:structure",
+            "sample": "Treasure",
+            "hintKey": "replyVars.mcsr.lastmatch.structure.hint"
+          },
+          {
+            "name": "mcsr:elochange",
+            "sample": "+21",
+            "hintKey": "replyVars.mcsr.lastmatch.elochange.hint"
+          },
+          {
+            "name": "mcsr:ago",
+            "sample": "2m",
+            "hintKey": "replyVars.mcsr.lastmatch.ago.hint"
+          }
+        ]
+      },
+      {
+        "key": "record",
+        "label": "!record",
+        "group": "MCSR Ranked",
+        "tagline": "Head-to-head wins between two players.",
+        "event": "!record <player> [player2]",
+        "messageKey": "recordMessage",
+        "enableKey": "recordEnabled",
+        "defaultMessage": "{mcsr:playera} {mcsr:winsa} - {mcsr:winsb} {mcsr:playerb} · {mcsr:played} played",
+        "command": "record",
+        "previewArgs": "Feinberg lowk3y_",
+        "tokens": [
+          {
+            "name": "mcsr:playera",
+            "sample": "Feinberg",
+            "hintKey": "replyVars.mcsr.record.playera.hint"
+          },
+          {
+            "name": "mcsr:playerb",
+            "sample": "lowk3y_",
+            "hintKey": "replyVars.mcsr.record.playerb.hint"
+          },
+          {
+            "name": "mcsr:winsa",
+            "sample": "20",
+            "hintKey": "replyVars.mcsr.record.winsa.hint"
+          },
+          {
+            "name": "mcsr:winsb",
+            "sample": "14",
+            "hintKey": "replyVars.mcsr.record.winsb.hint"
+          },
+          {
+            "name": "mcsr:played",
+            "sample": "34",
+            "hintKey": "replyVars.mcsr.record.played.hint"
+          }
+        ]
+      },
+      {
+        "key": "lb",
+        "label": "!lb",
+        "group": "MCSR Ranked",
+        "tagline": "Top 5 of the elo, phase-point or record leaderboard.",
+        "event": "!lb [phase [predicted]|record] [country:xx]",
+        "messageKey": "lbMessage",
+        "enableKey": "lbEnabled",
+        "defaultMessage": "{mcsr:board}: {mcsr:list}",
+        "command": "lb",
+        "tokens": [
+          {
+            "name": "mcsr:board",
+            "sample": "Elo",
+            "hintKey": "replyVars.mcsr.lb.board.hint"
+          },
+          {
+            "name": "mcsr:list",
+            "sample": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
+            "hintKey": "replyVars.mcsr.lb.list.hint"
+          }
+        ]
+      },
+      {
+        "key": "race",
+        "label": "!race",
+        "group": "MCSR Ranked",
+        "tagline": "This week's race leader and the player's own time.",
+        "event": "!race",
+        "messageKey": "raceMessage",
+        "enableKey": "raceEnabled",
+        "defaultMessage": "#1 {mcsr:leader} ({mcsr:leadertime}) · {mcsr:player}: {mcsr:time} (#{mcsr:rank})",
+        "command": "race",
+        "tokens": [
+          {
+            "name": "mcsr:leader",
+            "sample": "gharfyy",
+            "hintKey": "replyVars.mcsr.race.leader.hint"
+          },
+          {
+            "name": "mcsr:leadertime",
+            "sample": "2:27.374",
+            "hintKey": "replyVars.mcsr.race.leadertime.hint"
+          },
+          {
+            "name": "mcsr:player",
+            "sample": "Feinberg",
+            "hintKey": "replyVars.mcsr.race.player.hint"
+          },
+          {
+            "name": "mcsr:time",
+            "sample": "2:40.000",
+            "hintKey": "replyVars.mcsr.race.time.hint"
+          },
+          {
+            "name": "mcsr:rank",
+            "sample": "2",
+            "hintKey": "replyVars.mcsr.race.rank.hint"
+          }
+        ]
+      },
+      {
+        "key": "pb",
+        "label": "!pb",
+        "group": "MCSR Ranked",
+        "tagline": "Personal best time: the MCSR Ranked season best, or PaceMan daily/weekly/monthly/all-time.",
+        "event": "!pb [ranked|daily|weekly|monthly] [player]",
+        "messageKey": "pbMessage",
+        "enableKey": "pbEnabled",
+        "defaultMessage": "{mcsr:player}: {mcsr:time} ({mcsr:window} PB)",
+        "command": "pb",
+        "tokens": [
+          {
+            "name": "mcsr:player",
+            "sample": "Feinberg",
+            "hintKey": "replyVars.mcsr.pb.player.hint"
+          },
+          {
+            "name": "mcsr:time",
+            "sample": "9:55.036",
+            "hintKey": "replyVars.mcsr.pb.time.hint"
+          },
+          {
+            "name": "mcsr:window",
+            "sample": "ranked",
+            "hintKey": "replyVars.mcsr.pb.window.hint"
+          }
+        ]
+      },
+      {
         "key": "pace",
         "label": "!pace",
+        "group": "PaceMan",
         "tagline": "Split averages for the current session, from PaceMan.gg.",
         "event": "!pace",
         "messageKey": "paceMessage",
@@ -1592,7 +1776,8 @@ export const GENERATED_MODULES = {
       {
         "key": "nethers",
         "label": "!nethers",
-        "tagline": "Nether-entrance count and pace for the current session.",
+        "group": "PaceMan",
+        "tagline": "Nether-entrance count and pace for the current session, from PaceMan.gg.",
         "event": "!nethers",
         "messageKey": "nethersMessage",
         "enableKey": "nethersEnabled",
@@ -1624,7 +1809,8 @@ export const GENERATED_MODULES = {
       {
         "key": "lastfort",
         "label": "!lastfort",
-        "tagline": "Splits for the most recent run that reached a fortress or bastion.",
+        "group": "PaceMan",
+        "tagline": "Splits for the most recent run that reached a fortress or bastion, from PaceMan.gg.",
         "event": "!lastfort",
         "messageKey": "lastFortMessage",
         "enableKey": "lastFortEnabled",
@@ -1666,183 +1852,6 @@ export const GENERATED_MODULES = {
           {
             "name": "mcsr:ago",
             "sample": "12m"
-          }
-        ]
-      },
-      {
-        "key": "lastmatch",
-        "label": "!lastmatch",
-        "tagline": "The most recent match: opponent, result, seed and elo change.",
-        "event": "!lastmatch",
-        "messageKey": "lastMatchMessage",
-        "enableKey": "lastMatchEnabled",
-        "defaultMessage": "{mcsr:player} vs {mcsr:opponent}: {mcsr:result} · {mcsr:time} · {mcsr:seed} {mcsr:structure} · {mcsr:elochange} elo · {mcsr:ago} ago",
-        "command": "lastmatch",
-        "tokens": [
-          {
-            "name": "mcsr:player",
-            "sample": "Feinberg",
-            "hintKey": "replyVars.mcsr.lastmatch.player.hint"
-          },
-          {
-            "name": "mcsr:opponent",
-            "sample": "lowk3y_",
-            "hintKey": "replyVars.mcsr.lastmatch.opponent.hint"
-          },
-          {
-            "name": "mcsr:result",
-            "sample": "won",
-            "hintKey": "replyVars.mcsr.lastmatch.result.hint"
-          },
-          {
-            "name": "mcsr:time",
-            "sample": "11:03.135",
-            "hintKey": "replyVars.mcsr.lastmatch.time.hint"
-          },
-          {
-            "name": "mcsr:seed",
-            "sample": "Desert Temple",
-            "hintKey": "replyVars.mcsr.lastmatch.seed.hint"
-          },
-          {
-            "name": "mcsr:structure",
-            "sample": "Treasure",
-            "hintKey": "replyVars.mcsr.lastmatch.structure.hint"
-          },
-          {
-            "name": "mcsr:elochange",
-            "sample": "+21",
-            "hintKey": "replyVars.mcsr.lastmatch.elochange.hint"
-          },
-          {
-            "name": "mcsr:ago",
-            "sample": "2m",
-            "hintKey": "replyVars.mcsr.lastmatch.ago.hint"
-          }
-        ]
-      },
-      {
-        "key": "record",
-        "label": "!record",
-        "tagline": "Head-to-head wins between two players.",
-        "event": "!record <player> [player2]",
-        "messageKey": "recordMessage",
-        "enableKey": "recordEnabled",
-        "defaultMessage": "{mcsr:playera} {mcsr:winsa} - {mcsr:winsb} {mcsr:playerb} · {mcsr:played} played",
-        "command": "record",
-        "previewArgs": "Feinberg lowk3y_",
-        "tokens": [
-          {
-            "name": "mcsr:playera",
-            "sample": "Feinberg",
-            "hintKey": "replyVars.mcsr.record.playera.hint"
-          },
-          {
-            "name": "mcsr:playerb",
-            "sample": "lowk3y_",
-            "hintKey": "replyVars.mcsr.record.playerb.hint"
-          },
-          {
-            "name": "mcsr:winsa",
-            "sample": "20",
-            "hintKey": "replyVars.mcsr.record.winsa.hint"
-          },
-          {
-            "name": "mcsr:winsb",
-            "sample": "14",
-            "hintKey": "replyVars.mcsr.record.winsb.hint"
-          },
-          {
-            "name": "mcsr:played",
-            "sample": "34",
-            "hintKey": "replyVars.mcsr.record.played.hint"
-          }
-        ]
-      },
-      {
-        "key": "lb",
-        "label": "!lb",
-        "tagline": "Top 5 of the elo, phase-point or record leaderboard.",
-        "event": "!lb [phase [predicted]|record] [country:xx]",
-        "messageKey": "lbMessage",
-        "enableKey": "lbEnabled",
-        "defaultMessage": "{mcsr:board}: {mcsr:list}",
-        "command": "lb",
-        "tokens": [
-          {
-            "name": "mcsr:board",
-            "sample": "Elo",
-            "hintKey": "replyVars.mcsr.lb.board.hint"
-          },
-          {
-            "name": "mcsr:list",
-            "sample": "#1 Feinberg 2464 · #2 lowk3y_ 2436",
-            "hintKey": "replyVars.mcsr.lb.list.hint"
-          }
-        ]
-      },
-      {
-        "key": "race",
-        "label": "!race",
-        "tagline": "This week's race leader and the player's own time.",
-        "event": "!race",
-        "messageKey": "raceMessage",
-        "enableKey": "raceEnabled",
-        "defaultMessage": "#1 {mcsr:leader} ({mcsr:leadertime}) · {mcsr:player}: {mcsr:time} (#{mcsr:rank})",
-        "command": "race",
-        "tokens": [
-          {
-            "name": "mcsr:leader",
-            "sample": "gharfyy",
-            "hintKey": "replyVars.mcsr.race.leader.hint"
-          },
-          {
-            "name": "mcsr:leadertime",
-            "sample": "2:27.374",
-            "hintKey": "replyVars.mcsr.race.leadertime.hint"
-          },
-          {
-            "name": "mcsr:player",
-            "sample": "Feinberg",
-            "hintKey": "replyVars.mcsr.race.player.hint"
-          },
-          {
-            "name": "mcsr:time",
-            "sample": "2:40.000",
-            "hintKey": "replyVars.mcsr.race.time.hint"
-          },
-          {
-            "name": "mcsr:rank",
-            "sample": "2",
-            "hintKey": "replyVars.mcsr.race.rank.hint"
-          }
-        ]
-      },
-      {
-        "key": "pb",
-        "label": "!pb",
-        "tagline": "Personal best time: PaceMan daily/weekly/monthly/all-time, or the MCSR Ranked season best.",
-        "event": "!pb [daily|weekly|monthly|ranked] [player]",
-        "messageKey": "pbMessage",
-        "enableKey": "pbEnabled",
-        "defaultMessage": "{mcsr:player}: {mcsr:time} ({mcsr:window} PB)",
-        "command": "pb",
-        "previewArgs": "daily",
-        "tokens": [
-          {
-            "name": "mcsr:player",
-            "sample": "Feinberg",
-            "hintKey": "replyVars.mcsr.pb.player.hint"
-          },
-          {
-            "name": "mcsr:time",
-            "sample": "6:40.123",
-            "hintKey": "replyVars.mcsr.pb.time.hint"
-          },
-          {
-            "name": "mcsr:window",
-            "sample": "daily",
-            "hintKey": "replyVars.mcsr.pb.window.hint"
           }
         ]
       }
@@ -1900,7 +1909,7 @@ export const GENERATED_MODULES = {
       },
       {
         "trigger": "!pb",
-        "summary": "Show PaceMan or MCSR Ranked personal best time.",
+        "summary": "Show MCSR Ranked or PaceMan personal best time.",
         "aliases": [
           "!personalbest"
         ],
@@ -1917,7 +1926,7 @@ export const GENERATED_MODULES = {
       },
       {
         "trigger": "!nethers",
-        "summary": "Show session nether count and pace.",
+        "summary": "Show PaceMan session nether count and pace.",
         "aliases": [
           "!nph"
         ],
@@ -1925,7 +1934,7 @@ export const GENERATED_MODULES = {
       },
       {
         "trigger": "!lastfort",
-        "summary": "Show splits for the last run reaching a structure.",
+        "summary": "Show PaceMan splits for the last run reaching a structure.",
         "aliases": [
           "!lastpace",
           "!previousfort"

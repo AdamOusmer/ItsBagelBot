@@ -1,6 +1,7 @@
 {
-  "title1": "The free",
-  "title2": "Twitch chat bot.",
-  "lede": "Valorant and Fortnite stats in chat, layered moderation and a modern dashboard, all free.",
-  "importCta": "Import your setup"
+  "title1": "Your free all-in-one",
+  "title2": "Twitch bot.",
+  "lede": "Take Spotify song requests from chat. Share your Valorant rank and MCSR Ranked Elo.",
+  "importCta": "Import your setup",
+  "release": "Fresh out of beta. {version} is here."
 }

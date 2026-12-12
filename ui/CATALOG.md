@@ -4,11 +4,11 @@
 
 # @bagel/ui — block catalog
 
-Every block the library ships, by family. **136** blocks;
+Every block the library ships, by family. **137** blocks;
 **111** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 136 times
+omitted: nearly every block takes both, and listing them 137 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -25,7 +25,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **Kbd** | — | svelte + astro | stable | `styles/elements/typography.css` |
 | **Label** | `htmlFor`: string<br>`mono`: boolean<br>`as`: 'label' \| 'span' \| 'legend' | svelte + astro | stable | `styles/elements/typography.css` |
 | **Lead** | `as`: 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
-| **SectionHeading** | `eyebrow`: string<br>`title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`align`: 'center' \| 'left'<br>`badge`: Snippet | svelte + astro | stable | `styles/elements/section-heading.css` |
+| **SectionHeading** | `eyebrow`: string<br>`title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`align`: 'center' \| 'left'<br>`variant`: 'display'<br>`badge`: Snippet | svelte + astro | stable | `styles/elements/section-heading.css` |
 | **Text** | `size`: 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl'<br>`tone`: TextTone<br>`mono`: boolean<br>`truncate`: boolean<br>`as`: 'p' \| 'span' \| 'small' \| 'div' \| 'li' \| 'dd' \| 'dt' | svelte + astro | stable | `styles/elements/typography.css` |
 | **TextLink** | `href*`: string<br>`label`: string<br>`variant`: 'roll' \| 'arrow' \| 'inline' \| 'quiet'<br>`tone`: 'go' \| 'lead'<br>`prose`: boolean<br>`icon`: IconName<br>`current`: boolean<br>`external`: boolean<br>`size`: string<br>`touch`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/text-link.css` |
 | **VisuallyHidden** | `focusable`: boolean<br>`as`: 'span' \| 'div' \| 'p' \| 'a' | svelte + astro | stable | `styles/elements/typography.css` |
@@ -181,6 +181,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **Brackets** | `variant`: 'page' \| 'loader'<br>`label`: string | svelte + astro | stable | `styles/elements/brackets.css` |
 | **CardAtmosphere** | — | svelte + astro | stable | `styles/elements/card.css` |
 | **Cursor** | — | svelte + astro | stable | `styles/elements/cursor.css` |
+| **FooterSky** | — | astro<br>*Astro only. A decorative sky shared by the footer and marketing hero.* | astro-only | `styles/elements/footer.css` |
 | **LightField** | — | svelte + astro | stable | `styles/elements/light-field.css` |
 | **NavProgress** | — | svelte + astro | stable | `styles/elements/nav-progress.css` |
 | **ReadingProgress** | — | svelte + astro | stable | `styles/elements/reading-progress.css` |

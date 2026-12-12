@@ -1,0 +1,321 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { defaultSongsConfig, SONG_STYLES } from '@bagel/kit/overlays';
+import Heading from '@bagel/ui/astro/Heading.astro';
+import SegmentedControl from '@bagel/ui/astro/SegmentedControl.astro';
+import cover from '../../assets/afterglow.webp';
+import { getLangFromUrl, useTranslations } from '../../i18n/ui';
+
+const t = useTranslations(getLangFromUrl(Astro.url));
+const config = defaultSongsConfig();
+const labels = {
+    glass: t('quietWork.overlayGlass'),
+    strip: t('quietWork.overlayStrip'),
+    deck: t('quietWork.overlayDeck'),
+};
+const options = SONG_STYLES.map(value => ({
+    value,
+    label: labels[value],
+}));
+---
+
+<bb-song-overlays class="song-overlays">
+    <div class="intro"><slot name="intro" /></div>
+    <div class="record">
+        <slot name="record" />
+        <div class="scene" aria-hidden="true">
+            {SONG_STYLES.map(style => (
+                <div class:list={['variant', style]}>
+                    <div class="widget">
+                        <div class="queue">
+                            <span class="next"><bb-fit>{t('quietWork.upNext')}</bb-fit></span>
+                            <div class="row">
+                                <span class="track-name">Midnight City <span class="artist">· M83</span></span>
+                            </div>
+                        </div>
+                        <div class="now">
+                            <img class="art" src={cover.src} alt="" loading="lazy" width="48" height="48" />
+                            <div class="metadata">
+                                <span class="track-name">Afterglow</span>
+                                <span class="artist">Bolota</span>
+                            </div>
+                            <span class="requester">@oven_fresh</span>
+                            <div class="progress"></div>
+                        </div>
+                    </div>
+                </div>
+            ))}
+        </div>
+    </div>
+    <div class="controls">
+        <Heading level={3} class="title"><bb-fit mode="block">{t('quietWork.overlayTitle')}</bb-fit></Heading>
+        <p class="description"><bb-fit mode="block">{t('quietWork.overlayBody')}</bb-fit></p>
+        <SegmentedControl even class="styles bb-tabs--plain" label={t('quietWork.overlayTitle')} options={options} value={config.style} />
+    </div>
+</bb-song-overlays>
+
+<script>
+    import { reduceMotion } from '@bagel/ui/lib/motion-query';
+
+    const PREVIEW_MS = 5000;
+
+    class SongOverlays extends HTMLElement {
+        private dispose?: () => void;
+
+        connectedCallback() {
+            const styles = this.querySelector<HTMLElement>('.styles')!;
+            const options = Array.from(styles.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+            const listeners = new AbortController();
+            const { signal } = listeners;
+            let visible = false;
+            let timer: number | undefined;
+
+            const advance = () => {
+                const active = options.findIndex(option => option.getAttribute('aria-checked') === 'true');
+                options[(active + 1) % options.length].click();
+            };
+
+            const schedule = () => {
+                window.clearInterval(timer);
+                if (!visible || document.hidden) return;
+                if (reduceMotion.matches) return;
+                if (styles.matches(':focus-within')) return;
+                if (styles.matches(':hover')) return;
+                timer = window.setInterval(advance, PREVIEW_MS);
+            };
+
+            const observer = new IntersectionObserver(([entry]) => {
+                visible = entry.intersectionRatio >= .5;
+                schedule();
+            }, { threshold: .5 });
+            observer.observe(this.querySelector('.scene')!);
+            styles.addEventListener('pointerenter', schedule, { signal });
+            styles.addEventListener('pointerleave', schedule, { signal });
+            styles.addEventListener('focusin', schedule, { signal });
+            styles.addEventListener('focusout', schedule, { signal });
+            document.addEventListener('visibilitychange', schedule, { signal });
+            reduceMotion.addEventListener('change', schedule);
+            this.dispose = () => {
+                window.clearInterval(timer);
+                listeners.abort();
+                observer.disconnect();
+                reduceMotion.removeEventListener('change', schedule);
+            };
+        }
+
+        disconnectedCallback() {
+            this.dispose?.();
+        }
+    }
+
+    if (!customElements.get('bb-song-overlays')) customElements.define('bb-song-overlays', SongOverlays);
+</script>
+
+<style>
+    .song-overlays {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "intro record" "controls record";
+        column-gap: clamp(44px, 7vw, 96px);
+        row-gap: 32px;
+        align-items: center;
+    }
+
+    .intro { grid-area: intro; align-self: end; }
+    .record { grid-area: record; width: 100%; align-self: center; }
+
+    .controls {
+        grid-area: controls;
+        align-self: start;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .title {
+        width: 100%;
+        height: 1lh;
+        font: 500 clamp(1.25rem, 2vw, 1.5rem)/1.35 var(--bb-font-body);
+        letter-spacing: var(--bb-tracking-tight);
+        color: var(--bb-paper);
+    }
+
+    .description {
+        width: min(100%, 42ch);
+        height: 3lh;
+        color: var(--bb-muted-soft);
+        font-size: clamp(1rem, 1.5vw, 1.125rem);
+        line-height: 1.55;
+        margin: 0;
+    }
+
+    .styles { width: min(100%, 296px); }
+
+    .scene {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: center;
+        container-type: inline-size;
+        width: 100%;
+        height: 128px;
+        margin-top: -12px;
+        pointer-events: none;
+    }
+
+    .variant {
+        grid-area: 1 / 1;
+        display: grid;
+        justify-items: center;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        visibility: hidden;
+        opacity: 0;
+    }
+
+    .song-overlays:has(:global([value="glass"][aria-checked="true"])) .glass,
+    .song-overlays:has(:global([value="strip"][aria-checked="true"])) .strip,
+    .song-overlays:has(:global([value="deck"][aria-checked="true"])) .deck {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    .widget {
+        width: min(100%, 322px);
+        font: 500 12px/1.4 var(--bb-font-body);
+        color: var(--bb-paper);
+        border-radius: var(--bb-radius-md);
+        box-shadow: 0 16px 32px -12px rgba(var(--bb-shadow-rgb), .75);
+    }
+
+    .queue {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px 24px;
+        margin-bottom: -10px;
+        background: rgba(var(--bb-black-rgb), .92);
+        border-radius: var(--bb-radius-md) var(--bb-radius-md) 0 0;
+    }
+
+    .glass .next { flex: 0 0 6.5em; }
+    .next { color: var(--bb-tan); text-transform: capitalize; }
+
+    .row, .now {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .requester { margin-left: auto; font-size: 12px; }
+    .track-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+    .artist, .requester { color: var(--bb-muted-soft); }
+
+    .now {
+        position: relative;
+        padding: 14px 14px 22px;
+        border-radius: var(--bb-radius-md);
+        background: radial-gradient(ellipse at top right, var(--bb-glow-green), transparent 64%), rgba(var(--bb-card-bg-rgb), .97);
+        box-shadow: var(--bb-depth-2);
+    }
+
+    .metadata { display: grid; min-width: 0; }
+    .metadata .track-name { font: 600 16px/1.4 var(--bb-font-display); }
+    .art { border-radius: var(--bb-radius-sm); width: 44px; height: 44px; }
+
+    .progress {
+        position: absolute;
+        inset: auto 14px 12px;
+        height: 3px;
+        background: rgba(var(--bb-white-rgb), .12);
+        border-radius: var(--bb-radius-pill);
+        overflow: hidden;
+    }
+
+    .progress::before {
+        content: '';
+        display: block;
+        transform: scaleX(.38);
+        transform-origin: left;
+        height: 100%;
+        background: var(--bb-green-glow);
+    }
+
+    .deck .queue {
+        display: flex;
+        flex-direction: column-reverse;
+        padding: 0;
+        background: none;
+    }
+
+    .deck .row {
+        height: 42px;
+        padding: 0 14px 10px;
+        margin-top: -10px;
+        background: var(--bb-elev-1);
+        border-radius: var(--bb-radius-md) var(--bb-radius-md) 0 0;
+        box-shadow: var(--bb-depth-2);
+        align-self: center;
+        width: 95%;
+    }
+
+    .deck .next { display: none; }
+
+    .strip .widget {
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        width: 100%;
+        background: var(--bb-card-bg);
+    }
+
+    .strip .now {
+        flex: 1;
+        background: radial-gradient(ellipse at top left, var(--bb-glow-tan), transparent);
+        box-shadow: none;
+    }
+
+    .strip .queue {
+        width: 46%;
+        margin: 0;
+        padding: 0 10px;
+        display: grid;
+        gap: 2px;
+        align-content: center;
+        border-left: 1px solid var(--bb-rule);
+        border-radius: 0;
+        background: none;
+    }
+
+    .strip .requester { display: none; }
+
+    @container (max-width: 360px) {
+        .strip .art { display: none; }
+    }
+
+    @media (max-width: 900px) {
+        .song-overlays {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "intro" "record" "controls";
+            max-width: 530px;
+            margin-inline: auto;
+            row-gap: 28px;
+        }
+        .intro { margin-bottom: 24px; }
+        .controls { align-items: center; text-align: center; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .variant { transition: opacity .52s ease-in-out, visibility .52s; }
+        .progress::before { animation: playback 48s -18s linear infinite; }
+        @keyframes playback {
+            0% { transform: scaleX(0); opacity: 1; }
+            98% { transform: scaleX(1); opacity: 1; }
+            100% { transform: scaleX(1); opacity: 0; }
+        }
+    }
+</style>
