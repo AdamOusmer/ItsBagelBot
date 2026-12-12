@@ -19,6 +19,13 @@ test('the latest overlay stays above its parent when an earlier sheet closes', (
   expect(isTopmost(dialog)).toBe(false);
 });
 
+test('an editor only owns the keyboard with no dialog above it', () => {
+  const dialog = pushOverlay();
+  expect(isTopmost()).toBe(false);
+  removeOverlay(dialog);
+  expect(isTopmost()).toBe(true);
+});
+
 test.each([true, false])('one Escape closes only the dialog over the inspector (sheet %s)', (sheet) => {
   const parent = sheet ? pushOverlay() : undefined;
   const dialog = pushOverlay();

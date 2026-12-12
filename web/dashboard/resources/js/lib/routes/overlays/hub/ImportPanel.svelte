@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { trackPage } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { ImportFailure, type ImportReport } from '@bagel/kit/overlay-editor';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -10,9 +11,10 @@
   import { importArchive } from '#lib/overlay-import';
   import ImportReportView from './ImportReportView.svelte';
 
-  let { onimported }: { onimported: (id: number) => void } = $props();
+  let { onimported }: { onimported?: (id: number) => void } = $props();
 
   const { t } = getI18n();
+  const active = trackPage();
   let file = $state<File | null>(null);
   let report = $state<ImportReport | null>(null);
   let busy = $state(false);
@@ -46,7 +48,7 @@
     if (!chosen) return Promise.resolve();
     return run(async () => {
       const result = await importArchive(chosen, false);
-      if (result.overlay_id) onimported(result.overlay_id);
+      if (result.overlay_id && active()) onimported?.(result.overlay_id);
     });
   }
 </script>

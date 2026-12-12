@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount, untrack, type Snippet } from 'svelte';
+  import { isTopmost } from '@bagel/ui/lib/overlay-stack';
   import type { Box } from '@bagel/ui/lib/box-transform';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -220,13 +221,20 @@
     ['escape', dismiss]
   ]);
 
-  function keyboard(event: KeyboardEvent): void {
-    if (event.isComposing) return;
+  function shortcut(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
-    const run = (event.metaKey || event.ctrlKey ? commands : plainKeys).get(key);
-    if (!run) return;
-    const inField = !!(event.target as HTMLElement | null)?.closest(FIELD_SELECTOR);
+    const command = event.metaKey || event.ctrlKey;
+    if (command && key === 's') event.preventDefault();
+    if (!isTopmost()) return;
+    const inField = (event.target as HTMLElement | null)?.closest(FIELD_SELECTOR);
     if (inField && key !== 's') return;
+    return (command ? commands : plainKeys).get(key);
+  }
+
+  function keyboard(event: KeyboardEvent): void {
+    if (event.isComposing || event.defaultPrevented) return;
+    const run = shortcut(event);
+    if (!run) return;
     event.preventDefault();
     run(event);
   }

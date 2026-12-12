@@ -2,6 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { tick } from 'svelte';
+import { trackPage } from '$app/state';
 import type { SubmitFunction } from '$app/forms';
 import { actionPayload, type ActionOk } from '@bagel/kit';
 
@@ -14,6 +15,7 @@ function refusal(reply: Reply | undefined, t: Translate): string {
 }
 
 export function spotifyConnect(accepted: (clientId: string) => string | null, t: Translate) {
+  const active = trackPage();
   let busy = $state(false);
   let error = $state('');
 
@@ -27,7 +29,7 @@ export function spotifyConnect(accepted: (clientId: string) => string | null, t:
     clearError();
     return async ({ result }) => {
       try {
-        if (!formElement.isConnected) return;
+        if (!active() || !formElement.isConnected) return;
         const reply = actionPayload<Reply>(result);
         if (result.type !== 'success' || reply?.ok !== true) {
           error = refusal(reply, t);

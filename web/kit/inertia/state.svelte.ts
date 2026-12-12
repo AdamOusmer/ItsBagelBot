@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { onDestroy } from 'svelte';
 import { page as inertia, router } from '@inertiajs/svelte';
 import { actionForm } from './actions.svelte';
 import { isPrefetch } from './navigation';
@@ -65,6 +66,16 @@ export const page = {
     return (inertia.flash?.state as Loose | undefined) ?? {};
   }
 };
+
+export function trackPage() {
+  let mounted = true;
+  onDestroy(() => { mounted = false; });
+  return () => {
+    if (!mounted) return false;
+    const url = currentURL();
+    return onPath(url) && (!navigating.to || navigating.to.url.pathname === url.pathname);
+  };
+}
 
 export const navigating = $state({ to: null as { url: URL } | null, from: null as { url: URL } | null });
 

@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { goto } from '$app/navigation';
-  import { page } from '$app/state';
+  import { page, trackPage } from '$app/state';
   import { untrack } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { actionFetch, guardEdits } from '@bagel/kit/inertia';
@@ -55,12 +55,15 @@
     });
   });
 
+  const active = trackPage();
   const media = dashboardMedia();
   const discard = guardEdits(() => dirty);
 
   async function save(doc: OverlayDocument): Promise<SaveOutcome> {
+    const draft = seed;
     const reply = await postSave(overlayId, doc, actionFetch);
     if (!reply.ok) return { ok: false, error: reply.error || t('overlayEditor.save.failed') };
+    if (!active() || draft !== seed) return reply;
     overlayId = reply.id;
     const target = new URL('/overlays/custom', page.url);
     target.searchParams.set('id', String(reply.id));

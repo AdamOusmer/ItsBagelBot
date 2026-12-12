@@ -122,7 +122,7 @@
               <bb-fit class="back-label"><span data-fit="">{t('overlays.portal.back')}</span></bb-fit>
             </Button>
           </div>
-          <ImportPanel onimported={(id) => leave(`${EDITOR}?id=${id}`)} />
+          <ImportPanel onimported={step === 'import' ? (id) => leave(`${EDITOR}?id=${id}`) : undefined} />
         </div>
       {/snippet}
     </SwapStack>

@@ -23,7 +23,7 @@ export function removeOverlay(id: number): void {
   applyLock();
 }
 
-export function isTopmost(id: number | undefined): boolean {
+export function isTopmost(id?: number): boolean {
   return stack.at(-1)?.id === id;
 }
 
