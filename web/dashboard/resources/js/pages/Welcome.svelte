@@ -32,7 +32,7 @@
   import LinkAccountStep from '#lib/components/welcome/LinkAccountStep.svelte';
   import SpotifySteps from '#lib/components/spotify/SpotifySteps.svelte';
   import { SPOTIFY_ERROR_KEYS, SPOTIFY_WARNING_KEYS, type SpotifyScreen } from '#lib/components/spotify/spotify-setup';
-  import { FEATURE_KEYS, PHASE_LABELS, SETUPS, STEP_LABELS, featureOf, flowSteps, parseTour, type Setup } from '#lib/components/welcome/onboarding-flow';
+  import { FEATURE_KEYS, PHASE_LABELS, SETUPS, STEP_LABELS, featureOf, flowSteps, parseTour, type Setup, type StepId } from '#lib/components/welcome/onboarding-flow';
   import { SETUP_FEATURES, isLinkFeature, type SetupFeature } from '#lib/onboarding-features';
   import type { ReplayConfig } from '#lib/session-replay';
 
@@ -210,12 +210,12 @@
     pushState('/welcome?import=1', { importing: true });
   }
 
-  function returnFromImport() {
+  function returnFromImport(step: StepId) {
     importLink = false;
     replaceState('/welcome', {});
     setup = 'import';
     dir = -1;
-    stepId = 'type';
+    stepId = step;
   }
 
   function showSaveError(result: ActionResult) {

@@ -10,6 +10,7 @@
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import Completion from '#lib/components/welcome/Completion.svelte';
+  import { STEP_LABELS } from './onboarding-flow';
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import ImportFailed from '#lib/import/ImportFailed.svelte';
   import ImportGroup from '#lib/import/ImportGroup.svelte';
@@ -56,16 +57,15 @@
   } from '@bagel/kit/importer/strategy';
   import type { ImportSource, MessageKey } from '@bagel/kit';
 
-  let { onback, onexit, locale }: { onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
+  const BEFORE_IMPORT = ['hello', 'type'] as const;
+  type ReturnStep = typeof BEFORE_IMPORT[number];
+  let { onback, onexit, locale }: { onback: (step: ReturnStep) => void; onexit: (to: string) => void; locale: Locale } = $props();
   const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
   const importText: ImportTranslate = (text, params) => t(`import.${text}`, params);
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
 
-  const BEFORE_IMPORT = $derived([
-    t('onboarding.railWelcome'),
-    t('onboarding.railType')
-  ]);
   const STAGES = $derived([
+    ...BEFORE_IMPORT.map((step) => t(STEP_LABELS[step])),
     t('onboardingImport.stagePick'),
     t('onboardingImport.stageConnect'),
     t('onboardingImport.stageCommands'),
@@ -129,7 +129,7 @@
   const unnumbered = (s: string) => s.replace(/^\s*\d+\s*·\s*/, '');
   const stepIndex = $derived(ORDER.indexOf(step));
   const journeyStep = $derived(BEFORE_IMPORT.length + stepIndex);
-  const journeySteps = $derived([...BEFORE_IMPORT, ...STAGES].map((label) => ({ label })));
+  const journeySteps = $derived(STAGES.map((label) => ({ label })));
   const maxRailStep = $derived(stepIndex);
   const stepAnnouncement = $derived(
     t('onboarding.stepAnnounce', {
@@ -139,15 +139,16 @@
     })
   );
 
-  let leaveTarget = $state<number | null>(null);
+  let leaveTarget = $state<ReturnStep | null>(null);
   const hasInput = $derived(!!session.credential || !!session.uploadFile);
   const hasDraft = $derived(session.hasProgress || hasInput);
   const showsPreview = $derived(PREVIEW_STEPS.includes(step) && step !== 'done');
 
   function selectRail(i: number) {
     if (i < BEFORE_IMPORT.length) {
-      if (hasDraft) leaveTarget = i;
-      else onback(i + 1);
+      const step = BEFORE_IMPORT[i];
+      if (hasDraft) leaveTarget = step;
+      else onback(step);
       return;
     }
     const target = ORDER[i - BEFORE_IMPORT.length];
@@ -165,7 +166,7 @@
   function confirmLeave() {
     const target = leaveTarget;
     leaveTarget = null;
-    if (target !== null) onback(target + 1);
+    if (target !== null) onback(target);
   }
 
   const compact = new MediaQuery('(max-width: 760px), (max-height: 760px)');
@@ -403,7 +404,7 @@
         onpointerleave={() => (hover = null)}
       />
       <div class="actions">
-        <Button variant="ghost" type="button" onclick={() => onback(4)}>{t('onboarding.back')}</Button>
+        <Button variant="ghost" type="button" onclick={() => onback('type')}>{t('onboarding.back')}</Button>
       </div>
     </Card>
   {:else if step === 'instructions' && source}
