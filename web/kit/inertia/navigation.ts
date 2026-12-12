@@ -85,15 +85,26 @@ function isPrefetch(visit: Visit): boolean {
 let visitId: string | undefined;
 let pageVersion = 0;
 
+function pageKey(): string {
+  return location.pathname + location.search;
+}
+
 export function trackPage() {
+  const source = pageKey();
   const version = pageVersion;
   return async () => {
     while (visitId) await completion(visitId);
-    return version === pageVersion;
+    return version === pageVersion && source === pageKey();
   };
 }
 
 export function observeVisits(change: (to: URL | null) => void) {
+  let current = pageKey();
+  router.on('navigate', () => {
+    const next = pageKey();
+    if (next !== current) pageVersion++;
+    current = next;
+  });
   router.on('start', ({ detail: { visit } }) => {
     if (visit.async || isPrefetch(visit)) return;
     visitId = visit.id;
@@ -133,7 +144,6 @@ function blocked(source: URL, target: URL, resume: () => void): boolean {
 }
 
 function guardHistory(): void {
-  let pathname = location.pathname;
   let position: number = history.state?.page?.rememberedState?.position ?? 0;
   let restoring: { href: string; resume?: () => void } | undefined;
   let replaying = '';
@@ -142,8 +152,6 @@ function guardHistory(): void {
     page.rememberedState = { ...page.rememberedState, position };
   });
   router.on('navigate', ({ detail }) => {
-    if (pathname !== location.pathname) pageVersion++;
-    pathname = location.pathname;
     if (detail.type === 'history') {
       position = history.state?.page?.rememberedState?.position ?? 0;
       return;

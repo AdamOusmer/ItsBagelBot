@@ -199,13 +199,15 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
     const callback = await submit({ action, formData, formElement: form, controller, submitter, cancel: () => (cancelled = true) });
     if (cancelled) return;
     const result = await submitResult(action, bodyOf(formData, attribute(form, submitter, 'enctype')), controller);
-    if (!result || !(await active())) return;
+    if (!result) return;
+    const current = await active();
+    if (!current && !form.isConnected) return;
     const outcome: SubmitResult<Success, Failure> = {
       action,
       formData,
       formElement: form,
       result: result as ActionResult<Success, Failure>,
-      update: (options) => fallback(outcome as SubmitResult, options)
+      update: (options) => current ? fallback(outcome as SubmitResult, options) : Promise.resolve()
     };
     await (callback ? callback(outcome) : outcome.update());
   }

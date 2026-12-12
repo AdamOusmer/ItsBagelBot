@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { setImmediate } from 'node:timers/promises';
 
 const events = new EventTarget();
@@ -15,14 +15,29 @@ const router = {
 mock.module('@inertiajs/svelte', () => ({ page: {}, router }));
 const { observeVisits, trackPage } = await import('./navigation');
 
+const url = new URL('https://example.test/settings');
+const original = Object.getOwnPropertyDescriptor(globalThis, 'location');
+Object.defineProperty(globalThis, 'location', { value: url, configurable: true });
+afterAll(() => {
+  if (original) Object.defineProperty(globalThis, 'location', original);
+  else Reflect.deleteProperty(globalThis, 'location');
+});
+
+function navigate(path: string) {
+  url.href = new URL(path, url).href;
+  events.dispatchEvent(new Event('navigate'));
+}
+
 function emit(type: 'start' | 'finish', id: string, flags = {}) {
   const visit = { id, url: new URL('/' + id, 'https://example.test'), ...flags };
   events.dispatchEvent(new CustomEvent(type, { detail: { visit } }));
 }
 
+const changes: (string | null)[] = [];
+observeVisits((url) => changes.push(url?.pathname ?? null));
+
 test('a late save waits for the active page visit through reloads and superseded visits', async () => {
-  const changes: (string | null)[] = [];
-  observeVisits((url) => changes.push(url?.pathname ?? null));
+  changes.length = 0;
   const active = trackPage();
   emit('start', 'voice');
   for (const flags of [{ async: true }, { async: true, prefetch: true }]) {
@@ -41,8 +56,30 @@ test('a late save waits for the active page visit through reloads and superseded
   expect(changes).toEqual(['/voice', null, '/commands']);
   expect(saved).not.toHaveBeenCalled();
 
+  navigate('/commands');
   emit('finish', 'commands');
   await reply;
   expect(changes.at(-1)).toBeNull();
-  expect(saved).toHaveBeenCalledWith(true);
+  expect(saved).toHaveBeenCalledWith(false);
+});
+
+test.each([
+  { target: '/overlays/custom?id=7', current: true },
+  { target: '#settings', current: true },
+  { target: '?id=8', current: false },
+  { target: '/voice', current: false }
+])('an overlay response after visiting $target is current: $current', async ({ target, current }) => {
+  navigate('/overlays/custom?id=7');
+  const active = trackPage();
+  navigate(target);
+  expect(await active()).toBe(current);
+  navigate('/overlays/custom?id=7');
+  expect(await active()).toBe(current);
+});
+
+test('Back changes the browser location before the previous editor mounts', async () => {
+  navigate('/settings');
+  const active = trackPage();
+  url.pathname = '/commands';
+  expect(await active()).toBe(false);
 });
