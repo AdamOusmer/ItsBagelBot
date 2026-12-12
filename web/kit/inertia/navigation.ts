@@ -58,7 +58,7 @@ function visitType(id?: string): NavigationType {
   return id && programmatic?.id === id ? 'goto' : 'link';
 }
 
-function completion(id: string): Promise<void> {
+export function completion(id: string): Promise<void> {
   return new Promise((resolve) => {
     const stop = router.on('finish', ({ detail }) => {
       if (detail.visit.id !== id) return;

@@ -29,7 +29,7 @@ export function spotifyConnect(accepted: (clientId: string) => string | null, t:
     clearError();
     return async ({ result }) => {
       try {
-        if (!active() || !formElement.isConnected) return;
+        if (!(await active()) || !formElement.isConnected) return;
         const reply = actionPayload<Reply>(result);
         if (result.type !== 'success' || reply?.ok !== true) {
           error = refusal(reply, t);

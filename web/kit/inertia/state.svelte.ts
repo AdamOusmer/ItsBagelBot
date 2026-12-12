@@ -4,7 +4,7 @@
 import { onDestroy } from 'svelte';
 import { page as inertia, router } from '@inertiajs/svelte';
 import { actionForm } from './actions.svelte';
-import { isPrefetch } from './navigation';
+import { completion, isPrefetch } from './navigation';
 import { propsSnapshotter } from './stable-props.svelte';
 import { paramsOf, routeIdOf } from './routes';
 
@@ -67,13 +67,14 @@ export const page = {
   }
 };
 
+let activeVisit: string | undefined;
+
 export function trackPage() {
   let mounted = true;
   onDestroy(() => { mounted = false; });
-  return () => {
-    if (!mounted) return false;
-    const url = currentURL();
-    return onPath(url) && (!navigating.to || navigating.to.url.pathname === url.pathname);
+  return async () => {
+    while (mounted && activeVisit) await completion(activeVisit);
+    return mounted && onPath(currentURL());
   };
 }
 
@@ -106,11 +107,13 @@ export function startPageSync(): void {
   });
   router.on('start', (event) => {
     if (isPrefetch(event.detail.visit)) return;
+    activeVisit = event.detail.visit.id;
     navigating.from = { url: currentURL() };
     navigating.to = { url: new URL(event.detail.visit.url) };
   });
   router.on('finish', (event) => {
-    if (isPrefetch(event.detail.visit)) return;
+    if (event.detail.visit.id !== activeVisit) return;
+    activeVisit = undefined;
     navigating.to = null;
     navigating.from = null;
   });

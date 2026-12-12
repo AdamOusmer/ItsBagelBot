@@ -48,7 +48,7 @@
     if (!chosen) return Promise.resolve();
     return run(async () => {
       const result = await importArchive(chosen, false);
-      if (result.overlay_id && active()) onimported?.(result.overlay_id);
+      if (result.overlay_id && await active()) onimported?.(result.overlay_id);
     });
   }
 </script>

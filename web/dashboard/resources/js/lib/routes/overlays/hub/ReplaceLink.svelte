@@ -27,7 +27,7 @@
     busy = true;
     return async ({ result }) => {
       try {
-        if (active()) record(result);
+        if (await active()) record(result);
       } finally {
         busy = false;
       }

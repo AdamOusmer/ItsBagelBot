@@ -52,7 +52,7 @@
     error = '';
     return async ({ result }) => {
       try {
-        if (active()) await settleAdd(result);
+        if (await active()) await settleAdd(result);
       } finally {
         adding = false;
       }

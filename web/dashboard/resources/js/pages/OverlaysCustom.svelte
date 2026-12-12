@@ -63,7 +63,7 @@
     const draft = seed;
     const reply = await postSave(overlayId, doc, actionFetch);
     if (!reply.ok) return { ok: false, error: reply.error || t('overlayEditor.save.failed') };
-    if (!active() || draft !== seed) return reply;
+    if (!(await active()) || draft !== seed) return reply;
     overlayId = reply.id;
     const target = new URL('/overlays/custom', page.url);
     target.searchParams.set('id', String(reply.id));
