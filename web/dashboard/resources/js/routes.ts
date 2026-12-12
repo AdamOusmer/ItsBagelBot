@@ -25,7 +25,7 @@ export const routeIds: Record<string, string> = {
   ModuleEditor: '/(app)/modules/[id]',
   Govee: '/(app)/govee',
   Billing: '/(app)/billing',
-  ...(import.meta.env.DEV ? { BillingDemoCheckout: '/(app)/billing/demo-checkout' } : {}),
+  ...(import.meta.env?.DEV ? { BillingDemoCheckout: '/(app)/billing/demo-checkout' } : {}),
   Settings: '/(app)/settings',
   SettingsImport: '/(app)/settings/import',
   Welcome: '/welcome',
