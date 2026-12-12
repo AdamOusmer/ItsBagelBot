@@ -78,7 +78,7 @@ func TestTwitchReconnectRequiresTheAccountHolder(t *testing.T) {
 		{"staff view-as", tests.NewViewAsRig, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			g := tc.newRig(t, func(s *session.Session) { s.Sections = []string{"songqueue"} })
+			g := tc.newRig(t, func(s *session.Session) { s.Sections = []string{"modules"} })
 			g.AnswerState(t, paidState)
 			page := g.Client.Get("/songqueue").AssertOK().AssertInertia("Songqueue")
 			if tc.self {
