@@ -217,12 +217,13 @@
     }
 
     .bb-setup-step--compact .bb-copy--wrap {
-      padding: 2px 8px;
+      padding: 0 8px;
       min-height: 32px;
     }
 
-    .bb-setup-step--compact .bb-copy__value {
-      max-height: 26px;
+    .bb-setup-step--compact .bb-copy--wrap .bb-copy__value {
+      max-height: 30px;
+      padding-block: 2px;
       line-height: 1.15;
     }
 
@@ -233,6 +234,19 @@
     .bb-setup-step--compact .bb-copy__idle,
     .bb-setup-step--compact .bb-copy__done {
       gap: 0;
+    }
+  }
+
+  @container setup-stage (max-height: 480px) {
+    .bb-setup-step--compact .bb-setup-actions {
+      --btn-pad: 0 9px;
+      --btn-size: 13px;
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-setup-row {
+      --bb-text-sm: 12px;
+      padding-inline: 8px;
     }
   }
 

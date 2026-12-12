@@ -123,6 +123,7 @@
   {#snippet end()}<TextLink variant="quiet" href="/modules" label={`${t('goveeSetup.later')} ↗`} />{/snippet}
   {#key `${step}-${done}`}
     <SetupStep
+      class="bb-setup-step--compact"
       kicker={`${t('goveeSetup.eyebrow')} / ${String(step + 1).padStart(2, '0')}`}
       title={t(`goveeSetup.${titles[step]}`)}
       body={t(`goveeSetup.${bodies[step]}`)}
@@ -144,7 +145,7 @@
         </div>
         <div class="bb-setup-actions"><Button variant="ghost" onclick={() => go(0)}>{t('onboarding.back')}</Button><Button onclick={() => go(2)}>{t('goveeSetup.haveKey')} →</Button></div>
       {:else if step === 2}
-        <form method="POST" action="?/saveKey" use:enhance={submit}>
+        <form class="key-form" method="POST" action="?/saveKey" use:enhance={submit}>
           <Field label={t('govee.keyFieldLabel')}><Input fill mono name="key" type="password" placeholder={t('govee.keyPlaceholder')} autocomplete="off" spellcheck="false" required /></Field>
           <Text size="xs" tone="muted">{t('goveeSetup.keyStored')}</Text>
           <div class="bb-setup-actions"><Button variant="ghost" onclick={() => go(1)} disabled={saving}>{t('onboarding.back')}</Button><Button type="submit" busy={saving}>{t('goveeSetup.saveContinue')} →</Button></div>
@@ -163,7 +164,7 @@
               <Text size="sm" tone="muted">{t('govee.noLightsBody')}</Text>
             {:else}
               <Text size="sm" tone="muted">{t('goveeSetup.lightsFound', { n: lights.length })}</Text>
-              <ul>{#each lights.slice(0, 3) as d (d.device)}<li><Text size="sm" truncate>{d.name || d.sku}</Text></li>{/each}</ul>
+              <ul class="lights-list">{#each lights.slice(0, 3) as d (d.device)}<li><Text size="sm" truncate>{d.name || d.sku}</Text></li>{/each}</ul>
               {#if lights.length > 3}<Text size="sm" tone="muted">{t('goveeSetup.lightsMore', { n: lights.length - 3 })}</Text>{/if}
             {/if}
           {:catch}
@@ -190,8 +191,12 @@
 <style>
   .block { display: grid; gap: 8px; }
   .path-arrow { color: var(--bb-muted); margin-inline: 10px; }
-  form { --field-mb: 0; display: grid; gap: 14px; }
+  .key-form { --field-mb: 0; display: grid; gap: 14px; }
   .lights-found { display: grid; gap: 8px; min-height: 96px; padding: 16px 18px; background: var(--bb-elev-1); border-radius: var(--bb-radius-md); box-shadow: var(--bb-depth-1); }
   .state { display: flex; align-items: center; gap: 10px; }
-  .lights-found ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .lights-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  @container setup-stage (max-height: 480px) {
+    .block, .key-form { gap: 5px; }
+    .path-arrow { margin-inline: 4px; }
+  }
 </style>
