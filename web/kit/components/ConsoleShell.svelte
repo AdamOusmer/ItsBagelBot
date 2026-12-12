@@ -44,9 +44,10 @@
   );
 
   let railAccountOpen = $state(false);
-  afterNavigate(({ type, to }) => {
+  afterNavigate(({ type, from, to }) => {
     railAccountOpen = false;
     if (type === 'enter' || type === 'popstate') return;
+    if (from?.url.pathname === to?.url.pathname && from?.url.hash === to?.url.hash) return;
     const id = to?.url.hash.slice(1);
     requestAnimationFrame(() => {
       const target = id ? document.getElementById(id) : null;
