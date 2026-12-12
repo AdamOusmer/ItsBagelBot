@@ -168,7 +168,7 @@ func premiumHeld(r *web.Request, ownerID string) *denial {
 	if held.uncertain() {
 		return unverified(r)
 	}
-	if held.account.Status == "free" && !hasPendingPrize(held.prizes) {
+	if held.canSubscribe() {
 		return nil
 	}
 	return refuse(r, http.StatusConflict, "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled.")

@@ -41,6 +41,7 @@ export type SubmitFunction<Success extends Data = Data, Failure extends Data = D
 
 export const actionForm = $state<{ current: Data | null; status: number | null }>({ current: null, status: null });
 
+let revision = 0;
 const SERVER_ERROR = 500;
 const RESULT_HEADER = 'x-action-result';
 
@@ -99,6 +100,7 @@ async function resultOf(response: Response, action: URL): Promise<ActionResult> 
 async function post(action: URL, body: BodyInit, signal?: AbortSignal): Promise<ActionResult> {
   const response = await fetch(action, { method: 'POST', body, headers: csrfHeaders(), cache: 'no-store', signal });
   router.flushAll();
+  if (response.ok) revision++;
   return resultOf(response, action);
 }
 
@@ -215,7 +217,11 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
 
 export function resetActionFormOnNavigate(): void {
   let previous = typeof location === 'undefined' ? '' : location.href;
-  router.on('navigate', () => {
+  router.on('beforeUpdate', ({ detail: { page } }) => {
+    page.rememberedState = { ...page.rememberedState, revision };
+  });
+  router.on('navigate', ({ detail }) => {
+    if (detail.type === 'history' && (detail.page.rememberedState?.revision ?? 0) !== revision) router.reload({ fresh: true });
     if (location.href === previous) return;
     previous = location.href;
     actionForm.current = null;

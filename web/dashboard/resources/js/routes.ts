@@ -36,6 +36,7 @@ export const routeIds: Record<string, string> = {
 };
 
 export const dependencies: Record<string, string[]> = {
+  'notifications:bell': ['bell'],
   'commands:fetches': ['fetches'],
   'giveaways:live': ['live', 'serverNow'],
   'giveaways:settings': ['enabled', 'revision', 'config', 'disabledTriggers', 'degraded'],

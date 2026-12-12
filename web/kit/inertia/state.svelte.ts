@@ -63,7 +63,7 @@ export const page = {
     return actionForm.current ?? flashedForm()?.data ?? null;
   },
   get state(): Loose {
-    return shallow.current;
+    return (inertia.flash?.state as Loose | undefined) ?? shallow.current;
   }
 };
 

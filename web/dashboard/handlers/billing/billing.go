@@ -47,6 +47,13 @@ type board struct {
 
 func (b board) uncertain() bool { return b.account == nil || b.prizeDegraded }
 
+func (b board) canSubscribe() bool {
+	if b.uncertain() {
+		return false
+	}
+	return b.account.Status == "free" && !hasPendingPrize(b.prizes)
+}
+
 func loadBoard(ctx context.Context, svc *services.Services, userID string) board {
 	var account services.BillingState
 	var prizes []services.PrizeAward
@@ -87,6 +94,7 @@ func show(r *web.Request) *web.Response {
 		"account":       lazyprop.Pick(data, func(b board) *services.BillingState { return b.account }),
 		"links":         billingLinks(svc),
 		"degraded":      lazyprop.Pick(data, func(b board) bool { return b.account == nil }),
+		"canSubscribe":  lazyprop.Pick(data, board.canSubscribe),
 		"autostart":     r.URL.Query().Get("subscribe") == "1",
 		"prizes":        lazyprop.Pick(data, func(b board) []services.PrizeAward { return b.prizes }),
 		"prizeDegraded": lazyprop.Pick(data, func(b board) bool { return b.prizeDegraded }),

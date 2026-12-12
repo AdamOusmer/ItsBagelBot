@@ -29,6 +29,8 @@
   import { page } from '$app/state';
   import { invalidateAll, replaceState } from '$app/navigation';
   import { onMount } from 'svelte';
+  import { Form, router } from '@inertiajs/svelte';
+  import { livePoll } from '@bagel/kit/live-poll';
   import type { BillingState, PrizeAward } from '#lib/wire/billing';
   import { PREMIUM_MONTHLY_CAD } from '#lib/premium-price';
 
@@ -66,8 +68,7 @@
   const money = $derived(cad.format(PREMIUM_MONTHLY_CAD));
   const freeMoney = $derived(cad.format(0));
   const paidUntil = $derived(account?.expiresAt ?? null);
-  const canSubscribe = $derived(statusKnown && !isPaid);
-  const canManage = $derived(tebexPaid);
+  const canManage = $derived(tebexPaid && !!data.links?.cancelUrl);
   const paymentFailed = $derived(tebexPaid && account?.paymentFailed === true);
   const statusLabel = $derived(isVip ? 'VIP' : t('billing.premium'));
 
@@ -86,13 +87,12 @@
   ]);
 
   let launching = $state<'monthly' | 'once' | null>(null);
-  let subscribeForm = $state<HTMLFormElement | null>(null);
+  let subscribeForm = $state<ReturnType<typeof Form>>();
 
   let managing = $state(false);
   let resuming = $state(false);
   let cancelDialogOpen = $state(false);
   let cancelling = $state(false);
-  let cancelForm = $state<HTMLFormElement | null>(null);
 
   let giftModalOpen = $state(false);
   let giftLaunching = $state(false);
@@ -107,11 +107,9 @@
   let celebrateRecipient = $state('');
   let activationSlow = $state(false);
   const activationStalled = $derived(activationSlow && !isPaid);
-  const subscribeLocked = $derived(!statusKnown || data.prizeDegraded || awaitingActivation || activationStalled);
-  let pendingAutostart = $state(false);
+  const subscribeLocked = $derived(!data.canSubscribe || awaitingActivation || activationStalled);
 
   const INTENT_KEY = 'bagel_checkout_intent';
-
 
   function stashIntent(kind: 'premium' | 'gift', recipient = '') {
     try {
@@ -150,11 +148,7 @@
     launching = plan;
     stashIntent('premium');
   }
-  function onGiftSubmit(e: SubmitEvent) {
-    if (giftMessageHasLink) {
-      e.preventDefault();
-      return;
-    }
+  function onGiftSubmit() {
     giftLaunching = true;
     stashIntent('gift', giftRecipient.trim());
   }
@@ -180,7 +174,7 @@
   }
   function confirmCancel() {
     cancelling = true;
-    cancelForm?.requestSubmit();
+    router.post('?/cancel', {}, { onFinish: () => (cancelling = false) });
   }
 
   onMount(() => {
@@ -191,33 +185,30 @@
   });
 
   onMount(() => {
-    pendingAutostart = Boolean(data.autostart);
-  });
-
-  $effect(() => {
-    if (!pendingAutostart || subscribeLocked) return;
-    pendingAutostart = false;
+    if (!data.autostart || !page.url.searchParams.has('subscribe')) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('subscribe');
     replaceState(url, {});
-    if (canSubscribe && !launching) subscribeForm?.requestSubmit();
+    if (!subscribeLocked && !page.url.searchParams.has('checkout')) subscribeForm?.submit();
   });
 
   function watchActivation(): () => void {
     awaitingActivation = true;
-    const startedAt = Date.now();
-    const timer = setInterval(async () => {
-      await invalidateAll();
-      if (isPaid) {
-        clearInterval(timer);
-        return;
+    return livePoll(
+      async () => {
+        await invalidateAll().catch(() => {});
+        return isPaid;
+      },
+      {
+        firstDelayMs: ACTIVATION_POLL_MS,
+        delayMs: () => ACTIVATION_POLL_MS,
+        timeoutMs: ACTIVATION_WINDOW_MS,
+        onDone: () => {
+          awaitingActivation = false;
+          activationSlow = !isPaid;
+        }
       }
-      if (Date.now() - startedAt < ACTIVATION_WINDOW_MS) return;
-      clearInterval(timer);
-      awaitingActivation = false;
-      activationSlow = true;
-    }, ACTIVATION_POLL_MS);
-    return () => clearInterval(timer);
+    );
   }
 
   $effect(() => {
@@ -379,7 +370,7 @@
           </ul>
           <div class="plan-actions">
           <div class="plan-buttons">
-            <form method="POST" action="?/subscribe&board={page.data.board}" bind:this={subscribeForm} onsubmit={() => onSubscribeSubmit('monthly')}>
+            <Form method="post" action="?/subscribe" bind:this={subscribeForm} onStart={() => onSubscribeSubmit('monthly')} onFinish={() => (launching = null)}>
               <input type="hidden" name="plan" value="monthly" />
               <Button
                 type="submit"
@@ -391,9 +382,9 @@
               >
                 {t('billing.subscribeMonthly')}
               </Button>
-            </form>
-            <form method="POST" action="?/subscribe&board={page.data.board}" onsubmit={() => onSubscribeSubmit('once')}>
-              <input type="hidden" name="plan" value="once" />
+            </Form>
+            <Form method="post" action="?/subscribe" onStart={() => onSubscribeSubmit('once')} onFinish={() => (launching = null)}>
+              <input type="hidden" name="plan" value="single" />
               <Button
                 type="submit"
                 variant="secondary"
@@ -404,7 +395,7 @@
               >
                 {t('billing.buyOneMonth')}
               </Button>
-            </form>
+            </Form>
           </div>
           <div class="launch-note bb-collapse" role="status" class:is-open={launching !== null}>
             <div><Text size="sm" tone="accent">{launching ? t('billing.takingToCheckout') : ''}</Text></div>
@@ -425,9 +416,11 @@
       <AlertBanner tone="warning">
         {t('billing.paymentFailed')}
         {#snippet actions()}
-          <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
-            <Button type="submit" variant="primary" busy={managing}>{t('billing.updatePayment')}</Button>
-          </form>
+          {#if canManage}
+            <Form method="post" action="?/cancel" onStart={() => (managing = true)} onFinish={() => (managing = false)}>
+              <Button type="submit" variant="primary" busy={managing}>{t('billing.updatePayment')}</Button>
+            </Form>
+          {/if}
         {/snippet}
       </AlertBanner>
     {/if}
@@ -472,17 +465,17 @@
       <div class="premium-hero-actions">
         {#if canManage}
           <div class="premium-actions-row">
-            <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
+            <Form method="post" action="?/cancel" onStart={() => (managing = true)} onFinish={() => (managing = false)}>
               <Button type="submit" variant="primary" busy={managing} aria-describedby="manage-note">
                 {t('billing.manageSubscription')}
               </Button>
-            </form>
+            </Form>
             {#if cancelPending}
-              <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (resuming = true)}>
+              <Form method="post" action="?/cancel" onStart={() => (resuming = true)} onFinish={() => (resuming = false)}>
                 <Button type="submit" variant="secondary" busy={resuming} aria-describedby="manage-note">
                   {t('billing.resumeSubscription')}
                 </Button>
-              </form>
+              </Form>
             {:else}
               <Button onclick={openCancel} tone="danger">
                 {t('billing.cancelSubscription')}
@@ -540,13 +533,13 @@
   onCancel={closeCancel}
   tone="danger"
 />
-<form method="POST" action="?/cancel&board={page.data.board}" bind:this={cancelForm} hidden></form>
 
 <Modal open={giftModalOpen} title={t('billing.giftPremium')} onClose={closeGift}>
   <p class="bb-modal__body">
     {t('billing.giftModalBody')}
   </p>
-  <form method="POST" action="?/gift&board={page.data.board}" onsubmit={onGiftSubmit} class="gift-form">
+  <Form method="post" action="?/gift" onBefore={() => !giftNeedsRecipient && !giftMessageHasLink}
+    onStart={onGiftSubmit} onFinish={() => (giftLaunching = false)} class="gift-form">
     <Field label={t('billing.twitchUsername')}>
       <Input
         name="recipient"
@@ -598,7 +591,7 @@
         {t('billing.giftPremium')}
       </Button>
     </div>
-  </form>
+  </Form>
 </Modal>
 
 <CelebrationModal
@@ -716,10 +709,6 @@
     gap: var(--bb-space-2);
     font-size: var(--bb-text-xs);
     color: var(--bb-green-glow);
-    transition: opacity var(--bb-dur-fast) ease;
-  }
-  .plan-current.is-unknown {
-    opacity: 0;
   }
   .plan-price {
     display: flex;
@@ -932,7 +921,7 @@
     margin-top: 16px;
   }
 
-  .gift-form {
+  :global(.gift-form) {
     --field-mb: 0;
 
     display: flex;

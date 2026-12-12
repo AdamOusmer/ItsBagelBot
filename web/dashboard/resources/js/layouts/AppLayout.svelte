@@ -7,7 +7,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
-  import { invalidateAll, afterNavigate } from '$app/navigation';
+  import { invalidate, invalidateAll, afterNavigate } from '$app/navigation';
   import { visibleEventSource } from '#lib/visible-stream';
   import { consumeEcho } from '#lib/local-write';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
@@ -19,7 +19,6 @@
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { sectionForPath, dashboardNavItems, dashboardNavGroups } from '@bagel/kit/nav-dashboard';
-  import { deferred } from '@bagel/kit/inertia';
   import type { AppLayoutData } from '#lib/wire/shell';
   let { children } = $props();
   const data = $derived(page.data as AppLayoutData);
@@ -63,9 +62,9 @@
   const isDelegate = $derived(!!data.delegateOf);
   let reconnecting = $state(false);
 
-  const failToast = (message: string): SubmitFunction => () => async ({ result, update }) => {
-    if (result.type === 'failure' || result.type === 'error') toast('danger', message);
-    await update({ reset: false });
+  const refreshBell = (message: string): SubmitFunction => () => async ({ result }) => {
+    if (result.type === 'success') await invalidate('notifications:bell');
+    else toast('danger', message);
   };
 
   let markReadForm = $state<HTMLFormElement | null>(null);
@@ -157,12 +156,12 @@
       </TextLink>
     </span>
     {#if !isDelegate}
-      {#await deferred(data.bell)}
+      {#if !data.bell}
         <span class="bell-slot" aria-hidden="true"></span>
-      {:then bell}
+      {:else}
         <NotificationBell
-          notifications={bell.notifications}
-          unreadCount={bell.unreadCount}
+          notifications={data.bell.notifications}
+          unreadCount={data.bell.unreadCount}
           viewAllHref="/settings#notifications"
           onMarkRead={markRead}
           onOpen={peek}
@@ -178,7 +177,7 @@
             critical: t('bell.levelCritical')
           }}
         />
-      {/await}
+      {/if}
     {/if}
   {/snippet}
   {@render children()}
@@ -218,9 +217,9 @@
   }
 </style>
 
-<form method="POST" action="/settings?/markRead" use:enhance={failToast(t('bell.markFailed'))} bind:this={markReadForm} hidden>
+<form method="POST" action="/settings?/markRead" use:enhance={refreshBell(t('bell.markFailed'))} bind:this={markReadForm} hidden>
   <input type="hidden" name="id" value={markReadId ?? ''} />
 </form>
 
-<form method="POST" action="/settings?/markPeeked" use:enhance={failToast(t('serverErrors.updateRetry'))} bind:this={peekForm} hidden></form>
+<form method="POST" action="/settings?/markPeeked" use:enhance={refreshBell(t('serverErrors.updateRetry'))} bind:this={peekForm} hidden></form>
 

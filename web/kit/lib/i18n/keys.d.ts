@@ -6326,6 +6326,7 @@ export type KnownMessageKey =
   | 'public.footer.pricing'
   | 'public.footer.privacy'
   | 'public.footer.product'
+  | 'public.footer.roadmap'
   | 'public.footer.signoff'
   | 'public.footer.signoffSub'
   | 'public.footer.songRequests'

@@ -23,17 +23,18 @@ function registerServiceWorker(): void {
   addEventListener('load', () => void navigator.serviceWorker.register(sanitised, { type: 'module' }));
 }
 
-function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
-  if (config.method !== 'get' || !config.headers?.['X-Inertia']) return config;
-  const url = new URL(config.url, location.href);
+function markDashboardRequest(config: HttpRequestConfig): HttpRequestConfig {
+  if (!config.headers?.['X-Inertia']) return config;
   if (typeof page.props.board === 'string') config.headers['X-Dashboard-Board'] = page.props.board;
+  if (config.method !== 'get') return config;
+  const url = new URL(config.url, location.href);
   url.searchParams.set('inertia', '');
   return { ...config, url: url.href };
 }
 
 installSvelteKitShim({ routes: routeIds, dependencies, preload: preloadPage });
 registerServiceWorker();
-http.onRequest(markInertiaRead);
+http.onRequest(markDashboardRequest);
 
 function reportVisitFailure(status: number): void {
   const locale = document.documentElement.lang;

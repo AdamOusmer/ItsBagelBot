@@ -15,6 +15,7 @@ type Navigation = {
   willUnload: boolean;
   complete: Promise<void>;
   cancel: () => void;
+  resume: () => void;
 };
 type GotoOptions = {
   replace?: boolean;
@@ -28,30 +29,43 @@ type GotoOptions = {
 };
 type Dependency = string | URL | ((url: URL) => boolean);
 
-let previous: URL | null = null;
+let programmatic: { id: string; finish: () => void } | undefined;
+const guards = new Set<(navigation: Navigation) => void>();
 let dependencyProps: Record<string, string[]> = {};
 
 export function defineDependencies(map: Record<string, string[]>): void {
   dependencyProps = map;
+  guardHistory();
 }
 
 function here(): URL {
   return new URL(location.href);
 }
 
-function navigation(to: URL | null, type: NavigationType, complete: Promise<void>, cancel: () => void = () => {}): Navigation {
-  return { from: previous ? { url: previous } : { url: here() }, to: to ? { url: to } : null, type, willUnload: false, complete, cancel };
+function navigation(to: URL | null, type: NavigationType, overrides: Partial<Navigation> = {}): Navigation {
+  return {
+    from: { url: here() },
+    to: to ? { url: to } : null,
+    type,
+    willUnload: type === 'leave',
+    complete: Promise.resolve(),
+    cancel: () => {},
+    resume: () => { if (to) void goto(to); },
+    ...overrides
+  };
 }
 
-function nextNavigate(): Promise<void> {
+function visitType(id?: string): NavigationType {
+  return id && programmatic?.id === id ? 'goto' : 'link';
+}
+
+function completion(id: string): Promise<void> {
   return new Promise((resolve) => {
-    const settle = () => {
-      stopNavigate();
-      stopFinish();
-      void tick().then(() => resolve());
-    };
-    const stopNavigate = router.on('navigate', settle);
-    const stopFinish = router.on('finish', settle);
+    const stop = router.on('finish', ({ detail }) => {
+      if (detail.visit.id !== id) return;
+      stop();
+      void tick().then(resolve);
+    });
   });
 }
 
@@ -71,48 +85,93 @@ export function isPrefetch(visit: Visit): boolean {
 
 export function afterNavigate(callback: (navigation: Navigation) => void): void {
   onMount(() => {
-    previous = here();
-    callback({ ...navigation(previous, 'enter', Promise.resolve()), from: null });
-    let reloading = false;
-    let visiting = false;
     let last = here();
-    const stopStart = router.on('start', (event) => {
-      if (isPrefetch(event.detail.visit)) return;
-      reloading = isReload(event.detail.visit);
-      visiting = true;
-    });
-    const stopNavigate = router.on('navigate', () => {
-      const skipped = reloading;
-      const type: NavigationType = visiting ? 'link' : 'popstate';
-      reloading = visiting = false;
+    callback(navigation(last, 'enter', { from: null }));
+    return router.on('navigate', ({ detail }) => {
       const to = here();
-      const unchanged = type === 'popstate' && to.href === last.href;
+      if (to.href === last.href) return;
+      const type = detail.type === 'history' ? 'popstate' : visitType(detail.visitId);
+      const from = { url: last };
       last = to;
-      if (skipped || unchanged) return;
-      callback(navigation(to, type, Promise.resolve()));
-      previous = to;
+      callback(navigation(to, type, { from }));
     });
-    return () => {
-      stopStart();
-      stopNavigate();
-    };
   });
+}
+
+function guardHistory(): void {
+  let source = here();
+  let index = window.navigation?.currentEntry?.index;
+  let state = history.state;
+  let restoring = false;
+  let replaying = false;
+  const remember = () => {
+    source = here();
+    index = window.navigation?.currentEntry?.index;
+    state = history.state;
+  };
+  router.on('navigate', remember);
+  window.navigation?.addEventListener('currententrychange', (event) => {
+    if (event.navigationType !== 'traverse') remember();
+  });
+  function pop(event: PopStateEvent) {
+    if (restoring) {
+      restoring = false;
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (replaying) {
+      replaying = false;
+      return;
+    }
+    if (!event.state?.page || location.href === source.href) return;
+    const target = here();
+    const delta = (window.navigation?.currentEntry?.index ?? 0) - (index ?? 0);
+    const cancel = () => {
+      event.stopImmediatePropagation();
+      if (!delta) return history.pushState(state, '', source);
+      restoring = true;
+      history.go(-delta);
+    };
+    const resume = () => {
+      if (!delta) return void goto(target);
+      replaying = true;
+      history.go(delta);
+    };
+    const change = navigation(target, 'popstate', { from: { url: source }, cancel, resume });
+    for (const guard of guards) {
+      guard(change);
+      if (event.cancelBubble) break;
+    }
+  }
+  addEventListener('popstate', pop, true);
 }
 
 export function beforeNavigate(callback: (navigation: Navigation) => void): void {
   onMount(() => {
+    let replaying = false;
     const stop = router.on('before', (event) => {
-      if (isReload(event.detail.visit) || isPrefetch(event.detail.visit)) return true;
-      let cancelled = false;
-      callback(navigation(new URL(event.detail.visit.url), 'link', nextNavigate(), () => (cancelled = true)));
-      return !cancelled;
+      const { visit } = event.detail;
+      if (replaying || isPrefetch(visit)) return;
+      if (isReload(visit)) return;
+      const cancel = () => {
+        event.preventDefault();
+        if (programmatic?.id === visit.id) programmatic.finish();
+      };
+      const resume = () => {
+        replaying = true;
+        void goto(visit.url, { replace: visit.replace, noScroll: visit.preserveScroll === true });
+        replaying = false;
+      };
+      callback(navigation(new URL(visit.url), visitType(visit.id), { cancel, resume }));
     });
+    guards.add(callback);
     const unload = (event: BeforeUnloadEvent) => {
-      callback({ ...navigation(null, 'leave', Promise.resolve(), () => event.preventDefault()), willUnload: true });
+      callback(navigation(null, 'leave', { cancel: () => event.preventDefault() }));
     };
     addEventListener('beforeunload', unload);
     return () => {
       stop();
+      guards.delete(callback);
       removeEventListener('beforeunload', unload);
     };
   });
@@ -120,9 +179,9 @@ export function beforeNavigate(callback: (navigation: Navigation) => void): void
 
 export function onNavigate(callback: (navigation: Navigation) => void | Promise<void>): void {
   onMount(() =>
-    router.on('start', (event) => {
-      if (isReload(event.detail.visit) || isPrefetch(event.detail.visit)) return;
-      void callback(navigation(new URL(event.detail.visit.url), 'link', nextNavigate()));
+    router.on('start', ({ detail: { visit } }) => {
+      if (isReload(visit) || isPrefetch(visit)) return;
+      void callback(navigation(new URL(visit.url), visitType(visit.id), { complete: completion(visit.id) }));
     })
   );
 }
@@ -137,14 +196,23 @@ export function goto(url: string | URL, options: GotoOptions = {}): Promise<void
     location.hash = target.hash;
     return Promise.resolve();
   }
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (programmatic?.finish === finish) programmatic = undefined;
+      resolve();
+    };
     router.visit(target.href, {
       replace: options.replace ?? options.replaceState,
       preserveScroll: options.noScroll ?? options.reset === false,
       preserveState: samePage,
-      onFinish: () => resolve()
-    })
-  );
+      fresh: options.invalidateAll ?? options.refreshAll,
+      onBefore: ({ id }) => { programmatic = { id, finish }; },
+      onBeforeUpdate: (next) => {
+        if (options.state && new URL(next.url, location.href).pathname === target.pathname) next.flash.state = options.state;
+      },
+      onFinish: finish
+    });
+  });
 }
 
 function reload(only?: string[]): Promise<void> {

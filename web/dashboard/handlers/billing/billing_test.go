@@ -177,6 +177,13 @@ func TestRedirectsGoToTheBasket(t *testing.T) {
 	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).AssertRedirect("https://checkout.example/basket")
 }
 
+func TestInertiaCheckoutRedirectsToTheBasket(t *testing.T) {
+	g := newRig(t, nil)
+	g.stub(t, "free", false, basketOK)
+	g.client.WithHeader("X-Inertia", "true").PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).
+		AssertStatus(409).AssertHeader("X-Inertia-Location", "https://checkout.example/basket")
+}
+
 func TestStaffViewAsOpensCheckoutForTheViewedAccount(t *testing.T) {
 	g := newRig(t, func(s *session.Session) { s.ImpersonatorID, s.ImpersonatorLogin = "9", "staff" })
 	g.stub(t, "free", false, basketOK)
@@ -241,6 +248,23 @@ func TestUnknownActionIsNotFound(t *testing.T) {
 	g.client.PostJSON("/billing?/refund", map[string]string{}).AssertNotFound()
 }
 
+func TestCheckoutAvailability(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		prize  bool
+		want   bool
+	}{
+		{"free", false, true},
+		{"free", true, false},
+		{"paid", false, false},
+		{"vip", false, false},
+	} {
+		g := newRig(t, nil)
+		g.stub(t, tc.status, tc.prize, "")
+		g.client.Get("/billing?subscribe=1").AssertOK().AssertInertia("Billing").AssertProp("canSubscribe", tc.want)
+	}
+}
+
 func TestBillingPageProps(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "paid", true, "")
@@ -264,7 +288,7 @@ func TestBillingPageSeparatesPlanAndPrizeFailures(t *testing.T) {
 			g.AnswerState(t, c.state)
 			g.answer(t, "rpc.transactions.giveaways.mine", c.prizes)
 			res := g.client.Get("/billing").AssertOK().AssertInertia("Billing").
-				AssertProp("degraded", c.degraded).AssertProp("prizeDegraded", c.prizeDown)
+				AssertProp("degraded", c.degraded).AssertProp("prizeDegraded", c.prizeDown).AssertProp("canSubscribe", false)
 			if c.account == nil {
 				res.AssertProp("account", nil)
 				return

@@ -46,7 +46,7 @@
     type LiveLanes,
     type LiveSnapshot
   } from '#lib/overview-live';
-  import { deferred } from '@bagel/kit/inertia';
+  import { useProp } from '@inertiajs/svelte';
   let data = $props();
 
   const { t } = getI18n();
@@ -85,6 +85,17 @@
   });
 
   let live = $state.raw<LiveLanes>({});
+  const stream = $derived(live.stream ?? data.stream);
+  const counters = $derived(live.counters ?? data.counters);
+  const volume = $derived(live.volume ?? data.volume);
+  const feed = $derived(live.feed ?? data.feed);
+  const answered = $derived(live.answered ?? data.answered);
+  const digestReady = $derived(data.commands && data.conn && data.modules);
+  const streamReady = $derived(stream && counters && volume);
+  const digest = ['conn', 'commands', 'modules', 'shares'].map((name) => useProp(name));
+  const lanes = LIVE_LANES.map((name) => ({ name, prop: useProp(name) }));
+  const failed = $derived(digest.some((prop) => !prop.loaded && !prop.loading)
+    || lanes.some(({ name, prop }) => !live[name] && !prop.loaded && !prop.loading));
   let staleLanes = $state.raw<ReadonlySet<LiveLane>>(new Set());
   const laneTimers = new Map<LiveLane, ReturnType<typeof setTimeout>>();
   const STREAM_LANES: LiveLane[] = ['stream', 'counters', 'volume'];
@@ -202,12 +213,18 @@
     startPolling('connected');
   }
 
+  let initialSub = $state<string>();
   onMount(() => {
-    refreshSub().then(async (state) => {
-      if (state === 'pending' || state === 'recovering') return startPolling('connected');
-      if (state === 'unenrolled' && (await deferred(data.conn)).signals.sub === 'pending') startPolling('connected');
-    });
+    void refreshSub().then((state) => (initialSub = state));
     return stopPolling;
+  });
+
+  $effect(() => {
+    if (!initialSub || !data.conn) return;
+    const enrolling = initialSub === 'unenrolled' && data.conn.signals.sub === 'pending';
+    const connecting = initialSub === 'pending' || initialSub === 'recovering';
+    initialSub = undefined;
+    if (enrolling || connecting) startPolling('connected');
   });
 
   type Enhanced = {
@@ -254,9 +271,17 @@
     description={t('overview.description')}
   >{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
 
-  {#await deferred(data.conn)}
+  {#if failed}
+    <AlertBanner tone="warning">
+      {t('error.unavailableDescription')}
+      {#snippet actions()}<RetryButton />{/snippet}
+    </AlertBanner>
+  {/if}
+
+  {#if !data.conn}
     <BotStatusPanel loading logoSrc={logo} checkingText={t('overview.checking')} />
-  {:then c}
+  {:else}
+    {@const c = data.conn}
     {@const u = liveUi(c)}
     <BotStatusPanel
       ui={u}
@@ -270,85 +295,84 @@
       onDisconnect={() => openModal('disconnect')}
       enableSubmit={enableSubmit}
     />
-  {/await}
+  {/if}
 
   {#if !data.isPremium && !isDelegate}
     <PremiumStrip />
   {/if}
 
-  {#await Promise.all([deferred(data.stream), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
+  {#if !streamReady || !digestReady}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
       <span class="bb-sr-only">{t('overview.loadingStream')}</span>
       <SkeletonStack rows={1} height="316px" />
     </section>
-  {:then [meta, counters, volume, cd, c, md]}
-    {@const currentMeta = live.stream ?? meta}
-    {@const fresh = isFreshChannel(currentMeta, cd)}
+  {:else}
+    {@const fresh = isFreshChannel(stream, data.commands)}
     {#if fresh}
-      {@render setup(c, cd.total > 0, md.switchedOn > 0)}
+      {@render setup(data.conn, data.commands.total > 0, data.modules.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={staleLanes.has('stream') ? degradedStreamMeta() : currentMeta}
-      counters={live.counters ?? counters}
-      volume={live.volume ?? volume}
+      meta={staleLanes.has('stream') ? degradedStreamMeta() : stream}
+      {counters}
+      {volume}
       {now}
       stale={streamStale}
       slim={fresh}
     />
-  {/await}
+  {/if}
 
   <OverviewGrid>
     {#snippet main()}
-      {#await deferred(data.feed)}
+      {#if !feed}
         <Skeleton variant="block" height="420px" />
-      {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={staleLanes.has('feed')} />
-      {/await}
+      {:else}
+        <ActivityLog {feed} stale={staleLanes.has('feed')} />
+      {/if}
     {/snippet}
 
     {#snippet side()}
-      {#await deferred(data.answered)}
+      {#if !answered}
         <Skeleton variant="block" height="260px" />
-      {:then answered}
-        <AnsweredTonight answered={live.answered ?? answered} />
-      {/await}
+      {:else}
+        <AnsweredTonight {answered} />
+      {/if}
 
-      {#await Promise.all([deferred(data.commands), deferred(data.shares)]) then [cd, sh]}
+      {#if data.commands && data.shares}
         <NeedsAttention
-          active={cd.active}
-          total={cd.total}
-          commandsOk={cd.ok}
-          pendingShares={sh.pending}
-          sharesOk={sh.ok}
+          active={data.commands.active}
+          total={data.commands.total}
+          commandsOk={data.commands.ok}
+          pendingShares={data.shares.pending}
+          sharesOk={data.shares.ok}
           twitchScopeGap={data.twitchScopeGap}
         />
-      {/await}
+      {/if}
 
-      {#await Promise.all([deferred(data.commands), deferred(data.modules), deferred(data.conn), deferred(data.shares)])}
+      {#if !digestReady || !data.shares}
         <SkeletonStack rows={4} height="56px" columns={2} />
-      {:then [cd, md, c, sh]}
+      {:else}
         <LinkedSummary
-          active={cd.active}
-          commandsOk={cd.ok}
-          modulesOn={md.on}
-          modulesOk={md.ok}
-          planLabel={statusLabel(c.signals.status)}
-          people={sh.people}
-          sharesOk={sh.ok}
+          active={data.commands.active}
+          commandsOk={data.commands.ok}
+          modulesOn={data.modules.on}
+          modulesOk={data.modules.ok}
+          planLabel={statusLabel(data.conn.signals.status)}
+          people={data.shares.people}
+          sharesOk={data.shares.ok}
         />
-      {/await}
+      {/if}
     {/snippet}
   </OverviewGrid>
 
   <QuickActions />
 
-  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
+  {#if !digestReady || !stream}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
       <span class="bb-sr-only">{t('overview.loadingCommands')}</span>
       <SkeletonStack rows={3} height="52px" />
     </section>
-  {:then [cd, c, md, meta]}
-    {#if !cd.ok}
+  {:else}
+    {#if !data.commands.ok}
       <section class="ov-top" aria-labelledby="ov-cmd-h">
         <Heading level={6} as="h2" variant="title" id="ov-cmd-h">{t('overview.topCommands')}</Heading>
         <AlertBanner tone="warning" role="status" flush>
@@ -361,12 +385,12 @@
           {/snippet}
         </AlertBanner>
       </section>
-    {:else if cd.top.length}
-      <TopCommands top={cd.top} />
-    {:else if !isFreshChannel(meta, cd)}
-      {@render setup(c, cd.total > 0, md.switchedOn > 0)}
+    {:else if data.commands.top.length}
+      <TopCommands top={data.commands.top} />
+    {:else if !isFreshChannel(stream, data.commands)}
+      {@render setup(data.conn, data.commands.total > 0, data.modules.switchedOn > 0)}
     {/if}
-  {/await}
+  {/if}
 </section>
 
 {#snippet setup(c: Conn, hasCommands: boolean, modulesOn: boolean)}

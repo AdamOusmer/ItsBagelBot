@@ -56,6 +56,7 @@ export default defineConfig({
           groups: [
             localeChunks,
             { ...shared, name: 'ui-common', test: /\/ui\/lib\//, tags: ['$initial'] },
+            { name: 'public-common', test: /\/resources\/js\/public\//, entriesAware: true },
             { ...shared, name: 'console-shell', tags: ['$initial'] },
             { ...shared, name: 'console-shared' }
           ]
