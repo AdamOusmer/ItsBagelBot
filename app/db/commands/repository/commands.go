@@ -12,6 +12,7 @@ import (
 
 	"ItsBagelBot/app/db/commands/ent"
 	"ItsBagelBot/app/db/commands/ent/commands"
+	"ItsBagelBot/app/db/commands/ent/predicate"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
@@ -25,10 +26,7 @@ import (
 	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/tmpl"
 
-	entsql "entgo.io/ent/dialect/sql"
-
 	"github.com/newrelic/go-agent/v3/newrelic"
-
 	"go.uber.org/zap"
 )
 
@@ -469,16 +467,11 @@ func (r *Commands) rowStates(ctx context.Context, keys []commandKey) (map[comman
 		return map[commandKey]data.CommandChangedDTO{}, nil
 	}
 
-	pairs := make([]db.CounterKey, len(keys))
+	pairs := make([]predicate.Commands, len(keys))
 	for i, key := range keys {
-		pairs[i] = db.CounterKey{Owner: key.userID, Name: key.name}
+		pairs[i] = commands.And(commands.UserIDEQ(key.userID), commands.NameEQ(key.name))
 	}
-
-	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Commands, error) {
-		return r.client.Commands.Query().Where(func(s *entsql.Selector) {
-			s.Where(db.CounterKeysPredicate([]string{s.C(commands.FieldUserID), s.C(commands.FieldName)}, pairs))
-		}).All(ctx)
-	})
+	rows, err := db.WithQuery(ctx, r.client.Commands.Query().Where(commands.Or(pairs...)).All)
 	if err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"math"
 	"strings"
 	"time"
 
@@ -123,13 +124,18 @@ func claimFeedEvent(ctx context.Context, client *ent.Client, userID uint64, even
 	return claimed == 1, err
 }
 
+type feedIncrement struct {
+	name  string
+	delta int64
+}
+
 func addFeedTotals(ctx context.Context, client *ent.Client, userID uint64, delta feed.Delta) error {
-	steps := make([]db.CounterIncrement, 0, len(delta.Counts)+1)
+	steps := make([]feedIncrement, 0, len(delta.Counts)+1)
 	for _, count := range delta.Counts {
-		steps = append(steps, db.CounterIncrement{Key: db.CounterKey{Owner: userID, Name: totalPrefix + count.Field}, Delta: count.Amount})
+		steps = append(steps, feedIncrement{name: totalPrefix + count.Field, delta: count.Amount})
 	}
 	if delta.Leader != nil {
-		steps = append(steps, db.CounterIncrement{Key: db.CounterKey{Owner: userID, Name: boardName(*delta.Leader)}, Delta: delta.Leader.Amount})
+		steps = append(steps, feedIncrement{name: boardName(*delta.Leader), delta: delta.Leader.Amount})
 		if err := labelBoard(ctx, client, userID, *delta.Leader); err != nil {
 			return err
 		}
@@ -137,8 +143,17 @@ func addFeedTotals(ctx context.Context, client *ent.Client, userID uint64, delta
 	if err := ensureTotals(ctx, client, userID, steps); err != nil {
 		return err
 	}
-	_, err := client.IncrementFeedTotals(ctx, steps)
-	return err
+	return incrementTotals(ctx, client, userID, steps)
+}
+
+func incrementTotals(ctx context.Context, client *ent.Client, userID uint64, steps []feedIncrement) error {
+	for _, step := range steps {
+		err := client.FeedTotal.Update().Where(feedtotal.UserID(userID), feedtotal.Name(step.name), feedtotal.TotalLTE(math.MaxInt64-step.delta)).AddTotal(step.delta).Exec(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func boardName(leader feed.LeaderDelta) string {
@@ -149,10 +164,10 @@ func boardName(leader feed.LeaderDelta) string {
 	return prefix + leader.User.ID
 }
 
-func ensureTotals(ctx context.Context, client *ent.Client, userID uint64, steps []db.CounterIncrement) error {
+func ensureTotals(ctx context.Context, client *ent.Client, userID uint64, steps []feedIncrement) error {
 	rows := make([]*ent.FeedTotalCreate, len(steps))
 	for i, step := range steps {
-		rows[i] = client.FeedTotal.Create().SetUserID(userID).SetName(step.Key.Name)
+		rows[i] = client.FeedTotal.Create().SetUserID(userID).SetName(step.name)
 	}
 	return client.FeedTotal.CreateBulk(rows...).OnConflictColumns(feedtotal.FieldUserID, feedtotal.FieldName).Ignore().Exec(ctx)
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/valkeytest"
@@ -32,7 +33,7 @@ func TestCooldownMoverSkipsNamedRowsButStillMovesPlainOnes(t *testing.T) {
 	require.True(t, won)
 
 	due := time.Now().Add(90 * time.Minute).UnixMilli()
-	_, err := raw.Exec("UPDATE cooldown_claims SET expires_at_ms = ? WHERE cooldown_key IN (?, ?)", due, namedKey, "plain")
+	err := raw.CooldownClaim.Update().Where(cooldownclaim.CooldownKeyIn(namedKey, "plain")).SetExpiresAtMs(due).Exec(t.Context())
 	require.NoError(t, err)
 
 	require.NoError(t, mover.MoveDue(ctx))

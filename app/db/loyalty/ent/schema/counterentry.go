@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/event/data"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entschema "entgo.io/ent/schema"
@@ -22,14 +23,14 @@ func (CounterEntry) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("user_id").Immutable(),
 
-		field.String("name").NotEmpty().MaxLen(64),
+		field.String("name").NotEmpty().Validate(runeLimit(counterTextSize)).Annotations(entsql.Annotation{Size: counterTextSize}),
 
-		field.String("command").Default("").MaxLen(64).Immutable(),
+		field.String("command").Default("").Immutable().Validate(runeLimit(counterTextSize)).Annotations(entsql.Annotation{Size: counterTextSize}),
 
 		field.Uint64("viewer_id").Immutable(),
 
-		field.String("viewer_login").Optional().MaxLen(64),
-		field.String("viewer_name").Optional().MaxLen(64),
+		field.String("viewer_login").Optional().Validate(runeLimit(counterTextSize)).Annotations(entsql.Annotation{Size: counterTextSize}),
+		field.String("viewer_name").Optional().Validate(runeLimit(counterTextSize)).Annotations(entsql.Annotation{Size: counterTextSize}),
 
 		field.Int64("value").Default(0).NonNegative().Max(data.MaxCounter),
 
@@ -41,12 +42,6 @@ func (CounterEntry) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("user_id", "name", "command", "viewer_id").
 			Unique(),
-	}
-}
-
-func (CounterEntry) Hooks() []ent.Hook {
-	return []ent.Hook{
-		normalizeNameHook(),
 	}
 }
 

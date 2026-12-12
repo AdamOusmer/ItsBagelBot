@@ -5,25 +5,22 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	"ItsBagelBot/pkg/db"
+
+	"entgo.io/ent/dialect/sql"
 )
 
-const frozenBalances = "loyalty_freeze_balances"
-const frozenScope = `user_id=? AND snapshot_id=? AND EXISTS (
-	SELECT 1 FROM loyalty_snapshots WHERE user_id=? AND snapshot_id=? AND owner IS NULL AND pruning=0)`
-const frozenSelect = "SELECT user_id,viewer_id,points,watch_seconds,login,viewer_name FROM " + frozenBalances + " WHERE " + frozenScope
-
-func (e snapshotKey) rankSource() rankSource {
-	return rankSource{table: frozenBalances, index: "idx_loyalty_freeze_balances_rank", scope: frozenScope, args: e.publicScopeArgs()}
-}
-
-func (e snapshotKey) publicScopeArgs() []any {
-	return []any{e.userID, e.id, e.userID, e.id}
+func (r *Loyalty) publicRows(key snapshotKey) *ent.FreezeBalanceQuery {
+	return r.client.FreezeBalance.Query().Where(key.balances(), func(s *sql.Selector) {
+		t := sql.Table(snapshot.Table)
+		s.Where(sql.Exists(sql.Select(t.C(snapshot.FieldID)).From(t).Where(sql.And(
+			sql.EQ(t.C(snapshot.FieldID), key.userID), sql.EQ(t.C(snapshot.FieldSnapshotID), string(key.id)),
+			sql.IsNull(t.C(snapshot.FieldOwner)), sql.EQ(t.C(snapshot.FieldPruning), 0)))))
+	})
 }
 
 func (r *Loyalty) FrozenTopPage(ctx context.Context, userID uint64, id SnapshotID, q TopQuery) (TopPage, error) {
@@ -42,67 +39,66 @@ func (r *Loyalty) frozenRankedPage(ctx context.Context, key snapshotKey, q TopQu
 	if err := r.countFrozenPage(ctx, key, offset, &page); err != nil {
 		return TopPage{}, err
 	}
-	rows, err := r.sqldb.QueryContext(ctx, frozenSelect+" ORDER BY points DESC,viewer_id LIMIT ? OFFSET ?", append(key.publicScopeArgs(), clampLimit(q.Limit), offset)...)
+	rows, err := r.publicRows(key).Order(freezebalance.ByPoints(sql.OrderDesc()), freezebalance.ByViewerID()).Limit(clampLimit(q.Limit)).Offset(offset).All(ctx)
 	if err != nil {
 		return TopPage{}, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		row, err := scanFrozenBalance(rows)
-		if err != nil {
-			return TopPage{}, err
-		}
-		page.Rows = append(page.Rows, RankedBalance{Balance: row})
+	for _, row := range rows {
+		page.Rows = append(page.Rows, RankedBalance{Balance: frozenBalance(row)})
 	}
 	positionRanks(offset, page.Rows)
-	return page, rows.Err()
+	return page, nil
 }
 
 func (r *Loyalty) countFrozenPage(ctx context.Context, key snapshotKey, offset int, page *TopPage) error {
 	if offset == 0 {
 		return nil
 	}
-	var err error
-	page.Total, err = r.countRows(ctx, key.rankSource(), rankFilter{})
+	count, err := r.publicRows(key).Unique(false).Count(ctx)
+	page.Total = int64(count)
 	return err
 }
 
 func (r *Loyalty) frozenViewerPage(ctx context.Context, key snapshotKey, q TopQuery) (TopPage, error) {
 	row, err := r.lookupFrozen(ctx, key, q)
-	if errors.Is(err, sql.ErrNoRows) {
+	if ent.IsNotFound(err) {
 		return TopPage{}, nil
 	}
 	if err != nil {
 		return TopPage{}, err
 	}
-	rank, err := r.boardRank(ctx, key.rankSource(), row)
+	rank, err := r.boardRank(ctx, key, row)
 	return TopPage{Rows: []RankedBalance{{Balance: row, Rank: rank}}, Total: 1}, err
 }
 
 func (r *Loyalty) lookupFrozen(ctx context.Context, key snapshotKey, q TopQuery) (*ent.Balance, error) {
+	query := r.publicRows(key)
 	if q.ViewerID != 0 {
-		return scanFrozenBalance(r.sqldb.QueryRowContext(ctx, frozenSelect+" AND viewer_id=?", append(key.publicScopeArgs(), q.ViewerID)...))
+		query.Where(freezebalance.ViewerIDEQ(q.ViewerID))
+	} else {
+		query.Where(freezebalance.LoginEQ(q.ViewerLogin)).Order(freezebalance.ByViewerID())
 	}
-	return scanFrozenBalance(r.sqldb.QueryRowContext(ctx, frozenSelect+" AND login=? ORDER BY viewer_id LIMIT 1", append(key.publicScopeArgs(), q.ViewerLogin)...))
+	row, err := query.First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return frozenBalance(row), nil
 }
 
-type balanceScanner interface {
-	Scan(...any) error
-}
-
-func scanFrozenBalance(scanner balanceScanner) (*ent.Balance, error) {
-	row := new(ent.Balance)
-	err := scanner.Scan(&row.UserID, &row.ViewerID, &row.Points, &row.WatchSeconds, &row.ViewerLogin, &row.ViewerName)
-	return row, err
+func frozenBalance(row *ent.FreezeBalance) *ent.Balance {
+	return &ent.Balance{UserID: row.ID, ViewerID: row.ViewerID, Points: row.Points, WatchSeconds: row.WatchSeconds, ViewerLogin: row.Login, ViewerName: row.ViewerName}
 }
 
 func (r *Loyalty) FreezeEpoch(ctx context.Context, userID uint64, id SnapshotID) (FreezeState, error) {
 	return db.WithRead(ctx, func(ctx context.Context) (FreezeState, error) {
-		var asOf, end int64
-		err := r.sqldb.QueryRowContext(ctx, `SELECT as_of_ms, expires_at_ms FROM loyalty_snapshots WHERE user_id=? AND snapshot_id=? AND pruning=0 AND owner IS NULL`, userID, id).Scan(&asOf, &end)
-		if errors.Is(err, sql.ErrNoRows) {
+		key := snapshotKey{userID, id}
+		row, err := r.client.Snapshot.Query().Where(key.match(), snapshot.PruningEQ(0), snapshot.OwnerIsNil()).Only(ctx)
+		if ent.IsNotFound(err) {
 			return FreezeState{}, ErrStaleFreezePin
 		}
-		return FreezeState{SnapshotID: id, AsOf: time.UnixMilli(asOf), ExpiresAt: time.UnixMilli(end)}, err
+		if err != nil {
+			return FreezeState{}, err
+		}
+		return standingsState(row.SnapshotID, row.AsOfMs, row.ExpiresAtMs), nil
 	})
 }

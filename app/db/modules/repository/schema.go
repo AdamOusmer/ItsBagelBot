@@ -7,10 +7,7 @@ import (
 	"context"
 
 	"ItsBagelBot/app/db/modules/ent"
-	"ItsBagelBot/pkg/db"
-
-	"entgo.io/ent/dialect"
-	"entgo.io/ent/dialect/sql/schema"
+	"ItsBagelBot/pkg/entutil"
 )
 
 var naturalKeys = map[string]string{
@@ -19,10 +16,7 @@ var naturalKeys = map[string]string{
 }
 
 func MigrateSchema(ctx context.Context, client *ent.Client, dialectName string) error {
-	var options []schema.MigrateOption
-	if dialectName == dialect.MySQL {
-		options = db.NaturalKeyMigration(naturalKeys)
-	}
+	options := entutil.NaturalKeyMigration(dialectName, naturalKeys)
 	if err := client.Schema.Create(ctx, options...); err != nil {
 		return err
 	}

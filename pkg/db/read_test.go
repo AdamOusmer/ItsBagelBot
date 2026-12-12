@@ -9,7 +9,6 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"sync"
 	"testing"
@@ -64,33 +63,14 @@ type scriptedConn struct {
 	connector *scriptedConnector
 }
 
-var errScriptedUnsupported = errors.New("scripted conn: only QueryContext is supported")
+var errScriptedUnsupported = errors.New("scripted conn: only Ping is supported")
 
 func (scriptedConn) Prepare(string) (driver.Stmt, error) { return nil, errScriptedUnsupported }
 func (scriptedConn) Close() error                        { return nil }
 func (scriptedConn) Begin() (driver.Tx, error)           { return nil, errScriptedUnsupported }
 
-func (c scriptedConn) QueryContext(ctx context.Context, _ string, _ []driver.NamedValue) (driver.Rows, error) {
-	if err := c.connector.next(&c.connector.queries)(ctx); err != nil {
-		return nil, err
-	}
-	return &oneRow{}, nil
-}
-
-type oneRow struct {
-	done bool
-}
-
-func (*oneRow) Columns() []string { return []string{"v"} }
-func (*oneRow) Close() error      { return nil }
-
-func (r *oneRow) Next(dest []driver.Value) error {
-	if r.done {
-		return io.EOF
-	}
-	r.done = true
-	dest[0] = int64(1)
-	return nil
+func (c scriptedConn) Ping(ctx context.Context) error {
+	return c.connector.next(&c.connector.queries)(ctx)
 }
 
 func openScripted(t *testing.T, connector *scriptedConnector) *sql.DB {
@@ -103,9 +83,10 @@ func openScripted(t *testing.T, connector *scriptedConnector) *sql.DB {
 func countedRead(sqlDB *sql.DB, attempts *int) func(context.Context) (int64, error) {
 	return func(ctx context.Context) (int64, error) {
 		*attempts++
-		var value int64
-		err := sqlDB.QueryRowContext(ctx, "SELECT 1").Scan(&value)
-		return value, err
+		if err := sqlDB.PingContext(ctx); err != nil {
+			return 0, err
+		}
+		return 1, nil
 	}
 }
 

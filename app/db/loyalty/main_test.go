@@ -5,64 +5,137 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
 	"ItsBagelBot/app/db/loyalty/repository"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 
+	entsql "entgo.io/ent/dialect/sql"
+	_ "github.com/mattn/go-sqlite3"
+	"github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
 type stubApplier struct {
-	err error
-	got []data.CounterBumpedDTO
+	err     error
+	subject string
+	got     []repository.CounterDelivery
 }
 
-func (s *stubApplier) Process(_ context.Context, dto data.CounterBumpedDTO) error {
-	s.got = append(s.got, dto)
+func (s *stubApplier) ApplyCounters(_ context.Context, subject string, batch []repository.CounterDelivery) error {
+	s.subject, s.got = subject, batch
 	return s.err
 }
 
-func bumpMessage(t *testing.T, dto data.CounterBumpedDTO) *bus.Message {
+func counterPayload(t *testing.T, userID uint64) []byte {
 	t.Helper()
-	payload, err := codec.Marshal(dto)
+	payload, err := codec.Marshal(data.CounterBumpedDTO{UserID: userID, Bumps: []data.CounterBumpEntry{{Name: "deaths", Delta: 1}}})
 	require.NoError(t, err)
-	return bus.NewMessage("msg-1", payload)
+	return payload
 }
 
-func TestRecordBumpsDropsInvalidInput(t *testing.T) {
-	repo := &stubApplier{err: fmt.Errorf("%w: counter delta", repository.ErrInvalidInput)}
-	handle := recordBumps(repo, zap.NewNop())
-
-	require.NoError(t, handle(bumpMessage(t, data.CounterBumpedDTO{UserID: 1, Bumps: []data.CounterBumpEntry{{Name: "deaths", Delta: 1}}})))
-	require.Len(t, repo.got, 1)
-	assert.Equal(t, "msg-1", repo.got[0].BatchID)
-}
-
-func TestRecordBumpsRedeliversTransientErrors(t *testing.T) {
+func TestRecordCountersPassesSubjectAndFlagsBadPayloads(t *testing.T) {
 	transient := errors.New("driver: bad connection")
 	repo := &stubApplier{err: transient}
-	handle := recordBumps(repo, zap.NewNop())
+	batch := bus.OrderedBatch{Subject: data.CounterSubject(3), Messages: []*bus.Message{
+		bus.NewMessage("a", counterPayload(t, 3)),
+		bus.NewMessage("b", []byte("{")),
+	}}
 
-	err := handle(bumpMessage(t, data.CounterBumpedDTO{UserID: 1, BatchID: "b-1", Bumps: []data.CounterBumpEntry{{Name: "deaths", Delta: 1}}}))
-	require.ErrorIs(t, err, transient)
-	assert.Equal(t, "b-1", repo.got[0].BatchID)
+	require.ErrorIs(t, recordCounters(repo, zap.NewNop())(t.Context(), batch), transient)
+	assert.Equal(t, data.CounterSubject(3), repo.subject)
+	require.Len(t, repo.got, 2)
+	malformed := []bool{repo.got[0].Malformed, repo.got[1].Malformed}
+	assert.Equal(t, []bool{false, true}, malformed)
+	assert.EqualValues(t, 3, repo.got[0].Event.UserID)
 }
 
-func TestRecordBumpsAcksBadPayload(t *testing.T) {
-	repo := &stubApplier{}
-	require.NoError(t, recordBumps(repo, zap.NewNop())(bus.NewMessage("msg-2", []byte("{"))))
-	assert.Empty(t, repo.got)
+type lostAckApplier struct {
+	repo  counterApplier
+	calls atomic.Int32
+}
+
+func (l *lostAckApplier) ApplyCounters(ctx context.Context, subject string, batch []repository.CounterDelivery) error {
+	err := l.repo.ApplyCounters(ctx, subject, batch)
+	if err == nil && l.calls.Add(1) == 1 {
+		return errors.New("ack lost after commit")
+	}
+	return err
+}
+
+func counterTestRepo(t *testing.T) (*repository.Loyalty, *ent.Client) {
+	t.Helper()
+	raw, err := sql.Open(testdb.Driver, testdb.MemDSN(testdb.Name(t.Name())))
+	require.NoError(t, err)
+	raw.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = raw.Close() })
+	drv := entsql.OpenDB("sqlite3", raw)
+	client := ent.NewClient(ent.Driver(drv))
+	require.NoError(t, repository.MigrateSchema(t.Context(), client, "sqlite3"))
+	repo := repository.NewLoyalty(client, drv, nil, zap.NewNop())
+	return repo, client
+}
+
+func orderedTestStream(t *testing.T) (string, nats.JetStreamContext) {
+	t.Helper()
+	srv, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, JetStream: true, JetStreamDomain: bus.JSDomain(), StoreDir: t.TempDir(), NoLog: true, NoSigs: true})
+	require.NoError(t, err)
+	srv.Start()
+	t.Cleanup(func() {
+		srv.Shutdown()
+		srv.WaitForShutdown()
+	})
+	require.True(t, srv.ReadyForConnections(10*time.Second))
+	stream := bus.DataStream
+	stream.Replicas = 1
+	require.NoError(t, bus.EnsureStreams(t.Context(), srv.ClientURL(), []bus.StreamSpec{stream}, zap.NewNop()))
+	nc, err := nats.Connect(srv.ClientURL())
+	require.NoError(t, err)
+	t.Cleanup(nc.Close)
+	js, err := nc.JetStream(nats.Domain(bus.JSDomain()))
+	require.NoError(t, err)
+	return srv.ClientURL(), js
+}
+
+func TestCounterPartitionRedeliveryAfterLostAckCountsOnce(t *testing.T) {
+	url, js := orderedTestStream(t)
+	repo, raw := counterTestRepo(t)
+	applier := &lostAckApplier{repo: repo}
+	consumer, err := bus.ConsumeOrdered(t.Context(), bus.OrderedLaneConfig{
+		URL: url, Group: serviceName, Subjects: counterSubjects(), MaxBatch: counterBatchMessage, Log: zap.NewNop(),
+	}, recordCounters(applier, zap.NewNop()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = consumer.Close() })
+	const messages = 5
+	for range messages {
+		_, err := js.Publish(data.CounterSubject(1), counterPayload(t, 1))
+		require.NoError(t, err)
+	}
+
+	counted := func() int64 {
+		_, value, _, err := repo.CounterGet(t.Context(), repository.CounterRef{UserID: 1, Name: "deaths"}, repository.SetTarget{})
+		require.NoError(t, err)
+		return value
+	}
+	require.Eventually(t, func() bool { return applier.calls.Load() >= 2 && counted() == messages }, 20*time.Second, 20*time.Millisecond)
+	time.Sleep(500 * time.Millisecond)
+	lastSeq := raw.CounterOffset.GetX(t.Context(), data.CounterSubject(1)).LastSeq
+	assert.Equal(t, [2]int64{messages, messages}, [2]int64{counted(), int64(lastSeq)})
 }
 
 type blockingSubscriber struct{ bus.Subscriber }
@@ -71,10 +144,9 @@ func (blockingSubscriber) Close() error { select {} }
 
 type blockingCloser struct{ closed chan struct{} }
 
-func (c blockingCloser) Close(ctx context.Context) error {
+func (c blockingCloser) Close() error {
 	close(c.closed)
-	<-ctx.Done()
-	return ctx.Err()
+	select {}
 }
 
 func TestCounterIntakeStopsWithinOneShutdownBudget(t *testing.T) {
@@ -89,8 +161,8 @@ func TestCounterIntakeStopsWithinOneShutdownBudget(t *testing.T) {
 	require.ErrorIs(t, context.Cause(shutdown), errShutdownBudget)
 	select {
 	case <-counters.closed:
-	default:
-		t.Fatal("counter processor was never asked to close")
+	case <-time.After(time.Second):
+		t.Fatal("counter consumer was never asked to close")
 	}
 }
 
@@ -112,7 +184,8 @@ func TestShutdownBudgetFitsTheManifestGracePeriod(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, terminationGrace, time.Duration(seconds)*time.Second)
 	assert.Contains(t, string(manifest), "path: /drain")
-	assert.LessOrEqual(t, preStopDrain+shutdownBudget+exitReserve, terminationGrace)
+	requiredGrace := preStopDrain + shutdownBudget + exitReserve
+	assert.LessOrEqual(t, requiredGrace, terminationGrace)
 	assert.Positive(t, shutdownBudget)
 }
 

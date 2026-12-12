@@ -6,19 +6,18 @@ package repository_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/db/modules/ent"
+	"ItsBagelBot/app/db/modules/ent/variable"
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/pkg/db"
 
 	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -51,7 +50,7 @@ type variableRaceTx struct {
 func (tx *variableRaceTx) Query(ctx context.Context, query string, args, result any) error {
 	err := tx.Tx.Query(ctx, query, args, result)
 	tx.race.observe(err)
-	if strings.HasPrefix(query, "SELECT") && tx.race.reads.Add(1) <= 2 {
+	if tx.race.reads.Add(1) <= 2 {
 		tx.race.ready.Done()
 		tx.race.ready.Wait()
 	}
@@ -67,11 +66,11 @@ func (tx *variableRaceTx) Exec(ctx context.Context, query string, args, result a
 func TestVariableMySQLMissingRowDeadlockRegression(t *testing.T) {
 	seed, raw := mysqlStateRepo(t)
 	require.NoError(t, seed.VariableSet(t.Context(), viewerVars, "seed", "0"))
-	drv := entsql.OpenDB("mysql", raw)
+	drv := raw.driver
 	race := &variableRaceDriver{Driver: drv}
 	race.ready.Add(2)
 	client := ent.NewClient(ent.Driver(race))
-	repo := repository.NewRecipeState(client, drv)
+	repo := repository.NewRecipeState(client)
 	errs := concurrently(2, func(ctx context.Context, i int) error {
 		owner := repository.VariableOwner{UserID: viewerVars.UserID, Scope: automation.VariableScopeViewer, ViewerID: uint64(100 + i)}
 		return repo.VariableAdd(ctx, owner, "score", 1)
@@ -80,8 +79,13 @@ func TestVariableMySQLMissingRowDeadlockRegression(t *testing.T) {
 		require.NoError(t, err)
 	}
 	assert.Zero(t, race.deadlocks.Load(), "missing-row reads must not take gap locks before the names guard")
-	var rows, total int
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*), SUM(value) FROM variables WHERE name = 'score'").Scan(&rows, &total))
+	values := raw.Variable.Query().Where(variable.Name("score")).AllX(t.Context())
+	rows, total := len(values), 0
+	for _, row := range values {
+		if row.Value == "1" {
+			total++
+		}
+	}
 	assert.Equal(t, [2]int{2, 2}, [2]int{rows, total})
 }
 
@@ -102,10 +106,10 @@ func TestVariableMySQLWritesAvoidUnrelatedLocks(t *testing.T) {
 			for _, owner := range owners {
 				require.NoError(t, repo.VariableSet(t.Context(), owner, "score", "0"))
 			}
-			tx, err := raw.BeginTx(t.Context(), nil)
+			tx, err := raw.Tx(t.Context())
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = tx.Rollback() })
-			_, err = tx.ExecContext(t.Context(), "UPDATE variables SET revision = revision + 1 WHERE user_id = ? AND scope = ? AND viewer_id = ? AND name = ?", viewerVars.UserID, viewerVars.Scope, tc.lockViewer, tc.lockName)
+			err = tx.Variable.Update().Where(variable.UserID(viewerVars.UserID), variable.Scope(viewerVars.Scope), variable.ViewerID(tc.lockViewer), variable.Name(tc.lockName)).AddRevision(1).Exec(t.Context())
 			require.NoError(t, err)
 			for _, owner := range tc.writers {
 				ctx, cancel := context.WithTimeout(t.Context(), time.Second)

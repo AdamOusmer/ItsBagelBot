@@ -30,9 +30,9 @@ import (
 )
 
 const (
-	serviceName    = "loyalty"
-	queueGroup     = "loyalty-rpc"
-	counterWorkers = 32
+	serviceName         = "loyalty"
+	queueGroup          = "loyalty-rpc"
+	counterBatchMessage = 128
 )
 
 // terminationGrace must match terminationGracePeriodSeconds in deploy/k8s/loyalty.yaml.
@@ -53,23 +53,17 @@ func shutdownContext(signal context.Context, budget time.Duration) context.Conte
 
 var errShutdownBudget = errors.New("shutdown budget exhausted")
 
-type closer interface{ Close(context.Context) error }
-
 type counterIntake struct {
 	grouped  bus.Subscriber
-	consumer *bus.ConcurrentConsumer
-	counters closer
+	counters interface{ Close() error }
 }
 
 func (in counterIntake) stop(ctx context.Context, log *zap.Logger) {
 	if err := closeWithin(ctx, in.grouped.Close); err != nil {
 		log.Warn("loyalty: group subscriber shutdown failed", zap.Error(err))
 	}
-	if err := in.consumer.Drain(ctx); err != nil {
+	if err := closeWithin(ctx, in.counters.Close); err != nil {
 		log.Warn("loyalty: counter consumer shutdown failed", zap.Error(err))
-	}
-	if err := in.counters.Close(ctx); err != nil {
-		log.Warn("loyalty: counter processor shutdown failed", zap.Error(err))
 	}
 }
 
@@ -85,12 +79,11 @@ func closeWithin(ctx context.Context, closeFn func() error) error {
 }
 
 type consumerWiring struct {
-	repo     *repository.Loyalty
-	counters counterProcessor
-	log      *zap.Logger
+	repo *repository.Loyalty
+	log  *zap.Logger
 }
 
-func (w consumerWiring) register(ctx context.Context, nrApp *newrelic.Application, grouped bus.Subscriber) (*bus.ConcurrentConsumer, error) {
+func (w consumerWiring) register(ctx context.Context, nrApp *newrelic.Application, grouped bus.Subscriber) error {
 	subs := []struct {
 		name    string
 		subject string
@@ -102,10 +95,18 @@ func (w consumerWiring) register(ctx context.Context, nrApp *newrelic.Applicatio
 	}
 	for _, s := range subs {
 		if err := bus.Consume(ctx, nrApp, grouped, s.subject, s.handle, w.log); err != nil {
-			return nil, fmt.Errorf("subscribe to %s: %w", s.name, err)
+			return fmt.Errorf("subscribe to %s: %w", s.name, err)
 		}
 	}
-	return bus.ConsumeConcurrent(ctx, nrApp, grouped, data.SubjectLoyaltyCounters, counterWorkers, recordBumps(w.counters, w.log), w.log)
+	return nil
+}
+
+func counterSubjects() []string {
+	subjects := []string{data.SubjectLoyaltyCounters}
+	for partition := range data.CounterPartitions {
+		subjects = append(subjects, data.CounterSubject(uint64(partition)))
+	}
+	return subjects
 }
 
 type earnedProcessor interface {
@@ -122,15 +123,27 @@ func recordEarned(repo earnedProcessor, log *zap.Logger) func(*bus.Message) erro
 	})
 }
 
-type counterProcessor interface {
-	Process(context.Context, data.CounterBumpedDTO) error
+type counterApplier interface {
+	ApplyCounters(context.Context, string, []repository.CounterDelivery) error
 }
 
-func recordBumps(repo counterProcessor, log *zap.Logger) func(*bus.Message) error {
-	return loyaltyBatchHandler("counter", log, func(ctx context.Context, dto data.CounterBumpedDTO, messageID string) error {
-		dto.BatchID = batchIdentity(dto.BatchID, messageID)
-		return repo.Process(ctx, dto)
-	})
+func recordCounters(repo counterApplier, log *zap.Logger) bus.OrderedHandler {
+	return func(ctx context.Context, batch bus.OrderedBatch) error {
+		deliveries := make([]repository.CounterDelivery, len(batch.Messages))
+		for i, msg := range batch.Messages {
+			deliveries[i] = decodeCounterDelivery(msg, log)
+		}
+		return repo.ApplyCounters(ctx, batch.Subject, deliveries)
+	}
+}
+
+func decodeCounterDelivery(msg *bus.Message, log *zap.Logger) repository.CounterDelivery {
+	delivery := repository.CounterDelivery{Sequence: msg.StreamSequence()}
+	if err := codec.Unmarshal(msg.Payload, &delivery.Event); err != nil {
+		monitor.TxnLogger(msg.Context(), log).Warn("loyalty: bad counter payload", zap.Uint64("sequence", delivery.Sequence), zap.Error(err))
+		delivery.Malformed = true
+	}
+	return delivery
 }
 
 func batchIdentity(batchID, messageID string) string {
@@ -179,7 +192,7 @@ func main() {
 	log := core.Log
 	shutdown := shutdownContext(core.Ctx, shutdownBudget)
 
-	driver := databoot.MustEntDriverWith(core, databoot.Options{MultiStatements: true})
+	driver := databoot.MustEntDriver(core)
 	client := ent.NewClient(ent.Driver(driver))
 	defer func() { _ = client.Close() }()
 
@@ -188,16 +201,12 @@ func main() {
 	})
 
 	repo := repository.NewLoyalty(client, driver, core.NR, log)
-	svcboot.FatalIf(log, repo.EnsureWatchSchema(core.Ctx), "failed to initialize watch inbox")
-	svcboot.FatalIf(log, repo.EnsureBalanceCreditSchema(core.Ctx), "failed to initialize balance credit receipts")
-	svcboot.FatalIf(log, repo.EnsureCounterSchema(core.Ctx), "failed to initialize counter inbox")
 	maintenanceDone := make(chan struct{})
-	go func() { defer close(maintenanceDone); repo.MaintainCounterReceipts(core.Ctx) }()
+	go func() { defer close(maintenanceDone); repo.MaintainReceipts(core.Ctx) }()
 	defer func() { <-maintenanceDone }()
 	vc := svcboot.MustValkey(core)
 	defer vc.Close()
 	repo.SetBalanceCache(vc)
-	counters := repository.NewCounterProcessor(repo, vc)
 	watchCtx, stopWatch := context.WithCancel(core.Ctx)
 	watchDone := make(chan struct{})
 	watchConsumer := watchtime.NewConsumer(vc, repo.ApplyWatchAward, log, watchtime.WithHistoryMaintenance(repo.PruneWatchHistory))
@@ -212,11 +221,14 @@ func main() {
 
 	grouped, err := bus.NewSubscriber(core.NATSURL, serviceName, log)
 	svcboot.FatalIf(log, err, "failed to connect group subscriber")
-	var counterConsumer *bus.ConcurrentConsumer
-	defer func() { counterIntake{grouped, counterConsumer, counters}.stop(shutdown, log) }()
+	var counterConsumer *bus.OrderedConsumer
+	defer func() { counterIntake{grouped, counterConsumer}.stop(shutdown, log) }()
 
-	counterConsumer, err = (consumerWiring{repo: repo, counters: counters, log: log}).register(core.Ctx, core.NR, grouped)
-	svcboot.FatalIf(log, err, "failed to subscribe to events")
+	svcboot.FatalIf(log, (consumerWiring{repo: repo, log: log}).register(core.Ctx, core.NR, grouped), "failed to subscribe to events")
+	counterConsumer, err = bus.ConsumeOrdered(core.Ctx, bus.OrderedLaneConfig{
+		URL: core.NATSURL, Group: serviceName, Subjects: counterSubjects(), MaxBatch: counterBatchMessage, App: core.NR, Log: log,
+	}, recordCounters(repo, log))
+	svcboot.FatalIf(log, err, "failed to consume counter partitions")
 
 	loyaltyPrefix := conf.LoyaltyPrefix.Get()
 	svcboot.FatalIf(log, rpc.Subscribe(rpc.Wiring{
@@ -232,7 +244,7 @@ func main() {
 			Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
 		},
 		Pool: driver.DB(),
-	}, bus.LaneCheck("data", grouped), health.Check{Name: "watchtime", Probe: watchConsumer.Check})
+	}, bus.LaneCheck("data", grouped), bus.OrderedLaneCheck("counters", counterConsumer), health.Check{Name: "watchtime", Probe: watchConsumer.Check})
 
 	log.Info("loyalty service ready",
 		zap.String("loyalty_prefix", loyaltyPrefix),

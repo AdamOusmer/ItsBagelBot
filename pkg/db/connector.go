@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql/driver"
 	"net"
-	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -80,10 +79,6 @@ func newInstrumentedConnector(mc *mysql.Config) (driver.Connector, error) {
 
 func datastoreSegmentBuilder(mc *mysql.Config) newrelic.SQLDriverSegmentBuilder {
 	host, portPathOrID := datastoreTarget(mc)
-	parse := sqlparse.ParseQuery
-	if mc.MultiStatements {
-		parse = parseMySQLPacket
-	}
 	return newrelic.SQLDriverSegmentBuilder{
 		BaseSegment: newrelic.DatastoreSegment{
 			Product:      newrelic.DatastoreMySQL,
@@ -91,15 +86,7 @@ func datastoreSegmentBuilder(mc *mysql.Config) newrelic.SQLDriverSegmentBuilder 
 			PortPathOrID: portPathOrID,
 			DatabaseName: mc.DBName,
 		},
-		ParseQuery: parse,
-	}
-}
-
-func parseMySQLPacket(segment *newrelic.DatastoreSegment, query string) {
-	body := strings.TrimPrefix(query, "START TRANSACTION; ")
-	sqlparse.ParseQuery(segment, body)
-	if segment.Operation != "" {
-		segment.RawQuery = query
+		ParseQuery: sqlparse.ParseQuery,
 	}
 }
 

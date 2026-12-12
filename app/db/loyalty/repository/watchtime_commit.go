@@ -5,34 +5,30 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
+	"ItsBagelBot/app/db/loyalty/ent"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/db"
 )
-
-const watchOperationQuery = "SELECT payload_hash,completed FROM loyalty_watch_operations WHERE operation_id=?"
 
 type watchOperation struct {
 	exists    bool
 	completed bool
 }
 
-func (p watchPosting) operation(row *sql.Row) (watchOperation, error) {
-	var previous string
-	var completed bool
-	err := row.Scan(&previous, &completed)
-	if errors.Is(err, sql.ErrNoRows) {
+func (p watchPosting) operation(ctx context.Context, client *ent.WatchOperationClient) (watchOperation, error) {
+	row, err := client.Get(ctx, watchtime.OperationID(p.award))
+	if ent.IsNotFound(err) {
 		return watchOperation{}, nil
 	}
 	if err != nil {
 		return watchOperation{}, err
 	}
-	if previous != p.hash {
+	if row.PayloadHash != p.hash {
 		return watchOperation{}, errors.New("watch operation payload mismatch")
 	}
-	return watchOperation{exists: true, completed: completed}, nil
+	return watchOperation{exists: true, completed: row.Completed != 0}, nil
 }
 
 type watchChunk struct {
@@ -43,7 +39,7 @@ type watchChunk struct {
 
 func (r *Loyalty) applyWatchAward(ctx context.Context, posting watchPosting) error {
 	operation, err := db.WithQuery(ctx, func(ctx context.Context) (watchOperation, error) {
-		return posting.operation(r.sqldb.QueryRowContext(ctx, watchOperationQuery, watchtime.OperationID(posting.award)))
+		return posting.operation(ctx, r.client.WatchOperation)
 	})
 	if err != nil || operation.completed {
 		return err
@@ -74,7 +70,7 @@ func (r *Loyalty) retryWatchChunk(ctx context.Context, chunk watchChunk) (bool, 
 }
 
 func (r *Loyalty) commitWatchChunk(ctx context.Context, chunk watchChunk) (bool, error) {
-	tx, err := r.sqldb.BeginTx(ctx, nil)
+	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -84,7 +80,7 @@ func (r *Loyalty) commitWatchChunk(ctx context.Context, chunk watchChunk) (bool,
 		return false, err
 	}
 	if !open {
-		return true, chunk.posting.refused(tx.QueryRowContext(ctx, watchOperationQuery, watchtime.OperationID(chunk.posting.award)))
+		return true, chunk.posting.refused(ctx, tx)
 	}
 	admission, err := r.admitWatchAward(ctx, tx, chunk.posting.award)
 	if err != nil {
@@ -96,7 +92,7 @@ func (r *Loyalty) commitWatchChunk(ctx context.Context, chunk watchChunk) (bool,
 	return r.commitAdmittedWatchChunk(ctx, tx, chunk, admission)
 }
 
-func (r *Loyalty) commitAdmittedWatchChunk(ctx context.Context, tx *sql.Tx, chunk watchChunk, admission watchAdmission) (bool, error) {
+func (r *Loyalty) commitAdmittedWatchChunk(ctx context.Context, tx *ent.Tx, chunk watchChunk, admission watchAdmission) (bool, error) {
 	result, err := r.applyWatchChunk(ctx, tx, chunk)
 	if err != nil {
 		return false, err
@@ -119,7 +115,7 @@ type watchChunkResult struct {
 	viewers []uint64
 }
 
-func (r *Loyalty) applyWatchChunk(ctx context.Context, tx *sql.Tx, chunk watchChunk) (watchChunkResult, error) {
+func (r *Loyalty) applyWatchChunk(ctx context.Context, tx *ent.Tx, chunk watchChunk) (watchChunkResult, error) {
 	posting := chunk.posting
 	completed, err := r.prepareWatchOperation(ctx, tx, posting)
 	if err != nil || completed {
@@ -139,8 +135,8 @@ func (r *Loyalty) applyWatchChunk(ctx context.Context, tx *sql.Tx, chunk watchCh
 	return result, posting.complete(ctx, tx)
 }
 
-func (p watchPosting) commitRefused(ctx context.Context, tx *sql.Tx) error {
-	operation, err := p.operation(tx.QueryRowContext(ctx, watchOperationQuery, watchtime.OperationID(p.award)))
+func (p watchPosting) commitRefused(ctx context.Context, tx *ent.Tx) error {
+	operation, err := p.operation(ctx, tx.WatchOperation)
 	if err != nil {
 		return err
 	}
@@ -153,30 +149,28 @@ func (p watchPosting) commitRefused(ctx context.Context, tx *sql.Tx) error {
 	return tx.Commit()
 }
 
-func (p watchPosting) complete(ctx context.Context, tx *sql.Tx) error {
-	_, err := tx.ExecContext(ctx, "UPDATE loyalty_watch_operations SET completed=1 WHERE operation_id=?", watchtime.OperationID(p.award))
-	return err
+func (p watchPosting) complete(ctx context.Context, tx *ent.Tx) error {
+	return tx.WatchOperation.UpdateOneID(watchtime.OperationID(p.award)).SetCompleted(1).Exec(ctx)
 }
 
-func (r *Loyalty) prepareWatchOperation(ctx context.Context, tx *sql.Tx, posting watchPosting) (bool, error) {
-	operation, err := posting.operation(tx.QueryRowContext(ctx, watchOperationQuery, watchtime.OperationID(posting.award)))
+func (r *Loyalty) prepareWatchOperation(ctx context.Context, tx *ent.Tx, posting watchPosting) (bool, error) {
+	operation, err := posting.operation(ctx, tx.WatchOperation)
 	if err != nil || operation.exists {
 		return operation.completed, err
 	}
 	return false, r.startWatchOperation(ctx, tx, posting)
 }
 
-func (r *Loyalty) startWatchOperation(ctx context.Context, tx *sql.Tx, posting watchPosting) error {
+func (r *Loyalty) startWatchOperation(ctx context.Context, tx *ent.Tx, posting watchPosting) error {
 	if err := r.preflightWatchBalances(ctx, tx, posting); err != nil {
 		return err
 	}
 	a := posting.award
-	_, err := tx.ExecContext(ctx, "INSERT INTO loyalty_watch_operations (operation_id,payload_hash,user_id,created_at,window_started_at_ms,completed) VALUES (?, ?, ?, ?, ?, 0)", watchtime.OperationID(a), posting.hash, a.UserID, posting.postedAt.Unix(), watchtime.WindowStartUnixMilli(a))
-	return err
+	return tx.WatchOperation.Create().SetID(watchtime.OperationID(a)).SetPayloadHash(posting.hash).SetUserID(a.UserID).SetCreatedAt(posting.postedAt.Unix()).SetWindowStartedAtMs(watchtime.WindowStartUnixMilli(a)).SetCompleted(0).Exec(ctx)
 }
 
-func (p watchPosting) refused(row *sql.Row) error {
-	operation, err := p.operation(row)
+func (p watchPosting) refused(ctx context.Context, tx *ent.Tx) error {
+	operation, err := p.operation(ctx, tx.WatchOperation)
 	if err != nil {
 		return err
 	}

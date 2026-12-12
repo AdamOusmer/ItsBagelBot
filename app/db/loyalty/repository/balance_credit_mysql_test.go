@@ -15,7 +15,6 @@ import (
 func TestBalanceCreditMySQLConcurrentSameKeyCreditsOnce(t *testing.T) {
 	r, _ := mysqlRetentionRepo(t)
 	ctx := t.Context()
-	require.NoError(t, r.EnsureBalanceCreditSchema(ctx))
 	credit := loyaltyrepo.BalanceCredit{UserID: 42, ViewerID: 7, ViewerLogin: "winner", Value: 10, Key: "raffle:one:1", AccountCreatedAt: 11}
 	require.NoError(t, r.RestoreUser(ctx, credit.UserID, credit.AccountCreatedAt))
 

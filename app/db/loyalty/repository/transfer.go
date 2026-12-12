@@ -135,9 +135,6 @@ func transferLockOrder(senderViewerID, recipientViewerID uint64) [2]uint64 {
 }
 
 func (r *Loyalty) lockTransferRows(ctx context.Context, tx *ent.Tx, sender, recipient *ent.Balance) error {
-	if r.dialect == "sqlite3" {
-		return nil
-	}
 	pair := transferPair{sender: sender, recipient: recipient}
 	for _, viewerID := range transferLockOrder(sender.ViewerID, recipient.ViewerID) {
 		if err := pair.lock(ctx, tx, viewerID); err != nil {
@@ -156,7 +153,8 @@ func (p transferPair) lock(ctx context.Context, tx *ent.Tx, viewerID uint64) err
 	if viewerID == p.recipient.ViewerID {
 		return ensureRecipient(ctx, tx, p.recipient)
 	}
-	_, err := tx.Balance.Query().Where(balance.UserIDEQ(p.sender.UserID), balance.ViewerIDEQ(viewerID)).ForUpdate().IDs(ctx)
+	q := tx.Balance.Query().Where(balance.UserIDEQ(p.sender.UserID), balance.ViewerIDEQ(viewerID))
+	_, err := readLocked(ctx, q.Clone().ForUpdate().All, q.All)
 	return err
 }
 
@@ -170,9 +168,6 @@ func ensureRecipient(ctx context.Context, tx *ent.Tx, recipient *ent.Balance) er
 }
 
 func creditTransfer(ctx context.Context, tx *ent.Tx, recipient *ent.Balance, amount int64) error {
-	if err := ensureRecipient(ctx, tx, recipient); err != nil {
-		return err
-	}
 	row, err := tx.Balance.Query().Where(balance.UserIDEQ(recipient.UserID), balance.ViewerIDEQ(recipient.ViewerID)).Only(ctx)
 	if err != nil {
 		return err

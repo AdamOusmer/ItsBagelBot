@@ -104,9 +104,7 @@ func (_u *CounterUpdate) Mutation() *CounterMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CounterUpdate) Save(ctx context.Context) (int, error) {
-	if err := _u.defaults(); err != nil {
-		return 0, err
-	}
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -133,15 +131,11 @@ func (_u *CounterUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CounterUpdate) defaults() error {
+func (_u *CounterUpdate) defaults() {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
-		if counter.UpdateDefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counter.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counter.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -298,9 +292,7 @@ func (_u *CounterUpdateOne) Select(field string, fields ...string) *CounterUpdat
 
 // Save executes the query and returns the updated Counter entity.
 func (_u *CounterUpdateOne) Save(ctx context.Context) (*Counter, error) {
-	if err := _u.defaults(); err != nil {
-		return nil, err
-	}
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -327,15 +319,11 @@ func (_u *CounterUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CounterUpdateOne) defaults() error {
+func (_u *CounterUpdateOne) defaults() {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
-		if counter.UpdateDefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counter.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counter.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

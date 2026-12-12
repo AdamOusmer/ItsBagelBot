@@ -6,7 +6,6 @@ package repository
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -15,19 +14,17 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/tmpl"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	entsql "entgo.io/ent/dialect/sql"
-
-	"ItsBagelBot/pkg/bus"
 	"github.com/newrelic/go-agent/v3/newrelic"
-
 	"go.uber.org/zap"
 )
 
 const (
-	CounterReceiptMaintenanceInterval = 15 * time.Second
+	receiptMaintenanceInterval = 15 * time.Second
 
 	upsertChunk = 500
 
@@ -77,13 +74,12 @@ type bumpSum struct {
 }
 
 type Loyalty struct {
-	dialect      string
-	counterReady atomic.Bool
-	creditReady  atomic.Bool
-	client       *ent.Client
-	sqldb        *sql.DB
-	app          *newrelic.Application
-	log          *zap.Logger
+	dialect string
+
+	client *ent.Client
+
+	app *newrelic.Application
+	log *zap.Logger
 
 	invalidations atomic.Pointer[bus.Invalidations]
 	balanceCache  *pkg_valkey.LoyaltyCache
@@ -96,14 +92,14 @@ func NewLoyalty(client *ent.Client, driver *entsql.Driver, app *newrelic.Applica
 	return &Loyalty{
 		dialect: driver.Dialect(),
 		client:  client,
-		sqldb:   driver.DB(),
-		app:     app,
-		log:     log,
+
+		app: app,
+		log: log,
 	}
 }
 
-func (r *Loyalty) MaintainCounterReceipts(ctx context.Context) {
-	ticker := time.NewTicker(CounterReceiptMaintenanceInterval)
+func (r *Loyalty) MaintainReceipts(ctx context.Context) {
+	ticker := time.NewTicker(receiptMaintenanceInterval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -146,7 +142,7 @@ func (r *Loyalty) foldBump(key bumpKey, scope string, b data.CounterBumpEntry) {
 }
 
 func bumpTarget(userID uint64, b data.CounterBumpEntry) (bumpKey, string, bool) {
-	name := tmpl.NormalizeName(b.Name)
+	name := b.Name
 	if !usableBump(userID, name, b) {
 		return bumpKey{}, "", false
 	}
@@ -192,39 +188,6 @@ func scopeKey(userID uint64, name string, b data.CounterBumpEntry) (bumpKey, str
 	default:
 		return key, data.CounterScopeChannel
 	}
-}
-
-type upsertSpec struct {
-	label       string
-	insert      string
-	placeholder string
-	suffix      string
-}
-
-type chunkStmt struct {
-	label string
-	sql   string
-	args  []any
-	rows  int
-}
-
-func (s upsertSpec) render(chunk [][]any) chunkStmt {
-	var sb strings.Builder
-	sb.WriteString(s.insert)
-	args := make([]any, 0, len(chunk)*len(chunk[0]))
-	for i, row := range chunk {
-		if i > 0 {
-			sb.WriteByte(',')
-		}
-		sb.WriteString(s.placeholder)
-		args = append(args, row...)
-	}
-	sb.WriteString(s.suffix)
-	return chunkStmt{label: s.label, sql: sb.String(), args: args, rows: len(chunk)}
-}
-
-func compareBalKeys(a, b balKey) int {
-	return cmp.Or(cmp.Compare(a.userID, b.userID), cmp.Compare(a.viewerID, b.viewerID))
 }
 
 func compareBumpKeys(a, b bumpKey) int {

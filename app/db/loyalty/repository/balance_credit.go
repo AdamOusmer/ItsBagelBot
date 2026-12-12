@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -15,13 +14,12 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/balancecredit"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/db"
 )
-
-const balanceCreditTable = "loyalty_balance_credits"
 
 var (
 	ErrCreditKeyMismatch     = errors.New("credit key has a different payload")
@@ -55,29 +53,6 @@ const (
 	balanceCredit balanceDirection = iota
 	balanceDebit
 )
-
-func (r *Loyalty) EnsureBalanceCreditSchema(ctx context.Context) error {
-	stmt := `CREATE TABLE IF NOT EXISTS loyalty_balance_credits (
-		user_id BIGINT NOT NULL,
-		key_hash BINARY(32) NOT NULL,
-		payload_hash BINARY(32) NOT NULL,
-		account_created_at BIGINT NOT NULL,
-		balance_reply BLOB NOT NULL,
-		created_at BIGINT NOT NULL,
-		PRIMARY KEY (user_id,key_hash)
-	)`
-	if r.dialect != "sqlite3" {
-		stmt += " ENGINE=InnoDB"
-	}
-	if _, err := r.sqldb.ExecContext(ctx, stmt); err != nil {
-		return err
-	}
-	if err := r.ensureWatchIndex(ctx, watchHistoryTable{name: balanceCreditTable}, watchHistoryIndex{suffix: "created", columns: "created_at"}); err != nil {
-		return err
-	}
-	r.creditReady.Store(true)
-	return nil
-}
 
 func (c BalanceMutation) validate() error {
 	if c.UserID == 0 || c.ViewerID == 0 {
@@ -163,7 +138,7 @@ func (r *Loyalty) commitBalanceMutation(ctx context.Context, op balanceOperation
 }
 
 func (r *Loyalty) balanceMutationTx(ctx context.Context, op balanceOperation) (BalanceMutationResult, error) {
-	tx, err := r.sqldb.BeginTx(ctx, nil)
+	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return BalanceMutationResult{}, err
 	}
@@ -175,7 +150,7 @@ func (r *Loyalty) balanceMutationTx(ctx context.Context, op balanceOperation) (B
 	return result, tx.Commit()
 }
 
-func (r *Loyalty) applyBalanceMutation(ctx context.Context, tx *sql.Tx, op balanceOperation) (BalanceMutationResult, error) {
+func (r *Loyalty) applyBalanceMutation(ctx context.Context, tx *ent.Tx, op balanceOperation) (BalanceMutationResult, error) {
 	account, err := r.fence(ctx, tx, op.UserID, 0)
 	if err != nil {
 		return BalanceMutationResult{}, err
@@ -190,7 +165,7 @@ func (r *Loyalty) applyBalanceMutation(ctx context.Context, tx *sql.Tx, op balan
 	if err != nil || result.Replayed {
 		return result, err
 	}
-	client := ent.NewClient(ent.Driver(db.EntTransactionDriver(r.dialect, tx)))
+	client := tx.Client()
 	result, err = r.updateKeyedBalance(ctx, client, op)
 	if err != nil {
 		return BalanceMutationResult{}, err
@@ -228,12 +203,16 @@ func (r *Loyalty) applyBalanceDebit(ctx context.Context, client *ent.Client, adj
 	return BalanceMutationResult{Balance: BalanceView(row), Spent: spent}, nil
 }
 
-func (r *Loyalty) replayBalanceMutation(ctx context.Context, tx *sql.Tx, op balanceOperation) (BalanceMutationResult, error) {
-	query := "SELECT payload_hash, account_created_at, balance_reply FROM loyalty_balance_credits WHERE user_id=? AND key_hash=?"
-	if r.dialect != "sqlite3" {
-		query += " FOR UPDATE"
+func (r *Loyalty) replayBalanceMutation(ctx context.Context, tx *ent.Tx, op balanceOperation) (BalanceMutationResult, error) {
+	q := tx.BalanceCredit.Query().Where(balancecredit.IDEQ(op.UserID), balancecredit.KeyHashEQ(op.keyHash[:]))
+	row, err := readLocked(ctx, q.Clone().ForUpdate().Only, q.Only)
+	if ent.IsNotFound(err) {
+		return BalanceMutationResult{}, nil
 	}
-	return op.readReceipt(tx.QueryRowContext(ctx, query, op.UserID, op.keyHash[:]))
+	if err != nil {
+		return BalanceMutationResult{}, err
+	}
+	return op.readReceipt(row)
 }
 
 type balanceReceiptReply struct {
@@ -241,38 +220,26 @@ type balanceReceiptReply struct {
 	Spent bool `json:"spent,omitempty"`
 }
 
-func (op balanceOperation) readReceipt(row *sql.Row) (BalanceMutationResult, error) {
-	var hash, body []byte
-	var account int64
-	err := row.Scan(&hash, &account, &body)
-	if errors.Is(err, sql.ErrNoRows) {
-		return BalanceMutationResult{}, nil
-	}
-	if err != nil {
-		return BalanceMutationResult{}, err
-	}
-	if !bytes.Equal(hash, op.payloadHash[:]) {
+func (op balanceOperation) readReceipt(row *ent.BalanceCredit) (BalanceMutationResult, error) {
+	if !bytes.Equal(row.PayloadHash, op.payloadHash[:]) {
 		return BalanceMutationResult{}, ErrCreditKeyMismatch
 	}
-	if account != op.AccountCreatedAt {
+	if row.AccountCreatedAt != op.AccountCreatedAt {
 		return BalanceMutationResult{}, ErrCreditAccountMismatch
 	}
 	var reply balanceReceiptReply
-	if err := codec.Unmarshal(body, &reply); err != nil {
+	if err := codec.Unmarshal(row.BalanceReply, &reply); err != nil {
 		return BalanceMutationResult{}, err
 	}
 	return BalanceMutationResult{Balance: reply.Balance, Spent: reply.Spent, Replayed: true}, nil
 }
 
-func (op balanceOperation) insertReceipt(ctx context.Context, tx *sql.Tx, result BalanceMutationResult) error {
+func (op balanceOperation) insertReceipt(ctx context.Context, tx *ent.Tx, result BalanceMutationResult) error {
 	body, err := codec.Marshal(balanceReceiptReply{Balance: result.Balance, Spent: result.Spent})
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO loyalty_balance_credits
-		(user_id, key_hash, payload_hash, account_created_at, balance_reply, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		op.UserID, op.keyHash[:], op.payloadHash[:], op.AccountCreatedAt, body, time.Now().UnixMilli())
-	return err
+	return tx.BalanceCredit.Create().SetID(op.UserID).SetKeyHash(op.keyHash[:]).SetPayloadHash(op.payloadHash[:]).SetAccountCreatedAt(op.AccountCreatedAt).SetBalanceReply(body).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx)
 }
 
 func (a loyaltyAccountState) admitsInstance(instance int64) bool {

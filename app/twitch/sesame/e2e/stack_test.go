@@ -318,7 +318,7 @@ func serveRecipeState(t *testing.T, nc *nats.Conn, target recipeDB) recipeStateS
 	drv := entsql.OpenDB(target.Dialect, target.Pool)
 	client := modulesent.NewClient(modulesent.Driver(drv))
 	require.NoError(t, modulesrepo.MigrateSchema(context.Background(), client, target.Dialect))
-	state := modulesrepo.NewRecipeState(client, drv)
+	state := modulesrepo.NewRecipeState(client)
 	require.NoError(t, modulesserver.SubscribeRecipeState(bus.RPCWiring{NC: nc, Log: zaptest.NewLogger(t, zaptest.Level(zap.WarnLevel))}, state, modulesPrefix))
 	require.NoError(t, modulesserver.SubscribeCountdown(bus.RPCWiring{NC: nc, Log: zaptest.NewLogger(t, zaptest.Level(zap.WarnLevel))}, state, modulesPrefix))
 	return recipeStateService{client: client, state: state}

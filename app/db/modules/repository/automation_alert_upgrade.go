@@ -67,7 +67,6 @@ func (a *Automations) commitAlertUpgrade(ctx context.Context, w alertUpgradeWrit
 			if flip, err = turnAlertOff(ctx, tx, w.userID, w.alert); err != nil {
 				return err
 			}
-			w.input.lockChannelCap = a.rowLocks
 			row, err = writeAutomation(ctx, tx, automationDraft{userID: w.userID, in: w.input, def: w.def})
 			return err
 		})

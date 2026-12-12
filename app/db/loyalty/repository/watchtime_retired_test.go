@@ -4,17 +4,17 @@
 package repository_test
 
 import (
-	"database/sql"
 	"slices"
 	"testing"
 	"time"
 
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestWatchRetiredPartialAwardCompletesAndPrunes(t *testing.T) {
-	for dialect, open := range map[string]func(*testing.T) (*loyaltyrepo.Loyalty, *sql.DB){
+	for dialect, open := range map[string]func(*testing.T) (*loyaltyrepo.Loyalty, *loyaltyStore){
 		"sqlite": sqliteRetentionRepo,
 		"mysql":  mysqlRetentionRepo,
 	} {
@@ -34,12 +34,10 @@ func checkRetiredWatchAward(t *testing.T, f watchBulkFixture, abort watchAbort, 
 	old := time.Now().Add(-9 * 24 * time.Hour)
 	a := bulkWatchAward(1, 1000)
 	a.WindowStartedAtUnixMilli = old.UnixMilli()
-	_, err := f.raw.ExecContext(t.Context(), abort.trigger())
-	require.NoError(t, err)
+	resume := abortWatch(f.raw.Client, abort.chunk)
 	require.ErrorContains(t, f.repo.ApplyWatchAward(t.Context(), a), "chunk abort")
 	require.Equal(t, watchTotals{192, 1920, 57600, 0, 192}, f.totals(t))
-	_, err = f.raw.ExecContext(t.Context(), "DROP TRIGGER abort_watch")
-	require.NoError(t, err)
+	resume()
 	require.NoError(t, f.repo.DeleteAccount(t.Context(), a.UserID, a.AccountCreatedAt))
 	if recreate {
 		require.NoError(t, f.repo.RestoreUser(t.Context(), a.UserID, a.AccountCreatedAt+1))
@@ -48,26 +46,17 @@ func checkRetiredWatchAward(t *testing.T, f watchBulkFixture, abort watchAbort, 
 	changed.Entries = slices.Clone(a.Entries)
 	changed.Entries[0].Points++
 	require.ErrorContains(t, f.repo.ApplyWatchAward(t.Context(), changed), "payload mismatch")
-	_, err = f.raw.ExecContext(t.Context(), (watchAbort{abort.dialect, 17}).trigger())
-	require.NoError(t, err)
+	resume = abortWatch(f.raw.Client, 17)
 	require.ErrorContains(t, f.repo.ApplyWatchAward(t.Context(), a), "chunk abort")
 	require.Equal(t, watchTotals{receipts: 192}, f.totals(t))
-	_, err = f.raw.ExecContext(t.Context(), "DROP TRIGGER abort_watch")
-	require.NoError(t, err)
+	resume()
 	for range 2 {
 		require.NoError(t, f.repo.ApplyWatchAward(t.Context(), a))
 		require.Equal(t, watchTotals{operations: 1, receipts: 192}, f.totals(t))
 	}
-	for _, table := range []string{"loyalty_watch_operations", "loyalty_watch_viewers"} {
-		_, err := f.raw.ExecContext(t.Context(), "UPDATE "+table+" SET created_at=?", old.Unix())
-		require.NoError(t, err)
-	}
+	ageHistory(t, f.raw, old.Unix())
 	require.NoError(t, f.repo.PruneWatchHistory(t.Context(), old.Add(24*time.Hour).UnixMilli()))
-	for _, table := range []string{"loyalty_watch_operations", "loyalty_watch_viewers"} {
-		var count int
-		require.NoError(t, f.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(&count))
-		require.Zero(t, count)
-	}
+	assertHistoryEmpty(t, f.raw)
 	require.NoError(t, f.repo.ApplyWatchAward(t.Context(), a))
 	require.Equal(t, watchTotals{}, f.totals(t))
 }

@@ -62,6 +62,27 @@ func (pending counterPublications) retry(ctx context.Context, pub bus.Publisher,
 	return remaining
 }
 
+func (p counterPublication) expired(now time.Time) bool {
+	return now.Sub(p.firstAttempt) > bus.DuplicateWindow
+}
+
+func (pending counterPublications) dropExpired(log *zap.Logger, now time.Time) (counterPublications, int) {
+	remaining := pending[:0]
+	for _, publication := range pending {
+		if !publication.expired(now) {
+			remaining = append(remaining, publication)
+			continue
+		}
+		log.Error("loyalty batch dropped after duplicate window", zap.String("subject", publication.subject), zap.String("batch_id", publication.id), zap.Int("entries", publication.entries), zap.Duration("age", now.Sub(publication.firstAttempt)))
+	}
+	dropped := len(pending) - len(remaining)
+	clear(pending[len(remaining):])
+	if len(remaining) == 0 {
+		return nil, dropped
+	}
+	return remaining, dropped
+}
+
 type counterFuture struct {
 	future bus.PublishFuture
 	err    error
@@ -151,11 +172,11 @@ func (w *counterReporterWake) flush(flush func(context.Context)) {
 }
 
 type counterReporterBacklog struct {
-	bumps, earn, uses, pending int
+	bumps, earn, uses, pending, dropped int
 }
 
 func (b counterReporterBacklog) fields() []zap.Field {
-	return []zap.Field{zap.Int("bumps", b.bumps), zap.Int("earn", b.earn), zap.Int("uses", b.uses), zap.Int("pending", b.pending)}
+	return []zap.Field{zap.Int("bumps", b.bumps), zap.Int("earn", b.earn), zap.Int("uses", b.uses), zap.Int("pending", b.pending), zap.Int("dropped", b.dropped)}
 }
 
 func (b counterReporterBacklog) log(log *zap.Logger, nextLog *time.Time, now time.Time) {

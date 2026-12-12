@@ -204,7 +204,7 @@ func TestLoyaltyReporterNudgesQueuesIndependently(t *testing.T) {
 
 func assertReporterRetrySchedule(t *testing.T, r outageReporter, pub *uncertainCounterPublisher, now *time.Time) {
 	t.Helper()
-	for attempt, delay := range []time.Duration{5, 10, 20, 30, 30} {
+	for attempt, delay := range []time.Duration{5, 10, 20, 30} {
 		*now = now.Add((delay - 1) * time.Second)
 		r.flush(t.Context())
 		require.Len(t, pub.payloads[r.subject], attempt+1)

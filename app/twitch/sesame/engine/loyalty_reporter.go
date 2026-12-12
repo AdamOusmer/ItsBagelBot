@@ -68,6 +68,7 @@ type LoyaltyReporter struct {
 	flushMu                sync.Mutex
 	pending                counterPublications
 	earnPending            counterPublications
+	dropped                int
 	nextLog                time.Time
 	mu                     sync.Mutex
 	earn                   map[earnKey]*earnAgg
@@ -263,6 +264,7 @@ func (r *LoyaltyReporter) flushWith(ctx context.Context, attempt counterPublicat
 	defer r.flushMu.Unlock()
 	defer r.reportBacklog()
 	defer r.resolveGenerations(attempt)
+	r.dropExpired(attempt.now)
 	if !attempt.final {
 		r.earnPending = r.earnPending.retry(ctx, r.pub, r.log, attempt)
 		r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
@@ -277,6 +279,15 @@ func (r *LoyaltyReporter) flushWith(ctx context.Context, attempt counterPublicat
 	if attempt.final || len(bumps) > 0 {
 		r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
 	}
+}
+
+func (r *LoyaltyReporter) dropExpired(now time.Time) {
+	var earnDropped, bumpsDropped int
+	r.earnPending, earnDropped = r.earnPending.dropExpired(r.log, now)
+	r.pending, bumpsDropped = r.pending.dropExpired(r.log, now)
+	r.mu.Lock()
+	r.dropped += earnDropped + bumpsDropped
+	r.mu.Unlock()
 }
 
 func (r *LoyaltyReporter) drain(attempt counterPublicationAttempt) (map[earnKey]*earnAgg, map[counterAgg]*bumpAgg) {
@@ -357,7 +368,7 @@ func (r *LoyaltyReporter) resolveGenerations(attempt counterPublicationAttempt) 
 func (r *LoyaltyReporter) backlog() counterReporterBacklog {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return counterReporterBacklog{bumps: len(r.bumps), earn: len(r.earn), pending: len(r.pending) + len(r.earnPending)}
+	return counterReporterBacklog{bumps: len(r.bumps), earn: len(r.earn), pending: len(r.pending) + len(r.earnPending), dropped: r.dropped}
 }
 
 func (r *LoyaltyReporter) reportBacklog() {
@@ -385,8 +396,9 @@ func (r *LoyaltyReporter) publishEarned(earn map[earnKey]*earnAgg) {
 			WatchSeconds: agg.watchSeconds,
 		})
 	}
-	publishPerUser(r, perUser, data.SubjectLoyaltyEarned, func(userID uint64, chunk []data.LoyaltyEarnEntry) any {
-		return data.LoyaltyEarnedDTO{BatchID: uuid.NewString(), UserID: userID, Entries: chunk}
+	route := publicationRoute{pending: &r.earnPending, subject: func(uint64) string { return data.SubjectLoyaltyEarned }}
+	publishPerUser(r, perUser, route, func(userID uint64, batchID string, chunk []data.LoyaltyEarnEntry) any {
+		return data.LoyaltyEarnedDTO{BatchID: batchID, UserID: userID, Entries: chunk}
 	})
 }
 
@@ -403,25 +415,24 @@ func (r *LoyaltyReporter) publishBumps(bumps map[counterAgg]*bumpAgg) {
 			Delta:       agg.delta,
 		})
 	}
-	publishPerUser(r, perUser, data.SubjectLoyaltyCounters, func(userID uint64, chunk []data.CounterBumpEntry) any {
-		return data.CounterBumpedDTO{BatchID: uuid.NewString(), UserID: userID, Bumps: chunk}
+	route := publicationRoute{pending: &r.pending, subject: data.CounterSubject}
+	publishPerUser(r, perUser, route, func(userID uint64, batchID string, chunk []data.CounterBumpEntry) any {
+		return data.CounterBumpedDTO{BatchID: batchID, UserID: userID, Bumps: chunk}
 	})
 }
 
-func publishPerUser[E any](r *LoyaltyReporter, perUser map[uint64][]E, subject string, wrap func(uint64, []E) any) {
+type publicationRoute struct {
+	pending *counterPublications
+	subject func(userID uint64) string
+}
+
+func publishPerUser[E any](r *LoyaltyReporter, perUser map[uint64][]E, route publicationRoute, wrap func(userID uint64, batchID string, chunk []E) any) {
 	for userID, entries := range perUser {
 		for start := 0; start < len(entries); start += loyaltyChunk {
 			chunk := entries[start:min(start+loyaltyChunk, len(entries))]
-			payload := wrap(userID, chunk)
-			if subject == data.SubjectLoyaltyCounters {
-				r.pending = append(r.pending, counterPublication{
-					id: payload.(data.CounterBumpedDTO).BatchID, subject: subject, payload: payload,
-					entries: len(chunk), firstAttempt: r.clock(),
-				})
-				continue
-			}
-			r.earnPending = append(r.earnPending, counterPublication{
-				id: payload.(data.LoyaltyEarnedDTO).BatchID, subject: subject, payload: payload,
+			batchID := uuid.NewString()
+			*route.pending = append(*route.pending, counterPublication{
+				id: batchID, subject: route.subject(userID), payload: wrap(userID, batchID, chunk),
 				entries: len(chunk), firstAttempt: r.clock(),
 			})
 		}

@@ -19,7 +19,6 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/db"
 
-	"entgo.io/ent/dialect"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
@@ -45,7 +44,6 @@ type AutomationInput struct {
 	Definition       []byte
 	Preview          string
 	ExpectedRevision *int64
-	lockChannelCap   bool
 }
 
 type Automations struct {
@@ -53,12 +51,7 @@ type Automations struct {
 	pub       bus.Publisher
 	modules   *Modules
 	log       *zap.Logger
-	rowLocks  bool
 	analytics *analytics.Recorder
-}
-
-func (a *Automations) SetDialect(name string) {
-	a.rowLocks = name == dialect.MySQL
 }
 
 func NewAutomations(client *ent.Client, pub bus.Publisher, log *zap.Logger) *Automations {
@@ -154,7 +147,6 @@ func (a *Automations) Upsert(ctx context.Context, userID uint64, in AutomationIn
 	if len(issues) > 0 {
 		return automation.Automation{}, &AutomationRefusal{Code: rpc.CodeInvalid, Issues: issues}
 	}
-	in.lockChannelCap = a.rowLocks
 	row, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.Automation, error) {
 		return a.commitAutomation(ctx, automationDraft{userID: userID, in: in, def: def})
 	})
@@ -247,7 +239,7 @@ func writeAutomation(ctx context.Context, tx *ent.Tx, draft automationDraft) (*e
 			return nil, err
 		}
 	}
-	if err := checkAutomationRules(ctx, tx.Automation, draft, capCheckFor(existing, draft.in)); err != nil {
+	if err := checkAutomationRules(ctx, tx.Automation, draft, capCheckFor(existing)); err != nil {
 		return nil, err
 	}
 	canonical, err := codec.Marshal(draft.def)

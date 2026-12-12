@@ -15,6 +15,7 @@ import (
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 var (
@@ -92,7 +93,7 @@ func (change VoiceUsageChange) valid() bool {
 }
 
 func (a voiceAdjustment) apply(ctx context.Context, tx *ent.Tx) (voiceAdjustmentResult, error) {
-	owner, err := voiceOwnerQuery(tx, a.userID).Where(lockOwnerRow).Only(ctx)
+	owner, err := voiceOwnerQuery(tx, a.userID).Where(entutil.ForUpdate).Only(ctx)
 	if err != nil {
 		return voiceAdjustmentResult{}, err
 	}

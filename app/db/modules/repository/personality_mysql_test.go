@@ -5,7 +5,6 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"sync/atomic"
 	"testing"
@@ -17,16 +16,15 @@ import (
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/db"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func mysqlPersonality(t *testing.T, initial ...int64) (*ent.Client, *sql.DB) {
+func mysqlPersonality(t *testing.T, initial ...int64) (*ent.Client, *testdb.ObservedDriver) {
 	t.Helper()
-	raw := testdb.MySQL(t, "modules_feed_")
-	client := ent.NewClient(ent.Driver(entsql.OpenDB("mysql", raw)))
+	raw := testdb.Observe(testdb.MySQL(t, "modules_feed_"))
+	client := ent.NewClient(ent.Driver(raw))
 	ctx := t.Context()
 	total := int64(41)
 	if len(initial) > 0 {
@@ -34,7 +32,8 @@ func mysqlPersonality(t *testing.T, initial ...int64) (*ent.Client, *sql.DB) {
 	}
 	require.NoError(t, client.Schema.Create(ctx))
 	require.NoError(t, client.FeedCounter.Create().SetID(1).SetCount(total).Exec(ctx))
-	require.NoError(t, client.FeedReceipt.Create().SetID("legacy").SetTotal(41).SetChannel(7).Exec(ctx))
+	receipt := client.FeedReceipt.Create().SetID("legacy").SetTotal(41).SetChannel(7)
+	require.NoError(t, receipt.Exec(ctx))
 	require.NoError(t, repository.MigrateSchema(ctx, client, "mysql"))
 	return client, raw
 }
@@ -42,7 +41,7 @@ func mysqlPersonality(t *testing.T, initial ...int64) (*ent.Client, *sql.DB) {
 func TestFeedMySQLConcurrentIntegerLimit(t *testing.T) {
 	client, raw := mysqlPersonality(t, data.MaxCounter-16)
 	repo := repository.NewPersonality(client)
-	before := feedDeadlocks(t, raw)
+	before := raw.Deadlocks.Load()
 	errs := concurrently(64, func(ctx context.Context, i int) error {
 		_, err := repo.FeedBump(ctx, uint64(i+1), "Crumb", fmt.Sprintf("limit-%d", i))
 		return err
@@ -56,7 +55,7 @@ func TestFeedMySQLConcurrentIntegerLimit(t *testing.T) {
 		require.ErrorIs(t, err, repository.ErrFeedCountLimit)
 	}
 	assert.Equal(t, 16, committed)
-	assert.Equal(t, before, feedDeadlocks(t, raw))
+	assert.Equal(t, before, raw.Deadlocks.Load())
 
 	total, err := repo.FeedTotal(t.Context())
 	require.NoError(t, err)
@@ -64,14 +63,6 @@ func TestFeedMySQLConcurrentIntegerLimit(t *testing.T) {
 	receipts, err := client.FeedReceipt.Query().Count(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, 17, receipts)
-}
-
-func feedDeadlocks(t *testing.T, raw *sql.DB) int64 {
-	t.Helper()
-	var count int64
-	err := raw.QueryRow("SELECT `COUNT` FROM information_schema.INNODB_METRICS WHERE NAME = 'lock_deadlocks'").Scan(&count)
-	require.NoError(t, err)
-	return count
 }
 
 func TestFeedMySQLConcurrentChannelsAndReplays(t *testing.T) {
@@ -85,8 +76,8 @@ func TestFeedMySQLConcurrentChannelsAndReplays(t *testing.T) {
 func testConcurrentFeedCopies(t *testing.T, copies int) {
 	t.Helper()
 	client, raw := mysqlPersonality(t)
-	repos := []*repository.Personality{repository.NewPersonality(client), repository.NewPersonality(ent.NewClient(ent.Driver(entsql.OpenDB("mysql", raw))))}
-	before := feedDeadlocks(t, raw)
+	repos := []*repository.Personality{repository.NewPersonality(client), repository.NewPersonality(ent.NewClient(ent.Driver(raw)))}
+	before := raw.Deadlocks.Load()
 	const channels, events = 64, 12
 	errs := concurrently(channels*copies, func(ctx context.Context, worker int) error {
 		channel := worker % channels
@@ -99,7 +90,7 @@ func testConcurrentFeedCopies(t *testing.T, copies int) {
 	total, err := repos[0].FeedTotal(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, int64(41+channels*events), total)
-	assert.Equal(t, before, feedDeadlocks(t, raw), "server must report no new deadlocks")
+	assert.Equal(t, before, raw.Deadlocks.Load(), "replicas must not deadlock")
 
 	board, err := repos[0].FeedBoard(ctx, 0)
 	require.NoError(t, err)
@@ -138,12 +129,12 @@ func feedMySQLChannel(ctx context.Context, repo *repository.Personality, channel
 }
 
 func TestFeedMySQLDoesNotWaitForLegacyRow(t *testing.T) {
-	client, raw := mysqlPersonality(t)
+	client, _ := mysqlPersonality(t)
 	ctx := t.Context()
-	tx, err := raw.BeginTx(ctx, nil)
+	tx, err := client.Tx(ctx)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = tx.Rollback() })
-	_, err = tx.ExecContext(ctx, "UPDATE feed_counters SET count = count + 100 WHERE id = 1")
+	err = tx.FeedCounter.UpdateOneID(1).AddCount(100).Exec(ctx)
 	require.NoError(t, err)
 	deadline, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -155,13 +146,13 @@ func TestFeedMySQLDoesNotWaitForLegacyRow(t *testing.T) {
 func TestFeedMySQLMigrationDoesNotLockExistingRows(t *testing.T) {
 	for _, id := range []int{1, 2, 257} {
 		t.Run(fmt.Sprint(id), func(t *testing.T) {
-			client, raw := mysqlPersonality(t)
+			client, _ := mysqlPersonality(t)
 			ctx := t.Context()
 			require.NoError(t, client.FeedCounter.DeleteOneID(3).Exec(ctx))
-			tx, err := raw.BeginTx(ctx, nil)
+			tx, err := client.Tx(ctx)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = tx.Rollback() })
-			_, err = tx.ExecContext(ctx, "UPDATE feed_counters SET count = count + 100 WHERE id = ?", id)
+			err = tx.FeedCounter.UpdateOneID(id).AddCount(100).Exec(ctx)
 			require.NoError(t, err)
 			deadline, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()
