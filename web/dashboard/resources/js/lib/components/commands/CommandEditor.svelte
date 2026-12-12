@@ -99,7 +99,10 @@
 
   function focusName(node: HTMLInputElement) {
     const opener = document.activeElement;
-    return focusAfterPaint(() => document.activeElement === opener ? node : null);
+    return focusAfterPaint(() => {
+      const active = document.activeElement;
+      return active === opener || active === document.body ? node : null;
+    });
   }
 
   // svelte-ignore state_referenced_locally
