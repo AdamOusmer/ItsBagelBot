@@ -3,15 +3,20 @@
 
 package oauth
 
-import "net/url"
+import (
+	"net/http"
+	"strings"
 
-func CallbackCode(query url.Values, storedState string) string {
-	if !stateMatches(query.Get("state"), storedState) {
-		return ""
-	}
-	return query.Get("code")
+	"go.laravel.com/cookie"
+
+	"ItsBagelBot/web/dashboard/platform/cookies"
+)
+
+func StateCookie(name, token, userID string) *http.Cookie {
+	return cookie.New(name, token+":"+userID, cookies.StateTTL)
 }
 
-func stateMatches(state, stored string) bool {
-	return state != "" && state == stored
+func MatchState(returned, stored string) (string, bool) {
+	token, userID, _ := strings.Cut(stored, ":")
+	return userID, returned != "" && returned == token
 }

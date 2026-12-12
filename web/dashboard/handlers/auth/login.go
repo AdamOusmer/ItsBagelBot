@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"cmp"
 	"strings"
 
 	"go.laravel.com/cookie"
@@ -17,9 +18,8 @@ import (
 )
 
 const (
-	stateBytes   = 32
-	nonceBytes   = 16
-	reauthReturn = "reauth:"
+	stateBytes = 32
+	nonceBytes = 16
 )
 
 func client(svc *services.Services) oauth.Client {
@@ -51,36 +51,29 @@ func splitState(returned string) (state, via string) {
 	return returned[:at], returned[at+1:]
 }
 
-func skipAuthorize(r *web.Request) bool {
-	pendingDelegation := r.CookieValue(cookies.PendingDelegation)
-	return session.Current(r) != nil && pendingDelegation == "" && r.URL.Query().Get("reauth") != "1"
-}
-
-func loginReturn(r *web.Request) (string, bool) {
-	path, reauth := strings.CutPrefix(r.CookieValue(cookies.LoginNext), reauthReturn)
-	return safeNextPath(path), reauth
+func skipAuthorize(current *session.Session, reauthID, pendingDelegation string) bool {
+	return current != nil && reauthID == "" && pendingDelegation == ""
 }
 
 func Login(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	query := r.URL.Query()
 	next := safeNextPath(query.Get("next"))
-	if skipAuthorize(r) {
-		if next == "" {
-			next = "/"
-		}
-		return web.Redirect(next)
+	current := session.Current(r)
+	var reauthID string
+	if query.Get("reauth") == "1" && session.IsSelfSignIn(current) {
+		reauthID = current.UserID
+	}
+	if skipAuthorize(current, reauthID, r.CookieValue(cookies.PendingDelegation)) {
+		return web.Redirect(cmp.Or(next, "/"))
 	}
 	state, nonce, via := oauth.RandomToken(stateBytes), oauth.RandomToken(nonceBytes), loginVia(r)
 	twitch := client(svc)
-	twitch.ForceVerify = query.Get("reauth") == "1"
+	twitch.ForceVerify = reauthID != ""
 	target := twitch.AuthorizeURL(state+"."+via, nonce, kit.TwitchScopes(svc.Config.LoginScopes))
 	res := web.Redirect(target).
-		WithCookie(cookie.New(cookies.OAuthState, state, cookies.StateTTL)).
+		WithCookie(oauth.StateCookie(cookies.OAuthState, state, reauthID)).
 		WithCookie(cookie.New(cookies.OAuthNonce, nonce, cookies.StateTTL))
-	if twitch.ForceVerify {
-		next = reauthReturn + next
-	}
 	if next != "" {
 		res = res.WithCookie(cookie.New(cookies.LoginNext, next, cookies.StateTTL))
 	} else {

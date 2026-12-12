@@ -213,7 +213,7 @@ func LoginPage(r *web.Request) *web.Response {
 	head.Merge(r, loginHead(r))
 	view := newLoginView(r)
 	page := web.View("public.login", view)
-	if r.URL.Query().Has("e") || view.LoginHref != "/auth/login" {
+	if r.URL.Query().Has("e") || view.LoginHref != kit.TwitchLoginPath {
 		return page
 	}
 	return middleware.EdgeShared(r, page, middleware.EdgePolicy{FreshSec: 600, StaleSec: 86400})

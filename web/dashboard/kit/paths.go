@@ -15,6 +15,8 @@ const TermsVersion = consent.TermsVersion
 
 const ViaParam = "via"
 
+const TwitchLoginPath = "/auth/login"
+
 var viaValues = []string{
 	"chatgpt", "gemini", "claude", "perplexity", "copilot", "google", "bing", "duckduckgo", "yahoo",
 	"twitch", "youtube", "reddit", "x", "discord", "github", "docs", "other", "direct", "none",
@@ -62,7 +64,7 @@ func TwitchLoginHref(next string, reauth bool) string {
 	if reauth {
 		query.Set("reauth", "1")
 	}
-	return (&url.URL{Path: "/auth/login", RawQuery: query.Encode()}).String()
+	return (&url.URL{Path: TwitchLoginPath, RawQuery: query.Encode()}).String()
 }
 
 func ScopeGap(required, granted []string) []string {

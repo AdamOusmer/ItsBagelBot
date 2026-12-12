@@ -253,3 +253,25 @@ func TestConsentShowAndSubmit(t *testing.T) {
 		PostJSON("/consent?/terms", map[string]string{"consent": "no"}).
 		AssertStatus(http.StatusBadRequest)
 }
+
+func TestTwitchReconnectRequiresTheAccountHolder(t *testing.T) {
+	const paid = `{"status":"paid","active":true}`
+	owner := tests.NewRig(t, nil)
+	owner.AnswerState(t, paid)
+	owner.Client.Get("/songqueue").AssertOK().AssertProp("twitchReconnectHref", "/auth/login?next=%2Fsongqueue&reauth=1")
+
+	for _, tc := range []struct {
+		name   string
+		newRig func(*testing.T, func(*session.Session)) *tests.Rig
+	}{
+		{"delegate", tests.NewDelegateRig},
+		{"staff view-as", tests.NewViewAsRig},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := tc.newRig(t, func(s *session.Session) { s.Sections = []string{"modules"} })
+			g.AnswerState(t, paid)
+			g.Client.Get("/songqueue").AssertOK().AssertInertia("Songqueue").AssertPropMissing("twitchReconnectHref")
+			g.Client.Get("/auth/login?next=/songqueue&reauth=1").AssertRedirect("/songqueue")
+		})
+	}
+}

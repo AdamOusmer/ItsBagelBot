@@ -45,16 +45,21 @@ type signIn struct {
 	id     identity
 	email  string
 	prior  prior
+	reauth bool
 }
 
-func reject(svc *services.Services, step loginFailure, next string, reauth bool) *web.Response {
+type loginAttempt struct {
+	code, nonce, next, reauthID string
+}
+
+func (a loginAttempt) reject(svc *services.Services, step loginFailure) *web.Response {
 	svc.Count("auth.login", string(step))
 	query := url.Values{"e": {string(step)}}
-	if reauth {
+	if a.reauthID != "" {
 		query.Set("reauth", "1")
-		if next != "" {
-			query.Set("next", next)
-		}
+	}
+	if a.next != "" {
+		query.Set("next", a.next)
 	}
 	return web.Redirect("/login?" + query.Encode())
 }
@@ -67,8 +72,10 @@ func lacksOpenID(tokens oauth.Tokens) bool {
 	return len(tokens.Scopes) > 0 && !slices.Contains(tokens.Scopes, "openid")
 }
 
-func claimRejection(svc *services.Services, tokens oauth.Tokens) loginFailure {
+func claimRejection(svc *services.Services, tokens oauth.Tokens, reauthID string) loginFailure {
 	switch {
+	case reauthID != "" && tokens.Claims.Sub != reauthID:
+		return failState
 	case isBot(svc, tokens):
 		return failBot
 	case lacksOpenID(tokens):
@@ -77,24 +84,36 @@ func claimRejection(svc *services.Services, tokens oauth.Tokens) loginFailure {
 	return ""
 }
 
-func stateMatches(returned, stored, nonce string) bool {
-	state, _ := splitState(returned)
-	return returned != "" && stored != "" && state == stored && nonce != ""
+func matchesAccount(r *web.Request, userID string) bool {
+	if userID == "" {
+		return true
+	}
+	current := session.Current(r)
+	return session.IsSelfSignIn(current) && current.UserID == userID
 }
 
-func gate(r *web.Request, storedState, storedNonce string) (code string, failure loginFailure) {
+func readAttempt(r *web.Request) (loginAttempt, loginFailure) {
 	query := r.URL.Query()
+	state, _ := splitState(query.Get("state"))
+	userID, ok := oauth.MatchState(state, r.CookieValue(cookies.OAuthState))
+	if !ok || !matchesAccount(r, userID) {
+		return loginAttempt{}, failState
+	}
+	attempt := loginAttempt{
+		code: query.Get("code"), nonce: r.CookieValue(cookies.OAuthNonce),
+		next: safeNextPath(r.CookieValue(cookies.LoginNext)), reauthID: userID,
+	}
 	switch problem := query.Get("error"); {
+	case attempt.nonce == "":
+		return attempt, failState
 	case problem == "access_denied":
-		return "", failDeclined
+		return attempt, failDeclined
 	case problem != "":
-		return "", failOAuth
+		return attempt, failOAuth
+	case attempt.code == "":
+		return attempt, failState
 	}
-	code = query.Get("code")
-	if code == "" || !stateMatches(query.Get("state"), storedState, storedNonce) {
-		return "", failState
-	}
-	return code, ""
+	return attempt, ""
 }
 
 func streamerSession(id identity) session.Session {
@@ -201,8 +220,8 @@ func readSignIn(ctx context.Context, svc *services.Services, tokens oauth.Tokens
 	return reads
 }
 
-func verifiedSignIn(r *web.Request, svc *services.Services, code, nonce string) (signIn, loginFailure, error) {
-	tokens, err := client(svc).Exchange(r.Context(), code, nonce)
+func verifiedSignIn(r *web.Request, svc *services.Services, attempt loginAttempt) (signIn, loginFailure, error) {
+	tokens, err := client(svc).Exchange(r.Context(), attempt.code, attempt.nonce)
 	if errors.Is(err, oauth.ErrClaims) {
 		return signIn{}, failState, nil
 	}
@@ -212,7 +231,7 @@ func verifiedSignIn(r *web.Request, svc *services.Services, code, nonce string) 
 	if err != nil {
 		return signIn{}, "", err
 	}
-	if rejected := claimRejection(svc, tokens); rejected != "" {
+	if rejected := claimRejection(svc, tokens, attempt.reauthID); rejected != "" {
 		return signIn{}, rejected, nil
 	}
 	reads := readSignIn(r.Context(), svc, tokens)
@@ -223,7 +242,7 @@ func verifiedSignIn(r *web.Request, svc *services.Services, code, nonce string) 
 		return signIn{}, failRetry, nil
 	}
 	id := identity{userID: tokens.Claims.Sub, login: reads.account.Login, displayName: reads.account.DisplayName}
-	return signIn{tokens: tokens, id: id, email: reads.account.Email, prior: reads.prior}, "", nil
+	return signIn{tokens: tokens, id: id, email: reads.account.Email, prior: reads.prior, reauth: attempt.reauthID != ""}, "", nil
 }
 
 func registerAccount(r *web.Request, svc *services.Services, in signIn) (signup bool, failure loginFailure) {
@@ -253,15 +272,15 @@ func (in signIn) saveGrant(r *web.Request, svc *services.Services) loginFailure 
 	}
 	if err := svc.SaveGrant(r.Context(), in.id.userID, grant); err != nil {
 		svc.Log.Error("callback: grant_save failed", zap.Error(err))
-		if _, reauth := loginReturn(r); reauth {
+		if in.reauth {
 			return failRetry
 		}
 	}
 	return ""
 }
 
-func completeLogin(r *web.Request, svc *services.Services, code, nonce string) (loginResult, loginFailure) {
-	in, failure, err := verifiedSignIn(r, svc, code, nonce)
+func completeLogin(r *web.Request, svc *services.Services, attempt loginAttempt) (loginResult, loginFailure) {
+	in, failure, err := verifiedSignIn(r, svc, attempt)
 	if failure != "" || err != nil {
 		return loginResult{err: err}, failure
 	}
@@ -307,23 +326,24 @@ func finished(res *web.Response, extra []*http.Cookie) *web.Response {
 
 func Callback(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
-	next, reauth := loginReturn(r)
-	nonce := r.CookieValue(cookies.OAuthNonce)
-	code, failure := gate(r, r.CookieValue(cookies.OAuthState), nonce)
+	attempt, failure := readAttempt(r)
+	if failure == failState {
+		return attempt.reject(svc, failure)
+	}
 	var done loginResult
 	if failure == "" {
-		done, failure = completeLogin(r, svc, code, nonce)
+		done, failure = completeLogin(r, svc, attempt)
 	}
-	if done.err != nil {
-		if reauth {
-			svc.Log.Error("callback: reauthorization failed", zap.Error(done.err))
-			return finished(reject(svc, failRetry, next, reauth), done.cookies)
-		}
+	if done.err != nil && attempt.reauthID == "" {
 		return web.Fail(done.err)
 	}
+	if done.err != nil {
+		svc.Log.Error("callback: reauthorization failed", zap.Error(done.err))
+		failure = failRetry
+	}
 	if failure != "" {
-		return finished(reject(svc, failure, next, reauth), done.cookies)
+		return finished(attempt.reject(svc, failure), done.cookies)
 	}
 	svc.Count("auth.login", "ok")
-	return finished(web.Redirect(cmp.Or(done.landing, landingFor(next, done.signup))), done.cookies)
+	return finished(web.Redirect(cmp.Or(done.landing, landingFor(attempt.next, done.signup))), done.cookies)
 }

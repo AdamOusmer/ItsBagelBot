@@ -84,7 +84,8 @@ func wizardPath(welcome bool) string {
 }
 
 func nightbotConnect(r *web.Request) *web.Response {
-	if !importOwner(r) {
+	current := session.Current(r)
+	if !session.HasOwnerAccess(current) {
 		return redirectHome()
 	}
 	welcome := r.URL.Query().Get("return") == "welcome"
@@ -95,7 +96,7 @@ func nightbotConnect(r *web.Request) *web.Response {
 	}
 	state := oauth.RandomToken(nightbotStateBytes)
 	res := web.Redirect(nightbotAuthURL(app, state)).WithStatus(http.StatusFound).
-		WithCookie(scoped(cookie.New(nightbotStateCookie, state, cookies.StateTTL), nightbotStatePath))
+		WithCookie(scoped(oauth.StateCookie(nightbotStateCookie, state, current.EffectiveID()), nightbotStatePath))
 	if welcome {
 		return res.WithCookie(scoped(cookie.New(nightbotReturnCookie, "welcome", cookies.StateTTL), nightbotStatePath))
 	}
@@ -103,8 +104,14 @@ func nightbotConnect(r *web.Request) *web.Response {
 }
 
 func nightbotCallback(r *web.Request) *web.Response {
-	if !importOwner(r) {
+	current := session.Current(r)
+	if !session.HasOwnerAccess(current) {
 		return redirectHome()
+	}
+	query := r.URL.Query()
+	userID, ok := oauth.MatchState(query.Get("state"), r.CookieValue(nightbotStateCookie))
+	if !ok || userID != current.EffectiveID() {
+		return web.Redirect(importWizard + "&e=nb_oauth")
 	}
 	wizard := wizardPath(r.CookieValue(nightbotReturnCookie) == "welcome")
 	res := func(target string) *web.Response {
@@ -114,7 +121,7 @@ func nightbotCallback(r *web.Request) *web.Response {
 	}
 	failed := res(wizard + "&e=nb_oauth")
 	app := services.From(r.Context()).Config.Nightbot
-	code := oauth.CallbackCode(r.URL.Query(), r.CookieValue(nightbotStateCookie))
+	code := query.Get("code")
 	if code == "" || !app.Configured() {
 		return failed
 	}

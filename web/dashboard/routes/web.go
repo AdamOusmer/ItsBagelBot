@@ -59,7 +59,7 @@ func Web(s *services.Services) func(*routing.Router, *config.Config) {
 }
 
 func registerAuth(route *routing.Router) {
-	route.Get("/auth/login", auth.Login)
+	route.Get(kit.TwitchLoginPath, auth.Login)
 	route.Get("/auth/callback", auth.Callback)
 	route.Get("/auth/impersonate", auth.Impersonate)
 	route.Middleware(middleware.RequireSameOrigin()).Post("/auth/logout", auth.Logout)

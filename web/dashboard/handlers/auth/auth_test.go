@@ -65,8 +65,8 @@ func TestTwitchReauthorizationRetryKeepsSongRequestsReturn(t *testing.T) {
 	const start = "/auth/login?next=%2Fsongqueue&reauth=1"
 	const failed = "/login?e=declined&next=%2Fsongqueue&reauth=1"
 	first := client.Get(start).AssertStatus(302)
-	assertTwitchReauthorization(t, first.Header.Get("Location"))
-	client.Get("/auth/callback?error=access_denied").AssertRedirect(failed)
+	state := assertTwitchReauthorization(t, first.Header.Get("Location"))
+	client.Get("/auth/callback?error=access_denied&state=" + url.QueryEscape(state)).AssertRedirect(failed)
 	retry := client.Get(failed).AssertOK()
 	if !strings.Contains(html.UnescapeString(retry.Body), `href="`+start+`"`) {
 		t.Fatal("retry link lost the reauthorization flag or Song Requests return path")
@@ -79,7 +79,7 @@ func TestTwitchReauthorizationRetryKeepsSongRequestsReturn(t *testing.T) {
 	}
 }
 
-func assertTwitchReauthorization(t *testing.T, raw string) {
+func assertTwitchReauthorization(t *testing.T, raw string) string {
 	t.Helper()
 	location, err := url.Parse(raw)
 	if err != nil {
@@ -92,6 +92,34 @@ func assertTwitchReauthorization(t *testing.T, raw string) {
 	if query.Get("force_verify") != "true" || !strings.Contains(query.Get("scope"), "channel:manage:redemptions") {
 		t.Fatal("authorization did not request consent for managing redemptions")
 	}
+	return query.Get("state")
+}
+
+func TestDecliningAnOlderLoginLeavesTheDesktopRetryIntact(t *testing.T) {
+	const next = "/oauth/desktop/authorize?state=desktop&device_name=Studio+Mac"
+	client := tests.New(t).WithoutRedirects()
+	start := "/auth/login?next=" + url.QueryEscape(next)
+	first := client.Get(start).AssertStatus(302)
+	second := client.Get(start).AssertStatus(302)
+	callback := func(raw string) string {
+		t.Helper()
+		location, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "/auth/callback?error=access_denied&state=" + url.QueryEscape(location.Query().Get("state"))
+	}
+	client.Get(callback(first.Header.Get("Location"))).AssertRedirect("/login?e=state")
+	retry := "/login?e=declined&next=" + url.QueryEscape(next)
+	client.Get(callback(second.Header.Get("Location"))).AssertRedirect(retry)
+	if !strings.Contains(html.UnescapeString(client.Get(retry).AssertOK().Body), `href="`+start+`"`) {
+		t.Fatal("retry link lost the desktop authorization request")
+	}
+}
+
+func TestReconnectRequiresTheInitiatingAccount(t *testing.T) {
+	client := tests.NewRig(t, nil).Client.WithCookie(cookies.OAuthState, "attempt:other").WithCookie(cookies.OAuthNonce, "nonce")
+	client.Get("/auth/callback?error=access_denied&state=attempt.none").AssertRedirect("/login?e=state")
 }
 
 func TestCallbackWithoutMatchingStateIsRefused(t *testing.T) {
