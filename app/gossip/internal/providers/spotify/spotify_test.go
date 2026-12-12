@@ -284,6 +284,14 @@ func TestExchangeTradesTheAuthorizationCodeForARefreshToken(t *testing.T) {
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, ""},
 		{"warns when the app owner needs Premium", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Forbidden"), exchange,
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "owner_premium"}, ""},
+		{"rejected app credentials", fakeKeys{}, func(testing.TB) http.Handler {
+			return providertest.Respond(400, `{"error":"invalid_client","error_description":"Invalid client secret"}`)
+		}, nil, exchange,
+			gossiprpc.SpotifyExchangeReply{}, "invalid_client"},
+		{"expired grant", fakeKeys{}, func(testing.TB) http.Handler { return providertest.Respond(400, `{"error":"invalid_grant"}`) }, nil, exchange,
+			gossiprpc.SpotifyExchangeReply{}, "your Spotify connection needs to be set up again"},
+		{"temporary outage", fakeKeys{}, func(testing.TB) http.Handler { return providertest.Respond(503, `{"error":"invalid_client"}`) }, nil, exchange,
+			gossiprpc.SpotifyExchangeReply{}, "could not reach Spotify"},
 		{"refuses without a Spotify app", fakeKeys{noApp: true}, func(t testing.TB) http.Handler { return providertest.Forbid(t) }, nil, exchange,
 			gossiprpc.SpotifyExchangeReply{}, "no Spotify app set up"},
 		{"requires the code and the redirect", fakeKeys{key: "rt-1"}, func(t testing.TB) http.Handler { return providertest.Forbid(t) }, nil, gossiprpc.Request{ChannelID: "2"},

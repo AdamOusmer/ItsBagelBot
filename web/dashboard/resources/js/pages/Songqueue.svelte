@@ -45,7 +45,7 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import type { QueueView } from '#lib/wire/songqueue';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
-  import { SPOTIFY_ERROR_KEYS, SPOTIFY_WARNING_KEYS } from '#lib/components/spotify/spotify-setup';
+  import { spotifyFeedback } from '#lib/components/spotify/spotify-setup';
   import SpotifyConnectionCard from '#lib/components/spotify/SpotifyConnectionCard.svelte';
   import SpotifyQueueCard from '#lib/components/spotify/SpotifyQueueCard.svelte';
   import SpotifyRewardRow from '#lib/components/spotify/SpotifyRewardRow.svelte';
@@ -80,12 +80,9 @@
 
   // svelte-ignore state_referenced_locally
   let enabled = $state<boolean>(data.enabled ?? false);
-  // svelte-ignore state_referenced_locally
-  let connected = $state<boolean>(data.connected ?? false);
-  // svelte-ignore state_referenced_locally
-  let scopeGap = $state<string[]>(data.scopeGap ?? []);
-  // svelte-ignore state_referenced_locally
-  let grantRevoked = $state<boolean>(data.needsReconnect ?? false);
+  let connected = $derived<boolean>(data.connected ?? false);
+  const scopeGap = $derived<string[]>(data.scopeGap ?? []);
+  const grantRevoked = $derived<boolean>(data.needsReconnect ?? false);
   // svelte-ignore state_referenced_locally
   let sr = $state<SpotifySrConfig>(data.sr ?? blankSpotifySr());
   // svelte-ignore state_referenced_locally
@@ -98,8 +95,7 @@
   let maxDepth = $state<number | null>(data.maxDepth ?? null);
   // svelte-ignore state_referenced_locally
   let depthDraft = $state(String(data.maxDepth ?? ''));
-  // svelte-ignore state_referenced_locally
-  let app = $state<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
+  let app = $derived<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
   // svelte-ignore state_referenced_locally
   let queue = $state<QueueView | null>(data.queue ?? null);
   // svelte-ignore state_referenced_locally
@@ -116,10 +112,6 @@
     if (data === seed) return;
     seed = data;
     enabled = data.enabled ?? false;
-    connected = data.connected ?? false;
-    scopeGap = data.scopeGap ?? [];
-    grantRevoked = data.needsReconnect ?? false;
-    app = data.app ?? { present: false, clientId: '' };
     if (!srSync.busy) sr = data.sr ?? blankSpotifySr();
     if (!redeemSync.busy) redeem = data.redeem ?? blankSpotifyRedeem();
     quotas = data.quotas ?? blankSpotifyQuotas();
@@ -249,12 +241,15 @@
     };
   }
 
+  const feedback = $derived(spotifyFeedback(data.errorSlug, data.connectWarning, t));
+
+  let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
   let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
   let connectionBusy = $state(false);
   let connectionForm = $state<HTMLFormElement | null>(null);
 
-  const connectionSubmit: SubmitFunction = () => {
-    if (!connectionAction || connectionBusy) return;
+  const connectionSubmit: SubmitFunction = ({ cancel }) => {
+    if (!connectionAction || connectionBusy) return cancel();
     const clearing = connectionAction === 'clearApp';
     connectionBusy = true;
     return settle({
@@ -394,6 +389,17 @@
   }
   const closeInspector = () => discard.guard(doClose);
 
+  let statusRetrying = $state(false);
+  async function retryStatus() {
+    if (statusRetrying) return;
+    statusRetrying = true;
+    try {
+      await invalidateAll();
+    } finally {
+      statusRetrying = false;
+    }
+  }
+
   const saveSubmit: SubmitFunction = (input) => {
     if (!draft) {
       input.cancel();
@@ -442,6 +448,19 @@
   </PageHead>
 {/snippet}
 
+{#snippet spotifyScopeWarning(inEditor: boolean)}
+  {#if missingSpotifyScope && (inEditor || scopeGap.length === 0)}
+    <AlertBanner tone="warning">
+      {t('spotify.connection.scopeGap')}
+      {#snippet actions()}
+        {#if !data.handoffUrl}
+          <ButtonLink variant="primary" href="/spotify/connect" disabled={connectionCard?.connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        {/if}
+      {/snippet}
+    </AlertBanner>
+  {/if}
+{/snippet}
+
 {#snippet enableRow(opts: { label: string; desc: string; descId: string; checked: boolean; disabled?: boolean; onchange: (on: boolean) => void })}
   <div class="enable-row">
     <SwitchRow
@@ -461,6 +480,16 @@
   {@render head()}
   <AlertBanner>{t('spotify.degraded')}</AlertBanner>
 </section>
+{:else if data.grantUnknown}
+<section class="screen active">
+  {@render head()}
+  <AlertBanner tone="warning">
+    {t('spotify.connection.statusUnknown')}
+    {#snippet actions()}
+      <Button variant="primary" type="button" busy={statusRetrying} onclick={retryStatus}>{t('common.retry')}</Button>
+    {/snippet}
+  </AlertBanner>
+</section>
 {:else if !connected || data.justConnected}
   <SpotifySetup
     name={data.displayName}
@@ -469,16 +498,15 @@
       app,
       redirectUri: data.redirectUri ?? '',
       handoffUrl: data.handoffUrl ?? '',
-      error: data.errorSlug ? t(SPOTIFY_ERROR_KEYS[data.errorSlug] ?? 'spotify.errors.oauth') : '',
-      warning: data.connectWarning ? t(SPOTIFY_WARNING_KEYS[data.connectWarning]) : ''
+      ...feedback
     }}
   />
 {:else}
 <section class="screen active" use:warmOnIntent={[loadSpotifyRewardEditor]}>
   {@render head()}
 
-  {#if data.errorSlug && SPOTIFY_ERROR_KEYS[data.errorSlug]}
-    <AlertBanner tone="warning">{t(SPOTIFY_ERROR_KEYS[data.errorSlug])}</AlertBanner>
+  {#if feedback.error && !feedback.invalidClient}
+    <AlertBanner tone="warning">{feedback.error}</AlertBanner>
   {/if}
 
   {#if data.connectWarning === 'owner_premium'}
@@ -501,14 +529,7 @@
     </AlertBanner>
   {/if}
 
-  {#if missingSpotifyScope && scopeGap.length === 0}
-    <AlertBanner tone="warning">
-      {t('spotify.connection.scopeGap')}
-      {#snippet actions()}
-        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
-      {/snippet}
-    </AlertBanner>
-  {/if}
+  {@render spotifyScopeWarning(false)}
 
   <PageToolbar>
     {#snippet leading()}
@@ -525,10 +546,13 @@
 
   <div class="setup">
     <SpotifyConnectionCard
+      bind:this={connectionCard}
+      invalidClient={feedback.invalidClient}
       {app}
       {scopeGap}
       {grantRevoked}
       redirectUri={data.redirectUri ?? ''}
+      handoffUrl={data.handoffUrl ?? ''}
       onRemoveApp={() => (connectionAction = 'clearApp')}
       onDisconnect={() => (connectionAction = 'disconnect')}
     />
@@ -670,6 +694,7 @@
               bind:this={formEl}
             >
               <Scroller fill padding="16px" smooth>
+                {@render spotifyScopeWarning(true)}
                 {#await loadSpotifyRewardEditor() then { default: SpotifyRewardEditor }}
                   <SpotifyRewardEditor
                     bind:draft

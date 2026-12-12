@@ -1,8 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { enhance } from '$app/forms';
   import { copyText } from '@bagel/ui/lib/clipboard';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -15,39 +14,40 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import {
-    actionPayload,
-    getI18n,
-    toastFailure,
-    type ActionOk
-  } from '@bagel/kit';
+  import { getI18n } from '@bagel/kit/i18n/context';
+  import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
+  import { spotifyConnect } from './spotify-connect.svelte';
 
   let {
     app,
     scopeGap,
     grantRevoked = false,
+    invalidClient,
     redirectUri,
+    handoffUrl,
     onRemoveApp,
     onDisconnect
   }: {
     app: { present: boolean; clientId: string };
     scopeGap: string[];
     grantRevoked?: boolean;
+    invalidClient: boolean;
     redirectUri: string;
+    handoffUrl: string;
     onRemoveApp: () => void;
     onDisconnect: () => void;
   } = $props();
 
   const { t } = getI18n();
-  const failed = toastFailure(toast);
 
-  let replacing = $state(false);
-  let saving = $state(false);
-  let clientId = $state('');
+  const errorId = $props.id();
+  let replacing = $derived(invalidClient);
+  let clientId = $derived(app.clientId);
   let clientSecret = $state('');
   const needsReconnect = $derived(scopeGap.length > 0 || grantRevoked);
 
   function startReplace() {
+    connect.clearError();
     clientId = app.clientId;
     clientSecret = '';
     replacing = true;
@@ -57,22 +57,14 @@
     replacing = false;
   }
 
-  const appSubmit: SubmitFunction = () => {
-    const changed = clientId.trim() !== app.clientId;
-    saving = true;
-    return async ({ result }) => {
-      saving = false;
-      const payload = actionPayload<ActionOk>(result);
-      if (result.type !== 'success' || payload?.ok === false) {
-        failed(payload ?? undefined, t('spotify.app.saveFailed'));
-        return;
-      }
-      clientSecret = '';
-      replacing = false;
-      toast(changed ? 'info' : 'success', t(changed ? 'spotify.app.savedReconnect' : 'spotify.app.saved'));
-      await invalidateAll();
-    };
-  };
+  export const connect = spotifyConnect(() => {
+    cancelReplace();
+    if (!handoffUrl) return '/spotify/connect';
+    toast('success', t('spotify.app.saved'));
+    return null;
+  }, t, errorId);
+
+  const showRejected = $derived(invalidClient && !connect.edited);
 
   async function copyRedirect() {
     const copied = await copyText(redirectUri);
@@ -89,16 +81,21 @@
       {needsReconnect ? t('spotify.connection.needsReconnectPill') : t('spotify.connection.connectedPill')}
     </Tag>
     <span class="line-actions">
-      <ButtonLink variant="secondary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
-      <Button type="button" onclick={onDisconnect} tone="danger">{t('spotify.connection.disconnect')}</Button>
+      {#if !handoffUrl && !needsReconnect}
+        <ButtonLink variant="secondary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+      {/if}
+      <Button type="button" onclick={onDisconnect} disabled={connect.busy} tone="danger">{t('spotify.connection.disconnect')}</Button>
     </span>
   </div>
 
-  {#if needsReconnect}
+  {#if handoffUrl}
+    <Text size="sm">{t('spotifySetup.handoffTitle')}</Text>
+    <CopySurface variant="well" wrap text={handoffUrl} hint={t('common.copy')} copiedLabel={t('common.copied')} />
+  {:else if needsReconnect}
     <div class="alert-slot"><AlertBanner tone="warning">
       {t(grantRevoked ? 'spotify.connection.grantRevoked' : 'spotify.connection.scopeGap')}
       {#snippet actions()}
-        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        <ButtonLink variant="primary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
       {/snippet}
     </AlertBanner></div>
   {/if}
@@ -110,29 +107,34 @@
     <Code class="nr-block">{app.clientId}</Code>
     <span class="line-actions">
       <Button variant="secondary" type="button" onclick={startReplace} disabled={replacing}>{t('spotify.app.replace')}</Button>
-      <Button type="button" onclick={onRemoveApp} tone="danger">{t('spotify.app.remove')}</Button>
+      <Button type="button" onclick={onRemoveApp} disabled={connect.busy} tone="danger">{t('spotify.app.remove')}</Button>
     </span>
   </div>
 
   {#if replacing}
-    <form method="POST" action="?/saveApp" use:enhance={appSubmit} class="replace">
+    <form method="POST" action="?/saveApp" novalidate use:enhance={connect.submit} class="replace">
       <Text size="sm" tone="muted">
         {t('spotify.app.stepRedirect')}
         <Code>{redirectUri}</Code>
         <Button variant="ghost" type="button" onclick={copyRedirect}>{t('spotify.app.redirectCopy')}</Button>
       </Text>
-      <Text size="xs" tone="muted">{t('spotify.app.replaceReconnect')}</Text>
+      {#if !handoffUrl}<Text size="xs" tone="muted">{t('spotify.app.replaceReconnect')}</Text>{/if}
       <Field label={t('spotify.app.clientIdLabel')} hint={t('spotify.app.clientIdHint')}>
-        <Input fill name="client_id" bind:value={clientId} autocomplete="off" spellcheck="false" required />
+        <Input fill {...connect.input('client_id')} bind:value={clientId} />
       </Field>
       <Field label={t('spotify.app.clientSecretLabel')} hint={t('spotify.app.clientSecretHint')}>
-        <Input fill name="client_secret" type="password" bind:value={clientSecret} autocomplete="off" spellcheck="false" required />
+        <Input fill {...connect.input('client_secret')} type="password" bind:value={clientSecret} />
       </Field>
+      {#if connect.error || showRejected}
+        <AlertBanner id={errorId} tone="danger">{connect.error || t('spotify.app.invalidKeys')}</AlertBanner>
+      {/if}
       <div class="line-actions">
-        <Button variant="primary" type="submit" busy={saving}>{t('spotify.app.save')}</Button>
-        <Button variant="ghost" type="button" onclick={cancelReplace} disabled={saving}>{t('spotify.app.cancel')}</Button>
+        <Button variant="primary" type="submit" busy={connect.busy}>{t('spotifySetup.connect')}</Button>
+        <Button variant="ghost" type="button" onclick={cancelReplace} disabled={connect.busy}>{t('spotify.app.cancel')}</Button>
       </div>
     </form>
+  {:else if invalidClient}
+    <AlertBanner tone="danger">{t('spotify.app.invalidKeys')}</AlertBanner>
   {/if}
 </Card>
 

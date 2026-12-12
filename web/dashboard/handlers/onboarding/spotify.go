@@ -4,25 +4,13 @@
 package onboarding
 
 import (
-	"slices"
 	"sync"
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/dashboard/platform/oauth"
 	"ItsBagelBot/web/dashboard/services"
 )
-
-var (
-	spotifyErrorSlugs = []string{"state", "oauth", "notoken", "noapp", "unconfigured", "store", "declined"}
-	spotifyWarnings   = []string{"owner_premium", "not_registered"}
-)
-
-func allowed(values []string, raw string) string {
-	if slices.Contains(values, raw) {
-		return raw
-	}
-	return ""
-}
 
 func spotifySetup(r *web.Request, svc *services.Services, userID string) map[string]any {
 	ctx := r.Context()
@@ -41,17 +29,13 @@ func spotifySetup(r *web.Request, svc *services.Services, userID string) map[str
 		}
 	})
 	wg.Wait()
-	query := r.URL.Query()
 	redirectURI := svc.Config.SpotifyRedirectURI
-	slug := allowed(spotifyErrorSlugs, query.Get("e"))
-	if slug == "" && redirectURI == "" {
-		slug = "unconfigured"
-	}
+	slug, warning := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
 	return map[string]any{
 		"connected":      connected,
 		"app":            map[string]any{"present": present, "clientId": clientID},
 		"redirectUri":    redirectURI,
 		"errorSlug":      slug,
-		"connectWarning": allowed(spotifyWarnings, query.Get("w")),
+		"connectWarning": warning,
 	}
 }

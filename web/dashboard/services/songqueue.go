@@ -56,9 +56,11 @@ func (s *Services) SpotifySetToken(ctx context.Context, request spotifyrpc.Refre
 	return err
 }
 
-func (s *Services) SpotifyExchange(ctx context.Context, userID, code string) (gossiprpc.SpotifyExchangeReply, error) {
-	request := gossiprpc.Request{ChannelID: userID, Code: code, RedirectURI: s.Config.SpotifyRedirectURI}
-	return rpc.Request[gossiprpc.SpotifyExchangeReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.exchange", Body: request, Timeout: spotifyExchangeLimit})
+func (s *Services) SpotifyExchange(ctx context.Context, request gossiprpc.Request) (gossiprpc.SpotifyExchangeReply, error) {
+	if request.SpotifyApp == nil {
+		request.RedirectURI = s.Config.SpotifyRedirectURI
+	}
+	return rpc.Reply[gossiprpc.SpotifyExchangeReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.exchange", Body: request, Timeout: spotifyExchangeLimit})
 }
 
 func (s *Services) SpotifyPlayerQueue(ctx context.Context, userID string) *gossiprpc.SpotifyQueueReply {
