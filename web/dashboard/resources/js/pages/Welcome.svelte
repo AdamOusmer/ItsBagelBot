@@ -55,6 +55,8 @@
   let picked = $state<SetupFeature[]>([]);
   let done = $state<SetupFeature[]>([]);
   let skipped = $state<SetupFeature[]>([]);
+  const selectedFeatures = $derived(SETUP_FEATURES.filter((feature) => picked.includes(feature)));
+  const completed = $derived(selectedFeatures.filter((feature) => done.includes(feature)));
   let stepId = $state(importRequested ? 'type' : 'hello');
   let dir = $state(1);
   let instant = $state(false);
@@ -354,11 +356,11 @@
       <SetupStep kicker={tr('onboarding.phaseDone')} title={tr('onboarding.finishTitle')} body={tr('onboarding.finishBody')} {dir} {instant} bind:heading={headingEl}>
         <ul class="summary">
           <li class="item"><Icon name="check" size={14} /><Text as="span" size="sm">{tr(`onboarding.choice${SETUP_KEYS[setup]}Title`)}</Text><span></span></li>
-          {#each SETUP_FEATURES.filter((f) => picked.includes(f)) as feature (feature)}
-            <li class="item" class:later={!done.includes(feature)}>
-              <Icon name={done.includes(feature) ? 'check' : 'clock'} size={14} />
+          {#each selectedFeatures as feature (feature)}
+            <li class="item" class:later={!completed.includes(feature)}>
+              <Icon name={completed.includes(feature) ? 'check' : 'clock'} size={14} />
               <Text as="span" size="sm">{tr(FEATURE_KEYS[feature].title)}</Text>
-              <Text as="span" size="xs" tone="muted">{tr(done.includes(feature) ? 'onboarding.summaryReady' : 'onboarding.summaryLater')}</Text>
+              <Text as="span" size="xs" tone="muted">{tr(completed.includes(feature) ? 'onboarding.summaryReady' : 'onboarding.summaryLater')}</Text>
             </li>
           {/each}
         </ul>
@@ -382,7 +384,7 @@
 
 <form method="POST" action="?/done" use:enhance={finishSubmit} bind:this={finishForm} hidden>
   <input type="hidden" name="preset" value={setup} />
-  {#each done as feature (feature)}<input type="hidden" name="feature" value={feature} />{/each}
+  {#each completed as feature (feature)}<input type="hidden" name="feature" value={feature} />{/each}
 </form>
 {/if}
 

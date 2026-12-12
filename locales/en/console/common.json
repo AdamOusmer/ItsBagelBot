@@ -1,4 +1,5 @@
 {
+  "boardChanged": "The active channel changed in another tab. Copy your edits before reloading.",
   "loading": "Loading…",
   "skipToContent": "Skip to content",
   "breadcrumb": "Breadcrumb",

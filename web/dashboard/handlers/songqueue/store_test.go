@@ -5,6 +5,7 @@ package songqueue_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
@@ -18,12 +19,13 @@ import (
 )
 
 type fakeBackend struct {
-	enabled  bool
-	configs  map[string]any
-	staleRow map[string]any
-	rewards  []string
-	player   gossiprpc.SpotifyPlayerReply
-	status   spotifyrpc.RefreshTokenStatusReply
+	enabled   bool
+	configs   map[string]any
+	staleRow  map[string]any
+	rewards   []string
+	player    gossiprpc.SpotifyPlayerReply
+	status    spotifyrpc.RefreshTokenStatusReply
+	statusErr error
 }
 
 func (f *fakeBackend) rows(configs map[string]any) []projection.ModuleView {
@@ -65,7 +67,7 @@ func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, _ mana
 func (f *fakeBackend) SongqueueEnsureOptionalEventSub(context.Context, string) error { return nil }
 
 func (f *fakeBackend) SpotifyStatus(context.Context, string) (spotifyrpc.RefreshTokenStatusReply, error) {
-	return f.status, nil
+	return f.status, f.statusErr
 }
 
 func (f *fakeBackend) SpotifyAppStatus(context.Context, string) (spotifyrpc.AppStatusReply, error) {
@@ -222,5 +224,14 @@ func TestSkipRefusesAGrantWithoutPlaybackControl(t *testing.T) {
 	result, err := songqueue.NewStore(backend, "1").Skip(context.Background())
 	if err != nil || !result.MissingSpotifyScope {
 		t.Errorf("skip = %+v, %v; want a missing playback scope", result, err)
+	}
+}
+
+func TestGrantLookupFailureIsUnknownNotDisconnected(t *testing.T) {
+	backend := newBackend(map[string]any{})
+	backend.statusErr = errors.New("timeout")
+	grant := songqueue.NewStore(backend, "1").Grant(context.Background())
+	if !grant.Unknown || grant.Connected {
+		t.Errorf("grant = %+v; want unknown and not disconnected", grant)
 	}
 }

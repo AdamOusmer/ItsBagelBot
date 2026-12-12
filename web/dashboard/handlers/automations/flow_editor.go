@@ -43,6 +43,9 @@ type goveeLights struct {
 func lights(ctx context.Context, svc *services.Services, userID string) (goveeLights, error) {
 	store := svc.GoveeStore(userID)
 	view, err := store.Read(ctx)
+	if view.KeyUnknown {
+		return goveeLights{KeyPresent: true, Devices: []any{}, Code: "unreachable"}, nil
+	}
 	if err != nil || !view.KeyPresent {
 		return goveeLights{KeyPresent: view.KeyPresent, Devices: []any{}}, err
 	}

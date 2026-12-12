@@ -103,7 +103,7 @@
     const next = automation?.revision;
     if (next === seedRevision) return;
     seedRevision = next;
-    reseed();
+    if (!dirty) reseed();
   });
 
   function addConditionRow() {
@@ -116,24 +116,26 @@
 
   function failureText(payload: SaveResult | undefined): string {
     const code = payload?.conflict ? 'conflict' : (payload?.code ?? 'failed');
-    return t(`automations.err.${code}` as MessageKey);
+    const namespace = payload?.issues?.some((issue) => issue.code === code) ? 'issue' : 'err';
+    return t(`automations.${namespace}.${code}` as MessageKey);
   }
 
-  async function saved(payload: SaveResult) {
-    status = 'saved';
+  async function saved(payload: SaveResult, submittedKey: string) {
     toast('success', t(creating ? 'automations.toastCreated' : 'automations.toastSaved'));
-    baseline = editKey;
+    baseline = submittedKey;
     if (creating && payload.id) await goto(`/automations/${payload.id}`, { replaceState: true, invalidateAll: true });
     else await invalidateAll();
+    status = dirty ? 'idle' : 'saved';
   }
 
-  function rejectedBy(payload: SaveResult | undefined) {
+  function rejectedBy(payload: SaveResult | undefined, submittedKey: string) {
     status = payload?.conflict ? 'conflict' : 'error';
-    rejected = { key: editKey, issues: payload?.issues ?? [] };
+    rejected = { key: submittedKey, issues: payload?.issues ?? [] };
     if (!payload?.conflict) toast('danger', failureText(payload));
   }
 
   const submit: SubmitFunction = ({ cancel }) => {
+    if (status === 'saving') return cancel();
     if (clientIssues.length > 0) {
       attempted = true;
       cancel();
@@ -141,10 +143,11 @@
       return;
     }
     status = 'saving';
+    const submittedKey = editKey;
     return async ({ result }) => {
       const payload = actionPayload<SaveResult>(result);
-      if (result.type === 'success' && payload?.ok) await saved(payload);
-      else rejectedBy(payload);
+      if (result.type === 'success' && payload?.ok) await saved(payload, submittedKey);
+      else rejectedBy(payload, submittedKey);
     };
   };
 
@@ -163,7 +166,7 @@
   <input type="hidden" name="enabled" value={enabled ? 'on' : ''} />
   <input type="hidden" name="definition" value={definitionJson} />
 
-  <fieldset class="ed-set" disabled={!usable}>
+  <fieldset class="ed-set" disabled={!usable} inert={status === 'saving'}>
     <section class="sec">
       <div class="sec-title"><Text as="span" size="sm">{t('automations.secBasics')}</Text></div>
       <div class="basics">

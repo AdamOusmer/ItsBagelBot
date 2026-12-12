@@ -26,15 +26,15 @@
     emails: Object.freeze({ title: 'onboarding.emailsTitle', body: 'onboarding.emailsBody', decline: 'onboarding.emailsDecline', accept: 'onboarding.emailsAccept' }),
     improve: Object.freeze({ title: 'onboarding.improveTitle', body: 'onboarding.improveBody', decline: 'onboarding.improveDecline', accept: 'onboarding.improveAccept' })
   });
-  let busy = $state(false);
+  let pending = $state<'yes' | 'no' | null>(null);
   let error = $state('');
 
-  const submit: SubmitFunction = ({ cancel }) => {
-    if (busy) return cancel();
-    busy = true;
+  const submit: SubmitFunction = ({ cancel, formData }) => {
+    if (pending) return cancel();
+    pending = formData.get('answer') === 'yes' ? 'yes' : 'no';
     error = '';
     return async ({ result }) => {
-      busy = false;
+      pending = null;
       if (result.type === 'success') return onsaved?.(result.data);
       if (result.type === 'redirect') return applyAction(result);
       const detail = result.type === 'failure' ? result.data?.error : undefined;
@@ -49,8 +49,8 @@
       <div class="disclosure"><Text size="xs" tone="muted" id="marketing-disclosure">{translate(locale, 'marketing.optIn', { contact: SITE.supportEmail })}</Text></div>
     {/if}
     <div class="bb-setup-actions">
-      <Button variant="ghost" type="submit" name="answer" value="no" disabled={busy}>{t(COPY[topic].decline)}</Button>
-      <Button type="submit" name="answer" value="yes" {busy}>{t(COPY[topic].accept)}</Button>
+      <Button variant="ghost" type="submit" name="answer" value="no" busy={pending === 'no'} disabled={pending !== null}>{t(COPY[topic].decline)}</Button>
+      <Button type="submit" name="answer" value="yes" busy={pending === 'yes'} disabled={pending !== null}>{t(COPY[topic].accept)}</Button>
     </div>
   </form>
   {#snippet status()}{#if error}<AlertBanner tone="danger" flush>{error}</AlertBanner>{/if}{/snippet}

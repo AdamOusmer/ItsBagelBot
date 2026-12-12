@@ -74,6 +74,15 @@ func TestMarkAllReadSendsEveryPositiveId(t *testing.T) {
 	}
 }
 
+func TestSettingsKeepsFailedReadsUnknown(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	g.AnswerState(t, `{"status":"free","active":true,"session_replay":true}`)
+	g.Answer(t, g.Svc.Config.Subjects.Delegation+".list", `{"grants":[]}`)
+	g.Answer(t, g.Svc.Config.Subjects.Delegation+".access", `{"error":"down","code":"internal"}`)
+	g.Client.Get("/settings").AssertOK().AssertInertia("Settings").
+		AssertProp("given", []any{}).AssertProp("received", nil).AssertProp("sessionReplay.enabled", true)
+}
+
 func TestImportPreviewRefusals(t *testing.T) {
 	t.Run("a delegate is refused", func(t *testing.T) {
 		g := tests.NewDelegateRig(t, nil)

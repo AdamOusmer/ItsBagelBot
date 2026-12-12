@@ -86,7 +86,13 @@ func (cp *channelPoints) handleCreate(ctx context.Context, req manage.RewardRequ
 }
 
 func (cp *channelPoints) handleUpdate(ctx context.Context, req manage.RewardRequest) manage.RewardReply {
-	if req.BroadcasterID == "" || req.RewardID == "" || req.Reward == nil {
+	if req.BroadcasterID == "" || req.RewardID == "" {
+		return manage.RewardReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, "bad request")}
+	}
+	if req.IsEnabled != nil && req.Reward == nil {
+		return cp.visibility(ctx, req)
+	}
+	if req.Reward == nil || req.IsEnabled != nil {
 		return manage.RewardReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, "bad request")}
 	}
 	updated, err := cp.twitch.UpdateCustomReward(ctx, req.BroadcasterID, req.RewardID, toTwitch(*req.Reward))
@@ -95,6 +101,14 @@ func (cp *channelPoints) handleUpdate(ctx context.Context, req manage.RewardRequ
 	}
 	reward := fromTwitch(updated)
 	return manage.RewardReply{Reward: &reward}
+}
+
+func (cp *channelPoints) visibility(ctx context.Context, req manage.RewardRequest) manage.RewardReply {
+	err := cp.twitch.PatchCustomReward(ctx, req.BroadcasterID, req.RewardID, twitch.RewardPatch{IsEnabled: req.IsEnabled})
+	if err != nil {
+		return cp.fail("channelpoints visibility", req.BroadcasterID, err)
+	}
+	return manage.RewardReply{}
 }
 
 func (cp *channelPoints) handleDelete(ctx context.Context, req manage.RewardRequest) manage.RewardReply {

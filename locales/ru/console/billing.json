@@ -97,5 +97,6 @@
   "paymentFailed": "Последний платёж за продление не прошёл. Обновите способ оплаты на Tebex, чтобы сохранить Premium.",
   "updatePayment": "Обновить способ оплаты",
   "receiptsEmailed": "После каждого платежа Tebex отправляет чек на email, указанный при покупке.",
-  "premiumOnly": "Только с Premium"
+  "premiumOnly": "Только с Premium",
+  "refreshStatus": "Обновить статус"
 }

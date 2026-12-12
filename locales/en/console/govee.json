@@ -98,5 +98,6 @@
   "noLightsCta": "Refresh lights",
   "errCost": "Enter a whole number of points, at least 1.",
   "errCooldown": "Enter a cooldown between 0 seconds and 7 days.",
-  "keyCardTitle": "Govee connection"
+  "keyCardTitle": "Govee connection",
+  "keyStatusUnknown": "Could not check your Govee key right now. Your saved lights and rewards are unchanged."
 }

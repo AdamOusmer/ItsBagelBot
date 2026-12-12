@@ -40,11 +40,12 @@ func RegisterAPI(r *routing.Router, _ *services.Services) {
 }
 
 type board struct {
-	account       services.BillingState
+	account       *services.BillingState
 	prizes        []services.PrizeAward
-	degraded      bool
 	prizeDegraded bool
 }
+
+func (b board) uncertain() bool { return b.account == nil || b.prizeDegraded }
 
 func loadBoard(ctx context.Context, svc *services.Services, userID string) board {
 	var account services.BillingState
@@ -54,13 +55,14 @@ func loadBoard(ctx context.Context, svc *services.Services, userID string) board
 	wg.Go(func() { account, accountErr = readState(svc, ctx, userID) })
 	wg.Go(func() { prizes, prizeErr = readPrizes(svc, ctx, userID) })
 	wg.Wait()
-	if accountErr != nil {
-		account = freeBilling
-	}
 	if prizeErr != nil || prizes == nil {
 		prizes = []services.PrizeAward{}
 	}
-	return board{account: account, prizes: prizes, degraded: accountErr != nil || prizeErr != nil, prizeDegraded: prizeErr != nil}
+	loaded := board{prizes: prizes, prizeDegraded: prizeErr != nil}
+	if accountErr == nil {
+		loaded.account = &account
+	}
+	return loaded
 }
 
 func countUpsellClick(r *web.Request, current *session.Session) {
@@ -82,9 +84,9 @@ func show(r *web.Request) *web.Response {
 	countUpsellClick(r, current)
 	data := sync.OnceValue(func() board { return loadBoard(r.Context(), svc, current.EffectiveID()) })
 	return inertia.Render("Billing", inertia.Props{
-		"account":       lazyprop.Pick(data, func(b board) services.BillingState { return b.account }),
+		"account":       lazyprop.Pick(data, func(b board) *services.BillingState { return b.account }),
 		"links":         billingLinks(svc),
-		"degraded":      lazyprop.Pick(data, func(b board) bool { return b.degraded }),
+		"degraded":      lazyprop.Pick(data, func(b board) bool { return b.account == nil }),
 		"autostart":     r.URL.Query().Get("subscribe") == "1",
 		"prizes":        lazyprop.Pick(data, func(b board) []services.PrizeAward { return b.prizes }),
 		"prizeDegraded": lazyprop.Pick(data, func(b board) bool { return b.prizeDegraded }),

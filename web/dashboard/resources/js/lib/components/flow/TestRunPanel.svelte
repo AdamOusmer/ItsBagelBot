@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { getI18n } from '@bagel/kit';
   import type { RehearsalOverrides, RehearsalScenario, RehearsalView } from '#lib/flow/rehearse';
+  import type { RehearsalStatus } from '#lib/flow/rehearse-remote';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -14,8 +15,10 @@
   import ScenarioInputs from './ScenarioInputs.svelte';
   import RehearsalTimeline from './RehearsalTimeline.svelte';
 
-  let { view, overrides, onScenario, onOverride, onSelect, onClose }: {
+  let { view, status = 'ready', onRetry, overrides, onScenario, onOverride, onSelect, onClose }: {
     view: RehearsalView;
+    status?: RehearsalStatus;
+    onRetry?: () => void;
     overrides: RehearsalOverrides;
     onScenario: (patch: Partial<RehearsalScenario>) => void;
     onOverride: (key: string, value: string) => void;
@@ -31,11 +34,14 @@
     if (!rejectedStart) onScenario(view.startPatch);
   }
   const stoppedStep = $derived(view.steps.find((step) => step.id === view.stoppedAt)?.label ?? '');
-  const headline = $derived(view.issue?.text ?? {
+  const outcome = $derived({
     not_started: t('flows.test.wouldNotStart', { reason: view.blocked ?? '' }),
     started: t('flows.test.started'),
     stopped: t('flows.test.stoppedAt', { step: stoppedStep })
   }[view.state]);
+  const statusLine = $derived({ ready: outcome, pending: t('flows.test.running'), failed: t('flows.test.unavailable') }[status]);
+  const headline = $derived(view.issue?.text ?? statusLine);
+  const retryOpen = $derived(!view.issue && status === 'failed');
   const canStart = $derived(!view.issue && view.state === 'not_started' && Boolean(view.startPatch));
   const issueNode = $derived(view.issue?.node ?? null);
   const stoppedNode = $derived(!view.issue && view.state === 'stopped' ? view.stoppedAt ?? null : null);
@@ -85,6 +91,11 @@
       <div class="bb-collapse intro-collapse" class:is-open={actionOpen} aria-hidden={!actionOpen} inert={!actionOpen}>
         <div>
           <Button variant="ghost" size="sm" onclick={showStep}><bb-fit>{t(shownFix ? 'flows.test.fixStep' : 'flows.test.showStep')}</bb-fit></Button>
+        </div>
+      </div>
+      <div class="bb-collapse intro-collapse" class:is-open={retryOpen} aria-hidden={!retryOpen} inert={!retryOpen}>
+        <div>
+          <Button variant="ghost" size="sm" disabled={!retryOpen} onclick={() => onRetry?.()}><bb-fit>{t('common.retry')}</bb-fit></Button>
         </div>
       </div>
       <Text size="xs" tone="muted" class="run-pretend bb-fit-box"><bb-fit mode="block">{t('flows.test.pretend')}</bb-fit></Text>

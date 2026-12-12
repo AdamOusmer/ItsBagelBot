@@ -125,6 +125,11 @@
         return;
       }
       markSave('error', 4000);
+      if (result.type === 'failure' && result.status === 409) {
+        toast('danger', t('modules.patchConflict'));
+        await invalidateAll();
+        return;
+      }
       toast('danger', t('loyalty.toastSaveFailed'));
     };
   };

@@ -9,6 +9,7 @@ import (
 
 	"go.uber.org/zap"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -109,8 +110,9 @@ func BlankReward() Reward {
 }
 
 type RewardsView struct {
-	Enabled bool     `json:"enabled"`
-	Rewards []Reward `json:"rewards"`
+	revision int
+	Enabled  bool     `json:"enabled"`
+	Rewards  []Reward `json:"rewards"`
 }
 
 type RewardResult struct {
@@ -230,6 +232,64 @@ func (s *Services) UpdateReward(ctx context.Context, userID string, draft Reward
 	}
 	s.ensureRewardCounter(ctx, userID, updated)
 	return RewardResult{Reward: &updated}, nil
+}
+
+func (v RewardsView) FindReward(id RewardID) (Reward, bool) {
+	for _, reward := range v.Rewards {
+		if reward.ID == string(id) {
+			return reward, true
+		}
+	}
+	return Reward{}, false
+}
+
+func (s *Services) RewardsForEditing(ctx context.Context, userID string) (RewardsView, error) {
+	rows, err := s.ListModulesForEditing(ctx, userID)
+	if err != nil {
+		return RewardsView{}, err
+	}
+	row, found := moduleRow(rows, ChannelPointsModule)
+	if !found {
+		return RewardsView{}, nil
+	}
+	var stored struct {
+		Rewards []Reward `json:"rewards"`
+	}
+	if err := codec.Unmarshal(row.Configs, &stored); err != nil {
+		return RewardsView{}, err
+	}
+	_, rev := ModuleEditState(&row)
+	return RewardsView{Enabled: row.IsEnabled, Rewards: stored.Rewards, revision: rev}, nil
+}
+
+func (s *Services) SetRewardVisibility(ctx context.Context, userID string, target Reward) (RewardResult, error) {
+	id := RewardID(target.ID)
+	request := rewardRequest(userID, id, nil)
+	request.IsEnabled = &target.IsEnabled
+	reply, err := s.CallReward(ctx, rewardUpdate, request)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	if failure, err := rewardRefusal(reply); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
+	after, err := s.RewardsForEditing(ctx, userID)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	latest, ok := after.FindReward(id)
+	if !ok {
+		return RewardResult{Failure: &RewardFailure{Code: string(domainrpc.CodeNotFound)}}, nil
+	}
+	latest.IsEnabled = target.IsEnabled
+	result, err := s.PatchModule(ctx, ModulePatch{
+		UserID: userID, Name: ChannelPointsModule, IsEnabled: after.Enabled, ExpectedRev: &after.revision,
+		Partial: map[string]any{"rewards": replaceOrAppend(after.Rewards, latest)},
+	})
+	if result.Conflict {
+		return RewardResult{Failure: &RewardFailure{Code: string(domainrpc.CodeConflict)}}, nil
+	}
+	return RewardResult{Reward: &latest}, err
 }
 
 func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID) (RewardResult, error) {

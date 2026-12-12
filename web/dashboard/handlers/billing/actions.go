@@ -165,7 +165,7 @@ func unverified(r *web.Request) *denial {
 
 func premiumHeld(r *web.Request, ownerID string) *denial {
 	held := loadBoard(r.Context(), services.From(r.Context()), ownerID)
-	if held.degraded {
+	if held.uncertain() {
 		return unverified(r)
 	}
 	if held.account.Status == "free" && !hasPendingPrize(held.prizes) {

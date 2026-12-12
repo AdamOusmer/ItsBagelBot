@@ -97,5 +97,6 @@
   "paymentFailed": "O pagamento da última renovação falhou. Atualize sua forma de pagamento na Tebex para manter o Premium.",
   "updatePayment": "Atualizar forma de pagamento",
   "receiptsEmailed": "A Tebex envia um recibo ao e-mail da compra após cada pagamento.",
-  "premiumOnly": "Só no Premium"
+  "premiumOnly": "Só no Premium",
+  "refreshStatus": "Atualizar status"
 }

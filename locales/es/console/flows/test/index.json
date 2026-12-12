@@ -132,5 +132,7 @@
   "rewardPaused": "en pausa",
   "rewardResumed": "reanudada",
   "rewardCooldown": "espera de {cooldown}",
-  "rewardCooldownOff": "espera desactivada"
+  "rewardCooldownOff": "espera desactivada",
+  "running": "Probando este escenario",
+  "unavailable": "La prueba no terminó. Reintenta para ver los resultados."
 }
