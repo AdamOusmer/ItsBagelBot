@@ -64,26 +64,33 @@ test('a late save waits for the active page visit through reloads and superseded
 });
 
 test.each([
-  { target: '/overlays/custom?id=7', current: true },
-  { target: '#settings', current: true },
-  { target: '?id=8', current: false },
-  { target: '/voice', current: false }
-])('an overlay response after visiting $target is current: $current', async ({ target, current }) => {
+  { target: '/overlays/custom?id=7', current: true, samePath: true },
+  { target: '#settings', current: true, samePath: true },
+  { target: '?id=8', current: false, samePath: true },
+  { target: '/voice', current: false, samePath: false }
+])('an overlay response after visiting $target is current: $current', async ({ target, current, samePath }) => {
   navigate('/overlays/custom?id=7');
   const active = trackPage();
   navigate(target);
-  expect(await active()).toBe(current);
+  expect([await active(), await active('path')]).toEqual([current, samePath]);
   navigate('/overlays/custom?id=7');
-  expect(await active()).toBe(current);
+  expect([await active(), await active('path')]).toEqual([current, samePath]);
 });
 
-test.each(['clientVisit', 'finish'])('leaving through a replacement invalidates pending saves on %s', async (event) => {
+test.each([
+  { event: 'clientVisit', replace: () => {
+    url.search = '?id=8';
+    events.dispatchEvent(new Event('clientVisit'));
+  } },
+  { event: 'finish', replace: () => {
+    emit('start', 'custom');
+    url.search = '?id=8';
+    emit('finish', 'custom');
+  } }
+])('leaving through a replacement invalidates pending saves on $event', async ({ replace }) => {
   navigate('/overlays/custom?id=7');
   const active = trackPage();
-  if (event === 'finish') emit('start', 'custom');
-  url.search = '?id=8';
-  if (event === 'finish') emit('finish', 'custom');
-  else events.dispatchEvent(new Event(event));
+  replace();
   navigate('/overlays/custom?id=7');
   expect(await active()).toBe(false);
 });

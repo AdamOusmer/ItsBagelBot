@@ -94,8 +94,9 @@
     }
   }
 
-  const submit: SubmitFunction = ({ action, cancel }) => {
-    if (busy || setting) return cancel();
+  const submit: SubmitFunction = (input) => {
+    if (busy || setting) return input.cancel();
+    input.keepQueryChanges = true;
     busy = true;
     poll?.abort();
     return async ({ result, update }) => {
@@ -105,7 +106,7 @@
           return;
         }
         await update({ reset: false, refreshAll: false, navigate: false });
-        if (refreshAfter(result)) await reloadPage(refreshKey(action));
+        if (refreshAfter(result)) await reloadPage(refreshKey(input.action));
       } finally {
         busy = false;
       }
@@ -115,17 +116,14 @@
   async function save(action: 'toggle' | 'saveSettings' | 'saveTriggers', fields: Record<string, string>, nextEnabled = data.enabled) {
     if (busy || setting) return;
     const key = fields.key ? `setting:${fields.key}` : action;
-    const body = new FormData();
-    body.set('expected_rev', String(data.revision));
-    body.set('is_enabled', nextEnabled ? 'on' : 'off');
-    for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    const body = { ...fields, expected_rev: String(data.revision), is_enabled: nextEnabled ? 'on' : 'off' };
     const active = trackPage();
     setting = key;
     statuses[key] = 'saving';
     poll?.abort();
     try {
       const result = await postAction(action, body);
-      if (!(await active())) return;
+      if (!(await active('path'))) return;
       if (!result?.ok) toast('danger', result?.error ?? t('giveaways.actionFailed'));
       statuses[key] = result?.ok ? 'saved' : 'error';
       await reloadPage(settingsKey);

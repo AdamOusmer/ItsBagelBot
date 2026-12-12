@@ -155,6 +155,7 @@
     addCommand: '',
     savedCommand: '',
     addValue: '0',
+    adding: false,
     addAttempted: false
   });
   let sub = $state(blankSub());
@@ -332,7 +333,6 @@
     };
   };
 
-  let adding = $state(false);
   let addForm = $state<HTMLFormElement | null>(null);
   const badValue = $derived(sub.addAttempted && parseCounterValue(sub.addValue) === null);
   const addUserError = $derived(
@@ -346,7 +346,8 @@
   type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'>;
 
   async function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
-    adding = false;
+    if (submitted !== sub) return;
+    submitted.adding = false;
     const payload = actionPayload(result);
     if (result.type === 'success' && payload?.ok) {
       toast('success', t('counters.toastAdded'));
@@ -362,7 +363,7 @@
   }
 
   const addSubmit: SubmitFunction = (input) => {
-    if (adding) return input.cancel();
+    if (sub.adding) return input.cancel();
     sub.addAttempted = true;
     const invalid = addUserError || addCommandError || badValue;
     if (!canAdd || invalid) {
@@ -373,7 +374,7 @@
     input.formData.set('command', command);
     input.formData.set('scope', selected?.scope ?? '');
     if (source) input.formData.set('source_id', source.value);
-    adding = true;
+    sub.adding = true;
     const submitted = sub;
     const { addUser, addValue, addCommand } = sub;
     return ({ result }) => entryAdded(result, submitted, { addUser, addValue, addCommand });
@@ -718,7 +719,7 @@
                         <Input fill type="text" inputmode="numeric" name="value" bind:value={sub.addValue} invalid={badValue} />
                       </Field>
                     </div>
-                    <Button variant="secondary" type="submit" busy={adding} disabled={!canAdd}>
+                    <Button variant="secondary" type="submit" busy={sub.adding} disabled={!canAdd}>
                       {t('counters.add')}
                     </Button>
                   </div>

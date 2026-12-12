@@ -20,6 +20,7 @@ export type SubmitInput = {
   formData: FormData;
   formElement: HTMLFormElement;
   controller: AbortController;
+  keepQueryChanges?: boolean;
   submitter: HTMLElement | null;
   cancel: () => void;
 };
@@ -185,7 +186,8 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
     callback: Callback<Success, Failure> | void,
     active: ReturnType<typeof trackPage>
   ) {
-    if (!(await active()) && !form.isConnected) return;
+    const current = await active(input.keepQueryChanges ? 'path' : 'page');
+    if (!current && !form.isConnected) return;
     const outcome: SubmitResult<Success, Failure> = {
       action: input.action,
       formData: input.formData,

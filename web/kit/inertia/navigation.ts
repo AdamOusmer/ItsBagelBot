@@ -84,6 +84,7 @@ function isPrefetch(visit: Visit): boolean {
 
 let visitId: string | undefined;
 let pageVersion = 0;
+let pathVersion = 0;
 
 export function pageKey(url: URL | Location = location): string {
   const path = url.origin + url.pathname;
@@ -96,18 +97,25 @@ export function pageKey(url: URL | Location = location): string {
 export function trackPage() {
   const source = pageKey();
   const version = pageVersion;
-  return async () => {
+  const path = location.pathname;
+  const route = pathVersion;
+  return async (scope: 'page' | 'path' = 'page') => {
     while (visitId) await completion(visitId);
+    if (scope === 'path') return route === pathVersion && path === location.pathname;
     return version === pageVersion && source === pageKey();
   };
 }
 
 export function observeVisits(change: (to: URL | null) => void) {
   let current = pageKey();
+  let path = location.pathname;
   function syncPage() {
     const next = pageKey();
-    if (next !== current) pageVersion++;
+    if (next === current) return;
+    if (path !== location.pathname) pathVersion++;
+    path = location.pathname;
     current = next;
+    pageVersion++;
   }
   router.on('navigate', syncPage);
   router.on('clientVisit', syncPage);
