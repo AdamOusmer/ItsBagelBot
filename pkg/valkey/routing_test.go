@@ -52,6 +52,9 @@ func TestViewsRouteReadsAndPipelineOnlyThroughputWrites(t *testing.T) {
 	foreign := func(p routedPair) valkey_go.Client { return p.primary }
 	read := func(c valkey_go.Client) { c.Do(context.Background(), readCommand()) }
 	write := func(c valkey_go.Client) { c.Do(context.Background(), valkey_go.Completed{}) }
+	block := func(c valkey_go.Client) {
+		c.Do(t.Context(), (valkey_go.Builder{}).Arbitrary("BLPOP", "queue", "1").Blocking())
+	}
 	batch := func(c valkey_go.Client) {
 		c.DoMulti(context.Background(), valkey_go.Completed{}, valkey_go.Completed{})
 	}
@@ -67,6 +70,7 @@ func TestViewsRouteReadsAndPipelineOnlyThroughputWrites(t *testing.T) {
 		{"a bare client writes to the primary unpiped", routed, func(c valkey_go.Client) valkey_go.Client { return c }, write, []routedCall{{"primary", false}}},
 		{"a throughput view alone does not pin reads to the primary", routed, Throughput, read, []routedCall{{"local", false}}},
 		{"a primary view keeps reads on the consistency and latency path", routed, Primary, read, []routedCall{{"primary", false}}},
+		{"a blocking operation stays on a dedicated connection", routed, Throughput, block, []routedCall{{"primary", false}}},
 		{"a throughput view pipelines writes", routed, Throughput, write, []routedCall{{"primary", true}}},
 		{"a primary throughput view pipelines writes on the primary", routed, PrimaryThroughput, write, []routedCall{{"primary", true}}},
 		{"a batch is never retagged because DoMulti already batches", routed, PrimaryThroughput, batch, []routedCall{{"primary", false}, {"primary", false}}},

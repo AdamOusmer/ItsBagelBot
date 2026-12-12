@@ -1,6 +1,6 @@
 # Dashboard (Laravel for Go)
 
-The ItsBagelBot streamer dashboard on Laravel for Go (`go.laravel.com` v0.2.0), serving Inertia pages written in Svelte 5. It replaces the SvelteKit app in `web/dashboard` with the same routes, cookies and pages.
+The ItsBagelBot streamer dashboard on Laravel for Go (`go.laravel.com` v0.3.0), serving Inertia pages written in Svelte 5. It replaces the SvelteKit app in `web/dashboard` with the same routes, cookies and pages.
 
 The app has no database. It reads and writes through the owning Go services over NATS and keeps sessions and cache in Valkey.
 

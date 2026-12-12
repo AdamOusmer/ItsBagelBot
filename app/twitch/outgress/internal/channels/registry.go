@@ -67,6 +67,7 @@ type pauseEvent struct {
 type Registry struct {
 	pauseStore kvstate.Store
 	client     valkey.Client
+	samples    valkey.Client
 	cache      *cache.Cache[manage.Channel]
 
 	nc               *nats.Conn
@@ -90,6 +91,7 @@ func New(client valkey.Client, hubs ...*bus.Invalidations) *Registry {
 	}
 	return &Registry{
 		client:        pkg_valkey.Primary(client),
+		samples:       client,
 		cache:         cache.New[manage.Channel](channelCacheCapacity, channelCacheTTL).InvalidateOn(h, cache.UserKeys(""), invalidate.ScopeOutgress),
 		invalidations: h,
 		log:           zap.NewNop(),
@@ -261,7 +263,7 @@ func (r *Registry) SetSubState(ctx context.Context, broadcasterID, state, errMsg
 func (s SubState) unhealthy() bool { return s.State == "failing" || s.State == "pending" }
 
 func (r *Registry) UnhealthyBatch(ctx context.Context, n int) ([]string, error) {
-	return pkg_valkey.ExpiringSet{Key: unhealthyKey}.Sample(ctx, r.client, n)
+	return pkg_valkey.ExpiringSet{Key: unhealthyKey}.Sample(ctx, r.samples, n)
 }
 
 func (r *Registry) ClaimUnhealthySweep(ctx context.Context, ttl time.Duration) (bool, error) {

@@ -160,7 +160,7 @@ func (d *deps) subscribeRPCs(tw *twitch.Client, registry *channels.Registry, sys
 		"failed to subscribe management rpc")
 	svcboot.FatalIf(d.log, rpc.SubscribeTrialSubscriptions(bus.RPCWiring{
 		NC: d.nc, App: d.nrApp, Queue: "outgress-trial-subscription", Log: d.log.Named("trial-rpc"), Timeout: 5 * time.Second,
-	}, d.valkey, tw, d.cfg.TwitchBotUserID),
+	}, pkg_valkey.Primary(d.valkey), tw, d.cfg.TwitchBotUserID),
 		"failed to subscribe trial subscription rpc")
 
 	svcboot.FatalIf(d.log, rpc.SubscribeChannelPoints(rpcConfig, tw),
@@ -324,7 +324,7 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 	standard.SetModVerifier(modVerifier)
 	system.SetModVerifier(modVerifier)
 	system.SetLiveWriter(worker.NewLiveWriter(d.valkey, d.invalidations, d.cfg.LiveTTL, d.log.Named("live")))
-	system.SetStreamInfoStore(projection.NewStore(d.valkey))
+	system.SetStreamInfoStore(projection.NewStore(pkg_valkey.Primary(d.valkey)))
 
 	return premium, standard, system, func() {
 		modVerifier.Close()

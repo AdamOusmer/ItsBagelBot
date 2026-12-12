@@ -11,18 +11,24 @@ import (
 )
 
 func (c *Client) Do(ctx context.Context, cmd valkey_go.Completed) valkey_go.ValkeyResult {
-	return c.do(ctx, cmd, false, false)
+	return c.do(ctx, cmd, false)
 }
 
-func (c *Client) do(ctx context.Context, cmd valkey_go.Completed, primary, throughput bool) valkey_go.ValkeyResult {
-	if throughput && !cmd.IsReadOnly() {
-		cmd = cmd.ToPipe()
+func (c *Client) do(ctx context.Context, cmd valkey_go.Completed, primary bool) valkey_go.ValkeyResult {
+	route := c.commandRoute(cmd.IsReadOnly(), primary)
+	result := traceValkeyCall(ctx, route.single, func() valkey_go.ValkeyResult {
+		return route.client.Do(ctx, cmd)
+	}, classifyValkeyResult)
+	if !route.local || result.NonValkeyError() == nil {
+		return result
 	}
-	return runRoute(ctx, c, c.commandRoute(cmd.IsReadOnly(), primary, singleCommand), localFallbackCall[valkey_go.ValkeyResult]{
-		send:     func(client valkey_go.Client) valkey_go.ValkeyResult { return client.Do(ctx, cmd) },
-		classify: classifyValkeyResult,
-		lost:     func(result valkey_go.ValkeyResult) bool { return isConnectionError(result.Error()) },
-	})
+	if ctx.Err() != nil {
+		return result
+	}
+	c.markLocalFailure()
+	return traceValkeyCall(ctx, "valkey.read_primary_fallback", func() valkey_go.ValkeyResult {
+		return c.Client.Do(ctx, cmd)
+	}, classifyValkeyResult)
 }
 
 func (c *Client) DoMulti(ctx context.Context, multi ...valkey_go.Completed) []valkey_go.ValkeyResult {
@@ -30,50 +36,56 @@ func (c *Client) DoMulti(ctx context.Context, multi ...valkey_go.Completed) []va
 }
 
 func (c *Client) doMulti(ctx context.Context, multi []valkey_go.Completed, primary bool) []valkey_go.ValkeyResult {
-	return runRoute(ctx, c, c.commandRoute(allReadOnly(multi), primary, commandBatch), localFallbackCall[[]valkey_go.ValkeyResult]{
-		send:     func(client valkey_go.Client) []valkey_go.ValkeyResult { return client.DoMulti(ctx, multi...) },
-		classify: classifyValkeyResults,
-		lost:     anyConnectionError,
-	})
+	route := c.commandRoute(allReadOnly(multi), primary)
+	results := traceValkeyCall(ctx, route.batch, func() []valkey_go.ValkeyResult {
+		return route.client.DoMulti(ctx, multi...)
+	}, classifyValkeyResults)
+	if route.local && ctx.Err() == nil {
+		c.retryFailedReads(ctx, multi, results)
+	}
+	return results
 }
 
-type localFallbackCall[T any] struct {
-	send     func(valkey_go.Client) T
-	classify func(T) string
-	lost     func(T) bool
-}
-
-func runRoute[T any](ctx context.Context, c *Client, route valkeyRoute, call localFallbackCall[T]) T {
-	result := traceValkeyCall(ctx, route.operation, func() T { return call.send(route.client) }, call.classify)
-	if route.client != c.local || !call.lost(result) {
-		return result
+func (c *Client) retryFailedReads(ctx context.Context, multi []valkey_go.Completed, results []valkey_go.ValkeyResult) {
+	failed := unansweredReads(multi, results)
+	if len(failed) == 0 {
+		return
 	}
 	c.markLocalFailure()
-	return traceValkeyCall(ctx, route.operation+"_primary_fallback", func() T { return call.send(c.Client) }, call.classify)
-}
-
-type commandShape uint8
-
-const (
-	singleCommand commandShape = iota
-	commandBatch
-)
-
-type valkeyRoute struct {
-	client    valkey_go.Client
-	operation string
-}
-
-func (c *Client) commandRoute(readOnly, primary bool, shape commandShape) valkeyRoute {
-	route := valkeyRoute{client: c.Client, operation: "valkey.write"}
-	if readOnly {
-		route.operation = "valkey.read"
-		if !primary && c.localAvailable() {
-			route.client = c.local
+	retried := traceValkeyCall(ctx, "valkey.read_batch_primary_fallback", func() []valkey_go.ValkeyResult {
+		return c.Client.DoMulti(ctx, failed...)
+	}, classifyValkeyResults)
+	for i, result := range results {
+		if result.NonValkeyError() != nil {
+			results[i], retried = retried[0], retried[1:]
 		}
 	}
-	if shape == commandBatch {
-		route.operation += "_batch"
+}
+
+// Valkey recycles successful commands before DoMulti returns. Replaying them can read unrelated keys.
+func unansweredReads(multi []valkey_go.Completed, results []valkey_go.ValkeyResult) []valkey_go.Completed {
+	var failed []valkey_go.Completed
+	for i, result := range results {
+		if result.NonValkeyError() != nil {
+			failed = append(failed, multi[i])
+		}
+	}
+	return failed
+}
+
+type valkeyRoute struct {
+	client        valkey_go.Client
+	single, batch string
+	local         bool
+}
+
+func (c *Client) commandRoute(readOnly, primary bool) valkeyRoute {
+	if !readOnly {
+		return valkeyRoute{client: c.Client, single: "valkey.write", batch: "valkey.write_batch"}
+	}
+	route := valkeyRoute{client: c.Client, single: "valkey.read", batch: "valkey.read_batch"}
+	if !primary && c.localAvailable() {
+		route.client, route.local = c.local, true
 	}
 	return route
 }
@@ -84,23 +96,6 @@ func (c *Client) localAvailable() bool {
 
 func (c *Client) markLocalFailure() {
 	c.localSkipUntil.Store(time.Now().Add(localFailureCooldown).UnixNano())
-}
-
-func isConnectionError(err error) bool {
-	if err == nil || valkey_go.IsValkeyNil(err) {
-		return false
-	}
-	_, isServerReply := valkey_go.IsValkeyErr(err)
-	return !isServerReply
-}
-
-func anyConnectionError(results []valkey_go.ValkeyResult) bool {
-	for i := range results {
-		if isConnectionError(results[i].Error()) {
-			return true
-		}
-	}
-	return false
 }
 
 func allReadOnly(multi []valkey_go.Completed) bool {
@@ -152,11 +147,12 @@ func clientViewFor(client valkey_go.Client, primary, throughput bool) valkey_go.
 }
 
 func (v *clientView) Do(ctx context.Context, cmd valkey_go.Completed) valkey_go.ValkeyResult {
-	if v.routed != nil {
-		return v.routed.do(ctx, cmd, v.primary, v.throughput)
-	}
-	if v.throughput && !cmd.IsReadOnly() {
+	pipelineable := !cmd.IsReadOnly() && !cmd.IsBlock()
+	if v.throughput && pipelineable {
 		cmd = cmd.ToPipe()
+	}
+	if v.routed != nil {
+		return v.routed.do(ctx, cmd, v.primary)
 	}
 	return v.Client.Do(ctx, cmd)
 }

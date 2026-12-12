@@ -124,11 +124,12 @@ func HasLegacyCookie(r *web.Request) bool {
 
 func ConvertLegacySession(aad LegacyAAD, keyB64 func(*web.Request) string) web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		if !r.HasSession() || Current(r) != nil {
+		if !r.HasSession() {
 			return next(r)
 		}
+		r = r.WithContext(context.WithValue(r.Context(), decodedSessionKey{}, &decodedSession{}))
 		raw, _ := r.Context().Value(legacyCookieKey{}).(string)
-		if raw == "" {
+		if raw == "" || Current(r) != nil {
 			return next(r)
 		}
 		key, err := DecodeKey(keyB64(r))
