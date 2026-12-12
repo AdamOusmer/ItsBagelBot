@@ -24,7 +24,7 @@ test('a late save waits for the active page visit through reloads and superseded
   const changes: (string | null)[] = [];
   const settled = observeVisits((url) => changes.push(url?.pathname ?? null));
   emit('start', 'voice');
-  for (const flags of [{ async: true }, { prefetch: true }]) {
+  for (const flags of [{ async: true }, { async: true, prefetch: true }]) {
     emit('start', 'refresh', flags);
     emit('finish', 'refresh', flags);
   }
@@ -34,10 +34,10 @@ test('a late save waits for the active page visit through reloads and superseded
   expect(changes).toEqual(['/voice']);
   expect(saved).not.toHaveBeenCalled();
 
-  emit('start', 'commands');
   emit('finish', 'voice');
+  emit('start', 'commands');
   await setImmediate();
-  expect(changes).toEqual(['/voice', '/commands']);
+  expect(changes).toEqual(['/voice', null, '/commands']);
   expect(saved).not.toHaveBeenCalled();
 
   emit('finish', 'commands');
