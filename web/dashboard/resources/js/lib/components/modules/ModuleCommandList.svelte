@@ -7,12 +7,10 @@
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import {
-    commandGroup,
     commandHeadTrigger,
     getI18n,
     groupRows,
-    moduleAllowedTriggers,
-    moduleCommandTriggerMap,
+    moduleCommandIndex,
     moduleDef,
     parseDisabledTriggers,
     replyEnabled,
@@ -57,17 +55,15 @@
 
   let activeRow = $state<string | null>(null);
 
-  const def = $derived(moduleDef(moduleId));
-  const triggerMap = $derived(def ? moduleCommandTriggerMap(def) : new Map<string, string[]>());
-  const allowed = $derived(def ? moduleAllowedTriggers(def) : new Set<string>());
+  const index = $derived(moduleCommandIndex(moduleDef(moduleId)));
   const disabledSet = $derived(parseDisabledTriggers(disabledTriggers));
-  const commandGroups = $derived(groupRows(commands, (command) => commandGroup(def, command)));
-  const interactive = $derived(!!onDisabledTriggersChange && allowed.size > 0);
+  const commandGroups = $derived(groupRows(commands, (command) => index.replyFor(command)?.group));
+  const interactive = $derived(!!onDisabledTriggersChange && index.allowed.size > 0);
   const triggerColumn = $derived(`${Math.min(Math.max(...commands.map((c) => c.trigger.length), 8), 20) * MONO_ADVANCE_PX}px`);
 
   const headOff = $derived.by(() => {
     const off = new Map<string, boolean>();
-    for (const owned of triggerMap.values()) {
+    for (const owned of index.triggers.values()) {
       if (owned.length > 0) off.set(owned[0], owned.every((tr) => disabledSet.has(tr)));
     }
     return off;
@@ -78,19 +74,10 @@
     return headOff.get(commandHeadTrigger(command)) === true;
   }
 
-  const offReplies = $derived.by(() => {
-    const off = new Set<string>();
-    if (!replyConfig || !def) return off;
-    for (const reply of def.replies) {
-      if (reply.enableKey && !replyEnabled(reply, replyConfig)) off.add(reply.enableKey);
-    }
-    return off;
-  });
-
   function toggle(rowTrigger: string, triggers: readonly string[], enabled: boolean) {
     if (!onDisabledTriggersChange) return;
     activeRow = rowTrigger;
-    onDisabledTriggersChange(toggleTriggersInList(disabledTriggers, triggers, enabled, allowed));
+    onDisabledTriggersChange(toggleTriggersInList(disabledTriggers, triggers, enabled, index.allowed));
   }
 </script>
 
@@ -104,7 +91,8 @@
     {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
     <ul class="bb-list" aria-labelledby={group.label ? undefined : headingId} aria-label={group.label || undefined} style:--cmd-col={triggerColumn}>
       {#each group.rows as command (command.trigger)}
-        {@const owned = triggerMap.get(command.trigger) ?? []}
+        {@const owned = index.triggers.get(command.trigger) ?? []}
+        {@const reply = index.replyFor(command)}
         <li>
           <ModuleCommandRow
             {moduleId}
@@ -115,7 +103,7 @@
             triggers={interactive ? owned : []}
             disabledTriggers={disabledSet}
             parentOff={isParentOff(command, owned)}
-            replyOff={!!command.enableKey && offReplies.has(command.enableKey)}
+            replyOff={reply && replyConfig ? !replyEnabled(reply, replyConfig) : false}
             {locked}
             status={activeRow === command.trigger ? status : 'idle'}
             onToggleTrigger={interactive ? (tr, on) => toggle(command.trigger, [tr], on) : undefined}

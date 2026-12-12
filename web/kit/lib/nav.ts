@@ -3,7 +3,7 @@
 
 import type { NavChild, NavLink } from './types';
 import type { MessageKey } from './i18n/keys';
-import { MODULE_CATALOG, moduleDelegateSections } from './types';
+import { MODULE_CATALOG, moduleDef, moduleDelegateSections } from './types';
 import { MODULE_CATEGORY_I18N, MODULE_CATEGORY_ORDER, categoryHref } from './module-index';
 import { identity } from './nav-core';
 import { GRANTABLE_SECTIONS, dashboardNavItems as clientNavItems } from './nav-dashboard';
@@ -54,7 +54,7 @@ export function pathnameAllowed(pathname: string, allowed: string[], sections: r
 }
 
 export function moduleSubpathAllowed(id: string, sections: readonly string[]): boolean {
-  const def = MODULE_CATALOG.find((d) => d.id === id);
+  const def = moduleDef(id);
   if (!def) return true;
   return moduleDelegateSections(def).some((sec) => sections.includes(sec));
 }

@@ -6,22 +6,13 @@ import { GENERATED_MODULES } from './catalog.generated';
 
 export { MOD, FREEZE_MAX_MINUTES, GIVEAWAY_LIMITS } from './catalog-constants.generated';
 export { namespaceReplyTemplate } from './template-namespaces';
-export {
-  DISABLED_TRIGGERS_KEY,
-  normalizeTrigger,
-  commandHeadTrigger,
-  parseDisabledTriggers,
-  formatDisabledTriggers,
-  toggleTriggersInList,
-  moduleCommandTriggerMap,
-  moduleAllowedTriggers
-} from './module-triggers';
+export * from './module-triggers';
 export { giveawayRuleNumbers, giveawayRuleToggles } from './giveaway';
 
 export const MODULE_CATALOG: readonly ModuleDef[] = Object.values(GENERATED_MODULES);
 
 export function moduleDef(id: string): ModuleDef | undefined {
-  return MODULE_CATALOG.find((m) => m.id === id);
+  return Object.hasOwn(GENERATED_MODULES, id) ? GENERATED_MODULES[id as keyof typeof GENERATED_MODULES] : undefined;
 }
 
 export function catalogChildren(parentId: string): ModuleDef[] {

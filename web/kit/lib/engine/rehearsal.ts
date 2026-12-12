@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { MODULE_CATALOG } from '../catalog';
+import { moduleDef } from '../catalog';
 import { MODULE_VARIABLES, MODULE_VARIABLE_SAMPLES } from '../variables/module-variables';
 
 import { RESPONSE_MAX_LINES, responseLines } from './commands-validate';
@@ -571,6 +571,6 @@ function namespacedModuleScope(modules: ModuleFlags): SampleScope {
 }
 
 function moduleOff(id: string, modules: ModuleFlags): boolean {
-  const parent = MODULE_CATALOG.find((mod) => mod.id === id)?.parent;
+  const parent = moduleDef(id)?.parent;
   return modules[id] === false || (parent !== undefined && modules[parent] === false);
 }

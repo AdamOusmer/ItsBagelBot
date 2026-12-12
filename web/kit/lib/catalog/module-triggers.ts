@@ -76,20 +76,20 @@ function claimCommandTriggers(command: ModuleCommandInfo, seen: Set<string>): st
   return owned;
 }
 
-export function moduleCommandTriggerMap(def: ModuleDef): Map<string, string[]> {
-  const map = new Map<string, string[]>();
-  const seen = new Set<string>();
-  for (const command of def.commands ?? []) {
-    map.set(command.trigger, claimCommandTriggers(command, seen));
-  }
-  return map;
-}
-
-export function moduleAllowedTriggers(def: ModuleDef): Set<string> {
-  if (def.toggleable === false) return new Set();
+export function moduleCommandIndex(def?: ModuleDef) {
+  const triggers = new Map<string, string[]>();
   const allowed = new Set<string>();
-  for (const triggers of moduleCommandTriggerMap(def).values()) {
-    for (const name of triggers) allowed.add(name);
+  for (const command of def?.commands ?? []) {
+    triggers.set(command.trigger, claimCommandTriggers(command, allowed));
   }
-  return allowed;
+  if (def?.toggleable === false) allowed.clear();
+
+  const replies = new Map<string, ModuleReply>();
+  for (const reply of def?.replies ?? []) {
+    if (reply.enableKey) replies.set(reply.enableKey, reply);
+  }
+  function replyFor(command: ModuleCommandInfo) {
+    return command.enableKey ? replies.get(command.enableKey) : undefined;
+  }
+  return { triggers, allowed, replyFor };
 }

@@ -6,15 +6,15 @@ import {
   DISABLED_TRIGGERS_KEY,
   commandHeadTrigger,
   formatDisabledTriggers,
-  moduleAllowedTriggers,
-  moduleCommandTriggerMap,
+  moduleCommandIndex,
   moduleDef,
   normalizeTrigger,
   parseDisabledTriggers,
+  replyEnabled,
   toggleTriggersInList
 } from './index';
 import type { ModuleDef } from './module-def';
-import { replyEnabled } from './module-triggers';
+import { groupRows } from './module-groups';
 
 test.each([
   { value: 'on', defaultOff: true, expected: true },
@@ -80,9 +80,23 @@ describe('toggleTriggersInList', () => {
   });
 });
 
-describe('moduleCommandTriggerMap and moduleAllowedTriggers', () => {
+describe('moduleCommandIndex', () => {
+  test('resolves every grouped command with its own reply', () => {
+    const def = moduleDef('mcsr')!;
+    const index = moduleCommandIndex(def);
+    const groups = groupRows(def.commands ?? [], (command) => index.replyFor(command)?.group);
+    expect(groups.map(({ label, rows }) => [label, rows.map((row) => row.trigger)])).toEqual([
+      ['MCSR Ranked', ['!elo', '!session', '!lastmatch', '!record', '!lb', '!race', '!pb']],
+      ['PaceMan', ['!pace', '!nethers', '!lastfort']]
+    ]);
+  });
+
+  test.each(['__proto__', 'constructor', 'toString', 'unknown'])('ignores the unknown module %s', (id) => {
+    expect(moduleDef(id)).toBeUndefined();
+  });
+
   test('maps head commands with aliases and leaves subcommand rows empty', () => {
-    const cmdMap = moduleCommandTriggerMap(moduleDef('cmd')!);
+    const cmdMap = moduleCommandIndex(moduleDef('cmd')).triggers;
     expect(Object.fromEntries(cmdMap)).toEqual({
       '!cmd': ['cmd', 'cmds', 'command', 'commands'],
       '!cmd add <name> <response>': [],
@@ -108,11 +122,12 @@ describe('moduleCommandTriggerMap and moduleAllowedTriggers', () => {
         { trigger: '!beta <arg>', aliases: ['!gamma'], summary: 'Claimed already' }
       ]
     };
-    expect(Object.fromEntries(moduleCommandTriggerMap(custom))).toEqual({
+    const { triggers, allowed } = moduleCommandIndex(custom);
+    expect(Object.fromEntries(triggers)).toEqual({
       '!alpha': ['alpha', 'beta'],
       '!beta <arg>': []
     });
-    expect([...moduleAllowedTriggers(custom)].sort()).toEqual(['alpha', 'beta']);
-    expect(moduleAllowedTriggers(moduleDef('stream')!).size).toBe(0);
+    expect([...allowed].sort()).toEqual(['alpha', 'beta']);
+    expect(moduleCommandIndex(moduleDef('stream')).allowed.size).toBe(0);
   });
 });

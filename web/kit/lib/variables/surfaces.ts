@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { MODULE_CATALOG } from '../catalog';
+import { moduleDef } from '../catalog';
 import { builtinDef } from '../catalog/builtin-commands';
 import type { ReplyToken } from '../catalog/module-def';
 import { intactSpan } from '../engine/tmpl';
@@ -105,7 +105,7 @@ function chipOfReplyToken(tk: ReplyToken): VariableChip | null {
 
 function replyTokensFor(target: { module: string; reply: string } | { builtin: string }): readonly ReplyToken[] {
   if ('builtin' in target) return builtinDef(target.builtin)?.tokens ?? [];
-  const mod = MODULE_CATALOG.find((m) => m.id === target.module);
+  const mod = moduleDef(target.module);
   return mod?.replies.find((r) => r.key === target.reply)?.tokens ?? [];
 }
 
