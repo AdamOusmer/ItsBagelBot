@@ -47,8 +47,7 @@
   const back = () => onmove(SPOTIFY_SCREENS[index - 1]);
   const next = () => onmove(SPOTIFY_SCREENS[index + 1]);
 
-  // svelte-ignore state_referenced_locally
-  let clientId = $state(setup.app.clientId);
+  let clientId = $derived(setup.app.clientId);
   let clientSecret = $state('');
   let edited = $state(false);
   let keysForm = $state<HTMLFormElement | null>(null);
@@ -153,7 +152,7 @@
     {:else if screen === 'keys'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.connect')}</ButtonLink>
     {:else if screen === 'signin' && handoff}
-      <Button onclick={() => invalidateAll()}>{t('spotifySetup.handoffDone')}</Button>
+      <Button onclick={() => invalidateAll().catch(() => {})}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.signInCta')}</ButtonLink>
     {:else if onboarding}

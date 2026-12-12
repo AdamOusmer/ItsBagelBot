@@ -2,7 +2,6 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
   import { copyText } from '@bagel/ui/lib/clipboard';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -59,7 +58,6 @@
     cancelReplace();
     if (!handoffUrl) return '/spotify/connect';
     toast('success', t('spotify.app.saved'));
-    void invalidateAll();
     return null;
   }, t);
 
