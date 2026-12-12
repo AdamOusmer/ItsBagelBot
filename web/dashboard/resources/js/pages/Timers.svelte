@@ -223,8 +223,13 @@
     fd.set('timer', JSON.stringify(tmr));
     fd.set('restore', '1');
     const res = await postAction('create', fd, '/timers');
-    if (!res?.ok) failed(res ?? undefined, t('timers.toastDeleteFailed'));
-    else if (location.pathname === '/timers') await invalidateAll().catch(() => {});
+    if (!res?.ok) {
+      failed(res ?? undefined, t('timers.toastDeleteFailed'));
+      finishWrite();
+      return;
+    }
+    timers = [...timers.filter((timer) => timer.id !== tmr.id), tmr];
+    if (location.pathname === '/timers') await invalidateAll().catch(() => {});
     finishWrite();
   }
 </script>
