@@ -115,6 +115,14 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  @media (min-width: 1024px) {
+    .bb-toast-stack {
+      right: auto;
+      left: 50%;
+      translate: -50% 0;
+    }
+  }
+
   @media (max-width: 480px) {
     .bb-toast-stack {
       left: 16px;

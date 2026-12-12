@@ -22,12 +22,17 @@ function describeTrigger(root: HTMLElement, bubble: HTMLElement): () => void {
 
 function dismissal(root: HTMLElement) {
   const shown = () => !root.classList.contains(TOOLTIP_DISMISSED) && root.matches(':hover, :focus-within');
-  const reset = () => root.classList.remove(TOOLTIP_DISMISSED);
 
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !shown()) return;
+    if (root.closest('[inert]')) return;
     event.stopImmediatePropagation();
     root.classList.add(TOOLTIP_DISMISSED);
+  };
+  const watch = () => document.addEventListener('keydown', onKeydown, true);
+  const reset = () => {
+    document.removeEventListener('keydown', onKeydown, true);
+    root.classList.remove(TOOLTIP_DISMISSED);
   };
   const onPointerLeave = () => {
     if (!root.matches(':focus-within')) reset();
@@ -35,18 +40,21 @@ function dismissal(root: HTMLElement) {
   const onFocusOut = (event: FocusEvent) => {
     if (!root.matches(':hover') && !root.contains(event.relatedTarget as Node | null)) reset();
   };
-  return { reset, onKeydown, onPointerLeave, onFocusOut };
+  if (shown()) watch();
+  return { reset, watch, onPointerLeave, onFocusOut };
 }
 
 export function wireTooltip(root: HTMLElement, bubble: HTMLElement): () => void {
   const unlink = describeTrigger(root, bubble);
-  const { reset, onKeydown, onPointerLeave, onFocusOut } = dismissal(root);
+  const { reset, watch, onPointerLeave, onFocusOut } = dismissal(root);
 
-  document.addEventListener('keydown', onKeydown, true);
+  root.addEventListener('pointerenter', watch);
+  root.addEventListener('focusin', watch);
   root.addEventListener('pointerleave', onPointerLeave);
   root.addEventListener('focusout', onFocusOut);
   return () => {
-    document.removeEventListener('keydown', onKeydown, true);
+    root.removeEventListener('pointerenter', watch);
+    root.removeEventListener('focusin', watch);
     root.removeEventListener('pointerleave', onPointerLeave);
     root.removeEventListener('focusout', onFocusOut);
     unlink();

@@ -47,6 +47,9 @@ class FakeElement {
   removeAttribute(name: AttrName) {
     this.attrs.delete(name);
   }
+  closest(selector: string) {
+    return selector === '[inert]' && this.attrs.has('inert') ? this : null;
+  }
   matches(selector: string) {
     return selector === ':hover' ? this.hovered : selector === ':focus-within' ? this.focusWithinNow : this.hovered || this.focusWithinNow;
   }
@@ -184,9 +187,20 @@ describe('tooltip wiring', () => {
   test('Escape dismisses a shown tooltip and is consumed once', () => {
     const { root, press } = setup();
     root.focusWithinNow = true;
+    root.listeners.get('focusin')?.({} as never);
     expect(press('Escape')).toBe(true);
     expect(root.classes.has('is-dismissed')).toBe(true);
     expect(press('Escape')).toBe(false);
+  });
+
+  test('a hovered tooltip behind a dialog leaves Escape to the dialog', () => {
+    const { root, press } = setup();
+    root.hovered = true;
+    root.listeners.get('pointerenter')?.({} as never);
+    root.attrs.set('inert', '');
+    expect(press('Escape')).toBe(false);
+    root.attrs.delete('inert');
+    expect(press('Escape')).toBe(true);
   });
 
   test('Escape passes through when the tooltip is not shown', () => {
@@ -198,6 +212,7 @@ describe('tooltip wiring', () => {
   test('other keys never dismiss', () => {
     const { root, press } = setup();
     root.hovered = true;
+    root.listeners.get('pointerenter')?.({} as never);
     expect(press('Enter')).toBe(false);
   });
 
