@@ -7,6 +7,7 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
   import ReplaceLink from './hub/ReplaceLink.svelte';
 
   let { id, initial }: { id: number; initial: string } = $props();
@@ -14,10 +15,8 @@
   const { t } = getI18n();
 
   let url = $state(untrack(() => initial));
-  let error = $state('');
 
   function linked(next: string) {
-    error = '';
     url = next;
     void invalidateAll();
   }
@@ -25,15 +24,15 @@
 
 <div class="link">
   <div class="layer" class:visible={!url} aria-hidden={!!url}>
-    <Text as="div" size="xs" tone={error ? 'danger' : 'muted'}><bb-fit mode="block">{error || t('overlays.linkHidden')}</bb-fit></Text>
+    <Text as="div" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.linkHidden')}</bb-fit></Text>
   </div>
   <div class="layer nr-block" class:visible={!!url} inert={!url}>
     {#if url}
       <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
-        onCopy={(copied) => (error = copied ? '' : t('overlays.copyFailed'))} />
+        onCopy={(copied) => { if (!copied) toast('danger', t('overlays.copyFailed')); }} />
     {/if}
   </div>
-  <ReplaceLink {id} onLink={linked} onError={(message) => (error = message)} />
+  <ReplaceLink {id} onLink={linked} />
 </div>
 
 <style>

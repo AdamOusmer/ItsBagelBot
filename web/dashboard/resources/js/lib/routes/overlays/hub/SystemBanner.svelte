@@ -12,6 +12,7 @@
   import Card from '@bagel/ui/svelte/Card.svelte';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
   import type { OverlayView } from '#lib/wire/overlays';
   import ReplaceLink from './ReplaceLink.svelte';
 
@@ -76,7 +77,7 @@
       <span class="layer nr-block" class:visible={!!url} inert={!url}>
         {#if url}
           <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
-            onCopy={(copied) => (error = copied ? '' : t('overlays.copyFailed'))} />
+            onCopy={(copied) => { if (!copied) toast('danger', t('overlays.copyFailed')); }} />
         {/if}
       </span>
     </span>
@@ -91,7 +92,7 @@
       </form>
     </span>
     <span class="slot" class:off={!added} inert={!added}>
-      <ReplaceLink id={overlay?.id ?? 0} bind:busy={replacing} onLink={linked} onError={(message) => (error = message)} />
+      <ReplaceLink id={overlay?.id ?? 0} bind:busy={replacing} onLink={linked} />
       <ButtonLink {href} size="sm" variant="secondary">
         <bb-fit><span data-fit="">{t('overlays.banner.customize')}</span></bb-fit>
       </ButtonLink>

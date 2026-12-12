@@ -5,19 +5,19 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
 
-  let { id, busy = $bindable(false), onLink, onError }: {
+  let { id, busy = $bindable(false), onLink }: {
     id: number;
     busy?: boolean;
     onLink: (url: string) => void;
-    onError: (message: string) => void;
   } = $props();
 
   const { t } = getI18n();
 
   function record(result: { type: string; data?: Record<string, unknown> }) {
     if (result.type === 'success' && typeof result.data?.url === 'string') onLink(result.data.url);
-    else if (result.type !== 'success') onError(typeof result.data?.listError === 'string' ? result.data.listError : t('overlays.replaceFailed'));
+    else toast('danger', typeof result.data?.listError === 'string' ? result.data.listError : t('overlays.replaceFailed'));
   }
 
   const submit: SubmitFunction = async ({ cancel }) => {
