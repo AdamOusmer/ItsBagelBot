@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { expect, test } from 'bun:test';
-import { keyValue, pointerValue, snapValue } from '../lib/slider';
+import { keyValue, mountSlider, pointerValue, snapValue } from '../lib/slider';
 
 const RANGE = { min: 1, max: 60, step: 1 };
 const TENTHS = { min: 0, max: 1, step: 0.1 };
@@ -25,4 +25,30 @@ test.each([
   ['other keys are ignored', keyValue('a', 30, RANGE), null],
 ])('%s', (_name, actual, expected) => {
   expect(actual).toBe(expected);
+});
+
+test.each([
+  { title: 'retry after a rollback', events: ['ArrowRight', 'keyup', 10, 'ArrowRight', 'keyup'], changes: [11, 11] },
+  { title: 'blur after a server refresh', events: [14, 'blur'], changes: [] },
+  { title: 'a held key then blur and release', events: ['ArrowRight', 'ArrowRight', 'blur', 'keyup'], changes: [12] },
+  { title: 'returning to the starting value', events: ['ArrowRight', 'ArrowLeft', 'keyup'], changes: [] }
+])('slider commits only user changes on $title', ({ events, changes }) => {
+  const thumb = new EventTarget();
+  const rail = Object.assign(new EventTarget(), { querySelector: () => thumb });
+  let value = 10;
+  const saved: number[] = [];
+  const unmount = mountSlider(rail as unknown as HTMLElement, {
+    range: () => RANGE,
+    value: () => value,
+    input: (next) => { value = next; },
+    change: (next) => saved.push(next)
+  });
+
+  for (const action of events) {
+    if (typeof action === 'number') value = action;
+    else if (action.startsWith('Arrow')) thumb.dispatchEvent(Object.assign(new Event('keydown'), { key: action }));
+    else thumb.dispatchEvent(new Event(action));
+  }
+  unmount();
+  expect(saved).toEqual(changes);
 });

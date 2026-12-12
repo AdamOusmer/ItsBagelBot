@@ -53,15 +53,17 @@ export function sliderLabelIds(thumb: HTMLElement): string | undefined {
 
 export function mountSlider(rail: HTMLElement, host: SliderHost): () => void {
   const thumb = rail.querySelector<HTMLElement>('[role="slider"]')!;
-  let start = host.value();
+  let start: number | undefined;
 
   const move = (next: number): void => {
     if (next !== host.value()) host.input(next);
   };
   const settle = (): void => {
+    if (start === undefined) return;
+    const initial = start;
+    start = undefined;
     const now = host.value();
-    if (now !== start) host.change(now);
-    start = now;
+    if (now !== initial) host.change(now);
   };
   const follow = (event: PointerEvent): void => move(pointerValue(event.clientX, rail.getBoundingClientRect(), host.range()));
 
@@ -83,9 +85,11 @@ export function mountSlider(rail: HTMLElement, host: SliderHost): () => void {
   };
   const onKey = (event: KeyboardEvent): void => {
     if (host.range().disabled) return;
-    const next = keyValue(event.key, host.value(), host.range());
+    const current = host.value();
+    const next = keyValue(event.key, current, host.range());
     if (next === null) return;
     event.preventDefault();
+    start ??= current;
     move(next);
   };
 
