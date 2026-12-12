@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import brandTokens from '@bagel/ui/styles/brand.css?raw';
-import { parts } from '@luzir/bolota';
+import { parts, type Expression } from '@luzir/bolota';
 
 function token(name: string): string {
     const value = brandTokens.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})\\s*;`))?.[1];
@@ -26,7 +26,7 @@ export interface StaticBolota {
     inner: string;
 }
 
-export function staticBolota(name: string, size: number, tone: BolotaTone): StaticBolota {
+export function staticBolota(name: string, size: number, tone: BolotaTone, expression?: Expression): StaticBolota {
     const palette = PALETTES[tone];
-    return { name, size, head: palette.head, eye: palette.eye, inner: parts(name, { size, palette, background: false }).inner };
+    return { name, size, head: palette.head, eye: palette.eye, inner: parts(name, { size, palette, background: false, expression }).inner };
 }

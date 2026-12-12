@@ -2,15 +2,7 @@
   "eyebrow": "Moderación por capas",
   "title": "Qué ocurre antes de que un mensaje llegue al chat.",
   "juryTitle": "Varios clasificadores deben coincidir.",
-  "juryVerdict": "consenso",
-  "spam": "spam",
-  "hate": "odio",
   "gatesTitle": "Los filtros estáticos resuelven lo evidente.",
-  "gateRate": "frecuencia",
-  "gateShape": "forma",
-  "gateLink": "enlace",
-  "gatesPassed": "3 filtros superados",
   "networkTitle": "Un ataque avisa a todos los canales protegidos.",
-  "networkAlert": "firma del ataque",
-  "networkStatus": "red protegida"
+  "spamRemoved": "⌁ eliminado · spam de enlaces · lo vieron 0 espectadores"
 }

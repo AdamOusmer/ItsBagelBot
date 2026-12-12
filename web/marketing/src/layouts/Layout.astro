@@ -128,12 +128,14 @@ const structuredData = {
             },
             featureList: [
                 'Spotify song requests for Twitch chat (!sr, !skip, !srlist, !song / !np now playing)',
+                'Valorant rank and recent matches in Twitch chat',
+                'MCSR Ranked Elo, rank and season wins (!elo)',
                 'Automated chat moderation',
                 'Custom commands and variables',
                 'Timers',
                 'Channel Points rewards',
                 'Giveaways',
-                'Game stat integrations (Valorant rank, Hypixel Bedwars, MCSR Ranked, Fortnite, Clash Royale, Call of Duty Mobile)',
+                'Game stat integrations (Hypixel Bedwars, Fortnite, Clash Royale, Call of Duty Mobile)',
             ],
             keywords: [
                 'Twitch Spotify song requests',
@@ -143,6 +145,8 @@ const structuredData = {
                 'free Twitch song request bot',
                 'Twitch chat bot',
                 'Valorant rank command Twitch',
+                'MCSR Ranked Elo command Twitch',
+                'all-in-one Twitch bot',
             ],
         },
         ...extraSchema,
@@ -316,7 +320,6 @@ const contentSecurityPolicy = [
         import '../script/scroll.js';
         import '../script/reveal.js';
         import '../script/offstage.js';
-        import '../script/decode.js';
         import '../script/easter-egg';
         import '../script/prefetch';
         import '../script/edge-scripts';

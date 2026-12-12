@@ -2,153 +2,154 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Cluster from '@bagel/ui/astro/Cluster.astro';
-import Divider from '@bagel/ui/astro/Divider.astro';
 import Eyebrow from '@bagel/ui/astro/Eyebrow.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
 import Lead from '@bagel/ui/astro/Lead.astro';
 import Text from '@bagel/ui/astro/Text.astro';
+import { happy } from '@luzir/bolota/expression';
+import BolotaSvg from '../BolotaSvg.astro';
+import { staticBolota } from '../../lib/bolota';
 import { getLangFromUrl, useTranslations, localizePath, dashLoginHref } from '../../i18n/ui';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
-const titleWords = t('finale.title').split(' ');
+const mascot = staticBolota('oven_fresh', 112, 'green', happy);
 ---
 
-<Divider flush />
 <section class="finale">
-    <div class="finale__glow" aria-hidden="true"></div>
+    <AmbientSky class="finale__sky" position="contained" stillStars warmth={0.6} />
     <div class="finale__inner">
-        <Eyebrow class="finale__eyebrow reveal-in"><bb-fit>{t('finale.eyebrow')}</bb-fit></Eyebrow>
-        <Heading level={2} class="finale__title" aria-label={titleWords.join(' ')}>
-            <bb-fit mode="block" class="finale__title-text">{titleWords.map((word, i) => (
-                <Fragment><span class="finale__word reveal-in" aria-hidden="true" style={`--reveal-i: ${i + 1}`}>{word}</span>{i < titleWords.length - 1 ? ' ' : ''}</Fragment>
-            ))}</bb-fit>
-        </Heading>
+        <div class="finale__horizon reveal-in" aria-hidden="true">
+            <BolotaSvg class="finale__mascot" bolota={mascot} expression="happy" />
+        </div>
+        <Eyebrow class="finale__eyebrow"><bb-fit>{t('finale.eyebrow')}</bb-fit></Eyebrow>
+        <Heading level={2} class="finale__title"><bb-fit mode="block">{t('finale.title')}</bb-fit></Heading>
         <Lead class="finale__sub reveal-in"><bb-fit mode="block">{t('finale.sub')}</bb-fit></Lead>
         <Cluster gap={4} justify="center" class="finale__actions reveal-in">
             <ButtonLink class="finale__cta" href={dashLoginHref(lang)} variant="twitch"><bb-fit>{t('nav.cta')}</bb-fit></ButtonLink>
             <ButtonLink class="finale__cta" variant="secondary" href={localizePath('/pricing', lang)}><bb-fit>{t('finale.seePricing')}</bb-fit></ButtonLink>
         </Cluster>
-        <Text as="span" size="xs" mono tone="muted" class="finale__honesty reveal-in"><bb-fit mode="block">{t('finale.honesty')}</bb-fit></Text>
+        <Text as="span" size="sm" tone="muted" class="finale__honesty reveal-in"><bb-fit mode="block">{t('finale.honesty')}</bb-fit></Text>
     </div>
 </section>
 
 <style>
     .finale {
         position: relative;
-        max-width: none;
-        margin: 0;
-        padding: clamp(60px, 11vh, 110px) 24px clamp(60px, 10vh, 100px);
-        overflow: hidden;
-        text-align: center;
         z-index: 3;
+        padding: var(--home-space) var(--home-gutter);
+        text-align: center;
         scroll-margin-top: calc(var(--nav-offset) + 16px);
     }
 
-    @media (max-width: 1023px) {
-        .finale {
-            padding: clamp(48px, 7vh, 90px) 24px clamp(48px, 7vh, 90px);
-        }
-    }
-
-    .finale__glow {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 130vmin;
-        height: 90vmin;
-        translate: -50% -50%;
-        pointer-events: none;
-        background: radial-gradient(
-            55% 60% at 50% 50%,
-            rgba(var(--bb-tan-rgb), 0.16) 0%,
-            rgba(var(--bb-green-glow-rgb), 0.06) 38%,
-            transparent 70%
-        );
-        animation: finaleBreath 7s ease-in-out infinite;
-    }
-
-    @keyframes finaleBreath {
-        0%, 100% { opacity: 0.8; scale: 1; }
-        50% { opacity: 1; scale: 1.04; }
+    .finale__sky {
+        --ambient-dawn-height: 100%;
+        --ambient-dawn-bottom: -24%;
+        z-index: -1;
+        mask-image: radial-gradient(ellipse 60% 50%, black 28%, transparent);
+        opacity: .52;
     }
 
     .finale__inner {
-        position: relative;
-        z-index: 2;
-        max-width: 680px;
-        margin: 0 auto;
+        max-width: var(--home-width);
+        margin-inline: auto;
         display: flex;
         flex-direction: column;
         align-items: center;
     }
 
+    .finale__horizon {
+        position: relative;
+        width: min(100%, 360px);
+        height: clamp(72px, 8vw, 90px);
+        overflow: hidden;
+        background: radial-gradient(ellipse 50% 92% at 50% 100%, rgba(var(--bb-tan-rgb), .16), transparent);
+    }
+
+    .finale__horizon::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--bb-tan-light), transparent);
+    }
+
+    .finale__mascot {
+        display: block;
+        height: 125%;
+        width: auto;
+        margin-inline: auto;
+        rotate: -7deg;
+    }
+
     .finale__eyebrow {
         width: 100%;
-        margin-bottom: 22px;
-        text-shadow: 0 2px 12px rgba(var(--bb-shadow-rgb), 0.95);
+        margin-top: 24px;
+        font: 500 var(--bb-text-md)/1.4 var(--bb-font-body);
+        letter-spacing: .02em;
+        text-transform: none;
+        color: var(--home-label);
     }
 
     .finale__title {
-        display: flex;
-        flex-direction: column;
-        justify-content: safe center;
-        width: 100%;
-        height: calc(var(--finale-title-lines, 4) * 1lh);
+        display: grid;
+        align-items: safe center;
+        width: min(100%, 13em);
+        height: 2lh;
+        font-size: clamp(2rem, 5.4vw, 4rem);
         font-weight: 500;
-        font-size: clamp(2.1rem, 5.5vw, 3.6rem);
-        letter-spacing: var(--bb-tracking-tight);
-        margin: 0 0 20px;
-        max-width: 18ch;
-        text-shadow:
-            0 0 24px rgba(var(--bb-white-rgb), 0.18),
-            0 3px 18px rgba(var(--bb-shadow-rgb), 0.9),
-            0 0 40px rgba(var(--bb-tan-rgb), 0.24);
+        line-height: 1.08;
+        letter-spacing: var(--bb-tracking-display);
+        margin: 12px 0 0;
+        text-wrap: balance;
     }
-
-    .finale__title-text {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        column-gap: 0.28em;
-    }
-
-    .finale__word { display: inline-block; }
 
     .finale__sub {
-        --reveal-i: 8;
-        width: 100%;
-        height: calc(var(--finale-sub-lines, 2) * 1lh);
-        margin: 0 0 40px;
+        --reveal-i: 1;
+        width: min(100%, 640px);
+        height: 1lh;
+        margin: 20px 0 32px;
+        color: var(--bb-muted-soft);
+        font-size: clamp(1rem, 2vw, 1.1875rem);
+        text-wrap: balance;
     }
 
     .finale__actions {
-        --reveal-i: 9;
+        --reveal-i: 2;
     }
 
     .finale__cta {
-        --btn-w: 216px;
+        --btn-w: 200px;
+        --btn-min-h: 52px;
+        --btn-size: 16px;
         --btn-justify: center;
     }
 
     .finale__honesty {
-        --reveal-i: 10;
-        width: 100%;
-        height: calc(var(--finale-honesty-lines, 1) * 1lh);
-        margin-top: 30px;
-        opacity: 0.75;
+        --reveal-i: 3;
+        width: min(100%, 480px);
+        height: 1lh;
+        margin-top: 16px;
+        text-wrap: balance;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .finale__glow { animation: none; }
+    @media (max-width: 680px) {
+        .finale__sub { height: 2lh; }
     }
 
     @media (max-width: 480px) {
+        .finale__title { height: 3lh; }
+
         .finale__actions {
             flex-direction: column;
-            width: 100%;
+            width: min(100%, 320px);
+            gap: 12px;
         }
+
+        .finale__cta { --btn-w: 100%; }
+        .finale__honesty { height: 2lh; }
     }
 </style>

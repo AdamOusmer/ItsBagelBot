@@ -1,6 +1,7 @@
 {
-  "title1": "El bot de Twitch",
-  "title2": "gratis para tu chat.",
-  "lede": "Estadísticas de Valorant y Fortnite en el chat, moderación por capas y un panel moderno, todo gratis.",
-  "importCta": "Importar configuración"
+  "title1": "Tu bot de Twitch",
+  "title2": "gratuito y todo en uno.",
+  "lede": "Acepta pedidos de canciones en Spotify. Muestra tu rango de Valorant y tu Elo de MCSR Ranked en el chat.",
+  "importCta": "Importar configuración",
+  "release": "¡Salimos de la beta! Ya llegó la {version}."
 }

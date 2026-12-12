@@ -2,868 +2,156 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import BolotaSvg from '../BolotaSvg.astro';
 import { getImage } from 'astro:assets';
+import Heading from '@bagel/ui/astro/Heading.astro';
+import Badge from '@bagel/ui/astro/Badge.astro';
+import TextLink from '@bagel/ui/astro/TextLink.astro';
+import Text from '@bagel/ui/astro/Text.astro';
 import Brand from '@bagel/ui/astro/Brand.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
-import Text from '@bagel/ui/astro/Text.astro';
 import logoImage from '../../assets/LogoBOT.png';
-import LightField from '@bagel/ui/astro/LightField.astro';
-import brandTokens from '@bagel/ui/styles/brand.css?raw';
-import { parts } from '@luzir/bolota';
-
 import { getLangFromUrl, useTranslations, dashLoginHref, localizePath } from '../../i18n/ui';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
+const release = t('hero.release').replace('{version}', 'v1.0.0');
+const sentences = t('hero.lede').split(/(?<=\.) /);
 const heroLogo = await getImage({ src: logoImage, width: 320, height: 320, format: 'webp' });
-
-function token(name: string): string {
-    const value = brandTokens.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})\\s*;`))?.[1];
-    if (!value) throw new Error(`@bagel/ui brand.css has no color token --${name}`);
-    return value;
-}
-
-const PALETTES = ['bb-green-glow', 'bb-tan-light', 'bb-tan-pale'].map((head) => ({
-    head: token(head),
-    eye: token('bb-black'),
-}));
-
-type Row = 'back' | 'mid' | 'front' | 'hero';
-
-interface Seat {
-    name: string;
-    x: number;
-    row: Row;
-    size: number;
-    palette: number;
-    wide?: boolean;
-}
-
-const SEATS: Seat[] = [
-    { name: 'ttv_marguerite', x: 3, row: 'back', size: 64, palette: 1, wide: true },
-    { name: 'noodle_arms', x: 13, row: 'back', size: 72, palette: 2, wide: true },
-    { name: 'glazed_val', x: 26, row: 'back', size: 60, palette: 0, wide: true },
-    { name: 'byte_sized_ben', x: 36, row: 'back', size: 70, palette: 1 },
-    { name: 'seedling_sky', x: 49, row: 'back', size: 58, palette: 2 },
-    { name: 'the_other_sam', x: 62, row: 'back', size: 66, palette: 2 },
-    { name: 'caramel_cass', x: 19, row: 'back', size: 56, palette: 0, wide: true },
-    { name: 'pixel_pavlova', x: 80, row: 'back', size: 60, palette: 1, wide: true },
-    { name: 'oven_mitt', x: 72, row: 'back', size: 74, palette: 0, wide: true },
-    { name: 'frosty_fern', x: 86, row: 'back', size: 62, palette: 1, wide: true },
-    { name: 'ash_runs_it', x: 97, row: 'back', size: 68, palette: 2, wide: true },
-
-    { name: 'lumen_tv', x: 6, row: 'mid', size: 104, palette: 2, wide: true },
-    { name: 'dusty_crumbs', x: 21, row: 'mid', size: 118, palette: 0 },
-    { name: 'sesame_sam', x: 36, row: 'mid', size: 96, palette: 1 },
-    { name: 'tobi_plays', x: 50, row: 'mid', size: 88, palette: 2, wide: true },
-    { name: 'crumb_lord', x: 64, row: 'mid', size: 110, palette: 1 },
-    { name: 'kiki_bakes', x: 79, row: 'mid', size: 122, palette: 2 },
-    { name: 'moonpie_mo', x: 94, row: 'mid', size: 100, palette: 0, wide: true },
-
-    { name: 'nightfall_jo', x: 11, row: 'front', size: 196, palette: 1 },
-    { name: 'ren_exe', x: 30, row: 'front', size: 172, palette: 2 },
-    { name: 'oven_fresh', x: 50, row: 'hero', size: 290, palette: 0 },
-    { name: 'mirafox', x: 70, row: 'front', size: 180, palette: 1 },
-    { name: 'kassidy_mod', x: 89, row: 'front', size: 204, palette: 2 },
-];
-
-const poses = SEATS.map((seat, i) => ({
-    seat,
-    delay: (i * 37) % 11,
-    inner: parts(seat.name, { size: seat.size, palette: PALETTES[seat.palette], background: false }).inner,
-}));
-
-const LAYERS: Row[][] = [['back'], ['mid'], ['front', 'hero']];
-const layers = LAYERS.map((rows) => ({
-    name: rows[0],
-    poses: poses.filter(({ seat }) => rows.includes(seat.row)),
-}));
-
-const titleWords = `${t('hero.title1')} ${t('hero.title2')}`.split(' ');
 ---
 
 <header class="hero">
-
-    <div class="starfield" aria-hidden="true">
-        <LightField class="bb-light-field--bleed" />
-    </div>
-
-    <div class="bg" aria-hidden="true">
-        <div class="bb-orb bb-orb--halo bb-orb--green orb orb-1"><i class="bb-orb__pulse"></i></div>
-        <div class="bb-orb bb-orb--halo bb-orb--tan orb orb-2"><i class="bb-orb__pulse"></i></div>
-    </div>
-
     <div class="material">
+        <Badge class="announcement" literal><bb-fit>{release}</bb-fit></Badge>
         <div class="eyebrow">
-            <Brand title="ItsBagelBot" logoSrc={heroLogo.src} wordmark size="lg" class="eyebrow__brand" />
+            <Brand title="ItsBagelBot" logoSrc={heroLogo.src} wordmark gradient size="lg" class="wordmark" />
         </div>
 
-        <h1><bb-fit mode="block">{titleWords.map((word, i) => (
-            <>{i > 0 && ' '}<span class="word" style={`--w: ${i}`}>{word}</span></>
-        ))}</bb-fit></h1>
-
-        <Text tone="muted-soft" size="md" class="lede"><bb-fit mode="block">{t('hero.lede')}</bb-fit></Text>
+        <Heading level={1} class="headline"><bb-fit>{t('hero.title1')} {t('hero.title2')}</bb-fit></Heading>
+        <Text class="summary" tone="muted-soft">
+            <bb-fit mode="block">{sentences.map((sentence, index) => <span class="sentence">{index ? ' ' : ''}{sentence}</span>)}</bb-fit>
+        </Text>
 
         <div class="actions">
             <ButtonLink class="cta" href={dashLoginHref(lang)} variant="twitch"><bb-fit>{t('nav.cta')}</bb-fit></ButtonLink>
-            <ButtonLink class="cta" variant="secondary" href={localizePath('/import', lang)}><bb-fit>{t('hero.importCta')}</bb-fit></ButtonLink>
+            <TextLink class="import" variant="quiet" href={localizePath('/import', lang)}><bb-fit>{t('hero.importCta')}</bb-fit></TextLink>
         </div>
     </div>
-
-    <div class="crowd" aria-hidden="true">
-        {layers.map((layer) => (
-            <div class={`row row--${layer.name}`}>
-                {layer.poses.map(({ seat, delay, inner }) => (
-                    <div
-                        class:list={['seat', `seat--${seat.row}`, seat.wide && 'seat--wide']}
-                        style={`--x: ${seat.x}%; --s: ${seat.size}px; --d: ${delay}`}
-                    >
-                        <div class="bob">
-                            <BolotaSvg class="bolota" bolota={{ name: seat.name, size: seat.size, head: PALETTES[seat.palette].head, eye: PALETTES[seat.palette].eye, inner }} />
-                        </div>
-                    </div>
-                ))}
-            </div>
-        ))}
-    </div>
-
+    <slot name="scene" />
 </header>
 
-<script>
-    import { bolotaProps } from '../../lib/bolota-props';
-    import '@luzir/bolota/motion.css';
-    import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
-    import type { EngineHandle } from '@luzir/bolota/engine';
-
-    const EXPRESSIONS = ['happy', 'attentive', 'curious', 'proud', 'excited'];
-    const EXPRESSION_MIN_MS = 2600;
-    const EXPRESSION_SPREAD_MS = 3400;
-    // One awake engine keeps the shared frame loop producing a main frame every vsync, and a morph keeps
-    // an engine awake ~0.85 s. Independent timers across 17 bolotas never let the loop sleep; bursts with gaps do.
-    const BURST_MS = 5000;
-    const BURST_STAGGER_MS = 600;
-    const SEAT_ORDER = ['seat--hero', 'seat--front', 'seat--mid', 'seat--back'];
-    const MOUNT_CHUNK = 4;
-    const IDLE_TIMEOUT_MS = 1500;
-    const IDLE_FALLBACK_MS = 200;
-    type MountEngine = typeof import('@luzir/bolota/engine').mountEngine;
-
-    interface Live {
-        svg: SVGSVGElement;
-        handle: EngineHandle;
-        expression: string | null;
-        timer: ReturnType<typeof setTimeout> | null;
-    }
-
-    let engines: Live[] = [];
-    let observer: IntersectionObserver | null = null;
-    let burst: ReturnType<typeof setInterval> | null = null;
-    let waiting: Live[] = [];
-    let mounting = false;
-    let mountRun = 0;
-    let crowdMounted = false;
-    let crowdVisible = false;
-    let crowdFaded = false;
-    let heroEl: HTMLElement | null = null;
-    let heroFadeListener: ((event: Event) => void) | null = null;
-
-    // The crowd sits at opacity 0 from two thirds of the hero scroll on; 24 idle engines kept animating it there.
-    const crowdActive = () => crowdVisible && !crowdFaded;
-
-    let enginePromise: Promise<typeof import('@luzir/bolota/engine')> | null = null;
-    const loadEngine = () => (enginePromise ??= import('@luzir/bolota/engine'));
-
-    function leastUsedExpression(live: Live): string {
-        const counts = new Map(EXPRESSIONS.map((name) => [name, 0]));
-        engines.forEach((other) => {
-            if (other !== live && other.expression) counts.set(other.expression, (counts.get(other.expression) ?? 0) + 1);
-        });
-        const options = EXPRESSIONS.filter((name) => name !== live.expression);
-        const fewest = Math.min(...options.map((name) => counts.get(name) ?? 0));
-        const pool = options.filter((name) => counts.get(name) === fewest);
-        return pool[Math.floor(Math.random() * pool.length)];
-    }
-
-    function morph(live: Live): void {
-        live.expression = leastUsedExpression(live);
-        live.handle.setExpression(live.expression);
-        scheduleExpression(live, EXPRESSION_MIN_MS + Math.random() * EXPRESSION_SPREAD_MS);
-    }
-
-    function scheduleExpression(live: Live, delayMs: number): void {
-        live.timer = setTimeout(() => {
-            live.timer = null;
-            waiting.push(live);
-        }, delayMs);
-    }
-
-    function fireBurst(): void {
-        const due = waiting;
-        waiting = [];
-        due.forEach((live) => {
-            live.timer = setTimeout(() => {
-                live.timer = null;
-                morph(live);
-            }, Math.random() * BURST_STAGGER_MS);
-        });
-    }
-
-    function startBursts(): void {
-        if (burst) return;
-        burst = setInterval(fireBurst, BURST_MS);
-    }
-
-    function stopBursts(): void {
-        if (burst) clearInterval(burst);
-        burst = null;
-        waiting = [];
-    }
-
-    function whenLoaded(callback: () => void): void {
-        if (document.readyState === 'complete') callback();
-        else window.addEventListener('load', callback, { once: true });
-    }
-
-    function whenIdle(callback: () => void): void {
-        if (typeof requestIdleCallback === 'function') requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
-        else setTimeout(callback, IDLE_FALLBACK_MS);
-    }
-
-    function seatRank(svg: SVGSVGElement): number {
-        const seat = svg.closest('.seat');
-        const rank = SEAT_ORDER.findIndex((name) => seat?.classList.contains(name));
-        return rank < 0 ? SEAT_ORDER.length : rank;
-    }
-
-    function unmountedSeats(crowd: HTMLElement): SVGSVGElement[] {
-        const mounted = new Set(engines.map((live) => live.svg));
-        return Array.from(crowd.querySelectorAll<SVGSVGElement>('.live-bolota'))
-            .filter((svg) => !mounted.has(svg) && svg.getClientRects().length > 0)
-            .sort((a, b) => seatRank(a) - seatRank(b));
-    }
-
-    function mountOne(svg: SVGSVGElement, mountEngine: MountEngine): void {
-        const props = bolotaProps(svg);
-        const handle = mountEngine(svg, props.name, {
-            size: props.size,
-            palette: props.palette,
-            background: false,
-        });
-        handle.loop('idle');
-        const live: Live = { svg, handle, expression: null, timer: null };
-        engines.push(live);
-        scheduleExpression(live, Math.random() * EXPRESSION_SPREAD_MS);
-    }
-
-    function finishMount(): void {
-        mounting = false;
-        crowdMounted = true;
-        if (!crowdActive()) pauseCrowd();
-    }
-
-    function mountChunk(run: number, crowd: HTMLElement, pending: SVGSVGElement[], mountEngine: MountEngine): void {
-        if (run !== mountRun || !crowd.isConnected) return;
-        pending.splice(0, MOUNT_CHUNK).forEach((svg) => mountOne(svg, mountEngine));
-        if (pending.length) whenIdle(() => mountChunk(run, crowd, pending, mountEngine));
-        else finishMount();
-    }
-
-    async function startMount(run: number, crowd: HTMLElement): Promise<void> {
-        const { mountEngine } = await loadEngine();
-        if (run !== mountRun || !crowd.isConnected) return;
-        startBursts();
-        mountChunk(run, crowd, unmountedSeats(crowd), mountEngine);
-    }
-
-    function mountCrowd(crowd: HTMLElement): void {
-        if (mounting) return;
-        mounting = true;
-        const run = ++mountRun;
-        whenLoaded(() => whenIdle(() => {
-            if (run === mountRun && crowd.isConnected) startMount(run, crowd);
-        }));
-    }
-
-    function pauseCrowd(): void {
-        mountRun++;
-        mounting = false;
-        stopBursts();
-        engines.forEach((live) => {
-            if (live.timer) clearTimeout(live.timer);
-            live.timer = null;
-            live.handle.stop();
-        });
-    }
-
-    function resumeCrowd(): void {
-        startBursts();
-        engines.forEach((live) => {
-            live.handle.loop('idle');
-            if (!live.timer) scheduleExpression(live, Math.random() * EXPRESSION_SPREAD_MS);
-        });
-    }
-
-    function syncCrowd(crowd: HTMLElement): void {
-        if (!crowdActive()) pauseCrowd();
-        else {
-            if (engines.length) resumeCrowd();
-            if (!crowdMounted) mountCrowd(crowd);
-        }
-    }
-
-    function onCrowdVisibility(crowd: HTMLElement, visible: boolean): void {
-        crowdVisible = visible;
-        syncCrowd(crowd);
-    }
-
-    function onHeroFade(crowd: HTMLElement, event: Event): void {
-        crowdFaded = Boolean((event as CustomEvent<{ faded: boolean }>).detail?.faded);
-        syncCrowd(crowd);
-    }
-
-    function watchHeroFade(crowd: HTMLElement): void {
-        heroEl = crowd.closest<HTMLElement>('.hero');
-        if (!heroEl) return;
-        crowdFaded = heroEl.style.getPropertyValue('--hero-ui-pointer-events') === 'none';
-        heroFadeListener = (event) => onHeroFade(crowd, event);
-        heroEl.addEventListener('itsbagelbot:hero-fade', heroFadeListener);
-    }
-
-    function unwatchHeroFade(): void {
-        if (heroEl && heroFadeListener) heroEl.removeEventListener('itsbagelbot:hero-fade', heroFadeListener);
-        heroEl = null;
-        heroFadeListener = null;
-        crowdFaded = false;
-    }
-
-    function unmountCrowd(): void {
-        mountRun++;
-        mounting = false;
-        crowdMounted = false;
-        stopBursts();
-        engines.forEach((live) => {
-            if (live.timer) clearTimeout(live.timer);
-            live.handle.destroy();
-        });
-        engines = [];
-    }
-
-    let readyCrowd: HTMLElement | null = null;
-
-    function crowdSetup(): void {
-        const crowd = document.querySelector<HTMLElement>('.crowd');
-        if (!crowd || readyCrowd === crowd) return;
-        readyCrowd = crowd;
-        if (prefersReducedMotion()) return;
-
-        watchHeroFade(crowd);
-        if (typeof IntersectionObserver !== 'function') {
-            onCrowdVisibility(crowd, true);
-            return;
-        }
-        observer = new IntersectionObserver((entries) => {
-            onCrowdVisibility(crowd, entries[0].isIntersecting);
-        }, { threshold: 0.05 });
-        observer.observe(crowd);
-    }
-
-    function teardown(): void {
-        readyCrowd = null;
-        observer?.disconnect();
-        observer = null;
-        unwatchHeroFade();
-        unmountCrowd();
-    }
-
-    function setup(): void {
-        crowdSetup();
-    }
-
-    setup();
-    document.addEventListener('astro:page-load', setup);
-    document.addEventListener('astro:before-swap', teardown);
-    window.addEventListener('pagehide', teardown);
-</script>
-
 <style>
-    @property --hero-p {
-        syntax: '<number>';
-        inherits: false;
-        initial-value: 0;
-    }
-
     .hero {
         --hero-pad-x: 40px;
-        --crowd-h: 360px;
-        --crowd-scale: 1;
-
-        height: 100vh;
-        height: 100svh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        text-align: center;
-        padding: calc(var(--nav-offset) + clamp(40px, 8vh, 88px)) var(--hero-pad-x) 0;
-        position: sticky;
-        top: 0;
-        z-index: 5;
+        min-height: 100svh;
+        padding: max(var(--nav-offset), 15svh) var(--hero-pad-x) 16svh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: center;
+        position: relative;
+        isolation: isolate;
         overflow: hidden;
-        pointer-events: none;
     }
 
     .material {
+        animation: arrive 700ms var(--bb-ease-out-expo) backwards;
         display: flex;
         flex-direction: column;
         align-items: center;
         width: min(100%, 1160px);
-        position: relative;
-        z-index: 2;
-        /* An exit blur re-rasterised the hero every scroll frame (250 ms hitch, half the GPU time on a 4x-throttled sweep); opacity and scale compose on the compositor. */
-        opacity: max(0, calc(1 - var(--hero-p, 0) * 1.5));
-        transform: scale(calc(1 - var(--hero-p, 0) * 0.15));
-        transform-origin: center;
-        will-change: var(--hero-content-will-change, opacity, transform);
+        text-align: center;
     }
 
-    .eyebrow,
-    .cta {
-        pointer-events: var(--hero-ui-pointer-events, auto);
+    .announcement {
+        --badge-tone: var(--bb-tan-light);
+        display: flex;
+        width: min(100%, 530px);
+        justify-content: center;
+        gap: 14px;
+        font: 500 clamp(16px, 1.2vw, 17px)/1.4 var(--bb-font-body);
+        letter-spacing: .015em;
+        border: none;
+        padding: 0;
+        margin-bottom: clamp(18px, 3svh, 32px);
     }
 
-    .starfield {
-        visibility: var(--hero-decor-visibility, visible);
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        opacity: max(0, calc(1 - var(--hero-p, 0) * 1.5));
-        will-change: opacity;
+    .announcement::before, .announcement::after {
+        content: '';
+        width: 42px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, currentColor);
+        opacity: .55;
     }
-
-    .bg {
-        visibility: var(--hero-decor-visibility, visible);
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-    }
-
-    .orb {
-        --orb-scroll-glow: min(calc(var(--hero-p, 0) * 0.24), calc((1 - var(--hero-p, 0)) * 0.28));
-        --bb-orb-opacity: max(0, calc(0.16 - var(--hero-p, 0) * 0.16), var(--orb-scroll-glow));
-        --bb-orb-transform: scale(calc(1 - var(--hero-p, 0) * 0.82));
-        --bb-orb-will-change: var(--hero-orb-will-change, opacity, transform);
-        --bb-orb-core-opacity: min(calc(var(--hero-p, 0) * 1.2), calc((1 - var(--hero-p, 0)) * 1.1));
-        --bb-orb-core-scale: calc(0.42 + var(--hero-p, 0) * 1.35);
-        --bb-orb-core-will-change: var(--hero-orb-will-change, opacity, transform);
-        --bb-orb-play-state: var(--hero-animation-state, running);
-    }
-
-    .orb-1 {
-        width: 520px;
-        height: 520px;
-        top: -140px;
-        right: -80px;
-    }
-
-    .orb-2 {
-        width: 420px;
-        height: 420px;
-        bottom: -120px;
-        left: -100px;
-        --bb-orb-pulse-delay: 400ms;
-    }
+    .announcement::after { rotate: 180deg; }
 
     .eyebrow {
-        --hero-brand-size: min(calc((100vw - var(--hero-pad-x) * 2) / 9), 5.2rem);
-
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 18px;
-        margin-bottom: 28px;
-        opacity: 0;
-        animation: fadeUp 800ms 150ms var(--bb-ease-out-expo) forwards;
+        --hero-brand-size: min(calc((100vw - var(--hero-pad-x) * 2) / 8.75), 10.6svh, 7rem);
     }
 
-    .eyebrow :global(.eyebrow__brand) {
+    .wordmark {
         --brand-name-size: var(--hero-brand-size);
-        flex: none;
         height: calc(var(--hero-brand-size) * 1.12);
     }
 
-    .eyebrow :global(.eyebrow__brand .bb-brand__name) {
-        letter-spacing: var(--bb-tracking-display);
-        line-height: 1.12;
-        background: linear-gradient(180deg, var(--bb-white) 40%, rgba(var(--bb-tan-light-rgb), 0.55));
-        background-clip: text;
-        -webkit-background-clip: text;
-        color: transparent;
-        filter: drop-shadow(0 0 36px rgba(var(--bb-tan-rgb), 0.18));
+    .headline {
+        width: min(100%, 610px);
+        height: 1lh;
+        margin: clamp(20px, 3.3svh, 36px) 0 0;
+        color: var(--bb-white);
+        font: 500 clamp(20px, 1.85vw, 27px)/1.24 var(--bb-font-body);
+        letter-spacing: -.035em;
     }
 
-    h1 {
-        --h1-lines: 1;
-
+    .summary {
         display: flex;
         flex-direction: column;
-        justify-content: safe center;
-        font-family: var(--bb-font-body);
-        font-size: clamp(1.35rem, 2.2vw, 2.1rem);
-        font-weight: 600;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
-        color: var(--bb-tan-pale);
+        justify-content: center;
+        width: min(100%, 480px);
+        height: 2lh;
         text-wrap: balance;
-        width: min(100%, 900px);
-        height: calc(var(--h1-lines) * 1lh);
-        margin-bottom: 20px;
-        overflow: hidden;
-    }
-
-    .word {
-        display: inline-block;
-        transform-origin: 20% 90%;
-        transition: none;
-        animation: hero-word-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-        animation-delay: calc(0.3s + var(--w, 0) * 0.11s);
-    }
-
-    @keyframes hero-word-in {
-        from {
-            transform: translateY(112%) rotate(3deg);
-            opacity: 0;
-            filter: blur(8px);
-        }
-        to {
-            transform: none;
-            opacity: 1;
-            filter: blur(0);
-        }
-    }
-
-    .lede {
-        --lede-lines: 2;
-
-        width: min(100%, 560px);
-        height: calc(var(--lede-lines) * 1lh);
-        display: flex;
-        flex-direction: column;
-        justify-content: safe center;
-        line-height: 1.6;
-        margin-bottom: 36px;
-        opacity: 0;
-        animation: fadeUp 0.9s 0.55s var(--bb-ease-out-expo) forwards;
+        font-size: clamp(16px, 1.25vw, 18px);
+        letter-spacing: -.012em;
+        line-height: 1.52;
+        margin: 10px 0 clamp(26px, 4svh, 40px);
     }
 
     .actions {
         display: flex;
+        align-items: center;
         justify-content: center;
-        gap: 12px;
+        gap: 26px;
         width: 100%;
-        opacity: 0;
-        animation: fadeUp 0.9s 0.75s var(--bb-ease-out-expo) forwards;
     }
 
     .cta {
-        --btn-w: 216px;
+        --btn-w: 180px;
         --btn-justify: center;
-        --btn-min-h: 48px;
-        --btn-pad: 13px 16px;
+        --btn-min-h: 46px;
+        --btn-pad: 0 20px;
     }
 
-    .crowd {
-        visibility: var(--hero-decor-visibility, visible);
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: var(--crowd-h);
-        z-index: 1;
-        pointer-events: none;
-    }
-
-    .row {
-        position: absolute;
-        inset: 0;
-        --row-out: min(1, calc(var(--hero-p, 0) / var(--row-exit)));
-        --row-travel: calc(var(--row-bottom) + var(--row-reach) * var(--crowd-scale) + 12px);
-        opacity: calc(1 - var(--row-out));
-        transform: translate3d(0, calc(var(--row-out) * var(--row-travel)), 0);
-        will-change: opacity, transform;
-    }
-
-    .row--back {
-        --row-bottom: 60%;
-        --row-reach: 74px;
-        --row-exit: 0.3;
-    }
-
-    .row--mid {
-        --row-bottom: 30%;
-        --row-reach: 122px;
-        --row-exit: 0.5;
-    }
-
-    .row--front {
-        --row-bottom: -8%;
-        --row-reach: 290px;
-        --row-exit: 0.7;
-    }
-
-    /* Script-driven --hero-p lagged native scroll whenever the main thread dropped frames (every iOS address bar
-       collapse); the keyframes are its formulas at their breakpoints. Longhands only: a minifier folds them into a
-       shorthand Chrome drops. */
-    @supports (animation-timeline: scroll()) {
-        .material,
-        .starfield,
-        .orb,
-        .orb::after,
-        .row {
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: scroll(root block);
-            animation-range: 0px 100svh;
-        }
-
-        .material {
-            animation-name: hero-material-out;
-        }
-
-        .starfield {
-            animation-name: hero-fade-out;
-        }
-
-        .orb {
-            animation-name: hero-orb-out;
-        }
-
-        .orb::after {
-            animation-name: hero-orb-core;
-        }
-
-        .row {
-            animation-name: hero-row-out;
-            animation-range: 0px calc(var(--row-exit) * 100svh);
-        }
-    }
-
-    @keyframes hero-material-out {
-        0% { opacity: 1; transform: scale(1); }
-        66.667% { opacity: 0; transform: scale(0.9); }
-        100% { opacity: 0; transform: scale(0.85); }
-    }
-
-    @keyframes hero-fade-out {
-        0% { opacity: 1; }
-        66.667% { opacity: 0; }
-        100% { opacity: 0; }
-    }
-
-    @keyframes hero-orb-out {
-        0% { opacity: 0.16; transform: scale(1); }
-        40% { opacity: 0.096; transform: scale(0.672); }
-        53.846% { opacity: 0.1292; transform: scale(0.5585); }
-        100% { opacity: 0; transform: scale(0.18); }
-    }
-
-    @keyframes hero-orb-core {
-        0% { opacity: 0; transform: scale(0.42); }
-        47.826% { opacity: 0.5739; transform: scale(1.0657); }
-        100% { opacity: 0; transform: scale(1.77); }
-    }
-
-    @keyframes hero-row-out {
-        from { opacity: 1; transform: translate3d(0, 0, 0); }
-        to { opacity: 0; transform: translate3d(0, var(--row-travel), 0); }
-    }
-
-    .seat {
-        position: absolute;
-        left: var(--x);
-        bottom: var(--row-bottom);
-        width: calc(var(--s) * var(--crowd-scale));
-        height: calc(var(--s) * var(--crowd-scale));
-        transform: translateX(-50%);
-        opacity: var(--row-opacity, 1);
-        /* Do not inherit the scroll variables: they restyle every animated bolota subtree per frame. */
-        --hero-p: 0;
-        --row-out: 0;
-    }
-
-    .seat--back {
-        --row-opacity: 0.5;
-    }
-
-    .seat--mid {
-        --row-opacity: 0.8;
-    }
-
-    .seat--front {
-        --row-bottom: -6%;
-    }
-
-    .seat--hero {
-        z-index: 2;
-    }
-
-    .bob {
-        width: 100%;
-        height: 100%;
-        animation:
-            riseIn 1.1s calc(0.5s + var(--d) * 0.09s) var(--bb-ease-out-back) both,
-            bob 6.5s calc(var(--d) * -0.7s) ease-in-out infinite alternate;
-        animation-play-state: var(--hero-animation-state, running), var(--hero-animation-state, running);
-    }
-
-    .bolota {
-        display: block;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-        scale: 0.9;
+    .import {
+        width: 164px;
+        color: var(--bb-muted-soft);
+        font-size: var(--text-link-size, 14px);
+        font-weight: 500;
+        min-height: 44px;
+        justify-content: center;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .word {
-            animation: none;
-        }
-
-        .eyebrow,
-        .lede,
-        .actions {
-            opacity: 1;
-            animation: none;
-        }
-
-        .bob {
-            animation: none;
-        }
+        .material { animation: none; }
     }
 
-    @keyframes fadeUp {
-        from {
-            opacity: 0;
-            transform: translateY(24px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+    @keyframes arrive {
+        from { opacity: 0; transform: translateY(8px); }
     }
 
-    @keyframes riseIn {
-        from {
-            opacity: 0;
-            transform: translateY(70%) scale(0.86);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
-    @keyframes bob {
-        from { translate: 0 0; }
-        to { translate: 0 -7px; }
-    }
-
-    @media (max-height: 820px) and (min-width: 901px) {
-        .hero {
-            --crowd-h: 280px;
-            padding-top: calc(var(--nav-offset) + 32px);
-        }
-
-        .eyebrow {
-            --hero-brand-size: min(calc((100vw - var(--hero-pad-x) * 2) / 9), 4rem);
-            gap: 14px;
-            margin-bottom: 22px;
-        }
-
-        h1 {
-            margin-bottom: 16px;
-        }
-
-        .lede {
-            margin-bottom: 28px;
-        }
-    }
-
-    @media (max-width: 900px) {
-        .hero {
-            --hero-pad-x: 20px;
-            --crowd-h: 40svh;
-            --crowd-scale: 0.74;
-            height: auto;
-            min-height: 100svh;
-            padding: calc(var(--nav-offset) + 40px) var(--hero-pad-x) 0;
-        }
-
-        .crowd {
-            position: relative;
-            flex: 1 0 var(--crowd-h);
-            width: calc(100% + var(--hero-pad-x) * 2);
-            margin-top: 20px;
-        }
-
-        .eyebrow {
-            gap: 14px;
-            margin-bottom: 20px;
-        }
-
-        h1 {
-            --h1-lines: 2;
-            font-size: clamp(1.2rem, 4.6vw, 1.8rem);
-            margin-bottom: 16px;
-        }
-
-        .lede {
-            --lede-lines: 3;
-            font-size: var(--bb-text-md);
-            line-height: 1.55;
-            margin-bottom: 28px;
-        }
-
-        .seat--wide {
-            display: none;
-        }
-        .row--back {
-            --row-bottom: 78%;
-        }
-
-        .row--mid {
-            --row-bottom: 45%;
-        }
-    }
-
-    @media (max-width: 480px) {
-        .hero {
-            --hero-pad-x: 16px;
-            --crowd-h: 38svh;
-            --crowd-scale: 0.64;
-            padding-top: calc(var(--nav-offset) + 32px);
-        }
-
-        .eyebrow {
-            gap: 12px;
-            margin-bottom: 18px;
-        }
-
-        .lede {
-            font-size: var(--bb-text-sm);
-            margin-bottom: 24px;
-        }
-
-        .actions {
-            flex-direction: column;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .cta {
-            --btn-w: 240px;
-        }
+    @media (max-width: 640px) {
+        .hero { --hero-pad-x: 24px; }
+        .summary { height: 3lh; margin: 6px 0 22px; }
+        .actions { flex-direction: column; gap: 6px; }
+        .cta { --btn-w: 196px; }
+        .announcement { gap: 6px; }
+        .announcement::before, .announcement::after { width: 12px; }
     }
 </style>

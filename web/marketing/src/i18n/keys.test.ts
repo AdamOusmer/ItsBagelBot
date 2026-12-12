@@ -8,7 +8,8 @@ import { SITE_FOOTER, SITE_LEGAL, SITE_NAV, resolveSiteColumns, resolveSiteLinks
 import { GROUP_ORDER } from '../lib/variables';
 import { COLUMNS } from '../lib/roadmap/linear';
 
-const en = readFlatCatalogs('website').en;
+const catalogs = readFlatCatalogs('website');
+const en = catalogs.en;
 const SRC = join(import.meta.dir, '..');
 
 function sources(dir: string): string[] {
@@ -53,6 +54,12 @@ const DYNAMIC: Record<string, string[]> = {
 };
 
 describe('website catalog keys used by the marketing site', () => {
+  test.each(Object.entries(catalogs))('%s homepage copy preserves integration order', (_, catalog) => {
+    for (const key of ['hero.lede', 'home.metaTitle', 'home.metaDesc']) {
+      expect(catalog[key], key).toMatch(/Spotify.*Valorant.*MCSR/);
+    }
+  });
+
   test('every literal t() key exists in locales/en/website', () => {
     const literal = collect(/\bt\(\s*(['"])([^'"\n]+)\1/g, 2);
     for (const [key, file] of collect(/useTranslations\([^)]*\)\(\s*(['"])([^'"\n]+)\1/g, 2)) literal.set(key, file);

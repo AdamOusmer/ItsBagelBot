@@ -34,6 +34,8 @@
   }
   .bb-chat__kind {
     margin-left: auto;
+    width: var(--chat-kind-width, auto);
+    text-align: end;
     color: var(--bb-muted);
     font: 400 var(--bb-text-xs)/1.3 var(--bb-font-body);
   }
