@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { router } from '@inertiajs/svelte';
-import { componentForPath, isPagePath } from './routes';
+import { componentForPath } from './routes';
 import { isHashJump, samePage } from './navigation';
 
 export type ComponentPreloader = (component: string) => Promise<unknown>;
@@ -35,11 +35,12 @@ function leavesApp(anchor: HTMLAnchorElement): boolean {
   return opensElsewhere(anchor) || anchor.hasAttribute('download') || anchor.relList.contains('external');
 }
 
-function pageURL(anchor: HTMLAnchorElement): URL | null {
+function pageTarget(anchor: HTMLAnchorElement) {
   if (leavesApp(anchor) || reloads(anchor)) return null;
   const url = new URL(anchor.href, location.href);
-  if (url.origin !== location.origin) return null;
-  return isPagePath(url.pathname) ? url : null;
+  if (url.origin !== location.origin || isHashJump(url)) return null;
+  const component = componentForPath(url.pathname);
+  return component ? { url, component } : null;
 }
 
 function modified(event: MouseEvent): boolean {
@@ -53,24 +54,25 @@ function handled(event: MouseEvent): boolean {
 function onClick(event: MouseEvent): void {
   const anchor = anchorOf(event.target);
   if (!anchor || handled(event)) return;
-  const url = pageURL(anchor);
-  if (!url || isHashJump(url)) return;
+  const target = pageTarget(anchor);
+  if (!target) return;
   event.preventDefault();
-  router.visit(url.href, {
+  router.visit(target.url.href, {
     replace: anchor.hasAttribute('data-sveltekit-replacestate'),
     preserveScroll: anchor.hasAttribute('data-sveltekit-noscroll'),
     preserveState: samePage
   });
 }
 
-function preload(target: EventTarget | null): void {
-  const anchor = anchorOf(target);
-  if (!anchor || option(anchor, 'data-sveltekit-preload-data') === 'off') return;
-  const url = pageURL(anchor);
-  if (!url || isHashJump(url)) return;
-  router.prefetch(url.href, { method: 'get' }, { cacheFor: PRELOAD_CACHE });
-  const component = componentForPath(url.pathname);
-  if (component) void preloadComponent(component).catch(() => undefined);
+function preload(element: EventTarget | null, pressed = false): void {
+  const anchor = anchorOf(element);
+  if (!anchor) return;
+  const data = option(anchor, 'data-sveltekit-preload-data') === 'hover';
+  if (!pressed && !data) return;
+  const target = pageTarget(anchor);
+  if (!target) return;
+  if (data) router.prefetch(target.url.href, { method: 'get' }, { cacheFor: PRELOAD_CACHE });
+  void preloadComponent(target.component).catch(() => undefined);
 }
 
 function onHover(event: Event): void {
@@ -80,7 +82,7 @@ function onHover(event: Event): void {
 
 function onPress(event: Event): void {
   clearTimeout(hoverTimer);
-  preload(event.target);
+  preload(event.target, true);
 }
 
 export function interceptLinks(preloadPage: ComponentPreloader): void {

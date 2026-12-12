@@ -20,10 +20,6 @@ export function defineRoutes(ids: Record<string, string>): void {
     .sort((a, b) => a.dynamic - b.dynamic);
 }
 
-export function isPagePath(pathname: string): boolean {
-  return byPattern.some((route) => route.pattern.test(pathname));
-}
-
 export function componentForPath(pathname: string): string | null {
   return byPattern.find((route) => route.pattern.test(pathname))?.component ?? null;
 }
