@@ -20,7 +20,8 @@ func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
 	return &rows[at]
 }
 
-type commandRow = contract.CommandView
+// An alias inherits UnmarshalJSON, which prevents Inertia from encoding the embedded row.
+type commandRow contract.CommandView
 
 type commandView struct {
 	commandRow
@@ -93,7 +94,7 @@ func mergeCommands(custom []contract.CommandView, modules []contract.ModuleView)
 	merged, remaining := visibleBuiltins(custom, modules)
 	for _, c := range custom {
 		if remaining[c.Name] {
-			merged = append(merged, commandView{commandRow: c})
+			merged = append(merged, commandView{commandRow: commandRow(c)})
 		}
 	}
 	return merged
