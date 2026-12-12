@@ -59,10 +59,10 @@
 
   function toggle() {
     open = !open;
-    if (open && onOpen && !peeked) {
-      peeked = true;
-      onOpen();
-    }
+    if (!open || peeked) return;
+    if (!onOpen) return;
+    peeked = true;
+    onOpen();
   }
 
   function close(returnFocus = false) {
@@ -75,8 +75,9 @@
   }
 
   function onfocusout(event: FocusEvent) {
+    if (!open) return;
     const next = event.relatedTarget;
-    if (open && next instanceof Node && !wrap?.contains(next)) close();
+    if (next instanceof Node && !wrap?.contains(next)) close();
   }
 
   $effect(() => {

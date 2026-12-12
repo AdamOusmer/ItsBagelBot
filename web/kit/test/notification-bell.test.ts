@@ -32,9 +32,9 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 describe('NotificationBell trigger', () => {
   test('is a disclosure button for a non-modal dialog, not a menu', () => {
     const html = closed();
-    expect(html).toContain('type="button"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-haspopup="dialog"');
+    for (const attribute of ['type="button"', 'aria-expanded="false"', 'aria-haspopup="dialog"']) {
+      expect(html).toContain(attribute);
+    }
     expect(html).not.toContain('aria-controls');
     expect(html).not.toContain('menu');
   });
@@ -51,7 +51,7 @@ describe('NotificationBell source contract', () => {
 
   test.each([
     ['the panel is a labelled non-modal dialog the trigger controls', ['role="dialog"', 'aria-modal="false"', 'aria-labelledby={titleId}', 'aria-controls={open ? panelId : undefined}']],
-    ['focus moves in on open and returns to the trigger on Escape', ['if (open && panel) focusWithin(panel);', "event.key === 'Escape'", 'close(true)', 'trigger?.focus()']],
+    ['focus moves in on open and returns to the trigger on Escape', ['if (open && panel) focusWithin(panel);', 'if (open && claimEscape(event)) close(true)', 'trigger?.focus()']],
     ['focus leaving the widget closes it', ['onfocusout', '!wrap?.contains(next)']]
   ] as [string, string[]][])('%s', (_name, snippets) => {
     for (const snippet of snippets) expect(source).toContain(snippet);
