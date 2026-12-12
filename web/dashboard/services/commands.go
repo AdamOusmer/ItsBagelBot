@@ -230,16 +230,6 @@ func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchR
 	return ModulePatchResult{Rev: rev, Synced: s.replaceProjectedModules(ctx, p.UserID, reply.Modules), Modules: reply.Modules}, nil
 }
 
-func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
-	rows, err := s.ListModulesForEditing(ctx, userID)
-	if err != nil {
-		return err
-	}
-	row, _ := moduleRow(rows, name)
-	_, err = s.PatchModule(ctx, ModulePatch{UserID: userID, Name: name, IsEnabled: row.IsEnabled, Partial: partial})
-	return err
-}
-
 func (s *Services) ReadModuleBlob(ctx context.Context, userID, modID string) (ModuleBlob, error) {
 	rows, err := s.ListModules(ctx, userID)
 	if err != nil {

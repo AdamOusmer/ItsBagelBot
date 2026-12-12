@@ -155,10 +155,24 @@ func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
 }
 
 func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
-	g := newRig(t)
-	g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
-	g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
-	g.Client.PostJSON("/loyalty?/save", map[string]any{"config": `{"pointsName":"new"}`}).AssertStatus(409)
+	for _, tc := range []struct {
+		action string
+		body   map[string]any
+		writes int
+	}{
+		{"save", map[string]any{"config": `{"pointsName":"new"}`}, 1},
+		{"triggers", map[string]any{"disabledTriggers": "points"}, 2},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			g := newRig(t)
+			g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
+			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
+			g.Client.PostJSON("/loyalty?/"+tc.action, tc.body).AssertStatus(409)
+			if got := len(g.Seen(subject)); got != tc.writes {
+				t.Fatalf("%d patches, want %d", got, tc.writes)
+			}
+		})
+	}
 }
 
 func TestLoyaltyPageNormalizesRaffleMidCount(t *testing.T) {

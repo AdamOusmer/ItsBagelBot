@@ -4,8 +4,11 @@
 package counters_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -64,5 +67,38 @@ func TestTimerCreatePatch(t *testing.T) {
 				t.Fatalf("unexpected upsert calls %v", upserts)
 			}
 		})
+	}
+}
+
+func TestQuotePermissionUsesTheLatestSwitchAfterAConflict(t *testing.T) {
+	g := newRig(t)
+	list := g.Svc.Config.Subjects.Modules + ".list"
+	patch := g.Svc.Config.Subjects.Modules + ".patch"
+	g.AnswerFunc(t, list, func([]byte) string {
+		if len(g.Seen(list)) == 1 {
+			return `{"modules":[{"name":"quotes","is_enabled":true,"revision":6}]}`
+		}
+		return `{"modules":[{"name":"quotes","is_enabled":false,"revision":7}]}`
+	})
+	g.AnswerFunc(t, patch, func([]byte) string {
+		if len(g.Seen(patch)) == 1 {
+			return `{"conflict":true,"rev":7}`
+		}
+		return `{"rev":8}`
+	})
+	g.Client.PostJSON("/quotes?/perm", map[string]string{"kind": "add", "perm": "vip"}).AssertOK()
+	writes := g.Seen(patch)
+	if len(writes) != 2 {
+		t.Fatalf("got %d writes, want one retry", len(writes))
+	}
+	var retry modulesrpc.DashboardRequest
+	if err := json.Unmarshal([]byte(writes[1]), &retry); err != nil {
+		t.Fatal(err)
+	}
+	if retry.ExpectedRev == nil || *retry.ExpectedRev != 7 {
+		t.Fatal("missing current revision")
+	}
+	if retry.IsEnabled || string(retry.Configs) != `{"addPerm":"vip"}` {
+		t.Fatalf("permission restored an old module: %s", writes[1])
 	}
 }

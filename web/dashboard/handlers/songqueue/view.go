@@ -53,7 +53,6 @@ type Quotas struct {
 
 type View struct {
 	Enabled          bool         `json:"enabled"`
-	Revision         int          `json:"revision"`
 	Sr               SrConfig     `json:"sr"`
 	Redeem           RedeemConfig `json:"redeem"`
 	Quotas           Quotas       `json:"quotas"`
@@ -199,11 +198,6 @@ func serializeSr(sr SrConfig) map[string]any {
 	return map[string]any{"enabled": sr.Enabled, "perm": sr.Perm, "allowOffline": sr.AllowOffline}
 }
 
-func hasSavedSr(rows []projection.ModuleView) bool {
-	row := commands.ModuleRow(rows, moduleName)
-	return row != nil && asMap(asMap(configsOf(*row))["sr"]) != nil
-}
-
 func quotaMap(quotas Quotas) map[string]any {
 	return map[string]any{"everyone": quotas.Everyone, "sub": quotas.Sub, "vip": quotas.VIP, "mod": quotas.Mod}
 }
@@ -226,6 +220,5 @@ func rowView(rows []projection.ModuleView) View {
 	}
 	view := readView(configsOf(*row))
 	view.Enabled = row.IsEnabled
-	view.Revision = row.Revision
 	return view
 }

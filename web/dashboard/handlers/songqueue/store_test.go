@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/dashboard/handlers/songqueue"
+	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -168,7 +169,8 @@ func TestDisabledTriggersNormalizeAndSurviveLimitSaves(t *testing.T) {
 
 type disableDuringSave struct {
 	*fakeBackend
-	disabled bool
+	disabled      bool
+	replaceReward bool
 }
 
 func (f *disableDuringSave) PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
@@ -176,6 +178,9 @@ func (f *disableDuringSave) PatchModule(ctx context.Context, patch services.Modu
 		f.disabled = true
 		f.enabled = false
 		f.revision++
+		if f.replaceReward {
+			f.configs["redeem"] = map[string]any{"rewardId": "replacement"}
+		}
 	}
 	return f.fakeBackend.PatchModule(ctx, patch)
 }
@@ -284,5 +289,28 @@ func TestGrantLookupFailureIsUnknownNotDisconnected(t *testing.T) {
 	grant := songqueue.NewStore(backend, "1").Grant(context.Background())
 	if !grant.Unknown || grant.Connected {
 		t.Errorf("grant = %+v; want unknown and not disconnected", grant)
+	}
+}
+
+func TestRewardChangeDoesNotOverwriteConcurrentReplacement(t *testing.T) {
+	for _, verb := range []string{"delete", "update"} {
+		t.Run(verb, func(t *testing.T) {
+			initial := newBackend(map[string]any{"redeem": map[string]any{"rewardId": "original"}})
+			backend := &disableDuringSave{fakeBackend: initial, replaceReward: true}
+			store := songqueue.NewStore(backend, "1")
+			var err error
+			if verb == "delete" {
+				_, err = store.DeleteReward(t.Context())
+			} else {
+				_, err = store.SaveReward(t.Context(), services.RewardCore{Title: "Song", Cost: 50})
+			}
+			if rpc.CodeOf(err) != rpc.CodeConflict {
+				t.Fatalf("expected a conflict, got %v", err)
+			}
+			view, _ := store.Read(t.Context())
+			if view.Redeem.RewardID != "replacement" || len(initial.rewards) != 1 {
+				t.Errorf("reward %q, Twitch requests %v", view.Redeem.RewardID, initial.rewards)
+			}
+		})
 	}
 }

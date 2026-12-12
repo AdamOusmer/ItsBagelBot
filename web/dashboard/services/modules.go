@@ -9,6 +9,8 @@ import (
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
+
+	"ItsBagelBot/web/dashboard/platform/rpc"
 )
 
 func emptyIfNil[T any](items []T) []T {
@@ -68,4 +70,48 @@ func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset
 		}
 	}
 	return changes, nil
+}
+
+type ModuleWriter interface {
+	ListModulesForEditing(context.Context, string) ([]contract.ModuleView, error)
+	PatchModule(context.Context, ModulePatch) (ModulePatchResult, error)
+}
+
+type ModuleConfigEdit struct {
+	UserID  string
+	Name    string
+	Partial map[string]any
+	Rebase  func(current contract.ModuleView, patch *ModulePatch) error
+}
+
+func (e ModuleConfigEdit) patch(ctx context.Context, store ModuleWriter) (ModulePatch, error) {
+	rows, err := store.ListModulesForEditing(ctx, e.UserID)
+	if err != nil {
+		return ModulePatch{}, err
+	}
+	row, _ := moduleRow(rows, e.Name)
+	patch := ModulePatch{UserID: e.UserID, Name: e.Name, IsEnabled: row.IsEnabled, ExpectedRev: &row.Revision, Partial: e.Partial}
+	if e.Rebase != nil {
+		err = e.Rebase(row, &patch)
+	}
+	return patch, err
+}
+
+func (e ModuleConfigEdit) Apply(ctx context.Context, store ModuleWriter) error {
+	for range 2 {
+		patch, err := e.patch(ctx, store)
+		if err != nil {
+			return err
+		}
+		result, err := store.PatchModule(ctx, patch)
+		if err != nil || !result.Conflict {
+			return err
+		}
+	}
+	return rpc.Refusal("module settings changed", rpc.CodeConflict)
+}
+
+func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
+	edit := ModuleConfigEdit{UserID: userID, Name: name, Partial: partial}
+	return edit.Apply(ctx, s)
 }

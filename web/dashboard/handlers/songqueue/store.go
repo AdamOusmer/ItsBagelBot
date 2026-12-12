@@ -20,9 +20,8 @@ import (
 const playbackScope = "user-modify-playback-state"
 
 type Backend interface {
+	services.ModuleWriter
 	ListModules(ctx context.Context, userID string) ([]projection.ModuleView, error)
-	ListModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error)
-	PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error)
 	SongqueueRewardCall(ctx context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error)
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
 	SpotifyStatus(ctx context.Context, userID string) (spotifyrpc.RefreshTokenStatusReply, error)
@@ -116,53 +115,37 @@ func (s Store) Disconnect(ctx context.Context) (Result, error) {
 	return replyResult(s.backend.SpotifyClear(ctx, s.userID))
 }
 
-func (s Store) patch(ctx context.Context, enabled bool, partial map[string]any) (Result, error) {
-	_, err := s.backend.PatchModule(ctx, services.ModulePatch{UserID: s.userID, Name: moduleName, IsEnabled: enabled, Partial: partial})
-	return succeeded, err
-}
-
-func (s Store) patchConfig(ctx context.Context, partial map[string]any) (Result, error) {
-	return s.updateConfig(ctx, func(View) map[string]any { return partial })
-}
-
-func (s Store) updateConfig(ctx context.Context, fields func(View) map[string]any) (Result, error) {
-	for range 2 {
-		current, err := s.authoritative(ctx)
-		if err != nil {
-			return Result{}, err
-		}
-		patch := services.ModulePatch{UserID: s.userID, Name: moduleName, IsEnabled: current.Enabled, ExpectedRev: &current.Revision, Partial: fields(current)}
-		result, err := s.backend.PatchModule(ctx, patch)
-		if err != nil {
-			return Result{}, err
-		}
-		if !result.Conflict {
-			return succeeded, nil
-		}
-	}
-	return Result{}, rpc.Refusal("song request settings changed", rpc.CodeConflict)
+func (s Store) edit(ctx context.Context, change services.ModuleConfigEdit) (Result, error) {
+	change.UserID, change.Name = s.userID, moduleName
+	err := change.Apply(ctx, s.backend)
+	return Result{OK: err == nil}, err
 }
 
 func (s Store) rewards() rewardFlow { return rewardFlow{backend: s.backend, userID: s.userID} }
 
 func (s Store) SetEnabled(ctx context.Context, enabled bool) (Result, error) {
-	return s.patch(ctx, enabled, map[string]any{})
+	result, err := s.backend.PatchModule(ctx, services.ModulePatch{UserID: s.userID, Name: moduleName, IsEnabled: enabled, Partial: map[string]any{}})
+	if result.Conflict {
+		return Result{}, rpc.Refusal("module settings changed", rpc.CodeConflict)
+	}
+	return Result{OK: err == nil}, err
 }
 
 func (s Store) SaveSr(ctx context.Context, sr SrConfig) (Result, error) {
-	return s.patchConfig(ctx, map[string]any{"sr": serializeSr(sr)})
+	return s.edit(ctx, services.ModuleConfigEdit{Partial: map[string]any{"sr": serializeSr(sr)}})
 }
 
 func (s Store) EnableOnConnect(ctx context.Context) (Result, error) {
-	rows, err := s.backend.ListModulesForEditing(ctx, s.userID)
-	if err != nil {
-		return Result{}, err
+	return s.edit(ctx, services.ModuleConfigEdit{Rebase: enableRequests})
+}
+
+func enableRequests(row projection.ModuleView, patch *services.ModulePatch) error {
+	patch.IsEnabled = true
+	patch.Partial = map[string]any{}
+	if asMap(asMap(configsOf(row))["sr"]) == nil {
+		patch.Partial["sr"] = serializeSr(readSr(nil))
 	}
-	partial := map[string]any{}
-	if !hasSavedSr(rows) {
-		partial["sr"] = serializeSr(readSr(nil))
-	}
-	return s.patch(ctx, true, partial)
+	return nil
 }
 
 func (s Store) SaveLimits(ctx context.Context, quotas Quotas, maxDepth *int) (Result, error) {
@@ -170,7 +153,7 @@ func (s Store) SaveLimits(ctx context.Context, quotas Quotas, maxDepth *int) (Re
 	if maxDepth != nil {
 		depth = *maxDepth
 	}
-	return s.patchConfig(ctx, map[string]any{"quotas": quotaMap(quotas), "maxDepth": depth})
+	return s.edit(ctx, services.ModuleConfigEdit{Partial: map[string]any{"quotas": quotaMap(quotas), "maxDepth": depth}})
 }
 
 func (s Store) SaveDisabledTriggers(ctx context.Context, raw string) (Result, error) {
@@ -181,14 +164,12 @@ func (s Store) SaveDisabledTriggers(ctx context.Context, raw string) (Result, er
 	}
 	slices.Sort(disabled)
 	normalized := catalog.FormatDisabledTriggers(disabled, def.AllowedTriggers())
-	return s.patchConfig(ctx, map[string]any{catalog.DisabledTriggersKey: normalized})
+	return s.edit(ctx, services.ModuleConfigEdit{Partial: map[string]any{catalog.DisabledTriggersKey: normalized}})
 }
 
 func (s Store) SetRedeemPath(ctx context.Context, enabled, allowOffline bool) (Result, error) {
-	return s.updateConfig(ctx, func(current View) map[string]any {
-		redeem := current.Redeem
+	return s.editRedeem(ctx, nil, func(redeem *RedeemConfig) {
 		redeem.Enabled, redeem.AllowOffline = enabled, allowOffline
-		return map[string]any{"redeem": serializeRedeem(redeem)}
 	})
 }
 
@@ -201,7 +182,21 @@ func (s Store) DeleteReward(ctx context.Context) (Result, error) {
 	if err != nil || !remote.OK {
 		return remote, err
 	}
-	return s.patchConfig(ctx, map[string]any{"redeem": serializeRedeem(blankRedeem())})
+	return s.editRedeem(ctx, &current.Redeem.RewardID, func(redeem *RedeemConfig) {
+		*redeem = blankRedeem()
+	})
+}
+
+func (s Store) editRedeem(ctx context.Context, expected *string, update func(*RedeemConfig)) (Result, error) {
+	return s.edit(ctx, services.ModuleConfigEdit{Rebase: func(row projection.ModuleView, patch *services.ModulePatch) error {
+		redeem := readRedeem(asMap(configsOf(row))["redeem"])
+		if expected != nil && redeem.RewardID != *expected {
+			return rpc.Refusal("reward changed", rpc.CodeConflict)
+		}
+		update(&redeem)
+		patch.Partial = map[string]any{"redeem": serializeRedeem(redeem)}
+		return nil
+	}})
 }
 
 func (s Store) SaveReward(ctx context.Context, draft services.RewardCore) (Result, error) {
@@ -211,10 +206,8 @@ func (s Store) SaveReward(ctx context.Context, draft services.RewardCore) (Resul
 	}
 	save := rewardSave{draft: draft, existingID: initial.Redeem.RewardID}
 	return s.rewards().save(ctx, save, func(mirrored Reward) error {
-		_, err := s.updateConfig(ctx, func(current View) map[string]any {
-			redeem := current.Redeem
+		_, err := s.editRedeem(ctx, &save.existingID, func(redeem *RedeemConfig) {
 			redeem.RewardID, redeem.OnRedeem, redeem.ReplyMessage, redeem.Reward = mirrored.RewardID, draft.OnRedeem, draft.ReplyMessage, &mirrored
-			return map[string]any{"redeem": serializeRedeem(redeem)}
 		})
 		return err
 	})
