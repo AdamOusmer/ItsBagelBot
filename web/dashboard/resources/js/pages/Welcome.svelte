@@ -149,7 +149,7 @@
     if (!consentSaved) return 'hello';
     const pending = steps.findIndex((s) => UNANSWERED.has(s.id));
     if (pending >= 0 && steps.findIndex((s) => s.id === step) > pending) return steps[pending].id;
-    return step === 'spotify:signin' && data.spotify.connected ? 'spotify:done' : step;
+    return spotifyTarget(step);
   }
 
   function restoreTour() {
