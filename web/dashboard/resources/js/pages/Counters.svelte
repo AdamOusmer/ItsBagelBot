@@ -742,7 +742,11 @@
                     {#if importMounted}
                       {#key selected.name}
                         {#await loadImport() then { default: CounterImport }}
-                          <CounterImport bind:dirty={importDirty} counter={selected} {command} sourceID={source?.value ?? ''} />
+                          <CounterImport bind:dirty={importDirty} counter={selected} {command} sourceID={source?.value ?? ''}
+                            onApplied={({ name, command, source_id }) => {
+                              if (expanded !== name || source_id) return;
+                              sub.savedCommand = command.trim();
+                            }} />
                         {/await}
                       {/key}
                     {/if}

@@ -14,7 +14,14 @@
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import { postAction } from '#lib/client-actions.svelte';
 
-  let { counter, command, sourceID, dirty = $bindable(false) }: { dirty?: boolean; counter: CounterDef; command: string; sourceID: string } = $props();
+  type Destination = { name: string; scope: CounterDef['scope']; command: string; source_id: string };
+  let { counter, command, sourceID, dirty = $bindable(false), onApplied }: {
+    dirty?: boolean;
+    counter: CounterDef;
+    command: string;
+    sourceID: string;
+    onApplied?: (destination: Destination) => void;
+  } = $props();
   const { t, locale } = getI18n();
   const source = IMPORT_STRATEGIES.streamelements;
   const issues = {
@@ -42,7 +49,7 @@
   let rows = $state<Row[]>([]);
   let finished = $state(false);
   let reviewed = $state('');
-  const destination = $derived({ name: counter.name, scope: counter.scope, command, source_id: sourceID });
+  const destination = $derived<Destination>({ name: counter.name, scope: counter.scope, command, source_id: sourceID });
   const missing = $derived(counter.scope === 'viewer_command' && !command.trim());
   const blocked = $derived(busy || missing);
   const picked = $derived(rows.filter((row) => row.picked));
@@ -80,6 +87,7 @@
     if (apply && changed) return;
     busy = true;
     error = '';
+    const target = destination;
     const body = requestBody(apply);
     const result = await postAction<ActionOk & { rows: Row[] }>(apply ? 'importEntries' : 'previewEntries', body);
     busy = false;
@@ -91,6 +99,7 @@
     finished = apply;
     rows = result.rows.map((row) => ({ ...row, picked: !row.issue }));
     if (apply) {
+      if (picked.length) onApplied?.(target);
       input = '';
       pattern = '';
       await invalidateAll();
