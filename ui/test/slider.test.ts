@@ -36,7 +36,8 @@ test.each([
   { title: 'a held key then blur and release', events: ['ArrowRight', 'ArrowRight', 'blur', 'keyup'], changes: [12] },
   { title: 'returning to the starting value', events: ['ArrowRight', 'ArrowLeft', 'keyup'], changes: [] },
   { title: 'blur during a drag', events: [PRESS, 'blur', DRAG, 'lostpointercapture'], changes: [31] },
-  { title: 'press while holding a key', events: ['ArrowRight', PRESS, 'keyup', 'lostpointercapture'], changes: [11] },
+  { title: 'press at the same value as a held key', events: ['ArrowRight', PRESS, 'keyup', 'lostpointercapture'], changes: [11] },
+  { title: 'press past a held key', events: ['ArrowRight', { ...PRESS, clientX: 150 }, 'keyup', 'lostpointercapture'], changes: [16] },
   { title: 'drag while holding a key', events: ['ArrowRight', PRESS, 'keyup', DRAG, 'lostpointercapture'], changes: [31] },
 ])('slider commits only user changes on $title', ({ events, changes }) => {
   const thumb = Object.assign(new EventTarget(), {
