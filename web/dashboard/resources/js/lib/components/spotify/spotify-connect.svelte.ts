@@ -21,26 +21,22 @@ export function spotifyConnect(accepted: (clientId: string) => string | null, t:
     error = '';
   }
 
-  function ready() {
-    busy = false;
-  }
-
   const submit: SubmitFunction = ({ cancel, formElement, formData }) => {
     if (busy) return cancel();
     busy = true;
     clearError();
     return async ({ result }) => {
-      if (!formElement.isConnected) return ready();
+      if (!formElement.isConnected) return;
       const reply = actionPayload<Reply>(result);
       if (result.type !== 'success' || reply?.ok !== true) {
         error = refusal(reply, t);
-        return ready();
+        busy = false;
+        return;
       }
       const href = accepted(String(formData.get('client_id')).trim());
-      if (!href) return ready();
       await tick();
-      window.addEventListener('pagehide', ready, { once: true });
-      window.location.assign(href);
+      busy = false;
+      if (href) window.location.assign(href);
     };
   };
 
