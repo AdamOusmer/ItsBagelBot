@@ -2,27 +2,29 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type Lenis from 'lenis';
+import { prefersNativeScroll } from './motion-query';
 
 type LenisWindow = Window & { __lenis?: Lenis };
 
 const waiting = new Set<(lenis: Lenis) => void>();
 
+export async function loadScrollEngine() {
+  if (typeof window === 'undefined' || prefersNativeScroll()) return null;
+  return import('./lenis').catch(() => null);
+}
+
 export async function initLenis(): Promise<() => void> {
-  if (typeof window === 'undefined') return () => {};
-  const { createSmoothScroll } = await import('./lenis');
-  const smooth = createSmoothScroll();
+  const smooth = (await loadScrollEngine())?.createSmoothScroll();
   if (smooth) for (const fn of [...waiting]) fn(smooth.lenis);
   return smooth?.destroy ?? (() => {});
 }
 
 export async function resetSmoothScroll(): Promise<void> {
-  const { getSmoothScroll } = await import('./lenis');
-  getSmoothScroll()?.scrollTo(0, { immediate: true });
+  (await loadScrollEngine())?.getSmoothScroll()?.scrollTo(0, { immediate: true });
 }
 
 export async function syncSmoothScroll(): Promise<void> {
-  const { getSmoothScroll } = await import('./lenis');
-  getSmoothScroll()?.scrollTo(window.scrollY, { immediate: true });
+  (await loadScrollEngine())?.getSmoothScroll()?.scrollTo(window.scrollY, { immediate: true });
 }
 
 export function onSmoothScroll(fn: (lenis: Lenis) => void): () => void {

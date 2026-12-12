@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import '../styles/elements/page.css';
+  import { loadScrollEngine } from '../lib/smooth-scroll';
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -40,8 +41,8 @@
     if (!smooth) return;
     let destroy: (() => void) | undefined;
     let unmounted = false;
-    void import('../lib/lenis').then(({ createPaneScroll }) => {
-      if (!unmounted) destroy = createPaneScroll(element)?.destroy;
+    void loadScrollEngine().then((engine) => {
+      if (!unmounted) destroy = engine?.createPaneScroll(element)?.destroy;
     });
     return () => {
       unmounted = true;

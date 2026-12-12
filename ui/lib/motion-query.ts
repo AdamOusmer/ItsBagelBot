@@ -24,10 +24,16 @@ export function mediaQuery(feature: string): MotionQuery {
 
 export const reduceMotion: MotionQuery = query('(prefers-reduced-motion: reduce)');
 
+const touchOnly = query('(hover: none) and (pointer: coarse)');
+
 export const finePointer: MotionQuery = query('(hover: hover) and (pointer: fine)');
 
 export function prefersReducedMotion(): boolean {
     return reduceMotion.matches;
+}
+
+export function prefersNativeScroll(): boolean {
+    return prefersReducedMotion() || touchOnly.matches;
 }
 
 export function hasFinePointer(): boolean {

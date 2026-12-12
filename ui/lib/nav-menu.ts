@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { loadScrollEngine } from './smooth-scroll';
 import { bezier, tween } from './tween';
 
 export interface TopDownMenuElements {
@@ -210,8 +211,8 @@ export function mountHomeLogo(logo: HTMLAnchorElement): () => void {
     event.preventDefault();
     window.history.replaceState(window.history.state, '', target.pathname || '/');
 
-    void import('./lenis').then(({ getSmoothScroll }) => {
-      const scroller = getSmoothScroll();
+    void loadScrollEngine().then((engine) => {
+      const scroller = engine?.getSmoothScroll();
       if (scroller) scroller.scrollTo(0, { duration: 0.9 });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
     });

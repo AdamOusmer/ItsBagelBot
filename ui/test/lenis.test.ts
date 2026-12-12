@@ -39,6 +39,7 @@ let touchOnly = false;
 
 mock.module(new URL("../lib/motion-query.ts", import.meta.url).pathname, () => ({
   prefersReducedMotion: () => reduced,
+  prefersNativeScroll: () => reduced || touchOnly,
   hasFinePointer: () => true,
   reduceMotion: { matches: false, addEventListener() {}, removeEventListener() {} },
   finePointer: { matches: true, addEventListener() {}, removeEventListener() {} },
@@ -72,6 +73,7 @@ type LenisWindow = { __lenis?: unknown };
 
 (globalThis as { window?: unknown }).window = globalThis as unknown as Window;
 
+const { loadScrollEngine } = await import("../lib/smooth-scroll");
 const { createPaneScroll, createSmoothScroll, getSmoothScroll } = await import("../lib/lenis");
 
 type SeenOptions = Record<string, unknown> & {
@@ -163,22 +165,13 @@ describe("createSmoothScroll", () => {
     expect(constructed).toBe(2);
   });
 
-  test("returns null under reduced motion, and constructs nothing", () => {
-    reduced = true;
+  test.each(["reduced motion", "touch-only devices"])("skips loading and starting smooth scroll for %s", async mode => {
+    reduced = mode === "reduced motion";
+    touchOnly = !reduced;
 
+    expect(await loadScrollEngine()).toBeNull();
     expect(createSmoothScroll()).toBeNull();
-    expect(constructed).toBe(0);
-    expect(subscriptions).toBe(0);
-    expect(getSmoothScroll()).toBeUndefined();
-  });
-
-  test("returns null on touch-only devices, so touch scrolling never waits on Lenis", () => {
-    touchOnly = true;
-
-    expect(createSmoothScroll()).toBeNull();
-    expect(constructed).toBe(0);
-    expect(subscriptions).toBe(0);
-    expect(getSmoothScroll()).toBeUndefined();
+    expect([constructed, subscriptions, getSmoothScroll()]).toEqual([0, 0, undefined]);
   });
 
   test("adopts an already-running scroller even under reduced motion", () => {
