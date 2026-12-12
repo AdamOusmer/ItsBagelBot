@@ -18,7 +18,21 @@
   }
 
   .bb-audio-orb__canvas {
+    position: relative;
+    isolation: isolate;
     overflow: hidden;
+  }
+
+  .bb-audio-orb__canvas > canvas {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    contain: strict;
+    border-radius: inherit;
+    corner-shape: inherit;
   }
 
   .bb-audio-orb__shade {

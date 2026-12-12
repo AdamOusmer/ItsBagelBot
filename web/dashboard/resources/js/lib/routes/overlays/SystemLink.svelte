@@ -8,13 +8,12 @@
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import ReplaceLink from './hub/ReplaceLink.svelte';
-  import { takeLink } from './link-handoff';
 
-  let { id }: { id: number } = $props();
+  let { id, initial }: { id: number; initial: string } = $props();
 
   const { t } = getI18n();
 
-  let url = $state(untrack(() => takeLink(id)));
+  let url = $state(untrack(() => initial));
   let error = $state('');
 
   function linked(next: string) {

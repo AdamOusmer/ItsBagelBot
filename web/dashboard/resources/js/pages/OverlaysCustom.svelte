@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { actionFetch } from '@bagel/kit/inertia';
   import OverlayEditor from '@bagel/kit/components/overlay-editor/OverlayEditor.svelte';
   import type { OverlayDocument } from '@bagel/kit/overlay-document';
   import {
@@ -58,34 +59,22 @@
   const media = dashboardMedia();
   const discard = createDiscardGuard(() => dirty);
 
-  let passage: string | null = null;
-
-  function pass(target: URL, replaceState = false): void {
-    passage = target.href;
-    void goto(target, { replaceState });
-  }
-
-  beforeNavigate(({ cancel, to, type }) => {
-    if (to && to.url.href === passage) {
-      passage = null;
-      return;
-    }
-    if (!dirty) return;
+  beforeNavigate(({ cancel, resume, to, type }) => {
+    if (!dirty || type === 'goto') return;
     cancel();
     if (type === 'leave' || !to) return;
-    const target = to.url;
-    discard.guard(() => pass(target));
+    discard.guard(resume);
   });
 
-  function savedUrl(id: number): URL {
-    return new URL(`/overlays/custom?${new URLSearchParams({ id: String(id) })}`, location.href);
-  }
-
   async function save(doc: OverlayDocument): Promise<SaveOutcome> {
-    const reply = await postSave(overlayId, doc);
+    const reply = await postSave(overlayId, doc, actionFetch);
     if (!reply.ok) return { ok: false, error: reply.error || t('overlayEditor.save.failed') };
-    if (overlayId === 0) pass(savedUrl(reply.id), true);
     overlayId = reply.id;
+    const target = new URL('/overlays/custom', page.url);
+    target.searchParams.set('id', String(reply.id));
+    if (target.href !== page.url.href) {
+      void goto(target, { replaceState: true });
+    }
     return reply;
   }
 </script>

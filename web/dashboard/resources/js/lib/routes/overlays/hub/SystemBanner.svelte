@@ -13,7 +13,6 @@
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
-  import { handOffLink } from '../link-handoff';
   import ReplaceLink from './ReplaceLink.svelte';
 
   let { overlay, template, href, title, line }: {
@@ -40,9 +39,8 @@
       error = typeof result.data?.listError === 'string' ? result.data.listError : t('overlays.listFailed');
       return;
     }
-    const id = Number(result.data?.id);
-    if (typeof result.data?.url === 'string' && id > 0) handOffLink(id, result.data.url);
-    await goto(href);
+    const link = typeof result.data?.url === 'string' ? result.data.url : undefined;
+    await goto(href, { state: template === 'songqueue' ? { songsLink: link } : { poweredLink: link } });
   }
 
   const submitAdd: SubmitFunction = async ({ cancel }) => {

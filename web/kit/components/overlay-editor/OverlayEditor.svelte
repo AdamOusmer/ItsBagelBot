@@ -50,6 +50,7 @@
 
   let doc = $state.raw(untrack(() => initial));
   let saved = $state.raw(untrack(() => initial));
+  let draftName = $state<string>();
   let selected = $state('');
   let section = $state<Section>('layers');
   let zoom = $state(0);
@@ -66,7 +67,8 @@
   let steps = $state({ undo: false, redo: false });
   let scale = 1;
 
-  const dirty = $derived(doc !== saved);
+  const nextName = $derived(draftName?.trim() || doc.name);
+  const dirty = $derived(doc !== saved || nextName !== doc.name);
   const widget = $derived(doc.widgets.find((item) => item.id === selected));
   const full = $derived(widgetLimitReached(doc));
   const isCurrent = (size: Canvas): boolean => size.width === doc.width && size.height === doc.height;
@@ -162,10 +164,10 @@
     if (target) doc = replaceWidget(doc, { ...target, ...box });
   }
 
-  function renameOverlay(event: Event & { currentTarget: HTMLInputElement }): void {
-    const name = event.currentTarget.value.trim();
-    if (name) apply({ ...doc, name });
-    else event.currentTarget.value = doc.name;
+  function commitName(): void {
+    const name = nextName;
+    draftName = undefined;
+    if (name !== doc.name) apply({ ...doc, name });
   }
 
   function changeSize(size: Canvas): void {
@@ -184,6 +186,7 @@
 
   async function save(): Promise<void> {
     if (!canSave) return;
+    commitName();
     const submitted = doc;
     busy = true;
     failure = '';
@@ -241,7 +244,8 @@
     <ButtonLink class="back" variant="ghost" href={backHref} aria-label={t('overlayEditor.ui.back')}><Icon name="arrowLeft" size={18} /></ButtonLink>
   </Tooltip>
   <span class="overlay-name">
-    <Input fill variant="underline" value={doc.name} maxlength={120} aria-label={t('overlayEditor.ui.overlayName')} onchange={renameOverlay} />
+    <Input fill variant="underline" value={draftName ?? doc.name} maxlength={120} aria-label={t('overlayEditor.ui.overlayName')}
+      oninput={(event) => (draftName = event.currentTarget.value)} onblur={commitName} />
   </span>
   <span class="dot" class:on={dirty} role="img" aria-label={t('overlayEditor.ui.unsaved')} aria-hidden={!dirty}></span>
 {/snippet}

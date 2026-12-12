@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { page } from '$app/state';
 import { postAction } from '#lib/client-actions.svelte';
 import type { ActionOk } from '@bagel/kit';
 import { toast } from '@bagel/ui/svelte/toast';
@@ -19,6 +20,7 @@ export class Autosave {
   revision = $state(0);
 
   #action: string;
+  #path: string;
   #onConflict: () => Promise<void>;
   #text: { failed: () => string; conflict: () => string };
   #chain: Promise<unknown> = Promise.resolve();
@@ -39,6 +41,7 @@ export class Autosave {
   }) {
     this.revision = options.revision;
     this.#action = options.action ?? 'save';
+    this.#path = page.url.pathname;
     this.#onConflict = options.onConflict;
     this.#text = options.text;
     this.#detail = options.detail ?? (() => undefined);
@@ -57,7 +60,7 @@ export class Autosave {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
     body.set('expected_rev', String(this.revision));
-    const payload = await postAction<SaveReply>(this.#action, body);
+    const payload = await postAction<SaveReply>(this.#action, body, this.#path);
     if (payload?.ok) {
       if (typeof payload.rev === 'number') this.revision = payload.rev;
       return 'saved';

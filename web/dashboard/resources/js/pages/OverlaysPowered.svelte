@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import { createPoweredEditor } from '#lib/routes/overlays/powered-editor.svelte';
@@ -27,7 +28,7 @@
       </div>
       <div class="studio-side">
         <PoweredControls config={powered.config} onChange={powered.change} />
-        <SystemLink id={data.powered.id} />
+        <SystemLink id={data.powered.id} initial={page.state?.poweredLink ?? ''} />
       </div>
     </div>
   {:else}

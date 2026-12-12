@@ -25,7 +25,8 @@
 
   const loadedConfig = (): SongsConfig => structuredClone(songs?.songs ?? defaultSongsConfig());
 
-  let config = $state(untrack(loadedConfig));
+  let saved = untrack(loadedConfig);
+  let config = $state.raw(saved);
 
   const autosave = new Autosave({
     action: 'savesongs',
@@ -38,16 +39,16 @@
   });
 
   const previewSrc = $derived(songsPreviewUrl(config, previewOrigin));
-  const SAVE_PRIORITY: SaveState[] = ['error', 'saving', 'saved'];
 
   $effect(() => {
-    saveState = SAVE_PRIORITY.find((state) => Object.values(autosave.status).includes(state)) ?? 'idle';
+    saveState = autosave.status.songs ?? 'idle';
   });
 
   flush = () => autosave.flush();
 
   function syncSongs() {
-    config = loadedConfig();
+    saved = loadedConfig();
+    config = saved;
     autosave.reset(songs?.revision ?? 0);
   }
 
@@ -58,7 +59,10 @@
 
   function change(_: keyof SongsConfig, next: SongsConfig) {
     config = next;
-    autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) });
+    autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) }, undefined, (outcome) => {
+      if (outcome === 'saved') saved = next;
+      if (outcome === 'failed' && config === next) config = saved;
+    });
   }
 
   beforeNavigate(() => void autosave.flush());
