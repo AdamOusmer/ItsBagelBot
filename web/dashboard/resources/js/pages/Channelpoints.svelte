@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/layout.css';
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -32,6 +32,7 @@
   import RewardRow from '#lib/components/channelpoints/RewardRow.svelte';
   import { namespaceRewardMessage, rewardDraftFrom, rewardErrors } from '#lib/components/channelpoints/reward-draft';
   import { warmOnIntent } from '#lib/warm-on-intent';
+  import { reseedOnChange } from '#lib/client-actions.svelte';
   const loadRewardEditor = () => import('#lib/components/channelpoints/RewardEditor.svelte');
 
   let data = $props();
@@ -41,15 +42,8 @@
   let rewards = $state<ChannelPointReward[]>(data.rewards ?? []);
   // svelte-ignore state_referenced_locally
   let enabled = $state<boolean>(data.enabled ?? false);
-  // svelte-ignore state_referenced_locally
-  let seed = data;
-  $effect(() => {
-    if (data !== seed) {
-      seed = data;
-      rewards = data.rewards ?? [];
-      enabled = data.enabled ?? false;
-    }
-  });
+  reseedOnChange(() => data.rewards, (value) => { rewards = value ?? []; });
+  reseedOnChange(() => data.enabled, (value) => { enabled = value ?? false; });
 
   const rows = $derived(rewards.toSorted((a, b) => a.title.localeCompare(b.title)));
 
@@ -61,6 +55,7 @@
   let counterOn = $state(false);
   let pointsOn = $state(false);
   let busy = $state(false);
+  let toggling = $state<Record<string, boolean>>({});
   let validationAttempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
 
@@ -122,7 +117,7 @@
   }
 
   const saveSubmit: SubmitFunction = (input) => {
-    if (!draft) {
+    if (busy || !draft) {
       input.cancel();
       return;
     }
@@ -140,25 +135,34 @@
     const requestId = started?.requestId;
     const wasCreating = creating;
     busy = true;
-    return async ({ result }) => {
-      busy = false;
-      const reply = actionPayload<RewardActionOk>(result);
-      const ok = result.type === 'success' && reply?.ok === true;
-      const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
-      if (!ok) {
-        failed(reply, t('channelpoints.toastSaveFailed'));
-        return;
-      }
-      toast('success', t(wasCreating ? 'channelpoints.toastCreated' : 'channelpoints.toastSaved', { name: payload.title }));
-      if (wasCreating && applied) doClose();
-      await invalidateAll();
-    };
+    return ({ result }) => finishSave(result, requestId, wasCreating, payload.title);
   };
+
+  function rewardSaved(requestId: string | undefined, ok: boolean) {
+    if (!requestId) return false;
+    return inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
+  }
+
+  async function finishSave(result: ActionResult, requestId: string | undefined, wasCreating: boolean, name: string) {
+    busy = false;
+    const reply = actionPayload<RewardActionOk>(result);
+    const ok = result.type === 'success' && reply?.ok === true;
+    const applied = rewardSaved(requestId, ok);
+    if (!ok) {
+      failed(reply, t('channelpoints.toastSaveFailed'));
+      return;
+    }
+    toast('success', t(wasCreating ? 'channelpoints.toastCreated' : 'channelpoints.toastSaved', { name }));
+    if (wasCreating && applied) doClose();
+    await invalidateAll();
+  }
 
   const toggleSubmit =
     (r: ChannelPointReward): SubmitFunction =>
-    () => {
+    (input) => {
       const was = r.isEnabled;
+      if (toggling[r.id]) return input.cancel();
+      toggling[r.id] = true;
       const setEnabled = (isEnabled: boolean) => {
         rewards = rewards.map((x) => (x.id === r.id ? { ...x, isEnabled } : x));
         if (draft && inspector.selectedId === r.id) {
@@ -168,6 +172,7 @@
       };
       setEnabled(!was);
       return async ({ result }) => {
+        delete toggling[r.id];
         const payload = actionPayload<RewardActionOk>(result);
         if (result.type === 'success' && payload?.ok) return;
         setEnabled(was);
@@ -251,6 +256,7 @@
               expanded={inspector.selectedId === r.id}
               onExpand={() => openEdit(r)}
               onDelete={() => (deleteTarget = r)}
+              pending={toggling[r.id]}
               toggleSubmit={toggleSubmit(r)}
             />
           {/each}
@@ -278,7 +284,7 @@
           class="inspector-form"
           bind:this={formEl}
         >
-          <Scroller fill padding="16px" smooth>
+          <Scroller fill padding="16px" smooth inert={busy && creating}>
             {#key inspector.selectedId}
               {#await loadRewardEditor() then { default: RewardEditor }}
                 <RewardEditor bind:draft bind:counterOn bind:pointsOn attempted={validationAttempted} />

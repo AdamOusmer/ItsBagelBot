@@ -76,7 +76,8 @@
       savedVoice = values.voice;
       autosave.reset(data.alerts?.revision ?? 0);
     },
-    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') }
+    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
+    detail: (reply) => reply.error
   });
 
   const commandSave = new Autosave({
@@ -87,14 +88,14 @@
       commandValues = loadedCommand();
       commandSave.reset((data.readOnly ? null : data.command)?.revision ?? 0);
     },
-    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') }
+    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
+    detail: (reply) => reply.error
   });
 
   async function changeCommand(key: string, value: string) {
     const before = commandValues[key] ?? '';
     if (value === before) return;
-    commandValues[key] = value;
-    if (await commandSave.save(key, { [key]: value }) === 'failed') commandValues[key] = before;
+    await commandSave.change(key, { value, before, apply: (next) => (commandValues[key] = next) });
   }
 
   const overrides = $derived([{ value: '', label: t('voice.useDefault', { voice: values.voice }) }, ...options]);
@@ -102,8 +103,7 @@
   async function change(key: string, value: string) {
     const before = values[key] ?? '';
     if (value === before) return;
-    values[key] = value;
-    if (await autosave.save(key, { [key]: value }) === 'failed') values[key] = before;
+    await autosave.change(key, { value, before, apply: (next) => (values[key] = next) });
   }
 
   function selectVoice(voice: string) {

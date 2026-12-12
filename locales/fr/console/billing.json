@@ -97,5 +97,6 @@
   "paymentFailed": "Le dernier paiement de renouvellement a échoué. Mets à jour ton moyen de paiement sur Tebex pour garder Premium.",
   "updatePayment": "Mettre à jour le moyen de paiement",
   "receiptsEmailed": "Tebex envoie un reçu à ton courriel d'achat après chaque paiement.",
-  "premiumOnly": "Réservé à Premium"
+  "premiumOnly": "Réservé à Premium",
+  "refreshStatus": "Actualiser le statut"
 }

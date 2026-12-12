@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { router } from '@inertiajs/svelte';
+import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
 
 type Data = Record<string, unknown>;
@@ -46,7 +46,9 @@ const RESULT_HEADER = 'x-action-result';
 
 export function csrfHeaders(): Record<string, string> {
   const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-  return { 'x-csrf-token': token, 'x-requested-with': 'XMLHttpRequest', accept: 'application/json' };
+  const headers: Record<string, string> = { 'x-csrf-token': token, 'x-requested-with': 'XMLHttpRequest', accept: 'application/json' };
+  if (typeof page.props.board === 'string') headers['x-dashboard-board'] = page.props.board;
+  return headers;
 }
 
 function pathOf(url: URL): string {
@@ -205,7 +207,10 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
   }
 
   form.addEventListener('submit', onSubmit);
-  return { destroy: () => form.removeEventListener('submit', onSubmit) };
+  return {
+    update(next: SubmitFunction<Success, Failure> = () => {}) { submit = next; },
+    destroy: () => form.removeEventListener('submit', onSubmit)
+  };
 }
 
 export function resetActionFormOnNavigate(): void {

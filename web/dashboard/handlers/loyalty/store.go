@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
+	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -71,28 +72,35 @@ func readLoyalty(ctx context.Context, svc *services.Services, userID string) (lo
 	return loyaltyView{Enabled: enabled, Config: config, DisabledTriggers: services.JSString(raw[catalog.DisabledTriggersKey])}, nil
 }
 
-func writeLoyalty(ctx context.Context, svc *services.Services, userID string, view loyaltyView) error {
-	partial := map[string]any{
-		"pointsName":         view.Config.PointsName,
-		"watchSubBonus":      view.Config.WatchSubBonus,
-		"subPoints":          view.Config.SubPoints,
-		"resubPoints":        view.Config.ResubPoints,
-		"giftSubPoints":      view.Config.GiftSubPoints,
-		"cheerPointsPer100":  view.Config.CheerPointsPer100,
-		"watchPointsPerTick": view.Config.WatchPointsPerTick,
-		"modSetPoints":       view.Config.ModSetPoints,
-		"modAdjustPoints":    view.Config.ModAdjustPoints,
-		"viewerTransfers":    view.Config.ViewerTransfers,
-		"streamerPoints":     view.Config.StreamerPoints,
-		"watchTier1Percent":  view.Config.WatchTier1Percent,
-		"watchTier2Percent":  view.Config.WatchTier2Percent,
-		"watchTier3Percent":  view.Config.WatchTier3Percent,
+func (c loyaltyConfig) partial() map[string]any {
+	return map[string]any{
+		"pointsName":         c.PointsName,
+		"watchSubBonus":      c.WatchSubBonus,
+		"subPoints":          c.SubPoints,
+		"resubPoints":        c.ResubPoints,
+		"giftSubPoints":      c.GiftSubPoints,
+		"cheerPointsPer100":  c.CheerPointsPer100,
+		"watchPointsPerTick": c.WatchPointsPerTick,
+		"modSetPoints":       c.ModSetPoints,
+		"modAdjustPoints":    c.ModAdjustPoints,
+		"viewerTransfers":    c.ViewerTransfers,
+		"streamerPoints":     c.StreamerPoints,
+		"watchTier1Percent":  c.WatchTier1Percent,
+		"watchTier2Percent":  c.WatchTier2Percent,
+		"watchTier3Percent":  c.WatchTier3Percent,
 	}
-	if view.DisabledTriggers != "" {
-		partial[catalog.DisabledTriggersKey] = view.DisabledTriggers
+}
+
+func writeLoyaltyConfig(ctx context.Context, svc *services.Services, userID string, config loyaltyConfig) (conflict bool, err error) {
+	rows, err := svc.ListModulesForEditing(ctx, userID)
+	if err != nil {
+		return false, err
 	}
-	_, err := svc.PatchModule(ctx, services.ModulePatch{UserID: userID, Name: catalog.ModLoyalty, IsEnabled: view.Enabled, Partial: partial})
-	return err
+	row := commands.ModuleRow(rows, catalog.ModLoyalty)
+	_, revision := services.ModuleEditState(row)
+	patch := services.ModulePatch{UserID: userID, Name: catalog.ModLoyalty, IsEnabled: row != nil && row.IsEnabled, Partial: config.partial(), ExpectedRev: &revision}
+	result, err := svc.PatchModule(ctx, patch)
+	return result.Conflict, err
 }
 
 func writeLoyaltyTriggers(ctx context.Context, svc *services.Services, userID, raw string) (string, error) {

@@ -38,27 +38,38 @@
   const i18n = getI18n();
   const { t } = i18n;
 
-  const account = $derived(data.account as BillingState);
+  const account = $derived(data.account as BillingState | null);
+  const statusKnown = $derived(account != null);
   const prizes = $derived((data.prizes ?? []) as PrizeAward[]);
 
   const ACTIVATION_POLL_MS = 3000;
   const ACTIVATION_WINDOW_MS = 30000;
 
   let awaitingActivation = $state(false);
+  let refreshing = $state(false);
 
-  const isVip = $derived(account.status === 'vip');
-  const isPaid = $derived(account.status === 'paid' || isVip);
-  const staffGrant = $derived(account.status === 'paid' && account.source === 'admin');
-  const tebexPaid = $derived(account.status === 'paid' && account.source === 'tebex');
-  const cancelPending = $derived(tebexPaid && account.cancelPending);
+  async function refreshStatus() {
+    refreshing = true;
+    try {
+      await invalidateAll();
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  const isVip = $derived(account?.status === 'vip');
+  const isPaid = $derived(account?.status === 'paid' || isVip);
+  const staffGrant = $derived(account?.status === 'paid' && account?.source === 'admin');
+  const tebexPaid = $derived(account?.status === 'paid' && account?.source === 'tebex');
+  const cancelPending = $derived(tebexPaid && account?.cancelPending === true);
   const cad = $derived(new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }));
   const money = $derived(cad.format(PREMIUM_MONTHLY_CAD));
   const freeMoney = $derived(cad.format(0));
-  const paidUntil = $derived(account.expiresAt);
-  const canSubscribe = $derived(!isPaid);
+  const paidUntil = $derived(account?.expiresAt ?? null);
+  const canSubscribe = $derived(statusKnown && !isPaid);
   const canManage = $derived(tebexPaid);
-  const paymentFailed = $derived(tebexPaid && account.paymentFailed === true);
-  const statusLabel = $derived(isVip ? 'VIP' : isPaid ? t('billing.premium') : t('billing.free'));
+  const paymentFailed = $derived(tebexPaid && account?.paymentFailed === true);
+  const statusLabel = $derived(isVip ? 'VIP' : t('billing.premium'));
 
   const freeFeatures = $derived([
     t('billing.freeFeat1'),
@@ -95,6 +106,9 @@
   let celebrateKind = $state<'premium' | 'gift'>('premium');
   let celebrateRecipient = $state('');
   let activationSlow = $state(false);
+  const activationStalled = $derived(activationSlow && !isPaid);
+  const subscribeLocked = $derived(!statusKnown || data.prizeDegraded || awaitingActivation || activationStalled);
+  let pendingAutostart = $state(false);
 
   const INTENT_KEY = 'bagel_checkout_intent';
 
@@ -177,7 +191,12 @@
   });
 
   onMount(() => {
-    if (!data.autostart) return;
+    pendingAutostart = Boolean(data.autostart);
+  });
+
+  $effect(() => {
+    if (!pendingAutostart || subscribeLocked) return;
+    pendingAutostart = false;
     const url = new URL(window.location.href);
     url.searchParams.delete('subscribe');
     replaceState(url, {});
@@ -195,6 +214,7 @@
       }
       if (Date.now() - startedAt < ACTIVATION_WINDOW_MS) return;
       clearInterval(timer);
+      awaitingActivation = false;
       activationSlow = true;
     }, ACTIVATION_POLL_MS);
     return () => clearInterval(timer);
@@ -267,11 +287,28 @@
     </div>
   </header>
 
-  {#if data.degraded}
-    <AlertBanner>{t('billing.degraded')}</AlertBanner>
+  {#if !statusKnown}
+    <AlertBanner>
+      {t('billing.degraded')}
+      {#snippet actions()}
+        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+      {/snippet}
+    </AlertBanner>
+  {:else if activationStalled}
+    <AlertBanner tone="warning">
+      {t('billing.paymentSlowBody')}
+      {#snippet actions()}
+        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+      {/snippet}
+    </AlertBanner>
   {/if}
   {#if data.prizeDegraded}
-    <AlertBanner>{t('billing.prizeUnavailable')}</AlertBanner>
+    <AlertBanner>
+      {t('billing.prizeUnavailable')}
+      {#snippet actions()}
+        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+      {/snippet}
+    </AlertBanner>
   {/if}
 
   {#if prizes.length}
@@ -312,7 +349,7 @@
         <Card class="plan-card">
           <div class="plan-head">
             <h3 class="plan-name">{t('billing.free')}</h3>
-            <span class="plan-current" role="status"><span class="beacon" aria-hidden="true"></span>{awaitingActivation ? t('billing.activating') : t('billing.onThisPlan')}</span>
+            <span class="plan-current" class:is-unknown={!statusKnown} role="status" aria-hidden={!statusKnown}><span class="beacon" aria-hidden="true"></span>{awaitingActivation || activationStalled ? t('billing.activating') : t('billing.onThisPlan')}</span>
           </div>
           <p class="plan-price"><span class="plan-amt">{freeMoney}</span><span class="plan-suffix">{t('billing.perMonth')}</span></p>
           <p class="plan-desc">{t('billing.freeDesc')}</p>
@@ -342,27 +379,27 @@
           </ul>
           <div class="plan-actions">
           <div class="plan-buttons">
-            <form method="POST" action="?/subscribe" bind:this={subscribeForm} onsubmit={() => onSubscribeSubmit('monthly')}>
+            <form method="POST" action="?/subscribe&board={page.data.board}" bind:this={subscribeForm} onsubmit={() => onSubscribeSubmit('monthly')}>
               <input type="hidden" name="plan" value="monthly" />
               <Button
                 type="submit"
                 variant="primary"
                 block
                 busy={launching === 'monthly'}
-                disabled={launching === 'once' || awaitingActivation}
+                disabled={launching === 'once' || subscribeLocked}
                 aria-describedby="premium-fine"
               >
                 {t('billing.subscribeMonthly')}
               </Button>
             </form>
-            <form method="POST" action="?/subscribe" onsubmit={() => onSubscribeSubmit('once')}>
+            <form method="POST" action="?/subscribe&board={page.data.board}" onsubmit={() => onSubscribeSubmit('once')}>
               <input type="hidden" name="plan" value="once" />
               <Button
                 type="submit"
                 variant="secondary"
                 block
                 busy={launching === 'once'}
-                disabled={launching === 'monthly' || awaitingActivation}
+                disabled={launching === 'monthly' || subscribeLocked}
                 aria-describedby="premium-fine"
               >
                 {t('billing.buyOneMonth')}
@@ -388,7 +425,7 @@
       <AlertBanner tone="warning">
         {t('billing.paymentFailed')}
         {#snippet actions()}
-          <form method="POST" action="?/cancel" onsubmit={() => (managing = true)}>
+          <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
             <Button type="submit" variant="primary" busy={managing}>{t('billing.updatePayment')}</Button>
           </form>
         {/snippet}
@@ -422,7 +459,7 @@
           {:else if tebexPaid}
             <p class="premium-hint">
               {t('billing.tebexHint', {
-                state: account.cancelPending ? t('billing.cancelScheduled') : t('billing.activeThroughTebex'),
+                state: account?.cancelPending ? t('billing.cancelScheduled') : t('billing.activeThroughTebex'),
                 until: paidUntil ? t('billing.untilDate', { date: fmtDate(paidUntil) }) : ''
               })}
             </p>
@@ -435,13 +472,13 @@
       <div class="premium-hero-actions">
         {#if canManage}
           <div class="premium-actions-row">
-            <form method="POST" action="?/cancel" onsubmit={() => (managing = true)}>
+            <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
               <Button type="submit" variant="primary" busy={managing} aria-describedby="manage-note">
                 {t('billing.manageSubscription')}
               </Button>
             </form>
             {#if cancelPending}
-              <form method="POST" action="?/cancel" onsubmit={() => (resuming = true)}>
+              <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (resuming = true)}>
                 <Button type="submit" variant="secondary" busy={resuming} aria-describedby="manage-note">
                   {t('billing.resumeSubscription')}
                 </Button>
@@ -503,13 +540,13 @@
   onCancel={closeCancel}
   tone="danger"
 />
-<form method="POST" action="?/cancel" bind:this={cancelForm} hidden></form>
+<form method="POST" action="?/cancel&board={page.data.board}" bind:this={cancelForm} hidden></form>
 
 <Modal open={giftModalOpen} title={t('billing.giftPremium')} onClose={closeGift}>
   <p class="bb-modal__body">
     {t('billing.giftModalBody')}
   </p>
-  <form method="POST" action="?/gift" onsubmit={onGiftSubmit} class="gift-form">
+  <form method="POST" action="?/gift&board={page.data.board}" onsubmit={onGiftSubmit} class="gift-form">
     <Field label={t('billing.twitchUsername')}>
       <Input
         name="recipient"
@@ -679,6 +716,10 @@
     gap: var(--bb-space-2);
     font-size: var(--bb-text-xs);
     color: var(--bb-green-glow);
+    transition: opacity var(--bb-dur-fast) ease;
+  }
+  .plan-current.is-unknown {
+    opacity: 0;
   }
   .plan-price {
     display: flex;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { toast } from '@bagel/ui/svelte/toast';
+import { toast, type ToastKind } from '@bagel/ui/svelte/toast';
 import { applyImportCaps } from '@bagel/kit/importer/caps';
 import {
   IMPORT_STRATEGIES,
@@ -29,6 +29,15 @@ import {
   type Selection
 } from './helpers';
 import { postImportAction, type ActionOutcome } from './request';
+import {
+  automodApplied,
+  automodTermCount,
+  importOutcome,
+  isAutomodPicked,
+  pickedAutomod,
+  withAutomodPick,
+  type ImportOutcome
+} from './automod';
 
 export type ImportTranslate = (text: string, params?: Record<string, string | number>) => string;
 export type RunResult = 'ok' | 'failed' | 'cancelled' | 'idle';
@@ -95,19 +104,35 @@ export class ImportSession {
     if (s.timers) parts.push(this.t('statTimers', { n: s.timers }));
     if (s.triggers) parts.push(this.t('statTriggers', { n: s.triggers }));
     if (s.quotes) parts.push(this.t('statQuotes', { n: s.quotes }));
+    if (this.automodTerms) parts.push(this.t('hAutomod'));
     return parts;
   });
   statsLine = $derived(this.statChips.join(' · ') || this.t('statsNone'));
-  selectionLine = $derived(this.t('selectionLine', { n: this.rowPicked, total: this.rowTotal }));
+
+
+  automodTerms = $derived(automodTermCount(this.previewResult?.manifest));
+  automodPicked = $derived(isAutomodPicked(this.selected));
+  automodSent = $derived(!!pickedAutomod(this.previewResult?.manifest, this.selected));
+
+  selectionLine = $derived(this.t('selectionLine', {
+    n: this.rowPicked + (this.automodSent ? this.automodTerms : 0),
+    total: this.rowTotal + this.automodTerms
+  }));
+
+  outcome = $derived<ImportOutcome | null>(
+    this.commitResult ? importOutcome(this.commitResult, this.automodSent) : null
+  );
 
   appliedTiles = $derived.by(() => {
-    const a = this.commitResult?.applied;
-    if (!a) return [] as { n: number; label: string }[];
+    const c = this.commitResult;
+    if (!c) return [] as { n: number; label: string }[];
+    const a = c.applied;
     const out: { n: number; label: string }[] = [];
     if (a.commands) out.push({ n: a.commands, label: this.t('hCommands') });
     if (a.timers) out.push({ n: a.timers, label: this.t('hTimers') });
     if (a.triggers) out.push({ n: a.triggers, label: this.t('hTriggers') });
     if (a.quotes) out.push({ n: a.quotes, label: this.t('hQuotes') });
+    if (automodApplied(this.automodSent, c)) out.push({ n: this.automodTerms, label: this.t('hAutomod') });
     return out;
   });
 
@@ -130,7 +155,11 @@ export class ImportSession {
   }
 
   setAll(want: boolean) {
-    this.selected = buildSelection(this.previewResult, want);
+    this.selected = withAutomodPick(buildSelection(this.previewResult, want), want && this.automodPicked);
+  }
+
+  setAutomod(on: boolean) {
+    this.selected = withAutomodPick(this.selected, on);
   }
 
   choose(s: ImportSource) {
@@ -294,8 +323,15 @@ export class ImportSession {
       return 'failed';
     }
     this.commitResult = previous ? mergeRetry(previous, commit) : commit;
-    toast('success', this.t(previous ? 'toastRetried' : 'toastApplied'));
+    const [kind, text] = this.commitToast(this.outcome ?? 'none', !!previous);
+    toast(kind, text);
     return 'ok';
+  }
+
+  private commitToast(outcome: ImportOutcome, retried: boolean): [ToastKind, string] {
+    if (outcome === 'none') return ['danger', this.t('nothingApplied')];
+    if (outcome === 'partial') return ['info', this.t('toastAppliedPartial')];
+    return ['success', this.t(retried ? 'toastRetried' : 'toastApplied')];
   }
 
   private prepareInput(spec: InputSpec, body: FormData): Promise<PreparedInput> | PreparedInput {

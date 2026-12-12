@@ -57,7 +57,10 @@ func TestImportAutoModRequiresPremium(t *testing.T) {
 			require.NotNil(t, body.Preview.Manifest)
 			assert.Equal(t, tc.premium, body.Preview.Manifest.Automod != nil)
 
-			client.Post("/settings/import?/commit", importForm("", mixed)).AssertOK()
+			commit := client.Post("/settings/import?/commit", importForm("", mixed)).AssertOK()
+			if !tc.premium {
+				commit.AssertJSONPath("commit.failed.0.kind", "automod")
+			}
 			want := []string{"timers"}
 			if tc.premium {
 				want = append(want, "automod")

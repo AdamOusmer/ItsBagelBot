@@ -97,5 +97,6 @@
   "paymentFailed": "Deine letzte Verlängerungszahlung ist fehlgeschlagen. Aktualisiere deine Zahlungsmethode bei Tebex, um Premium weiter zu nutzen.",
   "updatePayment": "Zahlungsmethode aktualisieren",
   "receiptsEmailed": "Tebex sendet nach jeder Zahlung einen Beleg an die beim Kauf angegebene E-Mail-Adresse.",
-  "premiumOnly": "Nur mit Premium"
+  "premiumOnly": "Nur mit Premium",
+  "refreshStatus": "Status aktualisieren"
 }

@@ -102,32 +102,56 @@
   let app = $state<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
   // svelte-ignore state_referenced_locally
   let queue = $state<QueueView | null>(data.queue ?? null);
-  // svelte-ignore state_referenced_locally
   let queueAt = $state(Date.now());
-  // svelte-ignore state_referenced_locally
-  let seed = data;
 
   const depthDirty = $derived(String(depthDraft ?? '') !== String(maxDepth ?? ''));
   const quotaDirty = $derived(
     depthDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
   );
 
+  function resetQuotas(nextQuotas: SpotifyQuotas, nextDepth: number | null) {
+    quotas = nextQuotas;
+    maxDepth = nextDepth;
+    quotaDraft = quotaStrings(nextQuotas);
+    depthDraft = String(nextDepth ?? '');
+  }
+
   $effect(() => {
-    if (data === seed) return;
-    seed = data;
     enabled = data.enabled ?? false;
+  });
+  $effect(() => {
     connected = data.connected ?? false;
+  });
+  $effect(() => {
     scopeGap = data.scopeGap ?? [];
+  });
+  $effect(() => {
     grantRevoked = data.needsReconnect ?? false;
+  });
+  $effect(() => {
     app = data.app ?? { present: false, clientId: '' };
-    if (!srSync.busy) sr = data.sr ?? blankSpotifySr();
-    if (!redeemSync.busy) redeem = data.redeem ?? blankSpotifyRedeem();
-    quotas = data.quotas ?? blankSpotifyQuotas();
-    maxDepth = data.maxDepth ?? null;
-    if (!untrack(() => quotaDirty)) {
-      quotaDraft = quotaStrings(quotas);
-      depthDraft = String(maxDepth ?? '');
-    }
+  });
+  $effect(() => {
+    const next = data.sr ?? blankSpotifySr();
+    if (!untrack(() => srSync.busy)) sr = next;
+  });
+  $effect(() => {
+    const next = data.redeem ?? blankSpotifyRedeem();
+    if (!untrack(() => redeemSync.busy)) redeem = next;
+  });
+  $effect(() => {
+    const nextQuotas = data.quotas ?? blankSpotifyQuotas();
+    const nextDepth = data.maxDepth ?? null;
+    untrack(() => {
+      if (quotaDirty) {
+        quotas = nextQuotas;
+        maxDepth = nextDepth;
+      } else {
+        resetQuotas(nextQuotas, nextDepth);
+      }
+    });
+  });
+  $effect(() => {
     queue = data.queue ?? null;
     queueAt = Date.now();
   });
@@ -232,6 +256,7 @@
     settled?: (ok: boolean) => boolean | void;
     onFail?: () => void;
     onOk?: () => void;
+    refreshed?: () => void;
   }) {
     return async ({ result }: { result: ActionResult }) => {
       const payload = actionPayload<SongQueueActionOk>(result);
@@ -246,6 +271,7 @@
       if (!refresh) return;
       if (opts.ok) toast('success', opts.ok);
       await invalidateAll();
+      opts.refreshed?.();
     };
   }
 
@@ -348,14 +374,31 @@
   });
 
   let quotaSaving = $state(false);
+  const quotaSnapshot = () => JSON.stringify([quotaDraft, depthDraft]);
   const quotasSubmit: SubmitFunction = () => {
     quotaSaving = true;
+    const submitted = quotaSnapshot();
     return settle({
       fail: t('spotify.quota.saveFailed'),
       ok: t('spotify.quota.saved'),
-      settled: () => (quotaSaving = false)
+      settled: () => {
+        quotaSaving = false;
+      },
+      refreshed: () => {
+        if (quotaSnapshot() === submitted) resetQuotas(data.quotas ?? blankSpotifyQuotas(), data.maxDepth ?? null);
+      }
     });
   };
+
+  let statusRetrying = $state(false);
+  async function retryStatus() {
+    statusRetrying = true;
+    try {
+      await invalidateAll();
+    } finally {
+      statusRetrying = false;
+    }
+  }
   function enableSr() {
     sr.enabled = true;
     srChanged();
@@ -460,6 +503,16 @@
 <section class="screen active">
   {@render head()}
   <AlertBanner>{t('spotify.degraded')}</AlertBanner>
+</section>
+{:else if data.grantUnknown}
+<section class="screen active">
+  {@render head()}
+  <AlertBanner tone="warning">
+    {t('spotify.connection.statusUnknown')}
+    {#snippet actions()}
+      <Button variant="primary" type="button" busy={statusRetrying} onclick={retryStatus}>{t('common.retry')}</Button>
+    {/snippet}
+  </AlertBanner>
 </section>
 {:else if !connected || data.justConnected}
   <SpotifySetup

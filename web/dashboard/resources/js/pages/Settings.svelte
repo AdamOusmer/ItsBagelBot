@@ -28,6 +28,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import FetchKeyManager from '#lib/components/commands/fetches/FetchKeyManager.svelte';
   import LangSwitch from '#lib/components/LangSwitch.svelte';
@@ -64,14 +65,26 @@
     (busy) => (marketingBusy = busy),
     (result) => { if (result === 'error') toast('danger', t('marketing.saveError')); }
   );
+  const replay = $derived((data.sessionReplay ?? null) as { enabled: boolean | null } | null);
+  const replayKnown = $derived(replay?.enabled != null);
+  const replayEnabled = $derived(replay?.enabled === true);
   let replayBusy = $state(false);
   const submitReplay = busyEnhance(
     (busy) => (replayBusy = busy),
     (result) => {
       if (result === 'error') toast('danger', t('settings.sessionReplaySaveError'));
-      else if (!data.sessionReplay && replayStarted()) location.reload();
+      else if (!replayEnabled && replayStarted()) location.reload();
     }
   );
+  let retrying = $state(false);
+  async function retryLoad() {
+    retrying = true;
+    try {
+      await invalidateAll();
+    } finally {
+      retrying = false;
+    }
+  }
   const pageRows = $derived(
     PUBLIC_PAGES.map((key) => ({
       key,
@@ -119,6 +132,8 @@
     critical: 'danger'
   };
 
+  const givenKnown = $derived(data.given != null);
+  const receivedKnown = $derived(data.received != null);
   const createdGrant = $derived(form?.createdGrant as DelegationGrant | undefined);
   const given = $derived.by<DelegationGrant[]>(() => {
     const grants = (data.given ?? []) as DelegationGrant[];
@@ -302,6 +317,15 @@
   let signOutForm = $state<HTMLFormElement | null>(null);
 </script>
 
+{#snippet unavailable(message: string)}
+  <AlertBanner tone="warning" role="status">
+    {message}
+    {#snippet actions()}
+      <Button variant="secondary" size="sm" busy={retrying} onclick={retryLoad}>{t('common.retry')}</Button>
+    {/snippet}
+  </AlertBanner>
+{/snippet}
+
 {#snippet sectionChips(sections: string[])}
   {#each sections as s (s)}<Tag tone="quiet">{sectionLabel(s)}</Tag>{/each}
 {/snippet}
@@ -352,8 +376,8 @@
           <div class="board-body">
             <Eyebrow>{t('settings.boardState')}</Eyebrow>
             <span class="board-row"><StatusDot tone={twitchConnected === true ? 'success' : 'neutral'} /><Text as="span" size="xs" tone="muted">{t(boardTwitchKey)}</Text></span>
-            <span class="board-row"><StatusDot tone="warning" /><Text as="span" size="xs" tone="muted">{t('settings.boardAccess', { n: inUse.length })}</Text></span>
-            <span class="board-row"><StatusDot tone="neutral" /><Text as="span" size="xs" tone="muted">{t('settings.boardShared', { n: received.length })}</Text></span>
+            <span class="board-row" class:is-unknown={!givenKnown} aria-hidden={!givenKnown}><StatusDot tone="warning" /><Text as="span" size="xs" tone="muted">{t('settings.boardAccess', { n: inUse.length })}</Text></span>
+            <span class="board-row" class:is-unknown={!receivedKnown} aria-hidden={!receivedKnown}><StatusDot tone="neutral" /><Text as="span" size="xs" tone="muted">{t('settings.boardShared', { n: received.length })}</Text></span>
           </div>
         </Card>
       </div>
@@ -430,7 +454,9 @@
       </Card>
     {/if}
 
-    {#if given.length === 0}
+    {#if !givenKnown}
+      {@render unavailable(t('settings.givenUnavailable'))}
+    {:else if given.length === 0}
       <EmptyState title={t('settings.noShareLinks')} body={t('settings.noShareLinksBody')} />
     {/if}
 
@@ -488,7 +514,9 @@
     <Divider />
     <div class="sub-block">
       <div class="group-label"><Eyebrow>{t('settings.sharedWithYou')}</Eyebrow></div>
-      {#if received.length === 0}
+      {#if !receivedKnown}
+        {@render unavailable(t('settings.receivedUnavailable'))}
+      {:else if received.length === 0}
         <EmptyState title={t('settings.nothingShared')} body={t('settings.nothingSharedBody')} />
       {:else}
         <ul class="grants">
@@ -525,10 +553,8 @@
     <div class="hint"><Text size="sm" tone="muted">{t('settings.devicesHint')}</Text></div>
 
     {#if devicesDegraded}
-      <AlertBanner tone="warning" role="status">{t('settings.devicesDegraded')}</AlertBanner>
-    {/if}
-
-    {#if deviceGrants.length === 0}
+      {@render unavailable(t('settings.devicesDegraded'))}
+    {:else if deviceGrants.length === 0}
       <EmptyState title={t('settings.devicesEmpty')} body={t('settings.devicesEmptyBody')} />
     {:else}
       <ul class="grants">
@@ -642,16 +668,21 @@
         </form>
       </div>
     {/if}
-    {#if data.sessionReplay !== null}
+    {#if replay}
       <div class="row">
         <div class="row-text">
           <Text as="span" size="sm">{t('settings.sessionReplay')}</Text>
-          <Text size="sm" tone="muted" id="replay-hint">{t('settings.sessionReplayHint')}</Text>
+          <Text size="sm" tone="muted" id="replay-hint">{replayKnown ? t('settings.sessionReplayHint') : t('settings.sessionReplayUnavailable')}</Text>
         </div>
-        <form method="POST" action="?/sessionReplay" use:enhance={submitReplay}>
-          <input type="hidden" name="session_replay" value={data.sessionReplay ? 'off' : 'on'} />
-          <Switch type="submit" checked={data.sessionReplay} busy={replayBusy} label={t('settings.sessionReplay')} describedby="replay-hint" />
-        </form>
+        <div class="replay-control">
+          {#if !replayKnown}
+            <Button variant="ghost" size="sm" busy={retrying} onclick={retryLoad}>{t('common.retry')}</Button>
+          {/if}
+          <form method="POST" action="?/sessionReplay" use:enhance={submitReplay}>
+            <input type="hidden" name="session_replay" value={replayEnabled ? 'off' : 'on'} />
+            <Switch type="submit" checked={replayEnabled} busy={replayBusy} disabled={!replayKnown} label={t('settings.sessionReplay')} describedby="replay-hint" />
+          </form>
+        </div>
       </div>
     {/if}
   </Card>
@@ -900,7 +931,8 @@
     gap: 8px;
     padding: 12px 16px;
   }
-  .board-row { display: flex; align-items: center; gap: 8px; }
+  .board-row { display: flex; align-items: center; gap: 8px; transition: opacity var(--bb-dur-fast) ease; }
+  .board-row.is-unknown { opacity: 0; }
 
   .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
@@ -936,6 +968,7 @@
     padding: 12px 0 0;
   }
   .row-text { display: grid; gap: 4px; }
+  .replay-control { display: flex; align-items: center; gap: 8px; }
   .create-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 
   .grants { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }

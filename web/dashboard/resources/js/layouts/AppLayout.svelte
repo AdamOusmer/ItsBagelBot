@@ -2,6 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
+  import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -25,6 +26,14 @@
 
   const i18n = getI18n();
   const { t } = i18n;
+
+  onMount(() => router.on('httpException', (event) => {
+    const { status, data } = event.detail.response;
+    if (status !== 409 || typeof data === 'string') return;
+    if (data.code !== 'board_changed') return;
+    event.preventDefault();
+    toast('danger', t('common.boardChanged'));
+  }));
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;

@@ -65,7 +65,7 @@ func (s Store) authoritative(ctx context.Context) (View, error) {
 func (s Store) Grant(ctx context.Context) Grant {
 	status, err := s.backend.SpotifyStatus(ctx, s.userID)
 	if err != nil {
-		return Grant{Scopes: []string{}}
+		return Grant{Scopes: []string{}, Unknown: true}
 	}
 	scopes := status.Scopes
 	if scopes == nil {

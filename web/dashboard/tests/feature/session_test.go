@@ -189,6 +189,24 @@ func TestImpersonateRejectsReplayedJTI(t *testing.T) {
 	client.Get("/auth/impersonate?t=" + url.QueryEscape(token)).AssertRedirect("/login?e=imp")
 }
 
+func TestStaleBoardRefusesActionsAndReloads(t *testing.T) {
+	for _, delegated := range []bool{false, true} {
+		g := tests.NewRig(t, func(s *session.Session) {
+			if delegated {
+				s.DelegateOf = "owner"
+				s.Sections = []string{"commands"}
+			}
+		})
+		old := "owner"
+		if delegated {
+			old = g.UID
+		}
+		client := g.Client.WithHeader("X-Dashboard-Board", old).WithHeader("Sec-Fetch-Site", "same-origin")
+		client.PostJSON("/commands?/save", map[string]string{}).AssertStatus(http.StatusConflict)
+		client.WithHeader("X-Inertia", "true").Get("/commands").AssertStatus(http.StatusConflict)
+	}
+}
+
 func TestDelegateAcceptAndEnterExit(t *testing.T) {
 	g := tests.NewRig(t, nil)
 	g.AnswerState(t, `{"status":"free","active":true}`)
@@ -201,6 +219,8 @@ func TestDelegateAcceptAndEnterExit(t *testing.T) {
 	}
 	g.Client.Get("/delegate/enter?owner=owner-1").AssertRedirect("/commands")
 	g.Client.Get("/delegate/exit").AssertRedirect("/")
+	g.Svc.Config.LoginScopes = []string{"missing:scope"}
+	g.Client.WithHeader("X-Inertia", "true").Get("/modules").AssertStatus(http.StatusConflict)
 }
 
 func TestDelegateAcceptPropagatesRPCError(t *testing.T) {

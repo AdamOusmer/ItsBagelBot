@@ -40,9 +40,11 @@
   let timers = $state<TimerDef[]>(data.timers ?? []);
   // svelte-ignore state_referenced_locally
   let enabled = $state<boolean>(data.enabled ?? false);
-  reseedOnChange(() => data, (next) => {
-    timers = next.timers ?? [];
-    enabled = next.enabled ?? false;
+  reseedOnChange(() => data.timers, (next) => {
+    timers = next ?? [];
+  });
+  reseedOnChange(() => data.enabled, (next) => {
+    enabled = next ?? false;
   });
 
   const rows = $derived(timers.toSorted((a, b) => a.intervalSeconds - b.intervalSeconds));
@@ -53,6 +55,7 @@
   let busy = $state(false);
   let validationAttempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
+  let editorSession = $state(0);
 
   $effect(() => {
     const snap = draft ? { ...draft } : null;
@@ -71,10 +74,21 @@
   function openNew() {
     guarded(() => {
       validationAttempted = false;
-      const b = blankTimer();
+      const b = { ...blankTimer(), id: crypto.randomUUID() };
       inspector.open(NEW, b);
       draft = { ...b };
+      editorSession++;
     });
+  }
+  function settleCreated(saved: TimerDef) {
+    const latest = inspector.dirty ? draft : null;
+    if (latest) {
+      inspector.open(saved.id, saved);
+      inspector.edit({ ...latest });
+      return;
+    }
+    inspector.reset();
+    draft = null;
   }
   function openEdit(tmr: TimerDef) {
     if (inspector.selectedId === tmr.id) {
@@ -85,6 +99,7 @@
       validationAttempted = false;
       inspector.open(tmr.id, { ...tmr });
       draft = { ...tmr };
+      editorSession++;
     });
   }
   function closeInspector() {
@@ -104,20 +119,17 @@
       return;
     }
     const started = inspector.beginSave();
-    const requestId = started?.requestId;
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
       busy = false;
       const payload = actionPayload(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
+      const applied = started ? inspector.resolved(started.requestId, { type: ok ? 'success' : 'error' }) : false;
       if (ok) {
         toast('success', t(wasCreating ? 'timers.toastCreated' : 'timers.toastSaved'));
-        if (wasCreating && applied) {
-          inspector.reset();
-          draft = null;
-        }
+        const created = wasCreating && applied ? started : null;
+        if (created) settleCreated(created.snapshot);
         await invalidateAll();
       } else {
         failed(payload, t('timers.toastSaveFailed'));
@@ -160,6 +172,7 @@
   async function undoDelete(tmr: TimerDef) {
     const fd = new FormData();
     fd.set('timer', JSON.stringify(tmr));
+    fd.set('restore', '1');
     const res = await postAction('create', fd);
     if (res?.ok) await invalidateAll();
     else failed(res ?? undefined, t('timers.toastDeleteFailed'));
@@ -232,7 +245,7 @@
         >
           <input type="hidden" name="timer" value={JSON.stringify(draft)} />
           <Scroller fill padding="16px" smooth>
-            {#key inspector.selectedId}
+            {#key editorSession}
               {#await loadTimerEditor() then { default: TimerEditor }}
                 <TimerEditor bind:draft attempted={validationAttempted} />
               {/await}
