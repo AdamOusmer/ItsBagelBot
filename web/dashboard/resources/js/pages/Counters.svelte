@@ -157,6 +157,7 @@
     addUser: '',
     sourceID: '',
     addCommand: '',
+    savedCommand: '',
     addValue: '0',
     addAttempted: false
   });
@@ -187,7 +188,8 @@
     importDirty ||
     sub.addValue !== '0' ||
     Object.keys(entryEdits).length > 0 ||
-    [sub.renameValue, sub.addUser, sub.addCommand].some((value) => value.trim() !== '')
+    sub.addCommand.trim() !== sub.savedCommand ||
+    [sub.renameValue, sub.addUser].some((value) => value.trim() !== '')
   );
   const discard = createDiscardGuard(() => dirty, () => present(null, null));
   const guarded = discard.guard;
@@ -351,13 +353,16 @@
       ? t('counters.errAddCommand')
       : undefined
   );
-  async function entryAdded(result: ActionResult, submitted: typeof sub, user: string, value: string) {
+  type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'>;
+
+  async function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
     adding = false;
     const payload = actionPayload(result);
     if (result.type === 'success' && payload?.ok) {
       toast('success', t('counters.toastAdded'));
-      if (submitted.addUser === user) submitted.addUser = '';
-      if (submitted.addValue === value) submitted.addValue = '0';
+      if (submitted.addUser === value.addUser) submitted.addUser = '';
+      if (submitted.addValue === value.addValue) submitted.addValue = '0';
+      submitted.savedCommand = value.addCommand.trim();
       submitted.addAttempted = false;
       await invalidateAll();
       return;
@@ -380,8 +385,8 @@
     if (source) input.formData.set('source_id', source.value);
     adding = true;
     const submitted = sub;
-    const { addUser, addValue } = sub;
-    return ({ result }) => entryAdded(result, submitted, addUser, addValue);
+    const { addUser, addValue, addCommand } = sub;
+    return ({ result }) => entryAdded(result, submitted, { addUser, addValue, addCommand });
   };
 
   let entryEdits = $state<Record<string, string>>({});
