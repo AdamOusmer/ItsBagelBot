@@ -66,5 +66,5 @@ test.each([
     } else thumb.dispatchEvent(new Event(action));
   }
   unmount();
-  expect(saved).toEqual(changes);
+  expect(saved).toEqual([...changes]);
 });
