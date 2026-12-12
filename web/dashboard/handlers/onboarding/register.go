@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/routing"
 
+	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -16,8 +17,8 @@ const finishImportTimeout = 5 * time.Minute
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/welcome", show)
 	r.Post("/welcome", action).Timeout(finishImportTimeout)
-	r.Get("/oauth/desktop/authorize", authorizeShow)
-	r.Post("/oauth/desktop/authorize", authorizeAction)
+	r.Get(kit.DesktopAuthorizePath, authorizeShow)
+	r.Post(kit.DesktopAuthorizePath, authorizeAction)
 }
 
 func RegisterBare(r *routing.Router, _ *services.Services) {

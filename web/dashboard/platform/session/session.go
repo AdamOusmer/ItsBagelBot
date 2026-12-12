@@ -16,6 +16,7 @@ import (
 const (
 	// Use Put or Clear for changes to Key that keep the framework session ID.
 	Key              = "bagel"
+	DesktopReturn    = "desktop_return"
 	CursorCookie     = "bagel_cursor"
 	DeletedCookie    = "bagel_account_deleted"
 	TTL              = 7 * 24 * time.Hour
@@ -147,5 +148,6 @@ func New(identity Session, ttl time.Duration) Session {
 // Regenerate on sign-in so a planted session id cannot carry over.
 func Start(r *web.Request, s Session) {
 	r.Session().Regenerate()
+	r.Session().Forget(DesktopReturn)
 	Put(r, s)
 }

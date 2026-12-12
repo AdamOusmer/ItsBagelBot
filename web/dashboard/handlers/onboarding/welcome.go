@@ -201,7 +201,8 @@ func done(r *web.Request) *web.Response {
 	if failed != nil {
 		return failed
 	}
-	return web.Redirect("/").WithStatus(http.StatusSeeOther)
+	next, _ := r.Session().Pull[string](session.DesktopReturn)
+	return web.Redirect(cmp.Or(next, "/")).WithStatus(http.StatusSeeOther)
 }
 
 func finishImport(r *web.Request) *web.Response {
@@ -211,7 +212,8 @@ func finishImport(r *web.Request) *web.Response {
 	if failed := persist(r, string(catalog.PresetImport), finishOnboarding); failed != nil {
 		return failed
 	}
-	return forms.Ok(r, map[string]any{"ok": true})
+	next, _ := r.Session().Pull[string](session.DesktopReturn)
+	return forms.Ok(r, map[string]any{"ok": true, "next": next})
 }
 
 func action(r *web.Request) *web.Response {

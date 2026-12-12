@@ -339,7 +339,11 @@
   async function saveFinish(): Promise<boolean> {
     try {
       const result = await actionFetch('/welcome?/finishImport', new FormData());
-      if (result.type === 'success' && actionPayload(result)?.ok) return true;
+      const saved = actionPayload<{ ok: boolean; next?: string }>(result);
+      if (result.type === 'success' && saved?.ok) {
+        if (saved.next && finishDestination === '/') finishDestination = saved.next;
+        return true;
+      }
     } catch {
     }
     finishError = t('onboardingImport.saveFailed');

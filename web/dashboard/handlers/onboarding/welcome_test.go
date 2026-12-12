@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"testing"
 
+	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -102,6 +103,18 @@ func TestWelcomeActions(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDesktopReturnIsConsumedOnlyOnSuccessfulSetup(t *testing.T) {
+	g := newRig(t, "owner")
+	g.AnswerState(t, acceptedState)
+	g.Answer(t, g.Svc.Config.Subjects.Dashboard+".onboarded_set", `{}`)
+	device := authorizePath + "?" + authorizeValues(nil).Encode()
+	current := session.New(session.Session{UserID: g.UID, Login: "streamer"}, session.TTL)
+	client := g.Client.WithSession(map[string]any{session.Key: current, session.DesktopReturn: device}).WithHeader("Accept", "application/json")
+	client.Post("/welcome?/done", nil).AssertStatus(400).AssertSessionHas(session.DesktopReturn, device)
+	client.Post("/welcome?/finishImport", nil).AssertOK().AssertJSONPath("next", device)
+	client.Post("/welcome?/finishImport", nil).AssertOK().AssertJSONPath("next", "")
 }
 
 func TestWelcomeAsksForAnalyticsOnlyWhenUnanswered(t *testing.T) {

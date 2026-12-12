@@ -302,16 +302,21 @@ func completeLogin(r *web.Request, svc *services.Services, attempt loginAttempt)
 	return loginResult{cookies: append(seeded, forget), landing: landing, signup: signup}, ""
 }
 
-func landingFor(next string, signup bool) string {
-	path, _, _ := strings.Cut(strings.SplitN(next, "#", 2)[0], "?")
-	startsWelcome := path == "/welcome" || path == "/welcome/import"
-	switch {
-	case signup && !startsWelcome:
-		return "/welcome"
-	case next != "":
-		return next
+func (done loginResult) destination(r *web.Request, next string) string {
+	if done.landing != "" {
+		return done.landing
 	}
-	return "/"
+	if !done.signup {
+		return cmp.Or(next, "/")
+	}
+	path, _, _ := strings.Cut(strings.SplitN(next, "#", 2)[0], "?")
+	switch path {
+	case "/welcome", "/welcome/import":
+		return next
+	case kit.DesktopAuthorizePath:
+		r.Session().Put(session.DesktopReturn, next)
+	}
+	return "/welcome"
 }
 
 func finished(res *web.Response, extra []*http.Cookie) *web.Response {
@@ -345,5 +350,5 @@ func Callback(r *web.Request) *web.Response {
 		return finished(attempt.reject(svc, failure), done.cookies)
 	}
 	svc.Count("auth.login", "ok")
-	return finished(web.Redirect(cmp.Or(done.landing, landingFor(attempt.next, done.signup))), done.cookies)
+	return finished(web.Redirect(done.destination(r, attempt.next)), done.cookies)
 }

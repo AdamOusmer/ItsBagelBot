@@ -15,7 +15,10 @@ const TermsVersion = consent.TermsVersion
 
 const ViaParam = "via"
 
-const TwitchLoginPath = "/auth/login"
+const (
+	TwitchLoginPath      = "/auth/login"
+	DesktopAuthorizePath = "/oauth/desktop/authorize"
+)
 
 var viaValues = []string{
 	"chatgpt", "gemini", "claude", "perplexity", "copilot", "google", "bing", "duckduckgo", "yahoo",
