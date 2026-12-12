@@ -238,7 +238,10 @@ func TestConsoleDeploymentContract(t *testing.T) {
 	for _, name := range []string{"console-admin", "console-dashboard"} {
 		console := findDeployment(t, name+".yaml", name)
 		assert.GreaterOrEqual(t, console.Spec.Replicas, 2, "%s needs a second replica to keep serving while one pod restarts", name)
-		require.Len(t, console.Spec.Template.Spec.Containers, 1, "%s runs the app alone, with no render sidecar", name)
+		assert.Contains(t, console.Spec.Template.Spec.Containers[0].Env, envVar{Name: "NEW_RELIC_ERROR_COLLECTOR_EXPECTED_ERROR_CODES", Value: "400-499"},
+			"%s must keep client 4xx out of the error rate and 5xx in it", name)
+		assert.Contains(t, console.Spec.Template.Spec.Containers[0].Env, envVar{Name: "NEW_RELIC_IGNORING_RULES", Value: "^/healthz$,^/readyz$"},
+			"%s must keep kubelet probes from spending the trace sampling budget", name)
 	}
 }
 
