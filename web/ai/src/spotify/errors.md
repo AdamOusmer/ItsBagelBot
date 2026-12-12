@@ -113,7 +113,7 @@ Message: "{{console:spotify.errors.noApp}}". Also: "{{console:spotify.connection
 
 Meaning: no Spotify app keys are saved yet.
 
-Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.checkKeys}}".
+Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.connect}}".
 
 <a id="unconfigured"></a>
 ### Setup unavailable
@@ -171,16 +171,18 @@ Tell the user:
 
 1. Copy both values again from the app's Settings page in the Spotify Developer Dashboard.
 2. Paste them with no spaces into "{{console:spotify.app.clientIdLabel}}" and "{{console:spotify.app.clientSecretLabel}}".
-3. Select "{{console:spotifySetup.checkKeys}}" again.
+3. Select "{{console:spotifySetup.connect}}" again.
 
 <a id="app-save-failed"></a>
 ### Could not save the Spotify app
 
-Message: "{{console:spotify.app.saveFailed}}"
+If Spotify refuses the credentials, the form shows "{{console:spotify.app.invalidKeys}}". Check that both values came from the same Spotify app. Never ask for the secret.
+
+If storage fails, the form can show "{{console:spotify.app.saveFailed}}".
 
 Meaning: the keys could not be saved.
 
-Tell the user to select "{{console:spotifySetup.checkKeys}}" again. If it keeps failing, check both values and try later.
+Tell the user to select "{{console:spotifySetup.connect}}" again. If it keeps failing, check both values and try later.
 
 <a id="app-remove-failed"></a>
 ### Could not remove the Spotify app

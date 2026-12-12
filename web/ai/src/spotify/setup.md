@@ -110,12 +110,9 @@ In the dashboard:
 1. Paste the first value into "{{console:spotify.app.clientIdLabel}}".
 2. Paste the second value into "{{console:spotify.app.clientSecretLabel}}". The dashboard says: {{console:spotify.app.clientSecretHint}}
 3. Paste with no spaces. Remind the user not to paste the secret into the AI chat.
-4. Select "{{console:spotifySetup.checkKeys}}". This saves the keys. It checks the format only and does not check them with Spotify. If the format is wrong, it shows: {{console:serverErrors.appCredentials}}
-5. The status shows "{{console:spotifySetup.checking}}" and then "{{console:spotifySetup.keysSaved}}". Select "{{console:spotifySetup.continue}}".
+4. Select "{{console:spotifySetup.connect}}". Bagel checks the credentials with Spotify before saving them. When Spotify accepts the keys, the permission screen opens automatically.
 
-How to tell it worked: the status shows "{{console:spotifySetup.keysSaved}}" and "{{console:spotifySetup.continue}}" opens the next screen ("{{console:spotifySetup.railSignIn}}").
-
-Common problems at this step:
+If the keys are refused, the form stays open. Check both values and try again. When a moderator is helping, the streamer gets a link to complete sign-in.
 
 - Keys rejected as malformed: see [Keys do not look right](errors.md#app-credentials).
 - Save failed: see [Could not save the Spotify app](errors.md#app-save-failed).
@@ -129,14 +126,14 @@ Step name: "{{console:spotifySetup.railSignIn}}" (phase "{{console:spotifySetup.
 
 The page says: {{console:spotifySetup.signInBody}}
 
-1. Select "{{console:spotifySetup.signInCta}}". Spotify opens a permission screen.
+1. If a Spotify app is already saved, select "{{console:spotifySetup.signInCta}}" to reopen the permission screen.
 2. Log in to the Spotify account to connect. It needs Premium.
 3. Approve the permissions on Spotify's screen. Closing the screen without approving stops the connection.
 4. Spotify sends the user back to the dashboard.
 
 If the user is a moderator setting this up for the streamer, the screen is different. It shows "{{console:spotifySetup.handoffTitle}}" and a "{{console:spotifySetup.handoffLabel}}" copy row. The moderator copies the link and sends it to the streamer. The streamer opens it and connects their own Spotify account. After that the moderator selects "{{console:spotifySetup.handoffDone}}".
 
-If the connecting account is not the account that owns the Spotify app, it must first be added to the app's allowed users. In the Spotify Developer Dashboard, open the app's Settings and look for the user list (the tab may be called "User Management" or "Users and Access"). Add the account name and its Spotify email. Do this before selecting "{{console:spotifySetup.signInCta}}".
+If the connecting account is not the account that owns the Spotify app, it must first be added to the app's allowed users. In the Spotify Developer Dashboard, open the app's Settings and look for the user list (the tab may be called "User Management" or "Users and Access"). Add the account name and its Spotify email. Do this before connecting.
 
 How to tell it worked: Spotify sends the user back to the dashboard and the next screen opens ("{{console:spotifySetup.railTest}}").
 

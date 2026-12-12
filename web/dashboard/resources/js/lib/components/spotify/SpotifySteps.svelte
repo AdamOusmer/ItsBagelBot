@@ -1,11 +1,11 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { enhance } from '$app/forms';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import { SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
   import { invalidateAll } from '$app/navigation';
-  import { actionPayload, type ActionOk } from '@bagel/kit';
+  import { spotifyConnect } from './spotify-connect.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -51,8 +51,6 @@
   let clientId = $state(setup.app.clientId);
   let clientSecret = $state('');
   let edited = $state(false);
-  let checking = $state(false);
-  let saveError = $state('');
   let keysForm = $state<HTMLFormElement | null>(null);
   const saved = $derived(setup.app.present && !edited);
 
@@ -72,28 +70,18 @@
   const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
   const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
-  const statusText = $derived(saveError || setup.error);
+  const connect = spotifyConnect(() => {
+    clientSecret = '';
+    edited = false;
+    onmove('signin');
+    return handoff ? null : connectHref;
+  }, t);
+  const statusText = $derived(connect.error || setup.error);
 
   function edit() {
     edited = true;
-    saveError = '';
+    connect.clearError();
   }
-
-  const submit: SubmitFunction = () => {
-    checking = true;
-    saveError = '';
-    return async ({ result }) => {
-      const payload = actionPayload<ActionOk>(result);
-      if (result.type === 'success' && payload?.ok === true) {
-        await invalidateAll();
-        clientSecret = '';
-        edited = false;
-      } else {
-        saveError = payload?.error ?? t('spotify.app.saveFailed');
-      }
-      checking = false;
-    };
-  };
 </script>
 
 {#snippet keysSaved()}<Icon name="check" size={14} /><Text as="span" size="sm">{t('spotifySetup.keysSaved')}</Text>{/snippet}
@@ -120,12 +108,12 @@
         {/if}
       </ol>
       {#if screen === 'keys'}
-        <form class="sec keys" method="POST" action="/songqueue?/saveApp" use:enhance={submit} bind:this={keysForm}>
+        <form class="sec keys" method="POST" action="/songqueue?/saveApp" use:enhance={connect.submit} bind:this={keysForm}>
           <Field label={t('spotify.app.clientIdLabel')}>
-            <Input fill mono name="client_id" bind:value={clientId} oninput={edit} autocomplete="off" spellcheck="false" />
+            <Input fill mono name="client_id" bind:value={clientId} oninput={edit} disabled={connect.busy} autocomplete="off" spellcheck="false" />
           </Field>
           <Field label={t('spotify.app.clientSecretLabel')}>
-            <Input fill mono name="client_secret" type="password" bind:value={clientSecret} oninput={edit} autocomplete="off" spellcheck="false" />
+            <Input fill mono name="client_secret" type="password" bind:value={clientSecret} oninput={edit} disabled={connect.busy} autocomplete="off" spellcheck="false" />
           </Field>
         </form>
       {/if}
@@ -143,7 +131,7 @@
       {/if}
     </div>
   {:else if screen === 'keys'}
-    <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: checking, content: keysChecking }]} />
+    <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: connect.busy, content: keysChecking }]} />
   {:else if screen === 'signin' && handoff}
     <div class="copies">{@render copyRow(t('spotifySetup.handoffLabel'), setup.handoffUrl)}</div>
   {:else if screen === 'done'}
@@ -154,14 +142,16 @@
     {#if index === 0}
       <Button variant="ghost" onclick={onskip}>{t(onboarding ? 'spotifySetup.later' : 'spotifySetup.notNow')}</Button>
     {:else if screen !== 'done'}
-      <Button variant="ghost" onclick={back} disabled={checking}>{t('onboarding.back')}</Button>
+      <Button variant="ghost" onclick={back} disabled={connect.busy}>{t('onboarding.back')}</Button>
     {/if}
     {#if screen === 'app'}
       <Button onclick={next} disabled={!setup.redirectUri}>{t('spotifySetup.continue')}</Button>
     {:else if screen === 'keys' && !saved}
-      <Button busy={checking} onclick={() => keysForm?.requestSubmit()}>{t('spotifySetup.checkKeys')}</Button>
-    {:else if screen === 'keys'}
+      <Button busy={connect.busy} onclick={() => keysForm?.requestSubmit()}>{t('spotifySetup.connect')}</Button>
+    {:else if screen === 'keys' && handoff}
       <Button onclick={next}>{t('spotifySetup.continue')}</Button>
+    {:else if screen === 'keys'}
+      <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.connect')}</ButtonLink>
     {:else if screen === 'signin' && handoff}
       <Button onclick={() => invalidateAll()}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}

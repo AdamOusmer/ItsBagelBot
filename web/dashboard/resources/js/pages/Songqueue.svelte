@@ -605,6 +605,7 @@
       {scopeGap}
       {grantRevoked}
       redirectUri={data.redirectUri ?? ''}
+      handoffUrl={data.handoffUrl ?? ''}
       onRemoveApp={() => (connectionAction = 'clearApp')}
       onDisconnect={() => (connectionAction = 'disconnect')}
     />
