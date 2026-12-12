@@ -23,7 +23,7 @@ const t = useTranslations(getLangFromUrl(Astro.url));
             <Text class="desc"><bb-fit mode="block">{item.body}</bb-fit></Text>
             {item.href ? (
                 <TextLink external class="story-link label" variant="inline" href={item.href}>
-                    <Icon name={item.icon} size={18} /><bb-fit>{item.label}</bb-fit>
+                    <bb-fit class="source"><Icon name={item.icon} size={18} />{item.label}</bb-fit>
                 </TextLink>
             ) : (
                 <span class="label"><Icon name={item.icon} size={18} /><span class="label-text"><bb-fit>{item.label}</bb-fit></span></span>
@@ -60,7 +60,8 @@ const t = useTranslations(getLangFromUrl(Astro.url));
     }
 
     .label-text { min-width: 0; }
-    .story-link.label { width: min(100%, 15rem); }
+    .story-link.label { width: fit-content; }
+    .source { gap: 8px; }
 
     .title {
         width: min(100%, 18em);

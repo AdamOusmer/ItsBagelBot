@@ -123,6 +123,36 @@ test.describe('ItsBagelBot site', () => {
         await expect(details).toHaveText(expected);
     });
 
+    test('homepage links wrap their labels and keep game commands aligned', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/');
+        await page.evaluate(() => document.fonts.ready);
+
+        const targets = [
+            '#quiet-work a[href="/viewer-queue/"]',
+            '#enc-section .story-link',
+            '#integrations a[href="/mcsr-ranked-stats/"]',
+        ];
+        for (const selector of targets) {
+            const link = page.locator(selector);
+            await link.scrollIntoViewIfNeeded();
+            const padding = await link.evaluate(anchor => {
+                const range = document.createRange();
+                range.selectNodeContents(anchor.querySelector('bb-fit'));
+                const label = range.getBoundingClientRect();
+                const box = anchor.getBoundingClientRect();
+                return { extraWidth: box.width - label.width, top: label.top - box.top };
+            });
+            expect(padding.extraWidth, selector).toBeLessThan(4);
+            expect(padding.top, selector).toBeLessThan(16);
+        }
+
+        const commands = page.locator('#integrations .command');
+        const tops = await commands.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+    });
+
     test('home renders hero + Act II sections', async ({ page }) => {
         await page.goto('/');
 

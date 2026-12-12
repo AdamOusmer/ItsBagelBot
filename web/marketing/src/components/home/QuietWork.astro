@@ -38,8 +38,7 @@ const features = [
                     <dt class="feature">
                         <div class="object" aria-hidden="true"><StreamObject kind={art} /></div>
                         <TextLink variant="inline" class="destination" href={localizePath(path, lang)}>
-                            <bb-fit>{name}</bb-fit>
-                            <VisuallyHidden> {t('rail.learnMore')}</VisuallyHidden>
+                            <bb-fit>{name}<VisuallyHidden> {t('rail.learnMore')}</VisuallyHidden></bb-fit>
                         </TextLink>
                     </dt>
                     <dd class="description"><bb-fit mode="block">{description}</bb-fit></dd>
@@ -103,7 +102,7 @@ const features = [
         align-items: center;
         position: relative;
         height: 44px;
-        width: 100%;
+        max-width: 100%;
         color: var(--bb-paper);
         text-decoration-color: var(--bb-rule-strong);
         text-underline-offset: .22em;

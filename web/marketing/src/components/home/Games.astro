@@ -102,11 +102,18 @@ const games = [
         gap: 24px;
     }
 
-    .entry, .name, .command { min-width: 0; }
+    .entry {
+        --game-gap: 8px;
+        --command-height: 21px;
+        min-width: 0;
+        font: 500 clamp(1.125rem, 1.85vw, 1.3125rem)/1.35 var(--bb-font-body);
+    }
+
+    .game, .name, .command { min-width: 0; }
 
     .game {
         display: grid;
-        gap: 8px;
+        gap: var(--game-gap);
         grid-template-columns: minmax(0, 1fr);
         padding-block: 8px;
         text-decoration: none;
@@ -118,9 +125,8 @@ const games = [
         display: flex;
         flex-direction: column;
         justify-content: safe flex-end;
-        height: 2lh;
+        max-height: 2lh;
         text-wrap: balance;
-        font: 500 clamp(1.125rem, 1.85vw, 1.3125rem)/1.35 var(--bb-font-body);
         letter-spacing: var(--bb-tracking-tight);
         text-decoration: underline;
         text-decoration-thickness: 1px;
@@ -129,7 +135,7 @@ const games = [
     }
 
     .game:is(:hover, :focus-visible) .name { color: var(--bb-mint); text-decoration-color: currentColor; }
-    .command { color: var(--bb-tan-light); font: 400 14px/1.5 var(--bb-font-mono); }
+    .command { color: var(--bb-tan-light); font: 400 14px/var(--command-height) var(--bb-font-mono); }
 
     .games__foot {
         display: flex;
@@ -151,6 +157,17 @@ const games = [
         color: var(--bb-muted-light);
     }
 
+    @media (width > 760px) {
+        .entry {
+            display: grid;
+            grid-template-rows: calc(2lh + var(--game-gap) + var(--command-height));
+            place-items: end start;
+            padding-block: 8px;
+        }
+
+        .game { max-width: 100%; padding-block: 0; }
+    }
+
     @media (max-width: 960px) {
         .games-list { gap: 14px; }
         .exchange { --chat-reply-height: 3lh; }
@@ -168,7 +185,7 @@ const games = [
             align-items: center;
             min-height: 48px;
         }
-        .name { justify-content: safe center; }
+        .name { height: 2lh; justify-content: safe center; }
         .command { text-align: right; }
         .games__foot {
             flex-direction: column;

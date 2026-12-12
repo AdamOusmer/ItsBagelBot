@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { curious } from '@luzir/bolota/expression';
 import SongOverlays from './SongOverlays.astro';
 import BolotaSvg from '../BolotaSvg.astro';
 import Container from '@bagel/ui/astro/Container.astro';
@@ -19,7 +18,7 @@ const t = useTranslations(lang);
 const songTitle = t('quietWork.songTitle');
 const [beforeSpotify, afterSpotify] = songTitle.split('Spotify');
 const [beforeCommand, afterCommand] = t('quietWork.songBody').split('!sr');
-const dj = staticBolota('sesame_742', 264, 'tan', curious);
+const dj = staticBolota('oven_fresh', 224, 'tan');
 ---
 
 <Section class="afterglow" id="spotify" size="page">
@@ -89,30 +88,10 @@ const dj = staticBolota('sesame_742', 264, 'tan', curious);
                         <circle r="59" fill="var(--bb-tan)" />
                         <circle r="49" stroke="var(--bb-tan-deep)" stroke-width="2" />
                     </g>
-                    <ellipse cx="240" cy="216" rx="46" ry="9" fill="var(--bb-black)" opacity=".42" />
+                    <ellipse cx="240" cy="218" rx="58" ry="10" fill="url(#bolota-contact)" />
                 </svg>
                 <div class="listener">
-                    <BolotaSvg bolota={dj} expression="curious" class="dj" />
-                    <svg class="phones" viewBox="0 0 480 320" fill="none" stroke-linecap="round">
-                        <defs>
-                            <linearGradient id="vinyl-band" x2=".1" y2="1">
-                                <stop stop-color="var(--bb-mint)" />
-                                <stop offset=".45" stop-color="var(--bb-green-glow)" />
-                                <stop offset="1" stop-color="var(--bb-green)" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M171 148V117A69 69 0 0 1 309 117V148" stroke="url(#vinyl-band)" stroke-width="10" />
-                        <path d="M184 84A65 65 0 0 1 296 84" stroke="var(--bb-green)" stroke-width="5" />
-                        {[undefined, 'translate(480 0) scale(-1 1)'].map(transform => (
-                            <g transform={transform}>
-                                <g transform="rotate(-9 179 155)">
-                                    <rect x="157" y="134" width="29" height="44" rx="13" fill="url(#vinyl-band)" />
-                                    <rect x="171" y="126" width="19" height="58" rx="9" fill="var(--bb-green)" stroke="var(--bb-green-glow)" stroke-width="2" />
-                                    <path d="M164 149V163" stroke="var(--bb-tan-light)" stroke-width="3" />
-                                </g>
-                            </g>
-                        ))}
-                    </svg>
+                    <BolotaSvg bolota={dj} expression="idle" class="dj" />
                 </div>
             </div>
         </SongOverlays>
@@ -173,9 +152,9 @@ const dj = staticBolota('sesame_742', 264, 'tan', curious);
         aspect-ratio: 480 / 320;
     }
 
-    .vinyl, .listener, .phones { position: absolute; inset: 0; width: 100%; }
-    .listener { transform-origin: 50% 68%; rotate: -5deg; }
-    .dj { position: absolute; left: 22.5%; top: 4.375%; width: 55%; }
+    .vinyl, .listener { position: absolute; inset: 0; width: 100%; }
+    .listener { transform-origin: 50% 68%; rotate: -3deg; }
+    .dj { position: absolute; left: 50%; top: 46.875%; width: 46.67%; translate: -50% -50%; }
 
     @media (max-width: 900px) {
         .copy {
@@ -188,16 +167,15 @@ const dj = staticBolota('sesame_742', 264, 'tan', curious);
 
     @media (prefers-reduced-motion: no-preference) {
         .grooves { transform-origin: 0 0; animation: spin 12s linear infinite; }
-        .listener { animation: nod 3.2s ease-in-out infinite; }
+        .listener { animation: nod 1.8s ease-in-out infinite alternate; }
         .note { animation: drift 4.2s ease-in-out infinite alternate; }
         .pair { animation-delay: -3s; }
     }
 
     @keyframes spin { to { transform: rotate(1turn); } }
     @keyframes nod {
-        0%, 100% { transform: rotate(-2deg); }
-        25%, 75% { transform: translateY(.65%); }
-        50% { transform: rotate(4deg); }
+        from { transform: rotate(-2deg); }
+        to { transform: rotate(2deg); }
     }
     @keyframes drift {
         from { transform: translateY(4px) rotate(-5deg); }
