@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { normalizeCounterName } from '@bagel/kit/validation';
   import { actionFetch } from '@bagel/kit/inertia';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
@@ -72,12 +73,8 @@
     open = false;
   }
 
-  function norm(raw: string): string {
-    return raw.trim().replace(/^!/, '').toLowerCase().slice(0, 64);
-  }
-
   async function create() {
-    const name = norm(newName);
+    const name = normalizeCounterName(newName);
     if (!name) {
       err = t('counters.errName');
       return;
