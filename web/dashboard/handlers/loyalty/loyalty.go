@@ -66,7 +66,7 @@ type pageData struct {
 	top     *services.StandingsPage
 	freeze  *services.FreezeView
 	raffle  *drawrpc.RaffleStatus
-	games   []gameView
+	games   []services.ModuleSettings
 	freshed bool
 }
 

@@ -15,7 +15,6 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/rpc"
@@ -32,27 +31,23 @@ func Register(r *routing.Router, _ *services.Services) {
 	r.Post("/modules/{id}", EditorAction)
 }
 
+var moduleDefs = catalog.Modules()
+
 type moduleState struct {
-	ID       string            `json:"id"`
-	Enabled  bool              `json:"enabled"`
-	Revision int               `json:"revision"`
-	Config   map[string]string `json:"config"`
-	Locked   bool              `json:"locked"`
+	services.ModuleSettings
+	Locked bool `json:"locked"`
 }
 
 func merge(rows []contract.ModuleView, cur *session.Session, premium bool) []moduleState {
-	states := []moduleState{}
-	for _, def := range catalog.Modules() {
+	byName := services.IndexModules(rows)
+	states := make([]moduleState, 0, len(moduleDefs))
+	for _, def := range moduleDefs {
 		if !def.Indexable() || !gate.DelegateCanOpen(def, cur) {
 			continue
 		}
-		row := commands.ModuleRow(rows, def.ID)
-		config, revision := services.ModuleEditState(row)
-		enabled := def.DefaultEnabled
-		if row != nil {
-			enabled = row.IsEnabled
-		}
-		states = append(states, moduleState{ID: def.ID, Enabled: enabled || !def.Toggleable(), Revision: revision, Config: config, Locked: def.BetaLocked(premium)})
+		settings := services.EditorSettings(def, byName[def.ID])
+		settings.Enabled = settings.Enabled || !def.Toggleable()
+		states = append(states, moduleState{ModuleSettings: settings, Locked: def.BetaLocked(premium)})
 	}
 	return states
 }

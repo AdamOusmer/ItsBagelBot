@@ -10,6 +10,7 @@ import (
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/web/dashboard/services"
 )
 
 func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
@@ -67,18 +68,16 @@ func builtinView(def catalog.BuiltinCommand, row *contract.ModuleView) commandVi
 	}
 }
 
+var builtinDefs = catalog.BuiltinCommands()
+
 func visibleBuiltins(custom []contract.CommandView, modules []contract.ModuleView) ([]commandView, map[string]bool) {
-	byName := make(map[string]*contract.ModuleView, len(modules))
-	for i := range modules {
-		byName[modules[i].Name] = &modules[i]
-	}
-	defs := catalog.BuiltinCommands()
-	merged := make([]commandView, 0, len(defs)+len(custom))
+	byName := services.IndexModules(modules)
+	merged := make([]commandView, 0, len(builtinDefs)+len(custom))
 	remaining := make(map[string]bool, len(custom))
 	for _, c := range custom {
 		remaining[c.Name] = true
 	}
-	for _, def := range defs {
+	for _, def := range builtinDefs {
 		view := builtinView(def, byName[def.ID])
 		yield := def.Yields && !view.IsActive
 		if yield && remaining[def.ID] {

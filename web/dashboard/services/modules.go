@@ -29,6 +29,30 @@ func moduleRow(rows []contract.ModuleView, name string) (contract.ModuleView, bo
 	return rows[at], true
 }
 
+func IndexModules(rows []contract.ModuleView) map[string]*contract.ModuleView {
+	byName := make(map[string]*contract.ModuleView, len(rows))
+	for i := range rows {
+		byName[rows[i].Name] = &rows[i]
+	}
+	return byName
+}
+
+type ModuleSettings struct {
+	ID       string            `json:"id"`
+	Enabled  bool              `json:"enabled"`
+	Revision int               `json:"revision"`
+	Config   map[string]string `json:"config"`
+}
+
+func EditorSettings(def catalog.ModuleDef, row *contract.ModuleView) ModuleSettings {
+	config, revision := ModuleEditState(row)
+	enabled := def.DefaultEnabled
+	if row != nil {
+		enabled = row.IsEnabled
+	}
+	return ModuleSettings{ID: def.ID, Enabled: enabled, Revision: revision, Config: config}
+}
+
 func (s *Services) ModuleParentEnabled(ctx context.Context, userID twitchID, parentID string) (bool, error) {
 	rows, err := s.ListModules(ctx, userID)
 	row, _ := moduleRow(rows, parentID)

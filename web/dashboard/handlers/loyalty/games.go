@@ -6,14 +6,12 @@ package loyalty
 import (
 	"context"
 	"net/http"
-	"slices"
 
 	"go.laravel.com/web"
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/handlers/modules"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -21,12 +19,7 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
-type gameView struct {
-	ID       string            `json:"id"`
-	Enabled  bool              `json:"enabled"`
-	Config   map[string]string `json:"config"`
-	Revision int               `json:"revision"`
-}
+var gameDefs = catalog.Children(catalog.ModLoyalty)
 
 func normalizeMidCount(config map[string]string) {
 	switch config["midCountEnabled"] {
@@ -37,19 +30,14 @@ func normalizeMidCount(config map[string]string) {
 	}
 }
 
-func gameSettings(rows []contract.ModuleView) []gameView {
-	games := []gameView{}
-	for _, def := range catalog.Children(catalog.ModLoyalty) {
-		row := commands.ModuleRow(rows, def.ID)
-		config, revision := services.ModuleEditState(row)
+func gameSettings(rows []contract.ModuleView) []services.ModuleSettings {
+	byName := services.IndexModules(rows)
+	games := make([]services.ModuleSettings, len(gameDefs))
+	for i, def := range gameDefs {
+		games[i] = services.EditorSettings(def, byName[def.ID])
 		if def.ID == catalog.ModRaffle {
-			normalizeMidCount(config)
+			normalizeMidCount(games[i].Config)
 		}
-		enabled := def.DefaultEnabled
-		if row != nil {
-			enabled = row.IsEnabled
-		}
-		games = append(games, gameView{ID: def.ID, Enabled: enabled, Config: config, Revision: revision})
 	}
 	return games
 }
@@ -64,12 +52,8 @@ func gameRows(ctx context.Context, svc *services.Services, userID string, fresh 
 }
 
 func loyaltyGame(id string) (catalog.ModuleDef, bool) {
-	games := catalog.Children(catalog.ModLoyalty)
-	i := slices.IndexFunc(games, func(def catalog.ModuleDef) bool { return def.ID == id })
-	if i < 0 {
-		return catalog.ModuleDef{}, false
-	}
-	return games[i], true
+	def, found := catalog.Module(id)
+	return def, found && def.Parent == catalog.ModLoyalty
 }
 
 func saveGameSettings(r *web.Request) *web.Response {
