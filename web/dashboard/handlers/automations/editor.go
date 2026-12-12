@@ -15,7 +15,6 @@ import (
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
