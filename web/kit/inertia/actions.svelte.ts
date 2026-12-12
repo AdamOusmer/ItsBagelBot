@@ -3,7 +3,7 @@
 
 import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
-import { reloadPage, trackPage } from './navigation';
+import { pageKey, reloadPage, trackPage } from './navigation';
 
 type Data = Record<string, unknown>;
 
@@ -131,14 +131,6 @@ export async function applyAction(result: ActionResult): Promise<void> {
   actionForm.status = result.status;
 }
 
-function isCurrentLocation(destination: string): boolean {
-  const target = new URL(destination, location.href);
-  const current = new URL(location.href);
-  target.searchParams.sort();
-  current.searchParams.sort();
-  return target.origin === current.origin && pathOf(target) === pathOf(current);
-}
-
 function destinationOf(result: ActionResult, navigate: boolean): string | undefined {
   return navigate && result.type !== 'redirect' ? result.location : undefined;
 }
@@ -148,7 +140,7 @@ async function fallback(outcome: SubmitResult, options: UpdateOptions = {}): Pro
   const refresh = options.refreshAll ?? options.invalidateAll ?? result.type === 'success';
   if (result.type === 'success' && options.reset !== false) HTMLFormElement.prototype.reset.call(formElement);
   const destination = destinationOf(result, options.navigate !== false);
-  if (destination === undefined || isCurrentLocation(destination)) {
+  if (destination === undefined || pageKey(new URL(destination, location.href)) === pageKey()) {
     if (refresh && result.type !== 'redirect') await reloadPage();
     return applyAction(result);
   }

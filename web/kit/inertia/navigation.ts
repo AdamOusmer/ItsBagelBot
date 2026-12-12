@@ -85,8 +85,12 @@ function isPrefetch(visit: Visit): boolean {
 let visitId: string | undefined;
 let pageVersion = 0;
 
-function pageKey(): string {
-  return location.pathname + location.search;
+export function pageKey(url: URL | Location = location): string {
+  const path = url.origin + url.pathname;
+  if (!url.search) return path;
+  const params = new URLSearchParams(url.search);
+  params.sort();
+  return path + '?' + params.toString();
 }
 
 export function trackPage() {
@@ -100,11 +104,13 @@ export function trackPage() {
 
 export function observeVisits(change: (to: URL | null) => void) {
   let current = pageKey();
-  router.on('navigate', () => {
+  function syncPage() {
     const next = pageKey();
     if (next !== current) pageVersion++;
     current = next;
-  });
+  }
+  router.on('navigate', syncPage);
+  router.on('clientVisit', syncPage);
   router.on('start', ({ detail: { visit } }) => {
     if (visit.async || isPrefetch(visit)) return;
     visitId = visit.id;
@@ -112,6 +118,7 @@ export function observeVisits(change: (to: URL | null) => void) {
   });
   router.on('finish', ({ detail: { visit } }) => {
     if (visit.id !== visitId) return;
+    syncPage();
     visitId = undefined;
     change(null);
   });

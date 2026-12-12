@@ -77,6 +77,24 @@ test.each([
   expect(await active()).toBe(current);
 });
 
+test.each(['clientVisit', 'finish'])('leaving through a replacement invalidates pending saves on %s', async (event) => {
+  navigate('/overlays/custom?id=7');
+  const active = trackPage();
+  if (event === 'finish') emit('start', 'custom');
+  url.search = '?id=8';
+  if (event === 'finish') emit('finish', 'custom');
+  else events.dispatchEvent(new Event(event));
+  navigate('/overlays/custom?id=7');
+  expect(await active()).toBe(false);
+});
+
+test('query order and equivalent encodings keep the current page', async () => {
+  navigate('/commands?name=a%20b&sort=asc');
+  const active = trackPage();
+  navigate('/commands?sort=asc&name=a+b');
+  expect(await active()).toBe(true);
+});
+
 test('Back changes the browser location before the previous editor mounts', async () => {
   navigate('/settings');
   const active = trackPage();
