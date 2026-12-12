@@ -8,9 +8,13 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.laravel.com/webtest"
 
+	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -27,7 +31,50 @@ func importForm(source, manifest string) url.Values {
 	return url.Values{"source": {source}, "manifest": {manifest}}
 }
 
+func TestImportAutoModRequiresPremium(t *testing.T) {
+	const mixed = `{"timers":[{"message":"tick","interval_seconds":600}],"automod":{"block":["spam"],"allow":["hello"]}}`
+	for _, tc := range []struct {
+		status  string
+		premium bool
+	}{
+		{"free", false},
+		{"paid", true},
+		{"vip", true},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"`+tc.status+`","active":true}`)
+			subjects := g.Svc.Config.Subjects
+			g.Answer(t, subjects.Modules+".list", `{"modules":[]}`)
+			g.Answer(t, subjects.Modules+".patch", `{"modules":[]}`)
+			g.Answer(t, subjects.Projector+".modules.replace", `{}`)
+			client := g.Client.WithHeader("Accept", "application/json").WithHeader("Referer", "/settings/import")
+			preview := client.Post("/settings/import?/preview", importForm(string(importer.SourceStreamElements), mixed)).AssertOK()
+			var body struct {
+				Preview importer.PreviewResponse `json:"preview"`
+			}
+			require.NoError(t, codec.Unmarshal([]byte(preview.Body), &body))
+			require.NotNil(t, body.Preview.Manifest)
+			assert.Equal(t, tc.premium, body.Preview.Manifest.Automod != nil)
+
+			client.Post("/settings/import?/commit", importForm("", mixed)).AssertOK()
+			want := []string{"timers"}
+			if tc.premium {
+				want = append(want, "automod")
+			}
+			var patched []string
+			for _, raw := range g.Seen(subjects.Modules + ".patch") {
+				var module modulesrpc.DashboardRequest
+				require.NoError(t, codec.Unmarshal([]byte(raw), &module))
+				patched = append(patched, module.Name)
+			}
+			require.Equal(t, want, patched)
+		})
+	}
+}
+
 var importCases = []importCase{
+	{"commit: free account cannot enable AutoMod", "commit", importForm("", `{"automod":{"allow":["hello"]}}`), nil, 403},
 	{"preview: undecodable file is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, []byte("not a sqlite database"), 422},
 	{"preview: file over 20 MB is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, bytes.Repeat([]byte{1}, 20<<20+1), 400},
 	{"preview: manifest over 8 MB is refused", "preview", importForm("streamelements", string(bytes.Repeat([]byte{' '}, 8<<20+1))), nil, 400},
