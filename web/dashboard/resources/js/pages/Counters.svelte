@@ -5,6 +5,7 @@
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { afterNavigate, goto, reloadPage, trackPage } from '$app/navigation';
   import { tick, untrack } from 'svelte';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
@@ -149,7 +150,6 @@
     savedCommand: '',
     addValue: '0',
     adding: false,
-    entrySaving: null as string | null,
     entryEdits: {} as Record<string, string>,
     addAttempted: false
   });
@@ -293,10 +293,30 @@
     };
   };
 
+  function counterMessage(name: string, message: string) {
+    return expanded === name ? message : `${name} · ${message}`;
+  }
+
   let renameForm = $state<HTMLFormElement | null>(null);
-  let renaming = $state(false);
+  const renaming = new SvelteSet<string>();
+
+  function finishRename(result: ActionResult, name: string, next: string) {
+    renaming.delete(name);
+    const payload = actionPayload(result);
+    if (result.type !== 'success' || !payload?.ok) {
+      toast('danger', counterMessage(name, payload?.error ?? t('counters.toastFailed')));
+      return;
+    }
+    toast('success', counterMessage(name, t('counters.toastRenamed')));
+    items = items.map((c) => c.name === name ? { ...c, name: next } : c);
+    if (expanded !== name) return;
+    present(null, null);
+    syncSelection(null);
+  }
+
   const renameSubmit: SubmitFunction = (input) => {
-    const target = expanded;
+    const target = selected?.name;
+    if (!target || renaming.has(target)) return input.cancel();
     const next = normalizeCounterName(sub.renameValue);
     sub.renameError = !next ? t('counters.errName') : next === target ? t('counters.errRenameSame') : '';
     if (sub.renameError) {
@@ -304,14 +324,8 @@
       void focusFirstInvalid(document);
       return;
     }
-    renaming = true;
-    return async ({ result }) => {
-      renaming = false;
-      await finishAction(result, t('counters.toastRenamed'), () => {
-        present(null, null);
-        syncSelection(null);
-      });
-    };
+    renaming.add(target);
+    return ({ result }) => finishRename(result, target, next);
   };
 
   let resetTarget = $state<CounterDef | null>(null);
@@ -339,9 +353,8 @@
   type SubmittedValue = Pick<typeof sub, 'addUser' | 'addValue' | 'addCommand'> & { name: string };
 
   async function reportEntry(name: string, kind: 'success' | 'danger', message: string) {
-    const current = data.selected === name;
-    toast(kind, current ? message : `${name} · ${message}`);
-    if (current && kind === 'success') await reloadPage();
+    toast(kind, counterMessage(name, message));
+    if (data.selected === name && kind === 'success') await reloadPage();
   }
 
   function entryAdded(result: ActionResult, submitted: typeof sub, value: SubmittedValue) {
@@ -379,13 +392,15 @@
     return ({ result }) => entryAdded(result, submitted, { name, addUser, addValue, addCommand });
   };
 
+  const savingEntries = new SvelteMap<string, string>();
+
   function entryKey(e: CounterEntryView): string {
     return e.viewerId + ':' + e.command;
   }
 
   function editEntry(e: CounterEntryView, value: string) {
     const key = entryKey(e);
-    if (value === e.value && sub.entrySaving !== key) delete sub.entryEdits[key];
+    if (value === e.value && savingEntries.get(data.selected) !== key) delete sub.entryEdits[key];
     else sub.entryEdits[key] = value;
   }
 
@@ -416,15 +431,14 @@
   async function saveEntry(c: CounterDef, e: CounterEntryView) {
     const key = entryKey(e);
     const next = entryDraftValue(e);
-    if (sub.entrySaving !== null) return;
+    if (savingEntries.has(c.name)) return;
     if (next === null || next === e.value) return;
     const active = trackPage();
-    const sheet = sub;
-    const edits = sheet.entryEdits;
+    const edits = sub.entryEdits;
     const submitted = edits[key];
-    sheet.entrySaving = key;
+    savingEntries.set(c.name, key);
     const payload = await postSet(c.name, next, e);
-    sheet.entrySaving = null;
+    savingEntries.delete(c.name);
     if (!(await active('path'))) return;
     if (!payload?.ok) return reportEntry(c.name, 'danger', payload?.error ?? t('counters.toastFailed'));
     if (edits[key] === submitted) delete edits[key];
@@ -507,7 +521,7 @@
       maxlength={64}
       bind:value={sub.renameValue}
     />
-    <Button variant="ghost" busy={renaming} onclick={() => renameForm?.requestSubmit()}>
+    <Button variant="ghost" busy={expanded !== null && renaming.has(expanded)} onclick={() => renameForm?.requestSubmit()}>
       {t('counters.rename')}
     </Button>
   </div>
@@ -787,7 +801,7 @@
                                   <IconButton
                                     size="sm"
                                     label={t('counters.set')}
-                                    disabled={!entryDirty(e) || sub.entrySaving !== null}
+                                    disabled={!entryDirty(e) || savingEntries.has(selected.name)}
                                     onclick={() => saveEntry(selected, e)}
                                   ><Icon name="check" size={15} /></IconButton>
                                 </span>
