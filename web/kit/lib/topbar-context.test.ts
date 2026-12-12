@@ -18,11 +18,10 @@ describe('buildConsoleContext', () => {
 
   test.each([
     [
-      'shared access builds a warm context titled shared dashboard with a leave link',
+      'shared access builds a warm context with a leave link',
       { delegateLogin: 'mavey_tv', sectionLabels: ['Commands', 'Timers', 'Quotes'] } satisfies ConsoleContextInput,
       {
         tone: 'warm',
-        title: 'Shared dashboard',
         subject: 'mavey_tv',
         subjectPost: "'s dashboard",
         scopesTitle: 'Commands, Timers, Quotes',
@@ -34,7 +33,6 @@ describe('buildConsoleContext', () => {
       { login: 'mavey_tv', impersonatorLogin: 'itsmavey' } satisfies ConsoleContextInput,
       {
         tone: 'danger',
-        title: 'Admin impersonation',
         subject: 'mavey_tv',
         subjectPost: ' (admin itsmavey)',
         actions: [{ label: 'End view', compactLabel: 'Exit', formAction: '/auth/logout' }],
@@ -50,7 +48,6 @@ describe('buildConsoleContext', () => {
       } satisfies ConsoleContextInput,
       {
         tone: 'danger',
-        title: 'Admin impersonation',
         subject: 'mavey_tv',
         actions: [
           { label: 'Leave shared', compactLabel: 'Exit', href: '/delegate/exit', subtle: true },

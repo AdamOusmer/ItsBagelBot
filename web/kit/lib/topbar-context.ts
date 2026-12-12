@@ -55,7 +55,6 @@ function endView(t: Translate): UiContextAction {
 function buildSharedOnly(t: Translate, target: SharedTarget): UiTopbarContext {
   return {
     tone: 'warm',
-    title: t('banner.sharedTitle'),
     statusText: sharedStatus(t, target),
     ...ownerSubject(t, target),
     scopesTitle: target.sectionLabels.join(', ') || undefined,
@@ -66,7 +65,6 @@ function buildSharedOnly(t: Translate, target: SharedTarget): UiTopbarContext {
 function buildAdminOnly(t: Translate, target: AdminTarget): UiTopbarContext {
   return {
     tone: 'danger',
-    title: t('banner.adminTitle'),
     statusText: adminStatus(t, target),
     subjectPre: t('banner.viewingPre'),
     subject: target.login,
@@ -78,7 +76,6 @@ function buildAdminOnly(t: Translate, target: AdminTarget): UiTopbarContext {
 function buildStacked(t: Translate, target: StackedTarget): UiTopbarContext {
   return {
     tone: 'danger',
-    title: t('banner.adminTitle'),
     statusText: `${sharedStatus(t, target)} · ${adminStatus(t, target)}`,
     ...ownerSubject(t, target),
     actions: [{ ...leaveShared(t), subtle: true }, endView(t)],

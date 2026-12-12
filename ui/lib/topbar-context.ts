@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { UiCrumb, UiTopbarContext } from './nav-types';
+import type { UiTopbarContext } from './nav-types';
 
 export function topbarClasses(options: {
   showBrand?: boolean;
@@ -18,9 +18,4 @@ export function topbarClasses(options: {
   ]
     .filter(Boolean)
     .join(' ');
-}
-
-export function topbarCrumbs(crumbs: UiCrumb[], context?: UiTopbarContext): UiCrumb[] {
-  if (!context || crumbs.length <= 1) return crumbs;
-  return crumbs.slice(-1);
 }
