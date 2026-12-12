@@ -9,7 +9,7 @@ import { isLocale, translate } from '@bagel/kit/i18n';
 import { toast } from '@bagel/ui/svelte/toast';
 import { installSvelteKitShim } from '@bagel/kit/inertia';
 import { hydrate, mount } from 'svelte';
-import { preloadPage, resolvePage } from './resolve';
+import { defaultLayout, preloadPage, resolvePage } from './resolve';
 import { dependencies, routeIds } from './routes';
 
 type TrustedTypes = { createPolicy(name: string, rules: { createScriptURL(url: string): string }): { createScriptURL(url: string): string } };
@@ -62,6 +62,7 @@ router.on('networkError', (event) => {
 
 void createInertiaApp({
   progress: false,
+  layout: defaultLayout,
   resolve: resolvePage,
   setup({ el, App, props }) {
     if (!el) return;

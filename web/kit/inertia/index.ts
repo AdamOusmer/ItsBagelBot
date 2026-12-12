@@ -11,7 +11,7 @@ export { actionFetch, csrfHeaders, type ActionResult, type SubmitFunction } from
 export { guardEdits } from './edit-guard';
 export { deferred } from './deferred';
 export { groupOf } from './routes';
-export { plainProps } from './plain-props';
+export { pageResolver } from './plain-props';
 
 export type ShimOptions = {
   routes: Record<string, string>;
