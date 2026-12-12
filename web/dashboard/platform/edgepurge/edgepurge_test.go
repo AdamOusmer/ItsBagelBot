@@ -28,8 +28,9 @@ func TestDelayedPurgesUseTheApplicationAfterTheRequestEnds(t *testing.T) {
 		},
 	})
 	fake := httpclienttest.New(client)
+	ctx, cancel := context.WithCancel(client.Context())
+	defer cancel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(client.Context())
 		purger.PurgeRenamedChannel(ctx, "42", "example")
 		cancel()
 		purger.PurgeRenamedChannel(context.Background(), "42", "example")
