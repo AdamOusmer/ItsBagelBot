@@ -859,35 +859,45 @@
   }
 </script>
 
+{#snippet statLabel(label: string)}
+  <dt><Label mono as="span" class="stat-label"><bb-fit mode="block"><span data-fit>{label}</span></bb-fit></Label></dt>
+{/snippet}
+
 <section class="screen active" use:warmOnIntent={[loadCommandEditor, loadBuiltinInspector, loadChatPreview]}>
-  <PageHead eyebrow={t('commands.eyebrow')} description={t('commands.description')}>
-    {t('commands.titlePre')}<em>{t('commands.titleEm')}</em>
-    {#snippet trailing()}
-      <div class="deck-stat-block">
-      <Divider flush />
-      <dl class="deck-stats">
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statActive')}</Label></dt>
-          <dd><span class="big">{model.activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
+  <div class="deck-header">
+    <PageHead eyebrow={t('commands.eyebrow')} description={t('commands.description')}>
+      {t('commands.titlePre')}<em>{t('commands.titleEm')}</em>
+      {#snippet trailing()}
+        <div class="deck-meta">
+          <div class="deck-stat-block">
+            <Divider flush />
+            <dl class="deck-stats">
+              <div class="ds-cell">
+                {@render statLabel(t('commands.statActive'))}
+                <dd><span class="big">{model.activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
+              </div>
+              <Divider vertical flush />
+              <div class="ds-cell">
+                {@render statLabel(t('commands.statFires'))}
+                <dd><span class="big">{formatCounterValue(model.fires.toString())}</span></dd>
+              </div>
+              <Divider vertical flush />
+              <div class="ds-cell">
+                {@render statLabel(t('commands.statBusiest'))}
+                <dd>
+                  <Text as="span" mono tone="accent" class="stat-name"><bb-fit mode="block"><span data-fit>{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</span></bb-fit></Text>
+                </dd>
+              </div>
+            </dl>
+            <Divider flush />
+          </div>
+          {#if data.publicPage}
+            <div class="public-page"><PublicPageChip on={data.publicPage.on} url={data.publicPage.url} /></div>
+          {/if}
         </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statFires')}</Label></dt>
-          <dd><span class="big">{formatCounterValue(model.fires.toString())}</span></dd>
-        </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statBusiest')}</Label></dt>
-          <dd><Text as="span" mono tone="accent">{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</Text></dd>
-        </div>
-      </dl>
-      <Divider flush />
-      </div>
-      {#if data.publicPage}
-        <div class="public-page"><PublicPageChip on={data.publicPage.on} url={data.publicPage.url} /></div>
-      {/if}
-    {/snippet}
-  </PageHead>
+      {/snippet}
+    </PageHead>
+  </div>
 
   {#if data.degraded}
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
@@ -1110,13 +1120,18 @@
     margin-bottom: 4px;
   }
 
+  .deck-header { container-type: inline-size; }
+  .deck-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-inline-size: 100cqi; }
+  .deck-stat-block { min-inline-size: 0; max-inline-size: 100%; }
   .deck-stats {
     display: flex;
     gap: 24px;
     margin: 0;
     padding: 16px 0;
   }
-  .ds-cell { white-space: nowrap; }
+  .ds-cell { min-inline-size: 0; white-space: nowrap; }
+  .deck-stats :global(.stat-label),
+  .deck-stats :global(.stat-name) { display: block; min-inline-size: 0; max-inline-size: 100%; }
   .deck-stats dt { margin-bottom: 8px; }
   .deck-stats dd { margin: 0; display: flex; align-items: baseline; gap: 4px; }
   .deck-stats .big {
@@ -1174,8 +1189,14 @@
   .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
 
   @media (max-width: 760px) {
-    .deck-stats { gap: 16px; }
     .deck-stats .big { font-size: 20px; }
+  }
+
+  @container (max-width: 680px) {
+    .deck-meta { inline-size: 100cqi; }
+    .deck-stat-block { inline-size: 100%; }
+    .deck-stats { gap: clamp(8px, 3cqi, 16px); }
+    .ds-cell { flex: 1 1 0; }
   }
 
   @container (max-width: 760px) {
