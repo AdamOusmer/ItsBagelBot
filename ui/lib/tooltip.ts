@@ -20,15 +20,15 @@ function describeTrigger(root: HTMLElement, bubble: HTMLElement): () => void {
   return trigger && bubble.id ? addToken(trigger, 'aria-describedby', bubble.id) : () => {};
 }
 
-function dismissal(root: HTMLElement) {
-  const shown = () => !root.classList.contains(TOOLTIP_DISMISSED) && root.matches(':hover, :focus-within');
+function dismiss(root: HTMLElement, event: KeyboardEvent) {
+  if (event.key !== 'Escape' || root.classList.contains(TOOLTIP_DISMISSED)) return;
+  if (root.closest('[inert]') || !root.matches(':hover, :focus-within')) return;
+  event.stopImmediatePropagation();
+  root.classList.add(TOOLTIP_DISMISSED);
+}
 
-  const onKeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !shown()) return;
-    if (root.closest('[inert]')) return;
-    event.stopImmediatePropagation();
-    root.classList.add(TOOLTIP_DISMISSED);
-  };
+function dismissal(root: HTMLElement) {
+  const onKeydown = (event: KeyboardEvent) => dismiss(root, event);
   const watch = () => document.addEventListener('keydown', onKeydown, true);
   const reset = () => {
     document.removeEventListener('keydown', onKeydown, true);
@@ -40,7 +40,7 @@ function dismissal(root: HTMLElement) {
   const onFocusOut = (event: FocusEvent) => {
     if (!root.matches(':hover') && !root.contains(event.relatedTarget as Node | null)) reset();
   };
-  if (shown()) watch();
+  if (root.matches(':hover, :focus-within')) watch();
   return { reset, watch, onPointerLeave, onFocusOut };
 }
 

@@ -29,8 +29,9 @@
   }
 
   @media (max-width: 760px) {
-    body:has(.bb-shell:not(.bb-shell--immersive) .bb-dock) {
-      --bb-toast-bottom: calc(var(--bb-dock-clearance) + env(safe-area-inset-bottom, 0px));
+    body:has(.bb-shell:not(.bb-shell--immersive) .bb-dock) .bb-toast-stack {
+      top: calc(var(--bb-topbar-height) + 20px);
+      bottom: auto;
     }
   }
 
