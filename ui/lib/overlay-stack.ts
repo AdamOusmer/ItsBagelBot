@@ -156,6 +156,17 @@ export function focusAfterPaint(target: () => HTMLElement): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
+function cycleFocus(event: KeyboardEvent, node: HTMLElement, items: HTMLElement[]) {
+  if (!items.length) return event.preventDefault();
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  const boundary = event.shiftKey ? first : last;
+  if (active !== boundary && node.contains(active)) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
+}
+
 export function trapFocus(node: HTMLElement) {
   const opener = document.activeElement as HTMLElement | null;
 
@@ -165,22 +176,7 @@ export function trapFocus(node: HTMLElement) {
   const cancelFocus = focusAfterPaint(() => items()[0] ?? node);
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab') return;
-    const list = items();
-    if (list.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const head = list[0];
-    const tail = list[list.length - 1];
-    const active = document.activeElement as HTMLElement;
-    if (e.shiftKey && (active === head || !node.contains(active))) {
-      e.preventDefault();
-      tail.focus();
-    } else if (!e.shiftKey && (active === tail || !node.contains(active))) {
-      e.preventDefault();
-      head.focus();
-    }
+    if (e.key === 'Tab') cycleFocus(e, node, items());
   }
   node.addEventListener('keydown', onKeydown);
 

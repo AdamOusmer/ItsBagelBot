@@ -973,6 +973,7 @@
 <style>
   .panels { position: relative; display: flex; height: 100%; min-height: 0; gap: 12px; }
   .panel-slot { flex: 1; min-width: 0; height: 100%; }
+  .inspector-slot { transition-property: none; }
   .inspector-slot.parked { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
   .notes {
     display: flex;
