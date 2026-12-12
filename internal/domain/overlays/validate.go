@@ -16,13 +16,13 @@ import (
 )
 
 const (
-	assetPrefix    = "asset:"
-	assetURLPrefix = "https://cdn.itsbagelbot.com/"
-	maxName        = 120
-	minCanvas      = 320
-	maxCanvas      = 7680
-	maxCoord       = 7680
-	maxRotation    = 360
+	assetPrefix = "asset:"
+	AssetOrigin = "https://cdn.itsbagelbot.com"
+	maxName     = 120
+	minCanvas   = 320
+	maxCanvas   = 7680
+	maxCoord    = 7680
+	maxRotation = 360
 )
 
 var (
@@ -296,7 +296,7 @@ func validateAsset(asset Asset, path Path) error {
 }
 
 func (a Asset) wellFormed() bool {
-	return hashPattern.MatchString(a.SHA256) && strings.HasPrefix(a.URL, assetURLPrefix) && a.hasSizes()
+	return hashPattern.MatchString(a.SHA256) && strings.HasPrefix(a.URL, AssetOrigin+"/") && a.hasSizes()
 }
 
 func (a Asset) hasSizes() bool {

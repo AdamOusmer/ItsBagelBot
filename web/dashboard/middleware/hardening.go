@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/overlays"
 	"ItsBagelBot/web/dashboard/platform/harden"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -18,6 +19,7 @@ import (
 const (
 	localEnv             = "local"
 	defaultOverlayOrigin = "https://overlay.itsbagelbot.com"
+	audioOrbStyleHash    = "'sha256-bcX2M6hOeEgeI9Ttj3KtXWZuoRsKenyQAlXswSnLakA='"
 )
 
 const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), join-ad-interest-group=(), run-ad-auction=(), shared-storage=(), browsing-topics=()"
@@ -65,7 +67,13 @@ func setContentSecurityPolicy(r *web.Request, res *web.Response) {
 		return
 	}
 	overlay := cmp.Or(cfg.OverlayOrigin, defaultOverlayOrigin)
-	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src "+overlay, "form-action 'self'"))
+	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy(
+		harden.ImageSources+" "+overlays.AssetOrigin,
+		"media-src 'self' "+overlays.AssetOrigin,
+		"style-src-elem 'self' "+audioOrbStyleHash,
+		"frame-src "+overlay,
+		"form-action 'self'",
+	))
 }
 
 func annotateScripts(body []byte) []byte {

@@ -6,6 +6,7 @@ package feature_test
 import (
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,8 +35,18 @@ func TestSingleSegmentPathsStillReachTheLeaderboard(t *testing.T) {
 
 func TestHTMLCarriesTheDashboardContentSecurityPolicy(t *testing.T) {
 	got := tests.New(t).Get("/login").AssertOK().Header.Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'self'", "frame-src https://overlay.itsbagelbot.com", "form-action 'self'", "frame-ancestors 'none'"} {
-		if !strings.Contains(got, want) {
+	directives := strings.Split(got, "; ")
+	for _, want := range []string{
+		"default-src 'self'",
+		"script-src 'self' https://js-agent.newrelic.com",
+		"style-src 'self'",
+		"img-src 'self' data: https://cdn.itsbagelbot.com",
+		"media-src 'self' https://cdn.itsbagelbot.com",
+		"frame-src https://overlay.itsbagelbot.com",
+		"form-action 'self'",
+		"frame-ancestors 'none'",
+	} {
+		if !slices.Contains(directives, want) {
 			t.Fatalf("Content-Security-Policy %q lacks %q", got, want)
 		}
 	}

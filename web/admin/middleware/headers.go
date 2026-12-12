@@ -17,7 +17,7 @@ const (
 )
 
 func Harden() web.Middleware {
-	policy := harden.ContentSecurityPolicy()
+	policy := harden.ContentSecurityPolicy(harden.ImageSources)
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		res := next(r)
 		harden.Apply(res, permissionsPolicy)

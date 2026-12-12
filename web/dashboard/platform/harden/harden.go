@@ -11,13 +11,14 @@ import (
 	"go.laravel.com/web"
 )
 
+const ImageSources = "img-src 'self' data:"
+
 var baseDirectives = []string{
 	"default-src 'self'",
 	"script-src 'self' https://js-agent.newrelic.com",
 	"style-src 'self'",
 	"style-src-attr 'unsafe-inline'",
 	"font-src 'self'",
-	"img-src 'self' data:",
 	"connect-src 'self' https://dashboard.itsbagelbot.com https://*.nr-data.net",
 	"object-src 'none'",
 	"base-uri 'self'",
