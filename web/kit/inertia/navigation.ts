@@ -260,6 +260,6 @@ export function pushState(url: string | URL, state: Record<string, unknown>): vo
   router.push(shallow(url, state));
 }
 
-export function replaceState(url: string | URL, state: Record<string, unknown>): void {
-  router.replace(shallow(url, state));
+export function replaceState(url: string | URL, state: Record<string, unknown>, onSuccess?: () => void): void {
+  router.replace({ ...shallow(url, state), onSuccess });
 }

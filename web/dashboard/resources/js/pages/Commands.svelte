@@ -379,13 +379,14 @@
   let composeBusy = $state(false);
   const composeReplaces = $derived(composeDraft !== null && !!matchingCustom(composeDraft.name));
 
-  onMount(() => {
-    discardLegacyDrafts();
-    const url = new URL(window.location.href);
+  onMount(discardLegacyDrafts);
+
+  $effect(() => {
+    const url = page.url;
     if (url.searchParams.get('compose') !== '1') return;
-    stageComposeLink(parseComposeLink(url.searchParams));
+    const link = parseComposeLink(url.searchParams);
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
-    replaceState(url, {});
+    replaceState(url, {}, () => stageComposeLink(link));
   });
 
   function stageComposeLink(link: ComposeLink) {
