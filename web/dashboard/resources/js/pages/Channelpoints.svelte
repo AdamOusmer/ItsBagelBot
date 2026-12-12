@@ -33,7 +33,6 @@
   import { namespaceRewardMessage, rewardDraftFrom, rewardErrors } from '#lib/components/channelpoints/reward-draft';
   import { reseedOnChange } from '#lib/client-actions.svelte';
   import { warmOnIntent } from '#lib/warm-on-intent';
-  import { reseedOnChange } from '#lib/client-actions.svelte';
   const loadRewardEditor = () => import('#lib/components/channelpoints/RewardEditor.svelte');
 
   let data = $props();
