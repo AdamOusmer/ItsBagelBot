@@ -55,7 +55,7 @@
     replacing = false;
   }
 
-  const connect = spotifyConnect(() => {
+  export const connect = spotifyConnect(() => {
     cancelReplace();
     if (!handoffUrl) return '/spotify/connect';
     toast('success', t('spotify.app.saved'));
@@ -79,7 +79,7 @@
     </Tag>
     <span class="line-actions">
       {#if !handoffUrl && !needsReconnect}
-        <ButtonLink variant="secondary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        <ButtonLink variant="secondary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
       {/if}
       <Button type="button" onclick={onDisconnect} disabled={connect.busy} tone="danger">{t('spotify.connection.disconnect')}</Button>
     </span>
@@ -92,7 +92,7 @@
     <div class="alert-slot"><AlertBanner tone="warning">
       {t(grantRevoked ? 'spotify.connection.grantRevoked' : 'spotify.connection.scopeGap')}
       {#snippet actions()}
-        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        <ButtonLink variant="primary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
       {/snippet}
     </AlertBanner></div>
   {/if}
@@ -115,7 +115,7 @@
         <Code>{redirectUri}</Code>
         <Button variant="ghost" type="button" onclick={copyRedirect}>{t('spotify.app.redirectCopy')}</Button>
       </Text>
-      <Text size="xs" tone="muted">{t('spotify.app.replaceReconnect')}</Text>
+      {#if !handoffUrl}<Text size="xs" tone="muted">{t('spotify.app.replaceReconnect')}</Text>{/if}
       <Field label={t('spotify.app.clientIdLabel')} hint={t('spotify.app.clientIdHint')}>
         <Input fill name="client_id" bind:value={clientId} autocomplete="off" spellcheck="false" required disabled={connect.busy} oninput={connect.clearError} />
       </Field>

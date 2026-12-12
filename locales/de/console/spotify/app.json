@@ -12,7 +12,7 @@
   "removeWarning": "Das Entfernen der App trennt auch das Spotify-Konto, da die Verbindung über sie ausgestellt wurde. Songwünsche stoppen, bis du das Client-Secret erneut einfügst und die Verbindung wiederherstellst.",
   "removed": "Spotify-App entfernt.",
   "replace": "Ersetzen",
-  "replaceReconnect": "Mit Verbinden öffnest du Spotify, um die neue App zu autorisieren.",
+  "replaceReconnect": "Spotify öffnet sich, damit du die neue App autorisieren kannst.",
   "invalidKeys": "Spotify hat diese Schlüssel abgelehnt. Prüfe die Client-ID und das Client-Geheimnis und versuche es erneut.",
   "saveFailed": "Die Spotify-App konnte nicht gespeichert werden.",
   "saved": "Spotify-App gespeichert.",

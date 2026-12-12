@@ -12,7 +12,7 @@
   "removeWarning": "Removing the app also disconnects the Spotify account, since the connection was issued by it. Song requests stop until you paste the client secret again and reconnect.",
   "removed": "Spotify app removed.",
   "replace": "Replace",
-  "replaceReconnect": "Connect opens Spotify to authorize the new app.",
+  "replaceReconnect": "Spotify will open so you can authorize the new app.",
   "invalidKeys": "Spotify rejected these keys. Check the Client ID and Client secret and try again.",
   "saveFailed": "Could not save the Spotify app.",
   "saved": "Spotify app saved.",

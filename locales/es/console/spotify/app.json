@@ -12,7 +12,7 @@
   "removeWarning": "Eliminar la aplicación también desconecta la cuenta de Spotify, ya que la conexión se autorizó a través de ella. Las solicitudes de canciones se detienen hasta que vuelvas a pegar el secreto de cliente y reconectes.",
   "removed": "Aplicación de Spotify eliminada.",
   "replace": "Sustituir",
-  "replaceReconnect": "Selecciona Conectar para autorizar la nueva aplicación en Spotify.",
+  "replaceReconnect": "Spotify se abrirá para que autorices la nueva aplicación.",
   "invalidKeys": "Spotify ha rechazado estas claves. Comprueba el ID y el secreto de cliente e inténtalo de nuevo.",
   "saveFailed": "No se pudo guardar la aplicación de Spotify.",
   "saved": "Aplicación de Spotify guardada.",

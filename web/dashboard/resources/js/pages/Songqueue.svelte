@@ -264,6 +264,7 @@
     };
   }
 
+  let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
   let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
   let connectionBusy = $state(false);
   let connectionForm = $state<HTMLFormElement | null>(null);
@@ -510,7 +511,9 @@
     <AlertBanner tone="warning">
       {t('spotify.connection.scopeGap')}
       {#snippet actions()}
-        <ButtonLink variant="primary" href="/spotify/connect" data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        {#if !data.handoffUrl}
+          <ButtonLink variant="primary" href="/spotify/connect" disabled={connectionCard?.connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        {/if}
       {/snippet}
     </AlertBanner>
   {/if}
@@ -595,6 +598,7 @@
 
   <div class="setup">
     <SpotifyConnectionCard
+      bind:this={connectionCard}
       {app}
       {scopeGap}
       {grantRevoked}

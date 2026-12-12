@@ -12,7 +12,7 @@
   "removeWarning": "Remover o aplicativo também desconecta a conta Spotify, pois a conexão foi emitida por ele. Os pedidos de música param até você colar o client secret novamente e reconectar.",
   "removed": "Aplicativo Spotify removido.",
   "replace": "Substituir",
-  "replaceReconnect": "Selecione Conectar para autorizar o novo aplicativo no Spotify.",
+  "replaceReconnect": "O Spotify será aberto para você autorizar o novo aplicativo.",
   "invalidKeys": "O Spotify recusou estas chaves. Confira o ID e o segredo do cliente e tente novamente.",
   "saveFailed": "Não foi possível salvar o aplicativo Spotify.",
   "saved": "Aplicativo Spotify salvo.",
