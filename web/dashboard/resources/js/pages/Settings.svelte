@@ -401,9 +401,13 @@
             <Tag tone="alpha" mark="dash">{t('settings.notConnectedPill')}</Tag>
           {/if}
         </div>
-        <Text as="span" size="xs" tone="muted">{t('settings.reconnectTwitchHint')}</Text>
+        {#if data.twitchReconnectHref}
+          <Text as="span" size="xs" tone="muted">{t('settings.reconnectTwitchHint')}</Text>
+        {/if}
       </div>
-      <ButtonLink href="/auth/login?reauth=1" variant="ghost">{t('common.reconnect')}</ButtonLink>
+      {#if data.twitchReconnectHref}
+        <ButtonLink href={data.twitchReconnectHref} variant="ghost" data-sveltekit-reload>{t('common.reconnect')}</ButtonLink>
+      {/if}
     </div>
     </Card>
   </Card>

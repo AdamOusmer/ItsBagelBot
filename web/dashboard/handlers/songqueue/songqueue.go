@@ -105,7 +105,6 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props["queue"] = queueView(ctx, svc, userID, grant.Connected)
 	props["connected"] = grant.Connected
 	props["grantUnknown"] = grant.Unknown
-	props["canReconnectTwitch"] = session.IsSelfSignIn(session.Current(r))
 	props["scopeGap"] = scopeGap
 	props["needsReconnect"] = grant.Connected && grant.NeedsReconnect
 	props["app"] = app

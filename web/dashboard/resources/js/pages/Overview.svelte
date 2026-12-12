@@ -344,7 +344,7 @@
           commandsOk={data.commands.ok}
           pendingShares={data.shares.pending}
           sharesOk={data.shares.ok}
-          twitchScopeGap={data.twitchScopeGap}
+          reconnectHref={data.twitchScopeGap ? data.twitchReconnectHref : undefined}
         />
       {/if}
 

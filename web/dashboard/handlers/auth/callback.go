@@ -243,17 +243,21 @@ func registerAccount(r *web.Request, svc *services.Services, in signIn) (signup 
 	case existing && prior != id.login:
 		svc.Fabric.EvictRenamed(id.userID, []string{id.login, prior})
 	}
+	return signup, in.saveGrant(r, svc)
+}
+
+func (in signIn) saveGrant(r *web.Request, svc *services.Services) loginFailure {
 	grant := services.Grant{AccessToken: in.tokens.AccessToken, RefreshToken: in.tokens.RefreshToken}
 	if len(in.tokens.Scopes) > 0 {
 		grant.Scopes = in.tokens.Scopes
 	}
-	if err := svc.SaveGrant(ctx, id.userID, grant); err != nil {
+	if err := svc.SaveGrant(r.Context(), in.id.userID, grant); err != nil {
 		svc.Log.Error("callback: grant_save failed", zap.Error(err))
 		if _, reauth := loginReturn(r); reauth {
-			return false, failRetry
+			return failRetry
 		}
 	}
-	return signup, ""
+	return ""
 }
 
 func completeLogin(r *web.Request, svc *services.Services, code, nonce string) (loginResult, loginFailure) {

@@ -14,26 +14,26 @@
     commandsOk = true,
     pendingShares = 0,
     sharesOk = true,
-    twitchScopeGap = false
+    reconnectHref
   }: {
     active: number;
     total: number;
     commandsOk?: boolean;
     pendingShares?: number;
     sharesOk?: boolean;
-    twitchScopeGap?: boolean;
+    reconnectHref?: string;
   } = $props();
 
   type Issue = { id: string; text: string; cta: string; href: string; reload?: boolean };
 
   const issues = $derived.by<Issue[]>(() => {
     const out: Issue[] = [];
-    if (twitchScopeGap) {
+    if (reconnectHref) {
       out.push({
         id: 'twitch-scope',
         text: t('overview.issueTwitchScope'),
         cta: t('overview.issueTwitchScopeCta'),
-        href: '/auth/login?reauth=1',
+        href: reconnectHref,
         reload: true
       });
     }

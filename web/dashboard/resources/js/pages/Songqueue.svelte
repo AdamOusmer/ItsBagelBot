@@ -15,6 +15,7 @@
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import TwitchReconnect from '#lib/components/shared/TwitchReconnect.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -503,14 +504,7 @@
 
 {#snippet authorizationWarnings(inEditor: boolean)}
   {#if missingScope}
-    <AlertBanner tone="warning">
-      {t('spotify.connection.twitchScopeGap')}
-      {#snippet actions()}
-        {#if data.canReconnectTwitch}
-          <ButtonLink variant="primary" href="/auth/login?reauth=1&next=%2Fsongqueue" data-sveltekit-reload>{t('spotify.connection.reconnectTwitchCta')}</ButtonLink>
-        {/if}
-      {/snippet}
-    </AlertBanner>
+    <TwitchReconnect message={t('spotify.connection.twitchScopeGap')} label={t('spotify.connection.reconnectTwitchCta')} />
   {/if}
   {#if missingSpotifyScope && (inEditor || scopeGap.length === 0)}
     <AlertBanner tone="warning">

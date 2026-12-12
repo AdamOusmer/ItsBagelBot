@@ -8,6 +8,11 @@ import { actionPayload, type ActionOk } from '@bagel/kit';
 type Reply = ActionOk & { code?: string };
 type Translate = (key: 'spotify.app.invalidKeys' | 'spotify.app.saveFailed') => string;
 
+function refusal(reply: Reply | undefined, t: Translate): string {
+  if (reply?.code === 'invalid_client') return t('spotify.app.invalidKeys');
+  return reply?.error || t('spotify.app.saveFailed');
+}
+
 export function spotifyConnect(accepted: () => string | null, t: Translate) {
   let busy = $state(false);
   let error = $state('');
@@ -25,7 +30,7 @@ export function spotifyConnect(accepted: () => string | null, t: Translate) {
       if (!formElement.isConnected) return;
       const reply = actionPayload<Reply>(result);
       if (result.type !== 'success' || reply?.ok !== true) {
-        error = reply?.code === 'invalid_client' ? t('spotify.app.invalidKeys') : reply?.error || t('spotify.app.saveFailed');
+        error = refusal(reply, t);
         return;
       }
       const href = accepted();

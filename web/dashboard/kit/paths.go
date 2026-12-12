@@ -54,6 +54,17 @@ func SafeReturnPath(value string) string {
 	return out
 }
 
+func TwitchLoginHref(next string, reauth bool) string {
+	query := url.Values{}
+	if path := SafeReturnPath(next); path != "" {
+		query.Set("next", path)
+	}
+	if reauth {
+		query.Set("reauth", "1")
+	}
+	return (&url.URL{Path: "/auth/login", RawQuery: query.Encode()}).String()
+}
+
 func ScopeGap(required, granted []string) []string {
 	var missing []string
 	for _, scope := range required {

@@ -117,20 +117,21 @@ function guardHistory(): void {
   window.navigation?.addEventListener('currententrychange', (event) => {
     if (event.navigationType !== 'traverse') remember();
   });
-  function replayingHistory(event: PopStateEvent): boolean {
+  function skipPop(event: PopStateEvent): boolean {
     if (restoring) {
       restoring = false;
       event.stopImmediatePropagation();
       return true;
     }
-    if (!replaying) return false;
-    replaying = false;
-    return true;
+    if (replaying) {
+      replaying = false;
+      return true;
+    }
+    return !event.state?.page || location.href === source.href;
   }
 
   function pop(event: PopStateEvent) {
-    if (replayingHistory(event)) return;
-    if (!event.state?.page || location.href === source.href) return;
+    if (skipPop(event)) return;
     const target = here();
     const delta = historyIndex() - index;
     const cancel = () => {

@@ -17,7 +17,7 @@
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import TwitchReconnect from '#lib/components/shared/TwitchReconnect.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Spinner from '@bagel/ui/svelte/Spinner.svelte';
@@ -357,12 +357,7 @@
   {/if}
 
   {#if missingScope}
-    <AlertBanner tone="warning">
-      {t('govee.reconnect')}
-      {#snippet actions()}
-        <ButtonLink variant="primary" href="/login?next=/govee" data-sveltekit-reload>{t('govee.reconnectCta')}</ButtonLink>
-      {/snippet}
-    </AlertBanner>
+    <TwitchReconnect message={t('govee.reconnect')} label={t('govee.reconnectCta')} />
   {/if}
 
   <PageToolbar>

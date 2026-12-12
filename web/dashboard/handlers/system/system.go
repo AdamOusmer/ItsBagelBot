@@ -211,8 +211,9 @@ func LoginPage(r *web.Request) *web.Response {
 		return web.Redirect("/")
 	}
 	head.Merge(r, loginHead(r))
-	page := web.View("public.login", newLoginView(r))
-	if r.URL.Query().Has("e") || r.URL.Query().Has("next") {
+	view := newLoginView(r)
+	page := web.View("public.login", view)
+	if r.URL.Query().Has("e") || view.LoginHref != "/auth/login" {
 		return page
 	}
 	return middleware.EdgeShared(r, page, middleware.EdgePolicy{FreshSec: 600, StaleSec: 86400})

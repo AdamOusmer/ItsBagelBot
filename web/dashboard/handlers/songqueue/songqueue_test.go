@@ -66,3 +66,26 @@ func TestSongqueueActionResults(t *testing.T) {
 func TestSongqueueUnknownActionIsNotFound(t *testing.T) {
 	songRig(t).Client.PostJSON("/songqueue?/nope", map[string]string{}).AssertNotFound()
 }
+
+func TestTwitchReconnectRequiresTheAccountHolder(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		newRig func(*testing.T, func(*session.Session)) *tests.Rig
+		self   bool
+	}{
+		{"owner", tests.NewRig, true},
+		{"delegate", tests.NewDelegateRig, false},
+		{"staff view-as", tests.NewViewAsRig, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := tc.newRig(t, func(s *session.Session) { s.Sections = []string{"songqueue"} })
+			g.AnswerState(t, paidState)
+			page := g.Client.Get("/songqueue").AssertOK().AssertInertia("Songqueue")
+			if tc.self {
+				page.AssertProp("twitchReconnectHref", "/auth/login?next=%2Fsongqueue&reauth=1")
+			} else {
+				page.AssertPropMissing("twitchReconnectHref")
+			}
+		})
+	}
+}

@@ -11,6 +11,7 @@
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import TwitchReconnect from '#lib/components/shared/TwitchReconnect.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -225,12 +226,7 @@
   {/if}
 
   {#if missingScope}
-    <AlertBanner tone="warning">
-      {t('channelpoints.reconnect')}
-      {#snippet actions()}
-        <ButtonLink variant="primary" href="/login?next=/channelpoints" data-sveltekit-reload>{t('channelpoints.reconnectCta')}</ButtonLink>
-      {/snippet}
-    </AlertBanner>
+    <TwitchReconnect message={t('channelpoints.reconnect')} label={t('channelpoints.reconnectCta')} />
   {/if}
 
   <PageToolbar>

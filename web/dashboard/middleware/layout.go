@@ -161,6 +161,9 @@ func shareAppProps(r *web.Request, svc *services.Services, s *session.Session, a
 		"replay":      gate.SessionReplay(svc, account, s),
 		"bell":        layoutprop.Kept(r, inertia.Defer(func(ctx context.Context) (services.NotificationsView, error) { return bell(ctx, svc, s) })),
 	}
+	if session.IsSelfSignIn(s) {
+		props["twitchReconnectHref"] = kit.TwitchLoginHref(r.URL.Path, true)
+	}
 	if s.Impersonating() {
 		props["impersonatorLogin"] = s.ImpersonatorLogin
 	}

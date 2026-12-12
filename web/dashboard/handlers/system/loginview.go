@@ -4,7 +4,6 @@
 package system
 
 import (
-	"net/url"
 	"strings"
 
 	"go.laravel.com/head"
@@ -40,19 +39,9 @@ type loginView struct {
 
 func newLoginView(r *web.Request) loginView {
 	query := r.URL.Query()
-	view := loginView{Frame: kit.Frame{Page: "login", HideFooter: true}, LoginHref: "/auth/login"}
+	view := loginView{Frame: kit.Frame{Page: "login", HideFooter: true}, LoginHref: kit.TwitchLoginHref(query.Get("next"), query.Get("reauth") == "1")}
 	if key, ok := loginNotices[query.Get("e")]; ok {
 		view.Notice = middleware.Translate(r, key)
-	}
-	retry := url.Values{}
-	if next := query.Get("next"); next != "" {
-		retry.Set("next", next)
-	}
-	if query.Get("reauth") == "1" {
-		retry.Set("reauth", "1")
-	}
-	if len(retry) > 0 {
-		view.LoginHref += "?" + retry.Encode()
 	}
 	view.TitleLabel = middleware.Translate(r, "login.title1") + " " + middleware.Translate(r, "login.title2")
 	view.TitleWords = strings.Split(view.TitleLabel, " ")
