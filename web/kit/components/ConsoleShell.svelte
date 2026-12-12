@@ -44,7 +44,17 @@
   );
 
   let railAccountOpen = $state(false);
-  afterNavigate(() => (railAccountOpen = false));
+  afterNavigate(({ type, to }) => {
+    railAccountOpen = false;
+    if (type === 'enter' || type === 'popstate') return;
+    const id = to?.url.hash.slice(1);
+    requestAnimationFrame(() => {
+      const target = id ? document.getElementById(id) : null;
+      target?.focus();
+      if (target && document.activeElement === target) return;
+      document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true });
+    });
+  });
 </script>
 
 <AppShell

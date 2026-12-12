@@ -83,18 +83,8 @@
   const section = $derived(sectionForPath(path));
   const crumb = $derived(t(`nav.${section}`));
 
-  afterNavigate(({ type }) => {
+  afterNavigate(() => {
     document.title = `${crumb} · ItsBagelBot`;
-    if (type === 'enter') return;
-    const id = page.url.hash.slice(1);
-    requestAnimationFrame(() => {
-      const target = id ? document.getElementById(id) : null;
-      if (target) {
-        target.focus();
-        if (document.activeElement === target) return;
-      }
-      document.querySelector<HTMLElement>('#main-content h1')?.focus();
-    });
   });
 
   $effect(() => {

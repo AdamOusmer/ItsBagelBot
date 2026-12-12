@@ -75,8 +75,8 @@
     };
   });
 
-  afterNavigate(({ from, to }) => {
-    syncSmoothScroll(from?.url.pathname === to?.url.pathname ? window.scrollY : 0);
+  afterNavigate(() => {
+    requestAnimationFrame(() => syncSmoothScroll(window.scrollY));
   });
 </script>
 

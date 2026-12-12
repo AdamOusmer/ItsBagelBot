@@ -67,16 +67,8 @@
   const groups = $derived(adminNavGroups({ role, section, t, liveCount }));
   const mobileItems = $derived(adminNavItems({ role, section, t, liveCount }));
 
-  afterNavigate(({ type }) => {
+  afterNavigate(() => {
     document.title = `${crumb} · ItsBagelBot Admin`;
-    if (type === 'enter') return;
-    const id = page.url.hash.slice(1);
-    requestAnimationFrame(() => {
-      const target = id ? document.getElementById(id) : null;
-      target?.focus();
-      if (target && document.activeElement === target) return;
-      document.querySelector<HTMLElement>('#main-content h1')?.focus();
-    });
   });
 
   $effect(() => {
