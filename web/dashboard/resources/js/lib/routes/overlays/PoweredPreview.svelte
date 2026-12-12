@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { untrack } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -15,16 +14,6 @@
   let width = $state(0);
   let loadedSrc = $state('');
   const ready = $derived(width > 0 && loadedSrc === src);
-  let frame = $state<HTMLIFrameElement>();
-
-  $effect(() => {
-    const el = frame;
-    if (!el) return;
-    const loaded = () => (loadedSrc = el.getAttribute('src') ?? '');
-    el.addEventListener('load', loaded);
-    el.src = untrack(() => src);
-    return () => el.removeEventListener('load', loaded);
-  });
 </script>
 
 <Card as="section" class="scene" aria-labelledby="powered-preview">
@@ -36,9 +25,11 @@
       <Text as="span" size="xs" tone="muted" mono>1920 × 1080</Text>
     </div>
     <div class="stage bb-dot-canvas" bind:clientWidth={width}>
-      <iframe bind:this={frame} class="frame" class:ready title={t('overlays.previewFrame')}
-        {src} loading="lazy" referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
+      {#key src}
+        <iframe class="frame" class:ready title={t('overlays.previewFrame')}
+          {src} loading="lazy" referrerpolicy="no-referrer" onload={() => (loadedSrc = src)}
+          sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
+      {/key}
     </div>
   </div>
 </Card>

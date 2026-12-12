@@ -97,60 +97,57 @@ export function afterNavigate(callback: (navigation: Navigation) => void): void 
   });
 }
 
-function historyIndex(): number {
-  return window.navigation?.currentEntry?.index ?? 0;
+function blocked(source: URL, target: URL, resume: () => void): boolean {
+  let cancelled = false;
+  const cancel = () => { cancelled = true; };
+  const change = navigation(target, 'popstate', { from: { url: source }, cancel, resume });
+  for (const guard of guards) {
+    guard(change);
+    if (cancelled) return true;
+  }
+  return false;
 }
 
 function guardHistory(): void {
-  let source = here();
-  let index = historyIndex();
-  let state = history.state;
-  let restoring = false;
-  let replaying = false;
-  const remember = () => {
-    source = here();
-    index = historyIndex();
-    state = history.state;
-  };
-  router.on('navigate', remember);
-  window.navigation?.addEventListener('currententrychange', (event) => {
-    if (event.navigationType !== 'traverse') remember();
+  let position = 0;
+  let restoring = '';
+  let replaying = '';
+
+  router.on('beforeUpdate', ({ detail: { page } }) => {
+    page.rememberedState = { ...page.rememberedState, position };
   });
-  function skipPop(event: PopStateEvent): boolean {
-    if (restoring) {
-      restoring = false;
-      event.stopImmediatePropagation();
-      return true;
+  router.on('navigate', ({ detail }) => {
+    if (detail.type === 'visit') {
+      router.remember(++position, 'position');
+    } else {
+      position = history.state?.page?.rememberedState?.position ?? 0;
     }
-    if (replaying) {
-      replaying = false;
-      return true;
-    }
-    return !event.state?.page || location.href === source.href;
+  });
+
+  function handled(event: PopStateEvent) {
+    const restored = location.href === restoring;
+    const resumed = location.href === replaying;
+    restoring = replaying = '';
+    if (restored) event.stopImmediatePropagation();
+    return restored || resumed || !event.state?.page;
   }
 
-  function pop(event: PopStateEvent) {
-    if (skipPop(event)) return;
+  addEventListener('popstate', (event) => {
+    if (handled(event)) return;
     const target = here();
-    const delta = historyIndex() - index;
-    const cancel = () => {
-      event.stopImmediatePropagation();
-      if (!delta) return history.pushState(state, '', source);
-      restoring = true;
-      history.go(-delta);
-    };
+    const source = new URL(inertia.url, location.origin);
+    const delta = (event.state.page.rememberedState?.position ?? 0) - position;
+    if (!delta || source.href === target.href) return;
     const resume = () => {
-      if (!delta) return void goto(target);
-      replaying = true;
+      replaying = target.href;
       history.go(delta);
     };
-    const change = navigation(target, 'popstate', { from: { url: source }, cancel, resume });
-    for (const guard of guards) {
-      guard(change);
-      if (event.cancelBubble) break;
+    if (blocked(source, target, resume)) {
+      event.stopImmediatePropagation();
+      restoring = source.href;
+      history.go(-delta);
     }
-  }
-  addEventListener('popstate', pop, true);
+  }, true);
 }
 
 export function beforeNavigate(callback: (navigation: Navigation) => void): void {

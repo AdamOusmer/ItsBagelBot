@@ -105,8 +105,12 @@ async function post(action: URL, body: BodyInit, signal?: AbortSignal): Promise<
   return resultOf(response, action);
 }
 
+function actionURL(action: URL | string): URL {
+  return new URL(action, new URL(page.url, location.origin));
+}
+
 export function actionFetch(action: URL | string, body: FormData, signal?: AbortSignal): Promise<ActionResult> {
-  return post(new URL(action, location.href), body, signal);
+  return post(actionURL(action), body, signal);
 }
 
 function visit(url: string, options: { replace?: boolean } = {}): Promise<void> {
@@ -159,7 +163,7 @@ function submitterOf(event: SubmitEvent): Submitter | null {
   return submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement ? submitter : null;
 }
 
-const OVERRIDES = { method: 'formMethod', action: 'formAction', enctype: 'formEnctype' } as const;
+const OVERRIDES = { method: 'formMethod', enctype: 'formEnctype' } as const;
 
 function attribute(form: HTMLFormElement, submitter: Submitter | null, name: keyof typeof OVERRIDES): string {
   if (submitter?.hasAttribute(`form${name}`)) return submitter[OVERRIDES[name]];
@@ -187,7 +191,7 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
     const submitter = submitterOf(event);
     if (attribute(form, submitter, 'method').toLowerCase() !== 'post') return;
     event.preventDefault();
-    const action = new URL(attribute(form, submitter, 'action'));
+    const action = actionURL(submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? '');
     const formData = new FormData(form, submitter);
     const controller = new AbortController();
     let cancelled = false;
