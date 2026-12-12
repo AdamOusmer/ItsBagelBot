@@ -162,6 +162,7 @@
     addAttempted: false
   });
   let sub = $state(blankSub());
+  let entryEdits = $state<Record<string, string>>({});
   const sourceID = $derived(sources.length > 1 && sub.sourceID ? sub.sourceID : data.sourceID ?? '');
   const source = $derived(sources.find((s) => s.value === sourceID));
   const command = $derived(sources.length ? source?.label ?? '' : sub.addCommand);
@@ -389,7 +390,6 @@
     return ({ result }) => entryAdded(result, submitted, { addUser, addValue, addCommand });
   };
 
-  let entryEdits = $state<Record<string, string>>({});
   let entrySaving = $state<string | null>(null);
 
   function entryKey(e: CounterEntryView): string {
