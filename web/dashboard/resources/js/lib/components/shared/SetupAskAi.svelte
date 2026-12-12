@@ -39,26 +39,17 @@
 
 <div class="ask-ai">
   <span class="bb-sr-only" id={`${uid}-description`}>{t('setupAi.description')}</span>
-  <div>
-    <Button variant="secondary" size="sm" title={t('setupAi.description')} aria-describedby={`${uid}-description`} onclick={copyPrompt}>
-      <span class="ask-ai-label">
-        <span aria-hidden={status !== 'setupAi.copy'} class:is-hidden={status !== 'setupAi.copy'}>{t('setupAi.copy')}</span><span
-          aria-hidden={status !== 'setupAi.copied'} class:is-hidden={status !== 'setupAi.copied'}>{t('setupAi.copied')}</span><span
-          aria-hidden={status !== 'setupAi.copyFailed'} class:is-hidden={status !== 'setupAi.copyFailed'}>{t('setupAi.copyFailed')}</span>
-      </span>
-    </Button>
-  </div>
+  <Button block variant="secondary" size="sm" title={t('setupAi.description')} aria-describedby={`${uid}-description`} onclick={copyPrompt}>
+    <bb-fit>{t(status)}</bb-fit>
+  </Button>
   <div class="ask-ai-links">
     {#each AIS as ai (ai.href)}<TextLink variant="quiet" external href={ai.href} label={`${ai.label} ↗`} />{/each}
   </div>
 </div>
 
 <style>
-  .ask-ai { display: grid; justify-items: center; align-content: start; gap: 6px; height: 64px; text-align: center; }
+  .ask-ai { --btn-justify: center; width: min(100%, 244px); min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 6px; height: 64px; text-align: center; }
   .ask-ai-links { display: flex; align-items: center; justify-content: center; gap: 16px; }
-  .ask-ai-label { display: grid; justify-items: center; }
-  .ask-ai-label > span { grid-area: 1 / 1; }
-  .is-hidden { visibility: hidden; }
   @media (max-width: 760px), (max-height: 700px) {
     .ask-ai { height: auto; }
     .ask-ai-links { display: none; }

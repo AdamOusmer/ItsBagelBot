@@ -45,7 +45,7 @@
   }
 </script>
 
-<SetupStage label={t('spotify.connection.connectTitle')} style="--setup-stage-offset: 76px" orbs={false} class="bb-canvas-fill">
+<SetupStage label={t('spotify.connection.connectTitle')} orbs={false} class="bb-canvas-fill">
   {#snippet start()}<TextLink variant="quiet" icon="arrowLeft" href="/modules" label={t('spotify.back')} />{/snippet}
   {#snippet progress()}
     <PhaseProgress

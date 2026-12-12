@@ -105,7 +105,6 @@
   stepLabel={t('onboarding.stepOf', { n: step + 1, total: railSteps.length })}
   onSelect={go}
   {hero}
-  style="--setup-stage-offset: 76px"
   orbs={false}
   class="bb-canvas-fill"
 >

@@ -165,6 +165,44 @@
     }
   }
 
+  @container setup-stage (max-width: 760px) or (max-height: 690px) {
+    .bb-setup-step--compact {
+      --setup-step-gap: 7px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__title,
+    .bb-setup-step--compact .bb-setup-step__kicker {
+      margin-bottom: 5px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__controls {
+      gap: 6px;
+    }
+
+    .bb-setup-step--compact .bb-setup-actions {
+      margin-top: 0;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__status {
+      margin-top: 4px;
+    }
+  }
+
+  @container setup-stage (max-height: 625px) {
+    .bb-setup-step--compact .bb-setup-step__kicker,
+    .bb-setup-step--compact .bb-setup-step__status:empty {
+      display: none;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__title {
+      font-size: 20px;
+    }
+
+    .bb-setup-step--compact .bb-setup-step__body {
+      --bb-text-md: 13px;
+    }
+  }
+
   .bb-setup-row {
     display: flex;
     align-items: center;

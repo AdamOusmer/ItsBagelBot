@@ -122,6 +122,15 @@
     padding: 0;
   }
 
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill) {
+    height: 100svh;
+    min-height: 0;
+  }
+
+  .bb-shell:has(.bb-setup-stage.bb-canvas-fill) .bb-dock {
+    position: relative;
+  }
+
   .bb-rail {
     --rail-width: 240px;
     --rail-pad: 14px;

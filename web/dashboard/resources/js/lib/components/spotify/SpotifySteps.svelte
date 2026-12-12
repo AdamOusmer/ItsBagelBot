@@ -90,17 +90,17 @@
 {#snippet keysChecking()}<Text as="span" size="sm" tone="muted">{t('spotifySetup.checking')}</Text>{/snippet}
 
 {#snippet copyRow(label: string, text: string)}
-  <Text as="span" size="sm" tone="muted">{label}</Text>
-  <CopySurface variant="well" wrap {text} hint={t('common.copy')} copiedLabel={t('common.copied')} />
+  <Text as="span" size="sm" tone="muted" class="copy-label">{label}</Text>
+  <CopySurface variant="well" wrap {text} title={text} hint={t('common.copy')} copiedLabel={t('common.copied')} />
 {/snippet}
 
-<SetupStep kicker="Spotify" {title} {body} {dir}>
+<SetupStep class="bb-setup-step--compact" kicker="Spotify" {title} {body} {dir}>
   {#if screen === 'app' || screen === 'keys'}
     <Card flush>
       <ol class="sec steps">
         {#if screen === 'app'}
           <li class="open">
-            <span class="n">1</span><Text as="span" size="sm">{t('spotifySetup.stepOpen', { link: t('spotifySetup.dashboardLink') })}</Text>
+            <span class="n">1</span><Text as="span" size="sm" class="instruction">{t('spotifySetup.stepOpen', { link: t('spotifySetup.dashboardLink') })}</Text>
             <ButtonLink variant="secondary" size="sm" href={SPOTIFY_DASHBOARD} target="_blank" rel="noopener noreferrer">{t('spotifySetup.openDashboard')}<Icon name="arrowUpRight" size={12} /></ButtonLink>
           </li>
           <li><span class="n">2</span><Text as="span" size="sm">{t('spotifySetup.stepCreate')}</Text></li>
@@ -184,9 +184,20 @@
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
   .solo { display: grid; justify-items: center; }
-  @media (max-width: 760px) {
-    .steps, .keys { padding: 16px 18px; }
+  @container setup-stage (max-width: 580px) {
+    .steps, .keys { padding: 10px 12px; gap: 7px; }
+    .steps li { gap: 8px; }
     .keys { grid-template-columns: minmax(0, 1fr); }
     .copies { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  }
+  @container setup-stage (max-height: 625px) {
+    .steps, .keys { padding: 6px 8px; gap: 5px; }
+    .steps li.open { grid-template-columns: 20px minmax(0, 1fr); justify-items: start; }
+    .steps :global(.instruction) { display: none; }
+    .copies { grid-template-columns: 29% minmax(0, 1fr); gap: 4px 6px; }
+    .copies :global(.copy-label) { font-size: 11px; line-height: 1.2; }
+  }
+  @container setup-stage (max-height: 480px) {
+    .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
