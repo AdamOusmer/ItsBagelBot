@@ -75,9 +75,8 @@
     onAppSaved(id);
     clientSecret = '';
     edited = false;
-    if (!handoff) return connectHref;
     onmove('signin');
-    return null;
+    return handoff ? null : connectHref;
   }, t);
   const statusText = $derived(connect.error || setup.error);
 
