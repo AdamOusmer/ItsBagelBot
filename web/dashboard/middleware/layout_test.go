@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -55,5 +56,58 @@ func TestBellStaysCachedAcrossNavigationAndRefreshesOnReload(t *testing.T) {
 				t.Fatalf("bell deferred = %v, want %v: %s", page.defers("bell"), c.refetch, res.Body)
 			}
 		})
+	}
+}
+
+func TestModuleFlagsReloadSkipsDelegationLookup(t *testing.T) {
+	rig := tests.NewRig(t, nil)
+	rig.AnswerState(t, `{"status":"free","active":true}`)
+	rig.Answer(t, "rpc.transactions.giveaways.mine", `{}`)
+	access := rig.Svc.Config.Subjects.Delegation + ".access"
+	rig.Answer(t, access, `{"grants":[]}`)
+	visit := rig.Client.WithHeader("X-Inertia", "true")
+	version := visit.Get("/billing").Header.Get("X-Inertia-Version")
+	before := len(rig.Seen(access))
+	rig.Svc.Fabric.Cache.Clear()
+	res := visit.WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Partial-Component", "Billing").
+		WithHeader("X-Inertia-Partial-Data", "moduleFlags").
+		Get("/billing").AssertOK()
+	var page inertiaPage
+	if err := json.Unmarshal([]byte(res.Body), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Props["moduleFlags"] == nil || len(rig.Seen(access)) != before {
+		t.Fatal("expected module flags without a delegation lookup")
+	}
+}
+
+func TestFullVisitOverlapsNavigationReads(t *testing.T) {
+	rig := tests.NewRig(t, nil)
+	rig.AnswerState(t, `{"status":"free","active":true}`)
+	rig.Answer(t, "rpc.transactions.giveaways.mine", `{}`)
+	visit := rig.Client.WithHeader("X-Inertia", "true")
+	version := visit.Get("/billing").Header.Get("X-Inertia-Version")
+	rig.Svc.Fabric.Cache.Clear()
+
+	access, modules := make(chan struct{}, 1), make(chan struct{}, 1)
+	rig.AnswerFunc(t, rig.Svc.Config.Subjects.Delegation+".access", overlappingReply(t, access, modules))
+	rig.AnswerFunc(t, rig.Svc.Config.Subjects.Projector+".modules.get", overlappingReply(t, modules, access))
+	visit.WithHeader("X-Inertia-Version", version).Get("/billing").AssertOK()
+	if len(rig.Seen(rig.Svc.Config.Subjects.Delegation+".access")) != 1 {
+		t.Fatal("expected one delegation lookup")
+	}
+}
+
+func overlappingReply(t *testing.T, started, peer chan struct{}) func([]byte) string {
+	t.Helper()
+	return func([]byte) string {
+		started <- struct{}{}
+		select {
+		case <-peer:
+		case <-time.After(time.Second):
+			t.Error("navigation read blocked waiting for its peer")
+		}
+		return "{}"
 	}
 }

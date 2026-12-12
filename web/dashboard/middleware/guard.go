@@ -37,13 +37,17 @@ type accountChecks struct {
 
 func checkAccount(r *web.Request, svc *services.Services, s *session.Session) accountChecks {
 	var checks accountChecks
+	lookup := svc.AccountState
+	if readOnly(r) {
+		lookup = requestAccountState
+	}
 	var wg sync.WaitGroup
 	wg.Add(3)
 	go func() { defer wg.Done(); checks.banned = svc.IsBanned(r.Context(), s.UserID) }()
 	go func() { defer wg.Done(); checks.revoked = svc.Revocations.IsRevoked(r.Context(), *s) }()
 	go func() {
 		defer wg.Done()
-		_, err := svc.AccountState(r.Context(), s.UserID)
+		_, err := lookup(r.Context(), s.UserID)
 		checks.gone = rpc.CodeOf(err) == rpc.CodeNotFound
 	}()
 	wg.Wait()

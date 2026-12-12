@@ -28,8 +28,10 @@ func RootProps(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
 		"locale":        RequestLocale(r),
 		"cursorEnabled": cursorEnabled(r),
-		"localeNames":   svc.Catalog.LocaleNames(),
-		"origin":        requestOrigin(r, svc.Config.Origin),
+		"localeNames": inertia.Lazy(func(context.Context) (map[string]string, error) {
+			return svc.Catalog.LocaleNames(), nil
+		}),
+		"origin": requestOrigin(r, svc.Config.Origin),
 	}, nil
 }
 
@@ -45,8 +47,11 @@ func loginRedirect(r *web.Request) *web.Response {
 }
 
 func isCheckoutReturn(r *web.Request, path string) bool {
+	if path != "/billing" {
+		return false
+	}
 	outcome := r.URL.Query().Get("checkout")
-	return path == "/billing" && (outcome == "complete" || outcome == "cancelled")
+	return outcome == "complete" || outcome == "cancelled"
 }
 
 func consentRedirect(r *web.Request, svc *services.Services, s *session.Session, account services.AccountState) *web.Response {
@@ -61,7 +66,10 @@ func consentRedirect(r *web.Request, svc *services.Services, s *session.Session,
 }
 
 func consentApplies(s *session.Session, checkout bool, path string) bool {
-	return !s.Impersonating() && !checkout && path != "/settings"
+	if checkout || path == "/settings" {
+		return false
+	}
+	return !s.Impersonating()
 }
 
 func sectionOf(path string) string {
@@ -102,61 +110,56 @@ func bell(ctx context.Context, svc *services.Services, s *session.Session) (serv
 	return peek, nil
 }
 
-func navLabels(svc *services.Services, locale kit.Locale) map[string]string {
-	labels := map[string]string{}
-	for _, def := range kit.DashboardSections {
-		labels[def.LabelKey] = svc.Catalog.Translate(locale, def.LabelKey, nil)
+func shareNavigation(r *web.Request, svc *services.Services, s *session.Session, account services.AccountState) {
+	partial := isPartialReload(r)
+	var once sync.Once
+	var dashboards []map[string]string
+	var flags map[string]bool
+	load := func(ctx context.Context) {
+		once.Do(func() {
+			var reads sync.WaitGroup
+			reads.Go(func() { flags, _ = gate.ModuleFlags(ctx, svc, s.UserID) })
+			if !partial {
+				dashboards = authorizedDashboards(ctx, svc, s)
+			}
+			premium := gate.BoardPremium(ctx, svc, s, account)
+			reads.Wait()
+			flags = catalog.WithBetaLocks(flags, premium)
+		})
 	}
-	for _, key := range []string{"nav.channelpoints", "nav.beta"} {
-		labels[key] = svc.Catalog.Translate(locale, key, nil)
-	}
-	return labels
-}
-
-type navData struct {
-	dashboards []map[string]string
-	flags      map[string]bool
-	premium    bool
-}
-
-func loadNavData(ctx context.Context, svc *services.Services, s *session.Session) navData {
-	var nav navData
-	var wg sync.WaitGroup
-	wg.Add(3)
-	go func() { defer wg.Done(); nav.dashboards = authorizedDashboards(ctx, svc, s) }()
-	go func() { defer wg.Done(); nav.flags, _ = gate.ModuleFlags(ctx, svc, s.UserID) }()
-	go func() { defer wg.Done(); nav.premium = gate.BroadcasterPremium(ctx, svc, s) }()
-	wg.Wait()
-	if nav.flags == nil {
-		nav.flags = catalog.ModuleFlags(nil)
-	}
-	return nav
+	inertia.Share(r, "authorizedDashboards", inertia.Lazy(func(ctx context.Context) ([]map[string]string, error) {
+		if partial {
+			return authorizedDashboards(ctx, svc, s), nil
+		}
+		load(ctx)
+		return dashboards, nil
+	}))
+	inertia.Share(r, "moduleFlags", inertia.Lazy(func(ctx context.Context) (map[string]bool, error) {
+		load(ctx)
+		return flags, nil
+	}))
 }
 
 func shareAppProps(r *web.Request, svc *services.Services, s *session.Session, account services.AccountState) {
-	ctx := r.Context()
 	locale := RequestLocale(r)
-	nav := sync.OnceValue(func() navData { return loadNavData(ctx, svc, s) })
+	shareNavigation(r, svc, s, account)
 	props := map[string]any{
-		"moduleNav":   kit.ModuleSectionLinks(func(key string) string { return svc.Catalog.Translate(locale, key, nil) }),
-		"navLabels":   navLabels(svc, locale),
+		"moduleNav": inertia.Lazy(func(context.Context) ([]kit.NavChild, error) {
+			return svc.Catalog.ModuleNav(locale), nil
+		}),
+		"navLabels": inertia.Lazy(func(context.Context) (map[string]string, error) {
+			return svc.Catalog.NavLabels(locale), nil
+		}),
 		"role":        s.Role,
 		"displayName": s.DisplayName,
 		"login":       s.Login,
 		"board":       s.EffectiveID(),
 		"delegateOf":  nilIfEmpty(s.DelegateOf),
-		"authorizedDashboards": inertia.Lazy(func(context.Context) ([]map[string]string, error) {
-			return nav().dashboards, nil
-		}),
-		"isPremium": account.Status == "vip" || account.Status == "paid",
-		"isAlpha":   account.Alpha,
-		"onboarded": account.Onboarded,
-		"replay":    gate.SessionReplay(svc, account, s),
-		"moduleFlags": inertia.Lazy(func(context.Context) (map[string]bool, error) {
-			loaded := nav()
-			return catalog.WithBetaLocks(loaded.flags, loaded.premium), nil
-		}),
-		"bell": layoutprop.Kept(r, inertia.Defer(func(ctx context.Context) (services.NotificationsView, error) { return bell(ctx, svc, s) })),
+		"isPremium":   gate.IsPremium(account),
+		"isAlpha":     account.Alpha,
+		"onboarded":   account.Onboarded,
+		"replay":      gate.SessionReplay(svc, account, s),
+		"bell":        layoutprop.Kept(r, inertia.Defer(func(ctx context.Context) (services.NotificationsView, error) { return bell(ctx, svc, s) })),
 	}
 	if s.Impersonating() {
 		props["impersonatorLogin"] = s.ImpersonatorLogin
@@ -193,7 +196,10 @@ func countView(r *web.Request, svc *services.Services, s *session.Session) {
 }
 
 func needsScopeRefresh(svc *services.Services, s *session.Session, checkout bool) bool {
-	return !checkout && session.IsSelfSignIn(s) && kit.TwitchScopeGap(svc.Config.LoginScopes, s.Scopes)
+	if checkout || !session.IsSelfSignIn(s) {
+		return false
+	}
+	return kit.TwitchScopeGap(svc.Config.LoginScopes, s.Scopes)
 }
 
 func AppLayout() web.Middleware {
@@ -211,7 +217,7 @@ func AppLayout() web.Middleware {
 		if needsScopeRefresh(svc, s, checkout) {
 			return inertia.Location("/auth/login?reauth=1&next=" + url.QueryEscape(r.URL.RequestURI()))
 		}
-		account, err := svc.AccountState(r.Context(), s.UserID)
+		account, err := layoutAccountState(r, s.UserID)
 		if err == nil && consentApplies(s, checkout, path) {
 			if refused := consentRedirect(r, svc, s, account); refused != nil {
 				return refused

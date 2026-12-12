@@ -59,20 +59,24 @@ func RememberSessionReads() web.Middleware {
 
 func (s *SessionStore) Read(ctx context.Context, id string) ([]byte, error) {
 	at := valkey.Key{Name: s.backend.sessionKey(id), TTL: s.lifetime}
-	payload, found, err := valkey.NewKV(s.backend.Client(ctx)).TouchBytes(ctx, at)
+	payload, found, err := valkey.NewKV(valkey.Throughput(s.backend.Client(ctx))).TouchBytes(ctx, at)
 	if !found {
 		return nil, err
 	}
 	if read, ok := ctx.Value(sessionReadKey{}).(*sessionRead); ok {
-		read.id, read.payload = id, canonical(payload)
+		*read = sessionRead{id: id, payload: payload}
 	}
 	return payload, err
 }
 
 // The framework encodes session maps in random key order, so compare canonical forms.
 func canonical(payload []byte) []byte {
-	value := jsontext.Value(bytes.Clone(payload))
-	if value.Canonicalize() != nil {
+	value, err := jsontext.AppendFormat(nil, payload,
+		jsontext.CanonicalizeRawInts(true),
+		jsontext.CanonicalizeRawFloats(true),
+		jsontext.ReorderRawObjects(true),
+	)
+	if err != nil {
 		return nil
 	}
 	return value
@@ -83,16 +87,23 @@ func readUnchanged(ctx context.Context, written sessionRead) bool {
 	return read.holds(written)
 }
 
-func (r *sessionRead) holds(written sessionRead) bool {
-	return r != nil && r.id == written.id && r.payload != nil && bytes.Equal(r.payload, canonical(written.payload))
+func (read *sessionRead) holds(written sessionRead) bool {
+	if read == nil || read.id != written.id {
+		return false
+	}
+	if bytes.Equal(read.payload, written.payload) {
+		return jsontext.Value(written.payload).IsValid()
+	}
+	stored := canonical(read.payload)
+	return stored != nil && bytes.Equal(stored, canonical(written.payload))
 }
 
 // Existing keeps a concurrent sign-out signed out; do not write unconditionally.
 func (s *SessionStore) Write(ctx context.Context, id string, payload []byte, write session.Write) error {
-	kv, at := valkey.NewKV(s.backend.Client(ctx)), valkey.Key{Name: s.backend.sessionKey(id), TTL: s.lifetime}
 	if write.Existing && readUnchanged(ctx, sessionRead{id: id, payload: payload}) {
 		return nil
 	}
+	kv, at := valkey.NewKV(s.backend.Client(ctx)), valkey.Key{Name: s.backend.sessionKey(id), TTL: s.lifetime}
 	if write.Existing {
 		_, err := kv.UpdateBytes(ctx, at, payload)
 		return err

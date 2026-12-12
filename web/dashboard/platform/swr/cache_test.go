@@ -6,6 +6,7 @@ package swr_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -37,37 +38,93 @@ func TestLoadServesFreshEntriesFromCache(t *testing.T) {
 
 func TestInvalidatePrefixSemantics(t *testing.T) {
 	cases := []struct {
-		name   string
-		prefix string
-		gone   []string
-		kept   []string
+		name     string
+		prefixes []string
+		gone     []string
+		kept     []string
 	}{
-		{"family prefix drops the family", "state:", []string{"state:1", "state:2"}, []string{"tier:1"}},
-		{"id prefix drops the id and its suffixes", "delegations:7", []string{"delegations:7", "delegations:7:given"}, []string{"delegations:70", "delegations:8"}},
-		{"exact key", "tier:1", []string{"tier:1"}, []string{"tier:2", "state:1"}},
+		{"family prefix drops the family", []string{"state:"}, []string{"state:", "state:1", "state:2:detail", "state::detail"}, []string{"tier:1"}},
+		{"id prefix drops the id and its suffixes", []string{"delegations:7"}, []string{"delegations:7", "delegations:7:given", "delegations:7:given:detail"}, []string{"delegations:70", "delegations:70:given"}},
+		{"exact key", []string{"tier:1"}, []string{"tier:1"}, []string{"tier:2", "state:1"}},
+		{"suffix prefix matches literally", []string{"delegations:7:giv"}, []string{"delegations:7:given", "delegations:7:given:detail"}, []string{"delegations:7", "delegations:7:access", "delegations:70:given"}},
+		{"overlapping prefixes drop each key once", []string{"state", "state:1", "state:1"}, []string{"state:1", "state:1:detail", "stateful"}, []string{"tier:1"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cache := swr.New(50, nil)
+			var invalidated []string
+			cache := swr.New(50, func(event swr.Event, key string) {
+				if event == swr.EventInvalidate {
+					invalidated = append(invalidated, key)
+				}
+			})
 			for _, key := range append(append([]string{}, c.gone...), c.kept...) {
 				cache.Set(key, "v", fresh)
 			}
-			cache.Invalidate(c.prefix)
-			var calls atomic.Int32
-			for _, key := range c.gone {
-				swr.Load(context.Background(), cache, key, fresh, loader(&calls, "new"))
+			cache.Invalidate(c.prefixes...)
+			slices.Sort(invalidated)
+			if want := slices.Sorted(slices.Values(c.gone)); !slices.Equal(invalidated, want) {
+				t.Errorf("invalidated %v, want %v", invalidated, want)
 			}
-			if int(calls.Load()) != len(c.gone) {
-				t.Errorf("dropped keys reloaded %d times, want %d", calls.Load(), len(c.gone))
-			}
-			calls.Store(0)
-			for _, key := range c.kept {
-				swr.Load(context.Background(), cache, key, fresh, loader(&calls, "new"))
-			}
-			if calls.Load() != 0 {
-				t.Errorf("kept keys reloaded %d times", calls.Load())
-			}
+			assertCacheValues(t, cache, c.gone, "new")
+			assertCacheValues(t, cache, c.kept, "v")
 		})
+	}
+}
+
+func assertCacheValues(t *testing.T, cache *swr.Cache, keys []string, want string) {
+	t.Helper()
+	for _, key := range keys {
+		got, err := swr.Load(t.Context(), cache, key, fresh, func(context.Context) (string, error) {
+			return "new", nil
+		})
+		if err != nil || got != want {
+			t.Errorf("load %q = %q, %v, want %q", key, got, err, want)
+		}
+	}
+}
+
+func TestStaleReadersReserveOneRefreshBeforeDispatch(t *testing.T) {
+	var cache *swr.Cache
+	var refreshes atomic.Int32
+	refreshed := make(chan struct{}, 2)
+	read := func() {
+		got, err := swr.Load(t.Context(), cache, "state:1", fresh, func(context.Context) (string, error) {
+			refreshed <- struct{}{}
+			return "new", nil
+		})
+		if err != nil || got != "old" {
+			t.Fatalf("stale read = %q, %v", got, err)
+		}
+	}
+	cache = swr.New(1, func(event swr.Event, key string) {
+		if event == swr.EventRevalidate && refreshes.Add(1) == 1 {
+			read()
+		}
+	})
+	cache.Set("state:1", "old", swr.Policy{SWR: time.Hour})
+	read()
+	if count := refreshes.Load(); count != 1 {
+		t.Fatalf("scheduled %d refreshes", count)
+	}
+	select {
+	case <-refreshed:
+	case <-time.After(time.Second):
+		t.Fatal("refresh never started")
+	}
+}
+
+func TestWriteBetweenMissAndDispatchWins(t *testing.T) {
+	var cache *swr.Cache
+	cache = swr.New(1, func(event swr.Event, key string) {
+		if event == swr.EventMiss {
+			cache.Set(key, "updated", fresh)
+		}
+	})
+	var calls atomic.Int32
+	swr.Load(t.Context(), cache, "state:1", fresh, loader(&calls, "old"))
+	got, err := swr.Load(t.Context(), cache, "state:1", fresh, loader(&calls, "old"))
+	if err != nil || got != "updated" {
+		t.Fatalf("lost concurrent write: %q, %v", got, err)
 	}
 }
 
@@ -76,7 +133,7 @@ func TestInvalidationDoomsAnInflightLoad(t *testing.T) {
 	release, started := make(chan struct{}), make(chan struct{})
 	done := make(chan string)
 	go func() {
-		got, _ := swr.Load(context.Background(), cache, "state:1", fresh, func(context.Context) (string, error) {
+		got, _ := swr.Load(context.Background(), cache, "state:1:detail", fresh, func(context.Context) (string, error) {
 			close(started)
 			<-release
 			return "stale", nil
@@ -89,9 +146,28 @@ func TestInvalidationDoomsAnInflightLoad(t *testing.T) {
 	<-done
 
 	var calls atomic.Int32
-	got, _ := swr.Load(context.Background(), cache, "state:1", fresh, loader(&calls, "fresh"))
+	got, _ := swr.Load(context.Background(), cache, "state:1:detail", fresh, loader(&calls, "fresh"))
 	if got != "fresh" || calls.Load() != 1 {
 		t.Fatalf("doomed load was cached: got %q after %d loads", got, calls.Load())
+	}
+}
+
+func TestInvalidateBucketDoomsLoadAfterEviction(t *testing.T) {
+	cache := swr.New(1, nil)
+	const key = "state:1:detail"
+	cache.Set(key, "old", swr.Policy{})
+	_, err := swr.Load(t.Context(), cache, key, fresh, func(context.Context) (string, error) {
+		cache.Set("state:10:detail", "neighbor", fresh)
+		cache.Invalidate("state:1")
+		return "invalidated", nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	got, err := swr.Load(t.Context(), cache, key, fresh, loader(&calls, "fresh"))
+	if err != nil || got != "fresh" {
+		t.Fatalf("load after invalidating an evicted entry = %q, %v", got, err)
 	}
 }
 
@@ -215,5 +291,16 @@ func TestTypeClashOnKeyIsAMiss(t *testing.T) {
 	got, err := swr.Load(context.Background(), cache, "k", fresh, loader(new(atomic.Int32), "text"))
 	if err != nil || got != "text" {
 		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestFailedLoadUsesConcurrentReplacement(t *testing.T) {
+	cache := swr.New(1, nil)
+	got, err := swr.Load(t.Context(), cache, "state:1", fresh, func(context.Context) (string, error) {
+		cache.Set("state:1", "updated", fresh)
+		return "", errors.New("unavailable")
+	})
+	if err != nil || got != "updated" {
+		t.Fatalf("failed load returned %q, %v, want concurrent replacement", got, err)
 	}
 }

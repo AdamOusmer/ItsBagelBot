@@ -4,18 +4,17 @@
 package errorpage
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 )
 
-const (
-	statusPageExpired = 419
-	notFoundPath      = "/not-found"
-)
+const notFoundPath = "/not-found"
 
 func sameSiteBack(r *web.Request) string {
 	back, err := url.Parse(r.Header.Get("Referer"))
@@ -34,11 +33,11 @@ func browserVisit(r *web.Request, res *web.Response) bool {
 }
 
 // Errors raised before the Inertia middleware would otherwise show the framework page.
-func Respond(r *web.Request, res *web.Response, _ error) *web.Response {
+func Respond(r *web.Request, res *web.Response, err error) *web.Response {
 	switch {
 	case r.ExpectsJSON():
 		return nil
-	case res.Status == statusPageExpired:
+	case errors.Is(err, middleware.ErrCSRFTokenMismatch):
 		return inertia.Location(sameSiteBack(r))
 	case res.Status == http.StatusMethodNotAllowed && browserVisit(r, res):
 		return inertia.Location(notFoundPath)
