@@ -3,6 +3,7 @@
   "auditFoot": "Import reference: {n}",
   "auditLine": "Audit #{n}.",
   "automodPick": "Add {n} term(s) to your AutoMod lists",
+  "automodPremiumExcluded": "AutoMod terms were excluded. Importing them requires Premium.",
   "back": "Back",
   "backToSources": "Back to sources",
   "cannotImport": "cannot import: {m}",
@@ -53,7 +54,7 @@
     "Type that channel name below to continue.",
     "Only what that page lists comes over. Commands hidden from the directory, timers, keywords and cooldowns are not published there, so they stay behind."
   ],
-  "instrHint": "Follow these steps in {source}, then provide what is asked below. Your file is read right here in the browser. Nothing is uploaded until you preview.",
+  "instrHint": "Follow the steps in {source}, then preview what you can import.",
   "instrMoobot": [
     "Sign in at moobot.ai and open your dashboard.",
     "Open the Tools menu.",

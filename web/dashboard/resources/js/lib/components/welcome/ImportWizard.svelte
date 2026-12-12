@@ -13,6 +13,7 @@
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import ImportFailed from '#lib/import/ImportFailed.svelte';
   import ImportGroup from '#lib/import/ImportGroup.svelte';
+  import ImportModeration from '#lib/import/ImportModeration.svelte';
   import ImportRow from '#lib/import/ImportRow.svelte';
   import ImportTimerChips from '#lib/import/ImportTimerChips.svelte';
   import ImportSkipped from '#lib/import/ImportSkipped.svelte';
@@ -78,7 +79,7 @@
   const PREVIEW_STEPS = ORDER.slice(ORDER.indexOf('commands'));
 
   const session = new ImportSession();
-  session.configure({ t: importText, isConnected: () => sourceConnected, onPosting: () => play('entrance') });
+  session.configure({ t: importText, isConnected: (source) => connected[source] === true, onPosting: () => play('entrance') });
   const resumed = retainedSnapshot();
   if (resumed) session.restore(resumed);
   applyDeepLink();
@@ -115,7 +116,6 @@
   const inputSpec = $derived<InputSpec | null>(strategy?.input ?? null);
 
   const connected = $derived((page.data.connected ?? {}) as Partial<Record<ImportSource, boolean>>);
-  const sourceConnected = $derived(source ? connected[source] === true : false);
   let finishError = $state('');
   let finishing = $state(false);
 
@@ -414,7 +414,7 @@
         <IconTile>{st.initials}</IconTile>
         <Heading level={6} as="h2">{unnumbered(t('import.stepInstructions', { source: st.label }))}</Heading>
       </div>
-      <ImportSteps {locale} strategy={st} {sourceConnected} bind:credential={session.credential} welcome />
+      <ImportSteps {locale} strategy={st} sourceConnected={session.sourceConnected} bind:credential={session.credential} welcome />
 
       {#if spec.kind === 'file'}
         <FileDrop
@@ -472,7 +472,7 @@
     {/if}
 
       {#each session.manifestLevelDiags as d, i (i)}
-        <AlertBanner tone="warning" role="status">{d.message}</AlertBanner>
+        <AlertBanner tone="warning" role="status">{session.diagnosticMessage(d)}</AlertBanner>
       {/each}
 
       {#if session.anyCollisions}
@@ -543,6 +543,7 @@
         </ImportGroup>
       {/if}
 
+      {#if step === 'extras'}<ImportModeration {session} {locale} />{/if}
       {#if commitError}<ImportAlert message={commitError} />{/if}
 
       {#if step === 'review'}
@@ -562,19 +563,10 @@
       {/if}
   {:else if step === 'done'}
     <Card style={cardPad}>
-      <span class="done-seal" aria-hidden="true"><MarkBadge tone="success" size="sm"><Icon name="check" size={22} /></MarkBadge></span>
-      <div class="step-title"><Heading level={6} as="h2">{unnumbered(t('import.doneTitle'))}</Heading></div>
+      <span class="done-seal" aria-hidden="true"><MarkBadge tone={session.outcome === 'complete' ? 'success' : undefined} size="sm"><Icon name="check" size={22} /></MarkBadge></span>
+      <div class="step-title"><Heading level={6} as="h2">{unnumbered(session.doneTitle)}</Heading></div>
       {#if commitResult}
-        <div class="hint">
-          <Text size="sm" tone="muted">
-            {t('import.doneLine', {
-              c: commitResult.applied.commands,
-              tm: commitResult.applied.timers,
-              tg: commitResult.applied.triggers,
-              q: commitResult.applied.quotes
-            })}
-          </Text>
-        </div>
+        {#if session.doneSummary}<div class="hint"><Text size="sm" tone="muted">{session.doneSummary}</Text></div>{/if}
         <ImportSkipped skipped={commitResult.skipped} {locale} />
         <ImportFailed
           failed={commitResult.failed}
@@ -586,7 +578,7 @@
         {#if commitError}<ImportAlert message={commitError} />{/if}
         <ImportApplied tiles={session.appliedTiles} inline={compact.current} staggered style={APPLIED_STAGGER} />
         {#each commitResult.diagnostics ?? [] as d, i (i)}
-          <AlertBanner tone={d.severity === 'error' ? 'danger' : 'warning'} role="status">{d.message}</AlertBanner>
+          <AlertBanner tone={d.severity === 'error' ? 'danger' : 'warning'} role="status">{session.diagnosticMessage(d)}</AlertBanner>
         {/each}
       {:else}
         <div class="hint"><Text size="sm" tone="muted">{t('import.nothingApplied')}</Text></div>

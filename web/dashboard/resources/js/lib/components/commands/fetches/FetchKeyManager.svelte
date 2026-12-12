@@ -29,8 +29,8 @@
     keys: FetchKeyView[];
     references: Record<string, string[]>;
     busy?: boolean;
-    onSetKey: (label: string, value: string) => void;
-    onDeleteKey: (label: string) => void;
+    onSetKey: (label: string, value: string) => Promise<boolean>;
+    onDeleteKey: (label: string) => Promise<boolean>;
   } = $props();
 
   let newLabel = $state('');
@@ -46,8 +46,9 @@
 
   const referencing = $derived(deleteTarget ? (references[deleteTarget.label] ?? []) : []);
 
-  function submitNew(e: SubmitEvent) {
+  async function submitNew(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
     const label = slugifyName(newLabel);
     if (!label) {
       err = t('fetches.keyErrLabel');
@@ -62,27 +63,27 @@
       return;
     }
     err = '';
-    onSetKey(label, newValue);
+    if (!(await onSetKey(label, newValue))) return;
     newLabel = '';
     newValue = '';
   }
 
-  function submitRotate(e: SubmitEvent) {
+  async function submitRotate(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
     if (!rotateValue.trim()) {
       err = t('fetches.keyErrValue');
       return;
     }
     err = '';
-    onSetKey(rotating, rotateValue);
+    if (!(await onSetKey(rotating, rotateValue))) return;
     rotating = '';
     rotateValue = '';
   }
 
-  function confirmDelete() {
-    if (!deleteTarget) return;
-    onDeleteKey(deleteTarget.label);
-    deleteTarget = null;
+  async function confirmDelete() {
+    if (!deleteTarget || busy) return;
+    if (await onDeleteKey(deleteTarget.label)) deleteTarget = null;
   }
 </script>
 
@@ -101,6 +102,7 @@
             size="sm"
             title={t('fetches.keyRotate')}
             label={t('fetches.keyRotateAria', { label: k.label })}
+            disabled={busy}
             onclick={() => {
               rotating = rotating === k.label ? '' : k.label;
               rotateValue = '';
@@ -111,6 +113,7 @@
             size="sm"
             title={t('common.delete')}
             label={t('fetches.keyDeleteAria', { label: k.label })}
+            disabled={busy}
             onclick={() => (deleteTarget = k)}
           ><Icon name="trash" size={15} /></IconButton>
         </span>
@@ -125,6 +128,7 @@
               spellcheck="false"
               maxlength={KEY_VALUE_MAX}
               bind:value={rotateValue}
+              disabled={busy}
               required
             />
             <Button type="submit" variant="primary" disabled={busy}>{t('fetches.keySave')}</Button>
@@ -147,6 +151,7 @@
       spellcheck="false"
       maxlength={KEY_LABEL_MAX}
       bind:value={newLabel}
+      disabled={busy}
     />
   </span>
   <span class="add-key-field">
@@ -159,6 +164,7 @@
       spellcheck="false"
       maxlength={KEY_VALUE_MAX}
       bind:value={newValue}
+      disabled={busy}
       required
     />
   </span>

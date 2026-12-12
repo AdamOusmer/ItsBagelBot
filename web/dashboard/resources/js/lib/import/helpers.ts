@@ -99,9 +99,10 @@ export function countFatal(preview: PreviewResponse | null): number {
 export function buildSelectedManifest(preview: PreviewResponse | null, selected: Selection): string {
   const m = preview?.manifest;
   if (!m) return '{}';
+  const allowed = buildSelection(preview, true);
   const out: Record<string, unknown> = {};
   for (const kind of ROW_KINDS) {
-    const picked = rowsOf(m, kind).filter((_, i) => isChecked(selected, kind, i));
+    const picked = rowsOf(m, kind).filter((_, i) => isChecked(selected, kind, i) && isChecked(allowed, kind, i));
     out[kind] = picked.length ? picked : undefined;
   }
   out.automod = pickedAutomod(m, selected);

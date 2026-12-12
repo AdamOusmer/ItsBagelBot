@@ -52,7 +52,7 @@
   <input type="hidden" name="locale" value={locale} />
 
   <Checkbox class="bb-setup-row choice terms" name="consent" value="yes" bind:checked={accepted} required disabled={busy}>
-    <bb-fit mode="block"><span class="bb-prose bb-prose-inline">{@html t('onboarding.consentLabel')}</span></bb-fit>
+    <bb-fit mode="block"><span class="terms-copy bb-prose bb-prose-inline">{@html t('onboarding.consentLabel')}</span></bb-fit>
   </Checkbox>
 
   <div class="bb-setup-actions">
@@ -66,6 +66,7 @@
   .consent-form { display: grid; justify-items: center; gap: clamp(14px, 2.6svh, 24px); }
   .consent-form :global(.choice) { --bb-check-label-flex: 1; --bb-check-label-min-width: 0; display: flex; align-items: center; gap: 12px; padding-block: 8px; font-size: var(--bb-text-sm); line-height: 1.35; color: var(--bb-muted); }
   .consent-form :global(.terms) { block-size: 56px; }
+  .terms-copy { position: relative; z-index: 1; }
   .status { block-size: 2.8em; color: var(--bb-status-danger); font-size: var(--bb-text-xs); text-align: center; }
 
   @media (max-height: 480px) {

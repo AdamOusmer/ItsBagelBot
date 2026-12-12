@@ -3,6 +3,7 @@
   "auditFoot": "Importreferenz: {n}",
   "auditLine": "Protokoll #{n}.",
   "automodPick": "{n} Begriff(e) zu deinen AutoMod-Listen hinzufügen",
+  "automodPremiumExcluded": "AutoMod-Begriffe wurden ausgelassen. Ihr Import erfordert Premium.",
   "back": "Zurück",
   "backToSources": "Zurück zu den Quellen",
   "cannotImport": "Import nicht möglich: {m}",
@@ -52,7 +53,7 @@
     "Gib diesen Kanalnamen unten ein, um fortzufahren.",
     "Nur die dort aufgeführten Inhalte werden übernommen. Versteckte Befehle, Timer, Schlüsselwörter und Abklingzeiten werden dort nicht veröffentlicht und bleiben zurück."
   ],
-  "instrHint": "Befolge diese Schritte in {source} und gib dann unten die benötigten Angaben ein. Deine Datei wird direkt hier im Browser gelesen. Erst bei der Vorschau wird etwas hochgeladen.",
+  "instrHint": "Befolge die Schritte in {source} und sieh dir dann die importierbaren Inhalte in der Vorschau an.",
   "instrMoobot": [
     "Melde dich auf moobot.ai an und öffne dein Dashboard.",
     "Öffne das Menü Tools.",

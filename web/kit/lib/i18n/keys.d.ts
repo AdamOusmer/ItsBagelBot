@@ -4553,6 +4553,7 @@ export type KnownMessageKey =
   | 'import.auditFoot'
   | 'import.auditLine'
   | 'import.automodPick'
+  | 'import.automodPremiumExcluded'
   | 'import.back'
   | 'import.backToSources'
   | 'import.cannotImport'

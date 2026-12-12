@@ -3,6 +3,7 @@
   "auditFoot": "Referência da importação: {n}",
   "auditLine": "Auditoria #{n}.",
   "automodPick": "Adicionar {n} termo(s) às suas listas do AutoMod",
+  "automodPremiumExcluded": "Os termos do AutoMod foram excluídos. Para importá-los, é preciso ter Premium.",
   "back": "Voltar",
   "backToSources": "Voltar às fontes",
   "cannotImport": "não é possível importar: {m}",
@@ -52,7 +53,7 @@
     "Digite esse nome de canal abaixo para continuar.",
     "Só o que essa página lista é importado. Comandos ocultos do diretório, temporizadores, palavras-chave e intervalos entre usos não são publicados lá e ficam de fora."
   ],
-  "instrHint": "Siga estas etapas em {source} e forneça o que for solicitado abaixo. Seu arquivo é lido aqui no navegador. Nada é enviado até você abrir a prévia.",
+  "instrHint": "Siga as etapas em {source} e veja o que pode ser importado.",
   "instrMoobot": [
     "Entre em moobot.ai e abra seu painel.",
     "Abra o menu Ferramentas.",

@@ -28,9 +28,9 @@
 <li class="row-item" class:collision={collided}>
   <span class="pick">
     {#if label}
-      <Checkbox bind:checked={() => session.isPicked(kind, index), (on) => session.toggle(kind, index, on)}><Text as="span" size="sm" mono>{label}</Text></Checkbox>
+      <Checkbox bind:checked={() => errors.length === 0 && session.isPicked(kind, index), (on) => session.toggle(kind, index, on)} disabled={errors.length > 0}><Text as="span" size="sm" mono>{label}</Text></Checkbox>
     {:else}
-      <Checkbox bind:checked={() => session.isPicked(kind, index), (on) => session.toggle(kind, index, on)} aria-label={ariaLabel} />
+      <Checkbox bind:checked={() => errors.length === 0 && session.isPicked(kind, index), (on) => session.toggle(kind, index, on)} disabled={errors.length > 0} aria-label={ariaLabel} />
     {/if}
   </span>
   <div class="row-body">

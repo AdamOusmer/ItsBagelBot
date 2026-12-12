@@ -187,7 +187,7 @@
   });
   let keyBusy = $state(false);
 
-  async function postKeyAction(action: string, body: FormData) {
+  async function postKeyAction(action: 'setfetchkey' | 'delfetchkey', body: FormData) {
     keyBusy = true;
     const d = await postAction<ActionOk & { fetchKeys?: typeof fetchKeys }>(action, body, '/settings');
     keyBusy = false;
@@ -195,7 +195,7 @@
       fetchKeys = d.fetchKeys;
       return d;
     }
-    failed(d, t('fetches.keySaveFailed'));
+    failed(d, t(action === 'setfetchkey' ? 'fetches.keySaveFailed' : 'fetches.keyDeleteFailed'));
     return undefined;
   }
 
@@ -204,14 +204,18 @@
     body.set('label', label);
     body.set('value', value);
     const d = await postKeyAction('setfetchkey', body);
-    if (d) toast('success', t('fetches.keySavedToast', { label, last4: fetchKeys.find((k) => k.label === label)?.last4 ?? '' }));
+    if (!d) return false;
+    toast('success', t('fetches.keySavedToast', { label, last4: fetchKeys.find((k) => k.label === label)?.last4 ?? '' }));
+    return true;
   }
 
   async function handleDeleteKey(label: string) {
     const body = new FormData();
     body.set('label', label);
     const d = await postKeyAction('delfetchkey', body);
-    if (d) toast('success', t('fetches.keyDeletedToast', { label }));
+    if (!d) return false;
+    toast('success', t('fetches.keyDeletedToast', { label }));
+    return true;
   }
 
   let editingToken = $state<string | null>(null);
@@ -873,7 +877,7 @@
     action="?/signOutEverywhere"
     use:enhance={busyEnhance((b) => (signingOut = b), (type) => {
       if (type === 'failure') signOutOpen = false;
-    })}
+    }, { exitAccount: true })}
     bind:this={signOutForm}
     hidden
   ></form>
@@ -890,7 +894,7 @@
   <form
     method="POST"
     action="?/delete"
-    use:enhance={busyEnhance((b) => (deleting = b), () => {})}
+    use:enhance={busyEnhance((b) => (deleting = b), () => {}, { exitAccount: true })}
     bind:this={deleteForm}
     hidden
   ></form>

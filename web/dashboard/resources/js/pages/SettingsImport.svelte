@@ -35,6 +35,7 @@
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import ImportFailed from '#lib/import/ImportFailed.svelte';
   import ImportGroup from '#lib/import/ImportGroup.svelte';
+  import ImportModeration from '#lib/import/ImportModeration.svelte';
   import ImportRow from '#lib/import/ImportRow.svelte';
   import ImportTimerChips from '#lib/import/ImportTimerChips.svelte';
   import ImportSkipped from '#lib/import/ImportSkipped.svelte';
@@ -54,14 +55,8 @@
 
   type Step = 'pick' | 'instructions' | 'review' | 'done';
 
-  const DONE_TITLE = {
-    complete: 'import.doneTitle',
-    partial: 'import.doneTitlePartial',
-    none: 'import.doneTitleNone'
-  } as const;
-
   const session = new ImportSession();
-  session.configure({ t: importText, isConnected: () => sourceConnected });
+  session.configure({ t: importText, isConnected: (source) => connected[source] === true });
   session.source = deepLinkSource();
   session.previewError = deepLinkError();
   // svelte-ignore state_referenced_locally
@@ -87,7 +82,6 @@
   const inputSpec = $derived<InputSpec | null>(strategy?.input ?? null);
 
   const connected = $derived((page.data.connected ?? {}) as Partial<Record<ImportSource, boolean>>);
-  const sourceConnected = $derived(source ? connected[source] === true : false);
 
   const previewResult = $derived(session.previewResult);
   const commitResult = $derived(session.commitResult);
@@ -203,7 +197,7 @@
         <IconTile>{st.initials}</IconTile>
         <Heading level={6} as="h2">{t('import.stepInstructions', { source: st.label })}</Heading>
       </div>
-      <ImportSteps {locale} strategy={st} {sourceConnected} bind:credential={session.credential} />
+      <ImportSteps {locale} strategy={st} sourceConnected={session.sourceConnected} bind:credential={session.credential} />
 
       {#if spec.kind === 'file'}
         <FileDrop label={t('import.dropHint')} accept={spec.accept} file={uploadFile} onFileChange={pickFile} />
@@ -242,7 +236,7 @@
     </Card>
 
       {#each session.manifestLevelDiags as d, i (i)}
-        <AlertBanner tone="warning" role="status">{d.message}</AlertBanner>
+        <AlertBanner tone="warning" role="status">{session.diagnosticMessage(d)}</AlertBanner>
       {/each}
 
       {#if session.anyCollisions}
@@ -318,15 +312,7 @@
         </ImportGroup>
       {/if}
 
-      {#if session.automodTerms > 0}
-        <ImportGroup title={t('import.hAutomod')} count={session.automodTerms}>
-          <div class="group-note">
-            <Checkbox disabled={submitting} bind:checked={() => session.automodPicked, (on) => session.setAutomod(on)} name="automod" value="on">
-              {t('import.automodPick', { n: session.automodTerms })}
-            </Checkbox>
-          </div>
-        </ImportGroup>
-      {/if}
+      <ImportModeration {session} {locale} />
 
       {#if commitError}<ImportAlert message={commitError} />{/if}
 
@@ -352,20 +338,9 @@
           />
         </MarkBadge>
       </span>
-      <div class="step-title"><Heading level={6} as="h2">{t(DONE_TITLE[session.outcome ?? 'none'])}</Heading></div>
+      <div class="step-title"><Heading level={6} as="h2">{session.doneTitle}</Heading></div>
       {#if commitResult}
-        <div class="hint">
-          <Text size="sm" tone="muted">
-            {session.outcome === 'none'
-              ? t('import.nothingApplied')
-              : t('import.doneLine', {
-                  c: commitResult.applied.commands,
-                  tm: commitResult.applied.timers,
-                  tg: commitResult.applied.triggers,
-                  q: commitResult.applied.quotes
-                })}
-          </Text>
-        </div>
+        {#if session.doneSummary}<div class="hint"><Text size="sm" tone="muted">{session.doneSummary}</Text></div>{/if}
         <ImportSkipped skipped={commitResult.skipped} {locale} />
         <ImportFailed
           failed={commitResult.failed}
@@ -377,7 +352,7 @@
         {#if commitError}<ImportAlert message={commitError} />{/if}
         <ImportApplied tiles={session.appliedTiles} />
         {#each commitResult.diagnostics ?? [] as d, i (i)}
-          <AlertBanner tone={d.severity === 'error' ? 'danger' : 'warning'} role="status">{d.message}</AlertBanner>
+          <AlertBanner tone={d.severity === 'error' ? 'danger' : 'warning'} role="status">{session.diagnosticMessage(d)}</AlertBanner>
         {/each}
       {:else}
         <div class="hint"><Text size="sm" tone="muted">{t('import.nothingApplied')}</Text></div>

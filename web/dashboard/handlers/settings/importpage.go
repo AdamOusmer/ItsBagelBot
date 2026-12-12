@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -203,7 +204,7 @@ func (c *importCall) engine() importflow.Engine {
 	return importflow.Engine{Store: importflow.RPCStore{Svc: c.svc}, Legs: importLegs()}
 }
 
-func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest) *web.Response {
+func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest, diags *[]importer.Diagnostic) *web.Response {
 	if manifest.Automod == nil {
 		return nil
 	}
@@ -216,8 +217,18 @@ func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest) *
 		return nil
 	}
 	manifest.Automod = nil
+	premiumExcluded := message == gate.PremiumOnly
+	if premiumExcluded {
+		message = c.svc.Catalog.Translate(c.locale, "import.automodPremiumExcluded", nil)
+	}
 	if importer.IsEmptyStats(importer.StatsOf(manifest)) {
 		return c.refuse(step, status, message)
+	}
+	if premiumExcluded {
+		*diags = slices.DeleteFunc(*diags, func(d importer.Diagnostic) bool {
+			return d.Code == importer.CodeAutomodTermsTooMany
+		})
+		*diags = append(*diags, importer.WarnDiag(-1, "automod_premium_excluded", message))
 	}
 	return nil
 }
@@ -249,7 +260,7 @@ func (c *importCall) preview() *web.Response {
 		message := cmp.Or(result.Error, "Nothing could be imported from that source.")
 		return c.refuse("preview", http.StatusUnprocessableEntity, message)
 	}
-	if refused := c.restrictAutomod("preview", result.Manifest); refused != nil {
+	if refused := c.restrictAutomod("preview", result.Manifest, &result.Diagnostics); refused != nil {
 		return refused
 	}
 	c.svc.Count("import.runs", string(source), "preview_ok")
@@ -268,7 +279,8 @@ func (c *importCall) commit() *web.Response {
 		return c.refuse("commit", http.StatusBadRequest, "The selection could not be decoded. Run the preview again.")
 	}
 	requestedTerms := manifest.Automod != nil
-	if refused := c.restrictAutomod("commit", &manifest); refused != nil {
+	var diags []importer.Diagnostic
+	if refused := c.restrictAutomod("commit", &manifest, &diags); refused != nil {
 		return refused
 	}
 	source := ""
@@ -281,6 +293,7 @@ func (c *importCall) commit() *web.Response {
 	if err != nil {
 		return c.failure("commit", http.StatusBadGateway, map[string]any{"error": c.text(importerDown), "code": "unavailable"})
 	}
+	result.Diagnostics = append(result.Diagnostics, diags...)
 	return c.commitResult(source, result, requestedTerms && manifest.Automod == nil)
 }
 

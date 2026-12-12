@@ -3,6 +3,7 @@
   "auditFoot": "Referencia de importación: {n}",
   "auditLine": "Auditoría #{n}.",
   "automodPick": "Añadir {n} término(s) a tus listas de AutoMod",
+  "automodPremiumExcluded": "Se excluyeron los términos de AutoMod. Para importarlos necesitas Premium.",
   "back": "Atrás",
   "backToSources": "Volver a las fuentes",
   "cannotImport": "no se puede importar: {m}",
@@ -52,7 +53,7 @@
     "Escribe ese nombre de canal abajo para continuar.",
     "Solo se importa lo que aparece en esa página. Los comandos ocultos del directorio, los temporizadores, las palabras clave y los tiempos de espera no se publican ahí, así que no se importan."
   ],
-  "instrHint": "Sigue estos pasos en {source} y luego proporciona lo que se pide abajo. Tu archivo se lee aquí mismo, en el navegador. No se sube nada hasta que abras la vista previa.",
+  "instrHint": "Sigue los pasos en {source} y luego revisa lo que puedes importar.",
   "instrMoobot": [
     "Inicia sesión en moobot.ai y abre tu panel.",
     "Abre el menú Herramientas.",

@@ -44,7 +44,7 @@ export type RunResult = 'ok' | 'failed' | 'cancelled' | 'idle';
 
 export interface ImportSessionEnv {
   t: ImportTranslate;
-  isConnected: () => boolean;
+  isConnected: (source: ImportSource) => boolean;
   onPosting?: () => void;
 }
 
@@ -75,6 +75,7 @@ export class ImportSession {
   commitError = $state('');
 
   private controller: AbortController | null = null;
+  private consumedOAuthSource = $state<ImportSource | ''>('');
   private env: ImportSessionEnv = { t: identity, isConnected: () => false };
 
   configure(env: ImportSessionEnv) {
@@ -82,6 +83,8 @@ export class ImportSession {
   }
 
   private t: ImportTranslate = (text, params) => this.env.t(text, params);
+
+  sourceConnected = $derived(!!this.source && this.source !== this.consumedOAuthSource && this.env.isConnected(this.source));
 
   diagIndex = $derived(indexDiagnostics(this.previewResult?.diagnostics));
   diagsFor = (kind: RowKind, i: number) => diagsAt(this.diagIndex, kind, i);
@@ -123,6 +126,15 @@ export class ImportSession {
     this.commitResult ? importOutcome(this.commitResult, this.automodSent) : null
   );
 
+  doneTitle = $derived(this.t(this.outcome === 'complete' ? 'doneTitle' : this.outcome === 'partial' ? 'doneTitlePartial' : 'doneTitleNone'));
+
+  doneSummary = $derived.by(() => {
+    if (this.outcome === 'none') return this.t('nothingApplied');
+    const applied = this.commitResult?.applied;
+    if (!applied || Object.values(applied).every((count) => count === 0)) return '';
+    return this.t('doneLine', { c: applied.commands, tm: applied.timers, tg: applied.triggers, q: applied.quotes });
+  });
+
   appliedTiles = $derived.by(() => {
     const c = this.commitResult;
     if (!c) return [] as { n: number; label: string }[];
@@ -140,8 +152,14 @@ export class ImportSession {
 
   hasProgress = $derived(!!this.previewResult || !!this.commitResult);
 
+  diagnosticMessage(diagnostic: ImportDiagnostic): string {
+    return diagnostic.code === 'automod_premium_excluded' ? this.t('automodPremiumExcluded') : diagnostic.message;
+  }
+
   inputDetail(spec: InputSpec | null): string {
-    if (spec?.kind === 'text') return this.textInputDetail(spec);
+    if (!spec) return '';
+    if (spec.kind === 'oauth') return this.t(this.sourceConnected ? spec.i18n.connected : spec.i18n.cta);
+    if (spec.kind === 'text') return this.textInputDetail(spec);
     return this.uploadFile ? this.uploadFile.name : this.t('railFilePending');
   }
 
@@ -312,8 +330,9 @@ export class ImportSession {
 
   private async commitFlow(manifestJson: string, previous?: CommitResponse): Promise<RunResult> {
     const body = new FormData();
+    const source = this.source;
     body.set('manifest', manifestJson);
-    body.set('source', this.source);
+    body.set('source', source);
     if (this.overwrite) body.set('overwrite', 'on');
     const outcome = await this.post('commit', body);
     if (outcome.kind === 'cancelled') return 'cancelled';
@@ -322,10 +341,15 @@ export class ImportSession {
       this.commitError = this.outcomeMessage(outcome);
       return 'failed';
     }
+    this.applyCommit(source, commit, previous);
+    return 'ok';
+  }
+
+  private applyCommit(source: ImportSource | '', commit: CommitResponse, previous?: CommitResponse) {
+    if (source && IMPORT_STRATEGIES[source].input.kind === 'oauth') this.consumedOAuthSource = source;
     this.commitResult = previous ? mergeRetry(previous, commit) : commit;
     const [kind, text] = this.commitToast(this.outcome ?? 'none', !!previous);
     toast(kind, text);
-    return 'ok';
   }
 
   private commitToast(outcome: ImportOutcome, retried: boolean): [ToastKind, string] {
@@ -349,7 +373,7 @@ export class ImportSession {
   }
 
   private prepareOauth(spec: OAuthInputSpec): PreparedInput {
-    if (!this.env.isConnected()) return { error: this.t(spec.i18n.errNotConnected) };
+    if (!this.sourceConnected) return { error: this.t(spec.i18n.errNotConnected) };
     return { diags: [] };
   }
 

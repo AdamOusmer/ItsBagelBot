@@ -31,6 +31,16 @@ func importForm(source, manifest string) url.Values {
 	return url.Values{"source": {source}, "manifest": {manifest}}
 }
 
+func assertAutoModExclusion(t *testing.T, diagnostics []importer.Diagnostic, premium bool) {
+	t.Helper()
+	warning := importer.WarnDiag(-1, "automod_premium_excluded", "AutoMod terms were excluded. Importing them requires Premium.")
+	if premium {
+		assert.NotContains(t, diagnostics, warning)
+		return
+	}
+	assert.Contains(t, diagnostics, warning)
+}
+
 func TestImportAutoModRequiresPremium(t *testing.T) {
 	const mixed = `{"timers":[{"message":"tick","interval_seconds":600}],"automod":{"block":["spam"],"allow":["hello"]}}`
 	for _, tc := range []struct {
@@ -56,8 +66,14 @@ func TestImportAutoModRequiresPremium(t *testing.T) {
 			require.NoError(t, codec.Unmarshal([]byte(preview.Body), &body))
 			require.NotNil(t, body.Preview.Manifest)
 			assert.Equal(t, tc.premium, body.Preview.Manifest.Automod != nil)
+			assertAutoModExclusion(t, body.Preview.Diagnostics, tc.premium)
 
 			commit := client.Post("/settings/import?/commit", importForm("", mixed)).AssertOK()
+			var report struct {
+				Commit importer.CommitResponse `json:"commit"`
+			}
+			require.NoError(t, codec.Unmarshal([]byte(commit.Body), &report))
+			assertAutoModExclusion(t, report.Commit.Diagnostics, tc.premium)
 			if !tc.premium {
 				commit.AssertJSONPath("commit.failed.0.kind", "automod")
 			}
@@ -77,6 +93,7 @@ func TestImportAutoModRequiresPremium(t *testing.T) {
 }
 
 var importCases = []importCase{
+	{"preview: free account cannot import only AutoMod", "preview", importForm(string(importer.SourceStreamElements), `{"automod":{"allow":["hello"]}}`), nil, 403},
 	{"commit: free account cannot enable AutoMod", "commit", importForm("", `{"automod":{"allow":["hello"]}}`), nil, 403},
 	{"preview: undecodable file is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, []byte("not a sqlite database"), 422},
 	{"preview: file over 20 MB is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, bytes.Repeat([]byte{1}, 20<<20+1), 400},
