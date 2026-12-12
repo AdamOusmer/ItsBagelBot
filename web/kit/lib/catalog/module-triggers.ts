@@ -77,19 +77,20 @@ function claimCommandTriggers(command: ModuleCommandInfo, seen: Set<string>): st
 }
 
 export function moduleCommandIndex(def?: ModuleDef) {
+  const { commands = [], replies = [], toggleable } = def ?? {};
   const triggers = new Map<string, string[]>();
   const allowed = new Set<string>();
-  for (const command of def?.commands ?? []) {
+  for (const command of commands) {
     triggers.set(command.trigger, claimCommandTriggers(command, allowed));
   }
-  if (def?.toggleable === false) allowed.clear();
+  if (toggleable === false) allowed.clear();
 
-  const replies = new Map<string, ModuleReply>();
-  for (const reply of def?.replies ?? []) {
-    if (reply.enableKey) replies.set(reply.enableKey, reply);
+  const byKey = new Map<string, ModuleReply>();
+  for (const reply of replies) {
+    if (reply.enableKey) byKey.set(reply.enableKey, reply);
   }
   function replyFor(command: ModuleCommandInfo) {
-    return command.enableKey ? replies.get(command.enableKey) : undefined;
+    return command.enableKey ? byKey.get(command.enableKey) : undefined;
   }
   return { triggers, allowed, replyFor };
 }
