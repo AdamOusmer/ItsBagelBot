@@ -11,7 +11,7 @@
   import '../styles/elements/profile-menu.css';
   import type { Snippet } from 'svelte';
   import { menuKeys } from '../lib/menu-keys';
-  import { hasOpenOverlay } from '../lib/overlay-stack';
+  import { claimEscape } from '../lib/overlay-stack';
   import { getUiI18n } from './i18n';
   import Icon from './Icon.svelte';
   import Scroller from './Scroller.svelte';
@@ -129,8 +129,8 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || hasOpenOverlay()) return;
-    closeToTrigger();
+    if (!open && !helpOpen) return;
+    if (claimEscape(event)) closeToTrigger();
   }
 
   const hover = (on: boolean) => () => (hovered = on);

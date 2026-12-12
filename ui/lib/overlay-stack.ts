@@ -21,16 +21,19 @@ export function removeOverlay(id: number): void {
   applyLock();
 }
 
-export function isTopmost(id: number): boolean {
+export function isTopmost(id: number | undefined): boolean {
   return stack.at(-1)?.id === id;
+}
+
+export function claimEscape(event: KeyboardEvent, id?: number): boolean {
+  if (event.key !== 'Escape' || event.defaultPrevented) return false;
+  if (!isTopmost(id)) return false;
+  event.preventDefault();
+  return true;
 }
 
 export function overlayZIndex(id: number): number {
   return stack.findLast((layer) => layer.id === id)?.zIndex ?? FIRST_LAYER;
-}
-
-export function hasOpenOverlay(): boolean {
-  return stack.length > 0;
 }
 
 let locked = false;

@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { expect, test } from 'bun:test';
-import { hasOpenOverlay, isTopmost, overlayZIndex, pushOverlay, removeOverlay } from '../lib/overlay-stack';
+import { claimEscape, isTopmost, overlayZIndex, pushOverlay, removeOverlay } from '../lib/overlay-stack';
 
 test('the latest overlay stays above its parent when an earlier sheet closes', () => {
   const sheet = pushOverlay();
@@ -16,5 +16,18 @@ test('the latest overlay stays above its parent when an earlier sheet closes', (
   removeOverlay(picker);
   expect(isTopmost(dialog)).toBe(true);
   removeOverlay(dialog);
-  expect(hasOpenOverlay()).toBe(false);
+  expect(isTopmost(dialog)).toBe(false);
+});
+
+test.each([true, false])('one Escape closes only the dialog over the inspector (sheet %s)', (sheet) => {
+  const parent = sheet ? pushOverlay() : undefined;
+  const dialog = pushOverlay();
+  const escape = () => Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' }) as KeyboardEvent;
+  const key = escape();
+  expect(claimEscape(key, parent)).toBe(false);
+  expect(claimEscape(key, dialog)).toBe(true);
+  removeOverlay(dialog);
+  expect(claimEscape(key, parent)).toBe(false);
+  expect(claimEscape(escape(), parent)).toBe(true);
+  if (parent !== undefined) removeOverlay(parent);
 });

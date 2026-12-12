@@ -4,7 +4,7 @@
   import type { SvelteHTMLElements } from 'svelte/elements';
   import '../styles/elements/popover.css';
   import type { Snippet } from 'svelte';
-  import { hasOpenOverlay, overlayContains } from '../lib/overlay-stack';
+  import { claimEscape, overlayContains } from '../lib/overlay-stack';
   import { getUiI18n } from './i18n';
   import Heading from './Heading.svelte';
   import Icon from './Icon.svelte';
@@ -73,8 +73,8 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !open || hasOpenOverlay()) return;
-    if (root?.contains(document.activeElement)) close();
+    if (!open || !root?.contains(document.activeElement)) return;
+    if (claimEscape(event)) close();
   }
 
   function onpointerdown(event: PointerEvent) {

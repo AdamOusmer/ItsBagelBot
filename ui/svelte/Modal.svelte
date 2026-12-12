@@ -9,7 +9,7 @@
   import {
     pushOverlay,
     removeOverlay,
-    isTopmost,
+    claimEscape,
     overlayZIndex,
     overlayShell,
     portal,
@@ -85,10 +85,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (open && e.key === 'Escape' && isTopmost(overlayId)) {
-      e.preventDefault();
-      tryClose();
-    }
+    if (open && claimEscape(e, overlayId)) tryClose();
   }}
 />
 

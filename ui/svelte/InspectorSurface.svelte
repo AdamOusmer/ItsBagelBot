@@ -13,9 +13,8 @@
   import {
     pushOverlay,
     removeOverlay,
-    isTopmost,
+    claimEscape,
     overlayZIndex,
-    hasOpenOverlay,
     overlayShell,
     portal,
     trapFocus,
@@ -103,12 +102,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (!open || e.key !== 'Escape') return;
-    const canDismiss = isSheet ? isTopmost(overlayId) : !hasOpenOverlay();
-    if (canDismiss) {
-      e.preventDefault();
-      requestClose();
-    }
+    if (open && claimEscape(e, isSheet ? overlayId : undefined)) requestClose();
   }}
 />
 

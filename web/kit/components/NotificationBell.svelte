@@ -7,7 +7,7 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import { focusWithin, hasOpenOverlay } from '@bagel/ui/lib/overlay-stack';
+  import { claimEscape, focusWithin } from '@bagel/ui/lib/overlay-stack';
 
   export interface BellNotification {
     id: number;
@@ -71,7 +71,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (open && event.key === 'Escape' && !hasOpenOverlay()) close(true);
+    if (open && claimEscape(event)) close(true);
   }
 
   function onfocusout(event: FocusEvent) {
