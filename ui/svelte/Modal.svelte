@@ -93,7 +93,7 @@
 />
 
 {#if open}
-  <div class={classes} style:z-index={overlayZIndex(overlayId)} use:portal use:overlayShell {...rest}><button
+  <div class={classes} style="z-index: {overlayZIndex(overlayId)}" use:portal use:overlayShell {...rest}><button
       class="bb-modal__backdrop"
       type="button"
       aria-label={closeLabel}
