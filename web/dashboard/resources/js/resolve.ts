@@ -18,4 +18,7 @@ export function defaultLayout(name: string): Layout[] {
   return groupOf(name) === '(app)' ? [RootLayout, AppLayout] : [RootLayout];
 }
 
-export const { preloadPage, resolvePage } = pageResolver(pages);
+// Vite remembers failed stylesheet URLs, so retrying in the same document can render an unstyled page.
+export const { preloadPage, resolvePage } = pageResolver(pages, () => {
+  document.body.dataset.sveltekitReload = 'true';
+});

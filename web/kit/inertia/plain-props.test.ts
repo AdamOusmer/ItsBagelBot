@@ -26,3 +26,11 @@ test.each(['loaded', 'failed'])('Forward finishes after a slower Back lookup tha
   await Promise.all([back, forward]);
   expect(visits).toEqual([outcome, 'editor']);
 });
+
+test.each(['preloadPage', 'resolvePage'] as const)('%s reports a failed route import for document recovery', async (load) => {
+  const recover = mock(() => {});
+  const pages = { './pages/List.svelte': () => Promise.reject(new Error('missing page styles')) };
+  const router = pageResolver(pages, recover);
+  await expect(router[load]('List')).rejects.toThrow('missing page styles');
+  expect(recover).toHaveBeenCalledTimes(1);
+});

@@ -20,19 +20,21 @@ function plainProps<C extends AnyComponent>(page: C): C {
   return component as C;
 }
 
-export function pageResolver(pages: Record<string, () => Promise<ResolvedComponent>>) {
+export function pageResolver(pages: Record<string, () => Promise<ResolvedComponent>>, onLoadError?: () => void) {
   let pending: Promise<unknown> = Promise.resolve();
 
-  function preloadPage(name: string): Promise<unknown> {
-    return pages[`./pages/${name}.svelte`]?.() ?? Promise.resolve();
+  function preloadPage(name: string): Promise<ResolvedComponent> {
+    const load = pages[`./pages/${name}.svelte`];
+    if (!load) return Promise.reject(new Error(`Unknown Inertia page: ${name}`));
+    const component = load();
+    if (onLoadError) void component.catch(onLoadError);
+    return component;
   }
 
   function resolvePage(name: string, page?: Page) {
-    const load = pages[`./pages/${name}.svelte`];
-    if (!load) return Promise.reject(new Error(`Unknown Inertia page: ${name}`));
     const locale = page?.props.locale;
     const catalog = ensureCatalog(isLocale(locale) ? locale : 'en');
-    const ready = Promise.all([load(), catalog, pending]).then(([module]) => ({
+    const ready = Promise.all([preloadPage(name), catalog, pending]).then(([module]) => ({
       ...module, default: plainProps(module.default)
     }));
     pending = ready.catch(() => undefined);
