@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -15,7 +15,7 @@
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { toast } from '@bagel/ui/svelte/toast';
   import {
     getI18n,
@@ -69,20 +69,15 @@
   const creating = $derived(inspector.selectedId === NEW);
   const canSave = $derived(!busy && (creating || inspector.dirty));
 
-  const discard = createDiscardGuard(() => inspector.dirty, () => {
-    inspector.reset();
-    draft = null;
-  });
-  const guarded = discard.guard;
-
-  beforeNavigate(({ cancel, resume, willUnload }) => {
-    if (!inspector.dirty) return;
-    cancel();
-    if (!willUnload) guarded(resume);
+  const discard = guardEdits(() => inspector.dirty, {
+    onDiscard() {
+      inspector.reset();
+      draft = null;
+    }
   });
 
   function openNew() {
-    guarded(() => {
+    discard.guard(() => {
       validationAttempted = false;
       const b = { ...blankTimer(), id: crypto.randomUUID() };
       inspector.open(NEW, b);
@@ -105,7 +100,7 @@
       closeInspector();
       return;
     }
-    guarded(() => {
+    discard.guard(() => {
       validationAttempted = false;
       inspector.open(tmr.id, { ...tmr });
       draft = { ...tmr };
@@ -113,7 +108,7 @@
     });
   }
   function closeInspector() {
-    guarded(() => {
+    discard.guard(() => {
       validationAttempted = false;
       inspector.reset();
       draft = null;

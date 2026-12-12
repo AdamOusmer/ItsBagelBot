@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount, tick, untrack } from 'svelte';
-  import { beforeNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
+  import { goto, invalidate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -12,7 +12,7 @@
   import Icon from '#lib/components/flow/FlowIcon.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Tooltip from '@bagel/ui/svelte/Tooltip.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { dismissToast, toast } from '@bagel/ui/svelte/toast';
   import { getI18n } from '@bagel/kit';
   import FlowCanvas, { type FlowCanvasApi, type FlowTrace } from '#lib/components/flow/FlowCanvas.svelte';
@@ -577,13 +577,7 @@
     return () => drag.destroy();
   });
 
-  const discard = createDiscardGuard(() => dirty);
-
-  beforeNavigate(({ cancel, resume, type }) => {
-    if (!dirty) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => dirty);
 
   function focusStep(id: string) {
     openSettings(id);

@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import { deferred } from '@bagel/kit/inertia';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -25,7 +25,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import {
     MasterToggle,
     getI18n,
@@ -178,13 +178,7 @@
     inspector.reset();
     draft = null;
   }
-  const discard = createDiscardGuard(() => inspector.dirty, doClose);
-
-  beforeNavigate(({ cancel, resume, type }) => {
-    if (!inspector.dirty) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => inspector.dirty, { onDiscard: doClose });
 
   function openLight(d: GoveeDevice) {
     if (busy) return;

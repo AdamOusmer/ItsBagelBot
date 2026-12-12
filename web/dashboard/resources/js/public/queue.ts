@@ -227,11 +227,7 @@ class Board {
     if (!table || !template) return;
     const shown = this.visible();
     const longest = waits.reduce((max, wait) => Math.max(max, wait), 1);
-    for (const [key, el] of this.rows) {
-      if (shown.has(key)) continue;
-      el.remove();
-      this.rows.delete(key);
-    }
+    this.removeHidden(shown);
     let next = table.querySelector('[data-key]');
     for (const index of shown.values()) {
       const row = this.view.rows[index];
@@ -242,6 +238,14 @@ class Board {
     table.hidden = shown.size === 0;
     this.renderEmpty(shown.size === 0);
     fillBolotas(table);
+  }
+
+  private removeHidden(shown: ReadonlyMap<string, number>): void {
+    for (const [key, el] of this.rows) {
+      if (shown.has(key)) continue;
+      el.remove();
+      this.rows.delete(key);
+    }
   }
 
   private rowElement(template: HTMLTemplateElement, key: string): HTMLElement {

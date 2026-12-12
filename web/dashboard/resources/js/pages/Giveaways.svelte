@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { beforeNavigate, invalidate } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import type { SubmitFunction } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
@@ -15,7 +15,7 @@
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { postAction } from '#lib/client-actions.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
@@ -49,14 +49,7 @@
   const availabilityNotice = $derived(live.degraded ? t('giveaways.liveUnavailable') : t('giveaways.settingsUnavailable'));
   const notice = $derived(form?.error || (live.degraded || data.degraded ? availabilityNotice : ''));
   const dirty = $derived(startDirty || presetDirty);
-  const discard = createDiscardGuard(() => dirty);
-
-  beforeNavigate(({ cancel, resume, to, type }) => {
-    if (!dirty || type === 'goto') return;
-    if (to?.url.pathname === page.url.pathname) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => dirty, { keepQueryChanges: true });
 
   const idle = () => !(busy || setting);
   const pollable = () => idle() && !document.hidden;

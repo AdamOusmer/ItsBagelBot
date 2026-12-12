@@ -3,11 +3,12 @@
 
 import { resetActionFormOnNavigate } from './actions.svelte';
 import { interceptLinks, type ComponentPreloader } from './links';
-import { defineDependencies } from './navigation';
+import { installNavigation } from './navigation';
 import { defineRoutes } from './routes';
 import { startPageSync } from './state.svelte';
 
 export { actionFetch, csrfHeaders, type ActionResult, type SubmitFunction } from './actions.svelte';
+export { guardEdits } from './edit-guard';
 export { deferred } from './deferred';
 export { groupOf } from './routes';
 export { plainProps } from './plain-props';
@@ -20,7 +21,7 @@ export type ShimOptions = {
 
 export function installSvelteKitShim({ routes, dependencies = {}, preload }: ShimOptions): void {
   defineRoutes(routes);
-  defineDependencies(dependencies);
+  installNavigation(dependencies);
   startPageSync();
   resetActionFormOnNavigate();
   interceptLinks(preload);

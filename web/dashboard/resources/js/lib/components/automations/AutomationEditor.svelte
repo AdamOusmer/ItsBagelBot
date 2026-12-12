@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { goto, invalidateAll } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -12,7 +12,7 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
   import { toast } from '@bagel/ui/svelte/toast';
   import { actionPayload, getI18n, type MessageKey } from '@bagel/kit';
@@ -83,13 +83,7 @@
       : 'automation'
   );
 
-  const discard = createDiscardGuard(() => dirty);
-
-  beforeNavigate(({ cancel, resume, type }) => {
-    if (!dirty) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => dirty);
 
   function reseed() {
     if (!automation) return;

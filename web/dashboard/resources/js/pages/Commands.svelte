@@ -4,11 +4,11 @@
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { beforeNavigate, invalidate, replaceState } from '$app/navigation';
+  import { invalidate, replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
@@ -278,22 +278,12 @@
     !!editorDraft && !editorDraft.builtin && committedDraft !== null && !draftsMatch(editorDraft, committedDraft, editorDraft.edit)
   );
 
-  const discard = createDiscardGuard(
-    () => isDirty,
-    () => {
+  const discard = guardEdits(() => isDirty, {
+    onLeave: doCloseEditor,
+    onDiscard() {
       if (editorDraft && !editorDraft.builtin) clearDraft(draftRef(data.board, editorDraft));
       draftVersion++;
     }
-  );
-
-  beforeNavigate(({ cancel, resume, willUnload }) => {
-    if (!isDirty) return;
-    cancel();
-    if (willUnload) return;
-    discard.guard(() => {
-      doCloseEditor();
-      resume();
-    });
   });
 
   let openerKey = NEW;

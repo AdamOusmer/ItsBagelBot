@@ -201,8 +201,11 @@ func TestSettingsSaveKeepsConcurrentModuleDisable(t *testing.T) {
 				t.Fatal(err)
 			}
 			view, err := store.Read(ctx)
-			if err != nil || view.Enabled || !tc.kept(view) {
-				t.Errorf("saved view = %+v, error = %v", view, err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.Enabled || !tc.kept(view) {
+				t.Errorf("saved view = %+v", view)
 			}
 		})
 	}

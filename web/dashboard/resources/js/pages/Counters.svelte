@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { afterNavigate, beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -30,7 +30,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { toast } from '@bagel/ui/svelte/toast';
   import {
     getI18n,
@@ -192,14 +192,7 @@
     sub.addCommand.trim() !== sub.savedCommand ||
     [sub.renameValue, sub.addUser].some((value) => value.trim() !== '')
   );
-  const discard = createDiscardGuard(() => dirty, () => present(null, null));
-  const guarded = discard.guard;
-
-  beforeNavigate(({ cancel, resume, type }) => {
-    if (!dirty || type === 'goto') return;
-    cancel();
-    if (type !== 'leave') guarded(resume);
-  });
+  const discard = guardEdits(() => dirty, { onDiscard: () => present(null, null) });
 
   afterNavigate(({ type }) => {
     if (type !== 'popstate' || expanded === data.selected) return;
@@ -214,7 +207,7 @@
   }
 
   function openNew() {
-    guarded(() => {
+    discard.guard(() => {
       present(NEW, { name: '', scope: 'channel', value: '0' });
       syncSelection(null);
     });
@@ -226,14 +219,14 @@
       return;
     }
     const next: CounterDraft | null = c.scope === 'channel' ? { name: c.name, scope: c.scope, value: c.value } : null;
-    guarded(() => {
+    discard.guard(() => {
       present(c.name, next);
       syncSelection(next ? null : c.name);
     });
   }
 
   function closeEditor() {
-    guarded(() => {
+    discard.guard(() => {
       present(null, null);
       syncSelection(null);
     });

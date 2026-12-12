@@ -17,23 +17,28 @@ function swapBoard(html: string): void {
   localizeTimes();
 }
 
+async function loadBoard(href: string, signal: AbortSignal): Promise<string> {
+  const res = await fetch(href, { headers: { accept: 'text/html' }, signal });
+  if (!res.ok) throw new Error(`Leaderboard search failed: ${res.status}`);
+  return res.text();
+}
+
 async function show(query: string): Promise<void> {
   if (pending?.query === query) return;
   const href = boardHref(query, location.pathname);
   pending?.controller.abort();
   const request = new AbortController();
-  pending = { query, controller: request };
+  const search = { query, controller: request };
+  pending = search;
   try {
-    const res = await fetch(href, { headers: { accept: 'text/html' }, signal: request.signal });
-    if (!res.ok) throw new Error(`Leaderboard search failed: ${res.status}`);
-    const html = await res.text();
+    const html = await loadBoard(href, request.signal);
     if (request.signal.aborted) return;
     swapBoard(html);
     history.replaceState(history.state, '', href);
   } catch {
     if (!request.signal.aborted) location.assign(href);
   } finally {
-    if (pending?.controller === request) pending = undefined;
+    if (pending === search) pending = undefined;
   }
 }
 

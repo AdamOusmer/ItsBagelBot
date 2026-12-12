@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -22,7 +22,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import {
     MasterToggle,
     getI18n,
@@ -413,13 +413,7 @@
     inspector.reset();
     draft = null;
   }
-  const discard = createDiscardGuard(() => inspector.dirty, doClose);
-  beforeNavigate(({ type, to, from, cancel, resume }) => {
-    if (!inspector.dirty || type === 'goto') return;
-    if (to && to.url.href === from?.url.href) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => inspector.dirty, { onDiscard: doClose });
 
   function rebaseReward(incoming: SpotifyRedeemConfig) {
     const committed = inspector.state.committed;

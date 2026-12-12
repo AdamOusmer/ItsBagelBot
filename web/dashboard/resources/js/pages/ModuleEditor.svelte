@@ -5,7 +5,7 @@
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { untrack } from 'svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -30,7 +30,7 @@
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
   import ReplyRow from '#lib/components/modules/ReplyRow.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
   import PremiumMark from '#lib/components/shared/PremiumMark.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
@@ -286,7 +286,7 @@
     });
   }
 
-  const discard = createDiscardGuard(() => inspectorDirty);
+  const discard = guardEdits(() => inspectorDirty, { onLeave: doClose });
   function doClose() {
     expanded = null;
     rulesCtl.index = null;
@@ -306,16 +306,6 @@
   function closeInspector() {
     discard.guard(doClose);
   }
-  beforeNavigate(({ type, to, from, cancel, resume }) => {
-    if (!inspectorDirty || type === 'goto') return;
-    if (to && to.url.href === from?.url.href) return;
-    cancel();
-    if (type === 'leave') return;
-    discard.guard(() => {
-      doClose();
-      resume();
-    });
-  });
 
   async function saveReply() {
     const r = selectedReply;
@@ -419,7 +409,6 @@
     ...(isTriggers || hasReplies ? [{ href: '#mod-replies', label: isTriggers ? t('modules.triggerRulesTitle') : t('modules.repliesLabel') }] : []),
     ...(hasCommands ? [{ href: '#mod-commands', label: t('modules.commandsTitle') }] : [])
   ]);
-
 
 </script>
 

@@ -3,7 +3,7 @@
 
 import { router } from '@inertiajs/svelte';
 import { componentForPath, isPagePath } from './routes';
-import { samePage } from './navigation';
+import { isHashJump, samePage } from './navigation';
 
 export type ComponentPreloader = (component: string) => Promise<unknown>;
 
@@ -40,10 +40,6 @@ function pageURL(anchor: HTMLAnchorElement): URL | null {
   const url = new URL(anchor.href, location.href);
   if (url.origin !== location.origin) return null;
   return isPagePath(url.pathname) ? url : null;
-}
-
-function isHashJump(url: URL): boolean {
-  return url.hash !== '' && url.pathname === location.pathname && url.search === location.search;
 }
 
 function modified(event: MouseEvent): boolean {

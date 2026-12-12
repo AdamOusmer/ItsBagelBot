@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
@@ -24,7 +24,7 @@
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
   import { toast } from '@bagel/ui/svelte/toast';
   import {
@@ -136,16 +136,11 @@
       : null
   );
 
-  const discard = createDiscardGuard(() => inspector.dirty, () => {
-    inspector.reset();
-    draft = null;
-  });
-  const guarded = discard.guard;
-
-  beforeNavigate(({ cancel, resume, willUnload }) => {
-    if (!inspector.dirty) return;
-    cancel();
-    if (!willUnload) guarded(resume);
+  const discard = guardEdits(() => inspector.dirty, {
+    onDiscard() {
+      inspector.reset();
+      draft = null;
+    }
   });
 
   function present(id: string, next: QuoteDraft) {
@@ -158,17 +153,17 @@
     return { text: quote.text, quoteDate: quote.created_at.slice(0, 10) };
   }
   function openNew() {
-    guarded(() => present(NEW, { text: '', quoteDate: todayInput() }));
+    discard.guard(() => present(NEW, { text: '', quoteDate: todayInput() }));
   }
   function openQuote(quote: QuoteView) {
     if (inspector.selectedId === String(quote.number)) {
       closeInspector();
       return;
     }
-    guarded(() => present(String(quote.number), quoteDraft(quote)));
+    discard.guard(() => present(String(quote.number), quoteDraft(quote)));
   }
   function closeInspector() {
-    guarded(() => {
+    discard.guard(() => {
       validationAttempted = false;
       inspector.reset();
       draft = null;

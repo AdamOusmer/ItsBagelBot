@@ -2,11 +2,11 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { beforeNavigate, goto } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { actionFetch } from '@bagel/kit/inertia';
+  import { actionFetch, guardEdits } from '@bagel/kit/inertia';
   import OverlayEditor from '@bagel/kit/components/overlay-editor/OverlayEditor.svelte';
   import type { OverlayDocument } from '@bagel/kit/overlay-document';
   import {
@@ -14,7 +14,6 @@
   } from '@bagel/kit/overlay-editor';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import { dashboardMedia } from '#lib/overlay-media';
   import { postSave } from '#lib/routes/overlays/custom/save-client';
@@ -57,14 +56,7 @@
   });
 
   const media = dashboardMedia();
-  const discard = createDiscardGuard(() => dirty);
-
-  beforeNavigate(({ cancel, resume, to, type }) => {
-    if (!dirty || type === 'goto') return;
-    cancel();
-    if (type === 'leave' || !to) return;
-    discard.guard(resume);
-  });
+  const discard = guardEdits(() => dirty);
 
   async function save(doc: OverlayDocument): Promise<SaveOutcome> {
     const reply = await postSave(overlayId, doc, actionFetch);

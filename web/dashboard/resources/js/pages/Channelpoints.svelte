@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/layout.css';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -19,7 +19,7 @@
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
-  import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
+  import { guardEdits } from '@bagel/kit/inertia';
   import {
     getI18n,
     blankReward,
@@ -73,13 +73,7 @@
     draft = null;
   }
 
-  const discard = createDiscardGuard(() => inspector.dirty, doClose);
-
-  beforeNavigate(({ cancel, resume, type }) => {
-    if (type === 'goto' || !inspector.dirty) return;
-    cancel();
-    if (type !== 'leave') discard.guard(resume);
-  });
+  const discard = guardEdits(() => inspector.dirty, { onDiscard: doClose });
 
   function openDraft(id: string, reward: ChannelPointReward) {
     validationAttempted = false;

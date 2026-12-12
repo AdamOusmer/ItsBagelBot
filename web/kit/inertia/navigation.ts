@@ -33,7 +33,7 @@ let programmatic: { id: string; finish: () => void } | undefined;
 const guards = new Set<(navigation: Navigation) => void>();
 let dependencyProps: Record<string, string[]> = {};
 
-export function defineDependencies(map: Record<string, string[]>): void {
+export function installNavigation(map: Record<string, string[]>): void {
   dependencyProps = map;
   guardHistory();
 }
@@ -98,34 +98,41 @@ export function afterNavigate(callback: (navigation: Navigation) => void): void 
   });
 }
 
+function historyIndex(): number {
+  return window.navigation?.currentEntry?.index ?? 0;
+}
+
 function guardHistory(): void {
   let source = here();
-  let index = window.navigation?.currentEntry?.index;
+  let index = historyIndex();
   let state = history.state;
   let restoring = false;
   let replaying = false;
   const remember = () => {
     source = here();
-    index = window.navigation?.currentEntry?.index;
+    index = historyIndex();
     state = history.state;
   };
   router.on('navigate', remember);
   window.navigation?.addEventListener('currententrychange', (event) => {
     if (event.navigationType !== 'traverse') remember();
   });
-  function pop(event: PopStateEvent) {
+  function replayingHistory(event: PopStateEvent): boolean {
     if (restoring) {
       restoring = false;
       event.stopImmediatePropagation();
-      return;
+      return true;
     }
-    if (replaying) {
-      replaying = false;
-      return;
-    }
+    if (!replaying) return false;
+    replaying = false;
+    return true;
+  }
+
+  function pop(event: PopStateEvent) {
+    if (replayingHistory(event)) return;
     if (!event.state?.page || location.href === source.href) return;
     const target = here();
-    const delta = (window.navigation?.currentEntry?.index ?? 0) - (index ?? 0);
+    const delta = historyIndex() - index;
     const cancel = () => {
       event.stopImmediatePropagation();
       if (!delta) return history.pushState(state, '', source);
@@ -186,8 +193,11 @@ export function onNavigate(callback: (navigation: Navigation) => void | Promise<
   );
 }
 
-function isHashJump(target: URL): boolean {
-  return target.hash !== '' && target.origin === location.origin && target.pathname === location.pathname && target.search === location.search;
+export function isHashJump(target: URL): boolean {
+  if (!target.hash) return false;
+  const current = here();
+  current.hash = target.hash;
+  return current.href === target.href;
 }
 
 export function goto(url: string | URL, options: GotoOptions = {}): Promise<void> {
