@@ -4,11 +4,12 @@
 package schema
 
 import (
-	"context"
-	"strings"
+	"errors"
 	"time"
+	"unicode/utf8"
 
 	"ItsBagelBot/internal/domain/event/data"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entschema "entgo.io/ent/schema"
@@ -16,15 +17,26 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
+const counterTextSize = 64
+
 type Counter struct {
 	ent.Schema
+}
+
+func runeLimit(limit int) func(string) error {
+	return func(s string) error {
+		if utf8.RuneCountInString(s) > limit {
+			return errors.New("value is greater than the required length")
+		}
+		return nil
+	}
 }
 
 func (Counter) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("user_id").Immutable(),
 
-		field.String("name").NotEmpty().MaxLen(64),
+		field.String("name").NotEmpty().Validate(runeLimit(counterTextSize)).Annotations(entsql.Annotation{Size: counterTextSize}),
 
 		field.String("scope").Default("channel"),
 
@@ -41,31 +53,6 @@ func (Counter) Indexes() []ent.Index {
 		index.Fields("user_id", "name").
 			Unique(),
 		index.Fields("name", "value"),
-	}
-}
-
-func (Counter) Hooks() []ent.Hook {
-	return []ent.Hook{
-		normalizeNameHook(),
-	}
-}
-
-// Must match the commands service's name normalization, or template tokens and chat verbs split rows.
-func normalizeNameHook() ent.Hook {
-	return func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-			if m.Op().Is(ent.OpCreate | ent.OpUpdateOne | ent.OpUpdate) {
-				if name, exists := m.Field("name"); exists {
-					if nameStr, ok := name.(string); ok {
-						norm := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(nameStr), "!")))
-						if err := m.SetField("name", norm); err != nil {
-							return nil, err
-						}
-					}
-				}
-			}
-			return next.Mutate(ctx, m)
-		})
 	}
 }
 

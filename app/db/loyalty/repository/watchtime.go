@@ -5,79 +5,42 @@ package repository
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/accountfence"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
+	"ItsBagelBot/app/db/loyalty/ent/counterentry"
+	"ItsBagelBot/app/db/loyalty/ent/freeze"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/codec"
 )
 
-func (r *Loyalty) EnsureWatchSchema(ctx context.Context) error {
-	if err := r.ensureWatchTables(ctx); err != nil {
-		return err
+func (r *Loyalty) fence(ctx context.Context, tx *ent.Tx, id uint64, instance int64) (loyaltyAccountState, error) {
+	query := tx.AccountFence.Query().Where(accountfence.IDEQ(id))
+	state, err := readExistingFence(ctx, query.Clone())
+	if !ent.IsNotFound(err) {
+		return state, err
 	}
-	if err := r.ensureWatchOperationState(ctx); err != nil {
-		return err
+	err = tx.AccountFence.Create().SetID(id).SetAccountCreatedAt(instance).Exec(ctx)
+	if ent.IsConstraintError(err) {
+		return readExistingFence(ctx, query)
 	}
-	if err := r.ensureWatchCreatedIndexes(ctx); err != nil {
-		return err
-	}
-	if err := r.ensureWatchWindowStartColumns(ctx); err != nil {
-		return err
-	}
-	if err := r.ensureWatchRetentionSchema(ctx); err != nil {
-		return err
-	}
-	return r.ensureFreezeTables(ctx)
-}
-func (r *Loyalty) insertIgnore() string {
-	if r.dialect == "sqlite3" {
-		return "INSERT OR IGNORE"
-	}
-	return "INSERT IGNORE"
+	return loyaltyAccountState{instance: instance, created: err == nil}, err
 }
 
-const accountFenceQuery = "SELECT account_created_at,deleted FROM loyalty_account_fences WHERE user_id=?"
-
-func (r *Loyalty) fence(ctx context.Context, tx *sql.Tx, id uint64, instance int64) (loyaltyAccountState, error) {
-	if r.dialect == "sqlite3" {
-		return r.createAccountFence(ctx, tx, id, instance)
-	}
-	account, err := readAccountFence(tx.QueryRowContext(ctx, accountFenceQuery+" FOR UPDATE", id))
-	if !errors.Is(err, sql.ErrNoRows) {
-		return account, err
-	}
-	return r.createAccountFence(ctx, tx, id, 0)
-}
-
-func (r *Loyalty) createAccountFence(ctx context.Context, tx *sql.Tx, id uint64, instance int64) (loyaltyAccountState, error) {
-	stmt, lock := "INSERT INTO loyalty_account_fences (user_id,account_created_at,deleted) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE user_id=user_id", " FOR UPDATE"
-	if r.dialect == "sqlite3" {
-		stmt, lock = "INSERT OR IGNORE INTO loyalty_account_fences (user_id,account_created_at,deleted) VALUES (?, ?, 0)", ""
-	}
-	result, err := tx.ExecContext(ctx, stmt, id, instance)
+func readExistingFence(ctx context.Context, query *ent.AccountFenceQuery) (loyaltyAccountState, error) {
+	row, err := readLocked(ctx, query.Clone().ForUpdate().Only, query.Only)
 	if err != nil {
 		return loyaltyAccountState{}, err
 	}
-	inserted, err := result.RowsAffected()
-	if err != nil {
-		return loyaltyAccountState{}, err
-	}
-	account, err := readAccountFence(tx.QueryRowContext(ctx, accountFenceQuery+lock, id))
-	account.created = inserted != 0
-	return account, err
-}
-
-func readAccountFence(row *sql.Row) (loyaltyAccountState, error) {
-	var account loyaltyAccountState
-	var deleted int
-	err := row.Scan(&account.instance, &deleted)
-	account.deleted = deleted != 0
-	return account, err
+	return loyaltyAccountState{instance: row.AccountCreatedAt, deleted: row.Deleted != 0}, nil
 }
 
 func (r *Loyalty) ApplyWatchAward(ctx context.Context, a data.WatchAwardDTO) error {
@@ -97,12 +60,12 @@ func (r *Loyalty) RestoreUser(ctx context.Context, id uint64, instance int64) er
 	if id == 0 || instance <= 0 {
 		return nil
 	}
-	return r.changeAccount(ctx, id, func(ctx context.Context, tx *sql.Tx) (bool, error) {
+	return r.changeAccount(ctx, id, func(ctx context.Context, tx *ent.Tx) (bool, error) {
 		return r.restoreUser(ctx, tx, id, instance)
 	})
 }
 
-func (r *Loyalty) restoreUser(ctx context.Context, tx *sql.Tx, id uint64, instance int64) (bool, error) {
+func (r *Loyalty) restoreUser(ctx context.Context, tx *ent.Tx, id uint64, instance int64) (bool, error) {
 	account, err := r.fence(ctx, tx, id, instance)
 	if err != nil {
 		return false, err
@@ -120,15 +83,15 @@ func (r *Loyalty) DeleteAccount(ctx context.Context, id uint64, instance int64) 
 	if id == 0 {
 		return fmt.Errorf("%w: user_id", ErrInvalidInput)
 	}
-	return r.changeAccount(ctx, id, func(ctx context.Context, tx *sql.Tx) (bool, error) {
+	return r.changeAccount(ctx, id, func(ctx context.Context, tx *ent.Tx) (bool, error) {
 		return r.retireLoyaltyAccount(ctx, tx, id, instance)
 	})
 }
 
-func (r *Loyalty) changeAccount(ctx context.Context, id uint64, change func(context.Context, *sql.Tx) (bool, error)) error {
+func (r *Loyalty) changeAccount(ctx context.Context, id uint64, change func(context.Context, *ent.Tx) (bool, error)) error {
 	var changed bool
 	err := retryTx(ctx, func(ctx context.Context) error {
-		tx, err := r.sqldb.BeginTx(ctx, nil)
+		tx, err := r.client.Tx(ctx)
 		if err != nil {
 			return err
 		}
@@ -145,45 +108,12 @@ func (r *Loyalty) changeAccount(ctx context.Context, id uint64, change func(cont
 	return err
 }
 
-type watchHistoryTable struct {
-	name     string
-	identity string
-}
-
-var watchHistoryTables = []watchHistoryTable{
-	{name: "loyalty_watch_operations", identity: "operation_id"},
-	{name: "loyalty_watch_viewers", identity: "award_id"},
-}
-
-func (r *Loyalty) ensureWatchTables(ctx context.Context) error {
-	for _, stmt := range []string{
-		`CREATE TABLE IF NOT EXISTS loyalty_earned_receipts (batch_id VARCHAR(64) PRIMARY KEY, payload_hash VARCHAR(64) NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS loyalty_account_fences (user_id BIGINT PRIMARY KEY, account_created_at BIGINT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)`,
-		`CREATE TABLE IF NOT EXISTS loyalty_watch_operations (operation_id VARCHAR(64) PRIMARY KEY, payload_hash VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, created_at BIGINT NOT NULL, window_started_at_ms BIGINT NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 1)`,
-		`CREATE TABLE IF NOT EXISTS loyalty_watch_viewers (award_id VARCHAR(64) PRIMARY KEY, user_id BIGINT NOT NULL, created_at BIGINT NOT NULL, window_started_at_ms BIGINT NOT NULL DEFAULT 0)`,
-	} {
-		if _, err := r.sqldb.ExecContext(ctx, stmt); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (r *Loyalty) ensureWatchCreatedIndexes(ctx context.Context) error {
-	for _, table := range watchHistoryTables {
-		if err := r.ensureWatchIndex(ctx, table, watchHistoryIndex{suffix: "created", columns: "created_at"}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 type watchAdmission struct {
 	allowed  bool
 	replaced bool
 }
 
-func (r *Loyalty) admitWatchAward(ctx context.Context, tx *sql.Tx, a data.WatchAwardDTO) (watchAdmission, error) {
+func (r *Loyalty) admitWatchAward(ctx context.Context, tx *ent.Tx, a data.WatchAwardDTO) (watchAdmission, error) {
 	account, err := r.fence(ctx, tx, a.UserID, a.AccountCreatedAt)
 	if err != nil {
 		return watchAdmission{}, err
@@ -192,7 +122,7 @@ func (r *Loyalty) admitWatchAward(ctx context.Context, tx *sql.Tx, a data.WatchA
 	return watchAdmission{allowed: allowed, replaced: !account.created && a.AccountCreatedAt > account.instance}, err
 }
 
-func (r *Loyalty) watchWindowOpen(ctx context.Context, tx *sql.Tx, a data.WatchAwardDTO) (bool, error) {
+func (r *Loyalty) watchWindowOpen(ctx context.Context, tx *ent.Tx, a data.WatchAwardDTO) (bool, error) {
 	finalized, err := r.readWatchRetention(ctx, tx)
 	if err != nil {
 		return false, err
@@ -215,7 +145,7 @@ type loyaltyAccountReplacement struct {
 	next   int64
 }
 
-func (r *Loyalty) admitWatchAccount(ctx context.Context, tx *sql.Tx, a data.WatchAwardDTO, account loyaltyAccountState) (bool, error) {
+func (r *Loyalty) admitWatchAccount(ctx context.Context, tx *ent.Tx, a data.WatchAwardDTO, account loyaltyAccountState) (bool, error) {
 	if a.AccountCreatedAt > account.instance {
 		err := r.replaceLoyaltyAccount(ctx, tx, loyaltyAccountReplacement{userID: a.UserID, prior: account.instance, next: a.AccountCreatedAt})
 		return err == nil, err
@@ -226,29 +156,36 @@ func (r *Loyalty) admitWatchAccount(ctx context.Context, tx *sql.Tx, a data.Watc
 	return account.instance == a.AccountCreatedAt, nil
 }
 
-func (r *Loyalty) replaceLoyaltyAccount(ctx context.Context, tx *sql.Tx, replacement loyaltyAccountReplacement) error {
+func (r *Loyalty) replaceLoyaltyAccount(ctx context.Context, tx *ent.Tx, replacement loyaltyAccountReplacement) error {
 	if replacement.prior > 0 {
 		if err := r.deleteLoyaltyRows(ctx, tx, replacement.userID); err != nil {
 			return err
 		}
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE loyalty_account_fences SET account_created_at=?,deleted=0 WHERE user_id=?", replacement.next, replacement.userID)
-	return err
+	return tx.AccountFence.UpdateOneID(replacement.userID).SetAccountCreatedAt(replacement.next).SetDeleted(0).Exec(ctx)
 }
 
-func (r *Loyalty) deleteLoyaltyRows(ctx context.Context, tx *sql.Tx, id uint64) error {
-	if _, err := r.createFreezeRow(ctx, tx, id); err != nil {
+func (r *Loyalty) deleteLoyaltyRows(ctx context.Context, tx *ent.Tx, id uint64) error {
+	if err := createFreezeRow(ctx, tx, id); err != nil {
 		return err
 	}
-	for _, table := range []string{"loyalty_freezes", "loyalty_snapshots", "loyalty_freeze_balances", "balances", "counter_entries", "counters"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE user_id=?", id); err != nil {
+	deletes := []func(context.Context) (int, error){
+		tx.Freeze.Delete().Where(freeze.IDEQ(id)).Exec,
+		tx.Snapshot.Delete().Where(snapshot.IDEQ(id)).Exec,
+		tx.FreezeBalance.Delete().Where(freezebalance.IDEQ(id)).Exec,
+		tx.Balance.Delete().Where(balance.UserIDEQ(id)).Exec,
+		tx.CounterEntry.Delete().Where(counterentry.UserIDEQ(id)).Exec,
+		tx.Counter.Delete().Where(counter.UserIDEQ(id)).Exec,
+	}
+	for _, remove := range deletes {
+		if _, err := remove(ctx); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (r *Loyalty) retireLoyaltyAccount(ctx context.Context, tx *sql.Tx, id uint64, instance int64) (bool, error) {
+func (r *Loyalty) retireLoyaltyAccount(ctx context.Context, tx *ent.Tx, id uint64, instance int64) (bool, error) {
 	account, err := r.fence(ctx, tx, id, instance)
 	if err != nil {
 		return false, err
@@ -257,7 +194,7 @@ func (r *Loyalty) retireLoyaltyAccount(ctx context.Context, tx *sql.Tx, id uint6
 	if !allowed {
 		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE loyalty_account_fences SET account_created_at=?,deleted=1 WHERE user_id=?", instance, id); err != nil {
+	if err := tx.AccountFence.UpdateOneID(id).SetAccountCreatedAt(instance).SetDeleted(1).Exec(ctx); err != nil {
 		return false, err
 	}
 	err = r.deleteLoyaltyRows(ctx, tx, id)

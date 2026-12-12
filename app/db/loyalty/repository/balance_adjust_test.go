@@ -5,7 +5,6 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"math"
 	"strings"
@@ -35,10 +34,9 @@ func TestBalanceAdjustViewerCreatesFirstBalance(t *testing.T) {
 			row, found, err := repo.BalanceAdjustViewer(t.Context(), loyaltyrepo.BalanceAdjustment{UserID: 2, ViewerID: 8, ViewerLogin: " @Blemmyz ", Value: tc.value, Absolute: tc.absolute})
 			require.NoError(t, err)
 			require.True(t, found)
-			require.Equal(t, tc.points, row.Points)
+			requireBalanceTotals(t, row, tc.points, 0)
 			require.EqualValues(t, 8, row.ViewerID)
 			require.Equal(t, "blemmyz", row.ViewerLogin)
-			require.Zero(t, row.WatchSeconds)
 		})
 	}
 }
@@ -60,9 +58,8 @@ func TestBalanceAdjustViewerUsesStableIDAndPreservesMetadata(t *testing.T) {
 		row, found, err := repo.BalanceAdjustViewer(t.Context(), loyaltyrepo.BalanceAdjustment{UserID: 2, ViewerID: 8, ViewerLogin: "blemmyz", Value: tc.value, Absolute: tc.absolute})
 		require.NoError(t, err)
 		require.True(t, found)
-		require.Equal(t, tc.points, row.Points)
+		requireBalanceTotals(t, row, tc.points, 600)
 		require.Equal(t, "Blemmyz", row.ViewerName)
-		require.EqualValues(t, 600, row.WatchSeconds)
 		require.Equal(t, "blemmyz", row.ViewerLogin)
 	}
 	stale, _, err := repo.BalanceGet(t.Context(), 2, 9)
@@ -90,8 +87,7 @@ func TestBalanceAdjustViewerDeltaIncludesInterleavedEarnings(t *testing.T) {
 	row, found, err := repo.BalanceAdjustViewer(t.Context(), loyaltyrepo.BalanceAdjustment{UserID: 2, ViewerID: 8, ViewerLogin: "blemmyz", Value: 40})
 	require.NoError(t, err)
 	require.True(t, found)
-	require.EqualValues(t, 150, row.Points)
-	require.EqualValues(t, 300, row.WatchSeconds)
+	requireBalanceTotals(t, row, 150, 300)
 }
 
 func TestBalanceAdjustViewerRemovalNeverRaisesANegativeBalance(t *testing.T) {
@@ -164,7 +160,7 @@ func TestBalanceAdjustViewerMySQLConcurrentAccrual(t *testing.T) {
 	checkConcurrentAdjustmentAccrual(t, repo, raw)
 }
 
-func checkConcurrentAdjustmentAccrual(t *testing.T, repo *loyaltyrepo.Loyalty, raw *sql.DB) {
+func checkConcurrentAdjustmentAccrual(t *testing.T, repo *loyaltyrepo.Loyalty, raw *loyaltyStore) {
 	t.Helper()
 	target := loyaltyrepo.BalanceAdjustment{UserID: 2, ViewerID: 8, ViewerLogin: "blemmyz"}
 	_, found, err := repo.BalanceAdjustViewer(t.Context(), target)
@@ -183,7 +179,7 @@ func checkConcurrentAdjustmentAccrual(t *testing.T, repo *loyaltyrepo.Loyalty, r
 		}()
 		go func() {
 			<-start
-			_, err := raw.ExecContext(t.Context(), "UPDATE balances SET points=points+1,watch_seconds=watch_seconds+3 WHERE user_id=? AND viewer_id=?", 2, 8)
+			err := raw.Balance.Update().Where(balance.UserID(2), balance.ViewerID(8)).AddPoints(1).AddWatchSeconds(3).Exec(t.Context())
 			errors <- err
 		}()
 	}

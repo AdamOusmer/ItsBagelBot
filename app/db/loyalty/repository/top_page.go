@@ -15,7 +15,6 @@ import (
 
 const (
 	maxTopOffset = 10000
-	rankIndex    = "balance_user_id_points_viewer_id"
 )
 
 type TopQuery struct {
@@ -95,7 +94,7 @@ func (r *Loyalty) viewerPage(ctx context.Context, userID uint64, q TopQuery) (To
 	if row, err = r.reconcileLogin(ctx, row, q.reconcileHint()); err != nil {
 		return TopPage{}, err
 	}
-	rank, err := r.boardRank(ctx, liveRankSource(userID), row)
+	rank, err := r.boardRank(ctx, snapshotKey{userID: userID}, row)
 	if err != nil {
 		return TopPage{}, err
 	}
@@ -119,39 +118,19 @@ func (r *Loyalty) reconcileLogin(ctx context.Context, row *ent.Balance, login st
 	return r.client.Balance.UpdateOneID(row.ID).SetViewerLogin(login).Save(ctx)
 }
 
-type rankSource struct {
-	table string
-	index string
-	scope string
-	args  []any
-}
-
-func liveRankSource(userID uint64) rankSource {
-	return rankSource{table: "balances", index: rankIndex, scope: "user_id=?", args: []any{userID}}
-}
-
-func (r *Loyalty) boardRank(ctx context.Context, source rankSource, row *ent.Balance) (int64, error) {
-	ahead, err := r.countRows(ctx, source, rankFilter{where: " AND points > ?", args: []any{row.Points}})
-	if err != nil {
-		return 0, err
+func (r *Loyalty) boardRank(ctx context.Context, key snapshotKey, row *ent.Balance) (int64, error) {
+	ahead := func(s *entsql.Selector) {
+		points, viewer := s.C(balance.FieldPoints), s.C(balance.FieldViewerID)
+		s.Where(entsql.Or(entsql.GT(points, row.Points), entsql.And(entsql.EQ(points, row.Points), entsql.LT(viewer, row.ViewerID))))
 	}
-	tied, err := r.countRows(ctx, source, rankFilter{where: " AND points = ? AND viewer_id < ?", args: []any{row.Points, row.ViewerID}})
-	return 1 + ahead + tied, err
-}
-
-type rankFilter struct {
-	where string
-	args  []any
-}
-
-func (r *Loyalty) countRows(ctx context.Context, source rankSource, filter rankFilter) (int64, error) {
-	table := source.table
-	if r.dialect != "sqlite3" {
-		table += " FORCE INDEX (" + source.index + ")"
+	var n int
+	var err error
+	if key.id == "" {
+		n, err = r.client.Balance.Query().Where(balance.UserIDEQ(key.userID), ahead).Count(ctx)
+	} else {
+		n, err = r.publicRows(key).Where(ahead).Unique(false).Count(ctx)
 	}
-	var n int64
-	err := r.sqldb.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE `+source.scope+filter.where, append(source.args, filter.args...)...).Scan(&n)
-	return n, err
+	return int64(n) + 1, err
 }
 
 func unranked(rows []*ent.Balance) []RankedBalance {

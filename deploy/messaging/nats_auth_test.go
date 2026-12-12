@@ -27,6 +27,7 @@ var stepdownStreams = map[string][]string{
 }
 
 var pullFetchStreams = map[string][]string{
+	"loyalty_bus": {"DATA"},
 	"automod_bus": {"TWITCH_AUTOMOD_TRIAL"},
 	"worker_bus":  {"TWITCH_INGRESS", "TWITCH_INGRESS_PREMIUM", "TWITCH_INGRESS_RETRY", "TWITCH_INGRESS_STANDARD"},
 }
@@ -86,6 +87,7 @@ func expectedJetStreamSubjects(grants streamGrants) []string {
 }
 
 var exactLaneGrants = map[string][]string{
+	"loyalty_bus": {"$JS.API.CONSUMER.UNPIN.DATA.>"},
 	"worker_bus": {
 		"$JS.API.CONSUMER.CREATE.TTS_JOBS.tts-worker",
 		"$JS.API.CONSUMER.INFO.TTS_JOBS.tts-worker",

@@ -9,22 +9,14 @@ import (
 
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/user"
-
-	"entgo.io/ent/dialect"
-	"entgo.io/ent/dialect/sql"
+	"ItsBagelBot/pkg/entutil"
 )
 
 // lockDeviceOwner serializes grant creation against revoke-all on the owner's
 // row; without it, a redemption that passed the ban check could insert after a
 // revoke sweep. No user-row write here: every mutation bumps state_revision.
 func lockDeviceOwner(ctx context.Context, tx *ent.Tx, userID uint64) (*ent.User, error) {
-	return tx.User.Query().Where(user.IDEQ(userID), lockOwnerRow).Only(ctx)
-}
-
-func lockOwnerRow(s *sql.Selector) {
-	if s.Dialect() == dialect.MySQL {
-		s.ForUpdate()
-	}
+	return tx.User.Query().Where(user.IDEQ(userID), entutil.ForUpdate).Only(ctx)
 }
 
 func requireDeviceOwnerInTx(ctx context.Context, tx *ent.Tx, userID uint64) error {

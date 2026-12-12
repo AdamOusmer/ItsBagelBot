@@ -5,13 +5,13 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
 
 	"ItsBagelBot/pkg/db"
+
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
 )
@@ -35,10 +35,7 @@ func TestWatchMySQLRetryReleasesGate(t *testing.T) {
 func checkWatchRetryGate(t *testing.T) {
 	t.Helper()
 	_, raw := mysqlRetentionRepo(t)
-	hook := watchBeginHook(t, raw)
-	intercepted := sql.OpenDB(hook)
-	t.Cleanup(func() { intercepted.Close() })
-	posting := watchRetentionRepo(t, intercepted, "mysql")
+	posting, hook := watchBeginHook(raw)
 	available := make(chan error, 1)
 	attempts := 0
 	hook.beforeBegin = func() error {

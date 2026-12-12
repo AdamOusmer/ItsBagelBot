@@ -8,6 +8,18 @@ import (
 	"fmt"
 )
 
+// The AccountFenceFunc type is an adapter to allow the use of ordinary
+// function as AccountFence mutator.
+type AccountFenceFunc func(context.Context, *ent.AccountFenceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AccountFenceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AccountFenceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AccountFenceMutation", m)
+}
+
 // The BalanceFunc type is an adapter to allow the use of ordinary
 // function as Balance mutator.
 type BalanceFunc func(context.Context, *ent.BalanceMutation) (ent.Value, error)
@@ -18,6 +30,18 @@ func (f BalanceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BalanceMutation", m)
+}
+
+// The BalanceCreditFunc type is an adapter to allow the use of ordinary
+// function as BalanceCredit mutator.
+type BalanceCreditFunc func(context.Context, *ent.BalanceCreditMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BalanceCreditFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BalanceCreditMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BalanceCreditMutation", m)
 }
 
 // The CounterFunc type is an adapter to allow the use of ordinary
@@ -42,6 +66,102 @@ func (f CounterEntryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CounterEntryMutation", m)
+}
+
+// The CounterOffsetFunc type is an adapter to allow the use of ordinary
+// function as CounterOffset mutator.
+type CounterOffsetFunc func(context.Context, *ent.CounterOffsetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CounterOffsetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CounterOffsetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CounterOffsetMutation", m)
+}
+
+// The EarnedReceiptFunc type is an adapter to allow the use of ordinary
+// function as EarnedReceipt mutator.
+type EarnedReceiptFunc func(context.Context, *ent.EarnedReceiptMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EarnedReceiptFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EarnedReceiptMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EarnedReceiptMutation", m)
+}
+
+// The FreezeFunc type is an adapter to allow the use of ordinary
+// function as Freeze mutator.
+type FreezeFunc func(context.Context, *ent.FreezeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FreezeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FreezeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FreezeMutation", m)
+}
+
+// The FreezeBalanceFunc type is an adapter to allow the use of ordinary
+// function as FreezeBalance mutator.
+type FreezeBalanceFunc func(context.Context, *ent.FreezeBalanceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FreezeBalanceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FreezeBalanceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FreezeBalanceMutation", m)
+}
+
+// The SnapshotFunc type is an adapter to allow the use of ordinary
+// function as Snapshot mutator.
+type SnapshotFunc func(context.Context, *ent.SnapshotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SnapshotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SnapshotMutation", m)
+}
+
+// The WatchOperationFunc type is an adapter to allow the use of ordinary
+// function as WatchOperation mutator.
+type WatchOperationFunc func(context.Context, *ent.WatchOperationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WatchOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WatchOperationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WatchOperationMutation", m)
+}
+
+// The WatchRetentionFunc type is an adapter to allow the use of ordinary
+// function as WatchRetention mutator.
+type WatchRetentionFunc func(context.Context, *ent.WatchRetentionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WatchRetentionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WatchRetentionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WatchRetentionMutation", m)
+}
+
+// The WatchViewerFunc type is an adapter to allow the use of ordinary
+// function as WatchViewer mutator.
+type WatchViewerFunc func(context.Context, *ent.WatchViewerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WatchViewerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WatchViewerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WatchViewerMutation", m)
 }
 
 // Condition is a hook condition function.

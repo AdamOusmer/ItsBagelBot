@@ -71,8 +71,7 @@ func TestWatchMySQLConcurrentDuplicateChunksAndTenants(t *testing.T) {
 			row, found, err := r.BalanceGet(ctx, uint64(100+tenant), viewer)
 			require.NoError(t, err)
 			require.True(t, found)
-			require.EqualValues(t, 10, row.Points)
-			require.EqualValues(t, 300, row.WatchSeconds)
+			requireBalanceTotals(t, row, 10, 300)
 		}
 	}
 }
@@ -104,8 +103,7 @@ func TestWatchMySQLPostingSerializesWithRetentionAndDeletion(t *testing.T) {
 	_, found, err := r.BalanceGet(ctx, a.UserID, 84)
 	require.NoError(t, err)
 	require.False(t, found)
-	var retired int64
-	require.NoError(t, raw.QueryRowContext(ctx, "SELECT finalized_window_ms FROM loyalty_watch_retention WHERE id=1").Scan(&retired))
+	retired := raw.WatchRetention.GetX(ctx, 1).FinalizedWindowMs
 	require.Greater(t, retired, a.WindowStartedAtUnixMilli)
 }
 
@@ -170,6 +168,5 @@ func TestWatchMySQLRecreationAndEarnedRace(t *testing.T) {
 	row, found, err := r.BalanceGet(ctx, fresh.UserID, 87)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.EqualValues(t, 15, row.Points)
-	require.EqualValues(t, 300, row.WatchSeconds)
+	requireBalanceTotals(t, row, 15, 300)
 }

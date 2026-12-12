@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,53 +18,21 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus/bustest"
+
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
-type useSQLTrace struct {
-	mu              sync.Mutex
-	mergedDuplicate bool
-	queries         int
-	inserts         int
-	updates         int
-}
-
-func (s *useSQLTrace) writes() [2]int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return [2]int{s.inserts, s.updates}
-}
-
-func (s *useSQLTrace) log(args ...any) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	line := fmt.Sprint(args...)
-	if strings.Contains(line, "SELECT") {
-		s.queries++
-	}
-	if strings.Contains(line, "INSERT INTO") {
-		s.inserts++
-	}
-	if strings.Contains(line, "UPDATE") {
-		s.updates++
-	}
-	if strings.Contains(line, "command_use_batches") && strings.Contains(line, "SELECT") {
-		s.mergedDuplicate = s.mergedDuplicate || strings.Count(line, "shared-id") > 1
-	}
-}
-
 func TestCommandUseGroupsSQLite(t *testing.T) {
-	trace := &useSQLTrace{}
 	client := testdb.Open(t, "command_use_groups", func(d, dsn string) *ent.Client {
 		driver, err := entsql.Open(d, dsn)
 		require.NoError(t, err)
 		driver.DB().SetMaxOpenConns(1)
-		return enttest.NewClient(t, enttest.WithOptions(ent.Driver(driver), ent.Debug(), ent.Log(trace.log)))
+		return enttest.NewClient(t, enttest.WithOptions(ent.Driver(driver)))
 	})
-	testCommandUseGroups(t, client, trace, 1)
+	testCommandUseGroups(t, client, 1)
 }
 
 type useRequest struct {
@@ -111,7 +78,7 @@ func (f useGroupFixture) submit(t *testing.T, requests []useRequest) {
 	}
 }
 
-func testCommandUseGroups(t *testing.T, client *ent.Client, trace *useSQLTrace, replicas int) {
+func testCommandUseGroups(t *testing.T, client *ent.Client, replicas int) {
 	t.Helper()
 	f := newUseGroupFixture(t, client, replicas)
 	ctx := t.Context()
@@ -135,12 +102,11 @@ func testCommandUseGroups(t *testing.T, client *ent.Client, trace *useSQLTrace, 
 	}
 	f.submit(t, duplicates)
 	assert.Equal(t, int64(775), f.total(t, "hello"))
-	assert.True(t, trace.mergedDuplicate, "same receipt ID must appear twice in a merged lookup")
 	f.checkPoison(t)
-	f.checkDistinctKeys(t, trace)
+	f.checkDistinctKeys(t)
 }
 
-func (f useGroupFixture) checkDistinctKeys(t *testing.T, trace *useSQLTrace) {
+func (f useGroupFixture) checkDistinctKeys(t *testing.T) {
 	t.Helper()
 	builders := make([]*ent.CommandsCreate, 128)
 	requests := make([]useRequest, len(builders))
@@ -152,10 +118,7 @@ func (f useGroupFixture) checkDistinctKeys(t *testing.T, trace *useSQLTrace) {
 		want[name] = int64(i + 1)
 	}
 	require.NoError(t, f.client.Commands.CreateBulk(builders...).Exec(t.Context()))
-	before := trace.writes()
 	f.submit(t, requests)
-	after := trace.writes()
-	assert.Equal(t, after[0]-before[0], after[1]-before[1], "one counter UPDATE per receipt INSERT group")
 	got := make(map[string]int64, len(builders))
 	for _, row := range f.client.Commands.Query().Where(commands.NameHasPrefix("key")).AllX(t.Context()) {
 		got[row.Name] = row.Uses

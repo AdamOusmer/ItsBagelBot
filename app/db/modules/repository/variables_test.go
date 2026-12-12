@@ -26,27 +26,32 @@ import (
 	"go.uber.org/zap"
 )
 
-func stateRepoOn(t *testing.T, raw *sql.DB, dialectName string) *repository.RecipeState {
+type recipeStore struct {
+	*ent.Client
+	driver *entsql.Driver
+}
+
+func stateRepoOn(t *testing.T, raw *sql.DB, dialectName string) (*repository.RecipeState, *recipeStore) {
 	t.Helper()
 	drv := entsql.OpenDB(dialectName, raw)
 	client := ent.NewClient(ent.Driver(drv))
 	require.NoError(t, repository.MigrateSchema(context.Background(), client, dialectName))
-	return repository.NewRecipeState(client, drv)
+	return repository.NewRecipeState(client), &recipeStore{client, drv}
 }
 
-func sqliteStateRepo(t *testing.T) (*repository.RecipeState, *sql.DB) {
+func sqliteStateRepo(t *testing.T) (*repository.RecipeState, *recipeStore) {
 	t.Helper()
 	raw, err := sql.Open(testdb.Driver, testdb.MemDSN(testdb.Name("recipestate"+strconv.FormatInt(time.Now().UnixNano(), 10))))
 	require.NoError(t, err)
 	raw.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = raw.Close() })
-	return stateRepoOn(t, raw, "sqlite3"), raw
+	return stateRepoOn(t, raw, "sqlite3")
 }
 
-func mysqlStateRepo(t *testing.T) (*repository.RecipeState, *sql.DB) {
+func mysqlStateRepo(t *testing.T) (*repository.RecipeState, *recipeStore) {
 	t.Helper()
 	raw := testdb.MySQL(t, "modules_recipe_state_")
-	return stateRepoOn(t, raw, "mysql"), raw
+	return stateRepoOn(t, raw, "mysql")
 }
 
 var (
@@ -85,7 +90,7 @@ func TestVariableSetAddDeleteAcrossScopes(t *testing.T) {
 
 func TestVariableAddIsAtomicUnderConcurrency(t *testing.T) {
 	repo, raw := sqliteStateRepo(t)
-	raw.SetMaxOpenConns(1)
+	raw.driver.DB().SetMaxOpenConns(1)
 	var group sync.WaitGroup
 	for range 8 {
 		group.Go(func() {
@@ -142,18 +147,18 @@ func TestVariableInvalidInputIsRefused(t *testing.T) {
 
 func TestDeleteAccountRemovesVariablesAndCooldowns(t *testing.T) {
 	const instance = 100
-	for name, open := range map[string]func(*testing.T) (*repository.RecipeState, *sql.DB, string){
-		"sqlite": func(t *testing.T) (*repository.RecipeState, *sql.DB, string) {
+	for name, open := range map[string]func(*testing.T) (*repository.RecipeState, *recipeStore, string){
+		"sqlite": func(t *testing.T) (*repository.RecipeState, *recipeStore, string) {
 			repo, raw := sqliteStateRepo(t)
 			return repo, raw, "sqlite3"
 		},
-		"mysql": func(t *testing.T) (*repository.RecipeState, *sql.DB, string) {
+		"mysql": func(t *testing.T) (*repository.RecipeState, *recipeStore, string) {
 			repo, raw := mysqlStateRepo(t)
 			return repo, raw, "mysql"
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			repo, raw, dialectName := open(t)
+			repo, raw, _ := open(t)
 			ctx := context.Background()
 			require.NoError(t, repo.VariableSet(ctx, channelVars, "x", "y"))
 			require.NoError(t, repo.VariableSet(ctx, viewerVars, "x", "y"))
@@ -168,7 +173,7 @@ func TestDeleteAccountRemovesVariablesAndCooldowns(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, won)
 
-			modulesRepo := repository.NewModules(ent.NewClient(ent.Driver(entsql.OpenDB(dialectName, raw))), bustest.NewPublisher(), nil, zap.NewNop())
+			modulesRepo := repository.NewModules(raw.Client, bustest.NewPublisher(), nil, zap.NewNop())
 			t.Cleanup(func() { modulesRepo.Close(context.Background()) })
 			modulesRepo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return instance, nil })
 			require.NoError(t, modulesRepo.DeleteAccount(ctx, channelVars.UserID, instance))

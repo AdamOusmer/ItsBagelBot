@@ -4,24 +4,26 @@
 package repository_test
 
 import (
-	"database/sql"
 	"math"
-	"strconv"
 	"strings"
 	"testing"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
 	"ItsBagelBot/internal/domain/event/data"
+
 	"github.com/stretchr/testify/require"
 )
 
 type watchBulkFixture struct {
 	repo *loyaltyrepo.Loyalty
-	raw  *sql.DB
+	raw  *loyaltyStore
 }
 
 func TestWatchBulkPosting(t *testing.T) {
-	for name, open := range map[string]func(*testing.T) (*loyaltyrepo.Loyalty, *sql.DB){
+	for name, open := range map[string]func(*testing.T) (*loyaltyrepo.Loyalty, *loyaltyStore){
 		"sqlite": sqliteRetentionRepo,
 		"mysql":  mysqlRetentionRepo,
 	} {
@@ -58,13 +60,13 @@ type watchTotals struct {
 func (f watchBulkFixture) totals(t *testing.T) watchTotals {
 	t.Helper()
 	var totals watchTotals
-	require.NoError(t, f.raw.QueryRowContext(t.Context(), "SELECT COUNT(*),COALESCE(SUM(points),0),COALESCE(SUM(watch_seconds),0) FROM balances").Scan(&totals.viewers, &totals.points, &totals.seconds))
-	for table, count := range map[string]*int64{
-		"loyalty_watch_operations WHERE completed=1": &totals.operations,
-		"loyalty_watch_viewers":                      &totals.receipts,
-	} {
-		require.NoError(t, f.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(count))
+	for _, row := range f.raw.Balance.Query().AllX(t.Context()) {
+		totals.viewers++
+		totals.points += row.Points
+		totals.seconds += int64(row.WatchSeconds)
 	}
+	totals.operations = int64(f.raw.WatchOperation.Query().Where(watchoperation.CompletedEQ(1)).CountX(t.Context()))
+	totals.receipts = int64(f.raw.WatchViewer.Query().CountX(t.Context()))
 	return totals
 }
 
@@ -111,19 +113,15 @@ func checkWatchBulkThousand(t *testing.T, f watchBulkFixture) {
 func checkWatchBulkOverflow(t *testing.T, f watchBulkFixture) {
 	a := bulkWatchAward(1, 1000)
 	require.NoError(t, f.repo.ApplyWatchAward(t.Context(), watchAward(17, 1000, 100)))
-	_, err := f.raw.ExecContext(t.Context(), "UPDATE balances SET points=?,watch_seconds=? WHERE user_id=17 AND viewer_id=1000", int64(math.MaxInt64-5), []byte(strconv.FormatUint(math.MaxUint64, 10)))
-	require.NoError(t, err)
+	row := f.raw.Balance.Query().Where(balance.ViewerIDEQ(1000)).OnlyX(t.Context())
+	require.NoError(t, f.raw.Balance.UpdateOneID(row.ID).SetPoints(math.MaxInt64-5).SetWatchSeconds(1).Exec(t.Context()))
+	setFullWatchSeconds(t, f.raw)
 	a.WindowID = "overflow"
 	require.ErrorIs(t, f.repo.ApplyWatchAward(t.Context(), a), loyaltyrepo.ErrInvalidInput)
-	for table, expected := range map[string]int{
-		"balances": 1, "loyalty_watch_viewers": 1, "loyalty_watch_operations": 1,
-	} {
-		var count int
-		require.NoError(t, f.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(&count))
-		require.Equal(t, expected, count)
-	}
-	_, err = f.raw.ExecContext(t.Context(), "UPDATE balances SET watch_seconds=0 WHERE user_id=17 AND viewer_id=1000")
-	require.NoError(t, err)
+	counts := []int{f.raw.Balance.Query().CountX(t.Context()), f.raw.WatchViewer.Query().CountX(t.Context()), f.raw.WatchOperation.Query().CountX(t.Context())}
+	require.Equal(t, []int{1, 1, 1}, counts)
+	require.NoError(t, f.raw.Balance.UpdateOneID(row.ID).SetWatchSeconds(0).Exec(t.Context()))
+
 	require.NoError(t, f.repo.ApplyWatchAward(t.Context(), a))
 	row, found, err := f.repo.BalanceGet(t.Context(), a.UserID, 1000)
 	require.NoError(t, err)
@@ -135,8 +133,15 @@ func checkWatchBulkOverflow(t *testing.T, f watchBulkFixture) {
 		points  int64
 		seconds uint64
 	}{row.Points, row.WatchSeconds})
-	_, err = f.raw.ExecContext(t.Context(), "UPDATE balances SET watch_seconds=? WHERE user_id=17 AND viewer_id=1000", []byte(strconv.FormatUint(math.MaxUint64, 10)))
-	require.NoError(t, err)
+	setFullWatchSeconds(t, f.raw)
 	a.Chunk++
 	require.NoError(t, f.repo.ApplyWatchAward(t.Context(), a))
+}
+
+func setFullWatchSeconds(t *testing.T, store *loyaltyStore) {
+	t.Helper()
+	err := store.Balance.Create().SetUserID(17).SetViewerID(1000).OnConflictColumns(balance.FieldUserID, balance.FieldViewerID).Update(func(u *ent.BalanceUpsert) {
+		u.Set(balance.FieldWatchSeconds, []byte("18446744073709551615"))
+	}).Exec(t.Context())
+	require.NoError(t, err)
 }

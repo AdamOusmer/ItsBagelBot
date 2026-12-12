@@ -170,17 +170,29 @@ func entryTarget(row *ent.Counter, target SetTarget) (uint64, string, bool) {
 	}
 }
 
+func (r *Loyalty) counterDefinition(ctx context.Context, userID uint64, n string) (*ent.Counter, bool, error) {
+	return readOptional(ctx, func(ctx context.Context) (*ent.Counter, error) {
+		return r.client.Counter.Query().
+			Where(counter.UserIDEQ(userID), counter.NameEQ(n)).
+			Only(ctx)
+	})
+}
+
+func (r *Loyalty) writableCounter(ctx context.Context, ref CounterRef) (*ent.Counter, bool, error) {
+	n, err := writableCounterName(ref.UserID, ref.Name)
+	if err != nil {
+		return nil, false, err
+	}
+	return r.counterDefinition(ctx, ref.UserID, n)
+}
+
 func (r *Loyalty) CounterGet(ctx context.Context, ref CounterRef, target SetTarget) (*ent.Counter, int64, bool, error) {
 	userID, name := ref.UserID, ref.Name
 	n, err := ValidCounterName(name)
 	if err != nil {
 		return nil, 0, false, err
 	}
-	row, found, err := readOptional(ctx, func(ctx context.Context) (*ent.Counter, error) {
-		return r.client.Counter.Query().
-			Where(counter.UserIDEQ(userID), counter.NameEQ(n)).
-			Only(ctx)
-	})
+	row, found, err := r.counterDefinition(ctx, userID, n)
 	if err != nil || !found {
 		return nil, 0, found, err
 	}
@@ -283,15 +295,11 @@ type SetTarget struct {
 }
 
 func (r *Loyalty) CounterSet(ctx context.Context, ref CounterRef, target SetTarget) (bool, error) {
-	userID, name := ref.UserID, ref.Name
 	value := target.Value
 	if value < 0 || value > data.MaxCounter {
 		return false, fmt.Errorf("%w: counter value", ErrInvalidInput)
 	}
-	if _, err := writableCounterName(userID, name); err != nil {
-		return false, err
-	}
-	row, _, found, err := r.CounterGet(ctx, ref, SetTarget{})
+	row, found, err := r.writableCounter(ctx, ref)
 	if err != nil || !found {
 		return found, err
 	}
@@ -343,11 +351,8 @@ func (r *Loyalty) setCounterEntry(ctx context.Context, row *ent.Counter, target 
 
 // Must refuse an untargeted call, or it resets the whole counter.
 func (r *Loyalty) CounterEntryDelete(ctx context.Context, ref CounterRef, target SetTarget) (bool, error) {
-	userID, name := ref.UserID, ref.Name
-	if _, err := writableCounterName(userID, name); err != nil {
-		return false, err
-	}
-	row, _, found, err := r.CounterGet(ctx, ref, SetTarget{})
+	userID := ref.UserID
+	row, found, err := r.writableCounter(ctx, ref)
 	if err != nil || !found {
 		return found, err
 	}

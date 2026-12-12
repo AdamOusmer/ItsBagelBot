@@ -6,6 +6,9 @@ package repository
 import (
 	"context"
 	"time"
+
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 )
 
 const freezePruneGrace = 2 * time.Minute
@@ -27,42 +30,32 @@ func (r *Loyalty) PruneFreezeSnapshots(ctx context.Context) error {
 
 func (r *Loyalty) expiredSnapshots(ctx context.Context) ([]snapshotKey, error) {
 	now := time.Now()
-	rows, err := r.sqldb.QueryContext(ctx, `SELECT user_id, snapshot_id FROM loyalty_snapshots WHERE expires_at_ms < ? AND (owner IS NOT NULL OR expires_at_ms < ?)
-		ORDER BY expires_at_ms LIMIT 16`,
-		now.UnixMilli(), now.Add(-freezePruneGrace).UnixMilli())
-	if err != nil {
-		return nil, err
+	rows, err := r.client.Snapshot.Query().Where(snapshot.ExpiresAtMsLT(now.UnixMilli()), snapshot.Or(snapshot.OwnerNotNil(), snapshot.ExpiresAtMsLT(now.Add(-freezePruneGrace).UnixMilli()))).Order(snapshot.ByExpiresAtMs()).Limit(16).All(ctx)
+	keys := make([]snapshotKey, len(rows))
+	for i, row := range rows {
+		keys[i] = snapshotKey{row.ID, SnapshotID(row.SnapshotID)}
 	}
-	defer rows.Close()
-	var snapshots []snapshotKey
-	for rows.Next() {
-		var key snapshotKey
-		if err := rows.Scan(&key.userID, &key.id); err != nil {
-			return nil, err
-		}
-		snapshots = append(snapshots, key)
-	}
-	return snapshots, rows.Err()
+	return keys, err
 }
 
 func (r *Loyalty) pruneSnapshot(ctx context.Context, key snapshotKey) error {
-	if _, err := r.sqldb.ExecContext(ctx, `UPDATE loyalty_snapshots SET pruning=1 WHERE user_id=? AND snapshot_id=?`, key.userID, key.id); err != nil {
+	if err := r.client.Snapshot.Update().Where(key.match()).SetPruning(1).Exec(ctx); err != nil {
 		return err
 	}
-	prune := receiptPrune{table: frozenBalances, condition: "user_id=? AND snapshot_id=? ORDER BY viewer_id", args: []any{key.userID, key.id}}
 	for ctx.Err() == nil {
-		more, err := r.pruneReceiptChunk(ctx, prune)
+		rows, err := r.client.FreezeBalance.Query().Where(key.balances()).Order(freezebalance.ByViewerID()).Limit(watchHistoryPruneBatch).Select(freezebalance.FieldViewerID).All(ctx)
 		if err != nil {
 			return err
 		}
-		if !more {
-			return r.deleteSnapshot(ctx, key)
+		if len(rows) == 0 {
+			_, err = r.client.Snapshot.Delete().Where(key.match()).Exec(ctx)
+			return err
+		}
+		last := rows[len(rows)-1].ViewerID
+		_, err = r.client.FreezeBalance.Delete().Where(key.balances(), freezebalance.ViewerIDLTE(last)).Exec(ctx)
+		if err != nil {
+			return err
 		}
 	}
 	return nil
-}
-
-func (r *Loyalty) deleteSnapshot(ctx context.Context, key snapshotKey) error {
-	_, err := r.sqldb.ExecContext(ctx, `DELETE FROM loyalty_snapshots WHERE user_id=? AND snapshot_id=?`, key.userID, key.id)
-	return err
 }

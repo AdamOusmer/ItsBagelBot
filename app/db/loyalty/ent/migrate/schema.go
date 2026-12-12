@@ -9,6 +9,18 @@ import (
 )
 
 var (
+	// LoyaltyAccountFencesColumns holds the columns for the "loyalty_account_fences" table.
+	LoyaltyAccountFencesColumns = []*schema.Column{
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "account_created_at", Type: field.TypeInt64},
+		{Name: "deleted", Type: field.TypeInt32, Default: 0},
+	}
+	// LoyaltyAccountFencesTable holds the schema information for the "loyalty_account_fences" table.
+	LoyaltyAccountFencesTable = &schema.Table{
+		Name:       "loyalty_account_fences",
+		Columns:    LoyaltyAccountFencesColumns,
+		PrimaryKey: []*schema.Column{LoyaltyAccountFencesColumns[0]},
+	}
 	// BalancesColumns holds the columns for the "balances" table.
 	BalancesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -51,6 +63,28 @@ var (
 						BalancesColumns[5].Name: true,
 					},
 				},
+			},
+		},
+	}
+	// LoyaltyBalanceCreditsColumns holds the columns for the "loyalty_balance_credits" table.
+	LoyaltyBalanceCreditsColumns = []*schema.Column{
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "key_hash", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "binary(32)"}},
+		{Name: "payload_hash", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "binary(32)"}},
+		{Name: "account_created_at", Type: field.TypeInt64},
+		{Name: "balance_reply", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "blob"}},
+		{Name: "created_at", Type: field.TypeInt64},
+	}
+	// LoyaltyBalanceCreditsTable holds the schema information for the "loyalty_balance_credits" table.
+	LoyaltyBalanceCreditsTable = &schema.Table{
+		Name:       "loyalty_balance_credits",
+		Columns:    LoyaltyBalanceCreditsColumns,
+		PrimaryKey: []*schema.Column{LoyaltyBalanceCreditsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_loyalty_balance_credits_created",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyBalanceCreditsColumns[5]},
 			},
 		},
 	}
@@ -107,15 +141,190 @@ var (
 			},
 		},
 	}
+	// LoyaltyCounterOffsetsColumns holds the columns for the "loyalty_counter_offsets" table.
+	LoyaltyCounterOffsetsColumns = []*schema.Column{
+		{Name: "subject", Type: field.TypeString, Size: 128},
+		{Name: "last_seq", Type: field.TypeUint64},
+		{Name: "updated_at", Type: field.TypeInt64},
+	}
+	// LoyaltyCounterOffsetsTable holds the schema information for the "loyalty_counter_offsets" table.
+	LoyaltyCounterOffsetsTable = &schema.Table{
+		Name:       "loyalty_counter_offsets",
+		Columns:    LoyaltyCounterOffsetsColumns,
+		PrimaryKey: []*schema.Column{LoyaltyCounterOffsetsColumns[0]},
+	}
+	// LoyaltyEarnedReceiptsColumns holds the columns for the "loyalty_earned_receipts" table.
+	LoyaltyEarnedReceiptsColumns = []*schema.Column{
+		{Name: "batch_id", Type: field.TypeString, Size: 64},
+		{Name: "payload_hash", Type: field.TypeString, Size: 64},
+	}
+	// LoyaltyEarnedReceiptsTable holds the schema information for the "loyalty_earned_receipts" table.
+	LoyaltyEarnedReceiptsTable = &schema.Table{
+		Name:       "loyalty_earned_receipts",
+		Columns:    LoyaltyEarnedReceiptsColumns,
+		PrimaryKey: []*schema.Column{LoyaltyEarnedReceiptsColumns[0]},
+	}
+	// LoyaltyFreezesColumns holds the columns for the "loyalty_freezes" table.
+	LoyaltyFreezesColumns = []*schema.Column{
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "snapshot_id", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "as_of_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// LoyaltyFreezesTable holds the schema information for the "loyalty_freezes" table.
+	LoyaltyFreezesTable = &schema.Table{
+		Name:       "loyalty_freezes",
+		Columns:    LoyaltyFreezesColumns,
+		PrimaryKey: []*schema.Column{LoyaltyFreezesColumns[0]},
+	}
+	// LoyaltyFreezeBalancesColumns holds the columns for the "loyalty_freeze_balances" table.
+	LoyaltyFreezeBalancesColumns = []*schema.Column{
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "snapshot_id", Type: field.TypeString, Size: 32},
+		{Name: "viewer_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "points", Type: field.TypeInt64},
+		{Name: "watch_seconds", Type: field.TypeUint64},
+		{Name: "login", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "viewer_name", Type: field.TypeString, Size: 64, Default: ""},
+	}
+	// LoyaltyFreezeBalancesTable holds the schema information for the "loyalty_freeze_balances" table.
+	LoyaltyFreezeBalancesTable = &schema.Table{
+		Name:       "loyalty_freeze_balances",
+		Columns:    LoyaltyFreezeBalancesColumns,
+		PrimaryKey: []*schema.Column{LoyaltyFreezeBalancesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_loyalty_freeze_balances_rank",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyFreezeBalancesColumns[0], LoyaltyFreezeBalancesColumns[1], LoyaltyFreezeBalancesColumns[3], LoyaltyFreezeBalancesColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					DescColumns: map[string]bool{
+						LoyaltyFreezeBalancesColumns[3].Name: true,
+					},
+				},
+			},
+			{
+				Name:    "idx_loyalty_freeze_balances_login",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyFreezeBalancesColumns[0], LoyaltyFreezeBalancesColumns[1], LoyaltyFreezeBalancesColumns[5]},
+			},
+		},
+	}
+	// LoyaltySnapshotsColumns holds the columns for the "loyalty_snapshots" table.
+	LoyaltySnapshotsColumns = []*schema.Column{
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "snapshot_id", Type: field.TypeString, Size: 32},
+		{Name: "expires_at_ms", Type: field.TypeInt64},
+		{Name: "as_of_ms", Type: field.TypeInt64},
+		{Name: "owner", Type: field.TypeBytes, Nullable: true, SchemaType: map[string]string{"mysql": "varbinary(255)"}},
+		{Name: "pruning", Type: field.TypeInt32, Default: 0},
+	}
+	// LoyaltySnapshotsTable holds the schema information for the "loyalty_snapshots" table.
+	LoyaltySnapshotsTable = &schema.Table{
+		Name:       "loyalty_snapshots",
+		Columns:    LoyaltySnapshotsColumns,
+		PrimaryKey: []*schema.Column{LoyaltySnapshotsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_loyalty_snapshots_ends",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltySnapshotsColumns[2]},
+			},
+			{
+				Name:    "idx_loyalty_snapshots_owner",
+				Unique:  true,
+				Columns: []*schema.Column{LoyaltySnapshotsColumns[0], LoyaltySnapshotsColumns[4]},
+			},
+		},
+	}
+	// LoyaltyWatchOperationsColumns holds the columns for the "loyalty_watch_operations" table.
+	LoyaltyWatchOperationsColumns = []*schema.Column{
+		{Name: "operation_id", Type: field.TypeString, Size: 64},
+		{Name: "payload_hash", Type: field.TypeString, Size: 64},
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "window_started_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "completed", Type: field.TypeInt32, Default: 1},
+	}
+	// LoyaltyWatchOperationsTable holds the schema information for the "loyalty_watch_operations" table.
+	LoyaltyWatchOperationsTable = &schema.Table{
+		Name:       "loyalty_watch_operations",
+		Columns:    LoyaltyWatchOperationsColumns,
+		PrimaryKey: []*schema.Column{LoyaltyWatchOperationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_loyalty_watch_operations_created",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyWatchOperationsColumns[3]},
+			},
+			{
+				Name:    "idx_loyalty_watch_operations_window",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyWatchOperationsColumns[4], LoyaltyWatchOperationsColumns[3]},
+			},
+		},
+	}
+	// LoyaltyWatchRetentionColumns holds the columns for the "loyalty_watch_retention" table.
+	LoyaltyWatchRetentionColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt32},
+		{Name: "finalized_window_ms", Type: field.TypeInt64},
+	}
+	// LoyaltyWatchRetentionTable holds the schema information for the "loyalty_watch_retention" table.
+	LoyaltyWatchRetentionTable = &schema.Table{
+		Name:       "loyalty_watch_retention",
+		Columns:    LoyaltyWatchRetentionColumns,
+		PrimaryKey: []*schema.Column{LoyaltyWatchRetentionColumns[0]},
+	}
+	// LoyaltyWatchViewersColumns holds the columns for the "loyalty_watch_viewers" table.
+	LoyaltyWatchViewersColumns = []*schema.Column{
+		{Name: "award_id", Type: field.TypeString, Size: 64},
+		{Name: "user_id", Type: field.TypeUint64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "window_started_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// LoyaltyWatchViewersTable holds the schema information for the "loyalty_watch_viewers" table.
+	LoyaltyWatchViewersTable = &schema.Table{
+		Name:       "loyalty_watch_viewers",
+		Columns:    LoyaltyWatchViewersColumns,
+		PrimaryKey: []*schema.Column{LoyaltyWatchViewersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_loyalty_watch_viewers_created",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyWatchViewersColumns[2]},
+			},
+			{
+				Name:    "idx_loyalty_watch_viewers_window",
+				Unique:  false,
+				Columns: []*schema.Column{LoyaltyWatchViewersColumns[3], LoyaltyWatchViewersColumns[2]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		LoyaltyAccountFencesTable,
 		BalancesTable,
+		LoyaltyBalanceCreditsTable,
 		CountersTable,
 		CounterEntriesTable,
+		LoyaltyCounterOffsetsTable,
+		LoyaltyEarnedReceiptsTable,
+		LoyaltyFreezesTable,
+		LoyaltyFreezeBalancesTable,
+		LoyaltySnapshotsTable,
+		LoyaltyWatchOperationsTable,
+		LoyaltyWatchRetentionTable,
+		LoyaltyWatchViewersTable,
 	}
 )
 
 func init() {
+	LoyaltyAccountFencesTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_account_fences",
+	}
+	LoyaltyBalanceCreditsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_balance_credits",
+	}
 	CountersTable.Annotation = &entsql.Annotation{}
 	CountersTable.Annotation.Checks = map[string]string{
 		"counter_value_exact_range": "value >= 0 AND value <= 9223372036854775807",
@@ -123,5 +332,29 @@ func init() {
 	CounterEntriesTable.Annotation = &entsql.Annotation{}
 	CounterEntriesTable.Annotation.Checks = map[string]string{
 		"counter_entry_value_exact_range": "value >= 0 AND value <= 9223372036854775807",
+	}
+	LoyaltyCounterOffsetsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_counter_offsets",
+	}
+	LoyaltyEarnedReceiptsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_earned_receipts",
+	}
+	LoyaltyFreezesTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_freezes",
+	}
+	LoyaltyFreezeBalancesTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_freeze_balances",
+	}
+	LoyaltySnapshotsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_snapshots",
+	}
+	LoyaltyWatchOperationsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_watch_operations",
+	}
+	LoyaltyWatchRetentionTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_watch_retention",
+	}
+	LoyaltyWatchViewersTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_watch_viewers",
 	}
 }

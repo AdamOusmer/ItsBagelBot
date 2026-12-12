@@ -22,8 +22,8 @@ func (Balance) Fields() []ent.Field {
 
 		field.Uint64("viewer_id").Immutable(),
 
-		field.String("viewer_login").Optional().MaxLen(64),
-		field.String("viewer_name").Optional().MaxLen(64),
+		field.String("viewer_login").Optional().Validate(runeLimit(64)).Annotations(entsql.Annotation{Size: 64}),
+		field.String("viewer_name").Optional().Validate(runeLimit(64)).Annotations(entsql.Annotation{Size: 64}),
 
 		field.Int64("points").Default(0),
 

@@ -191,3 +191,26 @@ func TestCounterEntryDeleteRefusesUntargetedCall(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, got)
 }
+
+func TestCounterWritesStripOnePrefix(t *testing.T) {
+	repo, _ := newLoyaltyRepo(t)
+	ctx := t.Context()
+	ref := loyaltyrepo.CounterRef{UserID: 42, Name: "!!Hug"}
+	row, err := repo.CounterCreate(ctx, ref, data.CounterScopeViewer)
+	require.NoError(t, err)
+	require.Equal(t, "!hug", row.Name)
+
+	target := loyaltyrepo.SetTarget{ViewerID: 7, Value: 5}
+	found, err := repo.CounterSet(ctx, ref, target)
+	require.NoError(t, err)
+	require.True(t, found)
+
+	renamed, err := repo.CounterRename(ctx, ref, "!!Wave")
+	require.NoError(t, err)
+	require.True(t, renamed)
+	ref.Name = "!!Wave"
+	row, value, found, err := repo.CounterGet(ctx, ref, target)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, []any{"!wave", int64(5)}, []any{row.Name, value})
+}

@@ -2,4 +2,260 @@
 
 package ent
 
-// The schema-stitching logic is generated in ItsBagelBot/app/db/loyalty/ent/runtime/runtime.go
+import (
+	"ItsBagelBot/app/db/loyalty/ent/accountfence"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
+	"ItsBagelBot/app/db/loyalty/ent/counterentry"
+	"ItsBagelBot/app/db/loyalty/ent/counteroffset"
+	"ItsBagelBot/app/db/loyalty/ent/earnedreceipt"
+	"ItsBagelBot/app/db/loyalty/ent/freeze"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/schema"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
+	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
+	"time"
+)
+
+// The init function reads all schema descriptors with runtime code
+// (default values, validators, hooks and policies) and stitches it
+// to their package variables.
+func init() {
+	accountfenceFields := schema.AccountFence{}.Fields()
+	_ = accountfenceFields
+	// accountfenceDescDeleted is the schema descriptor for deleted field.
+	accountfenceDescDeleted := accountfenceFields[2].Descriptor()
+	// accountfence.DefaultDeleted holds the default value on creation for the deleted field.
+	accountfence.DefaultDeleted = accountfenceDescDeleted.Default.(int32)
+	balanceFields := schema.Balance{}.Fields()
+	_ = balanceFields
+	// balanceDescViewerLogin is the schema descriptor for viewer_login field.
+	balanceDescViewerLogin := balanceFields[2].Descriptor()
+	// balance.ViewerLoginValidator is a validator for the "viewer_login" field. It is called by the builders before save.
+	balance.ViewerLoginValidator = balanceDescViewerLogin.Validators[0].(func(string) error)
+	// balanceDescViewerName is the schema descriptor for viewer_name field.
+	balanceDescViewerName := balanceFields[3].Descriptor()
+	// balance.ViewerNameValidator is a validator for the "viewer_name" field. It is called by the builders before save.
+	balance.ViewerNameValidator = balanceDescViewerName.Validators[0].(func(string) error)
+	// balanceDescPoints is the schema descriptor for points field.
+	balanceDescPoints := balanceFields[4].Descriptor()
+	// balance.DefaultPoints holds the default value on creation for the points field.
+	balance.DefaultPoints = balanceDescPoints.Default.(int64)
+	// balanceDescWatchSeconds is the schema descriptor for watch_seconds field.
+	balanceDescWatchSeconds := balanceFields[5].Descriptor()
+	// balance.DefaultWatchSeconds holds the default value on creation for the watch_seconds field.
+	balance.DefaultWatchSeconds = balanceDescWatchSeconds.Default.(uint64)
+	// balanceDescCreatedAt is the schema descriptor for created_at field.
+	balanceDescCreatedAt := balanceFields[6].Descriptor()
+	// balance.DefaultCreatedAt holds the default value on creation for the created_at field.
+	balance.DefaultCreatedAt = balanceDescCreatedAt.Default.(func() time.Time)
+	// balanceDescUpdatedAt is the schema descriptor for updated_at field.
+	balanceDescUpdatedAt := balanceFields[7].Descriptor()
+	// balance.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	balance.DefaultUpdatedAt = balanceDescUpdatedAt.Default.(func() time.Time)
+	// balance.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	balance.UpdateDefaultUpdatedAt = balanceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	counterFields := schema.Counter{}.Fields()
+	_ = counterFields
+	// counterDescName is the schema descriptor for name field.
+	counterDescName := counterFields[1].Descriptor()
+	// counter.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	counter.NameValidator = func() func(string) error {
+		validators := counterDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// counterDescScope is the schema descriptor for scope field.
+	counterDescScope := counterFields[2].Descriptor()
+	// counter.DefaultScope holds the default value on creation for the scope field.
+	counter.DefaultScope = counterDescScope.Default.(string)
+	// counterDescValue is the schema descriptor for value field.
+	counterDescValue := counterFields[3].Descriptor()
+	// counter.DefaultValue holds the default value on creation for the value field.
+	counter.DefaultValue = counterDescValue.Default.(int64)
+	// counter.ValueValidator is a validator for the "value" field. It is called by the builders before save.
+	counter.ValueValidator = func() func(int64) error {
+		validators := counterDescValue.Validators
+		fns := [...]func(int64) error{
+			validators[0].(func(int64) error),
+			validators[1].(func(int64) error),
+		}
+		return func(value int64) error {
+			for _, fn := range fns {
+				if err := fn(value); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// counterDescCreatedAt is the schema descriptor for created_at field.
+	counterDescCreatedAt := counterFields[4].Descriptor()
+	// counter.DefaultCreatedAt holds the default value on creation for the created_at field.
+	counter.DefaultCreatedAt = counterDescCreatedAt.Default.(func() time.Time)
+	// counterDescUpdatedAt is the schema descriptor for updated_at field.
+	counterDescUpdatedAt := counterFields[5].Descriptor()
+	// counter.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	counter.DefaultUpdatedAt = counterDescUpdatedAt.Default.(func() time.Time)
+	// counter.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	counter.UpdateDefaultUpdatedAt = counterDescUpdatedAt.UpdateDefault.(func() time.Time)
+	counterentryFields := schema.CounterEntry{}.Fields()
+	_ = counterentryFields
+	// counterentryDescName is the schema descriptor for name field.
+	counterentryDescName := counterentryFields[1].Descriptor()
+	// counterentry.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	counterentry.NameValidator = func() func(string) error {
+		validators := counterentryDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// counterentryDescCommand is the schema descriptor for command field.
+	counterentryDescCommand := counterentryFields[2].Descriptor()
+	// counterentry.DefaultCommand holds the default value on creation for the command field.
+	counterentry.DefaultCommand = counterentryDescCommand.Default.(string)
+	// counterentry.CommandValidator is a validator for the "command" field. It is called by the builders before save.
+	counterentry.CommandValidator = counterentryDescCommand.Validators[0].(func(string) error)
+	// counterentryDescViewerLogin is the schema descriptor for viewer_login field.
+	counterentryDescViewerLogin := counterentryFields[4].Descriptor()
+	// counterentry.ViewerLoginValidator is a validator for the "viewer_login" field. It is called by the builders before save.
+	counterentry.ViewerLoginValidator = counterentryDescViewerLogin.Validators[0].(func(string) error)
+	// counterentryDescViewerName is the schema descriptor for viewer_name field.
+	counterentryDescViewerName := counterentryFields[5].Descriptor()
+	// counterentry.ViewerNameValidator is a validator for the "viewer_name" field. It is called by the builders before save.
+	counterentry.ViewerNameValidator = counterentryDescViewerName.Validators[0].(func(string) error)
+	// counterentryDescValue is the schema descriptor for value field.
+	counterentryDescValue := counterentryFields[6].Descriptor()
+	// counterentry.DefaultValue holds the default value on creation for the value field.
+	counterentry.DefaultValue = counterentryDescValue.Default.(int64)
+	// counterentry.ValueValidator is a validator for the "value" field. It is called by the builders before save.
+	counterentry.ValueValidator = func() func(int64) error {
+		validators := counterentryDescValue.Validators
+		fns := [...]func(int64) error{
+			validators[0].(func(int64) error),
+			validators[1].(func(int64) error),
+		}
+		return func(value int64) error {
+			for _, fn := range fns {
+				if err := fn(value); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// counterentryDescUpdatedAt is the schema descriptor for updated_at field.
+	counterentryDescUpdatedAt := counterentryFields[7].Descriptor()
+	// counterentry.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	counterentry.DefaultUpdatedAt = counterentryDescUpdatedAt.Default.(func() time.Time)
+	// counterentry.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	counterentry.UpdateDefaultUpdatedAt = counterentryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	counteroffsetFields := schema.CounterOffset{}.Fields()
+	_ = counteroffsetFields
+	// counteroffsetDescID is the schema descriptor for id field.
+	counteroffsetDescID := counteroffsetFields[0].Descriptor()
+	// counteroffset.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	counteroffset.IDValidator = counteroffsetDescID.Validators[0].(func(string) error)
+	earnedreceiptFields := schema.EarnedReceipt{}.Fields()
+	_ = earnedreceiptFields
+	// earnedreceiptDescPayloadHash is the schema descriptor for payload_hash field.
+	earnedreceiptDescPayloadHash := earnedreceiptFields[1].Descriptor()
+	// earnedreceipt.PayloadHashValidator is a validator for the "payload_hash" field. It is called by the builders before save.
+	earnedreceipt.PayloadHashValidator = earnedreceiptDescPayloadHash.Validators[0].(func(string) error)
+	// earnedreceiptDescID is the schema descriptor for id field.
+	earnedreceiptDescID := earnedreceiptFields[0].Descriptor()
+	// earnedreceipt.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	earnedreceipt.IDValidator = earnedreceiptDescID.Validators[0].(func(string) error)
+	freezeFields := schema.Freeze{}.Fields()
+	_ = freezeFields
+	// freezeDescSnapshotID is the schema descriptor for snapshot_id field.
+	freezeDescSnapshotID := freezeFields[1].Descriptor()
+	// freeze.DefaultSnapshotID holds the default value on creation for the snapshot_id field.
+	freeze.DefaultSnapshotID = freezeDescSnapshotID.Default.(string)
+	// freeze.SnapshotIDValidator is a validator for the "snapshot_id" field. It is called by the builders before save.
+	freeze.SnapshotIDValidator = freezeDescSnapshotID.Validators[0].(func(string) error)
+	// freezeDescAsOfMs is the schema descriptor for as_of_ms field.
+	freezeDescAsOfMs := freezeFields[2].Descriptor()
+	// freeze.DefaultAsOfMs holds the default value on creation for the as_of_ms field.
+	freeze.DefaultAsOfMs = freezeDescAsOfMs.Default.(int64)
+	// freezeDescExpiresAtMs is the schema descriptor for expires_at_ms field.
+	freezeDescExpiresAtMs := freezeFields[3].Descriptor()
+	// freeze.DefaultExpiresAtMs holds the default value on creation for the expires_at_ms field.
+	freeze.DefaultExpiresAtMs = freezeDescExpiresAtMs.Default.(int64)
+	freezebalanceFields := schema.FreezeBalance{}.Fields()
+	_ = freezebalanceFields
+	// freezebalanceDescSnapshotID is the schema descriptor for snapshot_id field.
+	freezebalanceDescSnapshotID := freezebalanceFields[1].Descriptor()
+	// freezebalance.SnapshotIDValidator is a validator for the "snapshot_id" field. It is called by the builders before save.
+	freezebalance.SnapshotIDValidator = freezebalanceDescSnapshotID.Validators[0].(func(string) error)
+	// freezebalanceDescLogin is the schema descriptor for login field.
+	freezebalanceDescLogin := freezebalanceFields[5].Descriptor()
+	// freezebalance.DefaultLogin holds the default value on creation for the login field.
+	freezebalance.DefaultLogin = freezebalanceDescLogin.Default.(string)
+	// freezebalance.LoginValidator is a validator for the "login" field. It is called by the builders before save.
+	freezebalance.LoginValidator = freezebalanceDescLogin.Validators[0].(func(string) error)
+	// freezebalanceDescViewerName is the schema descriptor for viewer_name field.
+	freezebalanceDescViewerName := freezebalanceFields[6].Descriptor()
+	// freezebalance.DefaultViewerName holds the default value on creation for the viewer_name field.
+	freezebalance.DefaultViewerName = freezebalanceDescViewerName.Default.(string)
+	// freezebalance.ViewerNameValidator is a validator for the "viewer_name" field. It is called by the builders before save.
+	freezebalance.ViewerNameValidator = freezebalanceDescViewerName.Validators[0].(func(string) error)
+	snapshotFields := schema.Snapshot{}.Fields()
+	_ = snapshotFields
+	// snapshotDescSnapshotID is the schema descriptor for snapshot_id field.
+	snapshotDescSnapshotID := snapshotFields[1].Descriptor()
+	// snapshot.SnapshotIDValidator is a validator for the "snapshot_id" field. It is called by the builders before save.
+	snapshot.SnapshotIDValidator = snapshotDescSnapshotID.Validators[0].(func(string) error)
+	// snapshotDescPruning is the schema descriptor for pruning field.
+	snapshotDescPruning := snapshotFields[5].Descriptor()
+	// snapshot.DefaultPruning holds the default value on creation for the pruning field.
+	snapshot.DefaultPruning = snapshotDescPruning.Default.(int32)
+	watchoperationFields := schema.WatchOperation{}.Fields()
+	_ = watchoperationFields
+	// watchoperationDescPayloadHash is the schema descriptor for payload_hash field.
+	watchoperationDescPayloadHash := watchoperationFields[1].Descriptor()
+	// watchoperation.PayloadHashValidator is a validator for the "payload_hash" field. It is called by the builders before save.
+	watchoperation.PayloadHashValidator = watchoperationDescPayloadHash.Validators[0].(func(string) error)
+	// watchoperationDescWindowStartedAtMs is the schema descriptor for window_started_at_ms field.
+	watchoperationDescWindowStartedAtMs := watchoperationFields[4].Descriptor()
+	// watchoperation.DefaultWindowStartedAtMs holds the default value on creation for the window_started_at_ms field.
+	watchoperation.DefaultWindowStartedAtMs = watchoperationDescWindowStartedAtMs.Default.(int64)
+	// watchoperationDescCompleted is the schema descriptor for completed field.
+	watchoperationDescCompleted := watchoperationFields[5].Descriptor()
+	// watchoperation.DefaultCompleted holds the default value on creation for the completed field.
+	watchoperation.DefaultCompleted = watchoperationDescCompleted.Default.(int32)
+	// watchoperationDescID is the schema descriptor for id field.
+	watchoperationDescID := watchoperationFields[0].Descriptor()
+	// watchoperation.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	watchoperation.IDValidator = watchoperationDescID.Validators[0].(func(string) error)
+	watchviewerFields := schema.WatchViewer{}.Fields()
+	_ = watchviewerFields
+	// watchviewerDescWindowStartedAtMs is the schema descriptor for window_started_at_ms field.
+	watchviewerDescWindowStartedAtMs := watchviewerFields[3].Descriptor()
+	// watchviewer.DefaultWindowStartedAtMs holds the default value on creation for the window_started_at_ms field.
+	watchviewer.DefaultWindowStartedAtMs = watchviewerDescWindowStartedAtMs.Default.(int64)
+	// watchviewerDescID is the schema descriptor for id field.
+	watchviewerDescID := watchviewerFields[0].Descriptor()
+	// watchviewer.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	watchviewer.IDValidator = watchviewerDescID.Validators[0].(func(string) error)
+}

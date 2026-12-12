@@ -5,13 +5,15 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
+	"math"
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
 	"ItsBagelBot/internal/domain/event/data"
-	"github.com/stretchr/testify/assert"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,12 +22,11 @@ const earnedFenceUser = 17
 func TestEarnedMySQLConcurrentDeliveriesShareFence(t *testing.T) {
 	repo, raw, ctx, tx := earnedMySQLFenceFixture(t)
 	require.NoError(t, repo.ApplyEarned(ctx, earnedFenceDelivery("seed", 1)))
-	var viewer uint64
-	err := tx.QueryRowContext(ctx, "SELECT viewer_id FROM balances WHERE user_id=? AND viewer_id=1 FOR UPDATE", earnedFenceUser).Scan(&viewer)
+	_, err := tx.Balance.Query().Where(balance.UserID(earnedFenceUser), balance.ViewerID(1)).ForUpdate().Only(ctx)
 	require.NoError(t, err)
 
 	first := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("first", 1))
-	waitForEarnedMySQLStatements(t, raw, "INSERT INTO balances%", 1)
+	assertPending(t, first)
 	second := earnedFenceDelivery("second", 2)
 	require.NoError(t, repo.ApplyEarned(ctx, second))
 	require.NoError(t, tx.Commit())
@@ -41,12 +42,13 @@ func TestEarnedMySQLConcurrentDeliveriesShareFence(t *testing.T) {
 func TestEarnedMySQLDeliveriesWaitForRetirement(t *testing.T) {
 	repo, raw, ctx, tx := earnedMySQLFenceFixture(t)
 	require.NoError(t, repo.RestoreUser(ctx, earnedFenceUser, 100))
-	_, err := tx.ExecContext(ctx, "UPDATE loyalty_account_fences SET deleted=1 WHERE user_id=?", earnedFenceUser)
+	err := tx.AccountFence.UpdateOneID(earnedFenceUser).SetDeleted(1).Exec(ctx)
 	require.NoError(t, err)
 
 	first := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("first", 1))
 	second := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("second", 2))
-	waitForEarnedMySQLStatements(t, raw, "SELECT%loyalty_account_fences%", 2)
+	assertPending(t, first)
+	assertPending(t, second)
 	require.NoError(t, tx.Commit())
 	require.NoError(t, <-first)
 	require.NoError(t, <-second)
@@ -56,13 +58,13 @@ func TestEarnedMySQLDeliveriesWaitForRetirement(t *testing.T) {
 func TestEarnedMySQLConcurrentBalanceOverflowRollsBackReceipt(t *testing.T) {
 	repo, raw, ctx, tx := earnedMySQLFenceFixture(t)
 	require.NoError(t, repo.ApplyEarned(ctx, earnedFenceDelivery("seed", 1)))
-	_, err := tx.ExecContext(ctx, "UPDATE balances SET watch_seconds=18446744073709551615 WHERE user_id=? AND viewer_id=1", earnedFenceUser)
+	err := tx.Balance.Update().Where(balance.UserID(earnedFenceUser), balance.ViewerID(1)).SetWatchSeconds(math.MaxUint64).Exec(ctx)
 	require.NoError(t, err)
 
 	delivery := earnedFenceDelivery("overflow", 1)
 	delivery.Entries[0].WatchSeconds = 1
 	result := submitEarnedFenceDelivery(ctx, repo, delivery)
-	waitForEarnedMySQLStatements(t, raw, "INSERT INTO balances%", 1)
+	assertPending(t, result)
 	require.NoError(t, tx.Commit())
 	require.ErrorIs(t, <-result, loyaltyrepo.ErrInvalidInput)
 	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 1, balances: 1, points: 10})
@@ -76,12 +78,12 @@ func earnedFenceDelivery(batchID string, viewer uint64) data.LoyaltyEarnedDTO {
 	}
 }
 
-func earnedMySQLFenceFixture(t *testing.T) (*loyaltyrepo.Loyalty, *sql.DB, context.Context, *sql.Tx) {
+func earnedMySQLFenceFixture(t *testing.T) (*loyaltyrepo.Loyalty, *loyaltyStore, context.Context, *ent.Tx) {
 	t.Helper()
 	repo, raw := mysqlRetentionRepo(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	tx, err := raw.BeginTx(ctx, nil)
+	tx, err := raw.Tx(ctx)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = tx.Rollback() })
 	return repo, raw, ctx, tx
@@ -93,22 +95,24 @@ func submitEarnedFenceDelivery(ctx context.Context, repo *loyaltyrepo.Loyalty, d
 	return done
 }
 
-func waitForEarnedMySQLStatements(t *testing.T, raw *sql.DB, pattern string, count int) {
+func assertPending(t *testing.T, result <-chan error) {
 	t.Helper()
-	require.EventuallyWithT(t, func(collect *assert.CollectT) {
-		var active int
-		err := raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB=DATABASE() AND ID<>CONNECTION_ID() AND INFO LIKE ?", pattern).Scan(&active)
-		assert.NoError(collect, err)
-		assert.Equal(collect, count, active)
-	}, 3*time.Second, 10*time.Millisecond)
+	select {
+	case err := <-result:
+		t.Fatalf("completed while row was locked: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
 }
 
 type earnedFenceTotals struct{ receipts, balances, points int }
 
-func assertEarnedFenceTotals(t *testing.T, raw *sql.DB, expected earnedFenceTotals) {
+func assertEarnedFenceTotals(t *testing.T, raw *loyaltyStore, expected earnedFenceTotals) {
 	t.Helper()
 	var totals earnedFenceTotals
-	err := raw.QueryRowContext(t.Context(), `SELECT (SELECT COUNT(*) FROM loyalty_earned_receipts),COUNT(*),COALESCE(SUM(points),0) FROM balances`).Scan(&totals.receipts, &totals.balances, &totals.points)
-	require.NoError(t, err)
+	totals.receipts = raw.EarnedReceipt.Query().CountX(t.Context())
+	for _, row := range raw.Balance.Query().Select(balance.FieldPoints).AllX(t.Context()) {
+		totals.balances++
+		totals.points += int(row.Points)
+	}
 	require.Equal(t, expected, totals)
 }

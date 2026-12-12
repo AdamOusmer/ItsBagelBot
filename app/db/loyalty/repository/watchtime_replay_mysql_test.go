@@ -4,21 +4,18 @@
 package repository_test
 
 import (
-	"database/sql"
 	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/internal/domain/event/data"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestWatchMySQLFinalizationBetweenChunksStaysPending(t *testing.T) {
 	repo, raw := mysqlRetentionRepo(t)
-	hook := watchBeginHook(t, raw)
-	intercepted := sql.OpenDB(hook)
-	t.Cleanup(func() { intercepted.Close() })
-	posting := watchRetentionRepo(t, intercepted, "mysql")
+	posting, hook := watchBeginHook(raw)
 	a := bulkWatchAward(1, 1000)
 	old := time.Now().Add(-9 * 24 * time.Hour)
 	a.WindowStartedAtUnixMilli = old.UnixMilli()
@@ -29,10 +26,7 @@ func TestWatchMySQLFinalizationBetweenChunksStaysPending(t *testing.T) {
 			return nil
 		}
 		require.Equal(t, watchTotals{64, 640, 19200, 0, 64}, (watchBulkFixture{repo, raw}).totals(t))
-		for _, table := range []string{"loyalty_watch_operations", "loyalty_watch_viewers"} {
-			_, err := raw.ExecContext(t.Context(), "UPDATE "+table+" SET created_at=?", old.Unix())
-			require.NoError(t, err)
-		}
+		ageHistory(t, raw, old.Unix())
 		return repo.PruneWatchHistory(t.Context(), time.Now().Add(-8*24*time.Hour).UnixMilli())
 	}
 	require.ErrorContains(t, posting.ApplyWatchAward(t.Context(), a), "finalized during incomplete award")
@@ -41,9 +35,7 @@ func TestWatchMySQLFinalizationBetweenChunksStaysPending(t *testing.T) {
 		require.ErrorContains(t, posting.ApplyWatchAward(t.Context(), a), "finalized during incomplete award")
 		require.Equal(t, watchTotals{64, 640, 19200, 0, 0}, (watchBulkFixture{repo, raw}).totals(t))
 	}
-	var completed bool
-	require.NoError(t, raw.QueryRowContext(t.Context(), "SELECT completed FROM loyalty_watch_operations").Scan(&completed))
-	require.False(t, completed)
+	require.Zero(t, raw.WatchOperation.Query().OnlyX(t.Context()).Completed)
 }
 
 func TestWatchMySQLReplicasCheckPayloadUnderFence(t *testing.T) {
@@ -58,10 +50,7 @@ func TestWatchMySQLReplicasCheckPayloadUnderFence(t *testing.T) {
 			start := make(chan struct{})
 			results := make(chan error, 2)
 			for _, award := range awards {
-				hook := watchBeginHook(t, raw)
-				intercepted := sql.OpenDB(hook)
-				t.Cleanup(func() { intercepted.Close() })
-				replica := watchRetentionRepo(t, intercepted, "mysql")
+				replica, hook := watchBeginHook(raw)
 				hook.beforeBegin = replicaWatchStart(ready, start)
 				go func() { results <- replica.ApplyWatchAward(t.Context(), award) }()
 			}

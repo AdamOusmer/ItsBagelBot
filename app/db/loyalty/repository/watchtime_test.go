@@ -3,10 +3,11 @@
 package repository_test
 
 import (
-	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
-	"ItsBagelBot/internal/domain/event/data"
 	"context"
 	"testing"
+
+	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
+	"ItsBagelBot/internal/domain/event/data"
 
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +15,6 @@ import (
 func TestWatchPostingDedupsChunkAndViewerAcrossChunks(t *testing.T) {
 	repo, _ := newLoyaltyRepo(t)
 	ctx := context.Background()
-	require.NoError(t, repo.EnsureWatchSchema(ctx))
 	a := watchAward(17, 77, 100)
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
@@ -23,8 +23,7 @@ func TestWatchPostingDedupsChunkAndViewerAcrossChunks(t *testing.T) {
 	row, found, err := repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.EqualValues(t, 10, row.Points)
-	require.EqualValues(t, 300, row.WatchSeconds)
+	requireBalanceTotals(t, row, 10, 300)
 	other := watchAward(18, 77, 100)
 	require.NoError(t, repo.ApplyWatchAward(ctx, other))
 	row, found, err = repo.BalanceGet(ctx, 18, 77)
@@ -34,16 +33,17 @@ func TestWatchPostingDedupsChunkAndViewerAcrossChunks(t *testing.T) {
 	a.Entries[0].Points = 11
 	require.ErrorContains(t, repo.ApplyWatchAward(ctx, a), "payload mismatch")
 }
+
 func TestWatchPostingDeletionAndRecreationFence(t *testing.T) {
 	repo, _ := newLoyaltyRepo(t)
 	ctx := context.Background()
-	require.NoError(t, repo.EnsureWatchSchema(ctx))
 	require.NoError(t, repo.RestoreUser(ctx, 17, 100))
 	a := watchAward(17, 77, 100)
 	require.NoError(t, repo.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "before-retirement", UserID: 17, Entries: a.Entries}))
 	require.NoError(t, repo.DeleteAccount(ctx, 17, 100))
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
-	require.NoError(t, repo.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "after-retirement", UserID: 17, Entries: a.Entries}))
+	late := data.LoyaltyEarnedDTO{BatchID: "after-retirement", UserID: 17, Entries: a.Entries}
+	require.NoError(t, repo.ApplyEarned(ctx, late))
 	_, found, err := repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
 	require.False(t, found)
@@ -53,7 +53,8 @@ func TestWatchPostingDeletionAndRecreationFence(t *testing.T) {
 	_, found, err = repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
 	require.False(t, found)
-	require.NoError(t, repo.RestoreUser(ctx, 17, 101))
+	err = repo.RestoreUser(ctx, 17, 101)
+	require.NoError(t, err)
 	require.NoError(t, repo.DeleteAccount(ctx, 17, 100))
 	a.AccountCreatedAt = 101
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
@@ -68,34 +69,30 @@ func TestWatchPostingDeletionAndRecreationFence(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 10, row.Points)
 }
+
 func TestWatchFailedPostingRemainsReplayable(t *testing.T) {
 	repo, raw := sqliteRetentionRepo(t)
 	ctx := context.Background()
 	a := watchAward(17, 77, 100)
 	_, _, err := repo.BalanceAdjustViewer(ctx, loyaltyrepo.BalanceAdjustment{UserID: 17, ViewerID: 77, ViewerLogin: "viewer", Value: 100, Absolute: true})
 	require.NoError(t, err)
-	_, err = raw.ExecContext(ctx, "CREATE TRIGGER fail_watch BEFORE UPDATE ON balances BEGIN SELECT RAISE(ABORT, 'posting failure'); END")
-	require.NoError(t, err)
-	require.ErrorContains(t, repo.ApplyWatchAward(ctx, a), "posting failure")
+	raw.Balance.Use(failFirstCreate())
+	require.ErrorContains(t, repo.ApplyWatchAward(ctx, a), "write failed")
 	row, found, err := repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.EqualValues(t, 100, row.Points)
-	require.Zero(t, row.WatchSeconds)
-	_, err = raw.ExecContext(ctx, "DROP TRIGGER fail_watch")
-	require.NoError(t, err)
+	requireBalanceTotals(t, row, 100, 0)
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
 	row, _, err = repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
-	require.EqualValues(t, 110, row.Points)
-	require.EqualValues(t, 300, row.WatchSeconds)
+	requireBalanceTotals(t, row, 110, 300)
 }
 
 func TestUnknownDeletionCannotRetireKnownAccount(t *testing.T) {
 	repo, _ := newLoyaltyRepo(t)
 	ctx := t.Context()
-	require.NoError(t, repo.EnsureWatchSchema(ctx))
-	require.NoError(t, repo.RestoreUser(ctx, 17, 101))
+	err := repo.RestoreUser(ctx, 17, 101)
+	require.NoError(t, err)
 	a := watchAward(17, 77, 101)
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
 	require.NoError(t, repo.DeleteAccount(ctx, 17, 0))

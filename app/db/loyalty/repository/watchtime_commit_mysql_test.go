@@ -5,62 +5,40 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
-	"database/sql/driver"
-	"os"
 	"testing"
 
-	"github.com/go-sql-driver/mysql"
+	"ItsBagelBot/app/db/loyalty/ent"
+	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
+
+	"entgo.io/ent/dialect"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 )
 
-type watchBeginConnector struct {
-	driver.Connector
+type watchBeginDriver struct {
+	dialect.Driver
 	beforeBegin func() error
 }
 
-func (c *watchBeginConnector) Connect(ctx context.Context) (driver.Conn, error) {
-	conn, err := c.Connector.Connect(ctx)
-	return watchBeginConn{Conn: conn, owner: c}, err
-}
-
-type watchBeginConn struct {
-	driver.Conn
-	owner *watchBeginConnector
-}
-
-func (c watchBeginConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
-	if err := c.owner.interceptBegin(); err != nil {
-		return nil, err
+func (d *watchBeginDriver) Tx(ctx context.Context) (dialect.Tx, error) {
+	if d.beforeBegin != nil {
+		if err := d.beforeBegin(); err != nil {
+			return nil, err
+		}
 	}
-	return c.Conn.(driver.ConnBeginTx).BeginTx(ctx, opts)
+	return d.Driver.Tx(ctx)
 }
 
-func (c *watchBeginConnector) interceptBegin() error {
-	if c.beforeBegin == nil {
-		return nil
-	}
-	return c.beforeBegin()
-}
-
-func watchBeginHook(t *testing.T, raw *sql.DB) *watchBeginConnector {
-	t.Helper()
-	cfg, err := mysql.ParseDSN(os.Getenv("MYSQL_TEST_DSN"))
-	require.NoError(t, err)
-	require.NoError(t, raw.QueryRowContext(t.Context(), "SELECT DATABASE()").Scan(&cfg.DBName))
-	inner, err := mysql.NewConnector(cfg)
-	require.NoError(t, err)
-	return &watchBeginConnector{Connector: inner}
+func watchBeginHook(store *loyaltyStore) (*loyaltyrepo.Loyalty, *watchBeginDriver) {
+	hook := &watchBeginDriver{Driver: store.driver}
+	return loyaltyrepo.NewLoyalty(ent.NewClient(ent.Driver(hook)), store.driver, nil, zap.NewNop()), hook
 }
 
 func TestWatchMySQLErasureBetweenChunkCommits(t *testing.T) {
 	for _, recreate := range []bool{false, true} {
 		t.Run(map[bool]string{false: "deleted", true: "recreated"}[recreate], func(t *testing.T) {
 			repo, raw := mysqlRetentionRepo(t)
-			hook := watchBeginHook(t, raw)
-			intercepted := sql.OpenDB(hook)
-			t.Cleanup(func() { intercepted.Close() })
-			posting := watchRetentionRepo(t, intercepted, "mysql")
+			posting, hook := watchBeginHook(raw)
 			begins := 0
 			hook.beforeBegin = func() error {
 				begins++

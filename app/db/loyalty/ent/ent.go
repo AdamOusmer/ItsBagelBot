@@ -3,9 +3,19 @@
 package ent
 
 import (
+	"ItsBagelBot/app/db/loyalty/ent/accountfence"
 	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/balancecredit"
 	"ItsBagelBot/app/db/loyalty/ent/counter"
 	"ItsBagelBot/app/db/loyalty/ent/counterentry"
+	"ItsBagelBot/app/db/loyalty/ent/counteroffset"
+	"ItsBagelBot/app/db/loyalty/ent/earnedreceipt"
+	"ItsBagelBot/app/db/loyalty/ent/freeze"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
+	"ItsBagelBot/app/db/loyalty/ent/watchretention"
+	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
 	"context"
 	"errors"
 	"fmt"
@@ -75,9 +85,19 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			balance.Table:      balance.ValidColumn,
-			counter.Table:      counter.ValidColumn,
-			counterentry.Table: counterentry.ValidColumn,
+			accountfence.Table:   accountfence.ValidColumn,
+			balance.Table:        balance.ValidColumn,
+			balancecredit.Table:  balancecredit.ValidColumn,
+			counter.Table:        counter.ValidColumn,
+			counterentry.Table:   counterentry.ValidColumn,
+			counteroffset.Table:  counteroffset.ValidColumn,
+			earnedreceipt.Table:  earnedreceipt.ValidColumn,
+			freeze.Table:         freeze.ValidColumn,
+			freezebalance.Table:  freezebalance.ValidColumn,
+			snapshot.Table:       snapshot.ValidColumn,
+			watchoperation.Table: watchoperation.ValidColumn,
+			watchretention.Table: watchretention.ValidColumn,
+			watchviewer.Table:    watchviewer.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

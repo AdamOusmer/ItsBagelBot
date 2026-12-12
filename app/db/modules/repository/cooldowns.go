@@ -5,7 +5,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -18,8 +17,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/variable"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/pkg/db"
-
-	entsql "entgo.io/ent/dialect/sql"
+	"ItsBagelBot/pkg/entutil"
 )
 
 const (
@@ -33,18 +31,10 @@ const (
 // ErrInvalidInput marks a request no retry can fix.
 var ErrInvalidInput = errors.New("invalid input")
 
-// RecipeState owns recipe variables and cooldown windows over one day.
-type RecipeState struct {
-	client  *ent.Client
-	sqldb   *sql.DB
-	dialect string
-}
+type RecipeState struct{ client *ent.Client }
 
-func NewRecipeState(client *ent.Client, driver *entsql.Driver) *RecipeState {
-	return &RecipeState{client: client, sqldb: driver.DB(), dialect: driver.Dialect()}
-}
+func NewRecipeState(client *ent.Client) *RecipeState { return &RecipeState{client: client} }
 
-// Viewer rows can outnumber what a snapshot should hold, so these go by channel rather than by captured identity. A viewer's rows in other channels stay, as Loyalty's balances do.
 func (*RecipeState) deleteChannelRows(ctx context.Context, tx *ent.Tx, channel uint64) error {
 	if _, err := tx.Variable.Delete().Where(variable.UserID(channel)).Exec(ctx); err != nil {
 		return err
@@ -250,20 +240,13 @@ func (req CooldownExtendRequest) valid() error {
 	return nil
 }
 
-// sqlTxStarter adapts a raw *sql.DB to db.WithTx's TxStarter, the way an ent client's own Tx method does.
-type sqlTxStarter struct{ db *sql.DB }
-
-func (s sqlTxStarter) Tx(ctx context.Context) (*sql.Tx, error) { return s.db.BeginTx(ctx, nil) }
-
-// CooldownExtend adds req.AddSeconds to a running window, capped at MaxCooldownSeconds from now; it never shortens
-// the window. found is false when the row is gone or already expired. capped marks a result the ceiling shortened.
 func (r *RecipeState) CooldownExtend(ctx context.Context, req CooldownExtendRequest) (expiresAtMS int64, found bool, capped bool, err error) {
 	if err := req.valid(); err != nil {
 		return 0, false, false, err
 	}
 	err = db.RetryTx(ctx, func(ctx context.Context) error {
 		return db.WithExec(ctx, func(ctx context.Context) error {
-			return db.WithTx(ctx, sqlTxStarter{r.sqldb}, func(tx *sql.Tx) error {
+			return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
 				var txErr error
 				expiresAtMS, found, capped, txErr = r.extendCooldownRow(ctx, tx, req)
 				return txErr
@@ -276,34 +259,22 @@ func (r *RecipeState) CooldownExtend(ctx context.Context, req CooldownExtendRequ
 	return expiresAtMS, found, capped, nil
 }
 
-// extendCooldownRow always reads the row back after the write: MySQL reports zero rows affected when the computed
-// value equals the one already stored, which an extend landing exactly on the cap can do to a window that is very
-// much still running, so RowsAffected can never be the found signal here.
-func (r *RecipeState) extendCooldownRow(ctx context.Context, tx *sql.Tx, req CooldownExtendRequest) (int64, bool, bool, error) {
-	nowMS := time.Now().UnixMilli()
-	maxMS := int64(automation.MaxCooldownSeconds) * 1000
-	if _, err := tx.ExecContext(ctx, r.cooldownExtendQuery(), req.AddSeconds*1000, nowMS, maxMS, req.UserID, req.Key, nowMS); err != nil {
-		return 0, false, false, err
-	}
-	var expiresAtMS int64
-	row := tx.QueryRowContext(ctx, "SELECT expires_at_ms FROM cooldown_claims WHERE user_id=? AND cooldown_key=?", req.UserID, req.Key)
-	switch err := row.Scan(&expiresAtMS); {
-	case errors.Is(err, sql.ErrNoRows):
-		return 0, false, false, nil
-	case err != nil:
-		return 0, false, false, err
-	case expiresAtMS <= nowMS:
+func (r *RecipeState) extendCooldownRow(ctx context.Context, tx *ent.Tx, req CooldownExtendRequest) (int64, bool, bool, error) {
+	now := time.Now().UnixMilli()
+	row, err := tx.CooldownClaim.Query().Where(cooldownclaim.UserID(req.UserID), cooldownclaim.CooldownKey(req.Key), cooldownclaim.ExpiresAtMsGT(now), entutil.ForUpdate).Only(ctx)
+	if ent.IsNotFound(err) {
 		return 0, false, false, nil
 	}
-	return expiresAtMS, true, expiresAtMS == nowMS+maxMS, nil
-}
-
-func (r *RecipeState) cooldownExtendQuery() string {
-	set := "expires_at_ms=GREATEST(expires_at_ms, LEAST(expires_at_ms+?, ?+?))"
-	if r.dialect == "sqlite3" {
-		set = "expires_at_ms=MAX(expires_at_ms, MIN(expires_at_ms+?, ?+?))"
+	if err != nil {
+		return 0, false, false, err
 	}
-	return "UPDATE cooldown_claims SET " + set + " WHERE user_id=? AND cooldown_key=? AND expires_at_ms>?"
+	limit := now + int64(automation.MaxCooldownSeconds)*1000
+	delta := min(req.AddSeconds, int64(automation.MaxCooldownSeconds)) * 1000
+	next := row.ExpiresAtMs + max(int64(0), min(delta, limit-row.ExpiresAtMs))
+	if err := tx.CooldownClaim.UpdateOneID(row.ID).SetExpiresAtMs(next).Exec(ctx); err != nil {
+		return 0, false, false, err
+	}
+	return next, true, next == limit, nil
 }
 
 func (r *RecipeState) CooldownReset(ctx context.Context, userID uint64, name string) error {
@@ -321,48 +292,40 @@ func (r *RecipeState) CooldownReset(ctx context.Context, userID uint64, name str
 	})
 }
 
-// PruneExpiredCooldowns walks the expiry index in bounded batches; it only removes rows a claim would overwrite anyway.
 func (r *RecipeState) PruneExpiredCooldowns(ctx context.Context) error {
-	return r.pruneBefore(ctx, pruneTarget{table: "cooldown_claims", column: "expires_at_ms"}, time.Now().UnixMilli()+1)
+	expired := cooldownclaim.ExpiresAtMsLTE(time.Now().UnixMilli())
+	return pruneBefore(ctx, func(ctx context.Context) ([]int, error) {
+		return r.client.CooldownClaim.Query().Where(expired).Order(cooldownclaim.ByExpiresAtMs()).Limit(cooldownPruneBatch).IDs(ctx)
+	}, func(ctx context.Context, ids []int) error {
+		_, err := r.client.CooldownClaim.Delete().Where(expired, cooldownclaim.IDIn(ids...)).Exec(ctx)
+		return err
+	})
 }
 
-// PruneCountdownOperations drops retry identities older than 31 days.
 func (r *RecipeState) PruneCountdownOperations(ctx context.Context) error {
-	return r.pruneBefore(ctx, pruneTarget{table: "countdown_operations", column: "created_at_ms"}, time.Now().Add(-31*24*time.Hour).UnixMilli())
+	expired := countdownoperation.CreatedAtMsLT(time.Now().Add(-31 * 24 * time.Hour).UnixMilli())
+	return pruneBefore(ctx, func(ctx context.Context) ([]int, error) {
+		return r.client.CountdownOperation.Query().Where(expired).Order(countdownoperation.ByCreatedAtMs()).Limit(cooldownPruneBatch).IDs(ctx)
+	}, func(ctx context.Context, ids []int) error {
+		_, err := r.client.CountdownOperation.Delete().Where(expired, countdownoperation.IDIn(ids...)).Exec(ctx)
+		return err
+	})
 }
 
-type pruneTarget struct{ table, column string }
-
-func (r *RecipeState) pruneBefore(ctx context.Context, target pruneTarget, beforeMS int64) error {
-	query := r.pruneQuery(target)
+func pruneBefore(ctx context.Context, selectIDs func(context.Context) ([]int, error), remove func(context.Context, []int) error) error {
 	for ctx.Err() == nil {
-		deleted, err := r.pruneBatch(ctx, query, beforeMS)
-		if err != nil || deleted < cooldownPruneBatch {
+		n, err := db.WithQuery(ctx, func(ctx context.Context) (int, error) {
+			ids, err := selectIDs(ctx)
+			if err != nil || len(ids) == 0 {
+				return 0, err
+			}
+			return len(ids), remove(ctx, ids)
+		})
+		if err != nil || n < cooldownPruneBatch {
 			return err
 		}
 	}
 	return ctx.Err()
-}
-
-func (r *RecipeState) pruneBatch(ctx context.Context, query string, beforeMS int64) (int64, error) {
-	var deleted int64
-	err := db.WithExec(ctx, func(ctx context.Context) error {
-		result, err := r.sqldb.ExecContext(ctx, query, beforeMS, cooldownPruneBatch)
-		if err != nil {
-			return err
-		}
-		deleted, err = result.RowsAffected()
-		return err
-	})
-	return deleted, err
-}
-
-func (r *RecipeState) pruneQuery(target pruneTarget) string {
-	expired := " WHERE " + target.column + "<? ORDER BY " + target.column + " LIMIT ?"
-	if r.dialect == "sqlite3" {
-		return "DELETE FROM " + target.table + " WHERE id IN (SELECT id FROM " + target.table + expired + ")"
-	}
-	return "DELETE FROM " + target.table + expired
 }
 
 // CooldownRow is one stored window due to leave the database.

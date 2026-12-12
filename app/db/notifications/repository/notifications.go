@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"time"
 
-	"ItsBagelBot/app/db/notifications/ent/connectionguard"
-
 	"ItsBagelBot/app/db/notifications/ent"
+	"ItsBagelBot/app/db/notifications/ent/connectionguard"
 	"ItsBagelBot/app/db/notifications/ent/notification"
 	"ItsBagelBot/app/db/notifications/ent/notificationread"
 	"ItsBagelBot/app/db/notifications/ent/predicate"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 const (
@@ -394,7 +394,7 @@ func notificationAudience(ctx context.Context, tx *ent.Tx, deletion notification
 	if deletion.found {
 		return nil, nil
 	}
-	row, err := tx.Notification.Query().Where(notification.IDEQ(deletion.id), lockNotification).Only(ctx)
+	row, err := tx.Notification.Query().Where(notification.IDEQ(deletion.id), entutil.ForUpdate).Only(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -25,7 +26,6 @@ func TestBalanceDebitReplaysOriginalOutcome(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r, _ := sqliteRetentionRepo(t)
 			ctx := t.Context()
-			require.NoError(t, r.EnsureBalanceCreditSchema(ctx))
 			if tc.seed != 0 {
 				adjustDebitBalance(t, r, tc.seed)
 			}
@@ -55,7 +55,6 @@ func TestBalanceDebitReplaysOriginalOutcome(t *testing.T) {
 func TestBalanceCreditAndDebitUseDistinctReceipts(t *testing.T) {
 	r, _ := sqliteRetentionRepo(t)
 	ctx := t.Context()
-	require.NoError(t, r.EnsureBalanceCreditSchema(ctx))
 	mutation := loyaltyrepo.BalanceMutation{UserID: 42, ViewerID: 7, ViewerLogin: "viewer", Value: 60, Key: "recipe:one:1"}
 	for _, tc := range []struct {
 		name   string

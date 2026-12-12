@@ -5,41 +5,23 @@ package repository
 
 import (
 	"context"
+	"slices"
 	"time"
 
-	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/app/db/loyalty/ent/balancecredit"
+	"ItsBagelBot/app/db/loyalty/ent/predicate"
+
 	"go.uber.org/zap"
 )
 
 const balanceCreditRetention = 25 * time.Hour
 
-func (r *Loyalty) PruneCounterReceipts(ctx context.Context) error {
-	if !r.counterReady.Load() {
-		return nil
-	}
-	return r.pruneReceipts(ctx, receiptPrune{table: "loyalty_counter_receipts", condition: receiptExpiry, args: []any{time.Now().Add(-data.CounterReceiptRetention).Unix()}})
-}
-
 func (r *Loyalty) PruneBalanceCredits(ctx context.Context) error {
-	if !r.creditReady.Load() {
-		return nil
-	}
-	return r.pruneReceipts(ctx, receiptPrune{table: balanceCreditTable, condition: receiptExpiry, args: []any{time.Now().Add(-balanceCreditRetention).UnixMilli()}})
-}
-
-const receiptExpiry = "created_at < ? ORDER BY created_at"
-
-type receiptPrune struct {
-	table     string
-	condition string
-	args      []any
-}
-
-func (r *Loyalty) pruneReceipts(ctx context.Context, prune receiptPrune) error {
 	ctx, cancel := context.WithTimeout(ctx, watchHistoryPruneBudget)
 	defer cancel()
+	expired := balancecredit.CreatedAtLT(time.Now().Add(-balanceCreditRetention).UnixMilli())
 	for range watchHistoryPrunePasses {
-		more, err := r.pruneReceiptChunk(ctx, prune)
+		more, err := r.pruneCreditChunk(ctx, expired)
 		if err != nil || !more {
 			return err
 		}
@@ -47,22 +29,24 @@ func (r *Loyalty) pruneReceipts(ctx context.Context, prune receiptPrune) error {
 	return nil
 }
 
-func (r *Loyalty) pruneReceiptChunk(ctx context.Context, prune receiptPrune) (bool, error) {
-	where := " WHERE " + prune.condition + " LIMIT ?"
-	query := "DELETE FROM " + prune.table + where
-	if r.dialect == "sqlite3" {
-		query = "DELETE FROM " + prune.table + " WHERE rowid IN (SELECT rowid FROM " + prune.table + where + ")"
-	}
-	result, err := r.sqldb.ExecContext(ctx, query, append(prune.args, watchHistoryPruneBatch)...)
-	if err != nil {
+func (r *Loyalty) pruneCreditChunk(ctx context.Context, expired predicate.BalanceCredit) (bool, error) {
+	rows, err := r.client.BalanceCredit.Query().Where(expired).Order(balancecredit.ByCreatedAt()).Limit(watchHistoryPruneBatch).Select(balancecredit.FieldID, balancecredit.FieldKeyHash).All(ctx)
+	if err != nil || len(rows) == 0 {
 		return false, err
 	}
-	n, err := result.RowsAffected()
-	return n == watchHistoryPruneBatch, err
+	keys := make([]predicate.BalanceCredit, len(rows))
+	for i, row := range rows {
+		keys[i] = balancecredit.And(balancecredit.IDEQ(row.ID), balancecredit.KeyHashEQ(row.KeyHash))
+	}
+	for chunk := range slices.Chunk(keys, upsertChunk) {
+		if _, err := r.client.BalanceCredit.Delete().Where(expired, balancecredit.Or(chunk...)).Exec(ctx); err != nil {
+			return false, err
+		}
+	}
+	return len(rows) == watchHistoryPruneBatch, nil
 }
 
 func (r *Loyalty) maintainReceipts(ctx context.Context) {
-	r.reportReceiptPruning(r.PruneCounterReceipts(ctx), "counter")
 	r.reportReceiptPruning(r.PruneBalanceCredits(ctx), "balance credit")
 	r.reportReceiptPruning(r.PruneFreezeSnapshots(ctx), "freeze snapshot")
 }

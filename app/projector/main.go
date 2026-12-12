@@ -193,6 +193,7 @@ func registerConsumers(ctx context.Context, rt consumerRuntime, projector *Proje
 		{data.SubjectTtsOverlayChanged, projector.handleTtsChanged},
 		{data.SubjectOverlayChanged, projector.HandleOverlayChanged},
 		{data.SubjectLoyaltyCounters, projector.HandleCounterBumps},
+		{data.SubjectLoyaltyCounters + ".>", projector.HandleCounterBumps},
 		{streamTopic, projector.HandleStreamEvent},
 	}
 	for _, b := range bindings {

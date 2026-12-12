@@ -3,11 +3,13 @@
 package repository
 
 import (
+	"context"
+	"time"
+
 	"ItsBagelBot/app/db/modules/ent"
 	"ItsBagelBot/app/db/modules/ent/countdowndelivery"
 	"ItsBagelBot/app/db/modules/ent/predicate"
-	"context"
-	"time"
+	"ItsBagelBot/pkg/entutil"
 )
 
 func countdownLeasePredicates(d CountdownDelivery) []predicate.CountdownDelivery {
@@ -30,9 +32,7 @@ func (r *RecipeState) CountdownProgress(ctx context.Context, req CountdownProgre
 }
 func (r *RecipeState) saveCountdownProgress(ctx context.Context, tx *ent.Tx, req CountdownProgressRequest) (bool, error) {
 	query := tx.CountdownDelivery.Query().Where(countdownLeasePredicates(req.Delivery)...)
-	if r.dialect != "sqlite3" {
-		query.ForUpdate()
-	}
+	query.Where(entutil.ForUpdate)
 	row, err := query.Only(ctx)
 	if ent.IsNotFound(err) {
 		return false, nil
