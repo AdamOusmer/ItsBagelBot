@@ -1,7 +1,7 @@
 {
   "label": "MCSR Ranked",
   "tagline": "Elo ranqueado e estatísticas por transmissão para corredores de MCSR.",
-  "description": "Comandos para espectadores com dados da API MCSR Ranked: !elo mostra a classificação atual e resultados da temporada; !session mostra elo e vitórias/derrotas desde o início da transmissão, registrando seu desempenho no momento em que você entra ao vivo. !elo aceita qualquer jogador (ex.: \"!elo Feinberg\"); !session sempre acompanha sua conta vinculada. !lastmatch mostra a partida mais recente; !record compara o histórico de confrontos entre dois jogadores; !lb mostra os 5 primeiros do ranking de elo, pontos de fase ou recordes; !race mostra quem lidera a corrida semanal e seu tempo. !elo, !lastmatch, !record e !lb aceitam \"season:11\" no final para consultar uma temporada passada. !pace, !nethers e !lastfort buscam parciais de speedrun ao vivo no PaceMan.gg para a mesma conta vinculada. !pb sozinho mostra o melhor da temporada MCSR Ranked; daily/weekly/monthly vêm do PaceMan; um nome de jogador pode vir depois dessas opções ou sozinho para o recorde geral no PaceMan. O PaceMan só acompanha jogadores que usam o mod do PaceMan.",
+  "description": "Comandos para espectadores com dados da API MCSR Ranked: !elo mostra a classificação atual e resultados da temporada; !session mostra elo e vitórias/derrotas desde o início da transmissão, registrando seu desempenho no momento em que você entra ao vivo. !elo aceita qualquer jogador (ex.: \"!elo Feinberg\"); !session sempre acompanha sua conta vinculada. !lastmatch mostra a partida mais recente; !record compara o histórico de confrontos entre dois jogadores; !lb mostra os 5 primeiros do ranking de elo, pontos de fase ou recordes; !race mostra quem lidera a corrida semanal e seu tempo. !elo, !lastmatch, !record e !lb aceitam \"season:11\" no final para consultar uma temporada passada. !pace, !nethers e !lastfort buscam parciais de speedrun ao vivo no PaceMan.gg para a mesma conta vinculada. !pb mostra o melhor da temporada MCSR Ranked, da sua conta ou de um jogador citado; daily/weekly/monthly/alltime vêm do PaceMan, e um nome de jogador pode vir depois dessas opções. O PaceMan só acompanha jogadores que usam o mod do PaceMan.",
   "settings": {
     "account": {
       "label": "Conta Minecraft vinculada",
@@ -50,7 +50,7 @@
     },
     "pb": {
       "tagline": "Recorde pessoal: o melhor da temporada MCSR Ranked ou diário/semanal/mensal/geral do PaceMan.",
-      "event": "!pb [ranked|daily|weekly|monthly] [player]",
+      "event": "!pb [ranked|daily|weekly|monthly|alltime] [player]",
       "defaultMessage": "{player}: {time} (recorde pessoal {window})"
     }
   },

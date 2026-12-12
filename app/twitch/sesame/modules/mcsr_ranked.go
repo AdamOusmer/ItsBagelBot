@@ -281,19 +281,16 @@ var mcsrPbWindows = map[string]bool{
 	"daily":   true,
 	"weekly":  true,
 	"monthly": true,
+	"alltime": true,
 	"ranked":  true,
 }
 
 func parseMcsrPbArgs(args string) (window, rest string) {
 	fields := strings.Fields(args)
-	if len(fields) == 0 {
-		return "ranked", ""
+	if len(fields) > 0 && mcsrPbWindows[strings.ToLower(fields[0])] {
+		return strings.ToLower(fields[0]), strings.Join(fields[1:], " ")
 	}
-	first := strings.ToLower(fields[0])
-	if mcsrPbWindows[first] {
-		return first, strings.Join(fields[1:], " ")
-	}
-	return "", args
+	return "ranked", args
 }
 
 func mcsrPbRun(d engine.Deps) module.RunFunc {
