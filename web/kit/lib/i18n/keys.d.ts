@@ -4676,6 +4676,7 @@ export type KnownMessageKey =
   | 'install.ariaLabel'
   | 'install.cta'
   | 'install.dismiss'
+  | 'install.failed'
   | 'install.ios.close'
   | 'install.ios.step1'
   | 'install.ios.step2'

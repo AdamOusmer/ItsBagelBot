@@ -2,6 +2,7 @@
   "cta": "Installer l’app",
   "ariaLabel": "Installer ItsBagelBot comme application",
   "dismiss": "Ignorer",
+  "failed": "Impossible d’ouvrir la fenêtre d’installation. Rechargez la page et réessayez.",
   "ios": {
     "title": "Ajouter à l’écran d’accueil",
     "step1": "Touchez le bouton Partager dans la barre d’outils.",

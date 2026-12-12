@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -40,7 +40,7 @@
     if (!freeze) return;
     const wait = freeze.expiresAt - Date.now();
     if (wait <= 0) return;
-    const timeout = setTimeout(() => void invalidateAll(), wait);
+    const timeout = setTimeout(() => void reloadPage(), wait);
     return () => clearTimeout(timeout);
   });
 

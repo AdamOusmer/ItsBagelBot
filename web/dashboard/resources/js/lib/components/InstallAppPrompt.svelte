@@ -2,6 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { onMount } from 'svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
   import { browser } from '$app/env';
   import { page } from '$app/state';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
@@ -84,17 +85,22 @@
   }
 
   function onInstalled(): void {
+    promptEvent = null;
     hide();
   }
 
   async function runInstall(): Promise<void> {
     const evt = promptEvent;
     if (!evt) return;
-    await evt.prompt();
-    const choice = await evt.userChoice;
     promptEvent = null;
-    if (choice.outcome === 'dismissed') dismiss();
-    else hide();
+    hide();
+    try {
+      await evt.prompt();
+      const choice = await evt.userChoice;
+      if (choice.outcome === 'dismissed') persistDismissed();
+    } catch {
+      toast('danger', t('install.failed'));
+    }
   }
 
   onMount(() => {

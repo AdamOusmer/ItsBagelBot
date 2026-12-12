@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack } from 'svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -18,7 +18,7 @@
 
   function linked(next: string) {
     url = next;
-    void invalidateAll();
+    void reloadPage();
   }
 </script>
 

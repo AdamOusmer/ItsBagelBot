@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/layout.css';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -156,7 +156,7 @@
     }
     toast('success', t(wasCreating ? 'channelpoints.toastCreated' : 'channelpoints.toastSaved', { name }));
     if (wasCreating && applied) doClose();
-    await invalidateAll();
+    await reloadPage();
   }
 
   const toggleSubmit =
@@ -204,7 +204,7 @@
           if (inspector.selectedId === target.id) doClose();
           toast('success', t('channelpoints.toastDeleted', { name: target.title }));
         }
-        await invalidateAll();
+        await reloadPage();
         return;
       }
       failed(payload, t('channelpoints.toastDeleteFailed'));

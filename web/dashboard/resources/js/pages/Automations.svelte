@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import type { SubmitFunction } from '$app/forms';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { goto, reloadPage } from '$app/navigation';
   import { SvelteSet } from 'svelte/reactivity';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -73,12 +73,12 @@
   async function finishToggle(item: Automation, success: boolean, payload: Payload | undefined) {
     if (success && payload?.ok) {
       patchRow(item.id, { enabled: payload.enabled ?? !item.enabled, revision: payload.revision ?? item.revision });
-      await invalidateAll();
+      await reloadPage();
       return;
     }
     patchRow(item.id, { enabled: item.enabled });
     failure(payload, 'automations.toastToggleFailed');
-    if (payload?.code === 'conflict') await invalidateAll();
+    if (payload?.code === 'conflict') await reloadPage();
   }
 
   async function runNow(item: Automation) {
@@ -94,7 +94,7 @@
     const res = await post('remove', { id: item.id });
     if (res?.ok) {
       toast('success', t('automations.toastDeleted'));
-      await invalidateAll();
+      await reloadPage();
     } else failure(res, 'automations.toastDeleteFailed');
   }
 </script>

@@ -4,7 +4,7 @@
   import { enhance } from '$app/forms';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import { SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { spotifyConnect } from './spotify-connect.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -152,7 +152,7 @@
     {:else if screen === 'keys'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.connect')}</ButtonLink>
     {:else if screen === 'signin' && handoff}
-      <Button onclick={() => invalidateAll().catch(() => {})}>{t('spotifySetup.handoffDone')}</Button>
+      <Button onclick={() => reloadPage()}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.signInCta')}</ButtonLink>
     {:else if onboarding}

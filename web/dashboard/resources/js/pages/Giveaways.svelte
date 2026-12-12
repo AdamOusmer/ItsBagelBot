@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidate } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import type { SubmitFunction } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
@@ -84,7 +84,7 @@
       const next: LiveGiveaways = await response.json();
       if (request.signal.aborted) return;
       if (completed(next)) {
-        await invalidate(roundsKey);
+        await reloadPage(roundsKey);
         return;
       }
       live = next.degraded ? { ...live, degraded: true } : next;
@@ -105,7 +105,7 @@
           return;
         }
         await update({ reset: false, refreshAll: false, navigate: false });
-        if (refreshAfter(result)) await invalidate(refreshKey(action));
+        if (refreshAfter(result)) await reloadPage(refreshKey(action));
       } finally {
         busy = false;
       }
@@ -126,7 +126,7 @@
       const result = await postAction(action, body);
       if (!result?.ok) toast('danger', result?.error ?? t('giveaways.actionFailed'));
       statuses[key] = result?.ok ? 'saved' : 'error';
-      await invalidate(settingsKey);
+      await reloadPage(settingsKey);
     } finally {
       setting = '';
     }

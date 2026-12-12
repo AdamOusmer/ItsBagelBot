@@ -3,6 +3,7 @@
 
 import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
+import { reloadPage } from './navigation';
 
 type Data = Record<string, unknown>;
 
@@ -110,10 +111,6 @@ export function actionFetch(action: URL | string, body: FormData, signal?: Abort
 
 function visit(url: string, options: { replace?: boolean } = {}): Promise<void> {
   return new Promise((resolve) => router.visit(url, { ...options, onFinish: () => resolve() }));
-}
-
-export function reloadPage(): Promise<void> {
-  return new Promise((resolve) => router.reload({ onFinish: () => resolve() }));
 }
 
 function showError(result: Extract<ActionResult, { type: 'error' }>): void {

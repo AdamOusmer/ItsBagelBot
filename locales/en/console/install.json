@@ -2,6 +2,7 @@
   "cta": "Install app",
   "ariaLabel": "Install ItsBagelBot as an app",
   "dismiss": "Dismiss",
+  "failed": "Couldn’t open the install prompt. Reload the page and try again.",
   "ios": {
     "title": "Add to Home Screen",
     "step1": "Tap the Share button in the toolbar.",

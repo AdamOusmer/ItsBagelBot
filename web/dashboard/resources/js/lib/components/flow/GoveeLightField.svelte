@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidate } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { page } from '$app/state';
   import { actionPayload, getI18n, type ActionOk, type GoveeDevice } from '@bagel/kit';
   import { deferred } from '@bagel/kit/inertia';
@@ -89,7 +89,7 @@
   async function refresh() {
     refreshing = true;
     try {
-      await invalidate('flows:govee');
+      await reloadPage('flows:govee');
     } finally {
       refreshing = false;
     }
@@ -108,7 +108,7 @@
       }
       if (payload?.code === 'key_unchecked') notice = t('govee.keyUnchecked');
       keySaved = true;
-      await invalidate('flows:govee');
+      await reloadPage('flows:govee');
     };
   };
 </script>

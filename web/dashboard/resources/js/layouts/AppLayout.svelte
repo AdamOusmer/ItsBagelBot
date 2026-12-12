@@ -7,7 +7,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
-  import { invalidate, invalidateAll, afterNavigate } from '$app/navigation';
+  import { reloadPage, afterNavigate } from '$app/navigation';
   import { visibleEventSource } from '#lib/visible-stream';
   import { consumeEcho } from '#lib/local-write';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
@@ -40,7 +40,7 @@
     let seenReady = false;
     const refresh = () => {
       clearTimeout(debounce);
-      debounce = setTimeout(() => void invalidateAll(), 250);
+      debounce = setTimeout(() => void reloadPage(), 250);
     };
     const stop = visibleEventSource('/events', (es) => {
       es.addEventListener('invalidate', () => {
@@ -63,7 +63,7 @@
   let reconnecting = $state(false);
 
   const refreshBell = (message: string): SubmitFunction => () => async ({ result }) => {
-    if (result.type === 'success') await invalidate('notifications:bell');
+    if (result.type === 'success') await reloadPage('notifications:bell');
     else toast('danger', message);
   };
 

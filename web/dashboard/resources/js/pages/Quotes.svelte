@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
@@ -202,7 +202,7 @@
       if (wasCreating && applied) {
         settleCreated(payload?.quote);
       }
-      await invalidateAll().catch(() => {});
+      await reloadPage();
       busy = false;
     };
   };
@@ -266,7 +266,7 @@
           }
           toast('success', t('quotes.toastDeleted'));
         }
-        await invalidateAll().catch(() => {});
+        await reloadPage();
         return;
       }
       failed(payload, t('quotes.toastDeleteFailed'));

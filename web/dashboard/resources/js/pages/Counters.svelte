@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+  import { afterNavigate, goto, reloadPage } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -263,7 +263,7 @@
     }
     toast('success', successText);
     onOk?.();
-    await invalidateAll();
+    await reloadPage();
     return true;
   }
 
@@ -354,7 +354,7 @@
       if (submitted.addValue === value.addValue) submitted.addValue = '0';
       submitted.savedCommand = value.addCommand.trim();
       submitted.addAttempted = false;
-      await invalidateAll();
+      await reloadPage();
       return;
     }
     const error = payload?.error;
@@ -428,7 +428,7 @@
     if (payload?.ok) {
       toast('success', t('counters.toastSet'));
       if (edits[key] === submitted) delete edits[key];
-      await invalidateAll();
+      await reloadPage();
     } else {
       failed(payload, t('counters.toastFailed'));
     }

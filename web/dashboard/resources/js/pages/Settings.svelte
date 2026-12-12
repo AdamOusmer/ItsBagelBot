@@ -28,7 +28,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import FetchKeyManager from '#lib/components/commands/fetches/FetchKeyManager.svelte';
   import LangSwitch from '#lib/components/LangSwitch.svelte';
@@ -79,7 +79,7 @@
   let retrying = $state(false);
   async function retryLoad() {
     retrying = true;
-    await invalidateAll().catch(() => undefined);
+    await reloadPage();
     retrying = false;
   }
   const pageRows = $derived(

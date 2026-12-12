@@ -2,6 +2,7 @@
   "cta": "App installieren",
   "ariaLabel": "ItsBagelBot als App installieren",
   "dismiss": "Ausblenden",
+  "failed": "Der Installationsdialog konnte nicht geöffnet werden. Lade die Seite neu und versuche es erneut.",
   "ios": {
     "title": "Zum Home-Bildschirm hinzufügen",
     "step1": "Tippe auf die Teilen-Schaltfläche in der Werkzeugleiste.",

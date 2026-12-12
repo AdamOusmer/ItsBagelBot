@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount, tick, untrack } from 'svelte';
-  import { goto, invalidate, invalidateAll } from '$app/navigation';
+  import { goto, reloadPage } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -603,7 +603,7 @@
     announceWarnings(reply.warnings);
     await tick();
     if (reply.id !== page.params.id) await goto(`/flows/${reply.id}`, { replaceState: true });
-    else await invalidate('flows:choices');
+    else await reloadPage('flows:choices');
   }
 
   function refused(reply: Extract<SaveReply, { ok: false }>) {
@@ -720,7 +720,7 @@
   }
 
   async function refreshAfterConflict() {
-    await invalidateAll();
+    if (!(await reloadPage())) return;
     if (dirty || !data.flow || revision === data.revision) return;
     flow = openDraft(data.flow);
     revision = data.revision;

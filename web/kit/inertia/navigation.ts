@@ -225,26 +225,28 @@ export function goto(url: string | URL, options: GotoOptions = {}): Promise<void
   });
 }
 
-function reload(only?: string[]): Promise<void> {
+export function reloadPage(dependency?: Dependency, { rejectOnNetworkError = false } = {}): Promise<boolean> {
   router.flushAll();
+  const only = typeof dependency === 'string' ? dependencyProps[dependency] : undefined;
+  let loaded = false;
   return new Promise((resolve, reject) =>
     router.reload({
       only,
-      onNetworkError: () => reject(new Error('network error')),
-      onFinish: () => resolve()
+      onNetworkError: () => {
+        if (rejectOnNetworkError) reject(new Error('network error'));
+      },
+      onSuccess: () => { loaded = true; },
+      onFinish: () => resolve(loaded)
     })
   );
 }
 
-export function refreshAll(): Promise<void> {
-  return reload();
+export async function invalidate(dependency?: Dependency): Promise<void> {
+  await reloadPage(dependency, { rejectOnNetworkError: true });
 }
 
-export const invalidateAll = refreshAll;
-
-export function invalidate(dependency: Dependency): Promise<void> {
-  return reload(typeof dependency === 'string' ? dependencyProps[dependency] : undefined);
-}
+export const refreshAll = invalidate;
+export const invalidateAll = invalidate;
 
 function shallow(url: string | URL, state: Record<string, unknown>) {
   const target = new URL(String(url), location.href);

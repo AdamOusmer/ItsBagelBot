@@ -4,7 +4,7 @@
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidate, replaceState } from '$app/navigation';
+  import { reloadPage, replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
@@ -224,7 +224,7 @@
   });
 
   async function loadEditorFetches() {
-    await invalidate('commands:fetches').catch(() => {});
+    await reloadPage('commands:fetches');
     await tick();
     if (needsFetches) toast('danger', t('commands.errUnavailable'));
   }
@@ -1103,7 +1103,7 @@
 
 <svelte:window onkeydown={onKey} />
 <svelte:document onvisibilitychange={() => {
-  if (data.delegateOf && document.visibilityState === 'visible') void invalidate('app:commands');
+  if (data.delegateOf && document.visibilityState === 'visible') void reloadPage('app:commands');
 }} />
 
 <style>

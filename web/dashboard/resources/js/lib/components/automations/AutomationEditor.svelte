@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { goto, reloadPage } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -124,7 +124,7 @@
     rejected = null;
     try {
       if (creating && payload.id) await goto(`/automations/${encodeURIComponent(payload.id)}`, { replaceState: true, invalidateAll: true });
-      else await invalidateAll();
+      else await reloadPage();
     } finally {
       status = dirty ? 'idle' : 'saved';
     }
@@ -154,9 +154,9 @@
   };
 
   async function reload() {
+    if (!(await reloadPage())) return;
     status = 'idle';
     rejected = null;
-    await invalidateAll();
     reseed();
   }
 </script>

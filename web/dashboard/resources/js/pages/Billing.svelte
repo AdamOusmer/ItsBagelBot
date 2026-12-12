@@ -28,7 +28,7 @@
   import { reseedOnChange } from '#lib/client-actions.svelte';
   import { fmtDateTime } from '@bagel/kit/format';
   import { page } from '$app/state';
-  import { invalidateAll, replaceState } from '$app/navigation';
+  import { reloadPage, replaceState } from '$app/navigation';
   import { onMount } from 'svelte';
   import { Form, router } from '@inertiajs/svelte';
   import { livePoll } from '@bagel/kit/live-poll';
@@ -173,7 +173,7 @@
     awaitingActivation = true;
     return livePoll(
       async () => {
-        await invalidateAll().catch(() => {});
+        await reloadPage();
         return isPaid;
       },
       {

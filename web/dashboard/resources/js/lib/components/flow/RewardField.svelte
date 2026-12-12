@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidate } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -121,7 +121,7 @@
       const wasCreated = created;
       adopt(reply);
       toast('success', t(wasCreated ? 'flows.reward.updated' : 'flows.reward.created'));
-      await invalidate('flows:choices');
+      await reloadPage('flows:choices');
     }
   }
 </script>

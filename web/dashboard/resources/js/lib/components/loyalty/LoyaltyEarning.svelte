@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { untrack } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -121,13 +121,13 @@
       if (result.type === 'success') {
         markSave('saved', 4000);
         toast('success', t('loyalty.toastSaved'));
-        await invalidateAll();
+        await reloadPage();
         return;
       }
       markSave('error', 4000);
       if (result.type === 'failure' && result.status === 409) {
         toast('danger', t('modules.patchConflict'));
-        await invalidateAll();
+        await reloadPage();
         return;
       }
       toast('danger', t('loyalty.toastSaveFailed'));

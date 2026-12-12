@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { tick } from 'svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { page } from '$app/state';
   import { getI18n, LOCALES, ensureCatalog, isLocale, type Locale } from '@bagel/kit';
   import { localeFlag } from '@bagel/kit/site-links';
@@ -37,7 +37,7 @@
       return;
     }
     const top = window.scrollY;
-    await invalidateAll();
+    await reloadPage();
     await tick();
     window.scrollTo({ top, behavior: 'instant' });
   }

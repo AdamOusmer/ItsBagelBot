@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidate } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { page } from '$app/state';
   import { actionPayload, getI18n } from '@bagel/kit';
   import { actionFetch, deferred } from '@bagel/kit/inertia';
@@ -96,7 +96,7 @@
     refreshing = true;
     try {
       if (source === 'scenes') attempt++;
-      else await invalidate('flows:choices');
+      else await reloadPage('flows:choices');
     } finally {
       refreshing = false;
     }

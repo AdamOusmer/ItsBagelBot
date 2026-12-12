@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -43,7 +43,7 @@
 
   async function refresh() {
     refreshing = true;
-    await invalidateAll();
+    await reloadPage();
     refreshing = false;
   }
 </script>

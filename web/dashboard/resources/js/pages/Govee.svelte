@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { untrack } from 'svelte';
   import { deferred } from '@bagel/kit/inertia';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -119,7 +119,7 @@
       } else {
         toast('success', t('govee.keySaved'));
       }
-      await invalidateAll();
+      await reloadPage();
     };
   };
 
@@ -140,7 +140,7 @@
       setupOpen = true;
       doClose();
       toast('success', t('govee.keyRemoved'));
-      await invalidateAll();
+      await reloadPage();
     };
   };
 
@@ -148,7 +148,7 @@
   async function refreshLights() {
     refreshing = true;
     try {
-      await invalidateAll();
+      await reloadPage();
     } finally {
       refreshing = false;
     }
@@ -259,7 +259,7 @@
       if (createdGroup) doClose();
       toast('success', t('govee.toastSaved'));
       try {
-        await invalidateAll();
+        await reloadPage();
       } finally {
         busy = false;
       }
@@ -284,7 +284,7 @@
       }
       if (target && editing(target)) doClose();
       toast('success', t('govee.toastDeleted'));
-      await invalidateAll();
+      await reloadPage();
     };
   };
 

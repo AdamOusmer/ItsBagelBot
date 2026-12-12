@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { getI18n, type CounterDef, type ActionOk } from '@bagel/kit';
   import { IMPORT_STRATEGIES } from '@bagel/kit/importer/strategy';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -102,7 +102,7 @@
       if (picked.length) onApplied?.(target);
       input = '';
       pattern = '';
-      await invalidateAll();
+      await reloadPage();
     }
   }
 </script>

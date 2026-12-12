@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { tick } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { actionPayload, type ActionOk, type GoveeDevice } from '@bagel/kit';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -81,8 +81,7 @@
           return;
         }
         if (payload?.code === 'key_unchecked') notice = t('govee.keyUnchecked');
-        await invalidateAll();
-        await finish();
+        if (await reloadPage()) await finish();
       } finally {
         saving = false;
       }
@@ -91,7 +90,7 @@
   async function refreshLights() {
     refreshing = true;
     try {
-      await invalidateAll();
+      await reloadPage();
     } finally {
       refreshing = false;
     }

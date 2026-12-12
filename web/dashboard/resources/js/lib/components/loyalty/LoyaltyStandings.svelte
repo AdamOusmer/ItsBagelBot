@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -51,11 +51,11 @@
       if (result.type !== 'success') {
         const frozen = refusalReason(result) === 'frozen';
         toast('danger', t(frozen ? 'loyalty.toastResetFrozen' : 'loyalty.toastResetFailed'));
-        if (frozen) await invalidateAll();
+        if (frozen) await reloadPage();
         return;
       }
       toast('success', t('loyalty.toastReset'));
-      await invalidateAll();
+      await reloadPage();
     };
   };
 

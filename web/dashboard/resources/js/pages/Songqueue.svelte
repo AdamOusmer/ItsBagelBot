@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -260,7 +260,7 @@
       opts.onOk?.();
       if (!refresh) return;
       if (opts.ok) toast('success', opts.ok);
-      await invalidateAll().catch(() => {});
+      await reloadPage();
     };
   }
 
@@ -444,7 +444,7 @@
     if (statusRetrying) return;
     statusRetrying = true;
     try {
-      await invalidateAll().catch(() => {});
+      await reloadPage();
     } finally {
       statusRetrying = false;
     }

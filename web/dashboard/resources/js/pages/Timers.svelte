@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { page } from '$app/state';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -143,7 +143,7 @@
         toast('success', t(wasCreating ? 'timers.toastCreated' : 'timers.toastSaved'));
         const created = wasCreating && applied ? started : null;
         if (created) settleCreated(created.snapshot);
-        await invalidateAll().catch(() => {});
+        await reloadPage();
       } else {
         failed(payload, t('timers.toastSaveFailed'));
       }
@@ -224,7 +224,7 @@
       return;
     }
     timers = [...timers.filter((timer) => timer.id !== tmr.id), tmr];
-    if (location.pathname === '/timers') await invalidateAll().catch(() => {});
+    if (location.pathname === '/timers') await reloadPage();
     finishWrite();
   }
 </script>

@@ -3,7 +3,7 @@
 
 import { tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
+import { reloadPage } from '$app/navigation';
 import { actionPayload, type ActionOk } from '@bagel/kit';
 
 type Reply = ActionOk & { code?: string };
@@ -35,7 +35,10 @@ export function spotifyConnect(accepted: () => string | null, t: Translate) {
         return;
       }
       const href = accepted();
-      if (!href) return invalidateAll().catch(() => {});
+      if (!href) {
+        await reloadPage();
+        return;
+      }
       await tick();
       window.location.assign(href);
     };

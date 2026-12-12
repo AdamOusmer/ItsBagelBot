@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { invalidateAll } from '$app/navigation';
+  import { reloadPage } from '$app/navigation';
   import { SvelteSet } from 'svelte/reactivity';
   import { getI18n } from '@bagel/kit';
   import type { RunRecord } from '@bagel/kit/automations';
@@ -106,7 +106,7 @@
     }
     changes[flow.id] = before;
     toast('danger', reply ? toggleMessage(t, reply) : t('flows.toggleFailed'));
-    if (needsRefresh(reply, ['conflict', 'not_found', 'denied', 'needs_setup'])) await invalidateAll();
+    if (needsRefresh(reply, ['conflict', 'not_found', 'denied', 'needs_setup'])) await reloadPage();
   }
 
   async function remove() {
@@ -124,7 +124,7 @@
       return;
     }
     toast('danger', reply ? deleteMessage(t, reply) : t('flows.deleteFailed'));
-    if (needsRefresh(reply, ['not_found'])) await invalidateAll();
+    if (needsRefresh(reply, ['not_found'])) await reloadPage();
   }
 </script>
 
@@ -144,7 +144,7 @@
   >
     <span class="title">{data.navLabels['nav.flows']} {@render betaChip()}</span>
     {#snippet trailing()}
-      <FlowShareTools flows={data.flows.map(({ ref, name }) => ({ ref, name }))} onImported={() => void invalidateAll()} />
+      <FlowShareTools flows={data.flows.map(({ ref, name }) => ({ ref, name }))} onImported={() => void reloadPage()} />
       <ButtonLink variant="primary" href="/flows/new"><Icon name="plus" size={16} /> {t('flows.page.new')}</ButtonLink>
     {/snippet}
   </PageHead>
