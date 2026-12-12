@@ -76,7 +76,7 @@
     t('billing.premiumFeat6')
   ]);
 
-  let launching = $state<'monthly' | 'once' | null>(null);
+  let launching = $state<'monthly' | 'single' | null>(null);
   let subscribeForm = $state<ReturnType<typeof Form>>();
 
   let managing = $state(false);
@@ -136,7 +136,7 @@
     if (giftLaunching) return;
     giftModalOpen = false;
   }
-  function onSubscribeSubmit(plan: 'monthly' | 'once') {
+  function onSubscribeSubmit(plan: 'monthly' | 'single') {
     launching = plan;
     stashIntent('premium');
   }
@@ -351,19 +351,19 @@
                 variant="primary"
                 block
                 busy={launching === 'monthly'}
-                disabled={launching === 'once' || subscribeLocked}
+                disabled={launching === 'single' || subscribeLocked}
                 aria-describedby="premium-fine"
               >
                 {t('billing.subscribeMonthly')}
               </Button>
             </Form>
-            <Form method="post" action="?/subscribe" onStart={() => onSubscribeSubmit('once')} onFinish={() => (launching = null)}>
+            <Form method="post" action="?/subscribe" onStart={() => onSubscribeSubmit('single')} onFinish={() => (launching = null)}>
               <input type="hidden" name="plan" value="single" />
               <Button
                 type="submit"
                 variant="secondary"
                 block
-                busy={launching === 'once'}
+                busy={launching === 'single'}
                 disabled={launching === 'monthly' || subscribeLocked}
                 aria-describedby="premium-fine"
               >

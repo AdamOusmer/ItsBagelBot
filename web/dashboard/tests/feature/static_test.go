@@ -40,6 +40,7 @@ func TestHTMLCarriesTheDashboardContentSecurityPolicy(t *testing.T) {
 		"default-src 'self'",
 		"script-src 'self' https://js-agent.newrelic.com",
 		"style-src 'self'",
+		"style-src-elem 'self' 'sha256-bcX2M6hOeEgeI9Ttj3KtXWZuoRsKenyQAlXswSnLakA='",
 		"img-src 'self' data: https://cdn.itsbagelbot.com",
 		"media-src 'self' https://cdn.itsbagelbot.com",
 		"frame-src https://overlay.itsbagelbot.com",

@@ -178,10 +178,17 @@ func TestRedirectsGoToTheBasket(t *testing.T) {
 }
 
 func TestInertiaCheckoutRedirectsToTheBasket(t *testing.T) {
-	g := newRig(t, nil)
-	g.stub(t, "free", false, basketOK)
-	g.client.WithHeader("X-Inertia", "true").PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).
-		AssertStatus(409).AssertHeader("X-Inertia-Location", "https://checkout.example/basket")
+	for plan, want := range map[string]string{"monthly": "subscription", "single": "single"} {
+		t.Run(plan, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.stub(t, "free", false, basketOK)
+			g.client.WithHeader("X-Inertia", "true").PostJSON("/billing?/subscribe", map[string]string{"plan": plan}).
+				AssertStatus(409).AssertHeader("X-Inertia-Location", "https://checkout.example/basket")
+			if sent := g.sentBasket(t); sent.PackageType != want {
+				t.Errorf("package = %q, want %q", sent.PackageType, want)
+			}
+		})
+	}
 }
 
 func TestStaffViewAsOpensCheckoutForTheViewedAccount(t *testing.T) {
