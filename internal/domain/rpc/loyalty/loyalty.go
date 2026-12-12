@@ -13,6 +13,7 @@ const InvalidateScope = invalidate.ScopeLoyalty
 const CounterTargetRequired = "counter_target_required"
 
 const (
+	VerbCounterImport       = "counter.import"
 	VerbBalanceCredit       = "balance.credit"
 	VerbBalanceDebit        = "balance.debit"
 	VerbBalanceSnapshot     = "balance.snapshot"
@@ -31,25 +32,27 @@ const (
 )
 
 type Request struct {
-	UserID           string `json:"user_id"`
-	ViewerID         string `json:"viewer_id,omitempty"`
-	ViewerLogin      string `json:"viewer_login,omitempty"`
-	TargetViewerID   string `json:"target_viewer_id,omitempty"`
-	Name             string `json:"name,omitempty"`
-	NewName          string `json:"new_name,omitempty"`
-	Scope            string `json:"scope,omitempty"`
-	Command          string `json:"command,omitempty"`
-	RequireTarget    bool   `json:"require_target,omitempty"`
-	Value            int64  `json:"value,omitempty"`
-	Key              string `json:"key,omitempty"`
-	AccountCreatedAt *int64 `json:"account_created_at,omitempty"`
-	Won              bool   `json:"won,omitempty"`
-	CounterValue     string `json:"counter_value,omitempty"`
-	Limit            int    `json:"limit,omitempty"`
-	Offset           int    `json:"offset,omitempty"`
-	Query            string `json:"query,omitempty"`
-	FreezeID         string `json:"freeze_id,omitempty"`
-	Live             bool   `json:"live,omitempty"`
+	Entries          []CounterEntry `json:"entries,omitempty"`
+	Apply            bool           `json:"apply,omitempty"`
+	UserID           string         `json:"user_id"`
+	ViewerID         string         `json:"viewer_id,omitempty"`
+	ViewerLogin      string         `json:"viewer_login,omitempty"`
+	TargetViewerID   string         `json:"target_viewer_id,omitempty"`
+	Name             string         `json:"name,omitempty"`
+	NewName          string         `json:"new_name,omitempty"`
+	Scope            string         `json:"scope,omitempty"`
+	Command          string         `json:"command,omitempty"`
+	RequireTarget    bool           `json:"require_target,omitempty"`
+	Value            int64          `json:"value,omitempty"`
+	Key              string         `json:"key,omitempty"`
+	AccountCreatedAt *int64         `json:"account_created_at,omitempty"`
+	Won              bool           `json:"won,omitempty"`
+	CounterValue     string         `json:"counter_value,omitempty"`
+	Limit            int            `json:"limit,omitempty"`
+	Offset           int            `json:"offset,omitempty"`
+	Query            string         `json:"query,omitempty"`
+	FreezeID         string         `json:"freeze_id,omitempty"`
+	Live             bool           `json:"live,omitempty"`
 }
 
 type Balance struct {

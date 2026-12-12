@@ -39,13 +39,18 @@ type kappaClient struct {
 	token string
 }
 
-func Fetch(ctx context.Context, credential string) ([]byte, error) {
+func channelClient(ctx context.Context, credential string) (kappaClient, string, error) {
 	token := importer.TrimJS(credential)
 	if err := checkCredential(token); err != nil {
-		return nil, err
+		return kappaClient{}, "", err
 	}
 	client := kappaClient{token: token}
 	id, err := client.channelID(ctx)
+	return client, id, err
+}
+
+func Fetch(ctx context.Context, credential string) ([]byte, error) {
+	client, id, err := channelClient(ctx, credential)
 	if err != nil {
 		return nil, err
 	}
