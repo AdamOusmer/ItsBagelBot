@@ -1,0 +1,22 @@
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+# ItsBagelBot identity
+
+![ItsBagelBot Standard](svg/wordmark/standard-on-dark.svg#gh-dark-mode-only)
+![ItsBagelBot Standard](svg/wordmark/standard-on-light.svg#gh-light-mode-only)
+
+Use Standard for the public brand and Premium for paid accounts. The dark and light suffixes describe the intended background. All files are transparent.
+
+| Artwork | SVG masters | PNG widths |
+| --- | --- | --- |
+| Symbol | [Standard](svg/symbol/standard.svg) · [Premium](svg/symbol/premium.svg) | [48, 64, 128, 256, 512, 1024](png/symbol/) |
+| Small symbol | [Standard](svg/micro/standard.svg) · [Premium](svg/micro/premium.svg) | [16, 24, 32](png/micro/) |
+| Wordmark with the symbol as the o | [Standard and Premium](svg/wordmark/) | [2048](png/wordmark/) |
+| Symbol beside the name | [Horizontal](svg/horizontal/) | [2048](png/horizontal/) |
+| Symbol above the name | [Stacked](svg/stacked/) | [2048](png/stacked/) |
+
+Use the small symbol at 32 px and below. Its wider opening keeps the two halves distinct. Use the ink or white version of each layout on single-color surfaces. Preserve the aspect ratio and the clear space around the artwork.
+
+The SVGs contain outlined [Anna Luz Cut](https://anna-luz.adam-ousmer.dev) lettering and have no external dependencies. Use the logo as a single image with the accessible name ItsBagelBot. For decorative repetitions, use empty alternative text.
+
+The artwork is subject to the [repository license](../LICENSE.md).
