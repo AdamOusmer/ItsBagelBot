@@ -47,6 +47,19 @@ func TestNewSpecRejectsInvalidConfiguration(t *testing.T) {
 	}
 }
 
+func TestHelixRequests(t *testing.T) {
+	user := NewSpec(800, 800.0/60)
+	for _, tc := range []struct {
+		got, want Request
+	}{
+		{HelixAppRequest(), NewSpec(700, 700.0/60).ForKey("ratelimit:helix:app")},
+		{HelixBotRequest(), user.ForKey("ratelimit:helix:user:bot")},
+		{HelixUserRequest("42"), user.ForDynamicKey("ratelimit:helix:user:", "helix:user", "42")},
+	} {
+		assert.Equal(t, tc.want, tc.got)
+	}
+}
+
 type orderedBuckets struct {
 	t      *testing.T
 	ctx    context.Context
@@ -100,6 +113,17 @@ func TestLimiterAllowOrderedIsAtomicAcrossBothBuckets(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint8(2), denied, "second-empty pair")
 	assert.Equal(t, "2", buckets.state(buckets.first)["tokens"], "atomic fallback")
+
+	slow := NewSpec(2, 0.5).ForKey(buckets.second)
+	denied, retry, err := limiter.AllowOrderedWithRetry(ctx, first, slow)
+	require.NoError(t, err)
+	assert.Equal(t, uint8(2), denied)
+	assert.Equal(t, 2*time.Second, retry)
+
+	allowed, retry, err := limiter.AllowWithRetry(ctx, slow)
+	require.NoError(t, err)
+	assert.False(t, allowed)
+	assert.Equal(t, 2*time.Second, retry)
 
 	buckets.seed(buckets.first, "2")
 	buckets.corrupt(buckets.second)

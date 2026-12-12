@@ -18,7 +18,7 @@ function swapBoard(html: string): void {
 }
 
 async function show(query: string): Promise<void> {
-  const href = boardHref({ query, page: 1 }, location.pathname);
+  const href = boardHref(query, location.pathname);
   const ticket = ++latest;
   try {
     const res = await fetch(href, { headers: { accept: 'text/html' } });

@@ -9,7 +9,7 @@
   import { errorTarget } from '#lib/error-routes';
 
   $effect(() => {
-    const target = errorTarget(page.url, page.route.id, page.status);
+    const target = errorTarget(page.url, page.status);
     if (target) void goto(target, { replaceState: true });
   });
 </script>

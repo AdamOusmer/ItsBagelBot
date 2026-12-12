@@ -41,7 +41,7 @@ change `Commands.is_active` or disable chat execution.
 | [repository/backfill.go](repository/backfill.go) | Startup migration deriving bump_counter from older bare counter tokens. |
 | [repository/fetch.go](repository/fetch.go) | Fetch validation, quotas, synchronous definition writes, rename and reference checks. |
 | [repository/fetchkeys.go](repository/fetchkeys.go) | Every operation allowed near plaintext fetch keys; AEAD associated-data binding. |
-| [rpc/dashboard.go](rpc/dashboard.go) | Command `list`, `upsert`, `delete`; an upsert with changed `OriginalName` routes to rename. |
+| [rpc/dashboard.go](rpc/dashboard.go) | Command `list`, `upsert`, `set_active`, `restore` and `delete`. An upsert with changed `OriginalName` routes to rename. |
 | [rpc/fetchdashboard.go](rpc/fetchdashboard.go) | `fetch_list`, `fetch_set_def`, `fetch_set_key`, `fetch_delete`. |
 | [rpc/projection.go](rpc/projection.go) | Full commands and fetch-definition read views. |
 | [rpc/fetchkey.go](rpc/fetchkey.go) | Internal key-unseal request for the fetch caller. |
@@ -66,8 +66,11 @@ The rest of `ent/` is generated; edit schema sources and regenerate.
   Queue wait is bounded by 250 ms, transaction work by one second and publication
   by a separate 250 ms context. Broadcaster lock admission allows 250 ms, so
   the combined budget is 1.75 seconds, below the two-second RPC deadline.
-  Rename and delete wait for that broadcaster's admitted edits, honor cancellation
-  while waiting, and release the lock before publishing.
+  Rename, delete and activation changes wait for that broadcaster's admitted
+  edits and honor cancellation while waiting.
+- `set_active` updates only the active flag on an existing command and returns
+  the committed row. `restore` inserts only if the name is free, including when
+  restoring a command with zero uses.
 - Rename and delete are immediate. Rename keeps the existing row and its use
   count; inspect its pending-write handling before changing this behavior.
 - `data.commands.used` is consumed by a durable group. `RecordUse` commits the

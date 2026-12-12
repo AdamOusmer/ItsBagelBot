@@ -33,7 +33,7 @@
 <h3 align="center">ItsBagelBot - Web</h3>
 
   <p align="center">
-    One bun workspace for every front end: the marketing site, the docs site, the SvelteKit dashboard and admin apps, and the shared UI/server kit they all draw from.
+    The public sites, Go consoles and shared front-end packages for ItsBagelBot.
     <br />
     Because a monolith wasn't complicated enough.
     <br />
@@ -105,111 +105,24 @@ data centers are located in a region where hydroelectric power is abundant, maki
 
 ## What the App Does
 
-The web workspace is an integral part of the multi-tenant Twitch automation platform, specifically focusing on:
+- [Dashboard](dashboard/) serves the broadcaster console and public channel pages.
+- [Admin](admin/) serves the staff console.
+- [Marketing](marketing/) and [Docs](docs/) build the public Astro sites. [AI](ai/) generates machine-readable documentation.
+- [Kit](kit/) shares product catalogs, validation, localization, navigation and Svelte components.
 
-- `marketing/` — the public Astro site (Cloudflare Pages).
-- `docs/` — the Astro documentation site (Cloudflare Pages).
-- `dashboard/` — the broadcaster-facing SvelteKit SSR console (`console-dashboard` image).
-- `admin/` — the operator-facing SvelteKit SSR console (`console-admin` image).
-- `kit/` — `@bagel/kit`: the server code, catalog, i18n, nav registries, Go-engine mirrors, styles and Svelte components the four apps share.
-
-The project is under active development. It is currently operated as a complete cloud deployment rather than distributed as a turnkey, single-container bot.
+Both consoles use Go handlers and Inertia with Svelte. They share [platform services](dashboard/platform/) for sessions, caching and RPC.
 
 ***
 
 ## Development
 
-One lockfile (`bun.lock`) covers all five packages, and `bunfig.toml` selects
-bun's hoisted linker so the SSR images can ship a self-contained flat
-`node_modules` by copying the workspace root.
+Run `bun install --frozen-lockfile` in `web/` for Kit, Marketing, Docs and AI.
+The postinstall hook links [UI](../ui/) into `node_modules/@bagel/ui` and installs its runtime dependencies.
+UI has its own lockfile. Run `bun install` in `ui/` to work on the library itself.
 
-### `postinstall` links the design library
-
-All five packages import the design library as `@bagel/ui`, but it is **not** a
-workspace member: it lives at the repository root in `ui/`, with its own
-`package.json`, its own `bun.lock` and its own CI job, so it can be lifted into
-its own repository unchanged. `bun install` therefore has nothing that would put
-it on the resolver's path, and the `postinstall` hook in `package.json` does it:
-
-```
-mkdir -p node_modules/@bagel && ln -sfn ../../../ui node_modules/@bagel/ui \
-  && bun install --cwd ../ui --frozen-lockfile --production
-```
-
-A hand-made symlink because bun has no manifest spelling that produces one
-across the workspace boundary, and both of the ones that look like they should
-were tried (bun 1.4.2):
-
-- `"@bagel/ui": "link:../ui"` — bun's `link:` protocol names a globally linked
-  package, not a path. It resolves and then fails to link:
-  `FileNotFound: failed linking dependency/workspace to node_modules for package
-  @bagel/ui`, and `bun install` exits 1, which would fail every CI job.
-- `"@bagel/ui": "file:../../ui"` — installs, but bun materialises a `file:`
-  dependency by **hardlinking its files into the store**, not by symlinking the
-  directory. Editing `ui/` then does not reach the console until the next
-  install, and a newly added file never appears at all.
-- Adding `"../ui"` to `workspaces` — bun ignores workspace entries outside the
-  root; nothing lands in `node_modules` and nothing is reported.
-
-The `--production` on the inner install is deliberate: `ui`'s devDependencies
-are the Svelte and Astro compilers its parity test drives, and web needs only
-its runtime dependency (`lenis`). Work on the library itself with
-`cd ui && bun install`.
-
-If `ui/` has never been installed, the symptom in a build or dev server is:
-
-```
-Cannot find module 'lenis'
-```
-
-`link:`/`file:` dependencies are resolved from their **realpath**, so an import
-that reaches `ui/lib/*` looks for `ui`'s own dependencies in `ui/node_modules`
-and never in `web/node_modules`. Re-run `bun install` here, or the postinstall
-command by hand if you installed with `--ignore-scripts`.
-
-### Two versions of `cookie`, on purpose
-
-The workspace root declares `cookie` at `^0.7.0` even though nothing in the root
-imports it, and `marketing/` and `docs/` each declare `^2.0.1`. That is a
-deliberate three-part arrangement, not drift:
-
-- adapter-node leaves `cookie` external, and the runtime image contains only
-  `/app/build` and `/app/node_modules`, so the version the console resolves at
-  runtime is whatever sits in the HOISTED root `node_modules`. `@sveltejs/kit`
-  imports `{ parse, serialize }`, which `cookie@2` removed in favour of
-  `parseCookie`/`stringifySetCookie`. Root must therefore be 0.7.x, and the
-  root declaration is what pins the hoist.
-- `@sveltejs/kit` asks for `^0.6.0`, and 0.6.0 carries CVE-2024-47764, so the
-  `overrides` entry raises just kit's request to `^0.7.0`. It is scoped to kit
-  rather than global (which is what it was while the console was its own bun
-  project) because a global override would drag Astro down to 0.7 as well.
-- Astro emits a prerender entry into `<site>/dist/.prerender/` that imports
-  `cookie` and is resolved from the SITE directory, not from `node_modules/astro`.
-  Without the per-site declaration each static build dies with "Named export
-  'parseCookie' not found ... 'cookie' is a CommonJS module". The declaration
-  gives each site a nested `node_modules/cookie` at 2.x.
-
-`renovate.json` holds the root entry below 1.0 for the same reason; the two site
-entries float.
-
-The whole production topology is intentionally not reproduced by a single local command. Most work can be verified at the service or package level, while integration work requires the relevant infrastructure and environment variables.
-
-Some integration tests detect optional environment variables such as `NATS_URL` or `VALKEY_TEST_ADDR` and skip when their dependency is unavailable. Never commit credentials: production secrets are injected at runtime rather than stored in the repository.
-
-### Server-side L1 cache capacity
-
-The dashboard and admin each own a process-local `SwrCache`. Their limits are
-configured independently so the smaller admin working set does not retain the
-same warmed-at-rest footprint as the public dashboard.
-
-| Application | Environment variable | Default | Rationale |
-| --- | --- | ---: | --- |
-| Dashboard | `DASHBOARD_L1_CACHE_CAPACITY` | 1,000 | Allows roughly a dozen key families per active board while bounding per-replica RSS. |
-| Admin | `ADMIN_L1_CACHE_CAPACITY` | 250 | Covers operator snapshots and short-lived user/page reads without using the shared 5,000-entry default. |
-
-Both values must be positive decimal integers. Changing a capacity only changes
-LRU retention; push invalidation, stale-while-revalidate, single-flight, and
-stale-if-error behavior are unchanged.
+Run `bun run check` and `bun run test` in `web/` for workspace checks.
+Dashboard and Admin each have their own Go module and npm lockfile.
+Run `npm ci`, `npm run check` and `npm run build` in each console directory.
 
 ***
 

@@ -11,6 +11,8 @@ import (
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
+
+	"ItsBagelBot/web/admin/services"
 )
 
 type enumGroup string
@@ -74,28 +76,48 @@ type barSpec struct {
 }
 
 type ctx struct {
-	r            readSet
-	days         int
-	cur, prev    dateRange
-	prevComplete bool
-	tracked      dayKey
+	end                           dayKey
+	days                          int
+	cur, prev                     dateRange
+	prevComplete                  bool
+	tracked                       dayKey
+	counters, levels, week, month map[metricName][]Row
+	cohortWeeks, cohortDays       []Row
 }
 
-type readSet struct {
-	end                                        dayKey
-	days                                       int
-	counters, levels, week, month, cohortWeeks []Row
-	cohortDays                                 []Row
-}
-
-func newCtx(r readSet) ctx {
-	cur, prev := windowsOf(r.end, r.days)
-	first, _, hasRows := bounds(r.counters)
-	tracked := cur.from
-	if t, _, ok := bounds(slices.DeleteFunc(slices.Clone(r.counters), func(row Row) bool { return row.Metric == "lifecycle" })); ok {
-		tracked = t
+func byMetric(rows []Row) map[metricName][]Row {
+	groups := make(map[metricName][]Row)
+	for _, row := range rows {
+		key := metricName(row.Metric)
+		groups[key] = append(groups[key], row)
 	}
-	return ctx{r: r, days: r.days, cur: cur, prev: prev, prevComplete: hasRows && first <= prev.from, tracked: tracked}
+	return groups
+}
+
+func trackingStart(counters []Row, fallback dayKey) dayKey {
+	first, found := fallback, false
+	for _, row := range counters {
+		if row.Metric == "lifecycle" {
+			continue
+		}
+		if !found || dayKey(row.Start) < first {
+			first, found = dayKey(row.Start), true
+		}
+	}
+	return first
+}
+
+func newCtx(r services.AnalyticsReads) ctx {
+	end := dayKey(r.End)
+	cur, prev := windowsOf(end, r.Days)
+	first, _, hasRows := bounds(r.Counters)
+	return ctx{
+		end: end, days: r.Days, cur: cur, prev: prev,
+		prevComplete: hasRows && first <= prev.from, tracked: trackingStart(r.Counters, cur.from),
+		counters: byMetric(r.Counters), levels: byMetric(r.Levels),
+		week: byMetric(r.Week), month: byMetric(r.Month),
+		cohortWeeks: r.CohortWeeks, cohortDays: r.CohortDays,
+	}
 }
 
 func (c ctx) since(rows []Row) dayKey {
@@ -107,12 +129,12 @@ func (c ctx) since(rows []Row) dayKey {
 
 func (c ctx) daily(rows []Row) Series { return dailySeries(rows, c.cur, c.since(rows)) }
 
-func (c ctx) counter(metric metricName) []Row { return inRange(pick(c.r.counters, metric), c.cur) }
+func (c ctx) counter(metric metricName) []Row { return inRange(c.counters[metric], c.cur) }
 
-func (c ctx) level(metric metricName) []Row { return latest(pick(c.r.levels, metric)) }
+func (c ctx) level(metric metricName) []Row { return latest(c.levels[metric]) }
 
 func (c ctx) weekly(metric metricName) []Row {
-	return rowsAt(pick(c.r.week, metric), lastClosedStart(c.r.end, unitWeek))
+	return rowsAt(c.week[metric], lastClosedStart(c.end, unitWeek))
 }
 
 func facts(pairs ...string) []Fact {
@@ -254,9 +276,8 @@ func kpi(spec kpiSpec) Kpi {
 
 var unitDelta = map[unit]string{unitDay: "day", unitWeek: "week", unitMonth: "month"}
 
-func (c ctx) distinctKpi(source []Row, metric metricName, key kpiKey, u unit) Kpi {
-	rows := pick(source, metric)
-	last := lastClosedStart(c.r.end, u)
+func (c ctx) distinctKpi(rows []Row, key kpiKey, u unit) Kpi {
+	last := lastClosedStart(c.end, u)
 	now := valueAt(rows, last)
 	before := valueAt(rows, previousStart(last, u))
 	return kpi(kpiSpec{key: string(key), value: fmtCount(countNum(now)), change: relativeChange(countNum(now), countNum(before)), delta: deltaSpec{name: unitDelta[u]}})
@@ -265,8 +286,8 @@ func (c ctx) distinctKpi(source []Row, metric metricName, key kpiKey, u unit) Kp
 func (c ctx) stickiness(month dayKey) *float64 {
 	full := monthRange(month)
 	covered := dateRange{from: max(c.tracked, full.from), to: full.to}
-	active := valueAt(pick(c.r.month, "channels.active"), month)
-	value, ok := ratio(countNum(sum(inRange(pick(c.r.counters, "channels.active"), covered))), countNum(int64(len(daysIn(covered)))*active))
+	active := valueAt(c.month["channels.active"], month)
+	value, ok := ratio(countNum(sum(inRange(c.counters["channels.active"], covered))), countNum(int64(len(daysIn(covered)))*active))
 	if !ok {
 		return nil
 	}
@@ -274,7 +295,7 @@ func (c ctx) stickiness(month dayKey) *float64 {
 }
 
 func (c ctx) stickinessKpi() Kpi {
-	last := lastClosedStart(c.r.end, unitMonth)
+	last := lastClosedStart(c.end, unitMonth)
 	now := c.stickiness(last)
 	before := c.stickiness(previousStart(last, unitMonth))
 	value := "-"
@@ -293,8 +314,8 @@ func ratioPtr(part, whole countNum) *float64 {
 }
 
 func (c ctx) levelKpis() []Kpi {
-	accounts := snapshots(pick(c.r.levels, "accounts.total"))
-	bot := snapshots(pick(c.r.levels, "accounts.bot_enabled"))
+	accounts := snapshots(c.levels["accounts.total"])
+	bot := snapshots(c.levels["accounts.bot_enabled"])
 	now, before := countNum(sum(accounts.last)), countNum(sum(accounts.first))
 	botNow, botBefore := countNum(sum(bot.last)), countNum(sum(bot.first))
 	paidNow, paidBefore := countNum(sum(withDim(accounts.last, "paid", 0))), countNum(sum(withDim(accounts.first, "paid", 0)))
@@ -321,7 +342,7 @@ func (c ctx) levelKpis() []Kpi {
 }
 
 func (c ctx) signupsKpi() Kpi {
-	rows := withDim(pick(c.r.counters, "lifecycle"), "signup", 0)
+	rows := withDim(c.counters["lifecycle"], "signup", 0)
 	now, before := countNum(sum(inRange(rows, c.cur))), countNum(sum(inRange(rows, c.prev)))
 	var delta *change
 	if c.prevComplete {
@@ -336,9 +357,9 @@ func (c ctx) signupsKpi() Kpi {
 
 func (c ctx) kpis() []Kpi {
 	out := []Kpi{
-		c.distinctKpi(c.r.counters, "channels.active", "dau", unitDay),
-		c.distinctKpi(c.r.week, "channels.active", "wau", unitWeek),
-		c.distinctKpi(c.r.month, "channels.active", "mau", unitMonth),
+		c.distinctKpi(c.counters["channels.active"], "dau", unitDay),
+		c.distinctKpi(c.week["channels.active"], "wau", unitWeek),
+		c.distinctKpi(c.month["channels.active"], "mau", unitMonth),
 		c.stickinessKpi(),
 	}
 	out = append(out, c.levelKpis()...)

@@ -138,25 +138,47 @@ func (r *Commands) List(ctx context.Context, userID uint64) ([]CommandView, erro
 
 			views := make([]CommandView, len(rows))
 			for i, row := range rows {
-				views[i] = CommandView{
-					Name:             row.Name,
-					Aliases:          row.Aliases,
-					Response:         row.Response,
-					IsActive:         row.IsActive,
-					StreamOnlineOnly: row.StreamOnlineOnly,
-					Perm:             row.Perm,
-					Cooldown:         row.Cooldown,
-					UserCooldown:     row.UserCooldown,
-					AllowedUserID:    formatAllowed(row.AllowedUserID),
-					Uses:             row.Uses,
-					BumpCounter:      row.BumpCounter,
-					CreatedAt:        row.CreatedAt.Unix(),
-				}
+				views[i] = commandView(row)
 			}
 
 			return views, nil
 		})
 	})
+}
+
+func commandView(row *ent.Commands) CommandView {
+	return CommandView{
+		Name:             row.Name,
+		Aliases:          row.Aliases,
+		Response:         row.Response,
+		IsActive:         row.IsActive,
+		StreamOnlineOnly: row.StreamOnlineOnly,
+		Perm:             row.Perm,
+		Cooldown:         row.Cooldown,
+		UserCooldown:     row.UserCooldown,
+		AllowedUserID:    formatAllowed(row.AllowedUserID),
+		Uses:             row.Uses,
+		BumpCounter:      row.BumpCounter,
+		CreatedAt:        row.CreatedAt.Unix(),
+	}
+}
+
+func commandState(row *ent.Commands) data.CommandChangedDTO {
+	return data.CommandChangedDTO{
+		UserID:           row.UserID,
+		Name:             row.Name,
+		Aliases:          row.Aliases,
+		Response:         row.Response,
+		IsActive:         row.IsActive,
+		StreamOnlineOnly: row.StreamOnlineOnly,
+		Perm:             row.Perm,
+		Cooldown:         row.Cooldown,
+		UserCooldown:     row.UserCooldown,
+		AllowedUserID:    row.AllowedUserID,
+		Uses:             row.Uses,
+		BumpCounter:      row.BumpCounter,
+		CreatedAt:        row.CreatedAt.Unix(),
+	}
 }
 
 type CommandSpec struct {
@@ -463,21 +485,7 @@ func (r *Commands) rowStates(ctx context.Context, keys []commandKey) (map[comman
 
 	out := make(map[commandKey]data.CommandChangedDTO, len(rows))
 	for _, row := range rows {
-		out[commandKey{userID: row.UserID, name: row.Name}] = data.CommandChangedDTO{
-			UserID:           row.UserID,
-			Name:             row.Name,
-			Aliases:          row.Aliases,
-			Response:         row.Response,
-			IsActive:         row.IsActive,
-			StreamOnlineOnly: row.StreamOnlineOnly,
-			Perm:             row.Perm,
-			Cooldown:         row.Cooldown,
-			UserCooldown:     row.UserCooldown,
-			AllowedUserID:    row.AllowedUserID,
-			Uses:             row.Uses,
-			BumpCounter:      row.BumpCounter,
-			CreatedAt:        row.CreatedAt.Unix(),
-		}
+		out[commandKey{userID: row.UserID, name: row.Name}] = commandState(row)
 	}
 	return out, nil
 }

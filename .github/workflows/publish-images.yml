@@ -347,7 +347,7 @@ jobs:
               app/warp/*)
                 add "warp"
                 ;;
-              ui/*|web/kit/*|web/patches/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs|web/serve-node.js)
+              ui/*|web/kit/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs)
                 add "console-dashboard"
                 add "console-admin"
                 ;;

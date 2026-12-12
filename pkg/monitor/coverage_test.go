@@ -30,7 +30,6 @@ var rawNATSAllowed = map[string]string{
 	"ItsBagelBot/app/projector/rpc":                     "tier invalidation listener",
 	"ItsBagelBot/app/twitch/outgress/internal/channels": "pause invalidation listener",
 	"ItsBagelBot/app/db/users/repository":               "device revocation broadcast",
-	"ItsBagelBot/pkg/ratelimit":                         "pod-addressed permit borrow, timed by its own segment",
 }
 
 var clientAllowed = map[string]string{

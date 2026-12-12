@@ -4,7 +4,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { page } from '$app/state';
-  import { translate, translateList, type Locale } from '@bagel/kit/i18n';
+  import { translate, type Locale } from '@bagel/kit/i18n';
   import { lateralFly, TRAVEL_IN, TRAVEL_OUT } from '#lib/scene-motion';
   import Brand from '@bagel/ui/svelte/Brand.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
@@ -21,7 +21,8 @@
   import ImportCommitBar from '#lib/import/ImportCommitBar.svelte';
   import ImportSourcePicker from '#lib/import/ImportSourcePicker.svelte';
   import ImportSteps from '#lib/import/ImportSteps.svelte';
-  import { ImportSession } from '#lib/import/session.svelte';
+  import { normalizeName } from '@bagel/kit/importer/validate';
+  import { ImportSession, type ImportTranslate } from '#lib/import/session.svelte';
   import {
     clearSnapshot,
     loadSnapshot,
@@ -33,7 +34,6 @@
   import { actionFetch } from '@bagel/kit/inertia';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -41,13 +41,10 @@
   import FileDrop from '@bagel/ui/svelte/FileDrop.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import Input from '@bagel/ui/svelte/Input.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
-  import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import { PermBadge, actionPayload } from '@bagel/kit';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import {
@@ -56,11 +53,11 @@
     type ImportSourceStrategy,
     type InputSpec
   } from '@bagel/kit/importer/strategy';
-  import type { ImportSource } from '@bagel/kit';
+  import type { ImportSource, MessageKey } from '@bagel/kit';
 
   let { onback, onexit, locale }: { onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
-  const t = (key: string, params?: Record<string, string | number>) => translate(locale, key, params);
-  const importText = (text: string, params?: Record<string, string | number>) => translate(locale, `import.${text}`, params);
+  const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
+  const importText: ImportTranslate = (text, params) => t(`import.${text}`, params);
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
 
   const BEFORE_IMPORT = $derived([
@@ -289,15 +286,6 @@
     return s;
   });
 
-  function normalizeName(n: string): string {
-    return n.trim().replace(/^!/, '').trim().toLowerCase();
-  }
-
-  const instrSteps = $derived.by(() => {
-    const key = strategy?.i18n.instr;
-    return key ? translateList(locale, `import.${key}`) : [];
-  });
-
   async function runPreview() {
     const result = await session.runPreview();
     if (result === 'failed') react('attentive', 2400);
@@ -353,15 +341,11 @@
       if (result.type === 'success' && actionPayload(result)?.ok) return true;
     } catch {
     }
-    finishFailed(t('onboardingImport.saveFailed'));
-    return false;
-  }
-
-  function finishFailed(message: string) {
-    finishError = message;
+    finishError = t('onboardingImport.saveFailed');
     showCompletion = false;
     finishing = false;
     react('attentive', 2400);
+    return false;
   }
 
   async function afterCompletion() {
@@ -430,58 +414,9 @@
         <IconTile>{st.initials}</IconTile>
         <Heading level={6} as="h2">{unnumbered(t('import.stepInstructions', { source: st.label }))}</Heading>
       </div>
-      <div class="hint"><Text size="sm" tone="muted">{t('import.instrHint', { source: st.label })}</Text></div>
+      <ImportSteps {locale} strategy={st} {sourceConnected} bind:credential={session.credential} welcome />
 
-      <ImportSteps items={instrSteps} />
-
-      {#if spec.kind === 'text'}
-        {#if spec.linkHref && spec.linkLabel}
-          <div class="instr-link">
-            <Text size="sm"><TextLink variant="inline" href={spec.linkHref} external>{importText(spec.linkLabel)}</TextLink></Text>
-          </div>
-        {/if}
-        <div class="cred nr-block">
-          {#if spec.secret}
-            <Textarea
-              rows={3}
-              fill
-              mono
-              placeholder={spec.placeholder}
-              bind:value={session.credential}
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              aria-label={importText(spec.i18n.field)}
-            />
-          {:else}
-            <Input
-              fill
-              mono
-              placeholder={spec.placeholder}
-              bind:value={session.credential}
-              maxlength={spec.maxLen}
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              aria-label={importText(spec.i18n.field)}
-            />
-          {/if}
-          {#if spec.i18n.hint}
-            <div class="hint"><Text size="sm" tone="muted">{@html importText(spec.i18n.hint)}</Text></div>
-          {/if}
-        </div>
-      {:else if spec.kind === 'oauth'}
-        <div class="cred">
-          {#if sourceConnected}
-            <Tag tone="live" mark="solid" role="status">{importText(spec.i18n.connected)}</Tag>
-          {:else}
-            <ButtonLink href={`${spec.connectPath}?return=welcome`} variant="primary">
-              {importText(spec.i18n.cta)}
-            </ButtonLink>
-          {/if}
-          <div class="hint"><Text size="sm" tone="muted">{importText(spec.i18n.scopeHint)}</Text></div>
-        </div>
-      {:else}
+      {#if spec.kind === 'file'}
         <FileDrop
           label={t('import.dropHint')}
           accept={spec.accept}
@@ -718,15 +653,6 @@
     flex-direction: column;
     gap: 20px;
   }
-  .instr-link { margin: 0 0 16px; }
-  .cred {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-
   .done-actions { flex-wrap: wrap; min-height: 44px; }
   .actions {
     margin-top: 20px;

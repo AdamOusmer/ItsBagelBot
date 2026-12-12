@@ -15,10 +15,11 @@ func (rt *runtime) contentRoutes() map[string]route {
 	projector, commands, modules, quote := rt.sub.Projector, rt.sub.Commands, rt.sub.Modules, rt.sub.Modules+".quote"
 	return map[string]route{
 		projector + ".commands.get":         func(object) any { return object{"user_id": ownerID, "commands": rt.commands} },
-		projector + ".commands.replace":     rt.replaceCommands,
 		projector + ".modules.get":          func(object) any { return object{"user_id": ownerID, "modules": rt.modules} },
 		projector + ".modules.replace":      rt.replaceModules,
 		commands + ".upsert":                rt.upsertCommand,
+		commands + ".set_active":            rt.setCommandActive,
+		commands + ".restore":               rt.restoreCommand,
 		commands + ".delete":                rt.deleteCommand,
 		commands + ".fetch_list":            func(object) any { return object{"fetches": rt.fetchDefs, "keys": rt.fetchKeys} },
 		commands + ".fetch_set_def":         rt.setFetchDef,
@@ -55,9 +56,30 @@ func rowsOf(body object, key string) []object {
 	return rows
 }
 
-func (rt *runtime) replaceCommands(body object) any {
-	rt.commands = rowsOf(body, "commands")
-	return object{"user_id": ownerID, "commands": rt.commands}
+func (rt *runtime) command(name string) object {
+	for _, row := range rt.commands {
+		if row["name"] == name {
+			return row
+		}
+	}
+	return nil
+}
+
+func (rt *runtime) setCommandActive(body object) any {
+	row := rt.command(text(body, "name"))
+	if row == nil {
+		return refusal("not_found", "command not found")
+	}
+	row["is_active"] = body["is_active"]
+	return object{"command": row}
+}
+
+func (rt *runtime) restoreCommand(body object) any {
+	if rt.command(text(body, "name")) != nil {
+		return refusal("conflict", "command already exists")
+	}
+	rt.writeCommand(body, "", text(body, "restore_uses"))
+	return object{"restored": true}
 }
 
 func (rt *runtime) replaceModules(body object) any {
@@ -70,12 +92,15 @@ func (rt *runtime) upsertCommand(body object) any {
 	if original == "" {
 		original = name
 	}
-	uses := "0"
-	for _, row := range rt.commands {
-		if row["name"] == original {
-			uses = text(row, "uses")
-		}
+	rt.writeCommand(body, original, text(rt.command(original), "uses"))
+	return object{}
+}
+
+func (rt *runtime) writeCommand(body object, original, uses string) {
+	if uses == "" {
+		uses = "0"
 	}
+	name := text(body, "name")
 	row := object{"uses": uses}
 	for _, key := range []string{"name", "aliases", "response", "is_active", "stream_online_only", "perm", "cooldown", "user_cooldown", "allowed_user_id", "bump_counter"} {
 		if value, ok := body[key]; ok {
@@ -84,7 +109,6 @@ func (rt *runtime) upsertCommand(body object) any {
 	}
 	rt.commands = slices.DeleteFunc(rt.commands, func(existing object) bool { return existing["name"] == original || existing["name"] == name })
 	rt.commands = append(rt.commands, row)
-	return object{"commands": rt.commands}
 }
 
 func (rt *runtime) deleteCommand(body object) any {

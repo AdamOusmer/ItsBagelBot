@@ -25,3 +25,16 @@ func GuardRetryAfter(manager Manager) time.Duration {
 }
 
 var _ Manager = (*Limiter)(nil)
+
+var (
+	helixApp  = NewSpec(700, 700.0/60.0)
+	helixUser = NewSpec(800, 800.0/60.0)
+)
+
+func HelixAppRequest() Request { return helixApp.ForKey("ratelimit:helix:app") }
+
+func HelixBotRequest() Request { return helixUser.ForKey("ratelimit:helix:user:bot") }
+
+func HelixUserRequest(broadcasterID string) Request {
+	return helixUser.ForDynamicKey("ratelimit:helix:user:", "helix:user", broadcasterID)
+}

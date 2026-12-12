@@ -14,6 +14,7 @@
     "dev:server": "go run github.com/air-verse/air@v1.67.4",
     "dev:vite": "vite dev",
     "build": "node ../kit/scripts/check-i18n.mjs && vite build",
+    "test": "node --test 'resources/js/**/*.test.ts'",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {

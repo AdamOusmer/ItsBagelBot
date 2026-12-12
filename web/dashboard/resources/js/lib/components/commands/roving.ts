@@ -23,13 +23,6 @@ export function rovingList(node: HTMLElement, initial: RovingHandlers) {
     for (const el of node.querySelectorAll<HTMLElement>(SECONDARY)) el.tabIndex = -1;
   }
 
-  function moveTo(el: HTMLElement | undefined) {
-    if (!el) return;
-    active = el;
-    sync();
-    el.focus();
-  }
-
   const MOVES: Record<string, (all: HTMLElement[], at: number) => HTMLElement | undefined> = {
     ArrowDown: (all, at) => all[Math.min(all.length - 1, at + 1)],
     ArrowUp: (all, at) => all[Math.max(0, at - 1)],
@@ -48,7 +41,7 @@ export function rovingList(node: HTMLElement, initial: RovingHandlers) {
     if (move) {
       e.preventDefault();
       const all = items();
-      moveTo(move(all, all.indexOf(target)));
+      move(all, all.indexOf(target))?.focus();
     } else if (e.key === ' ') {
       e.preventDefault();
       handlers.onSpace(handlers.rowOf(target));
@@ -65,8 +58,9 @@ export function rovingList(node: HTMLElement, initial: RovingHandlers) {
   function onFocusin(e: FocusEvent) {
     const target = e.target as HTMLElement;
     if (!target.matches(ITEM) || target === active) return;
+    if (active) active.tabIndex = -1;
+    target.tabIndex = 0;
     active = target;
-    sync();
   }
 
   const observer = new MutationObserver(() => queueMicrotask(sync));

@@ -26,7 +26,7 @@ there is no Rust AutoMod journal/action adapter in this checkout.
   be a permanent scope/moderator/identity failure.
 - **Channel registry:** cached broadcaster delivery/enrollment metadata and pause
   control, not the authoritative account table.
-- **Quota lease:** a bounded allocation of shared fleet API/send capacity.
+- **Fleet budget** tracks shared API and send capacity in JetStream through [pkg/ratelimit](../../../pkg/ratelimit/).
 - **Batch:** ordered child actions with progress checkpoints; not broker batching.
 - **Trial origin:** durable marker that refuses observed-channel outputs before
   their external effects, including batch children.

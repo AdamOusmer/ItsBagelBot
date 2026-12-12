@@ -484,6 +484,7 @@ func TestFullFixtureHasNoCommitErrors(t *testing.T) {
 func TestSchemaFallbacks(t *testing.T) {
 	singular := mustParse(t, serializeDB(t, []string{`CREATE TABLE Timer (Message TEXT)`}, nil))
 	empty := mustParse(t, buildFixtureDB(t, spec{}))
+	foreign := mustParse(t, serializeDB(t, []string{`CREATE TABLE Notes (Message TEXT)`, `INSERT INTO Notes VALUES ('unrelated')`}, nil))
 	cases := []struct {
 		name string
 		ok   bool
@@ -491,6 +492,8 @@ func TestSchemaFallbacks(t *testing.T) {
 		{"singular Timer table is found", len(singular.Manifest.Timers) == 0 && !hasMessageContaining(singular.Diagnostics, `"timers"`)},
 		{"singular Timer database still reports missing commands", hasMessageContaining(singular.Diagnostics, `"commands"`)},
 		{"empty tables produce the nothing-importable note", hasMessageContaining(empty.Diagnostics, "no importable")},
+		{"unrelated tables yield an empty manifest", importer.IsEmptyStats(importer.StatsOf(&foreign.Manifest))},
+		{"unrelated tables produce the nothing-importable note", hasMessageContaining(foreign.Diagnostics, "no importable")},
 	}
 	for _, c := range cases {
 		if !c.ok {

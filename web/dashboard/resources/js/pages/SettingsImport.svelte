@@ -13,7 +13,6 @@
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
   import FileDrop from '@bagel/ui/svelte/FileDrop.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Input from '@bagel/ui/svelte/Input.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
@@ -21,8 +20,6 @@
   import Stepper from '@bagel/ui/svelte/Stepper.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
-  import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import {
     IMPORT_STRATEGIES,
     isImportSource,
@@ -41,9 +38,10 @@
   import ImportRow from '#lib/import/ImportRow.svelte';
   import ImportTimerChips from '#lib/import/ImportTimerChips.svelte';
   import ImportSkipped from '#lib/import/ImportSkipped.svelte';
+  import { normalizeName } from '@bagel/kit/importer/validate';
   import { ImportSession } from '#lib/import/session.svelte';
 
-  const { t, tl, locale } = getI18n();
+  const { t, locale } = getI18n();
   const importText = (text: string, params?: Record<string, string | number>) => t(`import.${text}`, params);
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
 
@@ -148,10 +146,6 @@
     return c.source_responses?.join(' / ') || ' ';
   }
 
-  function normalizeName(n: string): string {
-    return n.trim().replace(/^!/, '').trim().toLowerCase();
-  }
-
   const railDetail = $derived.by(() => [
     strategy ? strategy.label : t('import.railPickPending'),
     session.inputDetail(inputSpec),
@@ -165,11 +159,6 @@
     let s = t('import.reviewHint', { source: strategy.label, stats: session.statsLine });
     if (session.fatalCount > 0) s += ' ' + t('import.fatalSuffix', { n: session.fatalCount });
     return s;
-  });
-
-  const instrSteps = $derived.by(() => {
-    const key = strategy?.i18n.instr;
-    return key ? tl(`import.${key}`) : [];
   });
 
   function pickFile(f: File | null | undefined) {
@@ -208,58 +197,9 @@
         <IconTile>{st.initials}</IconTile>
         <Heading level={6} as="h2">{t('import.stepInstructions', { source: st.label })}</Heading>
       </div>
-      <div class="hint"><Text size="sm" tone="muted">{t('import.instrHint', { source: st.label })}</Text></div>
+      <ImportSteps {locale} strategy={st} {sourceConnected} bind:credential={session.credential} />
 
-      <ImportSteps items={instrSteps} />
-
-      {#if spec.kind === 'text'}
-        {#if spec.linkHref && spec.linkLabel}
-          <div class="instr-link">
-            <Text size="sm"><TextLink variant="inline" href={spec.linkHref} external>{importText(spec.linkLabel)}</TextLink></Text>
-          </div>
-        {/if}
-        <div class="cred nr-block">
-          {#if spec.secret}
-            <Textarea
-              rows={3}
-              fill
-              mono
-              placeholder={spec.placeholder}
-              bind:value={session.credential}
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              aria-label={importText(spec.i18n.field)}
-            />
-          {:else}
-            <Input
-              fill
-              mono
-              placeholder={spec.placeholder}
-              bind:value={session.credential}
-              maxlength={spec.maxLen}
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              aria-label={importText(spec.i18n.field)}
-            />
-          {/if}
-          {#if spec.i18n.hint}
-            <div class="hint"><Text size="sm" tone="muted">{@html importText(spec.i18n.hint)}</Text></div>
-          {/if}
-        </div>
-      {:else if spec.kind === 'oauth'}
-        <div class="cred">
-          {#if sourceConnected}
-            <Tag tone="live" mark="solid" role="status">{importText(spec.i18n.connected)}</Tag>
-          {:else}
-            <ButtonLink href={spec.connectPath} variant="primary">
-              {importText(spec.i18n.cta)}
-            </ButtonLink>
-          {/if}
-          <div class="hint"><Text size="sm" tone="muted">{importText(spec.i18n.scopeHint)}</Text></div>
-        </div>
-      {:else}
+      {#if spec.kind === 'file'}
         <FileDrop label={t('import.dropHint')} accept={spec.accept} file={uploadFile} onFileChange={pickFile} />
       {/if}
 
@@ -471,15 +411,6 @@
     .rail {
       position: static;
     }
-  }
-
-  .instr-link { margin: 0 0 14px; }
-  .cred {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    margin-bottom: 6px;
   }
 
   .actions {

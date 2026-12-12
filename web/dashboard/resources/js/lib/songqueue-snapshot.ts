@@ -1,22 +1,14 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-export const MAX_SONG_ROWS = 10;
-
-export type SongRow = { title: string; artists: string; requester: string; joinedAt: number; href: string };
+type SongRow = { title: string; artists: string; requester: string; joinedAt: number; href: string };
 
 const SPOTIFY_TRACK = 'https://open.spotify.com/track/';
 const SPOTIFY_TRACK_ID = /^[A-Za-z0-9]{22}$/;
 
 export const spotifyTrackHref = (tid: string): string => (SPOTIFY_TRACK_ID.test(tid) ? SPOTIFY_TRACK + tid : '');
 
-export type SongQueuePublicView = { open: boolean; current: SongRow | null; up: SongRow[]; total: number; degraded: boolean };
-
-export type SongQueueSnapshot = SongQueuePublicView & { at: number };
-
-export const degradedSongQueue = (): SongQueuePublicView => ({ open: false, current: null, up: [], total: 0, degraded: true });
-
-export const songSnapshotOf = (view: SongQueuePublicView, at: number): SongQueueSnapshot => ({ ...view, at });
+type SongQueueSnapshot = { open: boolean; current: SongRow | null; up: SongRow[]; total: number; degraded: boolean; at: number };
 
 const TEXT_FIELDS = ['title', 'artists', 'requester'] as const;
 

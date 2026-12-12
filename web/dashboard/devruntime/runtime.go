@@ -6,6 +6,7 @@
 package devruntime
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -88,7 +89,11 @@ func (rt *runtime) seedModules() []object {
 
 func (rt *runtime) reply(subject string, data []byte) []byte {
 	body := object{}
-	_ = json.Unmarshal(data, &body)
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if subject == rt.sub.Commands+".restore" {
+		decoder.UseNumber()
+	}
+	_ = decoder.Decode(&body)
 	rt.mu.Lock()
 	var out any = object{"ok": true}
 	if handler, ok := rt.routes[subject]; ok {

@@ -4,8 +4,10 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,12 +55,8 @@ type CommandInput struct {
 	UserCooldown     uint
 	AllowedUserID    string
 	BumpCounter      string
+	Restore          bool
 	RestoreUses      int64
-}
-
-type CommandsResult struct {
-	Commands []contract.CommandView
-	Restored bool
 }
 
 type ModuleWrite struct {
@@ -159,14 +157,6 @@ func (s *Services) replaceProjectedModules(ctx context.Context, userID string, r
 	}
 	fabric.Commit(s.Fabric, optimistic(modulesKey, synced), userID, rows)
 	return synced
-}
-
-func (s *Services) replaceProjectedCommands(ctx context.Context, userID string, rows []contract.CommandView) bool {
-	_, err := rpc.Request[contract.CommandsReply](ctx, s.RPC, rpc.Call{Subject: s.projectorSubject("commands", "replace"), Body: projectorrpc.DashboardRequest{UserID: userID, Commands: rows}, Timeout: projectorReplaceTimeout})
-	if err != nil {
-		s.Log.Error("projector replace failed", zap.String("kind", "commands"), zap.Error(err))
-	}
-	return err == nil
 }
 
 func (s *Services) watchLoyaltyToggle(ctx context.Context, userID, name string, enabled bool) func() {
@@ -284,86 +274,88 @@ func commandView(cmd CommandInput) contract.CommandView {
 	}
 }
 
-func upsertRequest(userID string, cmd CommandInput, originalName string, canRestore bool) commandsrpc.DashboardRequest {
-	request := commandsrpc.DashboardRequest{
+func upsertRequest(userID twitchID, cmd CommandInput, originalName string) commandsrpc.DashboardRequest {
+	return commandsrpc.DashboardRequest{
 		UserID: userID, Name: cmd.Name, Aliases: cmd.Aliases, Response: cmd.Response, IsActive: cmd.IsActive,
 		StreamOnlineOnly: cmd.StreamOnlineOnly, Perm: cmd.Perm, Cooldown: cmd.Cooldown, UserCooldown: cmd.UserCooldown,
-		AllowedUserID: cmd.AllowedUserID, BumpCounter: cmd.BumpCounter, OriginalName: originalName,
+		AllowedUserID: cmd.AllowedUserID, BumpCounter: cmd.BumpCounter, OriginalName: originalName, RestoreUses: cmd.RestoreUses,
 	}
-	if canRestore {
-		request.RestoreUses = cmd.RestoreUses
-	}
-	return request
 }
 
-func upsertedView(cmd CommandInput, previous *contract.CommandView, restored bool) contract.CommandView {
-	view := commandView(cmd)
-	switch {
-	case restored:
-		view.Uses = cmd.RestoreUses
-	case previous != nil:
-		view.Uses = previous.Uses
+func withCommandStats(row contract.CommandView, current []contract.CommandView, originalName string) contract.CommandView {
+	lookup := cmp.Or(originalName, row.Name)
+	for _, prev := range current {
+		if prev.Name == lookup {
+			row.CreatedAt, row.Uses = prev.CreatedAt, prev.Uses
+			break
+		}
 	}
-	if previous != nil {
-		view.CreatedAt = previous.CreatedAt
-	}
-	return view
+	return row
 }
 
-func mergeUpserted(current []contract.CommandView, upserted contract.CommandView, originalName string) []contract.CommandView {
-	renamedFrom := ""
-	if originalName != "" && originalName != upserted.Name {
-		renamedFrom = originalName
-	}
-	kept := slices.DeleteFunc(slices.Clone(current), func(c contract.CommandView) bool { return renamedFrom != "" && c.Name == renamedFrom })
-	if i := slices.IndexFunc(kept, func(c contract.CommandView) bool { return c.Name == upserted.Name }); i >= 0 {
-		kept[i] = upserted
-		return kept
-	}
-	return append(kept, upserted)
+type commandChange struct {
+	original  string
+	row       contract.CommandView
+	keepStats bool
 }
 
-func (s *Services) editProjectedCommands(ctx context.Context, userID string, edit func([]contract.CommandView) []contract.CommandView) []contract.CommandView {
+func (s *Services) cacheCommandChange(ctx context.Context, userID twitchID, change commandChange) contract.CommandView {
 	s.EdgePurger.SchedulePurgeChannel(context.WithoutCancel(ctx), userID)
 	current, err := s.ListCommands(ctx, userID)
-	s.Fabric.Invalidate(commandsKey.For(userID))
+	row := change.row
 	if err != nil {
-		return []contract.CommandView{}
+		s.Fabric.Invalidate(commandsKey.For(userID))
+		return row
 	}
-	commands := edit(current)
-	synced := s.replaceProjectedCommands(ctx, userID, commands)
-	fabric.Commit(s.Fabric, optimistic(commandsKey, synced), userID, commands)
-	return commands
-}
-
-func (s *Services) UpsertCommand(ctx context.Context, userID string, cmd CommandInput, originalName string) (CommandsResult, error) {
-	canRestore := originalName == "" && cmd.RestoreUses > 0
-	reply, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".upsert", Body: upsertRequest(userID, cmd, originalName, canRestore), Timeout: rpc.WriteTimeout})
-	if err != nil {
-		return CommandsResult{}, err
+	if change.keepStats {
+		row = withCommandStats(row, current, change.original)
 	}
-	restored := canRestore && reply.Restored
-	lookup := cmd.Name
-	if originalName != "" {
-		lookup = originalName
-	}
-	commands := s.editProjectedCommands(ctx, userID, func(current []contract.CommandView) []contract.CommandView {
-		var previous *contract.CommandView
-		if i := slices.IndexFunc(current, func(c contract.CommandView) bool { return c.Name == lookup }); i >= 0 {
-			previous = &current[i]
-		}
-		return mergeUpserted(current, upsertedView(cmd, previous, restored), originalName)
+	kept := slices.DeleteFunc(slices.Clone(current), func(c contract.CommandView) bool {
+		return c.Name == change.original || c.Name == row.Name
 	})
-	return CommandsResult{Commands: commands, Restored: restored}, nil
+	if row.Name != "" {
+		kept = append(kept, row)
+	}
+	// Only the projector may fold committed events into shared command state. A cached list can erase another writer's edit.
+	fabric.Commit(s.Fabric, optimistic(commandsKey, false), userID, kept)
+	return row
 }
 
-func (s *Services) DeleteCommand(ctx context.Context, userID, name string) ([]contract.CommandView, error) {
-	if _, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".delete", Body: map[string]string{"user_id": userID, "name": name}, Timeout: rpc.WriteTimeout}); err != nil {
-		return nil, err
+func (s *Services) UpsertCommand(ctx context.Context, userID twitchID, cmd CommandInput, originalName string) (contract.CommandView, error) {
+	verb := ".upsert"
+	if cmd.Restore {
+		verb = ".restore"
 	}
-	return s.editProjectedCommands(ctx, userID, func(current []contract.CommandView) []contract.CommandView {
-		return slices.DeleteFunc(slices.Clone(current), func(c contract.CommandView) bool { return c.Name == name })
-	}), nil
+	request := upsertRequest(userID, cmd, originalName)
+	_, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + verb, Body: request, Timeout: rpc.WriteTimeout})
+	if err != nil {
+		return contract.CommandView{}, err
+	}
+	row := commandView(cmd)
+	row.Uses = cmd.RestoreUses
+	change := commandChange{original: originalName, row: row, keepStats: !cmd.Restore}
+	return s.cacheCommandChange(ctx, userID, change), nil
+}
+
+func (s *Services) SetCommandActive(ctx context.Context, userID twitchID, name string, active bool) (contract.CommandView, error) {
+	request := commandsrpc.SetActiveRequest{UserID: userID, Name: name, IsActive: active}
+	reply, err := rpc.Request[commandsrpc.SetActiveReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".set_active", Body: request, Timeout: rpc.WriteTimeout})
+	if err != nil {
+		s.Fabric.Invalidate(commandsKey.For(userID))
+		return contract.CommandView{}, err
+	}
+	if reply.Command.Name != name {
+		return contract.CommandView{}, errors.New("command toggle returned a different name")
+	}
+	return s.cacheCommandChange(ctx, userID, commandChange{row: reply.Command}), nil
+}
+
+func (s *Services) DeleteCommand(ctx context.Context, userID twitchID, name string) error {
+	if _, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".delete", Body: map[string]string{"user_id": userID, "name": name}, Timeout: rpc.WriteTimeout}); err != nil {
+		return err
+	}
+	s.cacheCommandChange(ctx, userID, commandChange{original: name})
+	return nil
 }
 
 func ModuleEditState(row *contract.ModuleView) (config map[string]string, revision int) {

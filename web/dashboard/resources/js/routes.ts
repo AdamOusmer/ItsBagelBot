@@ -28,12 +28,6 @@ export const routeIds: Record<string, string> = {
   ...(import.meta.env.DEV ? { BillingDemoCheckout: '/(app)/billing/demo-checkout' } : {}),
   Settings: '/(app)/settings',
   SettingsImport: '/(app)/settings/import',
-  Login: '/(public)/login',
-  'Public/Commands': '/(public)/user/[channel]',
-  'Public/Leaderboard': '/(public)/[user]',
-  'Public/Stats': '/(public)/stats',
-  PublicQueue: '/(public)/queue/[user]',
-  PublicSongQueue: '/(public)/sr/[user]',
   Welcome: '/welcome',
   Consent: '/consent',
   OauthDesktopAuthorize: '/oauth/desktop/authorize',
@@ -42,6 +36,7 @@ export const routeIds: Record<string, string> = {
 };
 
 export const dependencies: Record<string, string[]> = {
+  'commands:fetches': ['fetches'],
   'giveaways:live': ['live', 'serverNow'],
   'flows:govee': ['govee'],
   'flows:choices': ['rewards', 'manageableRewards', 'counters', 'namedCooldowns', 'namedCountdowns', 'recipes']

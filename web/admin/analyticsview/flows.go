@@ -61,8 +61,7 @@ func countLossDays(points []GainLossPoint) int {
 	return lossDays
 }
 
-func gainLoss(counters []Row, r dateRange) GainLoss {
-	inside := inRange(pick(counters, "lifecycle"), r)
+func gainLoss(inside []Row, r dateRange) GainLoss {
 	gained := byDay(withDim(inside, "signup", 0))
 	lost := byDay(filterRows(inside, rowHasDim(lostDims)))
 	points := gainLossPoints(r, gained, lost)
@@ -98,7 +97,7 @@ func sortedKeys(c counts) []string {
 func (c ctx) stopFlow() Flow {
 	from := dayKey(slices.Max([]string{string(c.cur.from), string(c.tracked), comebacksRecordedFrom}))
 	r := dateRange{from, c.cur.to}
-	inside := inRange(pick(c.r.counters, "lifecycle"), r)
+	inside := inRange(c.counters["lifecycle"], r)
 	stops := byDay(filterRows(inside, rowHasDim(churnDims)))
 	starts := byDay(filterRows(inside, rowHasDim(comebackDims)))
 	return Flow{
@@ -123,7 +122,7 @@ func changeOver(points []map[string]int64, value func(map[string]int64) int64) s
 }
 
 func (c ctx) inactiveFlow() Flow {
-	levels := inRange(pick(c.r.levels, "accounts.inactive"), c.cur)
+	levels := inRange(c.levels["accounts.inactive"], c.cur)
 	lines := make([]flowLineData, len(inactiveLines))
 	flowLines := make([]FlowLine, len(inactiveLines))
 	for i, line := range inactiveLines {
@@ -141,7 +140,7 @@ func (c ctx) inactiveFlow() Flow {
 	now, share := "-", "-"
 	if len(points) > 0 {
 		last := points[len(points)-1]
-		accounts := sum(latest(inRange(pick(c.r.levels, "accounts.total"), c.cur)))
+		accounts := sum(latest(inRange(c.levels["accounts.total"], c.cur)))
 		now, share = fmtCount(countNum(inactive(last))), pct(countNum(inactive(last)), countNum(accounts))
 	}
 	return Flow{
@@ -157,7 +156,7 @@ func (c ctx) inactiveFlow() Flow {
 }
 
 func (c ctx) dormantFlow() Flow {
-	runtime := inRange(pick(c.r.levels, "accounts.runtime"), c.cur)
+	runtime := inRange(c.levels["accounts.runtime"], c.cur)
 	points := flowPoints(sortedKeys(byDay(runtime)), []flowLineData{{"dormant", byDay(withDim(runtime, "dormant", 0))}})
 	now, share := "-", "-"
 	if len(points) > 0 {

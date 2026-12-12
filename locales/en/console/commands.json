@@ -27,7 +27,6 @@
   "composeReplace": "You already have !{name}. Creating this will replace its response and settings.",
   "toastCreated": "Command !{name} created.",
   "toastUpdated": "Command !{name} updated.",
-  "toastDeleted": "Command !{name} deleted.",
   "toastRestored": "Command !{name} restored.",
   "toastDeletedShort": "Deleted !{name}.",
   "undo": "Undo",
@@ -115,6 +114,5 @@
       "response": "Quick reminder: drink some water and stretch. Chat, that means you too."
     }
   },
-  "sortRecent": "Recently added",
-  "toastRestoredResets": "Command !{name} restored. Its use count started over."
+  "sortRecent": "Recently added"
 }

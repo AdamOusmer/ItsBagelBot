@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-/// <reference types="@sveltejs/kit" />
+/// <reference lib="webworker" />
 // The worker is served at /service-worker.js, so it must not import a shared chunk: relative chunk paths would miss /build/assets.
 const version: string = import.meta.env.VITE_BUILD_VERSION ?? 'dev';
 

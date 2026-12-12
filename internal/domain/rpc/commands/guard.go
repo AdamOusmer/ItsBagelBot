@@ -4,3 +4,5 @@
 package commandsrpc
 
 func (r DashboardRequest) Requested() string { return r.UserID }
+
+func (r SetActiveRequest) Requested() string { return r.UserID }

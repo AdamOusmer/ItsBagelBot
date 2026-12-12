@@ -27,7 +27,6 @@
   "composeReplace": "Ya tienes !{name}. Al crearlo se reemplazarán su respuesta y sus ajustes.",
   "toastCreated": "Comando !{name} creado.",
   "toastUpdated": "Comando !{name} actualizado.",
-  "toastDeleted": "Comando !{name} eliminado.",
   "toastRestored": "Comando !{name} restaurado.",
   "toastDeletedShort": "!{name} eliminado.",
   "undo": "Deshacer",
@@ -115,6 +114,5 @@
       "response": "Un recordatorio rápido: bebe agua y estírate. Chat, esto también va por ustedes."
     }
   },
-  "sortRecent": "Añadidos recientemente",
-  "toastRestoredResets": "Comando !{name} restaurado. Su recuento de uso volvió a empezar."
+  "sortRecent": "Añadidos recientemente"
 }

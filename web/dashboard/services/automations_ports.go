@@ -22,8 +22,7 @@ func (b flowBackend) FlowCommandUpsert(ctx context.Context, userID twitchID, in 
 }
 
 func (b flowBackend) FlowCommandDelete(ctx context.Context, userID, name string) error {
-	_, err := b.s.DeleteCommand(ctx, userID, name)
-	return err
+	return b.s.DeleteCommand(ctx, userID, name)
 }
 
 func (b flowBackend) FlowModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error) {

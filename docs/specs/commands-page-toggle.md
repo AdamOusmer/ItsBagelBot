@@ -61,21 +61,8 @@ field.Bool("commands_page_hidden").Default(false),
 
 ### 5.1 Reads and writes
 
-[services.ts:523](../../web/dashboard/src/lib/server/services.ts:523), same shape as locale/cursor:
-
-```ts
-// Page is public unless the account explicitly hid it; an absent field
-// (older users service, failed read) keeps the pre-feature behaviour.
-export const userCommandsPage = prefRead('commands_page', (r) => r.commands_page_hidden !== true);
-export const setCommandsPage = prefWrite<boolean>('commands_page_set', 'commands_page_hidden', 'commands_page');
-```
-
-`prefRead` keys the cache `commands_page:<id>` under `POLICY.entity` (120 s fresh, 600 s SWR, [cache-keys.ts:38](../../web/kit/lib/server/cache-keys.ts:38)). Two registrations make the scope reach every replica, and both are required:
-
-- `SCOPES` ([services.ts:64](../../web/dashboard/src/lib/server/services.ts:64)): `commands_page: (id) => [\`commands_page:${id}\`]`. Without it the bus router falls through to `*`, which only flushes `userPrefixes` and would miss the key.
-- `userPrefixes` ([services.ts:57](../../web/dashboard/src/lib/server/services.ts:57)): append `commands_page:${id}` so the coarse `*` flush and `invalidateUser` cover it too.
-
-The writer replica also drops its own key synchronously through `prefWrite`'s `after`, so the settings page re-render after the action reads fresh.
+[PageToggles](../../web/dashboard/services/settings.go#L240) reads the user state. An absent `commands_page_hidden` field keeps the page public.
+`SetPageHidden` sends the page-specific request through [setState](../../web/dashboard/services/account.go#L159), which invalidates the cached user state after a successful write.
 
 ### 5.2 Settings page
 
