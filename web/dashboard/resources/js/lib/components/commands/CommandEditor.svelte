@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
+  import { focusAfterPaint } from '@bagel/ui/lib/overlay-stack';
   import { enhance, type SubmitFunction } from '$app/forms';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -96,20 +97,10 @@
     if (formEl && serverErrors) void focusFirstInvalid(formEl);
   });
 
-  let nameEl = $state<HTMLInputElement>();
-  function setNameEl(node: HTMLInputElement) {
-    nameEl = node;
+  function focusName(node: HTMLInputElement) {
+    const opener = document.activeElement;
+    return focusAfterPaint(() => document.activeElement === opener ? node : null);
   }
-  onMount(() => {
-    let frames = 0;
-    let raf = 0;
-    const settle = () => {
-      if (++frames < 3) raf = requestAnimationFrame(settle);
-      else nameEl?.focus();
-    };
-    raf = requestAnimationFrame(settle);
-    return () => cancelAnimationFrame(raf);
-  });
 
   // svelte-ignore state_referenced_locally
   const ref = draftRef(board, draft);
@@ -156,7 +147,7 @@
     errorId="command-name-err"
   >
     <Input
-      {@attach setNameEl}
+      {@attach focusName}
       name="name"
       placeholder={t('commandEditor.namePlaceholder')}
       required
