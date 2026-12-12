@@ -58,23 +58,22 @@ export class Autosave {
   async #write(fields: Record<string, string>, active: ReturnType<typeof trackPage>): Promise<WriteOutcome> {
     const body = { ...fields, expected_rev: String(this.revision) };
     const payload = await postAction<SaveReply>(this.#action, body, this.#target);
-    if (payload?.ok) {
-      if (typeof payload.rev === 'number') this.revision = payload.rev;
-      return 'saved';
-    }
+    if (!payload?.ok) return this.#rejected(payload, active);
+    if (typeof payload.rev === 'number') this.revision = payload.rev;
+    return 'saved';
+  }
+
+  async #rejected(payload: SaveReply | null, active: ReturnType<typeof trackPage>): Promise<WriteOutcome> {
     if (!(await active())) return 'dropped';
-    if (payload?.conflict && await reloadPage()) {
-      if (!(await active())) return 'dropped';
+    const refreshed = payload?.conflict && await reloadPage();
+    if (!(await active())) return 'dropped';
+    if (refreshed) {
       this.#onConflict();
       toast('danger', this.#text.conflict());
       return 'conflict';
     }
-    toast('danger', this.#failureMessage(payload));
+    toast('danger', (payload && this.#detail(payload)) || this.#text.failed());
     return 'failed';
-  }
-
-  #failureMessage(payload: SaveReply | null): string {
-    return (payload && this.#detail(payload)) || this.#text.failed();
   }
 
   #settle(key: string, ticket: number, outcome: WriteOutcome): SaveOutcome {
