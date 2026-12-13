@@ -6054,6 +6054,7 @@ export type KnownMessageKey =
   | 'overlays.songAngle'
   | 'overlays.songBackground'
   | 'overlays.songColor'
+  | 'overlays.songCustomization'
   | 'overlays.songDefault'
   | 'overlays.songFade'
   | 'overlays.songGradient'

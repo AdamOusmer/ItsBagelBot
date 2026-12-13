@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { HALO_BACKGROUND, SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -11,6 +10,7 @@
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
@@ -18,8 +18,7 @@
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
 
-  let { config, onChange, children }: {
-    children: Snippet;
+  let { config, onChange }: {
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -112,86 +111,88 @@
   }
 </script>
 
-<Card>
-  {@render children()}
-  <Stack gap={5}>
+<Stack gap={5}>
+  <Card>
     <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
       hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
       onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
-    <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
-      onCheckedChange={(checked) => setProgress(checked ? '#62A593' : undefined)}>
-      {#snippet status()}
-        <div class="slot" inert={!config.progress_color}>
-          <ColorPicker id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
-            value={config.progress_color ?? '#62A593'} onValueChange={setProgress} />
+  </Card>
+
+  <Card as="section" aria-label={t('overlays.songCustomization')}>
+    <CardHead headingLevel={2} title={t('overlays.songCustomization')}>
+      {#snippet actions()}
+        <div class="slot reset" inert={!config.background && !config.progress_color}>
+          <Button size="sm" variant="secondary" block onclick={resetStyle}>
+            <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
+          </Button>
         </div>
       {/snippet}
-    </SwitchRow>
-  </Stack>
-</Card>
-
-<Card as="section" aria-label={t('overlays.songBackground')}>
-  <CardHead headingLevel={2} title={t('overlays.songBackground')}>
-    {#snippet actions()}
-      <div class="slot reset" inert={!config.background && !config.progress_color}>
-        <Button size="sm" variant="secondary" block onclick={resetStyle}>
-          <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
-        </Button>
-      </div>
-    {/snippet}
-  </CardHead>
-  <Stack>
-    <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
-    <div class="slot expandable" inert={!background}>
-      <Stack>
-        <Grid min="42%" gap={3}>
-          <Field label={t('overlays.songColor')} for="song-color" fit>
-            <ColorPicker id="song-color" value={bg.stops[selected]!.color} disabled={!background}
-              onValueChange={(color) => editStop(selected, { color })} />
-          </Field>
-          <div class="slot" inert={!gradient}>
-            <Field label={t('overlays.songType')} fit>
-              <Select options={kinds} value={gradient ? bg.kind : 'linear'} disabled={!gradient} fill
-                onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
-            </Field>
+    </CardHead>
+    <Stack>
+      <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
+        onCheckedChange={(checked) => setProgress(checked ? '#62A593' : undefined)}>
+        {#snippet status()}
+          <div class="slot" inert={!config.progress_color}>
+            <ColorPicker id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
+              value={config.progress_color ?? '#62A593'} onValueChange={setProgress} />
           </div>
-        </Grid>
-        {#each sliders as slider (slider.key)}
-          <div class="slot expandable" inert={!slider.visible}>
-            <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
-              <Slider id="songs-{slider.key}" value={bg[slider.key]} max={slider.max}
-                aria-label={slider.label} aria-valuetext={bg[slider.key] + slider.unit} oninput={(value) => paint({ [slider.key]: value })} />
-            </Field>
-          </div>
-        {/each}
-        <div class="slot expandable" inert={!gradient}>
-          <Stack gap={3}>
-            <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
-              onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
-              onRemove={removeStop} onEdit={() => document.getElementById('song-color')?.click()} />
-            <Grid min="28%" gap={2}>
-              <div class="slot" inert={gap < 0}>
-                <Button size="sm" variant="secondary" block onclick={() => addStop()}>
-                  <bb-fit><span data-fit="">{t('overlays.songAdd')}</span></bb-fit>
-                </Button>
-              </div>
-              <div class="slot" inert={bg.stops.length <= 2}>
-                <Button size="sm" variant="secondary" block onclick={removeStop}>
-                  <bb-fit><span data-fit="">{t('overlays.songRemove')}</span></bb-fit>
-                </Button>
-              </div>
-              <div class="slot" inert={!random}>
-                <Button size="sm" variant="secondary" block onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
-                  <bb-fit><span data-fit="">{t('overlays.songShuffle')}</span></bb-fit>
-                </Button>
-              </div>
-            </Grid>
-          </Stack>
-        </div>
+        {/snippet}
+      </SwitchRow>
+      <Stack gap={2}>
+        <Heading level={6} as="h3">{t('overlays.songBackground')}</Heading>
+        <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
       </Stack>
-    </div>
-  </Stack>
-</Card>
+      <div class="slot expandable" inert={!background}>
+        <Stack>
+          <Grid min="42%" gap={3}>
+            <Field label={t('overlays.songColor')} for="song-color" fit>
+              <ColorPicker id="song-color" value={bg.stops[selected]!.color} disabled={!background}
+                onValueChange={(color) => editStop(selected, { color })} />
+            </Field>
+            <div class="slot" inert={!gradient}>
+              <Field label={t('overlays.songType')} fit>
+                <Select options={kinds} value={gradient ? bg.kind : 'linear'} disabled={!gradient} fill
+                  onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
+              </Field>
+            </div>
+          </Grid>
+          {#each sliders as slider (slider.key)}
+            <div class="slot expandable" inert={!slider.visible}>
+              <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
+                <Slider id="songs-{slider.key}" value={bg[slider.key]} max={slider.max}
+                  aria-label={slider.label} aria-valuetext={bg[slider.key] + slider.unit} oninput={(value) => paint({ [slider.key]: value })} />
+              </Field>
+            </div>
+          {/each}
+          <div class="slot expandable" inert={!gradient}>
+            <Stack gap={3}>
+              <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
+                onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
+                onRemove={removeStop} onEdit={() => document.getElementById('song-color')?.click()} />
+              <Grid min="28%" gap={2}>
+                <div class="slot" inert={gap < 0}>
+                  <Button size="sm" variant="secondary" block onclick={() => addStop()}>
+                    <bb-fit><span data-fit="">{t('overlays.songAdd')}</span></bb-fit>
+                  </Button>
+                </div>
+                <div class="slot" inert={bg.stops.length <= 2}>
+                  <Button size="sm" variant="secondary" block onclick={removeStop}>
+                    <bb-fit><span data-fit="">{t('overlays.songRemove')}</span></bb-fit>
+                  </Button>
+                </div>
+                <div class="slot" inert={!random}>
+                  <Button size="sm" variant="secondary" block onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
+                    <bb-fit><span data-fit="">{t('overlays.songShuffle')}</span></bb-fit>
+                  </Button>
+                </div>
+              </Grid>
+            </Stack>
+          </div>
+        </Stack>
+      </div>
+    </Stack>
+  </Card>
+</Stack>
 
 <style>
   .reset { inline-size: 45%; }

@@ -6,6 +6,7 @@
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { defaultSongsConfig, songsPreviewUrl, type SongsConfig } from '@bagel/kit/overlays';
+  import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { Autosave } from '#lib/autosave.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
@@ -68,13 +69,12 @@
 <div class="studio-grid">
   <div class="studio-main">
     <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
+    <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
     {@render children?.()}
   </div>
-  <div class="studio-side">
-    <SongsControls {config} onChange={change}>
-      <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
-    </SongsControls>
-  </div>
+  <Scroller class="studio-side" data-lenis-prevent>
+    <SongsControls {config} onChange={change} />
+  </Scroller>
 </div>
 
 <style>
@@ -85,11 +85,12 @@
   }
   .studio-main {
     display: flex;
+    --scene-min: clamp(10rem, 25dvh, 18rem);
     flex-direction: column;
-    gap: var(--bb-space-6);
+    gap: var(--bb-space-4);
     min-inline-size: 0;
   }
-  .studio-side { display: flex; flex-direction: column; gap: var(--bb-space-6); min-inline-size: 0; }
+  .studio-grid > :global(.studio-side) { min-inline-size: 0; }
   @media (min-width: 1024px) {
     .studio-grid {
       flex: 1;
@@ -97,8 +98,9 @@
       grid-template-rows: minmax(0, 1fr);
       grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
     }
-    .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 22rem; }
-    .studio-side { align-self: start; padding-block-end: var(--bb-space-6); }
-    .studio-main { align-self: start; block-size: clamp(29rem, 100%, 44rem); }
+    .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 0; --scene-min: 0; }
+    .studio-grid > :global(.studio-side) { min-block-size: 0; overscroll-behavior: contain; }
+    .studio-grid > :global(.studio-side:has([aria-expanded="true"])) { overflow-y: hidden; }
+    .studio-main { align-self: start; block-size: min(100%, 48rem); }
   }
 </style>

@@ -4,71 +4,76 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { SONG_STYLES, type SongStyle } from '@bagel/kit/overlays';
-  import Button from '@bagel/ui/svelte/Button.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
   import RadioGroup from '@bagel/ui/svelte/RadioGroup.svelte';
 
   let { value, onPick }: { value: SongStyle; onPick: (style: SongStyle) => void } = $props();
   const { t } = getI18n();
   const styles = $derived(SONG_STYLES.map(value => ({ value, label: t(`overlays.songStyleOption.${value}`) })));
-  let open = $state(false);
-  let pointing = false;
-  let focusSelection = false;
-  let anchor = $state<HTMLElement>();
-  const label = $derived(t('overlays.songStyle'));
-  const current = $derived(t(`overlays.songStyleOption.${value}`));
+  let track = $state<HTMLDivElement>();
+  let width = $state(0);
+  const count = $derived(Math.max(1, Math.floor((width + 10) / 152)));
+  const step = $derived((width + 10) / count);
+  const index = $derived(SONG_STYLES.indexOf(value));
+
+  $effect(() => {
+    if (!track || !width) return;
+    const left = index * step;
+    const right = (index + 1 - count) * step;
+    track.scrollLeft = Math.max(right, Math.min(left, track.scrollLeft));
+  });
+
+  function adjacent(direction: number) {
+    return styles[(index + direction + styles.length) % styles.length]!;
+  }
 </script>
 
-<CardHead title={label} headingLevel={2}>
-  {#snippet actions()}
-    <Button variant="secondary" aria-label={label + ' ' + current} aria-haspopup="dialog" aria-expanded={open}
-      onclick={(event) => {
-        anchor = event.currentTarget;
-        focusSelection = true;
-        open = !open;
-      }}>
-      {current}
-      <Icon name="chevron" size={16} />
-    </Button>
-  {/snippet}
-</CardHead>
-
-<PickerPanel bind:open {anchor} {label} width={520} maxHeight={540} placement="below">
-  <RadioGroup name="song-style" options={styles} {value} variant="cards" min="9.5rem" {label}
-    onfocusin={(event) => {
-      if (!focusSelection) return;
-      focusSelection = false;
-      event.currentTarget.querySelector<HTMLInputElement>('input:checked')?.focus();
-    }}
-    onpointerdown={() => pointing = true}
-    onkeydown={(event) => {
-      pointing = false;
-      if (event.key === 'Enter') open = false;
-    }}
-    onSelect={(style) => {
-      if (style !== value) onPick(style as SongStyle);
-      if (pointing) open = false;
-    }}>
-    {#snippet leading(option)}
-      <span class="sample" aria-hidden="true">
-        <span class="mini" data-layout={option.value}>
-          <span class="sleeve"></span>
-          <span class="copy"></span>
-          <span class="progress"></span>
-        </span>
-      </span>
-    {/snippet}
-  </RadioGroup>
-</PickerPanel>
+<div class="gallery">
+  <IconButton label={adjacent(-1).label} onclick={() => onPick(adjacent(-1).value)}>
+    <span class="previous"><Icon name="chevron" size={18} /></span>
+  </IconButton>
+  <div class="track" bind:this={track} bind:clientWidth={width}>
+    <div style:inline-size={step * styles.length - 10 + 'px'}>
+      <RadioGroup name="song-style" options={styles} {value} variant="cards" cols={styles.length}
+        label={t('overlays.songStyle')} onValueChange={(style) => onPick(style as SongStyle)}>
+        {#snippet leading(option)}
+          <span class="sample" aria-hidden="true">
+            <span class="mini" data-layout={option.value}>
+              <span class="sleeve"></span>
+              <span class="copy"></span>
+              <span class="progress"></span>
+            </span>
+          </span>
+        {/snippet}
+      </RadioGroup>
+    </div>
+  </div>
+  <IconButton label={adjacent(1).label} onclick={() => onPick(adjacent(1).value)}>
+    <span class="next"><Icon name="chevron" size={18} /></span>
+  </IconButton>
+</div>
 
 <style>
+  .gallery {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--bb-space-2);
+    align-items: center;
+  }
+  .previous { rotate: 90deg; }
+  .next { rotate: -90deg; }
+  .track {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    padding-block: var(--bb-space-1);
+  }
   .sample { display: flex; align-items: center; block-size: 2rem; min-inline-size: 0; }
   .mini {
     display: block;
     position: relative;
-    inline-size: 5.5rem;
+    inline-size: 4.25rem;
     block-size: 2rem;
     border-radius: var(--bb-radius-xs);
     background: linear-gradient(135deg, #565764, #32323c);

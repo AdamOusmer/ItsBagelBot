@@ -64,7 +64,7 @@
     background-color: color-mix(in srgb, var(--bb-gray-4-dark) 55%, var(--bb-gray-5-dark));
     box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), 0 16px 48px rgba(var(--bb-shadow-rgb), 0.55);
   }
-  .pan { flex: 1; grid-template-rows: auto minmax(18rem, 1fr); }
+  .pan { flex: 1; grid-template-rows: auto minmax(var(--scene-min, 18rem), 1fr); }
   .pan .stage { min-block-size: 0; aspect-ratio: auto; overflow-x: auto; }
   @media (min-width: 1024px) {
     .scene-frame:not(.pan) .stage { inline-size: min(100cqi, (100cqb - var(--scene-head-h) - var(--scene-gap)) * 16 / 9); }
