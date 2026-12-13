@@ -15,13 +15,14 @@
     onMove: (index: number, position: number) => void;
     onAdd: (position?: number) => void;
     onRemove: () => void;
-    onEdit: () => void;
+    onEdit: (anchor: HTMLElement) => void;
   } = $props();
 
   let rail: HTMLDivElement;
   const scale = { min: 0, max: 100, step: 1 };
   let width = $state(0);
   let dragOffset = 0;
+  let dragged = false;
   const handles = $derived.by(() => {
     const spacing = Math.min(24, width / Math.max(1, stops.length - 1));
     let previous = -spacing;
@@ -55,8 +56,9 @@
   }
 
   function shortcut(event: KeyboardEvent) {
+    const edit = () => onEdit(event.currentTarget as HTMLElement);
     const actions: Record<string, () => void> = {
-      Enter: onEdit, ' ': onEdit,
+      Enter: edit, ' ': edit,
       Delete: () => changeCount(onRemove), Backspace: () => changeCount(onRemove),
       Insert: () => changeCount(onAdd), '+': () => changeCount(onAdd)
     };
@@ -69,6 +71,7 @@
   function grab(event: PointerEvent & { currentTarget: HTMLElement }, i: number) {
     if (event.button !== 0) return;
     const box = rail.getBoundingClientRect();
+    dragged = false;
     dragOffset = event.clientX - box.left - stops[i]!.position * box.width / 100;
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus({ preventScroll: true });
@@ -78,7 +81,9 @@
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const raw = pointerValue(event.clientX - dragOffset, rail.getBoundingClientRect(), scale);
     const position = snapValue(raw, range(i));
-    if (position !== stops[i]!.position) onMove(i, position);
+    if (position === stops[i]!.position) return;
+    dragged = true;
+    onMove(i, position);
   }
 </script>
 
@@ -97,6 +102,7 @@
       aria-label="{label} {i + 1}" aria-valuemin={range(i).min} aria-valuemax={range(i).max}
       aria-valuenow={stop.position} aria-valuetext="{stop.color}, {stop.position}%"
       onfocus={() => onSelect(i)} onkeydown={(e) => keydown(e, i)} onpointerdown={(e) => grab(e, i)}
+      onclick={(e) => { if (!dragged) onEdit(e.currentTarget); }}
       onpointermove={(e) => move(e, i)}></span>
   {/each}
 </div>

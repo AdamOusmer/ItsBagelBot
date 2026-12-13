@@ -15,6 +15,8 @@
   type Own = {
     value?: string;
     compact?: boolean;
+    anchor?: HTMLElement;
+    open?: boolean;
     swatches?: readonly string[];
     label?: string;
     id?: string;
@@ -28,7 +30,7 @@
 
   const i18n = getUiI18n();
   let {
-    value = $bindable('#000000'), swatches = [], compact = false, label, id, name, form,
+    value = $bindable('#000000'), swatches = [], compact = false, anchor, open = $bindable(false), label, id, name, form,
     disabled = false, invalid = false, class: className = '', onValueChange, ...rest
   }: Own & Omit<HTMLButtonAttributes, keyof Own> = $props();
 
@@ -37,7 +39,6 @@
   const hex = $derived(parseHex(value) ?? '#000000');
   const swatchList = $derived(swatches.map((swatch) => parseHex(swatch)).filter((swatch) => swatch !== null));
 
-  let open = $state(false);
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 0 });
   let hexText = $state('');
   let editing = $state(false);
@@ -122,14 +123,14 @@
 </script>
 
 {#if name}<input type="hidden" {name} {form} value={hex} />{/if}
-{#if compact}
+{#if !anchor && compact}
   <Button id={controlId} variant="secondary" {disabled} aria-label={label ?? i18n.t('color.label')}
     title={hex.toUpperCase()} aria-invalid={invalid} class={className} {...rest} type="button"
     {@attach (node: HTMLButtonElement) => { btnEl = node; }} onclick={() => open = !open}>
     <span class="bb-swatch" style:--sw={hex} aria-hidden="true"></span>
     <Icon name="chevron" size={14} />
   </Button>
-{:else}
+{:else if !anchor}
 <button bind:this={btnEl} id={controlId} type="button" class={classes} {disabled}
   aria-label={label} aria-labelledby={label ? undefined : labelledBy}
   style:--cp-color={hex}
@@ -141,7 +142,7 @@
 </button>
 {/if}
 
-<PickerPanel bind:open anchor={btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
+<PickerPanel bind:open anchor={anchor ?? btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
   <div class="bb-color-panel" style:--cp-color={hex} style:--cp-hue="{hsv.h}deg">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="bb-color-panel__plane" onpointerdown={press('plane')} onpointermove={drag('plane')}>

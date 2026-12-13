@@ -41,6 +41,8 @@
   const mode = $derived(!config.background ? 'default' : gradient ? 'gradient' : 'solid');
   const kinds = $derived(SONG_GRADIENTS.map(value => ({ value, label: t(`overlays.songGradientKind.${value}`) })));
   let index = $state(0);
+  let stopAnchor = $state<HTMLElement>();
+  let stopOpen = $state(false);
   const selected = $derived(Math.min(index, bg.stops.length - 1));
   const sliders = $derived([
     { key: 'opacity', label: t('overlays.songOpacity'), max: 100, unit: '%', visible: true },
@@ -148,18 +150,17 @@
       </Stack>
       <div class="slot expandable" inert={!background}>
         <Stack>
-          <Grid min="42%" gap={3}>
-            <Field label={t('overlays.songColor')} for="song-color" fit>
-              <ColorPicker compact {swatches} label={t('overlays.songColor')} id="song-color" value={bg.stops[selected]!.color} disabled={!background}
-                onValueChange={(color) => editStop(selected, { color })} />
+          {#if gradient}
+            <Field label={t('overlays.songType')} fit>
+              <Select options={kinds} value={bg.kind} fill
+                onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
             </Field>
-            <div class="slot" inert={!gradient}>
-              <Field label={t('overlays.songType')} fit>
-                <Select options={kinds} value={gradient ? bg.kind : 'linear'} disabled={!gradient} fill
-                  onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
-              </Field>
-            </div>
-          </Grid>
+          {:else}
+            <Field label={t('overlays.songColor')} for="song-color" fit>
+              <ColorPicker compact {swatches} label={t('overlays.songColor')} id="song-color" value={bg.stops[0]!.color} disabled={!background}
+                onValueChange={(color) => editStop(0, { color })} />
+            </Field>
+          {/if}
           {#each sliders as slider (slider.key)}
             <div class="slot expandable" inert={!slider.visible}>
               <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
@@ -172,7 +173,11 @@
             <Stack gap={3}>
               <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
                 onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
-                onRemove={removeStop} onEdit={() => document.getElementById('song-color')?.click()} />
+                onRemove={removeStop} onEdit={(anchor) => { stopAnchor = anchor; stopOpen = !stopOpen; }} />
+              {#if gradient && stopAnchor}
+                <ColorPicker anchor={stopAnchor} bind:open={stopOpen} {swatches} label={t('overlays.songColor')}
+                  value={bg.stops[selected]!.color} onValueChange={(color) => editStop(selected, { color })} />
+              {/if}
               <Grid min="28%" gap={2}>
                 <div class="slot" inert={gap < 0}>
                   <Button size="sm" variant="secondary" block onclick={() => addStop()}>
