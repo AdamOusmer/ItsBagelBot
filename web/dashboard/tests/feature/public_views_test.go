@@ -37,7 +37,7 @@ var publicPages = []publicPage{
 	{
 		name: "login", path: "/login", view: "public.login", page: "login",
 		title: "Sign in - ItsBagelBot", canonical: "https://dashboard.itsbagelbot.com/login",
-		hooks: []string{"data-hero-title", `class="login-hero"`, `class="crowd"`},
+		hooks: []string{`class="bb-studio-hero login-hero"`, "bb-brand--gradient", `class="aurora"`, `data-bolota="oven_fresh"`, `data-bolota="sesame_742"`, `data-bolota="mirafox"`},
 	},
 	{
 		name: "stats", path: "/stats", view: "public.stats", page: "stats",
@@ -57,9 +57,10 @@ func TestPublicPagesRenderTheSharedShell(t *testing.T) {
 			if c.title != "" {
 				res.AssertTitle(c.title)
 			}
-			for _, hook := range append([]string{"bb-nav", "bb-reading-progress"}, c.hooks...) {
+			for _, hook := range append([]string{"bb-nav", "bb-reading-progress", `src="/brand/v2/logo.png"`, `href="/brand/v2/site.webmanifest"`}, c.hooks...) {
 				res.AssertSee(hook)
 			}
+			res.AssertDontSee(`src="/logo.png"`)
 			if got := res.Header.Get("Set-Cookie"); got != "" {
 				t.Fatalf("a public page must not set a cookie, got %q", got)
 			}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import '@bagel/ui/styles/elements/collapse.css';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import HaloPanel from '@bagel/ui/svelte/HaloPanel.svelte';
@@ -398,7 +399,7 @@
     <HaloPanel as="section" aria-label={statusLabel}>
     <div class="premium-dashboard-hero">
       <div class="premium-hero-content">
-        <MarkBadge src="/premium-logo.png" size="lg" tone="premium" />
+        <MarkBadge src={SITE_LOGO.premium} size="lg" tone="premium" />
         <div class="premium-hero-text" role="status">
           <Eyebrow>{t('billing.currentPlan')}</Eyebrow>
           <h2 class="premium-title">{statusLabel}</h2>

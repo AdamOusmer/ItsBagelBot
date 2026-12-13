@@ -6,6 +6,12 @@ import { normalise } from './normalise';
 import SvelteSky from '../svelte/AmbientSky.svelte';
 import StageSky from '../svelte/Sky.svelte';
 import AstroSky from '../astro/AmbientSky.astro';
+import SvelteFooterSky from '../svelte/FooterSky.svelte';
+import AstroFooterSky from '../astro/FooterSky.astro';
+
+test('FooterSky adapters render the same aurora', async () => {
+  expect(svelteHtml(SvelteFooterSky, {})).toBe(await astroHtml(AstroFooterSky, {}));
+});
 
 for (const props of [
   {},

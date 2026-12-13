@@ -8,17 +8,16 @@
   <meta name="overlay-runtime" content="__OVERLAY_RUNTIME__">
   <meta name="overlay-sandbox" content="__OVERLAY_SANDBOX__">
   <title>Powered by ItsBagelBot</title>
-  <link rel="preload" href="/powered/assets/logo.webp" as="image" type="image/webp">
-  <link rel="preload" href="/powered/assets/premium-logo.webp" as="image" type="image/webp">
-  <link rel="preload" href="/powered/assets/spotify-logo-white.svg" as="image" type="image/svg+xml">
-  <link rel="preload" href="/powered/assets/syne-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/powered/assets/standard.svg" as="image" type="image/svg+xml">
+  <link rel="preload" href="/powered/assets/premium.svg" as="image" type="image/svg+xml">
+  <link rel="preload" href="/powered/assets/AnnaLuz-Cut.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/powered/assets/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/powered/assets/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     @font-face {
-      font-family: 'Syne';
-      src: url('/powered/assets/syne-latin.woff2') format('woff2');
-      font-weight: 400 800;
+      font-family: 'Anna Luz Cut';
+      src: url('/powered/assets/AnnaLuz-Cut.woff2') format('woff2');
+      font-weight: 400 700;
       font-style: normal;
       font-display: swap;
     }
@@ -206,9 +205,9 @@
     }
 
     .wordmark {
-      font-family: 'Syne', sans-serif;
+      font-family: 'Anna Luz Cut', sans-serif;
       font-size: 30px;
-      font-weight: 800;
+      font-weight: 700;
       letter-spacing: -0.01em;
       color: #f4f4f5;
       line-height: 1.04;
@@ -459,7 +458,7 @@
       --bb-dur-fast: 180ms;
       --bb-dur-base: 320ms;
       --bb-dur-slow: 600ms;
-      --bb-font-display: 'Syne', 'Inter Tight', sans-serif;
+      --bb-font-display: 'Anna Luz Cut', 'Inter Tight', sans-serif;
       --bb-font-body: 'DM Sans', 'Inter', system-ui, sans-serif;
       --bb-font-mono: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
       --bb-tracking-display: -0.02em;
@@ -714,12 +713,12 @@
                 <div class="coin-edge"></div>
                     <div class="medallion coin-face coin-front">
                       <div class="medallion-inner">
-                        <img class="logo" src="/powered/assets/logo.webp" alt="ItsBagelBot" width="110" height="110" loading="eager">
+                        <img class="logo" src="/powered/assets/standard.svg" alt="ItsBagelBot" width="110" height="110" loading="eager">
                       </div>
                     </div>
                     <div class="medallion coin-face coin-back is-premium">
                       <div class="medallion-inner">
-                        <img class="logo" src="/powered/assets/premium-logo.webp" alt="ItsBagelBot Premium" width="110" height="110" loading="eager">
+                        <img class="logo" src="/powered/assets/premium.svg" alt="ItsBagelBot Premium" width="110" height="110" loading="eager">
                         <div class="coin-glint" id="coinGlint"></div>
                       </div>
                     </div>

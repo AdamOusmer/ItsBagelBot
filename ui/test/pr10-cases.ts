@@ -92,7 +92,7 @@ export const CASES: ParityCase[] = [
     name: 'BrandWordmark',
     svelte: SvelteBrand,
     astro: AstroBrand,
-    props: { ...brand, sub: 'One bot, every stream.', size: 'lg', wordmark: true, fit: true },
+    props: { ...brand, sub: 'One bot, every stream.', size: 'lg', wordmark: true, gradient: true, fit: true },
   },
   {
     name: 'Hamburger',

@@ -24,7 +24,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { LOCALES, ensureCatalog, translate, type Locale } from '@bagel/kit/i18n';
-  import { localeFlag } from '@bagel/kit/site-links';
+  import { localeFlag, SITE_LOGO } from '@bagel/kit/site-links';
   import { actionPayload } from '@bagel/kit';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
@@ -283,7 +283,7 @@
   <ImportWizard onback={returnFromImport} onexit={exitTo} {locale} />
 {:else}
 <SetupStage label={tr('onboarding.title')} hero={current.id === 'hello'} {leaving} orbs={false}>
-  {#snippet start()}<Brand title="ItsBagelBot" sub={tr('common.console')} logoSrc="/logo.png" logoAlt="" size="md" />{/snippet}
+  {#snippet start()}<Brand title="ItsBagelBot" sub={tr('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet progress()}
     <PhaseProgress
       steps={progressSteps}

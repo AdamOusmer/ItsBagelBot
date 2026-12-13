@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
@@ -29,7 +30,7 @@
   <CardHead title={t('admin.overview.botTitle')} headingLevel={2} />
 
   <div class="row">
-    <MarkBadge src="/logo.png" size="sm" />
+    <MarkBadge src={SITE_LOGO.standard} size="sm" />
     <Stack gap={1}>
       <Cluster gap={2} nowrap>
         <StatusDot tone={statusTone(present ? 'online' : 'auth_required')} />

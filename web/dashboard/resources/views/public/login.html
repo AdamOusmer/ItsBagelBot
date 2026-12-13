@@ -1,18 +1,28 @@
 {{template "layouts.public" .}}
 {{define "sky"}}{{end}}
 {{define "content"}}
-<header class="login-hero">
-<div class="starfield" aria-hidden="true">{{template "ui::light_field" (bbDict "Class" "bb-light-field--bleed")}}</div>
-<div class="bg" aria-hidden="true">{{template "ui::orb" (bbDict "Tone" "green" "Class" "orb orb-1")}}{{template "ui::orb" (bbDict "Tone" "tan" "Class" "orb orb-2")}}</div>
-<div class="material">
-{{if .Notice}}<div class="notice">{{template "ui::alert_banner" (bbDict "Tone" "danger" "Content" .Notice)}}</div>{{end}}
-<div class="eyebrow"><span class="eyebrow__beta"><span class="eyebrow__beta-label"><bb-fit>{{t "login.badge"}}</bb-fit></span></span>{{template "ui::brand" (bbDict "Title" "ItsBagelBot" "LogoSrc" "/logo.png" "Wordmark" true "Size" "lg" "Class" "eyebrow__brand")}}</div>
-<h1 class="hero-title" data-hero-title aria-label="{{.TitleLabel}}"><bb-fit mode="block" aria-hidden="true">{{range $i, $word := .TitleWords}}{{if $i}} {{end}}<span class="word">{{$word}}</span>{{end}}</bb-fit></h1>
-{{template "ui::text" (bbDict "Tone" "muted-soft" "Size" "md" "Class" "lede" "Content" (render "login_lede" .))}}
-<div class="actions">{{template "ui::button_link" (bbDict "Class" "cta" "Href" .LoginHref "Variant" "twitch" "Label" (t "login.cta") "Fit" true)}}{{template "ui::button_link" (bbDict "Class" "cta" "Variant" "secondary" "Href" "https://itsbagelbot.com" "Label" (t "login.back") "Fit" true)}}</div>
-<p class="consent">{{tHTML "login.consent"}}</p>
-</div>
-{{template "ui::login_crowd" (bbDict)}}
+<header class="bb-studio-hero login-hero">
+  <div class="material">
+    <div class="announcement"><bb-fit>{{t "login.badge"}}</bb-fit></div>
+    <div class="eyebrow">
+      {{template "ui::brand" (bbDict "Title" "ItsBagelBot" "LogoSrc" publicLogo "Wordmark" true "Gradient" true "Size" "lg" "Class" "wordmark")}}
+    </div>
+    <h1 class="headline"><bb-fit>{{t "login.title1"}} {{t "login.title2"}}</bb-fit></h1>
+    <div class="summary" id="signin-description">
+      {{if .Notice}}
+        {{template "ui::alert_banner" (bbDict "Tone" "danger" "Flush" true "Strong" true "Content" (render "login_notice" .))}}
+      {{else}}
+        <bb-fit mode="block">{{t "login.lede"}}</bb-fit>
+      {{end}}
+    </div>
+    <div class="actions">
+      {{template "ui::button_link" (bbDict "Class" "cta" "Href" .LoginHref "Variant" "twitch" "Label" (t "login.cta") "Fit" true "Attrs" (bbDict "aria-describedby" "signin-description"))}}
+      {{template "ui::text_link" (bbDict "Class" "secondary" "Variant" "quiet" "Href" "https://itsbagelbot.com" "Content" (render "login_back" .))}}
+    </div>
+    <p class="consent"><bb-fit mode="block">{{tHTML "login.consent"}}</bb-fit></p>
+  </div>
+  {{template "ui::studio_scene" (bbDict)}}
 </header>
 {{end}}
-{{define "login_lede"}}<bb-fit mode="block">{{t "login.lede"}}</bb-fit>{{end}}
+{{define "login_notice"}}<bb-fit mode="block">{{.Notice}}</bb-fit>{{end}}
+{{define "login_back"}}<bb-fit>{{t "login.back"}}</bb-fit>{{end}}

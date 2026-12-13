@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import { enhance, type ActionResult } from '$app/forms';
   import { onMount } from 'svelte';
   import { visibleEventSource } from '#lib/visible-stream';
@@ -41,7 +42,7 @@
 
   const { t } = getI18n();
 
-  const logo = $derived(data.isPremium ? '/premium-logo.png' : '/logo.png');
+  const logo = $derived(data.isPremium ? SITE_LOGO.premium : SITE_LOGO.standard);
   const isDelegate = $derived(!!data.delegateOf);
 
   type Conn = { signals: ConnSignals; ui: ConnUi };

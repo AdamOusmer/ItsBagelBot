@@ -45,8 +45,16 @@ type renderedMessage struct {
 	To, From, Subject, HTML, Text, IdempotencyKey string
 }
 
+//go:embed assets/standard-256.png
+var standardLogoPNG []byte
+
+//go:embed assets/premium-256.png
+var premiumLogoPNG []byte
+
+// Queued retries must reuse the original attachment bytes for their delivery key.
+//
 //go:embed assets/itsbagelbot-logo-v1.png
-var logoPNG []byte
+var legacyLogoPNG []byte
 
 func New(cfg email.Config, dashboardURL string) *Mailer {
 	return &Mailer{sender: email.New(cfg), from: cfg.From, dashboardURL: dashboardURL}
@@ -106,12 +114,21 @@ func (m *Mailer) send(ctx context.Context, msg renderedMessage) (Receipt, error)
 }
 
 func inlineLogoAttachments(html string) []email.Attachment {
-	if !strings.Contains(html, `src="`+logoSrc+`"`) {
-		return nil
+	for _, logo := range []struct {
+		cid string
+		png []byte
+	}{
+		{premiumLogoCID, premiumLogoPNG},
+		{standardLogoCID, standardLogoPNG},
+		{legacyLogoCID, legacyLogoPNG},
+	} {
+		if strings.Contains(html, `src="cid:`+logo.cid+`"`) {
+			return []email.Attachment{{
+				Content: logo.png, Filename: "itsbagelbot-logo.png", ContentType: "image/png", ContentId: logo.cid,
+			}}
+		}
 	}
-	return []email.Attachment{{
-		Content: logoPNG, Filename: "itsbagelbot-logo.png", ContentType: "image/png", ContentId: logoCID,
-	}}
+	return nil
 }
 
 func (msg renderedMessage) valid() bool {

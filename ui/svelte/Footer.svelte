@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount } from 'svelte';
   import '../styles/elements/footer.css';
+  import FooterSky from './FooterSky.svelte';
   import Brand from './Brand.svelte';
   import NavLink from './NavLink.svelte';
   import { FOOTER_CREW, mountFooterCrew } from '../lib/footer-crew';
@@ -27,11 +28,7 @@
 </script>
 
 <footer class="bb-footer" bind:this={footer}
-  ><div class="bb-footer__sky" aria-hidden="true"
-    ><span class="bb-footer__grain"></span><span class="bb-footer__aurora"
-      ><span class="bb-footer__band"></span><span class="bb-footer__band"></span><span class="bb-footer__band"></span></span
-    ></div
-  ><div class="bb-footer__top"
+  ><FooterSky /><div class="bb-footer__top"
     ><div class="bb-footer__id">{#if studio}<p class="bb-footer__studio"><bb-fit>{studio}</bb-fit></p>{/if}</div
     ><div class="bb-footer__cols"
       >{#each columns as column, i (column.title)}<div

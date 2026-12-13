@@ -64,8 +64,9 @@ An acknowledgment means the message arrived; it does not claim resolution or imm
 - Colours follow `ui/styles/brand.css` (token table in README): card `#18181b` and inset `#121214`
   without borders, primary button `#f4f4f5` on `#111113` with radius 8.
 - Use email-compatible tables/inline styles; avoid converting layout into browser-only grids/components.
-- Fonts have fallback stacks because clients can discard imported webfonts.
-- The remote logo can be blocked; the message must remain understandable with images disabled.
+- Use Anna Luz Cut for the heading and wordmark. Keep inline fallbacks for clients that strip `@font-face` or `@import`.
+- General replies and acknowledgments use the green Standard symbol. The filled examples show a confirmed Premium account with the gold symbol.
+- Keep the wordmark readable when clients block the remote logo.
 - Preserve email-client rendering techniques after visual comparison; inspect the actual target
   rather than assuming browser CSS support.
 - Do not copy Svelte/Astro components into mail HTML; email rendering has different constraints.

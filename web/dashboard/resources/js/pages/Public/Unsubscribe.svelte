@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import '@bagel/kit/styles/ui-console.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { page } from '$app/state';
@@ -47,7 +48,7 @@
 </svelte:head>
 
 <SetupStage label={title} orbs={false}>
-  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc="/logo.png" logoAlt="" size="md" />{/snippet}
+  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   <SetupStep {title} {body} kicker="" instant>
     {#if view.state === 'ready' && view.maskedEmail}
       <p class="address">{translate(i18n.locale, 'emailPrefs.email', { address: view.maskedEmail })}</p>

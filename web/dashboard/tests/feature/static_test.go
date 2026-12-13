@@ -21,6 +21,7 @@ func TestEveryPublicFileIsServedBeforeTheUserRoute(t *testing.T) {
 	for _, entry := range entries {
 		if entry.Type().IsRegular() {
 			client.Get("/" + entry.Name()).AssertOK()
+			client.Get("/brand/v2/" + entry.Name()).AssertOK()
 		}
 	}
 }

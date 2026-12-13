@@ -57,7 +57,8 @@ const (
 	siteDocs      = "https://docs.itsbagelbot.com"
 	siteTwitch    = "https://twitch.tv/itsbagelbot"
 	siteGitHub    = "https://github.com/AdamOusmer/ItsBagelBot"
-	logoPath      = "/logo.png"
+	BrandPath     = "/brand/v2"
+	logoPath      = BrandPath + "/logo.png"
 	copyright     = "© 2026 ItsBagelBot"
 )
 
@@ -211,6 +212,7 @@ func publicFuncs(ctx context.Context) template.FuncMap {
 		"tHTML": func(key string, pairs ...string) template.HTML {
 			return template.HTML(request.text(textKey(key), pairs...))
 		},
+		"publicLogo":    func() string { return logoPath },
 		"publicNav":     request.nav,
 		"publicFooter":  request.footer,
 		"publicPath":    func() string { return request.Path },

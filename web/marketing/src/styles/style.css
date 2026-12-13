@@ -26,19 +26,7 @@
 @import '@bagel/ui/styles/a11y.css';
 @import '@bagel/ui/styles/lenis.css';
 
-@font-face {
-    font-family: "Anna Luz Cut";
-    font-style: normal;
-    font-weight: 400 700;
-    font-display: swap;
-    src: url("../assets/AnnaLuz-Cut.woff2") format("woff2");
-}
-
 :root {
-    --bb-font-display: "Anna Luz Cut", "Syne", sans-serif;
-    --wordmark-o-size: 0.65em;
-    --wordmark-o-offset: -0.075em;
-    --wordmark-o-spacing: -0.018em;
     --card-pad: 32px;
     --card-body-pad: 24px;
     --card-band-pad: 16px 24px;
