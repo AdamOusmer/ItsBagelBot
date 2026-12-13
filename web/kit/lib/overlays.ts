@@ -76,6 +76,16 @@ export interface SongBackground {
   fade: number;
 }
 
+export const HALO_BACKGROUND: SongBackground = {
+  kind: 'random', angle: 135, opacity: 100, seed: 34, fade: 54,
+  stops: [
+    { color: '#15142e', position: 0 },
+    { color: '#02676e', position: 12 },
+    { color: '#472b82', position: 60 },
+    { color: '#852554', position: 100 }
+  ]
+};
+
 export interface SongsConfig {
   background?: SongBackground;
   style: SongStyle;

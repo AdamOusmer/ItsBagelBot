@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
+  import { HALO_BACKGROUND, SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import GradientStops from '@bagel/ui/svelte/GradientStops.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -28,10 +28,11 @@
   ]);
   const swatches = ['#1A1A1D', '#173B3A', '#535286', '#853D55', '#F3E6CB'] as const;
   const initial: SongBackground = { kind: 'solid', stops: [{ color: swatches[0], position: 0 }], angle: 135, opacity: 100, seed: 0, fade: 70 };
-  const bg = $derived(config.background ?? initial);
+  const background = $derived(config.background ?? (config.style === 'halo' ? HALO_BACKGROUND : undefined));
+  const bg = $derived(background ?? initial);
   const gradient = $derived(bg.kind !== 'solid');
   const random = $derived(bg.kind === 'random');
-  const mode = $derived(!config.background ? 'default' : gradient ? 'gradient' : 'solid');
+  const mode = $derived(!background ? 'default' : gradient ? 'gradient' : 'solid');
   const kinds = $derived(SONG_GRADIENTS.map(value => ({ value, label: t(`overlays.songGradientKind.${value}`) })));
   let index = $state(0);
   const selected = $derived(Math.min(index, bg.stops.length - 1));
