@@ -97,9 +97,7 @@ func (_c *CounterCreate) Mutation() *CounterMutation {
 
 // Save creates the Counter in the database.
 func (_c *CounterCreate) Save(ctx context.Context) (*Counter, error) {
-	if err := _c.defaults(); err != nil {
-		return nil, err
-	}
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -126,7 +124,7 @@ func (_c *CounterCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CounterCreate) defaults() error {
+func (_c *CounterCreate) defaults() {
 	if _, ok := _c.mutation.Scope(); !ok {
 		v := counter.DefaultScope
 		_c.mutation.SetScope(v)
@@ -136,20 +134,13 @@ func (_c *CounterCreate) defaults() error {
 		_c.mutation.SetValue(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
-		if counter.DefaultCreatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counter.DefaultCreatedAt (forgotten import ent/runtime?)")
-		}
 		v := counter.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		if counter.DefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counter.DefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counter.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

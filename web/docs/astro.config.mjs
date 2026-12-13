@@ -117,6 +117,7 @@ export default defineConfig({
 	site: 'https://docs.itsbagelbot.com',
 	redirects,
 	trailingSlash: 'ignore',
+	vite: { server: { fs: { allow: ['..', '../../ui/fonts'] } } },
 	markdown: {
 		shikiConfig: { theme: codeTheme },
 	},

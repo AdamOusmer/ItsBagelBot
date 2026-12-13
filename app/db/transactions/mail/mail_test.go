@@ -5,8 +5,6 @@ package mail
 
 import (
 	"context"
-	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -252,9 +250,13 @@ func TestPrepareGiveawayRejectsContradictoryConfirmedDates(t *testing.T) {
 }
 
 func TestGiftAndGiveawayShareBrandedLayout(t *testing.T) {
-	gift, _ := sendGift(t, GiftMessage{GiftedByLogin: "Friend", PersonalMessage: "Enjoy!"})
-	giveaway := prepareGiveaway(t, GiveawayMessage{Months: 2})
-	markers := []string{logoSrc, "Staying safe.", "Access to beta features.", "the folks behind the bagel", "Every premium perk.", `width="560"`}
+	gift, request := sendGift(t, GiftMessage{GiftedByLogin: "Friend", PersonalMessage: "Enjoy!"})
+	checkInlineLogo(t, request, premiumLogoCID, premiumLogoPNG)
+	giveaway := prepareGiveaway(t, GiveawayMessage{Months: 2, Start: sept15, End: sept15.AddDate(0, 2, 0)})
+	markers := []string{
+		`src="cid:` + premiumLogoCID + `"`, "font-family:'Anna Luz Cut'", "https://itsbagelbot.com/fonts/AnnaLuz-Cut.woff2",
+		"Staying safe.", "Access to beta features.", "the folks behind the bagel", "Every premium perk.", `width="560"`,
+	}
 	for _, email := range []rendered{gift, giveaway} {
 		for _, marker := range markers {
 			assert.Contains(t, email.html, marker)
@@ -263,19 +265,13 @@ func TestGiftAndGiveawayShareBrandedLayout(t *testing.T) {
 	}
 }
 
-func TestSharedEmailLogoUsesEmbeddedPNG(t *testing.T) {
-	parsed, err := url.Parse(legacyLogoURL)
-	require.NoError(t, err)
-	assert.Equal(t, "https", parsed.Scheme)
-	assert.Equal(t, "itsbagelbot.com", parsed.Host)
-	assert.Equal(t, "/logo.png", parsed.Path)
-	assert.Equal(t, []byte{0x89, 'P', 'N', 'G'}, logoPNG[:4])
-	assert.NotEmpty(t, logoPNG)
-
-	gift, request := sendGift(t, GiftMessage{GiftedByLogin: "Friend"})
-	assert.Contains(t, gift.html, `src="`+logoSrc+`" width="52" height="52" alt="ItsBagelBot"`)
-	require.Len(t, request.Attachments, 1)
-	assert.Equal(t, logoCID, request.Attachments[0].ContentId)
+func checkInlineLogo(t *testing.T, request email.Message, cid string, png []byte) {
+	t.Helper()
+	assert.Contains(t, request.HTML, `src="cid:`+cid+`" width="52" height="52" alt="ItsBagelBot"`)
+	assert.Equal(t, []byte{0x89, 'P', 'N', 'G'}, png[:4])
+	assert.Equal(t, []email.Attachment{{
+		Content: png, Filename: "itsbagelbot-logo.png", ContentType: "image/png", ContentId: cid,
+	}}, request.Attachments)
 }
 
 func TestGiveawayDeliveryKeepsAcceptanceIdentityAndPendingCopy(t *testing.T) {
@@ -286,22 +282,18 @@ func TestGiveawayDeliveryKeepsAcceptanceIdentityAndPendingCopy(t *testing.T) {
 	receipt, err := m.DeliverGiveaway(context.Background(), msg)
 
 	require.NoError(t, err)
+	request := sender.request
 	assert.Equal(t, "email-1", receipt.ProviderID)
-	assert.Equal(t, msg.IdempotencyKey, sender.request.IdempotencyKey)
-	assert.Equal(t, msg.To, sender.request.To)
-	assert.Contains(t, sender.request.Subject, "3 months")
-	assert.Contains(t, sender.request.Text, "recurring subscription")
-	assert.Contains(t, sender.request.Text, "may still be charged")
-	assert.NotContains(t, sender.request.Text, "0001")
-	assert.Contains(t, sender.request.HTML, "the folks behind the bagel")
-	assert.Contains(t, sender.request.HTML, dashboardURL+"/billing")
-	assert.Contains(t, sender.request.HTML, `src="`+logoSrc+`"`)
-	require.Len(t, sender.request.Attachments, 1)
-	attachment := sender.request.Attachments[0]
-	assert.Empty(t, attachment.Path)
-	assert.Equal(t, logoCID, attachment.ContentId)
-	assert.Equal(t, "image/png", attachment.ContentType)
-	assert.Equal(t, []byte{0x89, 'P', 'N', 'G'}, attachment.Content[:4])
+	assert.Equal(t, msg.IdempotencyKey, request.IdempotencyKey)
+	assert.Equal(t, msg.To, request.To)
+	want := expectation{
+		subject: "3 months",
+		text:    []string{"recurring subscription", "may still be charged"},
+		notText: []string{"0001"},
+		html:    []string{"the folks behind the bagel", dashboardURL + "/billing"},
+	}
+	want.check(t, rendered{subject: request.Subject, html: request.HTML, text: request.Text})
+	checkInlineLogo(t, request, premiumLogoCID, premiumLogoPNG)
 }
 
 func TestSendGiveawayDeliversOnceWithItsIdempotencyKey(t *testing.T) {
@@ -326,23 +318,32 @@ func TestPreparedGiveawayKeepsBodyAndSenderAcrossConfigurationChanges(t *testing
 
 	require.NoError(t, err)
 	assert.Equal(t, "Original <original@example.com>", sender.request.From)
+	assert.Equal(t, content.HTML, sender.request.HTML)
+	checkInlineLogo(t, sender.request, standardLogoCID, standardLogoPNG)
 	assert.Contains(t, sender.request.HTML, "https://original.example.com/billing")
 	assert.NotContains(t, sender.request.HTML, "changed.example.com")
-	assert.Equal(t, content.HTML, sender.request.HTML)
-	require.Len(t, sender.request.Attachments, 1)
-	assert.Empty(t, sender.request.Attachments[0].Path)
-	assert.Equal(t, logoCID, sender.request.Attachments[0].ContentId)
 }
 
-func TestPreparedLegacyBodyDoesNotGainNewLogoAttachment(t *testing.T) {
-	sender := &recordingSender{reply: email.Receipt{ID: "receipt"}}
-	m := &Mailer{sender: sender, from: "Original <original@example.com>", dashboardURL: "https://original.example.com"}
-	content, err := m.PrepareGiveaway(GiveawayMessage{Months: 2, BillingPending: true})
-	require.NoError(t, err)
-	content.HTML = strings.Replace(content.HTML, `src="`+logoSrc+`"`, `src="`+legacyLogoURL+`"`, 1)
+func TestPreparedLegacyBodyKeepsOriginalLogo(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		want      []email.Attachment
+	}{
+		{name: "remote", src: "https://itsbagelbot.com/logo.png"},
+		{name: "inline", src: "cid:itsbagelbot-logo-v1", want: []email.Attachment{{
+			Content: legacyLogoPNG, Filename: "itsbagelbot-logo.png", ContentType: "image/png", ContentId: "itsbagelbot-logo-v1",
+		}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sender := &recordingSender{reply: email.Receipt{ID: "receipt"}}
+			m := &Mailer{sender: sender, from: "Original <original@example.com>"}
+			content := PreparedContent{Subject: "Prize", HTML: `<img src="` + tc.src + `">`, Text: "Prize"}
 
-	_, err = m.DeliverPrepared(context.Background(), Delivery{To: "winner@example.com", Key: "legacy-delivery", Content: content})
+			_, err := m.DeliverPrepared(context.Background(), Delivery{To: "winner@example.com", Key: "legacy-delivery", Content: content})
 
-	require.NoError(t, err)
-	assert.Empty(t, sender.request.Attachments)
+			require.NoError(t, err)
+			assert.Equal(t, content.HTML, sender.request.HTML)
+			assert.Equal(t, tc.want, sender.request.Attachments)
+		})
+	}
 }

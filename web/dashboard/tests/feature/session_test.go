@@ -132,13 +132,15 @@ func TestLegacySessionCookieConvertsToLaravelSession(t *testing.T) {
 }
 
 func TestAppLayoutScopeGapUsesInertiaLocation(t *testing.T) {
-	g := tests.NewRig(t, func(s *session.Session) { s.Scopes = nil })
+	g := tests.NewRig(t, func(s *session.Session) { s.Scopes = []string{"openid"} })
 	g.Svc.Config.LoginScopes = []string{"user:read:email"}
 	g.AnswerState(t, `{"status":"free","active":true}`)
 
-	res := g.Client.WithHeader("X-Inertia", "true").Get("/modules").AssertStatus(http.StatusConflict)
-	if loc := res.Header.Get("X-Inertia-Location"); loc == "" {
-		t.Fatal("expected X-Inertia-Location on scope-gap Inertia visit")
+	version := inertiaVersion(g.Client)
+	for _, path := range []string{"/modules", "/commands"} {
+		g.Client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+			Get(path).AssertStatus(http.StatusConflict).
+			AssertHeader("X-Inertia-Location", "/auth/login?reauth=1&next="+url.QueryEscape(path))
 	}
 }
 

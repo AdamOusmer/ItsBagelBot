@@ -7,19 +7,23 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"strings"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/db"
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
-func (r *Loyalty) persistCounterBatch(ctx context.Context, events []data.CounterBumpedDTO) error {
+func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items []counterItem) error {
+	if len(items) == 0 {
+		return nil
+	}
 	txn := r.app.StartTransaction("persist counter batch")
 	defer txn.End()
 	ctx = newrelic.NewContext(ctx, txn)
 	err := db.WithExec(ctx, func(ctx context.Context) error {
-		return retryTx(ctx, func(ctx context.Context) error { return r.commitCounterEvents(ctx, events) }, errTrialPromotedMidBatch)
+		return retryTx(ctx, func(ctx context.Context) error { return r.commitCounterItems(ctx, subject, items) }, errTrialPromotedMidBatch)
 	})
 	if err != nil {
 		txn.NoticeError(err)
@@ -27,30 +31,39 @@ func (r *Loyalty) persistCounterBatch(ctx context.Context, events []data.Counter
 	return err
 }
 
-func (r *Loyalty) applyAdmittedCounters(ctx context.Context, tx counterTransaction, batch admittedCounters) error {
-	windows, err := collectCounterWindows(batch.events, batch.fences)
+func applyCounterEvents(ctx context.Context, tx *ent.Tx, events []data.CounterBumpedDTO, retired map[uint64]bool) error {
+	windows, err := collectCounterWindows(events, retired)
 	if err != nil {
 		return err
 	}
-	bumps, unpromoted, err := prepareCounterWindows(windows, batch.fences)
+	promoted, err := promotedTrialUsers(ctx, tx, trialWindowUsers(windows))
 	if err != nil {
 		return err
 	}
-	return r.writeCounterSums(ctx, tx, counterEffects{bumps: bumps, unpromoted: unpromoted})
+	bumps, unpromoted, err := prepareCounterWindows(windows, promoted)
+	if err != nil {
+		return err
+	}
+	if err := writeCounterSums(ctx, tx, bumps); err != nil {
+		return err
+	}
+	return verifyTrialPromotions(ctx, tx, unpromoted)
 }
 
 func counterEventUserIDs(events []data.CounterBumpedDTO) []uint64 {
 	users := make(map[uint64]bool)
 	for _, event := range events {
-		users[event.UserID] = true
+		if event.UserID != 0 {
+			users[event.UserID] = true
+		}
 	}
 	return slices.Sorted(maps.Keys(users))
 }
 
-func collectCounterWindows(events []data.CounterBumpedDTO, fences map[uint64]counterFence) (map[uint64]*Loyalty, error) {
+func collectCounterWindows(events []data.CounterBumpedDTO, retired map[uint64]bool) (map[uint64]*Loyalty, error) {
 	windows := make(map[uint64]*Loyalty)
 	for _, event := range events {
-		if fences[event.UserID].retired {
+		if retired[event.UserID] {
 			continue
 		}
 		if err := collectCounterEvent(counterWindow(windows, event.UserID), event); err != nil {
@@ -78,12 +91,22 @@ func collectCounterEvent(window *Loyalty, event data.CounterBumpedDTO) error {
 	return nil
 }
 
-func prepareCounterWindows(windows map[uint64]*Loyalty, fences map[uint64]counterFence) (map[bumpKey]*bumpSum, []uint64, error) {
+func trialWindowUsers(windows map[uint64]*Loyalty) []uint64 {
+	var users []uint64
+	for _, id := range slices.Sorted(maps.Keys(windows)) {
+		if batchTrialBumps(id, windows[id].bumpPend) != (trialTotals{}) {
+			users = append(users, id)
+		}
+	}
+	return users
+}
+
+func prepareCounterWindows(windows map[uint64]*Loyalty, promoted map[uint64]bool) (map[bumpKey]*bumpSum, []uint64, error) {
 	bumps := make(map[bumpKey]*bumpSum)
 	var unpromoted []uint64
 	for _, id := range slices.Sorted(maps.Keys(windows)) {
 		window := windows[id]
-		needsRecheck, err := redirectCounterTrial(id, window, fences[id].promoted)
+		needsRecheck, err := redirectCounterTrial(id, window, promoted[id])
 		if err != nil {
 			return nil, nil, err
 		}
@@ -116,23 +139,28 @@ func collectTrialCarry(window *Loyalty, id uint64, trial trialTotals) error {
 	return nil
 }
 
-func verifyTrialPromotions(ctx context.Context, tx counterSQL, ids []uint64) error {
+func promotedTrialUsers(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
+	promoted := make(map[uint64]bool, len(ids))
 	if len(ids) == 0 {
-		return nil
+		return promoted, nil
 	}
-	args := make([]any, 0, len(ids))
-	for _, id := range ids {
-		args = append(args, id)
+	rows, err := tx.Counter.Query().
+		Where(counter.UserIDIn(ids...), counter.NameEQ(data.CounterTrialPromoted)).
+		Select(counter.FieldUserID).
+		All(ctx)
+	for _, row := range rows {
+		promoted[row.UserID] = true
 	}
-	query := "SELECT user_id FROM counters WHERE name='" + data.CounterTrialPromoted +
-		"' AND user_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(args)), ",") + ")"
-	rows, err := tx.QueryContext(ctx, query, args...)
+	return promoted, err
+}
+
+func verifyTrialPromotions(ctx context.Context, tx *ent.Tx, ids []uint64) error {
+	promoted, err := promotedTrialUsers(ctx, tx, ids)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	if rows.Next() {
+	if len(promoted) > 0 {
 		return errTrialPromotedMidBatch
 	}
-	return rows.Err()
+	return nil
 }

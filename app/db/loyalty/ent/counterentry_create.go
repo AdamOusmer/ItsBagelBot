@@ -117,9 +117,7 @@ func (_c *CounterEntryCreate) Mutation() *CounterEntryMutation {
 
 // Save creates the CounterEntry in the database.
 func (_c *CounterEntryCreate) Save(ctx context.Context) (*CounterEntry, error) {
-	if err := _c.defaults(); err != nil {
-		return nil, err
-	}
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,7 +144,7 @@ func (_c *CounterEntryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CounterEntryCreate) defaults() error {
+func (_c *CounterEntryCreate) defaults() {
 	if _, ok := _c.mutation.Command(); !ok {
 		v := counterentry.DefaultCommand
 		_c.mutation.SetCommand(v)
@@ -156,13 +154,9 @@ func (_c *CounterEntryCreate) defaults() error {
 		_c.mutation.SetValue(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		if counterentry.DefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counterentry.DefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counterentry.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -44,7 +44,7 @@ Loyalty module configuration lives here, but balances/counters live in Loyalty.
 | [repository/personality_slots.go](repository/personality_slots.go) | Global feed slots, total reads and additive slot initialization. |
 | [repository/govee.go](repository/govee.go), [spotify.go](repository/spotify.go) | AEAD key/token/app custody and safe status metadata. |
 | [repository/variables.go](repository/variables.go) | Recipe variables with the per-channel name budget. |
-| [repository/cooldowns.go](repository/cooldowns.go) | Atomic all-or-nothing claim, release and expiry cleanup for long windows. |
+| [repository/cooldowns.go](repository/cooldowns.go) | Long window claims, releases and extensions under Ent row locks. Cleanup selects bounded ID batches and checks expiry again on delete. |
 | [repository/countdown.go](repository/countdown.go) | Named countdowns, leased completion delivery and 31-day operation replay ledger. |
 | [repository/cooldown_mover.go](repository/cooldown_mover.go) | Leased hourly job moving rows with 25 hours or less left into Valkey markers. |
 | [repository/schema.go](repository/schema.go) | `MigrateSchema`: MySQL clusters cooldown claims and giveaway winners on their natural keys. |

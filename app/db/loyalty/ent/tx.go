@@ -12,12 +12,32 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// AccountFence is the client for interacting with the AccountFence builders.
+	AccountFence *AccountFenceClient
 	// Balance is the client for interacting with the Balance builders.
 	Balance *BalanceClient
+	// BalanceCredit is the client for interacting with the BalanceCredit builders.
+	BalanceCredit *BalanceCreditClient
 	// Counter is the client for interacting with the Counter builders.
 	Counter *CounterClient
 	// CounterEntry is the client for interacting with the CounterEntry builders.
 	CounterEntry *CounterEntryClient
+	// CounterOffset is the client for interacting with the CounterOffset builders.
+	CounterOffset *CounterOffsetClient
+	// EarnedReceipt is the client for interacting with the EarnedReceipt builders.
+	EarnedReceipt *EarnedReceiptClient
+	// Freeze is the client for interacting with the Freeze builders.
+	Freeze *FreezeClient
+	// FreezeBalance is the client for interacting with the FreezeBalance builders.
+	FreezeBalance *FreezeBalanceClient
+	// Snapshot is the client for interacting with the Snapshot builders.
+	Snapshot *SnapshotClient
+	// WatchOperation is the client for interacting with the WatchOperation builders.
+	WatchOperation *WatchOperationClient
+	// WatchRetention is the client for interacting with the WatchRetention builders.
+	WatchRetention *WatchRetentionClient
+	// WatchViewer is the client for interacting with the WatchViewer builders.
+	WatchViewer *WatchViewerClient
 
 	// lazily loaded.
 	client     *Client
@@ -149,9 +169,19 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.AccountFence = NewAccountFenceClient(tx.config)
 	tx.Balance = NewBalanceClient(tx.config)
+	tx.BalanceCredit = NewBalanceCreditClient(tx.config)
 	tx.Counter = NewCounterClient(tx.config)
 	tx.CounterEntry = NewCounterEntryClient(tx.config)
+	tx.CounterOffset = NewCounterOffsetClient(tx.config)
+	tx.EarnedReceipt = NewEarnedReceiptClient(tx.config)
+	tx.Freeze = NewFreezeClient(tx.config)
+	tx.FreezeBalance = NewFreezeBalanceClient(tx.config)
+	tx.Snapshot = NewSnapshotClient(tx.config)
+	tx.WatchOperation = NewWatchOperationClient(tx.config)
+	tx.WatchRetention = NewWatchRetentionClient(tx.config)
+	tx.WatchViewer = NewWatchViewerClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.
@@ -161,7 +191,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Balance.QueryXXX(), the query will be executed
+// applies a query, for example: AccountFence.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

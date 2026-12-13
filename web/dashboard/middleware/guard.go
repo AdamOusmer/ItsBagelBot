@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/session"
@@ -100,6 +101,11 @@ func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Re
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
 		return see("/login?e=" + slug)
+	}
+	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != s.EffectiveID() {
+		return forms.Fail(r, http.StatusConflict, map[string]any{
+			"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged"),
+		})
 	}
 	if s.DelegateOf != "" && r.URL.Path != delegateExit {
 		return guardDelegateBoard(r, svc, s)

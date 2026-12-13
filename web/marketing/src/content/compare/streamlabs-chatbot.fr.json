@@ -9,19 +9,12 @@
     "lead": "Vous envisagez de quitter la version téléchargeable de Streamlabs Chatbot ? Commencez par les commandes, scripts et fichiers locaux utilisés sur votre chaîne. Comparez les fonctions documentées, puis vérifiez commandes, messages programmés et citations de votre Chatbot.db avant d’enregistrer."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Vous souhaitez que vos spectateurs ajoutent des titres à votre véritable file Spotify et vous avez Spotify Premium.",
-      "Vous diffusez du Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM et souhaitez consulter leurs statistiques avec des commandes intégrées.",
-      "Vous voulez des récompenses en points de chaîne Twitch pour les demandes Spotify ou des lampes Govee compatibles.",
-      "Vous souhaitez vérifier commandes, messages programmés et citations de Chatbot.db avant de les enregistrer."
-    ],
-    "them": [
-      "Vous voulez étendre les interactions du chat avec des scripts Python. Référence : https://streamlabs.com/content-hub/post/chatbot-scripts-desktop.",
-      "Vous utilisez déjà une application autonome avec commandes, messages programmés et déclencheurs d’événements personnalisables. Référence : https://streamlabs.com/content-hub/post/choosing-the-right-chatbot.",
-      "Vous voulez des paramètres de commande qui lisent des fichiers texte locaux. Référence : https://cdn.streamlabs.com/chatbot/Documentation_Twitch.pdf."
-    ]
-  },
+  "suits": [
+    "Vous souhaitez que vos spectateurs ajoutent des titres à votre véritable file Spotify et vous avez Spotify Premium.",
+    "Vous diffusez du Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM et souhaitez consulter leurs statistiques avec des commandes intégrées.",
+    "Vous voulez des récompenses en points de chaîne Twitch pour les demandes Spotify ou des lampes Govee compatibles.",
+    "Vous souhaitez vérifier commandes, messages programmés et citations de Chatbot.db avant de les enregistrer."
+  ],
   "rows": [
     {
       "feature": "Commandes du chat",
@@ -110,10 +103,6 @@
     {
       "q": "Quand ItsBagelBot est-il une alternative utile à Streamlabs Chatbot ?",
       "a": "Envisagez-le pour les demandes dans votre véritable file Spotify, les statistiques intégrées des jeux pris en charge ou les récompenses Twitch pour des lampes Govee compatibles. Ces fonctionnalités finalisées et l’assistant d’import sont gratuits. AutoMod est un module Premium en bêta."
-    },
-    {
-      "q": "Quand devriez-vous garder Streamlabs Chatbot ?",
-      "a": "Gardez-le si des scripts Python assurent déjà des interactions nécessaires à votre chaîne. Vérifiez ces extensions avant de décider ce que vous devez recréer. Référence : https://streamlabs.com/content-hub/post/chatbot-scripts-desktop."
     },
     {
       "q": "Les demandes Spotify gratuites fonctionnent-elles sans Spotify Premium ?",

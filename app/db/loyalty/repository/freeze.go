@@ -5,10 +5,12 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/freeze"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/pkg/db"
 )
@@ -41,7 +43,7 @@ func (r *Loyalty) Freeze(ctx context.Context, req FreezeRequest) (FreezeState, e
 	if !req.valid() {
 		return FreezeState{}, ErrInvalidInput
 	}
-	return withStandingsRow(ctx, r, req.UserID, func(ctx context.Context, tx *sql.Tx, prior FreezeState) (FreezeState, error) {
+	return withStandingsRow(ctx, r, req.UserID, func(ctx context.Context, tx *ent.Tx, prior FreezeState) (FreezeState, error) {
 		if err := closePublicSnapshot(ctx, tx, snapshotKey{req.UserID, prior.SnapshotID}); err != nil {
 			return FreezeState{}, err
 		}
@@ -50,8 +52,7 @@ func (r *Loyalty) Freeze(ctx context.Context, req FreezeRequest) (FreezeState, e
 		if err != nil {
 			return FreezeState{}, err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE loyalty_freezes SET snapshot_id=?, as_of_ms=?, expires_at_ms=? WHERE user_id=?`,
-			state.SnapshotID, state.AsOf.UnixMilli(), state.ExpiresAt.UnixMilli(), req.UserID)
+		err = tx.Freeze.UpdateOneID(req.UserID).SetSnapshotID(string(state.SnapshotID)).SetAsOfMs(state.AsOf.UnixMilli()).SetExpiresAtMs(state.ExpiresAt.UnixMilli()).Exec(ctx)
 		return state, err
 	})
 }
@@ -64,49 +65,44 @@ func (r *Loyalty) ReleaseFreeze(ctx context.Context, userID uint64) (bool, error
 	if userID == 0 {
 		return false, ErrInvalidInput
 	}
-	return withStandingsRow(ctx, r, userID, func(ctx context.Context, tx *sql.Tx, state FreezeState) (bool, error) {
+	return withStandingsRow(ctx, r, userID, func(ctx context.Context, tx *ent.Tx, state FreezeState) (bool, error) {
 		if !state.Active(time.Now()) {
 			return false, nil
 		}
 		if err := closePublicSnapshot(ctx, tx, snapshotKey{userID, state.SnapshotID}); err != nil {
 			return false, err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE loyalty_freezes SET snapshot_id='', as_of_ms=0, expires_at_ms=0 WHERE user_id=?`, userID)
+		err := tx.Freeze.UpdateOneID(userID).SetSnapshotID("").SetAsOfMs(0).SetExpiresAtMs(0).Exec(ctx)
 		return err == nil, err
 	})
 }
 
-func closePublicSnapshot(ctx context.Context, tx *sql.Tx, key snapshotKey) error {
+func closePublicSnapshot(ctx context.Context, tx *ent.Tx, key snapshotKey) error {
 	now := time.Now().UnixMilli()
-	_, err := tx.ExecContext(ctx, `UPDATE loyalty_snapshots SET expires_at_ms=? WHERE user_id=? AND snapshot_id=? AND expires_at_ms>?`,
-		now, key.userID, key.id, now)
-	return err
+	return tx.Snapshot.Update().Where(key.match(), snapshot.ExpiresAtMsGT(now)).SetExpiresAtMs(now).Exec(ctx)
 }
-
-const freezeRow = `SELECT snapshot_id, as_of_ms, expires_at_ms FROM loyalty_freezes WHERE user_id=?`
 
 func (r *Loyalty) FreezeStatus(ctx context.Context, userID uint64) (FreezeState, error) {
 	return db.WithRead(ctx, func(ctx context.Context) (FreezeState, error) {
-		state, err := scanStandingsState(r.sqldb.QueryRowContext(ctx, freezeRow, userID))
-		if errors.Is(err, sql.ErrNoRows) {
-			return FreezeState{}, nil
-		}
-		return state, err
+		return freezeStatus(r.client.Freeze.Get(ctx, userID))
 	})
 }
 
-func scanStandingsState(row *sql.Row) (FreezeState, error) {
-	var state FreezeState
-	var asOf, expires int64
-	err := row.Scan(&state.SnapshotID, &asOf, &expires)
-	if err != nil || state.SnapshotID == "" {
+func freezeStatus(row *ent.Freeze, err error) (FreezeState, error) {
+	if ent.IsNotFound(err) {
+		return FreezeState{}, nil
+	}
+	if err != nil || row.SnapshotID == "" {
 		return FreezeState{}, err
 	}
-	state.AsOf, state.ExpiresAt = time.UnixMilli(asOf), time.UnixMilli(expires)
-	return state, nil
+	return standingsState(row.SnapshotID, row.AsOfMs, row.ExpiresAtMs), nil
 }
 
-type standingsMutation[T any] func(context.Context, *sql.Tx, FreezeState) (T, error)
+func standingsState(id string, start, end int64) FreezeState {
+	return FreezeState{SnapshotID: SnapshotID(id), AsOf: time.UnixMilli(start), ExpiresAt: time.UnixMilli(end)}
+}
+
+type standingsMutation[T any] func(context.Context, *ent.Tx, FreezeState) (T, error)
 
 func withStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, fn standingsMutation[T]) (T, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) (T, error) {
@@ -122,7 +118,7 @@ func withStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, fn 
 
 func mutateStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, fn standingsMutation[T]) (T, error) {
 	var zero T
-	tx, err := r.sqldb.BeginTx(ctx, db.ReadCommittedTx(r.dialect))
+	tx, err := r.client.BeginTx(ctx, db.ReadCommittedTx(r.dialect))
 	if err != nil {
 		return zero, err
 	}
@@ -138,21 +134,14 @@ func mutateStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, f
 	return result, tx.Commit()
 }
 
-func (r *Loyalty) lockFreezeRow(ctx context.Context, tx *sql.Tx, userID uint64) (FreezeState, error) {
-	if _, err := r.createFreezeRow(ctx, tx, userID); err != nil {
+func (r *Loyalty) lockFreezeRow(ctx context.Context, tx *ent.Tx, userID uint64) (FreezeState, error) {
+	if err := createFreezeRow(ctx, tx, userID); err != nil {
 		return FreezeState{}, err
 	}
-	query := freezeRow
-	if r.dialect != "sqlite3" {
-		query += " FOR UPDATE"
-	}
-	return scanStandingsState(tx.QueryRowContext(ctx, query, userID))
+	q := tx.Freeze.Query().Where(freeze.IDEQ(userID))
+	return freezeStatus(readLocked(ctx, q.Clone().ForUpdate().Only, q.Only))
 }
 
-func (r *Loyalty) createFreezeRow(ctx context.Context, tx *sql.Tx, userID uint64) (sql.Result, error) {
-	stmt := "INSERT INTO loyalty_freezes (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id"
-	if r.dialect == "sqlite3" {
-		stmt = "INSERT OR IGNORE INTO loyalty_freezes (user_id) VALUES (?)"
-	}
-	return tx.ExecContext(ctx, stmt, userID)
+func createFreezeRow(ctx context.Context, tx *ent.Tx, userID uint64) error {
+	return tx.Freeze.Create().SetID(userID).OnConflictColumns(freeze.FieldID).Ignore().Exec(ctx)
 }

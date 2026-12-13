@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/rpc"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/entutil"
 )
 
 const actionRun = "run"
@@ -25,19 +26,14 @@ type channelCapCheck int
 
 const (
 	capNone channelCapCheck = iota
-	capCount
 	capLocked
 )
 
-func capCheckFor(existing *ent.Automation, in AutomationInput) channelCapCheck {
-	switch {
-	case existing != nil:
+func capCheckFor(existing *ent.Automation) channelCapCheck {
+	if existing != nil {
 		return capNone
-	case in.lockChannelCap:
-		return capLocked
-	default:
-		return capCount
 	}
+	return capLocked
 }
 
 func checkAutomationRules(ctx context.Context, client *ent.AutomationClient, draft automationDraft, capCheck channelCapCheck) error {
@@ -155,7 +151,7 @@ func refusalCode(issues []automation.Issue) rpc.Code {
 func channelAtCap(ctx context.Context, client *ent.AutomationClient, userID uint64, capCheck channelCapCheck) (bool, error) {
 	query := client.Query().Where(entautomation.UserID(userID))
 	if capCheck == capLocked {
-		ids, err := query.ForUpdate().IDs(ctx)
+		ids, err := query.Where(entutil.ForUpdate).IDs(ctx)
 		return len(ids) >= automation.MaxAutomationsPerChannel, err
 	}
 	n, err := query.Count(ctx)

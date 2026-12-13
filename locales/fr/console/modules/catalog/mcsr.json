@@ -1,7 +1,7 @@
 {
   "label": "MCSR Ranked",
   "tagline": "Elo classé et stats de session par stream pour les runners MCSR.",
-  "description": "Commandes viewers via l'API MCSR Ranked : !elo affiche la cote actuelle et le bilan de saison ; !session affiche l'elo et les victoires/défaites depuis le début du stream, en photographiant votre standing dès que vous passez en live. !elo peut nommer n'importe quel joueur (ex. « !elo Feinberg ») ; !session suit toujours votre compte lié. !lastmatch montre le match le plus récent ; !record compare le face-à-face de deux joueurs ; !lb montre le top 5 du classement elo, points de phase ou palmarès ; !race montre le leader de la course de la semaine et votre temps. !elo, !lastmatch, !record et !lb acceptent tous un « season:11 » à la fin pour une saison passée. !pace, !nethers et !lastfort tirent les splits live de PaceMan.gg pour le même compte lié. !pb seul montre le meilleur de saison MCSR Ranked ; quotidien/hebdomadaire/mensuel viennent de PaceMan ; un nom de joueur peut suivre n'importe lequel, ou rester seul pour le meilleur PaceMan de tous les temps. PaceMan ne suit que les joueurs qui utilisent le mod PaceMan.",
+  "description": "Commandes viewers via l'API MCSR Ranked : !elo affiche la cote actuelle et le bilan de saison ; !session affiche l'elo et les victoires/défaites depuis le début du stream, en photographiant votre standing dès que vous passez en live. !elo peut nommer n'importe quel joueur (ex. « !elo Feinberg ») ; !session suit toujours votre compte lié. !lastmatch montre le match le plus récent ; !record compare le face-à-face de deux joueurs ; !lb montre le top 5 du classement elo, points de phase ou palmarès ; !race montre le leader de la course de la semaine et votre temps. !elo, !lastmatch, !record et !lb acceptent tous un « season:11 » à la fin pour une saison passée. !pace, !nethers et !lastfort tirent les splits live de PaceMan.gg pour le même compte lié. !pb montre le meilleur de saison MCSR Ranked, pour votre compte ou un joueur nommé ; daily/weekly/monthly/alltime viennent de PaceMan, et un nom de joueur peut suivre n'importe lequel. PaceMan ne suit que les joueurs qui utilisent le mod PaceMan.",
   "settings": {
     "account": {
       "label": "Compte Minecraft lié",
@@ -50,7 +50,7 @@
     },
     "pb": {
       "tagline": "Meilleur temps : le meilleur de saison MCSR Ranked, ou PaceMan quotidien/hebdomadaire/mensuel/tous temps.",
-      "event": "!pb [ranked|daily|weekly|monthly] [joueur]",
+      "event": "!pb [ranked|daily|weekly|monthly|alltime] [joueur]",
       "defaultMessage": "{player} : {time} (record personnel, {window})"
     }
   },

@@ -97,7 +97,8 @@ metadata:
   namespace: app
 spec:
   errors:
-    status: ["400-599"]
+    # Replacing a 409 strips the Inertia redirect and asset version headers.
+    status: ["400-408", "410-599"]
     query: /{status}
     errorRequestHeaders: [Accept]
     service:

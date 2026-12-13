@@ -115,10 +115,10 @@
 
   .bb-brand__o {
     display: inline-block;
-    width: 0.82em;
-    height: 0.82em;
-    margin-inline: 0.02em;
-    vertical-align: -0.1em;
+    width: 0.65em;
+    height: 0.65em;
+    margin-inline: -0.018em;
+    vertical-align: -0.075em;
   }
 
   @media (hover: hover) and (pointer: fine) {

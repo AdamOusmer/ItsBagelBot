@@ -12,8 +12,9 @@
 @import '@bagel/ui/styles/elements/table.css';
 @import '@bagel/ui/styles/elements/avatar-plate.css';
 @import '@bagel/ui/styles/elements/bolota.css';
+@import '@bagel/ui/styles/elements/studio-hero.css';
 @import '@bagel/ui/styles/elements/login-hero.css';
-@import './public/sky.css';
+@import './public/board-shell.css';
 @import './public/stats.css';
 @import './public/leaderboard.css';
 @import './public/commands.css';

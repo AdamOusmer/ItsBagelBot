@@ -6,12 +6,12 @@
   "hero": {
     "eyebrow": "Songwunsch-Bots",
     "title": "Twitch-Songwunsch-Bots im Vergleich",
-    "lead": "Songwunsch-Bots auf Twitch gibt es in zwei Arten. Die einen fügen Titel zu deiner eigenen Spotify-Warteschlange hinzu. Die anderen nehmen Wünsche von YouTube oder SoundCloud an. Die Tabelle zeigt, welcher Bot was tut, mit den Anbieterseiten, auf denen sie beruht."
+    "lead": "Mit ItsBagelBot fügt dein Chat Songs direkt zu deiner Spotify-Warteschlange hinzu. Vergleiche Musikdienste, Wiedergabe und Preise der Twitch-Bots."
   },
   "reviewed": "2026-11-16",
   "table": {
     "eyebrow": "Im direkten Vergleich",
-    "title": "Acht Bots, eine Tabelle",
+    "title": "Wiedergabe und Preise",
     "columns": {
       "bot": "Bot",
       "music": "Musikquelle",
@@ -80,60 +80,52 @@
     ]
   },
   "picks": {
-    "eyebrow": "Auswahl",
-    "title": "Wähle nach dem, was dein Stream braucht",
+    "eyebrow": "Dein Stream",
+    "title": "Songwünsche mit ItsBagelBot",
     "items": [
       {
         "name": "Spotify-Warteschlange",
-        "desc": "ItsBagelBot und SpotchBot fügen Anfragen zu deiner eigenen Spotify-Warteschlange hinzu. Beide brauchen Spotify Premium."
+        "desc": "Die gewünschten Songs laufen auf deinem aktiven Spotify-Gerät."
       },
       {
-        "name": "Ohne Premium",
-        "desc": "Nightbot, StreamElements, Fossabot, Moobot und WizeBot nehmen YouTube-Wünsche an, Spotify Premium spielt also keine Rolle."
-      },
-      {
-        "name": "Lange Gratis-Warteschlange",
-        "desc": "Der kostenlose Tarif von ItsBagelBot bietet eine unbegrenzte Warteschlange. Der kostenlose Tarif von SpotchBot fasst bis zu 6."
+        "name": "Kostenlose Warteschlange",
+        "desc": "Im kostenlosen Tarif kannst du die Warteschlange unbegrenzt lassen oder ein eigenes Limit setzen."
       },
       {
         "name": "Ein Bot für den Chat",
-        "desc": "ItsBagelBot verbindet Spotify-Anfragen mit eigenen Befehlen, Timern, Treuepunkten, Verlosungen und Spielstatistiken."
+        "desc": "Ein Bot für Songwünsche, eigene Befehle, Timer, Treuepunkte, Verlosungen und Spielstatistiken."
       },
       {
-        "name": "Wünsche im Web",
-        "desc": "SpotchBot bietet Zuschauern eine Webseite mit Live-Suche bei Spotify, dazu ein OBS-Overlay für die Warteschlange."
-      },
-      {
-        "name": "Videowünsche",
-        "desc": "StreamElements und Nightbot spielen gewünschte YouTube-Videos im eigenen Medienplayer."
+        "name": "Moderation",
+        "desc": "Moderatoren können mit !skip einen Song überspringen oder mit !remove 2 den zweiten Wunsch entfernen."
       }
     ]
   },
   "faqTitle": "Fragen zu Songwünschen",
   "faq": [
     {
-      "q": "Welche Twitch-Bots unterstützen Song-Anfragen über Spotify?",
-      "a": "ItsBagelBot und SpotchBot fügen Zuschauerwünsche zur eigenen Spotify-Warteschlange des Streamers hinzu. Nightbot, StreamElements, Fossabot, Moobot, Streamlabs Chatbot und WizeBot dokumentieren stattdessen Anfragen über YouTube oder SoundCloud."
+      "q": "Kann ich mit ItsBagelBot auf Twitch Spotify-Songwünsche annehmen?",
+      "a": "Ja. Zuschauer geben im Chat !sr und danach einen Songtitel oder Spotify-Link ein."
     },
     {
-      "q": "Kann Nightbot Spotify-Songwünsche annehmen?",
-      "a": "Die Nightbot-Dokumentation nennt YouTube und SoundCloud als Quellen für Song-Anfragen. Um Spotify-Titel aus dem Chat einzureihen, nutze einen Bot, der auf der Spotify-Warteschlange aufbaut. Referenz: https://docs.nightbot.tv/control-panel/song-requests."
+      "q": "Was kosten Songwünsche?",
+      "a": "ItsBagelBot bietet im kostenlosen Tarif eine unbegrenzte Warteschlange. Für die Wiedergabe brauchst du Spotify Premium."
     },
     {
-      "q": "Kann StreamElements Spotify-Songwünsche annehmen?",
-      "a": "Die Dokumentation zu Media Request von StreamElements nennt YouTube. Eine Spotify-Anbindung ist dort nicht aufgeführt. Referenz: https://docs.streamelements.com/chatbot/modules/songrequest."
+      "q": "Was brauche ich zum Start?",
+      "a": "Verbinde deine eigene Spotify-Entwickler-App und dein Premium-Konto. Starte dann die Wiedergabe auf einem Gerät."
     },
     {
-      "q": "Gibt es einen kostenlosen Spotify-Songwunsch-Bot für Twitch?",
-      "a": "ItsBagelBot enthält Spotify-Songwünsche im kostenlosen Tarif, mit einer unbegrenzten Warteschlange. SpotchBot hat einen kostenlosen Tarif mit bis zu 6 Songs in der Warteschlange. Beide brauchen Spotify Premium, das Spotify für die Steuerung der Warteschlange verlangt."
+      "q": "Können Zuschauer Kanalpunkte einlösen?",
+      "a": "Ja. Aktiviere die Belohnung für Songwünsche. Beim Einlösen geben Zuschauer einen Titel oder Spotify-Link ein."
     },
     {
-      "q": "Brauche ich Spotify Premium für Song-Anfragen?",
-      "a": "Für Spotify-Anfragen ja. Spotify lässt Apps die Warteschlange nur bei Premium-Konten steuern. Bei Bots, die Wünsche von YouTube oder SoundCloud annehmen, spielt Spotify Premium keine Rolle."
+      "q": "Wie sieht mein Chat die Warteschlange?",
+      "a": "Mit !current erfährst du, was gerade läuft. !srlist liefert den Link zur Live-Warteschlange."
     },
     {
-      "q": "Wie wünschen sich Zuschauer einen Song?",
-      "a": "Bei mehreren Bots tippen Zuschauer !sr, gefolgt von einem Songnamen oder Link. Manche Bots nehmen auch Twitch-Kanalpunkte-Belohnungen an. ItsBagelBot akzeptiert einen Songnamen, Künstler und Titel in beliebiger Reihenfolge oder einen Spotify-Link."
+      "q": "Kann ich die Zahl der Wünsche pro Zuschauer begrenzen?",
+      "a": "Ja. Im Dashboard kannst du eigene Limits für Zuschauer, Abonnenten, VIPs und Moderatoren festlegen."
     }
   ],
   "sources": [

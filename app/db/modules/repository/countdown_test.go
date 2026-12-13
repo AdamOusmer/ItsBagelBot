@@ -3,13 +3,16 @@
 package repository_test
 
 import (
-	"ItsBagelBot/app/db/modules/repository"
 	"context"
-	"database/sql"
 	"fmt"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
+
+	"ItsBagelBot/app/db/modules/ent/countdown"
+	"ItsBagelBot/app/db/modules/ent/countdownoperation"
+	"ItsBagelBot/app/db/modules/repository"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestCountdownDurableCompletionAndDeduplication(t *testing.T) {
@@ -32,7 +35,7 @@ func TestCountdownDurableCompletionAndDeduplication(t *testing.T) {
 	other, err := repo.CountdownPeek(ctx, 6, "test")
 	require.NoError(t, err)
 	require.False(t, other.Found)
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=?", time.Now().Add(-time.Second).UnixMilli())
+	err = raw.Countdown.Update().SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 	result, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 5, Name: "test", Verb: "add", Seconds: 1, OperationID: "late"})
 	require.NoError(t, err)
@@ -62,17 +65,18 @@ func TestCountdownLeaseRecovery(t *testing.T) {
 	ctx := context.Background()
 	_, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 7, Name: "demo", Verb: "start", Seconds: 1, OperationID: "op"})
 	require.NoError(t, err)
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=?", time.Now().Add(-time.Second).UnixMilli())
+	err = raw.Countdown.Update().SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 	first, found, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)
 	require.True(t, found)
-	_, err = raw.Exec("UPDATE countdown_deliveries SET lease_until_ms=0")
+	err = raw.CountdownDelivery.Update().SetLeaseUntilMs(0).Exec(t.Context())
 	require.NoError(t, err)
 	next, found, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, first.Generation, next.Generation)
+	previousGeneration := first.Generation
+	require.Equal(t, previousGeneration, next.Generation)
 	require.NotEqual(t, first.Token, next.Token)
 	ok, err := repo.CountdownAck(ctx, first)
 	require.NoError(t, err)
@@ -96,7 +100,7 @@ func TestCountdownStopRemovesTheRowAndDeduplicatesAfterRestart(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, peek.Found)
 
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=1")
+	err = raw.Countdown.Update().SetExpiresAtMs(1).Exec(t.Context())
 	require.NoError(t, err)
 	_, found, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)
@@ -121,7 +125,7 @@ func TestCountdownRestartBeforePromotionAndCap(t *testing.T) {
 	ctx := context.Background()
 	_, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 8, Name: "demo", Verb: "start", Seconds: 1, OperationID: "start"})
 	require.NoError(t, err)
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=?", time.Now().Add(-time.Second).UnixMilli())
+	err = raw.Countdown.Update().SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 	fresh, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 8, Name: "demo", Verb: "start", Seconds: 2592000, OperationID: "restart"})
 	require.NoError(t, err)
@@ -130,8 +134,7 @@ func TestCountdownRestartBeforePromotionAndCap(t *testing.T) {
 	require.False(t, found)
 	capped, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 8, Name: "demo", Verb: "add", Seconds: 2592000, OperationID: "add"})
 	require.NoError(t, err)
-	require.True(t, capped.Found)
-	require.True(t, capped.Capped)
+	require.True(t, capped.Found && capped.Capped)
 	require.GreaterOrEqual(t, capped.ExpiresAtMS, fresh.ExpiresAtMS)
 }
 
@@ -142,20 +145,20 @@ func TestCountdownOperationRetention(t *testing.T) {
 	require.NoError(t, err)
 	_, err = repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 5, Name: "demo", Verb: "start", Seconds: 1, OperationID: "recent"})
 	require.NoError(t, err)
-	_, err = raw.Exec("UPDATE countdown_operations SET created_at_ms=? WHERE operation_id=?", time.Now().Add(-32*24*time.Hour).UnixMilli(), "old")
+	err = raw.CountdownOperation.Update().Where(countdownoperation.OperationID("old")).SetCreatedAtMs(time.Now().Add(-32 * 24 * time.Hour).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 	_, _, err = repo.CountdownClaim(ctx)
 	require.NoError(t, err)
 	require.Equal(t, map[string]int{"old": 1, "recent": 1}, countdownOperationCounts(t, raw))
-	require.NoError(t, repo.PruneCountdownOperations(ctx))
+	err = repo.PruneCountdownOperations(ctx)
+	require.NoError(t, err)
 	require.Equal(t, map[string]int{"old": 0, "recent": 1}, countdownOperationCounts(t, raw))
 }
 
-func countdownOperationCounts(t *testing.T, raw *sql.DB) map[string]int {
+func countdownOperationCounts(t *testing.T, raw *recipeStore) map[string]int {
 	counts := map[string]int{}
 	for _, id := range []string{"old", "recent"} {
-		var n int
-		require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM countdown_operations WHERE operation_id=?", id).Scan(&n))
+		n := raw.CountdownOperation.Query().Where(countdownoperation.OperationID(id)).CountX(t.Context())
 		counts[id] = n
 	}
 	return counts
@@ -172,7 +175,7 @@ func TestCountdownNameLimitAllowsRestartAndFreesCompletedNames(t *testing.T) {
 	require.ErrorIs(t, err, repository.ErrVariableLimit)
 	_, err = repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 5, Name: "timer0", Verb: "start", Seconds: 10, OperationID: "restart"})
 	require.NoError(t, err)
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=? WHERE name=?", time.Now().Add(-time.Second).UnixMilli(), "timer0")
+	err = raw.Countdown.Update().SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Where(countdown.Name("timer0")).Exec(t.Context())
 	require.NoError(t, err)
 	_, found, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)
@@ -186,7 +189,7 @@ func TestCountdownProgressSurvivesLeaseAndCannotRegress(t *testing.T) {
 	ctx := context.Background()
 	_, err := repo.CountdownWrite(ctx, repository.CountdownWriteRequest{UserID: 9, Name: "demo", Verb: "start", Seconds: 1, OperationID: "start"})
 	require.NoError(t, err)
-	_, err = raw.Exec("UPDATE countdowns SET expires_at_ms=?", time.Now().Add(-time.Second).UnixMilli())
+	err = raw.Countdown.Update().SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 	first, ok, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)
@@ -200,7 +203,7 @@ func TestCountdownProgressSurvivesLeaseAndCannotRegress(t *testing.T) {
 	ok, err = repo.CountdownProgress(ctx, repository.CountdownProgressRequest{Delivery: first, Key: "recipe1", Status: "conditions_passed"})
 	require.NoError(t, err)
 	require.True(t, ok)
-	_, err = raw.Exec("UPDATE countdown_deliveries SET lease_until_ms=0")
+	err = raw.CountdownDelivery.Update().SetLeaseUntilMs(0).Exec(t.Context())
 	require.NoError(t, err)
 	next, ok, err := repo.CountdownClaim(ctx)
 	require.NoError(t, err)

@@ -4,282 +4,292 @@
 package repository
 
 import (
+	"cmp"
 	"context"
-	"errors"
-	"fmt"
 	"maps"
 	"slices"
-	"strings"
-	"time"
 
-	"ItsBagelBot/pkg/db"
-	"github.com/go-sql-driver/mysql"
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
+	"ItsBagelBot/app/db/loyalty/ent/counterentry"
+	"ItsBagelBot/app/db/loyalty/ent/predicate"
+	"ItsBagelBot/internal/domain/event/data"
+
+	entsql "entgo.io/ent/dialect/sql"
 )
 
-func counterUpsertStatements(spec upsertSpec, rows [][]any) ([]chunkStmt, error) {
-	chunks, err := db.StatementRowChunks(rows, len(spec.insert)+len(spec.suffix)+len(spec.placeholder)*db.StatementRows)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInput, err)
-	}
-	stmts := make([]chunkStmt, 0, len(chunks))
-	for _, chunk := range chunks {
-		stmts = append(stmts, spec.render(chunk))
-	}
-	return stmts, nil
+type counterPlan struct {
+	key   bumpKey
+	scope string
+	delta int64
 }
 
-func writeCounterStatements(ctx context.Context, tx counterSQL, stmts []chunkStmt) error {
-	for _, stmt := range stmts {
-		if _, err := tx.ExecContext(ctx, stmt.sql, stmt.args...); err != nil {
-			return counterWriteError(err)
-		}
-	}
-	return nil
+type counterWrite struct {
+	plan  counterPlan
+	value int64
 }
 
-type counterMutationRows struct {
-	counters        [][]any
-	entries         [][]any
-	entryKeys       []bumpKey
-	negatives       []bumpKey
-	negativeEntries bool
+type entryWrite struct {
+	key   bumpKey
+	login string
+	name  string
+	value int64
 }
 
-type counterEffects struct {
-	bumps      map[bumpKey]*bumpSum
-	unpromoted []uint64
+func (k bumpKey) sameCounter(other bumpKey) bool {
+	return k.userID == other.userID && k.name == other.name
 }
 
-type counterWrites struct {
-	rows     counterMutationRows
-	counters []chunkStmt
-	entries  []chunkStmt
-}
-
-func (r *Loyalty) writeCounterSums(ctx context.Context, tx counterTransaction, effects counterEffects) error {
-	writes, err := r.prepareCounterWrites(effects.bumps)
-	if err != nil {
+func writeCounterSums(ctx context.Context, tx *ent.Tx, bumps map[bumpKey]*bumpSum) error {
+	keys := slices.SortedFunc(maps.Keys(bumps), compareBumpKeys)
+	if err := writeCounters(ctx, tx, counterPlans(keys, bumps)); err != nil {
 		return err
 	}
-	if tx.mysql && writes.canPipeline(effects) {
-		stmts := append(writes.counters, writes.entries...)
-		packet := counterPacket(append(stmts, chunkStmt{sql: "COMMIT"}))
-		return writeCounterStatements(ctx, tx, []chunkStmt{packet})
-	}
-	if err := r.writeCountersSequentially(ctx, tx, writes, effects.bumps); err != nil {
-		return err
-	}
-	if err := verifyTrialPromotions(ctx, tx, effects.unpromoted); err != nil {
-		return err
-	}
-	if tx.mysql {
-		_, err := tx.ExecContext(ctx, "COMMIT")
-		return err
-	}
-	return nil
+	return writeCounterEntries(ctx, tx, keys, bumps)
 }
 
-func (w counterWrites) canPipeline(effects counterEffects) bool {
-	singleChunk := len(w.counters) <= 1 && len(w.entries) <= 1
-	return singleChunk && len(w.rows.negatives) == 0 && len(effects.unpromoted) == 0
-}
-
-func (r *Loyalty) prepareCounterWrites(bumps map[bumpKey]*bumpSum) (counterWrites, error) {
-	rows := counterRowsForMutation(bumps, time.Now())
-	counters, err := counterUpsertStatements(counterChannelWriteSpec(r.dialect), rows.counters)
-	if err != nil {
-		return counterWrites{}, err
-	}
-	entries, err := counterUpsertStatements(counterEntryWriteSpec(r.dialect), rows.entries)
-	return counterWrites{rows: rows, counters: counters, entries: entries}, err
-}
-
-func (r *Loyalty) writeCountersSequentially(ctx context.Context, tx counterSQL, writes counterWrites, bumps map[bumpKey]*bumpSum) error {
-	if err := writeCounterStatements(ctx, tx, writes.counters); err != nil {
-		return err
-	}
-	negatives, err := r.lockNegativeBatchEntries(ctx, tx, writes.rows)
-	if err != nil {
-		return err
-	}
-	stmts := writes.entries
-	now := time.Now()
-	for _, key := range negatives {
-		stmts = append(stmts, counterNegativeStatement(r.dialect, key, bumps[key], now))
-	}
-	return writeCounterStatements(ctx, tx, stmts)
-}
-
-func counterRowsForMutation(bumps map[bumpKey]*bumpSum, now time.Time) counterMutationRows {
-	var rows counterMutationRows
+func counterPlans(keys []bumpKey, bumps map[bumpKey]*bumpSum) []counterPlan {
+	var plans []counterPlan
 	var previous bumpKey
-	for _, key := range slices.SortedFunc(maps.Keys(bumps), compareBumpKeys) {
-		sum := bumps[key]
-		if key.userID != previous.userID || key.name != previous.name {
-			rows.counters = append(rows.counters, counterDefinitionRow(key, sum, now))
+	for _, key := range keys {
+		if !key.sameCounter(previous) {
+			plans = append(plans, newCounterPlan(key, bumps[key]))
 		}
-		rows.add(key, sum, now)
 		previous = key
 	}
-	return rows
+	return plans
 }
 
-func counterDefinitionRow(key bumpKey, sum *bumpSum, now time.Time) []any {
-	delta := int64(0)
+func newCounterPlan(key bumpKey, sum *bumpSum) counterPlan {
+	plan := counterPlan{key: bumpKey{userID: key.userID, name: key.name}, scope: sum.scope}
 	if !entryScoped(sum.scope) {
-		delta = max(sum.delta, 0)
+		plan.delta = sum.delta
 	}
-	return []any{key.userID, key.name, sum.scope, delta, now, now}
+	return plan
 }
 
-func (r *counterMutationRows) add(key bumpKey, sum *bumpSum, now time.Time) {
-	if sum.delta < 0 {
-		r.negatives = append(r.negatives, key)
+func addCounterValue(current, delta int64) (int64, bool) {
+	if delta > 0 && current > data.MaxCounter-delta {
+		return current, false
 	}
-	if !entryScoped(sum.scope) {
-		return
-	}
-	r.entryKeys = append(r.entryKeys, key)
-	if sum.delta < 0 {
-		r.negativeEntries = true
-		return
-	}
-	r.entries = append(r.entries, []any{key.userID, key.name, key.command, key.viewerID, sum.login, sum.name, sum.delta, now})
+	return max(current+delta, 0), true
 }
 
-func counterChannelWriteSpec(dialect string) upsertSpec {
-	const saturated = "counters.value > 9223372036854775807 - n.value"
-	suffix := " AS n ON DUPLICATE KEY UPDATE " +
-		"updated_at=IF(n.value=0 OR " + saturated + ",counters.updated_at,n.updated_at)," +
-		"value=IF(" + saturated + ",counters.value,counters.value+n.value)"
-	if dialect == "sqlite3" {
-		const saturated = "value > 9223372036854775807 - excluded.value"
-		suffix = " ON CONFLICT(user_id,name) DO UPDATE SET " +
-			"updated_at=CASE WHEN excluded.value=0 OR " + saturated + " THEN updated_at ELSE excluded.updated_at END," +
-			"value=CASE WHEN " + saturated + " THEN value ELSE value+excluded.value END"
-	}
-	return upsertSpec{label: "counters", insert: "INSERT INTO counters (user_id,name,scope,value,created_at,updated_at) VALUES ", placeholder: "(?, ?, ?, ?, ?, ?)", suffix: suffix}
-}
-
-func counterEntryWriteSpec(dialect string) upsertSpec {
-	const saturated = "counter_entries.value > 9223372036854775807 - n.value"
-	suffix := " AS n ON DUPLICATE KEY UPDATE " +
-		"viewer_login=IF(n.viewer_login='' OR " + saturated + ",counter_entries.viewer_login,n.viewer_login)," +
-		"viewer_name=IF(n.viewer_name='' OR " + saturated + ",counter_entries.viewer_name,n.viewer_name)," +
-		"updated_at=IF(" + saturated + ",counter_entries.updated_at,n.updated_at)," +
-		"value=IF(" + saturated + ",counter_entries.value,counter_entries.value+n.value)"
-	if dialect == "sqlite3" {
-		suffix = " ON CONFLICT(user_id,name,command,viewer_id) DO UPDATE SET " +
-			"viewer_login=CASE WHEN excluded.viewer_login='' THEN viewer_login ELSE excluded.viewer_login END," +
-			"viewer_name=CASE WHEN excluded.viewer_name='' THEN viewer_name ELSE excluded.viewer_name END," +
-			"updated_at=excluded.updated_at,value=value+excluded.value WHERE value <= 9223372036854775807 - excluded.value"
-	}
-	return upsertSpec{label: "counter entries", insert: "INSERT INTO counter_entries (user_id,name,command,viewer_id,viewer_login,viewer_name,value,updated_at) VALUES ", placeholder: "(?, ?, ?, ?, ?, ?, ?, ?)", suffix: suffix}
-}
-
-const counterEntryLockPredicate = "(user_id=? AND name=? AND command=? AND viewer_id=?) OR "
-
-func (r *Loyalty) lockNegativeBatchEntries(ctx context.Context, tx counterSQL, rows counterMutationRows) ([]bumpKey, error) {
-	if !rows.negativeEntries || r.dialect == "sqlite3" {
-		return rows.negatives, nil
-	}
-	keys := make([][]any, 0, len(rows.entryKeys))
-	for _, key := range rows.entryKeys {
-		keys = append(keys, []any{key.userID, key.name, key.command, key.viewerID})
-	}
-	chunks, err := db.StatementRowChunks(keys, len(counterEntryLockPredicate)*db.StatementRows+256)
-	if err != nil {
-		return nil, err
-	}
-	present := make(map[bumpKey]bool, len(keys))
-	for _, chunk := range chunks {
-		stmt := counterEntryLockStatement(chunk)
-		if err := lockCounterEntryChunk(ctx, tx, stmt, present); err != nil {
-			return nil, err
+func writeCounters(ctx context.Context, tx *ent.Tx, plans []counterPlan) error {
+	for chunk := range slices.Chunk(plans, upsertChunk) {
+		if err := writeCounterChunk(ctx, tx, chunk); err != nil {
+			return err
 		}
 	}
-	return rows.lockedNegatives(present), nil
+	return nil
 }
 
-// An absent negative bucket takes no lock, so updating it after the positive upserts would break ascending lock order.
-func (r counterMutationRows) lockedNegatives(present map[bumpKey]bool) []bumpKey {
-	entries := make(map[bumpKey]bool, len(r.entryKeys))
-	for _, key := range r.entryKeys {
-		entries[key] = true
-	}
-	kept := make([]bumpKey, 0, len(r.negatives))
-	for _, key := range r.negatives {
-		if present[key] || !entries[key] {
-			kept = append(kept, key)
-		}
-	}
-	return kept
-}
-
-func counterEntryLockStatement(keys [][]any) chunkStmt {
-	args := make([]any, 0, len(keys)*4)
-	for _, key := range keys {
-		args = append(args, key...)
-	}
-	where := strings.TrimSuffix(strings.Repeat(counterEntryLockPredicate, len(keys)), " OR ")
-	query := "SELECT user_id,name,command,viewer_id FROM counter_entries FORCE INDEX (PRIMARY) WHERE " + where +
-		" ORDER BY user_id,name,command,viewer_id FOR UPDATE"
-	return chunkStmt{sql: query, args: args}
-}
-
-func lockCounterEntryChunk(ctx context.Context, tx counterSQL, stmt chunkStmt, present map[bumpKey]bool) error {
-	rows, err := tx.QueryContext(ctx, stmt.sql, stmt.args...)
+func writeCounterChunk(ctx context.Context, tx *ent.Tx, plans []counterPlan) error {
+	current, err := lockCounterValues(ctx, tx, plans)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var key bumpKey
-		if err := rows.Scan(&key.userID, &key.name, &key.command, &key.viewerID); err != nil {
-			return err
+	if err := createMissingCounters(ctx, tx, plans, current); err != nil {
+		return err
+	}
+	return saveCounters(ctx, tx, changedCounters(plans, current))
+}
+
+func createMissingCounters(ctx context.Context, tx *ent.Tx, plans []counterPlan, current map[bumpKey]int64) error {
+	var missing []counterPlan
+	for _, plan := range plans {
+		if _, found := current[plan.key]; !found {
+			missing = append(missing, plan)
 		}
-		present[key] = true
 	}
-	return rows.Err()
-}
-
-func counterNegativeStatement(dialect string, key bumpKey, sum *bumpSum, now time.Time) chunkStmt {
-	if entryScoped(sum.scope) {
-		return counterNegativeEntryStatement(dialect, key, sum, now)
+	if len(missing) == 0 {
+		return nil
 	}
-	return chunkStmt{
-		sql:  "UPDATE counters SET value=CASE WHEN value+? < 0 THEN 0 ELSE value+? END,updated_at=? WHERE user_id=? AND name=?",
-		args: []any{sum.delta, sum.delta, now, key.userID, key.name},
+	if err := ensureCounters(ctx, tx, missing); err != nil {
+		return err
 	}
-}
-
-func counterNegativeEntryStatement(dialect string, key bumpKey, sum *bumpSum, now time.Time) chunkStmt {
-	identity := "viewer_login=IF(?='',viewer_login,?),viewer_name=IF(?='',viewer_name,?),"
-	if dialect == "sqlite3" {
-		identity = "viewer_login=CASE WHEN ?='' THEN viewer_login ELSE ? END,viewer_name=CASE WHEN ?='' THEN viewer_name ELSE ? END,"
-	}
-	return chunkStmt{
-		sql:  "UPDATE counter_entries SET value=CASE WHEN value+? < 0 THEN 0 ELSE value+? END," + identity + "updated_at=? WHERE user_id=? AND name=? AND command=? AND viewer_id=?",
-		args: []any{sum.delta, sum.delta, sum.login, sum.login, sum.name, sum.name, now, key.userID, key.name, key.command, key.viewerID},
-	}
-}
-
-func counterWriteError(err error) error {
-	if mysqlCounterRangeError(err) || sqliteCounterRangeError(err) {
-		return fmt.Errorf("%w: counter value exceeds signed range: %v", ErrInvalidInput, err)
-	}
+	created, err := lockCounterValues(ctx, tx, missing)
+	maps.Copy(current, created)
 	return err
 }
 
-func mysqlCounterRangeError(err error) bool {
-	var mysqlErr *mysql.MySQLError
-	if !errors.As(err, &mysqlErr) {
-		return false
+func counterBulk(tx *ent.Tx, writes []counterWrite) *ent.CounterCreateBulk {
+	return tx.Counter.MapCreateBulk(writes, func(create *ent.CounterCreate, i int) {
+		create.SetUserID(writes[i].plan.key.userID).
+			SetName(writes[i].plan.key.name).
+			SetScope(writes[i].plan.scope).
+			SetValue(writes[i].value)
+	})
+}
+
+func ensureCounters(ctx context.Context, tx *ent.Tx, plans []counterPlan) error {
+	writes := make([]counterWrite, len(plans))
+	for i, plan := range plans {
+		writes[i] = counterWrite{plan: plan}
 	}
-	switch mysqlErr.Number {
-	case 3819, 1264, 1690:
-		return true
-	default:
-		return false
+	return skippedConflict(counterBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
+}
+
+func lockCounterValues(ctx context.Context, tx *ent.Tx, plans []counterPlan) (map[bumpKey]int64, error) {
+	values := make(map[bumpKey]int64, len(plans))
+	targets := make([]predicate.Counter, len(plans))
+	for i, plan := range plans {
+		targets[i] = counter.And(counter.UserIDEQ(plan.key.userID), counter.NameEQ(plan.key.name))
 	}
+	query := tx.Counter.Query().Where(counter.Or(targets...)).Order(ent.Asc(counter.FieldUserID), ent.Asc(counter.FieldName))
+	rows, err := readLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	for _, row := range rows {
+		values[bumpKey{userID: row.UserID, name: row.Name}] = row.Value
+	}
+	return values, err
+}
+
+func changedCounters(plans []counterPlan, current map[bumpKey]int64) []counterWrite {
+	var writes []counterWrite
+	for _, plan := range plans {
+		if plan.delta == 0 {
+			continue
+		}
+		if value, changed := addCounterValue(current[plan.key], plan.delta); changed {
+			writes = append(writes, counterWrite{plan: plan, value: value})
+		}
+	}
+	return writes
+}
+
+func saveCounters(ctx context.Context, tx *ent.Tx, writes []counterWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	return counterBulk(tx, writes).
+		OnConflictColumns(counter.FieldUserID, counter.FieldName).
+		Update(func(upsert *ent.CounterUpsert) {
+			upsert.UpdateValue().UpdateUpdatedAt()
+		}).
+		Exec(ctx)
+}
+
+func entryKeys(keys []bumpKey, bumps map[bumpKey]*bumpSum) []bumpKey {
+	var entries []bumpKey
+	for _, key := range keys {
+		if entryScoped(bumps[key].scope) {
+			entries = append(entries, key)
+		}
+	}
+	return entries
+}
+
+func writeCounterEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey, bumps map[bumpKey]*bumpSum) error {
+	for chunk := range slices.Chunk(entryKeys(keys, bumps), upsertChunk) {
+		if err := writeEntryChunk(ctx, tx, chunk, bumps); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeEntryChunk(ctx context.Context, tx *ent.Tx, keys []bumpKey, bumps map[bumpKey]*bumpSum) error {
+	current, err := lockEntries(ctx, tx, keys)
+	if err != nil {
+		return err
+	}
+	if err := createMissingEntries(ctx, tx, keys, bumps, current); err != nil {
+		return err
+	}
+	return saveEntries(ctx, tx, changedEntries(keys, bumps, current))
+}
+
+func createMissingEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey, bumps map[bumpKey]*bumpSum, current map[bumpKey]*ent.CounterEntry) error {
+	var missing []bumpKey
+	for _, key := range keys {
+		if current[key] == nil && bumps[key].delta >= 0 {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	if err := ensureEntries(ctx, tx, missing); err != nil {
+		return err
+	}
+	created, err := lockEntries(ctx, tx, missing)
+	maps.Copy(current, created)
+	return err
+}
+
+func entryBulk(tx *ent.Tx, writes []entryWrite) *ent.CounterEntryCreateBulk {
+	return tx.CounterEntry.MapCreateBulk(writes, func(create *ent.CounterEntryCreate, i int) {
+		write := writes[i]
+		create.SetUserID(write.key.userID).
+			SetName(write.key.name).
+			SetCommand(write.key.command).
+			SetViewerID(write.key.viewerID).
+			SetViewerLogin(write.login).
+			SetViewerName(write.name).
+			SetValue(write.value)
+	})
+}
+
+func ensureEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) error {
+	writes := make([]entryWrite, len(keys))
+	for i, key := range keys {
+		writes[i] = entryWrite{key: key}
+	}
+	return skippedConflict(entryBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
+}
+
+func lockEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) (map[bumpKey]*ent.CounterEntry, error) {
+	targets := make([]predicate.CounterEntry, len(keys))
+	for i, key := range keys {
+		targets[i] = counterentry.And(
+			counterentry.UserIDEQ(key.userID),
+			counterentry.NameEQ(key.name),
+			counterentry.CommandEQ(key.command),
+			counterentry.ViewerIDEQ(key.viewerID),
+		)
+	}
+	query := tx.CounterEntry.Query().Where(counterentry.Or(targets...)).
+		Order(ent.Asc(counterentry.FieldUserID), ent.Asc(counterentry.FieldName), ent.Asc(counterentry.FieldCommand), ent.Asc(counterentry.FieldViewerID))
+	rows, err := readLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	current := make(map[bumpKey]*ent.CounterEntry, len(rows))
+	for _, row := range rows {
+		current[bumpKey{userID: row.UserID, name: row.Name, command: row.Command, viewerID: row.ViewerID}] = row
+	}
+	return current, err
+}
+
+func changedEntries(keys []bumpKey, bumps map[bumpKey]*bumpSum, current map[bumpKey]*ent.CounterEntry) []entryWrite {
+	var writes []entryWrite
+	for _, key := range keys {
+		row := current[key]
+		if row == nil {
+			continue
+		}
+		if write, changed := nextEntry(key, row, bumps[key]); changed {
+			writes = append(writes, write)
+		}
+	}
+	return writes
+}
+
+func nextEntry(key bumpKey, row *ent.CounterEntry, sum *bumpSum) (entryWrite, bool) {
+	value, changed := addCounterValue(row.Value, sum.delta)
+	return entryWrite{
+		key:   key,
+		login: cmp.Or(sum.login, row.ViewerLogin),
+		name:  cmp.Or(sum.name, row.ViewerName),
+		value: value,
+	}, changed
+}
+
+func saveEntries(ctx context.Context, tx *ent.Tx, writes []entryWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	return entryBulk(tx, writes).
+		OnConflictColumns(counterentry.FieldUserID, counterentry.FieldName, counterentry.FieldCommand, counterentry.FieldViewerID).
+		Update(func(upsert *ent.CounterEntryUpsert) {
+			upsert.UpdateValue().UpdateViewerLogin().UpdateViewerName().UpdateUpdatedAt()
+		}).
+		Exec(ctx)
 }

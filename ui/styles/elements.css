@@ -87,6 +87,7 @@
 @import './elements/phase-progress.css';
 @import './elements/setup-stage.css';
 @import './elements/setup-step.css';
+@import './elements/setup-compact.css';
 @import './elements/feed.css';
 @import './elements/round-badge.css';
 @import './elements/avatar-plate.css';
@@ -107,4 +108,5 @@
 @import './elements/editor-stage.css';
 @import './elements/overlay-canvas.css';
 @import './elements/bolota.css';
+@import './elements/studio-hero.css';
 @import './elements/login-hero.css';

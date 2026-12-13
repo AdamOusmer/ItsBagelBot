@@ -9,19 +9,12 @@
     "lead": "Moving from the downloadable Streamlabs Chatbot? Start with the commands, scripts and local files your channel uses. Compare the documented chat features, then review commands, timers and quotes from your Chatbot.db before saving."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "You want viewers to add tracks to your actual Spotify queue, and you have Spotify Premium.",
-      "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM and want built-in game lookups.",
-      "You want Twitch Channel Point rewards for Spotify requests or compatible Govee lights.",
-      "You want to review commands, timers and quotes from Chatbot.db before saving."
-    ],
-    "them": [
-      "You want to extend chat interactions through Python scripts. Reference: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop.",
-      "You already use a standalone application with command, timer and event-trigger customization. Reference: https://streamlabs.com/content-hub/post/choosing-the-right-chatbot.",
-      "You want command parameters that read local text files. Reference: https://cdn.streamlabs.com/chatbot/Documentation_Twitch.pdf."
-    ]
-  },
+  "suits": [
+    "You want viewers to add tracks to your actual Spotify queue, and you have Spotify Premium.",
+    "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM and want built-in game lookups.",
+    "You want Twitch Channel Point rewards for Spotify requests or compatible Govee lights.",
+    "You want to review commands, timers and quotes from Chatbot.db before saving."
+  ],
   "rows": [
     {
       "feature": "Chat commands",
@@ -110,10 +103,6 @@
     {
       "q": "When is ItsBagelBot a useful Streamlabs Chatbot alternative?",
       "a": "Consider it for requests in your actual Spotify queue, built-in lookups for the supported games or Twitch rewards for compatible Govee lights. Those finished features and the import wizard are free. AutoMod is a Premium beta module."
-    },
-    {
-      "q": "When should I keep Streamlabs Chatbot?",
-      "a": "Keep it if Python scripts already power interactions your channel needs. Review those extensions before deciding what to rebuild. Reference: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop."
     },
     {
       "q": "Are free Spotify requests available without Spotify Premium?",

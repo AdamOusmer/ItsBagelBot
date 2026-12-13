@@ -1,0 +1,75 @@
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 122 122" role="img" aria-label="ItsBagelBot">
+  <title>ItsBagelBot symbol standard motion</title>
+  <metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"><rdf:Description rdf:about=""><dc:title>ItsBagelBot</dc:title><dc:creator>Adam Ousmer</dc:creator><dc:rights>Copyright (c) 2026 Adam Ousmer. All rights reserved. ItsBagelBot brand artwork. Proprietary, no license granted.</dc:rights><dc:source>https://github.com/AdamOusmer/ItsBagelBot</dc:source><xmpRights:Marked>True</xmpRights:Marked><xmpRights:Owner>Adam Ousmer</xmpRights:Owner><xmpRights:WebStatement>https://github.com/AdamOusmer/ItsBagelBot/blob/main/LICENSE.md</xmpRights:WebStatement></rdf:Description></rdf:RDF></metadata>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .ibb-turn { animation: ibb-turn 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+      .ibb-open { animation: ibb-open 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+      .ibb-front { animation: ibb-front 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+      .ibb-back { animation: ibb-back 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+      .ibb-gleam { animation: ibb-gleam 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+    }
+    @keyframes ibb-turn {
+      0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.36, 0, 0.39, 1); }
+      10% { transform: rotate(-13deg); animation-timing-function: cubic-bezier(0.43, 0, 0.22, 1); }
+      42% { transform: rotate(184.5deg); }
+      53%, 100% { transform: rotate(180deg); }
+    }
+    @keyframes ibb-open {
+      0% { transform: translate(0px, 0px) scale(1) rotate(0deg); animation-timing-function: cubic-bezier(0.36, 0, 0.39, 1); }
+      10% { transform: translate(-4.4px, 2px) scale(0.918) rotate(-3deg); animation-timing-function: cubic-bezier(0.42, 0, 0.45, 1); }
+      23% { transform: translate(-10px, -10px) scale(0.825) rotate(13deg); animation-timing-function: cubic-bezier(0.36, 0, 0.26, 1); }
+      41% { transform: translate(2.3px, -1.04px) scale(1.012) rotate(-1deg); }
+      51%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+    }
+    @keyframes ibb-front {
+      0%, 30% { opacity: 1; }
+      33%, 100% { opacity: 0; }
+    }
+    @keyframes ibb-back {
+      0%, 17% { opacity: 0; animation-timing-function: cubic-bezier(0.44, 0, 0.58, 1); }
+      29%, 100% { opacity: 1; }
+    }
+    @keyframes ibb-gleam {
+      0%, 51% { transform: translateX(-104px); animation-timing-function: cubic-bezier(0.28, 0.04, 0.37, 0.98); }
+      78%, 100% { transform: translateX(104px); }
+    }
+  </style>
+  <defs>
+    <path id="motion-symbol-standard-arc" fill-rule="evenodd" d="M76.29715 7.47401A50 50 0 0 0 4.42984 70.57572C12.86588 89.25949 24.3564 84.07132 32.91675 80.20617L52.29813 71.45514A0.43 0.43 0 0 0 52.08749 70.63456C42.72571 71.37039 33.73301 68.64872 29.49343 59.25907A22.5 22.5 0 0 1 28.14014 44.67114C31.8813 29.32431 51.12087 20.63731 65.51762 14.13692L76.177 9.32403A1.05 1.05 0 0 0 76.29715 7.47401Z"/>
+    <clipPath id="motion-symbol-standard-clip">
+      <use href="#motion-symbol-standard-arc" x="-50" y="-50"/>
+      <use href="#motion-symbol-standard-arc" x="-50" y="-50" transform="rotate(180)"/>
+    </clipPath>
+    <linearGradient id="motion-symbol-standard-shine">
+      <stop stop-color="#ecf9ef" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#ecf9ef" stop-opacity=".11"/>
+      <stop offset=".53" stop-color="#ecf9ef" stop-opacity=".48"/>
+      <stop offset=".64" stop-color="#ecf9ef" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ecf9ef" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="motion-symbol-standardcsia" x1="0.22" x2="0.8" y1="0" y2="1"><stop offset="0" stop-color="#ecf9ef"/><stop offset="0.24" stop-color="#b2d9cc"/><stop offset="0.56" stop-color="#62a593"/><stop offset="0.84" stop-color="#24584a"/><stop offset="1" stop-color="#224e40"/></linearGradient>
+    <linearGradient id="motion-symbol-standardcsib" x1="0.4" x2="0.75" y1="1" y2="0"><stop offset="0" stop-color="#d1f2e5"/><stop offset="0.24" stop-color="#78c8ab"/><stop offset="0.56" stop-color="#4a8c78"/><stop offset="0.84" stop-color="#24584a"/><stop offset="1" stop-color="#295f50"/></linearGradient>
+  </defs>
+  <g transform="translate(50 50)">
+    <g class="ibb-turn">
+      <g class="ibb-open">
+        <use href="#motion-symbol-standard-arc" x="-50" y="-50" fill="url(#motion-symbol-standardcsia)" class="ibb-front"/>
+        <use href="#motion-symbol-standard-arc" x="-50" y="-50" fill="url(#motion-symbol-standardcsib)" class="ibb-back" opacity="0"/>
+      </g>
+      <g transform="rotate(180)">
+        <g class="ibb-open">
+          <use href="#motion-symbol-standard-arc" x="-50" y="-50" fill="url(#motion-symbol-standardcsib)" class="ibb-front"/>
+          <use href="#motion-symbol-standard-arc" x="-50" y="-50" fill="url(#motion-symbol-standardcsia)" class="ibb-back" opacity="0"/>
+        </g>
+      </g>
+    </g>
+    <g clip-path="url(#motion-symbol-standard-clip)">
+      <g transform="translate(-104 0)" class="ibb-gleam">
+        <rect x="-31" y="-80" width="62" height="160" transform="rotate(20)" fill="url(#motion-symbol-standard-shine)"/>
+      </g>
+    </g>
+  </g>
+</svg>

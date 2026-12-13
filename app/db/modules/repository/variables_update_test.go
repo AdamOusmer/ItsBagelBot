@@ -11,14 +11,13 @@ import (
 	"ItsBagelBot/app/db/modules/ent/variable"
 	"ItsBagelBot/app/db/modules/repository"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/stretchr/testify/require"
 )
 
 func TestVariableSQLiteVanishedUpdateReturnsNotFound(t *testing.T) {
 	seed, raw := sqliteStateRepo(t)
 	require.NoError(t, seed.VariableSet(t.Context(), viewerVars, "score", "0"))
-	drv := entsql.OpenDB("sqlite3", raw)
+	drv := raw.driver
 	client := ent.NewClient(ent.Driver(drv))
 	client.Variable.Use(func(next ent.Mutator) ent.Mutator {
 		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
@@ -29,7 +28,7 @@ func TestVariableSQLiteVanishedUpdateReturnsNotFound(t *testing.T) {
 			return next.Mutate(ctx, m)
 		})
 	})
-	repo := repository.NewRecipeState(client, drv)
+	repo := repository.NewRecipeState(client)
 	err := repo.VariableAdd(t.Context(), viewerVars, "score", 1)
 	require.True(t, ent.IsNotFound(err), "a vanished row must not complete an input successfully")
 }

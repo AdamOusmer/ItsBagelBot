@@ -5,20 +5,12 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/db"
-)
-
-const (
-	readTrialSnapshot   = "SELECT name, value FROM counters WHERE user_id = ? AND name IN (?, ?, ?)"
-	ensureTrialRows     = "INSERT INTO counters (user_id, name, scope, value, created_at, updated_at) VALUES (?, ?, 'channel', 0, ?, ?), (?, ?, 'channel', 0, ?, ?) ON DUPLICATE KEY UPDATE value = value"
-	lockTrialRow        = "SELECT value FROM counters WHERE user_id = ? AND name = ? FOR UPDATE"
-	claimTrialPromotion = "INSERT IGNORE INTO counters (user_id, name, scope, value, created_at, updated_at) VALUES (?, ?, 'channel', 1, ?, ?)"
-	addChannelCounter   = "INSERT INTO counters (user_id, name, scope, value, created_at, updated_at) VALUES (?, ?, 'channel', ?, ?, ?) ON DUPLICATE KEY UPDATE value = value + VALUES(value), updated_at = VALUES(updated_at)"
 )
 
 var errTrialTotalsMoved = errors.New("trial totals changed during promotion")
@@ -41,8 +33,6 @@ func (t trialTotals) carried() []trialCarry {
 	}
 }
 
-// PromoteTrial carries a trial's decoded envelopes and answered commands into the
-// channel counters once; the trial_promoted row makes every later call a no-op.
 func (r *Loyalty) PromoteTrial(ctx context.Context, userID uint64) (bool, error) {
 	promoted := false
 	err := db.WithExec(ctx, func(ctx context.Context) error {
@@ -57,7 +47,7 @@ func (r *Loyalty) PromoteTrial(ctx context.Context, userID uint64) (bool, error)
 
 // Counter rows lock in ascending name order like flushBumps; reordering these steps can deadlock.
 func (r *Loyalty) promoteTrialTx(ctx context.Context, userID uint64) (bool, error) {
-	tx, err := r.sqldb.BeginTx(ctx, nil)
+	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -66,7 +56,7 @@ func (r *Loyalty) promoteTrialTx(ctx context.Context, userID uint64) (bool, erro
 	if err != nil || skip {
 		return false, err
 	}
-	p := trialPromotion{tx: tx, userID: userID, now: time.Now()}
+	p := trialPromotion{tx: tx, userID: userID}
 	if err := p.addTotals(ctx, seen); err != nil {
 		return false, err
 	}
@@ -80,7 +70,7 @@ func (r *Loyalty) promoteTrialTx(ctx context.Context, userID uint64) (bool, erro
 	return true, tx.Commit()
 }
 
-func (r *Loyalty) readPromotableTotals(ctx context.Context, tx *sql.Tx, userID uint64) (trialTotals, bool, error) {
+func (r *Loyalty) readPromotableTotals(ctx context.Context, tx *ent.Tx, userID uint64) (trialTotals, bool, error) {
 	account, err := r.fence(ctx, tx, userID, 0)
 	if err != nil || account.deleted {
 		return trialTotals{}, true, err
@@ -89,35 +79,25 @@ func (r *Loyalty) readPromotableTotals(ctx context.Context, tx *sql.Tx, userID u
 }
 
 type trialPromotion struct {
-	tx     *sql.Tx
+	tx     *ent.Tx
 	userID uint64
-	now    time.Time
 }
 
-func readTrialTotals(ctx context.Context, tx *sql.Tx, userID uint64) (trialTotals, bool, error) {
-	rows, err := tx.QueryContext(ctx, readTrialSnapshot, userID, data.CounterTrialAnswered, data.CounterTrialDecoded, data.CounterTrialPromoted)
-	if err != nil {
-		return trialTotals{}, false, err
-	}
-	defer func() { _ = rows.Close() }()
+func readTrialTotals(ctx context.Context, tx *ent.Tx, userID uint64) (trialTotals, bool, error) {
+	rows, err := tx.Counter.Query().Where(counter.UserIDEQ(userID), counter.NameIn(data.CounterTrialAnswered, data.CounterTrialDecoded, data.CounterTrialPromoted)).All(ctx)
 	var totals trialTotals
-	promoted := false
-	for rows.Next() {
-		var name string
-		var value int64
-		if err := rows.Scan(&name, &value); err != nil {
-			return trialTotals{}, false, err
-		}
-		switch name {
+	var promoted bool
+	for _, row := range rows {
+		switch row.Name {
 		case data.CounterTrialAnswered:
-			totals.answered = value
+			totals.answered = row.Value
 		case data.CounterTrialDecoded:
-			totals.decoded = value
+			totals.decoded = row.Value
 		case data.CounterTrialPromoted:
 			promoted = true
 		}
 	}
-	return totals, promoted, rows.Err()
+	return totals, promoted, err
 }
 
 func (p trialPromotion) addTotals(ctx context.Context, totals trialTotals) error {
@@ -125,46 +105,36 @@ func (p trialPromotion) addTotals(ctx context.Context, totals trialTotals) error
 		if add.delta <= 0 {
 			continue
 		}
-		if _, err := p.tx.ExecContext(ctx, addChannelCounter, p.userID, add.name, add.delta, p.now, p.now); err != nil {
+		err := p.tx.Counter.Create().SetUserID(p.userID).SetName(add.name).SetValue(add.delta).
+			OnConflictColumns(counter.FieldUserID, counter.FieldName).AddValue(add.delta).UpdateUpdatedAt().Exec(ctx)
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// READ COMMITTED locks nothing for an absent row, so the trial rows are created before they are locked.
 func (p trialPromotion) verifyTotals(ctx context.Context, seen trialTotals) error {
-	if _, err := p.tx.ExecContext(ctx, ensureTrialRows, p.userID, data.CounterTrialAnswered, p.now, p.now, p.userID, data.CounterTrialDecoded, p.now, p.now); err != nil {
+	answered := bumpKey{userID: p.userID, name: data.CounterTrialAnswered}
+	decoded := bumpKey{userID: p.userID, name: data.CounterTrialDecoded}
+	plans := []counterPlan{{key: answered, scope: data.CounterScopeChannel}, {key: decoded, scope: data.CounterScopeChannel}}
+	if err := ensureCounters(ctx, p.tx, plans); err != nil {
 		return err
 	}
-	answered, err := p.lockCounter(ctx, data.CounterTrialAnswered)
+	values, err := lockCounterValues(ctx, p.tx, plans)
 	if err != nil {
 		return err
 	}
-	decoded, err := p.lockCounter(ctx, data.CounterTrialDecoded)
-	if err != nil {
-		return err
-	}
-	if (trialTotals{decoded: decoded, answered: answered}) != seen {
+	if (trialTotals{decoded: values[decoded], answered: values[answered]}) != seen {
 		return errTrialTotalsMoved
 	}
 	return nil
 }
 
-func (p trialPromotion) lockCounter(ctx context.Context, name string) (int64, error) {
-	var value int64
-	err := p.tx.QueryRowContext(ctx, lockTrialRow, p.userID, name).Scan(&value)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	return value, err
-}
-
 func (p trialPromotion) claim(ctx context.Context) (bool, error) {
-	claimed, err := p.tx.ExecContext(ctx, claimTrialPromotion, p.userID, data.CounterTrialPromoted, p.now, p.now)
-	if err != nil {
-		return false, err
+	err := p.tx.Counter.Create().SetUserID(p.userID).SetName(data.CounterTrialPromoted).SetValue(1).Exec(ctx)
+	if ent.IsConstraintError(err) {
+		return false, nil
 	}
-	n, err := claimed.RowsAffected()
-	return n != 0, err
+	return err == nil, err
 }

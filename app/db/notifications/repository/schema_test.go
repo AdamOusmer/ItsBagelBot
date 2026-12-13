@@ -1,19 +1,22 @@
 package repository_test
 
 import (
+	"context"
+	"database/sql"
+	"testing"
+	"time"
+
 	"ItsBagelBot/app/db/notifications/ent"
 	"ItsBagelBot/app/db/notifications/ent/notification"
 	"ItsBagelBot/app/db/notifications/ent/notificationread"
 	"ItsBagelBot/app/db/notifications/repository"
 	"ItsBagelBot/internal/testdb"
-	"context"
-	"database/sql"
+
+	atlas "ariga.io/atlas/sql/schema"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	entschema "entgo.io/ent/dialect/sql/schema"
 	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
 )
 
 func TestReadIncarnationMigrationUpgradesOnlyObsoleteIndex(t *testing.T) {
@@ -24,17 +27,19 @@ func TestReadIncarnationMigrationUpgradesOnlyObsoleteIndex(t *testing.T) {
 	t.Cleanup(func() { client.Close() })
 	require.NoError(t, client.Schema.Create(ctx, entschema.WithHooks(legacyReadSchema)))
 	parent := client.Notification.Create().SetScope(notification.ScopeBroadcast).SetTitle("announcement").SetBody("body").SetCreatedBy(1).SetCreatedByLogin("admin").SaveX(ctx)
-	_, err = db.ExecContext(ctx, "INSERT INTO notification_reads (user_id,read_at,notification_reads) VALUES (?,?,?)", alice, time.Now().Add(-time.Hour), parent.ID)
-	require.NoError(t, err)
-	_, err = db.ExecContext(ctx, "CREATE INDEX keep_read_history_index ON notification_reads (read_at)")
-	require.NoError(t, err)
 	require.NoError(t, repository.MigrateSchema(ctx, client))
+	require.NoError(t, client.NotificationRead.Create().SetUserID(alice).SetReadAt(time.Now().Add(-time.Hour)).SetNotificationID(parent.ID).Exec(ctx))
 	require.NoError(t, repository.MigrateSchema(ctx, client), "upgrade is idempotent")
-	var count int
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_index_list('notification_reads') WHERE name='notificationread_user_id_notification_reads'").Scan(&count))
-	require.Zero(t, count)
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_index_list('notification_reads') WHERE name='keep_read_history_index'").Scan(&count))
-	require.Equal(t, 1, count)
+	require.NoError(t, client.Schema.Create(ctx, entschema.WithDiffHook(func(next entschema.Differ) entschema.Differ {
+		return entschema.DiffFunc(func(current, desired *atlas.Schema) ([]atlas.Change, error) {
+			table, ok := current.Table(notificationread.Table)
+			require.True(t, ok)
+			_, old := table.Index("notificationread_user_id_notification_reads")
+			_, kept := table.Index("keep_read_history_index")
+			require.Equal(t, [2]bool{false, true}, [2]bool{old, kept})
+			return nil, nil
+		})
+	})))
 	repo := repository.New(client)
 	require.NoError(t, repo.MarkReadForIncarnation(ctx, parent.ID, repository.Recipient{UserID: alice, Incarnation: "123"}, time.Now().Add(time.Hour)))
 	require.NoError(t, repo.MarkReadForIncarnation(ctx, parent.ID, repository.Recipient{UserID: alice, Incarnation: "456"}, time.Now().Add(time.Hour)))
@@ -61,6 +66,7 @@ func legacyReadTable(table *entschema.Table) *entschema.Table {
 			clone.AddColumn(column)
 		}
 	}
+	clone.AddIndex("keep_read_history_index", false, []string{"read_at"})
 	clone.AddIndex("notificationread_user_id_notification_reads", true, []string{"user_id", "notification_reads"})
 	return clone
 }

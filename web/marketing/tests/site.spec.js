@@ -263,20 +263,25 @@ test.describe('ItsBagelBot site', () => {
 
         await expect(page.locator('h1')).toContainText('Pricing');
 
-        const tiers = page.locator('.tiers .bb-card');
+        const tiers = page.locator('.tiers').getByRole('region');
         await expect(tiers).toHaveCount(3);
         await expect(tiers.nth(0)).toContainText('Free');
         await expect(tiers.nth(1)).toContainText('Premium');
         await expect(tiers.nth(2)).toContainText('Enterprise');
 
-        await expect(tiers.nth(1)).toContainText('Priority + early access');
+        const premium = page.getByRole('heading', { level: 2, name: 'Premium', exact: true });
+        await expect(premium.locator('svg[aria-hidden="true"]')).toBeVisible();
+        await expect(tiers.nth(1)).toContainText('priority support and early access');
+        await expect(tiers.nth(1).locator('.tier__price')).toContainText('$7 CAD per month + tax');
         await expect(tiers.nth(1)).toContainText('Get Premium');
-        await expect(page.locator('.tier--premium .tier__features')).toContainText('Premium voice for alerts (Beta)');
+        await expect(tiers.first().locator('.oath')).toContainText('No card needed');
 
-        await expect(page.locator('.oath')).toContainText('no card needed');
+        await expect(tiers.first().getByText('Support by email')).toBeVisible();
+        await expect(tiers.nth(1).getByText('Premium voice for alerts (Beta)')).toBeVisible();
 
         const donate = page.locator('.donate');
         await expect(donate).toContainText('Donations keep the free plan free.');
+        await expect(donate.locator('svg.live-bolota')).toHaveCount(3);
         await expect(donate.locator('a[href="https://ko-fi.com/Q8P121QNHK"]')).toBeVisible();
 
         await expect(page.locator('.faq__lane')).toHaveCount(5);
@@ -376,7 +381,7 @@ test.describe('ItsBagelBot site', () => {
 
         await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(0);
         const favicon = await page.locator('link[rel="icon"][sizes="32x32"]').getAttribute('href');
-        expect(favicon).toBe('/favicon-32x32.png?v=bot-1');
+        expect(favicon).toBe('/favicon-32x32.png?v=bot-2');
         const response = await request.get(favicon);
         expect(response.ok()).toBeTruthy();
 
@@ -495,10 +500,11 @@ test.describe('ItsBagelBot site', () => {
         await page.locator('.bb-nav__links a.bb-nav-link[href="/pricing/"]').click();
         await expect(page).toHaveURL(/\/pricing\/?$/);
 
-        const title = page.locator('main h1.title');
+        const title = page.getByRole('heading', { level: 1, name: 'Pricing' });
         await expect(title).toContainText('Pricing', { timeout: 3000 });
         await expect(title).toBeVisible();
-        await expect.poll(() => title.locator('.word').first().evaluate((word) => getComputedStyle(word).opacity), { timeout: 3000 }).toBe('1');
+        await expect(title).toHaveCSS('opacity', '1');
+        await expect(title.locator('bb-fit')).toHaveCSS('opacity', '1');
     });
 });
 
@@ -507,7 +513,7 @@ test.describe('reduced motion', () => {
 
     test('reveal content is visible without motion', async ({ page }) => {
         await page.goto('/pricing');
-        const tier = page.locator('.tiers .bb-card').first();
+        const tier = page.locator('.tiers').getByRole('region').first();
         await expect(tier).toBeVisible();
         await expect(tier).toHaveCSS('opacity', '1');
     });

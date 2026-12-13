@@ -38,6 +38,7 @@ This repository is public. Keep operator runbooks, host scripts, benchmark resul
 - Dashboard module config writes send a partial through `Services.PatchModule` (`web/dashboard/services`). Never read a module's configs and write the whole blob back to change one key.
 - Export a symbol only when another package imports it, through one path. Go helpers stay unexported until a caller outside the package exists.
 - A service owns exactly one MySQL schema. The Elixir ingress (`app/ingress`) never opens a database connection; it fetches data over NATS request-reply from the owning Go service.
+- All database access goes through Ent. Every table is an Ent schema generated with `--feature sql/upsert,sql/lock`; upserts use `OnConflict`, row locks use `ForUpdate`/`ForShare`. No raw SQL strings, `CREATE TABLE` in Go, multi-statement packets or dialect switches in services. `pkg/db` keeps only connection, pool and retry plumbing.
 - The firehose JetStream streams (`TWITCH_*`) and their consumers stay on memory storage, including in recovery fixes.
 - No defensive scaffolding: no rollback-on-partial-failure loops, guard wrappers or cleanup-on-error unwinds. Let errors propagate to the coarse failure path. Remove such code when touching it.
 - No fixed global or per-channel internal capacity caps. Rate limits toward Twitch and outside APIs stay, and outgress and gossip own their buckets. Never change their rates without a stated number.

@@ -208,6 +208,8 @@ accounts:
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
                         - $JS.API.CONSUMER.DELETE.DATA.>
+                        - $JS.API.CONSUMER.MSG.NEXT.DATA.>
+                        - $JS.API.CONSUMER.UNPIN.DATA.>
                         - $JS.ACK.DATA.>
                         - $JS.ACK.*.*.DATA.>
                         - dlq.data.loyalty.>
@@ -343,6 +345,7 @@ accounts:
                         - dlq.data.modules.>
                         - dlq.data.commands.>
                         - dlq.data.loyalty.counters
+                        - dlq.data.loyalty.counters.>
                         - dlq.data.overlays.>
                         - $JS.API.STREAM.INFO.TWITCH_INGRESS
                         - $JS.API.CONSUMER.INFO.TWITCH_INGRESS.>
@@ -357,6 +360,7 @@ accounts:
                         - data.modules.>
                         - data.commands.>
                         - data.loyalty.counters
+                        - data.loyalty.counters.>
                         - data.overlays.>
                         - twitch.ingress.event.stream
                         - _INBOX.>

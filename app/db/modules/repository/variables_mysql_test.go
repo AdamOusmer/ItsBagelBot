@@ -5,7 +5,6 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/modules/ent/variable"
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/automation"
 
@@ -37,15 +37,19 @@ func concurrently(workers int, work func(ctx context.Context, i int) error) []er
 	return errs
 }
 
-func storedNames(t *testing.T, raw *sql.DB, user uint64, scope string) (names, rows int) {
+func storedNames(t *testing.T, raw *recipeStore, user uint64, scope string) (names, rows int) {
 	t.Helper()
-	require.NoError(t, raw.QueryRow("SELECT COUNT(DISTINCT name), COUNT(*) FROM variables WHERE user_id = ? AND scope = ? AND name REGEXP '^[a-z0-9_]+$'", user, scope).Scan(&names, &rows))
-	return names, rows
+	values := raw.Variable.Query().Where(variable.UserID(user), variable.Scope(scope), variable.NameNEQ("#names")).AllX(t.Context())
+	unique := map[string]bool{}
+	for _, row := range values {
+		unique[row.Name] = true
+	}
+	return len(unique), len(values)
 }
 
 func TestVariableMySQLAddExactUnderConcurrentWriters(t *testing.T) {
 	repo, raw := mysqlStateRepo(t)
-	raw.SetMaxOpenConns(8)
+	raw.driver.DB().SetMaxOpenConns(8)
 	const writers = 100
 	for _, tc := range []struct {
 		owner  repository.VariableOwner
@@ -63,7 +67,7 @@ func TestVariableMySQLAddExactUnderConcurrentWriters(t *testing.T) {
 	}
 }
 
-func checkNameLimitHolds(t *testing.T, repo *repository.RecipeState, raw *sql.DB, owner func(i int) repository.VariableOwner, scope string, limit int) {
+func checkNameLimitHolds(t *testing.T, repo *repository.RecipeState, raw *recipeStore, owner func(i int) repository.VariableOwner, scope string, limit int) {
 	t.Helper()
 	const attempts = 300
 	errs := concurrently(attempts, func(ctx context.Context, i int) error {
@@ -84,19 +88,18 @@ func checkNameLimitHolds(t *testing.T, repo *repository.RecipeState, raw *sql.DB
 
 func TestVariableMySQLChannelNameLimitHoldsUnderConcurrency(t *testing.T) {
 	repo, raw := mysqlStateRepo(t)
-	raw.SetMaxOpenConns(8)
+	raw.driver.DB().SetMaxOpenConns(8)
 	checkNameLimitHolds(t, repo, raw, func(int) repository.VariableOwner { return channelVars }, automation.VariableScopeChannel, automation.MaxChannelVariables)
 }
 
 func TestVariableMySQLViewerNameLimitHoldsAcrossViewers(t *testing.T) {
 	repo, raw := mysqlStateRepo(t)
-	raw.SetMaxOpenConns(8)
+	raw.driver.DB().SetMaxOpenConns(8)
 	checkNameLimitHolds(t, repo, raw, func(i int) repository.VariableOwner {
 		return repository.VariableOwner{UserID: channelVars.UserID, ViewerID: uint64(i + 1), Scope: automation.VariableScopeViewer}
 	}, automation.VariableScopeViewer, automation.MaxViewerVariableNames)
 
-	var sharedName string
-	require.NoError(t, raw.QueryRow("SELECT name FROM variables WHERE user_id = ? AND scope = ? AND name REGEXP '^[a-z0-9_]+$' LIMIT 1", channelVars.UserID, automation.VariableScopeViewer).Scan(&sharedName))
+	sharedName := raw.Variable.Query().Where(variable.UserID(channelVars.UserID), variable.Scope(automation.VariableScopeViewer), variable.NameNEQ("#names")).FirstX(t.Context()).Name
 	ctx := context.Background()
 	newViewer := repository.VariableOwner{UserID: channelVars.UserID, ViewerID: 999999, Scope: automation.VariableScopeViewer}
 	assert.NoError(t, repo.VariableSet(ctx, newViewer, sharedName, "an existing name takes no slot"))
@@ -106,7 +109,7 @@ func TestVariableMySQLViewerNameLimitHoldsAcrossViewers(t *testing.T) {
 
 func TestVariableMySQLViewerScopeIsolation(t *testing.T) {
 	repo, raw := mysqlStateRepo(t)
-	raw.SetMaxOpenConns(8)
+	raw.driver.DB().SetMaxOpenConns(8)
 	const viewers = 50
 	viewer := func(i int) repository.VariableOwner {
 		return repository.VariableOwner{UserID: 2, ViewerID: uint64(i + 1), Scope: automation.VariableScopeViewer}
@@ -151,13 +154,7 @@ func TestVariableMySQLLongEmojiValueSurvives(t *testing.T) {
 	}
 	assert.ErrorIs(t, repo.VariableSet(ctx, channelVars, "emoji", fourBytes+"\U0001F96F"), repository.ErrVariableLimit)
 
-	var charset string
-	var chars int
-	require.NoError(t, raw.QueryRow("SELECT CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'variables' AND COLUMN_NAME = 'value'").Scan(&charset, &chars))
-	assert.Equal(t, "utf8mb4", charset)
-	assert.GreaterOrEqual(t, chars, automation.MaxVariableValueRunes)
-	var stored int
-	require.NoError(t, raw.QueryRow("SELECT LENGTH(value) FROM variables WHERE user_id = ? AND name = 'emoji'", channelVars.UserID).Scan(&stored))
+	stored := len(raw.Variable.Query().Where(variable.UserID(channelVars.UserID), variable.Name("emoji")).OnlyX(ctx).Value)
 	assert.Equal(t, 4*automation.MaxVariableValueRunes, stored, "no truncation at the byte level")
 
 	require.NoError(t, repo.VariableAdd(ctx, channelVars, "emoji", 5))

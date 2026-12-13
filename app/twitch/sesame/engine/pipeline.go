@@ -35,6 +35,7 @@ type Config struct {
 	AdaptiveEnabled bool
 
 	AutoRefundChannel string
+	CheckinChannelID  string
 }
 
 type Pipeline struct {
@@ -85,6 +86,7 @@ type Pipeline struct {
 
 	special           *SpecialSet
 	autoRefundChannel string
+	checkinChannelID  string
 
 	observers []*observerLane
 
@@ -145,6 +147,7 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		nuke:              d.Nuke,
 		special:           d.Special,
 		autoRefundChannel: cfg.AutoRefundChannel,
+		checkinChannelID:  cfg.CheckinChannelID,
 		chatLineCounter:   d.ChatLines,
 		automations:       withAutomationDefaults(d.Automations),
 		analytics:         d.Analytics,
@@ -362,12 +365,12 @@ func (p *Pipeline) tracedModuleViews(ctx context.Context, eventType string, broa
 func (p *Pipeline) runTracedStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emission *emitState) {
 	segment := startStage(ctx, "sesame.engine")
 	emit := p.newEmit(ctx, mctx.Env.BroadcasterUserID, emission)
-	consumed := p.runStages(ctx, mctx, views, emit)
+	decision := p.runStages(ctx, mctx, views, emit)
 	if emission.err == nil {
 		emission.err = mctx.Failure
 	}
 	endStageForError(segment, emission.err, "error")
-	traceDecision(ctx, decisionOf(mctx, consumed), emission.accepted)
+	traceDecision(ctx, decision, emission.accepted)
 }
 
 func decisionOf(mctx *module.Context, consumed bool) string {
@@ -427,15 +430,16 @@ func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *modul
 	return mctx
 }
 
-func (p *Pipeline) runStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {
+func (p *Pipeline) runStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) string {
 	env := &mctx.Env
 	soloChat := env.Type == chatType && len(env.Senders) == 0
 
-	consumed := false
-	if env.Origin != "trial" {
-		consumed = p.moderate(ctx, mctx, views, emit)
+	consumed := p.moderate(ctx, mctx, views, emit)
+	dispatch := soloChat && !consumed
+	if dispatch && p.syncCheckin(ctx, mctx, views) {
+		return "checkin_sync"
 	}
-	if soloChat && !consumed {
+	if dispatch {
 		stage := startStage(ctx, "sesame.dispatch")
 		p.dispatch(ctx, mctx, views, emit)
 		endStage(stage, "ok")
@@ -450,10 +454,13 @@ func (p *Pipeline) runStages(ctx context.Context, mctx *module.Context, views ma
 	mctx.EffectScope, mctx.EffectOrdinal, mctx.EffectContext = "automation", 0, ctx
 	p.runAutomationStage(ctx, mctx, views, consumed, emit)
 	endStage(stage, "ok")
-	return consumed
+	return decisionOf(mctx, consumed)
 }
 
 func (p *Pipeline) moderate(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {
+	if mctx.Env.Origin == "trial" {
+		return false
+	}
 	stage := startStage(ctx, "sesame.moderation")
 	consumed := p.moderateChat(ctx, mctx, views, emit)
 	consumed = p.refundSpecialRedemption(mctx, emit) || consumed

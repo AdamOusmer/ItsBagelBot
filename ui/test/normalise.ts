@@ -25,7 +25,7 @@ export function removeAll(text: string, pattern: RegExp): string {
   return text;
 }
 
-function stripHtmlComments(html: string): string {
+export function stripHtmlComments(html: string): string {
   return removeAll(html, /<!--[\s\S]*?-->/g);
 }
 

@@ -14,4 +14,4 @@
   });
 </script>
 
-<ErrorView appName="Dashboard" loginHref="/login" />
+<ErrorView --error-scene-light="var(--bb-aurora-light)" --error-scene-orbs="none" appName="Dashboard" loginHref="/login" />

@@ -45,13 +45,17 @@ var callbackCases = []callbackCase{
 	{name: "warning is passed on", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r","warning":"owner_premium"}`, want: "/songqueue?connected=1&w=owner_premium"},
 	{name: "no new token but one stored", path: callback, stored: stateValue, present: true, exchange: `{}`, want: "/songqueue?connected=1"},
 	{name: "no new token and none stored", path: callback, stored: stateValue, exchange: `{}`, want: "/songqueue?e=notoken"},
+	{name: "keys rejected at token exchange", path: callback, stored: stateValue, exchange: `{"error":"invalid_client"}`, want: "/songqueue?e=invalid_client"},
+	{name: "keys rejected in onboarding", path: callback, stored: stateValue, exchange: `{"error":"invalid_client"}`, want: "/welcome?e=invalid_client", back: "/welcome"},
+	{name: "keys rejected at consent", path: "/spotify/callback?error=invalid_client&state=" + stateValue, stored: stateValue, want: "/songqueue?e=invalid_client"},
 	{name: "exchange refused", path: callback, stored: stateValue, exchange: `{"error":"invalid_grant"}`, want: "/songqueue?e=oauth"},
 	{name: "status unreachable", path: callback, stored: stateValue, statusReply: `{"error":"down","code":"internal"}`, exchange: `{}`, want: "/songqueue?e=store"},
+	{name: "old decline", path: "/spotify/callback?error=access_denied&state=old", stored: stateValue, exchange: `{}`, want: "/songqueue?e=state"},
 	{name: "state mismatch", path: callback, stored: "other", exchange: `{}`, want: "/songqueue?e=state"},
 	{name: "state cookie missing", path: callback, exchange: `{}`, want: "/songqueue?e=state"},
 	{name: "no code", path: "/spotify/callback?state=" + stateValue, stored: stateValue, exchange: `{}`, want: "/songqueue?e=state"},
-	{name: "user declined", path: "/spotify/callback?error=access_denied", stored: stateValue, exchange: `{}`, want: "/songqueue?e=declined"},
-	{name: "provider error", path: "/spotify/callback?error=server_error", stored: stateValue, exchange: `{}`, want: "/songqueue?e=oauth"},
+	{name: "user declined", path: "/spotify/callback?error=access_denied&state=" + stateValue, stored: stateValue, exchange: `{}`, want: "/songqueue?e=declined"},
+	{name: "provider error", path: "/spotify/callback?error=server_error&state=" + stateValue, stored: stateValue, exchange: `{}`, want: "/songqueue?e=oauth"},
 }
 
 func (c callbackCase) answer(t *testing.T, g *tests.Rig) {
@@ -74,7 +78,7 @@ func (c callbackCase) answer(t *testing.T, g *tests.Rig) {
 func (c callbackCase) client(g *tests.Rig) *laraveltest.Client {
 	client := g.Client
 	if c.stored != "" {
-		client = client.WithCookie("spotify_oauth_state", c.stored)
+		client = client.WithCookie("spotify_oauth_state", c.stored+":"+g.UID)
 	}
 	if c.back != "" {
 		client = client.WithCookie("spotify_oauth_return", c.back)
@@ -103,8 +107,23 @@ func TestSpotifyCallback(t *testing.T) {
 	}
 }
 
-func TestSpotifyCallbackFollowsTheModuleGateForDelegates(t *testing.T) {
-	g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"commands"} })
-	g.AnswerState(t, `{"status":"paid","active":true}`)
-	g.Client.WithCookie("spotify_oauth_state", stateValue).Get(callback).AssertRedirect("/")
+func TestSpotifyConsentRequiresOwnerAccess(t *testing.T) {
+	for _, section := range []string{"commands", "modules"} {
+		t.Run(section, func(t *testing.T) {
+			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{section} })
+			g.AnswerState(t, paidState)
+			g.Client.Get("/spotify/connect").AssertRedirect("/")
+			g.Client.WithCookie("spotify_oauth_state", stateValue+":"+g.OwnerID).Get(callback).AssertRedirect("/")
+		})
+	}
+}
+
+func TestSpotifyCallbackAfterSwitchingAccountsLeavesTheNewAttemptAlone(t *testing.T) {
+	g := songRig(t)
+	client := g.Client.WithCookie("spotify_oauth_state", stateValue+":other")
+	response := client.Get(callback).AssertRedirect("/songqueue?e=state")
+	response.AssertCookieMissing("spotify_oauth_state").AssertCookieMissing("spotify_oauth_return")
+	if got := g.Seen(g.Svc.Config.Subjects.Gossip + ".spotify.exchange"); len(got) != 0 {
+		t.Fatal("exchanged a code for the wrong account")
+	}
 }

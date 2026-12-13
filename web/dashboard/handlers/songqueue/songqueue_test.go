@@ -51,7 +51,7 @@ func TestSongqueueActionResults(t *testing.T) {
 		want         map[string]any
 	}{
 		{"malformed credentials", "saveApp", map[string]string{"client_id": "short", "client_secret": "x"}, 400,
-			map[string]any{"ok": false, "error": "That does not look like a Client ID and Client Secret. Copy both again from your app's Settings page in the Spotify Developer Dashboard, with no spaces."}},
+			map[string]any{"ok": false, "field": "client_id", "error": "Client ID must be 16 to 128 characters. Copy the full value."}},
 		{"backend failure", "skip", map[string]string{}, 502, map[string]any{"ok": false, "error": "Could not update. Try again in a moment."}},
 	}
 	for _, c := range cases {

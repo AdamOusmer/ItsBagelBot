@@ -11,7 +11,7 @@ const compareSchema = z.object({
   meta: z.object({ title: text.max(60), description: text.max(155) }),
   hero: z.object({ eyebrow: text, title: text, lead: text }),
   reviewed: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  suits: z.object({ us: z.array(text).min(3).max(4), them: z.array(text).min(3).max(4) }),
+  suits: z.array(text).min(3).max(4),
   rows: z.array(z.object({ feature: text, us: text, them: text, source: link })).min(1),
   migrate: z.object({ title: text, steps: z.array(text).min(3).max(4), cta: text, path: z.string().regex(/^\/[a-z0-9/-]*$/).optional() }),
   faq: z.array(z.object({ q: text, a: text })).min(1),

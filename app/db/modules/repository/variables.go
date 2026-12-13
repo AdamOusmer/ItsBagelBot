@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/variable"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 const (
@@ -185,7 +186,7 @@ func (r *RecipeState) variableForWrite(ctx context.Context, tx *ent.Tx, write va
 	if ent.IsNotFound(err) {
 		return r.variableAfterGuard(ctx, tx, write)
 	}
-	if err != nil || r.dialect == "sqlite3" {
+	if err != nil {
 		return row, err
 	}
 	row, err = r.lockedVariable(ctx, tx.Variable.Query().Where(variable.IDEQ(row.ID)))
@@ -203,9 +204,7 @@ func (r *RecipeState) variableAfterGuard(ctx context.Context, tx *ent.Tx, write 
 }
 
 func (r *RecipeState) lockedVariable(ctx context.Context, query *ent.VariableQuery) (*ent.Variable, error) {
-	if r.dialect != "sqlite3" {
-		query.ForUpdate()
-	}
+	query.Where(entutil.ForUpdate)
 	return query.Only(ctx)
 }
 

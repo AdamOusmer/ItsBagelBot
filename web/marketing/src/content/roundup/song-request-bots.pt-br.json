@@ -6,12 +6,12 @@
   "hero": {
     "eyebrow": "Bots de pedidos de música",
     "title": "Bots de pedidos de música da Twitch comparados",
-    "lead": "Os bots de pedidos de música da Twitch são de dois tipos. Alguns adicionam faixas à sua própria fila do Spotify. Os outros aceitam pedidos do YouTube ou SoundCloud. Esta tabela mostra o que cada bot faz, com as páginas oficiais em que ela se baseia."
+    "lead": "Com o ItsBagelBot, os espectadores adicionam músicas à sua fila do Spotify pelo chat da Twitch. Compare os serviços de música, a reprodução e os preços de cada bot."
   },
   "reviewed": "2026-11-16",
   "table": {
     "eyebrow": "Lado a lado",
-    "title": "Oito bots, uma tabela",
+    "title": "Reprodução e preços",
     "columns": {
       "bot": "Bot",
       "music": "Fonte da música",
@@ -80,60 +80,52 @@
     ]
   },
   "picks": {
-    "eyebrow": "Como escolher",
-    "title": "Escolha pelo que sua transmissão precisa",
+    "eyebrow": "Sua live",
+    "title": "Pedidos de música com o ItsBagelBot",
     "items": [
       {
         "name": "Fila do Spotify",
-        "desc": "ItsBagelBot e SpotchBot adicionam os pedidos à sua própria fila do Spotify. Os dois exigem Spotify Premium."
+        "desc": "As músicas pedidas tocam no seu dispositivo ativo do Spotify."
       },
       {
-        "name": "Sem Premium",
-        "desc": "Nightbot, StreamElements, Fossabot, Moobot e WizeBot aceitam pedidos do YouTube, então o Spotify Premium não entra em jogo."
-      },
-      {
-        "name": "Fila grátis longa",
-        "desc": "O plano gratuito do ItsBagelBot oferece uma fila sem limite de tamanho. O plano gratuito do SpotchBot comporta até 6."
+        "name": "Fila gratuita",
+        "desc": "No plano gratuito, deixe a fila ilimitada ou defina seu próprio limite."
       },
       {
         "name": "Um bot para o chat",
-        "desc": "O ItsBagelBot une pedidos do Spotify a comandos personalizados, timers, pontos de fidelidade, sorteios e estatísticas de jogos."
+        "desc": "Gerencie pedidos, comandos, timers, pontos de fidelidade, sorteios e estatísticas de jogos com um só bot."
       },
       {
-        "name": "Pedidos pela web",
-        "desc": "O SpotchBot oferece aos espectadores uma página web com busca ao vivo no Spotify, além de um overlay no OBS para a fila."
-      },
-      {
-        "name": "Pedidos de vídeo",
-        "desc": "StreamElements e Nightbot tocam os vídeos do YouTube pedidos no próprio player de mídia."
+        "name": "Moderação",
+        "desc": "Os moderadores podem pular uma música com !skip ou remover o segundo pedido com !remove 2."
       }
     ]
   },
   "faqTitle": "Perguntas sobre pedidos de música",
   "faq": [
     {
-      "q": "Quais bots da Twitch aceitam pedidos de música do Spotify?",
-      "a": "ItsBagelBot e SpotchBot adicionam os pedidos dos espectadores à própria fila do Spotify do streamer. Nightbot, StreamElements, Fossabot, Moobot, Streamlabs Chatbot e WizeBot documentam pedidos do YouTube ou SoundCloud."
+      "q": "Posso aceitar pedidos de músicas do Spotify na Twitch com o ItsBagelBot?",
+      "a": "Sim. Os espectadores digitam !sr no chat seguido do título ou de um link do Spotify."
     },
     {
-      "q": "O Nightbot aceita pedidos de música do Spotify?",
-      "a": "A documentação do Nightbot lista YouTube e SoundCloud como fontes de pedidos de música. Para colocar faixas do Spotify na fila pelo chat, use um bot feito sobre a fila do Spotify. Referência: https://docs.nightbot.tv/control-panel/song-requests."
+      "q": "Quanto custam os pedidos de música?",
+      "a": "O plano gratuito do ItsBagelBot inclui uma fila ilimitada. A reprodução requer Spotify Premium."
     },
     {
-      "q": "O StreamElements aceita pedidos de música do Spotify?",
-      "a": "A documentação do Media Request do StreamElements especifica o YouTube. Ela não lista integração com o Spotify. Referência: https://docs.streamelements.com/chatbot/modules/songrequest."
+      "q": "O que preciso para começar?",
+      "a": "Conecte seu aplicativo de desenvolvedor do Spotify e sua conta Premium. Depois, inicie a reprodução em um dispositivo."
     },
     {
-      "q": "Existe um bot gratuito de pedidos do Spotify para a Twitch?",
-      "a": "O ItsBagelBot inclui pedidos de música do Spotify no plano gratuito, com uma fila sem limite de tamanho. O SpotchBot tem um plano gratuito que comporta até 6 músicas na fila. Os dois exigem Spotify Premium, que o Spotify requer para controlar a fila."
+      "q": "Os espectadores podem usar pontos do canal?",
+      "a": "Sim. Ative a recompensa de pedido de música. Ao resgatar, o espectador pode digitar o título ou colar um link do Spotify."
     },
     {
-      "q": "Preciso de Spotify Premium para pedidos de música?",
-      "a": "Para pedidos do Spotify, sim. O Spotify só permite que apps controlem a fila em contas Premium. Bots que aceitam pedidos do YouTube ou SoundCloud não envolvem o Spotify Premium."
+      "q": "Como consultar a fila pelo chat?",
+      "a": "Use !current para saber o que está tocando e !srlist para obter o link da fila ao vivo."
     },
     {
-      "q": "Como os espectadores pedem uma música?",
-      "a": "Em vários bots, os espectadores digitam !sr seguido do nome de uma música ou de um link. Alguns bots também aceitam recompensas de Pontos do Canal da Twitch. O ItsBagelBot aceita o nome de uma música, artista e título em qualquer ordem, ou um link do Spotify."
+      "q": "Posso limitar os pedidos por pessoa?",
+      "a": "Sim. No painel, defina limites diferentes para espectadores, inscritos, VIPs e moderadores."
     }
   ],
   "sources": [

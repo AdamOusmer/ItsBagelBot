@@ -6,6 +6,7 @@
   import type { Snippet } from 'svelte';
 
   type Own = {
+    ruled?: boolean;
     tone?: 'default' | 'go';
     as?: 'span' | 'p' | 'div';
     class?: string;
@@ -13,7 +14,7 @@
   };
 
   let {
-    tone = 'default',
+    ruled = false, tone = 'default',
     as: tag = 'span',
     class: className = '',
     children,
@@ -21,7 +22,7 @@
   }: Own & Omit<HTMLAttributes<HTMLElement>, keyof Own> = $props();
 
   const classes = $derived(
-    ['bb-eyebrow', tone === 'default' ? null : `bb-eyebrow--${tone}`, className || null].filter(Boolean).join(' '),
+    ['bb-eyebrow', ruled && 'bb-eyebrow--ruled', tone === 'default' ? null : `bb-eyebrow--${tone}`, className || null].filter(Boolean).join(' '),
   );
 </script>
 

@@ -52,7 +52,8 @@ async function expectComparisonSchema(page, faqSelector) {
 
 async function expectRowSources(rows) {
     for (const row of await rows.all()) {
-        await expect(row.locator('a[href^="https://"][target="_blank"]')).toHaveCount(1);
+        await expect(row.locator('a[href^="https://"]:not([target="_blank"])')).toHaveCount(0);
+        await expect(row.locator('td:last-child a[href^="https://"][target="_blank"]')).toHaveCount(1);
     }
 }
 
@@ -299,6 +300,7 @@ test.describe('comparison pages', () => {
         test(`${prefix}/vs/ hub links every comparison`, async ({ page }) => {
             await page.goto(`${prefix}/vs/`);
             await expect(page.locator('html')).toHaveAttribute('lang', lang);
+            await expect(page.locator('.bb-lang-switch a[hreflang="fr"]').first()).toHaveAttribute('href', '/fr/vs/');
             for (const slug of VS_SLUGS) {
                 await expect(page.locator(`.vshub__grid a[href="${prefix}/vs/${slug}/"]`)).toHaveCount(1);
             }

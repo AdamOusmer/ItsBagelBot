@@ -72,7 +72,6 @@ func mutateBalance(t *testing.T, repo *loyaltyrepo.Loyalty, operation string) []
 		}
 		return []int64{120}
 	case "debit":
-		require.NoError(t, repo.EnsureBalanceCreditSchema(ctx))
 		_, err := repo.BalanceDebit(ctx, loyaltyrepo.BalanceDebit{UserID: 2, ViewerID: 7, Value: 20, Key: "recipe:r:1"})
 		require.NoError(t, err)
 		return []int64{80}
@@ -121,8 +120,7 @@ func TestEarnedAndWatchAwardsInvalidateOneViewerBatch(t *testing.T) {
 
 func TestFailedEarnedAndWatchWritesDoNotInvalidate(t *testing.T) {
 	repo, raw := sqliteRetentionRepo(t)
-	_, err := raw.Exec("CREATE TRIGGER fail_balance BEFORE INSERT ON balances BEGIN SELECT RAISE(ABORT, 'write failed'); END")
-	require.NoError(t, err)
+	raw.Balance.Use(failFirstCreate(), failFirstCreate())
 	events := captureInvalidations(repo)
 	award := watchAward(17, 7, 100)
 	require.Error(t, repo.ApplyWatchAward(t.Context(), award))

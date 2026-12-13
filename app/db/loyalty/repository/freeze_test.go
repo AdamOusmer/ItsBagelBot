@@ -4,11 +4,14 @@
 package repository_test
 
 import (
-	"database/sql"
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -63,13 +66,11 @@ func TestFreezeSnapshotKeepsStandingsWhileBalancesChange(t *testing.T) {
 	}
 }
 
-func ageFreeze(t *testing.T, raw *sql.DB, state loyaltyrepo.FreezeState) {
+func ageFreeze(t *testing.T, raw *loyaltyStore, state loyaltyrepo.FreezeState) {
 	t.Helper()
 	end := time.Now().Add(-3 * time.Minute).UnixMilli()
-	for _, table := range []string{"loyalty_freezes", "loyalty_snapshots"} {
-		_, err := raw.ExecContext(t.Context(), "UPDATE "+table+" SET expires_at_ms=? WHERE user_id=? AND snapshot_id=?", end, freezeChannel, state.SnapshotID)
-		require.NoError(t, err)
-	}
+	require.NoError(t, raw.Freeze.UpdateOneID(freezeChannel).SetExpiresAtMs(end).Exec(t.Context()))
+	require.NoError(t, raw.Snapshot.Update().Where(snapshot.IDEQ(freezeChannel), snapshot.SnapshotIDEQ(string(state.SnapshotID))).SetExpiresAtMs(end).Exec(t.Context()))
 }
 
 func TestFreezeExpiryAndReset(t *testing.T) {
@@ -115,11 +116,9 @@ func TestAccountCleanupRemovesFreeze(t *testing.T) {
 			case "recreate":
 				require.NoError(t, r.RestoreUser(ctx, freezeChannel, 101))
 			}
-			for _, table := range []string{"loyalty_freezes", "loyalty_snapshots", "loyalty_freeze_balances"} {
-				var n int
-				require.NoError(t, raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE user_id=?", freezeChannel).Scan(&n))
-				assert.Zero(t, n, table)
-			}
+			assert.Zero(t, raw.Freeze.Query().CountX(ctx))
+			assert.Zero(t, raw.Snapshot.Query().CountX(ctx))
+			assert.Zero(t, raw.FreezeBalance.Query().CountX(ctx))
 		})
 	}
 }
@@ -127,8 +126,9 @@ func TestAccountCleanupRemovesFreeze(t *testing.T) {
 func TestPruneFreezeSnapshotsKeepsActiveEpoch(t *testing.T) {
 	r, raw := sqliteRetentionRepo(t)
 	ctx := t.Context()
-	_, err := raw.ExecContext(ctx, `WITH RECURSIVE ids(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM ids WHERE i<1001)
-		INSERT INTO balances (user_id,viewer_id,points,watch_seconds,created_at,updated_at) SELECT ?,i,100,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM ids`, freezeChannel)
+	err := raw.Balance.MapCreateBulk(make([]struct{}, 1001), func(c *ent.BalanceCreate, i int) {
+		c.SetUserID(freezeChannel).SetViewerID(uint64(i + 1)).SetPoints(100)
+	}).Exec(ctx)
 	require.NoError(t, err)
 	old := setFreeze(t, r)
 	ageFreeze(t, raw, old)
@@ -142,8 +142,7 @@ func TestPruneFreezeSnapshotsKeepsActiveEpoch(t *testing.T) {
 	}{{old.SnapshotID, 0, loyaltyrepo.ErrStaleFreezePin}, {active.SnapshotID, 1001, nil}} {
 		_, err := r.FreezeEpoch(ctx, freezeChannel, tc.id)
 		require.ErrorIs(t, err, tc.err)
-		var count int
-		require.NoError(t, raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM loyalty_freeze_balances WHERE user_id=? AND snapshot_id=?", freezeChannel, tc.id).Scan(&count))
+		count := frozenCount(t, raw, tc.id)
 		assert.Equal(t, tc.count, count)
 	}
 }
@@ -190,4 +189,9 @@ type frozenRank struct {
 	viewer uint64
 	rank   int64
 	login  string
+}
+
+func frozenCount(t *testing.T, store *loyaltyStore, id loyaltyrepo.SnapshotID) int {
+	t.Helper()
+	return store.FreezeBalance.Query().Where(freezebalance.IDEQ(freezeChannel), freezebalance.SnapshotIDEQ(string(id))).Unique(false).CountX(t.Context())
 }

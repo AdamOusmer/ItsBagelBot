@@ -10,8 +10,9 @@ type Request struct {
 	ChannelID string `json:"channel_id,omitempty"`
 	IsPremium bool   `json:"is_premium,omitempty"`
 
-	Code        string `json:"code,omitempty"`
-	RedirectURI string `json:"redirect_uri,omitempty"`
+	SpotifyApp  *SpotifyApp `json:"spotify_app,omitempty"`
+	Code        string      `json:"code,omitempty"`
+	RedirectURI string      `json:"redirect_uri,omitempty"`
 
 	Device     string `json:"device,omitempty"`
 	SKU        string `json:"sku,omitempty"`
@@ -317,7 +318,13 @@ type SpotifyQueueReply struct {
 	Error        string         `json:"error,omitempty"`
 }
 
+type SpotifyApp struct {
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret"`
+}
+
 type SpotifyExchangeReply struct {
+	AppAccepted  bool     `json:"app_accepted,omitempty"`
 	RefreshToken string   `json:"refresh_token,omitempty"`
 	Scopes       []string `json:"scopes,omitempty"`
 	Warning      string   `json:"warning,omitempty"`
@@ -330,10 +337,11 @@ type SpotifyPlayerReply struct {
 }
 
 const (
-	SpotifyCodeNoDevice = "no_device"
-	SpotifyCodePremium  = "premium"
-	SpotifyCodeScope    = "scope"
-	SpotifyCodeReauth   = "reauth"
+	SpotifyCodeInvalidClient = "invalid_client"
+	SpotifyCodeNoDevice      = "no_device"
+	SpotifyCodePremium       = "premium"
+	SpotifyCodeScope         = "scope"
+	SpotifyCodeReauth        = "reauth"
 )
 
 type McsrSessionReply struct {

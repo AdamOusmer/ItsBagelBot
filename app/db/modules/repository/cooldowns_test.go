@@ -5,16 +5,19 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/modules/ent"
+	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/automation"
 
+	atlas "ariga.io/atlas/sql/schema"
+	entschema "entgo.io/ent/dialect/sql/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,7 +27,7 @@ const (
 	claimers        = 100
 )
 
-func eachCooldownStore(t *testing.T, run func(t *testing.T, repo *repository.RecipeState, raw *sql.DB)) {
+func eachCooldownStore(t *testing.T, run func(t *testing.T, repo *repository.RecipeState, raw *recipeStore)) {
 	t.Helper()
 	t.Run("sqlite", func(t *testing.T) {
 		repo, raw := sqliteStateRepo(t)
@@ -32,7 +35,7 @@ func eachCooldownStore(t *testing.T, run func(t *testing.T, repo *repository.Rec
 	})
 	t.Run("mysql", func(t *testing.T) {
 		repo, raw := mysqlStateRepo(t)
-		raw.SetMaxOpenConns(8)
+		raw.driver.DB().SetMaxOpenConns(8)
 		run(t, repo, raw)
 	})
 }
@@ -48,29 +51,19 @@ func claimCooldowns(t *testing.T, repo *repository.RecipeState, windows ...repos
 	return holds, won
 }
 
-func expireCooldown(t *testing.T, raw *sql.DB, key string) {
+func expireCooldown(t *testing.T, raw *recipeStore, key string) {
 	t.Helper()
-	_, err := raw.Exec("UPDATE cooldown_claims SET expires_at_ms = ? WHERE cooldown_key = ?", time.Now().Add(-time.Second).UnixMilli(), key)
+	err := raw.CooldownClaim.Update().Where(cooldownclaim.CooldownKey(key)).SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(t.Context())
 	require.NoError(t, err)
 }
 
-func cooldownRows(t *testing.T, raw *sql.DB) []string {
+func cooldownRows(t *testing.T, raw *recipeStore) []string {
 	t.Helper()
-	rows, err := raw.Query("SELECT cooldown_key FROM cooldown_claims ORDER BY cooldown_key")
-	require.NoError(t, err)
-	defer rows.Close()
-	keys := []string{}
-	for rows.Next() {
-		var key string
-		require.NoError(t, rows.Scan(&key))
-		keys = append(keys, key)
-	}
-	require.NoError(t, rows.Err())
-	return keys
+	return raw.CooldownClaim.Query().Order(cooldownclaim.ByCooldownKey()).Select(cooldownclaim.FieldCooldownKey).StringsX(t.Context())
 }
 
 func TestCooldownWindowRefusesUntilExpiry(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		holds, won := claimCooldowns(t, repo, window("k"))
 		require.True(t, won)
 		require.Len(t, holds, 1)
@@ -126,7 +119,7 @@ func oneWinnerAmong(t *testing.T, repo *repository.RecipeState, windows func(i i
 }
 
 func TestCooldownConcurrentClaimersHaveOneWinner(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		same := func(int) []repository.CooldownWindow { return []repository.CooldownWindow{window("race")} }
 
 		assert.EqualValues(t, 1, oneWinnerAmong(t, repo, same), "absent row")
@@ -139,7 +132,7 @@ func TestCooldownConcurrentClaimersHaveOneWinner(t *testing.T) {
 }
 
 func TestCooldownMixedWindowsOneWinnerAcrossViewers(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		winners := oneWinnerAmong(t, repo, func(i int) []repository.CooldownWindow {
 			return []repository.CooldownWindow{window(fmt.Sprintf("viewer:%d", i)), window("global")}
 		})
@@ -152,7 +145,7 @@ func TestCooldownMixedWindowsOneWinnerAcrossViewers(t *testing.T) {
 }
 
 func TestCooldownClaimUnderCleanupKeepsOneWinner(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		ctx, stop := context.WithCancel(context.Background())
 		cleaned := make(chan struct{})
 		go func() {
@@ -172,7 +165,7 @@ func TestCooldownClaimUnderCleanupKeepsOneWinner(t *testing.T) {
 }
 
 func TestCooldownRefusalSpendsNothing(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		_, won := claimCooldowns(t, repo, window("taken"))
 		require.True(t, won)
 
@@ -187,7 +180,7 @@ func TestCooldownRefusalSpendsNothing(t *testing.T) {
 }
 
 func TestCooldownReleaseGivesBackOnlyItsOwnClaim(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		ctx := context.Background()
 		first, won := claimCooldowns(t, repo, window("k"))
 		require.True(t, won)
@@ -206,15 +199,13 @@ func TestCooldownReleaseGivesBackOnlyItsOwnClaim(t *testing.T) {
 }
 
 func TestCooldownPruneDeletesOnlyExpiredPastOneBatch(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		ctx := context.Background()
 		const expired = 2500
 		past := time.Now().Add(-time.Hour).UnixMilli()
-		values := make([]string, expired)
-		for i := range values {
-			values[i] = fmt.Sprintf("(%d, 'old:%d', %d)", i+1, i, past)
-		}
-		_, err := raw.Exec("INSERT INTO cooldown_claims (user_id, cooldown_key, expires_at_ms) VALUES " + strings.Join(values, ","))
+		err := raw.CooldownClaim.MapCreateBulk(make([]struct{}, expired), func(c *ent.CooldownClaimCreate, i int) {
+			c.SetUserID(uint64(i + 1)).SetCooldownKey(fmt.Sprint("old:", i)).SetExpiresAtMs(past)
+		}).Exec(ctx)
 		require.NoError(t, err)
 		_, won := claimCooldowns(t, repo, window("live"))
 		require.True(t, won)
@@ -226,7 +217,7 @@ func TestCooldownPruneDeletesOnlyExpiredPastOneBatch(t *testing.T) {
 }
 
 func TestCooldownRefusalNamesTheWindowAndItsExpiry(t *testing.T) {
-	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *sql.DB) {
+	eachCooldownStore(t, func(t *testing.T, repo *repository.RecipeState, raw *recipeStore) {
 		holds, won := claimCooldowns(t, repo, window("taken"))
 		require.True(t, won)
 
@@ -258,15 +249,16 @@ func TestCooldownClaimRefusesBadInput(t *testing.T) {
 
 func TestCooldownMySQLClusteredOnNaturalKey(t *testing.T) {
 	_, raw := mysqlStateRepo(t)
-	rows, err := raw.Query("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cooldown_claims' AND INDEX_NAME = 'PRIMARY' ORDER BY SEQ_IN_INDEX")
-	require.NoError(t, err)
-	defer rows.Close()
-	columns := []string{}
-	for rows.Next() {
-		var column string
-		require.NoError(t, rows.Scan(&column))
-		columns = append(columns, column)
-	}
-	require.NoError(t, rows.Err())
-	assert.Equal(t, []string{"user_id", "cooldown_key"}, columns)
+	require.NoError(t, raw.Schema.Create(t.Context(), entschema.WithDiffHook(func(next entschema.Differ) entschema.Differ {
+		return entschema.DiffFunc(func(current, desired *atlas.Schema) ([]atlas.Change, error) {
+			table, ok := current.Table(cooldownclaim.Table)
+			require.True(t, ok)
+			columns := []string{}
+			for _, part := range table.PrimaryKey.Parts {
+				columns = append(columns, part.C.Name)
+			}
+			assert.Equal(t, []string{"user_id", "cooldown_key"}, columns)
+			return nil, nil
+		})
+	})))
 }

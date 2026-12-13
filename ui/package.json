@@ -33,6 +33,7 @@
     "./lib/reveal": "./lib/reveal.ts",
     "./lib/scroll-spy": "./lib/scroll-spy.ts",
     "./lib/select": "./lib/select.ts",
+    "./lib/studio": "./lib/studio.ts",
     "./lib/text-fit": "./lib/text-fit.ts",
     "./lib/tween": "./lib/tween.ts",
     "./svelte": "./svelte/index.ts",
@@ -74,6 +75,7 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
+    "css-what": "8.1.0",
     "undici": "8.12.2"
   }
 }

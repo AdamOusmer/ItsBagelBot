@@ -4,7 +4,7 @@
     "description": "Follow visual Twitch bot setup tutorials for commands, API data, counters, Spotify requests, Govee lights and shared dashboard access.",
     "eyebrow": "Guides",
     "heading": "Learn the bot.",
-    "lead": "Every guide here works on the free plan, except the parts marked Premium beta, and each one runs ten minutes or less."
+    "lead": "Follow along on the free plan. We mark the steps that need Premium beta access."
   },
   "readCta": "Read the guide",
   "tool": {
@@ -12,9 +12,7 @@
     "eyebrow": "Interactive tool",
     "name": "Command builder",
     "description": "Write the message like a sentence, click to drop in the smart parts, watch a live chat rehearsal, then send the finished command to your dashboard.",
-    "cta": "Open the builder",
-    "demoIn": "Welcome in, <i>&lbrace;user&rbrace;</i>! You are visitor <i>&lbrace;counter:visits&rbrace;</i> 🥯",
-    "demoOut": "<b>ItsBagelBot:</b> Welcome in, SnackPackPanda! You are visitor 128 🥯"
+    "cta": "Open the builder"
   },
   "help": {
     "prompt": "Stuck on something a guide doesn't cover?",

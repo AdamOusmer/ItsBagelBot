@@ -5,11 +5,13 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/predicate"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	"ItsBagelBot/pkg/db"
 
 	"github.com/nats-io/nuid"
@@ -38,7 +40,7 @@ func (r *Loyalty) CreateSnapshot(ctx context.Context, req SnapshotRequest) (Free
 	if req.UserID == 0 || !req.validOwner() {
 		return FreezeState{}, ErrInvalidInput
 	}
-	return withStandingsRow(ctx, r, req.UserID, func(ctx context.Context, tx *sql.Tx, _ FreezeState) (FreezeState, error) {
+	return withStandingsRow(ctx, r, req.UserID, func(ctx context.Context, tx *ent.Tx, _ FreezeState) (FreezeState, error) {
 		return req.create(ctx, tx)
 	})
 }
@@ -47,15 +49,14 @@ func (req SnapshotRequest) validOwner() bool {
 	return len(req.Owner) > 0 && len(req.Owner) <= 255
 }
 
-func (req SnapshotRequest) create(ctx context.Context, tx *sql.Tx) (FreezeState, error) {
-	row := tx.QueryRowContext(ctx, `SELECT snapshot_id,as_of_ms,expires_at_ms FROM loyalty_snapshots WHERE user_id=? AND owner=?`, req.UserID, []byte(req.Owner))
-	state, err := scanStandingsState(row)
+func (req SnapshotRequest) create(ctx context.Context, tx *ent.Tx) (FreezeState, error) {
+	row, err := tx.Snapshot.Query().Where(snapshot.IDEQ(req.UserID), snapshot.OwnerEQ([]byte(req.Owner))).Only(ctx)
 	now := time.Now().Truncate(time.Millisecond)
-	switch {
-	case err == nil && !state.Active(now):
-		return FreezeState{}, ErrSnapshotGone
-	case !errors.Is(err, sql.ErrNoRows):
-		return state, err
+	if err == nil {
+		return activeSnapshot(row, now)
+	}
+	if !ent.IsNotFound(err) {
+		return FreezeState{}, err
 	}
 	end := req.ExpiresAt.Truncate(time.Millisecond)
 	if !end.After(now) {
@@ -64,37 +65,59 @@ func (req SnapshotRequest) create(ctx context.Context, tx *sql.Tx) (FreezeState,
 	return copyStandings(ctx, tx, snapshotCopy{userID: req.UserID, owner: req.Owner, asOf: now, expiresAt: end})
 }
 
-const freezeCopy = `INSERT INTO loyalty_freeze_balances (user_id, snapshot_id, viewer_id, points, watch_seconds, login, viewer_name)
-	SELECT user_id, ?, viewer_id, points, watch_seconds, COALESCE(viewer_login, ''), COALESCE(viewer_name, '')
-	FROM balances WHERE user_id=?`
+func activeSnapshot(row *ent.Snapshot, now time.Time) (FreezeState, error) {
+	state := standingsState(row.SnapshotID, row.AsOfMs, row.ExpiresAtMs)
+	if !state.Active(now) {
+		return FreezeState{}, ErrSnapshotGone
+	}
+	return state, nil
+}
 
-func copyStandings(ctx context.Context, tx *sql.Tx, copy snapshotCopy) (FreezeState, error) {
-	account, err := readAccountFence(tx.QueryRowContext(ctx, accountFenceQuery, copy.userID))
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+func copyStandings(ctx context.Context, tx *ent.Tx, c snapshotCopy) (FreezeState, error) {
+	account, err := tx.AccountFence.Get(ctx, c.userID)
+	if err != nil && !ent.IsNotFound(err) {
 		return FreezeState{}, err
 	}
-	if account.deleted {
+	if account != nil && account.Deleted != 0 {
 		return FreezeState{}, ErrStandingsAccountRetired
 	}
-	state := FreezeState{SnapshotID: SnapshotID(nuid.Next()), AsOf: copy.asOf, ExpiresAt: copy.expiresAt}
-	if err := copy.insert(ctx, tx, state.SnapshotID); err != nil {
+	state := FreezeState{SnapshotID: SnapshotID(nuid.Next()), AsOf: c.asOf, ExpiresAt: c.expiresAt}
+	create := tx.Snapshot.Create().SetID(c.userID).SetSnapshotID(string(state.SnapshotID)).SetAsOfMs(c.asOf.UnixMilli()).SetExpiresAtMs(c.expiresAt.UnixMilli())
+	if c.owner != "" {
+		create.SetOwner([]byte(c.owner))
+	}
+	if err := create.Exec(ctx); err != nil {
 		return FreezeState{}, err
 	}
-	_, err = tx.ExecContext(ctx, freezeCopy, state.SnapshotID, copy.userID)
-	return state, err
+	return state, snapshotKey{c.userID, state.SnapshotID}.copyBalances(ctx, tx)
 }
 
-func (c snapshotCopy) insert(ctx context.Context, tx *sql.Tx, id SnapshotID) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO loyalty_snapshots (user_id,snapshot_id,owner,as_of_ms,expires_at_ms)
-		VALUES (?,?,?,?,?)`, c.userID, id, c.ownerValue(), c.asOf.UnixMilli(), c.expiresAt.UnixMilli())
-	return err
-}
-
-func (c snapshotCopy) ownerValue() any {
-	if c.owner == "" {
-		return nil
+func (k snapshotKey) copyBalances(ctx context.Context, tx *ent.Tx) error {
+	var after uint64
+	for {
+		var rows []ent.Balance
+		err := tx.Balance.Query().Where(balance.UserIDEQ(k.userID), balance.ViewerIDGT(after)).Order(balance.ByViewerID()).Limit(upsertChunk).
+			Select(balance.FieldViewerID, balance.FieldPoints, balance.FieldWatchSeconds, balance.FieldViewerLogin, balance.FieldViewerName).Scan(ctx, &rows)
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		err = tx.FreezeBalance.MapCreateBulk(rows, func(c *ent.FreezeBalanceCreate, i int) {
+			row := rows[i]
+			c.SetID(k.userID).SetSnapshotID(string(k.id)).SetViewerID(row.ViewerID).SetPoints(row.Points).SetWatchSeconds(row.WatchSeconds).SetLogin(row.ViewerLogin).SetViewerName(row.ViewerName)
+		}).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		after = rows[len(rows)-1].ViewerID
 	}
-	return []byte(c.owner)
+}
+
+func (k snapshotKey) match() predicate.Snapshot {
+	return snapshot.And(snapshot.IDEQ(k.userID), snapshot.SnapshotIDEQ(string(k.id)))
+}
+
+func (k snapshotKey) balances() predicate.FreezeBalance {
+	return freezebalance.And(freezebalance.IDEQ(k.userID), freezebalance.SnapshotIDEQ(string(k.id)))
 }
 
 func (r *Loyalty) DropSnapshot(ctx context.Context, userID uint64, id SnapshotID) (bool, error) {
@@ -102,36 +125,39 @@ func (r *Loyalty) DropSnapshot(ctx context.Context, userID uint64, id SnapshotID
 		return false, ErrInvalidInput
 	}
 	return db.WithQuery(ctx, func(ctx context.Context) (bool, error) {
-		return dropPrivateSnapshot(ctx, r.sqldb, snapshotKey{userID, id})
+		key := snapshotKey{userID, id}
+		now := time.Now().UnixMilli()
+		n, err := r.client.Snapshot.Update().Where(key.match(), snapshot.OwnerNotNil(), snapshot.ExpiresAtMsGT(now)).SetExpiresAtMs(now).Save(ctx)
+		return n != 0, err
 	})
 }
 
-func dropPrivateSnapshot(ctx context.Context, sqlDB *sql.DB, key snapshotKey) (bool, error) {
-	now := time.Now().UnixMilli()
-	result, err := sqlDB.ExecContext(ctx, `UPDATE loyalty_snapshots SET expires_at_ms=?
-		WHERE user_id=? AND snapshot_id=? AND owner IS NOT NULL AND expires_at_ms>?`, now, key.userID, key.id, now)
-	if err != nil {
-		return false, err
-	}
-	n, err := result.RowsAffected()
-	return n != 0, err
+func privateRead[T any](ctx context.Context, client *ent.Client, key snapshotKey, read func(*ent.FreezeBalanceQuery) (T, error)) (T, error) {
+	return db.WithTxResult(ctx, client, func(tx *ent.Tx) (T, error) {
+		var zero T
+		q := tx.Snapshot.Query().Where(key.match(), snapshot.OwnerNotNil(), snapshot.ExpiresAtMsGT(time.Now().UnixMilli()))
+		_, err := readLocked(ctx, q.Clone().ForShare().Only, q.Only)
+		if ent.IsNotFound(err) {
+			return zero, ErrSnapshotGone
+		}
+		if err != nil {
+			return zero, err
+		}
+		return read(tx.FreezeBalance.Query().Where(key.balances()))
+	})
 }
-
-const privateSnapshotJoin = ` FROM loyalty_snapshots s LEFT JOIN loyalty_freeze_balances b
-	ON b.user_id=s.user_id AND b.snapshot_id=s.snapshot_id`
-const privateSnapshotScope = ` WHERE s.user_id=? AND s.snapshot_id=? AND s.owner IS NOT NULL AND s.expires_at_ms>?`
 
 func (r *Loyalty) SnapshotBalance(ctx context.Context, userID, viewerID uint64, id SnapshotID) (*ent.Balance, bool, error) {
-	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.Balance, error) {
-		query := `SELECT s.user_id,COALESCE(b.viewer_id,0),COALESCE(b.points,0),COALESCE(b.watch_seconds,0),
-			COALESCE(b.login,''),COALESCE(b.viewer_name,'')` + privateSnapshotJoin + ` AND b.viewer_id=?` + privateSnapshotScope
-		return scanFrozenBalance(r.sqldb.QueryRowContext(ctx, query, viewerID, userID, id, time.Now().UnixMilli()))
+	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.FreezeBalance, error) {
+		return privateRead(ctx, r.client, snapshotKey{userID, id}, func(q *ent.FreezeBalanceQuery) (*ent.FreezeBalance, error) {
+			return q.Where(freezebalance.ViewerIDEQ(viewerID)).Only(ctx)
+		})
 	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, ErrSnapshotGone
+	if ent.IsNotFound(err) {
+		return nil, false, nil
 	}
-	if err != nil || row.ViewerID == 0 {
+	if err != nil {
 		return nil, false, err
 	}
-	return row, true, nil
+	return frozenBalance(row), true, nil
 }

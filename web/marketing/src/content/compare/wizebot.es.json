@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs WizeBot | Comparativa para Twitch",
-    "description": "Compara comandos, música, moderación, juegos y recompensas. Descubre dónde te conviene WizeBot y cómo importar sus comandos públicos."
+    "description": "Compara comandos, música, moderación, juegos y recompensas. Descubre qué puedes importar a ItsBagelBot."
   },
   "hero": {
     "eyebrow": "Comparativa de bots para Twitch",
@@ -9,20 +9,12 @@
     "lead": "¿Consideras ItsBagelBot como alternativa a WizeBot? Compara las funciones de chat que necesitas junto con overlays, interacciones de juego y acciones de recompensa. La importación de comandos públicos es un punto de partida: revisa qué se transfiere antes de reconstruir el resto."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
-      "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
-      "Quieres recompensas de puntos de canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
-      "Quieres revisar el texto del chat de los comandos públicos de WizeBot antes de guardarlos."
-    ],
-    "them": [
-      "Quieres comandos que ejecuten JavaScript con funciones documentadas de WizeBot. Referencia: https://support.wizebot.tv/docs/JS_commands.",
-      "Quieres recompensas de Twitch para TTS, sonidos o estado VIP temporal. Referencia: https://wizebot.tv/en/services.",
-      "Quieres una tienda virtual cuyas compras puedan ejecutar comandos o llamar a una URL externa. Referencia: https://support.wizebot.tv/docs/currency_virtualshop.",
-      "Quieres peticiones de YouTube con controles de lista de reproducción en el chat. Referencia: https://support.wizebot.tv/docs/commands."
-    ]
-  },
+  "suits": [
+    "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
+    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
+    "Quieres recompensas de puntos de canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
+    "Quieres revisar el texto del chat de los comandos públicos antes de guardarlos."
+  ],
   "rows": [
     {
       "feature": "Comandos del chat",
@@ -111,10 +103,6 @@
     {
       "q": "¿Cuándo es ItsBagelBot una alternativa útil a WizeBot?",
       "a": "Considéralo para peticiones en tu cola real de Spotify, consultas integradas para los juegos compatibles o recompensas de Twitch para luces Govee compatibles. Esas funciones terminadas y el asistente de importación son gratuitos. AutoMod es un módulo beta de Premium."
-    },
-    {
-      "q": "¿Cuándo debería seguir con WizeBot?",
-      "a": "Quédate si tus recompensas usan una tienda virtual con ejecución de comandos o llamadas a URL externas. Reconstruir esas compras es un trabajo aparte de importar el texto de los comandos del chat, así que revisa las acciones que necesitas antes de cambiar. Referencia: https://support.wizebot.tv/docs/currency_virtualshop."
     },
     {
       "q": "¿Hay peticiones de Spotify gratis sin Spotify Premium?",
