@@ -25,6 +25,7 @@ defmodule ControlsGateway.Overlays.Stream do
   @ping_frame ": ping\n\n"
   @custom "custom"
   @songs "songqueue"
+  @styles ~w(glass strip stripwide deck pulse poster air line halo fluid)
   @state_frames ["stats", "credits", "credits_replace", "subathon", "control", "songs"]
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}
@@ -141,6 +142,7 @@ defmodule ControlsGateway.Overlays.Stream do
          user_id: overlay.user_id,
          overlay_id: overlay.overlay_id,
          accepts: accepts(overlay.document),
+         usage: usage(overlay.document),
          events: Feed.events(overlay.document),
          revision: overlay.revision
        }}
@@ -158,6 +160,19 @@ defmodule ControlsGateway.Overlays.Stream do
   defp accepts(%{"kind" => @custom}), do: @custom
   defp accepts(document), do: document["template"]
 
+  defp usage(%{"kind" => "system", "template" => "powered"}), do: "powered"
+
+  defp usage(%{"kind" => "system", "template" => @songs, "songs" => %{"style" => style}})
+       when style in @styles, do: "spotify/" <> style
+
+  defp usage(%{"kind" => "system", "template" => @songs}), do: "spotify/glass"
+  defp usage(_document), do: nil
+
+  defp record_usage(%{usage: name}, metric, amount) when is_binary(name),
+    do: Metrics.count("Overlay/" <> metric <> "/" <> name, amount)
+
+  defp record_usage(_state, _metric, _amount), do: :ok
+
   defp start(req, headers, state) do
     state =
       Map.merge(state, %{
@@ -173,6 +188,7 @@ defmodule ControlsGateway.Overlays.Stream do
     req = :cowboy_req.stream_reply(200, event_headers(headers), req)
     initial = [initial_frame(@retry_ms), ready_frame(state)]
     :ok = :cowboy_req.stream_body(initial, :nofin, req)
+    record_usage(state, "Opened", 1)
     Process.send_after(self(), :ping, @ping_ms)
     schedule_check(state)
     if state.accepts == @custom, do: send(self(), :snapshot)
@@ -263,6 +279,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   def info(:ping, req, state) do
     :ok = :cowboy_req.stream_body(@ping_frame, :nofin, req)
+    record_usage(state, "ActiveSeconds", div(@ping_ms, 1000))
     Process.send_after(self(), :ping, @ping_ms)
     continue(req, state)
   end
@@ -286,7 +303,7 @@ defmodule ControlsGateway.Overlays.Stream do
   defp reschedule({:denied, _reason}, _state), do: :ok
 
   defp settle_verdict({:ok, %{accepts: accepts} = link}, req, %{accepts: accepts} = state),
-    do: announce(req, state, link.revision)
+    do: announce(req, Map.merge(state, Map.take(link, [:usage])), link.revision)
 
   defp settle_verdict({:ok, _link}, req, state) do
     after_ms = Platform.Backoff.between_ms(0, @reconnect_max_ms)

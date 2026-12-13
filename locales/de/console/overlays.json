@@ -45,7 +45,9 @@
   "songsPreviewFrame": "Vorschau der Songwünsche",
   "addToLibrary": "Hinzufügen",
   "changeStyle": "Stil ändern",
-  "libraryAll": "Alle",
+  "libraryNew": "Neu",
+  "librarySupport": "Bagel unterstützen",
+  "libraryWidgets": "Widgets",
   "libraryPreview": "Vorschau",
   "librarySearch": "Overlays suchen",
   "libraryEmpty": "Keine passenden Overlays gefunden.",
@@ -90,7 +92,7 @@
   "invalidSongStyle": "Wähle einen Stil.",
   "songsBanner": {
     "title": "Songwünsche",
-    "line": "Zeigt, was auf Spotify läuft und was als Nächstes kommt."
+    "line": "Zeige den aktuellen Spotify-Titel, das Cover und den Fortschritt. Musikwünsche sind optional."
   },
   "subtitle": "Browserquellen-Overlays für deinen Stream.",
   "menuTitle": "Overlay-Aktionen",

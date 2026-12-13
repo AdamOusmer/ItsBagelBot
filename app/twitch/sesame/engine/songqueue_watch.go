@@ -11,6 +11,8 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	valkey_go "github.com/valkey-io/valkey-go"
@@ -50,11 +52,12 @@ type SongCard struct {
 }
 
 type SongFrame struct {
-	Current    *SongCard  `json:"current"`
-	UpNext     []SongCard `json:"up_next"`
-	ProgressMS int64      `json:"progress_ms"`
-	Playing    bool       `json:"playing"`
-	At         int64      `json:"at"`
+	RequestsEnabled bool       `json:"requests_enabled"`
+	Current         *SongCard  `json:"current"`
+	UpNext          []SongCard `json:"up_next"`
+	ProgressMS      int64      `json:"progress_ms"`
+	Playing         bool       `json:"playing"`
+	At              int64      `json:"at"`
 }
 
 func (f SongFrame) playingID() string {
@@ -69,6 +72,7 @@ type SongPages interface {
 }
 
 type SpotifyQueueObserver struct {
+	Proj   projection.Reader
 	Gossip GossipCaller
 	Songs  SongQueueStore
 	Pages  SongPages
@@ -95,6 +99,21 @@ func (o *SpotifyQueueObserver) Observe(ctx context.Context, channel uint64) (son
 	return songwatch.Observation{Remaining: trackRemaining(reply)}, o.show(ctx, channel, frame)
 }
 
+func requestsEnabled(view projection.ModuleView) bool {
+	if len(view.Configs) == 0 {
+		return true
+	}
+	var cfg struct {
+		Sr struct {
+			Enabled *bool `json:"enabled"`
+		} `json:"sr"`
+	}
+	if codec.Unmarshal(view.Configs, &cfg) != nil {
+		return false
+	}
+	return cfg.Sr.Enabled == nil || *cfg.Sr.Enabled
+}
+
 func songFrameKey(channel uint64) string { return songFramePrefix + strconv.FormatUint(channel, 10) }
 
 func (o *SpotifyQueueObserver) read(ctx context.Context, channel uint64, known string) (gossiprpc.SpotifyQueueReply, error) {
@@ -105,17 +124,21 @@ func (o *SpotifyQueueObserver) read(ctx context.Context, channel uint64, known s
 }
 
 func (o *SpotifyQueueObserver) frame(ctx context.Context, channel uint64, reply gossiprpc.SpotifyQueueReply, last SongFrame) (SongFrame, error) {
+	view, on := (ModuleGate{Proj: o.Proj, BroadcasterID: channel, Name: SongQueueModuleName}).OptInView(ctx)
+	enabled := on && requestsEnabled(view)
 	if reply.Unchanged {
+		last.RequestsEnabled = enabled
 		return o.progressed(last, reply), nil
 	}
-	if _, err := o.Songs.SyncQueue(ctx, channel, PlayerQueueIDsOf(reply)); err != nil {
-		return SongFrame{}, err
+	var requests SongQueueSnapshot
+	if on {
+		queue, err := o.requestQueue(ctx, channel, reply)
+		if err != nil {
+			return SongFrame{}, err
+		}
+		requests = queue
 	}
-	requests, err := o.Songs.Snapshot(ctx, channel, songRequestScan)
-	if err != nil {
-		return SongFrame{}, err
-	}
-	frame := o.progressed(SongFrame{UpNext: []SongCard{}}, reply)
+	frame := o.progressed(SongFrame{RequestsEnabled: enabled, UpNext: []SongCard{}}, reply)
 	requesters := requestersOf(requests)
 	if reply.Current != nil {
 		card := songCardOf(*reply.Current, requesters)
@@ -125,6 +148,13 @@ func (o *SpotifyQueueObserver) frame(ctx context.Context, channel uint64, reply 
 		frame.UpNext = append(frame.UpNext, songCardOf(track, requesters))
 	}
 	return frame, nil
+}
+
+func (o *SpotifyQueueObserver) requestQueue(ctx context.Context, channel uint64, reply gossiprpc.SpotifyQueueReply) (SongQueueSnapshot, error) {
+	if _, err := o.Songs.SyncQueue(ctx, channel, PlayerQueueIDsOf(reply)); err != nil {
+		return SongQueueSnapshot{}, err
+	}
+	return o.Songs.Snapshot(ctx, channel, songRequestScan)
 }
 
 func (o *SpotifyQueueObserver) progressed(frame SongFrame, reply gossiprpc.SpotifyQueueReply) SongFrame {

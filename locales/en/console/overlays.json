@@ -45,7 +45,9 @@
   "songsPreviewFrame": "Song requests preview",
   "addToLibrary": "Add to overlays",
   "changeStyle": "Change style",
-  "libraryAll": "All",
+  "libraryNew": "New",
+  "librarySupport": "Bagel Support",
+  "libraryWidgets": "Widgets",
   "libraryPreview": "Preview",
   "librarySearch": "Search overlays",
   "libraryEmpty": "No overlays match your search.",
@@ -90,7 +92,7 @@
   "invalidSongStyle": "Pick a style.",
   "songsBanner": {
     "title": "Song requests",
-    "line": "Shows what plays on Spotify and what is next."
+    "line": "Show the current Spotify track, album art and progress. Song requests are optional."
   },
   "subtitle": "Browser source overlays for your stream.",
   "menuTitle": "Overlay actions",

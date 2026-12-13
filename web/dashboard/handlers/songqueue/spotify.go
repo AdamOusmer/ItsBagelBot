@@ -6,6 +6,7 @@ package songqueue
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	"go.laravel.com/cookie"
@@ -13,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 
 	"ItsBagelBot/web/dashboard/platform/cookies"
@@ -37,15 +39,42 @@ type connectFailure struct{ slug connectSlug }
 
 func (f connectFailure) Error() string { return string(f.slug) }
 
-func failTo(slug connectSlug, back string) *web.Response {
-	return web.Redirect(back + "?e=" + string(slug))
+const SpotifyLibraryPath = "/overlays/browse/spotify"
+const stylePrefix = SpotifyLibraryPath + "?style="
+
+func feedbackURL(back, query string) string {
+	if strings.Contains(back, "?") {
+		return back + "&" + query
+	}
+	return back + "?" + query
 }
 
-func returnPath(welcome bool) string {
-	if welcome {
-		return welcomePath
+func failTo(slug connectSlug, back string) *web.Response {
+	return web.Redirect(feedbackURL(back, "e="+string(slug)))
+}
+
+func returnPath(raw string) string {
+	if raw == welcomePath || raw == SpotifyLibraryPath {
+		return raw
+	}
+	if style, ok := strings.CutPrefix(raw, stylePrefix); ok {
+		if slices.Contains(overlaysrpc.SongStyles, overlaysrpc.SongStyle(style)) {
+			return raw
+		}
+		return SpotifyLibraryPath
 	}
 	return songqueuePath
+}
+
+func connectReturn(q url.Values) string {
+	switch q.Get("return") {
+	case "welcome":
+		return welcomePath
+	case "overlay":
+		return returnPath(stylePrefix + q.Get("style"))
+	default:
+		return songqueuePath
+	}
 }
 
 func actor(r *web.Request) (current *session.Session, refused *web.Response) {
@@ -81,7 +110,7 @@ func Connect(r *web.Request) *web.Response {
 		return refused
 	}
 	svc := services.From(r.Context())
-	back := returnPath(r.URL.Query().Get("return") == "welcome")
+	back := connectReturn(r.URL.Query())
 	if svc.Config.SpotifyRedirectURI == "" {
 		return failTo("unconfigured", back)
 	}
@@ -141,18 +170,13 @@ func storeGrant(r *web.Request, svc *services.Services, userID string, grant spo
 	return nil
 }
 
-func enableSongRequests(r *web.Request, svc *services.Services, userID string) error {
-	_, err := NewStore(svc, userID).EnableOnConnect(r.Context())
-	return err
-}
-
-func finishConnect(r *web.Request, svc *services.Services, current *session.Session, code string) (string, error) {
+func finishConnect(r *web.Request, svc *services.Services, current *session.Session, back string) (string, error) {
 	userID := current.EffectiveID()
 	alreadyConnected, err := tokenPresent(r, svc, userID)
 	if err != nil {
 		return "", err
 	}
-	grant, err := exchangeCode(r, svc, userID, code)
+	grant, err := exchangeCode(r, svc, userID, r.URL.Query().Get("code"))
 	if err != nil {
 		return "", err
 	}
@@ -160,9 +184,10 @@ func finishConnect(r *web.Request, svc *services.Services, current *session.Sess
 		return "", err
 	}
 	if !alreadyConnected {
-		if err := enableSongRequests(r, svc, userID); err != nil {
-			return "", err
-		}
+		_, err = NewStore(svc, userID).configureOnConnect(r.Context(), !strings.HasPrefix(back, SpotifyLibraryPath))
+	}
+	if err != nil {
+		return "", err
 	}
 	svc.AuditImpersonation(r.Context(), current, "spotify:connect", "")
 	return grant.warning, nil
@@ -170,9 +195,9 @@ func finishConnect(r *web.Request, svc *services.Services, current *session.Sess
 
 func connectedPath(back, warning string) string {
 	if warning == "" {
-		return back + "?connected=1"
+		return feedbackURL(back, "connected=1")
 	}
-	return back + "?connected=1&w=" + url.QueryEscape(warning)
+	return feedbackURL(back, "connected=1&w=") + url.QueryEscape(warning)
 }
 
 func failedConnect(svc *services.Services, err error, back string) *web.Response {
@@ -193,7 +218,7 @@ func Callback(r *web.Request) *web.Response {
 	if !ok || userID != current.EffectiveID() {
 		return failTo("state", songqueuePath)
 	}
-	back := returnPath(r.CookieValue(spotifyReturnCookie) == welcomePath)
+	back := returnPath(r.CookieValue(spotifyReturnCookie))
 	return callbackResult(r, current, back).WithoutCookie(spotifyStateCookie).WithoutCookie(spotifyReturnCookie)
 }
 
@@ -212,7 +237,7 @@ func callbackResult(r *web.Request, current *session.Session, back string) *web.
 		return failTo("state", back)
 	}
 	svc := services.From(r.Context())
-	warning, err := finishConnect(r, svc, current, code)
+	warning, err := finishConnect(r, svc, current, back)
 	if err != nil {
 		return failedConnect(svc, err, back)
 	}

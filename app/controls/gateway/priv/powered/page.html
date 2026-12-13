@@ -891,6 +891,7 @@
       #songs .is-scroll > .mq { animation: songs-scroll-step 8s linear infinite; }
       #songs .k-eb, #songs .k-chip { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); transform: none !important; }
     }
+    #songs.requests-off .songs-hint { visibility: hidden; }
   </style>
 </head>
 <body>
@@ -949,6 +950,7 @@
       const studio = params.get('preview') === 'songqueue' && params.get('studio') === '1';
 
       const catalog = studio && params.get('catalog') === '1';
+      const badgeCatalog = params.get('preview') === '1' && params.get('catalog') === '1';
 
       function studioScale(widget, width, height) {
         const inset = Math.min(80, Math.min(innerWidth, innerHeight) * 0.16);
@@ -984,7 +986,8 @@
 
       function fitCanvas() {
         const widget = canvas.querySelector('#songs > div');
-        const sceneScale = Math.min(innerWidth / CANVAS_WIDTH, innerHeight / CANVAS_HEIGHT);
+        const sceneScale = badgeCatalog ? studioScale(canvas.querySelector('#slot'), 461, 114)
+          : Math.min(innerWidth / CANVAS_WIDTH, innerHeight / CANVAS_HEIGHT);
         const scale = (widget ? songScale(widget, sceneScale) : sceneScale) || 1;
         const snap = widget?.classList.contains('k-widget') && Number(canvas.style.zoom) !== scale;
         if (snap) widget.classList.add('no-transition');
@@ -1489,6 +1492,7 @@
       }
 
       function hintInto(parent, cmdClass) {
+        parent.classList.add('songs-hint');
         const cut = SONGS_HINT.lastIndexOf(' ') + 1;
         parent.append(SONGS_HINT.slice(0, cut), mk('span', cmdClass, SONGS_HINT.slice(cut)));
       }
@@ -1687,7 +1691,7 @@
         const main = mk('div', 'g-main');
         main.append(top, progress);
         const foot = mk('div', 'g-foot');
-        foot.append(spotifyLogo(), mk('span', '', SONGS_HINT));
+        foot.append(spotifyLogo(), mk('span', 'songs-hint', SONGS_HINT));
         const card = mk('div', 'g-card');
         const flow = root.dataset.style === 'fluid' ? fluidSurface(card, widget) : null;
         card.append(main, foot);
@@ -1787,7 +1791,7 @@
         const status = mk('div', 's-status');
         status.append(eyebrow, time);
         const info = mk('div', 's-info');
-        info.append(mk('span', '', SONGS_HINT), spotifyLogo());
+        info.append(mk('span', 'songs-hint', SONGS_HINT), spotifyLogo());
         const np = mk('div', 's-np');
         np.append(art, meta, status, mk('div', 's-rule'), info);
         const reel = mk('div', 's-mq');
@@ -2092,6 +2096,7 @@
       function songsFrame(raw) {
         const frame = typeof raw === 'string' ? JSON.parse(raw) : raw;
         return {
+          requestsEnabled: frame.requests_enabled !== false,
           current: songTrack(frame.current),
           queue: (Array.isArray(frame.up_next) ? frame.up_next : []).map(songTrack).filter(Boolean).slice(0, SONGS_QUEUE_ROWS + 2),
           progressMs: Number(frame.progress_ms) || 0,
@@ -2180,6 +2185,7 @@
           if (name !== 'songs' || !this.view) return;
           try {
             this.frame = songsFrame(data);
+            songsRoot.classList.toggle('requests-off', !this.frame.requestsEnabled);
           } catch (_) {
             return;
           }
@@ -2475,7 +2481,12 @@
       } else if (previewMode) {
         config = sanitize({ show_seconds: params.get('show'), directions: (params.get('from') || '').split(','), align: params.get('align') }, config);
         premium = params.get('premium') === '1';
-        document.fonts.ready.then(() => later(previewCycle, PREVIEW_DELAY_MS));
+        if (badgeCatalog) {
+          slot.style.opacity = '1';
+          coin.style.transform = premium ? 'rotateY(180deg)' : '';
+        } else {
+          document.fonts.ready.then(() => later(previewCycle, PREVIEW_DELAY_MS));
+        }
       } else {
         sync();
       }

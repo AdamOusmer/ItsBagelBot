@@ -45,7 +45,9 @@
   "songsPreviewFrame": "Aperçu des demandes de morceaux",
   "addToLibrary": "Ajouter",
   "changeStyle": "Changer de style",
-  "libraryAll": "Tout",
+  "libraryNew": "Nouveau",
+  "librarySupport": "Soutenir Bagel",
+  "libraryWidgets": "Widgets",
   "libraryPreview": "Aperçu",
   "librarySearch": "Rechercher un overlay",
   "libraryEmpty": "Aucun overlay ne correspond à ta recherche.",
@@ -90,7 +92,7 @@
   "invalidSongStyle": "Choisissez un style.",
   "songsBanner": {
     "title": "Demandes de morceaux",
-    "line": "Affiche ce qui joue sur Spotify et la suite."
+    "line": "Affichez le titre Spotify, la pochette et la progression. Les demandes de chansons sont facultatives."
   },
   "subtitle": "Overlays source navigateur pour votre stream.",
   "menuTitle": "Actions de l’overlay",

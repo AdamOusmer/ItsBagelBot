@@ -45,7 +45,9 @@
   "songsPreviewFrame": "Prévia dos pedidos de músicas",
   "addToLibrary": "Adicionar",
   "changeStyle": "Mudar estilo",
-  "libraryAll": "Todos",
+  "libraryNew": "Novo",
+  "librarySupport": "Apoie o Bagel",
+  "libraryWidgets": "Widgets",
   "libraryPreview": "Prévia",
   "librarySearch": "Buscar overlays",
   "libraryEmpty": "Nenhum overlay encontrado.",
@@ -90,7 +92,7 @@
   "invalidSongStyle": "Escolha um estilo.",
   "songsBanner": {
     "title": "Pedidos de músicas",
-    "line": "Mostra o que toca no Spotify e o que vem a seguir."
+    "line": "Mostre a música atual do Spotify, a capa e o progresso. Os pedidos de música são opcionais."
   },
   "subtitle": "Overlays de fonte de navegador para sua live.",
   "menuTitle": "Ações do overlay",

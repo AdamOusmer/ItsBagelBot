@@ -67,7 +67,7 @@
   async function changeStyle() {
     await autosave.flush();
     if (!songs || autosave.status.songs === 'error') return;
-    await goto('/overlays/browse?id=' + songs.id, { state: { songsLink: page.state?.songsLink } });
+    await goto('/overlays/browse/spotify?id=' + songs.id, { state: { songsLink: page.state?.songsLink } });
   }
 
   beforeNavigate(() => void autosave.flush());

@@ -33,7 +33,7 @@ func alphaRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
 func subject(g *tests.Rig, verb string) string { return g.Svc.Config.Subjects.Overlays + "." + verb }
 
 func TestAlphaOnlyRoutesAreNotFoundForOtherAccounts(t *testing.T) {
-	paths := []string{"/overlays/browse", "/overlays/hub", "/overlays/powered", "/overlays/songqueue"}
+	paths := []string{"/overlays/browse", "/overlays/browse/spotify", "/overlays/browse/support", "/overlays/hub", "/overlays/powered", "/overlays/songqueue"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewRig(t, nil)

@@ -6,6 +6,7 @@ package overlays
 import (
 	"context"
 	"net/url"
+	"slices"
 	"sync"
 
 	"go.laravel.com/inertia"
@@ -15,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 
+	"ItsBagelBot/web/dashboard/handlers/songqueue"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -56,6 +58,8 @@ func Register(r *routing.Router, _ *services.Services) {
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
 	alpha.Get(browsePath, showBrowse)
+	alpha.Get(songqueue.SpotifyLibraryPath, showBrowse)
+	alpha.Get(browsePath+"/support", showBrowse)
 	alpha.Post(browsePath, actionSet{"add": addTemplate}.handle)
 	alpha.Post(hubPath, hubActions.handle)
 	alpha.Get(poweredPath, showPowered)
@@ -147,6 +151,18 @@ func showBrowse(r *web.Request) *web.Response {
 			return web.Redirect(hubPath)
 		}
 		props["target"] = target
+		props["category"] = "spotify"
+	} else if r.URL.Path == songqueue.SpotifyLibraryPath {
+		props["category"] = "spotify"
+		props["spotify"] = songqueue.SetupProps(r, services.From(r.Context()), cur.EffectiveID())
+		style := overlaysrpc.SongStyle(r.URL.Query().Get("style"))
+		if slices.Contains(overlaysrpc.SongStyles, style) {
+			props["selectedStyle"] = style
+		}
+	} else if r.URL.Path == browsePath+"/support" {
+		props["category"] = "support"
+	} else {
+		props["category"] = "widgets"
 	}
 	return inertia.Render("OverlaysBrowse", props)
 }

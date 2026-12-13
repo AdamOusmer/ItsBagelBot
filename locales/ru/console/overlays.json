@@ -45,7 +45,9 @@
   "songsPreviewFrame": "Предпросмотр заказов песен",
   "addToLibrary": "Добавить",
   "changeStyle": "Изменить стиль",
-  "libraryAll": "Все",
+  "libraryNew": "Новинка",
+  "librarySupport": "Поддержать Bagel",
+  "libraryWidgets": "Виджеты",
   "libraryPreview": "Предпросмотр",
   "librarySearch": "Поиск оверлеев",
   "libraryEmpty": "Оверлеи не найдены.",
@@ -90,7 +92,7 @@
   "invalidSongStyle": "Выберите стиль.",
   "songsBanner": {
     "title": "Заказы песен",
-    "line": "Показывает, что играет в Spotify и что дальше."
+    "line": "Показывайте текущий трек Spotify, обложку и прогресс. Заказы песен можно не включать."
   },
   "subtitle": "Оверлеи для источника браузера на вашем стриме.",
   "menuTitle": "Действия с оверлеем",
