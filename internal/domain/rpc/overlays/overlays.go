@@ -155,9 +155,10 @@ func (b SongBackground) validStops() bool {
 }
 
 type SongsConfig struct {
-	Background *SongBackground `json:"background,omitempty"`
-	Style      SongStyle       `json:"style"`
-	UpNext     bool            `json:"up_next"`
+	ProgressColor string          `json:"progress_color,omitempty"`
+	Background    *SongBackground `json:"background,omitempty"`
+	Style         SongStyle       `json:"style"`
+	UpNext        bool            `json:"up_next"`
 }
 
 func DefaultSongsConfig() SongsConfig {
@@ -169,6 +170,9 @@ var ErrSongStyle = errors.New("invalid song style")
 func (c SongsConfig) Validate() error {
 	if !slices.Contains(SongStyles, c.Style) {
 		return ErrSongStyle
+	}
+	if c.ProgressColor != "" && !songColor.MatchString(c.ProgressColor) {
+		return errors.New("invalid song progress color")
 	}
 	if c.Background != nil && !c.Background.valid() {
 		return errors.New("invalid song background")

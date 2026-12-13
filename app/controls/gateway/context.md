@@ -187,8 +187,8 @@ template module by `document.template` for system overlays: `powered`, and
 queue transitions. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
 ordered color stops and an angle. Random blends use a saved seed for placement
-and a fade value for the softness of each color. Pulse draws a decorative wave
-independently of the audio and fills it using playback progress.
+and a fade value for the softness of each color. Pulse uses a stationary waveform filled by playback progress.
+The optional `progress_color` overrides the played portion in all layouts.
 The song styles follow Spotify's branding rules: artwork stays square, unaltered and
 unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
 truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at

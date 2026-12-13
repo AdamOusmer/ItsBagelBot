@@ -60,6 +60,7 @@
   "songReset": "Сбросить стиль",
   "songSolid": "Цвет",
   "songGradient": "Градиент",
+  "songProgressColor": "Цвет шкалы прогресса",
   "songColor": "Цвет",
   "songType": "Тип",
   "songGradientKind": {

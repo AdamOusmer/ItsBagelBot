@@ -6062,6 +6062,7 @@ export type KnownMessageKey =
   | 'overlays.songGradientKind.radial'
   | 'overlays.songGradientKind.random'
   | 'overlays.songOpacity'
+  | 'overlays.songProgressColor'
   | 'overlays.songRemove'
   | 'overlays.songReset'
   | 'overlays.songShuffle'

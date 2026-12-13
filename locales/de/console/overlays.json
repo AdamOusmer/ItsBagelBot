@@ -60,6 +60,7 @@
   "songReset": "Stil zurücksetzen",
   "songSolid": "Einfarbig",
   "songGradient": "Verlauf",
+  "songProgressColor": "Farbe der Fortschrittsleiste",
   "songColor": "Farbe",
   "songType": "Typ",
   "songGradientKind": {

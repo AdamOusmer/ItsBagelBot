@@ -60,6 +60,7 @@
   "songReset": "Réinitialiser le style",
   "songSolid": "Uni",
   "songGradient": "Dégradé",
+  "songProgressColor": "Couleur de la barre de progression",
   "songColor": "Couleur",
   "songType": "Type",
   "songGradientKind": {

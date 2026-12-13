@@ -11,7 +11,7 @@
   let { id, label, width = $bindable(0), height = $bindable(0), pan = false, children }: {
     id: string;
     label: string;
-    width: number;
+    width?: number;
     height?: number;
     pan?: boolean;
     children: Snippet;

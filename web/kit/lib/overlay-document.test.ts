@@ -28,6 +28,13 @@ describe('overlay document fixtures', () => {
   });
 
   test.each([
+    ['#F08034', null], ['#abc', 'invalid_config'], ['url(image)', 'invalid_config']
+  ])('validates the progress color %s without a custom fill', (progress_color, code) => {
+    const songs = { style: 'pulse', up_next: true, progress_color };
+    expect(codeOf({ ...fixture('valid/songqueue.json'), songs })).toBe(code);
+  });
+
+  test.each([
     ['#2B1347', null],
     ['url(image)', 'invalid_config']
   ])('validates the song gradient color %s', (gradient, code) => {

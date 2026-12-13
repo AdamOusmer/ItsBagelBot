@@ -148,7 +148,7 @@ const DOCUMENT_KEYS = ['version', 'kind', 'id', 'name', 'width', 'height', 'rev'
 const WIDGET_KEYS = ['id', 'name', 'kind', 'x', 'y', 'w', 'h', 'rotation', 'opacity', 'hidden', 'locked', 'settings'];
 const ASSET_KEYS = ['type', 'bytes', 'w', 'h', 'duration_ms', 'sha256', 'url'];
 const CONFIG_KEYS = ['every_minutes', 'show_seconds', 'directions', 'align'];
-const SONGS_KEYS = ['style', 'up_next', 'background'];
+const SONGS_KEYS = ['style', 'up_next', 'background', 'progress_color'];
 const ZERO: Record<Primitive, string | number | boolean> = { string: '', number: 0, boolean: false };
 
 class Failure {
@@ -249,6 +249,7 @@ function decodeConfig(value: unknown): PoweredConfig {
 function decodeSongs(value: unknown): SongsConfig {
   const reader = Reader.of(value, ROOT.field('songs'), SONGS_KEYS);
   const songs: SongsConfig = { style: reader.text('style') as SongsConfig['style'], up_next: reader.flag('up_next') };
+  if (reader.raw('progress_color') != null) songs.progress_color = reader.text('progress_color');
   if (reader.raw('background') != null) {
     const bg = Reader.of(reader.raw('background'), reader.scope.field('background'), ['kind', 'stops', 'opacity', 'angle', 'seed', 'fade']);
     const stops = bg.list('stops').map((value, index) => {

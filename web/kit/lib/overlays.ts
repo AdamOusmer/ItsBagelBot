@@ -88,6 +88,7 @@ export const HALO_BACKGROUND: SongBackground = {
 
 export interface SongsConfig {
   background?: SongBackground;
+  progress_color?: string;
   style: SongStyle;
   up_next: boolean;
 }
@@ -98,8 +99,10 @@ export function defaultSongsConfig(): SongsConfig {
   return { style: DEFAULT_SONG_STYLE, up_next: true };
 }
 
+const songColor = /^#[0-9a-f]{6}$/i;
+
 function validStop(stop: SongStop, index: number, stops: SongStop[]) {
-  if (!/^#[0-9a-f]{6}$/i.test(stop?.color)) return false;
+  if (!songColor.test(stop?.color)) return false;
   const previous = stops[index - 1]?.position ?? -1;
   return inRange(stop.position, 0, 100) && stop.position > previous;
 }
@@ -112,15 +115,20 @@ function validStops(bg: SongBackground) {
 
 export function songsConfigError(config: SongsConfig): SongsConfigError | null {
   if (!(SONG_STYLES as readonly string[]).includes(config.style)) return 'overlays.invalidSongStyle';
-  const bg = config.background;
-  if (!bg) return null;
-  if (!validStops(bg)) return 'overlays.saveInvalid';
-  if (!inRange(bg.fade, 0, 100) || !inRange(bg.seed, 0, 4294967295)) return 'overlays.saveInvalid';
-  return inRange(bg.opacity, 0, 100) && inRange(bg.angle, 0, 360) ? null : 'overlays.saveInvalid';
+  if (config.progress_color !== undefined && !songColor.test(config.progress_color)) return 'overlays.saveInvalid';
+  if (config.background && !validBackground(config.background)) return 'overlays.saveInvalid';
+  return null;
+}
+
+function validBackground(bg: SongBackground) {
+  if (!validStops(bg)) return false;
+  if (!inRange(bg.fade, 0, 100) || !inRange(bg.seed, 0, 4294967295)) return false;
+  return inRange(bg.opacity, 0, 100) && inRange(bg.angle, 0, 360);
 }
 
 export function songsPreviewUrl(config: SongsConfig, origin: string = POWERED_ORIGIN): string {
   const query = new URLSearchParams({ preview: 'songqueue', style: config.style, upnext: config.up_next ? '1' : '0' });
+  if (config.progress_color) query.set('progress_color', config.progress_color);
   if (config.background) query.set('background', JSON.stringify(config.background));
   return `${origin}/o?${query}`;
 }

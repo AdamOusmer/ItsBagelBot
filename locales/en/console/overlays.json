@@ -60,6 +60,7 @@
   "songReset": "Reset style",
   "songSolid": "Solid",
   "songGradient": "Gradient",
+  "songProgressColor": "Progress bar color",
   "songColor": "Color",
   "songType": "Type",
   "songGradientKind": {

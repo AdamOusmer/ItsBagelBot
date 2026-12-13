@@ -78,7 +78,7 @@ Other `ent/` files are generated from the schema.
   SHA-256 token hash (same hashing as the TTS link), generation, the v2
   document and revision. One system overlay per account and template.
   System templates are `powered` (document `config`) and `songqueue`
-  (document `songs` with `style`, `up_next` and optional `background`). Each
+  (document `songs` with `style`, `up_next` and optional `background` and `progress_color`). Each
   save carries only its template's settings. Omitting the background restores
   the style's original appearance.
 - Boot copies each `powered_overlay` row into a system overlay with the token

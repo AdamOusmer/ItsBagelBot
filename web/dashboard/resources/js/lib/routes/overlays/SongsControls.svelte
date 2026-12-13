@@ -49,14 +49,26 @@
     onChange({ ...config, background: { ...bg, ...change } });
   }
 
+  function setProgress(color?: string) {
+    const next = { ...config };
+    if (color) next.progress_color = color;
+    else delete next.progress_color;
+    onChange(next);
+  }
+
   function resetStyle() {
     index = 0;
     onChange({ style: config.style, up_next: config.up_next });
   }
 
   function setMode(next: string) {
-    if (next === 'default') return resetStyle();
     if (mode === next) return;
+    if (next === 'default') {
+      const settings = { ...config };
+      delete settings.background;
+      index = 0;
+      return onChange(settings);
+    }
     if (next === 'gradient' && gradient) return paint({});
     const color = bg.stops[selected]!.color;
     index = 0;
@@ -99,15 +111,26 @@
 </script>
 
 <Card class="dock">
-  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-    hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-    onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+  <Stack gap={3}>
+    <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+    <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
+      onCheckedChange={(checked) => setProgress(checked ? '#62A593' : undefined)}>
+      {#snippet status()}
+        <div class="slot" inert={!config.progress_color}>
+          <ColorPicker id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
+            value={config.progress_color ?? '#62A593'} onValueChange={setProgress} />
+        </div>
+      {/snippet}
+    </SwitchRow>
+  </Stack>
 </Card>
 
 <Card as="section" class="dock" aria-label={t('overlays.songBackground')}>
   <CardHead headingLevel={2} title={t('overlays.songBackground')}>
     {#snippet actions()}
-      <div class="slot reset" inert={!config.background}>
+      <div class="slot reset" inert={!config.background && !config.progress_color}>
         <Button size="sm" variant="secondary" block onclick={resetStyle}>
           <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
         </Button>

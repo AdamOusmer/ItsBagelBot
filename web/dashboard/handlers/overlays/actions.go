@@ -170,15 +170,16 @@ func (f poweredForm) save() (services.SystemSave, error) {
 }
 
 type songsForm struct {
-	Background  string `json:"background"`
-	ID          string `json:"id"`
-	Style       string `json:"style"`
-	UpNext      string `json:"up_next"`
-	ExpectedRev string `json:"expected_rev"`
+	ProgressColor string `json:"progress_color"`
+	Background    string `json:"background"`
+	ID            string `json:"id"`
+	Style         string `json:"style"`
+	UpNext        string `json:"up_next"`
+	ExpectedRev   string `json:"expected_rev"`
 }
 
 func (f songsForm) save() (services.SystemSave, error) {
-	songs := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
+	songs := overlaysrpc.SongsConfig{ProgressColor: f.ProgressColor, Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
 	if f.Background != "" {
 		songs.Background = &overlaysrpc.SongBackground{}
 		if err := codec.Unmarshal([]byte(f.Background), songs.Background); err != nil {

@@ -107,9 +107,9 @@ test('the song preview link carries the style and the up next switch', () => {
 
 test('song previews preserve a transparent gradient', () => {
   const background = { ...palette, kind: 'random' as const };
-  const url = new URL(songsPreviewUrl({ style: 'poster', up_next: true, background }));
+  const url = new URL(songsPreviewUrl({ style: 'poster', up_next: true, progress_color: '#ffcc55', background }));
   expect(Object.fromEntries(url.searchParams)).toEqual({
-    preview: 'songqueue', style: 'poster', upnext: '1', background: JSON.stringify(background)
+    preview: 'songqueue', style: 'poster', upnext: '1', progress_color: '#ffcc55', background: JSON.stringify(background)
   });
 });
 

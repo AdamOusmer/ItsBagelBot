@@ -7,12 +7,16 @@ const field = (fields: FormData, name: keyof SongsConfig | 'expected_rev' | 'id'
 const whole = (raw: string) => (/^\d+$/.test(raw) ? Number(raw) : Number.NaN);
 
 export function songsFields(config: SongsConfig): Record<string, string> {
-  const fields = { style: config.style, up_next: config.up_next ? '1' : '0' };
-  return config.background ? { ...fields, background: JSON.stringify(config.background) } : fields;
+  const fields: Record<string, string> = { style: config.style, up_next: config.up_next ? '1' : '0' };
+  if (config.progress_color) fields.progress_color = config.progress_color;
+  if (config.background) fields.background = JSON.stringify(config.background);
+  return fields;
 }
 
 export function parseSongsSave(fields: FormData) {
   const config: SongsConfig = { style: field(fields, 'style') as SongStyle, up_next: field(fields, 'up_next') === '1' };
+  const progress = field(fields, 'progress_color');
+  if (progress) config.progress_color = progress;
   const background = field(fields, 'background');
   if (background) {
     try { config.background = JSON.parse(background); }

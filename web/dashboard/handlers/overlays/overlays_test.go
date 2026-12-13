@@ -155,6 +155,7 @@ func TestSongsSave(t *testing.T) {
 		{"saved", body, `{"id":6,"kind":"system","template":"songqueue","name":"S","revision":2}`, 200, map[string]any{"ok": true, "rev": 2}},
 		{"conflict", body, fmt.Sprintf(refusalReply, "stale", "conflict"), 409, map[string]any{"conflict": true}},
 		{"unavailable", body, fmt.Sprintf(refusalReply, "down", "unavailable"), 503, nil},
+		{"invalid progress color", `{"style":"pulse","progress_color":"url(image)"}`, "", 400, nil},
 		{"invalid background", `{"style":"poster","background":"broken"}`, "", 400, nil},
 		{"invalid opacity", `{"style":"poster","background":"{\"kind\":\"solid\",\"stops\":[{\"color\":\"#151518\",\"position\":0}],\"opacity\":101}"}`, "", 400, nil},
 		{"unknown style", strings.Replace(body, `"deck"`, `"wide"`, 1), "", 400, nil},
@@ -183,7 +184,7 @@ func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
 	save := subject(g, "overlay.save")
 	g.Answer(t, save, `{"id":6,"kind":"system","template":"songqueue","revision":2}`)
 	g.Client.PostJSON("/overlays/songqueue?/savesongs", map[string]string{
-		"id": "6", "expected_rev": "1", "style": "poster", "background": `{"kind":"random","angle":135,"opacity":0,"seed":923,"fade":70,"stops":[{"color":"#112233","position":0},{"color":"#224466","position":80}]}`,
+		"id": "6", "expected_rev": "1", "style": "poster", "progress_color": "#44BB88", "background": `{"kind":"random","angle":135,"opacity":0,"seed":923,"fade":70,"stops":[{"color":"#112233","position":0},{"color":"#224466","position":80}]}`,
 	}).AssertStatus(200)
 	var body overlaysrpc.OverlaySaveRequest
 	calls := g.Seen(save)
@@ -192,6 +193,9 @@ func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(calls[0]), &body); err != nil {
 		t.Fatal(err)
+	}
+	if body.Songs.ProgressColor != "#44BB88" {
+		t.Fatalf("unexpected progress color %q", body.Songs.ProgressColor)
 	}
 	want := overlaysrpc.SongBackground{Kind: "random", Stops: []overlaysrpc.SongStop{{Color: "#112233", Position: 0}, {Color: "#224466", Position: 80}}, Opacity: 0, Angle: 135, Seed: 923, Fade: 70}
 	if got := body.Songs.Background; !reflect.DeepEqual(got, &want) {
