@@ -10,8 +10,10 @@ const sw = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = `bagel-dashboard-v2-${version}`;
 
 const OFFLINE_URL = '/brand/v2/offline.html';
+const ICON_PATH = '/android-chrome-192x192.png';
+const ICON_URL = `/brand/v2${ICON_PATH}`;
 
-const PRECACHE = [OFFLINE_URL, '/brand/v2/android-chrome-192x192.png'];
+const PRECACHE = [OFFLINE_URL, ICON_URL];
 const PRECACHE_SET = new Set(PRECACHE);
 
 async function precache(): Promise<void> {
@@ -32,9 +34,9 @@ sw.addEventListener('activate', (event) => {
   event.waitUntil(dropOldCaches().then(() => sw.clients.claim()));
 });
 
-async function serveFromCache(request: Request): Promise<Response> {
-  const cached = await caches.match(request);
-  return cached ?? fetch(request);
+async function serveFromCache(path: string): Promise<Response> {
+  const cached = await caches.match(path);
+  return cached ?? fetch(path);
 }
 
 // Navigations always hit the network: pages carry private, no-store data that must never be cached.
@@ -54,7 +56,9 @@ function isBypassed(request: Request, url: URL): boolean {
 }
 
 function route(request: Request, url: URL): Promise<Response> | undefined {
-  if (PRECACHE_SET.has(url.pathname)) return serveFromCache(request);
+  // Older workers precache the offline page's original icon URL during a rolling update.
+  const asset = url.pathname === ICON_PATH ? ICON_URL : url.pathname;
+  if (PRECACHE_SET.has(asset)) return serveFromCache(asset);
   if (request.mode === 'navigate') return handleNavigation(request);
   return undefined;
 }
