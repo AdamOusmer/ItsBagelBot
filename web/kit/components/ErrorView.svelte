@@ -6,7 +6,6 @@
   import { getI18n } from '../lib/i18n/context';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
 
-  const mascotPalette = { head: '#62a593', eye: '#111113' };
 
   let { appName, loginHref = '/login' }: { appName: string; loginHref?: string } = $props();
   const { t } = getI18n();
@@ -67,5 +66,5 @@
   primary={view.primary}
   secondary={backAction}
 >
-  {#snippet mascot()}<Bolota name="oven_fresh" size={240} palette={mascotPalette} active follow />{/snippet}
+  {#snippet mascot()}<Bolota name="oven_fresh" size={240} palette="green" active follow />{/snippet}
 </ErrorScene>

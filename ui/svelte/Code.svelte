@@ -10,6 +10,7 @@
     block?: boolean;
     wrap?: boolean;
     maxHeight?: string;
+    lines?: number;
     tone?: CodeTone;
     class?: string;
     children: Snippet;
@@ -19,6 +20,7 @@
     block = false,
     wrap = false,
     maxHeight,
+    lines,
     tone = undefined,
     class: className = '',
     children,
@@ -28,8 +30,12 @@
   const classes = $derived(
     ['bb-code', tone ? `bb-code--${tone}` : null, className || null].filter(Boolean).join(' '),
   );
-  const blockClasses = $derived(wrap ? 'bb-code-block bb-code-block--wrap' : 'bb-code-block');
-  const blockStyle = $derived(maxHeight ? `max-height:${maxHeight}` : undefined);
+  const blockClasses = $derived(
+    ['bb-code-block', wrap && 'bb-code-block--wrap', lines && 'bb-code-block--lines'].filter(Boolean).join(' '),
+  );
+  const blockStyle = $derived(
+    [maxHeight && `max-height:${maxHeight}`, lines && `--code-lines:${lines}`].filter(Boolean).join(';') || undefined,
+  );
 </script>
 
 {#if block}<pre class={blockClasses} style={blockStyle} {...rest}><code class={classes}>{@render children()}</code></pre>{:else}<code

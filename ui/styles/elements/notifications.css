@@ -63,8 +63,8 @@
   .bb-notifications__item.bb-notifications__unread { border-color: rgba(var(--bb-tan-rgb), 0.3); background: rgba(var(--bb-tan-rgb), 0.05); }
 
   .bb-notifications__text { flex: 1; min-width: 0; }
-  .bb-notifications__text b { font-family: var(--bb-font-body); font-size: 13.5px; color: var(--bb-white); }
-  .bb-notifications__text p { margin: 4px 0 0; font-family: var(--bb-font-body); font-size: 12.5px; color: var(--bb-muted); line-height: 1.45; }
+  .bb-notifications__item-title { display: block; font-family: var(--bb-font-body); font-weight: 700; font-size: 13.5px; color: var(--bb-white); }
+  .bb-notifications__body { margin: 4px 0 0; font-family: var(--bb-font-body); font-size: 12.5px; color: var(--bb-muted); line-height: 1.45; }
 
   .bb-notifications__item .bb-notifications__level { font-size: 10px; white-space: nowrap; }
   .bb-notifications__item .bb-notifications__level.bb-notifications__critical { color: var(--bb-status-danger); border-bottom-color: rgba(var(--bb-status-danger-rgb), 0.45); }

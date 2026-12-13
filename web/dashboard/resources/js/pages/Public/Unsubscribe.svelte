@@ -50,7 +50,7 @@
 
 <SetupStage label={title} orbs={false}>
   {#snippet art()}
-    <Bolota name="oven_fresh" size={240} palette={{ head: '#62a593', eye: '#111113' }} motionState="idle" expression="attentive" active follow />
+    <Bolota name="oven_fresh" size={240} palette="green" motionState="idle" expression="attentive" active follow />
   {/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   <SetupStep {title} {body} kicker="" instant>

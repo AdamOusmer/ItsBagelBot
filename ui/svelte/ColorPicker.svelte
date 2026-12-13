@@ -96,15 +96,28 @@
     };
   }
 
-  const ARROWS: Record<string, [number, number]> = {
+  const MOVES: Record<string, [number, number]> = {
     ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+    PageUp: [0, 10], PageDown: [0, -10],
   };
+  const EDGES: Record<string, 0 | 1> = { Home: 0, End: 1 };
+  const HUE_END = 359.9;
+
+  function jump(area: 'plane' | 'hue', edge: 0 | 1) {
+    if (area === 'plane') commit({ ...hsv, s: edge });
+    else commit({ ...hsv, h: edge * HUE_END });
+  }
 
   function nudge(area: 'plane' | 'hue') {
     return (event: KeyboardEvent) => {
-      const arrow = ARROWS[event.key];
-      if (!arrow) return;
+      const arrow = MOVES[event.key];
+      const edge = EDGES[event.key];
+      if (!arrow && edge === undefined) return;
       event.preventDefault();
+      if (edge !== undefined) {
+        jump(area, edge);
+        return;
+      }
       const step = event.shiftKey ? 0.1 : 0.01;
       const [dx, dy] = arrow;
       if (area === 'plane') commit({ ...hsv, s: clamp(hsv.s + dx * step), v: clamp(hsv.v + dy * step) });

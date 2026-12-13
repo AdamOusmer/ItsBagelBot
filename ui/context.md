@@ -91,6 +91,29 @@ Svelte `setUiI18n` and Astro `uiI18n(Astro)` resolve locale without product-spec
   consumer calls `defineTextFit()` once and the element registers itself on connect. Fit text stays
   hidden until fitted.
 
+## Keyboard contract
+
+Every interactive block follows one engine per pattern. The catalog's `Keyboard` line names the engine and keys.
+
+| Pattern | Engine |
+| --- | --- |
+| Action or account menu | `lib/menu-keys.ts` |
+| Listbox, combobox, option typeahead | `lib/select.ts` |
+| Roving radio or toolbar | `lib/roving-focus.ts` |
+| Modal, sheet, anchored panel | `lib/overlay-stack.ts` |
+| Slider | `lib/slider.ts` |
+| Popover list of links | `lib/lang-switch.ts` |
+| Full-screen navigation menu | `lib/nav-menu.ts` |
+
+- Esc closes only the topmost overlay (`isTopmost`, `hasOpenOverlay`) and keyboard closes return focus to the opener.
+- Every list answers Home, End and typing; a searchable list leaves Home and End to its text field.
+  Tab leaves a non-modal popup and is trapped inside a modal one.
+- Global shortcuts never fire while the user is typing (`isTyping` in `lib/hotkeys.ts`).
+- Adding or changing a widget: pick the engine from the table, add its `KEYBOARD` line in `scripts/gen-catalog.mjs`,
+  test the engine through `test/dom-fakes.ts`, and do not add a keydown listener inline in an adapter.
+- Which block for which job: dropdown is `Select`, confirmation is `ConfirmDialog`, anchored panel is `PickerPanel`,
+  account or action menu is `ProfileMenu` with `menuKeys`, small segmented choice is `SegmentedControl`.
+
 ## Focused commands
 
 From `ui`: `bun install --frozen-lockfile`, `bun run check`, `bun run test`.

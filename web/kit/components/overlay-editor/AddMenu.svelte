@@ -6,6 +6,7 @@
   import PickerOption from '@bagel/ui/svelte/PickerOption.svelte';
   import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '../../lib/i18n/context';
   import type { EditableKind } from '../../lib/overlay-editor/defaults';
   import { filterKinds, groupIcon, KIND_GROUPS, type KindGroupKey, type KindLabel } from '../../lib/overlay-editor/kinds';
@@ -55,7 +56,7 @@
       {#each found as item (item.kind)}
         {@render entry(item)}
       {:else}
-        <li class="empty">{t('overlayEditor.ui.noWidgetResults')}</li>
+        <Text as="li" size="sm" tone="muted" class="empty">{t('overlayEditor.ui.noWidgetResults')}</Text>
       {/each}
     </ul>
   {:else}
@@ -86,5 +87,5 @@
   .group :global(.chev) { transition: transform var(--bb-dur-fast) var(--bb-ease-out-expo); }
   .group :global(.chev.open) { transform: rotate(180deg); }
   .items { list-style: none; margin: 0; padding: 2px 0 6px 12px; display: flex; flex-direction: column; gap: 2px; }
-  .empty { padding: 12px 6px; font-size: 13px; color: var(--bb-muted); }
+  .items :global(.empty) { padding: 12px 6px; }
 </style>

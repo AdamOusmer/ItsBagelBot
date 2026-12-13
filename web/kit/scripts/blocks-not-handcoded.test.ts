@@ -7,10 +7,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
 const webRoot = resolve(import.meta.dir, '../..');
-const SURFACES = ['marketing/src', 'dashboard/resources/js', 'admin/resources/js', 'docs/src'];
+const SURFACES = ['marketing/src', 'dashboard/resources', 'admin/resources', 'docs/src', 'kit/components'];
 
 const ELEMENTS = [
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'html', 'body', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'p', 'span', 'small', 'code', 'a', 'button', 'input', 'select', 'textarea', 'table',
   'th', 'td', 'dt', 'dd', 'li', 'b', 'strong', 'blockquote',
 ];
@@ -161,8 +161,10 @@ async function scan(): Promise<Map<string, Hit[]>> {
   for (const surface of SURFACES) {
     for await (const file of components(join(webRoot, surface))) {
       const rel = relative(webRoot, file);
-      if (ALLOWLIST.has(rel)) continue;
-      const hits = offendersIn({ rel, source: await readFile(file, 'utf8') });
+      const exempt = ALLOWLIST.has(rel) ? ELEMENTS : [];
+      const hits = offendersIn({ rel, source: await readFile(file, 'utf8') })
+        .map((hit) => ({ ...hit, parts: hit.parts.filter((part) => !exempt.includes(part)) }))
+        .filter((hit) => hit.parts.length > 0);
       if (hits.length) byFile.set(rel, hits);
     }
   }

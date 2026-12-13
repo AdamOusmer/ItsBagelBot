@@ -152,7 +152,7 @@
   }
 
   .bb-disclosure--sm > .bb-disclosure__summary {
-    width: fit-content;
+    width: var(--disclosure-summary-w, fit-content);
     gap: var(--bb-space-2);
     padding: 5px 0;
     font-family: var(--bb-font-mono);

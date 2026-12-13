@@ -26,7 +26,7 @@
     }
 
     .reveal {
-        animation: var(--bb-entrance, bb-rise-in) var(--bb-reveal-duration, 760ms) var(--bb-ease-out-expo) both;
+        animation: var(--bb-entrance, bb-rise-in) var(--bb-reveal-duration, 760ms) var(--bb-ease-out-expo) backwards;
         animation-delay: calc(min(var(--i, 0), 14) * var(--bb-reveal-step, 80ms));
     }
 

@@ -89,7 +89,7 @@
     "./inertia/forms": "./inertia/forms.ts"
   },
   "dependencies": {
-    "@luzir/bolota": "0.3.0",
+    "@luzir/bolota": "0.4.0",
     "motion": "^13.0.0"
   }
 }

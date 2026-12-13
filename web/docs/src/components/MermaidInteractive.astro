@@ -44,7 +44,6 @@ const controls = [
 </template>
 
 <script>
-  import { pushOverlay, portal, registerOverlayShell, removeOverlay, isTopmost, trapFocus } from '@bagel/ui/lib/overlay-stack';
   import panzoom, { type PanZoom } from 'panzoom';
 
   const READY = 'mermaid-interactive-ready';
@@ -54,8 +53,6 @@ const controls = [
   let stage: HTMLElement | null = null;
   let instance: PanZoom | null = null;
   let observer: MutationObserver | null = null;
-  let overlayId: number | null = null;
-  let focusTrap: ReturnType<typeof trapFocus> | null = null;
 
   const actions: Record<string, () => void> = {
     close: closeModal,
@@ -65,12 +62,7 @@ const controls = [
   };
 
   function onViewerClick(event: MouseEvent) {
-    const target = event.target as HTMLElement;
-    if (target.closest('.bb-modal__backdrop')) {
-      closeModal();
-      return;
-    }
-    const action = target.closest<HTMLButtonElement>('button[value]')?.value;
+    const action = (event.target as HTMLElement).closest<HTMLButtonElement>('button[value]')?.value;
     if (action) actions[action]?.();
   }
 
@@ -80,6 +72,7 @@ const controls = [
     viewer = found;
     stage = found.querySelector<HTMLElement>('.bb-modal__stage');
     found.addEventListener('click', onViewerClick);
+    found.addEventListener('close', disposeView);
   }
 
   function zoomBy(factor: number) {
@@ -116,15 +109,12 @@ const controls = [
 
   function openModal(panel: HTMLElement) {
     const source = panel.querySelector('svg');
-    if (!source || !viewer?.hidden || !stage) return;
+    if (!source || !stage) return;
+    if (!viewer?.hidden) return;
 
     const host = diagramHost(source);
     stage.replaceChildren(host);
-    if (viewer.parentElement !== document.body) portal(viewer);
     viewer.hidden = false;
-    registerOverlayShell(viewer);
-    overlayId = pushOverlay();
-    focusTrap = trapFocus(viewer.querySelector<HTMLElement>('.bb-modal__card') ?? viewer);
 
     instance?.dispose();
     instance = panzoom(host, {
@@ -138,12 +128,10 @@ const controls = [
   }
 
   function closeModal() {
-    if (!viewer) return;
-    viewer.hidden = true;
-    if (overlayId !== null) removeOverlay(overlayId);
-    overlayId = null;
-    focusTrap?.destroy();
-    focusTrap = null;
+    if (viewer) viewer.hidden = true;
+  }
+
+  function disposeView() {
     instance?.dispose();
     instance = null;
     stage?.replaceChildren();
@@ -195,12 +183,9 @@ const controls = [
     });
   }
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlayId !== null && isTopmost(overlayId)) closeModal();
-  });
-
   document.addEventListener('astro:before-swap', () => {
     closeModal();
+    disposeView();
     observer?.disconnect();
     observer = null;
   });

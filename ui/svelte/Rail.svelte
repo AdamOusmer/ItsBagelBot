@@ -115,10 +115,10 @@
     style="--bb-cursor: quiet"
   /><Glide /><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div bind:this={navEl} class="bb-rail__nav" onclick={handleNav}
-    >{#each groups as group (group.label ?? '')}{#if group.label}<div
+    >{#each groups as group, groupAt (group.label ?? '')}{#if group.label}<div
           class="bb-rail__label">{group.label}</div
         >{/if}<div class="bb-rail__group"
-        >{#each group.items as item (item.href)}{#if item.children && item.children.length}<div
+        >{#each group.items as item, itemAt (item.href)}{#if item.children && item.children.length}<div
             class="bb-rail__branch"
             ><div
               class="bb-rail__row"
@@ -136,12 +136,16 @@
                 type="button"
                 aria-expanded={isOpen(item)}
                 aria-label={item.label}
+                aria-controls="bb-rail-subs-{groupAt}-{itemAt}"
                 onclick={() => toggle(item)}
                 ><svg viewBox="0 0 24 24" width="14" height="14"
                   ><polyline points="9 6 15 12 9 18"></polyline></svg
                 ></button
               ></div
-            ><div inert={!isOpen(item)} class={['bb-rail__subs', isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+            ><div
+              class={['bb-rail__subs', isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+              id="bb-rail-subs-{groupAt}-{itemAt}"
+              inert={!isOpen(item) || folded}
               ><div class="bb-rail__subs-clip"
                 ><div class="bb-rail__subs-inner"
                   >{#each item.children as child (child.href)}<a

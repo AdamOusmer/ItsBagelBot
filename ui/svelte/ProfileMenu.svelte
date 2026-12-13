@@ -10,7 +10,7 @@
 <script lang="ts">
   import '../styles/elements/profile-menu.css';
   import type { Snippet } from 'svelte';
-  import { menuKeys } from '../lib/menu-keys';
+  import { menuKeys, menuTriggerKey } from '../lib/menu-keys';
   import { hasOpenOverlay } from '../lib/overlay-stack';
   import { getUiI18n } from './i18n';
   import Icon from './Icon.svelte';
@@ -96,7 +96,8 @@
   // that instead.
   $effect(() => {
     const isOpen = open || helpOpen;
-    if (!isOpen || !footMenuEl || !railRootEl) return;
+    if (!isOpen || !footMenuEl) return;
+    if (!railRootEl) return;
     const top = railRootEl.getBoundingClientRect().top;
     footMenuEl.style.setProperty('--profile-rail-menu-max', `${Math.max(top - 8, 120)}px`);
   });
@@ -115,6 +116,14 @@
     open = false;
     helpOpen = false;
   }
+
+  const triggerKey = (help: boolean) => (event: KeyboardEvent) =>
+    menuTriggerKey(event, () => {
+      open = !help;
+      helpOpen = help;
+    });
+  const accountKey = triggerKey(false);
+  const helpKey = triggerKey(true);
 
   function opener() {
     if (helpOpen) return helpTrigger;
@@ -223,6 +232,7 @@
     aria-controls={open ? accountMenuId : undefined}
     bind:this={topTrigger}
     onclick={toggleAccount}
+    onkeydown={accountKey}
     onpointerenter={hover(true)}
     onpointerleave={hover(false)}
     {...rest}
@@ -259,7 +269,8 @@
             aria-haspopup="menu"
             aria-controls={helpOpen ? helpMenuId : undefined}
             bind:this={helpTrigger}
-            onclick={toggleHelp}>{helpName}</button
+            onclick={toggleHelp}
+            onkeydown={helpKey}>{helpName}</button
           >
         {/if}
         {#if feedback}
@@ -287,6 +298,7 @@
       aria-controls={open ? accountMenuId : undefined}
       bind:this={railTrigger}
       onclick={toggleAccount}
+      onkeydown={accountKey}
       onpointerenter={hover(true)}
       onpointerleave={hover(false)}
     >

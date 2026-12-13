@@ -86,7 +86,7 @@
     primary={{ label: t('goodbye.cta'), href: HOME }}
   >
     {#snippet mark()}
-      <Bolota name="oven_fresh" size={168} palette={{ head: '#62a593', eye: '#111113' }} motionState="idle" expression="sad" active />
+      <Bolota name="oven_fresh" size={168} palette="green" motionState="idle" expression="sad" active />
     {/snippet}
     <span class="bar" aria-hidden="true"><i class="bar__fill" class:paused></i></span>
     <VisuallyHidden as="p" role="status">{paused ? t('goodbye.paused') : t('goodbye.redirecting')}</VisuallyHidden>

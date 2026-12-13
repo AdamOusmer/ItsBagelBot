@@ -17,13 +17,19 @@
     "dockerfile",
     "gomod",
     "kubernetes",
-    "mix"
+    "mix",
+    "npm"
   ],
   "ignorePaths": [
     ".claude/**",
     ".worktrees/**",
     "deploy/flux/system/gotk-components.yaml"
   ],
+  "npm": {
+    "managerFilePatterns": [
+      "/^web/(?:dashboard|admin)/package\\.json$/"
+    ]
+  },
   "kubernetes": {
     "managerFilePatterns": [
       "/^deploy/(?:flux|infra|k8s)/.+\\.ya?ml$/"
@@ -64,7 +70,8 @@
     {
       "description": "Group non-major Bun dependency updates",
       "matchManagers": [
-        "bun"
+        "bun",
+        "npm"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -126,11 +133,14 @@
     {
       "description": "Hold the console and the ui library on TypeScript 6. svelte-check refuses to run against TypeScript 7 unless both 6 and 7 are installed and --tsgo is passed, and that mode resolves .svelte imports to the ambient module declaration -- component props degrade to any and a string passed to a boolean prop goes unreported. Lift this when svelte-check supports 7 outside its experimental path.",
       "matchManagers": [
-        "bun"
+        "bun",
+        "npm"
       ],
       "matchFileNames": [
         "web/package.json",
-        "ui/package.json"
+        "ui/package.json",
+        "web/dashboard/package.json",
+        "web/admin/package.json"
       ],
       "matchPackageNames": [
         "typescript"

@@ -29,9 +29,9 @@ const donors = [
 <Container class="pricing-stage">
     <header class="intro">
         <LightField class="bb-light-field--bleed" warmth={0.45} />
-        <Heading level={1} class="title"><bb-fit>{t('pricing.eyebrow')}</bb-fit></Heading>
-        <Text tone="muted-light" class="lede"><bb-fit mode="block">{t('pricing.intro')}</bb-fit></Text>
-        <div class="friends" aria-hidden="true">
+        <Heading level={1} class="title reveal"><bb-fit>{t('pricing.eyebrow')}</bb-fit></Heading>
+        <Text tone="muted-light" class="lede reveal" style="--i: 2"><bb-fit mode="block">{t('pricing.intro')}</bb-fit></Text>
+        <div class="friends reveal" style="--i: 3" aria-hidden="true">
             {friends.map((face) => <BolotaSvg bolota={face} class="friend" follow />)}
         </div>
     </header>
