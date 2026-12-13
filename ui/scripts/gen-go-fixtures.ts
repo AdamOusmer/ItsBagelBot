@@ -10,7 +10,7 @@ import { cast, interaction, warmth } from '../lib/studio';
 import { flags } from '../lib/flags';
 import { FOOTER_CREW } from '../lib/footer-crew';
 import { icons } from '../lib/icons';
-import { normalise } from '../test/normalise';
+import { normalise, stripHtmlComments } from '../test/normalise';
 import { CASES, goProps, goSlots, type TwinCase } from '../test/go-twin.cases';
 
 const OUT = new URL('../templates/', import.meta.url);
@@ -53,22 +53,19 @@ function renderCase(kase: TwinCase): string {
   return kase.bolota ? bolotaSlot(html, kase.go as Record<string, unknown>) : html;
 }
 
-function replaceHook(html: string, hook: string, template: string): string {
-  if (!html.includes(hook)) throw new Error(`Missing studio hook: ${hook}`);
-  return html.replace(hook, template);
-}
-
 function studioScene(): string {
   const { body } = render(StudioScene);
-  let scene = stripScopedClasses(body)
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/>\s+</g, '><');
+  let scene = stripHtmlComments(stripScopedClasses(body)).replace(/>\s+</g, '><');
   const field = '<div class="bb-light-field" aria-hidden="true"></div>';
-  scene = replaceHook(scene, field, `{{template "ui::light_field" (bbDict "Warmth" ${warmth})}}`);
+  const hooks = new Map([[field, `{{template "ui::light_field" (bbDict "Warmth" ${warmth})}}`]]);
   for (const { name, pose, tone } of cast) {
     const attrs = bolotaDataAttrs({ name, palette: tone, expression: pose, ...interaction });
     const label = `aria-label="${name}"`;
-    scene = replaceHook(scene, label, label + attrs);
+    hooks.set(label, label + attrs);
+  }
+  for (const [hook, template] of hooks) {
+    if (!scene.includes(hook)) throw new Error(`Missing studio hook: ${hook}`);
+    scene = scene.replace(hook, template);
   }
   return scene + '\n';
 }
