@@ -74,12 +74,18 @@ func (rt *runtime) deleteOverlay(body object) any {
 
 func (rt *runtime) addTemplate(body object) any {
 	template := text(body, "template")
-	if body["instance"] != true {
-		existing := rt.systemFor(func(s *systemOverlay) bool { return s.template == template })
-		if existing != nil {
-			return existing.view()
-		}
+	if body["instance"] == true {
+		return rt.createSystem(body)
 	}
+	existing := rt.systemFor(func(s *systemOverlay) bool { return s.template == template })
+	if existing != nil {
+		return existing.view()
+	}
+	return rt.createSystem(body)
+}
+
+func (rt *runtime) createSystem(body object) any {
+	template := text(body, "template")
 	for _, fresh := range seedSystems() {
 		if fresh.template != template {
 			continue

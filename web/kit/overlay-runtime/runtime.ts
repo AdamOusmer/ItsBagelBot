@@ -18,7 +18,7 @@ import type { Widget } from './widget-types';
 const empty: FeedSnapshot = { stats: {}, subathon: {}, control: { muted: false, paused: false, skip: 0 }, chat: [], events: [] };
 type Layer = { host: HTMLElement; content: HTMLElement; signature?: string; view?: View };
 type Canvas = Pick<OverlayDocument, 'width' | 'height' | 'widgets' | 'assets'>;
-export type RuntimeOptions = Pick<RenderContext, 'sandboxOrigin' | 'preview'> & { staticPreview?: boolean };
+export type RuntimeOptions = Pick<RenderContext, 'sandboxOrigin' | 'preview'>;
 
 const installers: { [K in Widget['kind']]: Install<K> } = {
   alertbox: installAlert,
@@ -78,7 +78,7 @@ export class OverlayRuntime {
   #layers = new Map<string, Layer>();
   #snapshot = empty;
   #assets = new Assets();
-  #timer?: ReturnType<typeof setInterval>;
+  #timer: ReturnType<typeof setInterval>;
 
   constructor(
     host: HTMLElement,
@@ -86,7 +86,7 @@ export class OverlayRuntime {
   ) {
     loadStyles();
     host.append(this.#canvas);
-    if (!options.staticPreview) this.#timer = setInterval(() => this.#draw('tick'), 50);
+    this.#timer = setInterval(() => this.#draw('tick'), 50);
   }
 
   setDocument(doc: Canvas): void {

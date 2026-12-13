@@ -139,12 +139,21 @@ func matchesID(r *web.Request, id uint64) bool {
 	return !q.Has("id") || wholeOrZero(q.Get("id")) == id
 }
 
+func spotifyLibrary(r *web.Request, cur *session.Session, props inertia.Props) {
+	props["category"] = "spotify"
+	props["spotify"] = songqueue.SetupProps(r, services.From(r.Context()), cur.EffectiveID())
+	style := overlaysrpc.SongStyle(r.URL.Query().Get("style"))
+	if slices.Contains(overlaysrpc.SongStyles, style) {
+		props["selectedStyle"] = style
+	}
+}
+
 func showBrowse(r *web.Request) *web.Response {
 	cur := session.Current(r)
-	if cur == nil || !session.HasOwnerAccess(cur) {
+	if !session.HasOwnerAccess(cur) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"previewOrigin": previewOrigin(r), "target": nil}
+	props := inertia.Props{"category": "widgets", "previewOrigin": previewOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
 		target := systemOf(r, cur, listOf(r, cur), overlays.TemplateSongs)
 		if target == nil {
@@ -153,16 +162,9 @@ func showBrowse(r *web.Request) *web.Response {
 		props["target"] = target
 		props["category"] = "spotify"
 	} else if r.URL.Path == songqueue.SpotifyLibraryPath {
-		props["category"] = "spotify"
-		props["spotify"] = songqueue.SetupProps(r, services.From(r.Context()), cur.EffectiveID())
-		style := overlaysrpc.SongStyle(r.URL.Query().Get("style"))
-		if slices.Contains(overlaysrpc.SongStyles, style) {
-			props["selectedStyle"] = style
-		}
+		spotifyLibrary(r, cur, props)
 	} else if r.URL.Path == browsePath+"/support" {
 		props["category"] = "support"
-	} else {
-		props["category"] = "widgets"
 	}
 	return inertia.Render("OverlaysBrowse", props)
 }

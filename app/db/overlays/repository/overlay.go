@@ -142,19 +142,28 @@ func (r *Overlays) findOverlay(ctx context.Context, where ...predicate.Overlay) 
 	return cloudOverlayOf(row), nil
 }
 
-func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysrpc.OverlayAddTemplateRequest) (overlaysrpc.Overlay, string, error) {
-	template := req.Template
-	system, known := systemTemplates[overlays.Template(template)]
+func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings, error) {
+	system, known := systemTemplates[overlays.Template(req.Template)]
 	if !known {
-		return overlaysrpc.Overlay{}, "", ErrUnknownTemplate
+		return systemSettings{}, ErrUnknownTemplate
 	}
 	settings := system.defaults()
-	if req.Style != "" {
-		if settings.Songs == nil || !req.Instance {
-			return overlaysrpc.Overlay{}, "", ErrInvalidConfig
-		}
-		settings.Songs.Style = req.Style
+	if req.Style == "" {
+		return settings, nil
 	}
+	if settings.Songs == nil || !req.Instance {
+		return systemSettings{}, ErrInvalidConfig
+	}
+	settings.Songs.Style = req.Style
+	return settings, nil
+}
+
+func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysrpc.OverlayAddTemplateRequest) (overlaysrpc.Overlay, string, error) {
+	settings, err := templateSettings(req)
+	if err != nil {
+		return overlaysrpc.Overlay{}, "", err
+	}
+	template := req.Template
 	token := NewToken()
 	create, err := r.systemCreate(systemOverlay{
 		UserID: userID, Template: overlays.Template(template), TokenHash: overlaysrpc.HashToken(token), Settings: settings, Instance: req.Instance,
