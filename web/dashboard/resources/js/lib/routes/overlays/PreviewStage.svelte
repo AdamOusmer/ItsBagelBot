@@ -8,9 +8,10 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import '@bagel/ui/styles/elements/dot-canvas.css';
 
-  let { id, label, width = $bindable(0), height = $bindable(0), pan = false, children }: {
+  let { id, label, sourceHeight = 1080, width = $bindable(0), height = $bindable(0), pan = false, children }: {
     id: string;
     label: string;
+    sourceHeight?: number;
     width?: number;
     height?: number;
     pan?: boolean;
@@ -26,7 +27,7 @@
     </Heading>
     <div class="size bb-fit-box">
       <Text as="span" size="xs" tone="muted" mono>
-        <bb-fit><span data-fit="">{t('overlays.obsHint')}</span></bb-fit>
+        <bb-fit><span data-fit="">{t('overlays.obsHint', { height: String(sourceHeight) })}</span></bb-fit>
       </Text>
     </div>
   </div>

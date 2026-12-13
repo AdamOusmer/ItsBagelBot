@@ -29,7 +29,7 @@
 </script>
 
 <Card as="section" class="songs-scene" aria-labelledby="songs-preview">
-  <PreviewStage id="songs-preview" {label} pan>
+  <PreviewStage id="songs-preview" {label} sourceHeight={config.style === 'stripwide' ? 96 : 1080} pan>
     <iframe bind:this={frame} class="frame" class:ready={loaded} title={label} src={initialSrc} loading="lazy"
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
   </PreviewStage>

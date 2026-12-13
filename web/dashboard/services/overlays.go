@@ -6,6 +6,7 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
@@ -49,8 +50,17 @@ func overlayRef(cur *session.Session, id uint64) overlaysrpc.OverlayRefRequest {
 	return overlaysrpc.OverlayRefRequest{OverlayUserRequest: overlayOwner(cur), ID: id}
 }
 
+func displaySongs(songs *overlaysrpc.SongsConfig) *overlaysrpc.SongsConfig {
+	if songs == nil || slices.Contains(overlaysrpc.SongStyles, songs.Style) {
+		return songs
+	}
+	fallback := *songs
+	fallback.Style = overlaysrpc.DefaultSongsConfig().Style
+	return &fallback
+}
+
 func overlayViewOf(wire overlaysrpc.OverlayView) OverlayView {
-	return OverlayView{Songs: wire.Songs, ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
+	return OverlayView{Songs: displaySongs(wire.Songs), ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
 }
 
 type systemDocument struct {
@@ -68,7 +78,7 @@ func systemSettingsOf(wire overlaysrpc.OverlayView) SystemSettings {
 		settings.Config = *document.Config
 	}
 	if document.Songs != nil {
-		settings.Songs = *document.Songs
+		settings.Songs = *displaySongs(document.Songs)
 	}
 	return settings
 }

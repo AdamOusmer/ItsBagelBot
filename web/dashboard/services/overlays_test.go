@@ -61,6 +61,8 @@ func TestSystemGetFallsBackToTheDefaults(t *testing.T) {
 			overlaysrpc.PoweredConfig{EveryMinutes: 30, ShowSeconds: 8, Directions: []overlaysrpc.Direction{"left"}, Align: "center"}, overlaysrpc.DefaultSongsConfig()},
 		{"stored songs", `{"id":7,"revision":9,"document":{"songs":{"style":"deck","up_next":false}}}`,
 			overlaysrpc.DefaultPoweredConfig(), overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleDeck}},
+		{"retired style keeps settings", `{"id":7,"revision":9,"document":{"songs":{"style":"spectrum","up_next":false,"progress_color":"#112233"}}}`,
+			overlaysrpc.DefaultPoweredConfig(), overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleGlass, ProgressColor: "#112233"}},
 		{"no document", `{"id":7,"revision":9}`, overlaysrpc.DefaultPoweredConfig(), overlaysrpc.DefaultSongsConfig()},
 	}
 	for _, c := range cases {

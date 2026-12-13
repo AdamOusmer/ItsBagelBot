@@ -4,7 +4,7 @@
   "link": "Lien de la source navigateur",
   "replace": "Remplacer le lien",
   "replaceHint": "Remplacer le lien désactive l’ancien.",
-  "obsHint": "Taille OBS recommandée · 1920 × 1080",
+  "obsHint": "Taille OBS recommandée · 1920 × {height}",
   "every": "Temps entre deux apparitions",
   "everyValue": "{minutes} min",
   "show": "Temps à l’écran",
@@ -55,14 +55,14 @@
   "songStyleOption": {
     "glass": "Verre",
     "strip": "Bandeau",
+    "stripwide": "Bandeau large",
     "deck": "Pile",
     "pulse": "Pulsation",
     "poster": "Affiche",
     "air": "Air",
     "line": "Ligne",
     "halo": "Halo",
-    "fluid": "Fluide",
-    "spectrum": "Spectre"
+    "fluid": "Fluide"
   },
   "songCustomization": "Personnalisation",
   "songBackground": "Arrière-plan",

@@ -60,7 +60,7 @@ export function poweredPreviewUrl(config: PoweredConfig, premium: boolean, origi
   return `${origin}/powered?${query}`;
 }
 
-export const SONG_STYLES = ['glass', 'strip', 'deck', 'pulse', 'poster', 'air', 'line', 'halo', 'spectrum', 'fluid'] as const;
+export const SONG_STYLES = ['glass', 'strip', 'stripwide', 'deck', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid'] as const;
 export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
 
 export type SongStyle = (typeof SONG_STYLES)[number];

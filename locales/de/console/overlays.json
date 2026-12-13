@@ -4,7 +4,7 @@
   "link": "Link der Browserquelle",
   "replace": "Link ersetzen",
   "replaceHint": "Ein neuer Link macht den alten ungültig.",
-  "obsHint": "Empfohlene OBS-Größe · 1920 × 1080",
+  "obsHint": "Empfohlene OBS-Größe · 1920 × {height}",
   "every": "Zeit zwischen Auftritten",
   "everyValue": "{minutes} Min.",
   "show": "Zeit im Bild",
@@ -55,14 +55,14 @@
   "songStyleOption": {
     "glass": "Glas",
     "strip": "Leiste",
+    "stripwide": "Breiter Streifen",
     "deck": "Stapel",
     "pulse": "Puls",
     "poster": "Poster",
     "air": "Luft",
     "line": "Linie",
     "halo": "Halo",
-    "fluid": "Fluid",
-    "spectrum": "Spektrum"
+    "fluid": "Fluid"
   },
   "songCustomization": "Anpassung",
   "songBackground": "Hintergrund",
