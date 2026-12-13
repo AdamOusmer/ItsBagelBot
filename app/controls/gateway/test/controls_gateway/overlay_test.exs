@@ -169,6 +169,18 @@ defmodule ControlsGateway.OverlayTest do
     HttpClient.close(data)
   end
 
+  test "the live page and its stream identify the same renderer", %{http_port: port} do
+    assert %{headers: %{"cache-control" => "no-store"}, body: body} =
+             HttpClient.request(port, "GET", "/o")
+
+    live = events(port, [link_header()])
+    assert %{"page_version" => version} = HttpClient.ready(live)
+    HttpClient.close(live)
+
+    assert version =~ ~r/^[0-9a-f]{64}$/
+    assert body =~ ~s(<meta name="overlay-version" content="#{version}">)
+  end
+
   test "events announce time, key and revision once subscribed", %{http_port: port} do
     live = events(port, [link_header()])
 

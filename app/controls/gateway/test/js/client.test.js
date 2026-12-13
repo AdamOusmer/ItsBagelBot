@@ -87,12 +87,12 @@ function fakeTimers(clock) {
   };
 }
 
-function harness({ token = '', random = () => 0.5, stored = null, store = new Map(), respond = () => null, hold = false, failWrites = false, headers } = {}) {
+function harness({ token = '', random = () => 0.5, stored = null, store = new Map(), respond = () => null, hold = false, failWrites = false, pageVersion, headers } = {}) {
   FakeEventSource.instances = [];
   const clock = { now: START_MS };
   const timers = fakeTimers(clock);
   if (stored) store.set('bb_seen:' + BASE, JSON.stringify(stored));
-  const h = { clock, timers, store, requests: [], alerts: [], stops: [], revisions: [], feeds: [], ctls: [] };
+  const h = { clock, timers, store, reloads: 0, requests: [], alerts: [], stops: [], revisions: [], feeds: [], ctls: [] };
   const fetch = (url, init) => {
     const body = init.body ? JSON.parse(init.body) : null;
     h.requests.push({ url, method: init.method, body, headers: init.headers });
@@ -117,6 +117,8 @@ function harness({ token = '', random = () => 0.5, stored = null, store = new Ma
     clearTimeout: (id) => timers.clear(id),
     random,
     basePath: BASE,
+    pageVersion,
+    reload: () => h.reloads++,
     headers,
     token,
     onAlert: (alert, ctl) => {
@@ -316,6 +318,41 @@ test('a 204 from a stale cookie exchanges the held token once before stopping', 
       { name: c.name, sessions: h.sessions(), urls: h.sources.map((s) => s.url), stops: h.stops },
       { name: c.name, sessions: 1, urls: [BASE + '/events'], stops: c.stops }
     );
+  }
+});
+
+test('only a persistent page change across a stream handoff reloads the overlay', async () => {
+  for (const [current, first, next, expected] of [
+    ['a', 'a', 'b', 1],
+    ['a', 'b', 'b', 1],
+    ['a', 'b', 'a', 0],
+    ['a', 'a', 'a', 0],
+    ['a', 'a', undefined, 0],
+    [undefined, 'a', 'b', 0]
+  ]) {
+    const h = await open({ pageVersion: current });
+    h.sources[0].emit('ready', { page_version: first });
+    h.sources[0].emit('reconnect', { after_ms: 300 });
+    h.timers.advance(300);
+    h.sources[1].emit('ready', { page_version: next });
+    h.timers.advance(MINUTE_MS);
+    assert.equal(h.reloads, 0);
+    h.timers.advance(MINUTE_MS);
+    assert.equal(h.reloads, expected);
+  }
+});
+
+test('a pending page update waits for alerts and is cancelled on stop', async () => {
+  for (const stop of [false, true]) {
+    const h = await open({ pageVersion: 'a', hold: true });
+    h.sources[0].emit('ready', { page_version: 'b' });
+    alertFrames(h, [frame('playing')]);
+    h.timers.advance(2 * MINUTE_MS);
+    assert.equal(h.reloads, 0);
+    h.ctls[0].done();
+    if (stop) h.client.stop();
+    h.timers.advance(MINUTE_MS);
+    assert.equal(h.reloads, stop ? 0 : 1);
   }
 });
 

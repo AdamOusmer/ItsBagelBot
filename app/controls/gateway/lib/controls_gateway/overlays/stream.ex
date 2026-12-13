@@ -9,6 +9,7 @@ defmodule ControlsGateway.Overlays.Stream do
   alias ControlsGateway.{Metrics, Overlay, SignedCookie, Subjects, Tts}
   alias ControlsGateway.Overlay.Feed
   alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence}
+  alias ControlsGateway.Powered.Page
   alias Platform.Nats.Planes
 
   @ping_ms 15_000
@@ -426,11 +427,13 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp ready_data(state) do
     %{now: System.os_time(:millisecond), key: overlay_key(state)}
-    |> Map.merge(revision_field(state))
+    |> Map.merge(overlay_fields(state))
   end
 
-  defp revision_field(%{revision: nil}), do: %{}
-  defp revision_field(%{revision: revision}), do: %{revision: revision}
+  defp overlay_fields(%{kind: :tts}), do: %{}
+
+  defp overlay_fields(%{kind: :overlay, revision: revision}),
+    do: %{revision: revision, page_version: Page.version()}
 
   defp overlay_key(state) do
     :crypto.hash(:sha256, "#{state.kind}:#{state.user_id}:#{scope(state)}")
