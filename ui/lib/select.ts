@@ -31,8 +31,19 @@ export function optionIndexAt(list: Element, target: EventTarget | null): number
   return option && list.contains(option) ? Array.from(list.querySelectorAll('[role="option"]')).indexOf(option) : -1;
 }
 
-/** Wrap keyboard navigation, skipping disabled options, including an all-disabled list. */
-export function nextEnabledOption(options: readonly SelectOption[], active: number, direction: 1 | -1 | 'first' | 'last'): number {
+function pageOption(options: readonly SelectOption[], active: number, direction: 10 | -10): number {
+  const edge = options.length - 1;
+  const step = direction > 0 ? -1 : 1;
+  const inRange = (index: number) => index >= 0 && index <= edge;
+  for (let index = Math.min(Math.max(active + direction, 0), edge); inRange(index) && index !== active; index += step) {
+    if (!options[index].disabled) return index;
+  }
+  return options[active] && !options[active].disabled ? active : -1;
+}
+
+/** Wrap keyboard navigation, skipping disabled options, including an all-disabled list. Pages clamp instead of wrapping. */
+export function nextEnabledOption(options: readonly SelectOption[], active: number, direction: SelectDirection): number {
+  if (direction === 10 || direction === -10) return pageOption(options, active, direction);
   const step = direction === 'last' || direction === -1 ? -1 : 1;
   let index = direction === 'first' ? -1 : direction === 'last' ? options.length : active;
   for (let count = 0; count < options.length; count++) {
@@ -42,10 +53,10 @@ export function nextEnabledOption(options: readonly SelectOption[], active: numb
   return -1;
 }
 
-export type SelectDirection = 1 | -1 | 'first' | 'last';
+export type SelectDirection = 1 | -1 | 10 | -10 | 'first' | 'last';
 
 export const SELECT_NAVIGATION_KEYS: Readonly<Record<string, SelectDirection | undefined>> = {
-  ArrowDown: 1, ArrowUp: -1, Home: 'first', End: 'last',
+  ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10, Home: 'first', End: 'last',
 };
 
 export const TYPEAHEAD_RESET_MS = 700;

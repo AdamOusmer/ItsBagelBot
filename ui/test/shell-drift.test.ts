@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { astroHtml, contracts, snippet, sourceContracts, svelteHtml } from './contract';
 import { icons } from '../lib/icons';
-import { menuKeys } from '../lib/menu-keys';
+import { menuKeys, menuTriggerKey } from '../lib/menu-keys';
+import { snapshotGlobals } from './dom-fakes';
 import SvelteAppShell from '../svelte/AppShell.svelte';
 import AstroAppShell from '../astro/AppShell.astro';
 import SvelteNavProgress from '../svelte/NavProgress.svelte';
@@ -39,16 +40,25 @@ describe('ProfileMenu help group', () => {
 });
 
 describe('menuKeys', () => {
-  const realDocument = globalThis.document;
-  afterEach(() => {
-    globalThis.document = realDocument;
-  });
+  afterEach(snapshotGlobals(['document', 'requestAnimationFrame']));
 
-  function fixture() {
-    const fake = { activeElement: undefined as unknown };
-    const items: { id: string; focus: () => void }[] = ['a', 'b', 'c'].map((id) => ({
-      id,
-      focus: () => void (fake.activeElement = items.find((i) => i.id === id)),
+  interface Spec {
+    id: string;
+    label?: string;
+    disabled?: boolean;
+    ariaDisabled?: boolean;
+  }
+
+  const plain: Spec[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  function fixture(specs: readonly Spec[] = plain) {
+    const fake = { activeElement: undefined as unknown, getElementById: () => node };
+    const items = specs.map((spec) => ({
+      id: spec.id,
+      disabled: spec.disabled ?? false,
+      textContent: spec.label ?? spec.id,
+      getAttribute: () => (spec.ariaDisabled ? 'true' : null),
+      focus: () => void (fake.activeElement = items.find((i) => i.id === spec.id)),
     }));
     globalThis.document = fake as unknown as Document;
     let listener: ((event: KeyboardEvent) => void) | undefined;
@@ -63,6 +73,20 @@ describe('menuKeys', () => {
       return prevented;
     };
     return { items, fake, node, press, has: () => listener !== undefined };
+  }
+
+  function pressOnTrigger(key: string, specs: Spec[]) {
+    const f = fixture(specs);
+    globalThis.requestAnimationFrame = (run: FrameRequestCallback) => (run(0), 0);
+    let opened = 0;
+    let prevented = false;
+    const event = {
+      key,
+      currentTarget: { getAttribute: () => 'menu' },
+      preventDefault: () => (prevented = true),
+    } as unknown as KeyboardEvent;
+    menuTriggerKey(event, () => opened++);
+    return { f, opened, prevented };
   }
 
   test('focuses the first item on mount', () => {
@@ -82,7 +106,45 @@ describe('menuKeys', () => {
     expect(f.fake.activeElement).toBe(f.items[2]);
     f.press('Home');
     expect(f.fake.activeElement).toBe(f.items[0]);
-    expect(f.press('a')).toBe(false);
+    expect(f.press('q')).toBe(false);
+  });
+
+  test.each([
+    { name: 'aria-disabled items', specs: [{ id: 'a' }, { id: 'b', ariaDisabled: true }, { id: 'c' }] },
+    { name: 'disabled buttons', specs: [{ id: 'a' }, { id: 'b', disabled: true }, { id: 'c' }] },
+  ])('arrows and typeahead skip $name', ({ specs }) => {
+    const f = fixture(specs);
+    menuKeys(f.node, () => {});
+    f.press('ArrowDown');
+    expect(f.fake.activeElement).toBe(f.items[2]);
+    f.press('b');
+    expect(f.fake.activeElement).toBe(f.items[2]);
+    f.press('ArrowUp');
+    expect(f.fake.activeElement).toBe(f.items[0]);
+  });
+
+  test('typing letters jumps to the item whose label starts with them', () => {
+    const f = fixture([{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }, { id: 'c', label: 'Bravo' }]);
+    menuKeys(f.node, () => {});
+    expect(f.press('b')).toBe(true);
+    expect(f.fake.activeElement).toBe(f.items[1]);
+    f.press('r');
+    expect(f.fake.activeElement).toBe(f.items[2]);
+  });
+
+  test.each([
+    { key: 'ArrowDown', want: 0, opened: 1, prevented: true },
+    { key: 'ArrowUp', want: 2, opened: 1, prevented: true },
+    { key: 'Enter', want: undefined, opened: 0, prevented: false },
+  ])('trigger $key opens the menu and focuses the edge item', ({ key, want, opened, prevented }) => {
+    const result = pressOnTrigger(key, plain);
+    expect(result).toMatchObject({ opened, prevented });
+    expect(result.f.fake.activeElement).toBe(want === undefined ? undefined : result.f.items[want]);
+  });
+
+  test('trigger ArrowUp lands on the last enabled item', () => {
+    const { f } = pressOnTrigger('ArrowUp', [{ id: 'a' }, { id: 'b' }, { id: 'c', ariaDisabled: true }]);
+    expect(f.fake.activeElement).toBe(f.items[1]);
   });
 
   test('Tab calls back without being consumed and destroy detaches', () => {

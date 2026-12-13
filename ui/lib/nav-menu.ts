@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { FOCUSABLE, focusWithin } from './overlay-stack';
 import { bezier, tween } from './tween';
 
 export interface TopDownMenuElements {
@@ -31,6 +32,15 @@ const CURVE_EASE = bezier(0.25, 0.1, 0.25, 1);
 const ITEM_EASE = bezier(0.34, 1.56, 0.64, 1);
 
 const ITEM_SELECTOR = '.bb-mobile-menu__links > li, .bb-mobile-menu__footer';
+
+function ringTarget(ring: HTMLElement[], event: KeyboardEvent): HTMLElement | undefined {
+  const at = ring.indexOf(document.activeElement as HTMLElement);
+  const head = ring[0];
+  const tail = ring[ring.length - 1];
+  if (at === -1) return event.shiftKey ? tail : head;
+  if (event.shiftKey) return at === 0 ? tail : undefined;
+  return at === ring.length - 1 ? head : undefined;
+}
 
 function renderMenu(menu: HTMLElement, progress: number): void {
   menu.style.transform = `translateY(${(1 - progress) * -100}%)`;
@@ -140,15 +150,22 @@ export function mountTopDownMenu(
     });
   };
 
+  const settleFocus = (hadFocus: boolean) => {
+    if (open) focusWithin(menu);
+    else if (hadFocus) toggle.focus({ preventScroll: true });
+  };
+
   const setOpen = (next: boolean, animated = true) => {
     const target = next && compact.matches;
     if (target === open && animated) return;
 
+    const hadFocus = menu.contains(document.activeElement);
     stopAll();
     open = target;
     setA11y(target);
     menu.classList.toggle('is-open', target);
     if (target) menu.classList.add('is-visible');
+    settleFocus(hadFocus);
 
     if (!animated) {
       paint(target ? 1 : 0);
@@ -163,8 +180,17 @@ export function mountTopDownMenu(
   const onScrim = (event: MouseEvent) => {
     if (event.target === menu) setOpen(false);
   };
+  const onTab = (event: KeyboardEvent) => {
+    const ring = [toggle, ...menu.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const next = ringTarget(ring, event);
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && open) setOpen(false);
+    if (!open) return;
+    if (event.key === 'Escape') setOpen(false);
+    if (event.key === 'Tab') onTab(event);
   };
   const onViewport = (event: MediaQueryListEvent) => {
     if (!event.matches) setOpen(false, false);

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { createTypeahead } from './select';
+
 export type MenuAlign = 'start' | 'end';
 
 export interface MenuPlacement {
@@ -39,7 +41,16 @@ const supportsPopover = (menu: HTMLElement | null): menu is HTMLElement =>
 const isCurrent = (item: HTMLElement) =>
   item.getAttribute('aria-current') === 'true' || item.getAttribute('aria-pressed') === 'true';
 
-/** Anchors the `.bb-lang-switch` popover to its trigger and adds arrow-key movement. */
+const MOVES: Record<string, (list: HTMLElement[], at: number) => HTMLElement | undefined> = {
+  ArrowDown: (list, at) => list[(at + 1) % list.length],
+  ArrowUp: (list, at) => list[(at - 1 + list.length) % list.length],
+  Home: (list) => list[0],
+  End: (list) => list[list.length - 1],
+};
+
+const optionOf = (item: HTMLElement) => ({ value: '', label: item.textContent?.trim() ?? '' });
+
+/** Anchors the `.bb-lang-switch` popover to its trigger and adds arrow-key movement and typeahead. */
 export function mountLangSwitch(root: HTMLElement): () => void {
   const trigger = root.querySelector<HTMLButtonElement>('.bb-lang-switch__trigger');
   const menu = root.querySelector<HTMLElement>('.bb-lang-switch__menu');
@@ -47,6 +58,9 @@ export function mountLangSwitch(root: HTMLElement): () => void {
 
   const items = () => Array.from(menu.querySelectorAll<HTMLElement>('.bb-lang-switch__opt'));
   const isOpen = () => menu.matches(':popover-open');
+  const typeahead = createTypeahead();
+  const typed = (list: HTMLElement[], at: number, event: KeyboardEvent) =>
+    typeahead.accepts(event) ? list[typeahead.find(list.map(optionOf), at, event.key)] : undefined;
 
   const place = () => {
     menu.style.maxHeight = '';
@@ -93,12 +107,7 @@ export function mountLangSwitch(root: HTMLElement): () => void {
   const onMenuKey = (event: KeyboardEvent) => {
     const list = items();
     const at = list.indexOf(document.activeElement as HTMLElement);
-    const next =
-      event.key === 'ArrowDown' ? list[(at + 1) % list.length]
-      : event.key === 'ArrowUp' ? list[(at - 1 + list.length) % list.length]
-      : event.key === 'Home' ? list[0]
-      : event.key === 'End' ? list[list.length - 1]
-      : undefined;
+    const next = MOVES[event.key]?.(list, at) ?? typed(list, at, event);
     if (!next) return;
     event.preventDefault();
     next.focus();
@@ -124,11 +133,14 @@ export function mountLangSwitch(root: HTMLElement): () => void {
   };
 
   const onToggle = (event: Event) => {
-    if ((event as ToggleEvent).newState !== 'open') return unfollow();
+    const opened = (event as ToggleEvent).newState === 'open';
+    trigger.setAttribute('aria-expanded', String(opened));
+    if (!opened) return unfollow();
     window.addEventListener('scroll', onViewport, { capture: true, passive: true });
     window.addEventListener('resize', onViewport);
   };
 
+  trigger.setAttribute('aria-expanded', 'false');
   trigger.addEventListener('click', onTriggerClick);
   trigger.addEventListener('keydown', onTriggerKey);
   menu.addEventListener('keydown', onMenuKey);

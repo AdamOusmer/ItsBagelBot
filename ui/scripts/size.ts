@@ -19,10 +19,10 @@ const ENTRIES: {
              globalThis.x = { filterSelectOptions, nextEnabledOption };`,
   },
   {
-    // Locale popover anchoring and keys: 1017 B gzip measured 2026-09-30,
+    // Locale popover anchoring, keys and typeahead: 1460 B gzip measured 2026-12-13,
     // +150 B platform delta and ~10% room.
     name: "lang-switch",
-    budget: 1290,
+    budget: 1780,
     external: [],
     source: `import { mountLangSwitch } from "../../lib/lang-switch";
              globalThis.x = mountLangSwitch;`,
@@ -108,8 +108,10 @@ const ENTRIES: {
              globalThis.x = [createPaneScroll, createSmoothScroll, getSmoothScroll];`,
   },
   {
+    // Mobile menu motion plus focus-in, Tab ring and focus return: 2388 B gzip
+    // measured 2026-12-13, +150 B platform delta and ~10% room.
     name: "nav-menu",
-    budget: 2300,
+    budget: 2800,
     external: ["lenis"],
     source: `import { mountTopDownMenu, mountHomeLogo } from "../../lib/nav-menu";
              globalThis.x = [mountTopDownMenu, mountHomeLogo];`,
