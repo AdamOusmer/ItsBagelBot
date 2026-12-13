@@ -16,14 +16,14 @@ const { locale, expanded = false } = Astro.props;
 const { t } = docsI18n(locale);
 ---
 
-<Button variant="secondary" block class="doc-search-button" aria-haspopup="dialog" data-expanded={expanded || undefined}>
+<Button variant="secondary" block class:list={["doc-search-button", { "doc-search-button--expanded": expanded }]} aria-haspopup="dialog">
   <Icon name="search" />
   <bb-fit class="doc-search-button__label">{expanded ? t('chrome.searchPlaceholder') : t('chrome.search')}</bb-fit>
   <span class="doc-search-button__key"><Kbd>/</Kbd></span>
 </Button>
 
 <style>
-  .doc-search-button[data-expanded] {
+  .doc-search-button--expanded {
     --btn-min-h: 56px;
     --btn-size: var(--bb-text-md);
     --btn-icon-size: 19px;

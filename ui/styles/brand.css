@@ -62,7 +62,6 @@
     --bb-dur-base: 320ms;
     --bb-dur-slow: 600ms;
 
-    --bb-aurora-light: url('../assets/bolota-aurora.avif');
     --bb-font-display: "Anna Luz Cut", "Inter Tight", sans-serif;
     --bb-font-body:    "DM Sans", "Inter", system-ui, sans-serif;
     --bb-font-mono:    "DM Mono", "JetBrains Mono", ui-monospace, monospace;
