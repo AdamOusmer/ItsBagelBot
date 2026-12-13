@@ -6063,7 +6063,6 @@ export type KnownMessageKey =
   | 'overlays.songStyleOption.glass'
   | 'overlays.songStyleOption.poster'
   | 'overlays.songStyleOption.strip'
-  | 'overlays.songStyleOption.vinyl'
   | 'overlays.songUpNext'
   | 'overlays.songUpNextHint'
   | 'overlays.songsBanner.line'

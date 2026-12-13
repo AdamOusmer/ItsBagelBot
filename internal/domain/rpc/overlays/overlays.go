@@ -99,10 +99,9 @@ const (
 	SongStyleStrip  SongStyle = "strip"
 	SongStyleDeck   SongStyle = "deck"
 	SongStylePoster SongStyle = "poster"
-	SongStyleVinyl  SongStyle = "vinyl"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck, SongStylePoster, SongStyleVinyl}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck, SongStylePoster}
 
 type SongBackground struct {
 	Color    string `json:"color"`

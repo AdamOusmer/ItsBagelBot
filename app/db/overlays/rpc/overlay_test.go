@@ -80,7 +80,7 @@ func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 		want  domainrpc.Code
 	}{
 		{"unknown style", overlaysrpc.SongsConfig{Style: "neon"}, domainrpc.CodeInvalid},
-		{"bad gradient", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleVinyl, Background: &overlaysrpc.SongBackground{Color: "#445566", Gradient: "url(foo)"}}, domainrpc.CodeInvalid},
+		{"bad gradient", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Color: "#445566", Gradient: "url(foo)"}}, domainrpc.CodeInvalid},
 		{"transparent poster", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Color: "#445566", Gradient: "#abcdef", Angle: 150}}, domainrpc.CodeOK},
 		{"strip without up next", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleStrip}, domainrpc.CodeOK},
 	}

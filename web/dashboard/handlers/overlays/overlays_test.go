@@ -155,7 +155,7 @@ func TestSongsSave(t *testing.T) {
 		{"conflict", body, fmt.Sprintf(refusalReply, "stale", "conflict"), 409, map[string]any{"conflict": true}},
 		{"unavailable", body, fmt.Sprintf(refusalReply, "down", "unavailable"), 503, nil},
 		{"invalid background", `{"style":"poster","color":"red","angle":"0","opacity":"90"}`, "", 400, nil},
-		{"invalid opacity", `{"style":"vinyl","color":"#151518","angle":"0","opacity":"101"}`, "", 400, nil},
+		{"invalid opacity", `{"style":"poster","color":"#151518","angle":"0","opacity":"101"}`, "", 400, nil},
 		{"unknown style", strings.Replace(body, `"deck"`, `"wide"`, 1), "", 400, nil},
 		{"empty style", strings.Replace(body, `"deck"`, `""`, 1), "", 400, nil},
 	}
@@ -182,7 +182,7 @@ func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
 	save := subject(g, "overlay.save")
 	g.Answer(t, save, `{"id":6,"kind":"system","template":"songqueue","revision":2}`)
 	g.Client.PostJSON("/overlays/songqueue?/savesongs", map[string]string{
-		"id": "6", "expected_rev": "1", "style": "vinyl", "color": "#112233", "gradient": "#224466", "opacity": "0", "angle": "135",
+		"id": "6", "expected_rev": "1", "style": "poster", "color": "#112233", "gradient": "#224466", "opacity": "0", "angle": "135",
 	}).AssertStatus(200)
 	var body overlaysrpc.OverlaySaveRequest
 	calls := g.Seen(save)

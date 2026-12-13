@@ -48,8 +48,7 @@
     "glass": "Glass",
     "strip": "Strip",
     "deck": "Deck",
-    "poster": "Poster",
-    "vinyl": "Vinyl"
+    "poster": "Poster"
   },
   "songBackground": "Background",
   "songDefault": "Default",
