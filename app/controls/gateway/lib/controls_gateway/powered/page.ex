@@ -15,7 +15,12 @@ defmodule ControlsGateway.Powered.Page do
         |> String.replace("{{overlay_client}}", fn _ -> @client end)
         |> String.replace("__OVERLAY_RUNTIME__", Runtime.path())
 
-  [head, tail] = :binary.split(@html, "__OVERLAY_SANDBOX__")
+  @version Base.encode16(:crypto.hash(:sha256, @html), case: :lower)
+  [head, tail] =
+    @html
+    |> String.replace("__OVERLAY_VERSION__", @version)
+    |> :binary.split("__OVERLAY_SANDBOX__")
+
   @head head
   @tail tail
 
@@ -42,14 +47,17 @@ defmodule ControlsGateway.Powered.Page do
     "x-content-type-options" => "nosniff"
   }
 
-  def reply(conn), do: send_page(conn, policy())
+  def version, do: @version
 
-  def reply_overlay(conn), do: send_page(conn, overlay_policy())
+  def reply(conn), do: send_page(conn, policy(), @headers)
+
+  def reply_overlay(conn),
+    do: send_page(conn, overlay_policy(), Map.put(@headers, "cache-control", "no-store"))
 
   def frame_ancestors, do: "https://dashboard.itsbagelbot.com" <> dev_ancestors()
 
-  defp send_page(conn, policy) do
-    headers = Map.put(@headers, "content-security-policy", policy)
+  defp send_page(conn, policy, headers) do
+    headers = Map.put(headers, "content-security-policy", policy)
     Http.reply(conn, 200, headers, [@head, Config.sandbox_origin(), @tail])
   end
 

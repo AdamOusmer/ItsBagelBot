@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
+  <meta name="overlay-version" content="__OVERLAY_VERSION__">
   <meta name="overlay-runtime" content="__OVERLAY_RUNTIME__">
   <meta name="overlay-sandbox" content="__OVERLAY_SANDBOX__">
   <title>Powered by ItsBagelBot</title>
@@ -1900,6 +1901,8 @@
           clearTimeout: function (id) { window.clearTimeout(id); },
           random: function () { return Math.random(); },
           basePath: '/o',
+          pageVersion: document.querySelector('meta[name="overlay-version"]').content,
+          reload: function () { window.location.reload(); },
           token: '',
           onFeed: function (name, data) {
             if (activeTemplate && activeTemplate.feed) activeTemplate.feed(name, data);

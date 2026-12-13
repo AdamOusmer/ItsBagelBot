@@ -5,6 +5,8 @@ var createOverlayClient = (function () {
   const ACK_GAP_MS = 1000;
   const ACK_SETTLED = [200, 204, 401, 404];
   const PROGRESS_MS = 15000;
+  const RELOAD_DELAY_MS = 60000;
+  const RELOAD_SPREAD_MS = 15000;
   const PROGRESS_BATCH = 32;
   const MIN_RETRY_MS = 500;
   const FIRST_RETRY_MS = 1000;
@@ -137,6 +139,7 @@ var createOverlayClient = (function () {
       this.reconnectTimer = null;
       this.handoffTimer = null;
       this.progressTimer = null;
+      this.reloadTimer = null;
       this.exchanged = false;
     }
 
@@ -176,6 +179,8 @@ var createOverlayClient = (function () {
       [this.source, this.pending].forEach((source) => source && source.close());
       this.source = null;
       this.pending = null;
+      this.env.clearTimeout(this.reloadTimer);
+      this.reloadTimer = null;
       this.env.clearTimeout(this.handoffTimer);
       this.handoffTimer = null;
     }
@@ -292,7 +297,22 @@ var createOverlayClient = (function () {
       if (typeof info.key === 'string' && this.seen.key !== 'bb_seen:' + info.key) {
         this.seen = this.seenFor(info.key, this.seen.entries);
       }
+      this.checkVersion(info.page_version);
       if (typeof info.revision === 'number') this.env.onRevision(info.revision);
+    }
+
+    checkVersion(version) {
+      this.env.clearTimeout(this.reloadTimer);
+      this.reloadTimer = null;
+      if (!this.env.pageVersion || !version) return;
+      if (version === this.env.pageVersion) return;
+      this.reloadTimer = this.env.setTimeout(() => this.reloadWhenIdle(),
+        RELOAD_DELAY_MS + this.env.random() * RELOAD_SPREAD_MS);
+    }
+
+    reloadWhenIdle() {
+      if (!this.queue.length) return this.env.reload();
+      this.reloadTimer = this.env.setTimeout(() => this.reloadWhenIdle(), PROGRESS_MS);
     }
 
     promote(source) {
