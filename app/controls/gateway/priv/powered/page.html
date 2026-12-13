@@ -556,12 +556,12 @@
       --bb-text-sm: 16px;
       --bb-text-xl: 24px;
       position: absolute;
-      --strip-min: 944px;
+      --strip-min: 760px;
       --strip-height: 96px;
       --strip-inset: clamp(0px, (100% - var(--strip-min)) / 2, 48px);
       left: var(--strip-inset);
       bottom: clamp(0px, (100% - var(--strip-height)) / 2, 48px);
-      width: min(1824px, 100% - 2 * var(--strip-inset));
+      width: var(--strip-min);
       height: var(--strip-height);
       font-weight: 500;
       transition: opacity var(--bb-dur-slow) var(--bb-ease-out-expo);
@@ -569,7 +569,6 @@
     #songs .s-widget.is-empty { opacity: 0; }
     #songs .s-strip { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; overflow: hidden; border-radius: var(--bb-radius-md); background: var(--bb-surface-raised); box-shadow: var(--bb-surface-raised-shadow); transition: width var(--bb-dur-slow) var(--bb-ease-out-expo); }
     #songs .s-strip::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(520px 200px at 0 0, var(--bb-glow-tan), transparent 70%); }
-    #songs .s-widget.is-upnext-off { --strip-min: 640px; }
     #songs .s-widget.is-upnext-off .s-strip { width: min(760px, 100%); transition-delay: var(--bb-dur-base); }
     #songs .s-row { position: absolute; left: 0; top: var(--bb-space-4); width: 100%; height: 56px; display: flex; align-items: center; padding: 0 var(--bb-space-4); }
     #songs .s-np { flex: none; width: min(728px, 100%); display: flex; align-items: center; gap: var(--bb-space-4); }
@@ -609,13 +608,11 @@
       #songs .s-widget:not(.is-upnext-off) .s-np { width: clamp(608px, 100% - 304px, 728px); }
     }
     #songs .s-line .s-req { max-width: min(152px, 45%); }
-    @media (max-width: 1080px) and (min-height: 136px), (max-aspect-ratio: 640/136) and (max-width: 640px) {
-      #songs[data-style="strip"] .s-widget:not(.is-upnext-off) { --strip-min: 640px; --strip-height: 136px; }
-      #songs[data-style="strip"] .s-widget:not(.is-upnext-off) .s-row { flex-direction: column; align-items: stretch; height: 96px; }
-      #songs[data-style="strip"] .s-widget:not(.is-upnext-off) .s-np { width: 100%; }
-      #songs[data-style="strip"] .s-up { margin-left: 0; }
-      #songs[data-style="strip"] .s-up .s-rule { display: none; }
-    }
+    #songs[data-style="strip"] .s-widget:not(.is-upnext-off) { --strip-height: 136px; }
+    #songs[data-style="strip"] .s-widget:not(.is-upnext-off) .s-row { flex-direction: column; align-items: stretch; height: 96px; }
+    #songs[data-style="strip"] .s-widget:not(.is-upnext-off) .s-np { width: 100%; }
+    #songs[data-style="strip"] .s-up { margin-left: 0; }
+    #songs[data-style="strip"] .s-up .s-rule { display: none; }
     #songs[data-style="stripwide"] .s-widget { left: 0; width: 100%; bottom: 0; }
     #songs[data-style="stripwide"] .s-widget:not(.is-upnext-off) { --strip-min: 1120px; }
     #songs[data-style="stripwide"] .s-widget.is-upnext-off :is(.s-strip, .s-np) { width: 100%; }
@@ -967,9 +964,7 @@
         if (widget.classList.contains('s-widget')) {
           const width = parseFloat(getComputedStyle(widget).getPropertyValue('--strip-min'));
           if (studio && widget.parentElement.dataset.style !== 'stripwide') {
-            const target = Math.min(hidden ? 760 : 1824, Math.max(width, innerWidth - 32));
-            widget.style.width = target + 'px';
-            return studioScale(widget, target, widget.offsetHeight);
+            return studioScale(widget, width, widget.offsetHeight);
           }
           return Math.min(Math.max(1, innerWidth / CANVAS_WIDTH), innerWidth / width, innerHeight / widget.offsetHeight);
         }

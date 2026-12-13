@@ -3,84 +3,61 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack, type Snippet } from 'svelte';
-  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { defaultSongsConfig, songsPreviewUrl, type SongsConfig } from '@bagel/kit/overlays';
+  import { songsPreviewUrl } from '@bagel/kit/overlays';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
-  import { Autosave } from '#lib/autosave.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
   import { songsFields } from './songs-form';
+  import { getSongDraft } from './links';
+  import { OverlayEditor } from './overlay-editor.svelte';
+  import StudioFrame from './StudioFrame.svelte';
   import SongsControls from './SongsControls.svelte';
   import SongsPreview from './SongsPreview.svelte';
 
-  let { songs, previewOrigin, browse = false, saveState = $bindable('idle'), flush = $bindable(), children }: {
-    songs: SystemSettings | null;
+  let { songs, previewOrigin, browse = false, children }: {
+    songs: SystemSettings;
     previewOrigin: string;
     browse?: boolean;
-    saveState?: SaveState;
-    flush?: () => Promise<void>;
     children?: Snippet;
   } = $props();
 
   const { t } = getI18n();
-
-  const loadedConfig = (): SongsConfig => structuredClone(songs?.songs ?? defaultSongsConfig());
-
-  let config = $state(untrack(loadedConfig));
-
-  const autosave = new Autosave({
-    action: 'savesongs',
-    revision: untrack(() => songs?.revision ?? 0),
-    onConflict: async () => {
-      await invalidateAll();
-      syncSongs();
-    },
-    text: { failed: () => t('overlays.saveFailed'), conflict: () => t('overlays.conflict') }
+  const draft = getSongDraft();
+  const editor = new OverlayEditor({
+    settings: () => songs,
+    read: () => songs.songs,
+    fields: songsFields,
+    action: 'savesongs'
+  });
+  untrack(() => {
+    const previous = draft.current;
+    if (previous?.id === songs.id && previous.revision === songs.revision) editor.change(previous.config);
+    draft.current = undefined;
   });
 
+  const config = $derived(editor.config);
   const previewSrc = $derived(songsPreviewUrl(config, previewOrigin));
-  const SAVE_PRIORITY: SaveState[] = ['error', 'saving', 'saved'];
-
-  $effect(() => {
-    saveState = SAVE_PRIORITY.find((state) => Object.values(autosave.status).includes(state)) ?? 'idle';
-  });
-
-  flush = () => autosave.flush();
-
-  function syncSongs() {
-    config = loadedConfig();
-    autosave.reset(songs?.revision ?? 0);
-  }
-
-  $effect(() => {
-    void songs;
-    untrack(syncSongs);
-  });
-
-  function change(next: SongsConfig) {
-    config = next;
-    autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) });
-  }
+  const library = $derived('/overlays/browse/spotify?id=' + songs.id);
 
   async function changeStyle() {
-    await autosave.flush();
-    if (!songs || autosave.status.songs === 'error') return;
-    await goto('/overlays/browse/spotify?id=' + songs.id);
+    if (editor.status === 'saving') return;
+    draft.current = { id: songs.id, revision: editor.revision, config };
+    await goto(library);
   }
-
-  beforeNavigate(() => void autosave.flush());
 </script>
 
-<div class="studio-grid">
-  <div class="studio-main">
-    <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
-    {@render children?.()}
+<StudioFrame page={browse} titleId="songs-title" title={t('overlays.songsTitle')} intro={t('overlays.songsIntro')} {editor} {library}>
+  <div class="studio-grid">
+    <div class="studio-main">
+      <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
+      {@render children?.()}
+    </div>
+    <Scroller class="studio-side" data-lenis-prevent>
+      <SongsControls onBrowse={browse ? changeStyle : undefined} {config} {previewOrigin} onChange={editor.change} />
+    </Scroller>
   </div>
-  <Scroller class="studio-side" data-lenis-prevent>
-    <SongsControls onBrowse={browse ? changeStyle : undefined} {config} {previewOrigin} onChange={change} />
-  </Scroller>
-</div>
+</StudioFrame>
 
 <style>
   .studio-grid {

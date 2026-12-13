@@ -20,8 +20,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
-  import { getOverlayLinks } from '#lib/routes/overlays/links';
-  import { songsFields } from '#lib/routes/overlays/songs-form';
+  import { getOverlayLinks, getSongDraft } from '#lib/routes/overlays/links';
   import SongCatalog from '#lib/routes/overlays/SongCatalog.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
@@ -53,6 +52,12 @@
   const searchable = $derived(category === 'spotify');
   const editor = $derived('/overlays/songqueue?id=' + target?.id);
   const links = getOverlayLinks();
+  const draft = getSongDraft();
+  const current = $derived.by(() => {
+    const prior = draft.current;
+    if (!target) return defaultSongsConfig();
+    return prior?.id === target.id && prior.revision === target.revision ? prior.config : target.songs;
+  });
   type Added = { id: number; url?: string };
 
   async function run(action: () => Promise<unknown>) {
@@ -83,14 +88,7 @@
   async function choose(style: SongStyle) {
     if (!target && !connected) return goto('/overlays/browse/spotify?style=' + style);
     if (!target) return add('songqueue', style);
-    if (style !== target.songs.style) {
-      const body = new FormData();
-      for (const [key, value] of Object.entries(songsFields({ ...target.songs, style }))) body.set(key, value);
-      body.set('id', String(target.id));
-      body.set('expected_rev', String(target.revision));
-      const reply = await postAction<{ ok?: boolean; conflict?: boolean }>('savesongs', body, '/overlays/songqueue');
-      if (!reply?.ok) return toast('danger', t(reply?.conflict ? 'overlays.conflict' : 'overlays.saveFailed'));
-    }
+    draft.current = { id: target.id, revision: target.revision, config: { ...current, style } };
     await goto(editor, { replace: true });
   }
 
@@ -114,7 +112,7 @@
         {#if target}
           <div class="current">
             <Heading variant="label" level={6} as="span">{t('overlays.songStyle')}</Heading>
-            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${target.songs.style}`)}</bb-fit></Heading>
+            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${current.style}`)}</bb-fit></Heading>
           </div>
         {:else}
           <div class="tabs">
@@ -157,7 +155,7 @@
       {/each}
     </Grid>
   {:else}
-  <SongCatalog config={target?.songs ?? defaultSongsConfig()} {previewOrigin} adding={!target} {busy} query={search}
+  <SongCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
     powered={category === 'support' ? categories[2].url : undefined}
     onAddPowered={() => run(() => add('powered'))} onPick={(style) => run(() => choose(style))} />
   {/if}
