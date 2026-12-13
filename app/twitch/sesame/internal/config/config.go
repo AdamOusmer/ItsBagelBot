@@ -37,6 +37,7 @@ type Config struct {
 	ProjectionLiveSubject string
 	SpecialUserIDs        string
 	AutoRefundChannel     string
+	CheckinChannelID      string
 	BotUserID             string
 
 	AutomodEnforce      bool
@@ -93,6 +94,7 @@ func Load() *Config {
 		SpecialUserIDs: env.Get("TWITCH_SPECIAL_USER_IDS", ""),
 
 		AutoRefundChannel: env.Get("TWITCH_AUTOREFUND_CHANNEL", ""),
+		CheckinChannelID:  env.Get("TWITCH_CHECKIN_CHANNEL_ID", ""),
 
 		BotUserID: env.Get("TWITCH_BOT_USER_ID", ""),
 
