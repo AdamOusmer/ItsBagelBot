@@ -20,6 +20,7 @@
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '../../lib/i18n/context';
   import type { OverlayDocument } from '../../lib/overlay-document';
   import { kindIcon } from '../../lib/overlay-editor/kinds';
@@ -141,7 +142,7 @@
       </div>
     </li>
   {:else}
-    <li class="empty"><Fit>{t('overlayEditor.ui.noLayers')}</Fit></li>
+    <Text as="li" size="sm" tone="muted" class="empty"><Fit>{t('overlayEditor.ui.noLayers')}</Fit></Text>
   {/each}
 </ul>
 
@@ -168,5 +169,5 @@
   @media (hover: none) {
     .row-actions :global(.quiet) { opacity: 1; }
   }
-  .empty { padding: 12px 6px; font-size: 13.5px; color: var(--bb-muted); }
+  ul > :global(.empty) { padding: 12px 6px; }
 </style>

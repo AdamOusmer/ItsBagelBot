@@ -104,6 +104,7 @@
 @import './elements/collapse.css';
 @import './elements/action-bar.css';
 @import './elements/mark-badge.css';
+@import './elements/notifications.css';
 @import './elements/dot-canvas.css';
 @import './elements/editor-stage.css';
 @import './elements/overlay-canvas.css';

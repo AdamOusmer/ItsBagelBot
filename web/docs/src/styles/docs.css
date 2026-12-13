@@ -12,6 +12,7 @@
 @import "@bagel/ui/styles/orbs.css";
 @import "@bagel/ui/styles/a11y.css";
 @import "@bagel/ui/styles/lenis.css";
+@import "@bagel/ui/styles/reset.css";
 
 
 :root {
@@ -19,55 +20,6 @@
     --doc-nav-offset: calc(var(--bb-nav-height) + env(safe-area-inset-top, 0px));
 }
 
-@layer bb.base {
-    *, *::before, *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-    }
-
-    html {
-        scroll-behavior: smooth;
-        scrollbar-width: none;
-    }
-
-    html::-webkit-scrollbar,
-    body::-webkit-scrollbar {
-        display: none;
-    }
-
-    body {
-        background: var(--bb-black);
-        color: var(--bb-white);
-        font-family: var(--bb-font-body);
-        -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
-    }
-
-    img, picture, video, canvas, svg {
-        display: block;
-        max-width: 100%;
-    }
-
-    input, button, textarea, select {
-        font: inherit;
-    }
-
-    ul, ol {
-        list-style: none;
-    }
-
-    a {
-        text-decoration: none;
-        color: inherit;
-    }
-
-    button {
-        background: none;
-        border: none;
-        cursor: pointer;
-    }
-}
 
 .doc-root {
     display: contents;

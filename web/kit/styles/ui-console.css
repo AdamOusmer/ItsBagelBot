@@ -50,4 +50,4 @@
 @import '@bagel/ui/styles/elements/chat-preview.css';
 @import '@bagel/ui/styles/elements/action-bar.css';
 @import '@bagel/ui/styles/elements/mark-badge.css';
-@import './notifications.css';
+@import '@bagel/ui/styles/elements/notifications.css';

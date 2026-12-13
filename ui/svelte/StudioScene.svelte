@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { bolotaPalettes } from '../lib/bolota-box';
   import { cast, folds, interaction, warmth } from '../lib/studio';
   import '../styles/elements/studio-hero.css';
   import AmbientSky from './AmbientSky.svelte';
@@ -27,7 +26,7 @@
     <Bolota
       name={actor.name}
       size={actor.size}
-      palette={bolotaPalettes[actor.tone]}
+      palette={actor.tone}
       expression={actor.pose}
       staticExpression={actor.expression}
       class="mascot {actor.pose}"

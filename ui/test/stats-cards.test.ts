@@ -82,7 +82,7 @@ test('RankingCard: preserves caller order, compares real values and supports nam
 });
 
 test('RankingCard: zero, negative and nonfinite values do not produce invalid bar widths', async () => {
-  const items = [0, -2, NaN, Infinity].map((value, index) => ({ id: `${index}`, label: `Item ${index}`, value, valueLabel: '—' }));
+  const items = [0, -2, NaN, Infinity].map((value, index) => ({ id: `${index}`, label: `Item ${index}`, value, valueLabel: '-' }));
   const html = await pair(RankingCard, AstroRankingCard, { title: 'Totals', items });
   expect(html.match(/style="width:0%"/g)).toHaveLength(4);
   expect(html).not.toContain('NaN');

@@ -396,6 +396,11 @@
 
     .bb-code-block--wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
     .bb-code-block--wrap .bb-code { overflow-wrap: anywhere; }
+    .bb-code-block--lines {
+        height: calc(var(--code-lines) * 1lh + 2 * var(--bb-space-4) + 2px);
+        overflow-y: auto;
+    }
+    .bb-code-block--lines .bb-code { display: block; }
 
     .bb-kbd {
         display: inline-block;

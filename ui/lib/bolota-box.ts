@@ -3,11 +3,18 @@
 
 import type { Palette } from '@luzir/bolota';
 
-export const bolotaPalettes: Record<string, Palette> = {
+const bolotaPalettes = {
     green: { head: '#62a593', eye: '#111113' },
+    gold: { head: '#d8bf91', eye: '#111113' },
     tan: { head: '#eadbbd', eye: '#111113' },
     pale: { head: '#f6efe1', eye: '#111113' },
-};
+} satisfies Record<string, Palette>;
+
+export type BolotaTone = keyof typeof bolotaPalettes;
+
+export function bolotaPalette(palette: Palette | BolotaTone | undefined): Palette | undefined {
+    return typeof palette === 'string' ? bolotaPalettes[palette] : palette;
+}
 
 const BODY_FILL = 0.66;
 

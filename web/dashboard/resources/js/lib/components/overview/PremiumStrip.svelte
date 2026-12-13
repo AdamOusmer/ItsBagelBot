@@ -8,11 +8,10 @@
   import { getI18n } from '@bagel/kit/i18n/context';
 
   const { t } = getI18n();
-  const gold = { head: '#d8bf91', eye: '#111113' };
 </script>
 
 <Card as="section" tone="gold" class="ov-premium" aria-label={t('overview.premiumTitle')}>
-  <span class="ov-premium__mascot"><Bolota name="oven_fresh" size={48} palette={gold} motionState="idle" active gate plate={false} /></span>
+  <span class="ov-premium__mascot"><Bolota name="oven_fresh" size={48} palette="gold" motionState="idle" active gate plate={false} /></span>
   <span class="ov-premium__copy">
     <Text as="span" size="sm" class="ov-premium__line"><strong><bb-fit>{t('overview.premiumTitle')}</bb-fit></strong></Text>
     <Text as="span" size="xs" tone="muted" class="ov-premium__line"><bb-fit>{t('overview.premiumLine')}</bb-fit></Text>
