@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/httpclient"
 	"go.uber.org/zap"
 
@@ -92,6 +93,7 @@ type queue struct {
 }
 
 type Purger struct {
+	app    *laravel.App
 	lookup func(ctx context.Context, userID string) (string, error)
 	zone   Zone
 	log    *zap.Logger
@@ -99,8 +101,8 @@ type Purger struct {
 	boards queue
 }
 
-func New(lookup func(ctx context.Context, userID string) (string, error), zone Zone, log *zap.Logger) *Purger {
-	return &Purger{lookup: lookup, zone: zone, log: log}
+func New(app *laravel.App, lookup func(ctx context.Context, userID string) (string, error), zone Zone, log *zap.Logger) *Purger {
+	return &Purger{app: app, lookup: lookup, zone: zone, log: log}
 }
 
 func (p *Purger) Configured() bool { return p.zone.ID != "" && p.zone.Token != "" }
@@ -194,7 +196,7 @@ func (p *Purger) PurgeChannelPages(ctx context.Context, userID string) bool {
 }
 
 func (p *Purger) flusher(k kind) func(purgeItems) {
-	return func(items purgeItems) { p.purgeAll(context.Background(), k, items) }
+	return func(items purgeItems) { p.purgeAll(p.app.Context(context.Background()), k, items) }
 }
 
 func (p *Purger) SchedulePurgeChannel(ctx context.Context, userID string, logins ...string) {
