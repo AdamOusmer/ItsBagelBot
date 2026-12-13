@@ -2,6 +2,8 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { page } from '$app/state';
+  import { songsPreviewUrl } from '@bagel/kit/overlays';
   import { tick } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -19,8 +21,9 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
 
-  let { overlays, busy = $bindable(false), onCreate }: {
+  let { overlays, previewOrigin, busy = $bindable(false), onCreate }: {
     overlays: OverlayView[];
+    previewOrigin: string;
     busy?: boolean;
     onCreate: () => void;
   } = $props();
@@ -37,6 +40,15 @@
   let rotateId = $state<number | ''>('');
   let menuTarget = $state<OverlayView | null>(null);
   let menuAnchor = $state<HTMLElement>();
+
+  const created = $derived(page.state?.createdOverlay);
+  const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
+
+  function nameOf(overlay: OverlayView) {
+    if (overlay.songs) return t(`overlays.songStyleOption.${overlay.songs.style}`) + ' #' + overlay.id;
+    if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
+    return overlay.name;
+  }
 
   const status = $derived(error || (copyFailedId === null ? '' : t('overlays.copyFailed')));
 
@@ -95,19 +107,25 @@
     <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{status}</bb-fit></Text>
   </div>
   <ul class="cards">
-    {#each overlays as overlay (overlay.id)}
-      {@const url = links[overlay.id]}
+    {#each ordered as overlay (overlay.id)}
+      {@const url = links[overlay.id] ?? (created?.id === overlay.id ? created.url : '')}
+      {@const name = nameOf(overlay)}
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
           <div class="thumb" aria-hidden="true">
-            <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
+            {#if overlay.songs}
+              <iframe class="preview" title={name} tabindex="-1" loading="lazy" sandbox="allow-scripts allow-same-origin"
+                referrerpolicy="no-referrer" src={songsPreviewUrl(overlay.songs, previewOrigin) + '&studio=1&catalog=1'}></iframe>
+            {:else}
+              <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
+            {/if}
           </div>
           <div class="body">
             <div class="name">
               <Heading level={6} as="h3" id="overlay-{overlay.id}">
-                <bb-fit><span data-fit="">{overlay.name}</span></bb-fit>
+                <bb-fit><span data-fit="">{name}</span></bb-fit>
               </Heading>
-              <Badge tone="paid">{t('overlays.kind.custom')}</Badge>
+              <Badge tone={overlay.kind === 'custom' ? 'paid' : 'free'}>{t(`overlays.kind.${overlay.kind}`)}</Badge>
             </div>
             <div class="link">
               <div class="layer" class:visible={!url} aria-hidden={!!url}>
@@ -122,7 +140,7 @@
             </div>
             <div class="item-actions">
               <IconButton
-                label={t('overlays.menuFor', { name: overlay.name })}
+                label={t('overlays.menuFor', { name })}
                 aria-haspopup="dialog"
                 aria-expanded={menuTarget?.id === overlay.id}
                 disabled={busy}
@@ -131,7 +149,7 @@
                 <span aria-hidden="true">…</span>
               </IconButton>
               <div class="edit">
-                <ButtonLink variant="secondary" href="/overlays/custom?id={overlay.id}" aria-label={t('overlays.editNamed', { name: overlay.name })}>
+                <ButtonLink variant="secondary" href="/overlays/{overlay.template ?? 'custom'}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
                   <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
                 </ButtonLink>
               </div>
@@ -166,7 +184,7 @@
 
 <ConfirmDialog
   open={deleteTarget !== null}
-  title={t('overlays.deleteTitle', { name: deleteTarget?.name ?? '' })}
+  title={t('overlays.deleteTitle', { name: deleteTarget ? nameOf(deleteTarget) : '' })}
   body={t('overlays.deleteBody')}
   confirmLabel={t('common.delete')}
   cancelLabel={t('common.cancel')}
@@ -197,7 +215,9 @@
   }
   .cards > li { display: grid; min-inline-size: 0; }
   .list :global(.item) { display: grid; grid-template-rows: auto 1fr; block-size: 100%; }
+  .preview { position: absolute; inset: 0; width: 100%; height: 100%; color-scheme: light; border: 0; pointer-events: none; }
   .thumb {
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;

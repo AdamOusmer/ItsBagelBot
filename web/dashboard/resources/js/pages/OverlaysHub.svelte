@@ -11,7 +11,7 @@
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import CreatePortal from '#lib/routes/overlays/hub/CreatePortal.svelte';
   import OverlayList from '#lib/routes/overlays/hub/OverlayList.svelte';
-  import SystemBanner from '#lib/routes/overlays/hub/SystemBanner.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import type { OverlaysHubPageData } from '#lib/wire/overlays';
 
   let data: OverlaysHubPageData = $props();
@@ -24,10 +24,6 @@
   let listBusy = $state(false);
 
   const canCreate = $derived(!data.readOnly && !!data.overlays);
-  const powered = $derived(data.overlays?.find((overlay) => overlay.template === 'powered'));
-  const songs = $derived(data.overlays?.find((overlay) => overlay.template === 'songqueue'));
-  const custom = $derived(data.overlays?.filter((overlay) => overlay.kind === 'custom') ?? []);
-
   function openPortal(step: PortalStep) {
     portalStep = step;
     portalOpen = true;
@@ -44,6 +40,10 @@
     </span>
     {#snippet trailing()}
       <div class="head-actions" class:hidden={!canCreate} inert={!canCreate}>
+        <ButtonLink href="/overlays/browse" variant="secondary">
+          <Icon name="modules" size={16} />
+          <bb-fit><span data-fit="">{t('overlays.songBrowse')}</span></bb-fit>
+        </ButtonLink>
         <Button class="head-action" variant="ghost" type="button" disabled={listBusy} onclick={() => openPortal('import')}>
           <Icon name="importFile" size={16} />
           <bb-fit class="action-label"><span data-fit="">{t('overlays.importOverlay')}</span></bb-fit>
@@ -63,9 +63,7 @@
   {:else if !data.overlays}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
-    <SystemBanner overlay={powered} template="powered" href="/overlays/powered" title={t('overlays.banner.title')} line={t('overlays.banner.line')} />
-    <SystemBanner overlay={songs} template="songqueue" href="/overlays/songqueue" title={t('overlays.songsBanner.title')} line={t('overlays.songsBanner.line')} />
-    <OverlayList overlays={custom} bind:busy={listBusy} onCreate={() => openPortal('start')} />
+    <OverlayList overlays={data.overlays} previewOrigin={data.previewOrigin} bind:busy={listBusy} onCreate={() => openPortal('start')} />
     <CreatePortal bind:open={portalOpen} bind:step={portalStep} />
   {/if}
 </section>
@@ -86,6 +84,7 @@
     white-space: nowrap;
   }
   @media (max-width: 640px) {
+    .head-actions { flex-wrap: wrap; gap: var(--bb-space-2); }
     .head-actions :global(.head-action) { inline-size: 8.5rem; }
     .intro { block-size: 3em; line-height: 1.5; white-space: normal; align-content: start; }
   }

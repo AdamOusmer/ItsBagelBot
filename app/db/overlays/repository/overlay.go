@@ -61,6 +61,7 @@ func poweredSettings(cfg overlaysrpc.PoweredConfig) systemSettings {
 func songSettings(cfg overlaysrpc.SongsConfig) systemSettings { return systemSettings{Songs: &cfg} }
 
 type systemOverlay struct {
+	Instance  bool
 	UserID    uint64
 	Template  overlays.Template
 	TokenHash overlaysrpc.TokenHash
@@ -98,11 +99,13 @@ func (r *Overlays) systemCreate(s systemOverlay) (*ent.OverlayCreate, error) {
 	create := r.client.Overlay.Create().
 		SetUserID(s.UserID).
 		SetKind(entoverlay.KindSystem).
-		SetTemplate(string(s.Template)).
 		SetName(template.name).
 		SetTokenHash(string(s.TokenHash)).
 		SetDocument(document).
 		SetRevision(1)
+	if !s.Instance {
+		create.SetTemplate(string(s.Template))
+	}
 	return create.SetCreatedAt(s.createdAt()), nil
 }
 
@@ -139,20 +142,28 @@ func (r *Overlays) findOverlay(ctx context.Context, where ...predicate.Overlay) 
 	return cloudOverlayOf(row), nil
 }
 
-func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, template string) (overlaysrpc.Overlay, string, error) {
+func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysrpc.OverlayAddTemplateRequest) (overlaysrpc.Overlay, string, error) {
+	template := req.Template
 	system, known := systemTemplates[overlays.Template(template)]
 	if !known {
 		return overlaysrpc.Overlay{}, "", ErrUnknownTemplate
 	}
+	settings := system.defaults()
+	if req.Style != "" {
+		if settings.Songs == nil || !req.Instance {
+			return overlaysrpc.Overlay{}, "", ErrInvalidConfig
+		}
+		settings.Songs.Style = req.Style
+	}
 	token := NewToken()
 	create, err := r.systemCreate(systemOverlay{
-		UserID: userID, Template: overlays.Template(template), TokenHash: overlaysrpc.HashToken(token), Settings: system.defaults(),
+		UserID: userID, Template: overlays.Template(template), TokenHash: overlaysrpc.HashToken(token), Settings: settings, Instance: req.Instance,
 	})
 	if err != nil {
 		return overlaysrpc.Overlay{}, "", err
 	}
 	row, err := db.WithQuery(ctx, create.Save)
-	if ent.IsConstraintError(err) {
+	if !req.Instance && ent.IsConstraintError(err) {
 		existing, findErr := r.findOverlay(ctx, entoverlay.UserID(userID), entoverlay.Template(template))
 		if findErr != nil {
 			return existing, "", err
@@ -328,6 +339,13 @@ func cloudOverlayOf(row *ent.Overlay) overlaysrpc.Overlay {
 	}
 	if row.Template != nil {
 		view.Template = *row.Template
+	} else if row.Kind == entoverlay.KindSystem {
+		var doc struct {
+			Template string `json:"template"`
+		}
+		if codec.Unmarshal(row.Document, &doc) == nil {
+			view.Template = doc.Template
+		}
 	}
 	return view
 }

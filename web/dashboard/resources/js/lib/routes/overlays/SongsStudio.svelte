@@ -3,7 +3,8 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack, type Snippet } from 'svelte';
-  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { defaultSongsConfig, songsPreviewUrl, type SongsConfig } from '@bagel/kit/overlays';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -14,9 +15,10 @@
   import SongsControls from './SongsControls.svelte';
   import SongsPreview from './SongsPreview.svelte';
 
-  let { songs, previewOrigin, saveState = $bindable('idle'), flush = $bindable(), children }: {
+  let { songs, previewOrigin, browse = false, saveState = $bindable('idle'), flush = $bindable(), children }: {
     songs: SystemSettings | null;
     previewOrigin: string;
+    browse?: boolean;
     saveState?: SaveState;
     flush?: () => Promise<void>;
     children?: Snippet;
@@ -62,6 +64,12 @@
     autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) });
   }
 
+  async function changeStyle() {
+    await autosave.flush();
+    if (!songs || autosave.status.songs === 'error') return;
+    await goto('/overlays/browse?id=' + songs.id, { state: { songsLink: page.state?.songsLink } });
+  }
+
   beforeNavigate(() => void autosave.flush());
 </script>
 
@@ -71,7 +79,7 @@
     {@render children?.()}
   </div>
   <Scroller class="studio-side" data-lenis-prevent>
-    <SongsControls {config} {previewOrigin} onChange={change} />
+    <SongsControls onBrowse={browse ? changeStyle : undefined} {config} {previewOrigin} onChange={change} />
   </Scroller>
 </div>
 

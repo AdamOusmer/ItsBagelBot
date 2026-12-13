@@ -142,6 +142,7 @@ export function goto(url: string | URL, options: GotoOptions = {}): Promise<void
       replace: options.replace ?? options.replaceState,
       preserveScroll: options.noScroll ?? options.reset === false,
       preserveState: samePage,
+      onSuccess: () => { if (options.state) setShallow(null, options.state); },
       onFinish: () => resolve()
     })
   );

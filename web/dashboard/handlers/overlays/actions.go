@@ -111,7 +111,8 @@ func rotateLink(r *web.Request) *web.Response {
 }
 
 type templateForm struct {
-	Template string `json:"template"`
+	Style    overlaysrpc.SongStyle `json:"style"`
+	Template string                `json:"template"`
 }
 
 var addableTemplates = []overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs}
@@ -123,12 +124,21 @@ func addTemplate(r *web.Request) *web.Response {
 	}
 	form, _ := r.Bind[templateForm]()
 	template := overlays.Template(form.Template)
-	if !slices.Contains(addableTemplates, template) {
+	instance := r.URL.Path == browsePath
+	req := overlaysrpc.OverlayAddTemplateRequest{Template: form.Template, Instance: instance, Style: form.Style}
+	if !slices.Contains(addableTemplates, template) || !validSelection(req) {
 		return forms.Fail(r, http.StatusBadRequest, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)})
 	}
 	return runLink(r, cur, "overlays:add_template", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
-		return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, template)
+		return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, req)
 	})
+}
+
+func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
+	if req.Instance && req.Template == string(overlays.TemplateSongs) {
+		return slices.Contains(overlaysrpc.SongStyles, req.Style)
+	}
+	return req.Style == ""
 }
 
 func deleteOverlay(r *web.Request) *web.Response {

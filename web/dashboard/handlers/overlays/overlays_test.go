@@ -35,7 +35,7 @@ func alphaRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
 func subject(g *tests.Rig, verb string) string { return g.Svc.Config.Subjects.Overlays + "." + verb }
 
 func TestAlphaOnlyRoutesAreNotFoundForOtherAccounts(t *testing.T) {
-	paths := []string{"/overlays/hub", "/overlays/powered", "/overlays/songqueue", "/overlays/custom", "/overlays/assets"}
+	paths := []string{"/overlays/browse", "/overlays/hub", "/overlays/powered", "/overlays/songqueue", "/overlays/custom", "/overlays/assets"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
@@ -388,5 +388,33 @@ func TestUploadBeginMapsServiceRefusals(t *testing.T) {
 			g.Answer(t, subject(g, "assets.begin"), c.reply)
 			g.Client.PostJSON("/overlays/assets", c.body).AssertStatus(c.status).AssertHeader("Cache-Control", "no-store")
 		})
+	}
+}
+
+func TestGalleryAddsIndependentStyle(t *testing.T) {
+	g := alphaRig(t, nil)
+	add := subject(g, "overlay.add_template")
+	g.Answer(t, add, `{"id":7,"kind":"system","template":"songqueue","revision":1}`)
+	g.Client.Get("/overlays/browse").AssertOK().AssertInertia("OverlaysBrowse")
+	g.Client.PostJSON("/overlays/browse?/add", map[string]string{"template": "songqueue", "style": "unknown"}).AssertStatus(400)
+	g.Client.PostJSON("/overlays/browse?/add", map[string]string{"template": "songqueue", "style": "fluid"}).AssertStatus(200)
+	calls := g.Seen(add)
+	if len(calls) != 1 {
+		t.Fatalf("add requests = %d, want 1", len(calls))
+	}
+	var req overlaysrpc.OverlayAddTemplateRequest
+	if err := json.Unmarshal([]byte(calls[0]), &req); err != nil {
+		t.Fatal(err)
+	}
+	if !req.Instance || req.Style != "fluid" {
+		t.Fatalf("unexpected selection %+v", req)
+	}
+}
+
+func TestMissingCopyNeverFallsBackToAnotherSongOverlay(t *testing.T) {
+	g := alphaRig(t, nil)
+	g.Answer(t, subject(g, "overlay.list"), `{"overlays":[{"id":6,"kind":"system","template":"songqueue","revision":1}]}`)
+	for _, route := range []string{"/overlays/browse?id=7", "/overlays/songqueue?id=bad"} {
+		g.Client.Get(route).AssertRedirect("/overlays/hub")
 	}
 }

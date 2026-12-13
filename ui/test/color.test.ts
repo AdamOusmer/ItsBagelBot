@@ -39,6 +39,13 @@ describe('ColorPicker', () => {
     expect(html).toContain('--cp-color: #62a593');
   });
 
+  test('compact trigger uses the shared button and swatch', () => {
+    const html = svelteHtml(ColorPicker, { compact: true, value: '#62A593', label: 'Color' });
+    expect(html).toContain('bb-btn--secondary');
+    expect(html).toContain('bb-swatch');
+    expect(html).toContain('title="#62A593"');
+  });
+
   test('an unreadable value falls back to black instead of an empty swatch', () => {
     expect(svelteHtml(ColorPicker, { value: 'nope', label: 'Color' })).toContain('>#000000</span>');
   });

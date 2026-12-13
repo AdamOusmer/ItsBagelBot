@@ -19,8 +19,9 @@
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import SongsGallery from './SongsGallery.svelte';
 
-  let { config, previewOrigin, onChange }: {
+  let { config, previewOrigin, onBrowse, onChange }: {
     previewOrigin: string;
+    onBrowse?: () => Promise<void>;
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -115,7 +116,7 @@
 
 <Stack gap={5}>
   <Card>
-    <SongsGallery {config} {previewOrigin} onPick={(style) => onChange({ ...config, style })} />
+    <SongsGallery {onBrowse} {config} {previewOrigin} onPick={(style) => onChange({ ...config, style })} />
     <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
       hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
       onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
@@ -136,7 +137,7 @@
         onCheckedChange={(checked) => setProgress(checked ? '#62A593' : undefined)}>
         {#snippet status()}
           <div class="slot" inert={!config.progress_color}>
-            <ColorPicker id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
+            <ColorPicker compact {swatches} id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
               value={config.progress_color ?? '#62A593'} onValueChange={setProgress} />
           </div>
         {/snippet}
@@ -149,7 +150,7 @@
         <Stack>
           <Grid min="42%" gap={3}>
             <Field label={t('overlays.songColor')} for="song-color" fit>
-              <ColorPicker id="song-color" value={bg.stops[selected]!.color} disabled={!background}
+              <ColorPicker compact {swatches} label={t('overlays.songColor')} id="song-color" value={bg.stops[selected]!.color} disabled={!background}
                 onValueChange={(color) => editStop(selected, { color })} />
             </Field>
             <div class="slot" inert={!gradient}>

@@ -43,6 +43,8 @@
   "songsTitle": "Peticiones de canciones",
   "songsIntro": "Muestra la canción que suena en Spotify y las próximas peticiones.",
   "songsPreviewFrame": "Vista previa de las peticiones",
+  "addToLibrary": "Añadir",
+  "changeStyle": "Cambiar estilo",
   "songBrowse": "Explorar",
   "songCatalog": "Estilos de superposición",
   "songStyle": "Estilo",
@@ -94,9 +96,7 @@
   "yours": "Tus overlays",
   "banner": {
     "title": "Powered by Bagel",
-    "line": "Una pequeña insignia se desliza en tu stream de vez en cuando.",
-    "add": "Añadir a mi stream",
-    "customize": "Personalizar"
+    "line": "Una pequeña insignia se desliza en tu stream de vez en cuando."
   },
   "createOverlay": "Crear overlay",
   "importOverlay": "Importar overlay",

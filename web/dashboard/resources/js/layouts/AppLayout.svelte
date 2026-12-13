@@ -98,7 +98,11 @@
   const navLabel = (key: string) => data.navLabels[key] ?? key;
   const items = $derived(dashboardNavItems({
     isDelegate, sections, section, t: navLabel,
-    moduleLinks: data.moduleNav
+    moduleLinks: data.moduleNav,
+    overlayLinks: data.isAlpha ? [
+      { href: '/overlays/hub', label: t('overlays.yours') },
+      { href: '/overlays/browse', label: t('overlays.songBrowse') }
+    ] : undefined
   }));
   const groups = $derived(dashboardNavGroups(items, t));
   const sectionLabels = $derived(sections.map((key) => data.navLabels[`nav.${key}`] ?? key));

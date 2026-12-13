@@ -43,6 +43,8 @@
   "songsTitle": "Demandes de morceaux",
   "songsIntro": "Affiche le morceau en cours sur Spotify et les prochaines demandes.",
   "songsPreviewFrame": "Aperçu des demandes de morceaux",
+  "addToLibrary": "Ajouter",
+  "changeStyle": "Changer de style",
   "songBrowse": "Parcourir",
   "songCatalog": "Styles de superposition",
   "songStyle": "Style",
@@ -94,9 +96,7 @@
   "yours": "Vos overlays",
   "banner": {
     "title": "Powered by Bagel",
-    "line": "Un petit badge glisse sur votre stream de temps en temps.",
-    "add": "Ajouter à mon stream",
-    "customize": "Personnaliser"
+    "line": "Un petit badge glisse sur votre stream de temps en temps."
   },
   "createOverlay": "Créer un overlay",
   "importOverlay": "Importer un overlay",

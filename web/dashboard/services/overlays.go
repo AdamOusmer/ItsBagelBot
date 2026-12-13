@@ -35,12 +35,13 @@ var uploadPaths = map[UploadKind]string{
 }
 
 type OverlayView struct {
-	ID       uint64 `json:"id"`
-	Kind     string `json:"kind"`
-	Template string `json:"template,omitempty"`
-	Name     string `json:"name"`
-	Revision uint64 `json:"revision"`
-	URL      string `json:"url,omitempty"`
+	Songs    *overlaysrpc.SongsConfig `json:"songs,omitempty"`
+	ID       uint64                   `json:"id"`
+	Kind     string                   `json:"kind"`
+	Template string                   `json:"template,omitempty"`
+	Name     string                   `json:"name"`
+	Revision uint64                   `json:"revision"`
+	URL      string                   `json:"url,omitempty"`
 }
 
 type SystemSettings struct {
@@ -94,7 +95,7 @@ func overlayRef(cur *session.Session, id uint64) overlaysrpc.OverlayRefRequest {
 }
 
 func overlayViewOf(wire overlaysrpc.OverlayView) OverlayView {
-	return OverlayView{ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
+	return OverlayView{Songs: wire.Songs, ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
 }
 
 type systemDocument struct {
@@ -134,8 +135,9 @@ func (s *Services) overlayWrite(ctx context.Context, verb string, payload any) (
 	return rpc.Request[overlaysrpc.OverlayView](ctx, s.RPC, rpc.Call{Subject: s.overlaySubject(verb), Body: payload, Timeout: rpc.WriteTimeout})
 }
 
-func (s *Services) OverlayAddTemplate(ctx context.Context, cur *session.Session, template overlays.Template) (OverlayView, error) {
-	wire, err := s.overlayWrite(ctx, "overlay.add_template", overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: overlayOwner(cur), Template: string(template)})
+func (s *Services) OverlayAddTemplate(ctx context.Context, cur *session.Session, req overlaysrpc.OverlayAddTemplateRequest) (OverlayView, error) {
+	req.OverlayUserRequest = overlayOwner(cur)
+	wire, err := s.overlayWrite(ctx, "overlay.add_template", req)
 	return overlayViewOf(wire), err
 }
 

@@ -30,7 +30,7 @@ var choices = struct {
 	sync.Mutex
 	terms, marketing string
 	sessionReplay    bool
-}{terms: consent.TermsVersion, marketing: "none"}
+}{terms: consent.TermsVersion, marketing: "withdrawn"}
 
 func accountState() object {
 	choices.Lock()

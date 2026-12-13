@@ -96,6 +96,7 @@
 @import './elements/row-body.css';
 @import './elements/swatch.css';
 @import './elements/color-picker.css';
+@import './elements/gradient-stops.css';
 @import './elements/well.css';
 @import './elements/swap-stack.css';
 @import './elements/json-tree.css';

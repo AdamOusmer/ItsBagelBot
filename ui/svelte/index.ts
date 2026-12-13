@@ -150,6 +150,7 @@ export type { LinePoint, LineSeriesSpec } from '../lib/line-series';
 export { parallax } from './actions';
 
 export { default as SwitchRow } from './SwitchRow.svelte';
+export { default as GradientStops } from './GradientStops.svelte';
 export { default as Slider } from './Slider.svelte';
 export { default as FileDrop } from './FileDrop.svelte';
 export { default as PickerOption } from './PickerOption.svelte';

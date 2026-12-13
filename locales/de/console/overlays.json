@@ -43,6 +43,8 @@
   "songsTitle": "Songwünsche",
   "songsIntro": "Zeigt den Song, der auf Spotify läuft, und die nächsten Wünsche.",
   "songsPreviewFrame": "Vorschau der Songwünsche",
+  "addToLibrary": "Hinzufügen",
+  "changeStyle": "Stil ändern",
   "songBrowse": "Durchsuchen",
   "songCatalog": "Overlay-Stile",
   "songStyle": "Stil",
@@ -94,9 +96,7 @@
   "yours": "Deine Overlays",
   "banner": {
     "title": "Powered by Bagel",
-    "line": "Ein kleines Badge schiebt sich ab und zu in deinen Stream.",
-    "add": "Zu meinem Stream hinzufügen",
-    "customize": "Anpassen"
+    "line": "Ein kleines Badge schiebt sich ab und zu in deinen Stream."
   },
   "createOverlay": "Overlay erstellen",
   "importOverlay": "Overlay importieren",

@@ -76,7 +76,9 @@ Other `ent/` files are generated from the schema.
 
 - `overlay` rows hold system and custom overlays: kind, template, name,
   SHA-256 token hash (same hashing as the TTS link), generation, the v2
-  document and revision. One system overlay per account and template.
+  document and revision. The original system entry is unique per account and template.
+  Gallery copies leave the indexed template column null and use the document
+  template. Each copy has its own id, link, settings and revision.
   System templates are `powered` (document `config`) and `songqueue`
   (document `songs` with `style`, `up_next` and optional `background` and `progress_color`). Each
   save carries only its template's settings. Omitting the background restores

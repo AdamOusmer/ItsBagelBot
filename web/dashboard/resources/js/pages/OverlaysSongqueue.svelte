@@ -21,7 +21,7 @@
 
 <StudioFrame page titleId="songs-title" title={t('overlays.songsTitle')} intro={t('overlays.songsIntro')} {saveState}>
   {#if data.songs}
-    <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} bind:saveState>
+    <SongsStudio browse songs={data.songs} previewOrigin={data.previewOrigin} bind:saveState>
       <SystemLink id={data.songs.id} initial={page.state?.songsLink ?? ''} />
     </SongsStudio>
   {:else}

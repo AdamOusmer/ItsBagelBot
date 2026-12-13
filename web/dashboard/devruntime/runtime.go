@@ -48,7 +48,8 @@ type runtime struct {
 	feed          object
 	recipes       []object
 
-	createdRecipes int
+	createdRecipes  int
+	overlaySequence int
 }
 
 func newRuntime(cfg services.Config) *runtime {

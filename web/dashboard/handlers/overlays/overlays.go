@@ -24,6 +24,7 @@ import (
 )
 
 const (
+	browsePath   = "/overlays/browse"
 	hubPath      = "/overlays/hub"
 	poweredPath  = "/overlays/powered"
 	songsPath    = "/overlays/songqueue"
@@ -55,6 +56,8 @@ func Register(r *routing.Router, _ *services.Services) {
 
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
+	alpha.Get(browsePath, showBrowse)
+	alpha.Post(browsePath, actionSet{"add": addTemplate, "save": saveCustom}.handle)
 	alpha.Post(hubPath, hubActions.handle)
 	alpha.Get(poweredPath, showPowered)
 	alpha.Post(poweredPath, poweredActs.handle)
@@ -89,7 +92,7 @@ func previewOrigin(r *web.Request) string {
 
 func systemOf(r *web.Request, cur *session.Session, list []services.OverlayView, template overlays.Template) *services.SystemSettings {
 	for _, overlay := range list {
-		if overlay.Template != string(template) {
+		if overlay.Template != string(template) || !matchesID(r, overlay.ID) {
 			continue
 		}
 		settings, err := services.From(r.Context()).SystemGet(r.Context(), cur, overlay.ID)
@@ -141,6 +144,27 @@ func showRoot(r *web.Request) *web.Response {
 	return inertia.Render("Overlays", props)
 }
 
+func matchesID(r *web.Request, id uint64) bool {
+	q := r.URL.Query()
+	return !q.Has("id") || wholeOrZero(q.Get("id")) == id
+}
+
+func showBrowse(r *web.Request) *web.Response {
+	cur := session.Current(r)
+	if cur == nil || !session.HasOwnerAccess(cur) {
+		return web.Redirect(hubPath)
+	}
+	props := inertia.Props{"previewOrigin": previewOrigin(r), "target": nil}
+	if r.URL.Query().Has("id") {
+		target := systemOf(r, cur, listOf(r, cur), overlays.TemplateSongs)
+		if target == nil {
+			return web.Redirect(hubPath)
+		}
+		props["target"] = target
+	}
+	return inertia.Render("OverlaysBrowse", props)
+}
+
 func showHub(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if cur == nil {
@@ -150,7 +174,7 @@ func showHub(r *web.Request) *web.Response {
 		return inertia.Render("OverlaysHub", inertia.Props{"readOnly": true, "overlays": nil})
 	}
 	return inertia.Render("OverlaysHub", inertia.Props{
-		"readOnly": false,
+		"readOnly": false, "previewOrigin": previewOrigin(r),
 		"overlays": inertia.Lazy(func(context.Context) ([]services.OverlayView, error) { return listOf(r, cur), nil }),
 	})
 }
@@ -180,7 +204,7 @@ func (p systemPage) show(r *web.Request) *web.Response {
 	if list == nil {
 		return inertia.Render(p.component, props)
 	}
-	if !hasTemplate(list, p.template) {
+	if !hasTemplate(r, list, p.template) {
 		return web.Redirect(hubPath)
 	}
 	props[p.key] = systemOf(r, cur, list, p.template)
@@ -191,9 +215,9 @@ func showPowered(r *web.Request) *web.Response { return poweredPage.show(r) }
 
 func showSongs(r *web.Request) *web.Response { return songsPage.show(r) }
 
-func hasTemplate(list []services.OverlayView, template overlays.Template) bool {
+func hasTemplate(r *web.Request, list []services.OverlayView, template overlays.Template) bool {
 	for _, overlay := range list {
-		if overlay.Template == string(template) {
+		if overlay.Template == string(template) && matchesID(r, overlay.ID) {
 			return true
 		}
 	}

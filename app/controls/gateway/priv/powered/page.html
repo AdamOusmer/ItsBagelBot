@@ -819,29 +819,20 @@
     #songs[data-style="fluid"] .g-artist { font-size: 17px; line-height: 24px; }
     #songs[data-style="fluid"]:not(.has-background) { --bb-muted: #e3e6ff; --bb-muted-soft: #f5f4ff; --bb-green-glow: #fff; }
     #songs[data-style="fluid"]:not(.has-background) .g-tray { background: linear-gradient(125deg, #151d4c, #28215a); }
-    #songs[data-style="fluid"]:not(.has-background) .g-card {
-      background: #7760ec;
+    #songs[data-style="fluid"] .g-card { background: none; }
+    #songs[data-style="fluid"] .g-card::before, #songs[data-style="fluid"] .g-card::after { display: none; }
+    #songs .fluid-surface {
+      position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit;
+      opacity: var(--song-opacity, 1); isolation: isolate;
     }
-    #songs[data-style="fluid"] .g-card::before {
-      inset: -24%;
-      background:
-        radial-gradient(ellipse 46% 41% at 53% 49%, #0c153d 12%, #151954ef 42%, transparent 82%),
-        radial-gradient(ellipse 42% 54% at 31% 38%, #395ce8 18%, transparent 74%),
-        radial-gradient(ellipse 38% 52% at 71% 60%, #5d38da 12%, transparent 80%),
-        linear-gradient(125deg, #918fff, #6558ed 50%, #b375ff);
-    }
-    #songs[data-style="fluid"]:not(.has-background) .g-card::after {
-      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-      box-shadow: inset 0 0 5px 1px #fff9, inset 0 0 26px 5px #f1d5ffed, inset 0 0 48px 8px #c5b7ff80;
+    #songs .fluid-field { display: block; width: 100%; height: 100%; }
+    #songs .fluid-surface::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      box-shadow: inset 0 0 4px 1px #fff9, inset 0 0 16px 2px #ffffff75;
     }
     @keyframes fluid-ring {
       from { opacity: 1; transform: rotate(0deg); }
       to { opacity: 0; transform: rotate(120deg); }
-    }
-    @keyframes fluid-light {
-      0% { transform: translate(-4%, 3%) rotate(-5deg); }
-      52% { transform: translate(3%, -2%) rotate(4deg); }
-      100% { transform: translate(-1%, -4%) rotate(-2deg); }
     }
     @keyframes fluid-open {
       from { width: 116px; height: 116px; bottom: 46px; }
@@ -849,14 +840,13 @@
     }
     @keyframes fluid-reveal { from { opacity: 0; } to { opacity: 1; } }
     @media (prefers-reduced-motion: no-preference) {
-      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) .g-light {
+      #songs[data-style="fluid"] .g-widget:not(.is-empty) .g-light {
         position: absolute; inset: 0; width: 22px; height: 22px; margin: auto;
         border-radius: 50%; border: 4px dotted white; opacity: 0;
         animation: fluid-ring 440ms ease-in both;
       }
-      #songs[data-style="fluid"] .g-widget:not(.is-empty, .is-paused) .g-card::before { animation: fluid-light 9s ease-in-out infinite alternate; }
-      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) .g-card { animation: fluid-open 680ms cubic-bezier(.22,.8,.2,1); }
-      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) :is(.g-main, .g-foot) { animation: fluid-reveal 240ms 380ms backwards; }
+      #songs[data-style="fluid"] .g-widget:not(.is-empty) .g-card { animation: fluid-open 680ms cubic-bezier(.22,.8,.2,1); }
+      #songs[data-style="fluid"] .g-widget:not(.is-empty) :is(.g-main, .g-foot) { animation: fluid-reveal 240ms 380ms backwards; }
     }
     #songs.is-catalog *, #songs.is-catalog *::before { animation: none !important; transition: none !important; }
 
@@ -1577,6 +1567,105 @@
         track.append(svg);
       }
 
+      const fluidDefault = { kind: 'linear', angle: 112, stops: [
+        { color: '#4475ff', position: 0 }, { color: '#3545bf', position: 44 }, { color: '#9855ff', position: 100 }
+      ] };
+
+      function fluidGradient(ctx, palette, w, h) {
+        const angle = palette.angle * Math.PI / 180;
+        const x = Math.sin(angle);
+        const y = -Math.cos(angle);
+        if (palette.kind === 'conic') return ctx.createConicGradient(angle - Math.PI / 2, w / 2, h / 2);
+        if (palette.kind === 'radial') {
+          const cx = w * (0.5 + 0.36 * x);
+          const cy = h * (0.5 + 0.36 * y);
+          return ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)));
+        }
+        const radius = (w * Math.abs(x) + h * Math.abs(y)) / 2;
+        return ctx.createLinearGradient(w / 2 - x * radius, h / 2 - y * radius, w / 2 + x * radius, h / 2 + y * radius);
+      }
+
+      function fluidTexture(palette, w, h) {
+        const source = document.createElement('canvas');
+        source.width = w;
+        source.height = h;
+        const ctx = source.getContext('2d');
+        if (palette.kind === 'random') {
+          ctx.fillStyle = palette.stops[0].color;
+          ctx.fillRect(0, 0, w, h);
+          for (const stop of scatteredStops(palette.stops, palette)) {
+            ctx.setTransform(w * stop.radius / 100, 0, 0, h * (stop.radius + 24) / 100, w * stop.x / 100, h * stop.y / 100);
+            const layer = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+            layer.addColorStop(stop.core / 100, stop.color);
+            layer.addColorStop(1, stop.color + '00');
+            ctx.fillStyle = layer;
+            ctx.fillRect(-1, -1, 2, 2);
+          }
+        } else {
+          const gradient = fluidGradient(ctx, palette, w, h);
+          for (const stop of palette.stops) gradient.addColorStop(stop.position / 100, stop.color);
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, w, h);
+        }
+        return ctx.getImageData(0, 0, w, h).data;
+      }
+
+      function fluidSurface(card, widget) {
+        const surface = mk('div', 'fluid-surface');
+        const field = mk('canvas', 'fluid-field');
+        surface.append(field);
+        card.append(surface, mk('div', 'g-light'));
+        const width = field.width = 168;
+        const height = field.height = 64;
+        const context = field.getContext('2d');
+        const image = context.createImageData(width, height);
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let previous = 0;
+        let phase = 0;
+        let palette, texture;
+        function draw() {
+          const now = performance.now();
+          const moving = !reduced.matches && !widget.classList.contains('is-paused');
+          if (moving) phase += Math.min(50, now - previous) * 0.001;
+          previous = now;
+          if (!texture || (!moving && !dirty)) return;
+          dirty = false;
+          renderFluid(image, texture, phase, palette.light);
+          context.putImageData(image, 0, 0);
+        }
+        let dirty = false;
+        draw.configure = function (background) {
+          palette = background || fluidDefault;
+          texture = fluidTexture(palette, width, height);
+          dirty = true;
+          draw();
+        };
+        return draw;
+      }
+
+      function renderFluid(image, texture, t, light) {
+        const { width, height, data } = image;
+        for (let j = 0; j < height; j++) {
+          const y = (j + 0.5) / height * 2 - 1;
+          for (let i = 0; i < width; i++) {
+            const x = (i + 0.5) / width * 2 - 1;
+            const u = x + 0.32 * Math.sin(y * 2.8 + t * 1.1 + Math.sin(3 * x - t));
+            const v = y + 0.42 * Math.sin(u * 4.3 - t * 1.5 + y);
+            const wave = Math.sin(4 * u + v * 2 + t * 1.7) + Math.sin(5 * v - u * 3 - t);
+            const depth = Math.max(0, Math.min(2.6 * (1 - Math.abs(x)), 1 - Math.abs(y)));
+            const edge = Math.exp(-depth * (3.8 + 1.35 * wave));
+            const sx = Math.round((width - 1) * (1 + u * 0.75) / 2);
+            const sy = Math.round((height - 1) * (1 + v * 0.7) / 2);
+            const from = (sy * width + sx) * 4;
+            const to = (j * width + i) * 4;
+            const intensity = (light ? 0.9 : 0.29) + 0.065 * wave + edge * (light ? -0.55 : 0.85);
+            const white = light ? 0.24 * (1 - edge) : edge * edge * 0.65;
+            for (let k = 0; k < 3; k++) data[to+k] = texture[from+k] * intensity * (1 - white) + 255 * white;
+            data[to+3] = 255;
+          }
+        }
+      }
+
       function buildGlass(root, ctx) {
         const widget = mk('div', 'g-widget is-empty');
         const tray = mk('div', 'g-tray');
@@ -1621,7 +1710,7 @@
         const foot = mk('div', 'g-foot');
         foot.append(spotifyLogo(), mk('span', '', SONGS_HINT));
         const card = mk('div', 'g-card');
-        if (root.dataset.style === 'fluid') card.append(mk('div', 'g-light'));
+        const flow = root.dataset.style === 'fluid' ? fluidSurface(card, widget) : null;
         card.append(main, foot);
         widget.append(tray, card);
         root.append(widget);
@@ -1692,7 +1781,11 @@
           paused: function (on) { widget.classList.toggle('is-paused', on); },
           empty: function (on) { widget.classList.toggle('is-empty', on); },
           upNext: function (on) { widget.classList.toggle('is-upnext-off', !on); },
-          frame: write
+          background: flow && flow.configure,
+          frame: function (elapsed, duration) {
+            write(elapsed, duration);
+            if (flow) flow();
+          }
         };
       }
 
@@ -1950,18 +2043,24 @@
         }).sort(function (a, b) { return a.position - b.position; });
       }
 
-      function scatterGradient(stops, bg) {
+      function scatteredStops(stops, bg) {
         let seed = Number(bg.seed) >>> 0;
         function random() {
           seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
           return seed / 4294967296;
         }
         const fade = Math.max(0, Math.min(100, Number(bg.fade ?? 70)));
-        const layers = stops.map(function (stop) {
+        return stops.map(function (stop) {
           const x = 8 + 0.54 * stop.position + random() * 30;
           const y = 5 + random() * 90;
           const radius = 28 + fade * 0.72;
-          return 'radial-gradient(ellipse ' + radius + '% ' + (radius + 24) + '% at ' + x + '% ' + y + '%, ' + stop.color + ' ' + (26 - fade * 0.26) + '%, transparent 100%)';
+          return { x, y, radius, core: 26 - fade * 0.26, color: stop.color };
+        });
+      }
+
+      function scatterGradient(stops, bg) {
+        const layers = scatteredStops(stops, bg).map(function ({ x, y, radius, color, core }) {
+          return 'radial-gradient(ellipse ' + radius + '% ' + (radius + 24) + '% at ' + x + '% ' + y + '%, ' + color + ' ' + core + '%, transparent 100%)';
         });
         return layers.reverse().join(',') + ',' + stops[0].color;
       }
@@ -1986,7 +2085,7 @@
         const paint = stops.length >= 2 ? gradientPaint(bg, stops) : stops[0].color;
         const colors = stops.map(function (stop) { return stop.color; });
         const average = colors.reduce(function (sum, hex) { return sum + brightness(hex); }, 0) / colors.length;
-        return { paint: paint, opacity: bg.opacity / 100, light: bg.opacity > 55 && average > 150 };
+        return { kind: bg.kind, angle: bg.angle, fade: bg.fade, seed: bg.seed, stops, paint: paint, opacity: bg.opacity / 100, light: bg.opacity > 55 && average > 150 };
       }
 
 
@@ -2058,6 +2157,7 @@
         },
         configure: function (cfg, immediate) {
           paintBackground(cfg.background);
+          if (this.view.background) this.view.background(cfg.background);
           songsRoot.classList.toggle('has-progress-color', !!cfg.progress);
           songsRoot.style.setProperty('--progress-color', cfg.progress);
           if (!immediate && this.upNext === cfg.upNext) return;
