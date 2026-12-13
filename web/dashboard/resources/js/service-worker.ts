@@ -7,11 +7,11 @@ const version: string = import.meta.env.VITE_BUILD_VERSION ?? 'dev';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-const CACHE = `bagel-dashboard-${version}`;
+const CACHE = `bagel-dashboard-v2-${version}`;
 
-const OFFLINE_URL = '/offline.html';
+const OFFLINE_URL = '/brand/v2/offline.html';
 
-const PRECACHE = [OFFLINE_URL, '/android-chrome-192x192.png'];
+const PRECACHE = [OFFLINE_URL, '/brand/v2/android-chrome-192x192.png'];
 const PRECACHE_SET = new Set(PRECACHE);
 
 async function precache(): Promise<void> {
@@ -31,10 +31,6 @@ async function dropOldCaches(): Promise<void> {
 sw.addEventListener('activate', (event) => {
   event.waitUntil(dropOldCaches().then(() => sw.clients.claim()));
 });
-
-function isPrecached(pathname: string): boolean {
-  return PRECACHE_SET.has(pathname);
-}
 
 async function serveFromCache(request: Request): Promise<Response> {
   const cached = await caches.match(request);
@@ -58,7 +54,7 @@ function isBypassed(request: Request, url: URL): boolean {
 }
 
 function route(request: Request, url: URL): Promise<Response> | undefined {
-  if (isPrecached(url.pathname)) return serveFromCache(request);
+  if (PRECACHE_SET.has(url.pathname)) return serveFromCache(request);
   if (request.mode === 'navigate') return handleNavigation(request);
   return undefined;
 }

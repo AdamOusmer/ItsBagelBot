@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"ItsBagelBot/web/dashboard/kit"
 )
 
 func staticFile(file, name string) *web.Response {
@@ -31,6 +33,8 @@ func registerPublicFiles(route *routing.Router, cfg *config.Config) {
 		}
 		name := entry.Name()
 		file := cfg.App.PublicPath(name)
-		route.Get("/"+name, func(*web.Request) *web.Response { return staticFile(file, name) })
+		serve := func(*web.Request) *web.Response { return staticFile(file, name) }
+		route.Get("/"+name, serve)
+		route.Get(kit.BrandPath+"/"+name, serve)
 	}
 }

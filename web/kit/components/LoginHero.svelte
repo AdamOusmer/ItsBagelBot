@@ -11,7 +11,7 @@
   import '@bagel/ui/styles/elements/login-hero.css';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { getI18n } from '../lib/i18n/context';
-  import { SITE } from '../lib/site-links';
+  import { SITE, SITE_LOGO } from '../lib/site-links';
 
   let { title, lede, notice, loginHref, label, children }: {
     title: string;
@@ -28,7 +28,7 @@
   <div class="material">
     <div class="announcement"><bb-fit>{t('login.topText')}</bb-fit></div>
     <div class="eyebrow">
-      <Brand title="ItsBagelBot" logoSrc="/logo.png" wordmark gradient size="lg" class="wordmark" />
+      <Brand title="ItsBagelBot" logoSrc={SITE_LOGO.standard} wordmark gradient size="lg" class="wordmark" />
     </div>
     <Heading level={1} class="headline"><bb-fit>{title}</bb-fit></Heading>
     <div class="summary" id="signin-description">

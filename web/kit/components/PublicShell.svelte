@@ -15,6 +15,7 @@
   import { LOCALES, localeName } from '../lib/i18n/messages';
   import {
     SITE,
+    SITE_LOGO,
     SITE_NAV,
     dashboardHref,
     localeOptions,
@@ -62,7 +63,7 @@
   const navProps = $derived(
     siteNavProps({
       home: locale === 'en' ? SITE.web : `${SITE.web}/${locale}/`,
-      logoSrc: '/logo.png',
+      logoSrc: SITE_LOGO.standard,
       links: resolveSiteLinks(SITE_NAV, navContext),
       ctaHref: loginHref,
       text: {
@@ -75,7 +76,7 @@
       }
     })
   );
-  const footer = $derived(siteFooterProps(footerContext, '/logo.png'));
+  const footer = $derived(siteFooterProps(footerContext, SITE_LOGO.standard));
   const locales = $derived(localeOptions(LOCALES, locale, new URL(page.url.href), localeName));
 </script>
 

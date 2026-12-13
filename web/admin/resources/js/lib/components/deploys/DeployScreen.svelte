@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import type { Snippet } from 'svelte';
   import { onNavigate } from '$app/navigation';
   import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
@@ -59,7 +60,7 @@
 
 <SetupStage label={`${eyebrow} · ${name}`} full fill {leaving} orbs={false}>
   {#snippet start()}
-    <div class="brand"><Brand title="ItsBagelBot" sub={t('admin.title')} href="/" logoSrc="/logo.png" size="sm" /></div>
+    <div class="brand"><Brand title="ItsBagelBot" sub={t('admin.title')} href="/" logoSrc={SITE_LOGO.standard} size="sm" /></div>
     <div class="ident bb-fit-box">
       <Eyebrow tone="go"><bb-fit><span data-fit>{eyebrow}</span></bb-fit></Eyebrow>
       <Heading level={5} as="span">

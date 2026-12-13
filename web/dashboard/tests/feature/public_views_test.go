@@ -57,9 +57,10 @@ func TestPublicPagesRenderTheSharedShell(t *testing.T) {
 			if c.title != "" {
 				res.AssertTitle(c.title)
 			}
-			for _, hook := range append([]string{"bb-nav", "bb-reading-progress"}, c.hooks...) {
+			for _, hook := range append([]string{"bb-nav", "bb-reading-progress", `src="/brand/v2/logo.png"`, `href="/brand/v2/site.webmanifest"`}, c.hooks...) {
 				res.AssertSee(hook)
 			}
+			res.AssertDontSee(`src="/logo.png"`)
 			if got := res.Header.Get("Set-Cookie"); got != "" {
 				t.Fatalf("a public page must not set a cookie, got %q", got)
 			}

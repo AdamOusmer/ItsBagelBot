@@ -9,6 +9,7 @@
   import { getI18n } from '../lib/i18n/context';
   import { groupsWithLockedHints } from '../lib/nav-core';
   import { railAccountValues } from '../lib/account-menu';
+  import { SITE_LOGO } from '../lib/site-links';
   import { clearOnboarding } from '../lib/onboarding';
   import type { NavGroupDef, NavLink, DashboardLink } from '../lib/types';
 
@@ -16,13 +17,13 @@
   let {
     brandTitle = 'ItsBagelBot', brandSub, crumbRoot, crumb,
     accountName, accountRole, dashboards = [], groups, mobileItems, rail = false,
-    offset = false, stacked = false, logoSrc = '/logo.png', isPremium = false, topbarContext, immersive, banner, topActions, children,
+    offset = false, stacked = false, isPremium = false, topbarContext, immersive, banner, topActions, children,
     isDelegate = false, delegateExitHref = '', delegateExitLabel = ''
   }: {
     brandTitle?: string; brandSub: string; crumbRoot: string; crumb: string;
     accountName: string; accountRole: string; dashboards?: DashboardLink[];
     groups: NavGroupDef[]; mobileItems: NavLink[]; rail?: boolean;
-    offset?: boolean; stacked?: boolean; logoSrc?: string; isPremium?: boolean; topbarContext?: UiTopbarContext; immersive?: boolean; banner?: Snippet; topActions?: Snippet; children: Snippet;
+    offset?: boolean; stacked?: boolean; isPremium?: boolean; topbarContext?: UiTopbarContext; immersive?: boolean; banner?: Snippet; topActions?: Snippet; children: Snippet;
     isDelegate?: boolean; delegateExitHref?: string; delegateExitLabel?: string;
   } = $props();
 
@@ -48,7 +49,7 @@
 </script>
 
 <AppShell
-  brand={{ title: brandTitle, sub: brandSub, href: '/', logoSrc, logoAlt: '', logoShape: isPremium ? 'circle' : 'square' }}
+  brand={{ title: brandTitle, sub: brandSub, href: '/', logoSrc: isPremium ? SITE_LOGO.premium : SITE_LOGO.standard, logoAlt: '', logoShape: isPremium ? 'circle' : 'square' }}
   crumbs={[{ label: crumbRoot, href: '/' }, { label: crumb }]}
   groups={withHints}
   dockItems={mobileItems}

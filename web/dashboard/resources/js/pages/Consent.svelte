@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import '@bagel/kit/styles/ui-console.css';
   import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -25,7 +26,7 @@
 </svelte:head>
 
 <SetupStage label={title} orbs={false}>
-  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc="/logo.png" logoAlt="" size="md" />{/snippet}
+  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#key data.screen}
     {#if data.screen === 'terms' && data.consent}
       <TermsStep {...data.consent} kicker="" locale={i18n.locale} action={actionFor('terms')} serverError={form?.error} instant />
