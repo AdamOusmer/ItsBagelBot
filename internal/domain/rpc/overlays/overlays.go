@@ -5,6 +5,7 @@ package overlaysrpc
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 
 	"ItsBagelBot/internal/domain/rpc"
@@ -94,27 +95,88 @@ func (c PoweredConfig) Validate() error {
 type SongStyle string
 
 const (
-	SongStyleGlass SongStyle = "glass"
-	SongStyleStrip SongStyle = "strip"
-	SongStyleDeck  SongStyle = "deck"
+	SongStyleGlass     SongStyle = "glass"
+	SongStyleStrip     SongStyle = "strip"
+	SongStyleStripWide SongStyle = "stripwide"
+	SongStyleDeck      SongStyle = "deck"
+	SongStylePulse     SongStyle = "pulse"
+	SongStylePoster    SongStyle = "poster"
+	SongStyleAir       SongStyle = "air"
+	SongStyleLine      SongStyle = "line"
+	SongStyleHalo      SongStyle = "halo"
+	SongStyleFluid     SongStyle = "fluid"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid}
+
+type SongStop struct {
+	Color    string `json:"color"`
+	Position int    `json:"position"`
+}
+
+type SongBackground struct {
+	Kind    string     `json:"kind"`
+	Stops   []SongStop `json:"stops"`
+	Opacity int        `json:"opacity"`
+	Angle   int        `json:"angle"`
+	Seed    uint32     `json:"seed"`
+	Fade    int        `json:"fade"`
+}
+
+var songColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func (b SongBackground) valid() bool {
+	if b.Opacity < 0 || b.Opacity > 100 {
+		return false
+	}
+	if b.Angle < 0 || b.Angle > 360 {
+		return false
+	}
+	if b.Fade < 0 || b.Fade > 100 {
+		return false
+	}
+	return b.validStops()
+}
+
+func (b SongBackground) validStops() bool {
+	previous := -1
+	for _, stop := range b.Stops {
+		if !songColor.MatchString(stop.Color) {
+			return false
+		}
+		if stop.Position <= previous || stop.Position > 100 {
+			return false
+		}
+		previous = stop.Position
+	}
+	if b.Kind == "solid" {
+		return len(b.Stops) == 1
+	}
+	return len(b.Stops) >= 2 && slices.Contains([]string{"linear", "radial", "conic", "random"}, b.Kind)
+}
 
 type SongsConfig struct {
-	Style  SongStyle `json:"style"`
-	UpNext bool      `json:"up_next"`
+	ProgressColor string          `json:"progress_color,omitempty"`
+	Background    *SongBackground `json:"background,omitempty"`
+	Style         SongStyle       `json:"style"`
+	UpNext        bool            `json:"up_next"`
 }
 
 func DefaultSongsConfig() SongsConfig {
 	return SongsConfig{Style: SongStyleGlass, UpNext: true}
 }
 
-var ErrSongStyle = errors.New("style must be glass, strip or deck")
+var ErrSongStyle = errors.New("invalid song style")
 
 func (c SongsConfig) Validate() error {
 	if !slices.Contains(SongStyles, c.Style) {
 		return ErrSongStyle
+	}
+	if c.ProgressColor != "" && !songColor.MatchString(c.ProgressColor) {
+		return errors.New("invalid song progress color")
+	}
+	if c.Background != nil && !c.Background.valid() {
+		return errors.New("invalid song background")
 	}
 	return nil
 }

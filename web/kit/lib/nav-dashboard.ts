@@ -122,6 +122,7 @@ type NavOpts = {
   section: SectionId;
   t?: (key: MessageKey) => string;
   moduleLinks: readonly NavChild[];
+  overlayLinks?: readonly NavChild[];
 };
 
 function grantedTo(def: DashboardSectionDef, sections: readonly string[]): boolean {
@@ -143,7 +144,10 @@ export function dashboardNavItems(opts: NavOpts): NavLink[] {
     sections: DASHBOARD_SECTIONS,
     visible: (def) => sectionVisible(def, opts),
     current: (def) => section === def.id,
-    children: (def) => (def.id === 'modules' ? [...opts.moduleLinks] : undefined),
+    children: (def) => {
+      if (def.id === 'modules') return [...opts.moduleLinks];
+      if (def.id === 'overlays') return opts.overlayLinks?.slice();
+    },
     t: opts.t
   });
   return links.map((link) => (betaHrefs.has(link.href) ? { ...link, count: betaLabel } : link));

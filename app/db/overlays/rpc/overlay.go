@@ -37,6 +37,13 @@ func (w Wiring) overlayList(ctx context.Context, _ overlaysrpc.OverlayUserReques
 	reply := overlaysrpc.OverlayListReply{Overlays: make([]overlaysrpc.OverlayView, len(list))}
 	for i, overlay := range list {
 		reply.Overlays[i] = overlayView(overlay, "")
+		if overlay.Template == string(overlays.TemplateSongs) {
+			var doc overlays.Document
+			if err := codec.Unmarshal(overlay.Document, &doc); err != nil {
+				return overlaysrpc.OverlayListReply{}, err
+			}
+			reply.Overlays[i].Songs = doc.Songs
+		}
 		reply.Overlays[i].Document = nil
 	}
 	return reply, nil
@@ -47,7 +54,7 @@ func (w Wiring) overlayAdd(ctx context.Context, req overlaysrpc.OverlayAddTempla
 		overlay, token, err := w.addStarter(ctx, req.Template, id)
 		return overlayReply(overlay, token, err), nil
 	}
-	overlay, token, err := w.Repo.AddTemplate(ctx, id, req.Template)
+	overlay, token, err := w.Repo.AddTemplate(ctx, id, req)
 	return overlayReply(overlay, token, err), nil
 }
 

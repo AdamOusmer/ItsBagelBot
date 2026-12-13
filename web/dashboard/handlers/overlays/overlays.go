@@ -6,6 +6,7 @@ package overlays
 import (
 	"context"
 	"net/url"
+	"slices"
 	"sync"
 
 	"go.laravel.com/inertia"
@@ -15,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 
+	"ItsBagelBot/web/dashboard/handlers/songqueue"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -24,6 +26,7 @@ import (
 )
 
 const (
+	browsePath   = "/overlays/browse"
 	hubPath      = "/overlays/hub"
 	poweredPath  = "/overlays/powered"
 	songsPath    = "/overlays/songqueue"
@@ -46,7 +49,6 @@ var (
 	hubActions  = actionSet{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
 	poweredActs = actionSet{"save": savePowered, "rotate": rotateLink}
 	songsActs   = actionSet{"savesongs": saveSongs, "rotate": rotateLink}
-	customActs  = actionSet{"save": saveCustom}
 )
 
 func Register(r *routing.Router, _ *services.Services) {
@@ -55,24 +57,15 @@ func Register(r *routing.Router, _ *services.Services) {
 
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
+	alpha.Get(browsePath, showBrowse)
+	alpha.Get(songqueue.SpotifyLibraryPath, showBrowse)
+	alpha.Get(browsePath+"/support", showBrowse)
+	alpha.Post(browsePath, actionSet{"add": addTemplate}.handle)
 	alpha.Post(hubPath, hubActions.handle)
 	alpha.Get(poweredPath, showPowered)
 	alpha.Post(poweredPath, poweredActs.handle)
 	alpha.Get(songsPath, showSongs)
 	alpha.Post(songsPath, songsActs.handle)
-	alpha.Get("/overlays/custom", showCustom)
-	alpha.Post("/overlays/custom", customActs.handle)
-}
-
-func RegisterAPI(r *routing.Router, _ *services.Services) {
-	alpha := r.Middleware(middleware.RequireAlpha())
-	alpha.Get("/overlays/assets", ownerAPI(listAssets))
-	alpha.Delete("/overlays/assets", ownerAPI(deleteAsset))
-	alpha.Post("/overlays/assets", ownerAPI(beginUpload(services.UploadAssets)))
-	alpha.Put("/overlays/assets", ownerAPI(relayPart(services.UploadAssets))).Limits(web.Limits{Body: web.NoLimit}).Timeout(0)
-	alpha.Post("/overlays/imports", ownerAPI(beginUpload(services.UploadImports)))
-	alpha.Put("/overlays/imports", ownerAPI(relayPart(services.UploadImports))).Limits(web.Limits{Body: web.NoLimit}).Timeout(0)
-	alpha.Post("/overlays/feed", ownerAPI(controlFeed))
 }
 
 func loginRedirect(next string) *web.Response {
@@ -89,7 +82,7 @@ func previewOrigin(r *web.Request) string {
 
 func systemOf(r *web.Request, cur *session.Session, list []services.OverlayView, template overlays.Template) *services.SystemSettings {
 	for _, overlay := range list {
-		if overlay.Template != string(template) {
+		if overlay.Template != string(template) || !matchesID(r, overlay.ID) {
 			continue
 		}
 		settings, err := services.From(r.Context()).SystemGet(r.Context(), cur, overlay.ID)
@@ -141,6 +134,41 @@ func showRoot(r *web.Request) *web.Response {
 	return inertia.Render("Overlays", props)
 }
 
+func matchesID(r *web.Request, id uint64) bool {
+	q := r.URL.Query()
+	return !q.Has("id") || wholeOrZero(q.Get("id")) == id
+}
+
+func spotifyLibrary(r *web.Request, cur *session.Session, props inertia.Props) {
+	props["category"] = "spotify"
+	props["spotify"] = songqueue.SetupProps(r, services.From(r.Context()), cur.EffectiveID())
+	style := overlaysrpc.SongStyle(r.URL.Query().Get("style"))
+	if slices.Contains(overlaysrpc.SongStyles, style) {
+		props["selectedStyle"] = style
+	}
+}
+
+func showBrowse(r *web.Request) *web.Response {
+	cur := session.Current(r)
+	if !session.HasOwnerAccess(cur) {
+		return web.Redirect(hubPath)
+	}
+	props := inertia.Props{"category": "widgets", "previewOrigin": previewOrigin(r), "target": nil}
+	if r.URL.Query().Has("id") {
+		target := systemOf(r, cur, listOf(r, cur), overlays.TemplateSongs)
+		if target == nil {
+			return web.Redirect(hubPath)
+		}
+		props["target"] = target
+		props["category"] = "spotify"
+	} else if r.URL.Path == songqueue.SpotifyLibraryPath {
+		spotifyLibrary(r, cur, props)
+	} else if r.URL.Path == browsePath+"/support" {
+		props["category"] = "support"
+	}
+	return inertia.Render("OverlaysBrowse", props)
+}
+
 func showHub(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if cur == nil {
@@ -150,7 +178,7 @@ func showHub(r *web.Request) *web.Response {
 		return inertia.Render("OverlaysHub", inertia.Props{"readOnly": true, "overlays": nil})
 	}
 	return inertia.Render("OverlaysHub", inertia.Props{
-		"readOnly": false,
+		"readOnly": false, "previewOrigin": previewOrigin(r),
 		"overlays": inertia.Lazy(func(context.Context) ([]services.OverlayView, error) { return listOf(r, cur), nil }),
 	})
 }
@@ -180,7 +208,7 @@ func (p systemPage) show(r *web.Request) *web.Response {
 	if list == nil {
 		return inertia.Render(p.component, props)
 	}
-	if !hasTemplate(list, p.template) {
+	if !hasTemplate(r, list, p.template) {
 		return web.Redirect(hubPath)
 	}
 	props[p.key] = systemOf(r, cur, list, p.template)
@@ -191,34 +219,11 @@ func showPowered(r *web.Request) *web.Response { return poweredPage.show(r) }
 
 func showSongs(r *web.Request) *web.Response { return songsPage.show(r) }
 
-func hasTemplate(list []services.OverlayView, template overlays.Template) bool {
+func hasTemplate(r *web.Request, list []services.OverlayView, template overlays.Template) bool {
 	for _, overlay := range list {
-		if overlay.Template == string(template) {
+		if overlay.Template == string(template) && matchesID(r, overlay.ID) {
 			return true
 		}
 	}
 	return false
-}
-
-func showCustom(r *web.Request) *web.Response {
-	cur := session.Current(r)
-	if cur == nil {
-		return loginRedirect("/overlays/custom")
-	}
-	if !session.HasOwnerAccess(cur) {
-		return inertia.Render("OverlaysCustom", inertia.Props{"readOnly": true, "overlay": nil, "missing": false})
-	}
-	id := wholeOrZero(r.URL.Query().Get("id"))
-	overlay := sync.OnceValue(func() *services.CustomOverlay {
-		if id <= 0 {
-			return nil
-		}
-		found, _ := services.From(r.Context()).CustomGet(r.Context(), cur, id)
-		return found
-	})
-	return inertia.Render("OverlaysCustom", inertia.Props{
-		"readOnly": false,
-		"overlay":  lazyprop.Pick(overlay, func(found *services.CustomOverlay) *services.CustomOverlay { return found }),
-		"missing":  lazyprop.Pick(overlay, func(found *services.CustomOverlay) bool { return id > 0 && found == nil }),
-	})
 }

@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 
 	"github.com/stretchr/testify/assert"
@@ -72,7 +73,7 @@ func observe(t *testing.T, requests engine.SongQueueSnapshot, replies ...gossipr
 	t.Helper()
 	rig := observerRig{player: &playerScript{replies: replies}, songs: &syncedSongs{requests: requests}, pages: &shownPages{}}
 	observer := &engine.SpotifyQueueObserver{
-		Gossip: rig.player, Songs: rig.songs, Pages: rig.pages,
+		Proj: &requestSettings{view: projection.ModuleView{IsEnabled: true}}, Gossip: rig.player, Songs: rig.songs, Pages: rig.pages,
 		Valkey: valkeytest.Client(t), Now: func() time.Time { return observedAt },
 	}
 	channel := uint64(time.Now().UnixNano())
@@ -127,7 +128,7 @@ func TestSpotifyQueueObserverShowsTheRequesters(t *testing.T) {
 	rig := observe(t, requests, reply)
 
 	require.Len(t, rig.pages.frames, 1)
-	assert.Equal(t, engine.SongFrame{
+	assert.Equal(t, engine.SongFrame{RequestsEnabled: true,
 		Current: &engine.SongCard{ID: "t1", Title: "Neon Tides", Artists: []string{"Halcyon Static"}, Image: "https://i.scdn.co/image/a",
 			DurationMS: 222_000, Requester: "pixelmonk"},
 		UpNext:     []engine.SongCard{{ID: "t2", Title: "Low Tide Radio"}, {ID: "t3", Title: "Gold Leaf Drift", Requester: "lunawave"}},
@@ -156,8 +157,38 @@ func TestSpotifyQueueObserverKeepsTheQueueWhileTheTrackPlays(t *testing.T) {
 		named:  []string{"", "t1"},
 		synced: 1,
 		shown: []engine.SongFrame{
-			{Current: &card, UpNext: queued, Playing: true, At: observedAt.UnixMilli()},
-			{Current: &card, UpNext: queued, ProgressMS: 9_000, At: observedAt.UnixMilli()},
+			{RequestsEnabled: true, Current: &card, UpNext: queued, Playing: true, At: observedAt.UnixMilli()},
+			{RequestsEnabled: true, Current: &card, UpNext: queued, ProgressMS: 9_000, At: observedAt.UnixMilli()},
 		},
 	}, got, "an unchanged player keeps the shown queue and leaves the request list alone")
+}
+
+type requestSettings struct {
+	projection.Reader
+	view projection.ModuleView
+}
+
+func (s *requestSettings) Module(context.Context, uint64, string) (projection.ModuleView, bool, error) {
+	return s.view, true, nil
+}
+
+func TestSpotifyQueueObserverPlaybackIndependentOfRequests(t *testing.T) {
+	settings := &requestSettings{}
+	pages := &shownPages{}
+	player := &playerScript{replies: []gossiprpc.SpotifyQueueReply{
+		{Current: &gossiprpc.SpotifyTrack{ID: "track"}, Playing: true},
+		{Unchanged: true, Playing: true, ProgressMS: 1000},
+		{Unchanged: true, Playing: true, ProgressMS: 2000},
+	}}
+	observer := engine.SpotifyQueueObserver{Proj: settings, Gossip: player, Pages: pages, Valkey: valkeytest.Client(t), Now: time.Now}
+	channel := uint64(time.Now().UnixNano())
+	for i, view := range []projection.ModuleView{{}, {IsEnabled: true}, {IsEnabled: true, Configs: []byte(`{"sr":{"enabled":false}}`)}} {
+		settings.view = view
+		_, err := observer.Observe(context.Background(), channel)
+		require.NoError(t, err)
+		frame := pages.frames[i]
+		assert.Equal(t, "track", frame.Current.ID)
+		assert.Equal(t, int64(i*1000), frame.ProgressMS)
+		assert.Equal(t, i == 1, frame.RequestsEnabled)
+	}
 }

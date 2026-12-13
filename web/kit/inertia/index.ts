@@ -8,7 +8,7 @@ import { DEFAULT_LOCALE, isLocale, translate } from '../lib/i18n/messages';
 import { resetActionFormOnNavigate } from './actions.svelte';
 import { interceptLinks, type ComponentPreloader } from './links';
 import { defineDependencies } from './navigation';
-import { defineRoutes } from './routes';
+import { defineRoutes, type RouteIds } from './routes';
 import { startPageSync } from './state.svelte';
 
 export { actionFetch, csrfHeaders, type ActionResult, type SubmitFunction } from './actions.svelte';
@@ -17,7 +17,7 @@ export { groupOf } from './routes';
 export { plainProps } from './plain-props';
 
 export type ShimOptions = {
-  routes: Record<string, string>;
+  routes: RouteIds;
   dependencies?: Record<string, string[]>;
   preload: ComponentPreloader;
 };

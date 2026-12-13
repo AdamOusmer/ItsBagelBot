@@ -66,11 +66,11 @@ func TestAddTemplateIsOnePerUserAndTemplate(t *testing.T) {
 	pub, repo := setup(t)
 	ctx := t.Context()
 
-	first, token, err := repo.AddTemplate(ctx, userID, "powered")
+	first, token, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 	require.NoError(t, err)
-	again, againToken, err := repo.AddTemplate(ctx, userID, "powered")
+	again, againToken, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 	require.NoError(t, err)
-	_, _, unknown := repo.AddTemplate(ctx, userID, "missing")
+	_, _, unknown := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "missing"})
 
 	assert.Equal(t, first, again)
 	assert.Equal(t, [2]bool{true, true}, [2]bool{token != "", againToken == ""})
@@ -82,7 +82,7 @@ func TestAddTemplateIsOnePerUserAndTemplate(t *testing.T) {
 func TestRotateChangesTokenAndGeneration(t *testing.T) {
 	pub, repo := setup(t)
 	ctx := t.Context()
-	created, oldToken, err := repo.AddTemplate(ctx, userID, "powered")
+	created, oldToken, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 	require.NoError(t, err)
 
 	rotated, newToken, err := repo.RotateOverlay(ctx, userID, created.ID)
@@ -102,7 +102,7 @@ func TestRotateChangesTokenAndGeneration(t *testing.T) {
 func TestSaveOverlayChecksConfigAndRevision(t *testing.T) {
 	fresh := func(t *testing.T) (*repository.Overlays, overlaysrpc.Overlay) {
 		_, r := setup(t)
-		created, _, err := r.AddTemplate(t.Context(), userID, "powered")
+		created, _, err := r.AddTemplate(t.Context(), userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 		require.NoError(t, err)
 		return r, created
 	}
@@ -136,7 +136,7 @@ func TestSaveOverlayChecksConfigAndRevision(t *testing.T) {
 func TestDeleteOverlayIsScopedToTheOwner(t *testing.T) {
 	pub, repo := setup(t)
 	ctx := t.Context()
-	created, _, err := repo.AddTemplate(ctx, userID, "powered")
+	created, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 	require.NoError(t, err)
 
 	require.ErrorIs(t, repo.DeleteOverlay(ctx, otherUserID, created.ID), repository.ErrNotFound)
@@ -152,7 +152,7 @@ func TestDeleteOverlayIsScopedToTheOwner(t *testing.T) {
 func TestDeleteAccountHonorsTheCutoffForOverlays(t *testing.T) {
 	_, repo := setup(t)
 	ctx := t.Context()
-	created, _, err := repo.AddTemplate(ctx, userID, "powered")
+	created, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
 	require.NoError(t, err)
 	createdAt := time.UnixMicro(created.CreatedAt)
 
@@ -163,4 +163,36 @@ func TestDeleteAccountHonorsTheCutoffForOverlays(t *testing.T) {
 	require.NoError(t, repo.DeleteAccount(ctx, userID, createdAt))
 	_, err = repo.GetOverlay(ctx, userID, created.ID)
 	require.ErrorIs(t, err, repository.ErrNotFound)
+}
+
+func TestIndependentSongCopies(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	req := overlaysrpc.OverlayAddTemplateRequest{Template: "songqueue", Instance: true, Style: overlaysrpc.SongStyleFluid}
+	first, token, err := repo.AddTemplate(ctx, userID, req)
+	require.NoError(t, err)
+	second, other, err := repo.AddTemplate(ctx, userID, req)
+	require.NoError(t, err)
+	require.NotEqual(t, token, other)
+	require.NotEqual(t, first.ID, second.ID)
+
+	cfg := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleHalo, ProgressColor: "#234567"}
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: first.ID}, Revision: first.Revision, Songs: cfg}
+	_, err = repo.SaveOverlay(ctx, otherUserID, save)
+	require.ErrorIs(t, err, repository.ErrNotFound)
+	_, err = repo.SaveOverlay(ctx, userID, save)
+	require.NoError(t, err)
+	for _, test := range []struct {
+		token string
+		want  overlaysrpc.SongsConfig
+	}{
+		{token, cfg}, {other, overlaysrpc.SongsConfig{Style: req.Style, UpNext: true}},
+	} {
+		found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(test.token))
+		require.NoError(t, err)
+		doc, err := overlays.Parse(found.Document)
+		require.NoError(t, err)
+		assert.Equal(t, test.want, *doc.Songs)
+		assert.Equal(t, "songqueue", found.Template)
+	}
 }

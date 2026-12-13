@@ -127,7 +127,13 @@ describe('nav registry', () => {
     expect(links[0].label).toBe('en:modules.catModeration');
   });
 
-  test('only the Modules row carries children', () => {
+  test('the overlay submenu follows the supplied gallery links', () => {
+    const overlayLinks = [{ href: '/overlays/hub', label: 'Your overlays' }, { href: '/overlays/browse', label: 'Browse' }];
+    const items = clientNavItems({ isDelegate: false, sections: [], section: 'overlays', moduleLinks: [], overlayLinks });
+    expect(items.find(item => item.href === '/overlays')?.children).toEqual(overlayLinks);
+  });
+
+  test('only the Modules row carries children by default', () => {
     const items = dashboardNavItems({ isDelegate: false, sections: [], section: 'overview' });
     const withKids = items.filter((i) => i.children?.length);
     expect(withKids.map((i) => i.href)).toEqual(['/modules']);
