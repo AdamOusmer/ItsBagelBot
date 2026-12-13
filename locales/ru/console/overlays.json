@@ -56,7 +56,7 @@
     "spectrum": "Спектр"
   },
   "songBackground": "Фон",
-  "songDefault": "Исходный",
+  "songReset": "Сбросить стиль",
   "songSolid": "Цвет",
   "songGradient": "Градиент",
   "songColor": "Цвет",

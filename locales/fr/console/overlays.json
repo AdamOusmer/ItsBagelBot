@@ -56,7 +56,7 @@
     "spectrum": "Spectre"
   },
   "songBackground": "Arrière-plan",
-  "songDefault": "Par défaut",
+  "songReset": "Réinitialiser le style",
   "songSolid": "Uni",
   "songGradient": "Dégradé",
   "songColor": "Couleur",

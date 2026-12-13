@@ -9,7 +9,9 @@
   import Card from '@bagel/ui/svelte/Card.svelte';
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Grid from '@bagel/ui/svelte/Grid.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Slider from '@bagel/ui/svelte/Slider.svelte';
@@ -22,7 +24,6 @@
 
   const { t } = getI18n();
   const modes = $derived([
-    { value: 'default', label: t('overlays.songDefault') },
     { value: 'solid', label: t('overlays.songSolid') },
     { value: 'gradient', label: t('overlays.songGradient') }
   ]);
@@ -37,21 +38,25 @@
   let index = $state(0);
   const selected = $derived(Math.min(index, bg.stops.length - 1));
   const sliders = $derived([
-    { key: 'opacity', label: t('overlays.songOpacity'), max: 100, unit: '%', disabled: false },
+    { key: 'opacity', label: t('overlays.songOpacity'), max: 100, unit: '%', visible: true },
     random
-      ? { key: 'fade', label: t('overlays.songFade'), max: 100, unit: '%', disabled: false }
-      : { key: 'angle', label: t('overlays.songAngle'), max: 360, unit: '°', disabled: !gradient }
+      ? { key: 'fade', label: t('overlays.songFade'), max: 100, unit: '%', visible: true }
+      : { key: 'angle', label: t('overlays.songAngle'), max: 360, unit: '°', visible: gradient }
   ] as const);
 
   function paint(change: Partial<SongBackground>) {
     onChange({ ...config, background: { ...bg, ...change } });
   }
 
+  function resetStyle() {
+    index = 0;
+    onChange({ style: config.style, up_next: config.up_next });
+  }
+
   function setMode(next: string) {
     if (mode === next) return;
     const color = bg.stops[selected]!.color;
     index = 0;
-    if (next === 'default') return onChange({ style: config.style, up_next: config.up_next });
     const stops: SongStop[] = [{ color, position: 0 }];
     if (next === 'gradient') stops.push({ color: swatches[1], position: 100 });
     paint({ kind: next === 'gradient' ? 'linear' : 'solid', stops });
@@ -95,60 +100,74 @@
     onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
 </Card>
 
-<Card as="section" class="dock" aria-labelledby="songs-background">
-  <Heading level={6} as="h2" id="songs-background">
-    <bb-fit><span data-fit="">{t('overlays.songBackground')}</span></bb-fit>
-  </Heading>
-  <div class="fields">
-    <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
-    <div class="colors">
-      <Field label={t('overlays.songColor')} fitCopy>
-        <ColorPicker value={bg.stops[selected]!.color} {swatches} onValueChange={(color) => editStop(selected, { color })} />
-      </Field>
-      <Field label={t('overlays.songType')} fitCopy>
-        <Select options={kinds} value={gradient ? bg.kind : 'linear'} disabled={!gradient} fill
-          onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
-      </Field>
-    </div>
-    <div class="palette" class:inactive={!gradient} inert={!gradient}>
-      <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
-        onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop} />
-      <div class="actions">
-        <Button size="sm" variant="secondary" disabled={gap < 0} onclick={() => addStop()}>
-          <bb-fit><span data-fit="">{t('overlays.songAdd')}</span></bb-fit>
-        </Button>
-        <Button size="sm" variant="secondary" disabled={bg.stops.length <= 2} onclick={removeStop}>
-          <bb-fit><span data-fit="">{t('overlays.songRemove')}</span></bb-fit>
-        </Button>
-        <Button size="sm" variant="secondary" disabled={!random} onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
-          <bb-fit><span data-fit="">{t('overlays.songShuffle')}</span></bb-fit>
+<Card as="section" class="dock" aria-label={t('overlays.songBackground')}>
+  <CardHead headingLevel={2} title={t('overlays.songBackground')}>
+    {#snippet actions()}
+      <div class="slot reset" inert={!config.background}>
+        <Button size="sm" variant="secondary" block onclick={resetStyle}>
+          <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
         </Button>
       </div>
+    {/snippet}
+  </CardHead>
+  <Stack>
+    <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
+    <div class="slot" inert={!background}>
+      <Stack>
+        <Grid min="42%" gap={3}>
+          <Field label={t('overlays.songColor')} for="song-color" fit>
+            <ColorPicker id="song-color" value={bg.stops[selected]!.color} disabled={!background}
+              onValueChange={(color) => editStop(selected, { color })} />
+          </Field>
+          <div class="slot" inert={!gradient}>
+            <Field label={t('overlays.songType')} fit>
+              <Select options={kinds} value={gradient ? bg.kind : 'linear'} disabled={!gradient} fill
+                onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
+            </Field>
+          </div>
+        </Grid>
+        {#each sliders as slider (slider.key)}
+          <div class="slot" inert={!slider.visible}>
+            <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
+              <Slider id="songs-{slider.key}" value={bg[slider.key]} max={slider.max}
+                aria-label={slider.label} aria-valuetext={bg[slider.key] + slider.unit} oninput={(value) => paint({ [slider.key]: value })} />
+            </Field>
+          </div>
+        {/each}
+        <div class="slot" inert={!gradient}>
+          <Stack gap={3}>
+            <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
+              onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop} />
+            <Grid min="28%" gap={2}>
+              <div class="slot" inert={gap < 0}>
+                <Button size="sm" variant="secondary" block onclick={() => addStop()}>
+                  <bb-fit><span data-fit="">{t('overlays.songAdd')}</span></bb-fit>
+                </Button>
+              </div>
+              <div class="slot" inert={bg.stops.length <= 2}>
+                <Button size="sm" variant="secondary" block onclick={removeStop}>
+                  <bb-fit><span data-fit="">{t('overlays.songRemove')}</span></bb-fit>
+                </Button>
+              </div>
+              <div class="slot" inert={!random}>
+                <Button size="sm" variant="secondary" block onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
+                  <bb-fit><span data-fit="">{t('overlays.songShuffle')}</span></bb-fit>
+                </Button>
+              </div>
+            </Grid>
+          </Stack>
+        </div>
+      </Stack>
     </div>
-    {#each sliders as slider (slider.key)}
-      <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
-        <Slider id="songs-{slider.key}" value={bg[slider.key]} max={slider.max} disabled={slider.disabled}
-          aria-label={slider.label} aria-valuetext={bg[slider.key] + slider.unit} oninput={(value) => paint({ [slider.key]: value })} />
-      </Field>
-    {/each}
-  </div>
+  </Stack>
 </Card>
 
 <style>
-  .fields {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    flex: 1;
-    align-content: space-evenly;
-    gap: var(--bb-space-4);
-    margin-block-start: var(--bb-space-4);
+  .reset { inline-size: 45%; }
+  .slot { min-inline-size: 0; }
+  .slot[inert] { opacity: 0; visibility: hidden; }
+  @media (prefers-reduced-motion: no-preference) {
+    .slot { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), visibility 0s; }
+    .slot[inert] { transition-delay: 0s, var(--bb-dur-base); }
   }
-  .colors {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--bb-space-3);
-  }
-  .palette { display: grid; gap: var(--bb-space-3); }
-  .inactive { visibility: hidden; }
-  .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bb-space-2); }
 </style>
