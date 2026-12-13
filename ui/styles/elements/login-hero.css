@@ -16,6 +16,10 @@
         height: 100%;
     }
 
+    .login-hero .announcement {
+        height: 1lh;
+    }
+
     .login-hero .summary {
         height: 58px;
     }
@@ -72,9 +76,9 @@
         .login-hero .headline { margin-top: 4px; font-size: 20px; }
         .login-hero .summary { height: clamp(60px, 20svh - 4px, 80px); margin-block: 4px 6px; }
         .login-hero .bb-alert { padding: 4px 8px; line-height: 1.3; }
-        .login-hero .actions { flex-direction: row; gap: 8px; }
-        .login-hero .cta { --btn-w: min(55%, 220px); --btn-pad: 0 10px; --btn-min-h: 44px; --btn-size: 14px; }
-        .login-hero .secondary { width: min(43%, 170px); --text-link-size: 14px; }
+        .login-hero .actions { flex-direction: row; gap: 8px; max-width: 400px; }
+        .login-hero .cta { flex: none; --btn-w: 55%; --btn-pad: 0 10px; --btn-min-h: 44px; --btn-size: 14px; }
+        .login-hero .secondary { flex: 1; --text-link-size: 14px; }
         .login-hero .consent { margin-top: 4px; line-height: 1.35; }
     }
 
