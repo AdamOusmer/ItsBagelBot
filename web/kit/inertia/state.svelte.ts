@@ -101,7 +101,7 @@ export function startPageSync(): void {
   });
   router.on('prefetched', ({ detail: { response, visit } }) => {
     if (response.headers['x-inertia']) return;
-    router.flush(visit.url);
+    void router.getPrefetching(visit.url)?.response.then(() => router.flush(visit.url));
     if (response.status === 409 && response.headers['x-inertia-version']) updated.current = true;
   });
   router.on('navigate', () => {
