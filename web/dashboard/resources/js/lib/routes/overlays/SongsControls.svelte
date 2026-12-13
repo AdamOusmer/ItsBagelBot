@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { HALO_BACKGROUND, SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -17,7 +18,8 @@
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
 
-  let { config, onChange }: {
+  let { config, onChange, children }: {
+    children: Snippet;
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -110,8 +112,9 @@
   }
 </script>
 
-<Card class="dock">
-  <Stack gap={3}>
+<Card>
+  {@render children()}
+  <Stack gap={5}>
     <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
       hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
       onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
@@ -127,7 +130,7 @@
   </Stack>
 </Card>
 
-<Card as="section" class="dock" aria-label={t('overlays.songBackground')}>
+<Card as="section" aria-label={t('overlays.songBackground')}>
   <CardHead headingLevel={2} title={t('overlays.songBackground')}>
     {#snippet actions()}
       <div class="slot reset" inert={!config.background && !config.progress_color}>
@@ -139,7 +142,7 @@
   </CardHead>
   <Stack>
     <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
-    <div class="slot" inert={!background}>
+    <div class="slot expandable" inert={!background}>
       <Stack>
         <Grid min="42%" gap={3}>
           <Field label={t('overlays.songColor')} for="song-color" fit>
@@ -154,14 +157,14 @@
           </div>
         </Grid>
         {#each sliders as slider (slider.key)}
-          <div class="slot" inert={!slider.visible}>
+          <div class="slot expandable" inert={!slider.visible}>
             <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
               <Slider id="songs-{slider.key}" value={bg[slider.key]} max={slider.max}
                 aria-label={slider.label} aria-valuetext={bg[slider.key] + slider.unit} oninput={(value) => paint({ [slider.key]: value })} />
             </Field>
           </div>
         {/each}
-        <div class="slot" inert={!gradient}>
+        <div class="slot expandable" inert={!gradient}>
           <Stack gap={3}>
             <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
               onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
@@ -193,6 +196,7 @@
 <style>
   .reset { inline-size: 45%; }
   .slot { min-inline-size: 0; }
+  .expandable[inert] { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
   .slot[inert] { opacity: 0; visibility: hidden; }
   @media (prefers-reduced-motion: no-preference) {
     .slot { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), visibility 0s; }

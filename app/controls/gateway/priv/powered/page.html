@@ -929,7 +929,8 @@
       const studio = params.get('preview') === 'songqueue' && params.get('studio') === '1';
 
       function studioScale(widget, width, height) {
-        const scale = Math.min(1.5, innerWidth / (width + 32), innerHeight / (height + 32)) || 1;
+        const inset = Math.min(80, Math.min(innerWidth, innerHeight) * 0.16);
+        const scale = Math.min(1.5, (innerWidth - inset) / width, (innerHeight - inset) / height) || 1;
         const pixel = devicePixelRatio || 1;
         const center = (size, content) => Math.round((size - content * scale) * pixel / 2) / pixel / scale + 'px';
         widget.style.left = center(innerWidth, width);

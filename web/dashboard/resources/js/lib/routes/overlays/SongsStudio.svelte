@@ -68,11 +68,12 @@
 <div class="studio-grid">
   <div class="studio-main">
     <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
-    <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
+    {@render children?.()}
   </div>
   <div class="studio-side">
-    <SongsControls {config} onChange={change} />
-    {@render children?.()}
+    <SongsControls {config} onChange={change}>
+      <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
+    </SongsControls>
   </div>
 </div>
 
@@ -80,23 +81,24 @@
   .studio-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--bb-space-4);
+    gap: var(--bb-space-6);
   }
   .studio-main {
     display: flex;
     flex-direction: column;
-    gap: var(--bb-space-4);
+    gap: var(--bb-space-6);
     min-inline-size: 0;
   }
-  .studio-side { display: flex; flex-direction: column; gap: var(--bb-space-4); }
+  .studio-side { display: flex; flex-direction: column; gap: var(--bb-space-6); min-inline-size: 0; }
   @media (min-width: 1024px) {
     .studio-grid {
       flex: 1;
       min-block-size: 0;
-      grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
     }
-    .studio-main { min-block-size: 0; }
     .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 22rem; }
-    .studio-side > :global(.dock):last-of-type { flex: 1; }
+    .studio-side { align-self: start; padding-block-end: var(--bb-space-6); }
+    .studio-main { align-self: start; block-size: clamp(29rem, 100%, 44rem); }
   }
 </style>
