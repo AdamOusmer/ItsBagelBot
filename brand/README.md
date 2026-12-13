@@ -2,6 +2,9 @@
      Proprietary. No license granted. See LICENSE.md. -->
 # ItsBagelBot identity
 
+> [!WARNING]
+> The ItsBagelBot name, symbol, wordmark and every file in this folder are the property of Adam Ousmer. They are not open source and no license is granted. Do not use, copy, modify or redistribute them without written permission.
+
 ![ItsBagelBot Standard](svg/wordmark/standard-on-dark.svg#gh-dark-mode-only)
 ![ItsBagelBot Standard](svg/wordmark/standard-on-light.svg#gh-light-mode-only)
 
