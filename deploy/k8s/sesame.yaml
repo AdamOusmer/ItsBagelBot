@@ -85,7 +85,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: sesame
-          image: ghcr.io/adamousmer/itsbagelbot/sesame:main-1796960893-15d273027ffa@sha256:0d18ed8b5794f6911e412df104a380c697637dfe7623752a71b8a8d25ea98d83
+          image: ghcr.io/adamousmer/itsbagelbot/sesame:v1.0.0@sha256:47e902106b8ea7cd299e415ac3cbe41c82c0a880efbcfce9b9cb17bd589cc348
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
