@@ -36,14 +36,11 @@ func RootProps(r *web.Request) (inertia.Props, error) {
 }
 
 func loginRedirect(r *web.Request) *web.Response {
-	next := r.URL.Path
-	if r.URL.RawQuery != "" {
-		next += "?" + r.URL.RawQuery
+	target := "/login"
+	if next := r.URL.RequestURI(); next != "/" {
+		target += "?next=" + url.QueryEscape(next)
 	}
-	if next == "/" {
-		return web.Redirect("/login")
-	}
-	return web.Redirect("/login?next=" + url.QueryEscape(next))
+	return inertia.Location(target)
 }
 
 func isCheckoutReturn(r *web.Request, path string) bool {

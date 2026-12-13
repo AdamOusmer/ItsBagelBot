@@ -210,6 +210,9 @@ func LoginPage(r *web.Request) *web.Response {
 	if session.Current(r) != nil && !r.URL.Query().Has("e") {
 		return web.Redirect("/")
 	}
+	if r.Header.Get("X-Inertia") != "" {
+		return inertia.Location(r.URL.RequestURI())
+	}
 	head.Merge(r, loginHead(r))
 	page := web.View("public.login", newLoginView(r))
 	if r.URL.Query().Has("e") || r.URL.Query().Has("next") {
