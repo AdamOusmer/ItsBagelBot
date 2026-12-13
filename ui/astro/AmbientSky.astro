@@ -8,7 +8,7 @@ import LightField from './LightField.astro';
 import '../styles/orbs.css';
 import '../styles/elements/ambient-sky.css';
 
-interface Props extends Omit<HTMLAttributes<'div'>, 'shift' | 'px' | 'py' | 'progress' | 'leaving' | 'position' | 'stillStars' | 'warmth' | 'class'> {
+interface Props extends Omit<HTMLAttributes<'div'>, 'shift' | 'px' | 'py' | 'progress' | 'leaving' | 'position' | 'stillStars' | 'orbs' | 'warmth' | 'class'> {
     shift?: number;
     px?: number;
     py?: number;
@@ -16,12 +16,13 @@ interface Props extends Omit<HTMLAttributes<'div'>, 'shift' | 'px' | 'py' | 'pro
     leaving?: boolean;
     position?: 'contained' | 'fixed';
     stillStars?: boolean;
+    orbs?: boolean;
     warmth?: number;
     class?: string;
 }
 const {
     shift = 0, px = 0, py = 0, progress = 0, leaving = false,
-    position = 'fixed', stillStars = false, warmth = 0.7,
+    position = 'fixed', stillStars = false, orbs = true, warmth = 0.7,
     class: className = '', ...rest
 } = Astro.props;
 const classes = ['bb-ambient-sky', `bb-ambient-sky--${position}`, leaving && 'bb-ambient-sky--leaving', stillStars && 'bb-ambient-sky--still-stars', className].filter(Boolean).join(' ');
@@ -35,6 +36,8 @@ const variables = `--ambient-shift: ${shift}; --ambient-px: ${px}; --ambient-py:
 >
   <div class="bb-ambient-sky__dawn"></div>
   <div class="bb-ambient-sky__field"><LightField {warmth} /></div>
-  <div class="bb-orb bb-orb--halo bb-orb--green bb-ambient-sky__orb bb-ambient-sky__orb--green"><i class="bb-orb__pulse"></i></div>
-  <div class="bb-orb bb-orb--halo bb-orb--tan bb-ambient-sky__orb bb-ambient-sky__orb--tan"><i class="bb-orb__pulse"></i></div>
+  {orbs && (<>
+    <div class="bb-orb bb-orb--halo bb-orb--green bb-ambient-sky__orb bb-ambient-sky__orb--green"><i class="bb-orb__pulse"></i></div>
+    <div class="bb-orb bb-orb--halo bb-orb--tan bb-ambient-sky__orb bb-ambient-sky__orb--tan"><i class="bb-orb__pulse"></i></div>
+  </>)}
 </div>

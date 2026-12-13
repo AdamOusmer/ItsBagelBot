@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs Moobot | Twitch-Bot-Vergleich",
-    "description": "Vergleiche Befehle, Timer, Moderation, Musik, Verlosungen und Preis. Erfahre, wann Moobot passt und wie du Befehle und Timer in ItsBagelBot importierst."
+    "description": "Vergleiche Befehle, Timer, Moderation, Musik, Verlosungen und Preis. Sieh, was du in ItsBagelBot importieren kannst."
   },
   "hero": {
     "eyebrow": "Vergleich von Twitch-Bots",
@@ -9,19 +9,12 @@
     "lead": "Denkst du über ItsBagelBot als Alternative zu Moobot nach? Vergleiche deine Befehlsantworten, Timer-Bedingungen, den Musikplayer und die Verlosungsregeln und prüfe dann, was der Export in dein Twitch-Setup übernehmen kann."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-      "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
-      "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
-      "Du willst Befehle und Timer aus einem Moobot-Export prüfen, bevor du sie speicherst."
-    ],
-    "them": [
-      "Du willst rotierende Timer-Nachrichten, die von verstrichener Zeit und Chataktivität abhängen. Referenz: https://moo.bot/docs/auto-post-twitch-chat-messages.",
-      "Du bevorzugst YouTube-Song-Anfragen mit Dauerlimit und Warteschlangenlimit pro Zuschauer. Referenz: https://moo.bot/docs/song-requests-music-through-twitch-bot.",
-      "Du willst Verlosungen mit Stichwort oder Zahlenraten und Teilnahmeeinstellungen für Abonnenten. Referenz: https://moo.bot/docs/twitch-giveaways-for-increased-engagement."
-    ]
-  },
+  "suits": [
+    "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
+    "Du willst importierte Befehle und Timer prüfen, bevor du sie speicherst."
+  ],
   "rows": [
     {
       "feature": "Chat-Befehle",
@@ -98,10 +91,6 @@
     {
       "q": "Wann ist ItsBagelBot eine sinnvolle Alternative zu Moobot?",
       "a": "Zieh es in Betracht für Anfragen in deiner echten Spotify-Warteschlange, eingebaute Abfragen für die unterstützten Spiele oder Twitch-Belohnungen für kompatible Govee-Lampen. Diese fertigen Funktionen und der Import-Assistent sind kostenlos. AutoMod ist ein Premium-Beta-Modul."
-    },
-    {
-      "q": "Wann solltest du bei Moobot bleiben?",
-      "a": "Bleib dabei, wenn dir Verlosungen mit Stichwort oder Zahlenraten genügen. Prüfe die Teilnahmeeinstellungen für Abonnenten, bevor du diesen Ablauf neu aufbaust. Referenz: https://moo.bot/docs/twitch-giveaways-for-increased-engagement."
     },
     {
       "q": "Sind kostenlose Spotify-Anfragen ohne Spotify Premium möglich?",

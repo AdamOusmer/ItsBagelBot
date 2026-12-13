@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs WizeBot | Twitch-Bot-Vergleich",
-    "description": "Vergleiche Befehle, Musik, Moderation, Spielintegrationen und Belohnungen. Erfahre, wann WizeBot passt und wie du seine öffentlichen Befehle importierst."
+    "description": "Vergleiche Befehle, Musik, Moderation, Spielintegrationen und Belohnungen. Sieh, was du in ItsBagelBot importieren kannst."
   },
   "hero": {
     "eyebrow": "Vergleich von Twitch-Bots",
@@ -9,20 +9,12 @@
     "lead": "Denkst du über ItsBagelBot als Alternative zu WizeBot nach? Vergleiche die Chat-Funktionen, die du brauchst, zusammen mit Overlays, Spielinteraktionen und Belohnungsaktionen. Der Import öffentlicher Befehle ist ein Anfang: Prüfe, was übernommen wird, bevor du den Rest neu aufbaust."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-      "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
-      "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
-      "Du willst den Chat-Text öffentlicher WizeBot-Befehle prüfen, bevor du sie speicherst."
-    ],
-    "them": [
-      "Du willst Befehle, die JavaScript mit dokumentierten WizeBot-Funktionen ausführen. Referenz: https://support.wizebot.tv/docs/JS_commands.",
-      "Du willst Twitch-Belohnungen für TTS, Sounds oder temporären VIP-Status. Referenz: https://wizebot.tv/en/services.",
-      "Du willst einen virtuellen Shop, dessen Käufe Befehle ausführen oder eine externe URL aufrufen können. Referenz: https://support.wizebot.tv/docs/currency_virtualshop.",
-      "Du willst YouTube-Anfragen mit Playlist-Steuerung im Chat. Referenz: https://support.wizebot.tv/docs/commands."
-    ]
-  },
+  "suits": [
+    "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
+    "Du willst den Chat-Text öffentlicher Befehle prüfen, bevor du sie speicherst."
+  ],
   "rows": [
     {
       "feature": "Chat-Befehle",
@@ -111,10 +103,6 @@
     {
       "q": "Wann ist ItsBagelBot eine sinnvolle Alternative zu WizeBot?",
       "a": "Zieh es in Betracht für Anfragen in deiner echten Spotify-Warteschlange, eingebaute Abfragen für die unterstützten Spiele oder Twitch-Belohnungen für kompatible Govee-Lampen. Diese fertigen Funktionen und der Import-Assistent sind kostenlos. AutoMod ist ein Premium-Beta-Modul."
-    },
-    {
-      "q": "Wann solltest du bei WizeBot bleiben?",
-      "a": "Bleib dabei, wenn deine Belohnungen einen virtuellen Shop mit Befehlsausführung oder Aufrufen externer URLs nutzen. Diese Käufe neu aufzubauen ist vom Import von Chat-Befehlstext getrennt, prüfe deshalb die Aktionen, die du brauchst, bevor du wechselst. Referenz: https://support.wizebot.tv/docs/currency_virtualshop."
     },
     {
       "q": "Sind kostenlose Spotify-Anfragen ohne Spotify Premium möglich?",

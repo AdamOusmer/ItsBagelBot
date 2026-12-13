@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs StreamElements | Twitch-Bot-Vergleich",
-    "description": "Vergleiche Spotify-Anfragen, Befehle, Filter, Spielstatistiken, Belohnungen und Preis. Erfahre, wann StreamElements passt und wie du importierst."
+    "description": "Vergleiche Spotify-Anfragen, Befehle, Filter, Spielstatistiken, Belohnungen und Preis. Sieh, was du in ItsBagelBot importieren kannst."
   },
   "hero": {
     "eyebrow": "Vergleich von Twitch-Bots",
@@ -9,20 +9,12 @@
     "lead": "Denkst du über ItsBagelBot als Alternative zu StreamElements für deinen Twitch-Chat nach? Vergleiche Musikwiedergabe, Spielabfragen, Moderation und Belohnungen und entscheide dann, welche Teile deines Setups du umziehen willst."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Du willst, dass Chat-Anfragen deine echte Spotify-Warteschlange steuern, und du hast Spotify Premium.",
-      "Du willst eingebaute Abfragen für Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM.",
-      "Du willst Twitch-Kanalpunkte-Aktionen für Spotify-Anfragen oder kompatible Govee-Lampen.",
-      "Du willst importierte Befehle, Timer und Schlüsselworttrigger prüfen, bevor du sie speicherst."
-    ],
-    "them": [
-      "Du willst Overlays, visuelle Alerts, Trinkgelder und einen Chatbot in einer Plattform. Referenz: https://support.streamelements.com/hc/en-us/articles/10474662182162-Quick-Start-Guide.",
-      "Du willst YouTube-Anfragen mit Freigabe in der Warteschlange oder Anfragen gegen Trinkgeld. Referenz: https://docs.streamelements.com/chatbot/modules/songrequest.",
-      "Du willst Verlosungen mit Ticketkosten, Teilnahmelimits und höheren Gewinnchancen für Abonnenten. Referenz: https://docs.streamelements.com/chatbot/modules/giveaways.",
-      "Du willst Timer, die Nachrichten rotieren lassen und Bedingungen zu Kategorie oder Titel nutzen. Referenz: https://docs.streamelements.com/chatbot/timers."
-    ]
-  },
+  "suits": [
+    "Du willst, dass Chat-Anfragen deine echte Spotify-Warteschlange steuern, und du hast Spotify Premium.",
+    "Du willst eingebaute Abfragen für Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM.",
+    "Du willst Twitch-Kanalpunkte-Aktionen für Spotify-Anfragen oder kompatible Govee-Lampen.",
+    "Du willst importierte Befehle, Timer und Schlüsselworttrigger prüfen, bevor du sie speicherst."
+  ],
   "rows": [
     {
       "feature": "Chat-Befehle",
@@ -117,10 +109,6 @@
     {
       "q": "Wann ist ItsBagelBot eine sinnvolle Alternative zu StreamElements?",
       "a": "Zieh es in Betracht für Spotify-Anfragen in der Warteschlange, eingebaute Abfragen für unterstützte Spiele oder native Twitch-Kanalpunkte-Aktionen für kompatible Govee-Lampen. Diese fertigen Funktionen und der Import-Assistent sind kostenlos. AutoMod ist ein Premium-Beta-Modul."
-    },
-    {
-      "q": "Wann passt StreamElements besser zu mir?",
-      "a": "Es passt zu einem Setup, das einen Overlay-Manager, visuelle Alerts, Trinkgelder und einen Chatbot in einer Plattform braucht. Wenn du diese Werkzeuge bereits nutzt, vergleiche vor dem Wechsel die Chat-Funktionen, die du brauchst. Referenz: https://support.streamelements.com/hc/en-us/articles/10474662182162-Quick-Start-Guide."
     },
     {
       "q": "Steuert StreamElements !sr deine Spotify-Wiedergabe?",

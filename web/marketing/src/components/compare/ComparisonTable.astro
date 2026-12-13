@@ -1,0 +1,112 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import Card from '@bagel/ui/astro/Card.astro';
+import Table from '@bagel/ui/astro/Table.astro';
+import TextLink from '@bagel/ui/astro/TextLink.astro';
+import ComparisonText from './ComparisonText.astro';
+
+interface Props {
+    class: string;
+    label: string;
+    headings: string[];
+    rows: { title: string; href?: string; cells: string[]; source: string }[];
+    sourceLink: string;
+}
+
+const { label, headings, rows, sourceLink } = Astro.props;
+---
+
+<Card flush class={`matrix ${Astro.props.class}`}>
+    <Table roomy label={label} role="table" class="comparison">
+        <thead class="head" role="rowgroup">
+            <tr role="row">
+                {headings.map((heading) => <th scope="col" role="columnheader" class="label">{heading}</th>)}
+            </tr>
+        </thead>
+        <tbody role="rowgroup" class="body">
+            {rows.map((row) => (
+                <tr class="entry" role="row">
+                    <th class="key" scope="row" role="rowheader">
+                        {row.href ? <TextLink variant="inline" href={row.href}>{row.title}</TextLink> : row.title}
+                    </th>
+                    {row.cells.map((cell, i) => (
+                        <td class="value" role="cell">
+                            <span class="field" aria-hidden="true">{headings[i + 1]}</span>
+                            <ComparisonText text={cell} />
+                        </td>
+                    ))}
+                    <td class="source" role="cell">
+                        <TextLink variant="quiet" touch class="citation" aria-label={`${sourceLink} · ${row.title}`} href={row.source} external>
+                            {sourceLink}
+                        </TextLink>
+                    </td>
+                </tr>
+            ))}
+        </tbody>
+    </Table>
+</Card>
+
+<style>
+    .matrix {
+        --card-bg: transparent;
+        --card-radius: 0;
+        --card-shadow: none;
+        --rule: rgba(var(--bb-white-rgb), .09);
+    }
+
+    .comparison {
+        table-layout: fixed;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: break-word;
+    }
+
+    .label {
+        background: var(--bb-elev-1);
+        color: var(--bb-paper);
+        font: 600 15px/1.4 var(--bb-font-body);
+        letter-spacing: -.01em;
+        text-transform: none;
+        padding: 18px 20px;
+        vertical-align: middle;
+    }
+
+    .label:first-child { width: max(17%, 10rem); }
+    .label:last-child { width: 8rem; text-align: right; }
+    .rnd__table .label:nth-child(2) { width: 9rem; }
+    .rnd__table .label:nth-child(4) { width: 25%; }
+
+    .entry + .entry { border-top: 1px solid var(--rule); }
+    .entry:is(:hover, :focus-within) { background: rgba(var(--bb-white-rgb), .025); }
+
+    .key, .value, .source { padding: 22px 20px; }
+    .key { color: var(--bb-paper); font-weight: 600; }
+    .value { color: var(--bb-muted-soft); overflow-wrap: anywhere; }
+    .source { text-align: right; }
+    .citation { margin-block: -10px; color: var(--bb-tan-light); }
+    .field { display: none; }
+
+    @media (max-width: 1000px) {
+        .comparison, .body { display: block; }
+        .head { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+        .entry {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 16px;
+            padding: clamp(18px, 4vw, 28px);
+        }
+        .key, .value, .source { padding: 0; }
+        .key { font-size: 18px; letter-spacing: -.02em; }
+        .source { grid-area: 1 / 2; }
+        .value { grid-column: 1 / -1; }
+        .field {
+            display: block;
+            color: var(--bb-mint);
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+    }
+</style>

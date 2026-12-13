@@ -4,13 +4,10 @@
 
 import Layout from '../../../layouts/Layout.astro';
 import PageHero from '@bagel/ui/astro/PageHero.astro';
-import Button from '@bagel/ui/astro/Button.astro';
-import Card from '@bagel/ui/astro/Card.astro';
 import GuideCard from '../../../components/guides/GuideCard.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
 import Text from '@bagel/ui/astro/Text.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
-import Code from '@bagel/ui/astro/Code.astro';
 import Section from '@bagel/ui/astro/Section.astro';
 import { getLangFromUrl, localeStaticPaths, localizePath, useTranslations } from '../../../i18n/ui';
 import { getGuide, getHub, guideIndex, guidePath, guideSlugs, hubBodyLang, hubLocales } from '../../../lib/guides/registry';
@@ -26,59 +23,46 @@ const guides = guideSlugs.map((slug) => ({
     href: guidePath(slug, lang),
     ...getGuide(slug, lang).meta.card,
 }));
-const [first, ...rest] = guides;
+const resources = [
+    { ...hub.tool, class: 'ghub__tool' },
+    {
+        href: localizePath('/guides/variables', lang),
+        eyebrow: t('guide.variablesEyebrow'),
+        name: t('guide.variablesTitle'),
+        description: t('guide.variablesDescription'),
+        cta: t('guide.variablesCta'),
+        class: 'ghub__variables',
+    },
+];
 ---
 
 <Layout title={hub.meta.title} description={hub.meta.description} ogType="article" noindex={!translated} alternateLocales={translated ? hubLocales() : []}>
-    <PageHero eyebrow={hub.meta.eyebrow} title={hub.meta.heading} description={hub.meta.lead} />
+    <PageHero class="ghub__intro" aria-label={hub.meta.eyebrow} title={hub.meta.heading} description={hub.meta.lead} />
 
     <Section size="flush" class="ghub">
-        <Card atmo hover as="a" href={hub.tool.href} label={hub.tool.eyebrow} class="ghub__tool reveal-in" style="--reveal-i: 1; --bb-cursor: quiet">
-            <span class="ghub__tool-demo" slot="band" aria-hidden="true">
-                <span class="ghub__tool-line"><bb-fit mode="block" set:html={hub.tool.demoIn}></bb-fit></span>
-                <span class="ghub__tool-line ghub__tool-line--out"><bb-fit mode="block" set:html={hub.tool.demoOut}></bb-fit></span>
-            </span>
-            <span class="ghub__tool-body">
-                <span class="ghub__tool-copy">
-                    <Heading level={3} variant="card" as="span" class="ghub__tool-name"><bb-fit>{hub.tool.name}</bb-fit></Heading>
-                    <Text as="span" tone="muted-light" class="ghub__tool-desc"><bb-fit mode="block">{hub.tool.description}</bb-fit></Text>
-                </span>
-                <Button as="span" class="ghub__tool-btn" style="--bb-cursor: follow"><bb-fit>{hub.tool.cta}</bb-fit></Button>
-            </span>
-        </Card>
-
-        <Card atmo hover as="a" href={localizePath('/guides/variables', lang)} label={t('guide.variablesEyebrow')} class="ghub__variables reveal-in" style="--reveal-i: 2; --bb-cursor: quiet">
-            <span class="ghub__variables-band" slot="band" aria-hidden="true">
-                <Code tone="token">{'{user}'}</Code><Code tone="token">{'{counter:name}'}</Code><Code tone="token">{'{random}'}</Code><Code tone="token">{'{...}'}</Code>
-            </span>
-            <span class="ghub__variables-body">
-                <span class="ghub__variables-copy">
-                    <Heading level={4} as="span" class="ghub__variables-name"><bb-fit>{t('guide.variablesTitle')}</bb-fit></Heading>
-                    <Text as="span" tone="muted-light" class="ghub__variables-desc"><bb-fit mode="block">{t('guide.variablesDescription')}</bb-fit></Text>
-                </span>
-                <Button as="span" variant="secondary" class="ghub__variables-btn" style="--bb-cursor: follow"><bb-fit>{t('guide.variablesCta')}</bb-fit></Button>
-            </span>
-        </Card>
-
-        <div class="ghub__start">
-            <GuideCard {...first} cta={hub.readCta} wide revealIndex={2} />
-        </div>
-
-        <div class="ghub__grid">
-            {rest.map((guide, i) => (
-                <GuideCard {...guide} cta={hub.readCta} revealIndex={Math.min(i + 3, 6)} />
+        <div class="ghub__resources">
+            {resources.map((resource) => (
+                <TextLink variant="quiet" href={resource.href} class={`ghub__resource ${resource.class}`} title={resource.cta}>
+                    <Text as="span" mono size="xs" class="ghub__kind"><bb-fit>{resource.eyebrow}</bb-fit></Text>
+                    <Heading level={2} as="span" class="ghub__name"><bb-fit>{resource.name}</bb-fit></Heading>
+                    <Text as="span" tone="muted-light" class="ghub__desc"><bb-fit mode="block">{resource.description}</bb-fit></Text>
+                </TextLink>
             ))}
         </div>
 
-        <div class="ghub__help ghub__compare reveal-in" style="--reveal-i: 6">
-            <Text tone="muted" class="ghub__help-prompt"><bb-fit>{t('compare.guidesPrompt')}</bb-fit></Text>
+        <div class="ghub__directory">
+            {guides.map((guide) => <GuideCard {...guide} cta={hub.readCta} />)}
+        </div>
+
+        <div class="ghub__help ghub__compare">
+            <Text tone="muted" class="ghub__help-prompt"><bb-fit mode="block">{t('compare.guidesPrompt')}</bb-fit></Text>
             <div class="ghub__help-links">
                 <TextLink href={localizePath('/vs', lang)} label={t('compare.allComparisons')} fit />
             </div>
         </div>
 
-        <div class="ghub__help reveal-in" style="--reveal-i: 6">
-            <Text tone="muted" class="ghub__help-prompt"><bb-fit>{hub.help.prompt}</bb-fit></Text>
+        <div class="ghub__help">
+            <Text tone="muted" class="ghub__help-prompt"><bb-fit mode="block">{hub.help.prompt}</bb-fit></Text>
             <div class="ghub__help-links">
                 {hub.help.links.map((link) => (
                     <TextLink href={link.href} label={link.label} external={link.external} fit />
@@ -89,148 +73,67 @@ const [first, ...rest] = guides;
 </Layout>
 
 <style>
+    .ghub__intro {
+        --page-hero-title-lines: 1;
+        --page-hero-title-lines-phone: 1;
+        --page-hero-desc-lines: 2;
+        --page-hero-desc-lines-phone: 3;
+        min-height: auto;
+    }
+
     .ghub {
-        width: min(var(--bb-content-max), calc(100% - 48px));
+        width: min(1080px, calc(100% - 48px));
         margin-inline: auto;
-        padding-bottom: 110px;
+        padding-bottom: var(--bb-space-section);
     }
 
-    .ghub__tool {
-        --card-band-h: 128px;
-        margin-bottom: 40px;
-    }
-
-    .ghub__tool-body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: var(--bb-space-4) 40px;
-    }
-
-    .ghub__tool-copy { display: block; min-width: 0; }
-
-    .ghub__tool-name {
-        display: block;
-        margin-bottom: var(--bb-space-2);
-    }
-
-    .ghub__tool-desc {
-        display: block;
-        max-width: 60ch;
-        height: calc(3 * 1lh);
-    }
-
-    .ghub__tool-btn { --btn-w: 13rem; --btn-justify: safe center; }
-
-    .ghub__tool-demo {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 10px;
-        height: 100%;
-        padding-right: 140px;
-        font-family: var(--bb-font-mono);
-        font-size: var(--bb-text-sm);
-        line-height: 1.6;
-    }
-
-    .ghub__tool-line {
-        display: flex;
-        flex-direction: column;
-        justify-content: safe center;
-        height: calc(2 * 1lh);
-        color: rgba(var(--bb-white-rgb), 0.85);
-    }
-
-    .ghub__tool-line :global(i) {
-        font-style: normal;
-        color: var(--bb-tan-light);
-        background: rgba(var(--bb-tan-rgb), 0.07);
-        box-shadow: var(--bb-depth-0);
-        border-radius: var(--bb-radius-xs);
-        padding: 1px var(--bb-space-1);
-    }
-
-    .ghub__tool-line--out {
-        position: relative;
-        height: calc(2 * 1lh + 10px);
-        padding-top: 10px;
-        color: var(--bb-green-glow);
-    }
-
-    .ghub__tool-line--out::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 48px;
-        height: 1px;
-        background: var(--bb-tan);
-        opacity: 0.5;
-    }
-
-    .ghub__tool:focus-visible {
-        outline: 2px solid var(--bb-green-glow);
-        outline-offset: 3px;
-    }
-
-    .ghub__variables { --card-band-h: 78px; margin-bottom: 40px; }
-    .ghub__variables-band { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; height: 100%; padding-right: 48px; font-size: var(--bb-text-sm); }
-    .ghub__variables-body { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-5); }
-    .ghub__variables-copy { display: block; flex: 1 1 0; min-width: 0; }
-    .ghub__variables-name { display: block; margin-bottom: 6px; }
-    .ghub__variables-desc { display: block; max-width: 62ch; height: calc(2 * 1lh); }
-    .ghub__variables-btn { --btn-w: 18rem; --btn-justify: safe center; flex: none; }
-
-    .ghub__start {
-        --card-band-h: 92px;
-        margin-bottom: 20px;
-    }
-
-    .ghub__grid {
-        --card-band-h: 108px;
+    .ghub__resources {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
+        gap: clamp(28px, 5vw, 80px);
+        margin-bottom: 36px;
     }
+
+    .ghub__resource {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        padding-block: 12px;
+    }
+
+    .ghub__kind { color: var(--bb-tan-light); }
+    .ghub__name { font-size: clamp(22px, 2.4vw, 28px); font-weight: 500; }
+    .ghub__resource:is(:hover, :focus-visible) .ghub__name { color: var(--bb-mint); }
+    .ghub__desc { height: 3lh; font-size: 15px; }
+    .ghub__directory { border-bottom: 1px solid var(--bb-rule); }
 
     .ghub__help {
         display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        gap: 14px;
-        margin-top: 44px;
-        padding-top: 28px;
-        border-top: 1px solid var(--bb-border);
+        gap: 16px;
+        margin-top: 24px;
     }
 
-    .ghub__help-prompt { flex: 1 1 100%; min-width: 0; }
+    .ghub__help-prompt { flex: 1; min-width: 0; }
+    .ghub__help-links { display: flex; gap: 24px; max-width: 100%; min-width: 0; }
 
-    .ghub__help-links {
-        display: grid;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-        gap: 20px;
-        width: min(100%, 460px);
-        margin-left: auto;
-    }
-
-    @media (max-width: 860px) {
-        .ghub__grid { grid-template-columns: 1fr; }
-        .ghub__tool-body { grid-template-columns: 1fr; }
-        .ghub__tool-demo { padding-right: 0; }
-        .ghub__variables-body { align-items: stretch; flex-direction: column; }
-        .ghub__variables-copy { flex: none; }
-        .ghub__tool-desc { height: calc(5 * 1lh); }
-        .ghub__variables-desc { height: calc(4 * 1lh); }
+    @media (max-width: 950px) {
+        .ghub__desc { height: 4lh; }
+        .ghub__help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
     }
 
     @media (max-width: 760px) {
-        .ghub { width: calc(100% - 32px); }
+        .ghub { width: calc(100% - 36px); }
+        .ghub__resources { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 12px; }
+        .ghub__desc { height: 3lh; }
+        .ghub__variables .ghub__desc { height: 2lh; }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .ghub__tool-btn { transition: none; }
+    @media (max-width: 480px) {
+        .ghub__help-links { flex-direction: column; gap: 8px; }
+        .ghub__help-prompt { height: 2lh; }
+        .ghub__desc { height: 4lh; }
+        .ghub__variables .ghub__desc { height: 2lh; }
     }
 </style>

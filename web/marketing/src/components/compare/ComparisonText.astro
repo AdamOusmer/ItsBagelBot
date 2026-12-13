@@ -1,0 +1,14 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import TextLink from '@bagel/ui/astro/TextLink.astro';
+
+interface Props {
+    text: string;
+}
+
+const parts = Astro.props.text.split(/(https:\/\/[^\s,]+[^\s.,])/g);
+---
+
+{parts.map((part, i) => i % 2 ? <TextLink variant="inline" href={part} external title={part}>{new URL(part).hostname}</TextLink> : part)}

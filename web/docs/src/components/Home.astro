@@ -4,11 +4,14 @@
 
 import { webHref } from '@bagel/kit/site-links';
 import AlertBanner from '@bagel/ui/astro/AlertBanner.astro';
-import PageHero from '@bagel/ui/astro/PageHero.astro';
+import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
+import Card from '@bagel/ui/astro/Card.astro';
+import Eyebrow from '@bagel/ui/astro/Eyebrow.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
-import Label from '@bagel/ui/astro/Label.astro';
+import Icon from '@bagel/ui/astro/Icon.astro';
 import Text from '@bagel/ui/astro/Text.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
+import type { IconName } from '@bagel/ui/lib/icons';
 
 import { docsI18n } from '../i18n/ui';
 import Base from '../layouts/Base.astro';
@@ -22,6 +25,13 @@ interface Props {
 const { locale } = Astro.props;
 const { t } = docsI18n(locale);
 const pages = pagesFor(locale);
+const icons: Record<string, IconName> = {
+  start: 'commands',
+  platform: 'branch',
+  services: 'server',
+  reference: 'list',
+  records: 'audit',
+};
 const lanes = spaces.map(({ key, label, featured }) => ({
   key,
   title: t(label),
@@ -31,27 +41,38 @@ const lanes = spaces.map(({ key, label, featured }) => ({
 ---
 
 <Base title={t('title')} locale={locale}>
-  <PageHero eyebrow={t('brand')} title={t('home.title')} description={t('home.lead')} />
-
   <div class="doc-home">
-    <div class="doc-home__search"><SearchButton locale={locale} /></div>
+    <div class="doc-home__sky" aria-hidden="true">
+      <AmbientSky position="contained" stillStars orbs={false} warmth={0.55} />
+    </div>
+
+    <header class="doc-intro">
+      <Eyebrow ruled>{t('brand')}</Eyebrow>
+      <Heading level={1} class="doc-intro__title"><bb-fit mode="block">{t('home.title')}</bb-fit></Heading>
+      <Text size="lg" tone="muted-soft" class="doc-intro__lead"><bb-fit mode="block">{t('home.lead')}</bb-fit></Text>
+      <div class="doc-intro__search"><SearchButton locale={locale} expanded /></div>
+    </header>
 
     <div class="doc-home__lanes">
-      {lanes.map((lane, index) => (
-        <section class="doc-lane" aria-labelledby={`lane-${lane.key}`}>
-          <div class="doc-lane__side">
-            <Label mono as="span">{String(index + 1).padStart(2, '0')}</Label>
-            <Heading level={3} as="h2" id={`lane-${lane.key}`}>{lane.title}</Heading>
+      {lanes.map((lane) => (
+        <Card as="section" class={lane.key === 'start' ? 'doc-lane doc-lane--start' : 'doc-lane'} aria-labelledby={`lane-${lane.key}`}>
+          <div class="doc-lane__summary">
+            <div class="doc-lane__heading">
+              <Icon name={icons[lane.key]} size={24} />
+              <Heading level={3} as="h2" id={`lane-${lane.key}`} class="doc-lane__title"><bb-fit>{lane.title}</bb-fit></Heading>
+            </div>
+            <Text tone="muted-soft" class="doc-lane__lead"><bb-fit mode="block">{lane.lead}</bb-fit></Text>
           </div>
-          <div class="doc-lane__body">
-            <Text tone="muted-light">{lane.lead}</Text>
-            <ul class="doc-lane__links">
-              {lane.links.map((page) => (
-                <li><TextLink variant="arrow" href={page.href} label={page.label} /></li>
-              ))}
-            </ul>
-          </div>
-        </section>
+          <ul class="doc-lane__links">
+            {lane.links.map((page) => (
+              <li class="doc-lane__entry">
+                <TextLink variant="arrow" href={page.href} class="doc-lane__link">
+                  <span class="doc-lane__text"><bb-fit>{page.label}</bb-fit></span>
+                </TextLink>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ))}
     </div>
 
@@ -61,66 +82,145 @@ const lanes = spaces.map(({ key, label, featured }) => ({
 
 <style>
   .doc-home {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    gap: var(--bb-space-7);
-    width: min(100% - 48px, 1120px);
-    margin-inline: auto;
-    padding-bottom: 120px;
+    gap: clamp(36px, 5vw, 64px);
+    padding: calc(var(--doc-nav-offset) + clamp(48px, 7svh, 84px)) max(16px, (100% - 1080px) / 2) 120px;
+    overflow: clip;
   }
 
-  .doc-home__search {
-    width: min(100%, 420px);
-    align-self: center;
+  .doc-home__sky {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: clamp(580px, 84svh, 840px);
+    mask-image: linear-gradient(black 55%, transparent);
+    pointer-events: none;
+    --ambient-dawn-height: 100%;
+    --ambient-dawn-bottom: 26%;
+  }
+
+  .doc-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+
+  .doc-intro__title {
+    width: 100%;
+    height: 1lh;
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: var(--bb-tracking-tight);
+    background: linear-gradient(var(--bb-white) 40%, var(--bb-tan-light));
+    background-clip: text;
+    color: transparent;
+  }
+
+  .doc-intro__lead {
+    width: min(100%, 550px);
+    height: 2lh;
+    text-wrap: balance;
+  }
+
+  .doc-intro__search {
+    margin-top: 12px;
+    width: min(100%, 540px);
+    box-shadow: 0 14px 40px rgba(var(--bb-shadow-rgb), .28);
+    border-radius: var(--bb-radius-sm);
   }
 
   .doc-home__lanes {
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--bb-border);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 24px);
   }
 
   .doc-lane {
+    --card-pad: clamp(20px, 2.6vw, 32px);
+    --card-bg: rgba(var(--bb-card-bg-rgb), .72);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: var(--bb-space-7);
-    padding-block: var(--bb-space-7);
-    border-bottom: 1px solid var(--bb-border);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--bb-space-5);
   }
 
-  .doc-lane__side {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-2);
-  }
-
-
-  .doc-lane__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-4);
-  }
-
-  .doc-lane__links {
-    display: grid;
+  .doc-lane--start {
+    --card-bg: radial-gradient(ellipse 65% 180% at 0 0, rgba(var(--bb-green-glow-rgb), .18), transparent), var(--bb-elev-1);
+    grid-column: 1 / -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--bb-space-2) var(--bb-space-5);
+    align-items: center;
+    gap: calc(2 * var(--card-pad) + 24px);
   }
 
-  @media (max-width: 900px) {
-    .doc-home {
-      width: min(100% - 32px, 1120px);
-    }
+  .doc-lane__heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--bb-green-glow);
+  }
 
-    .doc-lane {
+  .doc-lane__title {
+    flex: 1;
+    min-width: 0;
+    font-size: clamp(24px, 2vw, 30px);
+    letter-spacing: var(--bb-tracking-display);
+  }
+
+  .doc-lane__lead {
+    margin-top: 12px;
+    height: 2lh;
+  }
+
+  .doc-lane__entry + .doc-lane__entry {
+    border-top: 1px solid var(--doc-divider);
+  }
+
+  .doc-lane__link {
+    width: 100%;
+    margin: 0;
+    min-height: 46px;
+    padding-inline-end: 6px;
+    color: var(--bb-tan-light);
+    font-size: var(--bb-text-md);
+    line-height: 1.35;
+  }
+
+  .doc-lane__link:is(:hover, :focus-visible) {
+    color: var(--bb-white);
+  }
+
+  .doc-lane__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @media (max-width: 940px) {
+    .doc-lane__lead { height: 3lh; }
+  }
+
+  @media (max-width: 760px) {
+    .doc-home__lanes, .doc-lane--start {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--bb-space-4);
     }
-  }
 
-  @media (max-width: 560px) {
-    .doc-lane__links {
-      grid-template-columns: minmax(0, 1fr);
+    .doc-intro__title {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 2lh;
+      font-size: clamp(36px, 8vw, 48px);
+    }
+
+    .doc-intro__lead {
+      height: 3lh;
+      font-size: var(--bb-text-md);
     }
   }
 </style>

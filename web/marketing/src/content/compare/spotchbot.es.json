@@ -1,28 +1,20 @@
 {
   "meta": {
     "title": "ItsBagelBot vs SpotchBot | Bots de peticiones de Spotify",
-    "description": "Compara peticiones de Spotify en Twitch: cola gratis, búsqueda, puntos del canal y precio. Descubre cuándo te conviene SpotchBot y cuándo ItsBagelBot."
+    "description": "Compara las peticiones de Spotify en Twitch. Así gestiona ItsBagelBot la cola gratuita, las búsquedas, los puntos del canal y los overlays de OBS."
   },
   "hero": {
     "eyebrow": "Comparativa de bots de peticiones de canciones",
     "title": "ItsBagelBot vs SpotchBot",
-    "lead": "¿Buscas una alternativa a SpotchBot? Ambos bots añaden las peticiones de los espectadores a tu propia cola de Spotify, y ambos necesitan Spotify Premium. Se diferencian en el tamaño de la cola gratis, en quién puede unirse y en qué más hace el bot por tu chat."
+    "lead": "ItsBagelBot añade las peticiones del chat a tu cola de Spotify. Puedes usarlo en cualquier canal de Twitch y elegir cuántas canciones puede añadir cada espectador."
   },
   "reviewed": "2026-11-16",
-  "suits": {
-    "us": [
-      "Quieres una cola de peticiones larga en un plan gratuito: la cola no tiene límite de tamaño.",
-      "Quieres un solo bot para peticiones de canciones, comandos personalizados, temporizadores, puntos de fidelidad, sorteos y estadísticas de juego.",
-      "Tu canal es nuevo o pequeño. Inicias sesión con Twitch y empiezas; no hay un mínimo de seguidores.",
-      "Quieres una búsqueda cuidadosa: artista y título en cualquier orden, y un rechazo cuando nada coincide."
-    ],
-    "them": [
-      "Quieres que los espectadores busquen y pidan desde una página web con resultados en vivo. Referencia: https://spotchbot.com/docs/streamer-page.",
-      "Quieres una fuente de navegador para OBS que muestre la canción actual y la cola. Referencia: https://spotchbot.com/docs/overlay.",
-      "Quieres votos para saltar o una duración máxima por canción. Referencia: https://spotchbot.com/docs/settings.",
-      "Quieres eliminatorias de Song Battle o una lista de reproducción de la comunidad. Referencia: https://spotchbot.com/docs/pro."
-    ]
-  },
+  "suits": [
+    "Quieres una cola de peticiones larga en un plan gratuito: la cola no tiene límite de tamaño.",
+    "Quieres un solo bot para peticiones de canciones, comandos personalizados, temporizadores, puntos de fidelidad, sorteos y estadísticas de juego.",
+    "Tu canal es nuevo o pequeño. Inicias sesión con Twitch y empiezas; no hay un mínimo de seguidores.",
+    "Quieres una búsqueda cuidadosa: artista y título en cualquier orden, y un rechazo cuando nada coincide."
+  ],
   "rows": [
     {
       "feature": "Fuente de música",
@@ -44,7 +36,7 @@
     },
     {
       "feature": "Tamaño de la cola gratis",
-      "us": "La cola no tiene límite de tamaño en el plan gratuito.",
+      "us": "Con el plan gratuito puedes dejar la cola sin límite o fijar un máximo en el panel.",
       "them": "El plan gratuito admite hasta 6 canciones en la cola. Pro figura como ilimitado.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -74,19 +66,19 @@
     },
     {
       "feature": "Página pública de la cola",
-      "us": "Una página en vivo por canal en queue.itsbagelbot.com/sr/ muestra la pista actual y las próximas peticiones. Es solo de consulta.",
+      "us": "Escribe !srlist en el chat para obtener el enlace a la cola de tu canal. Verás la canción actual y las próximas peticiones.",
       "them": "Una página por canal en spotchbot.com/s/ inserta la transmisión, muestra la cola y acepta peticiones mediante una búsqueda en vivo tras iniciar sesión con Twitch.",
       "source": "https://spotchbot.com/docs/streamer-page"
     },
     {
       "feature": "Overlay para OBS",
-      "us": "Sin overlay. !current y !srlist responden en el chat, y la página pública de la cola muestra la misma lista.",
+      "us": "Añade el overlay de peticiones como fuente de navegador en OBS para mostrar la canción actual y las siguientes.",
       "them": "Una fuente de navegador transparente muestra la canción actual y la próxima cola.",
       "source": "https://spotchbot.com/docs/overlay"
     },
     {
       "feature": "Bloqueos y acceso",
-      "us": "Los niveles de permiso y las cuotas deciden quién puede pedir. No hay lista de bloqueo de canciones ni de artistas.",
+      "us": "Elige quién puede pedir canciones y fija límites distintos para espectadores, suscriptores, VIP y moderadores.",
       "them": "Las peticiones se pueden limitar a grupos como los suscriptores. Bloquear usuarios es gratis; bloquear canciones, álbumes y artistas requiere Pro.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -110,34 +102,30 @@
       "Inicia sesión en ItsBagelBot con Twitch y abre Peticiones de canciones en el panel.",
       "Añade el Client ID y el secreto de tu aplicación de Spotify. Sirve la aplicación que ya creaste: añade la URI de redirección que muestra el panel y luego conecta tu cuenta de Spotify.",
       "Define quién puede poner canciones en cola y los límites por espectador. Activa !sr, la recompensa de puntos del canal o ambos.",
-      "Prueba !sr en el chat y luego desactiva las peticiones de canciones en el bot anterior para que el chat reciba una sola respuesta."
+      "Desactiva !sr en tu bot anterior antes de probar el comando con ItsBagelBot."
     ],
     "cta": "Lee la guía de configuración de Spotify"
   },
   "faq": [
     {
-      "q": "¿Es ItsBagelBot una alternativa gratuita a SpotchBot?",
-      "a": "Las peticiones de canciones forman parte del plan gratuito de ItsBagelBot, con una cola sin límite de tamaño. Spotify Premium sigue siendo necesario, como en cualquier bot que controle una cola de Spotify."
+      "q": "¿Puedo aceptar peticiones de música gratis?",
+      "a": "Sí. ItsBagelBot incluye las peticiones en su plan gratuito. Para reproducir música necesitas Spotify Premium."
     },
     {
-      "q": "¿Ambos bots necesitan Spotify Premium?",
-      "a": "Sí. Spotify solo permite que las aplicaciones controlen la cola en cuentas Premium. Ambos bots también te piden crear tu propia aplicación en el panel de desarrolladores de Spotify."
+      "q": "¿Cómo conecto Spotify?",
+      "a": "Crea una aplicación en el panel de desarrolladores de Spotify, conecta tu cuenta Premium e inicia la reproducción en un dispositivo."
     },
     {
-      "q": "¿Cuándo debería seguir con SpotchBot?",
-      "a": "Quédate si dependes de su página web de peticiones, su overlay de la cola para OBS, los votos para saltar, Song Battle o la lista de la comunidad. ItsBagelBot no ofrece esas funciones."
+      "q": "¿Necesito un mínimo de seguidores?",
+      "a": "No. Puedes conectar ItsBagelBot en cuanto tengas un canal de Twitch."
     },
     {
-      "q": "¿Puede un canal con menos de 100 seguidores usar peticiones de Spotify?",
-      "a": "ItsBagelBot no exige un mínimo de seguidores: inicia sesión con Twitch y configúralo. La documentación de SpotchBot indica que las plazas nuevas de la beta requieren al menos 100 seguidores en Twitch. Referencia: https://spotchbot.com/docs/troubleshooting."
+      "q": "¿Cuántas canciones caben en la cola gratuita?",
+      "a": "Deja en blanco el límite de la cola para que sea ilimitada. Puedes fijar un límite por espectador igualmente."
     },
     {
-      "q": "¿Cuántas canciones caben en la cola gratis?",
-      "a": "El plan gratuito de ItsBagelBot ofrece una cola sin límite de tamaño. La tabla de planes de SpotchBot indica hasta 6 canciones en Free e ilimitadas en Pro. Referencia: https://spotchbot.com/docs/pro."
-    },
-    {
-      "q": "¿Puedo usar ambos bots a la vez?",
-      "a": "Ambos responden a !sr por defecto, así que una petición recibiría dos respuestas y podría ponerse en cola dos veces. Prueba un bot cada vez y desactiva !sr en el otro mientras lo haces."
+      "q": "¿Puedo mostrar la cola de Spotify en OBS?",
+      "a": "Añade el overlay de peticiones como fuente de navegador en OBS para mostrar la canción actual y las siguientes."
     }
   ],
   "sources": [

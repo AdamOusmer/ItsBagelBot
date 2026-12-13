@@ -1,0 +1,99 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { attentive, curious } from '@luzir/bolota/expression';
+import PageHero from '@bagel/ui/astro/PageHero.astro';
+import SectionNav from '@bagel/ui/astro/SectionNav.astro';
+import Text from '@bagel/ui/astro/Text.astro';
+import BolotaSvg from '../BolotaSvg.astro';
+import { staticBolota } from '../../lib/bolota';
+
+interface Props {
+    hero: { eyebrow: string; title: string; lead: string };
+    reviewed?: { date: string; label: string };
+    sections?: { href: string; label: string }[];
+}
+
+const { hero, reviewed, sections } = Astro.props;
+---
+
+<PageHero class={reviewed ? 'article' : 'hub'} aria-label={hero.eyebrow} title={hero.title} description={hero.lead}>
+    <div slot="art" class="balance" aria-hidden="true">
+        <svg class="stand" viewBox="0 0 320 144" fill="none">
+            <path d="M160 104v28m-16 2h32" stroke="var(--bb-tan-deep)" stroke-width="7" stroke-linecap="round" />
+            <path d="M29 46q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12M153 14q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8M289 24q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10" fill="var(--bb-tan-light)" />
+        </svg>
+        <div class="beam">
+            <svg viewBox="0 0 320 144" fill="none">
+                <defs>
+                    <linearGradient id="balance-light">
+                        <stop stop-color="var(--bb-green-glow)" />
+                        <stop offset=".5" stop-color="var(--bb-mint)" />
+                        <stop offset="1" stop-color="var(--bb-tan)" />
+                    </linearGradient>
+                </defs>
+                <path d="m32 116 256-24" stroke="url(#balance-light)" stroke-width="7" stroke-linecap="round" />
+            </svg>
+            <BolotaSvg class="face left" bolota={staticBolota('oven_fresh', 164, 'green', attentive)} />
+            <BolotaSvg class="face right" bolota={staticBolota('sesame_742', 164, 'tan', curious)} />
+        </div>
+        <svg class="pivot" viewBox="0 0 320 144" fill="none">
+            <circle cx="160" cy="104" r="8" fill="var(--bb-tan-light)" />
+            <circle cx="160" cy="104" r="3.5" fill="var(--bb-tan-deep)" />
+        </svg>
+    </div>
+</PageHero>
+{reviewed && <Text class="vs__reviewed" size="sm" tone="muted"><time datetime={reviewed.date}>{reviewed.label}</time></Text>}
+
+{sections && (
+    <div class="jump">
+        <SectionNav orientation="horizontal" label={hero.eyebrow} items={sections} class="sections" />
+    </div>
+)}
+
+<style>
+    .hub, .article {
+        --page-hero-measure: var(--bb-content-narrow);
+        --page-hero-title-lines: 1;
+        --page-hero-title-lines-phone: 2;
+    }
+    .hub { --page-hero-desc-lines: 2; --page-hero-desc-lines-phone: 4; }
+    .article { --page-hero-desc-lines: 4; --page-hero-desc-lines-phone: 7; }
+
+    .balance {
+        position: relative;
+        width: clamp(150px, 18vw, 230px);
+        margin: 0 auto 20px;
+        aspect-ratio: 20 / 9;
+    }
+
+    .stand, .beam, .pivot { position: absolute; inset: 0; }
+    .beam { transform-origin: 50% calc(100% * 104 / 144); }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .beam { animation: balance 7s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+    }
+
+    @keyframes balance {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(10.71deg); }
+    }
+
+    .face { position: absolute; width: 50%; }
+    .left { left: 2%; top: -13%; rotate: -6deg; }
+    .right { right: 2%; top: -23%; rotate: 6deg; }
+
+    .vs__reviewed {
+        text-align: center;
+        margin: clamp(-42px, -3vw, -16px) 0 8px;
+        position: relative;
+    }
+
+    .jump { padding-inline: 16px; }
+
+    .sections {
+        justify-content: safe center;
+        flex-wrap: wrap;
+    }
+</style>

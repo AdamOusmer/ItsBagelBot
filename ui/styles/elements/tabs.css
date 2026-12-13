@@ -27,6 +27,7 @@
 
     .bb-tabs--even {
         display: grid;
+        grid-template-columns: var(--tab-columns, none);
         grid-auto-columns: minmax(0, 1fr);
         grid-auto-flow: column;
         gap: 4px;
@@ -34,10 +35,14 @@
 
     /* Even cells give the label the room; the glide fills the cell anyway. */
     .bb-tabs--even > .bb-tab {
+        flex-direction: var(--tab-direction, row);
+        gap: var(--tab-gap, 8px);
         justify-content: safe center;
         min-width: 0;
         padding-inline: 4px;
     }
+
+    .bb-tabs--even > .bb-tab:has(.bb-tab__count) > bb-fit { min-width: 0; }
 
     .bb-tabs--plain > .bb-tab {
         min-height: calc(var(--bb-space-6) + var(--bb-space-2));

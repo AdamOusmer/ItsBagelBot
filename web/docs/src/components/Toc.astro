@@ -18,7 +18,7 @@ const items = sections.map(({ slug, text }) => ({ href: `#${slug}`, label: text 
 ---
 
 <div class="doc-onpage">
-  {!bare && <Label mono as="span">{t('chrome.onThisPage')}</Label>}
+  {!bare && <Label mono as="span" class="doc-onpage__label">{t('chrome.onThisPage')}</Label>}
   <SectionNav label={t('chrome.onThisPage')} items={items} variant="toc" />
 </div>
 
@@ -27,6 +27,11 @@ const items = sections.map(({ slug, text }) => ({ href: `#${slug}`, label: text 
     display: flex;
     flex-direction: column;
     gap: var(--bb-space-3);
+  }
+
+  .doc-onpage__label {
+    padding-inline: 12px;
+    color: var(--bb-mint);
   }
 </style>
 
