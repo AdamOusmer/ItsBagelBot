@@ -60,27 +60,75 @@ export function poweredPreviewUrl(config: PoweredConfig, premium: boolean, origi
   return `${origin}/powered?${query}`;
 }
 
-export const SONG_STYLES = ['glass', 'strip', 'deck'] as const;
+export const SONG_STYLES = ['glass', 'strip', 'stripwide', 'deck', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid'] as const;
 export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
 
 export type SongStyle = (typeof SONG_STYLES)[number];
 
+export const SONG_GRADIENTS = ['linear', 'radial', 'conic', 'random'] as const;
+export type SongStop = { color: string; position: number };
+export interface SongBackground {
+  kind: 'solid' | (typeof SONG_GRADIENTS)[number];
+  stops: SongStop[];
+  opacity: number;
+  angle: number;
+  seed: number;
+  fade: number;
+}
+
+export const HALO_BACKGROUND: SongBackground = {
+  kind: 'random', angle: 135, opacity: 100, seed: 34, fade: 54,
+  stops: [
+    { color: '#15142e', position: 0 },
+    { color: '#02676e', position: 12 },
+    { color: '#472b82', position: 60 },
+    { color: '#852554', position: 100 }
+  ]
+};
+
 export interface SongsConfig {
+  background?: SongBackground;
+  progress_color?: string;
   style: SongStyle;
   up_next: boolean;
 }
 
-export type SongsConfigError = 'overlays.invalidSongStyle';
+export type SongsConfigError = 'overlays.invalidSongStyle' | 'overlays.saveInvalid';
 
 export function defaultSongsConfig(): SongsConfig {
   return { style: DEFAULT_SONG_STYLE, up_next: true };
 }
 
+const songColor = /^#[0-9a-f]{6}$/i;
+
+function validStop(stop: SongStop, index: number, stops: SongStop[]) {
+  if (!songColor.test(stop?.color)) return false;
+  const previous = stops[index - 1]?.position ?? -1;
+  return inRange(stop.position, 0, 100) && stop.position > previous;
+}
+
+function validStops(bg: SongBackground) {
+  if (!Array.isArray(bg.stops) || !bg.stops.every(validStop)) return false;
+  if (bg.kind === 'solid') return bg.stops.length === 1;
+  return bg.stops.length >= 2 && SONG_GRADIENTS.includes(bg.kind);
+}
+
 export function songsConfigError(config: SongsConfig): SongsConfigError | null {
-  return (SONG_STYLES as readonly string[]).includes(config.style) ? null : 'overlays.invalidSongStyle';
+  if (!(SONG_STYLES as readonly string[]).includes(config.style)) return 'overlays.invalidSongStyle';
+  if (config.progress_color !== undefined && !songColor.test(config.progress_color)) return 'overlays.saveInvalid';
+  if (config.background && !validBackground(config.background)) return 'overlays.saveInvalid';
+  return null;
+}
+
+function validBackground(bg: SongBackground) {
+  if (!validStops(bg)) return false;
+  if (!inRange(bg.fade, 0, 100) || !inRange(bg.seed, 0, 4294967295)) return false;
+  return inRange(bg.opacity, 0, 100) && inRange(bg.angle, 0, 360);
 }
 
 export function songsPreviewUrl(config: SongsConfig, origin: string = POWERED_ORIGIN): string {
   const query = new URLSearchParams({ preview: 'songqueue', style: config.style, upnext: config.up_next ? '1' : '0' });
+  if (config.progress_color) query.set('progress_color', config.progress_color);
+  if (config.background) query.set('background', JSON.stringify(config.background));
   return `${origin}/o?${query}`;
 }

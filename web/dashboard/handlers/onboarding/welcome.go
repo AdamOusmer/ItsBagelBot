@@ -19,6 +19,7 @@ import (
 
 	"ItsBagelBot/web/dashboard/handlers/consent"
 	"ItsBagelBot/web/dashboard/handlers/settings"
+	"ItsBagelBot/web/dashboard/handlers/songqueue"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -74,7 +75,7 @@ func show(r *web.Request) *web.Response {
 		"connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
 		"askEmails": askEmails,
 		"askReplay": gate.NeedsReplayChoice(state, current), "replay": gate.SessionReplay(svc, state, current),
-		"spotify": spotifySetup(r, svc, current.UserID),
+		"spotify": songqueue.SetupProps(r, svc, current.UserID),
 	})
 }
 

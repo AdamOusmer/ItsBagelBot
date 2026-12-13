@@ -74,17 +74,18 @@
     const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (!link) return;
     accountOpen = false;
-    if (!onnavigate) return;
     const href = link.getAttribute('href');
     if (!href) return;
+    if (link.hasAttribute('aria-current')) expanded = href;
+    if (!onnavigate) return;
     event.preventDefault();
     onnavigate(href);
   }
 
-  let manual = $state<Record<string, boolean>>({});
-  const isOpen = (item: UiNavLink) => manual[item.href ?? ''] ?? !!item.current;
+  let expanded = $derived(groups.flatMap(group => group.items).find(item => item.current)?.href);
+  const isOpen = (item: UiNavLink) => expanded !== undefined && expanded === item.href;
   const toggle = (item: UiNavLink) => {
-    manual[item.href ?? ''] = !isOpen(item);
+    expanded = isOpen(item) ? undefined : item.href;
   };
 
   let railEl = $state<HTMLElement | null>(null);
@@ -93,7 +94,7 @@
   $effect(() => {
     if (!railEl) return;
     void groups;
-    void manual;
+    void expanded;
     return mountGlide(railEl, { observe: navEl, selector: '.bb-rail-item.is-active' });
   });
 </script>

@@ -22,6 +22,8 @@
   let {
     screen,
     mode,
+    overlayStyle,
+    busy = false,
     dir = 1,
     setup,
     locale,
@@ -30,6 +32,8 @@
     onfinish
   }: {
     screen: SpotifyScreen;
+    overlayStyle?: string;
+    busy?: boolean;
     mode: 'onboarding' | 'standalone';
     dir?: number;
     setup: SpotifySetupData;
@@ -66,9 +70,9 @@
     done: 'spotifySetup.doneBody'
   });
   const title = $derived(t(screen === 'signin' && handoff ? 'spotifySetup.handoffTitle' : titles[screen]));
-  const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
+  const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(overlayStyle && s === 'done' ? 'overlays.songsBanner.line' : bodies[s]));
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
-  const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
+  const connectHref = $derived(overlayStyle ? '/spotify/connect?return=overlay&style=' + overlayStyle : onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
   const connect = spotifyConnect(() => {
     clientSecret = '';
     onmove('signin');
@@ -119,8 +123,8 @@
 
   {#if screen === 'app'}
     <div class="copies">
-      {@render copyRow(t('spotifySetup.appNameLabel'), t('spotifySetup.appNameValue'))}
-      {@render copyRow(t('spotifySetup.descriptionLabel'), t('spotifySetup.descriptionValue'))}
+      {@render copyRow(t('spotifySetup.appNameLabel'), overlayStyle ? 'ItsBagelBot' : t('spotifySetup.appNameValue'))}
+      {@render copyRow(t('spotifySetup.descriptionLabel'), t(overlayStyle ? 'overlays.songsBanner.line' : 'spotifySetup.descriptionValue'))}
       {#if setup.redirectUri}
         {@render copyRow(t('spotifySetup.redirectLabel'), setup.redirectUri)}
       {:else}
@@ -129,7 +133,7 @@
     </div>
   {:else if screen === 'signin' && handoff}
     <div class="copies">{@render copyRow(t('spotifySetup.handoffLabel'), setup.handoffUrl)}</div>
-  {:else if screen === 'done'}
+  {:else if screen === 'done' && !overlayStyle}
     <div class="solo"><CopySurface variant="well" text={SAMPLE} hint={t('common.copy')} copiedLabel={t('common.copied')} /></div>
   {/if}
 
@@ -151,6 +155,8 @@
       <Button onclick={() => invalidateAll()}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.signInCta')}</ButtonLink>
+    {:else if overlayStyle}
+      <Button {busy} onclick={onfinish}>{t('overlays.addToLibrary')}</Button>
     {:else if onboarding}
       <Button onclick={onfinish}>{t('spotifySetup.continue')}</Button>
     {:else}

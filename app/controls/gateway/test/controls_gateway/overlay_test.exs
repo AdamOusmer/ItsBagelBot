@@ -544,6 +544,33 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   @tag overlay: @songs
+  test "only live streams record usage and a style change moves the next sample", %{
+    http_port: port,
+    agent: agent
+  } do
+    before = usage_count("Opened/spotify/glass")
+    HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
+    assert usage_count("Opened/spotify/glass") == before
+    live = events(port, [link_header()])
+    assert usage_count("Opened/spotify/glass") == before + 1
+
+    update_overlay(agent, fn entry ->
+      entry |> put_in([:document, "songs", "style"], "stripwide") |> Map.put(:revision, 4)
+    end)
+
+    check_now()
+    live = HttpClient.await(live, &String.contains?(&1.body, "event: revision\ndata: 4\n\n"))
+    seconds = usage_count("ActiveSeconds/spotify/stripwide")
+    signal_streams(:ping)
+    HttpClient.await(live, &(byte_size(&1.body) > byte_size(live.body)))
+    assert usage_count("ActiveSeconds/spotify/stripwide") == seconds + 15
+    HttpClient.close(live)
+  end
+
+  defp usage_count(key),
+    do: Map.get(Platform.Metrics.snapshot(ControlsGateway.Metrics), "Overlay/" <> key, 0)
+
+  @tag overlay: @songs
   test "a song overlay announces itself open, alive and closed, and gets song frames", %{
     http_port: port
   } do
@@ -704,9 +731,11 @@ defmodule ControlsGateway.OverlayTest do
     end
   end
 
-  defp check_now do
+  defp check_now, do: signal_streams(:check)
+
+  defp signal_streams(message) do
     pids = Registry.select(ControlsGateway.Connections, [{{:_, :"$1", :_}, [], [:"$1"]}])
-    Enum.each(pids, &send(&1, :check))
+    Enum.each(pids, &send(&1, message))
   end
 
   defp events(port, headers) do

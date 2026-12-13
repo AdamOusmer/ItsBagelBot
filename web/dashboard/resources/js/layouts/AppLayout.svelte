@@ -2,6 +2,8 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
+  import { SvelteMap } from 'svelte/reactivity';
+  import { setOverlayLinks } from '#lib/routes/overlays/links';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -73,6 +75,9 @@
 
   const path = $derived(page.url.pathname);
   const section = $derived(sectionForPath(path));
+  const overlayBoard = $derived(section === 'overlays' ? data.board : null);
+  const links = $derived(overlayBoard === null ? null : new SvelteMap<number, string>());
+  setOverlayLinks(() => links);
   const crumb = $derived(t(`nav.${section}`));
 
   afterNavigate(({ type }) => {
@@ -98,7 +103,11 @@
   const navLabel = (key: string) => data.navLabels[key] ?? key;
   const items = $derived(dashboardNavItems({
     isDelegate, sections, section, t: navLabel,
-    moduleLinks: data.moduleNav
+    moduleLinks: data.moduleNav,
+    overlayLinks: data.isAlpha ? [
+      { href: '/overlays/hub', label: t('overlays.yours') },
+      { href: '/overlays/browse', label: t('overlays.songBrowse') }
+    ] : undefined
   }));
   const groups = $derived(dashboardNavGroups(items, t));
   const sectionLabels = $derived(sections.map((key) => data.navLabels[`nav.${key}`] ?? key));
@@ -130,7 +139,6 @@
   rail
   {topbarContext}
   isPremium={data.isPremium}
-  immersive={path.startsWith('/overlays/custom')}
   {isDelegate}
   delegateExitHref="/delegate/exit"
   delegateExitLabel={t('banner.leaveShared')}
@@ -213,4 +221,3 @@
 </form>
 
 <form method="POST" action="/settings?/markPeeked" use:enhance={failToast(t('serverErrors.updateRetry'))} bind:this={peekForm} hidden></form>
-

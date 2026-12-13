@@ -33,7 +33,13 @@ type callbackCase struct {
 	partial     string
 }
 
+const overlayBack = "/overlays/browse/spotify?style=pulse"
+
 var callbackCases = []callbackCase{
+	{name: "first overlay connection keeps requests off", path: callback, stored: stateValue, exchange: `{"refresh_token":"r"}`, want: overlayBack + "&connected=1", back: overlayBack, enables: 1, partial: `"configs":{"sr":{"allowOffline":false,"enabled":false,"perm":"everyone"}}`},
+	{name: "existing overlay connection leaves request settings alone", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r"}`, want: overlayBack + "&connected=1", back: overlayBack},
+	{name: "failed overlay connection keeps selection", path: callback, stored: stateValue, exchange: `{"error":"invalid_grant"}`, want: overlayBack + "&e=oauth", back: overlayBack},
+	{name: "reject injected return parameters", path: callback, stored: stateValue, exchange: `{"error":"invalid_grant"}`, want: "/overlays/browse/spotify?e=oauth", back: overlayBack + "&next=bad"},
 	{name: "first connect turns song requests on", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
 		partial: `"configs":{"sr":{"allowOffline":false,"enabled":true,"perm":"everyone"}}`},
 	{name: "first connect keeps saved song request settings", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
@@ -89,6 +95,12 @@ func (c callbackCase) client(g *tests.Rig) *laraveltest.Client {
 func (c callbackCase) checkWrites(t *testing.T, writes []string) {
 	if len(writes) != c.enables {
 		t.Fatalf("module writes = %d, want %d", len(writes), c.enables)
+	}
+	if len(writes) == 0 {
+		return
+	}
+	if c.back == overlayBack && !strings.Contains(writes[0], `"is_enabled":false`) {
+		t.Errorf("requests should be off: %s", writes[0])
 	}
 	if c.partial != "" && !strings.Contains(writes[0], c.partial) {
 		t.Errorf("write %s lacks %s", writes[0], c.partial)

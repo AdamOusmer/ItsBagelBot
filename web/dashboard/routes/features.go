@@ -47,7 +47,6 @@ var APIFeatures = []Feature{
 	counters.RegisterAPI,
 	loyalty.RegisterAPI,
 	songqueue.RegisterAPI,
-	overlays.RegisterAPI,
 	billing.RegisterAPI,
 	settings.RegisterAPI,
 }

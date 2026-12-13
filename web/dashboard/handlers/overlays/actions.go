@@ -16,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 
+	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/rpc"
@@ -110,7 +111,8 @@ func rotateLink(r *web.Request) *web.Response {
 }
 
 type templateForm struct {
-	Template string `json:"template"`
+	Style    overlaysrpc.SongStyle `json:"style"`
+	Template string                `json:"template"`
 }
 
 var addableTemplates = []overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs}
@@ -122,12 +124,21 @@ func addTemplate(r *web.Request) *web.Response {
 	}
 	form, _ := r.Bind[templateForm]()
 	template := overlays.Template(form.Template)
-	if !slices.Contains(addableTemplates, template) {
+	instance := r.URL.Path == browsePath
+	req := overlaysrpc.OverlayAddTemplateRequest{Template: form.Template, Instance: instance, Style: form.Style}
+	if !slices.Contains(addableTemplates, template) || !validSelection(req) {
 		return forms.Fail(r, http.StatusBadRequest, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)})
 	}
 	return runLink(r, cur, "overlays:add_template", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
-		return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, template)
+		return services.From(r.Context()).OverlayAddTemplate(r.Context(), cur, req)
 	})
+}
+
+func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
+	if req.Instance && req.Template == string(overlays.TemplateSongs) {
+		return slices.Contains(overlaysrpc.SongStyles, req.Style)
+	}
+	return req.Style == ""
 }
 
 func deleteOverlay(r *web.Request) *web.Response {
@@ -169,14 +180,22 @@ func (f poweredForm) save() (services.SystemSave, error) {
 }
 
 type songsForm struct {
-	ID          string `json:"id"`
-	Style       string `json:"style"`
-	UpNext      string `json:"up_next"`
-	ExpectedRev string `json:"expected_rev"`
+	ProgressColor string `json:"progress_color"`
+	Background    string `json:"background"`
+	ID            string `json:"id"`
+	Style         string `json:"style"`
+	UpNext        string `json:"up_next"`
+	ExpectedRev   string `json:"expected_rev"`
 }
 
 func (f songsForm) save() (services.SystemSave, error) {
-	songs := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
+	songs := overlaysrpc.SongsConfig{ProgressColor: f.ProgressColor, Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
+	if f.Background != "" {
+		songs.Background = &overlaysrpc.SongBackground{}
+		if err := codec.Unmarshal([]byte(f.Background), songs.Background); err != nil {
+			return services.SystemSave{}, err
+		}
+	}
 	return services.SystemSave{ID: wholeOrZero(f.ID), Songs: songs, Revision: wholeOrZero(f.ExpectedRev)}, songs.Validate()
 }
 
@@ -237,64 +256,3 @@ var saveSongs = saveSystem("overlays:songs_save", func(r *web.Request) (services
 	form, _ := r.Bind[songsForm]()
 	return form.save()
 })
-
-type customForm struct {
-	ID       string `json:"id"`
-	Document string `json:"document"`
-}
-
-var customRefusals = map[rpc.Code]struct {
-	status int
-	key    string
-}{
-	rpc.CodeConflict: {http.StatusConflict, "overlayEditor.save.conflict"},
-	rpc.CodeInvalid:  {http.StatusBadRequest, "overlayEditor.save.invalid"},
-}
-
-func customRefused(r *web.Request, err error, current *services.CustomOverlay) *web.Response {
-	if current != nil {
-		return forms.Fail(r, http.StatusConflict, map[string]any{errorKey: text(r, "overlayEditor.save.conflict", nil), "current": current})
-	}
-	if known, ok := customRefusals[rpc.CodeOf(err)]; ok {
-		return forms.Fail(r, known.status, map[string]any{errorKey: text(r, known.key, nil)})
-	}
-	return forms.Fail(r, http.StatusServiceUnavailable, map[string]any{errorKey: text(r, "overlayEditor.save.failed", nil)})
-}
-
-func persistCustom(r *web.Request, cur *session.Session, id uint64, doc overlays.Document) (services.CustomOverlay, string, *web.Response) {
-	svc := services.From(r.Context())
-	if id == 0 {
-		view, err := svc.CustomCreate(r.Context(), cur, doc)
-		if err != nil {
-			return view, "", customRefused(r, err, nil)
-		}
-		return view, "overlays:custom_create", nil
-	}
-	view, current, err := svc.CustomSave(r.Context(), cur, services.CustomSave{ID: id, Document: doc})
-	if err != nil {
-		return view, "", customRefused(r, err, current)
-	}
-	return view, "overlays:custom_save", nil
-}
-
-func saveCustom(r *web.Request) *web.Response {
-	cur, refused := ownerOnly(r, errorKey)
-	if refused != nil {
-		return refused
-	}
-	form, _ := r.Bind[customForm]()
-	doc, err := overlays.Parse([]byte(form.Document))
-	if err != nil {
-		return forms.Fail(r, http.StatusBadRequest, map[string]any{errorKey: text(r, "overlayEditor.save.invalid", nil)})
-	}
-	view, audit, failed := persistCustom(r, cur, wholeOrZero(form.ID), doc)
-	if failed != nil {
-		return failed
-	}
-	services.From(r.Context()).AuditImpersonation(r.Context(), cur, audit, "")
-	data := map[string]any{"ok": true, "id": view.ID, "revision": view.Revision}
-	if view.URL != "" {
-		data["url"] = view.URL
-	}
-	return forms.Ok(r, data)
-}

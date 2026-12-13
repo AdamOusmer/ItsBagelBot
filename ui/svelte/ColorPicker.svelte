@@ -3,6 +3,10 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { onMount } from 'svelte';
+  import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
+  import Input from './Input.svelte';
+  import '../styles/elements/swatch.css';
   import PickerPanel from './PickerPanel.svelte';
   import { getUiI18n } from './i18n';
   import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../lib/color';
@@ -10,6 +14,9 @@
 
   type Own = {
     value?: string;
+    compact?: boolean;
+    anchor?: HTMLElement;
+    open?: boolean;
     swatches?: readonly string[];
     label?: string;
     id?: string;
@@ -23,7 +30,7 @@
 
   const i18n = getUiI18n();
   let {
-    value = $bindable('#000000'), swatches = [], label, id, name, form,
+    value = $bindable('#000000'), swatches = [], compact = false, anchor, open = $bindable(false), label, id, name, form,
     disabled = false, invalid = false, class: className = '', onValueChange, ...rest
   }: Own & Omit<HTMLButtonAttributes, keyof Own> = $props();
 
@@ -32,7 +39,6 @@
   const hex = $derived(parseHex(value) ?? '#000000');
   const swatchList = $derived(swatches.map((swatch) => parseHex(swatch)).filter((swatch) => swatch !== null));
 
-  let open = $state(false);
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 0 });
   let hexText = $state('');
   let editing = $state(false);
@@ -54,7 +60,7 @@
       text.id ||= `${controlId}-label-${i}`;
       return text.id;
     });
-    if (labels.length) labelledBy = [...labels, `${controlId}-value`].join(' ');
+    if (labels.length && !compact) labelledBy = [...labels, `${controlId}-value`].join(' ');
   });
 
   function commit(next: Hsv) {
@@ -130,6 +136,14 @@
 </script>
 
 {#if name}<input type="hidden" {name} {form} value={hex} />{/if}
+{#if !anchor && compact}
+  <Button id={controlId} variant="secondary" {disabled} aria-label={label ?? i18n.t('color.label')}
+    title={hex.toUpperCase()} aria-invalid={invalid} class={className} {...rest} type="button"
+    {@attach (node: HTMLButtonElement) => { btnEl = node; }} onclick={() => open = !open}>
+    <span class="bb-swatch" style:--sw={hex} aria-hidden="true"></span>
+    <Icon name="chevron" size={14} />
+  </Button>
+{:else if !anchor}
 <button bind:this={btnEl} id={controlId} type="button" class={classes} {disabled}
   aria-label={label} aria-labelledby={label ? undefined : labelledBy}
   style:--cp-color={hex}
@@ -139,8 +153,9 @@
   <span class="bb-color__hex" id="{controlId}-value">{hex.toUpperCase()}</span>
   <svg class="bb-color__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 </button>
+{/if}
 
-<PickerPanel bind:open anchor={btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
+<PickerPanel bind:open anchor={anchor ?? btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
   <div class="bb-color-panel" style:--cp-color={hex} style:--cp-hue="{hsv.h}deg">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="bb-color-panel__plane" onpointerdown={press('plane')} onpointermove={drag('plane')}>
@@ -157,13 +172,12 @@
     </div>
     <div class="bb-color-panel__row">
       <span class="bb-color-panel__preview" aria-hidden="true"></span>
-      <label class="bb-color-panel__field">
-        <span aria-hidden="true">#</span>
-        <input value={hexText} maxlength={7} spellcheck="false" autocomplete="off" aria-label={i18n.t('color.hex')}
-          oninput={typed} onfocus={() => (editing = true)}
-          onblur={() => { editing = false; hexText = hex.slice(1).toUpperCase(); }}
-          onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); open = false; } }} />
-      </label>
+      <Input mono fill value={hexText} maxlength={7} spellcheck="false" autocomplete="off" aria-label={i18n.t('color.hex')}
+        oninput={typed} onfocus={() => (editing = true)}
+        onblur={() => { editing = false; hexText = hex.slice(1).toUpperCase(); }}
+        onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); open = false; } }}>
+        {#snippet leading()}<span aria-hidden="true">#</span>{/snippet}
+      </Input>
     </div>
     {#if swatchList.length}
       <div class="bb-color-panel__swatches">

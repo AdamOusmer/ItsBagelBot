@@ -2,51 +2,100 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { untrack } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
+  import { copyText } from '@bagel/ui/lib/clipboard';
+  import Button from '@bagel/ui/svelte/Button.svelte';
+  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import Input from '@bagel/ui/svelte/Input.svelte';
+  import Modal from '@bagel/ui/svelte/Modal.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import ReplaceLink from './hub/ReplaceLink.svelte';
+  import { toast } from '@bagel/ui/svelte/toast';
+  import { postAction } from '#lib/client-actions.svelte';
+  import { getOverlayLinks } from './links';
 
-  let { id, initial }: { id: number; initial: string } = $props();
+  let { id, disabled = false, beforeChange }: {
+    id: number;
+    disabled?: boolean;
+    beforeChange?: () => Promise<void>;
+  } = $props();
 
   const { t } = getI18n();
+  const links = getOverlayLinks();
+  const url = $derived(links()?.get(id));
+  let manual = $state(false);
+  let confirm = $state(false);
+  let busy = $state(false);
+  let copied = $state(false);
+  let timer: ReturnType<typeof setTimeout>;
+  onDestroy(() => clearTimeout(timer));
 
-  let url = $state(untrack(() => initial));
-  let error = $state('');
+  async function copy() {
+    if (!url) {
+      confirm = true;
+      return;
+    }
+    if (!(await copyText(url, { legacyFallback: true }))) {
+      manual = true;
+      return;
+    }
+    copied = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => copied = false, 1800);
+  }
 
-  function linked(next: string) {
-    error = '';
-    url = next;
-    void invalidateAll();
+  async function replace() {
+    if (busy || disabled) return;
+    const target = links();
+    const body = new FormData();
+    body.set('id', String(id));
+    busy = true;
+    try {
+      await beforeChange?.();
+      const result = await postAction<{ id: number; url: string }>('rotate', body);
+      if (!result?.url) return toast('danger', t('overlays.replaceFailed'));
+      target?.set(result.id, result.url);
+      copied = false;
+      confirm = false;
+      await invalidateAll();
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
 <div class="link">
-  <div class="layer" class:visible={!url} aria-hidden={!!url}>
-    <Text as="div" size="xs" tone={error ? 'danger' : 'muted'}><bb-fit mode="block">{error || t('overlays.linkHidden')}</bb-fit></Text>
-  </div>
-  <div class="layer nr-block" class:visible={!!url} inert={!url}>
-    {#if url}
-      <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
-        onCopy={(copied) => (error = copied ? '' : t('overlays.copyFailed'))} />
-    {/if}
-  </div>
-  <ReplaceLink {id} onLink={linked} onError={(message) => (error = message)} />
+  <Button block {disabled} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
+    <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
+    <bb-fit>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</bb-fit>
+  </Button>
+  {#if url}
+    <IconButton label={t('overlays.replace')} tooltip disabled={disabled || busy} aria-haspopup="dialog" onclick={() => confirm = true}>
+      <Icon name="link" size={16} />
+    </IconButton>
+  {/if}
 </div>
 
+{#if manual && url}
+  <Modal bind:open={manual} title={t('overlays.copyObs')}>
+    <Stack gap={4}>
+      <Text size="sm">{t('overlays.copyFailed')}</Text>
+      <div class="nr-block">
+        <Input fill readonly value={url} aria-label={t('overlays.copyObs')} onclick={(event) => event.currentTarget.select()} />
+      </div>
+      <Button onclick={() => manual = false}>{t('common.done')}</Button>
+    </Stack>
+  </Modal>
+{/if}
+
+<ConfirmDialog bind:open={confirm} title={t('overlays.newLink')} body={t('overlays.replaceHint')}
+  confirmLabel={t('overlays.replace')} cancelLabel={t('common.cancel')} tone="danger" {busy} onConfirm={replace} />
+
 <style>
-  .link {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--bb-space-3);
-    min-inline-size: 0;
-  }
-  .layer { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-inline-size: 0; opacity: 0; }
-  .layer.visible { opacity: 1; }
-  @media (prefers-reduced-motion: no-preference) {
-    .layer { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
-  }
+  .link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bb-space-2); min-inline-size: 0; }
+  .link > :only-child { grid-column: 1 / -1; }
 </style>

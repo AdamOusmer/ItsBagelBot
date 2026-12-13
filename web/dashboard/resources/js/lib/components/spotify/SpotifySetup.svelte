@@ -11,10 +11,11 @@
   import SpotifySteps from './SpotifySteps.svelte';
   import { SPOTIFY_RAIL_KEYS, SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
 
-  let { name, setup, connected }: { name: string; setup: SpotifySetupData; connected: boolean } = $props();
+  let { name, setup, connected, overlay }: { overlay?: { style: string; busy: boolean; finish: () => void }; name: string; setup: SpotifySetupData; connected: boolean } = $props();
   const i18n = getI18n();
   const { t } = i18n;
 
+  const back = $derived(overlay ? '/overlays/browse/spotify' : '/modules');
   const PHASES = Object.freeze({
     app: 'spotifySetup.phaseApp',
     keys: 'spotifySetup.phaseApp',
@@ -32,7 +33,7 @@
   let screen = $state<SpotifyScreen>(firstScreen());
   let dir = $state(1);
   const index = $derived(SPOTIFY_SCREENS.indexOf(screen));
-  const steps = $derived(SPOTIFY_SCREENS.map((s) => ({ label: t(SPOTIFY_RAIL_KEYS[s]), phase: t(PHASES[s]) })));
+  const steps = $derived(SPOTIFY_SCREENS.map((s) => overlay && s === 'done' ? { label: t('common.done'), phase: t('common.done') } : ({ label: t(SPOTIFY_RAIL_KEYS[s]), phase: t(PHASES[s]) })));
   const face = $derived(setup.error ? 'attentive' : screen === 'done' ? 'proud' : 'curious');
 
   function move(to: SpotifyScreen) {
@@ -42,7 +43,7 @@
 </script>
 
 <SetupStage label={t('spotify.connection.connectTitle')} orbs={false} class="bb-canvas-fill">
-  {#snippet start()}<TextLink variant="quiet" icon="arrowLeft" href="/modules" label={t('spotify.back')} />{/snippet}
+  {#snippet start()}<TextLink variant="quiet" icon="arrowLeft" href={back} label={overlay ? 'Spotify' : t('spotify.back')} />{/snippet}
   {#snippet progress()}
     <PhaseProgress
       {steps}
@@ -58,6 +59,6 @@
     {#if screen !== 'done'}<SetupAskAi feature="spotify" step={steps[index].label} stepIndex={index} error={setup.error} redirectUri={setup.redirectUri} />{/if}
   {/snippet}
   {#key screen}
-    <SpotifySteps mode="standalone" {screen} {dir} {setup} locale={i18n.locale} onmove={move} onskip={() => goto('/modules')} onfinish={() => goto('/songqueue')} />
+    <SpotifySteps mode="standalone" overlayStyle={overlay?.style} busy={overlay?.busy} {screen} {dir} {setup} locale={i18n.locale} onmove={move} onskip={() => goto(back)} onfinish={overlay?.finish ?? (() => goto('/songqueue'))} />
   {/key}
 </SetupStage>

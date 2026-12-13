@@ -52,7 +52,9 @@ func (r OverlayUserRequest) Requested() string { return r.UserID }
 
 type OverlayAddTemplateRequest struct {
 	OverlayUserRequest
-	Template string `json:"template"`
+	Template string    `json:"template"`
+	Instance bool      `json:"instance,omitempty"`
+	Style    SongStyle `json:"style,omitempty"`
 }
 
 type OverlayRefRequest struct {
@@ -69,6 +71,7 @@ type OverlaySaveRequest struct {
 }
 
 type OverlayView struct {
+	Songs    *SongsConfig     `json:"songs,omitempty"`
 	ID       uint64           `json:"id"`
 	Kind     string           `json:"kind"`
 	Template string           `json:"template,omitempty"`

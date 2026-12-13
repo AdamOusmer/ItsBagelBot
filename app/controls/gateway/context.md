@@ -183,7 +183,12 @@ The page holds exactly one `<style>` and one `<script>` tag without attributes,
 (the shared client is inlined into that script at the `{{overlay_client}}` line) and the CSP carries their SHA-256 hashes, `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
 template module by `document.template` for system overlays: `powered`, and
-`songqueue` with three styles (`glass`, `strip`, `deck`) and optional up next.
+`songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
+queue transitions. Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
+Opacity applies to the background only. Linear, radial and conic gradients use
+ordered color stops and an angle. Random blends use a saved seed for placement
+and a fade value for the softness of each color. Pulse uses a stationary waveform filled by playback progress.
+The optional `progress_color` overrides the played portion in all layouts.
 The song styles follow Spotify's branding rules: artwork stays square, unaltered and
 unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
 truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at

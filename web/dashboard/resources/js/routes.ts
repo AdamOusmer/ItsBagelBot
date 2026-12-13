@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-export const routeIds: Record<string, string> = {
+export const routeIds = {
   Overview: '/(app)',
   Commands: '/(app)/commands',
   Automations: '/(app)/automations',
@@ -17,10 +17,10 @@ export const routeIds: Record<string, string> = {
   Songqueue: '/(app)/songqueue',
   Voice: '/(app)/voice',
   Overlays: '/(app)/overlays',
+  OverlaysBrowse: ['/(app)/overlays/browse', '/(app)/overlays/browse/spotify', '/(app)/overlays/browse/support'],
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',
   OverlaysSongqueue: '/(app)/overlays/songqueue',
-  OverlaysCustom: '/(app)/overlays/custom',
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',
   Govee: '/(app)/govee',

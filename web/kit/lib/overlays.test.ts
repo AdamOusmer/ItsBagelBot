@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import {
   DEFAULT_EVERY_MINUTES, DEFAULT_POWERED_ALIGN, DEFAULT_SHOW_SECONDS, MAX_EVERY_MINUTES, MAX_SHOW_SECONDS,
   MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS, POWERED_ORIGIN,
-  SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
+  HALO_BACKGROUND, SONG_GRADIENTS, SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
   songsPreviewUrl, type PoweredConfig, type SongsConfig
 } from './overlays';
 
@@ -67,8 +67,31 @@ test('song overlay styles match the Go contract', () => {
   });
 });
 
+test('Halo opens with the same editable random gradient in the dashboard and browser source', async () => {
+  const page = await Bun.file(new URL('../../../app/controls/gateway/priv/powered/page.html', import.meta.url)).text();
+  const preset = page.match(/const HALO_BACKGROUND = (.+);/)?.[1];
+  expect(JSON.parse(preset ?? 'null')).toEqual(HALO_BACKGROUND);
+  expect(HALO_BACKGROUND.kind).toBe('random');
+  expect(songsConfigError({ style: 'halo', up_next: true, background: HALO_BACKGROUND })).toBeNull();
+});
+
+const colors = [{ color: '#abcDEF', position: 0 }, { color: '#303050', position: 100 }];
+const palette = { stops: colors, angle: 360, opacity: 0, seed: 340, fade: 70 };
+
 test.each([
-  { name: 'every style', config: { style: 'deck', up_next: false }, error: null },
+  ...SONG_GRADIENTS.map(kind => ({
+    name: kind, config: { style: 'pulse', up_next: true, background: { ...palette, kind } }, error: null
+  })),
+  ...SONG_STYLES.map((style) => ({ name: style, config: { style, up_next: false }, error: null })),
+  ...[
+    { kind: 'unknown' }, { kind: 'solid' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
+    { stops: [{ color: '#abc', position: 0 }, colors[1]] }, { stops: [colors[0], colors[0]] },
+    { seed: -1 }, { seed: 4294967296 }, { fade: 101 }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
+  ].map((invalid) => ({
+    name: JSON.stringify(invalid),
+    config: { style: 'poster', up_next: true, background: { ...palette, kind: 'random', ...invalid } },
+    error: 'overlays.saveInvalid'
+  })),
   { name: 'an unknown style', config: { style: 'neon', up_next: true }, error: 'overlays.invalidSongStyle' }
 ])('validates $name', ({ config, error }) => {
   expect(songsConfigError(config as SongsConfig)).toBe(error as never);
@@ -80,6 +103,14 @@ test('the song preview link carries the style and the up next switch', () => {
     `${POWERED_ORIGIN}/o`, { preview: 'songqueue', style: 'deck', upnext: '0' }
   ]);
   expect(songsPreviewUrl(defaultSongsConfig(), 'http://localhost:1')).toBe('http://localhost:1/o?preview=songqueue&style=glass&upnext=1');
+});
+
+test('song previews preserve a transparent gradient', () => {
+  const background = { ...palette, kind: 'random' as const };
+  const url = new URL(songsPreviewUrl({ style: 'poster', up_next: true, progress_color: '#ffcc55', background }));
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    preview: 'songqueue', style: 'poster', upnext: '1', progress_color: '#ffcc55', background: JSON.stringify(background)
+  });
 });
 
 test('the preview link carries the look and the plan, never a token', () => {

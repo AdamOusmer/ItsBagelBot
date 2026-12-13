@@ -18,10 +18,10 @@ import (
 type object = map[string]any
 
 const (
-	ownerID           = "424242"
-	ownerLogin        = "itsmavey"
-	ownerDisplay      = "Mavey"
-	customOverlayBase = 100
+	ownerID       = "424242"
+	ownerLogin    = "itsmavey"
+	ownerDisplay  = "Mavey"
+	overlayIDBase = 100
 )
 
 func ago(d time.Duration) string { return time.Now().Add(-d).UTC().Format(time.RFC3339) }
@@ -30,7 +30,7 @@ var choices = struct {
 	sync.Mutex
 	terms, marketing string
 	sessionReplay    bool
-}{terms: consent.TermsVersion, marketing: "none"}
+}{terms: consent.TermsVersion, marketing: "withdrawn"}
 
 func accountState() object {
 	choices.Lock()
@@ -293,13 +293,6 @@ func voiceAllowance() object {
 	return object{
 		"plan": "premium", "period": "2026-11", "limit_tokens": 90000, "used_tokens": 57300, "remaining_tokens": 32700,
 		"resets_at": "2026-12-01T00:00:00Z", "reason": "ok",
-	}
-}
-
-func seedAssets() []object {
-	return []object{
-		{"asset_id": "demo-logo", "url": "https://cdn.itsbagelbot.com/demo/logo.png", "type": "image", "bytes": 20480, "w": 512, "h": 512, "duration_ms": 0, "sha256": "demo", "display_name": "logo.png"},
-		{"asset_id": "demo-chime", "url": "https://cdn.itsbagelbot.com/demo/chime.ogg", "type": "sound", "bytes": 40960, "w": 0, "h": 0, "duration_ms": 1200, "sha256": "demo", "display_name": "chime.ogg"},
 	}
 }
 
