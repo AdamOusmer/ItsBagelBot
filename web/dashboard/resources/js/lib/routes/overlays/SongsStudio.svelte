@@ -56,9 +56,9 @@
     untrack(syncSongs);
   });
 
-  function change(key: keyof SongsConfig, next: SongsConfig) {
+  function change(next: SongsConfig) {
     config = next;
-    autosave.schedule(key, { ...songsFields(next), id: String(songs?.id ?? 0) });
+    autosave.schedule('songs', { ...songsFields(next), id: String(songs?.id ?? 0) });
   }
 
   beforeNavigate(() => void autosave.flush());
@@ -66,7 +66,7 @@
 
 <div class="studio-grid">
   <div class="studio-main">
-    <SongsPreview src={previewSrc} style={config.style} upNext={config.up_next} label={t('overlays.songsPreviewFrame')} />
+    <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
   </div>
   <div class="studio-side">
     <SongsControls {config} onChange={change} />
@@ -95,6 +95,6 @@
     }
     .studio-main { min-block-size: 0; }
     .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 0; }
-    .studio-side > :global(.dock) { flex: 1; }
+    .studio-side > :global(.dock):last-of-type { flex: 1; }
   }
 </style>

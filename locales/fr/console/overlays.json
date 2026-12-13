@@ -4,7 +4,7 @@
   "link": "Lien de la source navigateur",
   "replace": "Remplacer le lien",
   "replaceHint": "Remplacer le lien désactive l’ancien.",
-  "obsHint": "Dans OBS, ajoutez-le comme source Navigateur en 1920 sur 1080.",
+  "obsHint": "Taille OBS recommandée · 1920 × 1080",
   "every": "Temps entre deux apparitions",
   "everyValue": "{minutes} min",
   "show": "Temps à l’écran",
@@ -47,10 +47,20 @@
   "songStyleOption": {
     "glass": "Verre",
     "strip": "Bandeau",
-    "deck": "Pile"
+    "deck": "Pile",
+    "poster": "Affiche",
+    "vinyl": "Vinyle"
   },
+  "songBackground": "Arrière-plan",
+  "songDefault": "Par défaut",
+  "songSolid": "Uni",
+  "songGradient": "Dégradé",
+  "songColor": "Couleur",
+  "songEndColor": "Couleur finale",
+  "songOpacity": "Opacité",
+  "songAngle": "Angle",
   "songUpNext": "À suivre",
-  "songUpNextHint": "Affiche les prochaines demandes sous le morceau.",
+  "songUpNextHint": "Affiche les prochaines demandes.",
   "invalidSongStyle": "Choisissez un style.",
   "songsBanner": {
     "title": "Demandes de morceaux",

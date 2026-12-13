@@ -169,6 +169,10 @@ func (f poweredForm) save() (services.SystemSave, error) {
 }
 
 type songsForm struct {
+	Color       string `json:"color"`
+	Gradient    string `json:"gradient"`
+	Opacity     string `json:"opacity"`
+	Angle       string `json:"angle"`
 	ID          string `json:"id"`
 	Style       string `json:"style"`
 	UpNext      string `json:"up_next"`
@@ -177,6 +181,9 @@ type songsForm struct {
 
 func (f songsForm) save() (services.SystemSave, error) {
 	songs := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
+	if f.Color+f.Gradient+f.Opacity+f.Angle != "" {
+		songs.Background = &overlaysrpc.SongBackground{Color: f.Color, Gradient: f.Gradient, Opacity: wholeOrInvalid(f.Opacity), Angle: wholeOrInvalid(f.Angle)}
+	}
 	return services.SystemSave{ID: wholeOrZero(f.ID), Songs: songs, Revision: wholeOrZero(f.ExpectedRev)}, songs.Validate()
 }
 

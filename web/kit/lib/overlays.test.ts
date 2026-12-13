@@ -68,7 +68,14 @@ test('song overlay styles match the Go contract', () => {
 });
 
 test.each([
-  { name: 'every style', config: { style: 'deck', up_next: false }, error: null },
+  ...SONG_STYLES.map((style) => ({ name: style, config: { style, up_next: false }, error: null })),
+  ...[
+    { color: '#abc' }, { gradient: 'red' }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
+  ].map((invalid) => ({
+    name: JSON.stringify(invalid),
+    config: { style: 'poster', up_next: true, background: { color: '#112233', angle: 90, opacity: 80, ...invalid } },
+    error: 'overlays.saveInvalid'
+  })),
   { name: 'an unknown style', config: { style: 'neon', up_next: true }, error: 'overlays.invalidSongStyle' }
 ])('validates $name', ({ config, error }) => {
   expect(songsConfigError(config as SongsConfig)).toBe(error as never);
@@ -80,6 +87,14 @@ test('the song preview link carries the style and the up next switch', () => {
     `${POWERED_ORIGIN}/o`, { preview: 'songqueue', style: 'deck', upnext: '0' }
   ]);
   expect(songsPreviewUrl(defaultSongsConfig(), 'http://localhost:1')).toBe('http://localhost:1/o?preview=songqueue&style=glass&upnext=1');
+});
+
+test('song previews preserve a transparent gradient', () => {
+  const background = { color: '#abcDEF', gradient: '#303050', angle: 360, opacity: 0 };
+  const url = new URL(songsPreviewUrl({ style: 'vinyl', up_next: true, background }));
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    preview: 'songqueue', style: 'vinyl', upnext: '1', color: background.color, gradient: background.gradient, angle: '360', opacity: '0'
+  });
 });
 
 test('the preview link carries the look and the plan, never a token', () => {

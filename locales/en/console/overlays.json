@@ -4,7 +4,7 @@
   "link": "Browser source link",
   "replace": "Replace link",
   "replaceHint": "Replacing the link turns the old one off.",
-  "obsHint": "In OBS, add it as a Browser source at 1920 by 1080.",
+  "obsHint": "Recommended OBS size · 1920 × 1080",
   "every": "Time between appearances",
   "everyValue": "{minutes} min",
   "show": "Time on screen",
@@ -47,10 +47,20 @@
   "songStyleOption": {
     "glass": "Glass",
     "strip": "Strip",
-    "deck": "Deck"
+    "deck": "Deck",
+    "poster": "Poster",
+    "vinyl": "Vinyl"
   },
+  "songBackground": "Background",
+  "songDefault": "Default",
+  "songSolid": "Solid",
+  "songGradient": "Gradient",
+  "songColor": "Color",
+  "songEndColor": "End color",
+  "songOpacity": "Opacity",
+  "songAngle": "Angle",
   "songUpNext": "Up next",
-  "songUpNextHint": "Show the next requests under the song.",
+  "songUpNextHint": "Show the next song requests.",
   "invalidSongStyle": "Pick a style.",
   "songsBanner": {
     "title": "Song requests",

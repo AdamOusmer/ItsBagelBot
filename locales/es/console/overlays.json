@@ -4,7 +4,7 @@
   "link": "Enlace de la fuente de navegador",
   "replace": "Reemplazar enlace",
   "replaceHint": "Al reemplazar el enlace, el anterior deja de funcionar.",
-  "obsHint": "En OBS, añádelo como fuente de Navegador a 1920 por 1080.",
+  "obsHint": "Tamaño recomendado en OBS · 1920 × 1080",
   "every": "Tiempo entre apariciones",
   "everyValue": "{minutes} min",
   "show": "Tiempo en pantalla",
@@ -47,10 +47,20 @@
   "songStyleOption": {
     "glass": "Cristal",
     "strip": "Barra",
-    "deck": "Mazo"
+    "deck": "Mazo",
+    "poster": "Póster",
+    "vinyl": "Vinilo"
   },
+  "songBackground": "Fondo",
+  "songDefault": "Original",
+  "songSolid": "Sólido",
+  "songGradient": "Degradado",
+  "songColor": "Color",
+  "songEndColor": "Color final",
+  "songOpacity": "Opacidad",
+  "songAngle": "Ángulo",
   "songUpNext": "A continuación",
-  "songUpNextHint": "Muestra las próximas peticiones bajo la canción.",
+  "songUpNextHint": "Muestra las próximas solicitudes de canciones.",
   "invalidSongStyle": "Elige un estilo.",
   "songsBanner": {
     "title": "Peticiones de canciones",

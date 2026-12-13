@@ -4,7 +4,7 @@
   "link": "Link der Browserquelle",
   "replace": "Link ersetzen",
   "replaceHint": "Ein neuer Link macht den alten ungültig.",
-  "obsHint": "Füge ihn in OBS als Browserquelle mit 1920 mal 1080 hinzu.",
+  "obsHint": "Empfohlene OBS-Größe · 1920 × 1080",
   "every": "Zeit zwischen Auftritten",
   "everyValue": "{minutes} Min.",
   "show": "Zeit im Bild",
@@ -47,10 +47,20 @@
   "songStyleOption": {
     "glass": "Glas",
     "strip": "Leiste",
-    "deck": "Stapel"
+    "deck": "Stapel",
+    "poster": "Poster",
+    "vinyl": "Vinyl"
   },
+  "songBackground": "Hintergrund",
+  "songDefault": "Standard",
+  "songSolid": "Einfarbig",
+  "songGradient": "Verlauf",
+  "songColor": "Farbe",
+  "songEndColor": "Endfarbe",
+  "songOpacity": "Deckkraft",
+  "songAngle": "Winkel",
   "songUpNext": "Als Nächstes",
-  "songUpNextHint": "Zeigt die nächsten Wünsche unter dem Song.",
+  "songUpNextHint": "Zeige die nächsten Musikwünsche.",
   "invalidSongStyle": "Wähle einen Stil.",
   "songsBanner": {
     "title": "Songwünsche",

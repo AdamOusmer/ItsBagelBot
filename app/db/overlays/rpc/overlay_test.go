@@ -80,6 +80,8 @@ func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 		want  domainrpc.Code
 	}{
 		{"unknown style", overlaysrpc.SongsConfig{Style: "neon"}, domainrpc.CodeInvalid},
+		{"bad gradient", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleVinyl, Background: &overlaysrpc.SongBackground{Color: "#445566", Gradient: "url(foo)"}}, domainrpc.CodeInvalid},
+		{"transparent poster", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Color: "#445566", Gradient: "#abcdef", Angle: 150}}, domainrpc.CodeOK},
 		{"strip without up next", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleStrip}, domainrpc.CodeOK},
 	}
 	revision := added.Revision
@@ -88,10 +90,16 @@ func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 			saved := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlaySaveSubject,
 				overlaysrpc.OverlaySaveRequest{OverlayRefRequest: ref, Songs: tc.songs, Revision: revision})
 			require.Equal(t, tc.want, saved.Code, saved.Error)
+			if tc.want != domainrpc.CodeOK {
+				return
+			}
+			revision = saved.Revision
+			got := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayGetSubject, ref)
+			want, err := codec.Marshal(tc.songs)
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), songsOf(t, got))
 		})
 	}
-	got := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayGetSubject, ref)
-	assert.JSONEq(t, `{"style":"strip","up_next":false}`, songsOf(t, got))
 }
 
 func songsOf(t *testing.T, view overlaysrpc.OverlayView) string {

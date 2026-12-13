@@ -28,6 +28,15 @@ describe('overlay document fixtures', () => {
   });
 
   test.each([
+    ['#2B1347', null],
+    ['url(image)', 'invalid_config']
+  ])('validates the song gradient color %s', (gradient, code) => {
+    const background = { color: '#254741', gradient, angle: 135, opacity: 0 };
+    const songs = { style: 'poster', up_next: true, background };
+    expect(codeOf({ ...fixture('valid/songqueue.json'), songs })).toBe(code);
+  });
+
+  test.each([
     ['a powered document with songs', { ...fixture('valid/system.json'), songs: fixture('valid/songqueue.json').songs }],
     ['a songqueue document with config', { ...fixture('valid/songqueue.json'), config: fixture('valid/system.json').config }],
     ['a songqueue document with an unknown style', { ...fixture('valid/songqueue.json'), songs: { style: 'neon', up_next: true } }],

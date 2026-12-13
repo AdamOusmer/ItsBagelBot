@@ -4,7 +4,7 @@
   "link": "Ссылка для источника «Браузер»",
   "replace": "Заменить ссылку",
   "replaceHint": "После замены старая ссылка перестанет работать.",
-  "obsHint": "В OBS добавьте её как источник «Браузер» размером 1920 на 1080.",
+  "obsHint": "Рекомендуемый размер OBS · 1920 × 1080",
   "every": "Пауза между появлениями",
   "everyValue": "{minutes} мин",
   "show": "Время на экране",
@@ -47,10 +47,20 @@
   "songStyleOption": {
     "glass": "Стекло",
     "strip": "Полоса",
-    "deck": "Колода"
+    "deck": "Колода",
+    "poster": "Постер",
+    "vinyl": "Винил"
   },
+  "songBackground": "Фон",
+  "songDefault": "Исходный",
+  "songSolid": "Цвет",
+  "songGradient": "Градиент",
+  "songColor": "Цвет",
+  "songEndColor": "Второй цвет",
+  "songOpacity": "Непрозрачность",
+  "songAngle": "Угол",
   "songUpNext": "Далее",
-  "songUpNextHint": "Показывает следующие заказы под песней.",
+  "songUpNextHint": "Показывать следующие заявки на песни.",
   "invalidSongStyle": "Выберите стиль.",
   "songsBanner": {
     "title": "Заказы песен",
