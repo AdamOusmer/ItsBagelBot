@@ -43,6 +43,8 @@
   "songsTitle": "Songwünsche",
   "songsIntro": "Zeigt den Song, der auf Spotify läuft, und die nächsten Wünsche.",
   "songsPreviewFrame": "Vorschau der Songwünsche",
+  "songBrowse": "Durchsuchen",
+  "songCatalog": "Overlay-Stile",
   "songStyle": "Stil",
   "songStyleOption": {
     "glass": "Glas",

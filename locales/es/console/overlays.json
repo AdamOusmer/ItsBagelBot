@@ -43,6 +43,8 @@
   "songsTitle": "Peticiones de canciones",
   "songsIntro": "Muestra la canción que suena en Spotify y las próximas peticiones.",
   "songsPreviewFrame": "Vista previa de las peticiones",
+  "songBrowse": "Explorar",
+  "songCatalog": "Estilos de superposición",
   "songStyle": "Estilo",
   "songStyleOption": {
     "glass": "Cristal",

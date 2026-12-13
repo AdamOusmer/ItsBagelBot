@@ -43,6 +43,8 @@
   "songsTitle": "Заказы песен",
   "songsIntro": "Показывает песню, которая играет в Spotify, и следующие заказы.",
   "songsPreviewFrame": "Предпросмотр заказов песен",
+  "songBrowse": "Обзор",
+  "songCatalog": "Стили оверлея",
   "songStyle": "Стиль",
   "songStyleOption": {
     "glass": "Стекло",

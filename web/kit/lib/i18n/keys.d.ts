@@ -6053,6 +6053,8 @@ export type KnownMessageKey =
   | 'overlays.songAdd'
   | 'overlays.songAngle'
   | 'overlays.songBackground'
+  | 'overlays.songBrowse'
+  | 'overlays.songCatalog'
   | 'overlays.songColor'
   | 'overlays.songCustomization'
   | 'overlays.songDefault'

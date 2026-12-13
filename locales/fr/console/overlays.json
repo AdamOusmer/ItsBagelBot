@@ -43,6 +43,8 @@
   "songsTitle": "Demandes de morceaux",
   "songsIntro": "Affiche le morceau en cours sur Spotify et les prochaines demandes.",
   "songsPreviewFrame": "Aperçu des demandes de morceaux",
+  "songBrowse": "Parcourir",
+  "songCatalog": "Styles de superposition",
   "songStyle": "Style",
   "songStyleOption": {
     "glass": "Verre",

@@ -43,6 +43,8 @@
   "songsTitle": "Pedidos de músicas",
   "songsIntro": "Mostra a música tocando no Spotify e os próximos pedidos.",
   "songsPreviewFrame": "Prévia dos pedidos de músicas",
+  "songBrowse": "Explorar",
+  "songCatalog": "Estilos de sobreposição",
   "songStyle": "Estilo",
   "songStyleOption": {
     "glass": "Vidro",

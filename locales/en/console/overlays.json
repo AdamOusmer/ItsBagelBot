@@ -43,6 +43,8 @@
   "songsTitle": "Song requests",
   "songsIntro": "Shows the song playing on Spotify and the next requests.",
   "songsPreviewFrame": "Song requests preview",
+  "songBrowse": "Browse",
+  "songCatalog": "Overlay styles",
   "songStyle": "Style",
   "songStyleOption": {
     "glass": "Glass",

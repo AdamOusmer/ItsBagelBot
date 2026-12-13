@@ -4,77 +4,75 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { SONG_STYLES, type SongStyle } from '@bagel/kit/overlays';
-  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import { rovingFocus } from '@bagel/ui/svelte/actions';
+  import Button from '@bagel/ui/svelte/Button.svelte';
+  import Card from '@bagel/ui/svelte/Card.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Grid from '@bagel/ui/svelte/Grid.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import RadioGroup from '@bagel/ui/svelte/RadioGroup.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import Modal from '@bagel/ui/svelte/Modal.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
 
   let { value, onPick }: { value: SongStyle; onPick: (style: SongStyle) => void } = $props();
   const { t } = getI18n();
-  const styles = $derived(SONG_STYLES.map(value => ({ value, label: t(`overlays.songStyleOption.${value}`) })));
-  let track = $state<HTMLDivElement>();
-  let width = $state(0);
-  const count = $derived(Math.max(1, Math.floor((width + 10) / 152)));
-  const step = $derived((width + 10) / count);
-  const index = $derived(SONG_STYLES.indexOf(value));
+  let open = $state(false);
 
-  $effect(() => {
-    if (!track || !width) return;
-    const left = index * step;
-    const right = (index + 1 - count) * step;
-    track.scrollLeft = Math.max(right, Math.min(left, track.scrollLeft));
-  });
-
-  function adjacent(direction: number) {
-    return styles[(index + direction + styles.length) % styles.length]!;
+  function choose(style: SongStyle) {
+    open = false;
+    if (style !== value) onPick(style);
   }
 </script>
 
-<div class="gallery">
-  <IconButton label={adjacent(-1).label} onclick={() => onPick(adjacent(-1).value)}>
-    <span class="previous"><Icon name="chevron" size={18} /></span>
-  </IconButton>
-  <div class="track" bind:this={track} bind:clientWidth={width}>
-    <div style:inline-size={step * styles.length - 10 + 'px'}>
-      <RadioGroup name="song-style" options={styles} {value} variant="cards" cols={styles.length}
-        label={t('overlays.songStyle')} onValueChange={(style) => onPick(style as SongStyle)}>
-        {#snippet leading(option)}
+<div class="style-row">
+  <div>
+    <Text as="span" size="xs" tone="muted">{t('overlays.songStyle')}</Text>
+    <Heading level={6} as="h2">{t(`overlays.songStyleOption.${value}`)}</Heading>
+  </div>
+  <Button variant="secondary" aria-haspopup="dialog" aria-expanded={open} onclick={() => open = true}>
+    <Icon name="modules" size={16} />
+    {t('overlays.songBrowse')}
+  </Button>
+</div>
+
+<Modal bind:open class="bb-modal--wide" label={t('overlays.songCatalog')}>
+  <CardHead title={t('overlays.songCatalog')} headingLevel={2}>
+    {#snippet actions()}
+      <IconButton label={t('common.cancel')} onclick={() => open = false}><Icon name="x" size={16} /></IconButton>
+    {/snippet}
+  </CardHead>
+  <div class="catalog" use:rovingFocus={{ selector: '[data-style-option]', orientation: 'both' }}>
+    <Grid min="clamp(8rem, 32vw, 10rem)" gap={3}>
+      {#each SONG_STYLES as style (style)}
+        <Card as="button" type="button" hover selected={value === style} aria-pressed={value === style}
+          data-style-option={style} onclick={() => choose(style)}>
           <span class="sample" aria-hidden="true">
-            <span class="mini" data-layout={option.value}>
+            <span class="mini" data-layout={style}>
               <span class="sleeve"></span>
               <span class="copy"></span>
               <span class="progress"></span>
             </span>
           </span>
-        {/snippet}
-      </RadioGroup>
-    </div>
+          <span class="caption">
+            <Heading level={6} as="span">{t(`overlays.songStyleOption.${style}`)}</Heading>
+            {#if value === style}<Icon name="check" size={16} />{/if}
+          </span>
+        </Card>
+      {/each}
+    </Grid>
   </div>
-  <IconButton label={adjacent(1).label} onclick={() => onPick(adjacent(1).value)}>
-    <span class="next"><Icon name="chevron" size={18} /></span>
-  </IconButton>
-</div>
+</Modal>
 
 <style>
-  .gallery {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--bb-space-2);
-    align-items: center;
-  }
-  .previous { rotate: 90deg; }
-  .next { rotate: -90deg; }
-  .track {
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: none;
-    padding-block: var(--bb-space-1);
-  }
-  .sample { display: flex; align-items: center; block-size: 2rem; min-inline-size: 0; }
+  .style-row, .caption { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-2); }
+  .style-row { margin-block-end: var(--bb-space-5); }
+  .sample { display: grid; place-items: center; block-size: 4rem; margin-block-end: var(--bb-space-4); }
   .mini {
     display: block;
     position: relative;
-    inline-size: 4.25rem;
-    block-size: 2rem;
+    inline-size: min(100%, 9rem);
+    aspect-ratio: 3;
     border-radius: var(--bb-radius-xs);
     background: linear-gradient(135deg, #565764, #32323c);
     box-shadow: 0 2px 6px #0003;
@@ -100,11 +98,11 @@
     height: 6%;
     background: linear-gradient(to right, #86ead3 44%, #fff3 44%);
   }
-  [data-layout="poster"] { width: 1.5rem; }
+  [data-layout="poster"] { inline-size: 3rem; aspect-ratio: 3 / 4; }
   [data-layout="poster"] .sleeve { top: 6%; left: 10%; }
   [data-layout="poster"] .copy { inset: 71% 10% auto; height: 8%; background: #fffc; }
   [data-layout="deck"] { box-shadow: 0 -4px 0 -1px #808091, 0 -8px 0 -2px #50505d; transform: translateY(3px); }
-  [data-layout="strip"], [data-layout="line"] { height: 1.125rem; }
+  [data-layout="strip"], [data-layout="line"] { aspect-ratio: 5; }
   [data-layout="strip"] .copy { left: 23%; background-size: 40% 32%, 24% 22%; box-shadow: 10px 0 0 -1px #fff4; }
   [data-layout="line"] .copy { left: 23%; height: 20%; top: 39%; background: #fffd; }
   [data-layout="line"] .progress { background: #86ead3; bottom: 0; }
@@ -120,4 +118,8 @@
   }
   [data-layout="halo"] { background: linear-gradient(130deg, #217c77, #303745 58%, #76548c); }
   [data-layout="spectrum"] .progress { height: 10%; background: linear-gradient(90deg, #fd8399, #ffdf8b, #86ead3, #989bfa); }
+  @media (max-width: 540px) {
+    .catalog { --card-pad: var(--bb-space-3); }
+    .sample { margin-block-end: var(--bb-space-2); }
+  }
 </style>

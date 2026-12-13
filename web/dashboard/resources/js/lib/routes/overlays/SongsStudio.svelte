@@ -12,7 +12,6 @@
   import type { SystemSettings } from '#lib/wire/overlays';
   import { songsFields } from './songs-form';
   import SongsControls from './SongsControls.svelte';
-  import SongsGallery from './SongsGallery.svelte';
   import SongsPreview from './SongsPreview.svelte';
 
   let { songs, previewOrigin, saveState = $bindable('idle'), flush = $bindable(), children }: {
@@ -69,7 +68,6 @@
 <div class="studio-grid">
   <div class="studio-main">
     <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
-    <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
     {@render children?.()}
   </div>
   <Scroller class="studio-side" data-lenis-prevent>
