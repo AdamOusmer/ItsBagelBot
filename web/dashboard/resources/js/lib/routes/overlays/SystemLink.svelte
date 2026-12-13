@@ -18,10 +18,9 @@
   import { postAction } from '#lib/client-actions.svelte';
   import { getOverlayLinks } from './links';
 
-  let { id, disabled = false, beforeChange }: {
+  let { id, disabled = false }: {
     id: number;
     disabled?: boolean;
-    beforeChange?: () => Promise<void>;
   } = $props();
 
   const { t } = getI18n();
@@ -55,7 +54,6 @@
     body.set('id', String(id));
     busy = true;
     try {
-      await beforeChange?.();
       const result = await postAction<{ id: number; url: string }>('rotate', body);
       if (!result?.url) return toast('danger', t('overlays.replaceFailed'));
       target?.set(result.id, result.url);

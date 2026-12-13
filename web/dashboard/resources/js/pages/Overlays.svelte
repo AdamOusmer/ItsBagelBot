@@ -5,9 +5,8 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
-  import { createPoweredEditor } from '#lib/routes/overlays/powered-editor.svelte';
+  import { createPoweredEditor } from '#lib/routes/overlays/overlay-editor.svelte';
   import OverlayList from '#lib/routes/overlays/OverlayList.svelte';
   import PoweredControls from '#lib/routes/overlays/PoweredControls.svelte';
   import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
@@ -19,13 +18,6 @@
   const { t } = getI18n();
 
   const powered = createPoweredEditor(() => data);
-  let songsSaveState = $state<SaveState>('idle');
-  let flushSongs = $state<() => Promise<void>>();
-
-  async function flushAll() {
-    await powered.flush();
-    await flushSongs?.();
-  }
 </script>
 
 <svelte:head><title>{t('nav.overlays')}</title></svelte:head>
@@ -42,23 +34,21 @@
   {:else if !data.overlays}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
-    <OverlayList overlays={data.overlays} beforeChange={flushAll} />
+    <OverlayList overlays={data.overlays} />
     {#if data.powered}
-      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} saveState={powered.saveState}>
+      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} editor={powered.editor}>
         <div class="studio-grid">
           <div class="studio-main">
             <PoweredPreview src={powered.previewSrc} />
           </div>
           <div class="studio-side">
-            <PoweredControls config={powered.config} onChange={powered.change} />
+            <PoweredControls config={powered.editor.config} onChange={powered.editor.change} />
           </div>
         </div>
       </StudioFrame>
     {/if}
     {#if data.songs}
-      <StudioFrame titleId="songs-title" title={t('overlays.songsTitle')} intro={t('overlays.songsIntro')} saveState={songsSaveState}>
-        <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} bind:saveState={songsSaveState} bind:flush={flushSongs} />
-      </StudioFrame>
+      <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} />
     {/if}
   {/if}
 </section>

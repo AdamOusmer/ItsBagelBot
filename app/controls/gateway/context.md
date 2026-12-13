@@ -184,7 +184,8 @@ The page holds exactly one `<style>` and one `<script>` tag without attributes,
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
 template module by `document.template` for system overlays: `powered`, and
 `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
-queue transitions. Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
+queue transitions. Strip keeps a compact player with the queue below the track.
+Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
 ordered color stops and an angle. Random blends use a saved seed for placement
 and a fade value for the softness of each color. Pulse uses a stationary waveform filled by playback progress.

@@ -15,7 +15,7 @@
 
   let { config, onChange }: {
     config: PoweredConfig;
-    onChange: (key: keyof PoweredConfig, next: PoweredConfig) => void;
+    onChange: (next: PoweredConfig) => void;
   } = $props();
 
   const { t } = getI18n();
@@ -41,15 +41,15 @@
   }
 
   function commit(key: 'every_minutes' | 'show_seconds', value: number) {
-    if (config[key] !== value) onChange(key, { ...config, [key]: value });
+    if (config[key] !== value) onChange({ ...config, [key]: value });
   }
 
   function direction(value: string) {
-    if (value !== config.directions[0]) onChange('directions', { ...config, directions: [value as PoweredDirection] });
+    if (value !== config.directions[0]) onChange({ ...config, directions: [value as PoweredDirection] });
   }
 
   function align(value: string) {
-    if (value !== config.align) onChange('align', { ...config, align: value as PoweredAlign });
+    if (value !== config.align) onChange({ ...config, align: value as PoweredAlign });
   }</script>
 
 <Card as="section" class="dock" aria-labelledby="powered-timing">

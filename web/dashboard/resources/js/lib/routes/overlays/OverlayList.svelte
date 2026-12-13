@@ -13,9 +13,8 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
 
-  let { overlays, beforeChange }: {
+  let { overlays }: {
     overlays: OverlayView[];
-    beforeChange: () => Promise<void>;
   } = $props();
 
   const { t } = getI18n();
@@ -45,7 +44,6 @@
     busyId = Number(formData.get('id')) || NEW_OVERLAY;
     addingTemplate = String(formData.get('template') ?? '');
     error = '';
-    await beforeChange();
     return async ({ update, result }) => {
       try {
         record(result);
@@ -88,7 +86,7 @@
             </Heading>
             <Badge tone="free">{t('overlays.kind.system')}</Badge>
           </div>
-          <SystemLink id={overlay.id} disabled={busy} {beforeChange} />
+          <SystemLink id={overlay.id} disabled={busy} />
         </Card>
       </li>
     {:else}

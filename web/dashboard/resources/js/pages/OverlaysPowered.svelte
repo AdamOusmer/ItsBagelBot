@@ -4,7 +4,7 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
-  import { createPoweredEditor } from '#lib/routes/overlays/powered-editor.svelte';
+  import { createPoweredEditor } from '#lib/routes/overlays/overlay-editor.svelte';
   import PoweredControls from '#lib/routes/overlays/PoweredControls.svelte';
   import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
   import StudioFrame from '#lib/routes/overlays/StudioFrame.svelte';
@@ -19,14 +19,14 @@
 
 <svelte:head><title>{t('overlays.poweredTitle')}</title></svelte:head>
 
-<StudioFrame page titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} saveState={powered.saveState}>
+<StudioFrame page titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} editor={powered.editor}>
   {#if data.powered}
     <div class="studio-grid">
       <div class="studio-main">
         <PoweredPreview src={powered.previewSrc} />
       </div>
       <div class="studio-side">
-        <PoweredControls config={powered.config} onChange={powered.change} />
+        <PoweredControls config={powered.editor.config} onChange={powered.editor.change} />
         <SystemLink id={data.powered.id} />
       </div>
     </div>
