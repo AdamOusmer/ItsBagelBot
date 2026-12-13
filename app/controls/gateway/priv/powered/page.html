@@ -714,6 +714,27 @@
     #songs.light-background .sp-logo { filter: drop-shadow(0 1px 2px #111113) drop-shadow(0 0 3px #11111399); }
     #songs.light-background { text-shadow: none; }
 
+    #songs[data-style="pulse"] { --pulse-accent: #ffcf37; --pulse-panel: linear-gradient(115deg, #49342e, #221c1b); }
+    #songs[data-style="pulse"].light-background { --pulse-accent: #613a05; }
+    #songs[data-style="pulse"] .g-widget { width: 724px; height: 328px; }
+    #songs[data-style="pulse"] .g-tray { left: 196px; bottom: 184px; height: 144px; padding: 12px 16px; background: var(--song-background, var(--pulse-panel)); }
+    #songs[data-style="pulse"] .g-widget .g-card { overflow: visible; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #songs[data-style="pulse"] .g-card::before { display: none; }
+    #songs[data-style="pulse"] .g-main { position: absolute; inset: 24px 0 0; height: 152px; padding: 20px; border-radius: var(--bb-radius-lg); background: var(--song-background, var(--pulse-panel)); }
+    #songs[data-style="pulse"] .g-np { grid-template-columns: 152px minmax(0, 1fr); gap: 24px; }
+    #songs[data-style="pulse"] .g-art { width: 152px; height: 152px; transform: translateY(-44px); box-shadow: var(--bb-depth-3); }
+    #songs[data-style="pulse"] .g-meta { padding-right: 160px; }
+    #songs[data-style="pulse"] .g-title { font-family: var(--bb-font-body); font-size: 32px; line-height: 38px; font-weight: 700; margin: 0; }
+    #songs[data-style="pulse"] .g-artist { font-size: 20px; line-height: 26px; font-weight: 600; color: var(--pulse-accent); }
+    #songs[data-style="pulse"] .g-head { position: absolute; right: 0; top: 52px; max-width: 148px; }
+    #songs[data-style="pulse"] .g-eyebrow { display: none; }
+    #songs[data-style="pulse"] .g-widget.is-paused .g-eyebrow { display: grid; }
+    #songs[data-style="pulse"] .g-widget.is-paused .g-chip { display: none; }
+    #songs[data-style="pulse"] .g-foot { position: absolute; top: 43px; right: 20px; height: auto; padding: 0; border: 0; flex-direction: column; align-items: flex-end; gap: 10px; }
+    #songs[data-style="pulse"] .g-progress { margin: 8px 0 0 176px; height: 32px; font-size: 15px; font-weight: 500; }
+    #songs[data-style="pulse"] .g-track { height: 32px; border-radius: 0; background: color-mix(in srgb, var(--pulse-accent) 28%, transparent); clip-path: url(#pulse-bars); }
+    #songs[data-style="pulse"] .g-fill-green { background: var(--pulse-accent); }
+
     @media (prefers-reduced-motion: reduce) {
       #songs .g-widget { --shift-out: 0px; --shift-in: 0px; --shift-tray: 0px; }
       #songs .g-meta { transition: none; }
@@ -1350,6 +1371,28 @@
         };
       }
 
+      function pulseBars() {
+        const heights = [18, 24, 21, 28, 32, 25, 29, 20, 18, 16, 11, 13, 10, 14, 9, 6, 8, 7, 12, 18, 24, 30, 32, 26, 29, 22, 24, 17, 14, 17, 12, 10, 8, 12, 9, 13, 10, 15, 16, 21, 26, 22, 18, 14];
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        const clip = document.createElementNS(svg.namespaceURI, 'clipPath');
+        clip.id = 'pulse-bars';
+        clip.setAttribute('clipPathUnits', 'objectBoundingBox');
+        heights.forEach(function (height, index) {
+          const rect = document.createElementNS(svg.namespaceURI, 'rect');
+          rect.setAttribute('x', String(index / heights.length));
+          rect.setAttribute('y', String((32 - height) / 64));
+          rect.setAttribute('width', String(0.65 / heights.length));
+          rect.setAttribute('height', String(height / 32));
+          rect.setAttribute('rx', '0.006');
+          rect.setAttribute('ry', '0.07');
+          clip.append(rect);
+        });
+        svg.append(clip);
+        return svg;
+      }
+
       function buildGlass(root, ctx) {
         const widget = mk('div', 'g-widget is-empty');
         const tray = mk('div', 'g-tray');
@@ -1385,6 +1428,7 @@
         const fills = mk('div', 'g-fills');
         fills.append(mk('div', 'g-fill g-fill-green'), mk('div', 'g-fill g-fill-idle'));
         const bar = mk('div', 'g-track');
+        if (root.dataset.style === 'pulse') bar.append(pulseBars());
         bar.append(fills);
         const progress = mk('div', 'g-progress');
         progress.append(elapsed, bar, total);
@@ -1702,7 +1746,7 @@
         };
       }
 
-      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, deck: buildDeck, poster: buildGlass };
+      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, deck: buildDeck, pulse: buildGlass, poster: buildGlass };
       const SONG_COLOR = /^#[a-f0-9]{6}$/i;
 
       function brightness(hex) {

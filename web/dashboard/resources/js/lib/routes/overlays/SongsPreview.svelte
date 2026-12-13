@@ -14,6 +14,7 @@
   const AREAS: Record<SongStyle, { shown: Area; hidden: Area }> = {
     glass: { shown: { x: 24, y: 680, w: 488, h: 376 }, hidden: { x: 24, y: 680, w: 488, h: 376 } },
     deck: { shown: { x: 24, y: 690, w: 512, h: 366 }, hidden: { x: 24, y: 812, w: 512, h: 244 } },
+    pulse: { shown: { x: 24, y: 680, w: 772, h: 376 }, hidden: { x: 24, y: 832, w: 772, h: 224 } },
     poster: { shown: { x: 24, y: 548, w: 744, h: 508 }, hidden: { x: 24, y: 548, w: 352, h: 508 } },
     strip: { shown: { x: 24, y: 912, w: 1872, h: 144 }, hidden: { x: 24, y: 912, w: 808, h: 144 } }
   };
