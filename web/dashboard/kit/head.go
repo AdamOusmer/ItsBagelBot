@@ -34,16 +34,16 @@ var PublicBase = head.Head{
 	SiteName:    "ItsBagelBot",
 	TwitterCard: "summary_large_image",
 	Images: []head.Image{{
-		URL: "https://dashboard.itsbagelbot.com/og-image.png?v=2", Alt: "ItsBagelBot Dashboard", Width: 1200, Height: 630,
+		URL: "https://dashboard.itsbagelbot.com/og-image.png?v=3", Alt: "ItsBagelBot Dashboard", Width: 1200, Height: 630,
 	}},
 	ThemeColors:   []head.ThemeColor{{Color: "#111113"}},
 	TitleTemplate: "%s",
 	Manifest:      "/site.webmanifest",
 	Icons: []head.Icon{
-		{Href: "/favicon-32x32.png", Type: "image/png", Sizes: "32x32"},
-		{Href: "/favicon-16x16.png", Type: "image/png", Sizes: "16x16"},
-		{Href: "/favicon.ico", Sizes: "any"},
-		head.AppleTouchIcon("/apple-touch-icon.png", "180x180"),
+		{Href: "/favicon-32x32.png?v=bot-2", Type: "image/png", Sizes: "32x32"},
+		{Href: "/favicon-16x16.png?v=bot-2", Type: "image/png", Sizes: "16x16"},
+		{Href: "/favicon.ico?v=bot-2", Sizes: "any"},
+		head.AppleTouchIcon("/apple-touch-icon.png?v=bot-2", "180x180"),
 	},
 }
 

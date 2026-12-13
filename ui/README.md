@@ -42,7 +42,7 @@ fails the check if that is violated, or if anything in the package imports
 ```js
 import { field } from '@bagel/ui/lib/light-field';
 import '@bagel/ui/styles/brand.css';
-import syne from '@bagel/ui/fonts/syne-latin.woff2?url';
+import annaLuz from '@bagel/ui/fonts/AnnaLuz-Cut.woff2?url';
 ```
 
 The five `web/` packages reach it through a symlink at

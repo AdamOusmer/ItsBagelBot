@@ -13,10 +13,6 @@ const ALLOWLIST = new Map([
     'Bolota.svelte',
     'wraps the third-party @luzir/bolota engine and its own class namespace',
   ],
-  [
-    'LoginHero.svelte',
-    'source of the shared sign-in artwork used by the Go fixture generator',
-  ],
 ]);
 
 async function componentFiles() {

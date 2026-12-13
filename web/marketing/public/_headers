@@ -23,3 +23,6 @@
 
 /*/
   Cache-Control: public, max-age=10
+
+/fonts/AnnaLuz-Cut.woff2
+  Access-Control-Allow-Origin: *

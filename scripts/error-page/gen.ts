@@ -12,7 +12,7 @@ const ui = (path: string) => readFileSync(join(root, 'ui', path), 'utf8');
 
 const MASCOT = { name: 'oven_fresh', size: 240 };
 
-const FONTS = ['syne-latin.woff2', 'dm-sans-latin.woff2', 'dm-mono-400.woff2'];
+const FONTS = ['AnnaLuz-Cut.woff2', 'dm-sans-latin.woff2', 'dm-mono-400.woff2'];
 
 type Group = { name: string; codes: number[]; action: 'home' | 'signIn' | 'retry' };
 

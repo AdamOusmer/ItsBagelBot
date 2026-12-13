@@ -39,6 +39,33 @@ defmodule ControlsGateway.PoweredTest do
     end
   end
 
+  test "the preview serves its referenced fonts and distinct tier logos", %{http_port: port} do
+    assert %{status: 200, body: page} = HttpClient.request(port, "GET", "/powered?preview=1")
+
+    paths = Regex.scan(~r{/powered/assets/[^"'\s)]+}, page)
+
+    assets =
+      for [path] <- Enum.uniq(paths), into: %{} do
+        type = Map.fetch!(@types, Path.extname(path))
+
+        assert %{status: 200, body: body, headers: %{"content-type" => ^type}} =
+                 HttpClient.request(port, "GET", path)
+
+        {path, body}
+      end
+
+    logos = ~r{<img\b(?=[^>]*\bclass="logo")[^>]*\bsrc="([^"]+\.svg)"}
+    assert [[standard], [premium]] = Regex.scan(logos, page, capture: :all_but_first)
+    refute Map.fetch!(assets, standard) == Map.fetch!(assets, premium)
+
+    fonts = Regex.scan(~r{src:\s*url\(['"]?([^'")]+)}, page, capture: :all_but_first)
+    assert fonts != []
+
+    for [path] <- fonts do
+      assert <<"wOF2", _::binary>> = Map.fetch!(assets, path)
+    end
+  end
+
   test "only compiled assets are served and they are immutable", %{http_port: port} do
     for path <- Path.wildcard(Path.join(@assets, "*")) do
       body = File.read!(path)
@@ -56,7 +83,7 @@ defmodule ControlsGateway.PoweredTest do
   end
 
   test "wrong methods are refused with the allowed method", %{http_port: port} do
-    for {method, path} <- [{"POST", "/powered"}, {"DELETE", "/powered/assets/logo.webp"}] do
+    for {method, path} <- [{"POST", "/powered"}, {"DELETE", "/powered/assets/standard.svg"}] do
       assert %{status: 405, headers: %{"allow" => "GET"}} = HttpClient.request(port, method, path)
     end
   end

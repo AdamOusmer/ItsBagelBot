@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
-import Bolota from '../svelte/Bolota.svelte';
+import StudioScene from '../svelte/StudioScene.svelte';
+import { cast, interaction, warmth } from '../lib/studio';
 import { flags } from '../lib/flags';
 import { FOOTER_CREW } from '../lib/footer-crew';
 import { icons } from '../lib/icons';
@@ -13,10 +14,6 @@ import { normalise } from '../test/normalise';
 import { CASES, goProps, goSlots, type TwinCase } from '../test/go-twin.cases';
 
 const OUT = new URL('../templates/', import.meta.url);
-const LOGIN_HERO = new URL('../../web/kit/components/LoginHero.svelte', import.meta.url);
-const PALETTE_NAMES = ['green', 'tan', 'pale'];
-
-type Seat = { name: string; x: number; row: string; size: number; palette: number; wide?: boolean };
 
 const stripScopedClasses = (html: string): string => html.replace(/ svelte-[a-z0-9]+/g, '');
 
@@ -56,32 +53,24 @@ function renderCase(kase: TwinCase): string {
   return kase.bolota ? bolotaSlot(html, kase.go as Record<string, unknown>) : html;
 }
 
-function seatsFromLoginHero(): { palettes: { head: string; eye: string }[]; seats: Seat[] } {
-  const source = readFileSync(LOGIN_HERO, 'utf8');
-  const literal = (name: string): string => {
-    const start = source.indexOf('= [', source.indexOf(`const ${name}`)) + 2;
-    return source.slice(start, source.indexOf('\n  ];', start) + 4);
-  };
-  const palettes = new Function(`return ${literal('PALETTES')}`)();
-  const seats = new Function(`return ${literal('SEATS')}`)();
-  return { palettes, seats };
+function replaceHook(html: string, hook: string, template: string): string {
+  if (!html.includes(hook)) throw new Error(`Missing studio hook: ${hook}`);
+  return html.replace(hook, template);
 }
 
-function loginCrowd(): string {
-  const { palettes, seats } = seatsFromLoginHero();
-  const items = seats.map((seat, i) => {
-    const face = renderSvelte(
-      Bolota,
-      { name: seat.name, size: seat.size, palette: palettes[seat.palette], motionState: 'idle', active: true, gate: true, class: 'seat__bolota' },
-      {},
-    ).replace(
-      '<svg class="bolota',
-      `<svg${bolotaDataAttrs({ name: seat.name, palette: PALETTE_NAMES[seat.palette], motion: 'idle', active: true, gate: true })} class="bolota`,
-    );
-    const wide = seat.wide ? ' seat--wide' : '';
-    return `<div class="seat seat--${seat.row}${wide}" style="--x: ${seat.x}%; --s: ${seat.size}px; --d: ${(i * 37) % 11}"><div class="bob">${face}</div></div>`;
-  });
-  return `<div class="crowd" aria-hidden="true">${items.join('')}</div>\n`;
+function studioScene(): string {
+  const { body } = render(StudioScene);
+  let scene = stripScopedClasses(body)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/>\s+</g, '><');
+  const field = '<div class="bb-light-field" aria-hidden="true"></div>';
+  scene = replaceHook(scene, field, `{{template "ui::light_field" (bbDict "Warmth" ${warmth})}}`);
+  for (const { name, pose, tone } of cast) {
+    const attrs = bolotaDataAttrs({ name, palette: tone, expression: pose, ...interaction });
+    const label = `aria-label="${name}"`;
+    scene = replaceHook(scene, label, label + attrs);
+  }
+  return scene + '\n';
 }
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
@@ -92,7 +81,7 @@ export function artifacts(): Map<string, string> {
     out.set(`testdata/${kase.name}.props.json`, json({ template: kase.template, props: goProps(kase), slots: goSlots(kase) }));
     out.set(`testdata/${kase.name}.html`, `${renderCase(kase)}\n`);
   }
-  out.set('views/login_crowd.html', loginCrowd());
+  out.set('views/studio_scene.html', studioScene());
   out.set('data/icons.json', json(icons));
   out.set('data/flags.json', json(flags));
   out.set('data/crew.json', json(FOOTER_CREW.map((seat) => seat.size)));

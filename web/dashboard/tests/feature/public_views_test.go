@@ -37,7 +37,7 @@ var publicPages = []publicPage{
 	{
 		name: "login", path: "/login", view: "public.login", page: "login",
 		title: "Sign in - ItsBagelBot", canonical: "https://dashboard.itsbagelbot.com/login",
-		hooks: []string{"data-hero-title", `class="login-hero"`, `class="crowd"`},
+		hooks: []string{`class="bb-studio-hero login-hero"`, "bb-brand--gradient", `class="aurora"`, `data-bolota="oven_fresh"`, `data-bolota="sesame_742"`, `data-bolota="mirafox"`},
 	},
 	{
 		name: "stats", path: "/stats", view: "public.stats", page: "stats",

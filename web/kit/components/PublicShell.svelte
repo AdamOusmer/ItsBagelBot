@@ -11,7 +11,6 @@
   import Nav from '@bagel/ui/svelte/Nav.svelte';
   import ReadingProgress from '@bagel/ui/svelte/ReadingProgress.svelte';
   import { reveal } from '@bagel/ui/svelte/actions';
-  import logo320 from '../assets/logo-320.webp';
   import { getI18n } from '../lib/i18n/context';
   import { LOCALES, localeName } from '../lib/i18n/messages';
   import {
@@ -39,7 +38,13 @@
 
   const langQuery = $derived(locale === 'en' ? '' : `?lang=${locale}`);
 
-  const loginHref = $derived(loginPath ? `${loginPath}${langQuery}` : dashboardHref('/auth/login', langQuery));
+  const loginHref = $derived.by(() => {
+    if (!loginPath) return dashboardHref('/auth/login', langQuery);
+    if (locale === 'en') return loginPath;
+    const target = new URL(loginPath, page.url);
+    target.searchParams.set('lang', locale);
+    return target.pathname + target.search;
+  });
 
   const navContext = $derived({
     path: webPath,
@@ -70,7 +75,7 @@
       }
     })
   );
-  const footer = $derived(siteFooterProps(footerContext, logo320));
+  const footer = $derived(siteFooterProps(footerContext, '/logo.png'));
   const locales = $derived(localeOptions(LOCALES, locale, new URL(page.url.href), localeName));
 </script>
 

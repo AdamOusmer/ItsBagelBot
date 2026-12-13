@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import type { Palette } from '@luzir/bolota';
+
+export const bolotaPalettes: Record<string, Palette> = {
+    green: { head: '#62a593', eye: '#111113' },
+    tan: { head: '#eadbbd', eye: '#111113' },
+    pale: { head: '#f6efe1', eye: '#111113' },
+};
+
 const BODY_FILL = 0.66;
 
 type Grow = (x: number, y: number) => void;

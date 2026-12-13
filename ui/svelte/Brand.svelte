@@ -14,6 +14,7 @@
     size?: 'sm' | 'md' | 'lg';
     logoShape?: 'square' | 'circle';
     wordmark?: boolean;
+    gradient?: boolean;
     fit?: boolean;
     class?: string;
   };
@@ -27,6 +28,7 @@
     size = 'md',
     logoShape = 'square',
     wordmark = false,
+    gradient = false,
     fit = false,
     class: className = '',
     ...rest
@@ -37,6 +39,7 @@
       'bb-brand',
       `bb-brand--${size}`,
       wordmark ? 'bb-brand--wordmark' : null,
+      wordmark && gradient ? 'bb-brand--gradient' : null,
       logoShape === 'circle' ? 'bb-brand--circle' : null,
       className || null,
     ]
