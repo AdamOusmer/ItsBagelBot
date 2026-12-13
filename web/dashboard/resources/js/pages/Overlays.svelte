@@ -30,7 +30,7 @@
 
 <svelte:head><title>{t('nav.overlays')}</title></svelte:head>
 
-<section data-lenis-prevent-wheel class="screen active overlays">
+<section class="screen active overlays">
   <PageHead>
     <span class="page-title">
       <bb-fit class="page-title-copy"><span data-fit="">{t('nav.overlays')}</span></bb-fit>

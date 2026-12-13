@@ -21,7 +21,7 @@
   const { t } = getI18n();
 </script>
 
-<section data-lenis-prevent-wheel class={['studio', page && 'screen active page']} aria-labelledby={titleId}>
+<section class={['studio', page && 'screen active page']} aria-labelledby={titleId}>
   <PageHead compact={!page} class="studio-head">
     <span class="page-title">
       <bb-fit class="page-title-copy"><span data-fit="" id={titleId}>{title}</span></bb-fit>
