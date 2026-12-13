@@ -41,9 +41,7 @@ function pageOption(options: readonly SelectOption[], active: number, direction:
   return options[active] && !options[active].disabled ? active : -1;
 }
 
-/** Wrap keyboard navigation, skipping disabled options, including an all-disabled list. Pages clamp instead of wrapping. */
-export function nextEnabledOption(options: readonly SelectOption[], active: number, direction: SelectDirection): number {
-  if (direction === 10 || direction === -10) return pageOption(options, active, direction);
+function wrapOption(options: readonly SelectOption[], active: number, direction: 1 | -1 | 'first' | 'last'): number {
   const step = direction === 'last' || direction === -1 ? -1 : 1;
   let index = direction === 'first' ? -1 : direction === 'last' ? options.length : active;
   for (let count = 0; count < options.length; count++) {
@@ -51,6 +49,13 @@ export function nextEnabledOption(options: readonly SelectOption[], active: numb
     if (!options[index].disabled) return index;
   }
   return -1;
+}
+
+const isPage = (direction: SelectDirection): direction is 10 | -10 => direction === 10 || direction === -10;
+
+/** Wrap keyboard navigation, skipping disabled options, including an all-disabled list. Pages clamp instead of wrapping. */
+export function nextEnabledOption(options: readonly SelectOption[], active: number, direction: SelectDirection): number {
+  return isPage(direction) ? pageOption(options, active, direction) : wrapOption(options, active, direction);
 }
 
 export type SelectDirection = 1 | -1 | 10 | -10 | 'first' | 'last';
