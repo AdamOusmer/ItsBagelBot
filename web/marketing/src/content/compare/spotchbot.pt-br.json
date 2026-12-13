@@ -1,28 +1,20 @@
 {
   "meta": {
     "title": "ItsBagelBot vs SpotchBot | Bots de pedidos do Spotify",
-    "description": "Compare pedidos do Spotify na Twitch: tamanho da fila grátis, busca, pontos do canal e preço. Veja quando o SpotchBot serve e quando o ItsBagelBot serve."
+    "description": "Compare os pedidos de músicas do Spotify na Twitch. Veja como o ItsBagelBot gerencia a fila grátis, a busca, os pontos do canal e os overlays do OBS."
   },
   "hero": {
     "eyebrow": "Comparativo de bots de música",
     "title": "ItsBagelBot vs SpotchBot",
-    "lead": "Procurando uma alternativa ao SpotchBot? Os dois bots adicionam os pedidos dos espectadores à sua própria fila do Spotify, e os dois exigem Spotify Premium. A diferença está no tamanho da fila grátis, em quem pode entrar e no que mais o bot faz pelo seu chat."
+    "lead": "O ItsBagelBot adiciona os pedidos do chat à sua fila do Spotify. Você pode usar o bot em qualquer canal da Twitch e escolher quantas músicas cada pessoa pode adicionar."
   },
   "reviewed": "2026-11-16",
-  "suits": {
-    "us": [
-      "Você quer uma fila de pedidos longa no plano gratuito: a fila não tem limite de tamanho.",
-      "Você quer um só bot para pedidos de música, comandos personalizados, timers, pontos de fidelidade, sorteios e estatísticas de jogos.",
-      "Seu canal é novo ou pequeno. Você entra com a Twitch e começa; não há mínimo de seguidores.",
-      "Você quer uma busca cuidadosa: artista e título em qualquer ordem, e uma recusa quando nada bate."
-    ],
-    "them": [
-      "Você quer que os espectadores busquem e peçam músicas em uma página web com resultados ao vivo. Referência: https://spotchbot.com/docs/streamer-page.",
-      "Você quer uma fonte de navegador no OBS que mostre a música atual e a fila. Referência: https://spotchbot.com/docs/overlay.",
-      "Você quer votação para pular ou uma duração máxima de música. Referência: https://spotchbot.com/docs/settings.",
-      "Você quer chaves de Song Battle ou uma playlist da comunidade. Referência: https://spotchbot.com/docs/pro."
-    ]
-  },
+  "suits": [
+    "Você quer uma fila de pedidos longa no plano gratuito: a fila não tem limite de tamanho.",
+    "Você quer um só bot para pedidos de música, comandos personalizados, timers, pontos de fidelidade, sorteios e estatísticas de jogos.",
+    "Seu canal é novo ou pequeno. Você entra com a Twitch e começa; não há mínimo de seguidores.",
+    "Você quer uma busca cuidadosa: artista e título em qualquer ordem, e uma recusa quando nada bate."
+  ],
   "rows": [
     {
       "feature": "Fonte da música",
@@ -44,7 +36,7 @@
     },
     {
       "feature": "Tamanho da fila grátis",
-      "us": "A fila não tem limite de tamanho no plano gratuito.",
+      "us": "No plano gratuito, você pode deixar a fila ilimitada ou definir um máximo no painel.",
       "them": "O plano gratuito comporta até 6 músicas na fila. O Pro é listado como ilimitado.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -74,19 +66,19 @@
     },
     {
       "feature": "Página pública da fila",
-      "us": "Uma página ao vivo por canal em queue.itsbagelbot.com/sr/ mostra a faixa atual e os próximos pedidos. Ela serve só para ver.",
+      "us": "Digite !srlist no chat para obter o link da fila do seu canal. Ela mostra a música atual e os próximos pedidos.",
       "them": "Uma página por canal em spotchbot.com/s/ incorpora a transmissão, mostra a fila e aceita pedidos por uma busca ao vivo após login com a Twitch.",
       "source": "https://spotchbot.com/docs/streamer-page"
     },
     {
       "feature": "Overlay no OBS",
-      "us": "Sem overlay. !current e !srlist respondem no chat, e a página pública da fila mostra a mesma lista.",
+      "us": "Adicione o overlay de pedidos como fonte de navegador no OBS para mostrar a música atual e as próximas da fila.",
       "them": "Uma fonte de navegador transparente mostra a música atual e os próximos da fila.",
       "source": "https://spotchbot.com/docs/overlay"
     },
     {
       "feature": "Bloqueios e acesso",
-      "us": "Níveis de permissão e cotas decidem quem pode pedir. Não há lista de bloqueio de músicas ou artistas.",
+      "us": "Escolha quem pode pedir músicas e defina limites diferentes para espectadores, inscritos, VIPs e moderadores.",
       "them": "Os pedidos podem ser limitados a grupos como inscritos. Bloquear usuários é grátis; bloquear músicas, álbuns e artistas exige Pro.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -110,34 +102,30 @@
       "Entre no ItsBagelBot com a Twitch e abra Pedidos de música no painel.",
       "Adicione o Client ID e o secret do seu app do Spotify. O app que você já criou funciona: adicione a URI de redirecionamento que o painel mostra e depois conecte sua conta do Spotify.",
       "Defina quem pode pedir e os limites por espectador. Ative o !sr, a recompensa de pontos do canal ou os dois.",
-      "Teste o !sr no chat e depois desative os pedidos de música no bot antigo para que o chat receba uma só resposta."
+      "Desative o !sr no bot anterior antes de testar o comando com o ItsBagelBot."
     ],
     "cta": "Leia o guia de configuração do Spotify"
   },
   "faq": [
     {
-      "q": "O ItsBagelBot é uma alternativa gratuita ao SpotchBot?",
-      "a": "Os pedidos de música fazem parte do plano gratuito do ItsBagelBot, com uma fila sem limite de tamanho. O Spotify Premium continua necessário, como em qualquer bot que controla uma fila do Spotify."
+      "q": "Posso aceitar pedidos de música de graça?",
+      "a": "Sim. O plano gratuito do ItsBagelBot inclui pedidos de música. A reprodução requer Spotify Premium."
     },
     {
-      "q": "Os dois bots exigem Spotify Premium?",
-      "a": "Sim. O Spotify só permite que apps controlem a fila em contas Premium. Os dois bots também pedem que você crie seu próprio app no painel de desenvolvedores do Spotify."
+      "q": "Como conecto o Spotify?",
+      "a": "Crie um aplicativo no painel de desenvolvedores do Spotify, conecte sua conta Premium e inicie a reprodução em um dispositivo."
     },
     {
-      "q": "Quando devo continuar com o SpotchBot?",
-      "a": "Continue se você depende da página web de pedidos, do overlay da fila no OBS, da votação para pular, do Song Battle ou da playlist da comunidade. O ItsBagelBot não oferece esses recursos."
+      "q": "Preciso de um número mínimo de seguidores?",
+      "a": "Não. Você pode conectar o ItsBagelBot assim que tiver um canal na Twitch."
     },
     {
-      "q": "Um canal com menos de 100 seguidores pode usar pedidos de música do Spotify?",
-      "a": "O ItsBagelBot não tem mínimo de seguidores: entre com a Twitch e configure. A documentação do SpotchBot diz que novas vagas no beta exigem pelo menos 100 seguidores na Twitch. Referência: https://spotchbot.com/docs/troubleshooting."
+      "q": "Quantas músicas cabem na fila gratuita?",
+      "a": "Deixe o limite da fila em branco para aceitar pedidos sem limite. Você ainda pode definir um máximo por pessoa."
     },
     {
-      "q": "Quantas músicas cabem na fila grátis?",
-      "a": "O plano gratuito do ItsBagelBot oferece uma fila sem limite de tamanho. A tabela de planos do SpotchBot lista até 6 músicas no Free e ilimitado no Pro. Referência: https://spotchbot.com/docs/pro."
-    },
-    {
-      "q": "Posso usar os dois bots ao mesmo tempo?",
-      "a": "Os dois respondem ao !sr por padrão, então um pedido receberia duas respostas e poderia entrar na fila duas vezes. Teste um bot por vez e desative o !sr no outro enquanto isso."
+      "q": "Posso mostrar a fila do Spotify no OBS?",
+      "a": "Adicione o overlay de pedidos como fonte de navegador no OBS para mostrar a música atual e as próximas da fila."
     }
   ],
   "sources": [

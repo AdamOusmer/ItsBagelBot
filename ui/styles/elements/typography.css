@@ -169,6 +169,28 @@
 
     .bb-eyebrow--go { color: var(--bb-green-glow); }
 
+    .bb-eyebrow--ruled {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        color: var(--bb-tan-light);
+        font: 500 clamp(14px, 1.2vw, 17px)/1.4 var(--bb-font-body);
+        letter-spacing: .015em;
+        text-transform: none;
+    }
+
+    .bb-eyebrow--ruled::before,
+    .bb-eyebrow--ruled::after {
+        content: '';
+        width: 42px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, currentColor);
+        opacity: .55;
+    }
+
+    .bb-eyebrow--ruled::after { rotate: 180deg; }
+
     .bb-label {
         display: inline-block;
         font-family: var(--bb-font-body);

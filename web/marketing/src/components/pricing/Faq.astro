@@ -50,19 +50,16 @@ const faqLd = {
 };
 ---
 
-<Section size="page">
-  <Container>
-    <SectionHeading eyebrow={eyebrow} title={title} align={lanes ? 'left' : 'center'} />
+<Section size={lanes ? 'band' : 'page'}>
+  <Container class={lanes ? 'faq__wrap' : undefined}>
+    <SectionHeading class={lanes ? 'faq__title' : undefined} title={title} eyebrow={lanes ? undefined : eyebrow} align={lanes ? 'left' : 'center'} variant={lanes ? 'display' : undefined} />
 
     {lanes ? (
-        <dl class="faq__lanes">
-            {faqs.map((faq, i) => (
-                <div class="faq__lane reveal-in" style={`--reveal-i: ${i}`}>
-                    <dt class="faq__question">
-                        <span class="faq__index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                        <span class="faq__question-text"><bb-fit mode="block">{faq.question}</bb-fit></span>
-                    </dt>
-                    <dd class="faq__lane-answer"><bb-fit mode="block">{faq.answer}</bb-fit></dd>
+        <dl class="faq__lanes" aria-label={eyebrow}>
+            {faqs.map((faq) => (
+                <div class="faq__lane">
+                    <Text as="dt" class="faq__question"><bb-fit mode="block">{faq.question}</bb-fit></Text>
+                    <Text as="dd" tone="muted-soft" class="faq__lane-answer"><bb-fit mode="block">{faq.answer}</bb-fit></Text>
                 </div>
             ))}
         </dl>
@@ -88,67 +85,57 @@ const faqLd = {
 
     .faq__answer { height: calc(3 * 1lh); }
 
-    .faq__lanes {
+    .faq__wrap {
+        --container-pad: clamp(16px, 4vw, 24px);
+        --container-max: calc(1080px + 2 * var(--container-pad));
+        --section-heading-lines-phone: 1;
+        --section-title-size: clamp(2rem, 3.5vw, 2.6rem);
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
         gap: var(--bb-space-8);
-        max-width: 1080px;
-        margin: 0 auto;
-        padding-top: var(--bb-space-7);
-        border-top: 1px solid var(--bb-border);
+        padding-top: var(--bb-space-6);
     }
 
-    .faq__lane {
-        display: flex;
-        flex-direction: column;
-        gap: var(--bb-space-3);
-        min-width: 0;
+    .faq__title { margin: 0; }
+
+    .faq__lanes {
+        display: grid;
+        gap: var(--bb-space-7);
+        margin: 0;
     }
 
     .faq__question {
-        display: flex;
-        align-items: baseline;
-        gap: var(--bb-space-2);
-        font-size: var(--bb-text-sm);
-        line-height: 1.45;
-        color: var(--bb-muted);
-    }
-
-    .faq__index {
-        flex: none;
-        font-family: var(--bb-font-mono);
-        font-size: var(--bb-text-xs);
-        color: var(--bb-tan-light);
-    }
-
-    .faq__question-text {
-        flex: 1 1 0;
-        min-width: 0;
         height: 1lh;
+        margin-bottom: var(--bb-space-3);
+        font-size: clamp(1.125rem, 1.55vw, 1.375rem);
+        font-weight: 500;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
     }
 
     .faq__lane-answer {
-        margin: 0;
-        max-width: 40ch;
-        height: calc(5 * 1lh);
-        font-size: clamp(1.05rem, 1.5vw, 1.2rem);
-        line-height: 1.5;
-        letter-spacing: -0.01em;
-        color: var(--bb-paper);
+        height: 3lh;
+        line-height: 1.65;
         text-wrap: pretty;
     }
 
-    @media (max-width: 900px) {
-        .faq__lanes {
-            grid-template-columns: minmax(0, 1fr);
-            gap: var(--bb-space-7);
-        }
+    @media (max-width: 1040px) {
+        .faq__lane-answer { height: 4lh; }
+    }
+
+    @media (max-width: 860px) {
+        .faq__wrap { grid-template-columns: minmax(0, 1fr); gap: var(--bb-space-7); }
     }
 
     @media (max-width: 640px) {
-        .faq__answer { height: calc(7 * 1lh); }
+        .faq__answer { height: 7lh; }
         .faq__list { --disclosure-label-lines: 2; }
-        .faq__question-text { height: calc(2 * 1lh); }
-        .faq__lane-answer { height: calc(8 * 1lh); }
+        .faq__lanes { gap: var(--bb-space-6); }
+        .faq__question { height: 2lh; display: grid; align-items: end; }
+        .faq__lane-answer { height: 5lh; }
+    }
+
+    @media (max-width: 420px) {
+        .faq__lane-answer { height: 6lh; }
     }
 </style>

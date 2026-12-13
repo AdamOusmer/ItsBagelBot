@@ -9,19 +9,12 @@
     "lead": "¿Vienes del Streamlabs Chatbot descargable? Empieza por los comandos, scripts y archivos locales que usa tu canal. Compara las funciones de chat documentadas y luego revisa comandos, temporizadores y citas de tu Chatbot.db antes de guardar."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
-      "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
-      "Quieres recompensas de puntos de canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
-      "Quieres revisar comandos, temporizadores y citas de Chatbot.db antes de guardarlos."
-    ],
-    "them": [
-      "Quieres ampliar las interacciones del chat con scripts de Python. Referencia: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop.",
-      "Ya usas una aplicación independiente con personalización de comandos, temporizadores y disparadores de eventos. Referencia: https://streamlabs.com/content-hub/post/choosing-the-right-chatbot.",
-      "Quieres parámetros de comandos que lean archivos de texto locales. Referencia: https://cdn.streamlabs.com/chatbot/Documentation_Twitch.pdf."
-    ]
-  },
+  "suits": [
+    "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
+    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
+    "Quieres recompensas de puntos de canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
+    "Quieres revisar comandos, temporizadores y citas de Chatbot.db antes de guardarlos."
+  ],
   "rows": [
     {
       "feature": "Comandos del chat",
@@ -110,10 +103,6 @@
     {
       "q": "¿Cuándo es ItsBagelBot una alternativa útil a Streamlabs Chatbot?",
       "a": "Considéralo para peticiones en tu cola real de Spotify, consultas integradas para los juegos compatibles o recompensas de Twitch para luces Govee compatibles. Esas funciones terminadas y el asistente de importación son gratuitos. AutoMod es un módulo beta de Premium."
-    },
-    {
-      "q": "¿Cuándo debería seguir con Streamlabs Chatbot?",
-      "a": "Quédate si los scripts de Python ya impulsan interacciones que tu canal necesita. Revisa esas extensiones antes de decidir qué reconstruir. Referencia: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop."
     },
     {
       "q": "¿Hay peticiones de Spotify gratis sin Spotify Premium?",

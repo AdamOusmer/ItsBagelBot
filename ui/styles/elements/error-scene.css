@@ -26,7 +26,16 @@
     pointer-events: none;
   }
 
+  .bb-error-scene__orbs::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--error-scene-light, none) center 24% / max(92%, 760px) 68% no-repeat;
+    opacity: .48;
+  }
+
   .bb-error-scene__orb {
+    display: var(--error-scene-orbs, block);
     width: 520px;
     height: 520px;
     top: -140px;

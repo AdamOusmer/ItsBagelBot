@@ -1,20 +1,18 @@
 {{template "layouts.public" .}}
-{{define "content"}}
-<main class="lb">
-{{template "partials.streamer_head" (bbDict "Intro" (render "lb_intro" .))}}
+{{define "board"}}
+{{template "partials.streamer_head" (bbDict "Channel" . "Label" (bbIf .ShowStandings (t "leaderboard.eyebrow")) "Tagline" (bbIf .ShowStandings (t "leaderboard.tagline")) "Action" (render "lb_action" .))}}
 {{if .ShowStandings}}
 <div class="lb-notices">
 <div class="{{bbClass "lb-notice" (bbIf (not .Degraded) "lb-notice-hidden")}}" aria-hidden="{{bbBool (not .Degraded)}}">{{template "ui::alert_banner" (bbDict "Tone" "warning" "Flush" true "Content" (render "lb_degraded" .))}}</div>
 <div class="{{bbClass "lb-notice" (bbIf (not .Frozen) "lb-notice-hidden")}}" aria-hidden="{{bbBool (not .Frozen)}}">{{template "ui::alert_banner" (bbDict "Tone" "info" "Role" "status" "Flush" true "Content" (render "lb_frozen" .))}}</div>
 </div>
-{{if .Podium}}<section class="lb-podium" aria-label="{{t "leaderboard.boardTitle"}}">{{range .Podium}}<div class="lb-spot lb-spot--{{.Rank}}"><div class="lb-spot__face" aria-hidden="true">{{template "ui::bolota_slot" .Face}}</div>{{template "ui::card" (bbDict "Class" "lb-spot__card" "Tone" (bbIf .First "accent") "Raised" .First "Content" (render "lb_spot" .))}}</div>{{end}}</section>{{end}}
+{{if .Podium}}<section class="lb-podium" aria-label="{{t "leaderboard.boardTitle"}}">{{range .Podium}}<div class="{{bbClass "board-spot" (bbIf .First "board-spot--tan") "lb-spot" (print "lb-spot--" .Rank)}}"><div class="lb-spot__face" aria-hidden="true">{{template "ui::bolota_slot" .Face}}</div>{{template "ui::card" (bbDict "Class" "board-spot__card lb-spot__card" "Tone" (bbIf .First "accent") "Raised" .First "Content" (render "lb_spot" .))}}</div>{{end}}</section>{{end}}
 {{template "ui::card" (bbDict "Class" "lb-board" "Content" (render "lb_board" .))}}
 <p class="lb-earn"><bb-fit mode="block">{{t "leaderboard.earnNote"}}</bb-fit></p>
 {{end}}
 {{if .ShowWinners}}<section class="giveaway-history" aria-label="{{t "giveaways.history"}}">{{template "ui::card" (bbDict "Content" (render "lb_winners" .))}}</section>{{end}}
-</main>
 {{end}}
-{{define "lb_intro"}}<div class="lb-intro">{{if .ShowStandings}}<span class="lb-eyebrow"><bb-fit>{{t "leaderboard.eyebrow"}}</bb-fit></span>{{end}}<h1 class="{{bbClass "lb-title" (bbIf .TitleSize (print "lb-title--" .TitleSize))}}">{{range $i, $word := .TitleWords}}{{if $i}} {{end}}<span class="lb-word">{{$word}}</span>{{end}}</h1>{{if .ShowStandings}}<p class="lb-tagline"><bb-fit mode="block">{{t "leaderboard.tagline"}}</bb-fit></p>{{end}}<div class="lb-visit" aria-hidden="{{bbBool (not .CommandsPage)}}">{{if .CommandsPage}}{{template "ui::text_link" (bbDict "Variant" "arrow" "Tone" "go" "Href" .ChannelHref "Label" (t "leaderboard.visitChannel") "Content" (render "lb_visit" .))}}{{end}}</div></div>{{end}}
+{{define "lb_action"}}<div class="lb-visit" aria-hidden="{{bbBool (not .CommandsPage)}}">{{if .CommandsPage}}{{template "ui::text_link" (bbDict "Variant" "arrow" "Tone" "go" "Href" .ChannelHref "Label" (t "leaderboard.visitChannel") "Content" (render "lb_visit" .))}}{{end}}</div>{{end}}
 {{define "lb_visit"}}<bb-fit>{{t "leaderboard.visitChannel"}}</bb-fit>{{end}}
 {{define "lb_degraded"}}<span class="lb-notice-copy"><bb-fit mode="block">{{t "leaderboard.degraded"}}</bb-fit></span>{{end}}
 {{define "lb_frozen"}}<span class="lb-notice-copy">{{with .Frozen}}<bb-fit mode="block">{{.Before}}<time datetime="{{.ISO}}" data-paused-at>{{.Clock}}</time>{{.After}}</bb-fit>{{end}}</span>{{end}}

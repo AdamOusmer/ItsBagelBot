@@ -5,13 +5,14 @@
 import '../styles/elements/typography.css';
 
 interface Props {
+    ruled?: boolean;
     tone?: 'default' | 'go';
     as?: 'span' | 'p' | 'div';
     class?: string;
 }
 
-const { tone = 'default', as: Tag = 'span', class: className = '', ...rest } = Astro.props;
-const classes = ['bb-eyebrow', tone === 'default' ? null : `bb-eyebrow--${tone}`, className].filter(Boolean).join(' ');
+const { ruled = false, tone = 'default', as: Tag = 'span', class: className = '', ...rest } = Astro.props;
+const classes = ['bb-eyebrow', ruled && 'bb-eyebrow--ruled', tone === 'default' ? null : `bb-eyebrow--${tone}`, className].filter(Boolean).join(' ');
 ---
 
 <Tag class={classes} {...rest}><slot /></Tag>

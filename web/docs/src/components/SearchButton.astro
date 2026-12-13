@@ -9,35 +9,36 @@ import { docsI18n } from '../i18n/ui';
 
 interface Props {
   locale: string;
+  expanded?: boolean;
 }
 
-const { t } = docsI18n(Astro.props.locale);
+const { locale, expanded = false } = Astro.props;
+const { t } = docsI18n(locale);
 ---
 
-<Button variant="secondary" block class="doc-search-button" aria-haspopup="dialog">
-  <span class="doc-search-button__content">
-    <Icon name="search" size={15} />
-    <span class="doc-search-button__label">{t('chrome.search')}</span>
-    <span class="doc-search-button__key"><Kbd>/</Kbd></span>
-  </span>
+<Button variant="secondary" block class="doc-search-button" aria-haspopup="dialog" data-expanded={expanded || undefined}>
+  <Icon name="search" />
+  <bb-fit class="doc-search-button__label">{expanded ? t('chrome.searchPlaceholder') : t('chrome.search')}</bb-fit>
+  <span class="doc-search-button__key"><Kbd>/</Kbd></span>
 </Button>
 
 <style>
-  .doc-search-button__content {
-    display: flex;
-    align-items: center;
-    gap: var(--bb-space-2);
-    width: 100%;
+  .doc-search-button[data-expanded] {
+    --btn-min-h: 56px;
+    --btn-size: var(--bb-text-md);
+    --btn-icon-size: 19px;
+    --btn-pad: 0 20px;
   }
 
   .doc-search-button__label {
     flex: 1;
+    min-width: 0;
     text-align: start;
+    font-weight: 400;
+    color: var(--bb-muted-soft);
   }
 
-  @media (hover: none) {
-    .doc-search-button__key {
-      display: none;
-    }
+  @media (hover: none), (max-width: 420px) {
+    .doc-search-button__key { display: none; }
   }
 </style>

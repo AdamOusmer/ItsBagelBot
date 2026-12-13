@@ -17,7 +17,7 @@
 
   .bb-link-row__list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--link-row-min, 13rem)), 1fr));
     gap: 12px 28px;
     margin: 0;
     padding: 0;
@@ -28,6 +28,19 @@
     display: flex;
     justify-content: center;
     min-width: 0;
+  }
+
+  .bb-link-row__list .bb-link--quiet {
+    justify-content: center;
+    height: 3lh;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 1.45;
+    color: var(--bb-muted-light);
+  }
+
+  .bb-link-row__list .bb-link--quiet:hover {
+    color: var(--bb-white);
   }
 
   .bb-link-row__list > li > a {

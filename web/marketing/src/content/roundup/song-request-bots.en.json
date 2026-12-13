@@ -6,12 +6,12 @@
   "hero": {
     "eyebrow": "Song request bots",
     "title": "Twitch song request bots compared",
-    "lead": "Song request bots on Twitch come in two kinds. Some add tracks to your own Spotify queue. The others take YouTube or SoundCloud requests. This table shows which bot does which, with the vendor pages it is based on."
+    "lead": "With ItsBagelBot, viewers add songs to your Spotify queue from Twitch chat. Compare where requests play, which music services each bot supports and what it costs."
   },
   "reviewed": "2026-11-16",
   "table": {
     "eyebrow": "Side by side",
-    "title": "Eight bots, one table",
+    "title": "Playback and pricing",
     "columns": {
       "bot": "Bot",
       "music": "Music source",
@@ -80,60 +80,52 @@
     ]
   },
   "picks": {
-    "eyebrow": "Choosing",
-    "title": "Pick by what your stream needs",
+    "eyebrow": "Your stream",
+    "title": "Song requests with ItsBagelBot",
     "items": [
       {
         "name": "Spotify queue",
-        "desc": "ItsBagelBot and SpotchBot add requests to your own Spotify queue. Both need Spotify Premium."
+        "desc": "Requests play on your active Spotify device."
       },
       {
-        "name": "No Premium",
-        "desc": "Nightbot, StreamElements, Fossabot, Moobot and WizeBot take YouTube requests, so Spotify Premium is not involved."
-      },
-      {
-        "name": "Long free queue",
-        "desc": "ItsBagelBot's free plan has no queue size limit. SpotchBot's free plan holds up to 6."
+        "name": "Free queue",
+        "desc": "Keep the queue unlimited on the free plan or set your own limit."
       },
       {
         "name": "One bot for chat",
-        "desc": "ItsBagelBot pairs Spotify requests with custom commands, timers, loyalty points, giveaways and game stats."
+        "desc": "Run song requests, commands, timers, loyalty points, giveaways and game stats with one bot."
       },
       {
-        "name": "Web requests",
-        "desc": "SpotchBot gives viewers a web page with live Spotify search, plus an OBS overlay for the queue."
-      },
-      {
-        "name": "Video requests",
-        "desc": "StreamElements and Nightbot play requested YouTube videos in their own media player."
+        "name": "Moderation",
+        "desc": "Moderators can skip a song with !skip or remove the second request with !remove 2."
       }
     ]
   },
   "faqTitle": "Song request questions",
   "faq": [
     {
-      "q": "Which Twitch bots support Spotify song requests?",
-      "a": "ItsBagelBot and SpotchBot add viewer requests to the streamer's own Spotify queue. Nightbot, StreamElements, Fossabot, Moobot, Streamlabs Chatbot and WizeBot document YouTube or SoundCloud requests instead."
+      "q": "Can I take Spotify song requests on Twitch with ItsBagelBot?",
+      "a": "Yes. Viewers type !sr followed by a song title or Spotify link in chat."
     },
     {
-      "q": "Can Nightbot take Spotify song requests?",
-      "a": "Nightbot's documentation lists YouTube and SoundCloud as its song request sources. To queue Spotify tracks from chat, use a bot built on Spotify's queue. Reference: https://docs.nightbot.tv/control-panel/song-requests."
+      "q": "How much do song requests cost?",
+      "a": "ItsBagelBot includes an unlimited queue on the free plan. You need Spotify Premium for playback."
     },
     {
-      "q": "Can StreamElements take Spotify song requests?",
-      "a": "The StreamElements Media Request documentation specifies YouTube. It does not list a Spotify integration. Reference: https://docs.streamelements.com/chatbot/modules/songrequest."
+      "q": "What do I need to get started?",
+      "a": "Connect your own Spotify developer app and Premium account, then start playback on a device."
     },
     {
-      "q": "Is there a free Spotify song request bot for Twitch?",
-      "a": "ItsBagelBot includes Spotify song requests in its free plan, with an unlimited queue. SpotchBot has a free plan that holds up to 6 queued songs. Both need Spotify Premium, which Spotify requires for queue control."
+      "q": "Can viewers use Channel Points?",
+      "a": "Yes. Enable the song request reward and viewers can enter a title or Spotify link when they redeem it."
     },
     {
-      "q": "Do I need Spotify Premium for song requests?",
-      "a": "For Spotify requests, yes. Spotify only lets apps control the queue on Premium accounts. Bots that take YouTube or SoundCloud requests do not involve Spotify Premium."
+      "q": "How can chat check the queue?",
+      "a": "Use !current for the track playing now and !srlist for the live queue link."
     },
     {
-      "q": "How do viewers request a song?",
-      "a": "On several bots, viewers type !sr followed by a song name or a link. Some bots also accept Twitch Channel Points rewards. ItsBagelBot accepts a song name, artist and title in either order, or a Spotify link."
+      "q": "Can I limit requests per viewer?",
+      "a": "Yes. Set separate limits for viewers, subscribers, VIPs and moderators in the dashboard."
     }
   ],
   "sources": [

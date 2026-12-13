@@ -9,19 +9,12 @@
     "lead": "Wechselst du vom herunterladbaren Streamlabs Chatbot? Beginne mit den Befehlen, Skripten und lokalen Dateien, die dein Kanal nutzt. Vergleiche die dokumentierten Chat-Funktionen und prüfe dann Befehle, Timer und Zitate aus deiner Chatbot.db, bevor du speicherst."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-      "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
-      "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
-      "Du willst Befehle, Timer und Zitate aus Chatbot.db prüfen, bevor du sie speicherst."
-    ],
-    "them": [
-      "Du willst Chat-Interaktionen mit Python-Skripten erweitern. Referenz: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop.",
-      "Du nutzt bereits eine eigenständige Anwendung mit Anpassung von Befehlen, Timern und Ereignis-Auslösern. Referenz: https://streamlabs.com/content-hub/post/choosing-the-right-chatbot.",
-      "Du willst Befehlsparameter, die lokale Textdateien lesen. Referenz: https://cdn.streamlabs.com/chatbot/Documentation_Twitch.pdf."
-    ]
-  },
+  "suits": [
+    "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
+    "Du willst Befehle, Timer und Zitate aus Chatbot.db prüfen, bevor du sie speicherst."
+  ],
   "rows": [
     {
       "feature": "Chat-Befehle",
@@ -110,10 +103,6 @@
     {
       "q": "Wann ist ItsBagelBot eine sinnvolle Alternative zu Streamlabs Chatbot?",
       "a": "Zieh es in Betracht für Anfragen in deiner echten Spotify-Warteschlange, eingebaute Abfragen für die unterstützten Spiele oder Twitch-Belohnungen für kompatible Govee-Lampen. Diese fertigen Funktionen und der Import-Assistent sind kostenlos. AutoMod ist ein Premium-Beta-Modul."
-    },
-    {
-      "q": "Wann solltest du bei Streamlabs Chatbot bleiben?",
-      "a": "Bleib dabei, wenn Python-Skripte bereits Interaktionen antreiben, die dein Kanal braucht. Prüfe diese Erweiterungen, bevor du entscheidest, was du neu aufbaust. Referenz: https://streamlabs.com/content-hub/post/chatbot-scripts-desktop."
     },
     {
       "q": "Sind kostenlose Spotify-Anfragen ohne Spotify Premium möglich?",

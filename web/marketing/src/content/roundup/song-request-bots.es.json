@@ -6,12 +6,12 @@
   "hero": {
     "eyebrow": "Bots de peticiones de canciones",
     "title": "Bots de peticiones de canciones para Twitch, comparados",
-    "lead": "Los bots de peticiones de canciones para Twitch son de dos tipos. Unos añaden pistas a tu propia cola de Spotify. Los otros aceptan peticiones de YouTube o SoundCloud. Esta tabla muestra qué hace cada bot, con las páginas de los proveedores en las que se basa."
+    "lead": "Con ItsBagelBot, tus espectadores añaden canciones a tu cola de Spotify desde el chat de Twitch. Compara los servicios de música, la reproducción y los precios de cada bot."
   },
   "reviewed": "2026-11-16",
   "table": {
     "eyebrow": "Lado a lado",
-    "title": "Ocho bots, una tabla",
+    "title": "Reproducción y precios",
     "columns": {
       "bot": "Bot",
       "music": "Fuente de música",
@@ -80,60 +80,52 @@
     ]
   },
   "picks": {
-    "eyebrow": "Cómo elegir",
-    "title": "Elige según lo que necesita tu directo",
+    "eyebrow": "Tu directo",
+    "title": "Peticiones de música con ItsBagelBot",
     "items": [
       {
         "name": "Cola de Spotify",
-        "desc": "ItsBagelBot y SpotchBot añaden las peticiones a tu propia cola de Spotify. Ambos requieren Spotify Premium."
+        "desc": "Las canciones suenan en tu dispositivo activo de Spotify."
       },
       {
-        "name": "Sin Premium",
-        "desc": "Nightbot, StreamElements, Fossabot, Moobot y WizeBot aceptan peticiones de YouTube, así que Spotify Premium no interviene."
-      },
-      {
-        "name": "Cola gratis larga",
-        "desc": "El plan gratuito de ItsBagelBot ofrece una cola sin límite de tamaño. El plan gratuito de SpotchBot admite hasta 6."
+        "name": "Cola gratuita",
+        "desc": "Con el plan gratuito puedes dejar la cola sin límite o fijar un máximo."
       },
       {
         "name": "Un bot para el chat",
-        "desc": "ItsBagelBot combina las peticiones de Spotify con comandos personalizados, temporizadores, puntos de fidelidad, sorteos y estadísticas de juego."
+        "desc": "Gestiona peticiones, comandos, temporizadores, puntos de fidelidad, sorteos y estadísticas de juego con un solo bot."
       },
       {
-        "name": "Peticiones web",
-        "desc": "SpotchBot ofrece a los espectadores una página web con búsqueda de Spotify en vivo, además de un overlay para OBS con la cola."
-      },
-      {
-        "name": "Peticiones de vídeo",
-        "desc": "StreamElements y Nightbot reproducen los vídeos de YouTube pedidos en su propio reproductor multimedia."
+        "name": "Moderación",
+        "desc": "Los moderadores pueden saltar una canción con !skip o quitar la segunda petición con !remove 2."
       }
     ]
   },
   "faqTitle": "Preguntas sobre peticiones de canciones",
   "faq": [
     {
-      "q": "¿Qué bots de Twitch admiten peticiones de canciones de Spotify?",
-      "a": "ItsBagelBot y SpotchBot añaden las peticiones de los espectadores a la cola de Spotify del propio streamer. Nightbot, StreamElements, Fossabot, Moobot, Streamlabs Chatbot y WizeBot documentan en cambio peticiones de YouTube o SoundCloud."
+      "q": "¿Puedo aceptar peticiones de Spotify en Twitch con ItsBagelBot?",
+      "a": "Sí. Los espectadores escriben !sr en el chat seguido del título o de un enlace de Spotify."
     },
     {
-      "q": "¿Puede Nightbot aceptar peticiones de canciones de Spotify?",
-      "a": "La documentación de Nightbot indica YouTube y SoundCloud como fuentes de sus peticiones de canciones. Para poner en cola pistas de Spotify desde el chat, usa un bot basado en la cola de Spotify. Referencia: https://docs.nightbot.tv/control-panel/song-requests."
+      "q": "¿Cuánto cuestan las peticiones de música?",
+      "a": "El plan gratuito de ItsBagelBot incluye una cola ilimitada. Para reproducir música necesitas Spotify Premium."
     },
     {
-      "q": "¿Puede StreamElements aceptar peticiones de canciones de Spotify?",
-      "a": "La documentación de Media Request de StreamElements especifica YouTube. No menciona una integración con Spotify. Referencia: https://docs.streamelements.com/chatbot/modules/songrequest."
+      "q": "¿Qué necesito para empezar?",
+      "a": "Conecta tu aplicación de desarrollador de Spotify y tu cuenta Premium. Después, inicia la reproducción en un dispositivo."
     },
     {
-      "q": "¿Hay un bot gratuito de peticiones de Spotify para Twitch?",
-      "a": "ItsBagelBot incluye las peticiones de Spotify en su plan gratuito, con una cola sin límite de tamaño. SpotchBot tiene un plan gratuito que admite hasta 6 canciones en cola. Ambos requieren Spotify Premium, que Spotify exige para controlar la cola."
+      "q": "¿Se pueden usar puntos del canal?",
+      "a": "Sí. Activa la recompensa de peticiones de música. Al canjearla, los espectadores pueden escribir un título o pegar un enlace de Spotify."
     },
     {
-      "q": "¿Necesito Spotify Premium para las peticiones de canciones?",
-      "a": "Para las peticiones de Spotify, sí. Spotify solo permite que las aplicaciones controlen la cola en cuentas Premium. Los bots que aceptan peticiones de YouTube o SoundCloud no dependen de Spotify Premium."
+      "q": "¿Cómo se consulta la cola desde el chat?",
+      "a": "Usa !current para saber qué suena y !srlist para obtener el enlace a la cola en directo."
     },
     {
-      "q": "¿Cómo piden una canción los espectadores?",
-      "a": "En varios bots, los espectadores escriben !sr seguido del nombre de una canción o un enlace. Algunos bots también aceptan recompensas de puntos del canal de Twitch. ItsBagelBot acepta un nombre de canción, artista y título en cualquier orden, o un enlace de Spotify."
+      "q": "¿Puedo limitar las peticiones por espectador?",
+      "a": "Sí. En el panel puedes fijar límites distintos para espectadores, suscriptores, VIP y moderadores."
     }
   ],
   "sources": [

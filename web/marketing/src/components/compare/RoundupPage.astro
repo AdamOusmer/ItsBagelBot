@@ -2,19 +2,15 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import PageHero from '@bagel/ui/astro/PageHero.astro';
+import ComparisonIntro from './ComparisonIntro.astro';
+import ComparisonTable from './ComparisonTable.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Section from '@bagel/ui/astro/Section.astro';
 import Container from '@bagel/ui/astro/Container.astro';
 import SectionHeading from '@bagel/ui/astro/SectionHeading.astro';
-import Card from '@bagel/ui/astro/Card.astro';
-import Table from '@bagel/ui/astro/Table.astro';
-import Disclosure from '@bagel/ui/astro/Disclosure.astro';
-import Text from '@bagel/ui/astro/Text.astro';
-import TextLink from '@bagel/ui/astro/TextLink.astro';
+import ComparisonNotes from './ComparisonNotes.astro';
 import Fact from '@bagel/ui/astro/Fact.astro';
 import FactList from '@bagel/ui/astro/FactList.astro';
-import LinkRow from '@bagel/ui/astro/LinkRow.astro';
 import Cluster from '@bagel/ui/astro/Cluster.astro';
 import { useTranslations, dashLoginHref, localizePath, type Lang } from '../../i18n/ui';
 import { competitorNames } from '../../lib/compare/slugs';
@@ -34,106 +30,79 @@ const reviewedText = t('compare.reviewed').replace('{date}',
 );
 ---
 
-<PageHero eyebrow={hero.eyebrow} title={hero.title} description={hero.lead} />
+<ComparisonIntro hero={hero} reviewed={{ date: reviewed, label: reviewedText }} sections={[
+    { href: '#features', label: table.eyebrow },
+    { href: '#choosing', label: picks.eyebrow },
+    { href: '#faq', label: t('compare.faqEyebrow') },
+    { href: '#sources', label: t('compare.sourcesTitle') },
+]} />
 
-<Text size="xs" mono tone="muted" class="rnd__reviewed"><time datetime={reviewed}>{reviewedText}</time></Text>
-
-<Section size="band">
+<Section size="sm" id="features" class="band">
   <Container>
-    <SectionHeading eyebrow={table.eyebrow} title={table.title} />
-    <Card flush class="rnd__table reveal-in">
-        <Table roomy label={table.title} minWidth="64rem">
-            <thead>
-                <tr>
-                    <th scope="col">{table.columns.bot}</th>
-                    <th scope="col">{table.columns.music}</th>
-                    <th scope="col">{table.columns.plays}</th>
-                    <th scope="col">{table.columns.price}</th>
-                    <th scope="col">{table.columns.source}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {table.rows.map((row) => (
-                    <tr>
-                        <th scope="row" class="rnd__bot">
-                            <TextLink variant="inline" href={localizePath(row.id === 'itsbagelbot' ? '/song-requests' : `/vs/${row.id}`, lang)}>
-                                {row.id === 'itsbagelbot' ? 'ItsBagelBot' : competitorNames[row.id]}
-                            </TextLink>
-                        </th>
-                        <td>{row.music}</td>
-                        <td>{row.plays}</td>
-                        <td>{row.price}</td>
-                        <td><TextLink variant="inline" href={row.source} external>{table.sourceLink}</TextLink></td>
-                    </tr>
-                ))}
-            </tbody>
-        </Table>
-    </Card>
+    <SectionHeading variant="display" class="title" align="left" title={table.title} />
+    <ComparisonTable
+        class="rnd__table"
+        label={table.title}
+        headings={[table.columns.bot, table.columns.music, table.columns.plays, table.columns.price, table.columns.source]}
+        rows={table.rows.map((row) => ({
+            title: row.id === 'itsbagelbot' ? 'ItsBagelBot' : competitorNames[row.id],
+            href: localizePath(row.id === 'itsbagelbot' ? '/song-requests' : `/vs/${row.id}`, lang),
+            cells: [row.music, row.plays, row.price],
+            source: row.source,
+        }))}
+        sourceLink={table.sourceLink}
+    />
   </Container>
 </Section>
 
-<Section size="band">
-  <Container>
-    <SectionHeading eyebrow={picks.eyebrow} title={picks.title} />
+<Section size="sm" id="choosing" class="band">
+  <Container class="choosing">
+    <SectionHeading variant="display" class="picks-title" align="left" title={picks.title} />
     <FactList layout="list" class="rnd__picks">
-        {picks.items.map((item, i) => (
-            <Fact term={item.name} fit class="reveal-in" style={`--reveal-i: ${i}`}>{item.desc}</Fact>
+        {picks.items.map((item) => (
+            <Fact term={item.name} fit class="choice">{item.desc}</Fact>
         ))}
     </FactList>
   </Container>
 </Section>
 
-<Section size="band">
-  <Container>
-    <SectionHeading eyebrow={t('compare.faqEyebrow')} title={faqTitle} />
-    <div class="rnd__faq">
-        {faq.map((item, i) => (
-            <Disclosure summary={item.q} index={String(i + 1).padStart(2, '0')} class="reveal-in" style={`--reveal-i: ${i}`}>
-                <Text size="sm" tone="muted">{item.a}</Text>
-            </Disclosure>
-        ))}
-    </div>
-  </Container>
-</Section>
-
-<Section size="band">
-  <Container>
-    <LinkRow title={t('compare.sourcesTitle')} links={sources.map((source) => ({ href: source.url, label: source.label, external: true }))} class="rnd__sources" />
-  </Container>
-</Section>
-
-<Section size="band" class="rnd--last">
-  <Container>
-    <Cluster justify="center" gap={3} class="rnd__actions reveal-in">
+<ComparisonNotes scope="rnd" faqTitle={faqTitle} faq={faq} sourcesTitle={t('compare.sourcesTitle')} sources={sources}>
+    <Cluster justify="center" gap={3} class="rnd__actions">
         <ButtonLink variant="twitch" href={dashLoginHref(lang)}>{t('nav.cta')}</ButtonLink>
         <ButtonLink variant="secondary" href={localizePath('/song-requests', lang)}>{t('footer.songRequests')}</ButtonLink>
     </Cluster>
-  </Container>
-</Section>
+</ComparisonNotes>
 
 <style>
-    .rnd--last { padding-bottom: var(--bb-space-section); }
+    .band { scroll-margin-top: var(--nav-offset); }
 
-    .rnd__reviewed {
-        margin: -8px 0 0;
-        text-align: center;
+    .title {
+        --section-title-size: clamp(28px, 3vw, 38px);
+        --section-heading-lines-phone: 1;
+        margin-bottom: 26px;
     }
 
-    .rnd__picks,
-    .rnd__faq {
-        max-width: var(--bb-content-hero);
-        margin-inline: auto;
+    .choosing {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: clamp(40px, 7vw, 104px);
     }
 
-    .rnd__picks { --fact-value-h: calc(2 * 1lh); }
+    .picks-title {
+        --section-heading-lines: 3;
+        --section-title-size: clamp(30px, 3.4vw, 44px);
+        margin-bottom: 0;
+    }
 
-    .rnd__table { max-width: var(--bb-content-max); margin-inline: auto; }
+    .rnd__picks {
+        --fact-term-w: 18ch;
+        --fact-value-h: 3lh;
+        --bb-text-sm: 15px;
+    }
+    .choice { border-bottom: 1px solid rgba(var(--bb-white-rgb), .09); }
 
-    .rnd__bot { min-width: 9rem; }
-
-    .rnd__actions { margin-top: 40px; }
-
-    @media (max-width: 640px) {
-        .rnd__picks { --fact-value-h: calc(3 * 1lh); }
+    @media (max-width: 880px) {
+        .choosing { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .picks-title { --section-heading-lines: 2; }
     }
 </style>

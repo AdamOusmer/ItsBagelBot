@@ -20,7 +20,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
 | **Code** | `block`: boolean<br>`wrap`: boolean<br>`maxHeight`: string<br>`tone`: CodeTone | svelte + astro | stable | `styles/elements/typography.css` |
-| **Eyebrow** | `tone`: 'default' \| 'go'<br>`as`: 'span' \| 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
+| **Eyebrow** | `ruled`: boolean<br>`tone`: 'default' \| 'go'<br>`as`: 'span' \| 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
 | **Heading** | `level`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`variant`: 'display' \| 'section' \| 'card' \| 'title' \| 'eyebrow' \| 'label'<br>`uppercase`: boolean<br>`as`: 'h1' \| 'h2' \| 'h3' \| 'h4' \| 'h5' \| 'h6' \| 'p' \| 'div' \| 'span'<br>`element`: HTMLElement \| null | svelte + astro | stable | `styles/elements/typography.css` |
 | **Kbd** | — | svelte + astro | stable | `styles/elements/typography.css` |
 | **Label** | `htmlFor`: string<br>`mono`: boolean<br>`as`: 'label' \| 'span' \| 'legend' | svelte + astro | stable | `styles/elements/typography.css` |
@@ -43,7 +43,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **EditorStage** | `label`: string<br>`railLabel`: string<br>`topInset`: string<br>`height`: string<br>`bottomRoom`: string<br>`topStart`: Snippet<br>`topCenter`: Snippet<br>`topEnd`: Snippet<br>`slimBar`: boolean<br>`stackBar`: boolean<br>`rail`: Snippet<br>`leftPanel`: Snippet<br>`rightPanel`: Snippet<br>`rightPanelHidden`: boolean<br>`onboardpointerdown`: (event: PointerEvent) => void<br>`editorEl`: HTMLDivElement<br>`barEl`: HTMLElement<br>`railEl`: HTMLElement<br>`boardEl`: HTMLDivElement<br>`leftPanelEl`: HTMLDivElement<br>`rightPanelEl`: HTMLDivElement | svelte<br>*Svelte only: floating chrome driven by pan/zoom and viewport state (sheet mode, grip, bound element refs) that only a client has.* | svelte-only | `styles/elements/editor-stage.css` |
 | **Grid** | `cols`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`gap`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`min`: string<br>`stackAt`: 'sm' \| 'md'<br>`as`: T | svelte + astro | stable | `styles/elements/layout.css` |
 | **InspectorSurface** | `open`: boolean<br>`title*`: string<br>`controls`: string<br>`closeLabel`: string<br>`onClose`: () => void<br>`onOpenChange`: (open: boolean) => void<br>`idle`: Snippet | svelte + astro | stable | `styles/elements/card.css, styles/elements/surface.css, styles/elements/tag.css` |
-| **PageHero** | `eyebrow`: string<br>`title*`: string<br>`description`: string | svelte + astro | stable | `styles/elements/page-hero.css` |
+| **PageHero** | `art`: Snippet<br>`eyebrow`: string<br>`title*`: string<br>`description`: string | svelte + astro | stable | `styles/elements/page-hero.css` |
 | **PickerPanel** | `open`: boolean<br>`anchor`: HTMLElement<br>`label*`: string<br>`id`: string<br>`width`: number<br>`maxHeight`: number<br>`placement`: 'beside' \| 'below'<br>`onClose`: () => void<br>`onOpenChange`: (open: boolean) => void | svelte<br>*Svelte only: interactive anchored dropdown that becomes a modal sheet on mobile.* | svelte-only | `styles/elements/picker-panel.css` |
 | **Scroller** | `maxHeight`: string<br>`fill`: boolean<br>`padding`: string<br>`smooth`: boolean | svelte + astro | stable | `styles/elements/page.css` |
 | **Section** | `size`: 'default' \| 'sm' \| 'lg' \| 'flush' \| 'page' \| 'band'<br>`anchor`: boolean<br>`reveal`: boolean<br>`as`: 'section' \| 'article' \| 'div' \| 'ul' \| 'ol' \| 'li' \| 'header' \| 'footer' \| 'aside' \| 'main' | svelte + astro | stable | `styles/elements/layout.css` |
@@ -117,7 +117,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **Glide** | `shown`: boolean | svelte + astro | stable | `styles/elements/glide.css` |
 | **Hamburger** | `label`: string<br>`closeLabel`: string<br>`controls`: string | svelte + astro | stable | `styles/elements/nav.css` |
 | **LanguageSwitcher** | `options*`: { code: string; label: string; href?: string; current?: boolean; title?: string; flag?: string }[]<br>`label`: string<br>`action`: string<br>`name`: string<br>`fields`: Record<string, string><br>`onSelect`: (code: string) => void<br>`variant`: 'compact' \| 'field'<br>`menuId`: string | svelte + astro | stable | `styles/elements/nav.css` |
-| **LinkRow** | `title`: string<br>`links*`: { href: string; label: string; external?: boolean }[] | svelte + astro | stable | `styles/elements/link-row.css` |
+| **LinkRow** | `title`: string<br>`multiline`: boolean<br>`links*`: { href: string; label: string; external?: boolean }[] | svelte + astro | stable | `styles/elements/link-row.css` |
 | **MobileMenu** | `links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`id`: string<br>`panelLabel`: string<br>`meta`: string<br>`footer`: Snippet | svelte + astro | stable | `styles/elements/nav.css` |
 | **Nav** | `brand*`: UiBrand<br>`links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`locales`: UiLocaleOption[]<br>`localeLabel`: string<br>`label`: string<br>`menuLabels`: { open?: string; close?: string; panel?: string }<br>`menuMeta`: string<br>`menuId`: string<br>`mobileFooter`: Snippet | svelte + astro | stable | `styles/elements/nav.css` |
 | **NavGroup** | `label`: string<br>`items*`: UiNavLink[]<br>`startIndex`: number | svelte + astro | stable | `styles/elements/nav.css` |
@@ -174,7 +174,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
-| **AmbientSky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean<br>`position`: 'contained' \| 'fixed'<br>`stillStars`: boolean<br>`warmth`: number | svelte + astro | stable | `styles/elements/ambient-sky.css, styles/orbs.css` |
+| **AmbientSky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean<br>`position`: 'contained' \| 'fixed'<br>`stillStars`: boolean<br>`orbs`: boolean<br>`warmth`: number | svelte + astro | stable | `styles/elements/ambient-sky.css, styles/orbs.css` |
 | **AudioOrb** | `analyser*`: AnalyserNode \| null<br>`energy`: number | svelte | svelte-only | `styles/elements/audio-orb.css` |
 | **AuroraBg** | — | svelte + astro | stable | `styles/elements/aurora.css, styles/orbs.css` |
 | **BackgroundOrbs** | — | svelte + astro | stable | `styles/elements/bg-orbs.css, styles/orbs.css` |

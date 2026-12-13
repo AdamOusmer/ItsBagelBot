@@ -1,0 +1,76 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import Container from '@bagel/ui/astro/Container.astro';
+import Disclosure from '@bagel/ui/astro/Disclosure.astro';
+import LinkRow from '@bagel/ui/astro/LinkRow.astro';
+import Section from '@bagel/ui/astro/Section.astro';
+import SectionHeading from '@bagel/ui/astro/SectionHeading.astro';
+import Text from '@bagel/ui/astro/Text.astro';
+import ComparisonText from './ComparisonText.astro';
+
+interface Props {
+    scope: 'vs' | 'rnd';
+    faqTitle: string;
+    faq: { q: string; a: string }[];
+    sourcesTitle: string;
+    sources: { url: string; label: string }[];
+}
+
+const { scope, faqTitle, faq, sourcesTitle, sources } = Astro.props;
+const links = sources.map(({ url, label }) => ({ href: url, label, external: true }));
+---
+
+<Section id="faq" size="sm" class="notes">
+    <Container class="questions">
+        <SectionHeading variant="display" class="title" align="left" title={faqTitle} />
+        <div class={`${scope}__faq answers`}>
+            {faq.map((item) => (
+                <Disclosure summary={item.q} class="answer">
+                    <Text tone="muted-soft"><ComparisonText text={item.a} /></Text>
+                </Disclosure>
+            ))}
+        </div>
+    </Container>
+</Section>
+<Section id="sources" size="sm" class="notes">
+    <Container>
+        <LinkRow title={sourcesTitle} multiline links={links} class={`${scope}__sources sources`} />
+        <slot />
+    </Container>
+</Section>
+
+<style>
+    .notes { scroll-margin-top: var(--nav-offset); }
+
+    .questions {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: clamp(40px, 7vw, 104px);
+    }
+
+    .title {
+        --section-heading-lines: 2;
+        --section-title-size: clamp(30px, 3.4vw, 44px);
+        margin-bottom: 0;
+    }
+
+    .answers { --disclosure-label-lines: 2; }
+    .answer { border-bottom: 1px solid rgba(var(--bb-white-rgb), .09); }
+
+    .sources {
+        --link-row-min: 24rem;
+        padding-block: 32px;
+        margin-bottom: 32px;
+        border-block: 1px solid rgba(var(--bb-white-rgb), .09);
+    }
+
+    @media (max-width: 880px) {
+        .questions { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    }
+
+    @media (max-width: 600px) {
+        .answers { --disclosure-label-lines: 3; }
+    }
+</style>

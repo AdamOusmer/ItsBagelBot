@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs Fossabot | Twitch Bot Comparison",
-    "description": "Compare commands, filters, music, game stats, rewards and price. See where Fossabot suits you and how to import its public commands into ItsBagelBot."
+    "description": "Compare commands, filters, music, game stats, rewards and price. See what you can import into ItsBagelBot."
   },
   "hero": {
     "eyebrow": "Twitch bot comparison",
@@ -9,20 +9,12 @@
     "lead": "Looking for a Fossabot alternative for your Twitch chat? Compare the documented commands, music workflows, moderation and reward actions, then check which parts of your current setup the import can bring over."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "You want viewers to add tracks to your actual Spotify queue, and you have Spotify Premium.",
-      "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM and want built-in game lookups.",
-      "You want Twitch Channel Point rewards for Spotify requests or compatible Govee lights.",
-      "You want to review commands from your public Fossabot commands page before saving."
-    ],
-    "them": [
-      "You want configurable spam filters included in a free service. Reference: https://fossabot.com/.",
-      "You prefer YouTube or SoundCloud requests that you can approve before playback. References: https://fossabot.com/docs/mediarequest/moderation, https://docs.fossabot.com/mediarequest/requesting-songs/.",
-      "You want Valorant variables for rank, RR and session wins after connecting Riot. Reference: https://docs.fossabot.com/variables/valorant/.",
-      "You want separate global and per-user command cooldowns. Reference: https://fossabot.com/docs/commands/custom-commands."
-    ]
-  },
+  "suits": [
+    "You want viewers to add tracks to your actual Spotify queue, and you have Spotify Premium.",
+    "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM and want built-in game lookups.",
+    "You want Twitch Channel Point rewards for Spotify requests or compatible Govee lights.",
+    "You want to review commands from your public commands page before saving."
+  ],
   "rows": [
     {
       "feature": "Chat commands",
@@ -99,10 +91,6 @@
     {
       "q": "When is ItsBagelBot a useful Fossabot alternative?",
       "a": "Consider it for requests in your actual Spotify queue, built-in lookups for the supported games or Twitch rewards for compatible Govee lights. Those finished features and the import wizard are free. AutoMod is a Premium beta module."
-    },
-    {
-      "q": "When should I keep Fossabot?",
-      "a": "If you use its media approval queue, keep that workflow in mind before moving. It lets you approve or reject tracks before they reach the playback queue. Reference: https://fossabot.com/docs/mediarequest/moderation."
     },
     {
       "q": "Are free Spotify requests available without Spotify Premium?",
