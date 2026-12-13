@@ -799,16 +799,67 @@
     #songs[data-style="line"] .g-foot { position: absolute; top: 15px; right: 16px; height: auto; padding: 0; flex-direction: column; align-items: flex-end; gap: 10px; font-size: 13px; }
 
 
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-widget { width: var(--player-width); height: calc(var(--player-height) + 152px); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-card { height: var(--player-height); border-radius: var(--bb-radius-lg); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-tray { bottom: calc(var(--player-height) + 8px); height: 144px; padding: 12px 16px; }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-main { height: 100%; padding: var(--player-gap); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-top { height: 100%; }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-np { grid-template-columns: var(--player-art) minmax(0, 1fr); gap: var(--player-gap); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-art { width: var(--player-art); height: var(--player-art); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-progress { position: absolute; inset: auto var(--player-gap) var(--player-gap) calc(var(--player-art) + 2 * var(--player-gap)); margin: 0; font-size: 14px; color: var(--bb-muted-soft); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-track { background: color-mix(in srgb, var(--bb-white) 18%, transparent); }
-    #songs:is([data-style="halo"], [data-style="spectrum"]) .g-foot { position: absolute; top: var(--player-gap); right: var(--player-gap); height: 20px; padding: 0; border: 0; gap: 16px; color: var(--bb-muted-soft); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-widget { width: var(--player-width); height: calc(var(--player-height) + 152px); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-card { height: var(--player-height); border-radius: var(--bb-radius-lg); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-tray { bottom: calc(var(--player-height) + 8px); height: 144px; padding: 12px 16px; }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-main { height: 100%; padding: var(--player-gap); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-top { height: 100%; }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-np { grid-template-columns: var(--player-art) minmax(0, 1fr); gap: var(--player-gap); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-art { width: var(--player-art); height: var(--player-art); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-progress { position: absolute; inset: auto var(--player-gap) var(--player-gap) calc(var(--player-art) + 2 * var(--player-gap)); margin: 0; font-size: 14px; color: var(--bb-muted-soft); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-track { background: color-mix(in srgb, var(--bb-white) 18%, transparent); }
+    #songs:is([data-style="halo"], [data-style="spectrum"], [data-style="fluid"]) .g-foot { position: absolute; top: var(--player-gap); right: var(--player-gap); height: 20px; padding: 0; border: 0; gap: 16px; color: var(--bb-muted-soft); }
+    #songs[data-style="fluid"] { --player-width: 560px; --player-height: 208px; --player-gap: 36px; --player-art: 136px; }
+    #songs[data-style="fluid"] .g-card { margin-inline: auto; border-radius: 28px; }
+    #songs[data-style="fluid"] .g-foot { left: 208px; font-size: 13px; }
+    #songs[data-style="fluid"] .g-meta { padding-top: 30px; }
+    #songs[data-style="fluid"] .g-head { height: 16px; }
+    #songs[data-style="fluid"] .g-widget:not(.is-paused) .g-eyebrow { display: none; }
+    #songs[data-style="fluid"] .g-title { margin-top: 2px; font-size: 29px; line-height: 34px; }
+    #songs[data-style="fluid"] .g-artist { font-size: 17px; line-height: 24px; }
+    #songs[data-style="fluid"]:not(.has-background) { --bb-muted: #e3e6ff; --bb-muted-soft: #f5f4ff; --bb-green-glow: #fff; }
+    #songs[data-style="fluid"]:not(.has-background) .g-tray { background: linear-gradient(125deg, #151d4c, #28215a); }
+    #songs[data-style="fluid"]:not(.has-background) .g-card {
+      background: #7760ec;
+    }
+    #songs[data-style="fluid"] .g-card::before {
+      inset: -24%;
+      background:
+        radial-gradient(ellipse 46% 41% at 53% 49%, #0c153d 12%, #151954ef 42%, transparent 82%),
+        radial-gradient(ellipse 42% 54% at 31% 38%, #395ce8 18%, transparent 74%),
+        radial-gradient(ellipse 38% 52% at 71% 60%, #5d38da 12%, transparent 80%),
+        linear-gradient(125deg, #918fff, #6558ed 50%, #b375ff);
+    }
+    #songs[data-style="fluid"]:not(.has-background) .g-card::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      box-shadow: inset 0 0 5px 1px #fff9, inset 0 0 26px 5px #f1d5ffed, inset 0 0 48px 8px #c5b7ff80;
+    }
+    @keyframes fluid-ring {
+      from { opacity: 1; transform: rotate(0deg); }
+      to { opacity: 0; transform: rotate(120deg); }
+    }
+    @keyframes fluid-light {
+      0% { transform: translate(-4%, 3%) rotate(-5deg); }
+      52% { transform: translate(3%, -2%) rotate(4deg); }
+      100% { transform: translate(-1%, -4%) rotate(-2deg); }
+    }
+    @keyframes fluid-open {
+      from { width: 116px; height: 116px; bottom: 46px; }
+      to { width: var(--player-width); height: var(--player-height); bottom: 0; }
+    }
+    @keyframes fluid-reveal { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: no-preference) {
+      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) .g-light {
+        position: absolute; inset: 0; width: 22px; height: 22px; margin: auto;
+        border-radius: 50%; border: 4px dotted white; opacity: 0;
+        animation: fluid-ring 440ms ease-in both;
+      }
+      #songs[data-style="fluid"] .g-widget:not(.is-empty, .is-paused) .g-card::before { animation: fluid-light 9s ease-in-out infinite alternate; }
+      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) .g-card { animation: fluid-open 680ms cubic-bezier(.22,.8,.2,1); }
+      #songs[data-style="fluid"]:not(.has-background) .g-widget:not(.is-empty) :is(.g-main, .g-foot) { animation: fluid-reveal 240ms 380ms backwards; }
+    }
+    #songs.is-catalog *, #songs.is-catalog *::before { animation: none !important; transition: none !important; }
+
     #songs[data-style="spectrum"]:not(.has-background) { --bb-white: #fff; --bb-muted-soft: #e5e6f2; --bb-muted: #c1c1d4; }
     #songs[data-style="halo"] { --player-width: 464px; --player-height: 140px; --player-gap: 16px; --player-art: 108px; --halo-light: #91ffeb; }
     #songs[data-style="halo"].light-background { --halo-light: #005657; }
@@ -928,6 +979,8 @@
       const params = new URLSearchParams(window.location.search);
       const studio = params.get('preview') === 'songqueue' && params.get('studio') === '1';
 
+      const catalog = studio && params.get('catalog') === '1';
+
       function studioScale(widget, width, height) {
         const inset = Math.min(80, Math.min(innerWidth, innerHeight) * 0.16);
         const scale = Math.min(1.5, (innerWidth - inset) / width, (innerHeight - inset) / height) || 1;
@@ -951,7 +1004,8 @@
         }
         const width = hidden ? widget.offsetWidth : widget.scrollWidth;
         const card = hidden && widget.querySelector('.g-card');
-        const height = card ? card.offsetHeight : widget.offsetHeight;
+        const playerHeight = card && parseFloat(getComputedStyle(card).getPropertyValue('--player-height'));
+        const height = card ? playerHeight || card.offsetHeight : widget.offsetHeight;
         if (studio) return studioScale(widget, width, height);
         const scale = Math.min(Math.max(1, sceneScale), innerWidth / width, innerHeight / height) || 1;
         widget.style.left = Math.min(48, Math.round((innerWidth / scale - width) / 2)) + 'px';
@@ -1567,6 +1621,7 @@
         const foot = mk('div', 'g-foot');
         foot.append(spotifyLogo(), mk('span', '', SONGS_HINT));
         const card = mk('div', 'g-card');
+        if (root.dataset.style === 'fluid') card.append(mk('div', 'g-light'));
         card.append(main, foot);
         widget.append(tray, card);
         root.append(widget);
@@ -1879,7 +1934,7 @@
         };
       }
 
-      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, deck: buildDeck, pulse: buildGlass, poster: buildGlass, air: buildGlass, line: buildGlass, halo: buildGlass, spectrum: buildGlass };
+      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, deck: buildDeck, pulse: buildGlass, poster: buildGlass, air: buildGlass, line: buildGlass, halo: buildGlass, spectrum: buildGlass, fluid: buildGlass };
       const HALO_BACKGROUND = {"kind": "random", "angle": 135, "opacity": 100, "seed": 34, "fade": 54, "stops": [{"color": "#15142e", "position": 0}, {"color": "#02676e", "position": 12}, {"color": "#472b82", "position": 60}, {"color": "#852554", "position": 100}]};
       const SONG_COLOR = /^#[a-f0-9]{6}$/i;
 
@@ -1999,7 +2054,7 @@
           songsRoot.classList.add('is-on');
           if (cfg.style !== this.style) this.mount(cfg);
           else this.configure(cfg, false);
-          if (!this.raf) this.raf = window.requestAnimationFrame(songsTemplate.tick);
+          if (!catalog && !this.raf) this.raf = window.requestAnimationFrame(songsTemplate.tick);
         },
         configure: function (cfg, immediate) {
           paintBackground(cfg.background);
@@ -2081,7 +2136,7 @@
             const elapsed = Math.min(f.current.durationSec, Math.max(0, (f.progressMs + sinceMs) / 1000));
             self.view.frame(elapsed, f.current.durationSec);
           }
-          self.raf = window.requestAnimationFrame(self.tick);
+          if (!catalog) self.raf = window.requestAnimationFrame(self.tick);
         }
       };
 
@@ -2328,13 +2383,18 @@
       warmLogos();
       if (songsPreview) {
         activeTemplate = songsTemplate;
+        songsRoot.classList.toggle('is-catalog', catalog);
         const background = previewBackground(params.get('background'));
         songsTemplate.start({ document: { songs: { style: params.get('style'), progress_color: params.get('progress_color'), up_next: params.get('upnext') !== '0', background: background } } });
         window.addEventListener('message', function (event) {
           if (event.source !== window.parent || !event.data || event.data.type !== 'songs-config') return;
           songsTemplate.start({ document: { songs: event.data.songs } });
         });
-        document.fonts.ready.then(function () { demoStep(0); });
+        document.fonts.ready.then(function () {
+          if (!catalog) return demoStep(0);
+          demoFeed(0, 0, true);
+          songsTemplate.tick();
+        });
       } else if (previewMode) {
         config = sanitize({ show_seconds: params.get('show'), directions: (params.get('from') || '').split(','), align: params.get('align') }, config);
         premium = params.get('premium') === '1';

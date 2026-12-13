@@ -55,6 +55,7 @@
     "air": "Air",
     "line": "Line",
     "halo": "Halo",
+    "fluid": "Fluid",
     "spectrum": "Spectrum"
   },
   "songCustomization": "Customization",

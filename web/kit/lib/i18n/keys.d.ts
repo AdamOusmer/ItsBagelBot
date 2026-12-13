@@ -6073,6 +6073,7 @@ export type KnownMessageKey =
   | 'overlays.songStyle'
   | 'overlays.songStyleOption.air'
   | 'overlays.songStyleOption.deck'
+  | 'overlays.songStyleOption.fluid'
   | 'overlays.songStyleOption.glass'
   | 'overlays.songStyleOption.halo'
   | 'overlays.songStyleOption.line'

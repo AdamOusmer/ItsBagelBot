@@ -71,7 +71,7 @@
     {@render children?.()}
   </div>
   <Scroller class="studio-side" data-lenis-prevent>
-    <SongsControls {config} onChange={change} />
+    <SongsControls {config} {previewOrigin} onChange={change} />
   </Scroller>
 </div>
 

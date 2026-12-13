@@ -183,7 +183,7 @@ The page holds exactly one `<style>` and one `<script>` tag without attributes,
 (the shared client is inlined into that script at the `{{overlay_client}}` line) and the CSP carries their SHA-256 hashes, `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
 template module by `document.template` for system overlays: `powered`, and
-`songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Spectrum reuse the Glass track and
+`songqueue` with optional up next. Poster, Pulse, Air, Line, Halo, Spectrum and Fluid reuse the Glass track and
 queue transitions. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
 ordered color stops and an angle. Random blends use a saved seed for placement

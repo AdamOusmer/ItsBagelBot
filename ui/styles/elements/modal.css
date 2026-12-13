@@ -75,7 +75,7 @@
   }
 
   .bb-modal--wide .bb-modal__card {
-    max-width: 720px;
+    max-width: var(--modal-wide-width, 720px);
   }
 
   @media (max-width: 480px) {
