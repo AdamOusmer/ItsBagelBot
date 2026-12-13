@@ -129,7 +129,6 @@
   mobileItems={items}
   rail
   {topbarContext}
-  logoSrc={data.isPremium ? '/premium-logo.png' : '/logo.png'}
   isPremium={data.isPremium}
   immersive={path.startsWith('/overlays/custom')}
   {isDelegate}

@@ -36,7 +36,8 @@ type giveawayData struct {
 }
 
 func (msg GiveawayMessage) pending() bool {
-	return msg.BillingPending || msg.Start.IsZero() || msg.End.IsZero()
+	missingDates := msg.Start.IsZero() || msg.End.IsZero()
+	return msg.BillingPending || missingDates
 }
 
 func (msg GiveawayMessage) copy() (giveawayData, error) {
@@ -96,8 +97,9 @@ func giveawayEnvelope(msg GiveawayMessage, dashboardURL string) (premiumData, er
 	if err != nil {
 		return premiumData{}, err
 	}
+	pending := msg.pending()
 	color := colorGreen
-	if msg.pending() {
+	if pending {
 		color = colorPaid
 	}
 
@@ -109,7 +111,8 @@ func giveawayEnvelope(msg GiveawayMessage, dashboardURL string) (premiumData, er
 	return premiumData{
 		Title: title, Preheader: fmt.Sprintf(i18n.T(msg.Locale, "mail.giveaway.text_intro"), copy.MonthsText),
 		Category: i18n.T(msg.Locale, "mail.giveaway.category"), Heading: heading,
-		StatusLine: copy.StatusLine, StatusDetail: copy.StatusDetail, StatusColor: color,
+		StandardLogo: pending && !msg.Subscriber,
+		StatusLine:   copy.StatusLine, StatusDetail: copy.StatusDetail, StatusColor: color,
 		PerkPeriod: i18n.T(msg.Locale, "mail.giveaway.perk"), ActionLabel: i18n.T(msg.Locale, "mail.giveaway.action"),
 		Footer:       i18n.T(msg.Locale, "mail.giveaway.footer"),
 		DashboardURL: strings.TrimRight(dashboardURL, "/") + "/billing", Giveaway: &copy, Locale: msg.Locale,

@@ -8,7 +8,14 @@
 <meta name="color-scheme" content="dark">
 <meta name="supported-color-schemes" content="dark">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Caveat:wght@600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Caveat:wght@600&display=swap');
+  @font-face {
+    font-family:'Anna Luz Cut';
+    font-style:normal;
+    font-weight:400 700;
+    font-display:swap;
+    src:url('https://itsbagelbot.com/fonts/AnnaLuz-Cut.woff2') format('woff2');
+  }
 </style>
 <!-- EDIT: browser/tab title. Most inboxes ignore it; harmless to leave. -->
 <title>Support ItsBagelBot</title>
@@ -19,7 +26,7 @@
   --------------------------------------------------------------------------
   Mirrors the shared transactional shell (app/db/transactions/mail/premium_template.go):
   flat near-black canvas, borderless 16px card, warm tan accents, green for
-  "done" states, white 8px-radius button, Syne display type, Caveat signature.
+  "done" states, white 8px-radius button, Anna Luz Cut display type, Caveat signature.
 
   HOW TO USE
     1. Find every [[ ... ]] marker below and replace it with your copy.
@@ -33,8 +40,8 @@
   RULES (email clients are picky, do not "clean this up"):
     - Keep the table layout and inline styles. No external CSS, no <div> grids.
     - Do not add remote images beyond the logo; many clients block them.
-    - Fonts load via @import with system fallbacks. If a client strips the
-       webfont the layout still holds, it just uses Arial/Helvetica.
+    - Fonts load via @import and @font-face. Keep the inline fallback stacks
+       for clients that strip web fonts.
   ==========================================================================
 -->
 <body style="margin:0;padding:0;background-color:#111113;">
@@ -51,7 +58,7 @@
     <!-- logo + wordmark, centered -->
     <tr><td align="center" style="padding:0 0 24px;">
       <img src="https://itsbagelbot.com/logo.png" width="52" height="52" alt="ItsBagelBot" style="display:inline-block;width:52px;height:52px;vertical-align:middle;">
-      <span style="font-family:'Syne','Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.01em;color:#f4f4f5;vertical-align:middle;padding-left:12px;">ItsBagelBot</span>
+      <span style="font-family:'Anna Luz Cut','Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.01em;color:#f4f4f5;vertical-align:middle;padding-left:12px;">ItsBagelBot</span>
     </td></tr>
 
 
@@ -68,7 +75,7 @@
 
           <!-- EDIT: headline. One short line. Use &nbsp; between the last two
                words to stop an ugly single word wrapping alone. -->
-          <div style="font-family:'Syne','Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-0.02em;color:#f4f4f5;padding-bottom:16px;">
+          <div style="font-family:'Anna Luz Cut','Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-0.02em;color:#f4f4f5;padding-bottom:16px;">
             [[HEADING — e.g. We sorted&nbsp;that out.]]
           </div>
 

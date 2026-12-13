@@ -5,7 +5,7 @@
   import AvatarPlate from './AvatarPlate.svelte';
   import { viewBoxOf } from '../lib/bolota-box';
   import { prefersReducedMotion as reducedMotion } from '../lib/motion-query';
-  import { parts, type Palette } from '@luzir/bolota';
+  import { parts, type Expression, type Palette } from '@luzir/bolota';
   import type { EngineHandle } from '@luzir/bolota/engine';
 
   let {
@@ -17,12 +17,14 @@
     motionState = 'wander',
     follow = false,
     expression = null,
+    staticExpression,
     sequence = null,
     sequenceKey = 0,
     sequenceHold = 0,
     sequenceFor = 0,
     gate = false,
     plate = true,
+    viewBox: frame,
     title = '',
     class: klass = ''
   }: {
@@ -34,12 +36,14 @@
     motionState?: string;
     follow?: boolean;
     expression?: string | null;
+    staticExpression?: Expression;
     sequence?: 'entrance' | 'burst' | 'orbit' | 'comet' | null;
     sequenceKey?: unknown;
     sequenceHold?: number;
     sequenceFor?: number;
     gate?: boolean;
     plate?: boolean;
+    viewBox?: string;
     title?: string;
     class?: string;
   } = $props();
@@ -50,8 +54,8 @@
   const label = $derived(title || name);
   const PLATE_MAX = 48;
   const plated = $derived(plate && size <= PLATE_MAX);
-  const pose = $derived(parts(name, { size, palette, background: false, title: label }));
-  const viewBox = $derived(viewBoxOf(pose.inner));
+  const pose = $derived(parts(name, { size, palette, background: false, title: label, expression: staticExpression }));
+  const viewBox = $derived(frame ?? viewBoxOf(pose.inner));
   const styleVars = $derived(
     pose.vars
       ? Object.entries(pose.vars)
@@ -93,7 +97,8 @@
   }
 
   function startCycle() {
-    if (timer || !cycle || !handle || !running) return;
+    if (timer || !cycle) return;
+    if (!running || !handle) return;
     tickExpression();
     timer = setInterval(tickExpression, CYCLE_MS);
   }
@@ -107,7 +112,8 @@
   let mountedName = '';
 
   async function startEngine() {
-    if (handle || mounting || !el || reducedMotion()) return;
+    if (handle || mounting) return;
+    if (!el || reducedMotion()) return;
     mounting = true;
     const { mountEngine } = await loadEngine();
     if (!el || handle) {
@@ -167,7 +173,8 @@
   });
 
   $effect(() => {
-    if (!visible || (handle && mountedName !== name)) destroyEngine();
+    const changed = handle && mountedName !== name;
+    if (!visible || changed) destroyEngine();
     if (!visible) return;
     if (active) resumeEngine();
     else pauseEngine();
@@ -192,7 +199,8 @@
   });
 
   $effect(() => {
-    if (!ready || !handle || !running) return;
+    if (!ready || !handle) return;
+    if (!running) return;
     if (expression) {
       stopCycle();
       handle.setExpression(expression);

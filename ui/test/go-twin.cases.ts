@@ -351,7 +351,7 @@ export const CASES: TwinCase[] = [
   shell('Footer', 'footer'),
 ];
 
-export const GENERATED_TEMPLATES = ['login_crowd'];
+export const GENERATED_TEMPLATES = ['studio_scene'];
 
 export const PARTIAL_TEMPLATES = [
   'nav_link_label',

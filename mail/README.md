@@ -64,11 +64,12 @@ Use one consistent From identity, e.g. `ItsBagelBot Support
 
 Email clients are not browsers. The rules that keep this rendering right:
 
-- **Table layout + inline styles only.** No `<div>` grids, no external or
-  `<style>`-block CSS (the one `@import` for the webfont is the exception, and
-  clients that drop it just fall back to Arial/Helvetica).
-- **One remote image, the logo.** Many clients block images by default, so the
-  design has to still read with images off. Do not add more.
+- **Table layout + inline styles only.** Reserve the `<style>` block for
+  `@import` and `@font-face`. Keep the inline fallbacks for clients that strip it.
+- **One remote image, the logo.** General replies and acknowledgments use the
+  green [Standard symbol](https://itsbagelbot.com/logo.png). For a confirmed
+  Premium account, use the gold [Premium symbol](https://dashboard.itsbagelbot.com/premium-logo.png)
+  as shown in the filled examples. Keep the wordmark readable with images off.
 - **Colours and fonts are locked** to the site's system. They match
   `ui/styles/brand.css` and `app/db/transactions/mail/premium_template.go`:
 
@@ -85,15 +86,16 @@ Email clients are not browsers. The rules that keep this rendering right:
   | Muted | `#a1a1aa` |
   | Green (done) | `#62a593` |
   | Primary button | bg `#f4f4f5`, text `#111113`, radius 8, DM Sans 500 |
-  | Heading | Syne 600, tracking -0.02em |
-  | Wordmark | Syne 800, tracking -0.01em |
-  | Display font | Syne |
+  | Heading | Anna Luz Cut 600, tracking -0.02em |
+  | Wordmark | Anna Luz Cut 700, tracking -0.01em |
+  | Display font | Anna Luz Cut, with Avenir Next / Helvetica Neue / Arial / sans-serif fallbacks |
   | Body font | DM Sans |
   | Label / mono | DM Mono |
   | Signature | Caveat, with Segoe Script / Bradley Hand / Snell Roundhand fallbacks for clients that skip web fonts |
 
-  The `@import` loads Syne, DM Sans, DM Mono and Caveat. Translucent ui tokens
-  are pre-blended to solid hex because email clients drop rgba and shadows.
+  The `@font-face` rule loads [Anna Luz Cut](https://itsbagelbot.com/fonts/AnnaLuz-Cut.woff2).
+  The `@import` loads DM Sans, DM Mono and Caveat. Translucent ui tokens are
+  pre-blended to solid hex because email clients drop rgba and shadows.
 
 If the styling ever changes on the site or in the transactional emails, update these
 files to match so support mail does not drift.

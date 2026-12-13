@@ -3,14 +3,8 @@
 
 import { parts, type Palette } from '@luzir/bolota';
 import type { EngineHandle } from '@luzir/bolota/engine';
-import { viewBoxOf } from '../bolota-box';
+import { bolotaPalettes, viewBoxOf } from '../bolota-box';
 import { prefersReducedMotion } from '../motion-query';
-
-const PALETTES: Record<string, Palette> = {
-    green: { head: '#62a593', eye: '#111113' },
-    tan: { head: '#eadbbd', eye: '#111113' },
-    pale: { head: '#f6efe1', eye: '#111113' },
-};
 
 const POOL = ['wander', 'attentive', 'surprised', 'excited', 'curious', 'confused', 'unimpressed'];
 const CYCLE_MS = 2600;
@@ -39,7 +33,7 @@ function sizeOf(svg: SVGSVGElement): number {
 }
 
 function paletteOf(svg: SVGSVGElement): Palette | undefined {
-    return PALETTES[svg.dataset.palette ?? ''];
+    return bolotaPalettes[svg.dataset.palette ?? ''];
 }
 
 function paint(svg: SVGSVGElement, name: string): void {
@@ -107,8 +101,9 @@ function animate(svg: SVGSVGElement, state: Live): void {
 function fill(svg: SVGSVGElement): void {
     const name = svg.dataset.bolota;
     if (!name || live.get(svg)?.name === name) return;
+    const rendered = svg.firstElementChild && !live.has(svg);
     release(svg);
-    paint(svg, name);
+    if (!rendered) paint(svg, name);
     const state: Live = { name, handle: null, timer: 0, watcher: null, run: 0 };
     live.set(svg, state);
     animate(svg, state);

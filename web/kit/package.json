@@ -52,7 +52,6 @@
     "./styles/console.css": "./styles/console.css",
     "./styles/ui-console.css": "./styles/ui-console.css",
     "./components/*": "./components/*",
-    "./login-hero": "./lib/login-hero.ts",
     "./importer/moobot": "./lib/importer/moobot/index.ts",
     "./importer/caps": "./lib/importer/caps.ts",
     "./importer/types": "./lib/importer/types.ts",

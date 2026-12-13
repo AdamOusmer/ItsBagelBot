@@ -199,7 +199,7 @@ overlay page allows, since the directive checks the whole chain). Alert data goe
 the runtime's `event`; `snapshot`, `stats`, `credits`, `subathon` and `control` frames go to its feed
 state. Only the dashboard origin may
 frame the page. `powered_dev_frame_ancestors` adds localhost origins for
-dashboard development. `GET /powered/assets/<file>` serves only the `.webp` and
+dashboard development. `GET /powered/assets/<file>` serves only the `.svg`, `.webp` and
 `.woff2` files present in `priv/powered/assets` at compile time, cached as
 immutable.
 

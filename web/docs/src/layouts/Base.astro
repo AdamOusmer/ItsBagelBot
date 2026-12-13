@@ -13,7 +13,7 @@ import Footer from '@bagel/ui/astro/Footer.astro';
 import Nav from '@bagel/ui/astro/Nav.astro';
 import ReadingProgress from '@bagel/ui/astro/ReadingProgress.astro';
 import SkipLink from '@bagel/ui/astro/SkipLink.astro';
-import syneLatinWoff2 from '@bagel/ui/fonts/syne-latin.woff2?url';
+import annaLuzWoff2 from '@bagel/ui/fonts/AnnaLuz-Cut.woff2?url';
 import dmSansLatinWoff2 from '@bagel/ui/fonts/dm-sans-latin.woff2?url';
 import dmMono400Woff2 from '@bagel/ui/fonts/dm-mono-400.woff2?url';
 
@@ -40,7 +40,7 @@ Astro.locals.uiLocale = locale;
 
 const metaDescription = description ?? t('description');
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const ogImage = new URL('/og-image.png?v=2', Astro.site).href;
+const ogImage = new URL('/og-image.png?v=3', Astro.site).href;
 const localeLinks = docsLocaleOptions(Astro.url.pathname, locale);
 const alternates = localeLinks.map(({ code, href }) => ({ code, href: new URL(href, Astro.site).href }));
 
@@ -93,14 +93,14 @@ const structuredData = {
     <meta name="color-scheme" content="dark" />
     <meta name="generator" content={Astro.generator} />
 
-    <link rel="preload" href={syneLatinWoff2} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={annaLuzWoff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dmSansLatinWoff2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dmMono400Woff2} as="font" type="font/woff2" crossorigin />
 
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=bot-2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=bot-2" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=bot-2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bot-2" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="describedby" type="text/markdown" href="https://ai.itsbagelbot.com/llms.txt" title="ItsBagelBot reference for AI assistants" />
     {!noindex && alternates.map(({ code, href }) => <link rel="alternate" hreflang={code} href={href} />)}

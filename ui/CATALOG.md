@@ -4,11 +4,11 @@
 
 # @bagel/ui — block catalog
 
-Every block the library ships, by family. **137** blocks;
-**111** ship both adapters.
+Every block the library ships, by family. **138** blocks;
+**112** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 137 times
+omitted: nearly every block takes both, and listing them 138 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -110,7 +110,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
 | **ActionBar** | `as`: 'div' \| 'form'<br>`roomy`: boolean<br>`actions`: Snippet | svelte | svelte-only | `styles/elements/action-bar.css` |
-| **Brand** | `title*`: string<br>`sub`: string<br>`href`: string<br>`logoSrc`: string<br>`logoAlt`: string<br>`size`: 'sm' \| 'md' \| 'lg'<br>`logoShape`: 'square' \| 'circle'<br>`wordmark`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/brand-mark.css` |
+| **Brand** | `title*`: string<br>`sub`: string<br>`href`: string<br>`logoSrc`: string<br>`logoAlt`: string<br>`size`: 'sm' \| 'md' \| 'lg'<br>`logoShape`: 'square' \| 'circle'<br>`wordmark`: boolean<br>`gradient`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/brand-mark.css` |
 | **Dock** | `items`: UiNavLink[]<br>`groups`: UiNavGroup[]<br>`label`: string<br>`homeHref`: string<br>`fallbackIcon`: IconName<br>`quick`: number | svelte + astro | stable | `styles/elements/shell.css` |
 | **EditorFooter** | `status`: 'idle' \| 'saving' \| 'saved' \| 'error' \| 'conflict'<br>`dirty`: boolean<br>`canSave`: boolean<br>`saveLabel`: string<br>`cancelLabel`: string<br>`savingLabel`: string<br>`savedLabel`: string<br>`errorLabel`: string<br>`dirtyLabel`: string<br>`onCancel*`: () => void | svelte + astro | stable | `styles/elements/editor-footer.css` |
 | **Footer** | `brand*`: UiBrand<br>`columns`: UiFooterColumn[]<br>`legal`: UiNavLink[]<br>`copyright*`: string<br>`note`: string<br>`studio`: string<br>`colophon`: Snippet | svelte + astro | stable | `styles/elements/footer.css` |
@@ -141,7 +141,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | --- | --- | --- | --- | --- |
 | **AreaSeries** | `values*`: readonly number[]<br>`ticks`: readonly number[]<br>`labels`: readonly string[]<br>`formatValue`: (value: number) => string<br>`unit`: string<br>`label*`: string<br>`height`: number<br>`uid`: string | svelte + astro | stable | `styles/elements/area-series.css` |
 | **AvatarPlate** | `size`: number | svelte + astro | stable | `styles/elements/avatar-plate.css` |
-| **Bolota** | `name*`: string<br>`size`: number<br>`palette`: Palette<br>`active`: boolean<br>`cycle`: boolean<br>`motionState`: string<br>`follow`: boolean<br>`expression`: string \| null<br>`sequence`: 'entrance' \| 'burst' \| 'orbit' \| 'comet' \| null<br>`sequenceKey`: unknown<br>`sequenceHold`: number<br>`sequenceFor`: number<br>`gate`: boolean<br>`plate`: boolean<br>`title`: string | svelte | svelte-only | — |
+| **Bolota** | `name*`: string<br>`size`: number<br>`palette`: Palette<br>`active`: boolean<br>`cycle`: boolean<br>`motionState`: string<br>`follow`: boolean<br>`expression`: string \| null<br>`staticExpression`: Expression<br>`sequence`: 'entrance' \| 'burst' \| 'orbit' \| 'comet' \| null<br>`sequenceKey`: unknown<br>`sequenceHold`: number<br>`sequenceFor`: number<br>`gate`: boolean<br>`plate`: boolean<br>`viewBox`: string<br>`title`: string | svelte | svelte-only | — |
 | **CanvasCard** | `background`: boolean<br>`selected`: boolean | svelte | svelte-only | `styles/elements/canvas-card.css` |
 | **Card** | `as`: T<br>`href`: string<br>`atmo`: boolean<br>`sheen`: boolean<br>`raised`: boolean<br>`stat`: boolean<br>`glass`: boolean<br>`hover`: boolean<br>`selected`: boolean<br>`flush`: boolean<br>`dashed`: boolean<br>`tone`: 'accent' \| 'danger' \| 'gold'<br>`label`: string<br>`band`: Snippet | svelte + astro | stable | `styles/elements/card.css` |
 | **CardHead** | — | svelte + astro | stable | `styles/elements/card.css` |
@@ -181,8 +181,9 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **Brackets** | `variant`: 'page' \| 'loader'<br>`label`: string | svelte + astro | stable | `styles/elements/brackets.css` |
 | **CardAtmosphere** | — | svelte + astro | stable | `styles/elements/card.css` |
 | **Cursor** | — | svelte + astro | stable | `styles/elements/cursor.css` |
-| **FooterSky** | — | astro<br>*Astro only. A decorative sky shared by the footer and marketing hero.* | astro-only | `styles/elements/footer.css` |
+| **FooterSky** | — | svelte + astro | stable | `styles/elements/footer.css` |
 | **LightField** | — | svelte + astro | stable | `styles/elements/light-field.css` |
 | **NavProgress** | — | svelte + astro | stable | `styles/elements/nav-progress.css` |
 | **ReadingProgress** | — | svelte + astro | stable | `styles/elements/reading-progress.css` |
 | **Sky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean | svelte<br>*Svelte only: it follows the pointer and a flow's progress from client state; a static page has neither.* | svelte-only | — |
+| **StudioScene** | — | svelte<br>*Svelte and Go sign-in scene. Marketing renders the same cast and folds with its interactive Astro illustrations.* | svelte-only | `styles/elements/studio-hero.css` |
