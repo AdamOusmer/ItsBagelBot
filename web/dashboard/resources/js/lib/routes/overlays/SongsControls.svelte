@@ -24,6 +24,7 @@
 
   const { t } = getI18n();
   const modes = $derived([
+    { value: 'default', label: t('overlays.songDefault') },
     { value: 'solid', label: t('overlays.songSolid') },
     { value: 'gradient', label: t('overlays.songGradient') }
   ]);
@@ -33,15 +34,15 @@
   const bg = $derived(background ?? initial);
   const gradient = $derived(bg.kind !== 'solid');
   const random = $derived(bg.kind === 'random');
-  const mode = $derived(!background ? 'default' : gradient ? 'gradient' : 'solid');
+  const mode = $derived(!config.background ? 'default' : gradient ? 'gradient' : 'solid');
   const kinds = $derived(SONG_GRADIENTS.map(value => ({ value, label: t(`overlays.songGradientKind.${value}`) })));
   let index = $state(0);
   const selected = $derived(Math.min(index, bg.stops.length - 1));
   const sliders = $derived([
     { key: 'opacity', label: t('overlays.songOpacity'), max: 100, unit: '%', visible: true },
     random
-      ? { key: 'fade', label: t('overlays.songFade'), max: 100, unit: '%', visible: true }
-      : { key: 'angle', label: t('overlays.songAngle'), max: 360, unit: '°', visible: gradient }
+      ? { key: 'fade' as const, label: t('overlays.songFade'), max: 100, unit: '%', visible: true }
+      : { key: 'angle' as const, label: t('overlays.songAngle'), max: 360, unit: '°', visible: gradient }
   ] as const);
 
   function paint(change: Partial<SongBackground>) {
@@ -54,7 +55,9 @@
   }
 
   function setMode(next: string) {
+    if (next === 'default') return resetStyle();
     if (mode === next) return;
+    if (next === 'gradient' && gradient) return paint({});
     const color = bg.stops[selected]!.color;
     index = 0;
     const stops: SongStop[] = [{ color, position: 0 }];
@@ -88,6 +91,7 @@
   });
 
   function removeStop() {
+    if (bg.stops.length <= 2) return;
     const stops = bg.stops.filter((_, i) => i !== selected);
     index = Math.min(selected, stops.length - 1);
     paint({ stops });
@@ -137,7 +141,8 @@
         <div class="slot" inert={!gradient}>
           <Stack gap={3}>
             <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
-              onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop} />
+              onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
+              onRemove={removeStop} onEdit={() => document.getElementById('song-color')?.click()} />
             <Grid min="28%" gap={2}>
               <div class="slot" inert={gap < 0}>
                 <Button size="sm" variant="secondary" block onclick={() => addStop()}>

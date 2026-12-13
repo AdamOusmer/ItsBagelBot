@@ -56,6 +56,7 @@
     "spectrum": "Espectro"
   },
   "songBackground": "Fondo",
+  "songDefault": "Original",
   "songReset": "Restablecer estilo",
   "songSolid": "Sólido",
   "songGradient": "Degradado",
