@@ -34,10 +34,13 @@ func TestQueuedPurgesUseTheApplicationAfterTheCallerExits(t *testing.T) {
 	api := httpclienttest.New(client).Respond("api.cloudflare.com/client/v4/zones/test/purge_cache", httpclienttest.Status(200))
 	purger := laravel.ServicesOf[*edgepurge.Purger](client.Context())
 	requestPurger := edgepurge.New(nil, zone, zap.NewNop())
-	request := client.Context()
+	request := context.WithoutCancel(client.Context())
 
 	synctest.Test(t, func(t *testing.T) {
-		purger.PurgeRenamedChannel(context.Background(), "42", "Baker")
+		event, finish := context.WithCancel(context.Background())
+		purger.PurgeRenamedChannel(event, "42", "Baker")
+		finish()
+
 		ctx, cancel := context.WithCancel(request)
 		requestPurger.SchedulePurgeChannel(ctx, "43", "Chef")
 		cancel()
