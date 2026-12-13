@@ -82,15 +82,21 @@ const widths = {symbol:[128,256,512],micro:[32],wordmark:[920],horizontal:[864],
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
 let still = preference.matches
 let light = false
+function element(tag,props,...children) {
+  const node=Object.assign(document.createElement(tag),props)
+  node.append(...children)
+  return node
+}
 function file(path,label) {
-  return '<a href="'+path+'" download="ItsBagelBot-'+path.split('/')[1]+'-'+path.split('/')[2]+'">'+label+'</a>'
+  return element('a',{href:path,download:'ItsBagelBot-'+path.split('/')[1]+'-'+path.split('/')[2],textContent:label})
 }
 function figure(version,layout,suffix) {
   const name=version.toLowerCase(), key=layout+'/'+name+suffix
   const sizes=widths[layout]
   const paths=[file('svg/'+key+'.svg','SVG'),file('webp/'+key+'-'+sizes.at(-1)+'.webp','WebP'),...sizes.map(w=>file('gif/'+key+'-'+w+'.gif','GIF '+w))]
-  const image=(still?'static/':'svg/')+key+'.svg'
-  return '<figure id="'+name+'"><picture><img alt="ItsBagelBot '+version+'" src="'+image+'"></picture><figcaption><h2>'+version+'</h2><div class="files">'+paths.join('')+'</div></figcaption></figure>'
+  const image=element('img',{alt:'ItsBagelBot '+version,src:(still?'static/':'svg/')+key+'.svg'})
+  const caption=element('figcaption',{},element('h2',{textContent:version}),element('div',{className:'files'},...paths))
+  return element('figure',{id:name},element('picture',{},image),caption)
 }
 function render(){
   const layout=$('layout').value, fixed=layout.endsWith('-background')
@@ -102,7 +108,7 @@ function render(){
   $('light').disabled=fixed
   $('motion').textContent=still?'Play loop':'Show still'
   $('stage').className='stage '+(dark?'':'light ')+(text||fixed?'wide':layout)
-  $('stage').innerHTML=['Standard','Premium'].map(v=>figure(v,layout,suffix)).join('')
+  $('stage').replaceChildren(...['Standard','Premium'].map(v=>figure(v,layout,suffix)))
 }
 $('layout').onchange=render
 $('dark').onclick=()=>{light=false;render()}
