@@ -48,7 +48,7 @@ const tiers = [
 ];
 ---
 
-<Grid cols={2} class="tiers">
+<Grid cols={2} class="tiers reveal" style="--i: 4">
     {tiers.map((tier) => (
         <Stack as="section" class={`tier tier--${tier.key}`} gap={0} aria-labelledby={tier.key}>
             <Heading level={2} id={tier.key} class="tier__name">

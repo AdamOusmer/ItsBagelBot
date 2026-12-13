@@ -40,7 +40,7 @@ const resources = [
     <PageHero class="ghub__intro" aria-label={hub.meta.eyebrow} title={hub.meta.heading} description={hub.meta.lead} />
 
     <Section size="flush" class="ghub">
-        <div class="ghub__resources">
+        <div class="ghub__resources reveal" style="--i: 4">
             {resources.map((resource) => (
                 <TextLink variant="quiet" href={resource.href} class={`ghub__resource ${resource.class}`} title={resource.cta}>
                     <Text as="span" mono size="xs" class="ghub__kind"><bb-fit>{resource.eyebrow}</bb-fit></Text>
@@ -50,7 +50,7 @@ const resources = [
             ))}
         </div>
 
-        <div class="ghub__directory">
+        <div class="ghub__directory reveal" style="--i: 5">
             {guides.map((guide) => <GuideCard {...guide} cta={hub.readCta} />)}
         </div>
 
