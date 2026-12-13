@@ -3,7 +3,6 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { goto } from '$app/navigation';
-  import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { SONG_STYLES, songsPreviewUrl, defaultSongsConfig, defaultPoweredConfig, poweredPreviewUrl, type SongStyle } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -21,6 +20,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
+  import { getOverlayLinks } from '#lib/routes/overlays/links';
   import { songsFields } from '#lib/routes/overlays/songs-form';
   import SongCatalog from '#lib/routes/overlays/SongCatalog.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
@@ -52,7 +52,7 @@
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category === 'spotify');
   const editor = $derived('/overlays/songqueue?id=' + target?.id);
-  const linkState = () => ({ songsLink: page.state?.songsLink });
+  const links = getOverlayLinks();
   type Added = { id: number; url?: string };
 
   async function run(action: () => Promise<unknown>) {
@@ -69,7 +69,8 @@
 
   async function added(item: Added | null) {
     if (!item?.id) return toast('danger', t('overlays.listFailed'));
-    await goto('/overlays/hub', { state: { createdOverlay: item } });
+    if (item.url) links()?.set(item.id, item.url);
+    await goto('/overlays/hub');
   }
 
   async function add(template: string, style?: SongStyle) {
@@ -90,7 +91,7 @@
       const reply = await postAction<{ ok?: boolean; conflict?: boolean }>('savesongs', body, '/overlays/songqueue');
       if (!reply?.ok) return toast('danger', t(reply?.conflict ? 'overlays.conflict' : 'overlays.saveFailed'));
     }
-    await goto(editor, { state: linkState(), replace: true });
+    await goto(editor, { replace: true });
   }
 
 </script>
@@ -130,7 +131,7 @@
           <SearchInput fill bind:value={search} placeholder={t('overlays.librarySearch')} aria-label={t('overlays.librarySearch')} />
         </div>
         {#if target}
-          <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { state: linkState(), replace: true })}>{t('common.cancel')}</Button>
+          <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { replace: true })}>{t('common.cancel')}</Button>
         {:else}
           <ButtonLink variant="secondary" href="/overlays/hub"><Icon name="arrowLeft" size={14} /><bb-fit>{t('overlays.yours')}</bb-fit></ButtonLink>
         {/if}

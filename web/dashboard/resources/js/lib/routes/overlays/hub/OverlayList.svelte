@@ -2,23 +2,20 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { page } from '$app/state';
   import { songsPreviewUrl } from '@bagel/kit/overlays';
-  import { tick } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
-  import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
-  import PickerOption from '@bagel/ui/svelte/PickerOption.svelte';
-  import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import SystemLink from '../SystemLink.svelte';
+  import { getOverlayLinks } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
 
   let { overlays, previewOrigin }: {
@@ -28,18 +25,12 @@
 
   const { t } = getI18n();
 
-  let links = $state<Record<number, string>>({});
+  const links = getOverlayLinks();
   let busyId = $state<number | null>(null);
   let error = $state('');
-  let copyFailedId = $state<number | null>(null);
   let deleteTarget = $state<OverlayView | null>(null);
   let deleteForm = $state<HTMLFormElement>();
-  let rotateForm = $state<HTMLFormElement>();
-  let rotateId = $state<number | ''>('');
-  let menuTarget = $state<OverlayView | null>(null);
-  let menuAnchor = $state<HTMLElement>();
 
-  const created = $derived(page.state?.createdOverlay);
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
@@ -48,38 +39,7 @@
     return overlay.name;
   }
 
-  const status = $derived(error || (copyFailedId === null ? '' : t('overlays.copyFailed')));
-
   const busy = $derived(busyId !== null);
-
-  function toggleMenu(overlay: OverlayView, event: MouseEvent) {
-    if (menuTarget?.id === overlay.id) {
-      menuTarget = null;
-      return;
-    }
-    menuAnchor = event.currentTarget as HTMLElement;
-    menuTarget = overlay;
-  }
-
-  async function replaceLink() {
-    if (!menuTarget) return;
-    rotateId = menuTarget.id;
-    menuTarget = null;
-    await tick();
-    rotateForm?.requestSubmit();
-  }
-
-  function askDelete() {
-    deleteTarget = menuTarget;
-    menuTarget = null;
-  }
-
-  function record(result: { type: string; data?: Record<string, unknown> }) {
-    if (result.type === 'success' && typeof result.data?.url === 'string') {
-      links = { ...links, [Number(result.data.id)]: result.data.url };
-    }
-    if (result.type === 'failure' && typeof result.data?.listError === 'string') error = result.data.listError;
-  }
 
   const submit: SubmitFunction = async ({ cancel, formData }) => {
     if (busy) return cancel();
@@ -87,8 +47,12 @@
     error = '';
     return async ({ update, result }) => {
       try {
-        record(result);
-        if (result.type === 'success' && result.data?.deleted) deleteTarget = null;
+        if (result.type === 'success' && result.data?.deleted) {
+          links()?.delete(Number(formData.get('id')));
+          deleteTarget = null;
+        } else {
+          error = result.type === 'failure' && typeof result.data?.listError === 'string' ? result.data.listError : t('overlays.listFailed');
+        }
         await update({ reset: false });
       } finally {
         busyId = null;
@@ -99,12 +63,11 @@
 
 <section class="list" aria-label={t('overlays.yours')}>
   <Heading level={5} as="h2"><bb-fit><span data-fit="">{t('overlays.yours')}</span></bb-fit></Heading>
-  <div class="feedback bb-fit-box" class:visible={!!status} role="status">
-    <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{status}</bb-fit></Text>
+  <div class="feedback bb-fit-box" class:visible={!!error} role="status">
+    <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{error}</bb-fit></Text>
   </div>
   <ul class="cards">
     {#each ordered as overlay (overlay.id)}
-      {@const url = links[overlay.id] ?? (created?.id === overlay.id ? created.url : '')}
       {@const name = nameOf(overlay)}
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
@@ -123,26 +86,10 @@
               </Heading>
               <Badge tone="free">{t('overlays.kind.system')}</Badge>
             </div>
-            <div class="link">
-              <div class="layer" class:visible={!url} aria-hidden={!!url}>
-                <Text as="div" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.linkHidden')}</bb-fit></Text>
-              </div>
-              <div class="layer nr-block" class:visible={!!url} inert={!url}>
-                {#if url}
-                  <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
-                    onCopy={(copied) => (copyFailedId = copied ? null : overlay.id)} />
-                {/if}
-              </div>
-            </div>
+            <SystemLink id={overlay.id} disabled={busy} />
             <div class="item-actions">
-              <IconButton
-                label={t('overlays.menuFor', { name })}
-                aria-haspopup="dialog"
-                aria-expanded={menuTarget?.id === overlay.id}
-                disabled={busy}
-                onclick={(event) => toggleMenu(overlay, event)}
-              >
-                <span aria-hidden="true">…</span>
+              <IconButton label={t('common.delete')} tone="danger" tooltip disabled={busy} onclick={() => deleteTarget = overlay}>
+                <Icon name="trash" size={16} />
               </IconButton>
               <div class="edit">
                 <ButtonLink variant="secondary" href="/overlays/{overlay.template}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
@@ -164,15 +111,6 @@
     {/each}
   </ul>
 </section>
-
-<PickerPanel open={menuTarget !== null} anchor={menuAnchor} label={t('overlays.menuTitle')} width={220} maxHeight={140} placement="below" onClose={() => (menuTarget = null)}>
-  <PickerOption label={t('overlays.replace')} onclick={replaceLink} />
-  <PickerOption label={t('common.delete')} onclick={askDelete} />
-</PickerPanel>
-
-<form class="hidden-form" method="POST" action="?/rotate" use:enhance={submit} bind:this={rotateForm}>
-  <input type="hidden" name="id" value={rotateId} />
-</form>
 
 <form class="hidden-form" method="POST" action="?/delete" use:enhance={submit} bind:this={deleteForm}>
   <input type="hidden" name="id" value={deleteTarget?.id ?? ''} />
@@ -203,7 +141,7 @@
   .feedback.visible { opacity: 1; }
   .cards {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     gap: var(--bb-space-4);
     margin: 0;
     padding: 0;
@@ -223,9 +161,6 @@
   .thumb-icon { display: grid; opacity: 0.55; }
   .body { display: grid; grid-template-rows: auto 2.75rem auto; gap: var(--bb-space-3); padding: var(--bb-space-4); }
   .name { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); min-inline-size: 0; }
-  .link { display: grid; min-inline-size: 0; }
-  .layer { grid-area: 1 / 1; align-content: center; min-inline-size: 0; opacity: 0; }
-  .layer.visible { opacity: 1; }
   .item-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); }
   .edit { min-inline-size: 5.5rem; }
   .list :global(.tile-card) {
@@ -248,7 +183,7 @@
   .tile-body { display: block; inline-size: 100%; min-inline-size: 0; block-size: 2.5em; line-height: 1.25; }
   .hidden-form { display: none; }
   @media (prefers-reduced-motion: no-preference) {
-    .feedback, .layer { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
+    .feedback { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
   }
   @media (max-width: 1100px) {
     .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

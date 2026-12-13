@@ -3,7 +3,6 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack, type Snippet } from 'svelte';
-  import { page } from '$app/state';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { defaultSongsConfig, songsPreviewUrl, type SongsConfig } from '@bagel/kit/overlays';
@@ -67,7 +66,7 @@
   async function changeStyle() {
     await autosave.flush();
     if (!songs || autosave.status.songs === 'error') return;
-    await goto('/overlays/browse/spotify?id=' + songs.id, { state: { songsLink: page.state?.songsLink } });
+    await goto('/overlays/browse/spotify?id=' + songs.id);
   }
 
   beforeNavigate(() => void autosave.flush());
