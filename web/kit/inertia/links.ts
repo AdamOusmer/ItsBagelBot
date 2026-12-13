@@ -4,6 +4,7 @@
 import { router } from '@inertiajs/svelte';
 import { componentForPath, isPagePath } from './routes';
 import { samePage } from './navigation';
+import { updated } from './state.svelte';
 
 export type ComponentPreloader = (component: string) => Promise<unknown>;
 
@@ -68,6 +69,7 @@ function onClick(event: MouseEvent): void {
 }
 
 function preload(target: EventTarget | null): void {
+  if (updated.current) return;
   const anchor = anchorOf(target);
   if (!anchor || option(anchor, 'data-sveltekit-preload-data') === 'off') return;
   const url = pageURL(anchor);
