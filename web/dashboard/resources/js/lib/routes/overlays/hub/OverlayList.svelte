@@ -21,11 +21,9 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
 
-  let { overlays, previewOrigin, busy = $bindable(false), onCreate }: {
+  let { overlays, previewOrigin }: {
     overlays: OverlayView[];
     previewOrigin: string;
-    busy?: boolean;
-    onCreate: () => void;
   } = $props();
 
   const { t } = getI18n();
@@ -52,9 +50,7 @@
 
   const status = $derived(error || (copyFailedId === null ? '' : t('overlays.copyFailed')));
 
-  $effect(() => {
-    busy = busyId !== null;
-  });
+  const busy = $derived(busyId !== null);
 
   function toggleMenu(overlay: OverlayView, event: MouseEvent) {
     if (menuTarget?.id === overlay.id) {
@@ -125,7 +121,7 @@
               <Heading level={6} as="h3" id="overlay-{overlay.id}">
                 <bb-fit><span data-fit="">{name}</span></bb-fit>
               </Heading>
-              <Badge tone={overlay.kind === 'custom' ? 'paid' : 'free'}>{t(`overlays.kind.${overlay.kind}`)}</Badge>
+              <Badge tone="free">{t('overlays.kind.system')}</Badge>
             </div>
             <div class="link">
               <div class="layer" class:visible={!url} aria-hidden={!!url}>
@@ -149,7 +145,7 @@
                 <span aria-hidden="true">…</span>
               </IconButton>
               <div class="edit">
-                <ButtonLink variant="secondary" href="/overlays/{overlay.template ?? 'custom'}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
+                <ButtonLink variant="secondary" href="/overlays/{overlay.template}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
                   <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
                 </ButtonLink>
               </div>
@@ -159,7 +155,7 @@
       </li>
     {:else}
       <li>
-        <Card as="button" type="button" dashed hover class="tile-card" style="--bb-cursor: quiet" onclick={onCreate}>
+        <Card as="a" href="/overlays/browse" dashed hover class="tile-card" style="--bb-cursor: quiet">
           <IconTile size="lg"><Icon name="plus" size={20} /></IconTile>
           <span class="tile-title"><bb-fit><span data-fit="">{t('overlays.emptyTitle')}</span></bb-fit></span>
           <span class="tile-body bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.emptyBody')}</bb-fit></Text></span>

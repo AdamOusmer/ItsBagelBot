@@ -43,9 +43,6 @@ type runtime struct {
 	blocked       []object
 	systems       []*systemOverlay
 	rotations     int
-	customs       map[int]object
-	assets        []object
-	feed          object
 	recipes       []object
 
 	createdRecipes  int
@@ -63,8 +60,6 @@ func newRuntime(cfg services.Config) *runtime {
 		voice:         object{"enabled": true, "voice": "Kore", "max_seconds": 30}, voiceRevision: 1,
 		blocked: []object{{"viewer_id": "9001", "viewer_login": "spamlord", "created_at": 1764000000}},
 		systems: seedSystems(),
-		customs: map[int]object{}, assets: seedAssets(),
-		feed: object{"control": object{"paused": false, "muted": false, "skip": 0}, "subathon": object{"running": false, "remaining_seconds": 0}},
 	}
 	rt.modules = rt.seedModules()
 	rt.recipes = rt.seedRecipes()

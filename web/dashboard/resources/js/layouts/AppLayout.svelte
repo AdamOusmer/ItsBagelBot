@@ -134,7 +134,6 @@
   rail
   {topbarContext}
   isPremium={data.isPremium}
-  immersive={path.startsWith('/overlays/custom')}
   {isDelegate}
   delegateExitHref="/delegate/exit"
   delegateExitLabel={t('banner.leaveShared')}
@@ -217,4 +216,3 @@
 </form>
 
 <form method="POST" action="/settings?/markPeeked" use:enhance={failToast(t('serverErrors.updateRetry'))} bind:this={peekForm} hidden></form>
-

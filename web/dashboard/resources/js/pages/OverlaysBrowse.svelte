@@ -6,23 +6,13 @@
   import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { defaultSongsConfig, defaultPoweredConfig, poweredPreviewUrl, type SongStyle } from '@bagel/kit/overlays';
-  import { createOverlay, templateNames, type Template } from '@bagel/kit/overlay-editor';
-  import RuntimePreview from '@bagel/kit/components/overlay-editor/RuntimePreview.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import PageHero from '@bagel/ui/svelte/PageHero.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
-  import { postSave } from '#lib/routes/overlays/custom/save-client';
   import { songsFields } from '#lib/routes/overlays/songs-form';
   import SongCatalog from '#lib/routes/overlays/SongCatalog.svelte';
-  import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium }: {
@@ -31,14 +21,8 @@
     isPremium: boolean;
   } = $props();
   const { t } = getI18n();
-  let category = $state('songqueue');
   let busy = $state(false);
-  const title = $derived(target ? t('overlays.changeStyle') : t('overlays.songCatalog'));
-  const categories = $derived([
-    { value: 'songqueue', label: 'Spotify' },
-    { value: 'powered', label: t('overlays.banner.title') },
-    { value: 'scenes', label: t('overlays.customTitle') }
-  ]);
+  const title = $derived(target ? t('overlays.changeStyle') : t('overlays.songBrowse'));
   const editor = $derived('/overlays/songqueue?id=' + target?.id);
   const linkState = () => ({ songsLink: page.state?.songsLink });
   type Added = { id: number; url?: string };
@@ -80,69 +64,38 @@
     await goto(editor, { state: linkState(), replace: true });
   }
 
-  function scene(template: Template) {
-    return createOverlay(template, t(`overlayEditor.template.${template}`), (kind) => t(`overlayEditor.kind.${kind}`));
-  }
-
-  async function addScene(template: Template) {
-    const reply = await postSave(0, scene(template));
-    await added(reply.ok ? reply : null);
-  }
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
 <section class="screen active">
-  <PageHead>
-    <bb-fit><span data-fit="">{title}</span></bb-fit>
-    {#snippet trailing()}
+  <div class="intro">
+    <PageHero class="library-hero" eyebrow={t('nav.overlays')} {title} />
+    <div class="back">
       {#if target}
         <Button variant="ghost" size="sm" disabled={busy} onclick={() => goto(editor, { state: linkState(), replace: true })}>{t('common.cancel')}</Button>
       {:else}
         <ButtonLink variant="ghost" size="sm" href="/overlays/hub">{t('overlays.yours')}</ButtonLink>
       {/if}
-    {/snippet}
-  </PageHead>
-  <Stack gap={5}>
-    {#if !target}
-      <SegmentedControl options={categories} bind:value={category} label={t('nav.overlays')} />
-    {/if}
-    {#if target || category === 'songqueue'}
-      <Text as="p" size="sm" tone="muted">{t('overlays.songsBanner.title')} · {t('overlays.songsBanner.line')}</Text>
-      <SongCatalog config={target?.songs ?? defaultSongsConfig()} {previewOrigin} adding={!target} {busy}
-        onPick={(style) => run(() => choose(style))} />
-    {:else if category === 'powered'}
-      <div class="powered"><PoweredPreview src={poweredPreviewUrl(defaultPoweredConfig(), isPremium, previewOrigin)} /></div>
-      <Card>
-        <CardHead title={t('overlays.banner.title')}>
-          {#snippet actions()}
-            <Button size="sm" disabled={busy} onclick={() => run(() => add('powered'))}>{t('overlays.addToLibrary')}</Button>
-          {/snippet}
-        </CardHead>
-        <Text size="sm" tone="muted">{t('overlays.banner.line')}</Text>
-      </Card>
-    {:else}
-      <Grid min="22rem" gap={4}>
-        {#each templateNames as template}
-          <Card>
-            <div class="scene-preview bb-dot-canvas" aria-hidden="true">
-              <RuntimePreview document={scene(template)} />
-            </div>
-            <CardHead title={t(`overlayEditor.template.${template}`)}>
-              {#snippet actions()}
-                <Button size="sm" disabled={busy} onclick={() => run(() => addScene(template))}>{t('overlays.addToLibrary')}</Button>
-              {/snippet}
-            </CardHead>
-            <Text size="sm" tone="muted">{t(`overlays.portal.caption.${template}`)}</Text>
-          </Card>
-        {/each}
-      </Grid>
-    {/if}
-  </Stack>
+    </div>
+  </div>
+  <SongCatalog config={target?.songs ?? defaultSongsConfig()} {previewOrigin} adding={!target} {busy}
+    powered={target ? undefined : poweredPreviewUrl(defaultPoweredConfig(), isPremium, previewOrigin)}
+    onAddPowered={() => run(() => add('powered'))} onPick={(style) => run(() => choose(style))} />
 </section>
 
 <style>
-  .scene-preview { aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--bb-radius-sm); pointer-events: none; }
-  @media (min-width: 1024px) {
-    .powered :global(.scene) { block-size: clamp(22rem, 48dvh, 38rem); }
+  .intro { position: relative; margin-block-end: var(--bb-space-5); }
+  .intro :global(.library-hero) {
+    --page-hero-title-lines: 1;
+    --page-hero-title-lines-phone: 1;
+    --page-hero-title-size: clamp(2.25rem, 5vw, 4rem);
+    min-height: 0;
+    padding: 2.25rem 1rem;
+    border-radius: var(--bb-radius-lg);
+  }
+  .back { position: absolute; inset-inline-end: var(--bb-space-3); inset-block-start: var(--bb-space-3); }
+  @media (max-width: 760px) {
+    .intro :global(.library-hero) { padding-block: 3.5rem 1.5rem; }
+    .back { inset-block-start: var(--bb-space-1); }
   }
 </style>

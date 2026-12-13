@@ -47,7 +47,6 @@ var (
 	hubActions  = actionSet{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
 	poweredActs = actionSet{"save": savePowered, "rotate": rotateLink}
 	songsActs   = actionSet{"savesongs": saveSongs, "rotate": rotateLink}
-	customActs  = actionSet{"save": saveCustom}
 )
 
 func Register(r *routing.Router, _ *services.Services) {
@@ -57,25 +56,12 @@ func Register(r *routing.Router, _ *services.Services) {
 	alpha := r.Middleware(middleware.RequireAlpha())
 	alpha.Get(hubPath, showHub)
 	alpha.Get(browsePath, showBrowse)
-	alpha.Post(browsePath, actionSet{"add": addTemplate, "save": saveCustom}.handle)
+	alpha.Post(browsePath, actionSet{"add": addTemplate}.handle)
 	alpha.Post(hubPath, hubActions.handle)
 	alpha.Get(poweredPath, showPowered)
 	alpha.Post(poweredPath, poweredActs.handle)
 	alpha.Get(songsPath, showSongs)
 	alpha.Post(songsPath, songsActs.handle)
-	alpha.Get("/overlays/custom", showCustom)
-	alpha.Post("/overlays/custom", customActs.handle)
-}
-
-func RegisterAPI(r *routing.Router, _ *services.Services) {
-	alpha := r.Middleware(middleware.RequireAlpha())
-	alpha.Get("/overlays/assets", ownerAPI(listAssets))
-	alpha.Delete("/overlays/assets", ownerAPI(deleteAsset))
-	alpha.Post("/overlays/assets", ownerAPI(beginUpload(services.UploadAssets)))
-	alpha.Put("/overlays/assets", ownerAPI(relayPart(services.UploadAssets))).Limits(web.Limits{Body: web.NoLimit}).Timeout(0)
-	alpha.Post("/overlays/imports", ownerAPI(beginUpload(services.UploadImports)))
-	alpha.Put("/overlays/imports", ownerAPI(relayPart(services.UploadImports))).Limits(web.Limits{Body: web.NoLimit}).Timeout(0)
-	alpha.Post("/overlays/feed", ownerAPI(controlFeed))
 }
 
 func loginRedirect(next string) *web.Response {
@@ -222,27 +208,4 @@ func hasTemplate(r *web.Request, list []services.OverlayView, template overlays.
 		}
 	}
 	return false
-}
-
-func showCustom(r *web.Request) *web.Response {
-	cur := session.Current(r)
-	if cur == nil {
-		return loginRedirect("/overlays/custom")
-	}
-	if !session.HasOwnerAccess(cur) {
-		return inertia.Render("OverlaysCustom", inertia.Props{"readOnly": true, "overlay": nil, "missing": false})
-	}
-	id := wholeOrZero(r.URL.Query().Get("id"))
-	overlay := sync.OnceValue(func() *services.CustomOverlay {
-		if id <= 0 {
-			return nil
-		}
-		found, _ := services.From(r.Context()).CustomGet(r.Context(), cur, id)
-		return found
-	})
-	return inertia.Render("OverlaysCustom", inertia.Props{
-		"readOnly": false,
-		"overlay":  lazyprop.Pick(overlay, func(found *services.CustomOverlay) *services.CustomOverlay { return found }),
-		"missing":  lazyprop.Pick(overlay, func(found *services.CustomOverlay) bool { return id > 0 && found == nil }),
-	})
 }

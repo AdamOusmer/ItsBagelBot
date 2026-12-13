@@ -21,7 +21,6 @@ export const routeIds: Record<string, string> = {
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',
   OverlaysSongqueue: '/(app)/overlays/songqueue',
-  OverlaysCustom: '/(app)/overlays/custom',
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',
   Govee: '/(app)/govee',

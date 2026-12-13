@@ -7,7 +7,6 @@
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
-  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -25,8 +24,6 @@
   let busyId = $state<number | null>(null);
   let error = $state('');
   let copyFailedId = $state<number | null>(null);
-  let deleteTarget = $state<OverlayView | null>(null);
-  let deleteForm = $state<HTMLFormElement>();
 
   let addingTemplate = $state('');
 
@@ -60,21 +57,6 @@
     };
   };
 
-  const submitDelete: SubmitFunction = async ({ cancel, formData }) => {
-    if (busy) return cancel();
-    busyId = Number(formData.get('id'));
-    error = '';
-    await beforeChange();
-    return async ({ update, result }) => {
-      try {
-        record(result);
-        if (result.type === 'success') deleteTarget = null;
-        await update({ reset: false });
-      } finally {
-        busyId = null;
-      }
-    };
-  };
 </script>
 
 <section class="list" aria-labelledby="overlays-title">
@@ -106,7 +88,7 @@
             <Heading level={6} as="h3" id="overlay-{overlay.id}">
               <bb-fit><span data-fit="">{overlay.name}</span></bb-fit>
             </Heading>
-            <Badge tone={overlay.kind === 'custom' ? 'paid' : 'free'}>{t(`overlays.kind.${overlay.kind}`)}</Badge>
+            <Badge tone="free">{t('overlays.kind.system')}</Badge>
           </div>
           <div class="link">
             <div class="layer" class:visible={!url} aria-hidden={!!url}>
@@ -126,11 +108,6 @@
                 <bb-fit class="action-label"><span data-fit="">{t('overlays.replace')}</span></bb-fit>
               </Button>
             </form>
-            {#if overlay.kind === 'custom'}
-              <Button variant="secondary" type="button" disabled={busy} onclick={() => (deleteTarget = overlay)}>
-                <bb-fit class="action-label"><span data-fit="">{t('common.delete')}</span></bb-fit>
-              </Button>
-            {/if}
           </div>
         </Card>
       </li>
@@ -139,22 +116,6 @@
     {/each}
   </ul>
 </section>
-
-<form class="delete-form" method="POST" action="?/delete" use:enhance={submitDelete} bind:this={deleteForm}>
-  <input type="hidden" name="id" value={deleteTarget?.id ?? ''} />
-</form>
-
-<ConfirmDialog
-  open={deleteTarget !== null}
-  title={t('overlays.deleteTitle', { name: deleteTarget?.name ?? '' })}
-  body={t('overlays.deleteBody')}
-  confirmLabel={t('common.delete')}
-  cancelLabel={t('common.cancel')}
-  tone="danger"
-  busy={busy}
-  onConfirm={() => deleteForm?.requestSubmit()}
-  onCancel={() => (deleteTarget = null)}
-/>
 
 <style>
   .list { display: grid; gap: var(--bb-space-3); margin-block-end: var(--bb-space-5); }
@@ -188,7 +149,6 @@
   .layer.visible { opacity: 1; }
   .item-actions { display: flex; gap: var(--bb-space-3); }
   .item-actions form { display: contents; }
-  .delete-form { display: none; }
   @media (prefers-reduced-motion: no-preference) {
     .feedback, .layer { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
   }
