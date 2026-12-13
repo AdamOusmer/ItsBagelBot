@@ -19,7 +19,7 @@ const { hero, reviewed, sections } = Astro.props;
 ---
 
 <PageHero class={reviewed ? 'article' : 'hub'} aria-label={hero.eyebrow} title={hero.title} description={hero.lead}>
-    <div slot="art" class="balance" aria-hidden="true">
+    <div slot="art" class="balance reveal" aria-hidden="true">
         <svg class="stand" viewBox="0 0 320 144" fill="none">
             <path d="M160 104v28m-16 2h32" stroke="var(--bb-tan-deep)" stroke-width="7" stroke-linecap="round" />
             <path d="M29 46q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12M153 14q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8M289 24q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10" fill="var(--bb-tan-light)" />
@@ -44,10 +44,10 @@ const { hero, reviewed, sections } = Astro.props;
         </svg>
     </div>
 </PageHero>
-{reviewed && <Text class="vs__reviewed" size="sm" tone="muted"><time datetime={reviewed.date}>{reviewed.label}</time></Text>}
+{reviewed && <Text class="vs__reviewed reveal" style="--i: 4" size="sm" tone="muted"><time datetime={reviewed.date}>{reviewed.label}</time></Text>}
 
 {sections && (
-    <div class="jump">
+    <div class="jump reveal" style="--i: 5">
         <SectionNav orientation="horizontal" label={hero.eyebrow} items={sections} class="sections" />
     </div>
 )}
