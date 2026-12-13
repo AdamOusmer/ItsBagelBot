@@ -251,6 +251,7 @@ export const CASES: TwinCase[] = [
       ],
     },
   },
+  { name: 'link-row-multiline', template: 'link_row', component: LinkRow, props: { multiline: true, links: [{ href: '/a', label: 'Reference' }] } },
   { name: 'link-row-untitled', template: 'link_row', component: LinkRow, props: { links: [{ href: '/a', label: 'Docs' }] } },
 
   {

@@ -5,7 +5,9 @@
 import { render } from 'astro:content';
 import AlertBanner from '@bagel/ui/astro/AlertBanner.astro';
 import Disclosure from '@bagel/ui/astro/Disclosure.astro';
-import Eyebrow from '@bagel/ui/astro/Eyebrow.astro';
+import Icon from '@bagel/ui/astro/Icon.astro';
+import Text from '@bagel/ui/astro/Text.astro';
+import TextLink from '@bagel/ui/astro/TextLink.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
 import Lead from '@bagel/ui/astro/Lead.astro';
 
@@ -30,7 +32,7 @@ export function getStaticPaths() {
 }
 
 const { id, locale } = Astro.props;
-const { t } = docsI18n(locale);
+const { t, path } = docsI18n(locale);
 const pages = pagesFor(locale);
 const page = pages.get(id)!;
 const space = spaceOf(id, spaces);
@@ -57,9 +59,13 @@ const { title, description } = page.entry.data;
       </div>
 
       <header class="doc-head">
-        <Eyebrow as="p">{spaceLabel}</Eyebrow>
-        <Heading level={1} variant="section">{title}</Heading>
-        {description && <Lead>{description}</Lead>}
+        <div class="doc-head__path">
+          <TextLink href={path('/')} variant="quiet" touch label={t('brand')} />
+          <Icon name="chevron" size={14} class="doc-head__chevron" />
+          <Text as="span" tone="accent" size="sm">{spaceLabel}</Text>
+        </div>
+        <Heading level={1} variant="section" class="doc-head__title">{title}</Heading>
+        {description && <Lead class="doc-head__description">{description}</Lead>}
       </header>
 
       {sections.length > 1 && (

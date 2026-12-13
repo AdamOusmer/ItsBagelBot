@@ -19,4 +19,4 @@ export const competitorNames: Record<CompareSlug, string> = {
   spotchbot: 'SpotchBot',
 };
 
-export const compareLocalizedPaths: string[] = compareSlugs.map((slug) => `/vs/${slug}`);
+export const compareLocalizedPaths: string[] = ['/vs', ...compareSlugs.map((slug) => `/vs/${slug}`)];

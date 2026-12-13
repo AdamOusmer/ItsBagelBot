@@ -1,1 +1,13 @@
-<header class="streamer-head"><div class="streamer-head__intro">{{.Intro}}</div><div class="streamer-head__support">{{template "partials.donation" .}}</div></header>
+<header class="{{bbClass "streamer-head" (bbIf .Art "streamer-head--art")}}">
+<div class="streamer-head__intro">
+{{if .Label}}<span class="streamer-head__label">{{if .Live}}<span class="board-beacon" aria-hidden="true"></span>{{end}}<span class="streamer-head__fit"><bb-fit>{{.Label}}</bb-fit></span></span>{{end}}
+{{with .Channel}}
+<h1 class="{{bbClass "streamer-head__title" (bbIf .TitleSize (print "streamer-head__title--" .TitleSize))}}">{{range $i, $word := .TitleWords}}{{if $i}} {{end}}<span class="streamer-head__word">{{$word}}</span>{{end}}</h1>
+{{else}}
+<h1 class="streamer-head__title streamer-head__fit"><bb-fit><span class="streamer-head__word">{{.Title}}</span></bb-fit></h1>
+{{end}}
+{{if .Tagline}}<p class="streamer-head__tagline"><bb-fit mode="block">{{.Tagline}}</bb-fit></p>{{end}}
+{{with .Action}}{{.}}{{end}}
+</div>
+{{if .Art}}{{.Art}}{{else}}<div class="streamer-head__support">{{template "partials.donation" .}}</div>{{end}}
+</header>

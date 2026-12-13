@@ -795,9 +795,8 @@ const REMAINING: {
     html:
       '<header class="bb-page-hero">' +
       LIGHT_FIELD +
-      '<div class="bb-page-hero__glow" aria-hidden="true"></div>' +
       '<div class="bb-page-hero__inner">' +
-      '<span class="bb-page-hero__eyebrow"><bb-fit>Pricing</bb-fit></span>' +
+      '<span class="bb-eyebrow bb-eyebrow--ruled bb-page-hero__eyebrow"><bb-fit>Pricing</bb-fit></span>' +
       '<h1 class="bb-page-hero__title"><bb-fit mode="block">Simple pricing</bb-fit></h1>' +
       '<p class="bb-page-hero__desc"><bb-fit mode="block">One plan.</bb-fit></p></div></header>',
   },
@@ -809,7 +808,6 @@ const REMAINING: {
     html:
       '<header class="bb-page-hero">' +
       LIGHT_FIELD +
-      '<div class="bb-page-hero__glow" aria-hidden="true"></div>' +
       '<div class="bb-page-hero__inner">' +
       '<h1 class="bb-page-hero__title"><bb-fit mode="block">Contact</bb-fit></h1></div></header>',
   },
@@ -951,6 +949,17 @@ test('AreaSeries: fewer than two points draws no path', async () => {
   expect(html).toContain('class="bb-area"');
   expect(html).not.toContain('NaN');
   expect(html).not.toContain('class="bb-area__dot"');
+});
+
+test('PageHero places optional art before the heading in both adapters', async () => {
+  const art = '<i>Art</i>';
+  const container = await experimental_AstroContainer.create();
+  const astro = await container.renderToString(AstroPageHero, { props: { title: 'Learn' }, slots: { art } });
+  const { body } = render(SveltePageHero, {
+    props: { title: 'Learn', art: createRawSnippet(() => ({ render: () => art })) },
+  });
+  expect(normalise(astro)).toContain(art + '<h1');
+  expect(normalise(body)).toBe(normalise(astro));
 });
 
 test('ErrorScene: carries no copy of its own', async () => {
@@ -1302,6 +1311,13 @@ const PRIMITIVES: {
     props: {"index":3,"title":"Go"},
     slot: "x",
     html: "<li><div class=\"bb-card bb-card--hover bb-step-card\"><div class=\"bb-card-atmo\" aria-hidden=\"true\"><span class=\"bb-card-atmo__ring\"></span><span class=\"bb-card-atmo__sheen\"></span></div><span class=\"bb-eyebrow\" aria-hidden=\"true\">03</span><h3 class=\"bb-h bb-h--l5 bb-step-card__title\"><bb-fit mode=\"block\">Go</bb-fit></h3><p class=\"bb-text bb-text--sm bb-text--muted bb-step-card__body\"><bb-fit mode=\"block\">x</bb-fit></p></div></li>",
+  },
+  {
+    name: 'LinkRow: multiline',
+    svelte: SvelteLinkRow,
+    astro: AstroLinkRow,
+    props: { multiline: true, links: [{ href: '/a', label: 'Reference' }] },
+    html: '<nav class="bb-link-row"><ul class="bb-link-row__list"><li><a class="bb-link bb-link--quiet" href="/a">Reference</a></li></ul></nav>',
   },
   {
     name: "LinkRow",

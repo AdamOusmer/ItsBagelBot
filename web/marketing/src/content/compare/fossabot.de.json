@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs Fossabot | Twitch-Bot-Vergleich",
-    "description": "Vergleiche Befehle, Filter, Musik, Spielstatistiken, Belohnungen und Preis. Erfahre, wann Fossabot passt und wie du seine öffentlichen Befehle importierst."
+    "description": "Vergleiche Befehle, Filter, Musik, Spielstatistiken, Belohnungen und Preis. Sieh, was du in ItsBagelBot importieren kannst."
   },
   "hero": {
     "eyebrow": "Vergleich von Twitch-Bots",
@@ -9,20 +9,12 @@
     "lead": "Suchst du eine Alternative zu Fossabot für deinen Twitch-Chat? Vergleiche die dokumentierten Befehle, Musikabläufe, Moderation und Belohnungsaktionen und prüfe dann, welche Teile deines aktuellen Setups der Import übernehmen kann."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-      "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
-      "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
-      "Du willst Befehle aus deiner öffentlichen Fossabot-Befehlsseite prüfen, bevor du sie speicherst."
-    ],
-    "them": [
-      "Du willst konfigurierbare Spamfilter in einem kostenlosen Dienst. Referenz: https://fossabot.com/.",
-      "Du bevorzugst YouTube- oder SoundCloud-Anfragen, die du vor der Wiedergabe freigeben kannst. Referenzen: https://fossabot.com/docs/mediarequest/moderation, https://docs.fossabot.com/mediarequest/requesting-songs/.",
-      "Du willst Valorant-Variablen für Rang, RR und Sitzungssiege, nachdem du Riot verbunden hast. Referenz: https://docs.fossabot.com/variables/valorant/.",
-      "Du willst getrennte globale und benutzerbezogene Abklingzeiten für Befehle. Referenz: https://fossabot.com/docs/commands/custom-commands."
-    ]
-  },
+  "suits": [
+    "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
+    "Du willst Befehle aus deiner öffentlichen Befehlsseite prüfen, bevor du sie speicherst."
+  ],
   "rows": [
     {
       "feature": "Chat-Befehle",
@@ -99,10 +91,6 @@
     {
       "q": "Wann ist ItsBagelBot eine sinnvolle Alternative zu Fossabot?",
       "a": "Zieh es in Betracht für Anfragen in deiner echten Spotify-Warteschlange, eingebaute Abfragen für die unterstützten Spiele oder Twitch-Belohnungen für kompatible Govee-Lampen. Diese fertigen Funktionen und der Import-Assistent sind kostenlos. AutoMod ist ein Premium-Beta-Modul."
-    },
-    {
-      "q": "Wann solltest du bei Fossabot bleiben?",
-      "a": "Wenn du seine Freigabewarteschlange für Medien nutzt, berücksichtige diesen Ablauf vor dem Wechsel. Sie lässt dich Titel freigeben oder ablehnen, bevor sie die Wiedergabewarteschlange erreichen. Referenz: https://fossabot.com/docs/mediarequest/moderation."
     },
     {
       "q": "Sind kostenlose Spotify-Anfragen ohne Spotify Premium möglich?",

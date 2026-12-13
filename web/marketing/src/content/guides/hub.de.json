@@ -4,7 +4,7 @@
     "description": "Folge unseren bebilderten Anleitungen: Einrichtung des Twitch-Bots, Befehle, API, Zähler, Spotify-Songwünsche, Govee und Freigabe des Dashboards.",
     "eyebrow": "Anleitungen",
     "heading": "Lerne den Bot kennen.",
-    "lead": "Jede Anleitung funktioniert mit dem kostenlosen Tarif, außer den Teilen, die als Premium-Beta markiert sind, und jede lässt sich in zehn Minuten oder weniger lesen."
+    "lead": "Du kannst die Anleitungen im kostenlosen Tarif nutzen. Schritte mit Premium-Betazugang sind gekennzeichnet."
   },
   "readCta": "Anleitung lesen",
   "tool": {
@@ -12,9 +12,7 @@
     "eyebrow": "Interaktives Werkzeug",
     "name": "Befehlseditor",
     "description": "Schreib die Nachricht wie einen Satz, klicke, um die smarten Teile einzufügen, sieh dir den Live-Chat-Probelauf an und sende den fertigen Befehl dann an dein Dashboard.",
-    "cta": "Befehlseditor öffnen",
-    "demoIn": "Willkommen, <i>&#123;user&#125;</i>! Du bist der Besucher Nummer <i>&#123;counter:besuche&#125;</i> 🥯",
-    "demoOut": "<b>ItsBagelBot:</b> Willkommen, SnackPackPanda! Du bist der Besucher Nummer 128 🥯"
+    "cta": "Befehlseditor öffnen"
   },
   "help": {
     "prompt": "Eine Frage, die keine Anleitung abdeckt?",

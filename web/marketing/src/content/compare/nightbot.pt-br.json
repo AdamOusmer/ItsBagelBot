@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ItsBagelBot vs Nightbot | Comparativo de bots para Twitch",
-    "description": "Compare comandos, moderação, música, estatísticas de jogos e preço. Veja quando o Nightbot serve e como importar comandos e timers para o ItsBagelBot."
+    "description": "Compare comandos, moderação, música, estatísticas de jogos e preço. Veja o que você pode importar para o ItsBagelBot."
   },
   "hero": {
     "eyebrow": "Comparativo de bots da Twitch",
@@ -9,20 +9,12 @@
     "lead": "Procurando uma alternativa ao Nightbot? Comece pelo que o seu chat precisa: controle da fila do Spotify, consulta de jogos, filtros de spam ou sorteios. Compare as opções documentadas e revise seus comandos existentes antes de trocar."
   },
   "reviewed": "2026-10-13",
-  "suits": {
-    "us": [
-      "Você quer que os espectadores adicionem músicas na sua fila real do Spotify, e você tem Spotify Premium.",
-      "Você transmite Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM e quer consultas de jogos integradas.",
-      "Você quer recompensas de Pontos do Canal da Twitch para pedidos do Spotify ou para luzes Govee compatíveis.",
-      "Você quer revisar comandos e timers importados antes de salvá-los."
-    ],
-    "them": [
-      "Você quer filtros de spam configuráveis incluídos em um bot gratuito. Referência dos filtros: https://docs.nightbot.tv/control-panel/spam-protection. Referência de preço: https://community.nightdev.com/t/messages-command/1534655926634549409.",
-      "Você prefere pedidos de YouTube e SoundCloud em um player de mídia. Referência: https://docs.nightbot.tv/control-panel/song-requests.",
-      "Você quer sorteios por usuários ativos, por palavra-chave ou por número aleatório. Referência: https://docs.nightbot.tv/control-panel/giveaways.",
-      "Você também precisa de um bot para YouTube, Trovo ou SOOP. Referência: https://docs.nightbot.tv/."
-    ]
-  },
+  "suits": [
+    "Você quer que os espectadores adicionem músicas na sua fila real do Spotify, e você tem Spotify Premium.",
+    "Você transmite Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM e quer consultas de jogos integradas.",
+    "Você quer recompensas de Pontos do Canal da Twitch para pedidos do Spotify ou para luzes Govee compatíveis.",
+    "Você quer revisar comandos e timers importados antes de salvá-los."
+  ],
   "rows": [
     {
       "feature": "Comandos de chat",
@@ -99,10 +91,6 @@
     {
       "q": "Quando o ItsBagelBot é uma boa alternativa ao Nightbot?",
       "a": "Considere se a sua configuração da Twitch precisa de pedidos do Spotify na fila, consultas integradas para os jogos suportados ou ações de Pontos do Canal para luzes Govee. Comandos, timers e o assistente de importação são recursos finalizados no plano gratuito. AutoMod é um módulo beta do Premium."
-    },
-    {
-      "q": "Quando devo manter o Nightbot?",
-      "a": "Se a configuração atual atende às suas necessidades, a migração pode dar trabalho sem ajudar a sua transmissão. O painel de sorteios dele oferece mais formatos de participação do que o sorteio com tempo definido do ItsBagelBot: usuários ativos, palavras-chave e números aleatórios. Referência: https://docs.nightbot.tv/control-panel/giveaways."
     },
     {
       "q": "Existem pedidos gratuitos do Spotify sem Spotify Premium?",

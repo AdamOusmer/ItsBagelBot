@@ -87,7 +87,7 @@ function stop() {
 function start() {
     if (document.hidden || reduceMotion.matches) return stop();
     if (observer) return;
-    const actors = document.querySelectorAll('.hero .starfield, .stories .live-bolota');
+    const actors = document.querySelectorAll('.hero .starfield, :is(.stories, .pricing-stage) .live-bolota');
     if (!actors.length) return;
     observer = new IntersectionObserver(update);
     for (const target of actors) observer.observe(target);

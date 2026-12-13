@@ -16,10 +16,14 @@
 <body class="bb-entrance-slide" data-page="{{.Page}}">
 <div style="display: contents">
 {{if publicCursor}}{{template "ui::cursor" (bbDict)}}{{end}}
-{{block "sky" .}}{{template "partials.sky" .}}{{end}}
 {{template "ui::nav" (publicNav .LoginHref (render "mobile_footer" .))}}
 {{template "ui::reading_progress" (bbDict)}}
-{{block "content" .}}{{end}}
+{{block "content" .}}
+{{template "partials.sky" .}}
+<main class="board-shell">
+{{block "board" .}}{{end}}
+</main>
+{{end}}
 {{if not .HideFooter}}<div class="reveal-in">{{template "ui::footer" publicFooter}}</div>{{end}}
 </div>
 </body>

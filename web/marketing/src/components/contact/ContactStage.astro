@@ -8,7 +8,7 @@ import { SITE } from '@bagel/kit/site-links';
 import { SOCIAL_LINKS } from '@bagel/kit/social';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Icon from '@bagel/ui/astro/Icon.astro';
-import LightField from '@bagel/ui/astro/LightField.astro';
+import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
 import type { IconName } from '@bagel/ui/lib/icons';
 import brandTokens from '@bagel/ui/styles/brand.css?raw';
 import { parts } from '@luzir/bolota';
@@ -78,11 +78,7 @@ const titleWords = t('contact.title').split(' ');
 ---
 
 <section class="stage contact-stage">
-    <div class="starfield" aria-hidden="true"><LightField class="bb-light-field--bleed" /></div>
-    <div class="bg" aria-hidden="true">
-        <div class="bb-orb bb-orb--halo bb-orb--green orb orb-1"><i class="bb-orb__pulse"></i></div>
-        <div class="bb-orb bb-orb--halo bb-orb--tan orb orb-2"><i class="bb-orb__pulse"></i></div>
-    </div>
+    <AmbientSky class="starfield" position="contained" stillStars orbs={false} />
 
     <div class="wrap">
         <div class="top">
@@ -95,6 +91,10 @@ const titleWords = t('contact.title').split(' ');
             </div>
             <div class="mascot" aria-hidden="true">
                 <BolotaSvg class="bolota" style="scale: 1" follow bolota={{ ...mascot, head: mascot.colors.head, eye: mascot.colors.eye }} />
+                <svg class="reply" viewBox="0 0 84 64" fill="none">
+                    <path d="M20 5h43a16 16 0 0 1 16 16v10a16 16 0 0 1-16 16H40L24 59V47h-4A16 16 0 0 1 4 31V21A16 16 0 0 1 20 5Z" fill="var(--bb-tan-light)" />
+                    {[26, 42, 58].map((cx) => <circle cx={cx} cy="26" r="4" fill="var(--bb-tan-darkest)" />)}
+                </svg>
             </div>
         </div>
 
@@ -180,7 +180,8 @@ const titleWords = t('contact.title').split(' ');
     }
 
     async function mountBolotas(): Promise<void> {
-        if (engines.length || mounting || prefersReducedMotion()) return;
+        if (engines.length || mounting) return;
+        if (prefersReducedMotion()) return;
         const svgs = Array.from(document.querySelectorAll<SVGSVGElement>('.contact-stage .live-bolota'));
         if (!svgs.length) return;
         mounting = true;
@@ -253,31 +254,9 @@ const titleWords = t('contact.title').split(' ');
         padding: calc(var(--nav-offset) + var(--bb-space-8)) 0 var(--bb-space-section);
     }
 
-    .starfield,
-    .bg {
-        position: absolute;
-        inset: 0;
+    .starfield {
+        --ambient-dawn-height: 0px;
         z-index: -1;
-        pointer-events: none;
-    }
-
-    .bg { overflow: hidden; }
-
-    .orb { --bb-orb-opacity: 0.16; }
-
-    .orb-1 {
-        width: 520px;
-        height: 520px;
-        top: -140px;
-        right: -80px;
-    }
-
-    .orb-2 {
-        width: 420px;
-        height: 420px;
-        bottom: -120px;
-        left: -100px;
-        --bb-orb-pulse-delay: 400ms;
     }
 
     .wrap {
@@ -347,10 +326,30 @@ const titleWords = t('contact.title').split(' ');
     }
 
     .mascot {
+        position: relative;
+        isolation: isolate;
         width: 260px;
         height: 260px;
         margin-bottom: calc(var(--bb-space-6) * -1);
         animation: riseIn 1.1s 0.5s var(--bb-ease-out-back) both;
+    }
+
+    .mascot::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 77% -32% -2%;
+        background:
+            radial-gradient(ellipse 24% 16% at 50% 52%, rgba(var(--bb-shadow-rgb), .72), transparent),
+            radial-gradient(ellipse 48% 42% at 50% 52%, rgba(var(--bb-green-glow-rgb), .4), transparent);
+    }
+
+    .reply {
+        position: absolute;
+        width: 26%;
+        top: 1%;
+        right: 4%;
+        rotate: 9deg;
     }
 
     .bolota,
