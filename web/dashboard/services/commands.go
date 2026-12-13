@@ -23,6 +23,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"ItsBagelBot/web/dashboard/platform/edgepurge"
 	"ItsBagelBot/web/dashboard/platform/fabric"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/swr"
@@ -37,6 +38,11 @@ var (
 	commandsKey = fabric.Key[[]contract.CommandView]{Prefix: "commands", Policy: fabric.PolicyProjected}
 	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: "modules", Policy: fabric.PolicyProjected}
 )
+
+func newEdgePurger(s *Services) *edgepurge.Purger {
+	zone := edgepurge.Zone{ID: s.Config.EdgePurge.ZoneID, Token: s.Config.EdgePurge.Token}
+	return edgepurge.New(s.accountUsername, zone, s.Log)
+}
 
 type CommandInput struct {
 	Name             string

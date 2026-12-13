@@ -88,8 +88,7 @@ func Assemble(app *laravel.App, cfg Config, log *zap.Logger, b Backends) (*Servi
 		Analytics:   analytics.New(b.Valkey, log),
 		Catalog:     b.Catalog,
 	}
-	zone := edgepurge.Zone{ID: cfg.EdgePurge.ZoneID, Token: cfg.EdgePurge.Token}
-	s.EdgePurger = edgepurge.New(app, s.accountUsername, zone, log)
+	s.EdgePurger = newEdgePurger(s).WithApplication(app)
 	s.identity = newIdentity(s)
 	fab.OnRename(func(userID string, logins []string) {
 		go s.EdgePurger.PurgeRenamedChannel(context.Background(), userID, logins...)

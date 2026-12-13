@@ -93,16 +93,21 @@ type queue struct {
 }
 
 type Purger struct {
-	app    *laravel.App
-	lookup func(ctx context.Context, userID string) (string, error)
-	zone   Zone
-	log    *zap.Logger
-	pages  queue
-	boards queue
+	background func(context.Context) context.Context
+	lookup     func(ctx context.Context, userID string) (string, error)
+	zone       Zone
+	log        *zap.Logger
+	pages      queue
+	boards     queue
 }
 
-func New(app *laravel.App, lookup func(ctx context.Context, userID string) (string, error), zone Zone, log *zap.Logger) *Purger {
-	return &Purger{app: app, lookup: lookup, zone: zone, log: log}
+func New(lookup func(ctx context.Context, userID string) (string, error), zone Zone, log *zap.Logger) *Purger {
+	return &Purger{background: context.WithoutCancel, lookup: lookup, zone: zone, log: log}
+}
+
+func (p *Purger) WithApplication(app *laravel.App) *Purger {
+	p.background = func(context.Context) context.Context { return app.Context(context.Background()) }
+	return p
 }
 
 func (p *Purger) Configured() bool { return p.zone.ID != "" && p.zone.Token != "" }
@@ -195,18 +200,19 @@ func (p *Purger) PurgeChannelPages(ctx context.Context, userID string) bool {
 	return pages && boards
 }
 
-func (p *Purger) flusher(k kind) func(purgeItems) {
-	return func(items purgeItems) { p.purgeAll(p.app.Context(context.Background()), k, items) }
+func (p *Purger) flusher(ctx context.Context, k kind) func(purgeItems) {
+	background := p.background(ctx)
+	return func(items purgeItems) { p.purgeAll(background, k, items) }
 }
 
 func (p *Purger) SchedulePurgeChannel(ctx context.Context, userID string, logins ...string) {
 	known := p.known(ctx, channel{userID: userID, logins: logins})
-	p.pages.add(allPageURLs(known), pageURLs, p.flusher(pageURLs))
+	p.pages.add(allPageURLs(known), pageURLs, p.flusher(ctx, pageURLs))
 }
 
 func (p *Purger) ScheduleLeaderboardPurge(ctx context.Context, userID string, logins ...string) {
 	known := p.known(ctx, channel{userID: userID, logins: logins})
-	p.boards.add(tagsOf(known.logins), leaderboardTags, p.flusher(leaderboardTags))
+	p.boards.add(tagsOf(known.logins), leaderboardTags, p.flusher(ctx, leaderboardTags))
 }
 
 func (p *Purger) PurgeRenamedChannel(ctx context.Context, userID string, logins ...string) {
