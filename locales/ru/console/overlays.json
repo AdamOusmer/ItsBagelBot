@@ -49,7 +49,11 @@
     "strip": "Полоса",
     "deck": "Колода",
     "pulse": "Пульс",
-    "poster": "Постер"
+    "poster": "Постер",
+    "air": "Воздух",
+    "line": "Линия",
+    "halo": "Ореол",
+    "spectrum": "Спектр"
   },
   "songBackground": "Фон",
   "songDefault": "Исходный",

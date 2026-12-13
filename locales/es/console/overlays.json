@@ -49,7 +49,11 @@
     "strip": "Barra",
     "deck": "Mazo",
     "pulse": "Pulso",
-    "poster": "Póster"
+    "poster": "Póster",
+    "air": "Aire",
+    "line": "Línea",
+    "halo": "Halo",
+    "spectrum": "Espectro"
   },
   "songBackground": "Fondo",
   "songDefault": "Original",

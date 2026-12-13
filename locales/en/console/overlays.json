@@ -49,7 +49,11 @@
     "strip": "Strip",
     "deck": "Deck",
     "pulse": "Pulse",
-    "poster": "Poster"
+    "poster": "Poster",
+    "air": "Air",
+    "line": "Line",
+    "halo": "Halo",
+    "spectrum": "Spectrum"
   },
   "songBackground": "Background",
   "songDefault": "Default",

@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { SONG_GRADIENTS, SONG_STYLES, type SongStop, type SongBackground, type SongStyle, type SongsConfig } from '@bagel/kit/overlays';
+  import { SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import GradientStops from '@bagel/ui/svelte/GradientStops.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -21,7 +21,6 @@
   } = $props();
 
   const { t } = getI18n();
-  const styles = $derived(SONG_STYLES.map((value) => ({ value, label: t(`overlays.songStyleOption.${value}`) })));
   const modes = $derived([
     { value: 'default', label: t('overlays.songDefault') },
     { value: 'solid', label: t('overlays.songSolid') },
@@ -89,17 +88,10 @@
   }
 </script>
 
-<Card as="section" class="dock" aria-labelledby="songs-style">
-  <Heading level={6} as="h2" id="songs-style">
-    <bb-fit><span data-fit="">{t('overlays.songStyle')}</span></bb-fit>
-  </Heading>
-  <div class="fields">
-    <Select name="song-style" options={styles} value={config.style} label={t('overlays.songStyle')} fill
-      onchange={(event) => onChange({ ...config, style: event.currentTarget.value as SongStyle })} />
-    <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
-  </div>
+<Card class="dock">
+  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+    hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+    onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
 </Card>
 
 <Card as="section" class="dock" aria-labelledby="songs-background">

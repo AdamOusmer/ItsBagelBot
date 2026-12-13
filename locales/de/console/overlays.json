@@ -49,7 +49,11 @@
     "strip": "Leiste",
     "deck": "Stapel",
     "pulse": "Puls",
-    "poster": "Poster"
+    "poster": "Poster",
+    "air": "Luft",
+    "line": "Linie",
+    "halo": "Halo",
+    "spectrum": "Spektrum"
   },
   "songBackground": "Hintergrund",
   "songDefault": "Standard",

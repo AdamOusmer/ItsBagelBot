@@ -49,7 +49,11 @@
     "strip": "Bandeau",
     "deck": "Pile",
     "pulse": "Pulsation",
-    "poster": "Affiche"
+    "poster": "Affiche",
+    "air": "Air",
+    "line": "Ligne",
+    "halo": "Halo",
+    "spectrum": "Spectre"
   },
   "songBackground": "Arrière-plan",
   "songDefault": "Par défaut",

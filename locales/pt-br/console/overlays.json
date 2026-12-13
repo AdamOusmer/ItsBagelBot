@@ -49,7 +49,11 @@
     "strip": "Faixa",
     "deck": "Pilha",
     "pulse": "Pulso",
-    "poster": "Pôster"
+    "poster": "Pôster",
+    "air": "Ar",
+    "line": "Linha",
+    "halo": "Halo",
+    "spectrum": "Espectro"
   },
   "songBackground": "Fundo",
   "songDefault": "Padrão",

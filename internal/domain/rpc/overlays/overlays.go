@@ -95,14 +95,18 @@ func (c PoweredConfig) Validate() error {
 type SongStyle string
 
 const (
-	SongStyleGlass  SongStyle = "glass"
-	SongStyleStrip  SongStyle = "strip"
-	SongStyleDeck   SongStyle = "deck"
-	SongStylePulse  SongStyle = "pulse"
-	SongStylePoster SongStyle = "poster"
+	SongStyleGlass    SongStyle = "glass"
+	SongStyleStrip    SongStyle = "strip"
+	SongStyleDeck     SongStyle = "deck"
+	SongStylePulse    SongStyle = "pulse"
+	SongStylePoster   SongStyle = "poster"
+	SongStyleAir      SongStyle = "air"
+	SongStyleLine     SongStyle = "line"
+	SongStyleHalo     SongStyle = "halo"
+	SongStyleSpectrum SongStyle = "spectrum"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck, SongStylePulse, SongStylePoster}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleSpectrum}
 
 type SongStop struct {
 	Color    string `json:"color"`

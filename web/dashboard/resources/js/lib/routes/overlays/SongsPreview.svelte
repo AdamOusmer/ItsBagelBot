@@ -11,12 +11,24 @@
 
   type Area = { x: number; y: number; w: number; h: number };
 
+  function crop(width: number, height: number): Area {
+    return { x: 24, y: 1056 - height, w: width + 48, h: height + 48 };
+  }
+
+  function stacked(width: number, height: number, queue = 152) {
+    return { shown: crop(width, height + queue), hidden: crop(width, height) };
+  }
+
   const AREAS: Record<SongStyle, { shown: Area; hidden: Area }> = {
-    glass: { shown: { x: 24, y: 680, w: 488, h: 376 }, hidden: { x: 24, y: 680, w: 488, h: 376 } },
-    deck: { shown: { x: 24, y: 690, w: 512, h: 366 }, hidden: { x: 24, y: 812, w: 512, h: 244 } },
-    pulse: { shown: { x: 24, y: 680, w: 772, h: 376 }, hidden: { x: 24, y: 832, w: 772, h: 224 } },
-    poster: { shown: { x: 24, y: 548, w: 744, h: 508 }, hidden: { x: 24, y: 548, w: 352, h: 508 } },
-    strip: { shown: { x: 24, y: 912, w: 1872, h: 144 }, hidden: { x: 24, y: 912, w: 808, h: 144 } }
+    glass: stacked(440, 176),
+    deck: stacked(464, 196, 122),
+    pulse: stacked(724, 176),
+    poster: { shown: crop(696, 460), hidden: crop(304, 460) },
+    strip: { shown: crop(1824, 96), hidden: crop(760, 96) },
+    air: stacked(560, 172),
+    line: stacked(736, 84),
+    halo: stacked(464, 140),
+    spectrum: stacked(620, 184)
   };
   const MAX_SCALE = 1.5;
   const STRIP_MIN_SCALE = 0.75;

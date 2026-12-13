@@ -11,6 +11,7 @@
   import type { SystemSettings } from '#lib/wire/overlays';
   import { songsFields } from './songs-form';
   import SongsControls from './SongsControls.svelte';
+  import SongsGallery from './SongsGallery.svelte';
   import SongsPreview from './SongsPreview.svelte';
 
   let { songs, previewOrigin, saveState = $bindable('idle'), flush = $bindable(), children }: {
@@ -67,6 +68,7 @@
 <div class="studio-grid">
   <div class="studio-main">
     <SongsPreview src={previewSrc} {config} label={t('overlays.songsPreviewFrame')} />
+    <SongsGallery value={config.style} onPick={(style) => change({ ...config, style })} />
   </div>
   <div class="studio-side">
     <SongsControls {config} onChange={change} />
@@ -94,7 +96,7 @@
       grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
     }
     .studio-main { min-block-size: 0; }
-    .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 0; }
+    .studio-main > :global(.songs-scene) { flex: 1; min-block-size: 22rem; }
     .studio-side > :global(.dock):last-of-type { flex: 1; }
   }
 </style>
