@@ -494,8 +494,7 @@
     }
 
     #songs.is-on { display: block; }
-    #songs { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), transform var(--bb-dur-base) var(--bb-ease-out-expo); }
-    #songs.is-swapping { opacity: 0; transform: translate3d(0, var(--bb-space-2), 0); }
+    #songs.is-mounting * { transition: none !important; }
     #songs .no-t { transition: none !important; }
     #songs .sp-logo { display: block; flex: none; }
     #songs .songs-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -846,7 +845,7 @@
     @media (prefers-reduced-motion: no-preference) {
       #songs[data-style="spectrum"] .g-fill-green { animation: spectrum-drift 12s linear infinite; }
       #songs[data-style="spectrum"] .g-widget:is(.is-paused, .is-empty) .g-fill-green { animation-play-state: paused; }
-      #songs[data-style="spectrum"] .g-np[data-state="in"] .g-meta { animation: spectrum-enter 380ms var(--bb-ease-out-expo); }
+      #songs[data-style="spectrum"] .g-top:has(.g-np[data-state="out"]) .g-np[data-state="in"] .g-meta { animation: spectrum-enter 380ms var(--bb-ease-out-expo); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1381,7 +1380,6 @@
       const STRIP_APPLY_MS = 300;
       const DECK_RECYCLE_MS = 640;
       const DECK_TOGGLE_MS = 360;
-      const SONGS_SWAP_MS = 320;
       const GLASS_SETTLE_MS = 400;
       const songsRoot = byId('songs');
 
@@ -1986,7 +1984,6 @@
         shownId: null,
         queueKey: '',
         raf: 0,
-        swapTimer: 0,
         lastTick: 0,
         timers: new Set(),
         ctx: {
@@ -2007,8 +2004,7 @@
         start: function (body) {
           const cfg = songsConfig(body.document.songs);
           songsRoot.classList.add('is-on');
-          if (!this.view) this.mount(cfg);
-          else if (cfg.style !== this.style || this.swapTimer) this.swap(cfg);
+          if (cfg.style !== this.style) this.mount(cfg);
           else this.configure(cfg, false);
           if (!this.raf) this.raf = window.requestAnimationFrame(songsTemplate.tick);
         },
@@ -2019,17 +2015,9 @@
           this.view.upNext(cfg.upNext, immediate);
           fitCanvas();
         },
-        swap: function (cfg) {
-          const self = this;
-          songsRoot.classList.add('is-swapping');
-          window.clearTimeout(this.swapTimer);
-          this.swapTimer = window.setTimeout(function () {
-            self.swapTimer = 0;
-            self.mount(cfg);
-            songsRoot.classList.remove('is-swapping');
-          }, SONGS_SWAP_MS);
-        },
         mount: function (cfg) {
+          const switching = !!this.view;
+          songsRoot.classList.add('is-mounting');
           this.clearTimers();
           songsRoot.textContent = '';
           songsRoot.dataset.style = cfg.style;
@@ -2038,8 +2026,12 @@
           this.shownId = null;
           this.queueKey = '';
           this.configure(cfg, true);
-          void songsRoot.offsetWidth;
           if (this.frame) this.apply();
+          void songsRoot.offsetWidth;
+          songsRoot.classList.remove('is-mounting');
+          if (switching && !prefersReduced()) {
+            songsRoot.firstElementChild.animate([{ opacity: 0.55 }, {}], { duration: 135, easing: 'ease-out' });
+          }
         },
         clearTimers: function () {
           this.timers.forEach(function (id) { window.clearTimeout(id); });
@@ -2049,10 +2041,8 @@
           window.cancelAnimationFrame(this.raf);
           this.raf = 0;
           this.clearTimers();
-          window.clearTimeout(this.swapTimer);
-          this.swapTimer = 0;
           songsRoot.textContent = '';
-          songsRoot.classList.remove('is-on', 'is-swapping');
+          songsRoot.classList.remove('is-on');
           fitCanvas();
           this.view = null;
           this.style = '';

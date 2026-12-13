@@ -92,6 +92,6 @@
   }
   .frame.ready { opacity: 1; }
   @media (prefers-reduced-motion: no-preference) {
-    .frame { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), transform var(--bb-dur-slow) var(--bb-ease-out-expo); }
+    .frame { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo); }
   }
 </style>
