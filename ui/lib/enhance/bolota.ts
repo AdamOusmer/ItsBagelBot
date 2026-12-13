@@ -3,7 +3,7 @@
 
 import { parts, type Palette } from '@luzir/bolota';
 import type { EngineHandle } from '@luzir/bolota/engine';
-import { bolotaPalettes, viewBoxOf } from '../bolota-box';
+import { bolotaPalette, viewBoxOf, type BolotaTone } from '../bolota-box';
 import { prefersReducedMotion } from '../motion-query';
 
 const POOL = ['wander', 'attentive', 'surprised', 'excited', 'curious', 'confused', 'unimpressed'];
@@ -33,7 +33,7 @@ function sizeOf(svg: SVGSVGElement): number {
 }
 
 function paletteOf(svg: SVGSVGElement): Palette | undefined {
-    return bolotaPalettes[svg.dataset.palette ?? ''];
+    return bolotaPalette(svg.dataset.palette as BolotaTone | undefined);
 }
 
 function paint(svg: SVGSVGElement, name: string): void {

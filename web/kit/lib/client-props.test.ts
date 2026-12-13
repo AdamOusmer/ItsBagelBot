@@ -6,7 +6,7 @@ import { serializeClientProps } from './client-props';
 test('component props preserve HTML, localized text, and nested values without ending the script', () => {
   const props = {
     title: '</script><script>alert("hello")</script>',
-    french: 'Réponse < 5 — 🥯',
+    french: 'Réponse < 5 · 🥯',
     options: [{ label: '"quoted" & <tag>', value: 0 }],
   };
   const serialized = serializeClientProps(props);

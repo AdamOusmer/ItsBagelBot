@@ -19,7 +19,6 @@
     children
   }:{ label?: string; title?: string; body?: string; cta?: string; link?: string; children?: Snippet } = $props();
 
-  const TAN = { head: '#eadbbd', eye: '#111113' };
 
   const titleWords = $derived(title.split(' '));
 </script>
@@ -45,7 +44,7 @@
         {#if children}<div class="extra rise" style="--i: 3">{@render children()}</div>{/if}
       </div>
       <div class="mascot" aria-hidden="true">
-        <Bolota name="oven_fresh" size={340} palette={TAN} active follow />
+        <Bolota name="oven_fresh" size={340} palette="tan" active follow />
       </div>
     </div>
   </div>

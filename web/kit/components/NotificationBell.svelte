@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 
-  import '../styles/notifications.css';
+  import '@bagel/ui/styles/elements/notifications.css';
   import type { ComponentProps } from 'svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -140,8 +140,8 @@
                 tone={LEVEL_TONE[n.level as keyof typeof LEVEL_TONE] ?? 'quiet'}
                 class="bb-notifications__level bb-notifications__{n.level}">{levelLabels[n.level] ?? n.level}</Badge>
               <div class="bb-notifications__text">
-                <b>{n.title}</b>
-                <p>{n.body}</p>
+                <b class="bb-notifications__item-title">{n.title}</b>
+                <p class="bb-notifications__body">{n.body}</p>
               </div>
               {#if onMarkRead && !n.read}
                 <Button variant="ghost" size="sm" class="bb-notifications__mark-read" onclick={() => onMarkRead?.(n.id)}

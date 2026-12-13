@@ -24,7 +24,6 @@
   } = $props();
 
   const { t } = getI18n();
-  const green = { head: '#8cc4b2', eye: '#111113' };
 
   let url = $state('');
   let error = $state('');
@@ -63,7 +62,7 @@
 </script>
 
 <Card as="section" class="system-banner" aria-label={title}>
-  <span class="mascot"><Bolota name="oven_fresh" size={48} palette={green} motionState="idle" active gate plate={false} /></span>
+  <span class="mascot"><Bolota name="oven_fresh" size={48} palette="green" motionState="idle" active gate plate={false} /></span>
   <span class="copy">
     <span class="title">
       <Text as="span" size="sm" class="fit-line"><strong><bb-fit><span data-fit="">{title}</span></bb-fit></strong></Text>

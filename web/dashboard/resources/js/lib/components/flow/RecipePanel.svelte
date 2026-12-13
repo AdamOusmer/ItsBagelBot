@@ -84,7 +84,7 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: var(--bb-radius-md);
     background: var(--bb-bg-1);
     box-shadow: 0 16px 48px rgba(var(--bb-shadow-rgb), 0.65);
   }

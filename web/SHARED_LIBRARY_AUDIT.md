@@ -1,4 +1,4 @@
-# Shared-library audit — 2026-09-14
+# Shared-library audit, 2026-09-14
 
 Three subagents reviewed dashboard, admin, and marketing/docs independently. The
 integration pass reviewed `web/kit`, shared exports, global styles, and the
