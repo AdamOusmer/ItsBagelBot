@@ -14,6 +14,8 @@ import (
 	"time"
 
 	modulesent "ItsBagelBot/app/db/modules/ent"
+	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
+	"ItsBagelBot/app/db/modules/ent/variable"
 	modulesrepo "ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/internal/domain/automation"
@@ -151,16 +153,11 @@ func (r *cooldownRig) assertRefused(t *testing.T, viewer uint64) {
 
 func (r *cooldownRig) storedWindows(t *testing.T) []int64 {
 	t.Helper()
-	rows, err := r.pool.Query("SELECT expires_at_ms FROM cooldown_claims WHERE user_id = ? ORDER BY cooldown_key", r.channel)
-	require.NoError(t, err)
-	defer rows.Close()
-	expiries := []int64{}
-	for rows.Next() {
-		var expiry int64
-		require.NoError(t, rows.Scan(&expiry))
-		expiries = append(expiries, expiry)
+	rows := r.service.client.CooldownClaim.Query().Where(cooldownclaim.UserID(r.channel)).Order(cooldownclaim.ByCooldownKey()).AllX(t.Context())
+	expiries := make([]int64, len(rows))
+	for i, row := range rows {
+		expiries[i] = row.ExpiresAtMs
 	}
-	require.NoError(t, rows.Err())
 	return expiries
 }
 
@@ -196,10 +193,7 @@ func (r *cooldownRig) dropMarker(t *testing.T, window string) {
 func (r *cooldownRig) setExpiry(t *testing.T, window string, expiry time.Time) int64 {
 	t.Helper()
 	ms := expiry.UnixMilli()
-	result, err := r.pool.Exec("UPDATE cooldown_claims SET expires_at_ms = ? WHERE user_id = ? AND cooldown_key = ?", ms, r.channel, window)
-	require.NoError(t, err)
-	changed, err := result.RowsAffected()
-	require.NoError(t, err)
+	changed := r.service.client.CooldownClaim.Update().Where(cooldownclaim.UserID(r.channel), cooldownclaim.CooldownKey(window)).SetExpiresAtMs(ms).SaveX(t.Context())
 	require.EqualValues(t, 1, changed)
 	return ms
 }
@@ -417,8 +411,7 @@ func exerciseRecipeState(t *testing.T, r *cooldownRig) {
 		}
 		assert.ErrorIs(t, r.vars.VariableSet(ctx, owner, "over", "x"), engine.ErrVariableLimit)
 		require.NoError(t, r.vars.VariableDelete(ctx, owner, "deaths"))
-		var guards int
-		require.NoError(t, r.pool.QueryRow("SELECT COUNT(*) FROM variables WHERE user_id = ? AND scope = ? AND name = '#names'", owner.BroadcasterID, automation.VariableScopeChannel).Scan(&guards))
+		guards := r.service.client.Variable.Query().Where(variable.UserID(owner.BroadcasterID), variable.Scope(automation.VariableScopeChannel), variable.Name("#names")).CountX(t.Context())
 		assert.Equal(t, 1, guards, "the guard row lives beside the variables")
 	})
 
@@ -448,8 +441,9 @@ func exerciseRecipeState(t *testing.T, r *cooldownRig) {
 		values, err := r.vars.VariablesGet(ctx, owner, []string{"x"})
 		require.NoError(t, err)
 		assert.Empty(t, values)
-		assert.EqualValues(t, -2, r.markerTTL(t, r.globalKey())/time.Millisecond, "the moved marker is gone at once")
-		assert.EqualValues(t, -2, r.markerTTL(t, viewerMarker)/time.Millisecond, "so is the unmoved one")
+		for _, key := range []string{r.globalKey(), viewerMarker} {
+			assert.EqualValues(t, -2, r.markerTTL(t, key)/time.Millisecond, "marker %s should be gone", key)
+		}
 		indexExists, err := r.vc.Do(ctx, r.vc.B().Exists().Key(automation.LongCooldownMarkerIndexKey(r.channel)).Build()).AsInt64()
 		require.NoError(t, err)
 		assert.Zero(t, indexExists)

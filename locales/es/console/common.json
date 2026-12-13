@@ -1,4 +1,5 @@
 {
+  "boardChanged": "El canal activo cambió en otra pestaña. Copia tus cambios antes de recargar la página.",
   "loading": "Cargando…",
   "skipToContent": "Ir al contenido",
   "breadcrumb": "Ruta de navegación",

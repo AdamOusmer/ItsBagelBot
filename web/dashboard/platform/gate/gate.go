@@ -48,13 +48,13 @@ func GateModulePage(s *session.Session, moduleID string) *web.Response {
 	return nil
 }
 
-func premiumStatus(state services.AccountState) bool {
+func IsPremium(state services.AccountState) bool {
 	return state.Status == "vip" || state.Status == "paid"
 }
 
 func AccountPremium(ctx context.Context, svc *services.Services, userID string) bool {
 	state, err := svc.AccountState(ctx, userID)
-	return err == nil && premiumStatus(state)
+	return err == nil && IsPremium(state)
 }
 
 func AccountAlpha(ctx context.Context, svc *services.Services, userID string) bool {
@@ -64,6 +64,13 @@ func AccountAlpha(ctx context.Context, svc *services.Services, userID string) bo
 
 func BroadcasterPremium(ctx context.Context, svc *services.Services, s *session.Session) bool {
 	return s != nil && AccountPremium(ctx, svc, s.EffectiveID())
+}
+
+func BoardPremium(ctx context.Context, svc *services.Services, s *session.Session, own services.AccountState) bool {
+	if s != nil && s.EffectiveID() == s.UserID {
+		return IsPremium(own)
+	}
+	return BroadcasterPremium(ctx, svc, s)
 }
 
 func BroadcasterAlpha(ctx context.Context, svc *services.Services, s *session.Session) bool {

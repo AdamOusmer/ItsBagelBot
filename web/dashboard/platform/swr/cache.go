@@ -7,6 +7,7 @@ import (
 	"container/list"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -44,29 +45,29 @@ type call struct {
 	done  chan struct{}
 	value any
 	err   error
-	gen   uint64
 }
 
 type Cache struct {
-	mu          sync.Mutex
-	capacity    int
-	entries     map[cacheKey]*list.Element
-	order       *list.List
-	inflight    map[cacheKey]*call
-	generations map[cacheKey]uint64
-	onEvent     func(Event, string)
-	now         func() time.Time
+	mu       sync.Mutex
+	capacity int
+	entries  map[cacheKey]*list.Element
+	order    *list.List
+	inflight map[cacheKey]*call
+	suffixes map[cacheKey][]cacheKey
+
+	onEvent func(Event, string)
+	now     func() time.Time
 }
 
 func New(capacity int, onEvent func(Event, string)) *Cache {
 	return &Cache{
-		capacity:    capacity,
-		entries:     map[cacheKey]*list.Element{},
-		order:       list.New(),
-		inflight:    map[cacheKey]*call{},
-		generations: map[cacheKey]uint64{},
-		onEvent:     onEvent,
-		now:         time.Now,
+		capacity: capacity,
+		entries:  map[cacheKey]*list.Element{},
+		order:    list.New(),
+		inflight: map[cacheKey]*call{},
+
+		onEvent: onEvent,
+		now:     time.Now,
 	}
 }
 
@@ -83,27 +84,41 @@ func (p Policy) staleIfError() time.Duration {
 func Load[T any](ctx context.Context, c *Cache, rawKey string, policy Policy, load func(context.Context) (T, error)) (T, error) {
 	key := cacheKey(rawKey)
 	c.mu.Lock()
-	element, ok := c.entries[key]
-	if ok {
-		cached := element.Value.(*entry)
-		now := c.now()
-		typed, matches := cached.value.(T)
-		if matches && now.Before(cached.freshUntil) {
-			c.order.MoveToBack(element)
-			c.mu.Unlock()
-			c.emit(EventHit, key)
-			return typed, nil
-		}
-		if matches && now.Before(cached.staleUntil) {
-			c.mu.Unlock()
-			c.emit(EventStale, key)
-			c.revalidate(ctx, key, policy, func(ctx context.Context) (any, error) { return load(ctx) })
-			return typed, nil
-		}
+	typed, event := lookup[T](c, key)
+	if event == EventHit {
+		c.mu.Unlock()
+		c.emit(event, key)
+		return typed, nil
+	}
+	pending, running := c.inflight[key]
+	if !running {
+		c.trackSuffix(key)
+		pending = &call{done: make(chan struct{})}
+		c.inflight[key] = pending
 	}
 	c.mu.Unlock()
-	c.emit(EventMiss, key)
-	value, err := c.loadShared(ctx, key, policy, func(ctx context.Context) (any, error) { return load(ctx) })
+	c.emit(event, key)
+	if running && event == EventStale {
+		return typed, nil
+	}
+	if running {
+		value, err := pending.wait(ctx)
+		return result(ctx, value, err, load)
+	}
+	run := func() {
+		pending.value, pending.err = runLoad(context.WithoutCancel(ctx), load)
+		c.finish(key, pending, policy)
+	}
+	if event == EventStale {
+		c.emit(EventRevalidate, key)
+		go run()
+		return typed, nil
+	}
+	run()
+	return result(ctx, pending.value, pending.err, load)
+}
+
+func result[T any](ctx context.Context, value any, err error, load func(context.Context) (T, error)) (T, error) {
 	if err != nil {
 		var zero T
 		return zero, err
@@ -114,7 +129,29 @@ func Load[T any](ctx context.Context, c *Cache, rawKey string, policy Policy, lo
 	return load(ctx)
 }
 
-func runLoad(ctx context.Context, load func(context.Context) (any, error)) (value any, err error) {
+func lookup[T any](c *Cache, key cacheKey) (T, Event) {
+	var zero T
+	element := c.entries[key]
+	if element == nil {
+		return zero, EventMiss
+	}
+	cached := element.Value.(*entry)
+	typed, matches := cached.value.(T)
+	if !matches {
+		return zero, EventMiss
+	}
+	now := c.now()
+	if now.Before(cached.freshUntil) {
+		c.order.MoveToBack(element)
+		return typed, EventHit
+	}
+	if now.Before(cached.staleUntil) {
+		return typed, EventStale
+	}
+	return zero, EventMiss
+}
+
+func runLoad[T any](ctx context.Context, load func(context.Context) (T, error)) (value any, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			value, err = nil, fmt.Errorf("swr: loader panicked: %v", recovered)
@@ -123,55 +160,34 @@ func runLoad(ctx context.Context, load func(context.Context) (any, error)) (valu
 	return load(ctx)
 }
 
-func (c *Cache) revalidate(ctx context.Context, key cacheKey, policy Policy, load func(context.Context) (any, error)) {
-	c.mu.Lock()
-	_, running := c.inflight[key]
-	c.mu.Unlock()
-	if running {
-		return
+func (pending *call) wait(ctx context.Context) (any, error) {
+	select {
+	case <-pending.done:
+		return pending.value, pending.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	c.emit(EventRevalidate, key)
-	detached := context.WithoutCancel(ctx)
-	go func() { _, _ = c.loadShared(detached, key, policy, load) }()
 }
 
-func (c *Cache) loadShared(ctx context.Context, key cacheKey, policy Policy, load func(context.Context) (any, error)) (any, error) {
+func (c *Cache) finish(key cacheKey, pending *call, policy Policy) {
 	c.mu.Lock()
-	if existing, ok := c.inflight[key]; ok {
-		c.mu.Unlock()
-		select {
-		case <-existing.done:
-			return existing.value, existing.err
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	started := &call{done: make(chan struct{}), gen: c.generations[key]}
-	c.inflight[key] = started
-	c.mu.Unlock()
-
-	value, err := runLoad(context.WithoutCancel(ctx), load)
-
-	c.mu.Lock()
+	defer close(pending.done)
 	defer c.mu.Unlock()
-	defer close(started.done)
-	if c.inflight[key] == started {
-		delete(c.inflight, key)
+	current := c.inflight[key] == pending
+	if current {
+		defer c.dropCall(key)
 	}
-	if err != nil {
-		if stale, ok := c.errorServable(key); ok {
-			c.emit(EventErrorServeStale, key)
-			started.value = stale
-			return stale, nil
-		}
-		started.err = err
-		return nil, err
+	succeeded := pending.err == nil
+	if succeeded && current {
+		c.commit(key, pending.value, policy)
 	}
-	if c.generations[key] == started.gen {
-		c.commit(key, value, policy)
+	if succeeded {
+		return
 	}
-	started.value = value
-	return value, nil
+	if stale, ok := c.errorServable(key); ok {
+		pending.value, pending.err = stale, nil
+		c.emit(EventErrorServeStale, key)
+	}
 }
 
 func (c *Cache) errorServable(key cacheKey) (any, bool) {
@@ -186,128 +202,177 @@ func (c *Cache) errorServable(key cacheKey) (any, bool) {
 func (c *Cache) commit(key cacheKey, value any, policy Policy) {
 	now := c.now()
 	fresh := now.Add(policy.Fresh)
-	next := &entry{
+	element := c.entries[key]
+	if element == nil {
+		c.trackSuffix(key)
+		element = c.order.PushBack(&entry{})
+		c.entries[key] = element
+	} else {
+		c.order.MoveToBack(element)
+	}
+	*element.Value.(*entry) = entry{
 		key:        key,
 		value:      value,
 		freshUntil: fresh,
 		staleUntil: fresh.Add(policy.SWR),
 		errorUntil: fresh.Add(policy.staleIfError()),
 	}
-	if element, ok := c.entries[key]; ok {
-		c.order.Remove(element)
-	}
-	c.entries[key] = c.order.PushBack(next)
 	for c.order.Len() > c.capacity {
 		oldest := c.order.Front()
-		c.order.Remove(oldest)
-		delete(c.entries, oldest.Value.(*entry).key)
+		c.removeEntry(oldest)
+		c.forgetSuffix(oldest.Value.(*entry).key)
 	}
 }
 
-func (c *Cache) doom(key cacheKey) {
-	c.generations[key]++
+func (c *Cache) removeEntry(element *list.Element) {
+	c.order.Remove(element)
+	delete(c.entries, element.Value.(*entry).key)
+}
+
+func (c *Cache) dropCall(key cacheKey) {
 	delete(c.inflight, key)
+	c.forgetSuffix(key)
 }
 
 func (c *Cache) Set(rawKey string, value any, policy Policy) {
 	key := cacheKey(rawKey)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.doom(key)
 	c.commit(key, value, policy)
+	c.dropCall(key)
 }
 
 func (c *Cache) Delete(rawKey string) {
 	key := cacheKey(rawKey)
 	c.mu.Lock()
-	c.doom(key)
-	if element, ok := c.entries[key]; ok {
-		c.order.Remove(element)
-		delete(c.entries, key)
-	}
+	c.dropKey(key)
+	c.forgetSuffix(key)
 	c.mu.Unlock()
 	c.emit(EventInvalidate, key)
 }
 
 func (c *Cache) Invalidate(prefixes ...string) {
 	c.mu.Lock()
-	dropped := c.dropEntries(prefixes)
-	c.doomInflight(prefixes)
+	dropped := c.invalidate(prefixes)
 	c.mu.Unlock()
 	for _, key := range dropped {
 		c.emit(EventInvalidate, key)
 	}
 }
 
-func (c *Cache) dropEntries(prefixes []string) []cacheKey {
+func (c *Cache) invalidate(prefixes []string) []cacheKey {
 	var dropped []cacheKey
-	for key, element := range c.entries {
-		if matchesAny(prefixes, key) {
-			c.doom(key)
-			c.order.Remove(element)
-			delete(c.entries, key)
-			dropped = append(dropped, key)
+	var scanPrefixes []string
+	for _, prefix := range prefixes {
+		if isBucketPrefix(prefix) {
+			dropped = c.dropBucket(cacheKey(prefix), dropped)
+		} else {
+			scanPrefixes = append(scanPrefixes, prefix)
 		}
+	}
+	if len(scanPrefixes) > 0 {
+		dropped = c.dropMatching(scanPrefixes, dropped)
 	}
 	return dropped
 }
 
-func (c *Cache) doomInflight(prefixes []string) {
-	for key := range c.inflight {
-		if matchesAny(prefixes, key) {
-			c.doom(key)
+func (c *Cache) dropBucket(bucket cacheKey, dropped []cacheKey) []cacheKey {
+	if c.dropKey(bucket) {
+		dropped = append(dropped, bucket)
+	}
+	for _, key := range c.suffixes[bucket] {
+		if c.dropKey(key) {
+			dropped = append(dropped, key)
 		}
 	}
+	delete(c.suffixes, bucket)
+	return dropped
+}
+
+func (c *Cache) dropKey(key cacheKey) bool {
+	delete(c.inflight, key)
+	element := c.entries[key]
+	if element == nil {
+		return false
+	}
+	c.removeEntry(element)
+	return true
+}
+
+func (c *Cache) dropMatching(prefixes []string, dropped []cacheKey) []cacheKey {
+	matches := func(key cacheKey) bool {
+		return slices.ContainsFunc(prefixes, func(prefix string) bool {
+			return strings.HasPrefix(string(key), prefix)
+		})
+	}
+	maps.DeleteFunc(c.inflight, func(key cacheKey, _ *call) bool { return matches(key) })
+	for bucket, keys := range c.suffixes {
+		c.setSuffixes(bucket, slices.DeleteFunc(keys, matches))
+	}
+	for key, element := range c.entries {
+		if !matches(key) {
+			continue
+		}
+		c.removeEntry(element)
+		dropped = append(dropped, key)
+	}
+	return dropped
 }
 
 func (c *Cache) Clear() {
 	c.mu.Lock()
-	for key := range c.inflight {
-		c.doom(key)
-	}
-	for key := range c.entries {
-		c.doom(key)
-	}
+	c.inflight = map[cacheKey]*call{}
 	c.entries = map[cacheKey]*list.Element{}
+	c.suffixes = nil
 	c.order.Init()
 	c.mu.Unlock()
 	c.emit(EventInvalidate, "*")
 }
 
-func matchesAny(prefixes []string, key cacheKey) bool {
-	return slices.ContainsFunc(prefixes, func(prefix string) bool { return covers(cacheKey(prefix), key) })
+func (c *Cache) hasKey(key cacheKey) bool {
+	return c.entries[key] != nil || c.inflight[key] != nil
 }
 
-func family(key cacheKey) (cacheKey, bool) {
-	first := strings.IndexByte(string(key), ':')
-	if first < 0 {
+func (c *Cache) trackSuffix(key cacheKey) {
+	bucket, ok := suffixBucket(key)
+	if !ok || c.hasKey(key) {
+		return
+	}
+	if c.suffixes == nil {
+		c.suffixes = make(map[cacheKey][]cacheKey)
+	}
+	c.suffixes[bucket] = append(c.suffixes[bucket], key)
+}
+
+func (c *Cache) forgetSuffix(key cacheKey) {
+	bucket, ok := suffixBucket(key)
+	if !ok || c.hasKey(key) {
+		return
+	}
+	keys := c.suffixes[bucket]
+	if i := slices.Index(keys, key); i >= 0 {
+		c.setSuffixes(bucket, slices.Delete(keys, i, i+1))
+	}
+}
+
+func (c *Cache) setSuffixes(bucket cacheKey, keys []cacheKey) {
+	if len(keys) == 0 {
+		delete(c.suffixes, bucket)
+		return
+	}
+	c.suffixes[bucket] = keys
+}
+
+func suffixBucket(key cacheKey) (cacheKey, bool) {
+	family, rest, _ := strings.Cut(string(key), ":")
+	i := strings.IndexByte(rest, ':')
+	if i < 0 {
 		return "", false
 	}
-	return key[:first+1], true
+	return key[:len(family)+1+i], true
 }
 
-func bucket(key cacheKey) (cacheKey, bool) {
-	first := strings.IndexByte(string(key), ':')
-	if first < 0 {
-		return "", false
-	}
-	second := strings.IndexByte(string(key[first+1:]), ':')
-	if second < 0 {
-		return key, true
-	}
-	return key[:first+1+second], true
-}
-
-func covers(prefix, key cacheKey) bool {
-	prefixFamily, hasFamily := family(prefix)
-	if hasFamily && prefix == prefixFamily {
-		keyFamily, ok := family(key)
-		return ok && keyFamily == prefixFamily
-	}
-	prefixBucket, hasBucket := bucket(prefix)
-	if hasBucket && prefix == prefixBucket {
-		keyBucket, ok := bucket(key)
-		return ok && keyBucket == prefixBucket
-	}
-	return strings.HasPrefix(string(key), string(prefix))
+func isBucketPrefix(prefix string) bool {
+	_, id, _ := strings.Cut(prefix, ":")
+	return id != "" && strings.IndexByte(id, ':') < 0
 }

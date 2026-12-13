@@ -2,321 +2,181 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { dashboardHref } from '@bagel/kit/site-links';
+import { SITE, dashboardHref } from '@bagel/kit/site-links';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
-import Card from '@bagel/ui/astro/Card.astro';
+import Grid from '@bagel/ui/astro/Grid.astro';
+import Heading from '@bagel/ui/astro/Heading.astro';
 import Icon from '@bagel/ui/astro/Icon.astro';
-import BolotaSvg from '../BolotaSvg.astro';
-import { staticBolota, type StaticBolota } from '../../lib/bolota';
+import Stack from '@bagel/ui/astro/Stack.astro';
+import Text from '@bagel/ui/astro/Text.astro';
+import PremiumLogo from '../../../../../brand/svg/micro/premium.svg';
 import { getLangFromUrl, useTranslations, defaultLang, dashLoginHref } from '../../i18n/ui';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const external = { target: '_blank', rel: 'noopener noreferrer' };
-
-interface Tier {
-    key: 'free' | 'premium' | 'enterprise';
-    faces: StaticBolota[];
-    name: string;
-    badge?: string;
-    price: string;
-    suffix?: string;
-    desc: string;
-    lead?: string;
-    features: string[];
-    cta: string;
-    href: string;
-    primary?: boolean;
-    external?: boolean;
-    note?: string;
-}
-
-const tiers: Tier[] = [
+const tiers = [
     {
         key: 'free',
-        faces: [staticBolota('seedling_sky', 72, 'green')],
         name: t('pricingTiers.free'),
         price: '$0',
         suffix: t('pricingTiers.freeSuffix'),
         desc: t('pricingTiers.freeDesc'),
+        lead: t('pricingTiers.freeDetails'),
         features: [t('pricingTiers.freeFeat1'), t('pricingTiers.freeFeat2'), t('pricingTiers.freeFeat3'), t('pricingTiers.freeFeat4')],
         cta: t('pricingTiers.getStarted'),
         href: dashLoginHref(lang),
-        external: true,
+        note: t('pricingTiers.oath'),
     },
     {
         key: 'premium',
-        faces: [staticBolota('kiki_bakes', 72, 'tan')],
         name: t('pricingTiers.premium'),
-        badge: t('pricingTiers.premiumBadge'),
-        price: '7$',
+        price: '$7',
         suffix: t('pricingTiers.premiumSuffix'),
         desc: t('pricingTiers.premiumDesc'),
         lead: t('pricingTiers.premiumFeat1'),
         features: [
             t('pricingTiers.premiumFeat2'),
-            t('pricingTiers.premiumFeat3'),
             t('pricingTiers.premiumFeat4'),
             t('pricingTiers.premiumFeat5'),
             t('pricingTiers.premiumFeat6'),
         ],
         cta: t('pricingTiers.getPremium'),
         href: dashboardHref('/billing?subscribe=1', lang === defaultLang ? '' : `?lang=${lang}`),
-        primary: true,
-        external: true,
         note: t('pricingTiers.tebexNote'),
-    },
-    {
-        key: 'enterprise',
-        faces: [staticBolota('crumb_lord', 56, 'pale'), staticBolota('mirafox', 72, 'green'), staticBolota('dusty_crumbs', 56, 'tan')],
-        name: t('pricingTiers.enterprise'),
-        price: t('pricingTiers.enterpriseAmount'),
-        desc: t('pricingTiers.enterpriseDesc'),
-        lead: t('pricingTiers.enterpriseFeat1'),
-        features: [t('pricingTiers.enterpriseFeat2'), t('pricingTiers.enterpriseFeat3'), t('pricingTiers.enterpriseFeat4')],
-        cta: t('pricingTiers.contactSales'),
-        href: 'mailto:enterprise@itsbagelbot.com',
     },
 ];
 ---
 
-<div class="tiers">
-    {tiers.map((tier, i) => (
-        <div class:list={['tier', 'reveal-in', `tier--${tier.key}`]} style={`--reveal-i: ${i}`}>
-            <div class="tier__faces" aria-hidden="true">
-                {tier.faces.map((face) => (
-                    <BolotaSvg bolota={face} class="tier__face" style={`--s: ${face.size}px`} />
-                ))}
+<Grid cols={2} class="tiers">
+    {tiers.map((tier) => (
+        <Stack as="section" class={`tier tier--${tier.key}`} gap={0} aria-labelledby={tier.key}>
+            <Heading level={2} id={tier.key} class="tier__name">
+                <span class="tier__label"><bb-fit>{tier.name}</bb-fit></span>
+                {tier.key === 'premium' && <PremiumLogo width={32} height={32} aria-hidden="true" />}
+            </Heading>
+            <div class="tier__price">
+                <span class="tier__amount">{tier.price}</span>
+                <Text as="span" tone="muted-light" class="tier__suffix"><bb-fit>{tier.suffix}</bb-fit></Text>
             </div>
-            <Card class="tier__card" tone={tier.primary ? 'accent' : undefined} raised={tier.primary}>
-                <h3 class="tier__head">
-                    <span class="tier__name"><bb-fit>{tier.name}</bb-fit></span>
-                    {tier.badge && <span class="tier__badge"><bb-fit>{tier.badge}</bb-fit></span>}
-                </h3>
-                <div class="tier__price">
-                    <span class="tier__amount"><bb-fit>{tier.price}</bb-fit></span>
-                    {tier.suffix && <span class="tier__suffix"><bb-fit>{tier.suffix}</bb-fit></span>}
-                </div>
-                <p class="tier__desc"><bb-fit mode="block">{tier.desc}</bb-fit></p>
-                <div class="tier__rule"></div>
-                <p class="tier__lead">{tier.lead && <bb-fit>{tier.lead}</bb-fit>}</p>
-                <ul class="tier__features">
+            <Text class="tier__desc"><bb-fit mode="block">{tier.desc}</bb-fit></Text>
+            <ButtonLink class="tier__cta" href={tier.href} {...external}><bb-fit>{tier.cta}</bb-fit></ButtonLink>
+            <Text class="oath" tone="muted-light" size="sm"><bb-fit>{tier.note}</bb-fit></Text>
+            <Stack class="tier__benefits" gap={4}>
+                <Heading level={3} class="tier__lead"><bb-fit>{tier.lead}</bb-fit></Heading>
+                <Stack as="ul" gap={3} class="tier__features">
                     {tier.features.map((feature) => (
-                        <li class="tier__feature"><Icon name="check" size={14} class="tier__check" /><span class="tier__feat"><bb-fit mode="block">{feature}</bb-fit></span></li>
+                        <Text as="li" tone="muted-soft" class="tier__feature">
+                            <Icon name="check" size={16} class="tier__tick" />
+                            <span class="tier__item"><bb-fit>{feature}</bb-fit></span>
+                        </Text>
                     ))}
-                </ul>
-                <ButtonLink
-                    class="tier__cta"
-                    href={tier.href}
-                    variant={tier.primary ? 'primary' : 'secondary'}
-                    {...(tier.external ? external : {})}
-                ><bb-fit>{tier.cta}</bb-fit></ButtonLink>
-                <p class="tier__note">{tier.note && <bb-fit>{tier.note}</bb-fit>}</p>
-            </Card>
-        </div>
+                </Stack>
+            </Stack>
+        </Stack>
     ))}
-</div>
+    <Stack as="section" class="tier tier--enterprise" aria-labelledby="enterprise">
+        <Stack gap={3}>
+            <Heading level={2} id="enterprise" class="extra-title"><bb-fit>{t('pricingTiers.enterprise')}</bb-fit></Heading>
+            <Text tone="muted-soft" class="extra-desc"><bb-fit mode="block">{t('pricingTiers.enterpriseDesc')}</bb-fit></Text>
+        </Stack>
+        <ButtonLink class="tier__cta" variant="secondary" href={`mailto:${SITE.enterpriseEmail}`}>
+            <bb-fit>{t('pricingTiers.contactSales')}</bb-fit>
+        </ButtonLink>
+    </Stack>
+</Grid>
 
 <style>
     .tiers {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        grid-template-rows: repeat(9, auto);
-        column-gap: var(--bb-space-5);
+        --grid-gap: clamp(48px, 7vw, 96px) var(--bb-space-8);
+        align-items: start;
     }
 
-    .tier {
-        display: grid;
-        grid-row: span 9;
-        grid-template-rows: subgrid;
-        min-width: 0;
-    }
-
-    .tier__faces {
-        grid-row: 1;
-        position: relative;
-        z-index: 2;
-        display: flex;
-        align-items: flex-end;
-        height: 72px;
-        margin-bottom: -34px;
-        padding-left: var(--bb-space-5);
-        pointer-events: none;
-    }
-
-    .tier__faces :global(.tier__face) {
-        display: block;
-        width: var(--s);
-        height: var(--s);
-        overflow: visible;
-        /* One transform, not scale + translate: Chrome runs independent transform properties on an svg on the main thread. */
-        scale: none;
-        transform: scale(0.9);
-        animation: bob 6.5s ease-in-out infinite alternate;
-    }
-
-    .tier__faces :global(.tier__face ~ .tier__face) {
-        margin-left: -14px;
-        animation-delay: -1.8s;
-    }
-
-    .tier__faces :global(.tier__face:nth-of-type(3)) { animation-delay: -3.4s; }
-
-    .tier :global(.tier__card) {
-        grid-row: 2 / span 8;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: subgrid;
-        row-gap: var(--bb-space-4);
-        min-width: 0;
-        padding: calc(var(--bb-space-6) + 8px) var(--bb-space-6) var(--bb-space-6);
-    }
-
-    .tier__head {
-        display: flex;
-        align-items: center;
-        gap: var(--bb-space-3);
-        margin: 0;
-        font-size: var(--bb-text-md);
-        font-weight: 600;
-        color: var(--bb-paper);
-    }
-
-    .tier--free .tier__head { color: var(--bb-tier-free); }
-    .tier--premium .tier__head { color: var(--bb-tier-paid); }
+    .tier { width: min(100%, 448px); }
 
     .tier__name {
         display: flex;
-        flex: 0 0 6.75rem;
-        min-width: 0;
+        align-items: center;
+        gap: var(--bb-space-2);
+        height: 34px;
+        font-size: clamp(1.5rem, 2.15vw, 1.875rem);
+        font-weight: 500;
     }
 
-    .tier__badge {
-        display: flex;
-        flex: 1 1 0;
-        justify-content: flex-end;
-        min-width: 0;
-        font-size: var(--bb-text-xs);
-        font-weight: 500;
-        color: var(--bb-muted);
-    }
+    .tier__label { min-width: 0; }
+    .tier--free .tier__name { color: var(--bb-tier-free); }
+    .tier--premium .tier__name { color: var(--bb-tier-paid); }
 
     .tier__price {
         display: flex;
         align-items: baseline;
-        gap: var(--bb-space-2);
-        min-width: 0;
+        gap: var(--bb-space-3);
+        margin-block: var(--bb-space-4);
     }
 
     .tier__amount {
-        display: flex;
-        flex: none;
-        max-width: 100%;
-        font-family: var(--bb-font-display);
-        font-size: clamp(2.5rem, 4vw, 3.25rem);
-        font-weight: 500;
-        letter-spacing: -0.05em;
-        line-height: 1;
+        font: 500 clamp(2.875rem, 4.5vw, 4rem)/1 var(--bb-font-display);
+        letter-spacing: var(--bb-tracking-display);
         color: var(--bb-paper);
     }
 
-    .tier__suffix {
-        display: flex;
-        flex: 1 1 0;
-        min-width: 0;
-        font-size: var(--bb-text-sm);
-        color: var(--bb-muted);
-    }
+    .tier__suffix { flex: 1; min-width: 0; }
 
     .tier__desc {
-        height: calc(2 * 1lh);
-        margin: 0;
-        font-size: var(--bb-text-sm);
-        line-height: 1.55;
-        color: var(--bb-muted-light);
+        font-size: clamp(1.125rem, 1.55vw, 1.3125rem);
+        line-height: 1.48;
+        height: 3lh;
+        letter-spacing: -0.01em;
+        text-wrap: pretty;
     }
 
-    .tier__rule {
-        align-self: center;
-        height: 1px;
-        background: var(--bb-border);
+    .tier__cta {
+        --btn-w: 200px;
+        --btn-justify: flex-start;
+        margin-top: var(--bb-space-2);
     }
 
-    .tier__lead {
-        display: flex;
-        height: 1lh;
-        margin: 0;
-        font-size: var(--bb-text-sm);
-        color: var(--bb-muted);
-    }
+    .oath { margin-top: var(--bb-space-3); }
 
-    .tier__features {
-        display: flex;
-        flex-direction: column;
-        gap: var(--bb-space-1);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
+    .tier__benefits { margin-top: var(--bb-space-6); }
+    .tier__lead { font-size: var(--bb-text-md); font-weight: 500; }
+    .tier__features { list-style: none; }
 
     .tier__feature {
         display: flex;
-        align-items: flex-start;
-        gap: var(--bb-space-2);
-        font-size: var(--bb-text-sm);
-        line-height: 1.45;
-        color: var(--bb-paper);
+        align-items: center;
+        gap: var(--bb-space-3);
     }
 
-    .tier__features :global(.tier__check) {
-        flex: none;
-        margin-top: 3px;
-        color: var(--bb-green-glow);
+    .tier__item { flex: 1; min-width: 0; }
+    .tier--free .tier__tick { color: var(--bb-tier-free); }
+    .tier--premium .tier__tick { color: var(--bb-tier-paid); }
+
+    .tier--enterprise {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: inherit;
+        align-items: center;
     }
 
-    .tier--premium .tier__features :global(.tier__check) { color: var(--bb-tan-light); }
-
-    .tier__feat {
-        flex: 1 1 0;
-        min-width: 0;
-        height: calc(2 * 1lh);
+    .extra-title {
+        font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+        font-weight: 500;
     }
 
-    .tier :global(.tier__cta) {
-        --btn-w: 100%;
-        align-self: end;
-        margin-top: var(--bb-space-3);
+    .extra-desc { height: 2lh; }
+
+    @media (max-width: 960px) {
+        .tiers { column-gap: var(--bb-space-6); }
+        .extra-desc { height: 3lh; }
     }
 
-    .tier__note {
-        display: flex;
-        justify-content: center;
-        height: 1lh;
-        margin: 0;
-        font-size: var(--bb-text-xs);
-        color: var(--bb-muted);
-    }
-
-    @keyframes bob {
-        from { transform: translate(0, 0) scale(0.9); }
-        to { transform: translate(0, -7px) scale(0.9); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .tier__faces :global(.tier__face) { animation: none; }
-    }
-
-    @media (max-width: 900px) {
-        .tiers {
-            grid-template-columns: minmax(0, 1fr);
-            width: min(100%, 480px);
-            margin-inline: auto;
-        }
-
-        .tier { margin-bottom: var(--bb-space-6); }
-    }
-
-    @media (max-width: 760px) {
-        .tier :global(.tier__card) { padding-inline: var(--bb-space-5); }
+    @media (max-width: 640px) {
+        .tier { width: 100%; }
+        .tier__price { margin-block: var(--bb-space-3); }
+        .tier__cta { margin-top: var(--bb-space-4); }
+        .tier--enterprise { grid-template-columns: minmax(0, 1fr); }
     }
 </style>

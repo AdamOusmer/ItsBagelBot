@@ -51,8 +51,6 @@ func MySQL(t *testing.T, prefix string, options ...func(*mysql.Config)) *sql.DB 
 	return raw
 }
 
-func MultiStatements(cfg *mysql.Config) { cfg.MultiStatements = true }
-
 func openMySQL(t *testing.T, cfg *mysql.Config) *sql.DB {
 	t.Helper()
 	connector, err := mysql.NewConnector(cfg)

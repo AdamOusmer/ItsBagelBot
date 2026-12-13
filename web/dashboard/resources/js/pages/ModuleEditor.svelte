@@ -25,10 +25,11 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { DISABLED_TRIGGERS_KEY, getI18n, moduleDef, tModuleLabel, tModuleDescription, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, groupRows, moduleDef, tModuleLabel, tModuleDescription, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
   import ReplyRow from '#lib/components/modules/ReplyRow.svelte';
+  import RowGroupHead from '#lib/components/modules/RowGroupHead.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
   import PremiumMark from '#lib/components/shared/PremiumMark.svelte';
@@ -367,6 +368,8 @@
     );
   });
 
+  const replyGroups = $derived(groupRows(visibleReplies, ({ reply }) => reply.group));
+
   const hasSettings = $derived((def.settings ?? []).some((s) => !s.hidden));
   const hasCommands = $derived((def.commands?.length ?? 0) > 0);
   const navItems = $derived([
@@ -519,24 +522,27 @@
             {/if}
           </div>
           <Divider flush />
-          <ul class="list" aria-label={t('modules.repliesLabel')}>
-            {#each visibleReplies as { reply, i } (reply.key)}
-              <li>
-                <ReplyRow
-                  moduleId={def.id}
-                  {reply}
-                  message={config[reply.messageKey] ?? ''}
-                  index={i + 1}
-                  status={modStatus[reply.key] ?? 'idle'}
-                  expanded={expanded === reply.key}
-                  enabled={reply.enableKey ? replyOn(reply) : undefined}
-                  disabled={locked}
-                  onExpand={() => openReply(reply)}
-                  onToggle={() => toggleReply(reply)}
-                />
-              </li>
-            {/each}
-          </ul>
+          {#each replyGroups as group (group.label)}
+            {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
+            <ul class="list" aria-label={group.label || t('modules.repliesLabel')}>
+              {#each group.rows as { reply, i } (reply.key)}
+                <li>
+                  <ReplyRow
+                    moduleId={def.id}
+                    {reply}
+                    message={config[reply.messageKey] ?? ''}
+                    index={i + 1}
+                    status={modStatus[reply.key] ?? 'idle'}
+                    expanded={expanded === reply.key}
+                    enabled={reply.enableKey ? replyOn(reply) : undefined}
+                    disabled={locked}
+                    onExpand={() => openReply(reply)}
+                    onToggle={() => toggleReply(reply)}
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/each}
           {#if visibleReplies.length === 0}
             <div class="reply-none"><Text size="sm" tone="muted">{t('modules.replyFilterNone')}</Text></div>
           {/if}

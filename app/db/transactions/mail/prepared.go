@@ -10,7 +10,7 @@ import (
 
 import "ItsBagelBot/internal/domain/i18n"
 
-const GiveawayTemplateVersion = "giveaway-v2-inline-logo"
+const GiveawayTemplateVersion = "giveaway-v3-account-logo"
 
 type PreparedContent struct {
 	From    string `json:"from"`

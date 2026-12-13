@@ -8,11 +8,14 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/bustest"
 
 	"ItsBagelBot/web/dashboard/platform/fabric"
+	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/swr"
 )
 
@@ -108,5 +111,42 @@ func TestKeyLimits(t *testing.T) {
 	f.Apply(bus.InvalidationMessage{Scope: "commands", BroadcasterID: "1", Keys: many})
 	if len(keys) != 8 {
 		t.Errorf("kept %d keys, want 8 (empty and over-long dropped, capped at 8)", len(keys))
+	}
+}
+
+func TestPublishedInvalidationReachesEachLocalCache(t *testing.T) {
+	conn := bustest.NATS(t)
+	const prefix = "cache.invalidate"
+	replicas := make([]*fabric.Fabric, 2)
+	applied := make(chan *fabric.Fabric, len(replicas))
+	for index := range replicas {
+		replica := fabric.New(4, prefix, rpc.NewClient(conn), fabric.DashboardScopes())
+		replica.Cache.Set("state:1", "v", fabric.PolicyEntity)
+		replica.Cache.Set("state:10", "v", fabric.PolicyEntity)
+		replica.OnApplied(func(fabric.Applied) { applied <- replica })
+		if err := replica.Start(); err != nil {
+			t.Fatal(err)
+		}
+		replicas[index] = replica
+	}
+	replicas[0].Invalidate("state:1")
+	if loaded(replicas[1], "state:1") {
+		t.Fatal("local invalidation escaped the process cache")
+	}
+	replicas[0].Broadcast(t.Context(), "status", "1")
+	for range replicas {
+		requireUserInvalidation(t, applied)
+	}
+}
+
+func requireUserInvalidation(t *testing.T, applied <-chan *fabric.Fabric) {
+	t.Helper()
+	select {
+	case replica := <-applied:
+		if !loaded(replica, "state:1") || loaded(replica, "state:10") {
+			t.Fatal("published invalidation did not isolate the requested user")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("missing invalidation")
 	}
 }

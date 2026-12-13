@@ -10,8 +10,10 @@ import (
 	jsapi "github.com/nats-io/nats.go/jetstream"
 )
 
+const DuplicateWindow = 2 * time.Minute
+
 func streamConfig(spec StreamSpec) jsapi.StreamConfig {
-	duplicateWindow := 2 * time.Minute
+	duplicateWindow := DuplicateWindow
 	if spec.Duplicates > 0 {
 		duplicateWindow = spec.Duplicates
 	}
@@ -70,10 +72,10 @@ func dedupWindow(window, maxAge time.Duration) time.Duration {
 	if window != 0 {
 		return window
 	}
-	if maxAge != 0 && maxAge < 2*time.Minute {
+	if maxAge != 0 && maxAge < DuplicateWindow {
 		return maxAge
 	}
-	return 2 * time.Minute
+	return DuplicateWindow
 }
 
 func placement(tags []string) *jsapi.Placement {

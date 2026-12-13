@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+
 	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/require"
 )
@@ -24,8 +25,6 @@ import (
 func TestBalanceCreditRPC(t *testing.T) {
 	h := newHarness(t)
 	ctx := t.Context()
-	require.NoError(t, h.repo.EnsureWatchSchema(ctx))
-	require.NoError(t, h.repo.EnsureBalanceCreditSchema(ctx))
 	require.NoError(t, h.repo.RestoreUser(ctx, 2, 11))
 	client := engine.NewLoyaltyRPC(h.nc, "loyalty")
 	for _, tc := range []struct {
@@ -70,6 +69,7 @@ func requireRPCCode(t *testing.T, err error, want domainrpc.Code) {
 func TestBalanceCreditRPCStorageUnavailable(t *testing.T) {
 	h := newHarness(t)
 	client := engine.NewLoyaltyRPC(h.nc, "loyalty")
+	require.NoError(t, h.client.Close())
 	_, err := client.BalanceCredit(t.Context(), engine.PointCredit{BroadcasterID: 2, ViewerID: 9, Value: 8, Key: "raffle:r:1"})
 	requireRPCCode(t, err, domainrpc.CodeUnavailable)
 }
@@ -85,7 +85,6 @@ func TestKeyedBalanceRPCRequiresAccountInstance(t *testing.T) {
 func TestBalanceDebitRPC(t *testing.T) {
 	h := newHarness(t)
 	ctx := t.Context()
-	require.NoError(t, h.repo.EnsureBalanceCreditSchema(ctx))
 	require.NoError(t, h.repo.RestoreUser(ctx, 2, 11))
 	h.repo.SetInvalidations(bus.NewInvalidations(h.nc, invalidationPrefix, nil))
 	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
@@ -130,9 +129,6 @@ func TestBalanceDebitRPC(t *testing.T) {
 
 func TestBalanceCreditRPCPublishesOnReplay(t *testing.T) {
 	h := newHarness(t)
-	ctx := t.Context()
-	require.NoError(t, h.repo.EnsureWatchSchema(ctx))
-	require.NoError(t, h.repo.EnsureBalanceCreditSchema(ctx))
 	h.repo.SetInvalidations(bus.NewInvalidations(h.nc, invalidationPrefix, nil))
 	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
 	require.NoError(t, err)

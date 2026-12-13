@@ -104,12 +104,21 @@
     line-height: 1.1;
   }
 
+  .bb-brand--gradient .bb-brand__name {
+    letter-spacing: var(--bb-tracking-display);
+    line-height: 1.12;
+    background: linear-gradient(180deg, var(--bb-white) 32%, rgba(var(--bb-tan-light-rgb), .72));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
   .bb-brand__o {
     display: inline-block;
-    width: 0.82em;
-    height: 0.82em;
-    margin-inline: 0.02em;
-    vertical-align: -0.1em;
+    width: 0.65em;
+    height: 0.65em;
+    margin-inline: -0.018em;
+    vertical-align: -0.075em;
   }
 
   @media (hover: hover) and (pointer: fine) {

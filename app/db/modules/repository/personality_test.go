@@ -5,7 +5,6 @@ package repository_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -17,7 +16,6 @@ import (
 	"ItsBagelBot/app/db/modules/ent/enttest"
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/event/data"
-
 	"ItsBagelBot/internal/testdb"
 
 	"github.com/google/uuid"
@@ -61,8 +59,7 @@ func TestFeedBumpCreatesThenCounts(t *testing.T) {
 	for want := int64(1); want <= 3; want++ {
 		totals, err := repo.FeedBump(ctx, 77, "Crumb", fmt.Sprint(want))
 		require.NoError(t, err)
-		assert.Equal(t, want, totals.Total)
-		assert.Equal(t, want, totals.Channel)
+		assert.Equal(t, [2]int64{want, want}, [2]int64{totals.Total, totals.Channel})
 		assert.Equal(t, uint64(1), totals.Rank, "the only channel feeding is the one on top")
 	}
 }
@@ -74,8 +71,7 @@ func TestFeedBumpIncrementsExistingRow(t *testing.T) {
 	totals, err := repo.FeedBump(ctx, 0, "", "global-only")
 	require.NoError(t, err)
 	assert.Equal(t, int64(42), totals.Total, "bump must ride the existing permanent row")
-	assert.Zero(t, totals.Channel, "a feeding with no broadcaster writes no channel row")
-	assert.Zero(t, totals.Rank)
+	assert.True(t, totals.Channel == 0 && totals.Rank == 0, "a feeding with no broadcaster writes no channel row")
 }
 
 func TestFeedBumpSplitsFleetTotalFromChannelCounts(t *testing.T) {
@@ -100,8 +96,9 @@ func TestFeedBumpTracksNameWithoutErasingIt(t *testing.T) {
 	board, err := repo.FeedBoard(ctx, 0)
 	require.NoError(t, err)
 	require.Len(t, board, 1)
-	assert.Equal(t, "New", board[0].Name)
-	assert.Equal(t, int64(3), board[0].Count)
+	leader := board[0]
+	assert.Equal(t, "New", leader.Name)
+	assert.Equal(t, int64(3), leader.Count)
 }
 
 func TestFeedBoardRanksHighestFirstAndHonoursLimit(t *testing.T) {
@@ -173,20 +170,9 @@ func TestFeedBumpRefusesGlobalLimit(t *testing.T) {
 }
 
 func TestFeedCountDatabaseRange(t *testing.T) {
-	_, _ = setupPersonality(t)
-	ctx := context.Background()
-	raw, err := sql.Open(testdb.Driver, testdb.MemDSN("modpersonalityent"))
-	require.NoError(t, err)
-	defer raw.Close()
-	for _, query := range []string{
-		"INSERT INTO feed_counters (id, count) VALUES (258, ?)",
-		"INSERT INTO channel_feed_counters (id, count, name) VALUES (77, ?, 'Seventy Seven')",
-	} {
-		for _, count := range []int64{-1} {
-			_, err := raw.ExecContext(ctx, query, count)
-			assert.Error(t, err, "database must reject out-of-range count %d", count)
-		}
-	}
+	client, _ := setupPersonality(t)
+	assert.Error(t, client.FeedCounter.Create().SetID(258).SetCount(-1).Exec(t.Context()))
+	assert.Error(t, client.ChannelFeedCounter.Create().SetID(77).SetName("Seventy Seven").SetCount(-1).Exec(t.Context()))
 }
 
 func TestFeedReplayReturnsCommittedTotalsWithoutIncrement(t *testing.T) {
@@ -353,11 +339,13 @@ func testFeedPostCommitFailure(t *testing.T, inject func(*ent.Client, error)) {
 func TestFeedMigrationPreservesLegacyBaseAndExistingSlots(t *testing.T) {
 	client, repo := setupPersonality(t, 41)
 	ctx := t.Context()
-	require.NoError(t, client.FeedCounter.UpdateOneID(2).SetCount(3).Exec(ctx))
-	require.NoError(t, client.FeedCounter.UpdateOneID(257).SetCount(5).Exec(ctx))
+	for id, count := range map[int]int64{2: 3, 257: 5} {
+		require.NoError(t, client.FeedCounter.UpdateOneID(id).SetCount(count).Exec(ctx))
+	}
 	require.NoError(t, client.FeedCounter.DeleteOneID(3).Exec(ctx))
 	require.NoError(t, repository.MigrateSchema(ctx, client, testdb.Driver))
-	require.NoError(t, client.FeedCounter.UpdateOneID(1).AddCount(7).Exec(ctx))
+	increment := client.FeedCounter.UpdateOneID(1).AddCount(7)
+	require.NoError(t, increment.Exec(ctx))
 	require.NoError(t, repository.MigrateSchema(ctx, client, testdb.Driver))
 	for id, want := range map[int]int64{1: 48, 2: 3, 3: 0, 257: 5} {
 		row, err := client.FeedCounter.Get(ctx, id)

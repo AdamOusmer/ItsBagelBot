@@ -11,9 +11,19 @@ import (
 
 	"ItsBagelBot/app/db/loyalty/ent/migrate"
 
+	"ItsBagelBot/app/db/loyalty/ent/accountfence"
 	"ItsBagelBot/app/db/loyalty/ent/balance"
+	"ItsBagelBot/app/db/loyalty/ent/balancecredit"
 	"ItsBagelBot/app/db/loyalty/ent/counter"
 	"ItsBagelBot/app/db/loyalty/ent/counterentry"
+	"ItsBagelBot/app/db/loyalty/ent/counteroffset"
+	"ItsBagelBot/app/db/loyalty/ent/earnedreceipt"
+	"ItsBagelBot/app/db/loyalty/ent/freeze"
+	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
+	"ItsBagelBot/app/db/loyalty/ent/watchretention"
+	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
@@ -25,12 +35,32 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AccountFence is the client for interacting with the AccountFence builders.
+	AccountFence *AccountFenceClient
 	// Balance is the client for interacting with the Balance builders.
 	Balance *BalanceClient
+	// BalanceCredit is the client for interacting with the BalanceCredit builders.
+	BalanceCredit *BalanceCreditClient
 	// Counter is the client for interacting with the Counter builders.
 	Counter *CounterClient
 	// CounterEntry is the client for interacting with the CounterEntry builders.
 	CounterEntry *CounterEntryClient
+	// CounterOffset is the client for interacting with the CounterOffset builders.
+	CounterOffset *CounterOffsetClient
+	// EarnedReceipt is the client for interacting with the EarnedReceipt builders.
+	EarnedReceipt *EarnedReceiptClient
+	// Freeze is the client for interacting with the Freeze builders.
+	Freeze *FreezeClient
+	// FreezeBalance is the client for interacting with the FreezeBalance builders.
+	FreezeBalance *FreezeBalanceClient
+	// Snapshot is the client for interacting with the Snapshot builders.
+	Snapshot *SnapshotClient
+	// WatchOperation is the client for interacting with the WatchOperation builders.
+	WatchOperation *WatchOperationClient
+	// WatchRetention is the client for interacting with the WatchRetention builders.
+	WatchRetention *WatchRetentionClient
+	// WatchViewer is the client for interacting with the WatchViewer builders.
+	WatchViewer *WatchViewerClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -42,9 +72,19 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AccountFence = NewAccountFenceClient(c.config)
 	c.Balance = NewBalanceClient(c.config)
+	c.BalanceCredit = NewBalanceCreditClient(c.config)
 	c.Counter = NewCounterClient(c.config)
 	c.CounterEntry = NewCounterEntryClient(c.config)
+	c.CounterOffset = NewCounterOffsetClient(c.config)
+	c.EarnedReceipt = NewEarnedReceiptClient(c.config)
+	c.Freeze = NewFreezeClient(c.config)
+	c.FreezeBalance = NewFreezeBalanceClient(c.config)
+	c.Snapshot = NewSnapshotClient(c.config)
+	c.WatchOperation = NewWatchOperationClient(c.config)
+	c.WatchRetention = NewWatchRetentionClient(c.config)
+	c.WatchViewer = NewWatchViewerClient(c.config)
 }
 
 type (
@@ -135,11 +175,21 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:          ctx,
-		config:       cfg,
-		Balance:      NewBalanceClient(cfg),
-		Counter:      NewCounterClient(cfg),
-		CounterEntry: NewCounterEntryClient(cfg),
+		ctx:            ctx,
+		config:         cfg,
+		AccountFence:   NewAccountFenceClient(cfg),
+		Balance:        NewBalanceClient(cfg),
+		BalanceCredit:  NewBalanceCreditClient(cfg),
+		Counter:        NewCounterClient(cfg),
+		CounterEntry:   NewCounterEntryClient(cfg),
+		CounterOffset:  NewCounterOffsetClient(cfg),
+		EarnedReceipt:  NewEarnedReceiptClient(cfg),
+		Freeze:         NewFreezeClient(cfg),
+		FreezeBalance:  NewFreezeBalanceClient(cfg),
+		Snapshot:       NewSnapshotClient(cfg),
+		WatchOperation: NewWatchOperationClient(cfg),
+		WatchRetention: NewWatchRetentionClient(cfg),
+		WatchViewer:    NewWatchViewerClient(cfg),
 	}, nil
 }
 
@@ -157,18 +207,28 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:          ctx,
-		config:       cfg,
-		Balance:      NewBalanceClient(cfg),
-		Counter:      NewCounterClient(cfg),
-		CounterEntry: NewCounterEntryClient(cfg),
+		ctx:            ctx,
+		config:         cfg,
+		AccountFence:   NewAccountFenceClient(cfg),
+		Balance:        NewBalanceClient(cfg),
+		BalanceCredit:  NewBalanceCreditClient(cfg),
+		Counter:        NewCounterClient(cfg),
+		CounterEntry:   NewCounterEntryClient(cfg),
+		CounterOffset:  NewCounterOffsetClient(cfg),
+		EarnedReceipt:  NewEarnedReceiptClient(cfg),
+		Freeze:         NewFreezeClient(cfg),
+		FreezeBalance:  NewFreezeBalanceClient(cfg),
+		Snapshot:       NewSnapshotClient(cfg),
+		WatchOperation: NewWatchOperationClient(cfg),
+		WatchRetention: NewWatchRetentionClient(cfg),
+		WatchViewer:    NewWatchViewerClient(cfg),
 	}, nil
 }
 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Balance.
+//		AccountFence.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -190,30 +250,191 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.Balance.Use(hooks...)
-	c.Counter.Use(hooks...)
-	c.CounterEntry.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.AccountFence, c.Balance, c.BalanceCredit, c.Counter, c.CounterEntry,
+		c.CounterOffset, c.EarnedReceipt, c.Freeze, c.FreezeBalance, c.Snapshot,
+		c.WatchOperation, c.WatchRetention, c.WatchViewer,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.Balance.Intercept(interceptors...)
-	c.Counter.Intercept(interceptors...)
-	c.CounterEntry.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.AccountFence, c.Balance, c.BalanceCredit, c.Counter, c.CounterEntry,
+		c.CounterOffset, c.EarnedReceipt, c.Freeze, c.FreezeBalance, c.Snapshot,
+		c.WatchOperation, c.WatchRetention, c.WatchViewer,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AccountFenceMutation:
+		return c.AccountFence.mutate(ctx, m)
 	case *BalanceMutation:
 		return c.Balance.mutate(ctx, m)
+	case *BalanceCreditMutation:
+		return c.BalanceCredit.mutate(ctx, m)
 	case *CounterMutation:
 		return c.Counter.mutate(ctx, m)
 	case *CounterEntryMutation:
 		return c.CounterEntry.mutate(ctx, m)
+	case *CounterOffsetMutation:
+		return c.CounterOffset.mutate(ctx, m)
+	case *EarnedReceiptMutation:
+		return c.EarnedReceipt.mutate(ctx, m)
+	case *FreezeMutation:
+		return c.Freeze.mutate(ctx, m)
+	case *FreezeBalanceMutation:
+		return c.FreezeBalance.mutate(ctx, m)
+	case *SnapshotMutation:
+		return c.Snapshot.mutate(ctx, m)
+	case *WatchOperationMutation:
+		return c.WatchOperation.mutate(ctx, m)
+	case *WatchRetentionMutation:
+		return c.WatchRetention.mutate(ctx, m)
+	case *WatchViewerMutation:
+		return c.WatchViewer.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AccountFenceClient is a client for the AccountFence schema.
+type AccountFenceClient struct {
+	config
+}
+
+// NewAccountFenceClient returns a client for the AccountFence from the given config.
+func NewAccountFenceClient(c config) *AccountFenceClient {
+	return &AccountFenceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `accountfence.Hooks(f(g(h())))`.
+func (c *AccountFenceClient) Use(hooks ...Hook) {
+	c.hooks.AccountFence = append(c.hooks.AccountFence, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `accountfence.Intercept(f(g(h())))`.
+func (c *AccountFenceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AccountFence = append(c.inters.AccountFence, interceptors...)
+}
+
+// Create returns a builder for creating a AccountFence entity.
+func (c *AccountFenceClient) Create() *AccountFenceCreate {
+	mutation := newAccountFenceMutation(c.config, OpCreate)
+	return &AccountFenceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AccountFence entities.
+func (c *AccountFenceClient) CreateBulk(builders ...*AccountFenceCreate) *AccountFenceCreateBulk {
+	return &AccountFenceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AccountFenceClient) MapCreateBulk(slice any, setFunc func(*AccountFenceCreate, int)) *AccountFenceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AccountFenceCreateBulk{err: fmt.Errorf("calling to AccountFenceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AccountFenceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AccountFenceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AccountFence.
+func (c *AccountFenceClient) Update() *AccountFenceUpdate {
+	mutation := newAccountFenceMutation(c.config, OpUpdate)
+	return &AccountFenceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AccountFenceClient) UpdateOne(_m *AccountFence) *AccountFenceUpdateOne {
+	mutation := newAccountFenceMutation(c.config, OpUpdateOne, withAccountFence(_m))
+	return &AccountFenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AccountFenceClient) UpdateOneID(id uint64) *AccountFenceUpdateOne {
+	mutation := newAccountFenceMutation(c.config, OpUpdateOne, withAccountFenceID(id))
+	return &AccountFenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AccountFence.
+func (c *AccountFenceClient) Delete() *AccountFenceDelete {
+	mutation := newAccountFenceMutation(c.config, OpDelete)
+	return &AccountFenceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AccountFenceClient) DeleteOne(_m *AccountFence) *AccountFenceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AccountFenceClient) DeleteOneID(id uint64) *AccountFenceDeleteOne {
+	builder := c.Delete().Where(accountfence.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AccountFenceDeleteOne{builder}
+}
+
+// Query returns a query builder for AccountFence.
+func (c *AccountFenceClient) Query() *AccountFenceQuery {
+	return &AccountFenceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAccountFence},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AccountFence entity by its id.
+func (c *AccountFenceClient) Get(ctx context.Context, id uint64) (*AccountFence, error) {
+	return c.Query().Where(accountfence.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AccountFenceClient) GetX(ctx context.Context, id uint64) *AccountFence {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AccountFenceClient) Hooks() []Hook {
+	return c.hooks.AccountFence
+}
+
+// Interceptors returns the client interceptors.
+func (c *AccountFenceClient) Interceptors() []Interceptor {
+	return c.inters.AccountFence
+}
+
+func (c *AccountFenceClient) mutate(ctx context.Context, m *AccountFenceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AccountFenceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AccountFenceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AccountFenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AccountFenceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AccountFence mutation op: %q", m.Op())
 	}
 }
 
@@ -350,6 +571,139 @@ func (c *BalanceClient) mutate(ctx context.Context, m *BalanceMutation) (Value, 
 	}
 }
 
+// BalanceCreditClient is a client for the BalanceCredit schema.
+type BalanceCreditClient struct {
+	config
+}
+
+// NewBalanceCreditClient returns a client for the BalanceCredit from the given config.
+func NewBalanceCreditClient(c config) *BalanceCreditClient {
+	return &BalanceCreditClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `balancecredit.Hooks(f(g(h())))`.
+func (c *BalanceCreditClient) Use(hooks ...Hook) {
+	c.hooks.BalanceCredit = append(c.hooks.BalanceCredit, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `balancecredit.Intercept(f(g(h())))`.
+func (c *BalanceCreditClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BalanceCredit = append(c.inters.BalanceCredit, interceptors...)
+}
+
+// Create returns a builder for creating a BalanceCredit entity.
+func (c *BalanceCreditClient) Create() *BalanceCreditCreate {
+	mutation := newBalanceCreditMutation(c.config, OpCreate)
+	return &BalanceCreditCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BalanceCredit entities.
+func (c *BalanceCreditClient) CreateBulk(builders ...*BalanceCreditCreate) *BalanceCreditCreateBulk {
+	return &BalanceCreditCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BalanceCreditClient) MapCreateBulk(slice any, setFunc func(*BalanceCreditCreate, int)) *BalanceCreditCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BalanceCreditCreateBulk{err: fmt.Errorf("calling to BalanceCreditClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BalanceCreditCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BalanceCreditCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BalanceCredit.
+func (c *BalanceCreditClient) Update() *BalanceCreditUpdate {
+	mutation := newBalanceCreditMutation(c.config, OpUpdate)
+	return &BalanceCreditUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BalanceCreditClient) UpdateOne(_m *BalanceCredit) *BalanceCreditUpdateOne {
+	mutation := newBalanceCreditMutation(c.config, OpUpdateOne, withBalanceCredit(_m))
+	return &BalanceCreditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BalanceCreditClient) UpdateOneID(id uint64) *BalanceCreditUpdateOne {
+	mutation := newBalanceCreditMutation(c.config, OpUpdateOne, withBalanceCreditID(id))
+	return &BalanceCreditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BalanceCredit.
+func (c *BalanceCreditClient) Delete() *BalanceCreditDelete {
+	mutation := newBalanceCreditMutation(c.config, OpDelete)
+	return &BalanceCreditDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BalanceCreditClient) DeleteOne(_m *BalanceCredit) *BalanceCreditDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BalanceCreditClient) DeleteOneID(id uint64) *BalanceCreditDeleteOne {
+	builder := c.Delete().Where(balancecredit.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BalanceCreditDeleteOne{builder}
+}
+
+// Query returns a query builder for BalanceCredit.
+func (c *BalanceCreditClient) Query() *BalanceCreditQuery {
+	return &BalanceCreditQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBalanceCredit},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BalanceCredit entity by its id.
+func (c *BalanceCreditClient) Get(ctx context.Context, id uint64) (*BalanceCredit, error) {
+	return c.Query().Where(balancecredit.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BalanceCreditClient) GetX(ctx context.Context, id uint64) *BalanceCredit {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *BalanceCreditClient) Hooks() []Hook {
+	return c.hooks.BalanceCredit
+}
+
+// Interceptors returns the client interceptors.
+func (c *BalanceCreditClient) Interceptors() []Interceptor {
+	return c.inters.BalanceCredit
+}
+
+func (c *BalanceCreditClient) mutate(ctx context.Context, m *BalanceCreditMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BalanceCreditCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BalanceCreditUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BalanceCreditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BalanceCreditDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BalanceCredit mutation op: %q", m.Op())
+	}
+}
+
 // CounterClient is a client for the Counter schema.
 type CounterClient struct {
 	config
@@ -460,8 +814,7 @@ func (c *CounterClient) GetX(ctx context.Context, id int) *Counter {
 
 // Hooks returns the client hooks.
 func (c *CounterClient) Hooks() []Hook {
-	hooks := c.hooks.Counter
-	return append(hooks[:len(hooks):len(hooks)], counter.Hooks[:]...)
+	return c.hooks.Counter
 }
 
 // Interceptors returns the client interceptors.
@@ -594,8 +947,7 @@ func (c *CounterEntryClient) GetX(ctx context.Context, id int) *CounterEntry {
 
 // Hooks returns the client hooks.
 func (c *CounterEntryClient) Hooks() []Hook {
-	hooks := c.hooks.CounterEntry
-	return append(hooks[:len(hooks):len(hooks)], counterentry.Hooks[:]...)
+	return c.hooks.CounterEntry
 }
 
 // Interceptors returns the client interceptors.
@@ -618,12 +970,1080 @@ func (c *CounterEntryClient) mutate(ctx context.Context, m *CounterEntryMutation
 	}
 }
 
+// CounterOffsetClient is a client for the CounterOffset schema.
+type CounterOffsetClient struct {
+	config
+}
+
+// NewCounterOffsetClient returns a client for the CounterOffset from the given config.
+func NewCounterOffsetClient(c config) *CounterOffsetClient {
+	return &CounterOffsetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `counteroffset.Hooks(f(g(h())))`.
+func (c *CounterOffsetClient) Use(hooks ...Hook) {
+	c.hooks.CounterOffset = append(c.hooks.CounterOffset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `counteroffset.Intercept(f(g(h())))`.
+func (c *CounterOffsetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CounterOffset = append(c.inters.CounterOffset, interceptors...)
+}
+
+// Create returns a builder for creating a CounterOffset entity.
+func (c *CounterOffsetClient) Create() *CounterOffsetCreate {
+	mutation := newCounterOffsetMutation(c.config, OpCreate)
+	return &CounterOffsetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CounterOffset entities.
+func (c *CounterOffsetClient) CreateBulk(builders ...*CounterOffsetCreate) *CounterOffsetCreateBulk {
+	return &CounterOffsetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CounterOffsetClient) MapCreateBulk(slice any, setFunc func(*CounterOffsetCreate, int)) *CounterOffsetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CounterOffsetCreateBulk{err: fmt.Errorf("calling to CounterOffsetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CounterOffsetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CounterOffsetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CounterOffset.
+func (c *CounterOffsetClient) Update() *CounterOffsetUpdate {
+	mutation := newCounterOffsetMutation(c.config, OpUpdate)
+	return &CounterOffsetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CounterOffsetClient) UpdateOne(_m *CounterOffset) *CounterOffsetUpdateOne {
+	mutation := newCounterOffsetMutation(c.config, OpUpdateOne, withCounterOffset(_m))
+	return &CounterOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CounterOffsetClient) UpdateOneID(id string) *CounterOffsetUpdateOne {
+	mutation := newCounterOffsetMutation(c.config, OpUpdateOne, withCounterOffsetID(id))
+	return &CounterOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CounterOffset.
+func (c *CounterOffsetClient) Delete() *CounterOffsetDelete {
+	mutation := newCounterOffsetMutation(c.config, OpDelete)
+	return &CounterOffsetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CounterOffsetClient) DeleteOne(_m *CounterOffset) *CounterOffsetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CounterOffsetClient) DeleteOneID(id string) *CounterOffsetDeleteOne {
+	builder := c.Delete().Where(counteroffset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CounterOffsetDeleteOne{builder}
+}
+
+// Query returns a query builder for CounterOffset.
+func (c *CounterOffsetClient) Query() *CounterOffsetQuery {
+	return &CounterOffsetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCounterOffset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CounterOffset entity by its id.
+func (c *CounterOffsetClient) Get(ctx context.Context, id string) (*CounterOffset, error) {
+	return c.Query().Where(counteroffset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CounterOffsetClient) GetX(ctx context.Context, id string) *CounterOffset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CounterOffsetClient) Hooks() []Hook {
+	return c.hooks.CounterOffset
+}
+
+// Interceptors returns the client interceptors.
+func (c *CounterOffsetClient) Interceptors() []Interceptor {
+	return c.inters.CounterOffset
+}
+
+func (c *CounterOffsetClient) mutate(ctx context.Context, m *CounterOffsetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CounterOffsetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CounterOffsetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CounterOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CounterOffsetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CounterOffset mutation op: %q", m.Op())
+	}
+}
+
+// EarnedReceiptClient is a client for the EarnedReceipt schema.
+type EarnedReceiptClient struct {
+	config
+}
+
+// NewEarnedReceiptClient returns a client for the EarnedReceipt from the given config.
+func NewEarnedReceiptClient(c config) *EarnedReceiptClient {
+	return &EarnedReceiptClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `earnedreceipt.Hooks(f(g(h())))`.
+func (c *EarnedReceiptClient) Use(hooks ...Hook) {
+	c.hooks.EarnedReceipt = append(c.hooks.EarnedReceipt, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `earnedreceipt.Intercept(f(g(h())))`.
+func (c *EarnedReceiptClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EarnedReceipt = append(c.inters.EarnedReceipt, interceptors...)
+}
+
+// Create returns a builder for creating a EarnedReceipt entity.
+func (c *EarnedReceiptClient) Create() *EarnedReceiptCreate {
+	mutation := newEarnedReceiptMutation(c.config, OpCreate)
+	return &EarnedReceiptCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EarnedReceipt entities.
+func (c *EarnedReceiptClient) CreateBulk(builders ...*EarnedReceiptCreate) *EarnedReceiptCreateBulk {
+	return &EarnedReceiptCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EarnedReceiptClient) MapCreateBulk(slice any, setFunc func(*EarnedReceiptCreate, int)) *EarnedReceiptCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EarnedReceiptCreateBulk{err: fmt.Errorf("calling to EarnedReceiptClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EarnedReceiptCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EarnedReceiptCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EarnedReceipt.
+func (c *EarnedReceiptClient) Update() *EarnedReceiptUpdate {
+	mutation := newEarnedReceiptMutation(c.config, OpUpdate)
+	return &EarnedReceiptUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EarnedReceiptClient) UpdateOne(_m *EarnedReceipt) *EarnedReceiptUpdateOne {
+	mutation := newEarnedReceiptMutation(c.config, OpUpdateOne, withEarnedReceipt(_m))
+	return &EarnedReceiptUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EarnedReceiptClient) UpdateOneID(id string) *EarnedReceiptUpdateOne {
+	mutation := newEarnedReceiptMutation(c.config, OpUpdateOne, withEarnedReceiptID(id))
+	return &EarnedReceiptUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EarnedReceipt.
+func (c *EarnedReceiptClient) Delete() *EarnedReceiptDelete {
+	mutation := newEarnedReceiptMutation(c.config, OpDelete)
+	return &EarnedReceiptDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EarnedReceiptClient) DeleteOne(_m *EarnedReceipt) *EarnedReceiptDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EarnedReceiptClient) DeleteOneID(id string) *EarnedReceiptDeleteOne {
+	builder := c.Delete().Where(earnedreceipt.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EarnedReceiptDeleteOne{builder}
+}
+
+// Query returns a query builder for EarnedReceipt.
+func (c *EarnedReceiptClient) Query() *EarnedReceiptQuery {
+	return &EarnedReceiptQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEarnedReceipt},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EarnedReceipt entity by its id.
+func (c *EarnedReceiptClient) Get(ctx context.Context, id string) (*EarnedReceipt, error) {
+	return c.Query().Where(earnedreceipt.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EarnedReceiptClient) GetX(ctx context.Context, id string) *EarnedReceipt {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *EarnedReceiptClient) Hooks() []Hook {
+	return c.hooks.EarnedReceipt
+}
+
+// Interceptors returns the client interceptors.
+func (c *EarnedReceiptClient) Interceptors() []Interceptor {
+	return c.inters.EarnedReceipt
+}
+
+func (c *EarnedReceiptClient) mutate(ctx context.Context, m *EarnedReceiptMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EarnedReceiptCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EarnedReceiptUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EarnedReceiptUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EarnedReceiptDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EarnedReceipt mutation op: %q", m.Op())
+	}
+}
+
+// FreezeClient is a client for the Freeze schema.
+type FreezeClient struct {
+	config
+}
+
+// NewFreezeClient returns a client for the Freeze from the given config.
+func NewFreezeClient(c config) *FreezeClient {
+	return &FreezeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `freeze.Hooks(f(g(h())))`.
+func (c *FreezeClient) Use(hooks ...Hook) {
+	c.hooks.Freeze = append(c.hooks.Freeze, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `freeze.Intercept(f(g(h())))`.
+func (c *FreezeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Freeze = append(c.inters.Freeze, interceptors...)
+}
+
+// Create returns a builder for creating a Freeze entity.
+func (c *FreezeClient) Create() *FreezeCreate {
+	mutation := newFreezeMutation(c.config, OpCreate)
+	return &FreezeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Freeze entities.
+func (c *FreezeClient) CreateBulk(builders ...*FreezeCreate) *FreezeCreateBulk {
+	return &FreezeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FreezeClient) MapCreateBulk(slice any, setFunc func(*FreezeCreate, int)) *FreezeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FreezeCreateBulk{err: fmt.Errorf("calling to FreezeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FreezeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FreezeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Freeze.
+func (c *FreezeClient) Update() *FreezeUpdate {
+	mutation := newFreezeMutation(c.config, OpUpdate)
+	return &FreezeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FreezeClient) UpdateOne(_m *Freeze) *FreezeUpdateOne {
+	mutation := newFreezeMutation(c.config, OpUpdateOne, withFreeze(_m))
+	return &FreezeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FreezeClient) UpdateOneID(id uint64) *FreezeUpdateOne {
+	mutation := newFreezeMutation(c.config, OpUpdateOne, withFreezeID(id))
+	return &FreezeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Freeze.
+func (c *FreezeClient) Delete() *FreezeDelete {
+	mutation := newFreezeMutation(c.config, OpDelete)
+	return &FreezeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FreezeClient) DeleteOne(_m *Freeze) *FreezeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FreezeClient) DeleteOneID(id uint64) *FreezeDeleteOne {
+	builder := c.Delete().Where(freeze.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FreezeDeleteOne{builder}
+}
+
+// Query returns a query builder for Freeze.
+func (c *FreezeClient) Query() *FreezeQuery {
+	return &FreezeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFreeze},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Freeze entity by its id.
+func (c *FreezeClient) Get(ctx context.Context, id uint64) (*Freeze, error) {
+	return c.Query().Where(freeze.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FreezeClient) GetX(ctx context.Context, id uint64) *Freeze {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FreezeClient) Hooks() []Hook {
+	return c.hooks.Freeze
+}
+
+// Interceptors returns the client interceptors.
+func (c *FreezeClient) Interceptors() []Interceptor {
+	return c.inters.Freeze
+}
+
+func (c *FreezeClient) mutate(ctx context.Context, m *FreezeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FreezeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FreezeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FreezeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FreezeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Freeze mutation op: %q", m.Op())
+	}
+}
+
+// FreezeBalanceClient is a client for the FreezeBalance schema.
+type FreezeBalanceClient struct {
+	config
+}
+
+// NewFreezeBalanceClient returns a client for the FreezeBalance from the given config.
+func NewFreezeBalanceClient(c config) *FreezeBalanceClient {
+	return &FreezeBalanceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `freezebalance.Hooks(f(g(h())))`.
+func (c *FreezeBalanceClient) Use(hooks ...Hook) {
+	c.hooks.FreezeBalance = append(c.hooks.FreezeBalance, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `freezebalance.Intercept(f(g(h())))`.
+func (c *FreezeBalanceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FreezeBalance = append(c.inters.FreezeBalance, interceptors...)
+}
+
+// Create returns a builder for creating a FreezeBalance entity.
+func (c *FreezeBalanceClient) Create() *FreezeBalanceCreate {
+	mutation := newFreezeBalanceMutation(c.config, OpCreate)
+	return &FreezeBalanceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FreezeBalance entities.
+func (c *FreezeBalanceClient) CreateBulk(builders ...*FreezeBalanceCreate) *FreezeBalanceCreateBulk {
+	return &FreezeBalanceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FreezeBalanceClient) MapCreateBulk(slice any, setFunc func(*FreezeBalanceCreate, int)) *FreezeBalanceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FreezeBalanceCreateBulk{err: fmt.Errorf("calling to FreezeBalanceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FreezeBalanceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FreezeBalanceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FreezeBalance.
+func (c *FreezeBalanceClient) Update() *FreezeBalanceUpdate {
+	mutation := newFreezeBalanceMutation(c.config, OpUpdate)
+	return &FreezeBalanceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FreezeBalanceClient) UpdateOne(_m *FreezeBalance) *FreezeBalanceUpdateOne {
+	mutation := newFreezeBalanceMutation(c.config, OpUpdateOne, withFreezeBalance(_m))
+	return &FreezeBalanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FreezeBalanceClient) UpdateOneID(id uint64) *FreezeBalanceUpdateOne {
+	mutation := newFreezeBalanceMutation(c.config, OpUpdateOne, withFreezeBalanceID(id))
+	return &FreezeBalanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FreezeBalance.
+func (c *FreezeBalanceClient) Delete() *FreezeBalanceDelete {
+	mutation := newFreezeBalanceMutation(c.config, OpDelete)
+	return &FreezeBalanceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FreezeBalanceClient) DeleteOne(_m *FreezeBalance) *FreezeBalanceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FreezeBalanceClient) DeleteOneID(id uint64) *FreezeBalanceDeleteOne {
+	builder := c.Delete().Where(freezebalance.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FreezeBalanceDeleteOne{builder}
+}
+
+// Query returns a query builder for FreezeBalance.
+func (c *FreezeBalanceClient) Query() *FreezeBalanceQuery {
+	return &FreezeBalanceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFreezeBalance},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FreezeBalance entity by its id.
+func (c *FreezeBalanceClient) Get(ctx context.Context, id uint64) (*FreezeBalance, error) {
+	return c.Query().Where(freezebalance.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FreezeBalanceClient) GetX(ctx context.Context, id uint64) *FreezeBalance {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FreezeBalanceClient) Hooks() []Hook {
+	return c.hooks.FreezeBalance
+}
+
+// Interceptors returns the client interceptors.
+func (c *FreezeBalanceClient) Interceptors() []Interceptor {
+	return c.inters.FreezeBalance
+}
+
+func (c *FreezeBalanceClient) mutate(ctx context.Context, m *FreezeBalanceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FreezeBalanceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FreezeBalanceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FreezeBalanceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FreezeBalanceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FreezeBalance mutation op: %q", m.Op())
+	}
+}
+
+// SnapshotClient is a client for the Snapshot schema.
+type SnapshotClient struct {
+	config
+}
+
+// NewSnapshotClient returns a client for the Snapshot from the given config.
+func NewSnapshotClient(c config) *SnapshotClient {
+	return &SnapshotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `snapshot.Hooks(f(g(h())))`.
+func (c *SnapshotClient) Use(hooks ...Hook) {
+	c.hooks.Snapshot = append(c.hooks.Snapshot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `snapshot.Intercept(f(g(h())))`.
+func (c *SnapshotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Snapshot = append(c.inters.Snapshot, interceptors...)
+}
+
+// Create returns a builder for creating a Snapshot entity.
+func (c *SnapshotClient) Create() *SnapshotCreate {
+	mutation := newSnapshotMutation(c.config, OpCreate)
+	return &SnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Snapshot entities.
+func (c *SnapshotClient) CreateBulk(builders ...*SnapshotCreate) *SnapshotCreateBulk {
+	return &SnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SnapshotClient) MapCreateBulk(slice any, setFunc func(*SnapshotCreate, int)) *SnapshotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SnapshotCreateBulk{err: fmt.Errorf("calling to SnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SnapshotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Snapshot.
+func (c *SnapshotClient) Update() *SnapshotUpdate {
+	mutation := newSnapshotMutation(c.config, OpUpdate)
+	return &SnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SnapshotClient) UpdateOne(_m *Snapshot) *SnapshotUpdateOne {
+	mutation := newSnapshotMutation(c.config, OpUpdateOne, withSnapshot(_m))
+	return &SnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SnapshotClient) UpdateOneID(id uint64) *SnapshotUpdateOne {
+	mutation := newSnapshotMutation(c.config, OpUpdateOne, withSnapshotID(id))
+	return &SnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Snapshot.
+func (c *SnapshotClient) Delete() *SnapshotDelete {
+	mutation := newSnapshotMutation(c.config, OpDelete)
+	return &SnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SnapshotClient) DeleteOne(_m *Snapshot) *SnapshotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SnapshotClient) DeleteOneID(id uint64) *SnapshotDeleteOne {
+	builder := c.Delete().Where(snapshot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SnapshotDeleteOne{builder}
+}
+
+// Query returns a query builder for Snapshot.
+func (c *SnapshotClient) Query() *SnapshotQuery {
+	return &SnapshotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSnapshot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Snapshot entity by its id.
+func (c *SnapshotClient) Get(ctx context.Context, id uint64) (*Snapshot, error) {
+	return c.Query().Where(snapshot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SnapshotClient) GetX(ctx context.Context, id uint64) *Snapshot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SnapshotClient) Hooks() []Hook {
+	return c.hooks.Snapshot
+}
+
+// Interceptors returns the client interceptors.
+func (c *SnapshotClient) Interceptors() []Interceptor {
+	return c.inters.Snapshot
+}
+
+func (c *SnapshotClient) mutate(ctx context.Context, m *SnapshotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Snapshot mutation op: %q", m.Op())
+	}
+}
+
+// WatchOperationClient is a client for the WatchOperation schema.
+type WatchOperationClient struct {
+	config
+}
+
+// NewWatchOperationClient returns a client for the WatchOperation from the given config.
+func NewWatchOperationClient(c config) *WatchOperationClient {
+	return &WatchOperationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `watchoperation.Hooks(f(g(h())))`.
+func (c *WatchOperationClient) Use(hooks ...Hook) {
+	c.hooks.WatchOperation = append(c.hooks.WatchOperation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `watchoperation.Intercept(f(g(h())))`.
+func (c *WatchOperationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WatchOperation = append(c.inters.WatchOperation, interceptors...)
+}
+
+// Create returns a builder for creating a WatchOperation entity.
+func (c *WatchOperationClient) Create() *WatchOperationCreate {
+	mutation := newWatchOperationMutation(c.config, OpCreate)
+	return &WatchOperationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WatchOperation entities.
+func (c *WatchOperationClient) CreateBulk(builders ...*WatchOperationCreate) *WatchOperationCreateBulk {
+	return &WatchOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WatchOperationClient) MapCreateBulk(slice any, setFunc func(*WatchOperationCreate, int)) *WatchOperationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WatchOperationCreateBulk{err: fmt.Errorf("calling to WatchOperationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WatchOperationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WatchOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WatchOperation.
+func (c *WatchOperationClient) Update() *WatchOperationUpdate {
+	mutation := newWatchOperationMutation(c.config, OpUpdate)
+	return &WatchOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WatchOperationClient) UpdateOne(_m *WatchOperation) *WatchOperationUpdateOne {
+	mutation := newWatchOperationMutation(c.config, OpUpdateOne, withWatchOperation(_m))
+	return &WatchOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WatchOperationClient) UpdateOneID(id string) *WatchOperationUpdateOne {
+	mutation := newWatchOperationMutation(c.config, OpUpdateOne, withWatchOperationID(id))
+	return &WatchOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WatchOperation.
+func (c *WatchOperationClient) Delete() *WatchOperationDelete {
+	mutation := newWatchOperationMutation(c.config, OpDelete)
+	return &WatchOperationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WatchOperationClient) DeleteOne(_m *WatchOperation) *WatchOperationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WatchOperationClient) DeleteOneID(id string) *WatchOperationDeleteOne {
+	builder := c.Delete().Where(watchoperation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WatchOperationDeleteOne{builder}
+}
+
+// Query returns a query builder for WatchOperation.
+func (c *WatchOperationClient) Query() *WatchOperationQuery {
+	return &WatchOperationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWatchOperation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WatchOperation entity by its id.
+func (c *WatchOperationClient) Get(ctx context.Context, id string) (*WatchOperation, error) {
+	return c.Query().Where(watchoperation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WatchOperationClient) GetX(ctx context.Context, id string) *WatchOperation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WatchOperationClient) Hooks() []Hook {
+	return c.hooks.WatchOperation
+}
+
+// Interceptors returns the client interceptors.
+func (c *WatchOperationClient) Interceptors() []Interceptor {
+	return c.inters.WatchOperation
+}
+
+func (c *WatchOperationClient) mutate(ctx context.Context, m *WatchOperationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WatchOperationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WatchOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WatchOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WatchOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WatchOperation mutation op: %q", m.Op())
+	}
+}
+
+// WatchRetentionClient is a client for the WatchRetention schema.
+type WatchRetentionClient struct {
+	config
+}
+
+// NewWatchRetentionClient returns a client for the WatchRetention from the given config.
+func NewWatchRetentionClient(c config) *WatchRetentionClient {
+	return &WatchRetentionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `watchretention.Hooks(f(g(h())))`.
+func (c *WatchRetentionClient) Use(hooks ...Hook) {
+	c.hooks.WatchRetention = append(c.hooks.WatchRetention, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `watchretention.Intercept(f(g(h())))`.
+func (c *WatchRetentionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WatchRetention = append(c.inters.WatchRetention, interceptors...)
+}
+
+// Create returns a builder for creating a WatchRetention entity.
+func (c *WatchRetentionClient) Create() *WatchRetentionCreate {
+	mutation := newWatchRetentionMutation(c.config, OpCreate)
+	return &WatchRetentionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WatchRetention entities.
+func (c *WatchRetentionClient) CreateBulk(builders ...*WatchRetentionCreate) *WatchRetentionCreateBulk {
+	return &WatchRetentionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WatchRetentionClient) MapCreateBulk(slice any, setFunc func(*WatchRetentionCreate, int)) *WatchRetentionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WatchRetentionCreateBulk{err: fmt.Errorf("calling to WatchRetentionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WatchRetentionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WatchRetentionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WatchRetention.
+func (c *WatchRetentionClient) Update() *WatchRetentionUpdate {
+	mutation := newWatchRetentionMutation(c.config, OpUpdate)
+	return &WatchRetentionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WatchRetentionClient) UpdateOne(_m *WatchRetention) *WatchRetentionUpdateOne {
+	mutation := newWatchRetentionMutation(c.config, OpUpdateOne, withWatchRetention(_m))
+	return &WatchRetentionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WatchRetentionClient) UpdateOneID(id int32) *WatchRetentionUpdateOne {
+	mutation := newWatchRetentionMutation(c.config, OpUpdateOne, withWatchRetentionID(id))
+	return &WatchRetentionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WatchRetention.
+func (c *WatchRetentionClient) Delete() *WatchRetentionDelete {
+	mutation := newWatchRetentionMutation(c.config, OpDelete)
+	return &WatchRetentionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WatchRetentionClient) DeleteOne(_m *WatchRetention) *WatchRetentionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WatchRetentionClient) DeleteOneID(id int32) *WatchRetentionDeleteOne {
+	builder := c.Delete().Where(watchretention.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WatchRetentionDeleteOne{builder}
+}
+
+// Query returns a query builder for WatchRetention.
+func (c *WatchRetentionClient) Query() *WatchRetentionQuery {
+	return &WatchRetentionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWatchRetention},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WatchRetention entity by its id.
+func (c *WatchRetentionClient) Get(ctx context.Context, id int32) (*WatchRetention, error) {
+	return c.Query().Where(watchretention.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WatchRetentionClient) GetX(ctx context.Context, id int32) *WatchRetention {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WatchRetentionClient) Hooks() []Hook {
+	return c.hooks.WatchRetention
+}
+
+// Interceptors returns the client interceptors.
+func (c *WatchRetentionClient) Interceptors() []Interceptor {
+	return c.inters.WatchRetention
+}
+
+func (c *WatchRetentionClient) mutate(ctx context.Context, m *WatchRetentionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WatchRetentionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WatchRetentionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WatchRetentionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WatchRetentionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WatchRetention mutation op: %q", m.Op())
+	}
+}
+
+// WatchViewerClient is a client for the WatchViewer schema.
+type WatchViewerClient struct {
+	config
+}
+
+// NewWatchViewerClient returns a client for the WatchViewer from the given config.
+func NewWatchViewerClient(c config) *WatchViewerClient {
+	return &WatchViewerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `watchviewer.Hooks(f(g(h())))`.
+func (c *WatchViewerClient) Use(hooks ...Hook) {
+	c.hooks.WatchViewer = append(c.hooks.WatchViewer, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `watchviewer.Intercept(f(g(h())))`.
+func (c *WatchViewerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WatchViewer = append(c.inters.WatchViewer, interceptors...)
+}
+
+// Create returns a builder for creating a WatchViewer entity.
+func (c *WatchViewerClient) Create() *WatchViewerCreate {
+	mutation := newWatchViewerMutation(c.config, OpCreate)
+	return &WatchViewerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WatchViewer entities.
+func (c *WatchViewerClient) CreateBulk(builders ...*WatchViewerCreate) *WatchViewerCreateBulk {
+	return &WatchViewerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WatchViewerClient) MapCreateBulk(slice any, setFunc func(*WatchViewerCreate, int)) *WatchViewerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WatchViewerCreateBulk{err: fmt.Errorf("calling to WatchViewerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WatchViewerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WatchViewerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WatchViewer.
+func (c *WatchViewerClient) Update() *WatchViewerUpdate {
+	mutation := newWatchViewerMutation(c.config, OpUpdate)
+	return &WatchViewerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WatchViewerClient) UpdateOne(_m *WatchViewer) *WatchViewerUpdateOne {
+	mutation := newWatchViewerMutation(c.config, OpUpdateOne, withWatchViewer(_m))
+	return &WatchViewerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WatchViewerClient) UpdateOneID(id string) *WatchViewerUpdateOne {
+	mutation := newWatchViewerMutation(c.config, OpUpdateOne, withWatchViewerID(id))
+	return &WatchViewerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WatchViewer.
+func (c *WatchViewerClient) Delete() *WatchViewerDelete {
+	mutation := newWatchViewerMutation(c.config, OpDelete)
+	return &WatchViewerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WatchViewerClient) DeleteOne(_m *WatchViewer) *WatchViewerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WatchViewerClient) DeleteOneID(id string) *WatchViewerDeleteOne {
+	builder := c.Delete().Where(watchviewer.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WatchViewerDeleteOne{builder}
+}
+
+// Query returns a query builder for WatchViewer.
+func (c *WatchViewerClient) Query() *WatchViewerQuery {
+	return &WatchViewerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWatchViewer},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WatchViewer entity by its id.
+func (c *WatchViewerClient) Get(ctx context.Context, id string) (*WatchViewer, error) {
+	return c.Query().Where(watchviewer.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WatchViewerClient) GetX(ctx context.Context, id string) *WatchViewer {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WatchViewerClient) Hooks() []Hook {
+	return c.hooks.WatchViewer
+}
+
+// Interceptors returns the client interceptors.
+func (c *WatchViewerClient) Interceptors() []Interceptor {
+	return c.inters.WatchViewer
+}
+
+func (c *WatchViewerClient) mutate(ctx context.Context, m *WatchViewerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WatchViewerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WatchViewerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WatchViewerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WatchViewerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WatchViewer mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Balance, Counter, CounterEntry []ent.Hook
+		AccountFence, Balance, BalanceCredit, Counter, CounterEntry, CounterOffset,
+		EarnedReceipt, Freeze, FreezeBalance, Snapshot, WatchOperation, WatchRetention,
+		WatchViewer []ent.Hook
 	}
 	inters struct {
-		Balance, Counter, CounterEntry []ent.Interceptor
+		AccountFence, Balance, BalanceCredit, Counter, CounterEntry, CounterOffset,
+		EarnedReceipt, Freeze, FreezeBalance, Snapshot, WatchOperation, WatchRetention,
+		WatchViewer []ent.Interceptor
 	}
 )

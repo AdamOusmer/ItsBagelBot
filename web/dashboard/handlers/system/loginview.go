@@ -5,7 +5,6 @@ package system
 
 import (
 	"net/url"
-	"strings"
 
 	"go.laravel.com/head"
 	"go.laravel.com/web"
@@ -32,10 +31,8 @@ var loginNotices = map[string]string{
 
 type loginView struct {
 	kit.Frame
-	Notice     string
-	LoginHref  string
-	TitleLabel string
-	TitleWords []string
+	Notice    string
+	LoginHref string
 }
 
 func newLoginView(r *web.Request) loginView {
@@ -47,8 +44,6 @@ func newLoginView(r *web.Request) loginView {
 	if next := query.Get("next"); next != "" {
 		view.LoginHref += "?next=" + url.QueryEscape(next)
 	}
-	view.TitleLabel = middleware.Translate(r, "login.title1") + " " + middleware.Translate(r, "login.title2")
-	view.TitleWords = strings.Split(view.TitleLabel, " ")
 	return view
 }
 

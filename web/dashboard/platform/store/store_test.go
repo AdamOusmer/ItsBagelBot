@@ -30,12 +30,6 @@ func TestSessionStoreUpdatesOnlyLiveSessions(t *testing.T) {
 	ctx := tests.New(t).Context()
 	sessions := store.NewSessionStore(time.Minute, testBackend())
 
-	if err := sessions.Write(ctx, "sid-1", []byte("a"), session.Write{Existing: true}); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := sessions.Read(ctx, "sid-1"); got != nil {
-		t.Fatalf("update-only write created a session: %q", got)
-	}
 	if err := sessions.Write(ctx, "sid-1", []byte("a"), session.Write{}); err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +39,11 @@ func TestSessionStoreUpdatesOnlyLiveSessions(t *testing.T) {
 	if err := sessions.Destroy(ctx, "sid-1"); err != nil {
 		t.Fatal(err)
 	}
+	if err := sessions.Write(ctx, "sid-1", []byte("b"), session.Write{Existing: true}); err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := sessions.Read(ctx, "sid-1"); got != nil {
-		t.Fatalf("destroyed session still reads %q", got)
+		t.Fatalf("update-only write recreated a destroyed session: %q", got)
 	}
 }
 
@@ -76,16 +73,21 @@ func TestSessionStoreSkipsUnchangedWritesAndRefreshesOnRead(t *testing.T) {
 	ctx := tests.New(t).Context()
 	sessions := store.NewSessionStore(time.Minute, testBackend())
 	client := services.From(ctx).Valkey
+	const original = `{"token":"t","data":{"bagel":{"user_id":"1","login":"x"}}}`
+	const changed = `{"token":"t","data":{"bagel":{"user_id":"2"}}}`
+	const duplicate = `{"token":"t","token":"u","data":{"bagel":true}}`
 	cases := []struct {
-		name, written, stored string
+		name, initial, written, stored string
 	}{
-		{"same data in another key order is not written", `{"data":{"bagel":{"login":"x","user_id":"1"}},"token":"t"}`, "b"},
-		{"changed payload is written", `{"token":"t","data":{"bagel":{"user_id":"2"}}}`, `{"token":"t","data":{"bagel":{"user_id":"2"}}}`},
+		{"identical JSON", original, original, "b"},
+		{"equivalent JSON", original, `{"data":{"bagel":{"login":"\u0078","user_id":"1"}},"token":"t"}`, "b"},
+		{"changed JSON", original, changed, changed},
+		{"identical JSON with duplicate names", duplicate, duplicate, duplicate},
 	}
 	for _, c := range cases {
 		id := tests.UniqueID()
 		key := "laravel:session:" + id
-		if err := sessions.Write(ctx, id, []byte(`{"token":"t","data":{"bagel":{"user_id":"1","login":"x"}}}`), session.Write{}); err != nil {
+		if err := sessions.Write(ctx, id, []byte(c.initial), session.Write{}); err != nil {
 			t.Fatal(err)
 		}
 		client.Do(ctx, client.B().Pexpire().Key(key).Milliseconds(1000).Build())

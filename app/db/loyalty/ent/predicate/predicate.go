@@ -6,11 +6,41 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// AccountFence is the predicate function for accountfence builders.
+type AccountFence func(*sql.Selector)
+
 // Balance is the predicate function for balance builders.
 type Balance func(*sql.Selector)
+
+// BalanceCredit is the predicate function for balancecredit builders.
+type BalanceCredit func(*sql.Selector)
 
 // Counter is the predicate function for counter builders.
 type Counter func(*sql.Selector)
 
 // CounterEntry is the predicate function for counterentry builders.
 type CounterEntry func(*sql.Selector)
+
+// CounterOffset is the predicate function for counteroffset builders.
+type CounterOffset func(*sql.Selector)
+
+// EarnedReceipt is the predicate function for earnedreceipt builders.
+type EarnedReceipt func(*sql.Selector)
+
+// Freeze is the predicate function for freeze builders.
+type Freeze func(*sql.Selector)
+
+// FreezeBalance is the predicate function for freezebalance builders.
+type FreezeBalance func(*sql.Selector)
+
+// Snapshot is the predicate function for snapshot builders.
+type Snapshot func(*sql.Selector)
+
+// WatchOperation is the predicate function for watchoperation builders.
+type WatchOperation func(*sql.Selector)
+
+// WatchRetention is the predicate function for watchretention builders.
+type WatchRetention func(*sql.Selector)
+
+// WatchViewer is the predicate function for watchviewer builders.
+type WatchViewer func(*sql.Selector)

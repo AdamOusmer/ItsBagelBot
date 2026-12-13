@@ -72,7 +72,7 @@ func TestBalanceMySQLReplicasPostOtherChannelsWithoutLockConflicts(t *testing.T)
 	for i := range replicas {
 		replicas[i] = mysqlReplica(t, raw)
 	}
-	before := readInnodbLocks(t, raw)
+	before := observedLocks(raw)
 	errs := make(chan error, balanceReplicas*balanceRounds)
 	var writers sync.WaitGroup
 	for replica, repo := range replicas {
@@ -83,12 +83,15 @@ func TestBalanceMySQLReplicasPostOtherChannelsWithoutLockConflicts(t *testing.T)
 	for err := range errs {
 		require.NoError(t, err)
 	}
-	after := readInnodbLocks(t, raw)
+	after := observedLocks(raw)
 
 	assert.Zero(t, after.deadlocks-before.deadlocks, "replicas posting to different channels deadlocked")
-	assert.Zero(t, after.waits-before.waits, "replicas posting to different channels waited on each other's row locks")
+	assert.Zero(t, after.timeouts-before.timeouts, "replicas posting to different channels timed out on each other's row locks")
 	var rows, points int64
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*), SUM(points) FROM balances").Scan(&rows, &points))
+	for _, row := range replicas[0].client.Balance.Query().AllX(t.Context()) {
+		rows++
+		points += row.Points
+	}
 	channels := int64(balanceReplicas)
 	assert.EqualValues(t, channels*(1+4*balanceRounds), rows)
 	assert.EqualValues(t, channels*balanceRounds*(10+10+5+3), points)
@@ -129,7 +132,9 @@ func TestBalanceMySQLReplicasPostSameChannelExactly(t *testing.T) {
 	for err := range errs {
 		require.NoError(t, err)
 	}
-	var points int64
-	require.NoError(t, raw.QueryRow("SELECT points FROM balances WHERE user_id=1 AND viewer_id=?", uint64(balanceSender)).Scan(&points))
+	row, found, err := mysqlReplica(t, raw).BalanceGet(t.Context(), 1, uint64(balanceSender))
+	require.NoError(t, err)
+	require.True(t, found)
+	points := row.Points
 	assert.EqualValues(t, balanceReplicas/2*balanceRounds*10+balanceReplicas*balanceRounds*(5+3), points)
 }

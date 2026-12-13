@@ -159,12 +159,12 @@ func tokenCacheTTL(expiresIn int) time.Duration {
 }
 
 func (p *api) mintToken(ctx context.Context, broadcaster string, creds core.SpotifyCredentials) (tokenResponse, error) {
-	tok, err := p.postToken(ctx, url.Values{
+	tok, err := p.postToken(ctx, tokenRequest(url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {creds.RefreshToken},
 		"client_id":     {creds.ClientID},
 		"client_secret": {creds.ClientSecret},
-	})
+	}))
 	if err != nil {
 		p.reportRefreshFailure(ctx, broadcaster, creds.RefreshToken, err)
 		return tok, err
@@ -173,16 +173,20 @@ func (p *api) mintToken(ctx context.Context, broadcaster string, creds core.Spot
 	return tok, nil
 }
 
-func (p *api) postToken(ctx context.Context, form url.Values) (tokenResponse, error) {
-	var tok tokenResponse
-	req := core.Request{
-		Method: http.MethodPost,
-		Path:   tokenPath,
+func tokenRequest(form url.Values) core.Request {
+	return core.Request{
+		NoRedirects: true,
+		Method:      http.MethodPost,
+		Path:        tokenPath,
 		Headers: map[string]string{
 			"Content-Type": "application/x-www-form-urlencoded",
 		},
 		Body: []byte(form.Encode()),
 	}
+}
+
+func (p *api) postToken(ctx context.Context, req core.Request) (tokenResponse, error) {
+	var tok tokenResponse
 	if err := p.auth.Do(ctx, req, &tok); err != nil {
 		return tok, err
 	}
@@ -777,10 +781,21 @@ func (p *api) attachProgress(ctx context.Context, tok accessToken, reply *gossip
 	}
 }
 
+func exchangeError(err error) string {
+	var upstream *core.UpstreamError
+	if errors.As(err, &upstream) && invalidClient(upstream) {
+		return gossiprpc.SpotifyCodeInvalidClient
+	}
+	return friendlyAuthError(err)
+}
+
 func (p *api) exchange(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
 		return gossiprpc.SpotifyExchangeReply{Error: "missing channel"}
+	}
+	if req.SpotifyApp != nil {
+		return p.checkApp(ctx, req)
 	}
 	code := strings.TrimSpace(req.Code)
 	redirect := strings.TrimSpace(req.RedirectURI)
@@ -793,16 +808,16 @@ func (p *api) exchange(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyExchangeReply{Error: msg}
 	}
 
-	tok, err := p.postToken(ctx, url.Values{
+	tok, err := p.postToken(ctx, tokenRequest(url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"redirect_uri":  {redirect},
 		"client_id":     {creds.ClientID},
 		"client_secret": {creds.ClientSecret},
-	})
+	}))
 	if err != nil {
 		p.log.Warn("spotify code exchange failed", zap.String("broadcaster", broadcaster), zap.Error(err))
-		return gossiprpc.SpotifyExchangeReply{Error: friendlyAuthError(err)}
+		return gossiprpc.SpotifyExchangeReply{Error: exchangeError(err)}
 	}
 
 	warning := p.accountWarning(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster})

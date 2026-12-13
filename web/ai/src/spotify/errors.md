@@ -80,18 +80,11 @@ Meaning: the sign-in link is no longer valid.
 Tell the user to select "{{console:spotify.connection.connectCta}}" again to start a new sign-in.
 
 <a id="oauth"></a>
-### Spotify refused the sign-in
+### Spotify sign-in did not finish
 
 Message: "{{console:spotify.errors.oauth}}"
 
-Meaning: Spotify rejected the Client ID, the Client Secret or the Redirect URI.
-
-Tell the user, one at a time:
-
-1. In the Spotify Developer Dashboard, open the app and its Settings. Compare the Client ID with the one in the dashboard.
-2. If the secret may be wrong, go back to the "{{console:spotifySetup.railKeys}}" screen (or, once connected, the "{{console:spotify.app.title}}" card, then "{{console:spotify.app.replace}}"), and paste both values again from Spotify, with no spaces.
-3. Compare the "{{console:spotifySetup.redirectLabel}}" in the dashboard with the one saved in the Spotify app, character by character. No extra slash, no space.
-4. Select "{{console:spotify.connection.connectCta}}" again.
+Ask the user to start a fresh sign-in. If that fails again, compare "{{console:spotifySetup.redirectLabel}}" with the URI in the Spotify app settings, including the final slash. Only suggest replacing the keys when Spotify reports a problem with them.
 
 <a id="no-token"></a>
 ### No new sign-in token
@@ -113,7 +106,7 @@ Message: "{{console:spotify.errors.noApp}}". Also: "{{console:spotify.connection
 
 Meaning: no Spotify app keys are saved yet.
 
-Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.checkKeys}}".
+Tell the user to go to "{{console:spotifySetup.railKeys}}", paste the Client ID and Client secret, and select "{{console:spotifySetup.connect}}".
 
 <a id="unconfigured"></a>
 ### Setup unavailable
@@ -163,24 +156,16 @@ Tell the user:
 <a id="app-credentials"></a>
 ### Keys do not look right
 
-Message: "{{console:serverErrors.appCredentials}}"
+The form names the field that needs attention, either "{{console:spotify.app.clientIdLabel}}" or "{{console:spotify.app.clientSecretLabel}}". Ask the user to copy the complete value for that field from their Spotify app settings. The dashboard accepts 16 to 128 letters (A-Z, a-z) and digits. It trims spaces around the value. Spaces inside it and other symbols are invalid.
 
-Meaning: the Client ID or Client secret has the wrong shape, so nothing was saved. A common cause is an extra space or a partial copy.
+The form keeps the other value. Select "{{console:spotifySetup.connect}}" again after correcting the field. Never ask for the secret in chat.
 
-Tell the user:
-
-1. Copy both values again from the app's Settings page in the Spotify Developer Dashboard.
-2. Paste them with no spaces into "{{console:spotify.app.clientIdLabel}}" and "{{console:spotify.app.clientSecretLabel}}".
-3. Select "{{console:spotifySetup.checkKeys}}" again.
+If the message is "{{console:spotify.app.invalidKeys}}", Spotify rejected the pair. This can also happen during sign-in. Ask the user to copy both values from the same app and check they have the current secret.
 
 <a id="app-save-failed"></a>
 ### Could not save the Spotify app
 
-Message: "{{console:spotify.app.saveFailed}}"
-
-Meaning: the keys could not be saved.
-
-Tell the user to select "{{console:spotifySetup.checkKeys}}" again. If it keeps failing, check both values and try later.
+"{{console:spotify.app.unavailable}}" means the check could not finish. "{{console:spotify.app.saveFailed}}" means saving failed after verification. In either case, wait briefly and select "{{console:spotifySetup.connect}}" again with the same keys.
 
 <a id="app-remove-failed"></a>
 ### Could not remove the Spotify app

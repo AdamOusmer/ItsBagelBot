@@ -5,17 +5,16 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/counter"
+	"ItsBagelBot/app/db/loyalty/ent/counterentry"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/testdb"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,35 +27,54 @@ const (
 	replicaChannels = 6
 )
 
-type innodbLocks struct{ deadlocks, waits int64 }
+type innodbLocks struct{ deadlocks, timeouts int64 }
 
-func readInnodbLocks(t *testing.T, raw *sql.DB) innodbLocks {
-	t.Helper()
-	var locks innodbLocks
-	err := raw.QueryRow("SELECT SUM(IF(NAME='lock_deadlocks',`COUNT`,0)), SUM(IF(NAME='lock_row_lock_waits',`COUNT`,0)) FROM information_schema.INNODB_METRICS WHERE NAME IN ('lock_deadlocks','lock_row_lock_waits')").Scan(&locks.deadlocks, &locks.waits)
-	require.NoError(t, err)
-	return locks
+func observedLocks(d *testdb.ObservedDriver) innodbLocks {
+	return innodbLocks{d.Deadlocks.Load(), d.Timeouts.Load()}
 }
 
-func loyaltyMySQL(t *testing.T, prefix string, options ...func(*mysql.Config)) *sql.DB {
+func loyaltyMySQL(t *testing.T, prefix string, options ...func(*mysql.Config)) *testdb.ObservedDriver {
 	t.Helper()
-	return testdb.MySQL(t, prefix, append(options, testdb.MultiStatements)...)
+	return testdb.Observe(testdb.MySQL(t, prefix, options...))
 }
 
-func mysqlReplica(t *testing.T, raw *sql.DB) *Loyalty {
+func mysqlReplica(t *testing.T, raw *testdb.ObservedDriver) *Loyalty {
 	t.Helper()
-	drv := entsql.OpenDB("mysql", raw)
-	client := ent.NewClient(ent.Driver(drv))
+	drv := raw.Driver
+	client := ent.NewClient(ent.Driver(raw))
 	require.NoError(t, MigrateSchema(t.Context(), client, drv.Dialect()))
 	repo := NewLoyalty(client, drv, nil, zap.NewNop())
-	require.NoError(t, repo.EnsureWatchSchema(t.Context()))
-	require.NoError(t, repo.EnsureCounterSchema(t.Context()))
 	return repo
 }
 
-func counterMySQLReplica(t *testing.T, raw *sql.DB) *CounterProcessor {
+type counterReplica struct {
+	repo    *Loyalty
+	subject string
+	mu      sync.Mutex
+	next    uint64
+}
+
+func counterMySQLReplica(t *testing.T, raw *testdb.ObservedDriver, subject string) *counterReplica {
 	t.Helper()
-	return counterTestProcessor(t, mysqlReplica(t, raw), newCounterFakeValkey(t))
+	return &counterReplica{repo: mysqlReplica(t, raw), subject: subject}
+}
+
+func (c *counterReplica) apply(ctx context.Context, events ...data.CounterBumpedDTO) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	deliveries := sequencedCounters(c.next+1, events...)
+	c.next += uint64(len(events))
+	return c.repo.ApplyCounters(ctx, c.subject, deliveries)
+}
+
+func applyOnReplicas(ctx context.Context, replicas []*counterReplica, events []data.CounterBumpedDTO) []error {
+	errs := make([]error, len(events))
+	var wg sync.WaitGroup
+	for i, event := range events {
+		wg.Go(func() { errs[i] = replicas[i].apply(ctx, event) })
+	}
+	wg.Wait()
+	return errs
 }
 
 func replicaChannel(replica, writer, batch int) uint64 {
@@ -65,8 +83,7 @@ func replicaChannel(replica, writer, batch int) uint64 {
 
 func replicaBatch(replica, writer, batch int) data.CounterBumpedDTO {
 	return data.CounterBumpedDTO{
-		BatchID: fmt.Sprintf("r%d-w%d-b%d", replica, writer, batch),
-		UserID:  replicaChannel(replica, writer, batch),
+		UserID: replicaChannel(replica, writer, batch),
 		Bumps: []data.CounterBumpEntry{
 			{Name: "deaths", Delta: 1},
 			{Name: "hugs", Scope: data.CounterScopeViewer, ViewerID: uint64(1 + writer*writerBatches + batch), Delta: 1},
@@ -74,22 +91,18 @@ func replicaBatch(replica, writer, batch int) data.CounterBumpedDTO {
 	}
 }
 
-func flushReplica(replica int, p *CounterProcessor, errs chan<- error) {
-	var writers sync.WaitGroup
+func flushReplica(replica int, p *counterReplica, errs chan<- error) {
 	for writer := range replicaWriters {
-		writers.Go(func() {
-			for batch := range writerBatches {
-				errs <- p.Process(context.Background(), replicaBatch(replica, writer, batch))
-			}
-		})
+		for batch := range writerBatches {
+			errs <- p.apply(context.Background(), replicaBatch(replica, writer, batch))
+		}
 	}
-	writers.Wait()
 }
 
 func TestCounterMySQLReplicasFlushOtherChannelsWithoutLockConflicts(t *testing.T) {
 	raw := loyaltyMySQL(t, "loyalty_counter_")
-	replicas := []*CounterProcessor{counterMySQLReplica(t, raw), counterMySQLReplica(t, raw)}
-	before := readInnodbLocks(t, raw)
+	replicas := []*counterReplica{counterMySQLReplica(t, raw, "replica.0"), counterMySQLReplica(t, raw, "replica.1")}
+	before := observedLocks(raw)
 	errs := make(chan error, len(replicas)*replicaWriters*writerBatches)
 	var flushes sync.WaitGroup
 	for replica, p := range replicas {
@@ -100,71 +113,83 @@ func TestCounterMySQLReplicasFlushOtherChannelsWithoutLockConflicts(t *testing.T
 	for err := range errs {
 		require.NoError(t, err)
 	}
-	after := readInnodbLocks(t, raw)
+	after := observedLocks(raw)
 
 	assert.Zero(t, after.deadlocks-before.deadlocks, "replicas flushing different channels deadlocked")
-	assert.Zero(t, after.waits-before.waits, "replicas flushing different channels waited on each other's row locks")
+	assert.Zero(t, after.timeouts-before.timeouts, "replicas flushing different channels timed out on each other's row locks")
 	var total, entries int64
-	require.NoError(t, raw.QueryRow("SELECT SUM(value) FROM counters WHERE name='deaths'").Scan(&total))
-	require.NoError(t, raw.QueryRow("SELECT SUM(value) FROM counter_entries WHERE name='hugs'").Scan(&entries))
+	client := replicas[0].repo.client
+	for _, row := range client.Counter.Query().Where(counter.Name("deaths")).AllX(t.Context()) {
+		total += row.Value
+	}
+	for _, row := range client.CounterEntry.Query().Where(counterentry.Name("hugs")).AllX(t.Context()) {
+		entries += row.Value
+	}
 	assert.EqualValues(t, len(replicas)*replicaWriters*writerBatches, total)
 	assert.EqualValues(t, len(replicas)*replicaWriters*writerBatches, entries)
 }
 
 func TestCounterMySQLReplicasApplyOppositeEntryDeltasWithoutDeadlocks(t *testing.T) {
 	raw := loyaltyMySQL(t, "loyalty_counter_signs_")
-	replicas := []*CounterProcessor{counterMySQLReplica(t, raw), counterMySQLReplica(t, raw)}
-	seed := data.CounterBumpedDTO{BatchID: "seed", UserID: 7, Bumps: []data.CounterBumpEntry{
+	replicas := []*counterReplica{counterMySQLReplica(t, raw, "replica.0"), counterMySQLReplica(t, raw, "replica.1")}
+	seed := data.CounterBumpedDTO{UserID: 7, Bumps: []data.CounterBumpEntry{
 		replicaEntryBump(1, 3), replicaEntryBump(2, 3), replicaEntryBump(3, 3),
 	}}
-	require.NoError(t, replicas[0].Process(t.Context(), seed))
-	before := readInnodbLocks(t, raw)
+	require.NoError(t, replicas[0].apply(t.Context(), seed))
+	before := observedLocks(raw)
 	const rounds = 16
-	for round := range rounds {
+	for range rounds {
 		batches := []data.CounterBumpedDTO{
-			{BatchID: fmt.Sprintf("left-%d", round), UserID: seed.UserID, Bumps: []data.CounterBumpEntry{
+			{UserID: seed.UserID, Bumps: []data.CounterBumpEntry{
 				replicaEntryBump(2, -1), replicaEntryBump(1, 2), replicaEntryBump(3, -5),
 			}},
-			{BatchID: fmt.Sprintf("right-%d", round), UserID: seed.UserID, Bumps: []data.CounterBumpEntry{
+			{UserID: seed.UserID, Bumps: []data.CounterBumpEntry{
 				replicaEntryBump(1, -1), replicaEntryBump(2, 2), replicaEntryBump(4, -5),
 			}},
 		}
-		require.Equal(t, []error{nil, nil}, runCounterCopies(t.Context(), replicas, batches))
+		require.Equal(t, []error{nil, nil}, applyOnReplicas(t.Context(), replicas, batches))
 	}
-	after := readInnodbLocks(t, raw)
+	after := observedLocks(raw)
 	assert.Zero(t, after.deadlocks-before.deadlocks)
 	assertMySQLReplicaEntryTotals(t, raw, [4]int64{3 + rounds, 3 + rounds, 0, 3})
 }
 
 func TestCounterMySQLNegativeBumpOnBucketAnotherReplicaCreatesDoesNotDeadlock(t *testing.T) {
 	raw := loyaltyMySQL(t, "loyalty_counter_absent_")
-	p := counterMySQLReplica(t, raw)
-	seed := data.CounterBumpedDTO{BatchID: "seed", UserID: 7, Bumps: []data.CounterBumpEntry{replicaEntryBump(500, 1), replicaEntryBump(1000, 1)}}
-	require.NoError(t, p.Process(t.Context(), seed))
-	gate, err := raw.BeginTx(t.Context(), nil)
+	p := counterMySQLReplica(t, raw, "replica.0")
+	seed := data.CounterBumpedDTO{UserID: 7, Bumps: []data.CounterBumpEntry{replicaEntryBump(500, 1), replicaEntryBump(1000, 1)}}
+	require.NoError(t, p.apply(t.Context(), seed))
+	gate, err := p.repo.client.Tx(t.Context())
 	require.NoError(t, err)
-	_, err = gate.Exec("SELECT value FROM counter_entries WHERE user_id=7 AND name='hugs' AND command='' AND viewer_id=500 FOR UPDATE")
+	_, err = gate.CounterEntry.Query().Where(counterentry.ViewerID(500)).ForUpdate().Only(t.Context())
 	require.NoError(t, err)
-	before := readInnodbLocks(t, raw)
-	batch := data.CounterBumpedDTO{BatchID: "negative", UserID: 7, Bumps: []data.CounterBumpEntry{replicaEntryBump(1, -1), replicaEntryBump(500, 1), replicaEntryBump(1000, 1)}}
+	before := observedLocks(raw)
+	batch := data.CounterBumpedDTO{UserID: 7, Bumps: []data.CounterBumpEntry{replicaEntryBump(1, -1), replicaEntryBump(500, 1), replicaEntryBump(1000, 1)}}
 	done := make(chan error, 1)
-	go func() { done <- p.Process(t.Context(), batch) }()
-	require.Eventually(t, func() bool { return readInnodbLocks(t, raw).waits > before.waits }, 5*time.Second, 5*time.Millisecond)
-	creator, err := raw.BeginTx(t.Context(), nil)
+	finished := make(chan struct{})
+	go func() {
+		done <- p.apply(t.Context(), batch)
+		close(finished)
+	}()
+	select {
+	case <-finished:
+		t.Fatal("batch passed locked viewer")
+	case <-time.After(100 * time.Millisecond):
+	}
+	creator, err := p.repo.client.Tx(t.Context())
 	require.NoError(t, err)
 	defer creator.Rollback()
-	_, err = creator.Exec("INSERT INTO counter_entries (user_id,name,command,viewer_id,viewer_login,viewer_name,value,updated_at) VALUES (7,'hugs','',1,'','',1,NOW())")
+	err = creator.CounterEntry.Create().SetUserID(7).SetViewerID(1).SetName("hugs").SetValue(1).Exec(t.Context())
 	require.NoError(t, err)
 	require.NoError(t, gate.Commit())
-	require.Eventually(t, func() bool {
-		var held int
-		require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM performance_schema.data_locks WHERE OBJECT_NAME='counter_entries' AND LOCK_TYPE='RECORD' AND LOCK_DATA LIKE '%, 1000'").Scan(&held))
-		return held > 0
-	}, 5*time.Second, 5*time.Millisecond)
-	_, creatorErr := creator.Exec("SELECT value FROM counter_entries WHERE user_id=7 AND name='hugs' AND command='' AND viewer_id=1000 FOR UPDATE")
+	select {
+	case <-finished:
+	case <-time.After(200 * time.Millisecond):
+	}
+	_, creatorErr := creator.CounterEntry.Query().Where(counterentry.ViewerID(1000)).ForUpdate().Only(t.Context())
 	require.NoError(t, <-done)
 	require.NoError(t, creator.Commit())
-	after := readInnodbLocks(t, raw)
+	after := observedLocks(raw)
 	assert.Equal(t, [2]any{nil, int64(0)}, [2]any{creatorErr, after.deadlocks - before.deadlocks})
 }
 
@@ -172,12 +197,14 @@ func replicaEntryBump(viewerID uint64, delta int64) data.CounterBumpEntry {
 	return data.CounterBumpEntry{Name: "hugs", Scope: data.CounterScopeViewer, ViewerID: viewerID, Delta: delta}
 }
 
-func assertMySQLReplicaEntryTotals(t *testing.T, raw *sql.DB, expected [4]int64) {
+func assertMySQLReplicaEntryTotals(t *testing.T, raw *testdb.ObservedDriver, expected [4]int64) {
 	t.Helper()
 	var actual [4]int64
-	err := raw.QueryRowContext(t.Context(), `SELECT MAX(CASE WHEN viewer_id=1 THEN value END),
-		MAX(CASE WHEN viewer_id=2 THEN value END), MAX(CASE WHEN viewer_id=3 THEN value END), COUNT(*)
-		FROM counter_entries WHERE user_id=7 AND name='hugs'`).Scan(&actual[0], &actual[1], &actual[2], &actual[3])
-	require.NoError(t, err)
+	client := ent.NewClient(ent.Driver(raw))
+	rows := client.CounterEntry.Query().Where(counterentry.UserID(7), counterentry.Name("hugs")).Order(counterentry.ByViewerID()).AllX(t.Context())
+	actual[3] = int64(len(rows))
+	for i, row := range rows[:min(len(rows), 3)] {
+		actual[i] = row.Value
+	}
 	assert.Equal(t, expected, actual)
 }

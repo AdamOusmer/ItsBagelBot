@@ -7,8 +7,10 @@
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import {
+    commandGroup,
     commandHeadTrigger,
     getI18n,
+    groupRows,
     moduleAllowedTriggers,
     moduleCommandTriggerMap,
     moduleDef,
@@ -19,6 +21,7 @@
     type Perm
   } from '@bagel/kit';
   import ModuleCommandRow from './ModuleCommandRow.svelte';
+  import RowGroupHead from './RowGroupHead.svelte';
 
   const { t } = getI18n();
 
@@ -58,6 +61,7 @@
   const triggerMap = $derived(def ? moduleCommandTriggerMap(def) : new Map<string, string[]>());
   const allowed = $derived(def ? moduleAllowedTriggers(def) : new Set<string>());
   const disabledSet = $derived(parseDisabledTriggers(disabledTriggers));
+  const commandGroups = $derived(groupRows(commands, (command) => commandGroup(def, command)));
   const interactive = $derived(!!onDisabledTriggersChange && allowed.size > 0);
   const triggerColumn = $derived(`${Math.min(Math.max(...commands.map((c) => c.trigger.length), 8), 20) * MONO_ADVANCE_PX}px`);
 
@@ -93,28 +97,31 @@
     <Text as="span" size="xs" tone="muted">{t(interactive ? 'modules.commandsToggleHint' : 'modules.commandsHint')}</Text>
   </div>
   <Divider flush />
-  <ul class="bb-list" aria-labelledby={headingId} style:--cmd-col={triggerColumn}>
-    {#each commands as command (command.trigger)}
-      {@const owned = triggerMap.get(command.trigger) ?? []}
-      <li>
-        <ModuleCommandRow
-          {moduleId}
-          {command}
-          role={roleOf?.(command)}
-          expanded={expanded === command.trigger}
-          onExpand={onExpand && command.preview ? () => onExpand(command) : undefined}
-          triggers={interactive ? owned : []}
-          disabledTriggers={disabledSet}
-          parentOff={isParentOff(command, owned)}
-          replyOff={replyOff(command)}
-          {locked}
-          status={activeRow === command.trigger ? status : 'idle'}
-          onToggleTrigger={interactive ? (tr, on) => toggle(command.trigger, [tr], on) : undefined}
-          onToggleAll={interactive ? (trs, on) => toggle(command.trigger, trs, on) : undefined}
-        />
-      </li>
-    {/each}
-  </ul>
+  {#each commandGroups as group (group.label)}
+    {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
+    <ul class="bb-list" aria-labelledby={group.label ? undefined : headingId} aria-label={group.label || undefined} style:--cmd-col={triggerColumn}>
+      {#each group.rows as command (command.trigger)}
+        {@const owned = triggerMap.get(command.trigger) ?? []}
+        <li>
+          <ModuleCommandRow
+            {moduleId}
+            {command}
+            role={roleOf?.(command)}
+            expanded={expanded === command.trigger}
+            onExpand={onExpand && command.preview ? () => onExpand(command) : undefined}
+            triggers={interactive ? owned : []}
+            disabledTriggers={disabledSet}
+            parentOff={isParentOff(command, owned)}
+            replyOff={replyOff(command)}
+            {locked}
+            status={activeRow === command.trigger ? status : 'idle'}
+            onToggleTrigger={interactive ? (tr, on) => toggle(command.trigger, [tr], on) : undefined}
+            onToggleAll={interactive ? (trs, on) => toggle(command.trigger, trs, on) : undefined}
+          />
+        </li>
+      {/each}
+    </ul>
+  {/each}
 {/if}
 
 <style>

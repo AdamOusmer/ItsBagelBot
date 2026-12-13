@@ -8,7 +8,7 @@ import '../styles/style.css';
 import '@bagel/ui/styles/elements/fit.css';
 import '../lib/contentGuards';
 
-import syneLatinWoff2 from '@bagel/ui/fonts/syne-latin.woff2?url';
+import annaLuzWoff2 from '@bagel/ui/fonts/AnnaLuz-Cut.woff2?url';
 import dmSansLatinWoff2 from '@bagel/ui/fonts/dm-sans-latin.woff2?url';
 
 import { ClientRouter } from 'astro:transitions';
@@ -50,7 +50,7 @@ interface Props {
 const {
     title = 'ItsBagelBot. The free Twitch chat bot.',
     description = 'The all-in-one Twitch companion baked for independence. Automated moderation, custom commands, and engagement tools.',
-    image = '/og-image.png?v=2',
+    image = '/og-image.png?v=3',
     ogType = 'website',
     noindex = false,
     extraSchema = [],
@@ -128,12 +128,14 @@ const structuredData = {
             },
             featureList: [
                 'Spotify song requests for Twitch chat (!sr, !skip, !srlist, !song / !np now playing)',
+                'Valorant rank and recent matches in Twitch chat',
+                'MCSR Ranked Elo, rank and season wins (!elo)',
                 'Automated chat moderation',
                 'Custom commands and variables',
                 'Timers',
                 'Channel Points rewards',
                 'Giveaways',
-                'Game stat integrations (Valorant rank, Hypixel Bedwars, MCSR Ranked, Fortnite, Clash Royale, Call of Duty Mobile)',
+                'Game stat integrations (Hypixel Bedwars, Fortnite, Clash Royale, Call of Duty Mobile)',
             ],
             keywords: [
                 'Twitch Spotify song requests',
@@ -143,6 +145,8 @@ const structuredData = {
                 'free Twitch song request bot',
                 'Twitch chat bot',
                 'Valorant rank command Twitch',
+                'MCSR Ranked Elo command Twitch',
+                'all-in-one Twitch bot',
             ],
         },
         ...extraSchema,
@@ -242,13 +246,13 @@ const contentSecurityPolicy = [
 
     <meta name="generator" content={Astro.generator}/>
 
-    <link rel="preload" href={syneLatinWoff2} as="font" type="font/woff2" crossorigin="anonymous"/>
+    <link rel="preload" href={annaLuzWoff2} as="font" type="font/woff2" crossorigin="anonymous"/>
     <link rel="preload" href={dmSansLatinWoff2} as="font" type="font/woff2" crossorigin="anonymous"/>
 
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=bot-1">
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=bot-1">
-    <link rel="shortcut icon" href="/favicon.ico?v=bot-1">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=bot-2">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=bot-2">
+    <link rel="shortcut icon" href="/favicon.ico?v=bot-2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bot-2">
     <link rel="manifest" href="/site.webmanifest">
 
     <meta name="description" content={description} />
@@ -316,7 +320,6 @@ const contentSecurityPolicy = [
         import '../script/scroll.js';
         import '../script/reveal.js';
         import '../script/offstage.js';
-        import '../script/decode.js';
         import '../script/easter-egg';
         import '../script/prefetch';
         import '../script/edge-scripts';

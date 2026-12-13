@@ -6,46 +6,65 @@ package kit
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-type tree map[string]any
+type messageKey string
+
+type messages map[messageKey][]*string
 
 type Catalog struct {
-	trees map[Locale]tree
+	messages messages
+	slots    map[Locale]int
+	navs     map[Locale]catalogNavigation
+	names    map[string]string
+}
+
+type catalogNavigation struct {
+	links  []NavChild
+	labels map[string]string
 }
 
 func LoadCatalog(dir string) (*Catalog, error) {
-	catalog := &Catalog{trees: map[Locale]tree{}}
-	for _, locale := range Locales {
-		merged, err := catalogRoot(filepath.Join(dir, string(locale), "console")).load()
+	catalog := &Catalog{
+		messages: make(messages),
+		slots:    make(map[Locale]int, len(Locales)),
+		navs:     make(map[Locale]catalogNavigation, len(Locales)),
+		names:    make(map[string]string, len(Locales)),
+	}
+	for slot, locale := range Locales {
+		catalog.slots[locale] = slot
+		err := catalogRoot(filepath.Join(dir, string(locale), "console")).load(catalog.messages, slot)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
-		catalog.trees[locale] = merged
+	}
+	for _, locale := range Locales {
+		catalog.names[string(locale)] = catalog.localeName(locale)
+		catalog.navs[locale] = catalog.buildNavigation(locale)
 	}
 	return catalog, nil
 }
 
 type catalogRoot string
 
-func (root catalogRoot) load() (tree, error) {
-	merged := tree{}
-	err := filepath.WalkDir(string(root), func(path string, entry fs.DirEntry, err error) error {
+func (root catalogRoot) load(into messages, slot int) error {
+	return filepath.WalkDir(string(root), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".json") {
 			return nil
 		}
-		return root.mergeFile(merged, path)
+		return root.mergeFile(into, slot, path)
 	})
-	return merged, err
 }
 
-func (root catalogRoot) mergeFile(into tree, path string) error {
+func (root catalogRoot) mergeFile(into messages, slot int, path string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -55,57 +74,43 @@ func (root catalogRoot) mergeFile(into tree, path string) error {
 		return err
 	}
 	relative, _ := filepath.Rel(string(root), path)
-	prefix := strings.Split(strings.TrimSuffix(filepath.ToSlash(relative), ".json"), "/")
-	if prefix[len(prefix)-1] == "index" {
-		prefix = prefix[:len(prefix)-1]
+	prefix := strings.TrimSuffix(filepath.ToSlash(relative), ".json")
+	if prefix == "index" {
+		prefix = ""
 	}
-	mergeInto(into, prefix, content)
+	prefix = strings.TrimSuffix(prefix, "/index")
+	into.merge(slot, messageKey(strings.ReplaceAll(prefix, "/", ".")), content)
 	return nil
 }
 
-func mergeInto(root tree, prefix []string, content map[string]any) {
-	for key, value := range content {
-		path := append(append([]string{}, prefix...), strings.Split(key, ".")...)
-		if branch, ok := value.(map[string]any); ok {
-			mergeInto(root, path, branch)
-			continue
-		}
-		parent := branchAt(root, path[:len(path)-1])
-		parent[path[len(path)-1]] = value
+func (table messages) merge(slot int, prefix messageKey, content map[string]any) {
+	if prefix != "" {
+		prefix += "."
 	}
-}
-
-func branchAt(root tree, path []string) tree {
-	node := root
-	for _, part := range path {
-		next, ok := node[part].(tree)
-		if !ok {
-			next = tree{}
-			node[part] = next
+	for name, value := range content {
+		key := prefix + messageKey(name)
+		switch item := value.(type) {
+		case map[string]any:
+			table.merge(slot, key, item)
+		case string:
+			values := table[key]
+			if values == nil {
+				values = make([]*string, len(Locales))
+				table[key] = values
+			}
+			values[slot] = &item
 		}
-		node = next
 	}
-	return node
-}
-
-type messageKey string
-
-func (t tree) lookup(key messageKey) any {
-	var node any = t
-	for _, part := range strings.Split(string(key), ".") {
-		branch, ok := node.(tree)
-		if !ok {
-			return nil
-		}
-		node = branch[part]
-	}
-	return node
 }
 
 func (c *Catalog) text(locale Locale, key messageKey) (string, bool) {
+	values := c.messages[key]
+	if values == nil {
+		return "", false
+	}
 	for _, candidate := range []Locale{locale, DefaultLocale} {
-		if value, ok := c.trees[candidate].lookup(key).(string); ok {
-			return value, true
+		if slot, ok := c.slots[candidate]; ok && values[slot] != nil {
+			return *values[slot], true
 		}
 	}
 	return "", false
@@ -123,16 +128,41 @@ func (c *Catalog) Translate(locale Locale, key string, params map[string]string)
 }
 
 func (c *Catalog) localeName(locale Locale) string {
-	if name, ok := c.trees[locale].lookup("lang.name").(string); ok {
-		return name
+	slot := c.slots[locale]
+	if names := c.messages["lang.name"]; names != nil && names[slot] != nil {
+		return *names[slot]
 	}
 	return string(locale)
 }
 
 func (c *Catalog) LocaleNames() map[string]string {
-	names := make(map[string]string, len(Locales))
-	for _, locale := range Locales {
-		names[string(locale)] = c.localeName(locale)
+	return maps.Clone(c.names)
+}
+
+func (c *Catalog) ModuleNav(locale Locale) []NavChild {
+	return slices.Clone(c.navigation(locale).links)
+}
+
+func (c *Catalog) NavLabels(locale Locale) map[string]string {
+	return maps.Clone(c.navigation(locale).labels)
+}
+
+func (c *Catalog) navigation(locale Locale) catalogNavigation {
+	nav, ok := c.navs[locale]
+	if !ok {
+		nav = c.navs[DefaultLocale]
 	}
-	return names
+	return nav
+}
+
+func (c *Catalog) buildNavigation(locale Locale) catalogNavigation {
+	translate := func(key string) string { return c.Translate(locale, key, nil) }
+	labels := make(map[string]string, len(DashboardSections)+2)
+	for _, section := range DashboardSections {
+		labels[section.LabelKey] = translate(section.LabelKey)
+	}
+	for _, key := range []string{"nav.channelpoints", "nav.beta"} {
+		labels[key] = translate(key)
+	}
+	return catalogNavigation{links: ModuleSectionLinks(translate), labels: labels}
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { SITE_LOGO } from '@bagel/kit/site-links';
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { page } from '$app/state';
@@ -376,7 +377,7 @@
   class="welcome-import"
   orbs={false}
 >
-  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc="/logo.png" logoAlt="" size="md" />{/snippet}
+  {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet art()}
     <Bolota name={page.data.name ?? 'ItsBagelBot'} size={240} active follow cycle={false} {expression} {sequence} {sequenceKey} sequenceFor={1000} sequenceHold={200} />
   {/snippet}

@@ -1,28 +1,20 @@
 {
   "meta": {
     "title": "ItsBagelBot vs SpotchBot | Spotify-Songwunsch-Bots",
-    "description": "Vergleiche Spotify-Songwünsche auf Twitch: Gratis-Warteschlange, Suche, Kanalpunkte und Preis. Erfahre, wann SpotchBot passt und wann ItsBagelBot."
+    "description": "Vergleiche Spotify-Songwünsche auf Twitch. So funktionieren die kostenlose Warteschlange, die Suche, Kanalpunkte und OBS-Overlays bei ItsBagelBot."
   },
   "hero": {
     "eyebrow": "Vergleich von Songwunsch-Bots",
     "title": "ItsBagelBot vs SpotchBot",
-    "lead": "Suchst du eine Alternative zu SpotchBot? Beide Bots fügen Zuschauerwünsche zu deiner eigenen Spotify-Warteschlange hinzu, und beide brauchen Spotify Premium. Sie unterscheiden sich bei der kostenlosen Warteschlangengröße, beim Zugang und dabei, was der Bot sonst für deinen Chat tut."
+    "lead": "ItsBagelBot fügt Songwünsche aus dem Chat deiner Spotify-Warteschlange hinzu. Auf jedem Twitch-Kanal kannst du festlegen, wie viele Songs jeder Zuschauer hinzufügen darf."
   },
   "reviewed": "2026-11-16",
-  "suits": {
-    "us": [
-      "Du willst eine lange Warteschlange im kostenlosen Tarif: Die Warteschlange ist unbegrenzt.",
-      "Du willst einen Bot für Song-Anfragen, eigene Befehle, Timer, Treuepunkte, Verlosungen und Spielstatistiken.",
-      "Dein Kanal ist neu oder klein. Du meldest dich mit Twitch an und legst los, ohne Mindestzahl an Followern.",
-      "Du willst genaue Treffer: Künstler und Titel in beliebiger Reihenfolge, und ohne Treffer wird abgelehnt."
-    ],
-    "them": [
-      "Du willst, dass Zuschauer auf einer Webseite mit Live-Ergebnissen suchen und wünschen. Referenz: https://spotchbot.com/docs/streamer-page.",
-      "Du willst eine OBS-Browserquelle, die den aktuellen Song und die Warteschlange zeigt. Referenz: https://spotchbot.com/docs/overlay.",
-      "Du willst Überspring-Abstimmungen oder eine maximale Songlänge. Referenz: https://spotchbot.com/docs/settings.",
-      "Du willst Song-Battle-Turniere oder eine Community-Playlist. Referenz: https://spotchbot.com/docs/pro."
-    ]
-  },
+  "suits": [
+    "Du willst eine lange Warteschlange im kostenlosen Tarif: Die Warteschlange ist unbegrenzt.",
+    "Du willst einen Bot für Song-Anfragen, eigene Befehle, Timer, Treuepunkte, Verlosungen und Spielstatistiken.",
+    "Dein Kanal ist neu oder klein. Du meldest dich mit Twitch an und legst los, ohne Mindestzahl an Followern.",
+    "Du willst genaue Treffer: Künstler und Titel in beliebiger Reihenfolge, und ohne Treffer wird abgelehnt."
+  ],
   "rows": [
     {
       "feature": "Musikquelle",
@@ -44,7 +36,7 @@
     },
     {
       "feature": "Kostenlose Warteschlange",
-      "us": "Die Warteschlange ist im kostenlosen Tarif unbegrenzt.",
+      "us": "Im kostenlosen Tarif kannst du die Warteschlange unbegrenzt lassen oder im Dashboard eine Obergrenze festlegen.",
       "them": "Der kostenlose Tarif fasst bis zu 6 Songs in der Warteschlange. Pro ist als unbegrenzt angegeben.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -74,19 +66,19 @@
     },
     {
       "feature": "Öffentliche Warteschlange",
-      "us": "Eine Live-Seite pro Kanal unter queue.itsbagelbot.com/sr/ zeigt den aktuellen Titel und die nächsten Wünsche. Sie dient nur zum Ansehen.",
+      "us": "Mit !srlist erhältst du im Chat den Link zur Live-Warteschlange deines Kanals. Dort siehst du den aktuellen Song und die nächsten Wünsche.",
       "them": "Eine Seite pro Kanal unter spotchbot.com/s/ bettet den Stream ein, zeigt die Warteschlange und nimmt nach einem Twitch-Login Wünsche über eine Live-Suche an.",
       "source": "https://spotchbot.com/docs/streamer-page"
     },
     {
       "feature": "OBS-Overlay",
-      "us": "Kein Overlay. !current und !srlist antworten im Chat, und die öffentliche Warteschlange zeigt dieselbe Liste.",
+      "us": "Füge das Songwunsch-Overlay als Browserquelle in OBS ein. Es zeigt den aktuellen Song und die nächsten Titel.",
       "them": "Eine transparente Browserquelle zeigt den aktuellen Song und die kommende Warteschlange.",
       "source": "https://spotchbot.com/docs/overlay"
     },
     {
       "feature": "Sperren und Zugang",
-      "us": "Berechtigungsstufen und Kontingente bestimmen, wer wünschen darf. Eine Sperrliste für Songs oder Künstler gibt es nicht.",
+      "us": "Lege fest, wer sich Songs wünschen darf. Für Zuschauer, Abonnenten, VIPs und Moderatoren kannst du eigene Limits setzen.",
       "them": "Wünsche lassen sich auf Gruppen wie Abonnenten beschränken. Nutzer sperren ist kostenlos; Songs, Alben und Künstler sperren braucht Pro.",
       "source": "https://spotchbot.com/docs/pro"
     },
@@ -110,34 +102,30 @@
       "Melde dich bei ItsBagelBot mit Twitch an und öffne im Dashboard die Seite Songwünsche.",
       "Trage Client ID und Secret deiner Spotify-App ein. Deine bestehende App funktioniert: Füge die Weiterleitungs-URI aus dem Dashboard hinzu und verbinde dann dein Spotify-Konto.",
       "Lege fest, wer einreihen darf, und die Limits pro Zuschauer. Schalte !sr, die Kanalpunkte-Belohnung oder beides ein.",
-      "Teste !sr im Chat und schalte danach die Song-Anfragen im alten Bot aus, damit der Chat nur eine Antwort erhält."
+      "Deaktiviere !sr in deinem bisherigen Bot, bevor du den Befehl mit ItsBagelBot testest."
     ],
     "cta": "Zur Anleitung zur Spotify-Einrichtung"
   },
   "faq": [
     {
-      "q": "Ist ItsBagelBot eine kostenlose Alternative zu SpotchBot?",
-      "a": "Song-Anfragen gehören zum kostenlosen Tarif von ItsBagelBot, mit einer unbegrenzten Warteschlange. Spotify Premium ist trotzdem nötig, wie bei jedem Bot, der eine Spotify-Warteschlange steuert."
+      "q": "Sind Songwünsche kostenlos?",
+      "a": "Ja. Songwünsche sind im kostenlosen Tarif von ItsBagelBot enthalten. Für die Wiedergabe brauchst du Spotify Premium."
     },
     {
-      "q": "Brauchen beide Bots Spotify Premium?",
-      "a": "Ja. Spotify lässt Apps die Warteschlange nur bei Premium-Konten steuern. Bei beiden Bots erstellst du außerdem deine eigene App im Entwicklerdashboard von Spotify."
+      "q": "Wie verbinde ich Spotify?",
+      "a": "Erstelle eine App im Spotify Developer Dashboard, verbinde dein Premium-Konto und starte die Wiedergabe auf einem Gerät."
     },
     {
-      "q": "Wann solltest du bei SpotchBot bleiben?",
-      "a": "Bleib dabei, wenn du die Wunsch-Webseite, das OBS-Overlay für die Warteschlange, Überspring-Abstimmungen, Song Battle oder die Community-Playlist nutzt. ItsBagelBot bietet diese nicht."
+      "q": "Braucht mein Kanal eine Mindestzahl an Followern?",
+      "a": "Nein. Du kannst ItsBagelBot verbinden, sobald du einen Twitch-Kanal hast."
     },
     {
-      "q": "Kann ein Kanal mit weniger als 100 Followern Spotify-Songwünsche nutzen?",
-      "a": "ItsBagelBot hat keine Mindestzahl an Followern: Melde dich mit Twitch an und richte es ein. Laut SpotchBot-Dokumentation brauchen neue Beta-Plätze mindestens 100 Twitch-Follower. Referenz: https://spotchbot.com/docs/troubleshooting."
+      "q": "Wie viele Songs passen in die kostenlose Warteschlange?",
+      "a": "Lass das Feld für das Limit leer, damit die Warteschlange unbegrenzt bleibt. Du kannst trotzdem ein Limit pro Zuschauer setzen."
     },
     {
-      "q": "Wie viele Songs fasst die kostenlose Warteschlange?",
-      "a": "Der kostenlose Tarif von ItsBagelBot bietet eine unbegrenzte Warteschlange. Die Tariftabelle von SpotchBot nennt bis zu 6 Songs bei Free und unbegrenzt bei Pro. Referenz: https://spotchbot.com/docs/pro."
-    },
-    {
-      "q": "Kann ich beide Bots gleichzeitig nutzen?",
-      "a": "Beide reagieren standardmäßig auf !sr, ein Wunsch bekäme also zwei Antworten und könnte doppelt eingereiht werden. Teste einen Bot nach dem anderen und schalte dabei !sr im anderen aus."
+      "q": "Kann ich die Spotify-Warteschlange in OBS anzeigen?",
+      "a": "Füge das Songwunsch-Overlay als Browserquelle in OBS ein. Es zeigt den aktuellen Song und die nächsten Titel."
     }
   ],
   "sources": [

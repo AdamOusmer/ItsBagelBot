@@ -2,29 +2,28 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import PageHero from '@bagel/ui/astro/PageHero.astro';
+import ComparisonIntro from './ComparisonIntro.astro';
+import ComparisonTable from './ComparisonTable.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Section from '@bagel/ui/astro/Section.astro';
 import Container from '@bagel/ui/astro/Container.astro';
 import SectionHeading from '@bagel/ui/astro/SectionHeading.astro';
-import Card from '@bagel/ui/astro/Card.astro';
-import Table from '@bagel/ui/astro/Table.astro';
-import Disclosure from '@bagel/ui/astro/Disclosure.astro';
-import Heading from '@bagel/ui/astro/Heading.astro';
+import ComparisonText from './ComparisonText.astro';
+import Icon from '@bagel/ui/astro/Icon.astro';
+import ComparisonNotes from './ComparisonNotes.astro';
 import Text from '@bagel/ui/astro/Text.astro';
+import RoundBadge from '@bagel/ui/astro/RoundBadge.astro';
+import Timeline from '@bagel/ui/astro/Timeline.astro';
+import TimelineItem from '@bagel/ui/astro/TimelineItem.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
-import StepCard from '@bagel/ui/astro/StepCard.astro';
 import LinkRow from '@bagel/ui/astro/LinkRow.astro';
-import Grid from '@bagel/ui/astro/Grid.astro';
 import Cluster from '@bagel/ui/astro/Cluster.astro';
 import type { CompareContent } from '../../lib/compare/content';
 
 interface Labels {
     title: string;
     reviewed: string;
-    suitsTitle: string;
     suitsUs: string;
-    suitsThem: string;
     tableEyebrow: string;
     tableTitle: string;
     colFeature: string;
@@ -49,128 +48,136 @@ interface Props {
 
 const { content, labels, loginHref, importHref, other, related } = Astro.props;
 const { hero, suits, rows, migrate, faq, sources, reviewed } = content;
-const columns = [
-    { heading: labels.suitsUs, items: suits.us },
-    { heading: labels.suitsThem, items: suits.them },
-];
 ---
 
-<PageHero eyebrow={hero.eyebrow} title={hero.title} description={hero.lead} />
+<ComparisonIntro hero={hero} reviewed={{ date: reviewed, label: labels.reviewed }} sections={[
+    { href: '#features', label: labels.tableEyebrow },
+    { href: '#switching', label: labels.migrateEyebrow },
+    { href: '#faq', label: labels.faqEyebrow },
+    { href: '#sources', label: labels.sourcesTitle },
+]} />
 
-<Text size="xs" mono tone="muted" class="vs__reviewed"><time datetime={reviewed}>{labels.reviewed}</time></Text>
-
-<Section size="band">
+<Section size="sm" class="vs__band">
   <Container>
-    <SectionHeading title={labels.suitsTitle} />
-    <Grid cols={2} gap={5} stackAt="md" class="vs__suits">
-        {columns.map((column, i) => (
-            <Card class="vs__suit reveal-in" style={`--reveal-i: ${i}`}>
-                <Heading level={5} as="h3">{column.heading}</Heading>
-                <ul class="vs__list">
-                    {column.items.map((item) => <li><Text size="sm" tone="muted" as="span">{item}</Text></li>)}
-                </ul>
-            </Card>
+    <SectionHeading align="left" class="vs__heading" variant="display" title={labels.suitsUs} />
+    <ul class="vs__list">
+        {suits.map((item) => (
+            <li class="vs__item">
+                <Icon name="check" size={18} class="vs__tick" />
+                <Text tone="muted-soft" as="span"><ComparisonText text={item} /></Text>
+            </li>
         ))}
-    </Grid>
+    </ul>
   </Container>
 </Section>
 
-<Section size="band">
+<Section size="sm" class="vs__band" id="features">
   <Container>
-    <SectionHeading eyebrow={labels.tableEyebrow} title={labels.tableTitle} />
-    <Card flush class="vs__table reveal-in">
-        <Table roomy label={labels.title} minWidth="52rem">
-            <thead>
-                <tr>
-                    <th scope="col">{labels.colFeature}</th>
-                    <th scope="col">ItsBagelBot</th>
-                    <th scope="col">{labels.competitor}</th>
-                    <th scope="col">{labels.colSource}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {rows.map((row) => (
-                    <tr>
-                        <th scope="row" class="vs__feature">{row.feature}</th>
-                        <td class="acc">{row.us}</td>
-                        <td class="mut">{row.them}</td>
-                        <td><TextLink variant="inline" href={row.source} external>{labels.sourceLink}</TextLink></td>
-                    </tr>
-                ))}
-            </tbody>
-        </Table>
-    </Card>
+    <SectionHeading align="left" class="vs__heading" variant="display" title={labels.tableTitle} />
+    <ComparisonTable
+        class="vs__table"
+        label={labels.title}
+        headings={[labels.colFeature, 'ItsBagelBot', labels.competitor, labels.colSource]}
+        rows={rows.map((row) => ({ title: row.feature, cells: [row.us, row.them], source: row.source }))}
+        sourceLink={labels.sourceLink}
+    />
   </Container>
 </Section>
 
-<Section size="band">
-  <Container>
-    <SectionHeading eyebrow={labels.migrateEyebrow} title={migrate.title} />
-    <Grid as="ol" cols={3} gap={5} stackAt="md">
+<Section size="sm" class="vs__band" id="switching">
+  <Container class="migration">
+    <SectionHeading variant="display" class="migration__title" align="left" title={migrate.title} />
+    <Timeline aria-label={labels.migrateEyebrow} class="migration__steps">
         {migrate.steps.map((step, i) => (
-            <StepCard index={i + 1} class="reveal-in" style={`--reveal-i: ${i}`}>{step}</StepCard>
+            <TimelineItem dot={false} class="migration__step">
+                <RoundBadge size="md" solid class="migration__number" aria-hidden="true">{i + 1}</RoundBadge>
+                <Text tone="muted-soft"><ComparisonText text={step} /></Text>
+            </TimelineItem>
         ))}
-    </Grid>
-    <Cluster justify="center" gap={3} class="vs__actions reveal-in">
-        <ButtonLink href={importHref}>{migrate.cta}</ButtonLink>
-        <ButtonLink variant="secondary" href={loginHref}>{labels.cta}</ButtonLink>
-        <ButtonLink variant="secondary" href={other.href}>{other.label}</ButtonLink>
+    </Timeline>
+    <Cluster gap={3} class="vs__actions">
+        <ButtonLink class="migration__cta" href={importHref}><bb-fit>{migrate.cta}</bb-fit></ButtonLink>
+        <ButtonLink variant="secondary" href={loginHref}><bb-fit>{labels.cta}</bb-fit></ButtonLink>
+        <TextLink class="migration__more" variant="quiet" href={other.href}>{other.label}</TextLink>
     </Cluster>
   </Container>
 </Section>
 
-<Section size="band">
-  <Container>
-    <SectionHeading eyebrow={labels.faqEyebrow} title={labels.faqTitle} />
-    <div class="vs__faq">
-        {faq.map((item, i) => (
-            <Disclosure summary={item.q} index={String(i + 1).padStart(2, '0')} class="reveal-in" style={`--reveal-i: ${i}`}>
-                <Text size="sm" tone="muted">{item.a}</Text>
-            </Disclosure>
-        ))}
-    </div>
-  </Container>
-</Section>
-
-<Section size="band">
-  <Container>
-    <LinkRow title={labels.sourcesTitle} links={sources.map((source) => ({ href: source.url, label: source.label, external: true }))} class="vs__sources" />
-  </Container>
-</Section>
-
-<Section size="band" class="vs--last">
-  <Container>
+<ComparisonNotes scope="vs" faqTitle={labels.faqTitle} faq={faq} sourcesTitle={labels.sourcesTitle} sources={sources}>
     <LinkRow title={related.title} links={related.links} class="vs__related" />
-  </Container>
-</Section>
+</ComparisonNotes>
 
 <style>
-    .vs--last { padding-bottom: var(--bb-space-section); }
+    .vs__band { scroll-margin-top: var(--nav-offset); }
 
-    .vs__reviewed {
-        margin: -8px 0 0;
-        text-align: center;
+    .vs__heading {
+        --section-title-size: clamp(28px, 3vw, 38px);
+        --section-heading-lines-phone: 1;
+        margin-bottom: 26px;
     }
-
-    .vs__suits,
-    .vs__faq {
-        max-width: var(--bb-content-hero);
-        margin-inline: auto;
-    }
-
-    .vs__suit { --card-pad: 28px; height: 100%; }
 
     .vs__list {
         display: grid;
-        gap: 10px;
-        margin: 16px 0 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px clamp(32px, 5vw, 80px);
+        margin: 0;
         padding: 0;
         list-style: none;
     }
 
-    .vs__table { max-width: var(--bb-content-max); margin-inline: auto; }
+    .vs__item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 10px;
+    }
+    .vs__tick { color: var(--bb-green-glow); margin-top: 3px; }
 
-    .vs__feature { min-width: 9rem; }
+    .migration {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-rows: auto 1fr;
+        gap: 26px clamp(40px, 7vw, 104px);
+    }
 
-    .vs__actions { margin-top: 40px; }
+    .migration__title {
+        --section-heading-lines: 3;
+        --section-title-size: clamp(30px, 3.4vw, 44px);
+        margin-bottom: 0;
+    }
+
+    .migration__steps {
+        --timeline-gap: 24px;
+        --timeline-gutter: 0;
+        --timeline-rail-x: 16px;
+        --timeline-rail-display: none;
+        grid-area: 1 / 2 / 3 / 3;
+    }
+
+    .migration__step {
+        display: flex;
+        gap: 16px;
+        overflow-wrap: anywhere;
+    }
+
+    .migration__step:not(:last-child)::before {
+        content: '';
+        position: absolute;
+        left: var(--timeline-rail-x);
+        top: 32px;
+        bottom: calc(-1 * var(--timeline-gap));
+        width: 1px;
+        background: rgba(var(--bb-white-rgb), .12);
+    }
+
+    .migration__number { color: var(--bb-tan-light); font-size: 14px; box-shadow: none; }
+    .vs__actions { align-self: start; min-width: 0; }
+    .migration__cta { max-width: 100%; }
+    .migration__more { flex-basis: 100%; }
+
+    @media (max-width: 880px) {
+        .vs__list { grid-template-columns: 1fr; }
+        .migration { grid-template-columns: minmax(0, 1fr); }
+        .migration__title { --section-heading-lines: 2; }
+        .migration__steps { grid-area: auto; }
+    }
 </style>

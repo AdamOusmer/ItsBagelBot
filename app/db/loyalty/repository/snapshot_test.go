@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
 
 	"github.com/stretchr/testify/assert"
@@ -20,8 +21,7 @@ func TestSnapshotsExpireAndPruneIndependently(t *testing.T) {
 	require.NoError(t, r.ApplyWatchAward(ctx, award))
 	private := takeSnapshot(t, r)
 	public := setFreeze(t, r)
-	_, err := raw.ExecContext(ctx, `UPDATE loyalty_snapshots SET expires_at_ms=? WHERE user_id=? AND snapshot_id=?`,
-		time.Now().Add(-time.Second).UnixMilli(), freezeChannel, private.SnapshotID)
+	err := raw.Snapshot.Update().Where(snapshot.IDEQ(freezeChannel), snapshot.SnapshotIDEQ(string(private.SnapshotID))).SetExpiresAtMs(time.Now().Add(-time.Second).UnixMilli()).Exec(ctx)
 	require.NoError(t, err)
 	_, _, err = r.SnapshotBalance(ctx, freezeChannel, freezeViewer, private.SnapshotID)
 	require.ErrorIs(t, err, loyaltyrepo.ErrSnapshotGone)
@@ -36,9 +36,7 @@ func TestSnapshotsExpireAndPruneIndependently(t *testing.T) {
 		id   loyaltyrepo.SnapshotID
 		rows int
 	}{{private.SnapshotID, 0}, {public.SnapshotID, 1}} {
-		var count int
-		err := raw.QueryRowContext(ctx, `SELECT COUNT(*) FROM loyalty_freeze_balances WHERE user_id=? AND snapshot_id=?`, freezeChannel, tc.id).Scan(&count)
-		require.NoError(t, err)
+		count := frozenCount(t, raw, tc.id)
 		assert.Equal(t, tc.rows, count)
 	}
 }

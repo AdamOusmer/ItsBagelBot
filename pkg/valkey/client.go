@@ -21,6 +21,7 @@ const (
 	writePoolIdleTime   = 30 * time.Second
 	connWriteTimeout    = 5 * time.Second
 
+	pipelineRingScale      = 8
 	localPipelineMultiplex = 5
 	localBufferSize        = 8 << 10
 
@@ -38,18 +39,18 @@ func withWritePool(opts valkey_go.ClientOption) valkey_go.ClientOption {
 	opts.BlockingPoolSize = writePoolSize
 	opts.BlockingPoolCleanup = writePoolIdleTime
 	opts.BlockingPoolMinSize = writePoolMinSize
-	opts.ReadBufferEachConn = writePoolBufferSize
-	opts.WriteBufferEachConn = writePoolBufferSize
 	return opts
 }
 
 // No replica reads: this route serves writes, Primary views and keyspace subscriptions.
 func buildOption(address, password string, tlsConfig *tls.Config) valkey_go.ClientOption {
 	opts := valkey_go.ClientOption{
-		InitAddress:  []string{address},
-		Password:     password,
-		DisableCache: true,
-		TLSConfig:    cloneTLSConfig(tlsConfig),
+		InitAddress:         []string{address},
+		ReadBufferEachConn:  writePoolBufferSize,
+		WriteBufferEachConn: writePoolBufferSize,
+		Password:            password,
+		DisableCache:        true,
+		TLSConfig:           cloneTLSConfig(tlsConfig),
 	}
 	if tlsConfig != nil {
 		opts.DialCtxFn = nativeTLSDial
@@ -73,12 +74,16 @@ type Client struct {
 }
 
 func NewClient(address, password string) (valkey_go.Client, error) {
+	return newClient(address, password, valkey_go.NewClient)
+}
+
+func newClient(address, password string, open valkeyClientFactory) (valkey_go.Client, error) {
 	tlsConfig, err := clientTLSConfig()
 	if err != nil {
 		return nil, err
 	}
 	address = secureAddress(address, tlsConfig != nil)
-	master, err := valkey_go.NewClient(withWritePool(buildOption(address, password, tlsConfig)))
+	master, err := open(withWritePool(buildOption(address, password, tlsConfig)))
 	if err != nil {
 		return nil, err
 	}
@@ -95,17 +100,17 @@ func NewClient(address, password string) (valkey_go.Client, error) {
 		),
 	}
 
-	nodeIP := os.Getenv("NODE_IP")
-	if nodeIP == "" {
+	nodeIP, configured := os.Getenv("NODE_IP"), os.Getenv("VALKEY_LOCAL_ADDR")
+	if nodeIP == "" && configured == "" {
 		return wrapped, nil
 	}
 
 	localAddress := (localEndpoint{
 		nodeIP:     nodeIP,
-		configured: os.Getenv("VALKEY_LOCAL_ADDR"),
+		configured: configured,
 		tlsEnabled: tlsConfig != nil,
 	}).address()
-	local, err := valkey_go.NewClient((localReadConfig{
+	local, err := open((localReadConfig{
 		address:   localAddress,
 		password:  password,
 		tlsConfig: tlsConfig,
@@ -133,6 +138,7 @@ func (c localReadConfig) option() valkey_go.ClientOption {
 		DisableCache:        true,
 		TLSConfig:           cloneTLSConfig(c.tlsConfig),
 		PipelineMultiplex:   localPipelineMultiplex,
+		RingScaleEachConn:   pipelineRingScale,
 		ReadBufferEachConn:  localBufferSize,
 		WriteBufferEachConn: localBufferSize,
 		Dialer:              net.Dialer{Timeout: localDialTimeout},

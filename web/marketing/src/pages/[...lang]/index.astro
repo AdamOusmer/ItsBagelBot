@@ -3,16 +3,8 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import Layout from '../../layouts/Layout.astro'
-import Header from '../../components/home/Header.astro'
-import Encryption from '../../components/home/Encryption.astro'
-import Playground from '../../components/home/Playground.astro'
-import Games from '../../components/home/Games.astro'
-import EcoFriendly from '../../components/home/EcoFriendly.astro'
-import QuietWork from '../../components/home/QuietWork.astro'
-import SafetyLayers from '../../components/home/SafetyLayers.astro'
-import Steps from '../../components/home/Steps.astro'
-import Finale from '../../components/home/Finale.astro'
-import SectionSeam from '../../components/home/SectionSeam.astro'
+import Studio from '../../components/home/Studio.astro'
+import HomeSections from '../../components/home/HomeSections.astro'
 import { getLangFromUrl, useTranslations, localeStaticPaths } from '../../i18n/ui';
 
 export const getStaticPaths = localeStaticPaths;
@@ -21,21 +13,6 @@ const t = useTranslations(getLangFromUrl(Astro.url));
 ---
 
 <Layout title={t('home.metaTitle')} description={t('home.metaDesc')} aiDoc="https://ai.itsbagelbot.com/product.md">
-    <Header />
-    <SectionSeam />
-    <Playground />
-    <SectionSeam tone="tan" />
-    <QuietWork />
-    <SectionSeam />
-    <Games />
-    <SectionSeam tone="tan" />
-    <EcoFriendly />
-    <SectionSeam />
-    <SafetyLayers />
-    <SectionSeam />
-    <Encryption />
-    <SectionSeam tone="tan" />
-    <Steps />
-    <SectionSeam />
-    <Finale />
+    <Studio />
+    <HomeSections />
 </Layout>

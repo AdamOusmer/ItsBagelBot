@@ -116,9 +116,7 @@ func (_u *CounterEntryUpdate) Mutation() *CounterEntryMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CounterEntryUpdate) Save(ctx context.Context) (int, error) {
-	if err := _u.defaults(); err != nil {
-		return 0, err
-	}
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -145,15 +143,11 @@ func (_u *CounterEntryUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CounterEntryUpdate) defaults() error {
+func (_u *CounterEntryUpdate) defaults() {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
-		if counterentry.UpdateDefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counterentry.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counterentry.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -338,9 +332,7 @@ func (_u *CounterEntryUpdateOne) Select(field string, fields ...string) *Counter
 
 // Save executes the query and returns the updated CounterEntry entity.
 func (_u *CounterEntryUpdateOne) Save(ctx context.Context) (*CounterEntry, error) {
-	if err := _u.defaults(); err != nil {
-		return nil, err
-	}
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -367,15 +359,11 @@ func (_u *CounterEntryUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CounterEntryUpdateOne) defaults() error {
+func (_u *CounterEntryUpdateOne) defaults() {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
-		if counterentry.UpdateDefaultUpdatedAt == nil {
-			return fmt.Errorf("ent: uninitialized counterentry.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
-		}
 		v := counterentry.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
-	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

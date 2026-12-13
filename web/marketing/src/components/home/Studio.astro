@@ -1,0 +1,30 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { cast, folds, warmth } from '@bagel/ui/lib/studio';
+import '@bagel/ui/styles/elements/studio-hero.css';
+import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
+import FooterSky from '@bagel/ui/astro/FooterSky.astro';
+import BolotaSvg from '../BolotaSvg.astro';
+import Header from './Header.astro';
+import { staticBolota } from '../../lib/bolota';
+---
+
+<Header>
+    <div slot="scene" class="header-sky"><AmbientSky position="contained" stillStars {warmth} /></div>
+    <div slot="scene" class="sky studio-sky" aria-hidden="true"><FooterSky /></div>
+    <div slot="scene" class="starfield portrait" aria-hidden="true">
+        <div class="aurora">
+            {folds.map(({ style, dust }) => (
+                <div class="fold" style={style}>
+                    <div class="veil"></div>
+                    {dust.map(position => <span class="dust" style={position}></span>)}
+                </div>
+            ))}
+        </div>
+        {cast.map(({ pose, name, size, tone, expression }) => (
+            <BolotaSvg class={`mascot ${pose}`} follow bolota={staticBolota(name, size, tone, expression)} expression={pose} />
+        ))}
+    </div>
+</Header>

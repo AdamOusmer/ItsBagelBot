@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -218,39 +220,48 @@ func TestCounterPublicationRetryPreservesBatch(t *testing.T) {
 	require.Empty(t, r.pending)
 }
 
-func TestCounterPublicationRetriesWithoutHorizon(t *testing.T) {
+func TestCounterPublicationsStopRetryingAfterDuplicateWindow(t *testing.T) {
+	for _, kind := range []string{data.SubjectLoyaltyCounters, data.SubjectLoyaltyEarned} {
+		t.Run(kind, func(t *testing.T) { counterPublicationWindow(t, outageKind{subject: kind}) })
+	}
+}
+
+type outageKind struct{ subject string }
+
+func counterPublicationWindow(t *testing.T, kind outageKind) {
 	pub := &uncertainCounterPublisher{fail: true}
 	core, logs := observer.New(zap.ErrorLevel)
 	now := time.Unix(1_700_000_000, 0)
 	r := retryReporter(pub, zap.New(core), func() time.Time { return now })
-	r.BumpBot(data.CounterMessagesProcessed, 3)
-	r.flush(context.Background())
-	require.Len(t, r.pending, 1)
-	batchID := r.pending[0].id
-	original := pub.payloads[data.SubjectLoyaltyCounters][0]
-	r.BumpBot(data.CounterMessagesProcessed, 2)
-	for _, elapsed := range []time.Duration{0, time.Second, time.Hour, 24 * time.Hour, 72 * time.Hour} {
-		now = now.Add(elapsed)
-		r.flush(t.Context())
-		require.Len(t, r.pending, 1)
-		require.Equal(t, batchID, r.pending[0].id)
-		require.EqualValues(t, 2, r.bumps[counterAgg{name: data.CounterMessagesProcessed, scope: data.CounterScopeBot}].delta)
-	}
-	bodies := pub.payloads[data.SubjectLoyaltyCounters]
-	for _, body := range bodies {
-		require.Equal(t, original, body)
-	}
-	require.Len(t, logs.FilterMessage("loyalty batch retained for retry").All(), 4)
-	pub.fail = false
-	now = now.Add(30 * time.Second)
-	r.flush(t.Context())
-	require.Empty(t, r.pending)
-	recovered := pub.payloads[data.SubjectLoyaltyCounters]
-	require.Equal(t, original, recovered[len(bodies)])
-	var next data.CounterBumpedDTO
-	require.NoError(t, codec.Unmarshal(recovered[len(bodies)+1], &next))
-	require.NotEqual(t, batchID, next.BatchID)
-	require.EqualValues(t, 2, next.Bumps[0].Delta)
+	reporter := newOutageReporter(r, nil, kind.subject)
+	reporter.record(1)
+	reporter.flush(t.Context())
+	require.Equal(t, 1, reporter.backlog().pending)
+	now = now.Add(bus.DuplicateWindow)
+	reporter.flush(t.Context())
+	require.Equal(t, 1, reporter.backlog().pending, "a batch exactly one window old is still retried")
+	published := len(pub.subjects)
+	now = now.Add(time.Second)
+	reporter.flush(t.Context())
+	require.Equal(t, counterReporterBacklog{dropped: 1}, reporter.backlog())
+	require.Len(t, pub.subjects, published, "a dropped batch is never republished")
+	dropped := logs.FilterMessage("loyalty batch dropped after duplicate window").All()
+	require.Len(t, dropped, 1)
+	require.Equal(t, bus.DuplicateWindow+time.Second, dropped[0].ContextMap()["age"])
+}
+
+func TestCounterBatchesPublishToTheirUserPartition(t *testing.T) {
+	pub := &rawPublisher{}
+	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r.BumpChannel(11, "deaths", 1)
+	r.BumpChannel(4, "deaths", 1)
+	r.BumpBot("feeds", 1)
+	r.Earn(PointEarning{BroadcasterID: 11, ViewerID: 7, Points: 1})
+	r.Close()
+	require.ElementsMatch(t, []string{"data.loyalty.counters.3", "data.loyalty.counters.4", "data.loyalty.counters.0", data.SubjectLoyaltyEarned}, pub.subjects)
+	var dto data.CounterBumpedDTO
+	require.NoError(t, codec.Unmarshal(pub.payloads["data.loyalty.counters.3"][0], &dto))
+	require.Equal(t, uint64(11), dto.UserID)
 }
 
 func TestCommandPublicationRetainsOverflowKeyAndRetry(t *testing.T) {
@@ -288,13 +299,19 @@ func TestStatsRejectNegativeAndOverflow(t *testing.T) {
 
 type rawPublisher struct {
 	payloads map[string][][]byte
+	subjects []string
 }
 
 func (p *rawPublisher) PublishOwned(_ context.Context, subject string, payload []byte) error {
 	if p.payloads == nil {
 		p.payloads = map[string][][]byte{}
 	}
-	p.payloads[subject] = append(p.payloads[subject], append([]byte(nil), payload...))
+	body := append([]byte(nil), payload...)
+	p.subjects = append(p.subjects, subject)
+	p.payloads[subject] = append(p.payloads[subject], body)
+	if strings.HasPrefix(subject, data.SubjectLoyaltyCounters+".") {
+		p.payloads[data.SubjectLoyaltyCounters] = append(p.payloads[data.SubjectLoyaltyCounters], body)
+	}
 	return nil
 }
 

@@ -11,8 +11,7 @@ const PAGES: Record<string, () => Promise<PageModule>> = {
   leaderboard: () => import('./public/leaderboard'),
   commands: () => import('./public/commands'),
   queue: () => import('./public/queue'),
-  songqueue: () => import('./public/queue'),
-  login: () => import('./public/login')
+  songqueue: () => import('./public/queue')
 };
 
 enhanceShell();

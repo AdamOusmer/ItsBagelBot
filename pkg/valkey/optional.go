@@ -27,16 +27,15 @@ type optionalClient struct {
 }
 
 func NewOptionalClient(address, password string) (vk.Client, error) {
-	tlsConfig, err := clientTLSConfig()
-	if err != nil {
-		return nil, err
-	}
-	option := withWritePool(buildOption(secureAddress(address, tlsConfig != nil), password, tlsConfig))
+	return newClient(address, password, openOptional)
+}
+
+func openOptional(option vk.ClientOption) (vk.Client, error) {
 	connect := func() (vk.Client, error) { return vk.NewClient(option) }
 	if client, err := connect(); err == nil {
-		return &Client{Client: client}, nil
+		return client, nil
 	}
-	return &Client{Client: newOptionalClient(connect)}, nil
+	return newOptionalClient(connect), nil
 }
 
 func newOptionalClient(connect func() (vk.Client, error)) *optionalClient {

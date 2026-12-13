@@ -5,22 +5,14 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
+	"ItsBagelBot/app/db/loyalty/ent/watchretention"
+	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
 	"ItsBagelBot/internal/watchtime"
-	"github.com/go-sql-driver/mysql"
 )
-
-func (r *Loyalty) ensureWatchWindowStartColumns(ctx context.Context) error {
-	for _, table := range watchHistoryTables {
-		if err := r.ensureWatchHistoryAgeSchema(ctx, table); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 const (
 	watchHistoryPruneBatch  = 1000
@@ -28,35 +20,13 @@ const (
 	watchHistoryPruneBudget = 2 * time.Second
 )
 
-func (r *Loyalty) ensureWatchRetentionSchema(ctx context.Context) error {
-	if _, err := r.sqldb.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS loyalty_watch_retention (id INTEGER PRIMARY KEY, finalized_window_ms BIGINT NOT NULL)`); err != nil {
-		return err
-	}
-	_, err := r.sqldb.ExecContext(ctx, r.insertIgnore()+` INTO loyalty_watch_retention (id,finalized_window_ms) VALUES (1,0)`)
-	return err
-}
-
-const watchRetentionQuery = `SELECT finalized_window_ms FROM loyalty_watch_retention WHERE id=1`
-
-func (r *Loyalty) lockWatchRetention(ctx context.Context, tx *sql.Tx) (int64, error) {
-	if _, err := tx.ExecContext(ctx, `UPDATE loyalty_watch_retention SET finalized_window_ms=finalized_window_ms WHERE id=1`); err != nil {
+func (r *Loyalty) readWatchRetention(ctx context.Context, tx *ent.Tx) (int64, error) {
+	q := tx.WatchRetention.Query().Where(watchretention.IDEQ(1))
+	row, err := readLocked(ctx, q.Clone().ForShare().Only, q.Only)
+	if err != nil {
 		return 0, err
 	}
-	return scanWatchRetention(tx.QueryRowContext(ctx, watchRetentionQuery))
-}
-
-func (r *Loyalty) readWatchRetention(ctx context.Context, tx *sql.Tx) (int64, error) {
-	if r.dialect == "sqlite3" {
-		return r.lockWatchRetention(ctx, tx)
-	}
-	// Do not treat this chunk lock as whole-award protection or finalization can strand unpaid viewers.
-	return scanWatchRetention(tx.QueryRowContext(ctx, watchRetentionQuery+" LOCK IN SHARE MODE"))
-}
-
-func scanWatchRetention(row *sql.Row) (int64, error) {
-	var finalized int64
-	err := row.Scan(&finalized)
-	return finalized, err
+	return row.FinalizedWindowMs, nil
 }
 
 // Cap the barrier below every retained unpaid outbox window or partial awards cannot finish.
@@ -74,97 +44,15 @@ func (r *Loyalty) PruneWatchHistory(ctx context.Context, safeCutoffUnixMilli int
 	return r.pruneRetiredWatchHistory(ctx, finalized)
 }
 
-type watchSchemaColumn struct {
-	table      watchHistoryTable
-	name       string
-	definition string
-}
-
-func (r *Loyalty) ensureWatchOperationState(ctx context.Context) error {
-	column := watchSchemaColumn{table: watchHistoryTables[0], name: "completed", definition: "INTEGER NOT NULL DEFAULT 1"}
-	return r.ensureWatchColumn(ctx, column)
-}
-
-func (r *Loyalty) ensureWatchColumn(ctx context.Context, column watchSchemaColumn) error {
-	present, err := r.watchColumnPresent(ctx, column)
-	if err != nil || present {
-		return err
-	}
-	_, err = r.sqldb.ExecContext(ctx, "ALTER TABLE "+column.table.name+" ADD COLUMN "+column.name+" "+column.definition)
-	return ignoreMySQLSchemaRace(err, 1060)
-}
-
-func (r *Loyalty) watchColumnPresent(ctx context.Context, column watchSchemaColumn) (bool, error) {
-	if r.dialect == "sqlite3" {
-		return r.sqliteWatchColumnPresent(ctx, column)
-	}
-	var count int
-	err := r.sqldb.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?`, column.table.name, column.name).Scan(&count)
-	return count != 0, err
-}
-
-func (r *Loyalty) sqliteWatchColumnPresent(ctx context.Context, column watchSchemaColumn) (bool, error) {
-	rows, err := r.sqldb.QueryContext(ctx, "PRAGMA table_info("+column.table.name+")")
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	present := false
-	for rows.Next() {
-		matches, err := scanWatchColumn(rows, column)
-		if err != nil {
-			return false, err
-		}
-		present = present || matches
-	}
-	return present, rows.Err()
-}
-
-type watchHistoryIndex struct {
-	suffix  string
-	columns string
-	unique  bool
-}
-
-func (r *Loyalty) ensureWatchIndex(ctx context.Context, table watchHistoryTable, index watchHistoryIndex) error {
-	name := "idx_" + table.name + "_" + index.suffix
-	create := "CREATE INDEX "
-	if index.unique {
-		create = "CREATE UNIQUE INDEX "
-	}
-	on := " ON " + table.name + " (" + index.columns + ")"
-	stmt := create + name + on
-	if r.dialect == "sqlite3" {
-		_, err := r.sqldb.ExecContext(ctx, create+"IF NOT EXISTS "+name+on)
-		return err
-	}
-	var count int
-	if err := r.sqldb.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=? AND index_name=?", table.name, name).Scan(&count); err != nil {
-		return err
-	}
-	if count != 0 {
-		return nil
-	}
-	_, err := r.sqldb.ExecContext(ctx, stmt)
-	return ignoreMySQLSchemaRace(err, 1061)
-}
-
-func ignoreMySQLSchemaRace(err error, number uint16) error {
-	var myErr *mysql.MySQLError
-	if !errors.As(err, &myErr) {
-		return err
-	}
-	if myErr.Number == number {
-		return nil
-	}
-	return err
-}
-
 func (r *Loyalty) advanceWatchRetention(ctx context.Context, cutoff int64) (int64, error) {
-	if _, err := r.sqldb.ExecContext(ctx, `UPDATE loyalty_watch_retention SET finalized_window_ms=? WHERE id=1 AND finalized_window_ms<?`, cutoff, cutoff); err != nil {
+	if err := r.client.WatchRetention.Update().Where(watchretention.IDEQ(1), watchretention.FinalizedWindowMsLT(cutoff)).SetFinalizedWindowMs(cutoff).Exec(ctx); err != nil {
 		return 0, err
 	}
-	return scanWatchRetention(r.sqldb.QueryRowContext(ctx, watchRetentionQuery))
+	row, err := r.client.WatchRetention.Get(ctx, 1)
+	if err != nil {
+		return 0, err
+	}
+	return row.FinalizedWindowMs, nil
 }
 
 func (r *Loyalty) pruneRetiredWatchHistory(ctx context.Context, finalized int64) error {
@@ -178,49 +66,25 @@ func (r *Loyalty) pruneRetiredWatchHistory(ctx context.Context, finalized int64)
 }
 
 func (r *Loyalty) pruneWatchHistoryPass(ctx context.Context, finalized int64) (bool, error) {
-	more := false
-	for _, table := range watchHistoryTables {
-		filled, err := r.pruneWatchTable(ctx, finalized, table)
-		if err != nil {
-			return false, err
-		}
-		more = more || filled
-	}
-	return more, nil
-}
-
-func (r *Loyalty) watchHistoryDeleteQuery(table watchHistoryTable) string {
-	condition := " WHERE created_at<=? AND window_started_at_ms<=? ORDER BY window_started_at_ms,created_at LIMIT ?"
-	if table.name == "loyalty_watch_operations" {
-		condition = " WHERE completed=1 AND created_at<=? AND window_started_at_ms<=? ORDER BY window_started_at_ms,created_at LIMIT ?"
-	}
-	if r.dialect == "sqlite3" {
-		return "DELETE FROM " + table.name + " WHERE " + table.identity + " IN (SELECT " + table.identity + " FROM " + table.name + condition + ")"
-	}
-	return "DELETE FROM " + table.name + condition
-}
-
-func (r *Loyalty) ensureWatchHistoryAgeSchema(ctx context.Context, table watchHistoryTable) error {
-	column := watchSchemaColumn{table: table, name: "window_started_at_ms", definition: "BIGINT NOT NULL DEFAULT 0"}
-	if err := r.ensureWatchColumn(ctx, column); err != nil {
-		return err
-	}
-	return r.ensureWatchIndex(ctx, table, watchHistoryIndex{suffix: "window", columns: "window_started_at_ms,created_at"})
-}
-
-func scanWatchColumn(rows *sql.Rows, column watchSchemaColumn) (bool, error) {
-	var position, nonnull, primary int
-	var name, kind string
-	var defaultValue sql.NullString
-	err := rows.Scan(&position, &name, &kind, &nonnull, &defaultValue, &primary)
-	return name == column.name, err
-}
-
-func (r *Loyalty) pruneWatchTable(ctx context.Context, finalized int64, table watchHistoryTable) (bool, error) {
-	result, err := r.sqldb.ExecContext(ctx, r.watchHistoryDeleteQuery(table), finalized/1000, finalized, watchHistoryPruneBatch)
+	ops := watchoperation.And(watchoperation.CompletedEQ(1), watchoperation.CreatedAtLTE(finalized/1000), watchoperation.WindowStartedAtMsLTE(finalized))
+	viewers := watchviewer.And(watchviewer.CreatedAtLTE(finalized/1000), watchviewer.WindowStartedAtMsLTE(finalized))
+	a, err := pruneHistory(ctx, r.client.WatchOperation.Query().Where(ops).Order(ent.Asc(watchoperation.FieldWindowStartedAtMs, watchoperation.FieldCreatedAt)).Limit(watchHistoryPruneBatch).IDs, func(ids []string) (int, error) {
+		return r.client.WatchOperation.Delete().Where(ops, watchoperation.IDIn(ids...)).Exec(ctx)
+	})
 	if err != nil {
 		return false, err
 	}
-	n, err := result.RowsAffected()
-	return n == watchHistoryPruneBatch, err
+	b, err := pruneHistory(ctx, r.client.WatchViewer.Query().Where(viewers).Order(ent.Asc(watchviewer.FieldWindowStartedAtMs, watchviewer.FieldCreatedAt)).Limit(watchHistoryPruneBatch).IDs, func(ids []string) (int, error) {
+		return r.client.WatchViewer.Delete().Where(viewers, watchviewer.IDIn(ids...)).Exec(ctx)
+	})
+	return a || b, err
+}
+
+func pruneHistory(ctx context.Context, selectIDs func(context.Context) ([]string, error), remove func([]string) (int, error)) (bool, error) {
+	ids, err := selectIDs(ctx)
+	if err != nil || len(ids) == 0 {
+		return false, err
+	}
+	_, err = remove(ids)
+	return len(ids) == watchHistoryPruneBatch, err
 }

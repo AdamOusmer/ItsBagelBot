@@ -2,15 +2,7 @@
   "eyebrow": "Moderation in mehreren Schichten",
   "title": "Was passiert, bevor eine Nachricht den Chat erreicht.",
   "juryTitle": "Mehrere Klassifikatoren müssen sich einig sein.",
-  "juryVerdict": "Konsens",
-  "spam": "Spam",
-  "hate": "Hass",
   "gatesTitle": "Feste Prüfungen fangen das Offensichtliche ab.",
-  "gateRate": "Rate",
-  "gateShape": "Form",
-  "gateLink": "Link",
-  "gatesPassed": "3 Prüfungen bestanden",
   "networkTitle": "Ein Raid warnt jeden geschützten Kanal.",
-  "networkAlert": "Raid-Signatur",
-  "networkStatus": "Netzwerk geschützt"
+  "spamRemoved": "⌁ entfernt · link-spam · 0 zuschauer haben es gesehen"
 }

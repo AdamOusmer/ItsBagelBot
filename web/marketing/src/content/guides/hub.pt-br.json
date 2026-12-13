@@ -4,7 +4,7 @@
     "description": "Siga nossos tutoriais visuais de configuração do bot da Twitch: comandos, dados da API, contadores, pedidos do Spotify, Govee e compartilhamento do painel.",
     "eyebrow": "Guias",
     "heading": "Domine o bot.",
-    "lead": "Todo guia funciona no plano gratuito, exceto as partes marcadas como beta Premium, e cada um leva dez minutos ou menos para ser lido."
+    "lead": "Siga os guias no plano gratuito. Indicamos as etapas que exigem acesso ao beta Premium."
   },
   "readCta": "Ler o guia",
   "tool": {
@@ -12,9 +12,7 @@
     "eyebrow": "Ferramenta interativa",
     "name": "Criador de comandos",
     "description": "Escreva a mensagem como uma frase, clique para inserir as partes inteligentes, veja uma simulação do chat ao vivo e envie o comando pronto para o seu painel.",
-    "cta": "Abrir o criador",
-    "demoIn": "Bem-vindo, <i>&#123;user&#125;</i>! Você é o visitante <i>&#123;counter:visitas&#125;</i> 🥯",
-    "demoOut": "<b>ItsBagelBot:</b> Bem-vindo, SnackPackPanda! Você é o visitante 128 🥯"
+    "cta": "Abrir o criador"
   },
   "help": {
     "prompt": "Não encontrou sua dúvida em nenhum guia?",

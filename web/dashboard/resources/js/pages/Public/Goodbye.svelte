@@ -33,11 +33,12 @@
     };
     const sync = () => {
       paused = holds.hover || holds.focus || holds.hidden;
+      const canStart = !timer && !leaving;
       if (paused && timer) {
         clearTimeout(timer);
         timer = undefined;
         remaining -= performance.now() - startedAt;
-      } else if (!paused && !timer && !leaving) {
+      } else if (!paused && canStart) {
         startedAt = performance.now();
         timer = setTimeout(leave, Math.max(remaining, 0));
       }
@@ -85,15 +86,17 @@
     primary={{ label: t('goodbye.cta'), href: HOME }}
   >
     {#snippet mark()}
-      <Bolota name="oven_fresh" size={132} palette={{ head: '#62a593', eye: '#111113' }} motionState="idle" expression="sad" active />
+      <Bolota name="oven_fresh" size={168} palette={{ head: '#62a593', eye: '#111113' }} motionState="idle" expression="sad" active />
     {/snippet}
-    <span class="bar" aria-hidden="true"><i class:paused></i></span>
+    <span class="bar" aria-hidden="true"><i class="bar__fill" class:paused></i></span>
     <VisuallyHidden as="p" role="status">{paused ? t('goodbye.paused') : t('goodbye.redirecting')}</VisuallyHidden>
   </ErrorScene>
 </div>
 
 <style>
   .goodbye {
+    --error-scene-light: var(--bb-aurora-light);
+    --error-scene-orbs: none;
     transition: opacity var(--bb-dur-slow) ease, filter var(--bb-dur-slow) ease;
   }
   .goodbye.leaving { opacity: 0; filter: blur(6px); }
@@ -109,15 +112,15 @@
     opacity: 0;
     animation: rise 780ms 610ms var(--bb-ease-out-expo) forwards;
   }
-  .bar i { display: block; height: 100%; width: 100%; background: var(--bb-tan); transform-origin: left; animation: drain 10s linear forwards; }
-  .bar i.paused { animation-play-state: paused; }
+  .bar__fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--bb-green-glow), var(--bb-tan-light)); transform-origin: left; animation: drain 10s linear forwards; }
+  .bar__fill.paused { animation-play-state: paused; }
 
   @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
   @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
   @media (prefers-reduced-motion: reduce) {
     .bar { animation: none; opacity: 1; }
-    .bar i { animation: none; }
+    .bar__fill { animation: none; }
     .goodbye.leaving { opacity: 1; filter: none; }
   }
 </style>

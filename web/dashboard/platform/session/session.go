@@ -5,12 +5,16 @@ package session
 
 import (
 	"encoding/json"
+	"slices"
+	"sync"
 	"time"
 
+	laravelsession "go.laravel.com/session"
 	"go.laravel.com/web"
 )
 
 const (
+	// Use Put or Clear for changes to Key that keep the framework session ID.
 	Key              = "bagel"
 	CursorCookie     = "bagel_cursor"
 	DeletedCookie    = "bagel_account_deleted"
@@ -38,15 +42,47 @@ type Session struct {
 	Scopes            []string `json:"scopes,omitempty"`
 }
 
+type decodedSessionKey struct{}
+
+type decodedSession struct {
+	mu     sync.Mutex
+	source *laravelsession.Session
+	id     string
+	value  Session
+}
+
+func (d *decodedSession) read(source *laravelsession.Session) Session {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	id := source.ID()
+	if d.source != source || d.id != id {
+		d.value, _ = source.Value[Session](Key)
+		d.source, d.id = source, id
+	}
+	return d.value
+}
+
 func Current(r *web.Request) *Session {
 	if !r.HasSession() {
 		return nil
 	}
-	s, ok := r.Session().Value[Session](Key)
-	if !ok || !s.live(time.Now()) {
+	s := currentValue(r)
+	if !s.live(time.Now()) {
 		return nil
 	}
 	return &s
+}
+
+func currentValue(r *web.Request) Session {
+	decoded, _ := r.Context().Value(decodedSessionKey{}).(*decodedSession)
+	if decoded == nil {
+		s, _ := r.Session().Value[Session](Key)
+		return s
+	}
+	s := decoded.read(r.Session())
+	s.Sections = slices.Clone(s.Sections)
+	s.Scopes = slices.Clone(s.Scopes)
+	return s
 }
 
 func (s Session) live(now time.Time) bool {
@@ -64,11 +100,24 @@ func HoldsData(payload []byte) bool {
 }
 
 func Put(r *web.Request, s Session) {
-	r.Session().Put(Key, s)
+	writeIdentity(r, func(source *laravelsession.Session) {
+		source.Put(Key, s)
+	})
 }
 
 func Clear(r *web.Request) {
-	r.Session().Forget(Key)
+	writeIdentity(r, func(source *laravelsession.Session) {
+		source.Forget(Key)
+	})
+}
+
+func writeIdentity(r *web.Request, write func(*laravelsession.Session)) {
+	if decoded, ok := r.Context().Value(decodedSessionKey{}).(*decodedSession); ok {
+		decoded.mu.Lock()
+		defer decoded.mu.Unlock()
+		decoded.source = nil
+	}
+	write(r.Session())
 }
 
 func (s *Session) EffectiveID() string {

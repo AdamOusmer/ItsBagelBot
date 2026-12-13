@@ -4,6 +4,7 @@
 package middleware_test
 
 import (
+	"net/http"
 	"testing"
 
 	"go.laravel.com/middleware"
@@ -43,6 +44,9 @@ func TestCSRFExemptsOnlyTheMailAndWebhookPaths(t *testing.T) {
 
 func TestCrossSitePostWithoutTokenIsRefused(t *testing.T) {
 	client := tests.New(t).WithHeader("Sec-Fetch-Site", "cross-site")
-	client.PostJSON("/consent", map[string]string{"consent": "yes"}).AssertStatus(419)
-	client.PostJSON("/lang", map[string]string{"to": "en"}).AssertStatus(403)
+	mismatch := client.PostJSON("/consent", map[string]string{"consent": "yes"}).AssertStatus(http.StatusForbidden)
+	denied := client.PostJSON("/lang", map[string]string{"to": "en"}).AssertStatus(http.StatusForbidden)
+	if mismatch.Header.Get("X-CSRF-Error") != "token-mismatch" || denied.Header.Get("X-CSRF-Error") != "" {
+		t.Fatal("expected only the missing token to trigger the CSRF error header")
+	}
 }

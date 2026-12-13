@@ -2,15 +2,7 @@
   "eyebrow": "Moderation, built in layers",
   "title": "What happens before a message reaches chat.",
   "juryTitle": "Several classifiers have to agree.",
-  "juryVerdict": "consensus",
-  "spam": "spam",
-  "hate": "hate",
   "gatesTitle": "Static gates handle the obvious.",
-  "gateRate": "rate",
-  "gateShape": "shape",
-  "gateLink": "link",
-  "gatesPassed": "3 gates passed",
   "networkTitle": "One raid warns every protected channel.",
-  "networkAlert": "raid signature",
-  "networkStatus": "network protected"
+  "spamRemoved": "⌁ removed · link spam · 0 viewers saw it"
 }

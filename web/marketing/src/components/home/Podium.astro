@@ -1,0 +1,95 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { curious } from '@luzir/bolota/expression';
+import BolotaSvg from '../BolotaSvg.astro';
+import { staticBolota } from '../../lib/bolota';
+
+const winner = staticBolota('lights_0', 184, 'green');
+const second = staticBolota('sesame_742', 148, 'tan', curious);
+const third = staticBolota('lights_7', 132, 'pale', curious);
+---
+
+<div class="podium" aria-hidden="true">
+    <svg class="stage" viewBox="0 0 480 320" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+            <linearGradient id="podium-silk" x2="0" y2="1">
+                <stop stop-color="var(--bb-green-glow)" stop-opacity=".6" />
+                <stop offset=".45" stop-color="var(--bb-green)" stop-opacity=".58" />
+                <stop offset="1" stop-color="var(--bb-green)" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="podium-gold" x2=".35" y2="1">
+                <stop stop-color="var(--bb-tan-pale)" />
+                <stop offset="1" stop-color="var(--bb-tan)" />
+            </linearGradient>
+            <radialGradient id="podium-light">
+                <stop stop-color="var(--bb-tan)" stop-opacity=".18" />
+                <stop offset="1" stop-color="var(--bb-tan)" stop-opacity="0" />
+            </radialGradient>
+            <path id="podium-star" d="M0-10Q0 0 10 0Q0 0 0 10Q0 0-10 0Q0 0 0-10" />
+        </defs>
+        <ellipse cx="240" cy="112" rx="172" ry="110" fill="url(#podium-light)" />
+        <g fill="url(#podium-silk)">
+            <path d="M46 195Q100 209 167 196V300H46Z" opacity=".72" />
+            <path d="M313 226Q380 239 434 223V300H313Z" opacity=".72" />
+            <path d="M167 146Q240 163 313 146V305H167Z" />
+        </g>
+        <path d="M46 195Q100 209 167 196M313 226Q380 239 434 223" stroke="var(--bb-green-glow)" stroke-width="2" />
+        <path d="M167 146Q240 163 313 146" stroke="var(--bb-tan-light)" stroke-width="2.5" />
+        <g fill="url(#bolota-contact)">
+            <ellipse cx="106" cy="202" rx="41" ry="8" />
+            <ellipse cx="240" cy="155" rx="53" ry="10" />
+            <ellipse cx="373" cy="232" rx="41" ry="7" />
+        </g>
+        <g stroke="var(--bb-mint)" stroke-width="3.4">
+            <path d="M99 231C100 222 115 222 114 232C113 237 105 241 99 247H115" />
+            <path d="M366 250C371 246 381 247 380 253Q380 258 373 259C384 259 382 275 366 268" />
+            <path d="M229 193L241 184V217M230 217H252" stroke="var(--bb-tan-light)" stroke-width="4.5" />
+        </g>
+        <g fill="var(--bb-tan-light)">
+            <use href="#podium-star" x="77" y="93" />
+            <use href="#podium-star" x="330" y="71" />
+            <circle cx="158" cy="49" r="2" />
+            <circle cx="401" cy="128" r="2.5" />
+            <circle cx="48" cy="142" r="1.8" />
+            <circle cx="288" cy="34" r="1.5" />
+        </g>
+        <g fill="var(--bb-mint)">
+            <use href="#podium-star" transform="translate(145 113) scale(.62)" />
+            <use href="#podium-star" transform="translate(440 180) scale(.7)" />
+            <circle cx="108" cy="72" r="1.8" />
+            <circle cx="363" cy="104" r="2" />
+        </g>
+        <g transform="translate(231 48) rotate(-12)">
+            <path d="M-25-19Q-9-1 0-25Q9-1 25-19L20 1Q0-4-20 1Z" fill="url(#podium-gold)" />
+            <g fill="var(--bb-tan-light)">
+                <circle cx="-25" cy="-19" r="2.8" />
+                <circle cy="-25" r="3" />
+                <circle cx="25" cy="-19" r="2.8" />
+            </g>
+        </g>
+    </svg>
+    <BolotaSvg class="second" bolota={second} expression="curious" />
+    <BolotaSvg class="winner" bolota={winner} expression="idle" />
+    <BolotaSvg class="third" bolota={third} expression="curious" />
+</div>
+
+<style>
+    .podium {
+        position: relative;
+        aspect-ratio: 480 / 320;
+        width: min(100%, 480px);
+        margin-inline: auto;
+    }
+
+    .stage { display: block; width: 100%; }
+    .second, .winner, .third {
+        position: absolute;
+        translate: -50% -50%;
+    }
+
+    .second { width: 30.83%; left: 22.08%; top: 50.31%; rotate: 9deg; }
+    .winner { width: 38.33%; left: 50%; top: 34.38%; rotate: -4deg; }
+    .podium .third { width: 27.5%; left: 77.71%; top: 61.88%; rotate: -7deg; scale: -.9 .9; }
+</style>

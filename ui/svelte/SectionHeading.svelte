@@ -10,6 +10,7 @@
     title: string;
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
     align?: 'center' | 'left';
+    variant?: 'display';
     class?: string;
     badge?: Snippet;
   };
@@ -19,13 +20,14 @@
     title,
     headingLevel = 2,
     align = 'center',
+    variant,
     class: className = '',
     badge,
     ...rest
   }: Own & Omit<SvelteHTMLElements['div'], keyof Own> = $props();
 
   const classes = $derived(
-    ['bb-section-heading', `bb-section-heading--${align}`, className || null]
+    ['bb-section-heading', `bb-section-heading--${align}`, variant && `bb-section-heading--${variant}`, className || null]
       .filter(Boolean)
       .join(' '),
   );

@@ -25,14 +25,14 @@ const (
 	colorMuted = "#a1a1aa"
 	colorGreen = "#62a593"
 
-	fontDisplay = "'Syne','Avenir Next','Helvetica Neue',Arial,sans-serif"
+	fontDisplay = "'Anna Luz Cut','Avenir Next','Helvetica Neue',Arial,sans-serif"
 	fontBody    = "'DM Sans','Helvetica Neue',Arial,sans-serif"
 	fontMono    = "'DM Mono',Menlo,Consolas,monospace"
 
-	legacyLogoURL = "https://itsbagelbot.com/logo.png"
-	logoCID       = "itsbagelbot-logo-v1"
-	logoSrc       = "cid:" + logoCID
-	supportURL    = "https://itsbagelbot.com"
+	legacyLogoCID   = "itsbagelbot-logo-v1"
+	standardLogoCID = "itsbagelbot-standard-v2"
+	premiumLogoCID  = "itsbagelbot-premium-v2"
+	supportURL      = "https://itsbagelbot.com"
 )
 
 var premiumTmpl = template.Must(template.New("premium").Parse(strings.TrimSpace(`
@@ -44,7 +44,14 @@ var premiumTmpl = template.Must(template.New("premium").Parse(strings.TrimSpace(
 <meta name="color-scheme" content="dark">
 <meta name="supported-color-schemes" content="dark">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Caveat:wght@600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Caveat:wght@600&display=swap');
+  @font-face {
+    font-family:'Anna Luz Cut';
+    font-style:normal;
+    font-weight:400 700;
+    font-display:swap;
+    src:url('https://itsbagelbot.com/fonts/AnnaLuz-Cut.woff2') format('woff2');
+  }
 </style>
 <title>{{.Title}}</title>
 </head>
@@ -58,8 +65,8 @@ var premiumTmpl = template.Must(template.New("premium").Parse(strings.TrimSpace(
 
     <!-- logo + wordmark, centered -->
     <tr><td align="center" style="padding:0 0 24px;">
-      <img src="` + logoSrc + `" width="52" height="52" alt="ItsBagelBot" style="display:inline-block;width:52px;height:52px;vertical-align:middle;">
-      <span style="font-family:` + fontDisplay + `;font-size:20px;font-weight:800;letter-spacing:-0.01em;color:` + colorWhite + `;vertical-align:middle;padding-left:12px;">ItsBagelBot</span>
+      <img src="cid:{{if .StandardLogo}}` + standardLogoCID + `{{else}}` + premiumLogoCID + `{{end}}" width="52" height="52" alt="ItsBagelBot" style="display:inline-block;width:52px;height:52px;vertical-align:middle;">
+      <span style="font-family:` + fontDisplay + `;font-size:20px;font-weight:700;letter-spacing:-0.01em;color:` + colorWhite + `;vertical-align:middle;padding-left:12px;">ItsBagelBot</span>
     </td></tr>
 
     <!-- card -->
@@ -191,6 +198,7 @@ type premiumData struct {
 	ActionLabel, Footer, DashboardURL                 string
 	Gift                                              *giftData
 	Giveaway                                          *giveawayData
+	StandardLogo                                      bool
 	Locale                                            string
 	GiftIntro, GiftNoStrings                          string
 	PriorityLabel, PriorityBody                       string

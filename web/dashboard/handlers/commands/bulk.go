@@ -26,7 +26,7 @@ const (
 type bulkResult struct {
 	Name    string `json:"name"`
 	OK      bool   `json:"ok"`
-	Missing bool   `json:"missing,omitempty"`
+	Missing bool   `json:"missing,omitzero"`
 }
 
 func validBulk(op bulkOp, names []string) bool {

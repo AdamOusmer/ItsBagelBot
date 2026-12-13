@@ -11,9 +11,7 @@ import (
 	"ItsBagelBot/app/db/notifications/ent/notification"
 	"ItsBagelBot/app/db/notifications/ent/notificationread"
 	"ItsBagelBot/app/db/notifications/ent/predicate"
-
-	"entgo.io/ent/dialect"
-	"entgo.io/ent/dialect/sql"
+	"ItsBagelBot/pkg/entutil"
 )
 
 type notificationDeletion struct {
@@ -22,7 +20,7 @@ type notificationDeletion struct {
 }
 
 func (d *notificationDeletion) apply(ctx context.Context, client *ent.Client) error {
-	_, err := client.Notification.Query().Where(notification.IDEQ(d.id), lockNotification).Only(ctx)
+	_, err := client.Notification.Query().Where(notification.IDEQ(d.id), entutil.ForUpdate).Only(ctx)
 	if ent.IsNotFound(err) && d.found {
 		return nil
 	}
@@ -31,12 +29,6 @@ func (d *notificationDeletion) apply(ctx context.Context, client *ent.Client) er
 	}
 	d.found = true
 	return drainNotifications(ctx, client, notification.IDEQ(d.id))
-}
-
-func lockNotification(s *sql.Selector) {
-	if s.Dialect() != dialect.SQLite {
-		s.ForUpdate()
-	}
 }
 
 func deleteNotificationBatch(ctx context.Context, client *ent.Client, eligible predicate.Notification) (int, bool, error) {
@@ -57,7 +49,7 @@ func deleteSelectedNotifications(ctx context.Context, client *ent.Client, select
 
 func drainNotificationReads(ctx context.Context, client *ent.Client, eligible predicate.NotificationRead) error {
 	for {
-		ids, err := client.NotificationRead.Query().Where(eligible, lockNotification).Order(ent.Asc(notificationread.FieldID)).Limit(CleanupBatchSize).IDs(ctx)
+		ids, err := client.NotificationRead.Query().Where(eligible, entutil.ForUpdate).Order(ent.Asc(notificationread.FieldID)).Limit(CleanupBatchSize).IDs(ctx)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
@@ -73,7 +65,7 @@ func drainNotificationReads(ctx context.Context, client *ent.Client, eligible pr
 
 func drainNotifications(ctx context.Context, client *ent.Client, eligible predicate.Notification) error {
 	for {
-		ids, err := client.Notification.Query().Where(eligible, lockNotification).Order(ent.Asc(notification.FieldID)).Limit(CleanupBatchSize).IDs(ctx)
+		ids, err := client.Notification.Query().Where(eligible, entutil.ForUpdate).Order(ent.Asc(notification.FieldID)).Limit(CleanupBatchSize).IDs(ctx)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
@@ -92,11 +84,11 @@ func drainNotifications(ctx context.Context, client *ent.Client, eligible predic
 }
 
 func notificationDrainPending(ctx context.Context, client *ent.Client, eligible predicate.Notification) (bool, error) {
-	reads, err := client.NotificationRead.Query().Where(notificationread.HasNotificationWith(eligible), lockNotification).Exist(ctx)
+	reads, err := client.NotificationRead.Query().Where(notificationread.HasNotificationWith(eligible), entutil.ForUpdate).Exist(ctx)
 	if err != nil || reads {
 		return reads, err
 	}
-	exists, err := client.Notification.Query().Where(eligible, lockNotification).Exist(ctx)
+	exists, err := client.Notification.Query().Where(eligible, entutil.ForUpdate).Exist(ctx)
 	if err != nil || !exists {
 		return false, err
 	}

@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 var (
@@ -230,7 +231,7 @@ func (r *Users) withConsentOwner(ctx context.Context, id uint64, apply func(cons
 	}
 	change, err := db.WithQuery(ctx, func(ctx context.Context) (consentChange, error) {
 		return db.RetryWithTxResult(ctx, r.client, func(tx *ent.Tx) (consentChange, error) {
-			owner, err := tx.User.Query().Where(user.IDEQ(id), lockOwnerRow).Only(ctx)
+			owner, err := tx.User.Query().Where(user.IDEQ(id), entutil.ForUpdate).Only(ctx)
 			if err != nil {
 				return consentChange{}, err
 			}

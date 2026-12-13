@@ -4,10 +4,105 @@
 package session_test
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
+
+	laravelsession "go.laravel.com/session"
+	"go.laravel.com/web"
 
 	"ItsBagelBot/web/dashboard/platform/session"
 )
+
+func withSessionRequest(run func(*web.Request)) {
+	r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/", nil))
+	r.SetSession(laravelsession.New("", nil))
+	session.ConvertLegacySession(session.DashboardAAD, nil).Handle(r, func(r *web.Request) *web.Response {
+		run(r)
+		return web.Text("")
+	})
+}
+
+func requireCurrentUser(t *testing.T, r *web.Request, want string) {
+	t.Helper()
+	var got string
+	if s := session.Current(r); s != nil {
+		got = s.UserID
+	}
+	if got != want {
+		t.Fatalf("current user = %q, want %q", got, want)
+	}
+}
+
+func TestCurrentObservesSessionChanges(t *testing.T) {
+	withSessionRequest(func(r *web.Request) {
+		s := session.New(session.Session{UserID: "42"}, time.Hour)
+		other := session.New(session.Session{UserID: "99"}, time.Hour)
+		cases := []struct {
+			name string
+			edit func()
+			want string
+		}{
+			{"put", func() { session.Put(r, other) }, "99"},
+			{"clear", func() { session.Clear(r) }, ""},
+			{"start", func() { session.Start(r, other) }, "99"},
+			{"regenerate", func() { r.Session().Regenerate() }, "42"},
+			{"invalidate", func() { r.Session().Invalidate() }, ""},
+			{"replace with same ID", func() { r.SetSession(laravelsession.New(r.Session().ID(), nil)) }, ""},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				session.Put(r, s)
+				requireCurrentUser(t, r, "42")
+				c.edit()
+				requireCurrentUser(t, r, c.want)
+			})
+		}
+	})
+}
+
+func TestCurrentChecksExpiryOnEveryRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		withSessionRequest(func(r *web.Request) {
+			session.Put(r, session.New(session.Session{UserID: "42"}, time.Second))
+			requireCurrentUser(t, r, "42")
+			time.Sleep(time.Second)
+			requireCurrentUser(t, r, "")
+		})
+	})
+}
+
+func TestCurrentIsolatesConcurrentReaders(t *testing.T) {
+	withSessionRequest(func(r *web.Request) {
+		want := session.New(session.Session{
+			UserID:   "42",
+			Sections: []string{"commands"},
+			Scopes:   []string{"read"},
+		}, time.Hour)
+		session.Put(r, want)
+		var readers sync.WaitGroup
+		readers.Go(func() { session.Put(r, want) })
+		for range 8 {
+			readers.Go(func() {
+				got := session.Current(r)
+				if !reflect.DeepEqual(got, &want) {
+					t.Errorf("Current() = %+v, want %+v", got, want)
+					return
+				}
+				got.Sections[0] = "settings"
+				got.Scopes[0] = "write"
+			})
+		}
+		readers.Wait()
+		if got := session.Current(r); !reflect.DeepEqual(got, &want) {
+			t.Fatalf("Current() after readers = %+v, want %+v", got, want)
+		}
+	})
+}
 
 func TestOwnerAccess(t *testing.T) {
 	cases := []struct {

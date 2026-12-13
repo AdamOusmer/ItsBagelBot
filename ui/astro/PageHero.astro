@@ -4,6 +4,7 @@
 
 import type { HTMLAttributes } from 'astro/types';
 import '../styles/elements/page-hero.css';
+import Eyebrow from './Eyebrow.astro';
 import LightField from './LightField.astro';
 
 interface Props extends Omit<HTMLAttributes<'header'>, 'class' | 'title'> {
@@ -17,7 +18,7 @@ const { eyebrow, title, description, class: className = '', ...rest } = Astro.pr
 const classes = ['bb-page-hero', className].filter(Boolean).join(' ');
 ---
 
-<header class={classes} {...rest}><LightField /><div class="bb-page-hero__glow" aria-hidden="true"></div><div class="bb-page-hero__inner">{eyebrow && <span class="bb-page-hero__eyebrow"><bb-fit>{eyebrow}</bb-fit></span>}<h1 class="bb-page-hero__title"><bb-fit mode="block">{title}</bb-fit></h1>{description && <p class="bb-page-hero__desc"><bb-fit mode="block">{description}</bb-fit></p>}</div></header>
+<header class={classes} {...rest}><LightField /><div class="bb-page-hero__inner"><slot name="art" />{eyebrow && <Eyebrow ruled class="bb-page-hero__eyebrow"><bb-fit>{eyebrow}</bb-fit></Eyebrow>}<h1 class="bb-page-hero__title"><bb-fit mode="block">{title}</bb-fit></h1>{description && <p class="bb-page-hero__desc"><bb-fit mode="block">{description}</bb-fit></p>}</div></header>
 
 <script>
     import { riseLines } from '../lib/line-rise';

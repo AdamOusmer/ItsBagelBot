@@ -92,8 +92,6 @@ export interface HubContent {
     name: string;
     description: string;
     cta: string;
-    demoIn: string;
-    demoOut: string;
   };
   help: { prompt: string; links: HubLink[] };
 }

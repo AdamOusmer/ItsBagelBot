@@ -4,11 +4,11 @@
 
 # @bagel/ui — block catalog
 
-Every block the library ships, by family. **136** blocks;
-**111** ship both adapters.
+Every block the library ships, by family. **138** blocks;
+**112** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 136 times
+omitted: nearly every block takes both, and listing them 138 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -20,12 +20,12 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
 | **Code** | `block`: boolean<br>`wrap`: boolean<br>`maxHeight`: string<br>`tone`: CodeTone | svelte + astro | stable | `styles/elements/typography.css` |
-| **Eyebrow** | `tone`: 'default' \| 'go'<br>`as`: 'span' \| 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
+| **Eyebrow** | `ruled`: boolean<br>`tone`: 'default' \| 'go'<br>`as`: 'span' \| 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
 | **Heading** | `level`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`variant`: 'display' \| 'section' \| 'card' \| 'title' \| 'eyebrow' \| 'label'<br>`uppercase`: boolean<br>`as`: 'h1' \| 'h2' \| 'h3' \| 'h4' \| 'h5' \| 'h6' \| 'p' \| 'div' \| 'span'<br>`element`: HTMLElement \| null | svelte + astro | stable | `styles/elements/typography.css` |
 | **Kbd** | — | svelte + astro | stable | `styles/elements/typography.css` |
 | **Label** | `htmlFor`: string<br>`mono`: boolean<br>`as`: 'label' \| 'span' \| 'legend' | svelte + astro | stable | `styles/elements/typography.css` |
 | **Lead** | `as`: 'p' \| 'div' | svelte + astro | stable | `styles/elements/typography.css` |
-| **SectionHeading** | `eyebrow`: string<br>`title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`align`: 'center' \| 'left'<br>`badge`: Snippet | svelte + astro | stable | `styles/elements/section-heading.css` |
+| **SectionHeading** | `eyebrow`: string<br>`title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`align`: 'center' \| 'left'<br>`variant`: 'display'<br>`badge`: Snippet | svelte + astro | stable | `styles/elements/section-heading.css` |
 | **Text** | `size`: 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl'<br>`tone`: TextTone<br>`mono`: boolean<br>`truncate`: boolean<br>`as`: 'p' \| 'span' \| 'small' \| 'div' \| 'li' \| 'dd' \| 'dt' | svelte + astro | stable | `styles/elements/typography.css` |
 | **TextLink** | `href*`: string<br>`label`: string<br>`variant`: 'roll' \| 'arrow' \| 'inline' \| 'quiet'<br>`tone`: 'go' \| 'lead'<br>`prose`: boolean<br>`icon`: IconName<br>`current`: boolean<br>`external`: boolean<br>`size`: string<br>`touch`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/text-link.css` |
 | **VisuallyHidden** | `focusable`: boolean<br>`as`: 'span' \| 'div' \| 'p' \| 'a' | svelte + astro | stable | `styles/elements/typography.css` |
@@ -43,12 +43,12 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **EditorStage** | `label`: string<br>`railLabel`: string<br>`topInset`: string<br>`height`: string<br>`bottomRoom`: string<br>`topStart`: Snippet<br>`topCenter`: Snippet<br>`topEnd`: Snippet<br>`slimBar`: boolean<br>`stackBar`: boolean<br>`rail`: Snippet<br>`leftPanel`: Snippet<br>`rightPanel`: Snippet<br>`rightPanelHidden`: boolean<br>`onboardpointerdown`: (event: PointerEvent) => void<br>`editorEl`: HTMLDivElement<br>`barEl`: HTMLElement<br>`railEl`: HTMLElement<br>`boardEl`: HTMLDivElement<br>`leftPanelEl`: HTMLDivElement<br>`rightPanelEl`: HTMLDivElement | svelte<br>*Svelte only: floating chrome driven by pan/zoom and viewport state (sheet mode, grip, bound element refs) that only a client has.* | svelte-only | `styles/elements/editor-stage.css` |
 | **Grid** | `cols`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`gap`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`min`: string<br>`stackAt`: 'sm' \| 'md'<br>`as`: T | svelte + astro | stable | `styles/elements/layout.css` |
 | **InspectorSurface** | `open`: boolean<br>`title*`: string<br>`controls`: string<br>`closeLabel`: string<br>`onClose`: () => void<br>`onOpenChange`: (open: boolean) => void<br>`idle`: Snippet | svelte + astro | stable | `styles/elements/card.css, styles/elements/surface.css, styles/elements/tag.css` |
-| **PageHero** | `eyebrow`: string<br>`title*`: string<br>`description`: string | svelte + astro | stable | `styles/elements/page-hero.css` |
+| **PageHero** | `art`: Snippet<br>`eyebrow`: string<br>`title*`: string<br>`description`: string | svelte + astro | stable | `styles/elements/page-hero.css` |
 | **PickerPanel** | `open`: boolean<br>`anchor`: HTMLElement<br>`label*`: string<br>`id`: string<br>`width`: number<br>`maxHeight`: number<br>`placement`: 'beside' \| 'below'<br>`onClose`: () => void<br>`onOpenChange`: (open: boolean) => void | svelte<br>*Svelte only: interactive anchored dropdown that becomes a modal sheet on mobile.* | svelte-only | `styles/elements/picker-panel.css` |
 | **Scroller** | `maxHeight`: string<br>`fill`: boolean<br>`padding`: string<br>`smooth`: boolean | svelte + astro | stable | `styles/elements/page.css` |
 | **Section** | `size`: 'default' \| 'sm' \| 'lg' \| 'flush' \| 'page' \| 'band'<br>`anchor`: boolean<br>`reveal`: boolean<br>`as`: 'section' \| 'article' \| 'div' \| 'ul' \| 'ol' \| 'li' \| 'header' \| 'footer' \| 'aside' \| 'main' | svelte + astro | stable | `styles/elements/layout.css` |
 | **SetupStage** | `label*`: string<br>`steps`: readonly StepperStep[]<br>`current`: number<br>`maxStep`: number<br>`stepLabel`: string<br>`onSelect`: (index: number) => void<br>`wide`: boolean<br>`full`: boolean<br>`fill`: boolean<br>`hero`: boolean<br>`leaving`: boolean<br>`orbs`: boolean<br>`start`: Snippet<br>`progress`: Snippet<br>`trail`: Snippet<br>`art`: Snippet<br>`aside`: Snippet<br>`foot`: Snippet<br>`end`: Snippet | svelte | svelte-only | `styles/elements/setup-stage.css` |
-| **SetupStep** | `kicker*`: string<br>`title*`: string<br>`body`: string<br>`dir`: number<br>`instant`: boolean<br>`hero`: boolean<br>`heading`: HTMLHeadingElement \| null<br>`status`: Snippet | svelte | svelte-only | `styles/elements/page-hero.css, styles/elements/setup-step.css` |
+| **SetupStep** | `kicker*`: string<br>`title*`: string<br>`body`: string<br>`dir`: number<br>`instant`: boolean<br>`deferControls`: boolean<br>`hero`: boolean<br>`heading`: HTMLHeadingElement \| null<br>`status`: Snippet | svelte | svelte-only | `styles/elements/page-hero.css, styles/elements/setup-step.css` |
 | **Spacer** | `size`: 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| 8<br>`grow`: boolean | svelte + astro | stable | `styles/elements/layout.css` |
 | **Stack** | `gap`: 0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| 8<br>`align`: 'start' \| 'center' \| 'end'<br>`as`: T | svelte + astro | stable | `styles/elements/layout.css` |
 | **SwapStack** | `alternate*`: boolean<br>`primary*`: Snippet<br>`secondary*`: Snippet | svelte | svelte-only | `styles/elements/swap-stack.css` |
@@ -110,14 +110,14 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
 | **ActionBar** | `as`: 'div' \| 'form'<br>`roomy`: boolean<br>`actions`: Snippet | svelte | svelte-only | `styles/elements/action-bar.css` |
-| **Brand** | `title*`: string<br>`sub`: string<br>`href`: string<br>`logoSrc`: string<br>`logoAlt`: string<br>`size`: 'sm' \| 'md' \| 'lg'<br>`logoShape`: 'square' \| 'circle'<br>`wordmark`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/brand-mark.css` |
+| **Brand** | `title*`: string<br>`sub`: string<br>`href`: string<br>`logoSrc`: string<br>`logoAlt`: string<br>`size`: 'sm' \| 'md' \| 'lg'<br>`logoShape`: 'square' \| 'circle'<br>`wordmark`: boolean<br>`gradient`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/brand-mark.css` |
 | **Dock** | `items`: UiNavLink[]<br>`groups`: UiNavGroup[]<br>`label`: string<br>`homeHref`: string<br>`fallbackIcon`: IconName<br>`quick`: number | svelte + astro | stable | `styles/elements/shell.css` |
 | **EditorFooter** | `status`: 'idle' \| 'saving' \| 'saved' \| 'error' \| 'conflict'<br>`dirty`: boolean<br>`canSave`: boolean<br>`saveLabel`: string<br>`cancelLabel`: string<br>`savingLabel`: string<br>`savedLabel`: string<br>`errorLabel`: string<br>`dirtyLabel`: string<br>`onCancel*`: () => void | svelte + astro | stable | `styles/elements/editor-footer.css` |
 | **Footer** | `brand*`: UiBrand<br>`columns`: UiFooterColumn[]<br>`legal`: UiNavLink[]<br>`copyright*`: string<br>`note`: string<br>`studio`: string<br>`colophon`: Snippet | svelte + astro | stable | `styles/elements/footer.css` |
 | **Glide** | `shown`: boolean | svelte + astro | stable | `styles/elements/glide.css` |
 | **Hamburger** | `label`: string<br>`closeLabel`: string<br>`controls`: string | svelte + astro | stable | `styles/elements/nav.css` |
 | **LanguageSwitcher** | `options*`: { code: string; label: string; href?: string; current?: boolean; title?: string; flag?: string }[]<br>`label`: string<br>`action`: string<br>`name`: string<br>`fields`: Record<string, string><br>`onSelect`: (code: string) => void<br>`variant`: 'compact' \| 'field'<br>`menuId`: string | svelte + astro | stable | `styles/elements/nav.css` |
-| **LinkRow** | `title`: string<br>`links*`: { href: string; label: string; external?: boolean }[] | svelte + astro | stable | `styles/elements/link-row.css` |
+| **LinkRow** | `title`: string<br>`multiline`: boolean<br>`links*`: { href: string; label: string; external?: boolean }[] | svelte + astro | stable | `styles/elements/link-row.css` |
 | **MobileMenu** | `links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`id`: string<br>`panelLabel`: string<br>`meta`: string<br>`footer`: Snippet | svelte + astro | stable | `styles/elements/nav.css` |
 | **Nav** | `brand*`: UiBrand<br>`links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`locales`: UiLocaleOption[]<br>`localeLabel`: string<br>`label`: string<br>`menuLabels`: { open?: string; close?: string; panel?: string }<br>`menuMeta`: string<br>`menuId`: string<br>`mobileFooter`: Snippet | svelte + astro | stable | `styles/elements/nav.css` |
 | **NavGroup** | `label`: string<br>`items*`: UiNavLink[]<br>`startIndex`: number | svelte + astro | stable | `styles/elements/nav.css` |
@@ -141,7 +141,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | --- | --- | --- | --- | --- |
 | **AreaSeries** | `values*`: readonly number[]<br>`ticks`: readonly number[]<br>`labels`: readonly string[]<br>`formatValue`: (value: number) => string<br>`unit`: string<br>`label*`: string<br>`height`: number<br>`uid`: string | svelte + astro | stable | `styles/elements/area-series.css` |
 | **AvatarPlate** | `size`: number | svelte + astro | stable | `styles/elements/avatar-plate.css` |
-| **Bolota** | `name*`: string<br>`size`: number<br>`palette`: Palette<br>`active`: boolean<br>`cycle`: boolean<br>`motionState`: string<br>`follow`: boolean<br>`expression`: string \| null<br>`sequence`: 'entrance' \| 'burst' \| 'orbit' \| 'comet' \| null<br>`sequenceKey`: unknown<br>`sequenceHold`: number<br>`sequenceFor`: number<br>`gate`: boolean<br>`plate`: boolean<br>`title`: string | svelte | svelte-only | — |
+| **Bolota** | `name*`: string<br>`size`: number<br>`palette`: Palette<br>`active`: boolean<br>`cycle`: boolean<br>`motionState`: string<br>`follow`: boolean<br>`expression`: string \| null<br>`staticExpression`: Expression<br>`sequence`: 'entrance' \| 'burst' \| 'orbit' \| 'comet' \| null<br>`sequenceKey`: unknown<br>`sequenceHold`: number<br>`sequenceFor`: number<br>`gate`: boolean<br>`plate`: boolean<br>`viewBox`: string<br>`title`: string | svelte | svelte-only | — |
 | **CanvasCard** | `background`: boolean<br>`selected`: boolean | svelte | svelte-only | `styles/elements/canvas-card.css` |
 | **Card** | `as`: T<br>`href`: string<br>`atmo`: boolean<br>`sheen`: boolean<br>`raised`: boolean<br>`stat`: boolean<br>`glass`: boolean<br>`hover`: boolean<br>`selected`: boolean<br>`flush`: boolean<br>`dashed`: boolean<br>`tone`: 'accent' \| 'danger' \| 'gold'<br>`label`: string<br>`band`: Snippet | svelte + astro | stable | `styles/elements/card.css` |
 | **CardHead** | — | svelte + astro | stable | `styles/elements/card.css` |
@@ -174,14 +174,16 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
-| **AmbientSky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean<br>`position`: 'contained' \| 'fixed'<br>`stillStars`: boolean<br>`warmth`: number | svelte + astro | stable | `styles/elements/ambient-sky.css, styles/orbs.css` |
+| **AmbientSky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean<br>`position`: 'contained' \| 'fixed'<br>`stillStars`: boolean<br>`orbs`: boolean<br>`warmth`: number | svelte + astro | stable | `styles/elements/ambient-sky.css, styles/orbs.css` |
 | **AudioOrb** | `analyser*`: AnalyserNode \| null<br>`energy`: number | svelte | svelte-only | `styles/elements/audio-orb.css` |
 | **AuroraBg** | — | svelte + astro | stable | `styles/elements/aurora.css, styles/orbs.css` |
 | **BackgroundOrbs** | — | svelte + astro | stable | `styles/elements/bg-orbs.css, styles/orbs.css` |
 | **Brackets** | `variant`: 'page' \| 'loader'<br>`label`: string | svelte + astro | stable | `styles/elements/brackets.css` |
 | **CardAtmosphere** | — | svelte + astro | stable | `styles/elements/card.css` |
 | **Cursor** | — | svelte + astro | stable | `styles/elements/cursor.css` |
+| **FooterSky** | — | svelte + astro | stable | `styles/elements/footer.css` |
 | **LightField** | — | svelte + astro | stable | `styles/elements/light-field.css` |
 | **NavProgress** | — | svelte + astro | stable | `styles/elements/nav-progress.css` |
 | **ReadingProgress** | — | svelte + astro | stable | `styles/elements/reading-progress.css` |
 | **Sky** | `shift`: number<br>`px`: number<br>`py`: number<br>`progress`: number<br>`leaving`: boolean | svelte<br>*Svelte only: it follows the pointer and a flow's progress from client state; a static page has neither.* | svelte-only | — |
+| **StudioScene** | — | svelte<br>*Svelte and Go sign-in scene. Marketing renders the same cast and folds with its interactive Astro illustrations.* | svelte-only | `styles/elements/studio-hero.css` |

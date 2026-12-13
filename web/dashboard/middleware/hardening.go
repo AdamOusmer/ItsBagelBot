@@ -22,7 +22,7 @@ const (
 
 const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), join-ad-interest-group=(), run-ad-auction=(), shared-storage=(), browsing-topics=()"
 
-var scriptTag = regexp.MustCompile(`<script([\s>])`)
+var scriptTag = regexp.MustCompile(`<script[\s>]`)
 
 // A path added here posts without a CSRF token.
 var CSRFExcept = []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "cursor", "auth/logout"}
@@ -68,6 +68,23 @@ func setContentSecurityPolicy(r *web.Request, res *web.Response) {
 	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src "+overlay, "form-action 'self'"))
 }
 
+func annotateScripts(body []byte) []byte {
+	matches := scriptTag.FindAllIndex(body, -1)
+	if len(matches) == 0 {
+		return body
+	}
+	const attr = ` data-cfasync="false"`
+	out := make([]byte, 0, len(body)+len(matches)*len(attr))
+	start := 0
+	for _, match := range matches {
+		delimiter := match[1] - 1
+		out = append(out, body[start:delimiter]...)
+		out = append(out, attr...)
+		start = delimiter
+	}
+	return append(out, body[start:]...)
+}
+
 func Harden() web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		res := next(r)
@@ -84,7 +101,7 @@ func Harden() web.Middleware {
 				res.Header.Add("Link", "<"+href+">; rel=\"preload\"; as=\"fetch\"; crossorigin=\"anonymous\"; nopush")
 			}
 			setContentSecurityPolicy(r, res)
-			res.Body = scriptTag.ReplaceAll(res.Body, []byte(`<script data-cfasync="false"$1`))
+			res.Body = annotateScripts(res.Body)
 		}
 		return res
 	})

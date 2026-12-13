@@ -16,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 const (
@@ -52,7 +53,7 @@ func (r *Users) RecordVoiceUsage(ctx context.Context, id uint64, record VoiceUsa
 		return usersrpc.VoiceAllowance{}, ErrInvalidVoiceUsage
 	}
 	return r.voiceTransaction(ctx, func(tx *ent.Tx) (usersrpc.VoiceAllowance, error) {
-		owner, err := voiceOwnerQuery(tx, id).Where(lockOwnerRow).Only(ctx)
+		owner, err := voiceOwnerQuery(tx, id).Where(entutil.ForUpdate).Only(ctx)
 		if err != nil {
 			return usersrpc.VoiceAllowance{}, err
 		}

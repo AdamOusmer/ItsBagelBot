@@ -20,25 +20,23 @@ import (
 func TestWatchChunksInvalidateCommittedAdmissions(t *testing.T) {
 	for _, scenario := range []struct {
 		name    string
-		trigger string
+		trigger int
 		before  int
 	}{
 		{name: "success", before: 3},
-		{name: "first chunk rollback", trigger: "INSERT ON balances WHEN NEW.viewer_id=1"},
-		{name: "second chunk rollback", trigger: "INSERT ON balances WHEN NEW.viewer_id=65", before: 1},
-		{name: "completion rollback", trigger: "UPDATE ON loyalty_watch_operations", before: 2},
+		{name: "first chunk rollback", trigger: 1},
+		{name: "second chunk rollback", trigger: 2, before: 1},
+		{name: "completion rollback", trigger: 17, before: 2},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			repo, raw := sqliteRetentionRepo(t)
 			events := watchCommittedInvalidations(t, repo)
 			award := bulkWatchAward(1, 130)
-			if scenario.trigger != "" {
-				_, err := raw.Exec("CREATE TRIGGER abort_watch BEFORE " + scenario.trigger + " BEGIN SELECT RAISE(ABORT, 'chunk abort'); END")
-				require.NoError(t, err)
+			if scenario.trigger != 0 {
+				resume := abortWatch(raw.Client, scenario.trigger)
 				require.ErrorContains(t, repo.ApplyWatchAward(t.Context(), award), "chunk abort")
 				require.Len(t, *events, scenario.before)
-				_, err = raw.Exec("DROP TRIGGER abort_watch")
-				require.NoError(t, err)
+				resume()
 			}
 			require.NoError(t, repo.ApplyWatchAward(t.Context(), award))
 			assertWatchChunkEvents(t, *events)

@@ -1,0 +1,83 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import BolotaLighting from './BolotaLighting.astro'
+import Encryption from './Encryption.astro'
+import Afterglow from './Afterglow.astro'
+import Games from './Games.astro'
+import EcoFriendly from './EcoFriendly.astro'
+import QuietWork from './QuietWork.astro'
+import SafetyLayers from './SafetyLayers.astro'
+import Steps from './Steps.astro'
+import Finale from './Finale.astro'
+import Spacer from '@bagel/ui/astro/Spacer.astro'
+---
+
+<div class="stories">
+    <BolotaLighting />
+    <Afterglow />
+    <QuietWork />
+    <Games />
+
+    <Spacer class="group-gap" />
+    <EcoFriendly />
+    <SafetyLayers />
+    <Encryption />
+
+    <Spacer class="group-gap" />
+    <Steps />
+    <Finale />
+</div>
+
+<script>
+    import '../../script/story-faces';
+</script>
+
+<style>
+    .stories {
+        --home-width: 1080px;
+        --home-gutter: clamp(16px, 4vw, 24px);
+        --home-space: clamp(var(--bb-space-8), 8vw, 104px);
+        --home-title-size: clamp(1.875rem, 4.4vw, 3.25rem);
+        --home-label: var(--bb-green-glow);
+        --section-title-size: var(--home-title-size);
+        --home-muted: var(--bb-muted-soft);
+        position: relative;
+        isolation: isolate;
+    }
+
+    .group-gap {
+        display: block;
+        --spacer-size: clamp(var(--bb-space-6), 4vw, var(--bb-space-8));
+    }
+
+    .stories :global(.home-wrap) {
+        --container-pad: var(--home-gutter);
+        --container-max: calc(var(--home-width) + 2 * var(--home-gutter));
+    }
+
+    .stories :global(.story-link) {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        max-width: 100%;
+        font: 500 var(--bb-text-md)/1.4 var(--bb-font-body);
+        color: var(--bb-mint);
+        text-decoration: underline;
+        text-decoration-color: rgba(var(--bb-green-glow-rgb), .55);
+        text-underline-offset: 6px;
+        text-decoration-thickness: 1px;
+    }
+
+    .stories :global(.story-link:is(:hover, :focus-visible)) {
+        color: var(--bb-white);
+        text-decoration-color: currentColor;
+    }
+
+    .stories :global(.story-link:focus-visible) {
+        outline: 2px solid var(--bb-focus);
+        outline-offset: 4px;
+        box-shadow: none;
+    }
+</style>

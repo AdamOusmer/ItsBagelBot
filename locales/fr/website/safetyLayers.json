@@ -2,15 +2,7 @@
   "eyebrow": "La modération, couche par couche",
   "title": "Ce qui arrive à un message avant qu'il atteigne le chat.",
   "juryTitle": "Plusieurs classificateurs doivent être d'accord.",
-  "juryVerdict": "consensus",
-  "spam": "spam",
-  "hate": "haine",
   "gatesTitle": "Des filtres statiques règlent l’évidence.",
-  "gateRate": "débit",
-  "gateShape": "format",
-  "gateLink": "lien",
-  "gatesPassed": "3 filtres franchis",
   "networkTitle": "Un raid avertit chaque chaîne protégée.",
-  "networkAlert": "signature de raid",
-  "networkStatus": "réseau protégé"
+  "spamRemoved": "⌁ retiré · lien de spam · 0 spectateur ne l'a vu"
 }

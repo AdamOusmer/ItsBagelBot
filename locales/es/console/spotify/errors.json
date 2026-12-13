@@ -4,7 +4,7 @@
   "declined": "Cerraste la pantalla de permisos de Spotify antes de autorizarlos. Vuelve a conectar y autoriza los permisos para terminar.",
   "noApp": "Añade tu aplicación de Spotify antes de conectar tu cuenta.",
   "noToken": "Spotify no envió un nuevo token de inicio de sesión. Abre spotify.com/account/apps, elimina el acceso de tu aplicación, elige Conectar Spotify y acepta de nuevo.",
-  "oauth": "Spotify rechazó el inicio de sesión. Comprueba que el ID de cliente y el secreto de cliente correspondan a tu aplicación de Spotify y que la URI de redirección que aparece en esta página esté guardada en esa aplicación. Luego vuelve a conectar.",
+  "oauth": "No se completó el inicio de sesión en Spotify. Inténtalo de nuevo. Si se repite, revisa la URI de redirección de tu aplicación.",
   "state": "El enlace de inicio de sesión caducó o se reutilizó. Inicia la conexión de nuevo.",
   "store": "No se pudo almacenar el token. Vuelve a intentarlo en un momento.",
   "titleRequired": "Pon un título a la recompensa.",

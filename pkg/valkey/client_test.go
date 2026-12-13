@@ -165,3 +165,23 @@ func TestNewClientTalksToTheServerOverPlainAndMutualTLS(t *testing.T) {
 		})
 	}
 }
+
+func TestOptionalClientRoutesReadsWhileSentinelIsUnavailable(t *testing.T) {
+	local := newFakeValkey(t)
+	local.put("channel", "local")
+	t.Setenv("VALKEY_TLS_CA_PEM", "")
+	t.Setenv("VALKEY_LOCAL_ADDR", local.ln.Addr().String())
+	t.Setenv("NODE_IP", "")
+
+	client, err := NewOptionalClient("invalid host:26379", "")
+	require.NoError(t, err)
+	t.Cleanup(client.Close)
+
+	value, err := client.Do(t.Context(), client.B().Get().Key("channel").Build()).ToString()
+	require.NoError(t, err)
+	assert.Equal(t, "local", value)
+
+	pinned := Primary(client)
+	assert.ErrorIs(t, pinned.Do(t.Context(), client.B().Get().Key("channel").Build()).Error(), errOptionalUnavailable)
+	assert.ErrorIs(t, NewKV(client).Set(t.Context(), Key{Name: "channel"}, "overwrite"), errOptionalUnavailable)
+}

@@ -7,17 +7,16 @@ import (
 	"context"
 	"database/sql"
 
-	entsql "entgo.io/ent/dialect/sql"
-	"go.uber.org/zap"
-
 	"ItsBagelBot/pkg/db"
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
+
+	entsql "entgo.io/ent/dialect/sql"
+	"go.uber.org/zap"
 )
 
 type Options struct {
-	MultiStatements bool
 }
 
 func MustEntDriver(core svcboot.Core) *entsql.Driver {
@@ -26,12 +25,11 @@ func MustEntDriver(core svcboot.Core) *entsql.Driver {
 
 func MustEntDriverWith(core svcboot.Core, opts Options) *entsql.Driver {
 	driver, err := db.NewDriver(db.Config{
-		Address:         env.Get("DB_ADDR", "127.0.0.1:3306"),
-		Username:        env.MustGet("DB_USER"),
-		Password:        env.MustGet("DB_PASS"),
-		Schema:          env.MustGet("DB_SCHEMA"),
-		Monitor:         core.NR,
-		MultiStatements: opts.MultiStatements,
+		Address:  env.Get("DB_ADDR", "127.0.0.1:3306"),
+		Username: env.MustGet("DB_USER"),
+		Password: env.MustGet("DB_PASS"),
+		Schema:   env.MustGet("DB_SCHEMA"),
+		Monitor:  core.NR,
 	})
 	svcboot.FatalIf(core.Log, err, "failed to open database")
 	return driver

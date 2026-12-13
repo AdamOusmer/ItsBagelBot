@@ -73,7 +73,8 @@ func (kv KV) ReadBytes(ctx context.Context, name string) ([]byte, bool, error) {
 }
 
 func (kv KV) TouchBytes(ctx context.Context, at Key) ([]byte, bool, error) {
-	return readOptional(ctx, kv, kv.client.B().Getex().Key(at.Name).Px(at.TTL).Build(), valkey_go.ValkeyResult.AsBytes)
+	cmd := kv.client.B().Getex().Key(at.Name).Px(at.TTL).Build()
+	return readOptional(ctx, kv, cmd, valkey_go.ValkeyResult.AsBytes)
 }
 
 // ReadInt tells a missing key from a failed read or a non-integer value.

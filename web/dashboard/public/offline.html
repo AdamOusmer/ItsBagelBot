@@ -9,82 +9,56 @@
     <meta name="robots" content="noindex" />
     <title>Offline · Hors ligne: ItsBagelBot Dashboard</title>
     <style>
-      :root {
-        color-scheme: dark;
-      }
-      * {
+      :root { color-scheme: dark; }
+      .offline {
         box-sizing: border-box;
-      }
-      html,
-      body {
-        height: 100%;
+        display: grid;
+        place-items: center;
         margin: 0;
-      }
-      body {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
+        min-height: 100svh;
         padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
-        background: #111113;
-        color: #ededed;
-        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-        line-height: 1.5;
+        background:
+          radial-gradient(ellipse 42% 24% at 69% 32%, rgb(98 165 147 / 20%), transparent),
+          radial-gradient(ellipse 40% 23% at 32% 35%, rgb(234 219 189 / 10%), transparent),
+          #111113;
+        color: #f4f3f0;
+        font: 1rem/1.55 system-ui, sans-serif;
         text-align: center;
+        -webkit-font-smoothing: antialiased;
       }
-      main {
-        max-width: 26rem;
+      .message { max-width: 26rem; }
+      .symbol { display: block; margin: 0 auto 32px; }
+      .title {
+        margin: 0;
+        font-size: clamp(2rem, 6vw, 3.5rem);
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.035em;
       }
-      img {
-        display: block;
-        width: 56px;
-        height: 56px;
-        margin: 0 auto 1.5rem;
-      }
-      h1 {
-        margin: 0 0 0.25rem;
-        font-size: 1.75rem;
-        font-weight: 600;
-      }
-      .sub {
-        margin: 0 0 1.5rem;
-        color: #a1a1a1;
-        font-size: 1.05rem;
-      }
-      p {
-        margin: 0 0 0.75rem;
-        color: #c7c7c7;
-        font-size: 0.95rem;
-      }
-      p.fr {
-        color: #8f8f8f;
-      }
-      a {
+      .sub { margin: 8px 0 32px; color: #eadbbd; font-size: 1.125rem; }
+      .detail { margin: 12px 0 0; color: #c4c4ca; text-wrap: balance; }
+      .retry {
         display: inline-block;
-        margin-top: 1.5rem;
-        padding: 0.7rem 1.6rem;
-        border: 1px solid #2a2a2a;
-        border-radius: 999px;
-        background: #161616;
-        color: #ededed;
-        font-size: 0.95rem;
+        margin-top: 32px;
+        padding: 12px 32px;
+        border-radius: 8px;
+        background: #f4f3f0;
+        color: #111113;
+        font-size: 0.9375rem;
         font-weight: 500;
         text-decoration: none;
       }
-      a:hover {
-        background: #1f1f1f;
-        border-color: #3a3a3a;
-      }
+      .retry:hover { background: white; }
     </style>
   </head>
-  <body>
-    <main>
-      <img src="/android-chrome-192x192.png" alt="ItsBagelBot" width="56" height="56" />
-      <h1>You're offline</h1>
-      <p class="sub">Vous êtes hors ligne</p>
-      <p>The dashboard needs an internet connection. Check your network and try again.</p>
-      <p class="fr">Le tableau de bord a besoin d'une connexion Internet. Vérifiez votre réseau, puis réessayez.</p>
-      <a id="retry" href="/">Retry · Réessayer</a>
+  <body class="offline">
+    <main class="message">
+      <img class="symbol" src="/android-chrome-192x192.png" alt="ItsBagelBot" width="84" height="84" />
+      <h1 class="title">You're offline</h1>
+      <p lang="fr" class="sub">Vous êtes hors ligne</p>
+      <p class="detail">The dashboard needs an internet connection. Check your network and try again.</p>
+      <p lang="fr" class="detail">Le tableau de bord a besoin d'une connexion Internet. Vérifiez votre réseau, puis réessayez.</p>
+      <a class="retry" id="retry" href="/">Retry · <span lang="fr">Réessayer</span></a>
     </main>
     <script>
       var retry = document.getElementById('retry');

@@ -104,3 +104,68 @@ func TestLocalRetriesAfterTheCooldownElapses(t *testing.T) {
 	client.localSkipUntil.Store(time.Now().Add(-time.Millisecond).UnixNano())
 	assert.True(t, client.localAvailable(), "an elapsed cooldown must let local be tried again")
 }
+
+type interruptedBatch struct {
+	valkey_go.Client
+	dead valkey_go.Client
+}
+
+func (c interruptedBatch) DoMulti(ctx context.Context, cmds ...valkey_go.Completed) []valkey_go.ValkeyResult {
+	return []valkey_go.ValkeyResult{
+		c.dead.Do(ctx, cmds[0]),
+		c.Client.Do(ctx, cmds[1]),
+		c.dead.Do(ctx, cmds[2]),
+	}
+}
+
+func TestPartialReadFailureRetriesOnlyUnansweredCommands(t *testing.T) {
+	primary, local := newFakeValkey(t), newFakeValkey(t)
+	primary.put("first", "one")
+	local.put("second", "two")
+	primary.put("third", "three")
+	client := &Client{Client: primary.client, local: interruptedBatch{local.client, newDeadLocalClient(t)}}
+
+	results := client.DoMulti(t.Context(),
+		client.B().Get().Key("first").Build(),
+		client.B().Get().Key("second").Build(),
+		client.B().Get().Key("third").Build(),
+	)
+	require.Len(t, results, 3)
+	for i, want := range []string{"one", "two", "three"} {
+		got, err := results[i].ToString()
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+}
+
+func TestCancelledReadsLeaveTheReplicaAvailable(t *testing.T) {
+	primary := &countingClient{Client: newFakeValkey(t).client}
+	local := newDeadLocalClient(t)
+	client := &Client{Client: primary, local: local}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	client.Do(ctx, readCommand())
+	client.DoMulti(ctx, readCommand(), readCommand())
+	assert.Zero(t, primary.calls.Load())
+	assert.EqualValues(t, 2, local.calls.Load())
+}
+
+func TestTouchBytesRefreshesExpiryOnThePrimary(t *testing.T) {
+	cases := []struct {
+		name string
+		view func(valkey_go.Client) valkey_go.Client
+		want []routedCall
+	}{
+		{"default", func(client valkey_go.Client) valkey_go.Client { return client }, []routedCall{{"primary", false}}},
+		{"throughput", Throughput, []routedCall{{"primary", true}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pair := newRoutedPair()
+			pair.primary.Client = newFakeValkey(t).client
+			_, _, _ = NewKV(tc.view(pair.routed)).TouchBytes(t.Context(), Key{Name: "session", TTL: time.Minute})
+			require.Equal(t, tc.want, pair.observed())
+			assert.Equal(t, []string{"GETEX", "session", "PX", "60000"}, pair.primary.commands[0].Commands())
+		})
+	}
+}

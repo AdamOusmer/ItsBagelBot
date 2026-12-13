@@ -4,14 +4,21 @@
 package data
 
 import (
+	"strconv"
 	"strings"
-	"time"
 )
 
 const (
 	SubjectLoyaltyEarned   = "data.loyalty.earned"
 	SubjectLoyaltyCounters = "data.loyalty.counters"
 )
+
+// Changing CounterPartitions reroutes channels between ordered lanes: drain every partition first.
+const CounterPartitions = 8
+
+func CounterSubject(userID uint64) string {
+	return SubjectLoyaltyCounters + "." + strconv.FormatUint(userID%CounterPartitions, 10)
+}
 
 const (
 	CounterScopeBot           = "bot"
@@ -86,12 +93,6 @@ type CounterBumpEntry struct {
 	Command     string `json:"command,omitempty"`
 	Delta       int64  `json:"delta"`
 }
-
-// Counter batches republished more than 24 hours after SQL admission may count twice.
-const (
-	CounterReceiptTTL       = 70 * time.Minute
-	CounterReceiptRetention = 24 * time.Hour
-)
 
 type CounterBumpedDTO struct {
 	BatchID string             `json:"batch_id,omitempty"`

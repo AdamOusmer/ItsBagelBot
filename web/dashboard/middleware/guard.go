@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/session"
@@ -37,13 +38,17 @@ type accountChecks struct {
 
 func checkAccount(r *web.Request, svc *services.Services, s *session.Session) accountChecks {
 	var checks accountChecks
+	lookup := svc.AccountState
+	if readOnly(r) {
+		lookup = requestAccountState
+	}
 	var wg sync.WaitGroup
 	wg.Add(3)
 	go func() { defer wg.Done(); checks.banned = svc.IsBanned(r.Context(), s.UserID) }()
 	go func() { defer wg.Done(); checks.revoked = svc.Revocations.IsRevoked(r.Context(), *s) }()
 	go func() {
 		defer wg.Done()
-		_, err := svc.AccountState(r.Context(), s.UserID)
+		_, err := lookup(r.Context(), s.UserID)
 		checks.gone = rpc.CodeOf(err) == rpc.CodeNotFound
 	}()
 	wg.Wait()
@@ -96,6 +101,11 @@ func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Re
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
 		return see("/login?e=" + slug)
+	}
+	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != s.EffectiveID() {
+		return forms.Fail(r, http.StatusConflict, map[string]any{
+			"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged"),
+		})
 	}
 	if s.DelegateOf != "" && r.URL.Path != delegateExit {
 		return guardDelegateBoard(r, svc, s)

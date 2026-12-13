@@ -1,13 +1,15 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import type { SvelteHTMLElements } from 'svelte/elements';
   import { riseLines } from '../lib/line-rise';
   import '../styles/elements/page-hero.css';
+  import Eyebrow from './Eyebrow.svelte';
   import LightField from './LightField.svelte';
 
   type Own = {
+    art?: Snippet;
     eyebrow?: string;
     title: string;
     description?: string;
@@ -15,6 +17,7 @@
   };
 
   let {
+    art,
     eyebrow,
     title,
     description,
@@ -29,11 +32,8 @@
   onMount(() => riseLines(heading));
 </script>
 
-<header class={classes} {...rest}><LightField /><div
-    class="bb-page-hero__glow"
-    aria-hidden="true"
-  ></div><div class="bb-page-hero__inner"
-  >{#if eyebrow}<span class="bb-page-hero__eyebrow"><bb-fit>{eyebrow}</bb-fit></span>{/if}<h1
+<header class={classes} {...rest}><LightField /><div class="bb-page-hero__inner"
+  >{@render art?.()}{#if eyebrow}<Eyebrow ruled class="bb-page-hero__eyebrow"><bb-fit>{eyebrow}</bb-fit></Eyebrow>{/if}<h1
       class="bb-page-hero__title" bind:this={heading}><bb-fit mode="block">{title}</bb-fit></h1
     >{#if description}<p class="bb-page-hero__desc"><bb-fit mode="block">{description}</bb-fit></p>{/if}</div
   ></header>

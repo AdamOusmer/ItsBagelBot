@@ -5,24 +5,23 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"time"
+
+	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/balance"
 )
 
 func (r *Loyalty) BalanceReset(ctx context.Context, userID uint64) (int64, error) {
 	if userID == 0 {
 		return 0, fmt.Errorf("%w: user_id", ErrInvalidInput)
 	}
-	return withStandingsRow(ctx, r, userID, func(ctx context.Context, tx *sql.Tx, state FreezeState) (int64, error) {
+	return withStandingsRow(ctx, r, userID, func(ctx context.Context, tx *ent.Tx, state FreezeState) (int64, error) {
 		now := time.Now()
 		if state.Active(now) {
 			return 0, ErrFrozen
 		}
-		result, err := tx.ExecContext(ctx, `UPDATE balances SET points=0, updated_at=? WHERE user_id=? AND points<>0`, now, userID)
-		if err != nil {
-			return 0, err
-		}
-		return result.RowsAffected()
+		n, err := tx.Balance.Update().Where(balance.UserIDEQ(userID), balance.PointsNEQ(0)).SetPoints(0).SetUpdatedAt(now).Save(ctx)
+		return int64(n), err
 	})
 }

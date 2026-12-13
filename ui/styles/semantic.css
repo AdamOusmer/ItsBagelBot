@@ -8,6 +8,7 @@
 :root {
     --bb-bg-0: var(--bb-black);
     --bb-bg-1: var(--bb-card-bg);
+    --bb-aurora-light: url('../assets/bolota-aurora.avif');
 
     --bb-scrollbar-thumb: rgba(var(--bb-white-pure-rgb), 0.16);
     --bb-border: transparent;

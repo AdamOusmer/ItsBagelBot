@@ -20,13 +20,14 @@
     /** Contained fills a positioned ancestor; fixed fills the viewport. */
     position?: 'contained' | 'fixed';
     stillStars?: boolean;
+    orbs?: boolean;
     warmth?: number;
     class?: string;
   };
 
   let {
     shift = 0, px = 0, py = 0, progress = 0, leaving = false,
-    position = 'fixed', stillStars = false, warmth = 0.7,
+    position = 'fixed', stillStars = false, orbs = true, warmth = 0.7,
     class: className = '', ...rest
   }: Own & Omit<SvelteHTMLElements['div'], keyof Own> = $props();
 
@@ -41,6 +42,8 @@
 >
   <div class="bb-ambient-sky__dawn"></div>
   <div class="bb-ambient-sky__field"><LightField {warmth} /></div>
-  <div class="bb-orb bb-orb--halo bb-orb--green bb-ambient-sky__orb bb-ambient-sky__orb--green"><i class="bb-orb__pulse"></i></div>
-  <div class="bb-orb bb-orb--halo bb-orb--tan bb-ambient-sky__orb bb-ambient-sky__orb--tan"><i class="bb-orb__pulse"></i></div>
+  {#if orbs}
+    <div class="bb-orb bb-orb--halo bb-orb--green bb-ambient-sky__orb bb-ambient-sky__orb--green"><i class="bb-orb__pulse"></i></div>
+    <div class="bb-orb bb-orb--halo bb-orb--tan bb-ambient-sky__orb bb-ambient-sky__orb--tan"><i class="bb-orb__pulse"></i></div>
+  {/if}
 </div>

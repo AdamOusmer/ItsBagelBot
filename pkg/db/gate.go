@@ -102,3 +102,10 @@ func endGateSegment(segment *newrelic.Segment, result gateResult) {
 	segment.AddAttribute("result", string(result))
 	segment.End()
 }
+
+func WriterConcurrency(driver string) int {
+	if driver == "mysql" {
+		return max(1, QueryConcurrency()/2)
+	}
+	return 1
+}

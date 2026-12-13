@@ -13,6 +13,7 @@ import (
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/testdb"
+
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -24,29 +25,23 @@ func TestEarnedFailureRollbackAndRestartReplay(t *testing.T) {
 	require.NoError(t, err)
 	driver := entsql.OpenDB("sqlite3", raw)
 	client := ent.NewClient(ent.Driver(driver))
-	require.NoError(t, client.Schema.Create(t.Context()))
+	require.NoError(t, loyaltyrepo.MigrateSchema(t.Context(), client, "sqlite3"))
 	r := loyaltyrepo.NewLoyalty(client, driver, nil, zap.NewNop())
-	require.NoError(t, r.EnsureWatchSchema(t.Context()))
 	dto := data.LoyaltyEarnedDTO{BatchID: "stable-earned-batch", UserID: 17, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 10}, {ViewerID: 8, Points: 20}}}
 	for viewer := uint64(9); viewer <= 1006; viewer++ {
 		dto.Entries = append(dto.Entries, data.LoyaltyEarnEntry{ViewerID: viewer, Points: 1})
 	}
-	_, err = raw.Exec(`CREATE TRIGGER fail_earned BEFORE INSERT ON balances WHEN NEW.viewer_id=1006 BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
-	require.NoError(t, err)
+	resume := abortBalance(client, 1006)
 	require.Error(t, r.ApplyEarned(t.Context(), dto))
-	var n int
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM balances").Scan(&n))
-	require.Zero(t, n)
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM loyalty_earned_receipts").Scan(&n))
-	require.Zero(t, n)
-	_, err = raw.Exec("DROP TRIGGER fail_earned")
-	require.NoError(t, err)
+	require.Zero(t, client.Balance.Query().CountX(t.Context()))
+	require.Zero(t, client.EarnedReceipt.Query().CountX(t.Context()))
+	resume()
 	require.NoError(t, r.ApplyEarned(t.Context(), dto))
 	require.NoError(t, raw.Close())
 	raw2, err := sql.Open(testdb.Driver, path+"?_fk=1")
 	require.NoError(t, err)
 	t.Cleanup(func() { raw2.Close() })
-	restarted := watchRetentionRepo(t, raw2, "sqlite3")
+	restarted, _ := watchRetentionRepo(t, raw2, "sqlite3")
 	require.NoError(t, restarted.ApplyEarned(t.Context(), dto))
 	for viewer, points := range map[uint64]int64{7: 10, 8: 20} {
 		balance, found, err := restarted.BalanceGet(t.Context(), 17, viewer)
@@ -69,7 +64,8 @@ func TestEarnedRetiredAccountDoesNotResurrect(t *testing.T) {
 	_, found, err := r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
 	require.False(t, found)
-	require.NoError(t, r.RestoreUser(t.Context(), 17, 200))
+	err = r.RestoreUser(t.Context(), 17, 200)
+	require.NoError(t, err)
 	require.NoError(t, r.ApplyEarned(t.Context(), dto))
 	_, found, err = r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
@@ -88,9 +84,7 @@ func TestEarnedCancellationLeavesBatchRetryable(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	require.ErrorIs(t, r.ApplyEarned(ctx, dto), context.Canceled)
-	var n int
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM loyalty_earned_receipts").Scan(&n))
-	require.Zero(t, n)
+	require.Zero(t, raw.EarnedReceipt.Query().CountX(t.Context()))
 	require.NoError(t, r.ApplyEarned(t.Context(), dto))
 	balance, found, err := r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
@@ -107,21 +101,16 @@ func TestEarnedEntryValidationAndDuplicateViewerOverflow(t *testing.T) {
 		{ViewerID: 7, Points: 20, WatchSeconds: 3},
 	}}
 	require.NoError(t, r.ApplyEarned(t.Context(), dto))
-	var count int
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM balances").Scan(&count))
-	require.Equal(t, 1, count)
+	require.Equal(t, 1, raw.Balance.Query().CountX(t.Context()))
 	balance, found, err := r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.EqualValues(t, 30, balance.Points)
-	require.EqualValues(t, 3, balance.WatchSeconds)
+	requireBalanceTotals(t, balance, 30, 3)
 	dto.BatchID = "duplicate-overflow"
 	dto.Entries = []data.LoyaltyEarnEntry{{ViewerID: 7, WatchSeconds: math.MaxUint64}, {ViewerID: 7, WatchSeconds: 1}}
 	require.ErrorIs(t, r.ApplyEarned(t.Context(), dto), loyaltyrepo.ErrInvalidInput)
-	require.NoError(t, raw.QueryRow("SELECT COUNT(*) FROM loyalty_earned_receipts").Scan(&count))
-	require.Equal(t, 1, count, "invalid duplicate sum must roll back the new receipt")
+	require.Equal(t, 1, raw.EarnedReceipt.Query().CountX(t.Context()))
 	balance, _, err = r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
-	require.EqualValues(t, 30, balance.Points)
-	require.EqualValues(t, 3, balance.WatchSeconds)
+	requireBalanceTotals(t, balance, 30, 3)
 }

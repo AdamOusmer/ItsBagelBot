@@ -40,8 +40,8 @@ func newStateHarness(t *testing.T) *stateHarness {
 	client := ent.NewClient(ent.Driver(drv))
 	require.NoError(t, client.Schema.Create(context.Background()))
 	nc := testnats.Connect(t)
-	require.NoError(t, SubscribeRecipeState(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client, drv), "mods"))
-	require.NoError(t, SubscribeCountdown(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client, drv), "mods"))
+	require.NoError(t, SubscribeRecipeState(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client), "mods"))
+	require.NoError(t, SubscribeCountdown(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client), "mods"))
 	return &stateHarness{nc: nc}
 }
 

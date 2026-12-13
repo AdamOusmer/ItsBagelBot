@@ -6,19 +6,16 @@ package repository
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
+	"ItsBagelBot/app/db/loyalty/ent"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/db"
-	"github.com/go-sql-driver/mysql"
 )
 
 type earnedOperation struct {
@@ -54,7 +51,7 @@ func (r *Loyalty) persistEarned(ctx context.Context, operation earnedOperation) 
 }
 
 func (r *Loyalty) commitEarned(ctx context.Context, operation earnedOperation) error {
-	tx, err := r.sqldb.BeginTx(ctx, nil)
+	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
 	}
@@ -65,8 +62,8 @@ func (r *Loyalty) commitEarned(ctx context.Context, operation earnedOperation) e
 	return tx.Commit()
 }
 
-func (r *Loyalty) applyEarnedDelivery(ctx context.Context, tx *sql.Tx, operation earnedOperation) error {
-	deleted, err := r.earnedFence(ctx, tx, operation.event.UserID)
+func (r *Loyalty) applyEarnedDelivery(ctx context.Context, tx *ent.Tx, operation earnedOperation) error {
+	retired, err := lockCounterFences(ctx, tx, []uint64{operation.event.UserID})
 	if err != nil {
 		return err
 	}
@@ -74,54 +71,25 @@ func (r *Loyalty) applyEarnedDelivery(ctx context.Context, tx *sql.Tx, operation
 	if err != nil {
 		return err
 	}
-	if deleted || !added {
+	if retired[operation.event.UserID] || !added {
 		return nil
 	}
 	return r.writeEarnedTransaction(ctx, tx, operation.event)
 }
 
-func (r *Loyalty) earnedFence(ctx context.Context, tx *sql.Tx, id uint64) (bool, error) {
-	if r.dialect == "sqlite3" {
-		account, err := r.fence(ctx, tx, id, 0)
-		return account.deleted, err
+func (r *Loyalty) recordEarnedReceipt(ctx context.Context, tx *ent.Tx, operation earnedOperation) (bool, error) {
+	err := tx.EarnedReceipt.Create().SetID(operation.identity).SetPayloadHash(operation.digest).Exec(ctx)
+	if !ent.IsConstraintError(err) {
+		return err == nil, err
 	}
-	fences, err := r.lockCounterUsers(ctx, tx, []uint64{id})
+	previous, err := tx.EarnedReceipt.Get(ctx, operation.identity)
 	if err != nil {
 		return false, err
 	}
-	fence, found := fences[id]
-	if !found {
-		return false, sql.ErrNoRows
+	if previous.PayloadHash != operation.digest {
+		return false, fmt.Errorf("%w: earned batch payload mismatch", ErrInvalidInput)
 	}
-	return fence.retired, nil
-}
-
-func (r *Loyalty) recordEarnedReceipt(ctx context.Context, tx *sql.Tx, operation earnedOperation) (bool, error) {
-	suffix := " ON DUPLICATE KEY UPDATE batch_id=batch_id"
-	if r.dialect == "sqlite3" {
-		suffix = " ON CONFLICT(batch_id) DO NOTHING"
-	}
-	stmt := "INSERT INTO loyalty_earned_receipts (batch_id,payload_hash) VALUES (?, ?)" + suffix
-	result, err := tx.ExecContext(ctx, stmt, operation.identity, operation.digest)
-	if err != nil {
-		return false, err
-	}
-	inserted, err := result.RowsAffected()
-	if err != nil || inserted != 0 {
-		return inserted != 0, err
-	}
-	return false, operation.checkReceipt(ctx, tx)
-}
-
-func (operation earnedOperation) checkReceipt(ctx context.Context, tx *sql.Tx) error {
-	var previous string
-	if err := tx.QueryRowContext(ctx, "SELECT payload_hash FROM loyalty_earned_receipts WHERE batch_id=?", operation.identity).Scan(&previous); err != nil {
-		return err
-	}
-	if previous != operation.digest {
-		return fmt.Errorf("%w: earned batch payload mismatch", ErrInvalidInput)
-	}
-	return nil
+	return false, nil
 }
 
 type earnedWindow struct {
@@ -129,7 +97,7 @@ type earnedWindow struct {
 	sums map[balKey]*earnSum
 }
 
-func (r *Loyalty) writeEarnedTransaction(ctx context.Context, tx *sql.Tx, dto data.LoyaltyEarnedDTO) error {
+func (r *Loyalty) writeEarnedTransaction(ctx context.Context, tx *ent.Tx, dto data.LoyaltyEarnedDTO) error {
 	sums, err := collectEarned(dto)
 	if err != nil {
 		return err
@@ -140,26 +108,12 @@ func (r *Loyalty) writeEarnedTransaction(ctx context.Context, tx *sql.Tx, dto da
 		ids = append(ids, key.viewerID)
 	}
 	slices.Sort(ids)
-	for start := 0; start < len(ids); start += upsertChunk {
-		chunk := ids[start:min(start+upsertChunk, len(ids))]
-		if err := r.writeEarnedChunk(ctx, tx, window, chunk); err != nil {
+	for chunk := range slices.Chunk(ids, upsertChunk) {
+		if err := window.post(ctx, tx, chunk, time.Now()); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func (r *Loyalty) writeEarnedChunk(ctx context.Context, tx *sql.Tx, window earnedWindow, ids []uint64) error {
-	if err := window.checkChunk(ctx, tx, ids); err != nil {
-		return err
-	}
-	stmt := r.earnedChunk(window, ids)
-	_, err := tx.ExecContext(ctx, stmt.sql, stmt.args...)
-	var mysqlErr *mysql.MySQLError
-	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1690 {
-		return fmt.Errorf("%w: watch balance overflow", ErrInvalidInput)
-	}
-	return err
 }
 
 func collectEarned(dto data.LoyaltyEarnedDTO) (map[balKey]*earnSum, error) {
@@ -175,43 +129,4 @@ func collectEarned(dto data.LoyaltyEarnedDTO) (map[balKey]*earnSum, error) {
 		window.foldEarn(key, e)
 	}
 	return window.earnPend, nil
-}
-
-func (window earnedWindow) checkChunk(ctx context.Context, tx *sql.Tx, ids []uint64) error {
-	args := []any{window.user}
-	marks := make([]string, len(ids))
-	for i, id := range ids {
-		args = append(args, id)
-		marks[i] = "?"
-	}
-	rows, err := tx.QueryContext(ctx, "SELECT viewer_id,watch_seconds FROM balances WHERE user_id=? AND viewer_id IN ("+strings.Join(marks, ",")+")", args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	return window.checkRows(rows)
-}
-
-func (window earnedWindow) checkRows(rows *sql.Rows) error {
-	for rows.Next() {
-		var id, seconds uint64
-		if err := rows.Scan(&id, &seconds); err != nil {
-			return err
-		}
-		if seconds > math.MaxUint64-window.sums[balKey{window.user, id}].watchSeconds {
-			return fmt.Errorf("%w: watch balance overflow", ErrInvalidInput)
-		}
-	}
-	return rows.Err()
-}
-
-func (r *Loyalty) earnedChunk(window earnedWindow, ids []uint64) chunkStmt {
-	now := time.Now()
-	rows := make([][]any, 0, len(ids))
-	for _, id := range ids {
-		e := window.sums[balKey{window.user, id}]
-		rows = append(rows, []any{window.user, id, e.login, e.name, e.points, e.watchSeconds, now, now})
-	}
-	spec := upsertSpec{insert: "INSERT INTO balances (user_id,viewer_id,viewer_login,viewer_name,points,watch_seconds,created_at,updated_at) VALUES ", placeholder: "(?, ?, ?, ?, ?, ?, ?, ?)", suffix: r.earnedBalanceConflict()}
-	return spec.render(rows)
 }

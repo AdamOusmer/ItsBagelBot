@@ -19,7 +19,7 @@ import (
 	"ItsBagelBot/pkg/db"
 	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/tmpl"
-	"entgo.io/ent/dialect"
+
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
@@ -39,10 +39,7 @@ type commandUseBatch struct {
 }
 
 func (r *Commands) newUseGroup() *batch.Group[commandUseBatch] {
-	concurrency := 1
-	if r.client.Dialect() == dialect.MySQL {
-		concurrency = max(1, db.QueryConcurrency()/2)
-	}
+	concurrency := r.client.UseConcurrency()
 	return batch.NewGroup(batch.GroupConfig[commandUseBatch]{
 		Window: 3 * time.Millisecond, MaxRows: useMaxRows, MaxBytes: useMaxBytes,
 		Size: useBytes, Attributable: attributableUseError, AfterCommit: r.afterUses,
@@ -132,20 +129,27 @@ func applyUses(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch, check
 	if err := classifyUseKeys(ctx, tx, rollups, *check); err != nil {
 		return err
 	}
-	increments := make([]db.CounterIncrement, len(rollups))
-	for i, b := range rollups {
-		increments[i] = db.CounterIncrement{Key: db.CounterKey{Owner: b.userID, Name: b.name}, Delta: b.count}
+	updated, err := incrementUses(ctx, tx, rollups)
+	if err != nil {
+		return err
 	}
-	updated, err := tx.IncrementUses(ctx, increments)
-	if useUpdateComplete(err, updated, len(rollups)) || *check {
+	if updated == len(rollups) || *check {
 		return err
 	}
 	*check = true
 	return errUseCheck
 }
 
-func useUpdateComplete(err error, updated int64, count int) bool {
-	return err != nil || updated == int64(count)
+func incrementUses(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch) (int, error) {
+	updated := 0
+	for _, b := range rollups {
+		n, err := tx.Commands.Update().Where(commands.UserIDEQ(b.userID), commands.NameEQ(b.name), commands.UsesLTE(data.MaxCounter-b.count)).AddUses(b.count).Save(ctx)
+		if err != nil {
+			return 0, err
+		}
+		updated += n
+	}
+	return updated, nil
 }
 
 func classifyUseKeys(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch, check bool) error {

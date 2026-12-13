@@ -1,0 +1,13 @@
+{
+  "template": "link_row",
+  "props": {
+    "Multiline": true,
+    "Links": [
+      {
+        "Href": "/a",
+        "Label": "Reference"
+      }
+    ]
+  },
+  "slots": {}
+}

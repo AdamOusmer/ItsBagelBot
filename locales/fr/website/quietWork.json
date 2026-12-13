@@ -1,15 +1,17 @@
 {
   "eyebrow": "Le travail discret",
   "title": "Ce dont il s'occupe pendant que vous streamez.",
-  "goveeReward": "PrincessBarney a échangé · coucher de soleil",
   "goveeTitle": "Vos lumières, télécommandées par le chat.",
-  "cmdOut": "bienvenue, PrincessBarney. installe-toi 🥯",
   "cmdTitle": "Il accueille vos habitués par leur nom.",
   "songTitle": "Les demandes Spotify, pilotées par le chat.",
-  "songNow": "à l’écoute",
-  "songAck": "en file · n°2",
   "upNext": "à suivre",
   "queueTitle": "Votre chat fait la file pour jouer.",
-  "winLabel": "gagnant",
-  "winTitle": "Chaque participation a les mêmes chances."
+  "winTitle": "Chaque participation a les mêmes chances.",
+  "songBody": "Le chat tape !sr suivi du titre. ItsBagelBot ajoute le morceau à ta file Spotify.",
+  "songLink": "Découvrir les demandes de titres",
+  "overlayTitle": "Overlays Spotify pour OBS",
+  "overlayBody": "Affiche le titre et le nom de la personne qui l’a demandé. Choisis un style pour voir la file à l’écran.",
+  "overlayGlass": "Verre",
+  "overlayStrip": "Bandeau",
+  "overlayDeck": "Pile"
 }

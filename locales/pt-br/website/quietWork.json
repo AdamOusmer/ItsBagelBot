@@ -1,15 +1,17 @@
 {
   "eyebrow": "O trabalho silencioso",
   "title": "O que ele resolve enquanto você transmite.",
-  "goveeReward": "PrincessBarney resgatou · pôr do sol",
   "goveeTitle": "Suas luzes, o controle do chat.",
-  "cmdOut": "boas-vindas, PrincessBarney. sente-se 🥯",
   "cmdTitle": "Ele cumprimenta seus frequentadores pelo nome.",
   "songTitle": "Pedidos de música no Spotify, controlados pelo chat.",
-  "songNow": "tocando agora",
-  "songAck": "na fila · #2",
   "upNext": "a seguir",
   "queueTitle": "Seu chat entra na fila para jogar.",
-  "winLabel": "quem ganhou",
-  "winTitle": "Cada inscrição tem a mesma chance."
+  "winTitle": "Cada inscrição tem a mesma chance.",
+  "songBody": "Seus espectadores digitam !sr e o nome da música no chat. O ItsBagelBot adiciona a faixa à sua fila do Spotify.",
+  "songLink": "Ver pedidos de músicas",
+  "overlayTitle": "Overlays do Spotify para OBS",
+  "overlayBody": "Mostre o que está tocando e quem pediu a música. Escolha um estilo para ver como a fila fica na live.",
+  "overlayGlass": "Vidro",
+  "overlayStrip": "Faixa",
+  "overlayDeck": "Pilha"
 }

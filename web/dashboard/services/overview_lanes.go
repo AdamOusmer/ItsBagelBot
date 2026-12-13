@@ -135,33 +135,49 @@ func (p *Pending[T]) wait() T {
 type recent[T any] struct {
 	ttl     time.Duration
 	mu      sync.Mutex
-	entries map[string]recentEntry[T]
+	entries map[string]*recentEntry[T]
+	first   *recentEntry[T]
+	last    *recentEntry[T]
 }
 
 type recentEntry[T any] struct {
+	key     string
 	value   T
 	expires time.Time
+	next    *recentEntry[T]
 }
 
 func newRecent[T any](ttl time.Duration) *recent[T] {
-	return &recent[T]{ttl: ttl, entries: map[string]recentEntry[T]{}}
+	return &recent[T]{ttl: ttl, entries: make(map[string]*recentEntry[T])}
 }
 
 func (r *recent[T]) get(key string, produce func() T) T {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
-	for k, e := range r.entries {
-		if !e.expires.After(now) {
-			delete(r.entries, k)
-		}
-	}
+	r.expire(now)
 	if e, ok := r.entries[key]; ok {
 		return e.value
 	}
-	value := produce()
-	r.entries[key] = recentEntry[T]{value: value, expires: now.Add(r.ttl)}
-	return value
+	e := &recentEntry[T]{key: key, value: produce(), expires: now.Add(r.ttl)}
+	if r.last == nil {
+		r.first = e
+	} else {
+		r.last.next = e
+	}
+	r.last = e
+	r.entries[key] = e
+	return e.value
+}
+
+func (r *recent[T]) expire(now time.Time) {
+	for r.first != nil && !r.first.expires.After(now) {
+		delete(r.entries, r.first.key)
+		r.first = r.first.next
+	}
+	if r.first == nil {
+		r.last = nil
+	}
 }
 
 type OverviewLanes struct {
@@ -175,13 +191,18 @@ type OverviewLanes struct {
 func (s *Services) OverviewLanes(ctx context.Context, boardID string) *OverviewLanes {
 	detached := context.WithoutCancel(ctx)
 	return sharedLanes.get(boardID, func() *OverviewLanes {
-		feed := spawn(func() ActivityFeed { return s.activityFeed(detached, boardID) })
+		feed := &Pending[ActivityFeed]{done: make(chan struct{})}
+		answered := spawn(func() AnsweredTonight {
+			feed.value = s.activityFeed(detached, boardID)
+			close(feed.done)
+			return answeredFromFeed(feed.value)
+		})
 		return &OverviewLanes{
 			Stream:   spawn(func() StreamMeta { return s.streamMeta(detached, boardID) }),
 			Counters: spawn(func() StreamCounters { return s.streamCounters(detached, boardID) }),
 			Volume:   spawn(func() ChatVolume { return s.chatVolume(detached, boardID) }),
 			Feed:     feed,
-			Answered: spawn(func() AnsweredTonight { return answeredFromFeed(feed.wait()) }),
+			Answered: answered,
 		}
 	})
 }
