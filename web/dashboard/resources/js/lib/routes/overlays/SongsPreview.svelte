@@ -12,7 +12,7 @@
   type Area = { x: number; y: number; w: number; h: number };
 
   function crop(width: number, height: number): Area {
-    return { x: 24, y: 1056 - height, w: width + 48, h: height + 48 };
+    return { x: 24, y: 1008 - height, w: width + 48, h: height + 48 };
   }
 
   function stacked(width: number, height: number, queue = 152) {
