@@ -96,6 +96,14 @@ export function setShallow(url: string | null, state: Loose): void {
 export function startPageSync(): void {
   addEventListener('hashchange', () => (hash.current = location.hash));
   setInterval(() => void updated.check(), VERSION_POLL_MS);
+  router.on('location', ({ detail }) => {
+    if (detail.versionChange) updated.current = true;
+  });
+  router.on('prefetched', ({ detail: { response, visit } }) => {
+    if (response.headers['x-inertia']) return;
+    void router.getPrefetching(visit.url)?.response.then(() => router.flush(visit.url));
+    if (response.status === 409 && response.headers['x-inertia-version']) updated.current = true;
+  });
   router.on('navigate', () => {
     hash.current = location.hash;
     setShallow(null, {});
