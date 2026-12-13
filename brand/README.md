@@ -26,4 +26,16 @@ Use the small symbol at 32 px and below. Its wider opening keeps the two halves 
 
 The SVGs contain outlined [Anna Luz Cut](https://anna-luz.adam-ousmer.dev) lettering and have no external dependencies. Use the logo as a single image with the accessible name ItsBagelBot. For decorative repetitions, use empty alternative text.
 
+## Motion
+
+![ItsBagelBot motion](motion/Preview.gif)
+
+Every layout also loops in [motion](motion/) over 3.2 seconds. [Animated SVGs](motion/svg/) pause under reduced motion, [static](motion/static/) holds the matching still frame, and [WebP](motion/webp/) and [GIF](motion/gif/) cover places that do not run SVG animation. Open [Preview.html](motion/Preview.html) locally to compare and save each file.
+
+## Social banners
+
+![ItsBagelBot social banners](banners/Preview.jpg)
+
+[Banners](banners/) are sized for each platform, with editable [SVG artwork](banners/svg/). The Bolota character renderer is covered by [its own license](banners/Bolota-LICENSE.txt).
+
 The artwork is subject to the [repository license](../LICENSE.md).

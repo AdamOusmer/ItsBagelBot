@@ -1,0 +1,40 @@
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 122 122" role="img" aria-label="ItsBagelBot">
+  <title>ItsBagelBot symbol ink motion</title>
+  <metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"><rdf:Description rdf:about=""><dc:title>ItsBagelBot</dc:title><dc:creator>Adam Ousmer</dc:creator><dc:rights>Copyright (c) 2026 Adam Ousmer. All rights reserved. ItsBagelBot brand artwork. Proprietary, no license granted.</dc:rights><dc:source>https://github.com/AdamOusmer/ItsBagelBot</dc:source><xmpRights:Marked>True</xmpRights:Marked><xmpRights:Owner>Adam Ousmer</xmpRights:Owner><xmpRights:WebStatement>https://github.com/AdamOusmer/ItsBagelBot/blob/main/LICENSE.md</xmpRights:WebStatement></rdf:Description></rdf:RDF></metadata>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .ibb-turn { animation: ibb-turn 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+      .ibb-open { animation: ibb-open 3.2s cubic-bezier(0.38, 0, 0.22, 1) infinite; }
+    }
+    @keyframes ibb-turn {
+      0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.36, 0, 0.39, 1); }
+      10% { transform: rotate(-13deg); animation-timing-function: cubic-bezier(0.43, 0, 0.22, 1); }
+      42% { transform: rotate(184.5deg); }
+      53%, 100% { transform: rotate(180deg); }
+    }
+    @keyframes ibb-open {
+      0% { transform: translate(0px, 0px) scale(1) rotate(0deg); animation-timing-function: cubic-bezier(0.36, 0, 0.39, 1); }
+      10% { transform: translate(-4.4px, 2px) scale(0.918) rotate(-3deg); animation-timing-function: cubic-bezier(0.42, 0, 0.45, 1); }
+      23% { transform: translate(-10px, -10px) scale(0.825) rotate(13deg); animation-timing-function: cubic-bezier(0.36, 0, 0.26, 1); }
+      41% { transform: translate(2.3px, -1.04px) scale(1.012) rotate(-1deg); }
+      51%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+    }
+  </style>
+  <defs>
+    <path id="motion-symbol-ink-arc" fill-rule="evenodd" d="M76.29715 7.47401A50 50 0 0 0 4.42984 70.57572C12.86588 89.25949 24.3564 84.07132 32.91675 80.20617L52.29813 71.45514A0.43 0.43 0 0 0 52.08749 70.63456C42.72571 71.37039 33.73301 68.64872 29.49343 59.25907A22.5 22.5 0 0 1 28.14014 44.67114C31.8813 29.32431 51.12087 20.63731 65.51762 14.13692L76.177 9.32403A1.05 1.05 0 0 0 76.29715 7.47401Z"/>
+  </defs>
+  <g transform="translate(50 50)">
+    <g class="ibb-turn">
+      <g class="ibb-open">
+        <use href="#motion-symbol-ink-arc" x="-50" y="-50" fill="#16251f"/>
+      </g>
+      <g transform="rotate(180)">
+        <g class="ibb-open">
+          <use href="#motion-symbol-ink-arc" x="-50" y="-50" fill="#16251f"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

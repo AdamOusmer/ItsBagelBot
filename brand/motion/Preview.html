@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ItsBagelBot · Animated logos</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark; font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#111113;color:#f4f4f5}
+body {margin:0}
+main {width:min(1120px,92vw);margin:auto;padding:clamp(20px,6vh,72px) 0 30px}
+header,.tools,footer,.files,nav {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer {justify-content:space-between}
+header img {width:155px}
+h1 {font-size:16px;letter-spacing:-.03em;font-weight:500;color:#b4b4bc;margin:0}
+.tools {margin:clamp(22px,5vh,60px) 0 18px}
+button,select,a {appearance:none;background:#1a1a1d;border:1px solid #ffffff1c;color:inherit;font:inherit;cursor:pointer;border-radius:8px;padding:9px 13px;text-decoration:none;white-space:nowrap}
+select {padding-right:35px;background:#1a1a1d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23b4b4bc' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
+button:hover,a:hover,select:hover {background-color:#28282c}
+button[aria-pressed=true]{background:#f4f4f5;color:#111113}
+#motion {margin-left:auto;min-width:98px}
+.stage {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #ffffff17;border-radius:16px;overflow:hidden}
+figure {margin:0;min-width:0}
+figure+figure {border-left:1px solid #ffffff17}
+picture {display:grid;place-items:center;height:clamp(270px,48vh,485px);background:#111113}
+.light picture {background:#f6f6f5}
+.light figure+figure {border-color:#e5e5e5}
+picture img {display:block;width:min(72%,30vh,310px);max-height:95%;object-fit:contain}
+.wide picture img {width:86%}
+.micro picture img {width:32px}
+figcaption {padding:18px 22px 20px;border-top:1px solid #ffffff12;background:#1a1a1d}
+h2 {font-size:20px;letter-spacing:-.035em;font-weight:600;margin:0 0 12px}
+#standard h2 {color:#b2d9cc}
+#premium h2 {color:#d8bf91}
+.files {gap:7px}
+a {font-size:13px;padding:6px 9px}
+footer {font-size:13px;color:#a1a1aa;margin-top:18px}
+button:disabled{opacity:.4;cursor:default}
+@media(max-width:740px){
+ main{padding-top:18px}
+ .stage{grid-template-columns:1fr}
+ figure+figure{border:0;border-top:1px solid #ffffff17}
+ .tools{display:grid;grid-template-columns:1fr auto;gap:8px;margin:18px 0 12px}
+ select {grid-column:span 2}
+ picture {height:clamp(145px,23svh,250px)}
+ picture img {width:min(42%,18svh)}
+ .wide picture img {width:min(84%,47svh)}
+ figcaption {padding:10px 14px 14px}
+ h2 {font-size:16px;margin-bottom:8px}
+ a {font-size:12px;padding:5px 8px}
+ h1 {font-size:14px}
+ header img {width:122px}
+ button,select{font-size:14px;padding-block:7px}
+}
+</style>
+<main>
+<header><img alt="ItsBagelBot" src="static/wordmark/standard-on-dark.svg"><h1>Animated logos</h1></header>
+<div class="tools">
+<select aria-label="Layout" id="layout">
+<option value="symbol">Symbol</option>
+<option value="wordmark">Wordmark</option>
+<option value="horizontal">Horizontal</option>
+<option value="stacked">Stacked</option>
+<option value="stacked-square">Stacked square</option>
+<option value="micro">Small symbol</option>
+<optgroup label="With site background">
+<option value="symbol-background">Avatar</option>
+<option value="stacked-background">Stacked on dark</option>
+<option value="stacked-square-background">Square on dark</option>
+</optgroup>
+</select>
+<nav aria-label="Background"><button id="dark" aria-pressed="true">Dark</button><button id="light" aria-pressed="false">Light</button></nav>
+<button id="motion">Show still</button>
+</div>
+<div class="stage" id="stage"></div>
+<footer><span>3.2 second loop</span><span>Choose a file below either logo to save it.</span></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const widths = {symbol:[128,256,512],micro:[32],wordmark:[920],horizontal:[864],stacked:[640],'stacked-square':[640],'symbol-background':[512],'stacked-background':[640],'stacked-square-background':[512]}
+const preference = matchMedia('(prefers-reduced-motion: reduce)')
+let still = preference.matches
+let light = false
+function file(path,label) {
+  return '<a href="'+path+'" download="ItsBagelBot-'+path.split('/')[1]+'-'+path.split('/')[2]+'">'+label+'</a>'
+}
+function figure(version,layout,suffix) {
+  const name=version.toLowerCase(), key=layout+'/'+name+suffix
+  const sizes=widths[layout]
+  const paths=[file('svg/'+key+'.svg','SVG'),file('webp/'+key+'-'+sizes.at(-1)+'.webp','WebP'),...sizes.map(w=>file('gif/'+key+'-'+w+'.gif','GIF '+w))]
+  const image=(still?'static/':'svg/')+key+'.svg'
+  return '<figure id="'+name+'"><picture><img alt="ItsBagelBot '+version+'" src="'+image+'"></picture><figcaption><h2>'+version+'</h2><div class="files">'+paths.join('')+'</div></figcaption></figure>'
+}
+function render(){
+  const layout=$('layout').value, fixed=layout.endsWith('-background')
+  const dark=fixed||!light
+  const text=['wordmark','stacked','horizontal','stacked-square'].includes(layout)
+  const suffix=text?(dark?'-on-dark':'-on-light'):''
+  $('dark').setAttribute('aria-pressed',String(dark))
+  $('light').setAttribute('aria-pressed',String(!dark))
+  $('light').disabled=fixed
+  $('motion').textContent=still?'Play loop':'Show still'
+  $('stage').className='stage '+(dark?'':'light ')+(text||fixed?'wide':layout)
+  $('stage').innerHTML=['Standard','Premium'].map(v=>figure(v,layout,suffix)).join('')
+}
+$('layout').onchange=render
+$('dark').onclick=()=>{light=false;render()}
+$('light').onclick=()=>{light=true;render()}
+$('motion').onclick=()=>{still=!still;render()}
+preference.onchange=()=>{still=preference.matches;render()}
+render()
+</script>
+</html>
