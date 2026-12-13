@@ -124,7 +124,9 @@ because Svelte pre-renders its trigger and Astro creates it during enhancement.
 ## API conventions
 
 Both adapters follow the same prop vocabulary. `CATALOG.md` lists each block's
-props and whether it ships one adapter or both (`stable` or `svelte-only`).
+props, whether it ships one adapter or both (`stable` or `svelte-only`), and the
+keys each interactive block answers to. The rules behind those keys are the
+Keyboard contract in `context.md`.
 
 | Topic | Convention |
 | --- | --- |

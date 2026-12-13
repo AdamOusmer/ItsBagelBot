@@ -14,6 +14,7 @@
     isGrouped,
     overflowStart,
   } from '../lib/dock-groups';
+  import { menuKeys, menuTriggerKey } from '../lib/menu-keys';
   import type { IconName } from '../lib/icons';
   import type { UiNavGroup, UiNavLink } from '../lib/nav-types';
 
@@ -53,24 +54,26 @@
   let openGroup = $state<string | null>(null);
   const toggleGroup = (label: string) => (openGroup = openGroup === label ? null : label);
   const closeOnNav = () => (openGroup = null);
+  const uid = $props.id();
+  const menuId = `${uid}-menu`;
+  let navEl = $state<HTMLElement | null>(null);
+
+  function closeToTrigger() {
+    const trigger = navEl?.querySelector<HTMLElement>('.bb-dock__group > button[aria-expanded="true"]');
+    openGroup = null;
+    trigger?.focus();
+  }
 </script>
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape') openGroup = null;
+    if (e.key === 'Escape' && openGroup) closeToTrigger();
   }}
 />
 
 {#if openGroup}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="bb-dock__scrim"
-    role="presentation"
-    onclick={closeOnNav}
-    onkeydown={(e) => {
-      if (e.key === 'Enter') closeOnNav();
-    }}
-  ></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="bb-dock__scrim" role="presentation" onclick={closeOnNav}></div>
 {/if}
 
 {#snippet caption(text: string)}<span class="bb-dock-item__label"
@@ -95,12 +98,14 @@
       class={['bb-dock-item', groupActive(group) && 'is-active']}
       aria-expanded={openGroup === group.label}
       aria-haspopup="menu"
+      aria-controls={openGroup === group.label ? menuId : undefined}
       onclick={() => toggleGroup(group.label ?? '')}
+      onkeydown={(e) => menuTriggerKey(e, () => (openGroup = group.label ?? ''))}
       >{#if icon}<Icon name={icon} size={18} />{/if}{@render caption(group.label ?? '')}{#if groupCount(group)}<span
           class="bb-dock-item__count"
           aria-hidden="true">{groupCount(group)}</span
         >{/if}</button
-    >{#if openGroup === group.label}<div class="bb-dock__popover" role="menu"
+    >{#if openGroup === group.label}<div class="bb-dock__popover" id={menuId} role="menu" use:menuKeys={closeToTrigger}
         >{#each group.items as item (item.href)}<a
             class="bb-dock__pop-item"
             href={item.href}
@@ -113,7 +118,7 @@
       >{/if}</div
   >{/snippet}
 
-<nav class={classes} aria-label={label} {...rest}
+<nav bind:this={navEl} class={classes} aria-label={label} {...rest}
   ><div class="bb-dock__inner"
     >{#if home}{@render link(home, false)}{/if}{#each folded as group (group.label)}{#if group.items.length === 1}{@render link(
           group.items[0],

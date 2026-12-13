@@ -436,6 +436,23 @@ describe('Dock grouping', () => {
   });
 });
 
+describe('Rail branches', () => {
+  const child = [{ href: '/x#a', label: 'A' }];
+  const groups = [
+    { label: 'One', items: [{ href: '/one', label: 'One', children: child }] },
+    { label: 'Two', items: [{ href: '/two', label: 'Two' }, { href: '/three', label: 'Three', current: true, children: child }] },
+  ];
+
+  test('each chevron controls its own sub list, and only the open one is reachable', async () => {
+    const html = await bothHtml(SvelteRail, AstroRail, { brand: { title: 'Bagel' }, groups });
+    expect([...html.matchAll(/aria-controls="([\w-]+)"/g)].map((match) => match[1])).toEqual(['bb-rail-subs-0-0', 'bb-rail-subs-1-1']);
+    expect([...html.matchAll(/<div class="bb-rail__subs( is-open)?" id="([\w-]+)"( inert)?>/g)].map((match) => [match[2], !match[1], !!match[3]])).toEqual([
+      ['bb-rail-subs-0-0', true, true],
+      ['bb-rail-subs-1-1', false, false],
+    ]);
+  });
+});
+
 describe('CopySurface', () => {
   const STATUS = '</button><span class="bb-copy__status" role="status"></span></span>';
 
