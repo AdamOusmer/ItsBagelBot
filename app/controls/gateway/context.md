@@ -185,7 +185,10 @@ The page holds exactly one `<style>` and one `<script>` tag without attributes,
 template module by `document.template` for system overlays: `powered`, and
 `songqueue` with optional up next. Poster and Pulse reuse the Glass track and
 queue transitions. Each style accepts an optional solid or gradient background.
-Opacity applies to the background only.
+Opacity applies to the background only. Linear, radial and conic gradients use
+ordered color stops and an angle. Random blends use a saved seed for placement
+and a fade value for the softness of each color. Pulse draws a decorative wave
+independently of the audio and fills it using playback progress.
 The song styles follow Spotify's branding rules: artwork stays square, unaltered and
 unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
 truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at

@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import {
   DEFAULT_EVERY_MINUTES, DEFAULT_POWERED_ALIGN, DEFAULT_SHOW_SECONDS, MAX_EVERY_MINUTES, MAX_SHOW_SECONDS,
   MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS, POWERED_ORIGIN,
-  SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
+  SONG_GRADIENTS, SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
   songsPreviewUrl, type PoweredConfig, type SongsConfig
 } from './overlays';
 
@@ -67,13 +67,21 @@ test('song overlay styles match the Go contract', () => {
   });
 });
 
+const colors = [{ color: '#abcDEF', position: 0 }, { color: '#303050', position: 100 }];
+const palette = { stops: colors, angle: 360, opacity: 0, seed: 340, fade: 70 };
+
 test.each([
+  ...SONG_GRADIENTS.map(kind => ({
+    name: kind, config: { style: 'pulse', up_next: true, background: { ...palette, kind } }, error: null
+  })),
   ...SONG_STYLES.map((style) => ({ name: style, config: { style, up_next: false }, error: null })),
   ...[
-    { color: '#abc' }, { gradient: 'red' }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
+    { kind: 'unknown' }, { kind: 'solid' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
+    { stops: [{ color: '#abc', position: 0 }, colors[1]] }, { stops: [colors[0], colors[0]] },
+    { seed: -1 }, { seed: 4294967296 }, { fade: 101 }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
   ].map((invalid) => ({
     name: JSON.stringify(invalid),
-    config: { style: 'poster', up_next: true, background: { color: '#112233', angle: 90, opacity: 80, ...invalid } },
+    config: { style: 'poster', up_next: true, background: { ...palette, kind: 'random', ...invalid } },
     error: 'overlays.saveInvalid'
   })),
   { name: 'an unknown style', config: { style: 'neon', up_next: true }, error: 'overlays.invalidSongStyle' }
@@ -90,10 +98,10 @@ test('the song preview link carries the style and the up next switch', () => {
 });
 
 test('song previews preserve a transparent gradient', () => {
-  const background = { color: '#abcDEF', gradient: '#303050', angle: 360, opacity: 0 };
+  const background = { ...palette, kind: 'random' as const };
   const url = new URL(songsPreviewUrl({ style: 'poster', up_next: true, background }));
   expect(Object.fromEntries(url.searchParams)).toEqual({
-    preview: 'songqueue', style: 'poster', upnext: '1', color: background.color, gradient: background.gradient, angle: '360', opacity: '0'
+    preview: 'songqueue', style: 'poster', upnext: '1', background: JSON.stringify(background)
   });
 });
 

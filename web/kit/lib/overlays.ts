@@ -65,11 +65,15 @@ export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
 
 export type SongStyle = (typeof SONG_STYLES)[number];
 
+export const SONG_GRADIENTS = ['linear', 'radial', 'conic', 'random'] as const;
+export type SongStop = { color: string; position: number };
 export interface SongBackground {
-  color: string;
-  gradient?: string;
+  kind: 'solid' | (typeof SONG_GRADIENTS)[number];
+  stops: SongStop[];
   opacity: number;
   angle: number;
+  seed: number;
+  fade: number;
 }
 
 export interface SongsConfig {
@@ -84,24 +88,29 @@ export function defaultSongsConfig(): SongsConfig {
   return { style: DEFAULT_SONG_STYLE, up_next: true };
 }
 
+function validStop(stop: SongStop, index: number, stops: SongStop[]) {
+  if (!/^#[0-9a-f]{6}$/i.test(stop?.color)) return false;
+  const previous = stops[index - 1]?.position ?? -1;
+  return inRange(stop.position, 0, 100) && stop.position > previous;
+}
+
+function validStops(bg: SongBackground) {
+  if (!Array.isArray(bg.stops) || !bg.stops.every(validStop)) return false;
+  if (bg.kind === 'solid') return bg.stops.length === 1;
+  return bg.stops.length >= 2 && SONG_GRADIENTS.includes(bg.kind);
+}
+
 export function songsConfigError(config: SongsConfig): SongsConfigError | null {
   if (!(SONG_STYLES as readonly string[]).includes(config.style)) return 'overlays.invalidSongStyle';
   const bg = config.background;
   if (!bg) return null;
-  const hex = /^#[0-9a-f]{6}$/i;
-  if (!hex.test(bg.color)) return 'overlays.saveInvalid';
-  if (bg.gradient && !hex.test(bg.gradient)) return 'overlays.saveInvalid';
+  if (!validStops(bg)) return 'overlays.saveInvalid';
+  if (!inRange(bg.fade, 0, 100) || !inRange(bg.seed, 0, 4294967295)) return 'overlays.saveInvalid';
   return inRange(bg.opacity, 0, 100) && inRange(bg.angle, 0, 360) ? null : 'overlays.saveInvalid';
 }
 
 export function songsPreviewUrl(config: SongsConfig, origin: string = POWERED_ORIGIN): string {
   const query = new URLSearchParams({ preview: 'songqueue', style: config.style, upnext: config.up_next ? '1' : '0' });
-  const bg = config.background;
-  if (bg) {
-    query.set('color', bg.color);
-    if (bg.gradient) query.set('gradient', bg.gradient);
-    query.set('opacity', String(bg.opacity));
-    query.set('angle', String(bg.angle));
-  }
+  if (config.background) query.set('background', JSON.stringify(config.background));
   return `${origin}/o?${query}`;
 }

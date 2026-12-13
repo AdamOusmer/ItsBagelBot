@@ -16,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 
+	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/rpc"
@@ -169,10 +170,7 @@ func (f poweredForm) save() (services.SystemSave, error) {
 }
 
 type songsForm struct {
-	Color       string `json:"color"`
-	Gradient    string `json:"gradient"`
-	Opacity     string `json:"opacity"`
-	Angle       string `json:"angle"`
+	Background  string `json:"background"`
 	ID          string `json:"id"`
 	Style       string `json:"style"`
 	UpNext      string `json:"up_next"`
@@ -181,8 +179,11 @@ type songsForm struct {
 
 func (f songsForm) save() (services.SystemSave, error) {
 	songs := overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyle(f.Style), UpNext: f.UpNext == "1"}
-	if f.Color+f.Gradient+f.Opacity+f.Angle != "" {
-		songs.Background = &overlaysrpc.SongBackground{Color: f.Color, Gradient: f.Gradient, Opacity: wholeOrInvalid(f.Opacity), Angle: wholeOrInvalid(f.Angle)}
+	if f.Background != "" {
+		songs.Background = &overlaysrpc.SongBackground{}
+		if err := codec.Unmarshal([]byte(f.Background), songs.Background); err != nil {
+			return services.SystemSave{}, err
+		}
 	}
 	return services.SystemSave{ID: wholeOrZero(f.ID), Songs: songs, Revision: wholeOrZero(f.ExpectedRev)}, songs.Validate()
 }

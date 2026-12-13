@@ -250,8 +250,15 @@ function decodeSongs(value: unknown): SongsConfig {
   const reader = Reader.of(value, ROOT.field('songs'), SONGS_KEYS);
   const songs: SongsConfig = { style: reader.text('style') as SongsConfig['style'], up_next: reader.flag('up_next') };
   if (reader.raw('background') != null) {
-    const bg = Reader.of(reader.raw('background'), reader.scope.field('background'), ['color', 'gradient', 'opacity', 'angle']);
-    songs.background = { color: bg.text('color'), gradient: bg.text('gradient'), opacity: bg.integer('opacity'), angle: bg.integer('angle') };
+    const bg = Reader.of(reader.raw('background'), reader.scope.field('background'), ['kind', 'stops', 'opacity', 'angle', 'seed', 'fade']);
+    const stops = bg.list('stops').map((value, index) => {
+      const stop = Reader.of(value, bg.scope.field('stops').at(index), ['color', 'position']);
+      return { color: stop.text('color'), position: stop.integer('position') };
+    });
+    songs.background = {
+      kind: bg.text('kind') as NonNullable<SongsConfig['background']>['kind'], stops,
+      opacity: bg.integer('opacity'), angle: bg.integer('angle'), fade: bg.integer('fade'), seed: bg.integer('seed')
+    };
   }
   return songs;
 }

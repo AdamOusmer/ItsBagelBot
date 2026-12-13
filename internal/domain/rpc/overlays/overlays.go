@@ -104,23 +104,50 @@ const (
 
 var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleDeck, SongStylePulse, SongStylePoster}
 
-type SongBackground struct {
+type SongStop struct {
 	Color    string `json:"color"`
-	Gradient string `json:"gradient,omitempty"`
-	Opacity  int    `json:"opacity"`
-	Angle    int    `json:"angle"`
+	Position int    `json:"position"`
+}
+
+type SongBackground struct {
+	Kind    string     `json:"kind"`
+	Stops   []SongStop `json:"stops"`
+	Opacity int        `json:"opacity"`
+	Angle   int        `json:"angle"`
+	Seed    uint32     `json:"seed"`
+	Fade    int        `json:"fade"`
 }
 
 var songColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (b SongBackground) valid() bool {
-	if !songColor.MatchString(b.Color) {
+	if b.Opacity < 0 || b.Opacity > 100 {
 		return false
 	}
-	if b.Gradient != "" && !songColor.MatchString(b.Gradient) {
+	if b.Angle < 0 || b.Angle > 360 {
 		return false
 	}
-	return b.Opacity >= 0 && b.Opacity <= 100 && b.Angle >= 0 && b.Angle <= 360
+	if b.Fade < 0 || b.Fade > 100 {
+		return false
+	}
+	return b.validStops()
+}
+
+func (b SongBackground) validStops() bool {
+	previous := -1
+	for _, stop := range b.Stops {
+		if !songColor.MatchString(stop.Color) {
+			return false
+		}
+		if stop.Position <= previous || stop.Position > 100 {
+			return false
+		}
+		previous = stop.Position
+	}
+	if b.Kind == "solid" {
+		return len(b.Stops) == 1
+	}
+	return len(b.Stops) >= 2 && slices.Contains([]string{"linear", "radial", "conic", "random"}, b.Kind)
 }
 
 type SongsConfig struct {
