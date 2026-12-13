@@ -49,6 +49,13 @@ patches:
           - {key: role, operator: Equal, value: cp, effect: NoSchedule}
   - target:
       kind: Deployment
+      name: source-controller
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 512Mi
+  - target:
+      kind: Deployment
       name: kustomize-controller
     patch: |
       - op: add
