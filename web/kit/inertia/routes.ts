@@ -5,7 +5,9 @@ type Route = { id: string; component: string; pattern: RegExp; dynamic: number }
 
 const ERROR_COMPONENT = 'Error';
 
-let routeIds: Record<string, string> = {};
+export type RouteIds = Record<string, string | readonly string[]>;
+
+let routeIds: RouteIds = {};
 let byPattern: Route[] = [];
 
 function patternOf(id: string): RegExp {
@@ -13,10 +15,12 @@ function patternOf(id: string): RegExp {
   return new RegExp(`^${path}/?$`);
 }
 
-export function defineRoutes(ids: Record<string, string>): void {
+export function defineRoutes(ids: RouteIds): void {
   routeIds = ids;
   byPattern = Object.entries(ids)
-    .map(([component, id]) => ({ id, component, pattern: patternOf(id), dynamic: (id.match(/\[/g) ?? []).length }))
+    .flatMap(([component, paths]) => [paths].flat().map(id => ({
+      id, component, pattern: patternOf(id), dynamic: (id.match(/\[/g) ?? []).length
+    })))
     .sort((a, b) => a.dynamic - b.dynamic);
 }
 
@@ -33,11 +37,14 @@ function routeIdForPath(pathname: string): string | null {
 }
 
 export function routeIdOf(component: string, pathname = ''): string | null {
-  return component === ERROR_COMPONENT ? routeIdForPath(pathname) : (routeIds[component] ?? null);
+  if (component === ERROR_COMPONENT) return routeIdForPath(pathname);
+  const ids = routeIds[component];
+  if (typeof ids === 'string') return ids;
+  return byPattern.find(route => route.component === component && route.pattern.test(pathname))?.id ?? ids?.[0] ?? null;
 }
 
 export function groupOf(component: string): string | null {
-  return /^\/(\([a-z]+\))/.exec(routeIds[component] ?? '')?.[1] ?? null;
+  return /^\/(\([a-z]+\))/.exec(routeIdOf(component) ?? '')?.[1] ?? null;
 }
 
 export function paramsOf(component: string, pathname: string): Record<string, string> {

@@ -102,6 +102,7 @@
     setup={{ app: spotify.app, redirectUri: spotify.redirectUri, handoffUrl: '',
       ...spotifyFeedback(spotify.errorSlug, spotify.connectWarning, t) }} />
 {:else}
+{#key category}
 <section class="screen active">
   <div class="intro">
     <PageHero class={searchable ? 'library-hero roomy' : 'library-hero'} eyebrow={t('overlays.songBrowse')} {title} description={active.line} />
@@ -160,6 +161,7 @@
     onAddPowered={() => run(() => add('powered'))} onPick={(style) => run(() => choose(style))} />
   {/if}
 </section>
+{/key}
 {/if}
 
 <style>
