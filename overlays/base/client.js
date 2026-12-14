@@ -12,7 +12,7 @@ var createOverlayClient = (function () {
   const FIRST_RETRY_MS = 1000;
   const MAX_RETRY_MS = 15000;
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
-  const FEED_EVENTS = ['snapshot', 'stats', 'credits', 'credits_replace', 'subathon', 'control', 'songs'];
+  const FEED_EVENTS = ['songs', 'chat'];
 
   function isOk(status) {
     return status >= 200 && status < 300;
@@ -255,7 +255,10 @@ var createOverlayClient = (function () {
         reconnect: (message) => this.beginHandoff(message)
       };
       FEED_EVENTS.forEach((name) => {
-        handlers[name] = (message) => this.env.onFeed(name, message.data);
+        handlers[name] = (message) => {
+          if (name === 'chat' && source !== this.source) return;
+          this.env.onFeed(name, message.data);
+        };
       });
       Object.keys(handlers).forEach((name) => {
         source.addEventListener(name, (message) => {
@@ -276,6 +279,7 @@ var createOverlayClient = (function () {
         return;
       }
       if (source !== this.source) return;
+      this.env.onFeed?.('chat_reset', '{}');
       if (this.pending) return this.adoptPending();
       this.dropStreams();
       this.retryLater();
@@ -328,7 +332,10 @@ var createOverlayClient = (function () {
       const previous = this.source;
       this.source = source;
       this.pending = null;
-      if (previous) previous.close();
+      if (previous) {
+        previous.close();
+        this.env.onFeed?.('chat_reset', '{}');
+      }
     }
 
     receive(alert) {

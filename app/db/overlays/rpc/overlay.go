@@ -44,6 +44,7 @@ func (w Wiring) overlayList(ctx context.Context, _ overlaysrpc.OverlayUserReques
 			}
 			reply.Overlays[i].Config = doc.Config
 			reply.Overlays[i].Songs = doc.Songs
+			reply.Overlays[i].Widget = doc.Widget
 		}
 		reply.Overlays[i].Document = nil
 	}

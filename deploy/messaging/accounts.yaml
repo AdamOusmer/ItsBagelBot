@@ -145,6 +145,16 @@ accounts:
         roles:
             admin_service_rpc: {}
     BUS:
+        exports:
+            - stream: chat.premium.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+            - stream: chat.standard.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+            - stream: chat.moderation.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+        imports:
+            - stream: chat.presence.*
+              from: CONTROLS_GATEWAY_RPC
         jetstream:
             cluster_traffic: owner
         mappings: hub-domain
@@ -401,10 +411,14 @@ accounts:
                         - twitch.ingress.event.>
                         - twitch.ingress.status.>
                         - twitch.automod.trial
+                        - chat.premium.*
+                        - chat.standard.*
+                        - chat.moderation.*
                 subscribe:
                     allow:
                         - _INBOX.>
                         - data.users.changed
+                        - chat.presence.*
             users_bus:
                 publish:
                     allow:
@@ -534,10 +548,19 @@ accounts:
         roles:
             commands_rpc: {}
     CONTROLS_GATEWAY_RPC:
+        exports:
+            - stream: chat.presence.*
+              accounts: [BUS]
         jetstream:
             cluster_traffic: owner
         mappings: hub-domain
         imports:
+            - stream: chat.premium.*
+              from: BUS
+            - stream: chat.standard.*
+              from: BUS
+            - stream: chat.moderation.*
+              from: BUS
             - service: rpc.internal.projector.overlays.tts.resolve
               from: PROJECTOR_RPC
             - service: rpc.internal.projector.overlays.tts.resolve.node.*
@@ -592,12 +615,16 @@ accounts:
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
                         - overlays.presence.*
                         - overlays.usage
+                        - chat.presence.*
                 subscribe:
                     allow:
                         - controls.tts.revoked.*
                         - cache.invalidate.overlays
                         - overlays.session.>
                         - overlays.state.*
+                        - chat.premium.*
+                        - chat.standard.*
+                        - chat.moderation.*
                         - _INBOX.>
             worker_tts_bus:
                 publish:

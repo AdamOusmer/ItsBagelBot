@@ -223,3 +223,28 @@ func TestPoweredStyleOnExistingLink(t *testing.T) {
 	_, _, err = repo.AddTemplate(ctx, userID, req)
 	require.ErrorIs(t, err, repository.ErrInvalidConfig)
 }
+
+func TestLiveWidgetLinkKeepsItsKindAndRevision(t *testing.T) {
+	const kind = "chatbox"
+	_, repo := setup(t)
+	ctx := t.Context()
+	created, token, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: kind, Instance: true})
+	require.NoError(t, err)
+	req := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision,
+		Widget: &overlaysrpc.WidgetConfig{Kind: kind, Settings: map[string]any{"moderationDelay": float64(5)}}}
+	_, err = repo.SaveOverlay(ctx, userID, req)
+	require.NoError(t, err)
+	_, err = repo.SaveOverlay(ctx, userID, req)
+	require.ErrorIs(t, err, repository.ErrRevisionConflict)
+
+	found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(token))
+	require.NoError(t, err)
+	doc, err := overlays.Parse(found.Document)
+	require.NoError(t, err)
+	assert.Equal(t, req.Widget, doc.Widget)
+
+	req.Revision = found.Revision
+	req.Widget.Kind = "powered"
+	_, err = repo.SaveOverlay(ctx, userID, req)
+	require.ErrorIs(t, err, repository.ErrInvalidConfig)
+}

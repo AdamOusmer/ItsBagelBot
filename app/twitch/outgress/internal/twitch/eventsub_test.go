@@ -51,17 +51,22 @@ func TestChannelSubscriptionsOmitChatWithoutBot(t *testing.T) {
 	}
 }
 
-func TestChatNotificationReadsAsBot(t *testing.T) {
+func TestPublicChatSubscriptionsReadAsBot(t *testing.T) {
 	want := map[string]string{"broadcaster_user_id": "123", "user_id": "bot"}
-	for _, s := range ChannelSubscriptions("123", "bot") {
-		if s.Type == ChatNotificationType {
-			if !reflect.DeepEqual(s.Condition, want) || s.Version != "1" {
-				t.Fatalf("notification spec = %+v", s)
-			}
-			return
+	var got []string
+	for _, spec := range ChannelSubscriptions("123", "bot") {
+		if !spec.BotChat() {
+			continue
 		}
+		if !reflect.DeepEqual(spec.Condition, want) || spec.Version != "1" {
+			t.Fatalf("chat spec = %+v", spec)
+		}
+		got = append(got, spec.Type)
 	}
-	t.Fatal("no chat notification spec")
+	types := []string{ChatNotificationType, "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear", ChatMessageType}
+	if !reflect.DeepEqual(got, types) {
+		t.Fatalf("bot chat types = %v", got)
+	}
 }
 
 func userUpdateSpecs(specs []SubSpec) []SubSpec {

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 )
 
 type SubSpec struct {
@@ -19,7 +20,7 @@ type SubSpec struct {
 }
 
 func ChannelSubscriptions(broadcasterID, botID string) []SubSpec {
-	specs := make([]SubSpec, 0, 13)
+	specs := make([]SubSpec, 0, 17)
 
 	specs = append(specs,
 		SubSpec{"stream.online", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
@@ -41,10 +42,9 @@ func ChannelSubscriptions(broadcasterID, botID string) []SubSpec {
 	specs = append(specs[:4], append(controls, specs[4:]...)...)
 	if botID != "" {
 		chatCondition := map[string]string{"broadcaster_user_id": broadcasterID, "user_id": botID}
-		specs = append(specs,
-			SubSpec{ChatNotificationType, "1", chatCondition},
-			SubSpec{ChatMessageType, "1", chatCondition},
-		)
+		for _, kind := range botChatTypes {
+			specs = append(specs, SubSpec{kind, "1", chatCondition})
+		}
 	}
 
 	return specs
@@ -69,8 +69,12 @@ const (
 	UserUpdateType       = "user.update"
 )
 
+var botChatTypes = []string{
+	ChatNotificationType, "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear", ChatMessageType,
+}
+
 func (s SubSpec) BotChat() bool {
-	return s.Type == ChatMessageType || s.Type == ChatNotificationType
+	return slices.Contains(botChatTypes, s.Type)
 }
 
 func ChannelOptionalSubscriptions(broadcasterID string) []SubSpec {

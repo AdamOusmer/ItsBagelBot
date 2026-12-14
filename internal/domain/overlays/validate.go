@@ -100,6 +100,9 @@ func validateSystem(doc Document) error {
 	if systemHasContent(doc) {
 		return fail(CodeSystemHasContent, "")
 	}
+	if doc.Widget != nil {
+		return validateStandalone(doc)
+	}
 	configOK, known := systemConfigs[doc.Template]
 	if !known {
 		return fail(CodeUnknownTemplate, "template")
@@ -108,6 +111,19 @@ func validateSystem(doc Document) error {
 		return fail(CodeInvalidConfig, "config")
 	}
 	return nil
+}
+
+func validateStandalone(doc Document) error {
+	if doc.Config != nil || doc.Songs != nil {
+		return fail(CodeInvalidConfig, "widget")
+	}
+	if doc.Template != TemplateChatbox {
+		return fail(CodeUnknownTemplate, "template")
+	}
+	if doc.Widget.Kind != string(doc.Template) || doc.Widget.Settings == nil {
+		return fail(CodeInvalidConfig, "widget.kind")
+	}
+	return validateSettings(WidgetKind(doc.Widget.Kind), doc.Widget.Settings, "widget.settings")
 }
 
 var systemConfigs = map[Template]func(Document) bool{
@@ -120,7 +136,7 @@ func validConfig[C interface{ Validate() error }](config *C) bool {
 }
 
 func hasSystemFields(doc Document) bool {
-	return slices.Contains([]bool{doc.Template != "", doc.Config != nil, doc.Songs != nil}, true)
+	return slices.Contains([]bool{doc.Widget != nil, doc.Template != "", doc.Config != nil, doc.Songs != nil}, true)
 }
 
 func systemHasContent(doc Document) bool {

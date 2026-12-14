@@ -1,53 +1,53 @@
 {
-  "alert": {
-    "follow": "Follow",
-    "sub": "Subscription",
-    "resub": "Resubscription",
-    "gift_sub": "Gifted subscription",
-    "community_gift": "Community gift",
-    "cheer": "Cheer",
-    "raid": "Raid",
-    "redemption": "Redemption"
+  "kind": {
+    "chatbox": "Chat box"
   },
-  "group": {
-    "alerts": "Alerts and events",
-    "goals": "Goals and stats",
-    "chat": "Chat",
-    "media": "Media and text"
+  "kindHint": {
+    "chatbox": "Shows live chat with badges and emotes."
   },
-  "template": {
-    "alerts": "Alerts",
-    "justChatting": "Just chatting",
-    "startingSoon": "Starting soon"
+  "field": {
+    "family": "Font",
+    "size": "Font size",
+    "weight": "Font weight",
+    "color": "Text color",
+    "stroke": "Stroke width",
+    "strokeColor": "Stroke color",
+    "shadow": "Shadow blur",
+    "shadowColor": "Shadow color",
+    "theme": "Theme",
+    "align": "Alignment",
+    "spacing": "Message spacing (px)",
+    "nativeColors": "Use Twitch name colors",
+    "nameColor": "Name color",
+    "badges": "Show role badges",
+    "emotes": "Show emotes",
+    "moderationDelay": "Moderation delay (s)",
+    "lines": "Visible lines",
+    "fade": "Fade after (s, 0 stays)",
+    "direction": "Direction",
+    "hideCommands": "Hide commands",
+    "hideUsers": "Hidden user IDs (Twitch user ID, one per line)"
   },
-  "handle": {
-    "nw": "Resize top left",
-    "ne": "Resize top right",
-    "sw": "Resize bottom left",
-    "se": "Resize bottom right"
+  "option": {
+    "clean": "Clean",
+    "bubbles": "Bubbles",
+    "boxed": "Boxed",
+    "studio": "Studio",
+    "left": "Left",
+    "right": "Right",
+    "newest_first": "Newest first",
+    "newest_last": "Newest last"
   },
-  "import": {
-    "title": "Import an overlay",
-    "hint": "Upload a zip of an overlay or asset pack. You see a report first, and nothing is created until you confirm.",
-    "choose": "Choose a zip file",
-    "confirm": "Import overlay",
-    "confirmHint": "Confirming creates the overlay from the mapped and approximated items.",
-    "mapped": "Mapped",
-    "approximated": "Approximated",
-    "unsupported": "Unsupported",
-    "more": "and {count} more"
-  },
-  "save": {
-    "failed": "Could not save the overlay. Try again.",
-    "invalid": "The overlay was refused. Reload the page and try again.",
-    "conflict": "This overlay changed elsewhere. Reload the page to get the latest version."
+  "ui": {
+    "chatAgain": "One more run?",
+    "chatWall": "Watch the left wall this time",
+    "chatMissed": "I blinked and missed it",
+    "textSettings": "Text settings",
+    "addWidget": "Add widget"
   },
   "page": {
-    "newName": "New overlay",
-    "discard": "Discard unsaved overlay changes?",
-    "notFound": "That overlay was not found.",
-    "discardTitle": "Discard changes?",
     "discardConfirm": "Discard",
-    "discardKeep": "Keep editing"
+    "discardKeep": "Keep editing",
+    "discardTitle": "Discard changes?"
   }
 }

@@ -2,24 +2,14 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule ControlsGateway.Powered.Page do
-  alias ControlsGateway.{Config, Http}
-  alias ControlsGateway.Overlay.Runtime
+  alias ControlsGateway.Http
   alias ControlsGateway.Powered.Assets
 
   @path Path.join(Assets.root(), "shell.html")
   @external_resource @path
-  @html @path
-        |> File.read!()
-        |> String.replace("__OVERLAY_RUNTIME__", Runtime.path())
-
+  @html File.read!(@path)
   @version Base.encode16(:crypto.hash(:sha256, [@html, Assets.digest()]), case: :lower)
-  [head, tail] =
-    @html
-    |> String.replace("__OVERLAY_VERSION__", @version)
-    |> :binary.split("__OVERLAY_SANDBOX__")
-
-  @head head
-  @tail tail
+  @page String.replace(@html, "__OVERLAY_VERSION__", @version)
 
   @cdn "https://cdn.itsbagelbot.com"
   @policy "default-src 'none'; script-src 'self'; style-src 'self'; " <>
@@ -46,15 +36,13 @@ defmodule ControlsGateway.Powered.Page do
 
   defp send_page(conn, policy, headers) do
     headers = Map.put(headers, "content-security-policy", policy)
-    Http.reply(conn, 200, headers, [@head, Config.sandbox_origin(), @tail])
+    Http.reply(conn, 200, headers, @page)
   end
 
   defp overlay_policy do
-    origin = Config.sandbox_origin()
-
     "default-src 'none'; script-src 'self'; style-src 'self'; " <>
       "img-src 'self' #{@cdn} https://static-cdn.jtvnw.net https://i.scdn.co; media-src #{@cdn}; " <>
-      "font-src 'self' #{@cdn}; connect-src 'self' #{@cdn}; frame-src #{origin}; " <>
+      "font-src 'self' #{@cdn}; connect-src 'self'; " <>
       "base-uri 'none'; form-action 'none'; " <>
       "frame-ancestors " <> frame_ancestors()
   end

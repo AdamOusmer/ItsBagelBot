@@ -64,9 +64,7 @@ func fillShell() []byte {
 	if err != nil {
 		panic(err)
 	}
-	shell = bytes.ReplaceAll(shell, []byte("__OVERLAY_VERSION__"), []byte(version()))
-	shell = bytes.ReplaceAll(shell, []byte("__OVERLAY_RUNTIME__"), nil)
-	return bytes.ReplaceAll(shell, []byte("__OVERLAY_SANDBOX__"), nil)
+	return bytes.ReplaceAll(shell, []byte("__OVERLAY_VERSION__"), []byte(version()))
 }
 
 func version() string {

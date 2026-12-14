@@ -6,8 +6,6 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <meta name="overlay-version" content="__OVERLAY_VERSION__">
-  <meta name="overlay-runtime" content="__OVERLAY_RUNTIME__">
-  <meta name="overlay-sandbox" content="__OVERLAY_SANDBOX__">
   <title>Powered by ItsBagelBot</title>
   <link rel="preload" href="/powered/assets/standard.svg" as="image" type="image/svg+xml">
   <link rel="preload" href="/powered/assets/premium.svg" as="image" type="image/svg+xml">
@@ -39,6 +37,11 @@
   <link rel="stylesheet" href="/powered/kinds/songs/styles/wave.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/songs/styles/ticker.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/songs/overrides.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/chatbox/chatbox.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/chatbox/styles/clean.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/chatbox/styles/boxed.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/chatbox/styles/bubbles.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/chatbox/styles/studio.css?v=__OVERLAY_VERSION__">
 </head>
 <body>
   <div class="canvas">
@@ -93,7 +96,7 @@
     </div>
     <div id="songs" aria-hidden="true"></div>
   </div>
-  <div id="custom" aria-hidden="true"></div>
+  <div id="chatbox" aria-hidden="true"></div>
   <div class="notice" id="notice" role="status"></div>
   <script src="/powered/base/client.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/base/page.js?v=__OVERLAY_VERSION__"></script>
@@ -103,6 +106,7 @@
   <script src="/powered/kinds/powered/styles/flare.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/powered/styles/ink.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/songs.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/base/paint.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/background.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/builders/glass.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/builders/strip.js?v=__OVERLAY_VERSION__"></script>
@@ -121,6 +125,8 @@
   <script src="/powered/kinds/songs/styles/headline.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/styles/wave.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/styles/ticker.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/chatbox/renderer.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/chatbox/chatbox.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/base/boot.js?v=__OVERLAY_VERSION__"></script>
 </body>
 </html>

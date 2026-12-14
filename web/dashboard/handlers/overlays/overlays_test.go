@@ -33,7 +33,7 @@ func alphaRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
 func subject(g *tests.Rig, verb string) string { return g.Svc.Config.Subjects.Overlays + "." + verb }
 
 func TestAlphaOnlyRoutesAreNotFoundForOtherAccounts(t *testing.T) {
-	paths := []string{"/overlays/browse", "/overlays/browse/spotify", "/overlays/browse/support", "/overlays/hub", "/overlays/powered", "/overlays/songqueue"}
+	paths := []string{"/overlays/browse", "/overlays/browse/spotify", "/overlays/browse/support", "/overlays/hub", "/overlays/powered", "/overlays/songqueue", "/overlays/widget"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
@@ -85,7 +85,7 @@ func TestOverlayLinkActions(t *testing.T) {
 }
 
 func TestOverlayActionsRefuseDelegates(t *testing.T) {
-	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs"}
+	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs", "/overlays/widget?/savewidget"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
@@ -205,7 +205,7 @@ func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
 }
 
 func TestAddTemplateRefusesUnknownTemplates(t *testing.T) {
-	for _, template := range []string{"", "custom", "Powered"} {
+	for _, template := range []string{"", "custom", "Powered", "emotewall", "eventlist"} {
 		t.Run(template, func(t *testing.T) {
 			g := alphaRig(t, nil)
 			g.Client.PostJSON("/overlays/hub?/add", map[string]string{"template": template}).AssertStatus(400)
@@ -220,6 +220,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 	for _, tc := range []struct{ template, style, invalid string }{
 		{"songqueue", "fluid", "ink"},
 		{"powered", "ink", "fluid"},
+		{"chatbox", "", "ink"},
 	} {
 		t.Run(tc.template, func(t *testing.T) {
 			g := alphaRig(t, nil)
@@ -268,5 +269,26 @@ func TestDashboardCannotChangeCustomLinks(t *testing.T) {
 		if len(g.Seen(subject(g, "overlay."+action))) != 0 {
 			t.Fatalf("unexpected %s of hidden custom overlay", action)
 		}
+	}
+}
+
+func TestWidgetSaveForwardsSettings(t *testing.T) {
+	g := alphaRig(t, nil)
+	save := subject(g, "overlay.save")
+	g.Answer(t, save, `{"id":6,"kind":"system","template":"chatbox","revision":2}`)
+	g.Client.PostJSON("/overlays/widget?/savewidget", map[string]string{
+		"id": "6", "expected_rev": "1", "widget": `{"kind":"chatbox","settings":{"moderationDelay":2.5,"theme":"studio"}}`,
+	}).AssertStatus(200)
+	var body overlaysrpc.OverlaySaveRequest
+	calls := g.Seen(save)
+	if len(calls) != 1 {
+		t.Fatalf("save requests = %d, want 1", len(calls))
+	}
+	if err := json.Unmarshal([]byte(calls[0]), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := overlaysrpc.WidgetConfig{Kind: "chatbox", Settings: map[string]any{"moderationDelay": 2.5, "theme": "studio"}}
+	if !reflect.DeepEqual(body.Widget, &want) {
+		t.Fatalf("widget = %+v, want %+v", body.Widget, want)
 	}
 }

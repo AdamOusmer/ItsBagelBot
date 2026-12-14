@@ -1,53 +1,53 @@
 {
-  "alert": {
-    "follow": "Seguimiento",
-    "sub": "Suscripción",
-    "resub": "Renovación",
-    "gift_sub": "Suscripción regalada",
-    "community_gift": "Regalo a la comunidad",
-    "cheer": "Bits",
-    "raid": "Raid",
-    "redemption": "Canje"
+  "kind": {
+    "chatbox": "Cuadro de chat"
   },
-  "group": {
-    "alerts": "Alertas y eventos",
-    "goals": "Metas y estadísticas",
-    "chat": "Chat",
-    "media": "Multimedia y texto"
+  "kindHint": {
+    "chatbox": "Muestra el chat en vivo con insignias y emotes."
   },
-  "template": {
-    "alerts": "Alertas",
-    "justChatting": "Just Chatting",
-    "startingSoon": "Empezamos pronto"
+  "field": {
+    "family": "Fuente",
+    "size": "Tamaño de fuente",
+    "weight": "Grosor de fuente",
+    "color": "Color del texto",
+    "stroke": "Grosor del contorno",
+    "strokeColor": "Color del contorno",
+    "shadow": "Desenfoque de sombra",
+    "shadowColor": "Color de la sombra",
+    "theme": "Tema",
+    "align": "Alineación",
+    "spacing": "Espacio entre mensajes (px)",
+    "nativeColors": "Usar colores de nombre de Twitch",
+    "nameColor": "Color del nombre",
+    "badges": "Mostrar insignias de rol",
+    "emotes": "Mostrar emotes",
+    "moderationDelay": "Retraso de moderación (s)",
+    "lines": "Líneas visibles",
+    "fade": "Desvanecer tras (s, 0 se queda)",
+    "direction": "Dirección",
+    "hideCommands": "Ocultar comandos",
+    "hideUsers": "IDs de usuario ocultos (ID de Twitch, una por línea)"
   },
-  "handle": {
-    "nw": "Cambiar tamaño arriba a la izquierda",
-    "ne": "Cambiar tamaño arriba a la derecha",
-    "sw": "Cambiar tamaño abajo a la izquierda",
-    "se": "Cambiar tamaño abajo a la derecha"
+  "option": {
+    "clean": "Limpio",
+    "bubbles": "Burbujas",
+    "boxed": "Con marco",
+    "studio": "Estudio",
+    "left": "Izquierda",
+    "right": "Derecha",
+    "newest_first": "Más recientes primero",
+    "newest_last": "Más recientes al final"
   },
-  "import": {
-    "title": "Importar un overlay",
-    "hint": "Sube un zip con un overlay o un paquete de recursos. Primero ves un informe y no se crea nada hasta que lo confirmes.",
-    "choose": "Elegir un archivo zip",
-    "confirm": "Importar overlay",
-    "confirmHint": "Al confirmar se crea el overlay con los elementos asignados y aproximados.",
-    "mapped": "Asignados",
-    "approximated": "Aproximados",
-    "unsupported": "No compatibles",
-    "more": "y {count} más"
-  },
-  "save": {
-    "failed": "No se pudo guardar el overlay. Inténtalo de nuevo.",
-    "invalid": "Se rechazó el overlay. Recarga la página e inténtalo de nuevo.",
-    "conflict": "Este overlay cambió en otro lugar. Recarga la página para obtener la última versión."
+  "ui": {
+    "chatAgain": "¿Otra partida?",
+    "chatWall": "Fíjate en la pared izquierda esta vez",
+    "chatMissed": "Parpadeé y me lo perdí",
+    "textSettings": "Ajustes de texto",
+    "addWidget": "Añadir widget"
   },
   "page": {
-    "newName": "Nuevo overlay",
-    "discard": "¿Descartar los cambios sin guardar del overlay?",
-    "notFound": "No se encontró ese overlay.",
-    "discardTitle": "¿Descartar los cambios?",
     "discardConfirm": "Descartar",
-    "discardKeep": "Seguir editando"
+    "discardKeep": "Seguir editando",
+    "discardTitle": "¿Descartar los cambios?"
   }
 }

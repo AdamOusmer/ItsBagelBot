@@ -156,14 +156,10 @@ closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses
-before reopening. It registers with the shared drain like TTS events. Each stream
-also subscribes to `overlays.session.<user_id>.<template>` (the resolve reply's `user_id`), so it
-receives only offers whose kind matches the overlay's template. A custom document accepts
-kind `custom`; its alert data is a feed event keyed by `id`, which becomes the frame's
-`event_id`. A custom or `songqueue` stream also subscribes to the core subject `overlays.state.<user_id>`
-(no queue group, no replay) and forwards `{"type","data"}` messages of type `stats`, `credits`,
-`credits_replace`, `subathon`, `control` or `songs` as `event: <type>` frames. Every overlay
-stream announces itself on `overlays.presence.<user_id>` over the hub connection as
+before reopening. It registers with the shared drain like TTS events. Powered and song streams
+subscribe to `overlays.session.<user_id>.<template>` for offers. Song streams also
+subscribe to `overlays.state.<user_id>` and forward only `songs` frames.
+Both kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
 Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
@@ -173,11 +169,9 @@ when the stream process ends, and `shown` from `POST /o/shown`. The triple comes
 resolve reply's `usage`, which Projector classifies; TTS streams send `tts`, `tts`, `-`.
 `POST /o/shown` is authorized like `/o/ack`, answers 204 and reports at most one show per
 overlay every five minutes per pod (`overlay_shown` cache).
-Right after `ready` a custom stream calls
-`rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
-`eventlist` or `chatbox` widget, 0 for the server default) and sends
-`event: snapshot`, retrying every `overlay_recheck_ms` while the RPC is unavailable. A
-revision change that moves the overlay between templates sends `event: reconnect` so the
+Chatbox uses the shared chat fanout and leases one channel per gateway while any
+of its browser sources are connected. It receives live chat and moderation frames.
+A revision change that moves the overlay between templates sends `event: reconnect` so the
 page reopens its stream with the new subscriptions. Delivery is
 at-least-once like TTS: it writes the `alert` frame, tracks the ack subject, replies
 `{"accepted": true}` and leaves the message unacked until the page posts `/o/ack`
@@ -207,16 +201,10 @@ The song styles follow Spotify's branding rules: artwork stays square, unaltered
 unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
 truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at
 least 70px wide with clear space of half its height) attributes the content.
-`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
-hashed from `priv/overlay/runtime.js`, built by `bun run overlay-runtime:build` in
-`web/kit`) and mounts it. `GET /o` carries a wider policy than `/powered`: `script-src
-'self'`, the CDN, Twitch and Spotify (`i.scdn.co`) image hosts, and `frame-src` for the sandbox origin
-(`overlay_sandbox_origin`, default `https://widgets.itsbagelbot.com`), which serves
-`GET /sandbox/<widget>` (`priv/overlay/frame.js` under a sandboxed CSP whose
-`frame-ancestors` lists the overlay origin, `overlay_origin`, and every ancestor the
-overlay page allows, since the directive checks the whole chain). Alert data goes to
-the runtime's `event`; `snapshot`, `stats`, `credits`, `subathon` and `control` frames go to its feed
-state. Only the dashboard origin may
+`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. The three system
+kinds register with the page shell. Chatbox shares its renderer with the dashboard
+preview. Run `bun run overlays:build` in `web/kit` to rebuild the renderer and
+shared background paint. Only the dashboard origin may
 frame the page. `powered_dev_frame_ancestors` adds localhost origins for
 dashboard development. `GET /powered/<path>` serves only the `.css`, `.js`, `.svg`,
 `.webp` and `.woff2` files present in `overlays/{assets,base,kinds}` at compile time,

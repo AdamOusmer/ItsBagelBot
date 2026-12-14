@@ -1,0 +1,95 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+defmodule Ingress.ChatFork do
+  alias Ingress.{BroadcasterCache, ChatPresence}
+  alias Ingress.ChatFork.Publisher
+
+  @removals %{
+    "channel.chat.message_delete" => "message_deleted",
+    "channel.chat.clear_user_messages" => "user_cleared",
+    "channel.chat.clear" => "chat_cleared"
+  }
+  @chat_subjects %{premium: "chat.premium.", standard: "chat.standard."}
+  @moderation_subject "chat.moderation."
+
+  def removal_types, do: Map.keys(@removals)
+
+  @spec chat(:premium | :standard, map(), map()) :: :ok
+  def chat(tier, event, meta) do
+    case watched_channel(event, meta) do
+      nil ->
+        :ok
+
+      channel ->
+        subject = Map.fetch!(@chat_subjects, tier) <> channel
+        Publisher.publish(subject, chat_fact(channel, event, meta))
+    end
+  end
+
+  @spec removal(String.t(), map(), map()) :: :ok
+  def removal(type, event, meta) do
+    case watched_channel(event, meta) do
+      nil -> :ok
+      channel -> admitted_removal(BroadcasterCache.lane(channel), {type, channel}, event, meta)
+    end
+  end
+
+  defp admitted_removal(:drop, _target, _event, _meta), do: :ok
+
+  defp admitted_removal(_lane, {type, channel}, event, meta) do
+    fact = removal_fact(Map.fetch!(@removals, type), channel, event, meta)
+    Publisher.publish(@moderation_subject <> channel, fact)
+  end
+
+  defp watched_channel(_event, %{origin: :trial}), do: nil
+
+  defp watched_channel(%{"broadcaster_user_id" => channel}, _meta),
+    do: if(ChatPresence.demanded?(channel), do: channel)
+
+  defp watched_channel(_event, _meta), do: nil
+
+  defp fact(kind, channel, meta),
+    do: %{v: 1, channel: channel, event_id: meta.msg_id, kind: kind, at: meta.ts}
+
+  defp chat_fact(channel, event, meta) do
+    "chat"
+    |> fact(channel, meta)
+    |> Map.merge(%{
+      id: event["message_id"],
+      user: %{
+        id: event["chatter_user_id"],
+        name: event["chatter_user_name"],
+        login: event["chatter_user_login"],
+        color: event["color"] || ""
+      },
+      badges: badge_sets(event["badges"]),
+      message: %{text: text(event), parts: parts(event)}
+    })
+  end
+
+  defp removal_fact("message_deleted" = kind, channel, event, meta),
+    do: kind |> fact(channel, meta) |> Map.put(:id, event["message_id"])
+
+  defp removal_fact("user_cleared" = kind, channel, event, meta),
+    do: kind |> fact(channel, meta) |> Map.put(:user, %{id: event["target_user_id"]})
+
+  defp removal_fact("chat_cleared" = kind, channel, _event, meta), do: fact(kind, channel, meta)
+
+  defp badge_sets(badges) when is_list(badges),
+    do: for(%{"set_id" => set} <- badges, is_binary(set), do: set)
+
+  defp badge_sets(_badges), do: []
+
+  defp text(event), do: get_in(event, ["message", "text"]) || ""
+
+  defp parts(%{"message" => %{"fragments" => [_ | _] = fragments}}),
+    do: for(%{} = fragment <- fragments, do: part(fragment))
+
+  defp parts(event), do: [%{t: "text", text: text(event)}]
+
+  defp part(%{"type" => "emote", "emote" => %{"id" => id}, "text" => text}) when is_binary(id),
+    do: %{t: "emote", id: id, text: text}
+
+  defp part(fragment), do: %{t: "text", text: fragment["text"] || ""}
+end

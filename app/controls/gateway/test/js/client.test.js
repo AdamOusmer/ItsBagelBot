@@ -268,7 +268,7 @@ test('seen is keyed by overlay, merged across clients and pruned of expired entr
 
 test('feed frames reach onFeed with their name and data', async () => {
   const h = await open();
-  const frames = { snapshot: { stats: {} }, stats: { counts: {} }, credits: { cheer: [] }, subathon: { running: true }, control: { paused: false }, songs: { current: null } };
+  const frames = { songs: { current: null }, chat: { items: [] } };
   Object.entries(frames).forEach(([name, data]) => h.sources[0].emit(name, data));
   assert.deepEqual(h.feeds, Object.entries(frames));
 });
@@ -656,4 +656,22 @@ test('HeaderEventSource parses named events, sends headers and reports the end o
       { name: c.name, ...c.expected, calls: [{ url: '/tts/events', headers: { Authorization: 'Bearer t' } }] }
     );
   }
+});
+
+test('chat is scoped to the active stream through handoff and disconnect', async () => {
+  const h = await open();
+  const first = h.sources[0];
+  first.emit('ready', {});
+  first.emit('reconnect', { after_ms: 10 });
+  h.timers.advance(10);
+  await flush();
+  const next = h.sources[1];
+  const batch = { items: [{ kind: 'chat', id: 'abc' }] };
+  next.emit('chat', batch);
+  first.emit('chat', batch);
+  next.emit('ready', {});
+  first.emit('chat', batch);
+  next.emit('chat', batch);
+  next.fail();
+  assert.deepEqual(h.feeds, [['chat', batch], ['chat_reset', {}], ['chat', batch], ['chat_reset', {}]]);
 });

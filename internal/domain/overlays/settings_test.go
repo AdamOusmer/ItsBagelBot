@@ -20,6 +20,9 @@ func TestWidgetSettingsValidation(t *testing.T) {
 		settings map[string]any
 		want     overlays.Code
 	}{
+		{"chat gradient", overlays.WidgetChatbox, map[string]any{"background": map[string]any{"kind": "linear", "angle": 90, "opacity": 0}}, ""},
+		{"no album art for chat", overlays.WidgetChatbox, map[string]any{"background": map[string]any{"kind": "cover"}}, overlays.CodeInvalidSetting},
+		{"chat stop color", overlays.WidgetChatbox, map[string]any{"background": map[string]any{"stops": []any{map[string]any{"color": "red"}}}}, overlays.CodeInvalidSetting},
 		{"nothing set", overlays.WidgetText, map[string]any{}, ""},
 		{"known text settings", overlays.WidgetText, map[string]any{"text": "hi", "align": "left", "style": map[string]any{"size": 40, "color": "#fff000"}}, ""},
 		{"keys outside the table are ignored", overlays.WidgetAlertbox, map[string]any{"delay": 3}, ""},

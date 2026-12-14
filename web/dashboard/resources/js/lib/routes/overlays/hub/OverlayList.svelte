@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -35,6 +36,7 @@
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
+    if (overlay.widget) return t(`overlayEditor.kind.${overlay.widget.kind}`) + ' #' + overlay.id;
     const style = overlay.songs?.style ?? overlay.config?.style;
     if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
@@ -75,7 +77,9 @@
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
           <div class="thumb" aria-hidden="true">
-            {#if config}
+            {#if overlay.widget}
+              <ChatPreview widget={overlay.widget} />
+            {:else if config}
               <iframe class="preview" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
                 referrerpolicy="no-referrer" use:previewFrame={studioPreviewUrl(config, previewOrigin, premium)}></iframe>
             {:else}
@@ -95,7 +99,7 @@
                 <Icon name="trash" size={16} />
               </IconButton>
               <div class="edit">
-                <ButtonLink variant="secondary" href="/overlays/{overlay.template}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
+                <ButtonLink variant="secondary" href="/overlays/{overlay.widget ? 'widget' : overlay.template}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
                   <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
                 </ButtonLink>
               </div>

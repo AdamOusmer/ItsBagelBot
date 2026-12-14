@@ -33,4 +33,10 @@ defmodule ControlsGateway.Subjects do
 
   @spec overlay_usage() :: String.t()
   def overlay_usage, do: "overlays.usage"
+
+  @spec chat(:premium | :standard | :moderation, String.t()) :: String.t()
+  def chat(lane, broadcaster_id), do: "chat.#{lane}.#{broadcaster_id}"
+
+  @spec chat_presence(String.t()) :: String.t()
+  def chat_presence(boot_id), do: "chat.presence.#{boot_id}"
 end

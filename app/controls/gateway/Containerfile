@@ -20,7 +20,6 @@ COPY app/controls/gateway/config config
 RUN mix deps.compile
 
 COPY brand/motion/gif/symbol/*-256.gif /src/brand/motion/gif/symbol/
-COPY app/controls/gateway/priv priv
 COPY overlays /src/overlays
 COPY app/controls/gateway/lib lib
 RUN mix compile && mix release

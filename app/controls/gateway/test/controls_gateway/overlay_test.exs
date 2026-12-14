@@ -14,7 +14,6 @@ defmodule ControlsGateway.OverlayTest do
   @moduletag jetstream: true
 
   @resolve "rpc.internal.projector.overlays.resolve"
-  @snapshot "rpc.internal.overlays.feed.snapshot"
   @token Base.url_encode64(:binary.copy(<<61>>, 32), padding: false)
   @unknown Base.url_encode64(:binary.copy(<<62>>, 32), padding: false)
   @broken Base.url_encode64(:binary.copy(<<63>>, 32), padding: false)
@@ -73,7 +72,7 @@ defmodule ControlsGateway.OverlayTest do
     %{agent: agent, responder: responder}
   end
 
-  test "the overlay page is the powered page with the runtime policy", %{http_port: port} do
+  test "the overlay page is the powered page with the overlay policy", %{http_port: port} do
     assert %{status: 200, headers: %{"content-security-policy" => csp}, body: body} =
              HttpClient.request(port, "GET", "/o")
 
@@ -84,8 +83,8 @@ defmodule ControlsGateway.OverlayTest do
     assert powered =~ "connect-src 'self'; base-uri"
     assert csp =~ "script-src 'self'; style-src 'self'; "
 
-    assert csp =~
-             "connect-src 'self' https://cdn.itsbagelbot.com; frame-src https://widgets.itsbagelbot.com; "
+    assert csp =~ "connect-src 'self'; "
+    refute csp =~ "frame-src"
   end
 
   test "wrong methods are refused with the allowed method", %{http_port: port} do
@@ -508,52 +507,9 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   @tag overlay: @custom
-  test "a custom overlay without a template opens a stream and stays open", %{http_port: port} do
-    live = events(port, [link_header()])
-    assert %{"key" => _key} = HttpClient.ready(live)
-    live = HttpClient.drain(live, 500)
-    refute live.done
-    HttpClient.close(live)
-  end
-
-  @tag overlay: @custom
-  test "a custom overlay gets the snapshot, state frames and custom offers", %{http_port: port} do
-    snapshot = %{
-      "stats" => %{"counts" => %{}},
-      "subathon" => %{},
-      "control" => %{"paused" => false}
-    }
-
-    serve_snapshot(snapshot)
-    live = events(port, [link_header()])
-    frame = "event: snapshot\ndata: " <> Jason.encode!(snapshot) <> "\n\n"
-    live = HttpClient.await(live, &String.contains?(&1.body, frame))
-
-    for type <- ["stats", "credits", "credits_replace", "subathon", "control"] do
-      :ok =
-        Gnat.pub(
-          :gnat_jetstream,
-          "overlays.state.7",
-          Jason.encode!(%{type: type, data: %{"n" => 1}})
-        )
-
-      live =
-        HttpClient.await(live, &String.contains?(&1.body, "event: #{type}\ndata: {\"n\":1}\n\n"))
-
-      refute live.done
-    end
-
-    assert {:error, :no_responders} = offer("powered", %{"id" => "other"})
-
-    assert {:ok, %{body: ~s({"accepted":true})}} =
-             offer("custom", %{"id" => "evt-9", "kind" => "follow"})
-
-    live = HttpClient.await_alerts(live, 1)
-
-    assert [%{"event_id" => "evt-9", "kind" => "custom", "data" => %{"id" => "evt-9"}}] =
-             HttpClient.alerts(live)
-
-    HttpClient.close(live)
+  test "retired custom links cannot read documents or open streams", %{http_port: port} do
+    assert %{status: 403} = HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
+    assert %{status: 204} = HttpClient.request(port, "GET", "/o/events", headers: [link_header()])
   end
 
   @tag overlay: @songs
@@ -628,9 +584,8 @@ defmodule ControlsGateway.OverlayTest do
     assert presence_notice("closed")["session"] == open["session"]
   end
 
-  @tag overlay: @custom
+  @tag overlay: @songs
   test "a template change sends the stream to reconnect", %{http_port: port, agent: agent} do
-    serve_snapshot(%{})
     live = events(port, [link_header()])
     update_overlay(agent, &Map.merge(&1, %{kind: "system", premium: false, document: @document}))
     check_now()
@@ -651,39 +606,6 @@ defmodule ControlsGateway.OverlayTest do
   test "events end with no content when the overlay is not allowed", %{http_port: port} do
     assert %{status: 204, body: ""} =
              HttpClient.request(port, "GET", "/o/events", headers: [link_header()])
-  end
-
-  @tag overlay: @custom
-  test "a custom stream closes and takes no offers once the overlay stops being allowed", %{
-    http_port: port,
-    agent: agent
-  } do
-    serve_snapshot(%{})
-    live = events(port, [link_header()])
-    live = HttpClient.await(live, &String.contains?(&1.body, "event: snapshot\n"))
-    update_overlay(agent, &Map.merge(&1, %{allowed: false, document: nil}))
-    check_now()
-    closed = HttpClient.await(live, & &1.done)
-    assert closed.done
-    HttpClient.close(closed)
-
-    assert {:error, :no_responders} = offer("custom", %{"id" => "evt-10", "kind" => "follow"})
-
-    assert %{status: 204, body: ""} =
-             HttpClient.request(port, "GET", "/o/events", headers: [link_header()])
-  end
-
-  defp serve_snapshot(snapshot) do
-    responder = start_supervised!({Task, fn -> snapshot_loop(snapshot) end}, id: :snapshot)
-    {:ok, _} = Gnat.sub(:gnat_rpc, responder, @snapshot)
-  end
-
-  defp snapshot_loop(snapshot) do
-    receive do
-      {:msg, %{reply_to: reply}} ->
-        :ok = Gnat.pub(:gnat_rpc, reply, Jason.encode!(%{snapshot: snapshot}))
-        snapshot_loop(snapshot)
-    end
   end
 
   defp update_overlay(agent, fun) do

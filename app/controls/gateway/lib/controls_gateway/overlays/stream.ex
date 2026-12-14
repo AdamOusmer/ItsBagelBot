@@ -6,8 +6,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   require Logger
 
-  alias ControlsGateway.{Metrics, Overlay, SignedCookie, Subjects, Tts}
-  alias ControlsGateway.Overlay.Feed
+  alias ControlsGateway.{Chat, Metrics, Overlay, SignedCookie, Subjects, Tts}
   alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence, Usage}
   alias ControlsGateway.Powered.Page
   alias Platform.Nats.Planes
@@ -23,9 +22,7 @@ defmodule ControlsGateway.Overlays.Stream do
   @down_grace_ms 1_000
   @reconnect_max_ms 1_500
   @ping_frame ": ping\n\n"
-  @custom "custom"
   @songs "songqueue"
-  @state_frames ["stats", "credits", "credits_replace", "subathon", "control", "songs"]
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}
   @streams ControlsGateway.Streams
@@ -113,7 +110,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp subscribe_offers(_state, _link), do: {:ok, %{offer_sid: nil, state_sid: nil}}
 
-  defp subscribe_state(state, user_id, accepts) when accepts in [@custom, @songs],
+  defp subscribe_state(state, user_id, @songs),
     do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id))
 
   defp subscribe_state(_state, _user_id, _accepts), do: {:ok, nil}
@@ -142,7 +139,7 @@ defmodule ControlsGateway.Overlays.Stream do
          overlay_id: overlay.overlay_id,
          accepts: accepts(overlay.document),
          usage: overlay.usage,
-         events: Feed.events(overlay.document),
+         chat: Chat.wanted?(overlay.document),
          revision: overlay.revision
        }}
     end
@@ -159,8 +156,7 @@ defmodule ControlsGateway.Overlays.Stream do
   defp tts_link(session),
     do: %{user_id: session.user_id, accepts: "tts", usage: Usage.tts(), revision: nil}
 
-  defp accepts(%{"kind" => @custom}), do: @custom
-  defp accepts(document), do: document["template"]
+  defp accepts(document), do: unless(Chat.wanted?(document), do: document["template"])
 
   defp start(req, headers, state) do
     state =
@@ -180,9 +176,8 @@ defmodule ControlsGateway.Overlays.Stream do
     Usage.opened(state)
     Process.send_after(self(), :ping, @ping_ms)
     schedule_check(state)
-    if state.accepts == @custom, do: send(self(), :snapshot)
     announce_presence(state)
-    {:cowboy_loop, req, state, :hibernate}
+    {:cowboy_loop, req, Chat.follow(state), :hibernate}
   end
 
   defp announce_presence(%{kind: :overlay, accepts: accepts} = state) when is_binary(accepts),
@@ -253,19 +248,6 @@ defmodule ControlsGateway.Overlays.Stream do
 
   def info({:force_close, reason}, req, state), do: stop(req, state, reason)
 
-  def info(:snapshot, req, state) do
-    case Feed.snapshot(state.user_id, state.events, state.rpc) do
-      {:ok, snapshot} ->
-        :ok = :cowboy_req.stream_body(feed_frame("snapshot", snapshot), :nofin, req)
-
-      {:error, reason} ->
-        Logger.warning("Overlay snapshot unavailable", log_id(state) ++ [reason: reason])
-        Process.send_after(self(), :snapshot, recheck_ms())
-    end
-
-    continue(req, state)
-  end
-
   def info(:ping, req, state) do
     :ok = :cowboy_req.stream_body(@ping_frame, :nofin, req)
     Usage.active(state, div(@ping_ms, 1000))
@@ -285,14 +267,24 @@ defmodule ControlsGateway.Overlays.Stream do
     settle_verdict(verdict, req, state)
   end
 
+  def info({:chat, _watch, _frame} = batch, req, state) do
+    :ok = Chat.write(batch, req, state)
+    continue(req, state)
+  end
+
+  def info({:DOWN, watch, :process, _pid, _reason}, req, %{chat_watch: watch} = state),
+    do: down(req, state, :chat_down)
+
   def info(_message, req, state), do: continue(req, state)
 
   defp reschedule({:ok, _link}, state), do: schedule_check(state)
   defp reschedule(:unavailable, state), do: schedule_recheck(state)
   defp reschedule({:denied, _reason}, _state), do: :ok
 
-  defp settle_verdict({:ok, %{accepts: accepts} = link}, req, %{accepts: accepts} = state),
-    do: announce(req, Map.merge(state, Map.take(link, [:usage])), link.revision)
+  defp settle_verdict({:ok, %{accepts: accepts} = link}, req, %{accepts: accepts} = state) do
+    state = state |> Map.merge(Map.take(link, [:usage, :chat])) |> Chat.follow()
+    announce(req, state, link.revision)
+  end
 
   defp settle_verdict({:ok, _link}, req, state) do
     after_ms = Platform.Backoff.between_ms(0, @reconnect_max_ms)
@@ -308,13 +300,13 @@ defmodule ControlsGateway.Overlays.Stream do
   defp settle_verdict(:unavailable, req, state), do: continue(req, state)
   defp settle_verdict({:denied, reason}, req, state), do: stop(req, state, reason)
 
-  defp down(req, state, :rpc_down) do
+  defp down(req, state, reason) when reason in [:rpc_down, :chat_down] do
     close_ms = env_ms(:stream_force_close_ms, @force_close_ms)
 
     reconnect(
       req,
       state,
-      {Platform.Backoff.between_ms(0, @reconnect_max_ms), :rpc_down},
+      {Platform.Backoff.between_ms(0, @reconnect_max_ms), reason},
       close_ms
     )
   end
@@ -361,7 +353,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp accept(%{"ack" => ack, "data" => %{} = data} = offer, reply, req, state)
        when is_binary(ack) do
-    case event_id(data, state) do
+    case event_id(data) do
       {:ok, id} -> deliver({offer, data, id}, reply, req, state)
       :error -> invalid(req, state)
     end
@@ -382,9 +374,8 @@ defmodule ControlsGateway.Overlays.Stream do
     continue(req, state)
   end
 
-  defp event_id(%{"event_id" => id}, _state) when is_binary(id), do: {:ok, id}
-  defp event_id(%{"id" => id}, %{accepts: @custom}) when is_binary(id), do: {:ok, id}
-  defp event_id(_data, _state), do: :error
+  defp event_id(%{"event_id" => id}) when is_binary(id), do: {:ok, id}
+  defp event_id(_data), do: :error
 
   defp invalid(req, state) do
     Logger.warning("#{label(state.kind)} offer invalid", log_id(state))
@@ -416,7 +407,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp forward_state(body, req, state) do
     case Jason.decode(body) do
-      {:ok, %{"type" => type, "data" => data}} when type in @state_frames ->
+      {:ok, %{"type" => type, "data" => data}} when type == "songs" ->
         :ok = :cowboy_req.stream_body(feed_frame(type, data), :nofin, req)
 
       _ ->

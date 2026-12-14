@@ -20,6 +20,7 @@ const (
 type Template string
 
 const (
+	TemplateChatbox Template = Template(WidgetChatbox)
 	TemplatePowered Template = "powered"
 	TemplateSongs   Template = "songqueue"
 )
@@ -48,6 +49,7 @@ var WidgetKinds = []WidgetKind{
 }
 
 type Document struct {
+	Widget   *overlaysrpc.WidgetConfig  `json:"widget,omitempty"`
 	Version  int                        `json:"version"`
 	Kind     Kind                       `json:"kind"`
 	ID       string                     `json:"id"`
