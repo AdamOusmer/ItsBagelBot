@@ -195,7 +195,7 @@ the manifest against the files and each kind's style list against `SongStyles` a
 `PoweredStyles`. The dashboard serves the same shell and files from the Go embed for its
 previews. Each kind registers once with the base registry, and each style file registers
 into its kind's style registry; the page selects a template by `document.template` for system
-overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare` or `ink`,
+overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare`, `ink` or `echo`,
 default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.

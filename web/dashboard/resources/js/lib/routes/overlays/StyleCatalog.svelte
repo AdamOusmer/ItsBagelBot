@@ -33,7 +33,7 @@
   type Item = { config: StudioConfig; name: string; fresh: boolean };
   const powered = $derived('directions' in config);
   const { t } = getI18n();
-  const fresh = new Set<string>(['tide', 'flare', 'ink', 'gallery', 'headline', 'wave', 'ticker']);
+  const fresh = new Set<string>(['tide', 'flare', 'ink', 'echo', 'gallery', 'headline', 'wave', 'ticker']);
   let preview = $state<Item>();
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));

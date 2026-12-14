@@ -17,7 +17,7 @@ export const POWERED_ORIGIN = 'https://overlay.itsbagelbot.com';
 export type PoweredDirection = (typeof POWERED_DIRECTIONS)[number];
 export type PoweredAlign = (typeof POWERED_ALIGNS)[number];
 
-export const POWERED_STYLES = ['classic', 'tide', 'flare', 'ink'] as const;
+export const POWERED_STYLES = ['classic', 'tide', 'flare', 'ink', 'echo'] as const;
 export type PoweredStyle = (typeof POWERED_STYLES)[number];
 
 export interface PoweredConfig {

@@ -6088,6 +6088,7 @@ export type KnownMessageKey =
   | 'overlays.songStyleOption.air'
   | 'overlays.songStyleOption.classic'
   | 'overlays.songStyleOption.deck'
+  | 'overlays.songStyleOption.echo'
   | 'overlays.songStyleOption.flare'
   | 'overlays.songStyleOption.fluid'
   | 'overlays.songStyleOption.gallery'
