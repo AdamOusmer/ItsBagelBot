@@ -4,7 +4,7 @@
 
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { SONG_STYLES, songsPreviewUrl, defaultSongsConfig, defaultPoweredConfig, poweredPreviewUrl, type SongStyle } from '@bagel/kit/overlays';
+  import { POWERED_STYLES, SONG_STYLES, defaultSongsConfig, defaultPoweredConfig, type SongStyle } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -20,8 +20,8 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
-  import { getOverlayLinks, getSongDraft } from '#lib/routes/overlays/links';
-  import SongCatalog from '#lib/routes/overlays/SongCatalog.svelte';
+  import { getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
+  import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
   import { previewFrame } from '#lib/preview-frame';
   import type { SystemSettings } from '#lib/wire/overlays';
 
@@ -42,22 +42,22 @@
   const categories = $derived([
     { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', url: '', line: t('overlays.subtitle') },
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length,
-      url: songsPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin) + '&studio=1' },
-    { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: 1,
-      url: poweredPreviewUrl(defaultPoweredConfig(), isPremium, previewOrigin) }
+      url: studioPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin, isPremium) },
+    { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length,
+      url: studioPreviewUrl(defaultPoweredConfig(), previewOrigin, isPremium) }
   ]);
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(target ? t('overlays.changeStyle') : active.label);
   const tabs = $derived(categories.map(c => ({ href: c.href, label: c.label, count: c.count, current: c.id === category })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
-  const searchable = $derived(category === 'spotify');
-  const editor = $derived('/overlays/songqueue?id=' + target?.id);
+  const searchable = $derived(category !== 'widgets');
+  const editor = $derived('/overlays/' + (category === 'support' ? 'powered' : 'songqueue') + '?id=' + target?.id);
   const links = getOverlayLinks();
-  const draft = getSongDraft();
+  const draft = getOverlayDraft();
   const current = $derived.by(() => {
-    const prior = draft.current;
-    if (!target) return defaultSongsConfig();
-    return prior?.id === target.id && prior.revision === target.revision ? prior.config : target.songs;
+    const support = category === 'support';
+    if (!target) return support ? defaultPoweredConfig() : defaultSongsConfig();
+    return matchingDraft(draft.current, target) ?? (support ? target.config : target.songs);
   });
   type Added = { id: number; url?: string };
 
@@ -79,17 +79,20 @@
     await goto('/overlays/hub');
   }
 
-  async function add(template: string, style?: SongStyle) {
+  async function add(template: string, style?: StudioConfig['style']) {
     const body = new FormData();
     body.set('template', template);
     if (style) body.set('style', style);
     await added(await postAction<Added>('add', body, '/overlays/browse'));
   }
 
-  async function choose(style: SongStyle) {
-    if (!target && !connected) return goto('/overlays/browse/spotify?style=' + style);
-    if (!target) return add('songqueue', style);
-    draft.current = { id: target.id, revision: target.revision, config: { ...current, style } };
+  async function choose(next: StudioConfig) {
+    if (!target) {
+      if ('directions' in next) return add('powered', next.style);
+      if (!connected) return goto('/overlays/browse/spotify?style=' + next.style);
+      return add('songqueue', next.style);
+    }
+    draft.current = { id: target.id, revision: target.revision, config: next };
     await goto(editor, { replace: true });
   }
 
@@ -113,7 +116,7 @@
         {#if target}
           <div class="current">
             <Heading variant="label" level={6} as="span">{t('overlays.songStyle')}</Heading>
-            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${current.style}`)}</bb-fit></Heading>
+            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${current.style ?? 'classic'}`)}</bb-fit></Heading>
           </div>
         {:else}
           <div class="tabs">
@@ -156,9 +159,8 @@
       {/each}
     </Grid>
   {:else}
-  <SongCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
-    powered={category === 'support' ? categories[2].url : undefined}
-    onAddPowered={() => run(() => add('powered'))} onPick={(style) => run(() => choose(style))} />
+    <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
+      premium={isPremium} onPick={(next) => run(() => choose(next))} />
   {/if}
 </section>
 {/key}

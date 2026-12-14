@@ -10,15 +10,20 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"path"
+
+	"ItsBagelBot/brand"
 )
 
 //go:embed shell.html base kinds assets
 var files embed.FS
 
+var symbols = brand.Symbols()
+
 const shellName = "shell.html"
 
 var contentTypes = map[string]string{
 	".css":   "text/css; charset=utf-8",
+	".gif":   "image/gif",
 	".js":    "text/javascript; charset=utf-8",
 	".svg":   "image/svg+xml",
 	".woff2": "font/woff2",
@@ -40,11 +45,18 @@ func File(name string) (Asset, bool) {
 	if !ok {
 		return Asset{}, false
 	}
-	body, err := files.ReadFile(name)
+	body, err := fs.ReadFile(sourceOf(name))
 	if err != nil {
 		return Asset{}, false
 	}
 	return Asset{Body: body, ContentType: contentType}, true
+}
+
+func sourceOf(name string) (fs.FS, string) {
+	if dir, base := path.Split(name); dir == "assets/" && path.Ext(base) == ".gif" {
+		return symbols, base
+	}
+	return files, name
 }
 
 func fillShell() []byte {

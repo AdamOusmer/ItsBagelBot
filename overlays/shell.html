@@ -16,6 +16,10 @@
   <link rel="preload" href="/powered/assets/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/powered/base/page.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/powered/powered.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/powered/styles/classic.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/powered/styles/tide.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/powered/styles/flare.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/powered/styles/ink.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/songs/songs.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/songs/builders/glass.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/songs/builders/strip.css?v=__OVERLAY_VERSION__">
@@ -38,7 +42,16 @@
 </head>
 <body>
   <div class="canvas">
-    <div class="slot" id="slot" aria-hidden="true">
+    <div class="slot" id="slot" data-style="classic" aria-hidden="true">
+      <div class="signature">
+        <img class="symbol" alt="">
+        <small>Powered by</small>
+        <b>ItsBagelBot</b>
+      </div>
+      <div class="signature-ink">
+        <small aria-label="Powered by"><svg viewBox="0 0 170 48" fill="none" stroke="#baf2dc" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 34L17 8M4 14C38 -6 45 15 12 22M37 19C27 17 24 37 34 31Q41 26 37 19Q41 22 46 19C40 41 48 31 54 22C50 42 64 25 62 17M63 27C79 23 73 14 67 21S61 41 81 23M82 19L78 32Q87 15 91 20M91 27C110 20 98 14 93 22S90 38 106 26M118 21C112 13 98 35 109 31Q119 25 125 5Q109 42 124 28M146 5Q132 42 137 30C156 6 153 34 139 32M157 19Q148 44 166 20Q157 53 147 43Q144 40 163 33"/></svg></small>
+        <b>ItsBagelBot</b><svg viewBox="0 0 320 24"><path fill="#baf2dc" d="M3 17Q110 -6 315 8Q324 11 310 12Q145 7 9 23Q0 24 3 17"/></svg>
+      </div>
       <div class="badge-float" id="badgeFloat">
         <div class="plate-mask" id="plateMask">
           <div class="plate" id="plate">
@@ -85,6 +98,10 @@
   <script src="/powered/base/client.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/base/page.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/powered/powered.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/powered/styles/classic.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/powered/styles/tide.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/powered/styles/flare.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/powered/styles/ink.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/songs.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/background.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/songs/builders/glass.js?v=__OVERLAY_VERSION__"></script>

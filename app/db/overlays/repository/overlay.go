@@ -152,10 +152,14 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	if req.Style == "" {
 		return settings, nil
 	}
-	if settings.Songs == nil || !req.Instance {
+	if !req.Instance {
 		return systemSettings{}, ErrInvalidConfig
 	}
-	settings.Songs.Style = req.Style
+	if settings.Config != nil {
+		settings.Config.Style = overlaysrpc.PoweredStyle(req.Style)
+	} else {
+		settings.Songs.Style = req.Style
+	}
 	return settings, nil
 }
 

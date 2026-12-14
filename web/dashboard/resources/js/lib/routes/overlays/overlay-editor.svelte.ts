@@ -4,10 +4,8 @@
 import { untrack } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { getI18n } from '@bagel/kit/i18n/context';
-import { defaultPoweredConfig, poweredPreviewUrl } from '@bagel/kit/overlays';
 import { Autosave } from '#lib/autosave.svelte';
-import type { OverlaysPageData, SystemSettings } from '#lib/wire/overlays';
-import { poweredFields } from './powered-form';
+import type { SystemSettings } from '#lib/wire/overlays';
 
 type Options<T> = {
   settings: () => SystemSettings | null | undefined;
@@ -74,14 +72,4 @@ export class OverlayEditor<T> {
     const result = await this.#writer.save('overlay', { ...this.#options.fields(snapshot), id: String(this.#id ?? 0) });
     if (result === 'saved') this.#saved = snapshot;
   }
-}
-
-export function createPoweredEditor(data: () => Pick<OverlaysPageData, 'powered' | 'isPremium' | 'previewOrigin'>) {
-  const editor = new OverlayEditor({
-    settings: () => data().powered,
-    read: () => data().powered?.config ?? defaultPoweredConfig(),
-    fields: poweredFields
-  });
-  const previewSrc = $derived(poweredPreviewUrl(editor.config, data().isPremium === true, data().previewOrigin));
-  return { editor, get previewSrc() { return previewSrc; } };
 }

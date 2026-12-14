@@ -56,6 +56,10 @@
   "songCatalog": "Estilos de superposición",
   "songStyle": "Estilo",
   "songStyleOption": {
+    "classic": "Clásico",
+    "tide": "Tide",
+    "flare": "Flare",
+    "ink": "Ink",
     "glass": "Cristal",
     "strip": "Barra",
     "stripwide": "Barra ancha",

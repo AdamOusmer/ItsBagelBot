@@ -187,15 +187,16 @@ account's open sources.
 
 `GET /o` and `GET /powered` serve `overlays/shell.html`, read at compile time. The
 shell is the manifest: it links the base, each kind (`powered`, `songs`) and each
-song style file in order, and the gateway serves those files byte for byte under
+style file of both kinds in order, and the gateway serves those files byte for byte under
 `/powered/<path>`. The shell has no inline `<style>` or `<script>`, so the CSP allows
 `script-src 'self'` and `style-src 'self'`, plus `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. `overlays/embed_test.go` pins
-the manifest against the files and the style list against `SongStyles`. The dashboard
-serves the same shell and files from the Go embed for its previews. Each kind
-registers once with the base registry, and each style file registers into the song
-kind's style registry; the page selects a template by `document.template` for system
-overlays: `powered`, and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
+the manifest against the files and each kind's style list against `SongStyles` and
+`PoweredStyles`. The dashboard serves the same shell and files from the Go embed for its
+previews. Each kind registers once with the base registry, and each style file registers
+into its kind's style registry; the page selects a template by `document.template` for system
+overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare` or `ink`,
+default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
@@ -218,7 +219,9 @@ the runtime's `event`; `snapshot`, `stats`, `credits`, `subathon` and `control` 
 state. Only the dashboard origin may
 frame the page. `powered_dev_frame_ancestors` adds localhost origins for
 dashboard development. `GET /powered/<path>` serves only the `.css`, `.js`, `.svg`,
-`.webp` and `.woff2` files present in `overlays/{assets,base,kinds}` at compile time.
+`.webp` and `.woff2` files present in `overlays/{assets,base,kinds}` at compile time,
+plus the animated badge symbols `assets/{standard,premium}-256.gif`, read from
+`brand/motion/gif/symbol` (the dashboard embeds them through `brand/symbols.go`).
 Assets are cached as immutable, module files for five minutes.
 
 ## Desktop WebSocket

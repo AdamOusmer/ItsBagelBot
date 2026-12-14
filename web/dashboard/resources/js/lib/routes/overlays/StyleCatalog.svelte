@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { SONG_STYLES, songsPreviewUrl, type SongsConfig, type SongStyle } from '@bagel/kit/overlays';
+  import { POWERED_STYLES, SONG_STYLES } from '@bagel/kit/overlays';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -18,47 +18,47 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { previewFrame } from '#lib/preview-frame';
 
-  let { config, previewOrigin, onPick, adding = false, busy = false, query = '', powered, onAddPowered }: {
-    config: SongsConfig;
+  import { studioPreviewUrl, type StudioConfig } from './links';
+
+  let { config, previewOrigin, onPick, adding = false, busy = false, query = '', premium = false }: {
+    config: StudioConfig;
     previewOrigin: string;
-    onPick: (style: SongStyle) => void;
+    onPick: (next: StudioConfig) => void;
     adding?: boolean;
     busy?: boolean;
     query?: string;
-    powered?: string;
-    onAddPowered?: () => void;
+    premium?: boolean;
   } = $props();
 
-  type Item = { id: SongStyle | 'powered'; name: string; url: string; fresh: boolean };
+  type Item = { config: StudioConfig; name: string; fresh: boolean };
+  const powered = $derived('directions' in config);
   const { t } = getI18n();
-  const fresh = new Set<SongStyle>(['gallery', 'headline', 'wave', 'ticker']);
+  const fresh = new Set<string>(['tide', 'flare', 'ink', 'gallery', 'headline', 'wave', 'ticker']);
   let preview = $state<Item>();
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));
   const family = $derived(powered ? t('overlays.librarySupport') : 'Spotify');
   const items = $derived.by((): Item[] => {
-    if (powered) return [{ id: 'powered', name: t('overlays.banner.title'), url: powered, fresh: false }];
+    const base = config;
     const needle = query.trim().toLowerCase();
-    return SONG_STYLES.map(id => ({
-      id, name: t(`overlays.songStyleOption.${id}`), fresh: fresh.has(id),
-      url: songsPreviewUrl({ ...config, style: id }, previewOrigin) + '&studio=1'
-    })).filter(item => ('spotify ' + item.name).toLowerCase().includes(needle));
+    const options = 'directions' in base
+      ? POWERED_STYLES.map(style => ({ ...base, style }))
+      : SONG_STYLES.map(style => ({ ...base, style }));
+    return options.map(config => ({
+      config, name: t(`overlays.songStyleOption.${config.style}`), fresh: fresh.has(config.style)
+    })).filter(item => (family + ' ' + item.name).toLowerCase().includes(needle));
   });
-
-  function choose(item: Item) {
-    if (item.id === 'powered') onAddPowered?.();
-    else onPick(item.id);
-  }
 </script>
 
 {#snippet renderPreview(item: Item, live: boolean)}
+  {@const url = studioPreviewUrl(item.config, previewOrigin, premium)}
   <span class="stage" class:live aria-hidden="true">
     {#if live}
       <iframe class="frame" title={item.name} tabindex="-1"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src={item.url}></iframe>
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src={url}></iframe>
     {:else}
       <iframe class="frame" title={item.name} tabindex="-1"
-        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" use:previewFrame={item.url}></iframe>
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" use:previewFrame={url}></iframe>
     {/if}
   </span>
 {/snippet}
@@ -68,11 +68,11 @@
 {/snippet}
 
 {#if items.length}
-  <div class:solo={!!powered}>
+  <div>
     <Grid min="25rem" gap={5}>
-      {#each items as item (item.id)}
-        {@const current = !adding && config.style === item.id}
-        <div class="tile" data-style-option={item.id}>
+      {#each items as item (item.config.style)}
+        {@const current = !adding && (config.style ?? 'classic') === item.config.style}
+        <div class="tile" data-style-option={item.config.style}>
           <Card as="button" type="button" hover flush selected={current} aria-haspopup="dialog"
             aria-label={t('overlays.libraryPreview') + ' · ' + item.name} style="--bb-cursor: quiet"
             onclick={() => { preview = item; open = true; }}>
@@ -86,7 +86,7 @@
           </Card>
           <div class="action">
             <Button size="sm" block done={current} disabled={busy} aria-current={current ? 'true' : undefined}
-              aria-label={action + ' · ' + item.name} onclick={() => choose(item)}>
+              aria-label={action + ' · ' + item.name} onclick={() => onPick(item.config)}>
               <Icon name={current ? 'check' : adding ? 'plus' : 'chevron'} size={14} />
               <bb-fit>{action}</bb-fit>
             </Button>
@@ -114,7 +114,7 @@
       {@render renderPreview(item, true)}
       <div class="footer">
         <div class="note"><Text as="p" size="sm" tone="muted">{t(powered ? 'overlays.banner.line' : 'overlays.songsBanner.line')}</Text></div>
-        <Button disabled={busy} onclick={() => choose(item)}>
+        <Button disabled={busy} onclick={() => onPick(item.config)}>
           <Icon name={adding ? 'plus' : 'check'} size={14} />
           {action}
         </Button>
@@ -143,7 +143,6 @@
       radial-gradient(ellipse at 97% 100%, var(--bb-glow-green), transparent 72%), var(--bb-bg-0);
   }
   .tile:nth-child(even) .stage { background-size: 140% 120%; background-position: right bottom; }
-  .solo .stage { aspect-ratio: auto; max-block-size: none; block-size: clamp(16rem, 44dvh, 28rem); }
   .live {
     aspect-ratio: auto;
     max-block-size: none;

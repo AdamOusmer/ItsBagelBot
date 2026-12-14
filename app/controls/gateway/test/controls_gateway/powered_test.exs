@@ -7,9 +7,11 @@ defmodule ControlsGateway.PoweredTest do
   alias ControlsGateway.TestSupport.HttpClient
 
   @overlays Path.expand("../../../../../overlays", __DIR__)
+  @symbols Path.expand("../../../../../brand/motion/gif/symbol", __DIR__)
   @types %{
     ".css" => "text/css; charset=utf-8",
     ".js" => "text/javascript; charset=utf-8",
+    ".gif" => "image/gif",
     ".webp" => "image/webp",
     ".woff2" => "font/woff2",
     ".svg" => "image/svg+xml"
@@ -74,10 +76,17 @@ defmodule ControlsGateway.PoweredTest do
   end
 
   test "only the shared overlay files are served, assets immutable", %{http_port: port} do
-    for path <- Path.wildcard(Path.join(@overlays, "{assets,base,kinds}/**/*.*")) do
+    modules =
+      for path <- Path.wildcard(Path.join(@overlays, "{assets,base,kinds}/**/*.*")),
+          do: {path, Path.relative_to(path, @overlays)}
+
+    symbols =
+      for tier <- ["standard", "premium"],
+          do: {Path.join(@symbols, "#{tier}-256.gif"), "assets/#{tier}-256.gif"}
+
+    for {path, name} <- modules ++ symbols do
       body = File.read!(path)
       type = Map.fetch!(@types, Path.extname(path))
-      name = Path.relative_to(path, @overlays)
 
       assert %{status: 200, body: ^body, headers: %{"content-type" => ^type} = headers} =
                HttpClient.request(port, "GET", "/powered/" <> name)

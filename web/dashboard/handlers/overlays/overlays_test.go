@@ -123,6 +123,7 @@ func TestPoweredSave(t *testing.T) {
 		{"every not whole", strings.Replace(poweredBody, `"30"`, `"3.5"`, 1), "", 400, nil},
 		{"show below range", strings.Replace(poweredBody, `"10"`, `"5"`, 1), "", 400, nil},
 		{"two directions", strings.Replace(poweredBody, `"top"`, `"top,left"`, 1), "", 400, nil},
+		{"unknown powered style", strings.Replace(poweredBody, `"align"`, `"style":"deck","align"`, 1), "", 400, nil},
 		{"unknown align", strings.Replace(poweredBody, `"center"`, `"middle"`, 1), "", 400, nil},
 	}
 	for _, c := range cases {
@@ -216,22 +217,31 @@ func TestAddTemplateRefusesUnknownTemplates(t *testing.T) {
 }
 
 func TestGalleryAddsIndependentStyle(t *testing.T) {
-	g := alphaRig(t, nil)
-	add := subject(g, "overlay.add_template")
-	g.Answer(t, add, `{"id":7,"kind":"system","template":"songqueue","revision":1}`)
-	g.Client.Get("/overlays/browse").AssertOK().AssertInertia("OverlaysBrowse")
-	g.Client.PostJSON("/overlays/browse?/add", map[string]string{"template": "songqueue", "style": "unknown"}).AssertStatus(400)
-	g.Client.PostJSON("/overlays/browse?/add", map[string]string{"template": "songqueue", "style": "fluid"}).AssertStatus(200)
-	calls := g.Seen(add)
-	if len(calls) != 1 {
-		t.Fatalf("add requests = %d, want 1", len(calls))
-	}
-	var req overlaysrpc.OverlayAddTemplateRequest
-	if err := json.Unmarshal([]byte(calls[0]), &req); err != nil {
-		t.Fatal(err)
-	}
-	if !req.Instance || req.Style != "fluid" {
-		t.Fatalf("unexpected selection %+v", req)
+	for _, tc := range []struct{ template, style, invalid string }{
+		{"songqueue", "fluid", "ink"},
+		{"powered", "ink", "fluid"},
+	} {
+		t.Run(tc.template, func(t *testing.T) {
+			g := alphaRig(t, nil)
+			add := subject(g, "overlay.add_template")
+			g.Answer(t, add, fmt.Sprintf(`{"id":7,"kind":"system","template":"%s","revision":1}`, tc.template))
+			g.Client.Get("/overlays/browse").AssertOK().AssertInertia("OverlaysBrowse")
+			form := map[string]string{"template": tc.template, "style": tc.invalid}
+			g.Client.PostJSON("/overlays/browse?/add", form).AssertStatus(400)
+			form["style"] = tc.style
+			g.Client.PostJSON("/overlays/browse?/add", form).AssertStatus(200)
+			calls := g.Seen(add)
+			if len(calls) != 1 {
+				t.Fatalf("add requests = %d, want 1", len(calls))
+			}
+			var req overlaysrpc.OverlayAddTemplateRequest
+			if err := json.Unmarshal([]byte(calls[0]), &req); err != nil {
+				t.Fatal(err)
+			}
+			if !req.Instance || string(req.Style) != tc.style {
+				t.Fatalf("unexpected selection %+v", req)
+			}
+		})
 	}
 }
 

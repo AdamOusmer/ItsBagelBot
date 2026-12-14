@@ -5,19 +5,13 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import OverlayStudio from '#lib/routes/overlays/OverlayStudio.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
-  import { createPoweredEditor } from '#lib/routes/overlays/overlay-editor.svelte';
   import OverlayList from '#lib/routes/overlays/OverlayList.svelte';
-  import PoweredControls from '#lib/routes/overlays/PoweredControls.svelte';
-  import PoweredPreview from '#lib/routes/overlays/PoweredPreview.svelte';
-  import SongsStudio from '#lib/routes/overlays/SongsStudio.svelte';
-  import StudioFrame from '#lib/routes/overlays/StudioFrame.svelte';
   import type { OverlaysPageData } from '#lib/wire/overlays';
 
   let data: OverlaysPageData = $props();
   const { t } = getI18n();
-
-  const powered = createPoweredEditor(() => data);
 </script>
 
 <svelte:head><title>{t('nav.overlays')}</title></svelte:head>
@@ -36,19 +30,10 @@
   {:else}
     <OverlayList overlays={data.overlays} />
     {#if data.powered}
-      <StudioFrame titleId="powered-title" title={t('overlays.poweredTitle')} intro={t('overlays.poweredIntro')} editor={powered.editor}>
-        <div class="studio-grid">
-          <div class="studio-main">
-            <PoweredPreview src={powered.previewSrc} />
-          </div>
-          <div class="studio-side">
-            <PoweredControls config={powered.editor.config} onChange={powered.editor.change} />
-          </div>
-        </div>
-      </StudioFrame>
+      <OverlayStudio powered settings={data.powered} premium={data.isPremium} previewOrigin={data.previewOrigin} />
     {/if}
     {#if data.songs}
-      <SongsStudio songs={data.songs} previewOrigin={data.previewOrigin} />
+      <OverlayStudio settings={data.songs} previewOrigin={data.previewOrigin} />
     {/if}
   {/if}
 </section>
@@ -56,34 +41,4 @@
 <style>
   .page-title { display: flex; align-items: center; gap: var(--bb-space-3); white-space: nowrap; }
   .page-title-copy { min-inline-size: 0; }
-  .studio-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--bb-space-4);
-  }
-  .studio-main {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-4);
-    min-inline-size: 0;
-  }
-  .studio-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--bb-space-4);
-  }
-  @media (min-width: 1024px) {
-    .studio-grid {
-      flex: 1;
-      min-block-size: 0;
-      grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
-    }
-    .studio-main { min-block-size: 0; }
-    .studio-main > :global(.scene) { flex: 1; min-block-size: 0; }
-    .studio-side { display: flex; flex-direction: column; }
-    .studio-side > :global(.dock) { display: flex; flex: 1; flex-direction: column; }
-  }
-  @media (max-width: 640px) {
-    .studio-side { grid-template-columns: minmax(0, 1fr); }
-  }
 </style>

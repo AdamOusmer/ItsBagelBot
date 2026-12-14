@@ -6,14 +6,17 @@ defmodule ControlsGateway.Powered.Assets do
 
   @root Path.expand("../../../../../../overlays", __DIR__)
   @pattern Path.join(@root, "{assets,base,kinds}/**")
+  @symbols Path.expand("../../../../../../brand/motion/gif/symbol", __DIR__)
+  @motion Enum.map(["standard-256.gif", "premium-256.gif"], &Path.join(@symbols, &1))
   @types %{
     ".css" => "text/css; charset=utf-8",
     ".js" => "text/javascript; charset=utf-8",
+    ".gif" => "image/gif",
     ".webp" => "image/webp",
     ".woff2" => "font/woff2",
     ".svg" => "image/svg+xml"
   }
-  @listing Path.wildcard(@pattern)
+  @listing Path.wildcard(@pattern) ++ @motion
   @paths Enum.filter(@listing, &Map.has_key?(@types, Path.extname(&1)))
 
   for path <- @paths, do: @external_resource(path)
@@ -23,8 +26,12 @@ defmodule ControlsGateway.Powered.Assets do
     _module -> "public, max-age=300"
   end
 
+  served = fn path ->
+    if path in @motion, do: "assets/" <> Path.basename(path), else: Path.relative_to(path, @root)
+  end
+
   @files Map.new(@paths, fn path ->
-           name = Path.relative_to(path, @root)
+           name = served.(path)
            {name, {Map.fetch!(@types, Path.extname(path)), cache.(name), File.read!(path)}}
          end)
 
@@ -33,7 +40,7 @@ defmodule ControlsGateway.Powered.Assets do
           |> Enum.map(fn {name, {_type, _cache, body}} -> [name, body] end)
           |> then(&:crypto.hash(:sha256, &1))
 
-  def __mix_recompile__?, do: Path.wildcard(@pattern) != @listing
+  def __mix_recompile__?, do: Path.wildcard(@pattern) ++ @motion != @listing
 
   def root, do: @root
 

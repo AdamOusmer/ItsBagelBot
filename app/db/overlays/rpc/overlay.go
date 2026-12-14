@@ -37,11 +37,12 @@ func (w Wiring) overlayList(ctx context.Context, _ overlaysrpc.OverlayUserReques
 	reply := overlaysrpc.OverlayListReply{Overlays: make([]overlaysrpc.OverlayView, len(list))}
 	for i, overlay := range list {
 		reply.Overlays[i] = overlayView(overlay, "")
-		if overlay.Template == string(overlays.TemplateSongs) {
+		if overlay.Kind == string(overlays.KindSystem) {
 			var doc overlays.Document
 			if err := codec.Unmarshal(overlay.Document, &doc); err != nil {
 				return overlaysrpc.OverlayListReply{}, err
 			}
+			reply.Overlays[i].Config = doc.Config
 			reply.Overlays[i].Songs = doc.Songs
 		}
 		reply.Overlays[i].Document = nil

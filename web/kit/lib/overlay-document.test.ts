@@ -28,6 +28,13 @@ describe('overlay document fixtures', () => {
   });
 
   test.each([
+    ['classic', null], ['tide', null], ['flare', null], ['ink', null], ['deck', 'invalid_config']
+  ])('validates the powered style %s', (style, code) => {
+    const doc = fixture('valid/system.json');
+    expect(codeOf({ ...doc, config: { ...doc.config, style } })).toBe(code);
+  });
+
+  test.each([
     ['#F08034', null], ['#abc', 'invalid_config'], ['url(image)', 'invalid_config']
   ])('validates the progress color %s without a custom fill', (progress_color, code) => {
     const songs = { style: 'pulse', up_next: true, progress_color };

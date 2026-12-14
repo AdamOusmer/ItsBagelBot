@@ -20,6 +20,7 @@ func TestOverlayPreviewIsServedFramableFromTheDashboard(t *testing.T) {
 		{"/powered/base/page.js", "text/javascript; charset=utf-8", "DENY", http.StatusOK},
 		{"/powered/kinds/songs/styles/halo.css", "text/css; charset=utf-8", "DENY", http.StatusOK},
 		{"/powered/assets/standard.svg", "image/svg+xml", "DENY", http.StatusOK},
+		{"/powered/assets/premium-256.gif", "image/gif", "DENY", http.StatusOK},
 		{"/powered/shell.html", "", "", http.StatusNotFound},
 	}
 	client := tests.New(t).WithoutRedirects()

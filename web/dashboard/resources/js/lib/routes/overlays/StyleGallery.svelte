@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { type SongsConfig, type SongStyle } from '@bagel/kit/overlays';
+  import type { StudioConfig } from './links';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -13,21 +13,22 @@
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
 
-  import SongCatalog from './SongCatalog.svelte';
+  import StyleCatalog from './StyleCatalog.svelte';
 
-  let { config, previewOrigin, onBrowse, onPick }: {
-    config: SongsConfig;
+  let { config, previewOrigin, premium = false, onBrowse, onPick }: {
+    config: StudioConfig;
+    premium?: boolean;
     previewOrigin: string;
     onBrowse?: () => Promise<void>;
-    onPick: (style: SongStyle) => void;
+    onPick: (next: StudioConfig) => void;
   } = $props();
-  const value = $derived(config.style);
+  const value = $derived(config.style ?? 'classic');
   const { t } = getI18n();
   let open = $state(false);
 
-  function choose(style: SongStyle) {
+  function choose(next: StudioConfig) {
     open = false;
-    if (style !== value) onPick(style);
+    if (next.style !== value) onPick(next);
   }
 </script>
 
@@ -49,7 +50,7 @@
     {/snippet}
   </CardHead>
   <Scroller maxHeight="calc(100dvh - 10rem)" padding="4px">
-    <SongCatalog {config} {previewOrigin} onPick={choose} />
+    <StyleCatalog {config} {premium} {previewOrigin} onPick={choose} />
   </Scroller>
 </Modal>
 
