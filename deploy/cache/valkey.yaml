@@ -103,6 +103,7 @@ spec:
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain
+  minReadySeconds: 30
   podManagementPolicy: Parallel
   replicas: 3
   revisionHistoryLimit: 10
@@ -136,9 +137,6 @@ spec:
         - /bin/sh
         - -ec
         - |
-          # Every member is equally eligible for promotion and Sentinel's own
-          # election decides. Nothing here depends on which node a member
-          # lands on.
           POD_FQDN="${POD_NAME}.valkey-headless.cache.svc.cluster.local"
           # This is the only valkey-cli call that leaves the pod: it reaches
           # the Sentinel Service, so during a rollout it can land on a member
@@ -186,11 +184,14 @@ spec:
             fi
             chmod 600 /data/valkey.conf
           fi
-          sed -i '/^replica-priority /d' /data/valkey.conf
           # Keep ConfigMap-backed runtime policy authoritative over retained
           # CONFIG REWRITE output.
           sed -i '\|^include /config/tuning.conf$|d' /data/valkey.conf
           echo "include /config/tuning.conf" >> /data/valkey.conf
+          sed -i '/^replica-priority /d' /data/valkey.conf
+          if [ "${NODE_NAME}" = "node3" ]; then
+            echo "replica-priority 200" >> /data/valkey.conf
+          fi
           # io-threads derived from the CPU limit, same as maxmemory above, so
           # resources.limits.cpu stays the single number to tune. Valkey 9.1
           # uses lock-free queues between the main thread and I/O workers, so
@@ -219,8 +220,6 @@ spec:
           # 2026-08-20). A BGREWRITEAOF that forks while the dataset is at
           # maxmemory can approach 2x in the worst case, so the headroom has
           # to be roughly the same size as the budget itself.
-          # Note repl-backlog-size 1mb IS counted inside used_memory, so
-          # usable key space is maxmemory minus 1 MiB.
           # Appended after the include so it beats both tuning.conf and any
           # CONFIG REWRITE retained on the PVC -- last assignment wins.
           if [ -n "${MEM_LIMIT_MI}" ] && [ "${MEM_LIMIT_MI}" -gt 0 ] 2>/dev/null; then
@@ -278,6 +277,10 @@ spec:
         env:
         - name: OPENSSL_CONF
           value: /config/openssl.cnf
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         - name: POD_NAME
           valueFrom:
             fieldRef:
