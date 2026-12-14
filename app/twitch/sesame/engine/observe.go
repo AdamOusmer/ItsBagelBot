@@ -47,8 +47,19 @@ func (l *observerLane) run(log *zap.Logger) {
 			log.Error("pipeline: observer panicked", zap.Any("panic", r))
 		}
 	}()
+	batch, ok := l.obs.(interface{ ObserveBatch([]ObservedEvent) })
+	var ready []ObservedEvent
 	for ev := range l.ch {
-		l.obs.Observe(ev)
+		if !ok || len(l.ch) == 0 {
+			l.obs.Observe(ev)
+			continue
+		}
+		ready = append(ready[:0], ev)
+		for range len(l.ch) {
+			ready = append(ready, <-l.ch)
+		}
+		batch.ObserveBatch(ready)
+		clear(ready)
 	}
 }
 

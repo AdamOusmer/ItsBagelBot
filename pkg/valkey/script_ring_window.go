@@ -3,13 +3,7 @@
 
 package valkey
 
-import (
-	"context"
-
-	valkey_go "github.com/valkey-io/valkey-go"
-)
-
-var ringWindowBumpScript = valkey_go.NewLuaScript(`
+var ringWindowBumpScript = NewScript(`
 local key = KEYS[1]
 local epoch = tonumber(ARGV[1])
 local handled = ARGV[2]
@@ -24,13 +18,13 @@ end
 
 local delta = epoch - anchor
 local slot = tostring(epoch % width)
-local count = 1
+local count = tonumber(ARGV[5])
 local existing = redis.call('HGET', key, slot)
 if existing then
     local sep1 = string.find(existing, ':')
     if sep1 and tonumber(string.sub(existing, 1, sep1 - 1)) == delta then
         local sep2 = string.find(existing, ':', sep1 + 1)
-        count = tonumber(string.sub(existing, sep1 + 1, sep2 - 1)) + 1
+        count = tonumber(string.sub(existing, sep1 + 1, sep2 - 1)) + count
         if handled ~= '1' then
             handled = string.sub(existing, sep2 + 1)
         end
@@ -42,7 +36,6 @@ redis.call('EXPIRE', key, ttl)
 return count
 `)
 
-// RunRingWindowBump runs the fixed-width ring bucket bump script.
-func RunRingWindowBump(ctx context.Context, client valkey_go.Client, keys, args []string) valkey_go.ValkeyResult {
-	return ringWindowBumpScript.Exec(ctx, client, keys, args)
+func RingWindowBump(key string, args []string) ScriptCall {
+	return ScriptCall{Script: ringWindowBumpScript, Key: key, Args: args}
 }
