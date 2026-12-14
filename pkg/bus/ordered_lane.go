@@ -180,7 +180,7 @@ func (l *orderedLane) unpin(ctx context.Context, stream jsapi.Stream) error {
 		return err
 	}
 	if l.ownsPin(info) {
-		return stream.UnpinConsumer(ctx, l.name, orderedPriorityGroup)
+		return stream.UnpinConsumer(ctx, info.Name, orderedPriorityGroup)
 	}
 	return nil
 }
@@ -231,7 +231,7 @@ func (l *orderedLane) consumerConfig() jsapi.ConsumerConfig {
 		PriorityPolicy: jsapi.PriorityPolicyPinned,
 		PriorityGroups: []string{orderedPriorityGroup},
 		PinnedTTL:      orderedPinnedTTL,
-		Metadata:       map[string]string{managedConsumerMetadata: "true"},
+		Metadata:       map[string]string{managedConsumerMetadata: "true", consumerContractMetadata: "4"},
 	}
 }
 
@@ -242,35 +242,71 @@ func provisionOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.Con
 	if err != nil {
 		return nil, err
 	}
-	if info == nil {
-		return js.CreateOrUpdateConsumer(provisionCtx, DataStream.Name, desired)
+	if info != nil && info.Config.AckPolicy != jsapi.AckAllPolicy {
+		return migrateOrdered(provisionCtx, js, desired, info)
 	}
+	if info == nil {
+		info, err = pullConsumerInfo(provisionCtx, js, DataStream.Name, desired.Name+orderedSuccessor)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return bindOrdered(provisionCtx, js, desired, info)
+}
+
+const orderedSuccessor = "__ordered_v4"
+
+func migrateOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, legacy *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
+	if legacy.PushBound || legacy.NumWaiting != 0 {
+		return nil, fmt.Errorf("bus: consumer %q still has an active subscriber", desired.Name)
+	}
+	if newerConsumerContract(legacy.Config.Metadata, desired.Metadata) {
+		return nil, fmt.Errorf("bus: consumer %q requires a newer contract", desired.Name)
+	}
+	if err := fenceLegacyConsumer(ctx, js, legacy.Config, desired); err != nil {
+		return nil, err
+	}
+	desired.Name += orderedSuccessor
+	desired.Durable = desired.Name
+	if legacy.AckFloor.Stream > 0 {
+		desired.DeliverPolicy = jsapi.DeliverByStartSequencePolicy
+		desired.OptStartSeq = legacy.AckFloor.Stream + 1
+	}
+	info, err := pullConsumerInfo(ctx, js, DataStream.Name, desired.Name)
+	if err != nil {
+		return nil, err
+	}
+	return bindOrdered(ctx, js, desired, info)
+}
+
+func fenceLegacyConsumer(ctx context.Context, js jsapi.JetStream, cfg, desired jsapi.ConsumerConfig) error {
+	if consumerContract(cfg) >= consumerContract(desired) {
+		return nil
+	}
+	if cfg.Metadata == nil {
+		cfg.Metadata = make(map[string]string)
+	}
+	cfg.Metadata[consumerContractMetadata] = desired.Metadata[consumerContractMetadata]
+	if cfg.DeliverSubject != "" {
+		_, err := js.UpdatePushConsumer(ctx, DataStream.Name, cfg)
+		return err
+	}
+	_, err := js.UpdateConsumer(ctx, DataStream.Name, cfg)
+	return err
+}
+
+func bindOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, info *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
+	if info == nil {
+		return js.CreateConsumer(ctx, DataStream.Name, desired)
+	}
+	if newerConsumerContract(info.Config.Metadata, desired.Metadata) {
+		return nil, fmt.Errorf("bus: consumer %q requires a newer contract", info.Name)
+	}
+	desired.Name, desired.Durable = info.Name, info.Name
 	desired.DeliverPolicy = info.Config.DeliverPolicy
 	desired.OptStartSeq = info.Config.OptStartSeq
 	desired.OptStartTime = info.Config.OptStartTime
-	consumer, err := js.CreateOrUpdateConsumer(provisionCtx, DataStream.Name, desired)
-	if requiresConsumerReplacement(err) {
-		return replaceOrdered(provisionCtx, js, desired, info)
-	}
-	return consumer, err
-}
-
-func replaceOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, info *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
-	desired.DeliverPolicy = jsapi.DeliverAllPolicy
-	desired.OptStartSeq = 0
-	desired.OptStartTime = nil
-	if info.AckFloor.Stream > 0 {
-		desired.DeliverPolicy = jsapi.DeliverByStartSequencePolicy
-		desired.OptStartSeq = info.AckFloor.Stream + 1
-	}
-	if err := js.DeleteConsumer(ctx, DataStream.Name, desired.Name); err != nil && !errors.Is(err, jsapi.ErrConsumerNotFound) {
-		return nil, fmt.Errorf("bus: replace consumer %q: %w", desired.Name, err)
-	}
-	consumer, err := js.CreateConsumer(ctx, DataStream.Name, desired)
-	if errors.Is(err, jsapi.ErrConsumerExists) {
-		return js.Consumer(ctx, DataStream.Name, desired.Name)
-	}
-	return consumer, err
+	return js.UpdateConsumer(ctx, DataStream.Name, desired)
 }
 
 func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {

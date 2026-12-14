@@ -45,6 +45,7 @@ func TestOrderedShutdownOnlyReleasesOwnedPin(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status := &orderedStatus{}
+			status.current.Name = "lane"
 			status.current.Created = tc.created
 			status.current.PriorityGroups = []jsapi.PriorityGroupState{{Group: orderedPriorityGroup, PinnedClientID: tc.owner}}
 			lane := orderedLane{consumer: status, name: "lane", pinID: "local", bound: now, lastPull: tc.started}

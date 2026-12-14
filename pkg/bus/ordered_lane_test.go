@@ -197,6 +197,33 @@ func TestConsumeOrderedPinsOneConsumerAndFailsOver(t *testing.T) {
 	require.Equal(t, sequentialInts(10, 20), standby.delivered(subject))
 }
 
+func TestConsumeOrderedProtectsBothSidesOfLegacyHandoff(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("handoff")
+	group := "ordered-" + nuid.Next()
+	fixture.appendMessage(t, subject, "0")
+	cfg := LaneConfig{URL: fixture.url, Stream: DataStream.Name, Subject: subject, Group: group, NakDelay: time.Second}
+	legacy, err := NewLaneSubscriber(cfg, zap.NewNop())
+	require.NoError(t, err)
+	incoming, err := legacy.Subscribe(t.Context(), subject)
+	require.NoError(t, err)
+	msg := <-incoming
+	recorder := &orderedRecorder{}
+	ordered := orderedTestConfig(fixture.url, group, 5, subject)
+	_, err = ConsumeOrdered(t.Context(), ordered, recorder.handle)
+	require.ErrorContains(t, err, "active subscriber")
+	require.True(t, msg.Ack())
+	require.NoError(t, legacy.Close())
+
+	openOrdered(t, ordered, recorder.handle)
+	_, err = NewLaneSubscriber(cfg, zap.NewNop())
+	require.ErrorContains(t, err, "newer contract")
+	fixture.publishRange(t, subject, 1, 3)
+	require.Eventually(t, func() bool {
+		return slices.Contains(recorder.delivered(subject), 2)
+	}, orderedTestTimeout, 20*time.Millisecond)
+}
+
 func TestConsumeOrderedConvertsLegacyDurableAtTheAckFloor(t *testing.T) {
 	fixture := newBusFixture(t)
 	subject := orderedSubject("legacy")
