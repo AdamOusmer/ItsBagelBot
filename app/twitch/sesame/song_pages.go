@@ -35,7 +35,7 @@ type songPages struct {
 
 func (p *songPages) ShowSongs(ctx context.Context, channel uint64, frame engine.SongFrame) error {
 	nc := p.conn.Load()
-	if nc == nil {
+	if nc == nil || !nc.IsConnected() {
 		return errSongPagesDown
 	}
 	payload, err := codec.Marshal(overlaysrpc.StateFrame{Type: feed.FrameSongs, Data: frame})
@@ -90,11 +90,26 @@ func (w wireCtx) runSongPages(pages *songPages) error {
 		return err
 	}
 	defer nc.Close()
-	if _, err := bus.QueueSubscribeCore(nc, overlaysrpc.PresenceSubjects, songPagesQueue, pages.presence); err != nil {
+	presence, err := bus.QueueSubscribeCore(w.ctx, bus.CoreQueue{
+		Connect: bus.ConnectOverlays, URL: w.cfg.NATSURL, Subject: overlaysrpc.PresenceSubjects, Queue: songPagesQueue,
+	}, pages.presence)
+	if err != nil {
 		return err
+	}
+	defer presence.Close()
+	closed := nc.StatusChanged(nats.CLOSED)
+	defer nc.RemoveStatusListener(closed)
+	if nc.IsClosed() {
+		return errSongPagesDown
 	}
 	pages.conn.Store(nc)
 	defer pages.conn.Store(nil)
-	<-w.ctx.Done()
-	return nil
+	select {
+	case <-closed:
+	case <-presence.Done():
+	}
+	if w.ctx.Err() != nil {
+		return nil
+	}
+	return errSongPagesDown
 }

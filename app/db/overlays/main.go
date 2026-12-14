@@ -21,6 +21,7 @@ import (
 	"ItsBagelBot/pkg/bus/consumers"
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
+	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/objectstore"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
@@ -29,7 +30,6 @@ import (
 const (
 	serviceName = "overlays"
 	queueGroup  = "overlays-rpc"
-	usageQueue  = "overlays-usage"
 )
 
 func main() {
@@ -76,8 +76,11 @@ func main() {
 
 	feedService, feedConn := newFeed(core, repo, clients)
 	defer feedConn.Close()
-	_, err = bus.QueueSubscribeCore(feedConn, overlaysrpc.UsageSubject, usageQueue, repo.RecordUsage)
+	usage, err := bus.QueueSubscribeCore(core.Ctx, bus.CoreQueue{
+		Connect: bus.ConnectOverlayFeed, URL: core.NATSURL, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue,
+	}, repo.RecordUsage)
 	svcboot.FatalIf(log, err, "failed to subscribe to overlay usage")
+	defer usage.Close()
 	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, channelevents.EventsMatch, feedService.Consume, log), "failed to subscribe to channel events")
 
 	wiring := rpc.Wiring{
@@ -98,9 +101,9 @@ func main() {
 			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
 		},
 		Pool: driver.DB(),
-	}, bus.LaneCheck("data", n.Grouped))
+	}, bus.LaneCheck("data", n.Grouped), health.NATS("overlay_feed", feedConn), usage.Check("overlay_usage"))
 
-	log.Info("overlays service ready")
+	log.Info("overlays service started")
 
 	core.Await()
 }

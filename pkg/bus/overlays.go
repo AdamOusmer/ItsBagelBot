@@ -90,7 +90,8 @@ func connectOverlayRole(url, name, credentialPrefix string) (*nats.Conn, error) 
 	if identity.jwt == "" || identity.nkeySeed == "" {
 		return nil, fmt.Errorf("bus: missing %s credentials", credentialPrefix)
 	}
-	return nats.Connect(busURL(endpoint(url)), baseOptions(identity)...)
+	opts := append(baseOptions(identity), nats.PermissionErrOnSubscribe(true))
+	return nats.Connect(busURL(endpoint(url)), opts...)
 }
 
 func OpenOverlays(ctx context.Context, nc *nats.Conn, replicas int) (*Overlays, error) {

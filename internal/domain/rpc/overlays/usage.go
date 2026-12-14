@@ -38,7 +38,10 @@ func (u Usage) Dims() []string {
 	return []string{string(u.Section), string(u.Kind), string(u.Variant)}
 }
 
-const UsageSubject = "overlays.usage"
+const (
+	UsageSubject = "overlays.usage"
+	UsageQueue   = "overlays-usage"
+)
 
 type UsageEvent string
 
