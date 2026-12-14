@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: bagel-staging-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: staging
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
+        operations: ["CREATE"]
+  validations:
+    - expression: >-
+        object.metadata.name == 'staging' &&
+        (!has(object.metadata.ownerReferences) || size(object.metadata.ownerReferences) == 0) &&
+        object.spec.restartPolicy == 'Never' &&
+        has(object.spec.activeDeadlineSeconds) && object.spec.activeDeadlineSeconds <= 900 &&
+        object.spec.terminationGracePeriodSeconds <= 2
+      message: Staging must run as a single disposable pod for at most 15 minutes.
+    - expression: >-
+        object.spec.priorityClassName == 'bagel-staging' &&
+        object.spec.nodeSelector['role'] == 'node' &&
+        (!has(object.spec.nodeName) || object.spec.nodeName == '') &&
+        object.spec.schedulerName == 'default-scheduler'
+      message: The default scheduler must place staging on a worker at staging priority.
+    - expression: >-
+        object.spec.serviceAccountName == 'staging' &&
+        object.spec.automountServiceAccountToken == false &&
+        object.spec.enableServiceLinks == false &&
+        object.spec.volumes.all(v, has(v.emptyDir))
+      message: Staging has no access to credentials, persistent storage or service links.
+    - expression: >-
+        (object.spec.containers + object.spec.initContainers).all(c,
+          !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom))) &&
+          c.securityContext.readOnlyRootFilesystem == true &&
+          c.image.matches('^.+@sha256:[0-9a-f]{64}$'))
+      message: Staging containers must use immutable images, explicit environment and read-only root filesystems.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: bagel-staging-pods
+spec:
+  policyName: bagel-staging-pods
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: staging

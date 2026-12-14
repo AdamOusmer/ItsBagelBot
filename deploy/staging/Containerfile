@@ -1,0 +1,39 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY internal/activity internal/activity
+COPY internal/adminauth internal/adminauth
+COPY internal/analytics internal/analytics
+COPY internal/channelruntime internal/channelruntime
+COPY internal/chatvolume internal/chatvolume
+COPY internal/domain internal/domain
+COPY internal/moderation internal/moderation
+COPY internal/projection internal/projection
+COPY internal/utils internal/utils
+COPY internal/watchtime internal/watchtime
+COPY pkg pkg
+COPY locales locales
+COPY app/db/commands app/db/commands
+COPY app/db/modules app/db/modules
+COPY app/db/loyalty app/db/loyalty
+COPY app/db/users app/db/users
+COPY app/projector app/projector
+COPY app/twitch/sesame app/twitch/sesame
+COPY cmd/staging-bus cmd/staging-bus
+
+RUN mkdir /out && CGO_ENABLED=1 go build -tags staging -mod=readonly -trimpath -ldflags="-s -w" -o /out/ \
+    ./app/db/commands ./app/db/modules ./app/db/loyalty ./app/db/users \
+    ./app/projector ./app/twitch/sesame ./cmd/staging-bus
+
+FROM docker.io/library/debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+
+COPY --from=build /out/ /
+ENV APP_ENV=production
+USER 65532:65532
+ENTRYPOINT ["/staging-bus"]

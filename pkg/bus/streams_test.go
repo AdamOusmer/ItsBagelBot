@@ -49,7 +49,7 @@ func TestEnsureStreamsProvisionsTheWholeCatalogAsReplicatedStreams(t *testing.T)
 			stream, err := f.modern.Stream(context.Background(), spec.Name)
 			require.NoError(t, err)
 			cfg := stream.CachedInfo().Config
-			want := provisionedStream{replicas: 3, storage: jsapi.FileStorage, subjects: spec.Subjects, batchPublish: spec.BatchPublish}
+			want := provisionedStream{replicas: streamReplicas, storage: jsapi.FileStorage, subjects: spec.Subjects, batchPublish: spec.BatchPublish}
 			if spec.Storage != 0 {
 				want.storage = jsapi.MemoryStorage
 			}
@@ -59,7 +59,7 @@ func TestEnsureStreamsProvisionsTheWholeCatalogAsReplicatedStreams(t *testing.T)
 				subjects: cfg.Subjects, batchPublish: cfg.AllowAtomicPublish && cfg.AllowBatchPublish,
 			}
 
-			assert.Equal(t, want, got, "the broker must hold the catalog stream exactly as specified, replicated three ways")
+			assert.Equal(t, want, got, "the broker must hold the configured stream shape")
 		})
 	}
 }

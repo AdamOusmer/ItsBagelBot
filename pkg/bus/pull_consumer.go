@@ -29,7 +29,7 @@ const (
 	defaultPullMaxAckPending = -1
 	defaultPullNakDelay      = time.Second
 
-	defaultPullReplicas = 3
+	defaultPullReplicas = streamReplicas
 
 	laneUnhealthyAfter = 30 * time.Second
 	fetchErrorLogEvery = time.Minute

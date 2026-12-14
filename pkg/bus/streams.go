@@ -41,7 +41,7 @@ var OutgressStream = StreamSpec{
 	MaxBytes:     256 << 20,
 	Storage:      nats.MemoryStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 var OutgressSystemStream = StreamSpec{
@@ -50,9 +50,9 @@ var OutgressSystemStream = StreamSpec{
 	Retention:    nats.WorkQueuePolicy,
 	MaxAge:       5 * time.Minute,
 	MaxBytes:     64 << 20,
-	Storage:      nats.FileStorage,
+	Storage:      systemOutgressStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 const dataMaxAge = 5 * time.Minute
@@ -64,7 +64,7 @@ var DataStream = StreamSpec{
 	MaxBytes:     512 << 20,
 	Storage:      nats.FileStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 // Counter batches republished or replayed from DLQ after the 24-hour SQL receipt horizon are not deduplicated.
@@ -75,7 +75,7 @@ var DataDeadLetterStream = StreamSpec{
 	MaxBytes:   256 << 20,
 	Duplicates: dataMaxAge,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var IngressDeadLetterStream = StreamSpec{
@@ -86,7 +86,7 @@ var IngressDeadLetterStream = StreamSpec{
 	MaxBytes:   32 << 20,
 	Duplicates: 5 * time.Minute,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var dataDeferralStream = StreamSpec{
@@ -95,7 +95,7 @@ var dataDeferralStream = StreamSpec{
 	MaxAge:     dataMaxAge,
 	Duplicates: dataMaxAge,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var TwitchIngressStream = StreamSpec{
@@ -106,7 +106,7 @@ var TwitchIngressStream = StreamSpec{
 	},
 	MaxAge:       5 * time.Minute,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     64 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
@@ -119,7 +119,7 @@ var TwitchIngressPremiumStream = StreamSpec{
 	Discard:      nats.DiscardOld,
 	MaxAge:       60 * time.Second,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     768 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
@@ -132,7 +132,7 @@ var TwitchIngressStandardStream = StreamSpec{
 	Discard:      nats.DiscardOld,
 	MaxAge:       60 * time.Second,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     1152 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
@@ -145,7 +145,7 @@ var TwitchIngressRetryStream = StreamSpec{
 	MaxAge:       2 * time.Minute,
 	MaxBytes:     32 << 20,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MsgSchedules: true,
 	BatchPublish: true,
 }
@@ -158,7 +158,7 @@ var YouTubeOutgressStream = StreamSpec{
 	MaxBytes:     64 << 20,
 	Storage:      nats.MemoryStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 var YouTubeIngressStream = StreamSpec{
@@ -172,7 +172,7 @@ var YouTubeIngressStream = StreamSpec{
 	Retention:    nats.LimitsPolicy,
 	MaxAge:       10 * time.Second,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     32 << 20,
 	MaxMsgsPer:   100_000,
 	Duplicates:   10 * time.Second,
@@ -190,7 +190,7 @@ var DataStreams = []StreamSpec{
 
 // Flip on only after every ingress publisher stages per-subject cohorts, or mixed batches drop.
 func IngressPartitionEnabled() bool {
-	return env.Get("NATS_INGRESS_PARTITION", "off") == "on"
+	return env.Get("NATS_INGRESS_PARTITION", defaultIngressPartition) == "on"
 }
 
 func IngressLaneSpecs() []StreamSpec {

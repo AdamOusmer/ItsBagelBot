@@ -1,0 +1,73 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: bagel-staging
+value: -1000000
+preemptionPolicy: Never
+globalDefault: false
+description: Disposable staging workloads yield to all production and default-priority pods.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: staging
+  namespace: staging
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+  namespace: staging
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: isolate-staging
+  namespace: staging
+spec:
+  endpointSelector: {}
+  ingressDeny:
+    - fromEntities: [all]
+  egressDeny:
+    - toEntities: [all]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: staging
+  namespace: staging
+spec:
+  hard:
+    pods: "1"
+    services: "0"
+    persistentvolumeclaims: "0"
+    count/ingresses.networking.k8s.io: "0"
+    count/deployments.apps: "0"
+    count/statefulsets.apps: "0"
+    count/daemonsets.apps: "0"
+    count/jobs.batch: "0"
+    count/cronjobs.batch: "0"
+    requests.cpu: 100m
+    limits.cpu: "1"
+    requests.memory: 128Mi
+    limits.memory: 1Gi
+    requests.ephemeral-storage: 128Mi
+    limits.ephemeral-storage: 1Gi

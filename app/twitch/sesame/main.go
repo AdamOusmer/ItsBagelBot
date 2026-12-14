@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/env"
+	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
@@ -90,7 +91,7 @@ func main() {
 		guard.SetBaseline(automod.NewBaseline(automod.DefaultCeiling()))
 	}
 	var emotes *automod.EmoteFetcher
-	if cfg.EmotesEnabled {
+	if externalConnectors && cfg.EmotesEnabled {
 		emotes = automod.NewEmoteFetcher(nil, automod.DefaultEmoteEndpoints)
 	}
 	deps := buildDeps(w, engineRuntime{
@@ -145,13 +146,13 @@ func prepareHotPath(w wireCtx) {
 
 // Do not wrap the probes in health.Degrades: a total ingress outage would never page.
 func serveHealth(w wireCtx) {
+	checks := []health.Check{bus.LaneCheck("ingress_events", w.in.sub)}
+	if externalConnectors {
+		checks = append(checks, bus.HealthProbe(w.in.nc, "ingress"), bus.HealthProbe(w.in.nc, "outgress"))
+	}
 	svcboot.ServeHealth(svcboot.Health{
 		Log: w.log, NC: w.in.nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: w.cfg.ListenAddr,
-	},
-		bus.LaneCheck("ingress_events", w.in.sub),
-		bus.HealthProbe(w.in.nc, "ingress"),
-		bus.HealthProbe(w.in.nc, "outgress"),
-	)
+	}, checks...)
 }
 
 func startRefreshers(w wireCtx, guard *automod.Gate, emotes *automod.EmoteFetcher) {
