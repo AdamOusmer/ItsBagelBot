@@ -18,14 +18,14 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
 
   defp stage({subject, json, from}, wire) do
     id = Pending.next_id(wire.counter)
-    Pending.insert_single(wire.table, id, subject, json, 1)
+    Pending.insert_single(wire.table, id, {subject, json}, 1)
 
     {{id, from}, subject, json, [reply_to: AckPath.single(wire.prefix, id)]}
   end
 
   defp stage({subject, json, trace_headers, from}, wire) do
     id = Pending.next_id(wire.counter)
-    Pending.insert_single(wire.table, id, subject, {json, trace_headers}, 1)
+    Pending.insert_single(wire.table, id, {subject, {json, trace_headers}}, 1)
 
     opts = Wire.publish_opts([reply_to: AckPath.single(wire.prefix, id)], trace_headers)
     {{id, from}, subject, json, opts}
@@ -41,26 +41,29 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
   @impl Wire
   def ack({:single, id}, body, %Wire{} = wire) do
     case Pending.lookup(wire.table, id) do
-      [{^id, :single, _subject, _payload, _attempts, _stamp} = row] ->
+      {^id, :single, _attempts, _stamp} = row ->
         settle(Wire.classify(body), row, wire)
 
-      [] ->
+      _ ->
         :ok
     end
   end
 
   # The broker may have stored it; without Nats-Msg-Id, drop rather than duplicate.
   @impl Wire
-  def expire(row, %Wire{} = wire), do: drop(row, wire)
+  def expire(row, %Wire{} = wire) do
+    Ingress.Metrics.count("Nats/PublishSingleAckTimeout")
+    drop(row, wire)
+  end
 
-  defp settle(:ok, {id, :single, _subject, _payload, _attempts, stamp}, wire),
+  defp settle(:ok, {id, :single, _attempts, stamp}, wire),
     do: resolve(id, stamp, wire)
 
   defp settle(:rejected, row, wire), do: retry_or_drop(row, wire)
 
   defp settle(:ambiguous, row, wire), do: drop(row, wire)
 
-  defp retry_or_drop({_id, :single, _subject, _payload, attempts, _stamp} = row, wire) do
+  defp retry_or_drop({_id, :single, attempts, _stamp} = row, wire) do
     if attempts < wire.max_attempts do
       retry(row, wire)
     else
@@ -68,8 +71,12 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
     end
   end
 
-  defp retry({id, :single, subject, payload, attempts, _stamp}, wire) do
-    Pending.insert_single(wire.table, id, subject, payload, attempts + 1)
+  defp retry({prior, :single, attempts, _stamp}, wire) do
+    {subject, payload} = message = Pending.take_rejected(wire.table, prior)
+
+    # A delayed duplicate rejection must never replay a newer attempt.
+    id = Pending.next_id(wire.counter)
+    Pending.insert_single(wire.table, id, message, attempts + 1)
     {json, trace_headers} = payload_parts(payload)
     opts = Wire.publish_opts([reply_to: AckPath.single(wire.prefix, id)], trace_headers)
 
@@ -87,7 +94,7 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
     Pending.resolve(wire.table, wire.counter, id, 1)
   end
 
-  defp drop({id, :single, _subject, _payload, _attempts, _stamp}, wire),
+  defp drop({id, :single, _attempts, _stamp}, wire),
     do: settle_failed(id, wire)
 
   defp settle_failed(id, wire), do: Pending.fail(wire.table, wire.counter, id, 1)
