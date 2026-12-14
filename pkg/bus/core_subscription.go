@@ -11,19 +11,23 @@ import (
 	"time"
 
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/health"
 
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 )
 
 type CoreQueue struct {
-	NC      *nats.Conn
+	URL     string
+	Connect func(string) (*nats.Conn, error)
 	Subject string
 	Queue   string
 }
 
 type CoreSubscription struct {
+	nc        *nats.Conn
 	queue     CoreQueue
+	log       *zap.Logger
 	dispatch  func(*nats.Msg)
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -32,11 +36,20 @@ type CoreSubscription struct {
 }
 
 func QueueSubscribeCore[T any](ctx context.Context, queue CoreQueue, handle func(string, T)) (*CoreSubscription, error) {
-	if !queue.NC.Opts.PermissionErrOnSubscribe {
+	// Subscription-limit errors have no subject, so the queue must own its connection.
+	nc, err := queue.Connect(queue.URL)
+	if err != nil {
+		return nil, err
+	}
+	if !nc.Opts.PermissionErrOnSubscribe {
+		nc.Close()
 		return nil, errors.New("bus: core queue requires subscription permission reporting")
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	s := &CoreSubscription{queue: queue, ctx: ctx, cancel: cancel, done: make(chan struct{})}
+	s := &CoreSubscription{
+		nc: nc, queue: queue, ctx: ctx, cancel: cancel, done: make(chan struct{}),
+		log: zap.L().With(zap.String("subject", queue.Subject), zap.String("queue", queue.Queue)),
+	}
 	s.dispatch = func(msg *nats.Msg) {
 		var body T
 		if codec.Unmarshal(msg.Data, &body) == nil {
@@ -48,10 +61,23 @@ func QueueSubscribeCore[T any](ctx context.Context, queue CoreQueue, handle func
 }
 
 func (s *CoreSubscription) Ready() bool {
-	if s.ctx.Err() != nil || !s.queue.NC.IsConnected() {
+	if s.ctx.Err() != nil || !s.nc.IsConnected() {
 		return false
 	}
-	return s.confirmed.Load() == s.queue.NC.Stats().Reconnects+1
+	return s.confirmed.Load() == s.nc.Stats().Reconnects+1
+}
+
+func (s *CoreSubscription) Check(name string) health.Check {
+	heartbeat := health.NATS(name, s.nc)
+	return health.Check{Name: name, Probe: func(ctx context.Context) error {
+		if err := heartbeat.Probe(ctx); err != nil {
+			return err
+		}
+		if !s.Ready() {
+			return errors.New("core subscription not confirmed")
+		}
+		return nil
+	}}
 }
 
 func (s *CoreSubscription) Done() <-chan struct{} { return s.done }
@@ -64,25 +90,26 @@ func (s *CoreSubscription) Close() {
 func (s *CoreSubscription) run() {
 	defer close(s.done)
 	defer s.cancel()
+	defer s.nc.Close()
 	const base = 100 * time.Millisecond
 	delay := base
-	for s.ctx.Err() == nil && !s.queue.NC.IsClosed() {
+	for s.ctx.Err() == nil && !s.nc.IsClosed() {
 		bound, err := s.listen()
 		if bound {
 			delay = base
 		}
-		if s.ctx.Err() != nil || s.queue.NC.IsClosed() {
+		if s.ctx.Err() != nil || s.nc.IsClosed() {
 			return
 		}
 		wait := delay + rand.N(delay)
-		zap.L().Warn("retrying core subscription", zap.String("subject", s.queue.Subject), zap.String("queue", s.queue.Queue), zap.Error(err), zap.Duration("retry_in", wait))
+		s.log.Warn("retrying core subscription", zap.Error(err), zap.Duration("retry_in", wait))
 		sleepOrDone(s.ctx, wait)
 		delay = min(2*delay, 5*time.Second)
 	}
 }
 
 func (s *CoreSubscription) listen() (bool, error) {
-	nc := s.queue.NC
+	nc := s.nc
 	sub, err := nc.QueueSubscribeSync(s.queue.Subject, s.queue.Queue)
 	if err != nil {
 		return false, err
@@ -99,51 +126,58 @@ func (s *CoreSubscription) listen() (bool, error) {
 }
 
 func (s *CoreSubscription) readWindow(sub *nats.Subscription) error {
-	nc := s.queue.NC
-	if nc.IsClosed() {
+	nc := s.nc
+	switch nc.Status() {
+	case nats.CLOSED:
 		return nats.ErrConnectionClosed
-	}
-	if !nc.IsConnected() {
+	case nats.CONNECTED:
+		return s.receive(sub)
+	default:
 		sleepOrDone(s.ctx, 100*time.Millisecond)
 		return s.ctx.Err()
 	}
-	generation := nc.Stats().Reconnects + 1
+}
+
+func (s *CoreSubscription) receive(sub *nats.Subscription) error {
+	generation := s.nc.Stats().Reconnects + 1
 	if generation == s.confirmed.Load() {
 		return s.read(sub, generation, 100*time.Millisecond)
 	}
-	if err := s.flush(); err != nil {
-		return err
+	err := s.flush()
+	if s.ctx.Err() != nil {
+		return s.ctx.Err()
+	}
+	if err != nil {
+		s.log.Warn("retrying core subscription flush", zap.Error(err))
+		sleepOrDone(s.ctx, 100*time.Millisecond)
+		return nil
+	}
+	if errors.Is(s.nc.LastError(), nats.ErrMaxSubscriptionsExceeded) {
+		return nats.ErrMaxSubscriptionsExceeded
 	}
 	return s.read(sub, generation, 0)
 }
 
 func (s *CoreSubscription) flush() error {
-	nc := s.queue.NC
 	ctx, cancel := context.WithTimeout(s.ctx, 2*time.Second)
 	defer cancel()
-	if err := nc.FlushWithContext(ctx); err != nil {
-		return err
-	}
-	// A successful PONG can follow an ACL denial. NextMsg checks the subscription's stored error.
-	if errors.Is(nc.LastError(), nats.ErrMaxSubscriptionsExceeded) {
-		return nats.ErrMaxSubscriptionsExceeded
-	}
-	return nil
+	return s.nc.FlushWithContext(ctx)
 }
 
 func (s *CoreSubscription) read(sub *nats.Subscription, generation uint64, wait time.Duration) error {
 	// Only NextMsg listens for permission errors while blocked on an idle queue.
 	msg, err := sub.NextMsg(wait)
 	if errors.Is(err, nats.ErrSlowConsumer) {
+		dropped, _ := sub.Dropped()
+		s.log.Warn("core subscription dropped messages", zap.Int("total_dropped", dropped))
 		return nil
 	}
 	if err != nil && !errors.Is(err, nats.ErrTimeout) {
 		return err
 	}
-	if s.ctx.Err() != nil {
-		return s.ctx.Err()
+	if wait == 0 {
+		s.confirmed.Store(generation)
 	}
-	s.confirmed.Store(generation)
 	if msg != nil {
 		s.dispatch(msg)
 	}

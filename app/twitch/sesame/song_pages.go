@@ -27,27 +27,22 @@ const songPagesQueue = "sesame-songs"
 
 var errSongPagesDown = errors.New("song overlay bus unavailable")
 
-type songConnection struct {
-	nc       *nats.Conn
-	presence *bus.CoreSubscription
-}
-
 type songPages struct {
-	conn  atomic.Pointer[songConnection]
+	conn  atomic.Pointer[nats.Conn]
 	watch *songwatch.Watch
 	log   *zap.Logger
 }
 
 func (p *songPages) ShowSongs(ctx context.Context, channel uint64, frame engine.SongFrame) error {
-	conn := p.conn.Load()
-	if conn == nil || !conn.presence.Ready() {
+	nc := p.conn.Load()
+	if nc == nil || !nc.IsConnected() {
 		return errSongPagesDown
 	}
 	payload, err := codec.Marshal(overlaysrpc.StateFrame{Type: feed.FrameSongs, Data: frame})
 	if err != nil {
 		return err
 	}
-	return bus.PublishCore(ctx, conn.nc, overlaysrpc.StateSubject(strconv.FormatUint(channel, 10)), payload)
+	return bus.PublishCore(ctx, nc, overlaysrpc.StateSubject(strconv.FormatUint(channel, 10)), payload)
 }
 
 func (p *songPages) presence(subject string, notice overlaysrpc.Presence) {
@@ -95,12 +90,26 @@ func (w wireCtx) runSongPages(pages *songPages) error {
 		return err
 	}
 	defer nc.Close()
-	presence, err := bus.QueueSubscribeCore(w.ctx, bus.CoreQueue{NC: nc, Subject: overlaysrpc.PresenceSubjects, Queue: songPagesQueue}, pages.presence)
+	presence, err := bus.QueueSubscribeCore(w.ctx, bus.CoreQueue{
+		Connect: bus.ConnectOverlays, URL: w.cfg.NATSURL, Subject: overlaysrpc.PresenceSubjects, Queue: songPagesQueue,
+	}, pages.presence)
 	if err != nil {
 		return err
 	}
-	pages.conn.Store(&songConnection{nc: nc, presence: presence})
+	defer presence.Close()
+	closed := nc.StatusChanged(nats.CLOSED)
+	defer nc.RemoveStatusListener(closed)
+	if nc.IsClosed() {
+		return errSongPagesDown
+	}
+	pages.conn.Store(nc)
 	defer pages.conn.Store(nil)
-	<-presence.Done()
+	select {
+	case <-closed:
+	case <-presence.Done():
+	}
+	if w.ctx.Err() != nil {
+		return nil
+	}
 	return errSongPagesDown
 }
