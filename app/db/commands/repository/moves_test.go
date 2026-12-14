@@ -99,7 +99,7 @@ func TestMoveCannotDeleteOnAmbiguousApproval(t *testing.T) {
 	require.ErrorContains(t, err, "unconfirmed")
 	require.ErrorIs(t, repo.Upsert(1001, in), repository.ErrCommandConflict)
 	require.ErrorIs(t, repo.Delete(ctx, 1001, "original"), repository.ErrCommandConflict)
-	require.ErrorIs(t, repo.DeleteAllForUser(ctx, 1001, time.Now().Add(time.Minute)), repository.ErrCommandConflict)
+	require.ErrorIs(t, repo.DeleteAllForUser(ctx, 1001, before.CreatedAt.Add(time.Minute).In(time.FixedZone("west", -5*60*60))), repository.ErrCommandConflict)
 	require.Equal(t, before.ID, client.CommandMove.Query().OnlyX(ctx).CommandID)
 	require.True(t, client.Commands.GetX(ctx, before.ID).Moving)
 }

@@ -86,7 +86,7 @@ func (r *Commands) DeleteAllForUser(ctx context.Context, userID uint64, cutoff t
 
 func (r *Commands) EraseAccount(ctx context.Context, dto data.UserDeletedDTO, cutoff time.Time) error {
 	epoch := dto.AccountCreatedAt
-	match := commands.And(commands.AccountCreatedAtEQ(0), commands.CreatedAtLTE(cutoff))
+	match := commands.And(commands.AccountCreatedAtEQ(0), commands.CreatedAtLTE(cutoff.UTC()))
 	if epoch > 0 {
 		match = commands.Or(match, commands.And(commands.AccountCreatedAtGT(0), commands.AccountCreatedAtLTE(epoch)))
 	}

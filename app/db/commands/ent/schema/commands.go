@@ -49,7 +49,7 @@ func (Commands) Fields() []ent.Field {
 
 		field.String("bump_counter").Default("").MaxLen(64),
 
-		field.Time("created_at").Default(func() time.Time { return time.Now().UTC() }),
+		field.Time("created_at").Default(time.Now),
 
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}
@@ -67,6 +67,9 @@ func (Commands) Hooks() []ent.Hook {
 	return []ent.Hook{
 		func(next ent.Mutator) ent.Mutator {
 			return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+				if err := normalizeCreatedAt(m); err != nil {
+					return nil, err
+				}
 				if m.Op().Is(ent.OpCreate | ent.OpUpdateOne | ent.OpUpdate) {
 					if name, exists := m.Field("name"); exists {
 						if nameStr, ok := name.(string); ok {
@@ -85,4 +88,13 @@ func (Commands) Hooks() []ent.Hook {
 
 func (Commands) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{entsql.Checks(map[string]string{"command_uses_exact_range": "uses >= 0"})}
+}
+
+func normalizeCreatedAt(m ent.Mutation) error {
+	raw, _ := m.Field("created_at")
+	created, ok := raw.(time.Time)
+	if !ok {
+		return nil
+	}
+	return m.SetField("created_at", created.UTC())
 }
