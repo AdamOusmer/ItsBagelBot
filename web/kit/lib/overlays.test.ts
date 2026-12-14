@@ -10,6 +10,8 @@ import {
 } from './overlays';
 
 const source = await Bun.file(new URL('../../../internal/domain/rpc/overlays/overlays.go', import.meta.url)).text();
+const page = await Bun.file(new URL('../../../app/controls/gateway/priv/powered/page.html', import.meta.url)).text();
+const stream = await Bun.file(new URL('../../../app/controls/gateway/lib/controls_gateway/overlays/stream.ex', import.meta.url)).text();
 
 const goInt = (name: string) => Number(source.match(new RegExp(`^\\s*${name}\\s*=\\s*(\\d+)$`, 'm'))?.[1]);
 const goValues = (type: string) => [...source.matchAll(new RegExp(`^\\s*\\w+\\s+${type}\\s*=\\s*"([a-z]+)"$`, 'gm'))].map((m) => m[1]);
@@ -61,14 +63,15 @@ test.each([
 });
 
 test('song overlay styles match the Go contract', () => {
-  expect({ Styles: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
+  expect({ Styles: SONG_STYLES, Builders: SONG_STYLES, Stream: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
     Styles: goValues('SongStyle'),
+    Builders: [...(page.match(/const SONGS_BUILDERS = \{([^}]*)\}/)?.[1] ?? '').matchAll(/(\w+):/g)].map((m) => m[1]),
+    Stream: stream.match(/@styles ~w\(([^)]*)\)/)?.[1]?.split(/\s+/),
     Default: { style: source.match(/Style:\s+SongStyle(\w+),/)?.[1]?.toLowerCase(), up_next: true }
   });
 });
 
-test('Halo opens with the same editable random gradient in the dashboard and browser source', async () => {
-  const page = await Bun.file(new URL('../../../app/controls/gateway/priv/powered/page.html', import.meta.url)).text();
+test('Halo opens with the same editable random gradient in the dashboard and browser source', () => {
   const preset = page.match(/const HALO_BACKGROUND = (.+);/)?.[1];
   expect(JSON.parse(preset ?? 'null')).toEqual(HALO_BACKGROUND);
   expect(HALO_BACKGROUND.kind).toBe('random');

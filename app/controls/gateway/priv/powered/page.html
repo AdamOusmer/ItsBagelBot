@@ -885,21 +885,21 @@
     #songs .n-widget:not([data-phase="in"]) .n-fade { opacity: 0; }
     #songs .n-card { position: absolute; left: 0; right: 0; bottom: 0; height: var(--n-card-h); isolation: isolate; display: grid; }
     #songs .n-queue { position: absolute; left: 0; right: 0; bottom: calc(var(--n-card-h) + var(--n-gap)); height: var(--n-queue-h); isolation: isolate; padding: var(--bb-space-3) var(--bb-space-4); transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), transform var(--bb-dur-base) var(--bb-ease-out-expo); }
-    #songs .n-card::before, #songs .n-queue::before { content: ''; position: absolute; inset: var(--n-panel-inset, 0); z-index: -1; pointer-events: none; border-radius: var(--n-radius); background: linear-gradient(180deg, rgba(var(--bb-white-pure-rgb), 0.04), rgba(var(--bb-white-pure-rgb), 0) 55%), rgba(var(--bb-card-bg-rgb), 0.86); box-shadow: var(--bb-surface-raised-shadow); }
+    #songs .n-card::before, #songs .n-queue::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: var(--n-radius); background: linear-gradient(180deg, rgba(var(--bb-white-pure-rgb), 0.04), rgba(var(--bb-white-pure-rgb), 0) 55%), rgba(var(--bb-card-bg-rgb), 0.86); box-shadow: var(--bb-surface-raised-shadow); }
     #songs.has-background :is(.n-card, .n-queue)::before { background: var(--song-background); opacity: var(--song-opacity); box-shadow: none; }
     #songs .n-widget.is-upnext-off .n-queue { opacity: 0; transform: translateY(var(--n-tray-shift)); }
     #songs .n-qhead { margin-bottom: var(--bb-space-1); font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); line-height: 16px; letter-spacing: var(--bb-tracking-eyebrow); text-transform: uppercase; color: var(--bb-muted); }
-    #songs .n-row { height: var(--n-row-h); display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: var(--bb-space-3); align-items: center; font-size: var(--bb-text-sm); }
+    #songs .n-row { height: var(--n-row-h); display: flex; align-items: center; gap: var(--bb-space-3); font-size: var(--bb-text-sm); }
     #songs .n-row.is-blank { visibility: hidden; }
-    #songs .n-names { display: flex; gap: var(--bb-space-2); min-width: 0; }
+    #songs .n-names { flex: 1 1 0; display: flex; gap: var(--bb-space-2); min-width: 0; }
     #songs .n-rt, #songs .n-ra, #songs .n-rb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #songs .n-rt { flex: 0 1 auto; color: var(--bb-white); }
     #songs .n-ra { flex: 0 1 auto; max-width: 40%; color: var(--bb-muted); }
-    #songs .n-rb { max-width: 120px; text-align: right; font-size: var(--bb-text-xs); color: var(--bb-muted); }
-    #songs .n-idx { font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); font-variant-numeric: tabular-nums; color: var(--bb-muted); }
+    #songs .n-rb { flex: none; max-width: 120px; text-align: right; font-size: var(--bb-text-xs); color: var(--bb-muted); }
+    #songs .n-idx { flex: none; width: 20px; font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); font-variant-numeric: tabular-nums; color: var(--bb-muted); }
     #songs .n-art { grid-area: art; position: relative; }
     #songs .n-cover { position: absolute; inset: 0; overflow: hidden; border-radius: var(--n-cover-radius, var(--bb-radius-xs, 4px)); background-size: cover; background-position: center; }
-    #songs .n-eb { grid-area: eb; display: grid; align-self: center; font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); line-height: 16px; letter-spacing: var(--bb-tracking-eyebrow); text-transform: uppercase; color: var(--bb-muted); }
+    #songs .n-eb { grid-area: eb; display: grid; align-self: center; white-space: nowrap; font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); line-height: 16px; letter-spacing: var(--bb-tracking-eyebrow); text-transform: uppercase; color: var(--bb-muted); }
     #songs .n-eb > span { grid-area: 1 / 1; transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo); }
     #songs .n-eb-paused { opacity: 0; color: var(--bb-tan); }
     #songs .n-widget.is-paused .n-eb-paused { opacity: 1; }
@@ -910,40 +910,33 @@
     #songs .n-artist { grid-area: artist; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--bb-muted-soft); }
     #songs .n-by { grid-area: by; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--bb-text-xs); color: var(--bb-muted); }
     #songs .n-by.is-none { opacity: 0; }
-    #songs .n-progress { grid-area: prog; display: grid; grid-template-columns: 5ch minmax(0, 1fr) 5ch; column-gap: var(--bb-space-3); align-items: center; font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); font-variant-numeric: tabular-nums; color: var(--bb-muted-soft); }
+    #songs .n-progress { grid-area: prog; display: flex; gap: var(--bb-space-3); align-items: center; font-family: var(--bb-font-mono); font-size: var(--bb-text-xs); font-variant-numeric: tabular-nums; color: var(--bb-muted-soft); }
+    #songs :is(.n-elapsed, .n-total) { flex: none; width: 5ch; }
     #songs .n-total { text-align: right; }
-    #songs .n-track { position: relative; height: 4px; overflow: hidden; border-radius: var(--bb-radius-pill); background: var(--n-track); }
+    #songs .n-track { flex: 1 1 0; position: relative; height: 4px; overflow: hidden; border-radius: var(--bb-radius-pill); background: var(--n-track); }
     #songs .n-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--n-accent); transform-origin: left; transform: scaleX(0); will-change: transform; transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo); }
     #songs .n-widget.is-paused .n-fill { opacity: 0.5; }
 
-    #songs[data-style="capsule"] .n-widget { --n-w: 440px; --n-card-h: 80px; --n-queue-h: 40px; --n-h: 128px; --n-row-h: 40px; --n-radius: var(--bb-radius-pill); --n-tray-shift: -12px; }
-    #songs[data-style="capsule"] .n-card { top: 0; bottom: auto; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: var(--bb-space-3); grid-template-rows: 14px 24px 18px; align-content: center; padding: 0 26px 0 22px; grid-template-areas: "art eb foot" "art title foot" "art artist foot"; }
-    #songs[data-style="capsule"] .n-art { width: 56px; height: 56px; }
-    #songs[data-style="capsule"] .n-title { font-size: 19px; line-height: 24px; }
-    #songs[data-style="capsule"] .n-artist { font-size: var(--bb-text-sm); line-height: 18px; }
-    #songs[data-style="capsule"] .n-eb { font-size: 11px; line-height: 14px; }
-    #songs[data-style="capsule"] .n-progress { position: absolute; left: 92px; right: 26px; bottom: 8px; display: block; }
-    #songs[data-style="capsule"] .n-track { height: 3px; }
-    #songs[data-style="capsule"] :is(.n-by, .n-hint, .n-elapsed, .n-total, .n-idx, .n-ra, .n-rb) { display: none; }
-    #songs[data-style="capsule"] .n-queue { top: calc(var(--n-card-h) + var(--n-gap)); bottom: auto; display: flex; align-items: center; gap: var(--bb-space-3); padding: 0 26px; }
-    #songs[data-style="capsule"] .n-row { grid-template-columns: minmax(0, 1fr); }
-    #songs[data-style="capsule"] .n-rows { flex: 1; min-width: 0; }
-
-    #songs[data-style="gallery"] .n-widget { --n-w: 600px; --n-card-h: 484px; --n-queue-h: 208px; --n-h: 484px; --n-row-h: 52px; --n-panel-inset: 332px 0 0 0; --n-cover-radius: var(--bb-radius-sm); }
-    #songs[data-style="gallery"] .n-card { right: auto; width: 324px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 324px 36px 36px 24px 20px 28px; padding-bottom: var(--bb-space-4); grid-template-areas: "art art" "eb foot" "title title" "artist artist" "by by" "prog prog"; }
-    #songs[data-style="gallery"] .n-card > :not(.n-art) { margin-inline: var(--bb-space-4); }
+    #songs[data-style="gallery"] .n-widget { --n-w: 600px; --n-card-h: 528px; --n-queue-h: 196px; --n-h: 528px; --n-row-h: 44px; --n-cover-radius: var(--bb-radius-sm); }
+    #songs[data-style="gallery"] .n-card { right: auto; width: 324px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 324px 24px 20px 12px 36px 24px 20px 12px 16px 8px 16px 16px; grid-template-areas: "art art" ". ." "eb logo" ". ." "title title" "artist artist" "by by" ". ." "prog prog" ". ." "hint hint" ". ."; }
+    #songs[data-style="gallery"] .n-card::before { inset: 332px 0 0 0; }
+    #songs[data-style="gallery"] :is(.n-card > :not(.n-art, .n-foot), .n-foot > *) { margin-inline: var(--bb-space-4); }
     #songs[data-style="gallery"] .n-art { padding: 12px; border-radius: var(--bb-radius-md); background: #f2eee6; box-shadow: 0 18px 36px -14px #000b, 0 2px 6px #0006; }
     #songs[data-style="gallery"] .n-cover { inset: 12px; }
-    #songs[data-style="gallery"] :is(.n-eb, .n-foot) { align-self: end; }
+    #songs[data-style="gallery"] .n-foot { display: contents; }
+    #songs[data-style="gallery"] .sp-logo { grid-area: logo; align-self: center; justify-self: end; }
+    #songs[data-style="gallery"] .n-hint { grid-area: hint; align-self: center; line-height: 16px; }
+    #songs[data-style="gallery"] .n-eb { line-height: 20px; }
     #songs[data-style="gallery"] .n-title { align-self: center; font-size: 28px; line-height: 36px; font-weight: 700; }
     #songs[data-style="gallery"] .n-artist { font-size: 17px; line-height: 24px; }
     #songs[data-style="gallery"] .n-by { line-height: 20px; }
+    #songs[data-style="gallery"] .n-progress { line-height: 16px; }
     #songs[data-style="gallery"] .n-track { height: 2px; }
-    #songs[data-style="gallery"] .n-queue { left: 356px; top: 0; bottom: auto; padding: var(--bb-space-4); }
-    #songs[data-style="gallery"] .n-row { grid-template-columns: 20px minmax(0, 1fr); }
+    #songs[data-style="gallery"] .n-queue { left: 332px; top: auto; bottom: 0; padding: var(--bb-space-4); }
+    #songs[data-style="gallery"] .n-qhead { margin-bottom: var(--bb-space-3); line-height: 20px; }
     #songs[data-style="gallery"] .n-names { flex-direction: column; gap: 0; }
-    #songs[data-style="gallery"] .n-ra { max-width: 100%; font-size: var(--bb-text-xs); }
-    #songs[data-style="gallery"] .n-rb { display: none; }
+    #songs[data-style="gallery"] .n-rt { line-height: 20px; }
+    #songs[data-style="gallery"] .n-ra { max-width: 100%; font-size: var(--bb-text-xs); line-height: 16px; }
 
     #songs[data-style="headline"] .n-widget { --n-w: 920px; --n-card-h: 208px; --n-queue-h: 36px; --n-h: 248px; --n-gap: 4px; --n-row-h: 36px; --n-out: -28px; --n-in: 28px; }
     #songs[data-style="headline"] .n-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 20px 76px 40px 28px; padding: 20px 28px 24px; grid-template-areas: "eb foot" "title title" "artist by" "prog prog"; }
@@ -952,11 +945,10 @@
     #songs[data-style="headline"] .n-title { font-size: 68px; line-height: 76px; font-weight: 700; letter-spacing: -0.03em; }
     #songs[data-style="headline"] .n-artist { font-size: 30px; line-height: 40px; font-weight: 500; }
     #songs[data-style="headline"] .n-by { align-self: center; font-size: 15px; }
-    #songs[data-style="headline"] .n-progress { grid-template-columns: minmax(0, 1fr); align-self: end; }
-    #songs[data-style="headline"] :is(.n-elapsed, .n-total, .n-idx, .n-ra, .n-rb) { display: none; }
+    #songs[data-style="headline"] .n-progress { align-self: end; }
     #songs[data-style="headline"] .n-track { height: 3px; }
     #songs[data-style="headline"] .n-queue { display: flex; align-items: center; gap: var(--bb-space-3); padding: 0 28px; }
-    #songs[data-style="headline"] .n-row { grid-template-columns: minmax(0, 1fr); font-size: 17px; }
+    #songs[data-style="headline"] .n-row { font-size: 17px; }
     #songs[data-style="headline"] .n-rt { color: var(--bb-muted-soft); font-weight: 500; }
     #songs[data-style="headline"] .n-rows { flex: 1; min-width: 0; }
 
@@ -979,14 +971,12 @@
     #songs[data-style="ticker"] .n-title { order: 1; flex: 0 1 auto; font-size: 24px; line-height: 32px; }
     #songs[data-style="ticker"] .n-artist { order: 2; flex: 0 1 auto; margin-left: var(--bb-space-3); font-size: 18px; line-height: 32px; }
     #songs[data-style="ticker"] .n-foot { position: absolute; right: 20px; top: 0; bottom: 0; }
-    #songs[data-style="ticker"] :is(.n-by, .n-hint, .n-elapsed, .n-total, .n-idx, .n-ra, .n-rb) { display: none; }
     #songs[data-style="ticker"] .n-progress { position: absolute; left: 0; right: 0; bottom: 0; display: block; }
     #songs[data-style="ticker"] .n-track { height: 3px; border-radius: 0; }
     #songs[data-style="ticker"] .n-queue { left: auto; right: 100px; top: 0; bottom: auto; width: 300px; height: 72px; display: flex; align-items: center; gap: var(--bb-space-3); padding: 0 20px; }
     #songs[data-style="ticker"] .n-queue::before { inset: 16px auto 16px 0; width: 1px; border-radius: 0; background: var(--bb-rule); box-shadow: none; opacity: 1; }
-    #songs[data-style="ticker"] .n-row { grid-template-columns: minmax(0, 1fr); }
     #songs[data-style="ticker"] .n-rows { flex: 1; min-width: 0; }
-    #songs:is([data-style="capsule"], [data-style="headline"], [data-style="ticker"]) .n-qhead { margin: 0; flex: none; white-space: nowrap; }
+    #songs:is([data-style="headline"], [data-style="ticker"]) .n-qhead { margin: 0; flex: none; white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) {
       #songs[data-style] .n-widget { --n-out: 0px; --n-in: 0px; --n-tray-shift: 0px; }
       #songs .n-art i { animation: none !important; }
@@ -2133,47 +2123,63 @@
         };
       }
 
-      const SONGS_NOW = {
-        capsule: { art: 'plain', rows: 1 },
-        gallery: { art: 'plain', rows: 3 },
-        headline: { art: '', rows: 1 },
-        wave: { art: 'bars', rows: 3 },
-        ticker: { art: '', rows: 1 }
+      const SONGS_LAYOUTS = {
+        gallery: { art: 'cover', status: true, hint: true, requester: true, times: true, queue: { rows: 3, index: true, artist: true, requester: false } },
+        headline: { art: null, status: true, hint: true, requester: true, times: false, queue: { rows: 1, index: false, artist: false, requester: false } },
+        wave: { art: 'bars', status: true, hint: true, requester: true, times: true, queue: { rows: 3, index: true, artist: true, requester: true } },
+        ticker: { art: null, status: true, hint: false, requester: false, times: false, queue: { rows: 1, index: false, artist: false, requester: false } }
       };
       const NOW_SWAP_MS = 360;
       const NOW_BARS = 6;
+      const NO_ART = { el: null, paint: function () {} };
 
-      function nowArt(kind) {
-        const el = mk('div', 'n-art');
-        const cover = mk('div', 'n-cover n-fade');
-        const art = { el: el, paint: function (track) { paintArt(cover, track); } };
-        if (kind === 'plain') {
-          el.append(cover);
-          return art;
-        }
+      function declared(on, node) {
+        return on ? node : null;
+      }
+
+      function appendSlots(parent, nodes) {
+        nodes.forEach(function (node) {
+          if (node) parent.append(node);
+        });
+        return parent;
+      }
+
+      function nowBars(el) {
         for (let k = 0; k < NOW_BARS; k += 1) {
           const bar = mk('i');
           bar.style.animationDuration = (0.9 + (k * 5 % 4) * 0.17).toFixed(2) + 's';
           bar.style.animationDelay = '-' + (k * 0.23).toFixed(2) + 's';
           el.append(bar);
         }
-        art.paint = function () {};
-        return art;
+        return NO_ART.paint;
       }
 
-      function nowRow(n) {
+      function nowCover(el) {
+        const cover = mk('div', 'n-cover n-fade');
+        el.append(cover);
+        return function (track) { paintArt(cover, track); };
+      }
+
+      const NOW_ART = { cover: nowCover, bars: nowBars };
+
+      function nowArt(kind) {
+        if (!kind) return NO_ART;
+        const el = mk('div', 'n-art');
+        return { el: el, paint: NOW_ART[kind](el) };
+      }
+
+      function nowRow(n, slots) {
         const row = { el: mk('div', 'n-row'), title: mk('span', 'n-rt'), artist: mk('span', 'n-ra'), by: mk('span', 'n-rb') };
-        const names = mk('span', 'n-names');
-        names.append(row.title, row.artist);
-        row.el.append(mk('span', 'n-idx', String(n)), names, row.by);
+        const names = appendSlots(mk('span', 'n-names'), [row.title, declared(slots.artist, row.artist)]);
+        appendSlots(row.el, [declared(slots.index, mk('span', 'n-idx', String(n))), names, declared(slots.requester, row.by)]);
         return row;
       }
 
-      function nowQueue(count) {
+      function nowQueue(slots) {
         const rows = [];
         const list = mk('div', 'n-rows n-swap');
-        for (let n = 1; n <= count; n += 1) {
-          rows.push(nowRow(n));
+        for (let n = 1; n <= slots.rows; n += 1) {
+          rows.push(nowRow(n, slots));
           list.append(rows[n - 1].el);
         }
         const el = mk('div', 'n-queue');
@@ -2192,20 +2198,16 @@
         };
       }
 
-      function nowCard(art) {
+      function nowCard(spec, art) {
         const card = { el: mk('div', 'n-card'), title: mk('div', 'n-title n-swap'), artist: mk('div', 'n-artist n-swap'), by: mk('div', 'n-by n-swap is-none'), elapsed: mk('span', 'n-elapsed', '0:00'), total: mk('span', 'n-total', '0:00'), fill: mk('div', 'n-fill') };
         const eyebrow = mk('div', 'n-eb');
         eyebrow.append(mk('span', 'n-eb-live', SONGS_COPY.now), mk('span', 'n-eb-paused', SONGS_COPY.paused));
         const hint = mk('span', 'n-hint');
         hintInto(hint, 'n-cmd');
-        const foot = mk('div', 'n-foot');
-        foot.append(spotifyLogo(), hint);
-        const track = mk('div', 'n-track');
-        track.append(card.fill);
-        const progress = mk('div', 'n-progress');
-        progress.append(card.elapsed, track, card.total);
-        if (art) card.el.append(art.el);
-        card.el.append(eyebrow, foot, card.title, card.artist, card.by, progress);
+        const foot = appendSlots(mk('div', 'n-foot'), [spotifyLogo(), declared(spec.hint, hint)]);
+        const track = appendSlots(mk('div', 'n-track'), [card.fill]);
+        const progress = appendSlots(mk('div', 'n-progress'), [declared(spec.times, card.elapsed), track, declared(spec.times, card.total)]);
+        appendSlots(card.el, [art.el, declared(spec.status, eyebrow), foot, card.title, card.artist, declared(spec.requester, card.by), progress]);
         return card;
       }
 
@@ -2217,11 +2219,11 @@
         widget.dataset.phase = 'in';
       }
 
-      function buildNow(root, ctx) {
-        const spec = SONGS_NOW[root.dataset.style];
-        const art = spec.art ? nowArt(spec.art) : null;
-        const queue = nowQueue(spec.rows);
-        const card = nowCard(art);
+      function buildLayout(root, ctx) {
+        const spec = SONGS_LAYOUTS[root.dataset.style];
+        const art = nowArt(spec.art);
+        const queue = nowQueue(spec.queue);
+        const card = nowCard(spec, art);
         const widget = mk('div', 'n-widget is-empty');
         widget.dataset.phase = 'in';
         widget.append(queue.el, card.el);
@@ -2231,7 +2233,7 @@
         let upcoming = [];
 
         function applyTrack() {
-          if (art) art.paint(track);
+          art.paint(track);
           scrollText(card.title, track.title);
           scrollText(card.artist, track.artist);
           card.by.textContent = track.requester ? SONGS_COPY.by + ' ' + track.requester : '';
@@ -2250,7 +2252,7 @@
         return {
           show: function (current, list, mode) {
             track = current;
-            upcoming = list.slice(0, spec.rows);
+            upcoming = list.slice(0, spec.queue.rows);
             if (mode === 'quiet') queue.fill(upcoming);
             else if (mode === 'init') applyTrack();
             else swapTrack();
@@ -2262,7 +2264,7 @@
         };
       }
 
-      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, stripwide: buildStrip, deck: buildDeck, pulse: buildGlass, poster: buildGlass, air: buildGlass, line: buildGlass, halo: buildGlass, fluid: buildGlass, capsule: buildNow, gallery: buildNow, headline: buildNow, wave: buildNow, ticker: buildNow };
+      const SONGS_BUILDERS = { glass: buildGlass, strip: buildStrip, stripwide: buildStrip, deck: buildDeck, pulse: buildGlass, poster: buildGlass, air: buildGlass, line: buildGlass, halo: buildGlass, fluid: buildGlass, gallery: buildLayout, headline: buildLayout, wave: buildLayout, ticker: buildLayout };
       const HALO_BACKGROUND = {"kind": "random", "angle": 135, "opacity": 100, "seed": 34, "fade": 54, "stops": [{"color": "#15142e", "position": 0}, {"color": "#02676e", "position": 12}, {"color": "#472b82", "position": 60}, {"color": "#852554", "position": 100}]};
       const SONG_COLOR = /^#[a-f0-9]{6}$/i;
 
