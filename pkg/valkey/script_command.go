@@ -79,8 +79,13 @@ if id ~= '0' and seq == '0' then
   if known == '' and last ~= '0' then return 0 end
   if identity(prior) == id then
     local updated = merge(prior,count)
-    if updated == prior then return 0 end
-    redis.call('HSET',key,'command:' .. known,updated)
+    local keys = aliases(prior)
+    table.insert(keys,1,known)
+    if updated ~= prior then
+      redis.call('HSET',key,'command:' .. known,updated)
+      expire(ttl)
+    end
+    return keys
   else
     redis.call('HSET',key,pending,maximum(count,get(pending) or '0'))
   end
@@ -103,11 +108,12 @@ local function clear(label,raw,list)
     local a = string.lower(alias)
     if get('cmdalias:' .. a) == label then
       redis.call('HDEL',key,'cmdalias:' .. a)
-      if owner == id or owner == '0' then redis.call('HSET',key,'cmdaliaspos:' .. a,seq) end
+      if seq == '0' then redis.call('HDEL',key,'cmdaliaspos:' .. a)
+      elseif owner == id or owner == '0' then redis.call('HSET',key,'cmdaliaspos:' .. a,seq) end
     end
   end
   if raw then redis.call('HDEL',key,'command:' .. label) end
-  redis.call('HSET',key,'cmdslot:' .. label,seq)
+  if seq ~= '0' then redis.call('HSET',key,'cmdslot:' .. label,seq) end
 end
 local function retire(label,raw,list)
   if identity(raw) == id or identity(raw) == '0' then clear(label,raw,list) end
@@ -137,7 +143,14 @@ if id ~= '0' then
   redis.call('HSET',key,'cmdid:' .. id,rev .. ':' .. seq .. ':' .. name,
     'commands:latest',maximum(seq,get('commands:latest') or '0'))
 end
-return expire(ttl)
+expire(ttl)
+local renamed = previous ~= '' or (known ~= '' and known ~= name)
+local retired = body == '' or renamed or #a > 0
+if id ~= '0' and retired then
+  local churn = redis.call('HINCRBY',key,'commands:churn',1)
+  if churn % 128 == 0 then return 2 end
+end
+return 1
 `)
 
 var SeedCommands = NewScript(commandState + `
@@ -207,6 +220,19 @@ end
 if versioned then
   redis.call('HSET',key,'commands:latest',maximum(seq,get('commands:latest') or '0'))
 end
+if not latest or not newer(latest,seq) then redis.call('HDEL',key,'commands:churn') end
 redis.call('HSET',key,'commands:floor',seq,'commands:projected','1')
 return expire(ttl)
+`)
+
+var ReadCommands = NewScript(`
+local key = KEYS[1]
+local rows = {redis.call('HGET',key,'commands:projected') or '0'}
+local cursor = '0'
+repeat
+  local page = redis.call('HSCAN',key,cursor,'MATCH','command:?*','COUNT',256)
+  cursor = page[1]
+  for i=2,#page[2],2 do rows[#rows+1] = page[2][i] end
+until cursor == '0'
+return rows
 `)

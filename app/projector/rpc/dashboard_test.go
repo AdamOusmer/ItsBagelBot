@@ -48,7 +48,7 @@ func TestDashboardCommandFillPreservesConcurrentDelete(t *testing.T) {
 	require.NoError(t, SubscribeDashboard(bus.RPCWiring{NC: nc, Queue: "test", Log: zap.NewNop()}, cfg))
 	_, err := nc.Subscribe(cfg.CommandsTopic, func(m *nats.Msg) {
 		deleted := data.CommandChangedDTO{UserID: 42, CommandID: 1, Name: "gone", Revision: 2, ChangeID: 2, Deleted: true}
-		if err := store.SetCommand(ctx, deleted); err != nil {
+		if _, err := store.SetCommand(ctx, deleted); err != nil {
 			t.Errorf("delete during fill: %v", err)
 		}
 		_ = m.Respond([]byte(`{"change_id":1,"commands":[{"command_id":1,"revision":1,"name":"gone"},{"command_id":2,"revision":1,"name":"keep"}]}`))

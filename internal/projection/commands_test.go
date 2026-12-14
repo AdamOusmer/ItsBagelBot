@@ -5,6 +5,7 @@ package projection
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -29,11 +30,18 @@ func commandDTO(userID uint64, name, response string, aliases ...string) data.Co
 	}
 }
 
+func applyCommand(t *testing.T, store *Store, dto data.CommandChangedDTO) CommandFold {
+	t.Helper()
+	fold, err := store.SetCommand(t.Context(), dto)
+	require.NoError(t, err)
+	return fold
+}
+
 func TestCommandFoldRetiresOnlyDroppedAliases(t *testing.T) {
 	store := NewStore(valkeytest.Spawn(t))
 	ctx := t.Context()
-	require.NoError(t, store.SetCommand(ctx, commandDTO(79, "ping", "pong", "p", "pi")))
-	require.NoError(t, store.SetCommand(ctx, commandDTO(79, "ping", "updated", "p")))
+	applyCommand(t, store, commandDTO(79, "ping", "pong", "p", "pi"))
+	applyCommand(t, store, commandDTO(79, "ping", "updated", "p"))
 	for alias, want := range map[string]bool{"p": true, "pi": false} {
 		view, found, _, err := store.GetCommand(ctx, 79, alias)
 		require.NoError(t, err)
@@ -48,9 +56,10 @@ func TestCommandFoldPreservesAliasesOnCorruptPriorRow(t *testing.T) {
 	client := valkeytest.Spawn(t)
 	store := NewStore(client)
 	ctx := t.Context()
-	require.NoError(t, store.SetCommand(ctx, commandDTO(79, "hello", "hi", "yo")))
+	applyCommand(t, store, commandDTO(79, "hello", "hi", "yo"))
 	require.NoError(t, client.Do(ctx, client.B().Hset().Key("settings:79").FieldValue().FieldValue("command:hello", "{not json").Build()).Error())
-	require.Error(t, store.SetCommand(ctx, commandDTO(79, "hello", "new", "hi")))
+	_, err := store.SetCommand(ctx, commandDTO(79, "hello", "new", "hi"))
+	require.Error(t, err)
 	fields, err := pkg_valkey.HashAll(ctx, client, "settings:79")
 	require.NoError(t, err)
 	assert.Equal(t, "hello", fields["cmdalias:yo"])
@@ -60,7 +69,7 @@ func TestCommandFoldPreservesAliasesOnCorruptPriorRow(t *testing.T) {
 func TestCommandSnapshotReplacesRowsAndAliases(t *testing.T) {
 	store := NewStore(valkeytest.Spawn(t))
 	ctx := t.Context()
-	require.NoError(t, store.SetCommand(ctx, commandDTO(91, "gone", "old", "g")))
+	applyCommand(t, store, commandDTO(91, "gone", "old", "g"))
 	snapshot := contract.CommandsReply{Commands: []CommandView{{Name: "Hello", Aliases: []string{"Hi"}, Response: "hi there"}}}
 	require.NoError(t, store.SetCommandsWithTTL(ctx, 91, snapshot, DefaultTTL))
 	rows, projected, err := store.GetCommandsPrimary(ctx, 91)
@@ -83,8 +92,8 @@ func TestSetCommandProjectsBothCooldownsBehindAliases(t *testing.T) {
 
 	dto := commandDTO(80, "lurk", "lurking", "afk")
 	dto.Cooldown, dto.UserCooldown = 5, 60
-	require.NoError(t, store.SetCommand(ctx, dto))
-	require.NoError(t, store.SetCommand(ctx, commandDTO(80, "plain", "no limits")))
+	applyCommand(t, store, dto)
+	applyCommand(t, store, commandDTO(80, "plain", "no limits"))
 
 	cmd, found, err := client.Command(ctx, 80, "afk")
 	require.NoError(t, err)
@@ -106,7 +115,7 @@ func TestCommandChangeFencesDelayedEvents(t *testing.T) {
 	recreated := commandDTO(f.user, "old", "replacement", "hi")
 	recreated.CommandID, recreated.Revision, recreated.ChangeID = 2, 1, 3
 	for _, event := range []data.CommandChangedDTO{first, renamed, used, recreated, first, renamed} {
-		require.NoError(t, f.store.SetCommand(f.ctx, event))
+		applyCommand(t, f.store, event)
 	}
 	for name, id := range map[string]int{"old": 2, "hi": 2, "new": 1, "hello": 1} {
 		row, found, _, err := f.store.GetCommand(f.ctx, f.user, name)
@@ -120,7 +129,7 @@ func TestCommandChangeFencesDelayedEvents(t *testing.T) {
 	removed := renamed
 	removed.Deleted, removed.Revision, removed.ChangeID = true, 3, 4
 	for _, event := range []data.CommandChangedDTO{removed, used} {
-		require.NoError(t, f.store.SetCommand(f.ctx, event))
+		applyCommand(t, f.store, event)
 	}
 	_, found, _, err := f.store.GetCommand(f.ctx, f.user, "hello")
 	require.NoError(t, err)
@@ -139,14 +148,14 @@ func TestSnapshotFencesFormerOwnersAndPreservesLaterDeletes(t *testing.T) {
 	stale.CommandID, stale.ChangeID, stale.Revision = big, big-1, 1
 	legacy := commandDTO(91, "foo", "legacy")
 	for _, event := range []data.CommandChangedDTO{stale, legacy} {
-		require.NoError(t, store.SetCommand(ctx, event))
+		applyCommand(t, store, event)
 	}
 	require.NoError(t, store.SetCommandsWithTTL(ctx, 91, contract.CommandsReply{}, DefaultTTL))
 	rows, _, err := store.GetCommandsPrimary(ctx, 91)
 	require.NoError(t, err)
 	require.Equal(t, snapshot.Commands, rows)
 	live.Deleted, live.ChangeID, live.Revision = true, big+1, big+1
-	require.NoError(t, store.SetCommand(ctx, live))
+	applyCommand(t, store, live)
 	require.NoError(t, store.SetCommandsWithTTL(ctx, 91, snapshot, DefaultTTL))
 	for _, name := range []string{"foo", "hi"} {
 		_, found, projected, err := store.GetCommand(ctx, 91, name)
@@ -168,7 +177,7 @@ func TestEarlyUseNeverClaimsOrRetiresNames(t *testing.T) {
 	usage := renamed
 	usage.ChangeID, usage.Uses = 0, 9007199254740993
 	for _, event := range []data.CommandChangedDTO{first, second, usage} {
-		require.NoError(t, store.SetCommand(ctx, event))
+		applyCommand(t, store, event)
 	}
 	for name, want := range map[string]int{"foo": 11, "oldalias": 11, "bar": 12, "baralias": 12} {
 		row, _, _, err := store.GetCommand(ctx, 42, name)
@@ -176,8 +185,8 @@ func TestEarlyUseNeverClaimsOrRetiresNames(t *testing.T) {
 		require.Equal(t, want, row.CommandID)
 	}
 	second.Deleted, second.Revision, second.ChangeID = true, 2, 12
-	require.NoError(t, store.SetCommand(ctx, second))
-	require.NoError(t, store.SetCommand(ctx, renamed))
+	applyCommand(t, store, second)
+	applyCommand(t, store, renamed)
 	row, _, _, err := store.GetCommand(ctx, 42, "newalias")
 	require.NoError(t, err)
 	require.Equal(t, usage.Uses, row.Uses)
@@ -193,14 +202,14 @@ func TestUseBeforeCreateAndOutOfOrderAliasTransfer(t *testing.T) {
 	next.CommandID, next.Revision, next.ChangeID = 2, 1, 3
 	use := next
 	use.ChangeID, use.Uses = 0, 7
-	require.NoError(t, store.SetCommand(ctx, use))
+	applyCommand(t, store, use)
 	_, found, _, err := store.GetCommand(ctx, 42, "bar")
 	require.NoError(t, err)
 	require.False(t, found)
 	release := old
 	release.Revision, release.ChangeID, release.Aliases = 2, 2, nil
 	for _, event := range []data.CommandChangedDTO{next, old, release} {
-		require.NoError(t, store.SetCommand(ctx, event))
+		applyCommand(t, store, event)
 		row, _, _, err := store.GetCommand(ctx, 42, "shared")
 		require.NoError(t, err)
 		require.Equal(t, next.CommandID, row.CommandID)
@@ -225,7 +234,7 @@ func TestNameReusePreservesDisplacedAliases(t *testing.T) {
 		edit.CommandID, edit.Revision, edit.ChangeID = 2, 2, 12
 		events := []data.CommandChangedDTO{rename, reuse, edit}
 		for _, i := range order {
-			require.NoError(t, store.SetCommand(ctx, events[i]))
+			applyCommand(t, store, events[i])
 		}
 		for name, want := range map[string]int{"foo": 2, "bar": 1, "carry": 1, "transfer": 2, "extra": 2} {
 			row, _, _, err := store.GetCommand(ctx, id, name)
@@ -240,16 +249,16 @@ func TestSnapshotCompactsDeletedUsesAndKeepsEarlyCounts(t *testing.T) {
 	store := NewStore(valkeytest.Spawn(t))
 	old := commandDTO(42, "foo", "first", "carry")
 	old.CommandID, old.Revision, old.ChangeID = 2, 1, 1
-	require.NoError(t, store.SetCommand(ctx, old))
+	applyCommand(t, store, old)
 	old.Deleted, old.Revision, old.ChangeID = true, 2, 2
-	require.NoError(t, store.SetCommand(ctx, old))
+	applyCommand(t, store, old)
 	empty := contract.CommandsReply{ChangeID: 2}
 	require.NoError(t, store.SetCommandsWithTTL(ctx, 42, empty, DefaultTTL))
 	usage := commandDTO(42, "foo", "future")
 	usage.Revision, usage.Uses = 1, 9007199254740993
 	for _, id := range []int{2, 1} {
 		usage.CommandID = id
-		require.NoError(t, store.SetCommand(ctx, usage))
+		applyCommand(t, store, usage)
 	}
 	require.NoError(t, store.SetCommandsWithTTL(ctx, 42, empty, DefaultTTL))
 	fields, err := pkg_valkey.HashAll(ctx, store.primary, "settings:42")
@@ -259,7 +268,7 @@ func TestSnapshotCompactsDeletedUsesAndKeepsEarlyCounts(t *testing.T) {
 	}
 	create := usage
 	create.ChangeID, create.Uses = 3, 0
-	require.NoError(t, store.SetCommand(ctx, create))
+	applyCommand(t, store, create)
 	row, _, _, err := store.GetCommand(ctx, 42, "foo")
 	require.NoError(t, err)
 	require.Equal(t, usage.Uses, row.Uses)
@@ -272,12 +281,12 @@ func TestCommandEventsAndSnapshotsCannotRestoreDeletedOwner(t *testing.T) {
 	old.AccountCreatedAt, old.CommandID, old.ChangeID, old.Revision = 100, 1, 10, 1
 	_, err := store.RestoreAccount(ctx, 79, 100)
 	require.NoError(t, err)
-	require.NoError(t, store.SetCommand(ctx, old))
+	applyCommand(t, store, old)
 	_, err = store.DeleteAccount(ctx, 79, 100)
 	require.NoError(t, err)
 	snapshot := contract.CommandsReply{Commands: []CommandView{commandViewFromEvent(old)}, ChangeID: 11}
 	replay := func() {
-		require.NoError(t, store.SetCommand(ctx, old))
+		applyCommand(t, store, old)
 		require.NoError(t, store.SetCommandsWithTTL(ctx, 79, snapshot, time.Hour))
 		_, found, _, err := store.GetCommand(ctx, 79, "oldalias")
 		require.NoError(t, err)
@@ -288,7 +297,7 @@ func TestCommandEventsAndSnapshotsCannotRestoreDeletedOwner(t *testing.T) {
 	require.NoError(t, err)
 	current := commandDTO(79, "cmd", "new", "newalias")
 	current.AccountCreatedAt, current.CommandID, current.ChangeID, current.Revision = 101, 2, 9, 1
-	require.NoError(t, store.SetCommand(ctx, current))
+	applyCommand(t, store, current)
 	replay()
 	old.AccountCreatedAt = 0
 	snapshot.Commands[0].AccountCreatedAt = 0
@@ -297,4 +306,50 @@ func TestCommandEventsAndSnapshotsCannotRestoreDeletedOwner(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Equal(t, "new", view.Response)
+}
+
+func TestCommandChurnCompactsBehindSnapshotFloor(t *testing.T) {
+	ctx := t.Context()
+	store := NewStore(valkeytest.Spawn(t))
+	snapshots := 0
+	for id := 1; id <= 384; id++ {
+		name := strconv.Itoa(id)
+		dto := commandDTO(42, "name"+name, "body", "alias"+name)
+		dto.CommandID, dto.ChangeID, dto.Revision = id, id*2-1, 1
+		applyCommand(t, store, dto)
+		dto.Deleted, dto.Revision, dto.ChangeID = true, 2, id*2
+		if applyCommand(t, store, dto).Refresh {
+			snapshot := contract.CommandsReply{ChangeID: dto.ChangeID}
+			require.NoError(t, store.SetCommandsWithTTL(ctx, 42, snapshot, DefaultTTL))
+			snapshots++
+		}
+	}
+	require.GreaterOrEqual(t, snapshots, 2)
+	fields, err := pkg_valkey.HashAll(ctx, store.primary, "settings:42")
+	require.NoError(t, err)
+	require.Less(t, len(fields), 384)
+	stale := commandDTO(42, "name1", "stale", "alias1")
+	stale.CommandID, stale.ChangeID, stale.Revision = 1, 1, 1
+	applyCommand(t, store, stale)
+	rows, ready, err := store.GetCommandsPrimary(ctx, 42)
+	require.NoError(t, err)
+	require.True(t, ready)
+	require.Empty(t, rows)
+}
+
+func TestGetCommandsPrimaryReturnsOnlyLiveRowsAcrossScanPages(t *testing.T) {
+	store := NewStore(valkeytest.Spawn(t))
+	ctx := t.Context()
+	snapshot := contract.CommandsReply{ChangeID: 1}
+	for id := 1; id <= 300; id++ {
+		label := strconv.Itoa(id)
+		snapshot.Commands = append(snapshot.Commands, CommandView{
+			CommandID: id, Revision: 1, Name: "name" + label, Aliases: []string{"alias" + label}, Response: "a response",
+		})
+	}
+	require.NoError(t, store.SetCommandsWithTTL(ctx, 42, snapshot, DefaultTTL))
+	rows, ready, err := store.GetCommandsPrimary(ctx, 42)
+	require.NoError(t, err)
+	require.True(t, ready)
+	require.ElementsMatch(t, snapshot.Commands, rows)
 }

@@ -27,7 +27,10 @@ const (
 
 const commandsMarkerField = "commands:projected"
 
-var commandsSection = sectionRead{prefix: commandFieldPrefix, marker: commandsMarkerField}
+type CommandFold struct {
+	Keys    []string
+	Refresh bool
+}
 
 type CommandView = contract.CommandView
 
@@ -53,7 +56,7 @@ func commandViewFromEvent(dto data.CommandChangedDTO) CommandView {
 	}
 }
 
-func (v *Store) SetCommand(ctx context.Context, dto data.CommandChangedDTO) error {
+func (v *Store) SetCommand(ctx context.Context, dto data.CommandChangedDTO) (CommandFold, error) {
 	defer segment(ctx, "HSET")()
 
 	key := cache.UserKey(settingsKeyPrefix, dto.UserID)
@@ -63,11 +66,24 @@ func (v *Store) SetCommand(ctx context.Context, dto data.CommandChangedDTO) erro
 		var err error
 		body, err = codec.Marshal(commandViewFromEvent(dto))
 		if err != nil {
-			return err
+			return CommandFold{}, err
 		}
 	}
 	args := []string{strconv.Itoa(dto.CommandID), strconv.Itoa(dto.Revision), strings.ToLower(dto.Name), strings.ToLower(dto.PreviousName), string(body), strconv.FormatInt(dto.Uses, 10), strconv.Itoa(int(DefaultTTL / time.Second)), strconv.Itoa(dto.ChangeID), strconv.FormatInt(dto.AccountCreatedAt, 10), strconv.FormatInt(dto.CreatedAt, 10)}
-	return pkg_valkey.FoldCommand.Exec(ctx, v.primary, []string{key, watchtime.AdmissionKey(dto.UserID)}, args).Error()
+	result, err := pkg_valkey.FoldCommand.Exec(ctx, v.primary, []string{key, watchtime.AdmissionKey(dto.UserID)}, args).ToMessage()
+	if err != nil {
+		return CommandFold{}, err
+	}
+	if result.IsArray() {
+		keys, err := result.AsStrSlice()
+		return CommandFold{Keys: keys}, err
+	}
+	if usesOnly {
+		return CommandFold{Keys: append([]string{dto.Name}, dto.Aliases...)}, nil
+	}
+	const refreshAfterChurn = 2
+	outcome, err := result.AsInt64()
+	return CommandFold{Refresh: outcome == refreshAfterChurn}, err
 }
 
 func (v *Store) GetCommand(ctx context.Context, userID uint64, name string) (view CommandView, found bool, projected bool, err error) {
@@ -134,5 +150,18 @@ func (v *Store) SetCommandsWithTTL(ctx context.Context, userID uint64, snapshot 
 }
 
 func (v *Store) GetCommandsPrimary(ctx context.Context, userID uint64) ([]CommandView, bool, error) {
-	return getSection[CommandView](ctx, v.primary, userID, commandsSection)
+	defer segment(ctx, "HSCAN")()
+	key := cache.UserKey(settingsKeyPrefix, userID)
+	values, err := pkg_valkey.ReadCommands.Exec(ctx, v.primary, []string{key}, nil).AsStrSlice()
+	if err != nil {
+		return nil, false, err
+	}
+	rows := make([]CommandView, 0, len(values)-1)
+	for _, value := range values[1:] {
+		var row CommandView
+		if codec.Unmarshal([]byte(value), &row) == nil {
+			rows = append(rows, row)
+		}
+	}
+	return rows, values[0] == "1", nil
 }

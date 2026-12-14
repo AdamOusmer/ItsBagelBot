@@ -227,11 +227,14 @@ func (p *Projector) HandleCommandChanged(msg *bus.Message) error {
 }
 
 func (p *Projector) applyCommandChanged(ctx context.Context, dto data.CommandChangedDTO) error {
-	if err := p.store.SetCommand(ctx, dto); err != nil {
+	fold, err := p.store.SetCommand(ctx, dto)
+	if err != nil {
 		return err
 	}
-	// A change carries only the new aliases, so evict removed names too.
-	return p.invalidations.Publish(invalidate.ScopeCommands, dto.UserID)
+	if fold.Refresh && p.hydrator != nil {
+		p.hydrator.EnsureAsync(ctx, dto.UserID, hydration.Seed{RefreshCommands: true})
+	}
+	return p.invalidations.Publish(invalidate.ScopeCommands, dto.UserID, fold.Keys...)
 }
 
 func validateCommandChanged(dto data.CommandChangedDTO) error {

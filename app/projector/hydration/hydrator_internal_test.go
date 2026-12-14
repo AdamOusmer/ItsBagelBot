@@ -151,3 +151,19 @@ func collectWrites(t *testing.T, ch <-chan write, count int) []write {
 	}
 	return out
 }
+
+func TestRefreshCommandsOnlySeedsCommands(t *testing.T) {
+	writes := make(chan write, 1)
+	store := noOpStore()
+	store.getState = func(context.Context, uint64) (projection.HydrationState, error) {
+		t.Error("command compaction must bypass the ready marker")
+		return projection.HydrationState{}, nil
+	}
+	store.setCommands = func(_ context.Context, _ uint64, commands []projection.CommandView, ttl time.Duration) error {
+		writes <- write{section: "commands", count: len(commands), ttl: ttl}
+		return nil
+	}
+	h := newHydrator(store, noOpFetchers(), time.Hour, 24*time.Hour, 1, zap.NewNop())
+	h.EnsureAsync(t.Context(), 42, Seed{RefreshCommands: true})
+	require.Equal(t, []write{{section: "commands", ttl: time.Hour}}, collectWrites(t, writes, 1))
+}

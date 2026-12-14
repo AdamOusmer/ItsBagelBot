@@ -39,8 +39,9 @@ type fetchers struct {
 }
 
 type Seed struct {
-	ModulesKnown bool
-	Modules      []projection.ModuleView
+	RefreshCommands bool
+	ModulesKnown    bool
+	Modules         []projection.ModuleView
 }
 
 func ModulesSeed(modules []projection.ModuleView) Seed {
@@ -155,6 +156,10 @@ func (h *Hydrator) run(j job) {
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 
+	if j.seed.RefreshCommands {
+		h.fillCommands(ctx, j)
+		return
+	}
 	state := projection.HydrationState{}
 	if !j.force {
 		var err error

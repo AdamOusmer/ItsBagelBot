@@ -5,6 +5,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/invalidate"
@@ -40,10 +41,43 @@ func TestCommandChangeInvalidatesRemovedAliases(t *testing.T) {
 	p := NewProjector(Deps{Store: projection.NewStore(testValkey(t)), Invalidations: hub, Log: zap.NewNop()})
 	dto := data.CommandChangedDTO{UserID: 42, Name: "hello", Response: "hello", Perm: "everyone", Aliases: []string{"greet"}, IsActive: true}
 	for _, id := range []int{0, 7} {
-		dto.CommandID = id
+		dto.CommandID, dto.ChangeID = id, id
 		dto.Revision++
 		require.NoError(t, p.HandleCommandChanged(message(t, "command", dto)))
 	}
 	want := cache.Event{Scope: invalidate.ScopeCommands, ID: 42}
 	require.Equal(t, []cache.Event{want, want}, events)
+}
+
+func TestCommandUseInvalidatesCurrentNamesOnly(t *testing.T) {
+	store := projection.NewStore(testValkey(t))
+	hub := bus.NewInvalidations(nil, "", nil)
+	p := NewProjector(Deps{Store: store, Invalidations: hub, Log: zap.NewNop()})
+	client := projection.NewClient(projection.Config{Store: store, Invalidations: hub, TTL: time.Hour, Log: zap.NewNop()})
+	t.Cleanup(client.Close)
+
+	current := data.CommandChangedDTO{UserID: 42, CommandID: 7, Revision: 2, ChangeID: 3, Name: "hello", Aliases: []string{"hi"}, Response: "welcome", Perm: "everyone"}
+	other := data.CommandChangedDTO{UserID: 42, CommandID: 8, Revision: 1, ChangeID: 4, Name: "old", Response: "unrelated", Perm: "everyone"}
+	for _, event := range []data.CommandChangedDTO{current, other} {
+		require.NoError(t, p.HandleCommandChanged(message(t, "create", event)))
+	}
+	check := func(name string, uses int64) {
+		cmd, found, err := client.Command(t.Context(), 42, name)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, uses, cmd.Uses)
+	}
+	for _, name := range []string{"hello", "hi", "old"} {
+		check(name, 0)
+	}
+	other.Uses, other.ChangeID = 9, 0
+	_, err := store.SetCommand(t.Context(), other)
+	require.NoError(t, err)
+
+	late := current
+	late.Name, late.Aliases, late.Revision, late.ChangeID, late.Uses = "old", nil, 1, 0, 12
+	require.NoError(t, p.HandleCommandChanged(message(t, "late-use", late)))
+	check("old", 0)
+	check("hello", 12)
+	check("hi", 12)
 }
