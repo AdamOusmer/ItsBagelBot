@@ -75,7 +75,7 @@ func main() {
 
 	feedService, feedConn := newFeed(core, repo, clients)
 	defer feedConn.Close()
-	usage, err := bus.QueueSubscribeCore(core.Ctx, bus.CoreQueue{NC: feedConn, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}, repo.RecordUsage)
+	usage, err := bus.QueueSubscribeCore(core.Ctx, bus.CoreQueue{Connect: bus.ConnectOverlayFeed, URL: core.NATSURL, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}, repo.RecordUsage)
 	svcboot.FatalIf(log, err, "failed to subscribe to overlay usage")
 	defer usage.Close()
 	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, channelevents.EventsMatch, feedService.Consume, log), "failed to subscribe to channel events")
@@ -93,7 +93,7 @@ func main() {
 	svcboot.FatalIf(log, rpc.SubscribeAssets(wiring), "failed to subscribe asset rpc")
 	svcboot.FatalIf(log, rpc.SubscribeFeed(wiring.RPCWiring, feedService), "failed to subscribe feed rpc")
 
-	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped), health.NATS("overlay_feed", feedConn), health.Bool("overlay_usage", usage.Ready))
+	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped), health.NATS("overlay_feed", feedConn), usage.Check("overlay_usage"))
 
 	log.Info("overlays service started")
 

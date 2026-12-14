@@ -77,7 +77,9 @@ type orderedLane struct {
 	txnName         string
 	log             *zap.Logger
 	unresolvedSince atomic.Int64
-	pinnedAt        atomic.Int64
+	pinID           string
+	lastPull        time.Time
+	uncertainAck    uint64
 	streamCreated   int64
 }
 
@@ -164,11 +166,28 @@ func (c *OrderedConsumer) unpin() error {
 	}
 	var errs []error
 	for _, lane := range c.lanes {
-		if time.Since(time.Unix(0, lane.pinnedAt.Load())) < orderedPinnedTTL {
-			errs = append(errs, stream.UnpinConsumer(ctx, lane.name, orderedPriorityGroup))
-		}
+		errs = append(errs, lane.unpin(ctx, stream))
 	}
 	return errors.Join(errs...)
+}
+
+func (l *orderedLane) unpin(ctx context.Context, stream jsapi.Stream) error {
+	if l.pinID == "" || time.Since(l.lastPull) >= orderedPinnedTTL {
+		return nil
+	}
+	info, err := l.consumer.Info(ctx)
+	if err != nil {
+		return err
+	}
+	if !info.Created.Equal(l.bound) || time.Since(l.lastPull) >= orderedPinnedTTL {
+		return nil
+	}
+	for _, group := range info.PriorityGroups {
+		if group.Group == orderedPriorityGroup && group.PinnedClientID == l.pinID {
+			return stream.UnpinConsumer(ctx, l.name, orderedPriorityGroup)
+		}
+	}
+	return nil
 }
 
 func (c *OrderedConsumer) Healthy() bool {
@@ -257,7 +276,9 @@ func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {
 			err = l.rebind(ctx)
 		}
 		if errors.Is(err, errOrderedStandby) {
-			l.pinnedAt.Store(0)
+			l.pinID = ""
+			l.uncertainAck = 0
+			retry = orderedRetryMin
 			l.unresolvedSince.Store(0)
 			sleepOrDone(ctx, orderedStandbyPause)
 			continue
@@ -285,7 +306,8 @@ func verifyDataGeneration(ctx context.Context, js jsapi.JetStream, epoch int64) 
 }
 
 func (l *orderedLane) rebind(ctx context.Context) error {
-	l.pinnedAt.Store(0)
+	l.pinID = ""
+	l.uncertainAck = 0
 	if err := verifyDataGeneration(ctx, l.js, l.streamCreated); err != nil {
 		return err
 	}
@@ -303,11 +325,16 @@ func (l *orderedLane) rebind(ctx context.Context) error {
 }
 
 func (l *orderedLane) pass(ctx context.Context) error {
+	started := time.Now()
 	batch, err := l.fetch()
-	if err != nil || len(batch) == 0 {
+	if err != nil {
 		return err
 	}
-	l.pinnedAt.Store(time.Now().UnixNano())
+	l.lastPull = started
+	if len(batch) == 0 {
+		return l.checkAck(ctx)
+	}
+	l.pinID = batch[len(batch)-1].wire.Headers().Get("Nats-Pin-Id")
 	if err := l.resolve(ctx, batch); err != nil {
 		l.release(batch)
 		return err
@@ -316,10 +343,13 @@ func (l *orderedLane) pass(ctx context.Context) error {
 }
 
 func (l *orderedLane) resolve(ctx context.Context, batch []orderedDelivery) error {
-	if err := l.verifyNothingEarlier(ctx, len(batch)); err != nil {
+	// Verification and application must finish before the pin can expire.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), orderedPinnedTTL-orderedFetchWait)
+	defer cancel()
+	if err := l.verifyNothingEarlier(work, len(batch)); err != nil {
 		return err
 	}
-	return l.deliver(ctx, batch)
+	return l.deliver(work, batch)
 }
 
 func (l *orderedLane) fetch() ([]orderedDelivery, error) {
@@ -398,17 +428,37 @@ func (l *orderedLane) deliver(ctx context.Context, batch []orderedDelivery) (err
 			monitor.NoticeError(txn, err)
 		}
 	}()
-	// A stalled database call must yield before another subscriber can take the pin.
-	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), orderedPinnedTTL-orderedFetchWait)
-	defer cancel()
-	handlerCtx := newrelic.NewContext(work, txn)
+	handlerCtx := newrelic.NewContext(ctx, txn)
 	return l.handle(handlerCtx, OrderedBatch{Subject: l.subject, StreamCreated: l.streamCreated, Messages: messages})
 }
 
 func (l *orderedLane) ack(ctx context.Context, last orderedDelivery) error {
 	ackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pullProvisionTimeout)
 	defer cancel()
-	return last.wire.DoubleAck(ackCtx)
+	err := last.wire.DoubleAck(ackCtx)
+	l.uncertainAck = 0
+	if err != nil {
+		l.uncertainAck = last.msg.StreamSequence()
+	}
+	return err
+}
+
+func (l *orderedLane) checkAck(ctx context.Context) error {
+	if l.uncertainAck == 0 {
+		return nil
+	}
+	info, err := l.consumer.Info(ctx)
+	if err != nil {
+		return err
+	}
+	if !info.Created.Equal(l.bound) {
+		return jsapi.ErrConsumerDeleted
+	}
+	if info.AckFloor.Stream < l.uncertainAck {
+		return errOrderedUnresolved
+	}
+	l.uncertainAck = 0
+	return nil
 }
 
 func (l *orderedLane) release(batch []orderedDelivery) {

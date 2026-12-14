@@ -25,7 +25,7 @@ var (
 	shownStatuses = []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable}
 
 	publicRouteURIs = []string{
-		"/login", "/stats", "/stats/data", "/stats/boards", "/user/{channel}", "/{user}",
+		"/powered/{path...}", "/login", "/stats", "/stats/data", "/stats/boards", "/user/{channel}", "/{user}",
 		"/queue/{user}", "/queue/{user}/data", "/sr/{user}", "/sr/{user}/data",
 	}
 )

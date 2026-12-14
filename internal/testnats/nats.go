@@ -13,7 +13,7 @@ import (
 )
 
 // Connect starts an isolated NATS server and connection, cleaned up with the test.
-func Connect(t testing.TB, opts ...nats.Option) *nats.Conn {
+func Connect(t testing.TB) *nats.Conn {
 	t.Helper()
 	s, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, NoLog: true, NoSigs: true})
 	require.NoError(t, err)
@@ -23,7 +23,7 @@ func Connect(t testing.TB, opts ...nats.Option) *nats.Conn {
 		s.WaitForShutdown()
 	})
 	require.True(t, s.ReadyForConnections(5*time.Second), "NATS server did not become ready")
-	nc, err := nats.Connect(s.ClientURL(), append([]nats.Option{nats.NoReconnect()}, opts...)...)
+	nc, err := nats.Connect(s.ClientURL(), nats.NoReconnect())
 	require.NoError(t, err)
 	t.Cleanup(nc.Close)
 	return nc
