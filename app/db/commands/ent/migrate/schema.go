@@ -9,6 +9,48 @@ import (
 )
 
 var (
+	// CommandMovesColumns holds the columns for the "command_moves" table.
+	CommandMovesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeUint64, Unique: true},
+		{Name: "command_id", Type: field.TypeInt, Unique: true},
+		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
+		{Name: "revision", Type: field.TypeInt},
+		{Name: "active", Type: field.TypeBool},
+		{Name: "payload", Type: field.TypeBytes, Size: 16777215},
+	}
+	// CommandMovesTable holds the schema information for the "command_moves" table.
+	CommandMovesTable = &schema.Table{
+		Name:       "command_moves",
+		Columns:    CommandMovesColumns,
+		PrimaryKey: []*schema.Column{CommandMovesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "commandmove_lease_until_id",
+				Unique:  false,
+				Columns: []*schema.Column{CommandMovesColumns[3], CommandMovesColumns[0]},
+			},
+		},
+	}
+	// CommandPublicationsColumns holds the columns for the "command_publications" table.
+	CommandPublicationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "payload", Type: field.TypeBytes},
+		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
+	}
+	// CommandPublicationsTable holds the schema information for the "command_publications" table.
+	CommandPublicationsTable = &schema.Table{
+		Name:       "command_publications",
+		Columns:    CommandPublicationsColumns,
+		PrimaryKey: []*schema.Column{CommandPublicationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "commandpublication_lease_until_id",
+				Unique:  false,
+				Columns: []*schema.Column{CommandPublicationsColumns[2], CommandPublicationsColumns[0]},
+			},
+		},
+	}
 	// CommandUseBatchesColumns holds the columns for the "command_use_batches" table.
 	CommandUseBatchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 128},
@@ -23,10 +65,25 @@ var (
 		Columns:    CommandUseBatchesColumns,
 		PrimaryKey: []*schema.Column{CommandUseBatchesColumns[0]},
 	}
+	// CommandWatermarksColumns holds the columns for the "command_watermarks" table.
+	CommandWatermarksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUint64, Increment: true},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "retired_through", Type: field.TypeInt64, Default: 0},
+	}
+	// CommandWatermarksTable holds the schema information for the "command_watermarks" table.
+	CommandWatermarksTable = &schema.Table{
+		Name:       "command_watermarks",
+		Columns:    CommandWatermarksColumns,
+		PrimaryKey: []*schema.Column{CommandWatermarksColumns[0]},
+	}
 	// CommandsColumns holds the columns for the "commands" table.
 	CommandsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "user_id", Type: field.TypeUint64},
+		{Name: "account_created_at", Type: field.TypeInt64, Default: 0},
+		{Name: "revision", Type: field.TypeInt, Default: 1},
+		{Name: "moving", Type: field.TypeBool, Default: false},
 		{Name: "name", Type: field.TypeString},
 		{Name: "aliases", Type: field.TypeJSON, Nullable: true},
 		{Name: "response", Type: field.TypeString, Size: 2504},
@@ -37,6 +94,7 @@ var (
 		{Name: "user_cooldown", Type: field.TypeUint, Default: 0},
 		{Name: "allowed_user_id", Type: field.TypeUint64, Default: 0},
 		{Name: "uses", Type: field.TypeInt64, Default: 0},
+		{Name: "uses_dirty", Type: field.TypeBool, Default: false},
 		{Name: "bump_counter", Type: field.TypeString, Size: 64, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -48,11 +106,29 @@ var (
 		PrimaryKey: []*schema.Column{CommandsColumns[0]},
 		Indexes: []*schema.Index{
 			{
+				Name:    "commands_uses_dirty",
+				Unique:  false,
+				Columns: []*schema.Column{CommandsColumns[15]},
+			},
+			{
 				Name:    "commands_user_id_name",
 				Unique:  true,
-				Columns: []*schema.Column{CommandsColumns[1], CommandsColumns[2]},
+				Columns: []*schema.Column{CommandsColumns[1], CommandsColumns[5]},
 			},
 		},
+	}
+	// CommandDeliveryOffsetsColumns holds the columns for the "command_delivery_offsets" table.
+	CommandDeliveryOffsetsColumns = []*schema.Column{
+		{Name: "subject", Type: field.TypeString, Size: 128},
+		{Name: "last_seq", Type: field.TypeUint64},
+		{Name: "stream_created", Type: field.TypeInt64, Default: 0},
+		{Name: "updated_at", Type: field.TypeInt64},
+	}
+	// CommandDeliveryOffsetsTable holds the schema information for the "command_delivery_offsets" table.
+	CommandDeliveryOffsetsTable = &schema.Table{
+		Name:       "command_delivery_offsets",
+		Columns:    CommandDeliveryOffsetsColumns,
+		PrimaryKey: []*schema.Column{CommandDeliveryOffsetsColumns[0]},
 	}
 	// FetchDefinitionsColumns holds the columns for the "fetch_definitions" table.
 	FetchDefinitionsColumns = []*schema.Column{
@@ -126,8 +202,12 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		CommandMovesTable,
+		CommandPublicationsTable,
 		CommandUseBatchesTable,
+		CommandWatermarksTable,
 		CommandsTable,
+		CommandDeliveryOffsetsTable,
 		FetchDefinitionsTable,
 		FetchKeysTable,
 		FetchQuotaTable,
@@ -139,5 +219,8 @@ func init() {
 	CommandsTable.Annotation = &entsql.Annotation{}
 	CommandsTable.Annotation.Checks = map[string]string{
 		"command_uses_exact_range": "uses >= 0",
+	}
+	CommandDeliveryOffsetsTable.Annotation = &entsql.Annotation{
+		Table: "command_delivery_offsets",
 	}
 }

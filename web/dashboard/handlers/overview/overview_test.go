@@ -6,13 +6,14 @@ package overview_test
 import (
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
 func delegateRig(t *testing.T) *tests.Rig {
 	t.Helper()
-	owner := tests.UniqueID()
+	owner := consoletest.UniqueID()
 	g := tests.NewRig(t, func(s *session.Session) {
 		s.DelegateOf, s.DelegateLogin, s.Sections = owner, "owner", []string{"commands"}
 	})

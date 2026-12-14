@@ -54,9 +54,10 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, views
 
 func (p *Pipeline) bindCommand(c *module.Context, views map[string]projection.ModuleView, name string) {
 	c.Command = name
-	c.SpeechPolicy = automodConfigFrom(views, false).SpeechPolicy
+	cfg := automodConfigFrom(views, false)
+	c.SpeechPolicy = cfg.SpeechPolicy
 	if name == voiceplan.ChatCommand {
-		c.BlocksText = automodConfigFrom(views, false).BlocksText
+		c.BlocksText = cfg.BlocksText
 	}
 }
 
@@ -222,7 +223,7 @@ func (p *Pipeline) runCustom(ctx context.Context, c *module.Context, args string
 		return true, err
 	}
 
-	p.recordUse(ctx, c, cc.Name)
+	p.recordUse(ctx, c, cc)
 	id := c.BroadcasterID
 	p.recordCommandAnalytics(ctx, c, func(ctx context.Context) {
 		p.analytics.AddContext(ctx, catalog.CommandUses, 1, catalog.CustomCommand)
@@ -265,12 +266,12 @@ func validCounterStep(n int64) bool {
 	return n != 0 && n <= counterStepMax && n >= -counterStepMax
 }
 
-func (p *Pipeline) recordUse(ctx context.Context, c *module.Context, name string) {
+func (p *Pipeline) recordUse(ctx context.Context, c *module.Context, command projection.Command) {
 	if p.uses == nil {
 		return
 	}
 	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: effectUse}, func(ctx context.Context) error {
-		p.uses.RecordContext(ctx, useKey{userID: c.BroadcasterID, name: name})
+		p.uses.RecordContext(ctx, useKey{userID: c.BroadcasterID, name: command.Name, commandID: command.CommandID})
 		return nil
 	})
 	idempotency.Fail(ctx, err)
@@ -402,7 +403,6 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 		return err
 	})
 	if err != nil {
-		idempotency.Fail(ctx, err)
 		return fail(err)
 	}
 	if !applied {

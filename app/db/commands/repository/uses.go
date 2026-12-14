@@ -8,71 +8,40 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"time"
 
 	"ItsBagelBot/app/db/commands/ent"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/commandusebatch"
+	"ItsBagelBot/app/db/commands/ent/predicate"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/pkg/batch"
 	"ItsBagelBot/pkg/db"
-	"ItsBagelBot/pkg/monitor"
-	"ItsBagelBot/pkg/tmpl"
-
-	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
 const useMaxRows = 64
 const useMaxBytes = 256 * 1024
 
-var errReceiptRace = errors.New("command use receipt inserted concurrently")
 var errUsePayload = errors.New("command use batch ID reused with different payload")
 var errUseOverflow = errors.New("command use total exceeds signed int64 range")
 var errUseCheck = errors.New("command use keys require classification")
 
 type commandUseBatch struct {
-	id     string
-	userID uint64
-	name   string
-	count  int64
-}
-
-func (r *Commands) newUseGroup() *batch.Group[commandUseBatch] {
-	concurrency := r.client.UseConcurrency()
-	return batch.NewGroup(batch.GroupConfig[commandUseBatch]{
-		Window: 3 * time.Millisecond, MaxRows: useMaxRows, MaxBytes: useMaxBytes,
-		Size: useBytes, Attributable: attributableUseError, AfterCommit: r.afterUses,
-		Timeout: 3 * time.Second, Concurrency: concurrency, Log: r.log,
-	}, r.flushUses)
-}
-
-func useBytes(b commandUseBatch) int { return 192 + 4*(len(b.id)+len(b.name)) }
-
-func attributableUseError(err error) bool {
-	if db.RetryableTx(err, []error{errReceiptRace}) {
-		return false
-	}
-	if errors.Is(err, errUsePayload) || errors.Is(err, errUseOverflow) {
-		return true
-	}
-	return ent.IsConstraintError(err) || ent.IsValidationError(err)
-}
-
-func (r *Commands) RecordUse(ctx context.Context, batchID string, dto data.CommandUsedDTO) error {
-	b := commandUseBatch{id: batchID, userID: dto.UserID, name: tmpl.NormalizeName(dto.Name), count: dto.Count}
-	if b.count == 0 {
-		b.count = 1
-	}
-	if err := b.validate(); err != nil {
-		return err
-	}
-	return r.uses.Submit(ctx, b)
+	commandID int
+	id        string
+	userID    uint64
+	name      string
+	count     int64
 }
 
 func (b commandUseBatch) validate() error {
 	if err := validate.UserID(b.userID); err != nil {
 		return err
+	}
+	if b.count < 0 {
+		return fmt.Errorf("command use delta must be nonnegative")
+	}
+	if b.commandID > 0 {
+		return nil
 	}
 	if err := validate.CommandName(b.name); err != nil {
 		return err
@@ -80,49 +49,16 @@ func (b commandUseBatch) validate() error {
 	if b.id == "" || len(b.id) > 128 {
 		return fmt.Errorf("command use batch ID must contain 1..128 bytes")
 	}
-	if b.count < 0 {
-		return fmt.Errorf("command use delta must be nonnegative")
-	}
+
 	return nil
 }
 
-func (r *Commands) flushUses(ctx context.Context, items []commandUseBatch) error {
-	txn := r.app.StartTransaction("flush command uses")
-	defer txn.End()
-	ctx = newrelic.NewContext(ctx, txn)
-	check := false
-	err := db.RetryTx(ctx, func(ctx context.Context) error {
-		return db.WithExec(ctx, func(ctx context.Context) error {
-			return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
-				return commitUses(ctx, tx, items, &check)
-			})
-		})
-	}, errReceiptRace, errUseCheck)
-	monitor.NoticeError(txn, err)
-	return err
-}
-
-func (r *Commands) afterUses(_ context.Context, items []commandUseBatch) {
+func (r *Commands) afterUses(items []commandUseBatch) {
 	keys := make([]commandKey, len(items))
 	for i, b := range items {
-		keys[i] = commandKey{userID: b.userID, name: b.name}
+		keys[i] = b.key()
 	}
 	r.publications.Mark(keys)
-}
-
-func commitUses(ctx context.Context, tx *ent.Tx, items []commandUseBatch, check *bool) error {
-	fresh, err := unseenUses(ctx, tx, items)
-	if err != nil {
-		return err
-	}
-	rollups, err := collapseUses(fresh)
-	if err != nil {
-		return err
-	}
-	if err := insertUseReceipts(ctx, tx, fresh); err != nil {
-		return err
-	}
-	return applyUses(ctx, tx, rollups, check)
 }
 
 func applyUses(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch, check *bool) error {
@@ -140,10 +76,24 @@ func applyUses(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch, check
 	return errUseCheck
 }
 
+func (b commandUseBatch) key() commandKey {
+	if b.commandID > 0 {
+		return commandKey{userID: b.userID, id: b.commandID}
+	}
+	return commandKey{userID: b.userID, name: b.name}
+}
+
+func (b commandUseBatch) target() predicate.Commands {
+	if b.commandID > 0 {
+		return commands.IDEQ(b.commandID)
+	}
+	return commands.NameEQ(b.name)
+}
+
 func incrementUses(ctx context.Context, tx *ent.Tx, rollups []commandUseBatch) (int, error) {
 	updated := 0
 	for _, b := range rollups {
-		n, err := tx.Commands.Update().Where(commands.UserIDEQ(b.userID), commands.NameEQ(b.name), commands.UsesLTE(data.MaxCounter-b.count)).AddUses(b.count).Save(ctx)
+		n, err := tx.Commands.Update().Where(commands.UserIDEQ(b.userID), b.target(), commands.UsesLTE(data.MaxCounter-b.count)).AddUses(b.count).SetUsesDirty(true).Save(ctx)
 		if err != nil {
 			return 0, err
 		}
@@ -197,25 +147,10 @@ func filterUses(items []commandUseBatch, seen map[string]commandUseBatch) ([]com
 	return fresh, nil
 }
 
-func insertUseReceipts(ctx context.Context, tx *ent.Tx, items []commandUseBatch) error {
-	if len(items) == 0 {
-		return nil
-	}
-	builders := make([]*ent.CommandUseBatchCreate, len(items))
-	for i, b := range items {
-		builders[i] = tx.CommandUseBatch.Create().SetID(b.id).SetUserID(b.userID).SetName(b.name).SetCount(b.count)
-	}
-	err := tx.CommandUseBatch.CreateBulk(builders...).Exec(ctx)
-	if ent.IsConstraintError(err) {
-		return errors.Join(errReceiptRace, err)
-	}
-	return err
-}
-
 func collapseUses(items []commandUseBatch) ([]commandUseBatch, error) {
 	totals := make(map[commandKey]int64)
 	for _, b := range items {
-		key := commandKey{userID: b.userID, name: b.name}
+		key := b.key()
 		if totals[key] > data.MaxCounter-b.count {
 			return nil, errUseOverflow
 		}
@@ -223,19 +158,22 @@ func collapseUses(items []commandUseBatch) ([]commandUseBatch, error) {
 	}
 	out := make([]commandUseBatch, 0, len(totals))
 	for key, count := range totals {
-		out = append(out, commandUseBatch{userID: key.userID, name: key.name, count: count})
+		out = append(out, commandUseBatch{userID: key.userID, commandID: key.id, name: key.name, count: count})
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].userID == out[j].userID {
-			return out[i].name < out[j].name
+		if out[i].userID != out[j].userID {
+			return out[i].userID < out[j].userID
 		}
-		return out[i].userID < out[j].userID
+		if out[i].commandID != out[j].commandID {
+			return out[i].commandID < out[j].commandID
+		}
+		return out[i].name < out[j].name
 	})
 	return out, nil
 }
 
 func (b commandUseBatch) checkOverflow(ctx context.Context, tx *ent.Tx) error {
-	query := tx.Commands.Query().Where(commands.UserIDEQ(b.userID), commands.NameEQ(b.name))
+	query := tx.Commands.Query().Where(commands.UserIDEQ(b.userID), b.target())
 	row, err := query.Clone().ForUpdate().Only(ctx)
 	if db.RowLocksUnsupported(err) {
 		row, err = query.Only(ctx)

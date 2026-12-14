@@ -19,7 +19,7 @@ import (
 
 func fleetStreamSpecs() []StreamSpec {
 	specs := append([]StreamSpec{}, DataStreams...)
-	specs = append(specs, OutgressStream, OutgressSystemStream, YouTubeOutgressStream, YouTubeIngressStream)
+	specs = append(specs, OutgressStream, OutgressSystemStream)
 	return append(specs, feedStreams...)
 }
 

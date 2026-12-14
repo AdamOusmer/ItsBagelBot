@@ -37,11 +37,10 @@ func main() {
 	defer done()
 	log := core.Log
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error { return repository.MigrateSchema(ctx, client) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return repository.MigrateSchema(ctx, client)
+	})
+	defer store.Close()
 
 	svcboot.FatalIf(log, bus.EnsureStreams(core.Ctx, core.NATSURL, []bus.StreamSpec{bus.ChannelEventsStream}, log), "failed to provision channel event stream")
 
@@ -53,7 +52,7 @@ func main() {
 	svcboot.FatalIf(log, err, "failed to configure object storage")
 
 	repo := repository.New(client, n.Pub, objects, env.MustGet("R2_PUBLIC_URL"))
-	svcboot.FatalIf(log, repo.MigratePowered(core.Ctx), "failed to migrate powered overlays")
+	svcboot.FatalIf(log, store.Migrate(repo.MigratePowered), "failed to migrate powered overlays")
 	invalidations := bus.NewInvalidations(n.RPC, conf.CacheInvalidationPrefix.Get(), log)
 	clients := shared{
 		rpc:           n.RPC,
@@ -96,12 +95,7 @@ func main() {
 	svcboot.FatalIf(log, rpc.SubscribeAssets(wiring), "failed to subscribe asset rpc")
 	svcboot.FatalIf(log, rpc.SubscribeFeed(wiring.RPCWiring, feedService), "failed to subscribe feed rpc")
 
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	}, bus.LaneCheck("data", n.Grouped), health.NATS("overlay_feed", feedConn), usage.Check("overlay_usage"))
+	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped), health.NATS("overlay_feed", feedConn), usage.Check("overlay_usage"))
 
 	log.Info("overlays service started")
 

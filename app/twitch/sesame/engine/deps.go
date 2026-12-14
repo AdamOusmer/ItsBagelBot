@@ -198,13 +198,14 @@ type BalanceAdjustment struct {
 }
 
 type PointEarning struct {
-	Context       context.Context
-	BroadcasterID uint64
-	ViewerID      uint64
-	Login         string
-	Name          string
-	Points        int64
-	WatchSeconds  uint64
+	AccountCreatedAt int64
+	Context          context.Context
+	BroadcasterID    uint64
+	ViewerID         uint64
+	Login            string
+	Name             string
+	Points           int64
+	WatchSeconds     uint64
 }
 
 type PointTransfer struct {

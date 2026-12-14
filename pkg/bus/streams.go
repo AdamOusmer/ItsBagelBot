@@ -67,7 +67,6 @@ var DataStream = StreamSpec{
 	Replicas:     streamReplicas,
 }
 
-// Counter batches republished or replayed from DLQ after the 24-hour SQL receipt horizon are not deduplicated.
 var DataDeadLetterStream = StreamSpec{
 	Name:       "DATA_DLQ",
 	Subjects:   []string{DeadLetterPrefix + "data.>"},
@@ -150,33 +149,8 @@ var TwitchIngressRetryStream = StreamSpec{
 	BatchPublish: true,
 }
 
-var YouTubeOutgressStream = StreamSpec{
-	Name:         "YOUTUBE_OUTGRESS",
-	Subjects:     []string{"youtube.outgress.premium", "youtube.outgress.standard"},
-	Retention:    nats.WorkQueuePolicy,
-	MaxAge:       5 * time.Second,
-	MaxBytes:     64 << 20,
-	Storage:      nats.MemoryStorage,
-	BatchPublish: true,
-	Replicas:     streamReplicas,
-}
-
-var YouTubeIngressStream = StreamSpec{
-	Name: "YOUTUBE_INGRESS",
-	Subjects: []string{
-		"youtube.ingress.event.premium",
-		"youtube.ingress.event.standard",
-		"youtube.ingress.event.stream",
-		"youtube.ingress.status.>",
-	},
-	Retention:    nats.LimitsPolicy,
-	MaxAge:       10 * time.Second,
-	Storage:      nats.MemoryStorage,
-	Replicas:     streamReplicas,
-	MaxBytes:     32 << 20,
-	MaxMsgsPer:   100_000,
-	Duplicates:   10 * time.Second,
-	BatchPublish: true,
+func DataOwnerStreams() []StreamSpec {
+	return []StreamSpec{DataStream, DataDeadLetterStream, dataDeferralStream}
 }
 
 var DataStreams = []StreamSpec{
@@ -243,8 +217,7 @@ func resolveStreamForTopic(topic string) (string, error) {
 	specs := make([]StreamSpec, 0, len(DataStreams)+2)
 	specs = append(specs, DataStream)
 	specs = append(specs, IngressLaneSpecs()...)
-	specs = append(specs, TwitchIngressRetryStream, OutgressStream, OutgressSystemStream,
-		YouTubeOutgressStream, YouTubeIngressStream)
+	specs = append(specs, TwitchIngressRetryStream, OutgressStream, OutgressSystemStream)
 	specs = append(specs, feedStreams...)
 
 	for _, spec := range specs {

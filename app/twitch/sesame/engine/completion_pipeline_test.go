@@ -129,7 +129,7 @@ func TestProcessFinishFlushesOrNaksBeforeDeadline(t *testing.T) {
 
 func TestProcessAsyncTransferWaitsForReporterHandoff(t *testing.T) {
 	b := newCompletionBroker(t)
-	r := &LoyaltyReporter{pub: b.pub, log: zap.NewNop(), earn: map[earnKey]*earnAgg{}, bumps: map[counterAgg]*bumpAgg{}}
+	r := &LoyaltyReporter{pub: b.pub, log: zap.NewNop()}
 	release, queued := make(chan struct{}), make(chan struct{})
 	m := module.NewModule("deferred", module.KindCore)
 	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {

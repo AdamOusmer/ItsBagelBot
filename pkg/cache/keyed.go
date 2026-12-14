@@ -49,6 +49,7 @@ type Keyed[K comparable, V any] struct {
 	stripes [generationStripes]atomic.Uint64
 	loading map[K]int
 
+	entryBytes  func(V) int64
 	capacity    int64
 	ttl         time.Duration
 	staleWindow time.Duration
@@ -187,7 +188,14 @@ func (c *Keyed[K, V]) store(key K, value V, ttl time.Duration) {
 	if c.staleWindow > 0 {
 		e.freshUntil = time.Now().Add(ttl)
 	}
-	c.client.SetWithTTL(key, e, 1, ttl+c.staleWindow)
+	cost := int64(1)
+	if c.entryBytes != nil {
+		cost = max(cost, c.entryBytes(value))
+	}
+	if !c.client.SetWithTTL(key, e, cost, ttl+c.staleWindow) {
+		// An oversized replacement must not leave the previous revision readable.
+		c.client.Delete(key)
+	}
 }
 
 func (c *Keyed[K, V]) Invalidate(key K) {

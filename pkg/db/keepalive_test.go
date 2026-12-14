@@ -153,3 +153,37 @@ func TestKeepAliveBacksOffAfterFailedTick(t *testing.T) {
 		require.Equal(t, want, connector.tickOffsets(start))
 	})
 }
+
+func TestKeepAliveWarmsOnlyMissingPoolCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		limit, busy, want int
+	}{
+		{"busy", defaultMaxConns, keepAliveWarmFloor - 1, keepAliveWarmFloor},
+		{"small", 1, 0, 1},
+		{"above floor", defaultMaxConns, keepAliveWarmFloor, keepAliveWarmFloor + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				connector := newPingConnector()
+				connector.release = make(chan struct{})
+				pool := openPingPool(t, connector)
+				pool.SetMaxOpenConns(tc.limit)
+				for range tc.busy {
+					conn, err := pool.Conn(t.Context())
+					require.NoError(t, err)
+					defer conn.Close()
+				}
+
+				k := startKeepAliveLoop(t.Context(), pool)
+				synctest.Wait()
+				require.Equal(t, tc.want, pool.Stats().InUse)
+				require.Zero(t, pool.Stats().WaitCount)
+
+				close(connector.release)
+				synctest.Wait()
+				require.NoError(t, k.status())
+			})
+		})
+	}
+}

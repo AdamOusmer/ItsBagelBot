@@ -19,14 +19,14 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/oauth"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/channelpoints"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/oauth"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

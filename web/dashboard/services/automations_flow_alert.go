@@ -196,6 +196,11 @@ func (f *FlowStore) writeAlert(ctx context.Context, req flowSave) (FlowResult, e
 	if refusal, err := f.alertWriteRefusal(ctx, req, row); refusal != nil || err != nil {
 		return derefFlow(refusal), err
 	}
+	if req.move != nil {
+		req.move.Change.Alert, req.move.Change.Message = flowEnableKey(alert), message
+		req.move.Change.ModuleRevision = flowModuleRev(row)
+		return f.convertCommand(ctx, req, flowAlertWarnings(input.Enabled, row))
+	}
 	partial := flowAlertSwitch(alert, input.Enabled)
 	partial[flowMessageKey(alert)] = message
 	conflict, err := f.p.FlowModulePatch(ctx, flowAlertsPatch(userID, input.Enabled, partial, row))

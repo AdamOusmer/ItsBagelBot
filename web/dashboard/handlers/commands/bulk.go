@@ -7,11 +7,12 @@ import (
 	"errors"
 	"slices"
 
+	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 type bulkOp string
@@ -24,9 +25,10 @@ const (
 )
 
 type bulkResult struct {
-	Name    string `json:"name"`
-	OK      bool   `json:"ok"`
-	Missing bool   `json:"missing,omitzero"`
+	Revision int    `json:"revision,omitempty"`
+	Name     string `json:"name"`
+	OK       bool   `json:"ok"`
+	Missing  bool   `json:"missing,omitzero"`
 }
 
 func validBulk(op bulkOp, names []string) bool {
@@ -34,33 +36,38 @@ func validBulk(op bulkOp, names []string) bool {
 	return known && len(names) > 0 && len(names) <= bulkMax
 }
 
-func (c actionCtx) bulkToggle(name string, active bool) error {
+func (c actionCtx) bulkToggle(name string, active bool) (int, error) {
 	ctx := c.r.Context()
 	if catalog.IsBuiltinName(name) {
 		_, err := c.svc.SetModuleEnabled(ctx, c.uid, name, active)
-		return err
+		return 0, err
 	}
-	_, err := c.svc.SetCommandActive(ctx, c.uid, name, active)
-	return err
+	row, err := c.svc.SetCommandActive(ctx, c.uid, commandTarget(c.form, name, "_"+name), active)
+	return row.Revision, err
 }
 
-func (c actionCtx) bulkAction(op bulkOp) (func(string) error, error) {
+func (c actionCtx) bulkAction(op bulkOp) (func(string) (int, error), error) {
 	if op != bulkDelete {
-		return func(name string) error { return c.bulkToggle(name, op == bulkEnable) }, nil
+		return func(name string) (int, error) { return c.bulkToggle(name, op == bulkEnable) }, nil
 	}
 	rows, err := c.svc.ListCommands(c.r.Context(), c.uid)
 	if err != nil {
 		return nil, err
 	}
-	custom := make(map[string]bool, len(rows))
+	custom := make(map[string]contract.CommandView, len(rows))
 	for _, row := range rows {
-		custom[row.Name] = true
+		custom[row.Name] = row
 	}
-	return func(name string) error {
-		if !custom[name] || catalog.IsBuiltinName(name) {
-			return errors.New("not deletable")
+	return func(name string) (int, error) {
+		row, ok := custom[name]
+		if !ok || catalog.IsBuiltinName(name) {
+			return 0, errors.New("not deletable")
 		}
-		return c.svc.DeleteCommand(c.r.Context(), c.uid, name)
+		target := commandTarget(c.form, name, "_"+name)
+		if target.CommandID == 0 && target.Revision == 0 {
+			target = row
+		}
+		return 0, c.svc.DeleteCommand(c.r.Context(), c.uid, target)
 	}, nil
 }
 
@@ -71,12 +78,12 @@ func runBulk(c actionCtx, op bulkOp, names []string) ([]bulkResult, error) {
 	}
 	results := make([]bulkResult, 0, len(names))
 	for _, name := range names {
-		err := apply(name)
+		revision, err := apply(name)
 		missing := rpc.CodeOf(err) == rpc.CodeNotFound && !catalog.IsBuiltinName(name)
 		if err != nil && !missing {
 			c.svc.Log.Error("[commands] bulk failed", zap.String("op", string(op)), zap.Error(err))
 		}
-		results = append(results, bulkResult{Name: name, OK: err == nil, Missing: missing})
+		results = append(results, bulkResult{Name: name, OK: err == nil, Missing: missing, Revision: revision})
 	}
 	return results, nil
 }

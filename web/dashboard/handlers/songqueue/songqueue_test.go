@@ -6,8 +6,8 @@ package songqueue_test
 import (
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

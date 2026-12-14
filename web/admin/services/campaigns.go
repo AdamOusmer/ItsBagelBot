@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

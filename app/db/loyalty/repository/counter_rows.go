@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"cmp"
 	"context"
 	"maps"
@@ -127,7 +128,7 @@ func ensureCounters(ctx context.Context, tx *ent.Tx, plans []counterPlan) error 
 	for i, plan := range plans {
 		writes[i] = counterWrite{plan: plan}
 	}
-	return skippedConflict(counterBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
+	return entutil.IgnoreSkippedInsert(counterBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
 }
 
 func lockCounterValues(ctx context.Context, tx *ent.Tx, plans []counterPlan) (map[bumpKey]int64, error) {
@@ -137,7 +138,7 @@ func lockCounterValues(ctx context.Context, tx *ent.Tx, plans []counterPlan) (ma
 		targets[i] = counter.And(counter.UserIDEQ(plan.key.userID), counter.NameEQ(plan.key.name))
 	}
 	query := tx.Counter.Query().Where(counter.Or(targets...)).Order(ent.Asc(counter.FieldUserID), ent.Asc(counter.FieldName))
-	rows, err := readLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	rows, err := entutil.ReadLocked(ctx, query.Clone().ForUpdate().All, query.All)
 	for _, row := range rows {
 		values[bumpKey{userID: row.UserID, name: row.Name}] = row.Value
 	}
@@ -235,7 +236,7 @@ func ensureEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) error {
 	for i, key := range keys {
 		writes[i] = entryWrite{key: key}
 	}
-	return skippedConflict(entryBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
+	return entutil.IgnoreSkippedInsert(entryBulk(tx, writes).OnConflict(entsql.DoNothing()).Exec(ctx))
 }
 
 func lockEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) (map[bumpKey]*ent.CounterEntry, error) {
@@ -250,7 +251,7 @@ func lockEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) (map[bumpKey]*
 	}
 	query := tx.CounterEntry.Query().Where(counterentry.Or(targets...)).
 		Order(ent.Asc(counterentry.FieldUserID), ent.Asc(counterentry.FieldName), ent.Asc(counterentry.FieldCommand), ent.Asc(counterentry.FieldViewerID))
-	rows, err := readLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	rows, err := entutil.ReadLocked(ctx, query.Clone().ForUpdate().All, query.All)
 	current := make(map[bumpKey]*ent.CounterEntry, len(rows))
 	for _, row := range rows {
 		current[bumpKey{userID: row.UserID, name: row.Name, command: row.Command, viewerID: row.ViewerID}] = row

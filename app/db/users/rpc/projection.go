@@ -17,6 +17,16 @@ import (
 func SubscribeProjection(w Wiring, subject string) error {
 	return bus.ServeForUser[projection.Request, projection.UserReply](w.RPCWiring, subject,
 		func(ctx context.Context, req projection.Request, id uint64) (projection.UserReply, error) {
+			if req.FreshAccount {
+				instance, err := w.Repo.AccountInstance(ctx, id)
+				if ent.IsNotFound(err) {
+					return projection.UserReply{FreshAccount: true, UserID: req.UserID, Refusal: domainrpc.Refused(domainrpc.CodeNotFound, "user account not found")}, nil
+				}
+				if err != nil {
+					return projection.UserReply{}, err
+				}
+				return projection.UserReply{FreshAccount: true, UserID: req.UserID, AccountCreatedAt: instance}, nil
+			}
 			view, err := w.Repo.Get(ctx, id)
 			if ent.IsNotFound(err) {
 				return projection.UserReply{UserID: req.UserID, Refusal: domainrpc.Refused(domainrpc.CodeNotFound, "user account not found")}, nil

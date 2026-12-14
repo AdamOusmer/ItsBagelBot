@@ -16,6 +16,12 @@ const (
 	FieldID = "id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldAccountCreatedAt holds the string denoting the account_created_at field in the database.
+	FieldAccountCreatedAt = "account_created_at"
+	// FieldRevision holds the string denoting the revision field in the database.
+	FieldRevision = "revision"
+	// FieldMoving holds the string denoting the moving field in the database.
+	FieldMoving = "moving"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldAliases holds the string denoting the aliases field in the database.
@@ -36,6 +42,8 @@ const (
 	FieldAllowedUserID = "allowed_user_id"
 	// FieldUses holds the string denoting the uses field in the database.
 	FieldUses = "uses"
+	// FieldUsesDirty holds the string denoting the uses_dirty field in the database.
+	FieldUsesDirty = "uses_dirty"
 	// FieldBumpCounter holds the string denoting the bump_counter field in the database.
 	FieldBumpCounter = "bump_counter"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -50,6 +58,9 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldUserID,
+	FieldAccountCreatedAt,
+	FieldRevision,
+	FieldMoving,
 	FieldName,
 	FieldAliases,
 	FieldResponse,
@@ -60,6 +71,7 @@ var Columns = []string{
 	FieldUserCooldown,
 	FieldAllowedUserID,
 	FieldUses,
+	FieldUsesDirty,
 	FieldBumpCounter,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -82,6 +94,14 @@ func ValidColumn(column string) bool {
 //	import _ "ItsBagelBot/app/db/commands/ent/runtime"
 var (
 	Hooks [1]ent.Hook
+	// DefaultAccountCreatedAt holds the default value on creation for the "account_created_at" field.
+	DefaultAccountCreatedAt int64
+	// DefaultRevision holds the default value on creation for the "revision" field.
+	DefaultRevision int
+	// RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
+	RevisionValidator func(int) error
+	// DefaultMoving holds the default value on creation for the "moving" field.
+	DefaultMoving bool
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
 	// ResponseValidator is a validator for the "response" field. It is called by the builders before save.
@@ -102,6 +122,8 @@ var (
 	DefaultUses int64
 	// UsesValidator is a validator for the "uses" field. It is called by the builders before save.
 	UsesValidator func(int64) error
+	// DefaultUsesDirty holds the default value on creation for the "uses_dirty" field.
+	DefaultUsesDirty bool
 	// DefaultBumpCounter holds the default value on creation for the "bump_counter" field.
 	DefaultBumpCounter string
 	// BumpCounterValidator is a validator for the "bump_counter" field. It is called by the builders before save.
@@ -125,6 +147,21 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// ByAccountCreatedAt orders the results by the account_created_at field.
+func ByAccountCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAccountCreatedAt, opts...).ToFunc()
+}
+
+// ByRevision orders the results by the revision field.
+func ByRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevision, opts...).ToFunc()
+}
+
+// ByMoving orders the results by the moving field.
+func ByMoving(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMoving, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.
@@ -170,6 +207,11 @@ func ByAllowedUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByUses orders the results by the uses field.
 func ByUses(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUses, opts...).ToFunc()
+}
+
+// ByUsesDirty orders the results by the uses_dirty field.
+func ByUsesDirty(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUsesDirty, opts...).ToFunc()
 }
 
 // ByBumpCounter orders the results by the bump_counter field.

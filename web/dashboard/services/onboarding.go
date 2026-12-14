@@ -9,7 +9,7 @@ import (
 
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 type OAuthError string

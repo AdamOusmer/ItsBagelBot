@@ -67,7 +67,9 @@ func TestReporterGenerationOutlivesHandlerCutoff(t *testing.T) {
 			require.Empty(t, renewable)
 			require.True(t, bus.SubscriberHealthy(b.sub))
 			duplicateRan := false
-			require.NoError(t, p.dedup.Effect(t.Context(), EffectRef{Identity: "twitch-chat", Effect: EffectEarn}, func(context.Context) error {
+			peer, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			require.NoError(t, p.dedup.Effect(peer, EffectRef{Identity: "twitch-chat", Effect: EffectEarn}, func(context.Context) error {
 				duplicateRan = true
 				return nil
 			}))

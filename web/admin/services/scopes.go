@@ -9,7 +9,7 @@ import (
 
 	"ItsBagelBot/internal/domain/invalidate"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
+	"ItsBagelBot/web/console/platform/fabric"
 )
 
 func userKeys(id string, _ []string) []string {

@@ -120,9 +120,6 @@ func TestPublishRoutesEverySubjectToItsCatalogStream(t *testing.T) {
 		{"twitch.outgress.premium", "TWITCH_OUTGRESS"},
 		{"twitch.outgress.standard", "TWITCH_OUTGRESS"},
 		{"twitch.outgress.system", "TWITCH_OUTGRESS_SYSTEM"},
-		{"youtube.outgress.premium", "YOUTUBE_OUTGRESS"},
-		{"youtube.ingress.event.standard", "YOUTUBE_INGRESS"},
-		{"youtube.ingress.status.chat.up", "YOUTUBE_INGRESS"},
 	} {
 		t.Run(tc.subject, func(t *testing.T) {
 			before := f.storedMessages(t, tc.stream)

@@ -11,8 +11,12 @@ import (
 
 	"ItsBagelBot/app/db/commands/ent/migrate"
 
+	"ItsBagelBot/app/db/commands/ent/commandmove"
+	"ItsBagelBot/app/db/commands/ent/commandpublication"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/commandusebatch"
+	"ItsBagelBot/app/db/commands/ent/commandwatermark"
+	"ItsBagelBot/app/db/commands/ent/deliveryoffset"
 	"ItsBagelBot/app/db/commands/ent/fetchdefinition"
 	"ItsBagelBot/app/db/commands/ent/fetchkey"
 	"ItsBagelBot/app/db/commands/ent/fetchquota"
@@ -28,10 +32,18 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// CommandMove is the client for interacting with the CommandMove builders.
+	CommandMove *CommandMoveClient
+	// CommandPublication is the client for interacting with the CommandPublication builders.
+	CommandPublication *CommandPublicationClient
 	// CommandUseBatch is the client for interacting with the CommandUseBatch builders.
 	CommandUseBatch *CommandUseBatchClient
+	// CommandWatermark is the client for interacting with the CommandWatermark builders.
+	CommandWatermark *CommandWatermarkClient
 	// Commands is the client for interacting with the Commands builders.
 	Commands *CommandsClient
+	// DeliveryOffset is the client for interacting with the DeliveryOffset builders.
+	DeliveryOffset *DeliveryOffsetClient
 	// FetchDefinition is the client for interacting with the FetchDefinition builders.
 	FetchDefinition *FetchDefinitionClient
 	// FetchKey is the client for interacting with the FetchKey builders.
@@ -51,8 +63,12 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.CommandMove = NewCommandMoveClient(c.config)
+	c.CommandPublication = NewCommandPublicationClient(c.config)
 	c.CommandUseBatch = NewCommandUseBatchClient(c.config)
+	c.CommandWatermark = NewCommandWatermarkClient(c.config)
 	c.Commands = NewCommandsClient(c.config)
+	c.DeliveryOffset = NewDeliveryOffsetClient(c.config)
 	c.FetchDefinition = NewFetchDefinitionClient(c.config)
 	c.FetchKey = NewFetchKeyClient(c.config)
 	c.FetchQuota = NewFetchQuotaClient(c.config)
@@ -147,14 +163,18 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		CommandUseBatch: NewCommandUseBatchClient(cfg),
-		Commands:        NewCommandsClient(cfg),
-		FetchDefinition: NewFetchDefinitionClient(cfg),
-		FetchKey:        NewFetchKeyClient(cfg),
-		FetchQuota:      NewFetchQuotaClient(cfg),
-		Migrations:      NewMigrationsClient(cfg),
+		ctx:                ctx,
+		config:             cfg,
+		CommandMove:        NewCommandMoveClient(cfg),
+		CommandPublication: NewCommandPublicationClient(cfg),
+		CommandUseBatch:    NewCommandUseBatchClient(cfg),
+		CommandWatermark:   NewCommandWatermarkClient(cfg),
+		Commands:           NewCommandsClient(cfg),
+		DeliveryOffset:     NewDeliveryOffsetClient(cfg),
+		FetchDefinition:    NewFetchDefinitionClient(cfg),
+		FetchKey:           NewFetchKeyClient(cfg),
+		FetchQuota:         NewFetchQuotaClient(cfg),
+		Migrations:         NewMigrationsClient(cfg),
 	}, nil
 }
 
@@ -172,21 +192,25 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		CommandUseBatch: NewCommandUseBatchClient(cfg),
-		Commands:        NewCommandsClient(cfg),
-		FetchDefinition: NewFetchDefinitionClient(cfg),
-		FetchKey:        NewFetchKeyClient(cfg),
-		FetchQuota:      NewFetchQuotaClient(cfg),
-		Migrations:      NewMigrationsClient(cfg),
+		ctx:                ctx,
+		config:             cfg,
+		CommandMove:        NewCommandMoveClient(cfg),
+		CommandPublication: NewCommandPublicationClient(cfg),
+		CommandUseBatch:    NewCommandUseBatchClient(cfg),
+		CommandWatermark:   NewCommandWatermarkClient(cfg),
+		Commands:           NewCommandsClient(cfg),
+		DeliveryOffset:     NewDeliveryOffsetClient(cfg),
+		FetchDefinition:    NewFetchDefinitionClient(cfg),
+		FetchKey:           NewFetchKeyClient(cfg),
+		FetchQuota:         NewFetchQuotaClient(cfg),
+		Migrations:         NewMigrationsClient(cfg),
 	}, nil
 }
 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		CommandUseBatch.
+//		CommandMove.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -209,7 +233,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.CommandUseBatch, c.Commands, c.FetchDefinition, c.FetchKey, c.FetchQuota,
+		c.CommandMove, c.CommandPublication, c.CommandUseBatch, c.CommandWatermark,
+		c.Commands, c.DeliveryOffset, c.FetchDefinition, c.FetchKey, c.FetchQuota,
 		c.Migrations,
 	} {
 		n.Use(hooks...)
@@ -220,7 +245,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.CommandUseBatch, c.Commands, c.FetchDefinition, c.FetchKey, c.FetchQuota,
+		c.CommandMove, c.CommandPublication, c.CommandUseBatch, c.CommandWatermark,
+		c.Commands, c.DeliveryOffset, c.FetchDefinition, c.FetchKey, c.FetchQuota,
 		c.Migrations,
 	} {
 		n.Intercept(interceptors...)
@@ -230,10 +256,18 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *CommandMoveMutation:
+		return c.CommandMove.mutate(ctx, m)
+	case *CommandPublicationMutation:
+		return c.CommandPublication.mutate(ctx, m)
 	case *CommandUseBatchMutation:
 		return c.CommandUseBatch.mutate(ctx, m)
+	case *CommandWatermarkMutation:
+		return c.CommandWatermark.mutate(ctx, m)
 	case *CommandsMutation:
 		return c.Commands.mutate(ctx, m)
+	case *DeliveryOffsetMutation:
+		return c.DeliveryOffset.mutate(ctx, m)
 	case *FetchDefinitionMutation:
 		return c.FetchDefinition.mutate(ctx, m)
 	case *FetchKeyMutation:
@@ -244,6 +278,272 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Migrations.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// CommandMoveClient is a client for the CommandMove schema.
+type CommandMoveClient struct {
+	config
+}
+
+// NewCommandMoveClient returns a client for the CommandMove from the given config.
+func NewCommandMoveClient(c config) *CommandMoveClient {
+	return &CommandMoveClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `commandmove.Hooks(f(g(h())))`.
+func (c *CommandMoveClient) Use(hooks ...Hook) {
+	c.hooks.CommandMove = append(c.hooks.CommandMove, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `commandmove.Intercept(f(g(h())))`.
+func (c *CommandMoveClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CommandMove = append(c.inters.CommandMove, interceptors...)
+}
+
+// Create returns a builder for creating a CommandMove entity.
+func (c *CommandMoveClient) Create() *CommandMoveCreate {
+	mutation := newCommandMoveMutation(c.config, OpCreate)
+	return &CommandMoveCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CommandMove entities.
+func (c *CommandMoveClient) CreateBulk(builders ...*CommandMoveCreate) *CommandMoveCreateBulk {
+	return &CommandMoveCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CommandMoveClient) MapCreateBulk(slice any, setFunc func(*CommandMoveCreate, int)) *CommandMoveCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CommandMoveCreateBulk{err: fmt.Errorf("calling to CommandMoveClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CommandMoveCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CommandMoveCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CommandMove.
+func (c *CommandMoveClient) Update() *CommandMoveUpdate {
+	mutation := newCommandMoveMutation(c.config, OpUpdate)
+	return &CommandMoveUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CommandMoveClient) UpdateOne(_m *CommandMove) *CommandMoveUpdateOne {
+	mutation := newCommandMoveMutation(c.config, OpUpdateOne, withCommandMove(_m))
+	return &CommandMoveUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CommandMoveClient) UpdateOneID(id int) *CommandMoveUpdateOne {
+	mutation := newCommandMoveMutation(c.config, OpUpdateOne, withCommandMoveID(id))
+	return &CommandMoveUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CommandMove.
+func (c *CommandMoveClient) Delete() *CommandMoveDelete {
+	mutation := newCommandMoveMutation(c.config, OpDelete)
+	return &CommandMoveDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CommandMoveClient) DeleteOne(_m *CommandMove) *CommandMoveDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CommandMoveClient) DeleteOneID(id int) *CommandMoveDeleteOne {
+	builder := c.Delete().Where(commandmove.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CommandMoveDeleteOne{builder}
+}
+
+// Query returns a query builder for CommandMove.
+func (c *CommandMoveClient) Query() *CommandMoveQuery {
+	return &CommandMoveQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCommandMove},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CommandMove entity by its id.
+func (c *CommandMoveClient) Get(ctx context.Context, id int) (*CommandMove, error) {
+	return c.Query().Where(commandmove.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CommandMoveClient) GetX(ctx context.Context, id int) *CommandMove {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CommandMoveClient) Hooks() []Hook {
+	return c.hooks.CommandMove
+}
+
+// Interceptors returns the client interceptors.
+func (c *CommandMoveClient) Interceptors() []Interceptor {
+	return c.inters.CommandMove
+}
+
+func (c *CommandMoveClient) mutate(ctx context.Context, m *CommandMoveMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CommandMoveCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CommandMoveUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CommandMoveUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CommandMoveDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CommandMove mutation op: %q", m.Op())
+	}
+}
+
+// CommandPublicationClient is a client for the CommandPublication schema.
+type CommandPublicationClient struct {
+	config
+}
+
+// NewCommandPublicationClient returns a client for the CommandPublication from the given config.
+func NewCommandPublicationClient(c config) *CommandPublicationClient {
+	return &CommandPublicationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `commandpublication.Hooks(f(g(h())))`.
+func (c *CommandPublicationClient) Use(hooks ...Hook) {
+	c.hooks.CommandPublication = append(c.hooks.CommandPublication, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `commandpublication.Intercept(f(g(h())))`.
+func (c *CommandPublicationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CommandPublication = append(c.inters.CommandPublication, interceptors...)
+}
+
+// Create returns a builder for creating a CommandPublication entity.
+func (c *CommandPublicationClient) Create() *CommandPublicationCreate {
+	mutation := newCommandPublicationMutation(c.config, OpCreate)
+	return &CommandPublicationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CommandPublication entities.
+func (c *CommandPublicationClient) CreateBulk(builders ...*CommandPublicationCreate) *CommandPublicationCreateBulk {
+	return &CommandPublicationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CommandPublicationClient) MapCreateBulk(slice any, setFunc func(*CommandPublicationCreate, int)) *CommandPublicationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CommandPublicationCreateBulk{err: fmt.Errorf("calling to CommandPublicationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CommandPublicationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CommandPublicationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CommandPublication.
+func (c *CommandPublicationClient) Update() *CommandPublicationUpdate {
+	mutation := newCommandPublicationMutation(c.config, OpUpdate)
+	return &CommandPublicationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CommandPublicationClient) UpdateOne(_m *CommandPublication) *CommandPublicationUpdateOne {
+	mutation := newCommandPublicationMutation(c.config, OpUpdateOne, withCommandPublication(_m))
+	return &CommandPublicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CommandPublicationClient) UpdateOneID(id int) *CommandPublicationUpdateOne {
+	mutation := newCommandPublicationMutation(c.config, OpUpdateOne, withCommandPublicationID(id))
+	return &CommandPublicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CommandPublication.
+func (c *CommandPublicationClient) Delete() *CommandPublicationDelete {
+	mutation := newCommandPublicationMutation(c.config, OpDelete)
+	return &CommandPublicationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CommandPublicationClient) DeleteOne(_m *CommandPublication) *CommandPublicationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CommandPublicationClient) DeleteOneID(id int) *CommandPublicationDeleteOne {
+	builder := c.Delete().Where(commandpublication.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CommandPublicationDeleteOne{builder}
+}
+
+// Query returns a query builder for CommandPublication.
+func (c *CommandPublicationClient) Query() *CommandPublicationQuery {
+	return &CommandPublicationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCommandPublication},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CommandPublication entity by its id.
+func (c *CommandPublicationClient) Get(ctx context.Context, id int) (*CommandPublication, error) {
+	return c.Query().Where(commandpublication.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CommandPublicationClient) GetX(ctx context.Context, id int) *CommandPublication {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CommandPublicationClient) Hooks() []Hook {
+	return c.hooks.CommandPublication
+}
+
+// Interceptors returns the client interceptors.
+func (c *CommandPublicationClient) Interceptors() []Interceptor {
+	return c.inters.CommandPublication
+}
+
+func (c *CommandPublicationClient) mutate(ctx context.Context, m *CommandPublicationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CommandPublicationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CommandPublicationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CommandPublicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CommandPublicationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CommandPublication mutation op: %q", m.Op())
 	}
 }
 
@@ -380,6 +680,139 @@ func (c *CommandUseBatchClient) mutate(ctx context.Context, m *CommandUseBatchMu
 	}
 }
 
+// CommandWatermarkClient is a client for the CommandWatermark schema.
+type CommandWatermarkClient struct {
+	config
+}
+
+// NewCommandWatermarkClient returns a client for the CommandWatermark from the given config.
+func NewCommandWatermarkClient(c config) *CommandWatermarkClient {
+	return &CommandWatermarkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `commandwatermark.Hooks(f(g(h())))`.
+func (c *CommandWatermarkClient) Use(hooks ...Hook) {
+	c.hooks.CommandWatermark = append(c.hooks.CommandWatermark, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `commandwatermark.Intercept(f(g(h())))`.
+func (c *CommandWatermarkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CommandWatermark = append(c.inters.CommandWatermark, interceptors...)
+}
+
+// Create returns a builder for creating a CommandWatermark entity.
+func (c *CommandWatermarkClient) Create() *CommandWatermarkCreate {
+	mutation := newCommandWatermarkMutation(c.config, OpCreate)
+	return &CommandWatermarkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CommandWatermark entities.
+func (c *CommandWatermarkClient) CreateBulk(builders ...*CommandWatermarkCreate) *CommandWatermarkCreateBulk {
+	return &CommandWatermarkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CommandWatermarkClient) MapCreateBulk(slice any, setFunc func(*CommandWatermarkCreate, int)) *CommandWatermarkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CommandWatermarkCreateBulk{err: fmt.Errorf("calling to CommandWatermarkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CommandWatermarkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CommandWatermarkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CommandWatermark.
+func (c *CommandWatermarkClient) Update() *CommandWatermarkUpdate {
+	mutation := newCommandWatermarkMutation(c.config, OpUpdate)
+	return &CommandWatermarkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CommandWatermarkClient) UpdateOne(_m *CommandWatermark) *CommandWatermarkUpdateOne {
+	mutation := newCommandWatermarkMutation(c.config, OpUpdateOne, withCommandWatermark(_m))
+	return &CommandWatermarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CommandWatermarkClient) UpdateOneID(id uint64) *CommandWatermarkUpdateOne {
+	mutation := newCommandWatermarkMutation(c.config, OpUpdateOne, withCommandWatermarkID(id))
+	return &CommandWatermarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CommandWatermark.
+func (c *CommandWatermarkClient) Delete() *CommandWatermarkDelete {
+	mutation := newCommandWatermarkMutation(c.config, OpDelete)
+	return &CommandWatermarkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CommandWatermarkClient) DeleteOne(_m *CommandWatermark) *CommandWatermarkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CommandWatermarkClient) DeleteOneID(id uint64) *CommandWatermarkDeleteOne {
+	builder := c.Delete().Where(commandwatermark.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CommandWatermarkDeleteOne{builder}
+}
+
+// Query returns a query builder for CommandWatermark.
+func (c *CommandWatermarkClient) Query() *CommandWatermarkQuery {
+	return &CommandWatermarkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCommandWatermark},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CommandWatermark entity by its id.
+func (c *CommandWatermarkClient) Get(ctx context.Context, id uint64) (*CommandWatermark, error) {
+	return c.Query().Where(commandwatermark.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CommandWatermarkClient) GetX(ctx context.Context, id uint64) *CommandWatermark {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CommandWatermarkClient) Hooks() []Hook {
+	return c.hooks.CommandWatermark
+}
+
+// Interceptors returns the client interceptors.
+func (c *CommandWatermarkClient) Interceptors() []Interceptor {
+	return c.inters.CommandWatermark
+}
+
+func (c *CommandWatermarkClient) mutate(ctx context.Context, m *CommandWatermarkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CommandWatermarkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CommandWatermarkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CommandWatermarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CommandWatermarkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CommandWatermark mutation op: %q", m.Op())
+	}
+}
+
 // CommandsClient is a client for the Commands schema.
 type CommandsClient struct {
 	config
@@ -511,6 +944,139 @@ func (c *CommandsClient) mutate(ctx context.Context, m *CommandsMutation) (Value
 		return (&CommandsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Commands mutation op: %q", m.Op())
+	}
+}
+
+// DeliveryOffsetClient is a client for the DeliveryOffset schema.
+type DeliveryOffsetClient struct {
+	config
+}
+
+// NewDeliveryOffsetClient returns a client for the DeliveryOffset from the given config.
+func NewDeliveryOffsetClient(c config) *DeliveryOffsetClient {
+	return &DeliveryOffsetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `deliveryoffset.Hooks(f(g(h())))`.
+func (c *DeliveryOffsetClient) Use(hooks ...Hook) {
+	c.hooks.DeliveryOffset = append(c.hooks.DeliveryOffset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `deliveryoffset.Intercept(f(g(h())))`.
+func (c *DeliveryOffsetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DeliveryOffset = append(c.inters.DeliveryOffset, interceptors...)
+}
+
+// Create returns a builder for creating a DeliveryOffset entity.
+func (c *DeliveryOffsetClient) Create() *DeliveryOffsetCreate {
+	mutation := newDeliveryOffsetMutation(c.config, OpCreate)
+	return &DeliveryOffsetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DeliveryOffset entities.
+func (c *DeliveryOffsetClient) CreateBulk(builders ...*DeliveryOffsetCreate) *DeliveryOffsetCreateBulk {
+	return &DeliveryOffsetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DeliveryOffsetClient) MapCreateBulk(slice any, setFunc func(*DeliveryOffsetCreate, int)) *DeliveryOffsetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DeliveryOffsetCreateBulk{err: fmt.Errorf("calling to DeliveryOffsetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DeliveryOffsetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DeliveryOffsetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DeliveryOffset.
+func (c *DeliveryOffsetClient) Update() *DeliveryOffsetUpdate {
+	mutation := newDeliveryOffsetMutation(c.config, OpUpdate)
+	return &DeliveryOffsetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DeliveryOffsetClient) UpdateOne(_m *DeliveryOffset) *DeliveryOffsetUpdateOne {
+	mutation := newDeliveryOffsetMutation(c.config, OpUpdateOne, withDeliveryOffset(_m))
+	return &DeliveryOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DeliveryOffsetClient) UpdateOneID(id string) *DeliveryOffsetUpdateOne {
+	mutation := newDeliveryOffsetMutation(c.config, OpUpdateOne, withDeliveryOffsetID(id))
+	return &DeliveryOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DeliveryOffset.
+func (c *DeliveryOffsetClient) Delete() *DeliveryOffsetDelete {
+	mutation := newDeliveryOffsetMutation(c.config, OpDelete)
+	return &DeliveryOffsetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DeliveryOffsetClient) DeleteOne(_m *DeliveryOffset) *DeliveryOffsetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DeliveryOffsetClient) DeleteOneID(id string) *DeliveryOffsetDeleteOne {
+	builder := c.Delete().Where(deliveryoffset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DeliveryOffsetDeleteOne{builder}
+}
+
+// Query returns a query builder for DeliveryOffset.
+func (c *DeliveryOffsetClient) Query() *DeliveryOffsetQuery {
+	return &DeliveryOffsetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDeliveryOffset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DeliveryOffset entity by its id.
+func (c *DeliveryOffsetClient) Get(ctx context.Context, id string) (*DeliveryOffset, error) {
+	return c.Query().Where(deliveryoffset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DeliveryOffsetClient) GetX(ctx context.Context, id string) *DeliveryOffset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DeliveryOffsetClient) Hooks() []Hook {
+	return c.hooks.DeliveryOffset
+}
+
+// Interceptors returns the client interceptors.
+func (c *DeliveryOffsetClient) Interceptors() []Interceptor {
+	return c.inters.DeliveryOffset
+}
+
+func (c *DeliveryOffsetClient) mutate(ctx context.Context, m *DeliveryOffsetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DeliveryOffsetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DeliveryOffsetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DeliveryOffsetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DeliveryOffsetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DeliveryOffset mutation op: %q", m.Op())
 	}
 }
 
@@ -1050,11 +1616,12 @@ func (c *MigrationsClient) mutate(ctx context.Context, m *MigrationsMutation) (V
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		CommandUseBatch, Commands, FetchDefinition, FetchKey, FetchQuota,
-		Migrations []ent.Hook
+		CommandMove, CommandPublication, CommandUseBatch, CommandWatermark, Commands,
+		DeliveryOffset, FetchDefinition, FetchKey, FetchQuota, Migrations []ent.Hook
 	}
 	inters struct {
-		CommandUseBatch, Commands, FetchDefinition, FetchKey, FetchQuota,
+		CommandMove, CommandPublication, CommandUseBatch, CommandWatermark, Commands,
+		DeliveryOffset, FetchDefinition, FetchKey, FetchQuota,
 		Migrations []ent.Interceptor
 	}
 )

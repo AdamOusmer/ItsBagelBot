@@ -5,8 +5,10 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -17,35 +19,64 @@ import (
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/monitor"
 )
 
 type GiftNotifier struct {
-	nc           *nats.Conn
-	sendSubject  string
-	emailSubject string
-	mailer       *mail.Mailer
-	log          *zap.Logger
+	nc             *nats.Conn
+	sendSubject    string
+	emailSubject   string
+	userGetSubject string
+	mailer         *mail.Mailer
+	log            *zap.Logger
 }
 
 type GiftNotifierConfig struct {
-	SendSubject  string
-	EmailSubject string
-	Mailer       *mail.Mailer
+	SendSubject    string
+	EmailSubject   string
+	UserGetSubject string
+	Mailer         *mail.Mailer
 }
 
 func NewGiftNotifier(w bus.RPCWiring, cfg GiftNotifierConfig) *GiftNotifier {
 	return &GiftNotifier{
-		nc:           w.NC,
-		sendSubject:  cfg.SendSubject,
-		emailSubject: cfg.EmailSubject,
-		mailer:       cfg.Mailer,
-		log:          w.Log,
+		nc:             w.NC,
+		sendSubject:    cfg.SendSubject,
+		emailSubject:   cfg.EmailSubject,
+		userGetSubject: cfg.UserGetSubject,
+		mailer:         cfg.Mailer,
+		log:            w.Log,
 	}
+}
+
+func (g *GiftNotifier) senderLogin(ctx context.Context, notice web.GiftNotice) string {
+	req := usersrpc.AdminRequest{UserID: strconv.FormatUint(notice.GiftedByID, 10)}
+	reply, err := bus.RequestJSONTimeout[usersrpc.AdminReply](ctx, g.nc, g.userGetSubject, req, 2*time.Second)
+	if err != nil || reply.User == nil {
+		return ""
+	}
+	if reply.User.ID != notice.GiftedByID {
+		return ""
+	}
+	return reply.User.Username
 }
 
 func (g *GiftNotifier) Notify(ctx context.Context, notice web.GiftNotice) error {
 
-	g.sendEmail(ctx, notice)
+	notice.GiftedByLogin = g.senderLogin(ctx, notice)
+	if g.mailer == nil {
+		return g.sendNotification(ctx, notice)
+	}
+	var wg sync.WaitGroup
+	var emailErr error
+	mailCtx := monitor.Concurrent(ctx)
+	wg.Go(func() { emailErr = g.sendEmail(mailCtx, notice) })
+	notificationErr := g.sendNotification(ctx, notice)
+	wg.Wait()
+	return errors.Join(notificationErr, emailErr)
+}
+
+func (g *GiftNotifier) sendNotification(ctx context.Context, notice web.GiftNotice) error {
 
 	body := "You have been gifted ItsBagelBot Premium"
 	if notice.GiftedByLogin != "" {
@@ -64,54 +95,30 @@ func (g *GiftNotifier) Notify(ctx context.Context, notice web.GiftNotice) error 
 			ActorLogin:   notice.GiftedByLogin,
 			RequestID:    "tebex-gift-" + notice.WebhookID,
 		}, 5*time.Second)
-	if err != nil {
-		return err
-	}
-	if reply.Error != "" {
-		return fmt.Errorf("notifications send: %s", reply.Error)
+	if err != nil || reply.Error != "" {
+		return errors.New("direct gift notification failed")
 	}
 	return nil
 }
 
-func (g *GiftNotifier) sendEmail(ctx context.Context, notice web.GiftNotice) {
-
-	if g.mailer == nil {
-		return
-	}
-
+func (g *GiftNotifier) sendEmail(ctx context.Context, notice web.GiftNotice) error {
 	recipient := strconv.FormatUint(notice.RecipientID, 10)
-
 	reply, err := bus.RequestJSONTimeout[usersrpc.EmailGetReply](ctx, g.nc, g.emailSubject,
 		usersrpc.EmailGetRequest{UserID: recipient}, 3*time.Second)
-	switch {
-	case err != nil:
-		g.log.Warn("gift email skipped: contact email lookup failed",
-			zap.String("webhook_id", notice.WebhookID),
-			zap.Uint64("recipient", notice.RecipientID),
-			zap.Error(err))
-		return
-	case reply.Error != "":
-		g.log.Warn("gift email skipped: contact email lookup failed",
-			zap.String("webhook_id", notice.WebhookID),
-			zap.Uint64("recipient", notice.RecipientID),
-			zap.String("error", reply.Error))
-		return
-	case reply.Email == "":
-		g.log.Info("gift email skipped: no contact email on record",
-			zap.String("webhook_id", notice.WebhookID),
-			zap.Uint64("recipient", notice.RecipientID))
-		return
+	if err != nil || reply.Error != "" {
+		return errors.New("gift email contact lookup failed")
 	}
-
-	if err := g.mailer.SendGift(ctx, mail.GiftMessage{To: reply.Email, Locale: reply.Locale, GiftedByLogin: notice.GiftedByLogin, PersonalMessage: notice.GiftMessage, IdempotencyKey: "tebex-gift-" + notice.WebhookID}); err != nil {
-		g.log.Warn("gift email send failed",
-			zap.String("webhook_id", notice.WebhookID),
-			zap.Uint64("recipient", notice.RecipientID),
-			zap.Error(err))
-		return
+	if reply.Email == "" {
+		g.log.Info("gift email skipped: no contact email on record", zap.String("webhook_id", notice.WebhookID), zap.Uint64("recipient", notice.RecipientID))
+		return nil
 	}
-
-	g.log.Info("gift email sent",
-		zap.String("webhook_id", notice.WebhookID),
-		zap.Uint64("recipient", notice.RecipientID))
+	message := mail.GiftMessage{
+		To: reply.Email, Locale: reply.Locale, GiftedByLogin: notice.GiftedByLogin,
+		PersonalMessage: notice.GiftMessage, IdempotencyKey: "tebex-gift-" + notice.WebhookID,
+	}
+	if err := g.mailer.SendGift(ctx, message); err != nil {
+		return errors.New("gift email send failed")
+	}
+	g.log.Info("gift email sent", zap.String("webhook_id", notice.WebhookID), zap.Uint64("recipient", notice.RecipientID))
+	return nil
 }

@@ -15,7 +15,7 @@ import (
 
 func (p *batchPublisher) acceptAndResolve(err error) uint64 {
 	sequence := p.markAccepted()
-	p.completeSequences([]uint64{sequence}, err)
+	p.completeBatch([]publishRequest{{sequence: sequence}}, err)
 	return sequence
 }
 
@@ -60,7 +60,7 @@ func TestFlushWaitsForItsAdmissionsRatherThanLaterCompletion(t *testing.T) {
 	default:
 	}
 
-	pub.completeSequences([]uint64{first}, nil)
+	pub.completeBatch([]publishRequest{{sequence: first}}, nil)
 	assert.NoError(t, <-finished)
 }
 
@@ -71,7 +71,7 @@ func TestConcurrentFlushesBothReportTheSameFailedWindow(t *testing.T) {
 	results := []<-chan error{flushAsync(pub), flushAsync(pub)}
 	awaitRegisteredFlushes(t, 2, pub)
 
-	pub.completeSequences([]uint64{sequence}, want)
+	pub.completeBatch([]publishRequest{{sequence: sequence}}, want)
 
 	for _, result := range results {
 		assert.ErrorIs(t, <-result, want)
@@ -106,7 +106,7 @@ func TestPublishCompletionPreservesGapsAcrossGrowthAndWrap(t *testing.T) {
 	require.Zero(t, pub.completed, "the unresolved first sequence must hold the frontier")
 	require.Greater(t, len(pub.resolved), initialCapacity, "the ring must grow around the gap")
 
-	pub.completeSequences([]uint64{first}, nil)
+	pub.completeBatch([]publishRequest{{sequence: first}}, nil)
 
 	assert.Equal(t, pub.accepted.Load(), pub.completed, "growth lost a completion")
 	assertCompletionRingReuse(t, pub)
@@ -121,10 +121,10 @@ func assertCompletionRingReuse(t *testing.T, pub *batchPublisher) {
 			pub.markAccepted()
 		}
 		for offset := uint64(32); offset > 1; offset-- {
-			pub.completeSequences([]uint64{base + offset}, nil)
+			pub.completeBatch([]publishRequest{{sequence: base + offset}}, nil)
 		}
 		require.Equal(t, base, pub.completed, "ring reuse skipped a gap")
-		pub.completeSequences([]uint64{base + 1}, nil)
+		pub.completeBatch([]publishRequest{{sequence: base + 1}}, nil)
 		require.Equal(t, base+32, pub.completed, "ring reuse lost completions")
 	}
 	assert.Len(t, pub.resolved, capacity, "settled throughput must not grow the ring")
@@ -149,7 +149,8 @@ func TestFlushRegressionCancelledAdmissionResolvesItsReservation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := pub.admitLocked(ctx, &publishBatchWorker{requests: make(chan publishRequest)}, publishRequest{})
+	pub.workers["blocked"] = &publishBatchWorker{requests: make(chan publishRequest)}
+	err := pub.admit(ctx, "blocked", publishRequest{})
 
 	require.ErrorIs(t, err, context.Canceled)
 	select {
@@ -168,7 +169,7 @@ func TestFlushRegressionCancelledFlushLeavesFailureForLaterCaller(t *testing.T) 
 	require.ErrorIs(t, pub.Flush(ctx), context.Canceled)
 
 	want := errors.New("broker rejected cohort")
-	pub.completeSequences([]uint64{sequence}, want)
+	pub.completeBatch([]publishRequest{{sequence: sequence}}, want)
 
 	assert.ErrorIs(t, pub.Flush(context.Background()), want, "the failure must be preserved for a later caller")
 }
@@ -181,11 +182,11 @@ func TestFlushRegressionNewHealthyFlushDoesNotInheritOldOverlapFailure(t *testin
 	healthy := pub.markAccepted()
 	oldID := pub.registerFlush(healthy)
 	want := errors.New("old cohort failed")
-	pub.completeSequences([]uint64{failed}, want)
+	pub.completeBatch([]publishRequest{{sequence: failed}}, want)
 	require.ErrorIs(t, pub.waitFlush(ctx, failed, firstID), want, "the first overlapping Flush sees the old failure")
 
 	newID := pub.registerFlush(healthy)
-	pub.completeSequences([]uint64{healthy}, nil)
+	pub.completeBatch([]publishRequest{{sequence: healthy}}, nil)
 
 	assert.NoError(t, pub.waitFlush(ctx, healthy, newID), "a new healthy Flush during an older overlap")
 	assert.ErrorIs(t, pub.waitFlush(ctx, healthy, oldID), want, "the older overlapping Flush keeps its failure")
@@ -199,14 +200,14 @@ func TestFlushRegressionPoolWaitsForEveryMemberAfterFailure(t *testing.T) {
 	awaitRegisteredFlushes(t, 1, first, second)
 
 	want := errors.New("first member failed")
-	first.completeSequences([]uint64{firstSequence}, want)
+	first.completeBatch([]publishRequest{{sequence: firstSequence}}, want)
 	select {
 	case err := <-done:
 		t.Fatalf("pool Flush() returned %v before the other member settled", err)
 	case <-time.After(50 * time.Millisecond):
 	}
 
-	second.completeSequences([]uint64{secondSequence}, nil)
+	second.completeBatch([]publishRequest{{sequence: secondSequence}}, nil)
 	select {
 	case err := <-done:
 		assert.ErrorIs(t, err, want)

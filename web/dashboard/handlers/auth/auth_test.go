@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/oauth"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -127,7 +128,9 @@ func (r *Loyalty) commitBalanceMutation(ctx context.Context, op balanceOperation
 	err := retryTx(ctx, func(ctx context.Context) error {
 		return db.WithExec(ctx, func(ctx context.Context) error {
 			var err error
-			result, err = r.balanceMutationTx(ctx, op)
+			result, err = db.WithTxResult(ctx, r.client, func(tx *ent.Tx) (BalanceMutationResult, error) {
+				return r.applyBalanceMutation(ctx, tx, op)
+			})
 			return err
 		})
 	})
@@ -137,29 +140,9 @@ func (r *Loyalty) commitBalanceMutation(ctx context.Context, op balanceOperation
 	return result, nil
 }
 
-func (r *Loyalty) balanceMutationTx(ctx context.Context, op balanceOperation) (BalanceMutationResult, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return BalanceMutationResult{}, err
-	}
-	defer tx.Rollback()
-	result, err := r.applyBalanceMutation(ctx, tx, op)
-	if err != nil {
-		return BalanceMutationResult{}, err
-	}
-	return result, tx.Commit()
-}
-
 func (r *Loyalty) applyBalanceMutation(ctx context.Context, tx *ent.Tx, op balanceOperation) (BalanceMutationResult, error) {
-	account, err := r.fence(ctx, tx, op.UserID, 0)
-	if err != nil {
+	if err := r.admitBalanceMutation(ctx, tx, op); err != nil {
 		return BalanceMutationResult{}, err
-	}
-	if account.deleted {
-		return BalanceMutationResult{}, ErrCreditAccountRetired
-	}
-	if !account.admitsInstance(op.AccountCreatedAt) {
-		return BalanceMutationResult{}, ErrCreditAccountMismatch
 	}
 	result, err := r.replayBalanceMutation(ctx, tx, op)
 	if err != nil || result.Replayed {
@@ -205,7 +188,7 @@ func (r *Loyalty) applyBalanceDebit(ctx context.Context, client *ent.Client, adj
 
 func (r *Loyalty) replayBalanceMutation(ctx context.Context, tx *ent.Tx, op balanceOperation) (BalanceMutationResult, error) {
 	q := tx.BalanceCredit.Query().Where(balancecredit.IDEQ(op.UserID), balancecredit.KeyHashEQ(op.keyHash[:]))
-	row, err := readLocked(ctx, q.Clone().ForUpdate().Only, q.Only)
+	row, err := entutil.ReadLocked(ctx, q.Clone().ForUpdate().Only, q.Only)
 	if ent.IsNotFound(err) {
 		return BalanceMutationResult{}, nil
 	}
@@ -242,6 +225,19 @@ func (op balanceOperation) insertReceipt(ctx context.Context, tx *ent.Tx, result
 	return tx.BalanceCredit.Create().SetID(op.UserID).SetKeyHash(op.keyHash[:]).SetPayloadHash(op.payloadHash[:]).SetAccountCreatedAt(op.AccountCreatedAt).SetBalanceReply(body).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx)
 }
 
-func (a loyaltyAccountState) admitsInstance(instance int64) bool {
-	return a.instance == 0 || a.instance == instance
+func (r *Loyalty) admitBalanceMutation(ctx context.Context, tx *ent.Tx, op balanceOperation) error {
+	account, err := r.fence(ctx, tx, op.UserID, op.AccountCreatedAt)
+	if err != nil {
+		return err
+	}
+	if account.deleted {
+		return ErrCreditAccountRetired
+	}
+	if account.instance == op.AccountCreatedAt {
+		return nil
+	}
+	if account.instance != 0 {
+		return ErrCreditAccountMismatch
+	}
+	return r.replaceLoyaltyAccount(ctx, tx, loyaltyAccountReplacement{userID: op.UserID, next: op.AccountCreatedAt})
 }

@@ -9,7 +9,7 @@ import (
 
 	"ItsBagelBot/internal/domain/validate"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
 )
 

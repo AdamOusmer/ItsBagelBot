@@ -8,8 +8,8 @@ import (
 
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
-	"ItsBagelBot/web/dashboard/platform/oauth"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/oauth"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 func (s *Services) BotTokenSet(ctx context.Context, tokens oauth.Tokens) error {

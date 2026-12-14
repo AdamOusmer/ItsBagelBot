@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/newrelic/go-agent/v3/newrelic"
@@ -22,7 +23,6 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/health"
-	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
 
@@ -89,7 +89,6 @@ func (w consumerWiring) register(ctx context.Context, nrApp *newrelic.Applicatio
 		subject string
 		handle  func(*bus.Message) error
 	}{
-		{"loyalty earned events", data.SubjectLoyaltyEarned, recordEarned(w.repo, w.log)},
 		{"user deleted events", data.SubjectUserDeleted, accountEvents(accountChange{"deletion", w.repo.DeleteAccount}, w.log)},
 		{"user lifecycle events", data.SubjectUserChanged, accountEvents(accountChange{"lifecycle", w.repo.RestoreUser}, w.log)},
 	}
@@ -102,25 +101,7 @@ func (w consumerWiring) register(ctx context.Context, nrApp *newrelic.Applicatio
 }
 
 func counterSubjects() []string {
-	subjects := []string{data.SubjectLoyaltyCounters}
-	for partition := range data.CounterPartitions {
-		subjects = append(subjects, data.CounterSubject(uint64(partition)))
-	}
-	return subjects
-}
-
-type earnedProcessor interface {
-	ApplyEarned(context.Context, data.LoyaltyEarnedDTO) error
-}
-
-func recordEarned(repo earnedProcessor, log *zap.Logger) func(*bus.Message) error {
-	return loyaltyBatchHandler("earned", log, func(ctx context.Context, dto data.LoyaltyEarnedDTO, messageID string) error {
-		if dto.UserID == 0 || len(dto.Entries) == 0 {
-			return nil
-		}
-		dto.BatchID = batchIdentity(dto.BatchID, messageID)
-		return repo.ApplyEarned(ctx, dto)
-	})
+	return append([]string{data.SubjectLoyaltyCounters}, data.Partitions(data.CounterSubject)...)
 }
 
 type counterApplier interface {
@@ -128,45 +109,17 @@ type counterApplier interface {
 }
 
 func recordCounters(repo counterApplier, log *zap.Logger) bus.OrderedHandler {
+	return databoot.Ordered(log, repo.ApplyCounters)
+}
+
+func (w consumerWiring) ordered() bus.OrderedHandler {
+	counters := recordCounters(w.repo, w.log)
+	earnings := databoot.Ordered(w.log, w.repo.ApplyEarnings)
 	return func(ctx context.Context, batch bus.OrderedBatch) error {
-		deliveries := make([]repository.CounterDelivery, len(batch.Messages))
-		for i, msg := range batch.Messages {
-			deliveries[i] = decodeCounterDelivery(msg, log)
+		if batch.Subject == data.SubjectLoyaltyEarned || strings.HasPrefix(batch.Subject, data.SubjectLoyaltyEarned+".") {
+			return earnings(ctx, batch)
 		}
-		return repo.ApplyCounters(ctx, batch.Subject, deliveries)
-	}
-}
-
-func decodeCounterDelivery(msg *bus.Message, log *zap.Logger) repository.CounterDelivery {
-	delivery := repository.CounterDelivery{Sequence: msg.StreamSequence()}
-	if err := codec.Unmarshal(msg.Payload, &delivery.Event); err != nil {
-		monitor.TxnLogger(msg.Context(), log).Warn("loyalty: bad counter payload", zap.Uint64("sequence", delivery.Sequence), zap.Error(err))
-		delivery.Malformed = true
-	}
-	return delivery
-}
-
-func batchIdentity(batchID, messageID string) string {
-	if batchID != "" {
-		return batchID
-	}
-	return messageID
-}
-
-func loyaltyBatchHandler[T any](kind string, log *zap.Logger, apply func(context.Context, T, string) error) func(*bus.Message) error {
-	return func(msg *bus.Message) error {
-		log := monitor.TxnLogger(msg.Context(), log)
-		var dto T
-		if err := codec.Unmarshal(msg.Payload, &dto); err != nil {
-			log.Warn("loyalty: bad "+kind+" payload", zap.Error(err))
-			return nil
-		}
-		err := apply(msg.Context(), dto, msg.UUID)
-		if errors.Is(err, repository.ErrInvalidInput) {
-			log.Warn("loyalty: dropping invalid "+kind+" batch", zap.String("message_id", msg.UUID), zap.Error(err))
-			return nil
-		}
-		return err
+		return counters(ctx, batch)
 	}
 }
 
@@ -192,32 +145,27 @@ func main() {
 	log := core.Log
 	shutdown := shutdownContext(core.Ctx, shutdownBudget)
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, repository.MigrateSchema)
+	defer store.Close()
 
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error {
-		return repository.MigrateSchema(ctx, client, driver.Dialect())
-	})
-
-	repo := repository.NewLoyalty(client, driver, core.NR, log)
-	maintenanceDone := make(chan struct{})
-	go func() { defer close(maintenanceDone); repo.MaintainReceipts(core.Ctx) }()
-	defer func() { <-maintenanceDone }()
+	repo := repository.NewLoyalty(client, store.Driver, core.NR, log)
 	vc := svcboot.MustValkey(core)
 	defer vc.Close()
 	repo.SetBalanceCache(vc)
+	nc := svcboot.MustRPCConn(core, bus.RPCURL(core.NATSURL))
+	defer nc.Close()
+	h := bus.NewInvalidations(nc, conf.CacheInvalidationPrefix.Get(), log)
+	repo.SetInvalidations(h)
+
+	maintenanceDone := make(chan struct{})
+	go func() { defer close(maintenanceDone); repo.MaintainReceipts(core.Ctx) }()
+	defer func() { <-maintenanceDone }()
 	watchCtx, stopWatch := context.WithCancel(core.Ctx)
 	watchDone := make(chan struct{})
 	watchConsumer := watchtime.NewConsumer(vc, repo.ApplyWatchAward, log, watchtime.WithHistoryMaintenance(repo.PruneWatchHistory))
 	svcboot.FatalIf(log, watchConsumer.Ensure(core.Ctx), "failed to initialize watch outbox consumer")
 	go func() { defer close(watchDone); watchConsumer.Run(watchCtx) }()
 	defer func() { stopWatch(); <-watchDone }()
-
-	nc := svcboot.MustRPCConn(core, bus.RPCURL(core.NATSURL))
-	defer nc.Close()
-	h := bus.NewInvalidations(nc, conf.CacheInvalidationPrefix.Get(), log)
-	repo.SetInvalidations(h)
 
 	grouped, err := bus.NewSubscriber(core.NATSURL, serviceName, log)
 	svcboot.FatalIf(log, err, "failed to connect group subscriber")
@@ -226,8 +174,8 @@ func main() {
 
 	svcboot.FatalIf(log, (consumerWiring{repo: repo, log: log}).register(core.Ctx, core.NR, grouped), "failed to subscribe to events")
 	counterConsumer, err = bus.ConsumeOrdered(core.Ctx, bus.OrderedLaneConfig{
-		URL: core.NATSURL, Group: serviceName, Subjects: counterSubjects(), MaxBatch: counterBatchMessage, App: core.NR, Log: log,
-	}, recordCounters(repo, log))
+		URL: core.NATSURL, Group: serviceName, Subjects: append(append(counterSubjects(), data.SubjectLoyaltyEarned), data.Partitions(data.EarnedSubject)...), MaxBatch: counterBatchMessage, App: core.NR, Log: log,
+	}, (consumerWiring{repo: repo, log: log}).ordered())
 	svcboot.FatalIf(log, err, "failed to consume counter partitions")
 
 	loyaltyPrefix := conf.LoyaltyPrefix.Get()
@@ -239,12 +187,7 @@ func main() {
 	}, loyaltyPrefix),
 		"failed to subscribe loyalty rpc")
 	// The lane check must stay hard: a wedged consumer stops points accruing while health reads green.
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	}, bus.LaneCheck("data", grouped), bus.OrderedLaneCheck("counters", counterConsumer), health.Check{Name: "watchtime", Probe: watchConsumer.Check})
+	store.ServeHealth(nc, queueGroup, bus.LaneCheck("data", grouped), bus.OrderedLaneCheck("counters", counterConsumer), health.Check{Name: "watchtime", Probe: watchConsumer.Check})
 
 	log.Info("loyalty service ready",
 		zap.String("loyalty_prefix", loyaltyPrefix),

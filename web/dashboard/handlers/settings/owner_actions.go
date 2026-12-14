@@ -11,8 +11,8 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -4,10 +4,10 @@
 package schema
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entschema "entgo.io/ent/schema"
-	"entgo.io/ent/schema/field"
 )
 
 type CounterOffset struct {
@@ -15,11 +15,7 @@ type CounterOffset struct {
 }
 
 func (CounterOffset) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("id").StorageKey("subject").MaxLen(128).Immutable(),
-		field.Uint64("last_seq"),
-		field.Int64("updated_at"),
-	}
+	return entutil.OffsetFields()
 }
 
 func (CounterOffset) Annotations() []entschema.Annotation {

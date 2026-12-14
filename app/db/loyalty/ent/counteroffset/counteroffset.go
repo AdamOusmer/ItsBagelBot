@@ -13,6 +13,8 @@ const (
 	FieldID = "subject"
 	// FieldLastSeq holds the string denoting the last_seq field in the database.
 	FieldLastSeq = "last_seq"
+	// FieldStreamCreated holds the string denoting the stream_created field in the database.
+	FieldStreamCreated = "stream_created"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
 	// Table holds the table name of the counteroffset in the database.
@@ -23,6 +25,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldLastSeq,
+	FieldStreamCreated,
 	FieldUpdatedAt,
 }
 
@@ -37,6 +40,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultStreamCreated holds the default value on creation for the "stream_created" field.
+	DefaultStreamCreated int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -52,6 +57,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByLastSeq orders the results by the last_seq field.
 func ByLastSeq(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastSeq, opts...).ToFunc()
+}
+
+// ByStreamCreated orders the results by the stream_created field.
+func ByStreamCreated(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStreamCreated, opts...).ToFunc()
 }
 
 // ByUpdatedAt orders the results by the updated_at field.

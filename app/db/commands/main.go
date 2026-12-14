@@ -5,28 +5,23 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"time"
-
-	"ItsBagelBot/internal/analytics"
-
-	"github.com/newrelic/go-agent/v3/newrelic"
 
 	"ItsBagelBot/app/db/commands/ent"
 	// Without the ent runtime import every write fails.
 	_ "ItsBagelBot/app/db/commands/ent/runtime"
 	"ItsBagelBot/app/db/commands/repository"
 	"ItsBagelBot/app/db/commands/rpc"
+	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/domain/event/data"
+	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/consumers"
-	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/health"
-	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
 
@@ -42,36 +37,7 @@ const (
 	shutdownBudget   = terminationGrace - preStopDrain - exitReserve
 )
 
-type consumerWiring struct {
-	app     *newrelic.Application
-	repo    *repository.Commands
-	fetches *repository.Fetches
-	grouped bus.Subscriber
-	log     *zap.Logger
-}
-
-func registerConsumers(ctx context.Context, w consumerWiring) (*bus.ConcurrentConsumer, error) {
-	subs := []struct {
-		name    string
-		sub     bus.Subscriber
-		subject string
-		handle  func(*bus.Message) error
-	}{
-		{"user deleted events", w.grouped, data.SubjectUserDeleted, deleteAllForUser(w.repo, w.fetches, w.log)},
-	}
-	for _, s := range subs {
-		if err := bus.Consume(ctx, w.app, s.sub, s.subject, s.handle, w.log); err != nil {
-			return nil, fmt.Errorf("subscribe to %s: %w", s.name, err)
-		}
-	}
-	return bus.ConsumeDemand(ctx, bus.DemandConsumerConfig{
-		App: w.app, Subscriber: w.grouped, Subject: data.SubjectCommandUsed,
-		Handle: recordUse(w.repo, w.log), Log: w.log,
-	})
-}
-
 type commandShutdown struct {
-	consumer    *bus.ConcurrentConsumer
 	closeIntake func()
 	repo        *repository.Commands
 	log         *zap.Logger
@@ -93,36 +59,17 @@ func (s commandShutdown) stop() {
 	case <-ctx.Done():
 		s.log.Fatal("command intake shutdown budget exhausted", zap.Error(ctx.Err()))
 	}
-	if err := s.consumer.Drain(ctx); err != nil {
-		s.log.Error("command use consumer drain failed", zap.Error(err))
-	}
 	if err := s.repo.Close(ctx); err != nil {
 		s.log.Fatal("commands shutdown budget exhausted with workers still active", zap.Error(err))
 	}
 }
 
-func recordUse(repo *repository.Commands, log *zap.Logger) func(*bus.Message) error {
-	return func(msg *bus.Message) error {
-		log := monitor.TxnLogger(msg.Context(), log)
-		var dto data.CommandUsedDTO
-		if err := codec.Unmarshal(msg.Payload, &dto); err != nil {
-			log.Warn("commands: bad command_used payload", zap.Error(err))
-			return nil
-		}
-		batchID := dto.BatchID
-		if batchID == "" {
-			batchID = msg.UUID
-		}
-		return repo.RecordUse(msg.Context(), batchID, dto)
-	}
-}
-
 func deleteAllForUser(repo *repository.Commands, fetches *repository.Fetches, log *zap.Logger) func(*bus.Message) error {
-	return consumers.OnUserDeleted(serviceName, log, func(ctx context.Context, userID uint64, cutoff time.Time) error {
-		if err := repo.DeleteAllForUser(ctx, userID, cutoff); err != nil {
+	return consumers.OnAccountDeleted(serviceName, log, func(ctx context.Context, dto data.UserDeletedDTO, cutoff time.Time) error {
+		if err := repo.EraseAccount(ctx, dto, cutoff); err != nil {
 			return err
 		}
-		return fetches.DeleteAllForUser(ctx, userID, cutoff)
+		return fetches.DeleteAllForUser(ctx, dto.UserID, cutoff)
 	})
 }
 
@@ -135,11 +82,10 @@ func main() {
 	shutdownStarted := make(chan time.Time, 1)
 	context.AfterFunc(core.Ctx, func() { shutdownStarted <- time.Now() })
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
 	n, closeIntake := svcboot.MustNATS(core)
 	defer func() { _ = n.Pub.Close() }()
@@ -151,11 +97,15 @@ func main() {
 	pub := h.Publisher(n.Pub)
 	repo := repository.NewCommands(client, pub, core.NR, log)
 	repo.SetAnalytics(recorder)
-
+	repo.SetAccountInstanceResolver(databoot.AccountInstance(n.RPC))
 	// Must run before RPC and consumer traffic so a concurrent edit cannot race it.
-	if err := repo.BackfillBumpCounterFromTokens(core.Ctx); err != nil {
+	if err := store.Migrate(repo.BackfillBumpCounterFromTokens); err != nil {
 		log.Error("bump_counter backfill failed; commands keep their prior (unset) bump_counter", zap.Error(err))
 	}
+
+	repo.StartPublications(core.Ctx, func(ctx context.Context, req commandsrpc.ModuleMove) (commandsrpc.MoveReply, error) {
+		return bus.RequestJSONTimeout[commandsrpc.MoveReply](ctx, n.RPC, commandsrpc.ModuleMoveSubject, req, 2*time.Second)
+	})
 
 	fetches := repository.NewFetches(client, repository.NewFetchesFromEnv(log), pub, log)
 	levels := analytics.NewLevelSource(analytics.Owner{
@@ -166,11 +116,19 @@ func main() {
 	defer fetches.Close()
 
 	svcboot.FatalIf(log, h.Changes(core.Ctx, n.Broadcast, data.SubjectCommandChanged, data.SubjectFetchChanged), "failed to subscribe changes")
-	consumer, err := registerConsumers(core.Ctx, consumerWiring{core.NR, repo, fetches, n.Grouped, log})
-	if err != nil {
-		log.Fatal("failed to subscribe to events", zap.Error(err))
+	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, data.SubjectUserDeleted, deleteAllForUser(repo, fetches, log), log), "failed to consume account deletion events")
+	subjects := append(data.Partitions(data.CommandUseSubject), data.SubjectCommandUsed)
+	ordered, err := bus.ConsumeOrdered(core.Ctx, bus.OrderedLaneConfig{
+		URL: core.NATSURL, Group: serviceName, Subjects: subjects, MaxBatch: 64, App: core.NR, Log: log,
+	}, databoot.Ordered(log, repo.ApplyUses))
+	svcboot.FatalIf(log, err, "failed to consume command use partitions")
+	stopIntake := func() {
+		closeIntake()
+		if err := ordered.Close(); err != nil {
+			log.Warn("command use shutdown failed", zap.Error(err))
+		}
 	}
-	defer (commandShutdown{consumer, closeIntake, repo, log, shutdownStarted}).stop()
+	defer (commandShutdown{stopIntake, repo, log, shutdownStarted}).stop()
 
 	svcboot.FatalIf(log, levels.Serve(bus.RPCWiring{NC: n.RPC, App: core.NR, Queue: queueGroup, Log: log}), "failed to subscribe analytics levels rpc")
 
@@ -180,6 +138,13 @@ func main() {
 		Fetches:   fetches,
 	}
 
+	subscribeRPC(wiring, log)
+	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped), bus.OrderedLaneCheck("uses", ordered))
+
+	core.Await()
+}
+
+func subscribeRPC(wiring rpc.Wiring, log *zap.Logger) {
 	projectionSubject := conf.ProjectionCommandsSubject.Get()
 	if err := rpc.SubscribeProjection(wiring, projectionSubject); err != nil {
 		log.Fatal("failed to subscribe projection rpc", zap.Error(err))
@@ -203,20 +168,11 @@ func main() {
 		log.Fatal("failed to subscribe fetch key rpc", zap.Error(err))
 	}
 
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	}, bus.LaneCheck("data", n.Grouped))
-
-	log.Info("commands service ready",
+	log.Info("commands RPC ready",
 		zap.String("projection_subject", projectionSubject),
 		zap.String("fetches_projection_subject", fetchesProjectionSubject),
 		zap.String("commands_prefix", commandsPrefix),
 		zap.String("fetch_key_subject", fetchKeySubject),
-		zap.Bool("key_custody", fetches.CustodyEnabled()),
+		zap.Bool("key_custody", wiring.Fetches.CustodyEnabled()),
 	)
-
-	core.Await()
 }

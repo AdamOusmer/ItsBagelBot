@@ -226,12 +226,25 @@ func (s *Server) verifiedBody(w http.ResponseWriter, r *http.Request) ([]byte, b
 	return body, true
 }
 
+func expiredDispute(event tebexEvent, payment recordablePayment) bool {
+	if event.Type != "payment.dispute.won" || payment.ExpiresAt == nil {
+		return false
+	}
+	occurredAt, ok := parseTebexTime(event.Date)
+	return ok && !payment.ExpiresAt.After(occurredAt)
+}
+
 func (s *Server) processBillingEvent(ctx context.Context, w http.ResponseWriter, work billingWork) {
 	event, action, notify := work.event, work.action, work.notify
 
-	payment, err := recordableFromEvent(event)
+	payment, err := s.recordableFromEvent(event)
 	if err != nil {
 		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusUnprocessableEntity, cause: err})
+		return
+	}
+
+	if expiredDispute(event, payment) {
+		s.auditIgnored(ctx, w, event)
 		return
 	}
 	if err := s.applyBilling(ctx, event, payment, action); err != nil {
@@ -311,7 +324,7 @@ func (s *Server) finishApplied(ctx context.Context, w http.ResponseWriter, appli
 }
 
 func (s *Server) trialPayment(ctx context.Context, w http.ResponseWriter, event tebexEvent) (recordablePayment, bool) {
-	payment, err := recordableFromEvent(event)
+	payment, err := s.recordableFromEvent(event)
 	if err == nil {
 		return payment, true
 	}
@@ -329,7 +342,22 @@ func (s *Server) trialPayment(ctx context.Context, w http.ResponseWriter, event 
 	return recordablePayment{}, false
 }
 
+func (s *Server) logRejectedGift(ctx context.Context, event tebexEvent, payment recordablePayment) {
+	monitor.TxnLogger(ctx, s.log).Warn("discarded unverified gift attribution",
+		zap.String("webhook_id", event.ID),
+		zap.String("transaction_id", payment.TransactionID),
+		zap.Uint64("user_id", payment.UserID),
+		zap.Uint64("claimed_gifted_by", payment.claimedGifter),
+		zap.String("reason", payment.giftRejection))
+	if s.cfg.App != nil {
+		s.cfg.App.RecordCustomMetric("Custom/Transactions/RejectedGift/"+payment.giftRejection, 1)
+	}
+}
+
 func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment recordablePayment, action billingrpc.Action) error {
+	if payment.giftRejection != "" {
+		s.logRejectedGift(ctx, event, payment)
+	}
 	if s.cfg.ApplyBilling == nil {
 		return errors.New("billing entitlement handler not configured")
 	}
@@ -338,10 +366,12 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
 	expiresAt := payment.ExpiresAt
-	if grantsPaid(action) && expiresAt == nil {
-		// A nil expiry would grant permanent premium.
+	if action == billingrpc.ActionActivate && expiresAt == nil {
 		fallback := occurredAt.AddDate(0, 1, 0)
 		expiresAt = &fallback
+	}
+	if grantsPaid(action) && expiresAt == nil {
+		return errors.New("missing purchase expiry for billing adjustment")
 	}
 	return s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
 		UserID:             payment.UserID,
@@ -387,11 +417,10 @@ func (s *Server) notifyGift(ctx context.Context, event tebexEvent, payment recor
 	}
 
 	err := s.cfg.NotifyGift(ctx, GiftNotice{
-		WebhookID:     event.ID,
-		RecipientID:   payment.UserID,
-		GiftedByID:    payment.GiftedByID,
-		GiftedByLogin: payment.GiftedByLogin,
-		GiftMessage:   payment.GiftMessage,
+		WebhookID:   event.ID,
+		RecipientID: payment.UserID,
+		GiftedByID:  payment.GiftedByID,
+		GiftMessage: payment.GiftMessage,
 	})
 	if err != nil {
 		monitor.TxnLogger(ctx, s.log).Warn("gift notification failed",

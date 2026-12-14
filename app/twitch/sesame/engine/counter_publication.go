@@ -12,20 +12,30 @@ import (
 
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/idempotency"
 	"go.uber.org/zap"
 )
 
 // Never mutate a pending payload or batch ID: an uncertain publish may already have committed.
 type counterPublication struct {
+	handoffs     []*idempotency.Handoff
 	id           string
 	subject      string
 	payload      any
 	entries      int
 	firstAttempt time.Time
-	lastAttempt  time.Time
 	nextAttempt  time.Time
 	retryDelay   time.Duration
 	nextLog      time.Time
+}
+
+func (p *counterPublication) resolve(err error) {
+	for _, h := range p.handoffs {
+		if h != nil {
+			h.Resolve(err)
+		}
+	}
+	p.handoffs = nil
 }
 
 type counterPublications []counterPublication
@@ -33,24 +43,29 @@ type counterPublications []counterPublication
 const counterPublicationLogInterval = time.Minute
 
 type counterPublicationAttempt struct {
-	now   time.Time
-	final bool
-}
-
-func (a counterPublicationAttempt) drains(pending counterPublications) bool {
-	return a.final || len(pending) == 0
+	clock      func() time.Time
+	now        time.Time
+	final      bool
+	background bool
+	closing    bool
 }
 
 func (pending counterPublications) retry(ctx context.Context, pub bus.Publisher, log *zap.Logger, attempt counterPublicationAttempt) counterPublications {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	first := pending[0]
+	if !attempt.final && attempt.now.Before(first.nextAttempt) {
+		return pending
+	}
+	timeout := 5 * time.Second
+	if !first.firstAttempt.IsZero() {
+		timeout = min(timeout, bus.DuplicateWindow-attempt.now.Sub(first.firstAttempt))
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	started := pending.begin(ctx, pub, attempt)
 	remaining := pending[:0]
 	for i, publication := range pending {
-		if i >= len(started) {
-			return append(remaining, pending[i:]...)
-		}
-		if publication.finish(ctx, started[i], log, attempt.now) {
+		if publication.finish(ctx, started[i], log, attempt.clock) {
+			publication.resolve(nil)
 			continue
 		}
 		remaining = append(remaining, publication)
@@ -63,7 +78,7 @@ func (pending counterPublications) retry(ctx context.Context, pub bus.Publisher,
 }
 
 func (p counterPublication) expired(now time.Time) bool {
-	return now.Sub(p.firstAttempt) > bus.DuplicateWindow
+	return now.Sub(p.firstAttempt) >= bus.DuplicateWindow
 }
 
 func (pending counterPublications) dropExpired(log *zap.Logger, now time.Time) (counterPublications, int) {
@@ -73,6 +88,7 @@ func (pending counterPublications) dropExpired(log *zap.Logger, now time.Time) (
 			remaining = append(remaining, publication)
 			continue
 		}
+		publication.resolve(errCounterExpired)
 		log.Error("loyalty batch dropped after duplicate window", zap.String("subject", publication.subject), zap.String("batch_id", publication.id), zap.Int("entries", publication.entries), zap.Duration("age", now.Sub(publication.firstAttempt)))
 	}
 	dropped := len(pending) - len(remaining)
@@ -92,10 +108,6 @@ func (pending counterPublications) begin(ctx context.Context, pub bus.Publisher,
 	started := make([]counterFuture, 0, len(pending))
 	for i := range pending {
 		p := &pending[i]
-		if !attempt.final && attempt.now.Before(p.nextAttempt) {
-			break
-		}
-		p.lastAttempt = attempt.now
 		if p.firstAttempt.IsZero() {
 			p.firstAttempt = attempt.now
 		}
@@ -109,11 +121,14 @@ func (p *counterPublication) begin(ctx context.Context, pub bus.Publisher) count
 	if err != nil {
 		return counterFuture{err: err}
 	}
+	if err := ctx.Err(); err != nil {
+		return counterFuture{err: err}
+	}
 	future, err := bus.BeginConfirmed(ctx, pub, bus.Publication{Subject: p.subject, ID: p.id, Payload: body})
 	return counterFuture{future: future, err: err}
 }
 
-func (p *counterPublication) finish(ctx context.Context, started counterFuture, log *zap.Logger, now time.Time) bool {
+func (p *counterPublication) finish(ctx context.Context, started counterFuture, log *zap.Logger, clock func() time.Time) bool {
 	err := started.err
 	if err == nil {
 		err = started.future.Await(ctx)
@@ -121,6 +136,7 @@ func (p *counterPublication) finish(ctx context.Context, started counterFuture, 
 	if err == nil {
 		return true
 	}
+	now := clock()
 	p.scheduleRetry(now)
 	p.logRetry(log, now, err)
 	return false

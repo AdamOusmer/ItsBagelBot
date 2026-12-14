@@ -127,3 +127,37 @@ func commandPendingOrder(t *testing.T, mysql, rename bool) {
 	assert.Zero(t, client.Commands.Query().Where(commands.NameEQ("old")).CountX(t.Context()))
 	assert.Equal(t, rename, client.Commands.Query().Where(commands.NameEQ("new")).ExistX(t.Context()))
 }
+
+func TestGuardedEditsDoNotShareBatchResults(t *testing.T) {
+	client, repo := durableCommands(t, false)
+	ctx := t.Context()
+	initial := client.Commands.Create().SetUserID(1001).SetName("hello").SetResponse("original").SaveX(ctx)
+	valid := spec("hello", "saved", false, 0)
+	valid.ExpectedID, valid.ExpectedRev = initial.ID, initial.Revision
+	stale := valid
+	stale.ExpectedRev = 99
+	stale.Response = "stale"
+	start := make(chan struct{})
+	submit := func(spec repository.CommandSpec) <-chan error {
+		done := make(chan error, 1)
+		go func() { <-start; done <- repo.Upsert(1001, spec) }()
+		return done
+	}
+	good, bad := submit(valid), submit(stale)
+	close(start)
+	require.NoError(t, <-good)
+	require.ErrorIs(t, <-bad, repository.ErrCommandConflict)
+	require.Equal(t, "saved", client.Commands.Query().OnlyX(ctx).Response)
+}
+
+func TestConcurrentCommandCreationAcrossWriters(t *testing.T) {
+	client, first := durableCommands(t, true)
+	second := repository.NewCommands(client, bustest.NewPublisher(), nil, zap.NewNop())
+	defer second.Close(t.Context())
+	var wg sync.WaitGroup
+	for _, writer := range []*repository.Commands{first, second} {
+		wg.Go(func() { assert.NoError(t, writer.Upsert(1001, spec("new", "value", false, 0))) })
+	}
+	wg.Wait()
+	require.Equal(t, 2, client.Commands.Query().OnlyX(t.Context()).Revision)
+}

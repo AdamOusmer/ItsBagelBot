@@ -14,3 +14,12 @@ func identityKey(key string) string { return key }
 func New[V any](capacity int64, ttl time.Duration, opts ...Option) *Cache[V] {
 	return NewKeyed[string, V](capacity, ttl, identityKey, opts...)
 }
+
+func NewByteSized[V any](budget int64, ttl time.Duration, size func(V) int64, opts ...Option) *Cache[V] {
+	if size == nil {
+		panic("byte-sized cache requires an entry size")
+	}
+	c := New[V](budget, ttl, opts...)
+	c.entryBytes = size
+	return c
+}

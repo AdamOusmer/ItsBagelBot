@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
@@ -48,9 +49,14 @@ func TestNewDriverOpensPoolWhoseHealthProbeReportsAnUnreachableServer(t *testing
 
 	driver, err := NewDriver(Config{Address: "127.0.0.1:1", Schema: "test_schema", MaxConns: 2})
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, driver.Close()) })
 
 	err = HealthCheck("mysql", driver.DB()).Probe(context.Background())
 
 	require.ErrorContains(t, err, "db: keepalive")
+
+	require.NoError(t, driver.Close())
+	require.Eventually(t, func() bool {
+		_, running := keepAliveFor(driver.DB())
+		return !running
+	}, time.Second, time.Millisecond)
 }

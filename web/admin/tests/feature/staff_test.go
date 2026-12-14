@@ -10,8 +10,8 @@ import (
 
 	"ItsBagelBot/internal/adminauth"
 
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/tests"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/session"
 
 	admintests "ItsBagelBot/web/admin/tests"
 )
@@ -51,7 +51,7 @@ func TestStaffGateAdmission(t *testing.T) {
 
 func TestStaffGateDeniesWhenTheLookupFails(t *testing.T) {
 	client, _ := admintests.NewWithNATS(t)
-	signed := client.WithoutRedirects().WithSession(map[string]any{session.Key: staffSession(tests.UniqueID())})
+	signed := client.WithoutRedirects().WithSession(map[string]any{session.Key: staffSession(consoletest.UniqueID())})
 	signed.Get("/analytics").AssertStatus(http.StatusSeeOther).AssertRedirect("/login?e=denied")
 }
 

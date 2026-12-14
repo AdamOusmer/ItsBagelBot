@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/overview/live"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

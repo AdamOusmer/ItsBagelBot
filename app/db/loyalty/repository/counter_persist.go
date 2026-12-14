@@ -15,7 +15,7 @@ import (
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
-func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items []counterItem) error {
+func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items []CounterDelivery) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -31,8 +31,8 @@ func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items
 	return err
 }
 
-func applyCounterEvents(ctx context.Context, tx *ent.Tx, events []data.CounterBumpedDTO, retired map[uint64]bool) error {
-	windows, err := collectCounterWindows(events, retired)
+func applyCounterEvents(ctx context.Context, tx *ent.Tx, events []data.CounterBumpedDTO, states map[uint64]loyaltyAccountState) error {
+	windows, err := collectCounterWindows(events, states)
 	if err != nil {
 		return err
 	}
@@ -60,10 +60,10 @@ func counterEventUserIDs(events []data.CounterBumpedDTO) []uint64 {
 	return slices.Sorted(maps.Keys(users))
 }
 
-func collectCounterWindows(events []data.CounterBumpedDTO, retired map[uint64]bool) (map[uint64]*Loyalty, error) {
+func collectCounterWindows(events []data.CounterBumpedDTO, states map[uint64]loyaltyAccountState) (map[uint64]*Loyalty, error) {
 	windows := make(map[uint64]*Loyalty)
 	for _, event := range events {
-		if retired[event.UserID] {
+		if states[event.UserID].deleted {
 			continue
 		}
 		if err := collectCounterEvent(counterWindow(windows, event.UserID), event); err != nil {

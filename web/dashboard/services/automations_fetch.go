@@ -11,8 +11,8 @@ import (
 	fetchkeyrpc "ItsBagelBot/internal/domain/rpc/fetchkey"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const fetchTestTimeout = 8 * time.Second

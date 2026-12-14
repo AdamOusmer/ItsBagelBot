@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { Perm } from '@bagel/kit';
+import type { CommandView, Perm } from '@bagel/kit/types';
 
 export interface CommandDraft {
+  command_id?: number;
+  revision?: number;
   edit: boolean;
   name: string;
   originalName: string;
@@ -17,6 +19,20 @@ export interface CommandDraft {
   stream_online_only: boolean;
   is_active: boolean;
   builtin?: boolean;
+}
+
+type CommandVersion = Required<Pick<CommandView, 'command_id' | 'revision'>>;
+
+function validVersion(value: number | undefined): value is number {
+  return Number.isSafeInteger(value) && (value ?? 0) > 0;
+}
+
+export function draftSavePlan(draft: CommandDraft, live?: CommandView): 'save' | 'unavailable' | CommandVersion {
+  if (!draft.edit) return 'save';
+  if (validVersion(draft.command_id) && validVersion(draft.revision)) return 'save';
+  if (!live || live.builtin) return 'unavailable';
+  if (!validVersion(live.command_id) || !validVersion(live.revision)) return 'unavailable';
+  return { command_id: live.command_id, revision: live.revision };
 }
 
 export type BoardId = string;
@@ -56,6 +72,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const STORED_FIELDS: Record<string, (value: unknown) => boolean> = {
+  command_id: isFiniteNumber,
+  revision: isFiniteNumber,
   name: isString,
   aliases: isStringArray,
   response: isString,

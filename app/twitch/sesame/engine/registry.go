@@ -5,6 +5,7 @@ package engine
 
 import (
 	"slices"
+	"strconv"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
@@ -21,7 +22,7 @@ type Registry struct {
 	variableModules map[string]module.Module
 	variableFields  map[string]map[string]int
 	byName          map[string]module.Module
-	byEvent         map[string][]module.Module
+	byEvent         map[string]*eventRoute
 	commands        map[string][]BoundCommand
 	needViews       map[string]bool
 }
@@ -31,7 +32,7 @@ func NewRegistry(log *zap.Logger, mods ...module.Module) *Registry {
 		variableModules: make(map[string]module.Module),
 		variableFields:  make(map[string]map[string]int),
 		byName:          make(map[string]module.Module),
-		byEvent:         make(map[string][]module.Module),
+		byEvent:         make(map[string]*eventRoute),
 		commands:        make(map[string][]BoundCommand),
 		needViews:       make(map[string]bool),
 	}
@@ -49,12 +50,42 @@ func NewRegistry(log *zap.Logger, mods ...module.Module) *Registry {
 	return r
 }
 
+type eventRoute struct {
+	handlers  []registeredHandler
+	protected []int
+	alpha     bool
+}
+
+type registeredHandler struct {
+	m      module.Module
+	handle module.EventHandler
+	scope  string
+}
+
 func (r *Registry) indexEvents(m module.Module) {
-	for evt := range m.Events {
-		r.byEvent[evt] = append(r.byEvent[evt], m)
+	for evt, handle := range m.Events {
+		route := r.byEvent[evt]
+		if route == nil {
+			route = &eventRoute{}
+			r.byEvent[evt] = route
+		}
+		route.add(m, handle)
 		if m.Kind != module.KindCore {
 			r.needViews[evt] = true
 		}
+	}
+}
+
+func (r *eventRoute) add(m module.Module, handle module.EventHandler) {
+	ordinal := len(r.handlers)
+	scope := "handler:" + m.Name
+	if m.Name == "" {
+		scope = "handler:core:" + strconv.Itoa(ordinal)
+	}
+	r.handlers = append(r.handlers, registeredHandler{m: m, handle: handle, scope: scope})
+	r.alpha = r.alpha || m.Alpha
+	if m.ProtectReplay && handle != nil {
+		r.protected = append(r.protected, ordinal)
 	}
 }
 
@@ -89,7 +120,17 @@ func alwaysClaims(bc BoundCommand) bool {
 	return bc.Owner.Kind == module.KindCore && !bc.Owner.Trial && bc.Cmd.When == nil
 }
 
-func (r *Registry) For(eventType string) []module.Module { return r.byEvent[eventType] }
+func (r *Registry) For(eventType string) []module.Module {
+	route := r.byEvent[eventType]
+	if route == nil {
+		return nil
+	}
+	mods := make([]module.Module, len(route.handlers))
+	for i := range route.handlers {
+		mods[i] = route.handlers[i].m
+	}
+	return mods
+}
 
 func (r *Registry) NeedsModuleViews(eventType string) bool { return r.needViews[eventType] }
 

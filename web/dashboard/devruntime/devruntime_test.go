@@ -10,13 +10,13 @@ import (
 
 	"go.laravel.com/laraveltest"
 
+	"ItsBagelBot/web/console/consoletest"
 	"ItsBagelBot/web/dashboard/bootstrap"
-	"ItsBagelBot/web/dashboard/tests"
 )
 
 func newDevClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	env := tests.BaseEnv()
+	env := consoletest.BaseEnv()
 	env["LOCALES_DIR"] = "../../../locales"
 	return laraveltest.New(t, bootstrap.Options(), laraveltest.Env(env)).WithoutRedirects()
 }

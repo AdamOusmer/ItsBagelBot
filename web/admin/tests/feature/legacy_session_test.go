@@ -14,8 +14,8 @@ import (
 
 	"go.laravel.com/laraveltest"
 
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/tests"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/services"
 	admintests "ItsBagelBot/web/admin/tests"
@@ -60,7 +60,7 @@ func TestLegacyAdminCookieSignsStaffIn(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			client, conn := admintests.NewWithNATS(t, laraveltest.Env(map[string]string{"SESSION_KEY": legacyKeyBase64}))
-			replies := tests.NewReplies(conn)
+			replies := consoletest.NewReplies(conn)
 			replies.Answer(t, services.From(client.Context()).Config.Subjects.Auth+".check", `{"admin":true,"role":"owner"}`)
 			client = client.WithoutRedirects()
 			client.Client.SetCookie("bagel_session", sealLegacyAdmin(t, tc.aad, legacy))

@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 type SnapshotID string
@@ -106,32 +107,16 @@ type standingsMutation[T any] func(context.Context, *ent.Tx, FreezeState) (T, er
 
 func withStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, fn standingsMutation[T]) (T, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) (T, error) {
-		var result T
-		err := retryTx(ctx, func(ctx context.Context) error {
-			var err error
-			result, err = mutateStandingsRow(ctx, r, userID, fn)
-			return err
+		starter := db.TxWithOptions[*ent.Tx]{Begin: r.client.BeginTx, Options: db.ReadCommittedTx(r.dialect)}
+		return db.RetryWithTxResult(ctx, starter, func(tx *ent.Tx) (T, error) {
+			state, err := r.lockFreezeRow(ctx, tx, userID)
+			if err != nil {
+				var zero T
+				return zero, err
+			}
+			return fn(ctx, tx, state)
 		})
-		return result, err
 	})
-}
-
-func mutateStandingsRow[T any](ctx context.Context, r *Loyalty, userID uint64, fn standingsMutation[T]) (T, error) {
-	var zero T
-	tx, err := r.client.BeginTx(ctx, db.ReadCommittedTx(r.dialect))
-	if err != nil {
-		return zero, err
-	}
-	defer tx.Rollback()
-	state, err := r.lockFreezeRow(ctx, tx, userID)
-	if err != nil {
-		return zero, err
-	}
-	result, err := fn(ctx, tx, state)
-	if err != nil {
-		return zero, err
-	}
-	return result, tx.Commit()
 }
 
 func (r *Loyalty) lockFreezeRow(ctx context.Context, tx *ent.Tx, userID uint64) (FreezeState, error) {
@@ -139,7 +124,7 @@ func (r *Loyalty) lockFreezeRow(ctx context.Context, tx *ent.Tx, userID uint64) 
 		return FreezeState{}, err
 	}
 	q := tx.Freeze.Query().Where(freeze.IDEQ(userID))
-	return freezeStatus(readLocked(ctx, q.Clone().ForUpdate().Only, q.Only))
+	return freezeStatus(entutil.ReadLocked(ctx, q.Clone().ForUpdate().Only, q.Only))
 }
 
 func createFreezeRow(ctx context.Context, tx *ent.Tx, userID uint64) error {

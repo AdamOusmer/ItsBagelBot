@@ -10,7 +10,7 @@ import (
 
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

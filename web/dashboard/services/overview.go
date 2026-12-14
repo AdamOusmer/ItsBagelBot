@@ -12,9 +12,9 @@ import (
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/resilience"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/resilience"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

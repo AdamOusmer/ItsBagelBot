@@ -53,15 +53,23 @@ func (c *chanRoster) put(entry Viewer) {
 		c.remove(slot)
 	}
 	if slot, seen := c.byLogin[entry.Login]; seen {
-		c.list[slot] = entry
+		c.updateName(slot, entry.Name)
 		return
 	}
 	if len(c.list) >= rosterCapacityPerChannel {
 		c.evictOne()
 	}
+	entry.Login = strings.Clone(entry.Login)
+	entry.Name = strings.Clone(entry.Name)
 	c.byLogin[entry.Login] = len(c.list)
 	c.byID[entry.ID] = len(c.list)
 	c.list = append(c.list, entry)
+}
+
+func (c *chanRoster) updateName(slot int, name string) {
+	if name != "" && c.list[slot].Name != name {
+		c.list[slot].Name = strings.Clone(name)
+	}
 }
 
 func (c *chanRoster) remove(slot int) {
@@ -71,6 +79,7 @@ func (c *chanRoster) remove(slot int) {
 	c.list[slot] = moved
 	c.byLogin[moved.Login] = slot
 	c.byID[moved.ID] = slot
+	c.list[last] = Viewer{}
 	c.list = c.list[:last]
 	delete(c.byLogin, victim.Login)
 	delete(c.byID, victim.ID)
@@ -84,12 +93,20 @@ func (c *chanRoster) evictOne() {
 }
 
 type chatterRoster struct {
+	shards [chatChannelShards]rosterShard
+}
+
+type rosterShard struct {
 	mu    sync.RWMutex
 	chans map[uint64]*chanRoster
 }
 
 func newChatterRoster() *chatterRoster {
-	return &chatterRoster{chans: make(map[uint64]*chanRoster)}
+	return &chatterRoster{}
+}
+
+func (r *chatterRoster) shard(id uint64) *rosterShard {
+	return &r.shards[id%chatChannelShards]
 }
 
 func (r *chatterRoster) ObserveEnvelope(broadcasterID uint64, env *lane.Envelope) {
@@ -121,17 +138,18 @@ func (r *chatterRoster) Observe(broadcasterID uint64, who chatterIdentity) {
 		return
 	}
 
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	chanViewers := r.chans[broadcasterID]
+	sh := r.shard(broadcasterID)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	if sh.chans == nil {
+		sh.chans = make(map[uint64]*chanRoster)
+	}
+	chanViewers := sh.chans[broadcasterID]
 	if chanViewers == nil {
 		chanViewers = newChanRoster()
-		r.chans[broadcasterID] = chanViewers
+		sh.chans[broadcasterID] = chanViewers
 	}
 	entry := Viewer{ID: viewerID, Login: login, Name: who.name}
-	if slot, seen := chanViewers.byLogin[login]; seen && who.name == "" {
-		entry.Name = chanViewers.list[slot].Name
-	}
 	chanViewers.put(entry)
 }
 
@@ -145,9 +163,10 @@ func (r *chatterRoster) Resolve(broadcasterID uint64, login string) (Viewer, boo
 	if login == "" {
 		return Viewer{}, false
 	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	chanViewers := r.chans[broadcasterID]
+	sh := r.shard(broadcasterID)
+	sh.mu.RLock()
+	defer sh.mu.RUnlock()
+	chanViewers := sh.chans[broadcasterID]
 	if chanViewers == nil {
 		return Viewer{}, false
 	}
@@ -163,9 +182,10 @@ func (r *chatterRoster) View(broadcasterID uint64, read func(scope.RosterView)) 
 		read(chanRosterView{})
 		return
 	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	read(chanRosterView{r.chans[broadcasterID]})
+	sh := r.shard(broadcasterID)
+	sh.mu.RLock()
+	defer sh.mu.RUnlock()
+	read(chanRosterView{sh.chans[broadcasterID]})
 }
 
 type chanRosterView struct{ c *chanRoster }

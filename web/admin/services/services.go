@@ -17,9 +17,9 @@ import (
 	"ItsBagelBot/pkg/logger"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"github.com/nats-io/nats.go"
 	valkey_go "github.com/valkey-io/valkey-go"

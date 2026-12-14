@@ -16,12 +16,12 @@ import (
 
 	valkey_go "github.com/valkey-io/valkey-go"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/errorpage"
-	"ItsBagelBot/web/dashboard/platform/servetls"
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/platform/spans"
-	"ItsBagelBot/web/dashboard/platform/store"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/errorpage"
+	"ItsBagelBot/web/console/platform/servetls"
+	"ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/console/platform/spans"
+	"ItsBagelBot/web/console/platform/store"
 
 	appmiddleware "ItsBagelBot/web/admin/middleware"
 	"ItsBagelBot/web/admin/resources"

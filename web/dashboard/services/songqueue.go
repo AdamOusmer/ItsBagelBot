@@ -13,8 +13,8 @@ import (
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/platform/resilience"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/resilience"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

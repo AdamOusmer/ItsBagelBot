@@ -21,8 +21,8 @@ import (
 
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -19,10 +19,10 @@ import (
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -82,12 +82,29 @@ type saveForm struct {
 	renamed      bool
 }
 
+func commandTarget(f forms.Form, name, suffix string) contract.CommandView {
+	return contract.CommandView{Name: name, CommandID: commandGuard(f.Text("expected_id" + suffix)), Revision: commandGuard(f.Text("expected_rev" + suffix))}
+}
+func commandGuard(raw string) int {
+	if raw == "" {
+		return 0
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return -1
+	}
+	return value
+}
+
 func parseSaveForm(f forms.Form) saveForm {
 	cmd := parseCommand(f)
 	isEdit := f.Text("edit") == "1"
 	original := normName(f.Text("original_name"))
 	cmd.input.IsActive = f.Checked("is_active")
-	if !isEdit {
+	if isEdit {
+		target := commandTarget(f, original, "")
+		cmd.input.ExpectedID, cmd.input.ExpectedRev = target.CommandID, target.Revision
+	} else {
 		cmd.input.RestoreUses = parseRestoreUses(f.Text("restore_uses"))
 		cmd.input.Restore = f.Text("restore") == "1" || cmd.input.RestoreUses > 0
 	}
@@ -139,6 +156,16 @@ func (c actionCtx) saveConflict(conflict saveConflict) *web.Response {
 	})
 }
 
+func (c actionCtx) saveFailure(s saveForm, err error) *web.Response {
+	if rpc.CodeOf(err) != rpc.CodeConflict {
+		return c.failed(err, "save")
+	}
+	if s.cmd.input.ExpectedID != 0 {
+		return forms.Fail(c.r, http.StatusConflict, map[string]any{"ok": false, "code": "conflict"})
+	}
+	return c.saveConflict(saveConflict{Code: conflictNameTaken, Name: s.cmd.input.Name})
+}
+
 func saveCommand(c actionCtx) *web.Response {
 	s := parseSaveForm(c.form)
 	if errs := s.validation(); len(errs) > 0 {
@@ -149,11 +176,8 @@ func saveCommand(c actionCtx) *web.Response {
 		return blocked
 	}
 	row, err := c.svc.UpsertCommand(c.r.Context(), c.uid, s.cmd.input, s.renameFrom())
-	if rpc.CodeOf(err) == rpc.CodeConflict {
-		return c.saveConflict(saveConflict{Code: conflictNameTaken, Name: s.cmd.input.Name})
-	}
 	if err != nil {
-		return c.failed(err, "save")
+		return c.saveFailure(s, err)
 	}
 	action, audit := "created", "command:create"
 	if s.isEdit {
@@ -170,7 +194,7 @@ func saveCommand(c actionCtx) *web.Response {
 func toggleCommand(c actionCtx) *web.Response {
 	name := normName(c.form.Text("name"))
 	active := c.form.Checked("is_active")
-	row, err := c.svc.SetCommandActive(c.r.Context(), c.uid, name, active)
+	row, err := c.svc.SetCommandActive(c.r.Context(), c.uid, commandTarget(c.form, name, ""), active)
 	if rpc.CodeOf(err) == rpc.CodeNotFound {
 		return forms.Fail(c.r, http.StatusNotFound, map[string]any{"ok": false, "code": "missing"})
 	}
@@ -183,7 +207,7 @@ func toggleCommand(c actionCtx) *web.Response {
 
 func deleteCommand(c actionCtx) *web.Response {
 	name := c.form.Text("name")
-	if err := c.svc.DeleteCommand(c.r.Context(), c.uid, name); err != nil {
+	if err := c.svc.DeleteCommand(c.r.Context(), c.uid, commandTarget(c.form, name, "")); err != nil {
 		return c.failed(err, "delete")
 	}
 	c.audit("command:delete", name)

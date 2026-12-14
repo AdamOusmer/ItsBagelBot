@@ -32,6 +32,18 @@ func (f ChannelFeedCounterFunc) Mutate(ctx context.Context, m ent.Mutation) (ent
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelFeedCounterMutation", m)
 }
 
+// The CommandCursorFunc type is an adapter to allow the use of ordinary
+// function as CommandCursor mutator.
+type CommandCursorFunc func(context.Context, *ent.CommandCursorMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CommandCursorFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CommandCursorMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandCursorMutation", m)
+}
+
 // The CooldownClaimFunc type is an adapter to allow the use of ordinary
 // function as CooldownClaim mutator.
 type CooldownClaimFunc func(context.Context, *ent.CooldownClaimMutation) (ent.Value, error)

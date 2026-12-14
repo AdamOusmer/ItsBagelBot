@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 var (

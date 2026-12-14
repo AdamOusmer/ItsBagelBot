@@ -12,11 +12,11 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/handlers/auth"
 	"ItsBagelBot/web/dashboard/handlers/consent"
 	"ItsBagelBot/web/dashboard/handlers/delegate"
 	"ItsBagelBot/web/dashboard/handlers/system"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/services"
 )

@@ -287,8 +287,13 @@ jobs:
               pkg/elixir/*)
                 # Other BEAM boundaries are not dependencies of root Go images.
                 ;;
-              .containerignore|go.mod|go.sum)
+              .containerignore)
                 add_root_go_services
+                ;;
+              go.mod|go.sum)
+                add_root_go_services
+                add "console-dashboard"
+                add "console-admin"
                 ;;
               # Importers are resolved with go list after the loop, never kept
               # by hand: a hand list once missed internal/projection and shipped
@@ -351,13 +356,12 @@ jobs:
               app/warp/*)
                 add "warp"
                 ;;
-              ui/*|web/kit/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs)
+              ui/*|web/console/*|web/kit/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs)
                 add "console-dashboard"
                 add "console-admin"
                 ;;
               web/dashboard/*)
                 add "console-dashboard"
-                add "console-admin"
                 ;;
               web/admin/*)
                 add "console-admin"

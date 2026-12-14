@@ -10,10 +10,10 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/dashboard/handlers/public/stats"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/fabric"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -15,8 +15,8 @@ import (
 	lsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 const DeployCacheTag = "dashboard-edge-shell"

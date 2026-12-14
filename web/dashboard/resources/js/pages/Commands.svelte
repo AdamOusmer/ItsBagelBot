@@ -58,7 +58,7 @@
   import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
   import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
-  import { loadDraft, clearDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft } from '#lib/components/commands/drafts';
+  import { loadDraft, draftSavePlan, clearDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadCommandEditor = () => import('#lib/components/commands/CommandEditor.svelte');
   const loadBuiltinInspector = () => import('#lib/components/commands/BuiltinInspector.svelte');
@@ -247,6 +247,8 @@
   function fromView(c: CommandView): CommandDraft {
     return {
       edit: true,
+      command_id: c.command_id,
+      revision: c.revision,
       name: c.name,
       originalName: c.name,
       aliases: [...(c.aliases ?? [])],
@@ -374,8 +376,10 @@
   }
 
   let composeDraft = $state<CommandDraft | null>(null);
+  let confirmDraftSave = $state<(() => void) | null>(null);
   let composeBusy = $state(false);
-  const composeReplaces = $derived(composeDraft !== null && !!matchingCustom(composeDraft.name));
+  const composeName = $derived(composeDraft?.edit ? composeDraft.originalName : composeDraft?.name ?? '');
+  const composeReplaces = $derived(!!confirmDraftSave || !!matchingCustom(composeName));
 
   onMount(() => {
     discardLegacyDrafts();
@@ -404,12 +408,19 @@
 
   function composeCancel() {
     if (composeBusy) return;
+    confirmDraftSave = null;
     composeDraft = null;
   }
 
   async function composeConfirm() {
     const d = composeDraft;
     if (!d || composeBusy) return;
+    if (confirmDraftSave) {
+      const submit = confirmDraftSave;
+      composeCancel();
+      submit();
+      return;
+    }
     composeBusy = true;
     const existing = matchingCustom(d.name);
     const view = optimisticView(d, d.name, existing?.is_active ?? true, existing);
@@ -417,6 +428,7 @@
     if (existing) {
       body.set('edit', '1');
       body.set('original_name', d.name);
+      setCommandGuard(body, existing);
     }
     setStatus(d.name, 'saving');
     const payload = await postAction('save', body);
@@ -452,16 +464,35 @@
     return draftedNames(data.board);
   });
 
-  const saveSubmit: SubmitFunction = ({ formData }) => {
-    expectEcho(data.board);
+  function canSubmitDraft(draft: CommandDraft, live: CommandView | undefined, form: HTMLFormElement) {
+    const plan = draftSavePlan(draft, live);
+    if (plan === 'save') return true;
+    if (plan === 'unavailable') {
+      toast('danger', t('commands.errUnavailable'));
+      return false;
+    }
+    const generation = editorGen;
+    composeDraft = draft;
+    confirmDraftSave = () => {
+      if (editorGen !== generation || !editorDraft) return;
+      Object.assign(editorDraft, plan);
+      form.requestSubmit();
+    };
+    return false;
+  }
+
+  const saveSubmit: SubmitFunction = ({ formData, formElement, cancel }) => {
     const d = editorDraft;
-    if (!d) return;
+    if (!d) return cancel();
     const key = normName(d.name);
     const currentName = d.edit ? normName(d.originalName) : key;
     const submittedGen = editorGen;
     const live = model.byName.get(currentName);
+    if (!canSubmitDraft(d, live, formElement)) return cancel();
+    expectEcho(data.board);
     const isActive = persistCommandActive(d.edit, d.is_active, live?.is_active);
     formData.set('is_active', isActive ? 'on' : '');
+    if (d.edit) setCommandGuard(formData, d);
 
     const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
     busy = true;
@@ -487,6 +518,8 @@
   function optimisticView(d: CommandDraft, key: string, isActive: boolean, live: CommandView | undefined): CommandView {
     return {
       name: key,
+      command_id: live?.command_id,
+      revision: live?.revision,
       aliases: d.aliases.map(normName).filter(Boolean),
       response: d.response,
       is_active: isActive,
@@ -556,6 +589,10 @@
     const { name } = next;
     if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
+      const saved = payload.command;
+      if (saved?.command_id && saved.command_id === editorDraft?.command_id && editorDraft.revision === before.revision) {
+        editorDraft.revision = saved.revision;
+      }
       applyResult(payload);
       setStatus(name, 'saved');
       return;
@@ -572,6 +609,7 @@
   const rowSubmit =
     (c: CommandView, patch: (formData: FormData, row: CommandView) => Partial<CommandView>, failKey: FailKey): SubmitFunction =>
     ({ formData }) => {
+      setCommandGuard(formData, c);
       const settle = patchRow(c, patch(formData, c), failKey);
       return ({ result }) => settle(actionPayload<ActionResult>(result));
     };
@@ -586,6 +624,12 @@
   function postAction(action: string, body: FormData): Promise<ActionResult | null> {
     expectEcho(data.board);
     return postActionShared<ActionResult>(action, body);
+  }
+
+  function setCommandGuard(body: FormData, row: Pick<CommandView, 'command_id' | 'revision'>, suffix = '') {
+    if (!row.command_id || !row.revision) return;
+    body.set('expected_id' + suffix, String(row.command_id));
+    body.set('expected_rev' + suffix, String(row.revision));
   }
 
   function formDataFor(c: CommandView): FormData {
@@ -642,6 +686,7 @@
 
     const body = new FormData();
     body.set('name', c.name);
+    setCommandGuard(body, c);
     const deletion = postAction('delete', body);
     toast('success', t('commands.toastDeletedShort', { name: c.name }), {
       ttlMs: UNDO_TTL_MS,
@@ -706,7 +751,13 @@
     const results = payload?.ok ? payload.results : undefined;
     const outcome = bulkOutcome(before, pending, model.byName, results);
     const { saved, retry, missing } = outcome;
-    saved.forEach((name) => setStatus(name, 'saved'));
+    const revisions = new Map(results?.map((result) => [result.name, result.revision]));
+    saved.forEach((name) => {
+      const row = model.byName.get(name);
+      const revision = revisions.get(name);
+      if (row && revision) row.revision = revision;
+      setStatus(name, 'saved');
+    });
     retry.forEach((row) => setStatus(row.name, 'error'));
     missing.forEach(forgetMissing);
     if (retry.size || missing.size) {
@@ -735,6 +786,7 @@
     const body = new FormData();
     body.set('op', op);
     for (const n of names) body.append('name', n);
+    for (const row of before) setCommandGuard(body, row, '_' + row.name);
     const payload = await postAction('bulk', body);
     settleBulk(op, before, pending, payload);
     bulkBusy = false;
@@ -772,6 +824,7 @@
     const body = new FormData();
     body.set('name', c.name);
     body.set('is_active', next ? 'on' : '');
+    setCommandGuard(body, c);
     void postAction('toggle', body).then(settle);
   }
 
@@ -1007,8 +1060,8 @@
 
 <ConfirmDialog
   open={composeDraft !== null}
-  title={t('commands.composeTitle', { name: composeDraft?.name ?? '' })}
-  body={composeReplaces ? t('commands.composeReplace', { name: composeDraft?.name ?? '' }) : undefined}
+  title={composeDraft?.edit ? t('commands.editing', { name: composeName }) : t('commands.composeTitle', { name: composeName })}
+  body={composeReplaces ? t('commands.composeReplace', { name: composeName }) : undefined}
   confirmLabel={composeReplaces ? t('commandEditor.saveChanges') : t('commandEditor.create')}
   cancelLabel={t('common.cancel')}
   busy={composeBusy}

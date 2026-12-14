@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -193,7 +194,7 @@ func (p *uncertainCounterPublisher) PublishOwnedWithID(ctx context.Context, subj
 }
 
 func retryReporter(pub *uncertainCounterPublisher, log *zap.Logger, now func() time.Time) *LoyaltyReporter {
-	return &LoyaltyReporter{pub: pub, log: log, now: now, earn: map[earnKey]*earnAgg{}, bumps: map[counterAgg]*bumpAgg{}}
+	return &LoyaltyReporter{pub: pub, log: log, now: now}
 }
 
 func TestCounterPublicationRetryPreservesBatch(t *testing.T) {
@@ -201,10 +202,10 @@ func TestCounterPublicationRetryPreservesBatch(t *testing.T) {
 	r := retryReporter(pub, zap.NewNop(), nil)
 	r.BumpBot(data.CounterMessagesProcessed, 3)
 	r.flush(context.Background())
-	require.Len(t, r.pending, 1)
+	require.Len(t, r.bumps.partitions[data.CounterSubject(0)].pending, 1)
 	r.BumpBot(data.CounterMessagesProcessed, 2)
 	pub.fail = false
-	retryAt := r.pending[0].nextAttempt
+	retryAt := r.bumps.partitions[data.CounterSubject(0)].pending[0].nextAttempt
 	r.now = func() time.Time { return retryAt }
 	r.flush(context.Background())
 	bodies := pub.payloads[data.SubjectLoyaltyCounters]
@@ -217,7 +218,7 @@ func TestCounterPublicationRetryPreservesBatch(t *testing.T) {
 	require.NotEqual(t, first.BatchID, next.BatchID)
 	require.Equal(t, int64(3), first.Bumps[0].Delta)
 	require.Equal(t, int64(2), next.Bumps[0].Delta)
-	require.Empty(t, r.pending)
+	require.Empty(t, r.bumps.partitions[data.CounterSubject(0)].pending)
 }
 
 func TestCounterPublicationsStopRetryingAfterDuplicateWindow(t *testing.T) {
@@ -237,17 +238,14 @@ func counterPublicationWindow(t *testing.T, kind outageKind) {
 	reporter.record(1)
 	reporter.flush(t.Context())
 	require.Equal(t, 1, reporter.backlog().pending)
-	now = now.Add(bus.DuplicateWindow)
-	reporter.flush(t.Context())
-	require.Equal(t, 1, reporter.backlog().pending, "a batch exactly one window old is still retried")
 	published := len(pub.subjects)
-	now = now.Add(time.Second)
+	now = now.Add(bus.DuplicateWindow)
 	reporter.flush(t.Context())
 	require.Equal(t, counterReporterBacklog{dropped: 1}, reporter.backlog())
 	require.Len(t, pub.subjects, published, "a dropped batch is never republished")
 	dropped := logs.FilterMessage("loyalty batch dropped after duplicate window").All()
 	require.Len(t, dropped, 1)
-	require.Equal(t, bus.DuplicateWindow+time.Second, dropped[0].ContextMap()["age"])
+	require.Equal(t, bus.DuplicateWindow, dropped[0].ContextMap()["age"])
 }
 
 func TestCounterBatchesPublishToTheirUserPartition(t *testing.T) {
@@ -258,7 +256,7 @@ func TestCounterBatchesPublishToTheirUserPartition(t *testing.T) {
 	r.BumpBot("feeds", 1)
 	r.Earn(PointEarning{BroadcasterID: 11, ViewerID: 7, Points: 1})
 	r.Close()
-	require.ElementsMatch(t, []string{"data.loyalty.counters.3", "data.loyalty.counters.4", "data.loyalty.counters.0", data.SubjectLoyaltyEarned}, pub.subjects)
+	require.ElementsMatch(t, []string{"data.loyalty.counters.3", "data.loyalty.counters.4", "data.loyalty.counters.0", data.EarnedSubject(11)}, pub.subjects)
 	var dto data.CounterBumpedDTO
 	require.NoError(t, codec.Unmarshal(pub.payloads["data.loyalty.counters.3"][0], &dto))
 	require.Equal(t, uint64(11), dto.UserID)
@@ -266,19 +264,19 @@ func TestCounterBatchesPublishToTheirUserPartition(t *testing.T) {
 
 func TestCommandPublicationRetainsOverflowKeyAndRetry(t *testing.T) {
 	pub := &uncertainCounterPublisher{fail: true}
-	r := &useReporter{pub: pub, log: zap.NewNop(), pend: map[useKey]int64{}, wake: make(chan struct{}, 1)}
+	r := &useReporter{pub: pub, log: zap.NewNop(), wake: make(chan struct{}, 1)}
 	for n := 0; n < useMaxKeys; n++ {
-		r.pend[useKey{userID: uint64(n + 1), name: "old"}] = 1
+		r.Record(uint64(n+1), "old")
 	}
 	r.Record(99999, "new")
-	require.Equal(t, int64(1), r.pend[useKey{userID: 99999, name: "new"}])
+	require.Equal(t, int64(1), r.uses.partitions[data.SubjectCommandUsed].aggregate[useKey{userID: 99999, name: "new"}])
 	r.flush(context.Background())
-	require.Len(t, r.pending, useMaxKeys+1)
+	require.Len(t, r.uses.partitions[data.SubjectCommandUsed].pending, useMaxKeys+1)
 	pub.fail = false
-	retryAt := r.pending[0].nextAttempt
+	retryAt := r.uses.partitions[data.SubjectCommandUsed].pending[0].nextAttempt
 	r.now = func() time.Time { return retryAt }
 	r.flush(context.Background())
-	require.Empty(t, r.pending)
+	require.Empty(t, r.uses.partitions[data.SubjectCommandUsed].pending)
 	bodies := pub.payloads[data.SubjectCommandUsed]
 	for i := range useMaxKeys + 1 {
 		require.JSONEq(t, string(bodies[i]), string(bodies[i+useMaxKeys+1]))
@@ -298,19 +296,24 @@ func TestStatsRejectNegativeAndOverflow(t *testing.T) {
 }
 
 type rawPublisher struct {
+	mu       sync.Mutex
 	payloads map[string][][]byte
 	subjects []string
 }
 
 func (p *rawPublisher) PublishOwned(_ context.Context, subject string, payload []byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if p.payloads == nil {
 		p.payloads = map[string][][]byte{}
 	}
 	body := append([]byte(nil), payload...)
 	p.subjects = append(p.subjects, subject)
 	p.payloads[subject] = append(p.payloads[subject], body)
-	if strings.HasPrefix(subject, data.SubjectLoyaltyCounters+".") {
-		p.payloads[data.SubjectLoyaltyCounters] = append(p.payloads[data.SubjectLoyaltyCounters], body)
+	for _, prefix := range []string{data.SubjectLoyaltyCounters, data.SubjectLoyaltyEarned, data.SubjectCommandUsed} {
+		if strings.HasPrefix(subject, prefix+".") {
+			p.payloads[prefix] = append(p.payloads[prefix], body)
+		}
 	}
 	return nil
 }
@@ -328,14 +331,14 @@ func TestEarnedPublicationRetriesImmutableIdentity(t *testing.T) {
 	r := retryReporter(pub, zap.NewNop(), nil)
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Login: "viewer", Points: 10})
 	r.flush(t.Context())
-	require.Len(t, r.earnPending, 1)
+	require.Len(t, r.earn.partitions[data.EarnedSubject(1)].pending, 1)
 	original := pub.payloads[data.SubjectLoyaltyEarned][0]
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Login: "viewer", Points: 20})
 	pub.fail = false
-	retryAt := r.earnPending[0].nextAttempt
+	retryAt := r.earn.partitions[data.EarnedSubject(1)].pending[0].nextAttempt
 	r.now = func() time.Time { return retryAt }
 	r.flush(t.Context())
-	require.Empty(t, r.earnPending)
+	require.Empty(t, r.earn.partitions[data.EarnedSubject(1)].pending)
 	bodies := pub.payloads[data.SubjectLoyaltyEarned]
 	require.Equal(t, original, bodies[len(bodies)-2])
 	var first, second data.LoyaltyEarnedDTO
@@ -345,4 +348,33 @@ func TestEarnedPublicationRetriesImmutableIdentity(t *testing.T) {
 	require.NotEqual(t, first.BatchID, second.BatchID)
 	require.EqualValues(t, 10, first.Entries[0].Points)
 	require.EqualValues(t, 20, second.Entries[0].Points)
+}
+
+func TestLoyaltyReporterPreventsNegativePointsAndWatchTimeWraparound(t *testing.T) {
+	pub := &rawPublisher{}
+	reporter := NewLoyaltyReporter(pub, zap.NewNop())
+	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: math.MinInt64, WatchSeconds: math.MaxUint64})
+	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: -1, WatchSeconds: 1})
+	reporter.Close()
+	var award data.LoyaltyEarnedDTO
+	require.NoError(t, codec.Unmarshal(pub.payloads[data.SubjectLoyaltyEarned][0], &award))
+	require.Equal(t, int64(math.MinInt64), award.Entries[0].Points)
+	require.Equal(t, uint64(math.MaxUint64), award.Entries[0].WatchSeconds)
+}
+
+func TestLoyaltyReporterSeparatesAccountIncarnations(t *testing.T) {
+	pub := &rawPublisher{}
+	r := NewLoyaltyReporter(pub, zap.NewNop())
+	for _, epoch := range []int64{100, 200, 100} {
+		r.Earn(PointEarning{BroadcasterID: 1, AccountCreatedAt: epoch, ViewerID: 7, Points: 3})
+	}
+	r.Close()
+	totals := map[int64]int64{}
+	for _, body := range pub.payloads[data.EarnedSubject(1)] {
+		var dto data.LoyaltyEarnedDTO
+		require.NoError(t, codec.Unmarshal(body, &dto))
+		require.Len(t, dto.Entries, 1)
+		totals[dto.AccountCreatedAt] += dto.Entries[0].Points
+	}
+	require.Equal(t, map[int64]int64{100: 6, 200: 3}, totals)
 }

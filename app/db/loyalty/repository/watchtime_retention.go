@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"context"
 	"time"
 
@@ -22,7 +23,7 @@ const (
 
 func (r *Loyalty) readWatchRetention(ctx context.Context, tx *ent.Tx) (int64, error) {
 	q := tx.WatchRetention.Query().Where(watchretention.IDEQ(1))
-	row, err := readLocked(ctx, q.Clone().ForShare().Only, q.Only)
+	row, err := entutil.ReadLocked(ctx, q.Clone().ForShare().Only, q.Only)
 	if err != nil {
 		return 0, err
 	}

@@ -12,8 +12,8 @@ import (
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

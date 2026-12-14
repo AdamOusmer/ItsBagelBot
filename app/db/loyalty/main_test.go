@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/svcboot/databoot"
 
 	entsql "entgo.io/ent/dialect/sql"
 	_ "github.com/mattn/go-sqlite3"
@@ -189,32 +189,18 @@ func TestShutdownBudgetFitsTheManifestGracePeriod(t *testing.T) {
 	assert.Positive(t, shutdownBudget)
 }
 
-type earnedApplier struct {
-	err error
-	got data.LoyaltyEarnedDTO
-}
-
-func (s *earnedApplier) ApplyEarned(_ context.Context, dto data.LoyaltyEarnedDTO) error {
-	s.got = dto
-	return s.err
-}
 func TestRecordEarnedWaitsForDurableResult(t *testing.T) {
 	failure := errors.New("SQL unavailable")
-	repo := &earnedApplier{err: failure}
 	payload, err := codec.Marshal(data.LoyaltyEarnedDTO{UserID: 1, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 10}}})
 	require.NoError(t, err)
-	msg := bus.NewMessage("stable-broker-id", payload)
-	require.ErrorIs(t, recordEarned(repo, zap.NewNop())(msg), failure)
-	require.Equal(t, "stable-broker-id", repo.got.BatchID)
-	repo.err = nil
-	require.NoError(t, recordEarned(repo, zap.NewNop())(msg))
-	require.Equal(t, "stable-broker-id", repo.got.BatchID)
-}
-
-func TestRecordEarnedDropsInvalidInput(t *testing.T) {
-	repo := &earnedApplier{err: fmt.Errorf("%w: watch balance overflow", repository.ErrInvalidInput)}
-	payload, err := codec.Marshal(data.LoyaltyEarnedDTO{BatchID: "invalid-earned", UserID: 1, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 10}}})
-	require.NoError(t, err)
-	require.NoError(t, recordEarned(repo, zap.NewNop())(bus.NewMessage("id", payload)))
-	require.Equal(t, "invalid-earned", repo.got.BatchID)
+	handle := databoot.Ordered(zap.NewNop(), func(_ context.Context, subject string, deliveries []repository.EarnedDelivery) error {
+		require.Equal(t, data.SubjectLoyaltyEarned, subject)
+		require.Equal(t, "stable-broker-id", deliveries[0].MessageID)
+		require.True(t, deliveries[1].Malformed)
+		return failure
+	})
+	batch := bus.OrderedBatch{Subject: data.SubjectLoyaltyEarned, Messages: []*bus.Message{bus.NewMessage("stable-broker-id", payload), bus.NewMessage("invalid", []byte("{"))}}
+	require.ErrorIs(t, handle(t.Context(), batch), failure)
+	failure = nil
+	require.NoError(t, handle(t.Context(), batch))
 }

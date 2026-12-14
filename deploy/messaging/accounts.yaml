@@ -181,10 +181,14 @@ accounts:
                     allow:
                         - data.commands.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
                         - $JS.API.CONSUMER.DELETE.DATA.>
+                        - $JS.API.CONSUMER.MSG.NEXT.DATA.>
+                        - $JS.API.CONSUMER.UNPIN.DATA.>
                         - $JS.ACK.DATA.>
                         - $JS.ACK.*.*.DATA.>
                         - dlq.data.commands.>
@@ -204,6 +208,8 @@ accounts:
                 publish:
                     allow:
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -226,6 +232,8 @@ accounts:
                     allow:
                         - data.modules.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -245,6 +253,8 @@ accounts:
                     allow:
                         - data.overlays.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -330,11 +340,16 @@ accounts:
                         - data.reproject.request
                         - twitch.outgress.system
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.STREAM.CREATE.DATA
                         - $JS.API.STREAM.UPDATE.DATA
                         - $JS.API.STREAM.INFO.DATA_DLQ
                         - $JS.API.STREAM.CREATE.DATA_DLQ
                         - $JS.API.STREAM.UPDATE.DATA_DLQ
+                        - $JS.API.STREAM.INFO.DATA_DEFERRALS
+                        - $JS.API.STREAM.CREATE.DATA_DEFERRALS
+                        - $JS.API.STREAM.UPDATE.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -395,11 +410,16 @@ accounts:
                     allow:
                         - data.users.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.STREAM.CREATE.DATA
                         - $JS.API.STREAM.UPDATE.DATA
                         - $JS.API.STREAM.INFO.DATA_DLQ
                         - $JS.API.STREAM.CREATE.DATA_DLQ
                         - $JS.API.STREAM.UPDATE.DATA_DLQ
+                        - $JS.API.STREAM.INFO.DATA_DEFERRALS
+                        - $JS.API.STREAM.CREATE.DATA_DEFERRALS
+                        - $JS.API.STREAM.UPDATE.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -419,6 +439,7 @@ accounts:
                         - twitch.outgress.>
                         - twitch.ingress.retry.>
                         - data.commands.used
+                        - data.commands.used.*
                         - data.loyalty.>
                         - ingress.dlq.>
                         - channel.events.*.*
@@ -489,6 +510,15 @@ accounts:
                         - twitch.ingress.retry.>
                         - _INBOX.>
     COMMANDS_RPC:
+        imports:
+            - service: rpc.internal.projection.users.get
+              from: USERS_RPC
+            - service: rpc.internal.projection.users.get.node.*
+              from: USERS_RPC
+            - service: rpc.internal.modules.command_move
+              from: MODULES_RPC
+            - service: rpc.internal.modules.command_move.node.*
+              from: MODULES_RPC
         exports:
             - service: rpc.internal.commands.analytics.levels
             - service: rpc.internal.commands.analytics.levels.node.*
@@ -820,6 +850,8 @@ accounts:
             loyalty_rpc: {}
     MODULES_RPC:
         exports:
+            - service: rpc.internal.modules.command_move
+            - service: rpc.internal.modules.command_move.node.*
             - service: rpc.internal.modules.analytics.levels
             - service: rpc.internal.modules.analytics.levels.node.*
             - service: rpc.health.modules

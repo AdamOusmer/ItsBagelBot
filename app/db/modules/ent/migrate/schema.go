@@ -60,6 +60,19 @@ var (
 			},
 		},
 	}
+	// CommandCursorsColumns holds the columns for the "command_cursors" table.
+	CommandCursorsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUint64, Increment: true},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "retired_through", Type: field.TypeInt64, Default: 0},
+		{Name: "outcome", Type: field.TypeBytes, Size: 16777215},
+	}
+	// CommandCursorsTable holds the schema information for the "command_cursors" table.
+	CommandCursorsTable = &schema.Table{
+		Name:       "command_cursors",
+		Columns:    CommandCursorsColumns,
+		PrimaryKey: []*schema.Column{CommandCursorsColumns[0]},
+	}
 	// CooldownClaimsColumns holds the columns for the "cooldown_claims" table.
 	CooldownClaimsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -354,6 +367,7 @@ var (
 	Tables = []*schema.Table{
 		AutomationsTable,
 		ChannelFeedCountersTable,
+		CommandCursorsTable,
 		CooldownClaimsTable,
 		CountdownsTable,
 		CountdownDeliveriesTable,

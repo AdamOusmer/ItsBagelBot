@@ -13,8 +13,8 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

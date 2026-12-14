@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/app/db/modules/ent/automation"
 	"ItsBagelBot/app/db/modules/ent/channelfeedcounter"
+	"ItsBagelBot/app/db/modules/ent/commandcursor"
 	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
 	"ItsBagelBot/app/db/modules/ent/countdown"
 	"ItsBagelBot/app/db/modules/ent/countdowndelivery"
@@ -40,6 +41,8 @@ type Client struct {
 	Automation *AutomationClient
 	// ChannelFeedCounter is the client for interacting with the ChannelFeedCounter builders.
 	ChannelFeedCounter *ChannelFeedCounterClient
+	// CommandCursor is the client for interacting with the CommandCursor builders.
+	CommandCursor *CommandCursorClient
 	// CooldownClaim is the client for interacting with the CooldownClaim builders.
 	CooldownClaim *CooldownClaimClient
 	// Countdown is the client for interacting with the Countdown builders.
@@ -77,6 +80,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Automation = NewAutomationClient(c.config)
 	c.ChannelFeedCounter = NewChannelFeedCounterClient(c.config)
+	c.CommandCursor = NewCommandCursorClient(c.config)
 	c.CooldownClaim = NewCooldownClaimClient(c.config)
 	c.Countdown = NewCountdownClient(c.config)
 	c.CountdownDelivery = NewCountdownDeliveryClient(c.config)
@@ -183,6 +187,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:             cfg,
 		Automation:         NewAutomationClient(cfg),
 		ChannelFeedCounter: NewChannelFeedCounterClient(cfg),
+		CommandCursor:      NewCommandCursorClient(cfg),
 		CooldownClaim:      NewCooldownClaimClient(cfg),
 		Countdown:          NewCountdownClient(cfg),
 		CountdownDelivery:  NewCountdownDeliveryClient(cfg),
@@ -216,6 +221,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:             cfg,
 		Automation:         NewAutomationClient(cfg),
 		ChannelFeedCounter: NewChannelFeedCounterClient(cfg),
+		CommandCursor:      NewCommandCursorClient(cfg),
 		CooldownClaim:      NewCooldownClaimClient(cfg),
 		Countdown:          NewCountdownClient(cfg),
 		CountdownDelivery:  NewCountdownDeliveryClient(cfg),
@@ -257,10 +263,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Automation, c.ChannelFeedCounter, c.CooldownClaim, c.Countdown,
-		c.CountdownDelivery, c.CountdownOperation, c.FeedCounter, c.FeedReceipt,
-		c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote, c.SpotifyCredential,
-		c.Variable,
+		c.Automation, c.ChannelFeedCounter, c.CommandCursor, c.CooldownClaim,
+		c.Countdown, c.CountdownDelivery, c.CountdownOperation, c.FeedCounter,
+		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote,
+		c.SpotifyCredential, c.Variable,
 	} {
 		n.Use(hooks...)
 	}
@@ -270,10 +276,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Automation, c.ChannelFeedCounter, c.CooldownClaim, c.Countdown,
-		c.CountdownDelivery, c.CountdownOperation, c.FeedCounter, c.FeedReceipt,
-		c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote, c.SpotifyCredential,
-		c.Variable,
+		c.Automation, c.ChannelFeedCounter, c.CommandCursor, c.CooldownClaim,
+		c.Countdown, c.CountdownDelivery, c.CountdownOperation, c.FeedCounter,
+		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote,
+		c.SpotifyCredential, c.Variable,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -286,6 +292,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Automation.mutate(ctx, m)
 	case *ChannelFeedCounterMutation:
 		return c.ChannelFeedCounter.mutate(ctx, m)
+	case *CommandCursorMutation:
+		return c.CommandCursor.mutate(ctx, m)
 	case *CooldownClaimMutation:
 		return c.CooldownClaim.mutate(ctx, m)
 	case *CountdownMutation:
@@ -578,6 +586,139 @@ func (c *ChannelFeedCounterClient) mutate(ctx context.Context, m *ChannelFeedCou
 		return (&ChannelFeedCounterDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ChannelFeedCounter mutation op: %q", m.Op())
+	}
+}
+
+// CommandCursorClient is a client for the CommandCursor schema.
+type CommandCursorClient struct {
+	config
+}
+
+// NewCommandCursorClient returns a client for the CommandCursor from the given config.
+func NewCommandCursorClient(c config) *CommandCursorClient {
+	return &CommandCursorClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `commandcursor.Hooks(f(g(h())))`.
+func (c *CommandCursorClient) Use(hooks ...Hook) {
+	c.hooks.CommandCursor = append(c.hooks.CommandCursor, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `commandcursor.Intercept(f(g(h())))`.
+func (c *CommandCursorClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CommandCursor = append(c.inters.CommandCursor, interceptors...)
+}
+
+// Create returns a builder for creating a CommandCursor entity.
+func (c *CommandCursorClient) Create() *CommandCursorCreate {
+	mutation := newCommandCursorMutation(c.config, OpCreate)
+	return &CommandCursorCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CommandCursor entities.
+func (c *CommandCursorClient) CreateBulk(builders ...*CommandCursorCreate) *CommandCursorCreateBulk {
+	return &CommandCursorCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CommandCursorClient) MapCreateBulk(slice any, setFunc func(*CommandCursorCreate, int)) *CommandCursorCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CommandCursorCreateBulk{err: fmt.Errorf("calling to CommandCursorClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CommandCursorCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CommandCursorCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CommandCursor.
+func (c *CommandCursorClient) Update() *CommandCursorUpdate {
+	mutation := newCommandCursorMutation(c.config, OpUpdate)
+	return &CommandCursorUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CommandCursorClient) UpdateOne(_m *CommandCursor) *CommandCursorUpdateOne {
+	mutation := newCommandCursorMutation(c.config, OpUpdateOne, withCommandCursor(_m))
+	return &CommandCursorUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CommandCursorClient) UpdateOneID(id uint64) *CommandCursorUpdateOne {
+	mutation := newCommandCursorMutation(c.config, OpUpdateOne, withCommandCursorID(id))
+	return &CommandCursorUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CommandCursor.
+func (c *CommandCursorClient) Delete() *CommandCursorDelete {
+	mutation := newCommandCursorMutation(c.config, OpDelete)
+	return &CommandCursorDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CommandCursorClient) DeleteOne(_m *CommandCursor) *CommandCursorDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CommandCursorClient) DeleteOneID(id uint64) *CommandCursorDeleteOne {
+	builder := c.Delete().Where(commandcursor.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CommandCursorDeleteOne{builder}
+}
+
+// Query returns a query builder for CommandCursor.
+func (c *CommandCursorClient) Query() *CommandCursorQuery {
+	return &CommandCursorQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCommandCursor},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CommandCursor entity by its id.
+func (c *CommandCursorClient) Get(ctx context.Context, id uint64) (*CommandCursor, error) {
+	return c.Query().Where(commandcursor.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CommandCursorClient) GetX(ctx context.Context, id uint64) *CommandCursor {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CommandCursorClient) Hooks() []Hook {
+	return c.hooks.CommandCursor
+}
+
+// Interceptors returns the client interceptors.
+func (c *CommandCursorClient) Interceptors() []Interceptor {
+	return c.inters.CommandCursor
+}
+
+func (c *CommandCursorClient) mutate(ctx context.Context, m *CommandCursorMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CommandCursorCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CommandCursorUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CommandCursorUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CommandCursorDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CommandCursor mutation op: %q", m.Op())
 	}
 }
 
@@ -2180,13 +2321,15 @@ func (c *VariableClient) mutate(ctx context.Context, m *VariableMutation) (Value
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Automation, ChannelFeedCounter, CooldownClaim, Countdown, CountdownDelivery,
-		CountdownOperation, FeedCounter, FeedReceipt, GiveawayWinner, GoveeCredential,
-		Modules, Quote, SpotifyCredential, Variable []ent.Hook
+		Automation, ChannelFeedCounter, CommandCursor, CooldownClaim, Countdown,
+		CountdownDelivery, CountdownOperation, FeedCounter, FeedReceipt,
+		GiveawayWinner, GoveeCredential, Modules, Quote, SpotifyCredential,
+		Variable []ent.Hook
 	}
 	inters struct {
-		Automation, ChannelFeedCounter, CooldownClaim, Countdown, CountdownDelivery,
-		CountdownOperation, FeedCounter, FeedReceipt, GiveawayWinner, GoveeCredential,
-		Modules, Quote, SpotifyCredential, Variable []ent.Interceptor
+		Automation, ChannelFeedCounter, CommandCursor, CooldownClaim, Countdown,
+		CountdownDelivery, CountdownOperation, FeedCounter, FeedReceipt,
+		GiveawayWinner, GoveeCredential, Modules, Quote, SpotifyCredential,
+		Variable []ent.Interceptor
 	}
 )

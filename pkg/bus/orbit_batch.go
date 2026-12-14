@@ -84,6 +84,9 @@ func atomicPublishBatchSize() int {
 
 func atomicPublishBatchWait() time.Duration {
 	wait := env.GetDuration("NATS_ATOMIC_PUBLISH_BATCH_WAIT", defaultPublishBatchWait)
+	if wait == 0 {
+		return 0
+	}
 	return min(max(wait, 100*time.Microsecond), 20*time.Millisecond)
 }
 
@@ -310,14 +313,15 @@ func (w *publishBatchWorker) fastFallback(batch []publishRequest, cause error) f
 }
 
 func (w *publishBatchWorker) finishFast(batch []publishRequest, outcome fastCohortOutcome) {
+	defer w.recycleBatch(batch)
 	stored := outcome.storedPrefix(len(batch))
 	if stored == 0 {
-		w.finish(batch, outcome.err)
+		w.settle(batch, outcome.err)
 		return
 	}
-	w.finish(batch[:stored], nil)
+	w.settle(batch[:stored], nil)
 	if stored < len(batch) {
-		w.finish(batch[stored:], outcome.err)
+		w.settle(batch[stored:], outcome.err)
 	}
 }
 

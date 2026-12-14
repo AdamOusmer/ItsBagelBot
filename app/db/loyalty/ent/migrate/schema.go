@@ -145,6 +145,7 @@ var (
 	LoyaltyCounterOffsetsColumns = []*schema.Column{
 		{Name: "subject", Type: field.TypeString, Size: 128},
 		{Name: "last_seq", Type: field.TypeUint64},
+		{Name: "stream_created", Type: field.TypeInt64, Default: 0},
 		{Name: "updated_at", Type: field.TypeInt64},
 	}
 	// LoyaltyCounterOffsetsTable holds the schema information for the "loyalty_counter_offsets" table.

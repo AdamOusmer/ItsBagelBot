@@ -70,3 +70,38 @@ func TestCollectBatchUngatedWireClosesOnTheWindow(t *testing.T) {
 	assert.Len(t, batch, 1, "the window must close the cohort")
 	assert.False(t, worker.slotHeld, "an ungated wire must not take an inflight slot")
 }
+
+func TestAtomicZeroWaitCollectsReadyRequestsWithoutTimer(t *testing.T) {
+	t.Setenv("NATS_ATOMIC_PUBLISH_BATCH_WAIT", "0s")
+	worker := newOverlapWorker()
+	worker.batchWait = publishBatchWait(worker.owner.wire)
+	staged := stagedBatch(3)
+	worker.requests <- staged[1]
+	worker.requests <- staged[2]
+
+	batch, ok := worker.collectBatch(staged[0])
+	if !ok || !worker.slotHeld {
+		t.Fatal("expected a publishable cohort with its commit slot")
+	}
+	assert.Nil(t, worker.timer)
+	assert.Equal(t, staged, batch)
+}
+
+func TestPublishBatchReusesOnlySettledRequests(t *testing.T) {
+	worker := newOverlapWorker()
+	worker.spare = make(chan []publishRequest, 1)
+	worker.batchWait = 0
+	staged := stagedBatch(4)
+	for i := range staged {
+		staged[i].sequence = worker.owner.markAccepted()
+	}
+	worker.requests <- staged[1]
+	first, _ := worker.collectBatch(staged[0])
+	second, _ := worker.collectBatch(staged[2])
+	worker.finish(first, nil)
+	next, _ := worker.collectBatch(staged[3])
+
+	assert.Same(t, &first[0], &next[0])
+	assert.Equal(t, staged[2], second[0])
+	assert.Zero(t, next[:2][1])
+}

@@ -174,6 +174,9 @@ func (s *pullSubscriber) refreshStream() *nats.StreamInfo {
 }
 
 func (s *pullSubscriber) refreshPending() {
+	if s.push != nil {
+		consumeTelemetry.register(nil, s.subject, consumeNRSampleRate).recordPush(s.push.sampleQueue())
+	}
 	oldest := time.Now()
 	for i := range s.pending {
 		oldest = minTime(oldest, s.refreshShard(&s.pending[i]))

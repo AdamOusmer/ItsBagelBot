@@ -215,8 +215,8 @@ func (p *Pipeline) Process(msg *bus.Message) (err error) {
 	if !p.completionNeeded {
 		return p.processAcknowledged(ctx, env)
 	}
-	ctx, work := p.startCompletion(ctx, msg)
-	defer p.completions.deliveries.FinishOnReturn(work, msg.DeferCompletion(), &err)
+	ctx, work, completion := p.startCompletion(ctx, msg)
+	defer p.completions.deliveries.FinishOnReturn(work, completion, &err)
 	defer finishDeliveryExecution(ctx, work)
 	return p.processAcknowledged(ctx, env)
 }
@@ -236,7 +236,7 @@ func (p *Pipeline) processAcknowledged(ctx context.Context, env *lane.Envelope) 
 
 func (p *Pipeline) processEnvelope(ctx context.Context, env *lane.Envelope) error {
 	broadcasterID, ok := env.BroadcasterID()
-	p.countDecodedEffect(ctx, env, broadcasterID)
+	p.countDecoded(ctx, env, broadcasterID)
 	traceEnvelope(ctx, env)
 	if !p.eligible(env) {
 		traceResult(ctx, "filtered")
@@ -305,13 +305,16 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 
 	mctx := p.leaseContext(env, broadcasterID)
 	defer PutContext(mctx)
+	mctx.AccountCreatedAt = admission.AccountCreatedAt
 	views, err := p.loadMessageProjections(ctx, mctx)
 	if err != nil {
 		traceResult(ctx, "error")
 		return err
 	}
 
-	emission := emitState{
+	emission := emissionPool.Get().(*emitState)
+	defer putEmission(emission)
+	*emission = emitState{
 		admission: admission,
 		subject:   p.laneSubject(mctx.Regress),
 		env:       env,
@@ -319,9 +322,9 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 		mctx:      mctx,
 	}
 	started := time.Now()
-	p.runTracedStages(ctx, mctx, views, &emission)
-	p.flushLegacyOutput(ctx, &emission)
-	p.recordActivity(ctx, mctx, &emission, started)
+	p.runTracedStages(ctx, mctx, views, emission)
+	p.flushLegacyOutput(ctx, emission)
+	p.recordActivity(ctx, mctx, emission, started)
 
 	p.recordProcessedEffect(ctx, mctx, admission.AccountCreatedAt, emission.accepted)
 
@@ -365,7 +368,7 @@ func (p *Pipeline) tracedModuleViews(ctx context.Context, eventType string, broa
 func (p *Pipeline) runTracedStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emission *emitState) {
 	segment := startStage(ctx, "sesame.engine")
 	emit := p.newEmit(ctx, mctx.Env.BroadcasterUserID, emission)
-	decision := p.runStages(ctx, mctx, views, emit)
+	decision := p.runStages(ctx, emission, views, emit)
 	if emission.err == nil {
 		emission.err = mctx.Failure
 	}
@@ -417,7 +420,7 @@ func (p *Pipeline) eligible(env *lane.Envelope) bool {
 	if p.isOwnChat(env, isChat) {
 		return false
 	}
-	return isChat || len(p.registry.For(env.Type)) > 0
+	return isChat || p.registry.byEvent[env.Type] != nil
 }
 
 func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *module.Context {
@@ -430,31 +433,42 @@ func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *modul
 	return mctx
 }
 
-func (p *Pipeline) runStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) string {
-	env := &mctx.Env
-	soloChat := env.Type == chatType && len(env.Senders) == 0
-
+func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map[string]projection.ModuleView, emit module.Emit) string {
+	mctx := emission.mctx
 	consumed := p.moderate(ctx, mctx, views, emit)
-	dispatch := soloChat && !consumed
-	if dispatch && p.syncCheckin(ctx, mctx, views) {
+	if consumed || emission.err != nil {
+		return decisionOf(mctx, consumed)
+	}
+	if p.dispatchChat(ctx, mctx, views, emit) {
 		return "checkin_sync"
 	}
-	if dispatch {
-		stage := startStage(ctx, "sesame.dispatch")
-		p.dispatch(ctx, mctx, views, emit)
-		endStage(stage, "ok")
-	}
-	if !consumed && len(p.registry.For(env.Type)) > 0 {
+	if emission.err == nil && p.registry.byEvent[mctx.Env.Type] != nil {
 		stage := startStage(ctx, "sesame.handlers")
 		p.ensureHandlerLocale(ctx, mctx)
-		p.runHandlers(ctx, views, mctx, emit)
+		p.runHandlers(ctx, views, emission, emit)
 		endStage(stage, "ok")
+	}
+	if emission.err != nil {
+		return decisionOf(mctx, consumed)
 	}
 	stage := startStage(ctx, "sesame.automations")
 	mctx.EffectScope, mctx.EffectOrdinal, mctx.EffectContext = "automation", 0, ctx
 	p.runAutomationStage(ctx, mctx, views, consumed, emit)
 	endStage(stage, "ok")
 	return decisionOf(mctx, consumed)
+}
+
+func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {
+	if mctx.Env.Type != chatType || len(mctx.Env.Senders) != 0 {
+		return false
+	}
+	if p.syncCheckin(ctx, mctx, views) {
+		return true
+	}
+	stage := startStage(ctx, "sesame.dispatch")
+	p.dispatch(ctx, mctx, views, emit)
+	endStage(stage, "ok")
+	return false
 }
 
 func (p *Pipeline) moderate(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {

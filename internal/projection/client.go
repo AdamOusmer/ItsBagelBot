@@ -20,7 +20,8 @@ import (
 
 const (
 	usersCacheCapacity    int64 = 4096
-	modulesCacheCapacity  int64 = 4096
+	moduleOutageCapacity  int64 = 4096
+	moduleCacheBytes      int64 = 16 << 20
 	commandsCacheCapacity int64 = 8192
 	fetchesCacheCapacity  int64 = 8192
 
@@ -80,6 +81,8 @@ type fetchesReply struct {
 }
 
 type Command struct {
+	CommandID        int      `json:"command_id,omitempty"`
+	Revision         int      `json:"revision,omitempty"`
 	Name             string   `json:"name"`
 	Aliases          []string `json:"aliases,omitempty"`
 	Response         string   `json:"response,omitempty"`
@@ -137,6 +140,15 @@ type Config struct {
 	Invalidations cache.Feed
 }
 
+func moduleSnapshotBytes(modules map[string]ModuleView) int64 {
+	const cacheAndMapOverhead, moduleSlotBytes = 256, 128
+	size := int64(cacheAndMapOverhead)
+	for name, view := range modules {
+		size += int64(moduleSlotBytes + len(name) + cap(view.Configs))
+	}
+	return size
+}
+
 func NewClient(cfg Config) *Client {
 	c := &Client{
 		store:      cfg.Store,
@@ -144,12 +156,12 @@ func NewClient(cfg Config) *Client {
 		subjects:   cfg.Subjects,
 		log:        cfg.Log,
 		users:      cache.New[User](usersCacheCapacity, cfg.TTL, cache.StaleOnError(cfg.TTL)).InvalidateOn(cfg.Invalidations, cache.UserKeys("user:"), invalidate.ScopeUserProjection, invalidate.ScopeLive),
-		modules:    cache.New[map[string]ModuleView](modulesCacheCapacity, cfg.TTL, cache.StaleOnError(cfg.TTL)).InvalidateOn(cfg.Invalidations, cache.UserKeys("modules:"), invalidate.ScopeModules),
+		modules:    cache.NewByteSized(moduleCacheBytes, cfg.TTL, moduleSnapshotBytes, cache.StaleOnError(cfg.TTL)).InvalidateOn(cfg.Invalidations, cache.UserKeys("modules:"), invalidate.ScopeModules),
 		commands:   bindNamedEntries(cache.New[commandEntry](commandsCacheCapacity, cfg.TTL, cache.StaleOnError(cfg.TTL)), cfg.Invalidations, invalidate.ScopeCommands, "command:"),
 		fetches:    bindNamedEntries(cache.New[fetchEntry](fetchesCacheCapacity, cfg.TTL, cache.StaleOnError(cfg.TTL)), cfg.Invalidations, invalidate.ScopeFetches, "fetch:"),
 		rpcTimeout: 1500 * time.Millisecond,
 
-		moduleOutages: cache.New[error](modulesCacheCapacity, moduleOutageBackoff).InvalidateOn(cfg.Invalidations, cache.UserKeys("modules:"), invalidate.ScopeModules),
+		moduleOutages: cache.New[error](moduleOutageCapacity, moduleOutageBackoff).InvalidateOn(cfg.Invalidations, cache.UserKeys("modules:"), invalidate.ScopeModules),
 	}
 	c.automations = newAutomationCache(cfg.TTL).InvalidateOn(cfg.Invalidations, cache.UserKeys("automations:"), invalidate.ScopeAutomations)
 	c.commandLookup = perName[CommandView, commandEntry]{
@@ -340,6 +352,7 @@ func commandMatches(cmd Command, lname lookupName) bool {
 
 func commandFromView(v CommandView) Command {
 	return Command{
+		CommandID: v.CommandID, Revision: v.Revision,
 		Name:             v.Name,
 		Aliases:          v.Aliases,
 		Response:         v.Response,

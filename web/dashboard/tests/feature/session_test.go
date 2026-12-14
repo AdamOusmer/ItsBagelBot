@@ -19,9 +19,10 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"ItsBagelBot/pkg/valkey"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/impersonation"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/impersonation"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -112,7 +113,7 @@ func TestLegacySessionCookieConvertsToLaravelSession(t *testing.T) {
 	keyB64 := "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
 	client, conn := tests.NewWithNATS(t, laraveltest.Env(map[string]string{"SESSION_KEY": keyB64}))
 	client = client.WithoutRedirects()
-	replies := tests.NewReplies(conn)
+	replies := consoletest.NewReplies(conn)
 	svc := services.From(client.Context())
 	replies.Answer(t, svc.Config.Subjects.Dashboard+".state_get", tests.WithConsent(t, `{"status":"free","active":true}`))
 

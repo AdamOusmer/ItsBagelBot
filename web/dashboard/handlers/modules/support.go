@@ -8,9 +8,9 @@ import (
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/middleware"
 	actionerr "ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

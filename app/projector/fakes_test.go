@@ -137,7 +137,7 @@ func message(t *testing.T, id string, payload any) *bus.Message {
 	t.Helper()
 	body, err := codec.Marshal(payload)
 	require.NoError(t, err)
-	return &bus.Message{UUID: id, Payload: body}
+	return bus.NewMessage(id, body)
 }
 
 func testValkey(t *testing.T) valkey.Client {

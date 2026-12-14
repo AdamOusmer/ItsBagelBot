@@ -18,8 +18,8 @@ import (
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

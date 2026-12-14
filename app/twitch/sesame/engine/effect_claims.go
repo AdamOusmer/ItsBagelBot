@@ -5,21 +5,25 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
 	"ItsBagelBot/pkg/idempotency"
 )
 
+var errEffectUnconfirmed = errors.New("committed effect receipt unconfirmed")
+
 type completedEffect struct {
-	ref       EffectRef
-	handoff   *idempotency.Handoff
-	err       error
-	attempts  uint
-	owner     string
-	delivery  *effectDelivery
-	ttl       time.Duration
-	committed bool
+	ref        EffectRef
+	handoff    *idempotency.Handoff
+	err        error
+	attempts   uint
+	retryUntil time.Time
+	owner      string
+	delivery   *effectDelivery
+	ttl        time.Duration
+	committed  bool
 }
 
 func (d *EventDedup) queueCompleted(effect completedEffect) {
@@ -73,6 +77,10 @@ func eachEffectChunk(effects []completedEffect, apply func([]completedEffect)) {
 func (d *EventDedup) settleEffects(effects []completedEffect) {
 	var committed, failed []completedEffect
 	for _, effect := range effects {
+		if effect.expired() {
+			d.abandonEffect(effect)
+			continue
+		}
 		if effect.err != nil && !effect.committed {
 			failed = append(failed, effect)
 			continue
@@ -96,9 +104,30 @@ func (d *EventDedup) writeEffects(effects []completedEffect, mode string) {
 		if mode == "complete" && states[i] != 1 {
 			d.loseLease(effect)
 		}
-		d.removeEffect(effect)
-		effect.handoff.Resolve(effect.err)
+		d.resolveEffect(effect)
 	}
+}
+
+func (d *EventDedup) resolveEffect(effect completedEffect) {
+	d.removeEffect(effect)
+	effect.handoff.Resolve(effect.err)
+}
+
+func (d *EventDedup) abandonEffect(effect completedEffect) {
+	if effect.committed {
+		effect.err = errors.Join(effect.err, errEffectUnconfirmed)
+	}
+	d.resolveEffect(effect)
+}
+
+func (effect completedEffect) expired() bool {
+	if effect.attempts == 0 {
+		return effect.committed && effect.delivery.sourceExpired()
+	}
+	if !time.Now().Before(effect.retryUntil) {
+		return true
+	}
+	return effect.delivery.sourceExpired() || !effect.delivery.alive()
 }
 
 func (d *EventDedup) retryEffects(effects []completedEffect) {
@@ -108,13 +137,15 @@ func (d *EventDedup) retryEffects(effects []completedEffect) {
 }
 
 func (d *EventDedup) retryEffect(effect completedEffect) {
-	if effect.delivery.sourceExpired() || !effect.delivery.alive() {
-		d.removeEffect(effect)
-		effect.handoff.Resolve(effect.err)
-		return
+	if effect.attempts == 0 {
+		effect.retryUntil = time.Now().Add(effect.ttl)
 	}
 	delay := 100 * time.Millisecond * time.Duration(1<<min(effect.attempts, 4))
 	effect.attempts = min(effect.attempts+1, 4)
+	if effect.expired() {
+		d.abandonEffect(effect)
+		return
+	}
 	time.AfterFunc(delay, func() { d.queueCompleted(effect) })
 }
 

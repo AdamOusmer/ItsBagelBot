@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"context"
 	"fmt"
 	"math"
@@ -79,7 +80,7 @@ func (r *Loyalty) prepareBalanceAdjustment(ctx context.Context, client *ent.Clie
 
 func (r *Loyalty) lockedAdjustmentBalance(ctx context.Context, client *ent.Client, target BalanceAdjustment) (*ent.Balance, error) {
 	query := client.Balance.Query().Where(balance.UserIDEQ(target.UserID), balance.ViewerIDEQ(target.ViewerID))
-	return readLocked(ctx, query.Clone().ForUpdate().Only, query.Only)
+	return entutil.ReadLocked(ctx, query.Clone().ForUpdate().Only, query.Only)
 }
 
 func adjustedPoints(current int64, target BalanceAdjustment) (int64, error) {

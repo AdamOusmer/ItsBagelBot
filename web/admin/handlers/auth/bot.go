@@ -7,7 +7,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 
 	"ItsBagelBot/web/admin/services"
 )

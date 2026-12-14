@@ -60,14 +60,6 @@ func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 	}
 }
 
-func (f *fakeValkey) failHGET(field string) {
-	if field == "" {
-		f.Heal("HGET")
-		return
-	}
-	f.Fail(valkeytest.Failure{Cmd: "HGET", Message: "SIMULATED transient read failure", Match: func(a valkeytest.Args) bool { return a[1] == field }})
-}
-
 func (f *fakeValkey) seed(key string, kv fakeField) {
 	f.With(func(s *valkeytest.Server) {
 		if s.Hashes[key] == nil {

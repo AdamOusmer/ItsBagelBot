@@ -17,6 +17,8 @@ export const PERM_LABELS: Record<Perm, string> = {
 };
 
 export interface CommandView {
+  command_id?: number;
+  revision?: number;
   name: string;
   aliases?: string[];
   response: string;

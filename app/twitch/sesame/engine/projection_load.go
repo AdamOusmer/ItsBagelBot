@@ -49,7 +49,7 @@ func (p *Pipeline) loadMessageProjections(ctx context.Context, c *module.Context
 }
 func (p *Pipeline) needsMessageLocale(c *module.Context) bool {
 	if c.Env.Type != chatType {
-		return len(p.registry.For(c.Env.Type)) > 0
+		return p.registry.byEvent[c.Env.Type] != nil
 	}
 	if len(c.Env.Senders) > 0 {
 		return false

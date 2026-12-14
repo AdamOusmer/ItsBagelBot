@@ -9,6 +9,8 @@ import (
 
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/invalidate"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/internal/valkeytest"
 
 	"github.com/stretchr/testify/require"
 )
@@ -20,12 +22,12 @@ type namedContentCase struct {
 }
 
 func TestKeylessContentInvalidationEvictsOnlyTheDeletedUser(t *testing.T) {
-	store, _ := newTestStore(t)
+	store := NewStore(valkeytest.Spawn(t))
 	c, evict := invalidatedClient(t, store)
 	cases := []namedContentCase{
 		{scope: invalidate.ScopeCommands,
 			seed: func(ctx context.Context, id uint64, value string) error {
-				return store.SetCommands(ctx, id, []CommandView{{Name: "hello", Aliases: []string{"hi"}, Response: value}})
+				return store.SetCommandsWithTTL(ctx, id, contract.CommandsReply{Commands: []CommandView{{Name: "hello", Aliases: []string{"hi"}, Response: value}}}, DefaultTTL)
 			},
 			read: func(ctx context.Context, id uint64) (string, error) {
 				cmd, _, err := c.Command(ctx, id, "hi")

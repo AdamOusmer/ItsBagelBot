@@ -22,18 +22,20 @@ import (
 )
 
 type emitState struct {
-	admission  channelruntime.Snapshot
-	subject    string
-	replayBase string
-	locale     string
-	mctx       *module.Context
-	env        *lane.Envelope
-	baseDone   bool
-	ordinal    int
-	accepted   int
-	needsFlush bool
-	err        error
-	legacy     *idempotency.Handoff
+	publishCtx    context.Context
+	admission     channelruntime.Snapshot
+	subject       string
+	replayBase    string
+	locale        string
+	mctx          *module.Context
+	env           *lane.Envelope
+	baseDone      bool
+	ordinal       int
+	accepted      int
+	needsFlush    bool
+	wakeAttempted bool
+	err           error
+	legacy        *idempotency.Handoff
 }
 
 func (s *emitState) replayID() string {
@@ -75,9 +77,9 @@ func outputCount(o *module.Output) int {
 }
 
 func (p *Pipeline) newEmit(ctx context.Context, partition string, state *emitState) module.Emit {
-	ctx = bus.WithPublishPartition(ctx, partition)
 	return func(o *module.Output) {
 		if state.err != nil {
+			state.fail(ctx, state.err)
 			return
 		}
 		if !p.prepareEmission(ctx, state, o) {
@@ -85,7 +87,10 @@ func (p *Pipeline) newEmit(ctx context.Context, partition string, state *emitSta
 		}
 		state.countOutput()
 		replayID := state.replayID()
-		accepted, err := p.publishOutput(ctx, state, replayID, o)
+		if state.publishCtx == nil {
+			state.publishCtx = bus.WithPublishPartition(ctx, partition)
+		}
+		accepted, err := p.publishOutput(state.publishCtx, state, replayID, o)
 		if err != nil {
 			state.err = err
 			state.fail(ctx, err)
@@ -142,6 +147,7 @@ func (s *emitState) fail(ctx context.Context, err error) {
 	if s.mctx == nil {
 		return
 	}
+	s.mctx.Failure = err
 	if s.mctx.EffectContext != nil {
 		idempotency.Fail(s.mctx.EffectContext, err)
 	}
@@ -161,7 +167,23 @@ func (p *Pipeline) laneSubject(regress module.Regress) string {
 	return p.outgressStandard
 }
 
+func (p *Pipeline) filterBatch(batch *module.Output) {
+	kept := batch.Items[:0]
+	for i := range batch.Items {
+		if p.floorSuppressed(&batch.Items[i]) {
+			continue
+		}
+		kept = append(kept, batch.Items[i])
+	}
+	clear(batch.Items[len(kept):])
+	batch.Items = kept
+}
+
 func (p *Pipeline) floorSuppressed(o *module.Output) bool {
+	if o.Type == outgress.TypeBatch {
+		p.filterBatch(o)
+		return len(o.Items) == 0
+	}
 	if o.Text == "" {
 		return false
 	}

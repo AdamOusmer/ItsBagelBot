@@ -8,6 +8,7 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"cmp"
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -16,7 +17,6 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/event/twitch"
 	"ItsBagelBot/internal/domain/invalidate"
-	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
@@ -118,28 +118,25 @@ func (p *Projector) applyUserChanged(ctx context.Context, dto data.UserChangedDT
 			return nil // a delayed change cannot revive a retired incarnation
 		}
 	}
-	previous, _, err := p.store.GetUserRuntime(ctx, dto.UserID)
+	pending, err := p.store.WriteUserProjection(ctx, dto.UserID, projection.UserFromChanged(dto), projection.DefaultTTL)
 	if err != nil {
 		return err
 	}
-	if err := p.store.SetUser(ctx, dto.UserID, projection.UserFromChanged(dto)); err != nil {
-		return err
-	}
-	p.broadcastInvalidate(dto.UserID)
-	p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID)
-	if previous.Alpha == dto.Alpha {
-		return nil
-	}
-	return p.invalidateOverlays(ctx, dto.UserID)
+	return errors.Join(p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, pending))
 }
 
-func (p *Projector) invalidateOverlays(ctx context.Context, userID uint64) error {
-	hashes, err := p.store.OverlayHashes(ctx, userID)
+func (p *Projector) invalidateOverlays(ctx context.Context, dto data.UserChangedDTO, pending int64) error {
+	if pending == 0 {
+		return nil
+	}
+	hashes, err := p.store.OverlayHashes(ctx, dto.UserID)
 	if err != nil {
 		return err
 	}
-	p.invalidations.Publish(invalidate.ScopeOverlays, userID, hashes...)
-	return nil
+	if err := p.invalidations.Publish(invalidate.ScopeOverlays, dto.UserID, hashes...); err != nil {
+		return err
+	}
+	return p.store.AcknowledgeOverlayInvalidation(ctx, dto.UserID, dto.AccountCreatedAt, pending)
 }
 
 func (p *Projector) HandleUserDeleted(msg *bus.Message) error {
@@ -162,16 +159,11 @@ func (p *Projector) applyUserDeleted(ctx context.Context, dto data.UserDeletedDT
 	if !applied {
 		return nil
 	}
-	p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID)
-	if err := p.clearDeletedUserCounters(ctx, dto.UserID); err != nil {
-		return err
+	failures := []error{p.broadcastInvalidate(dto.UserID)}
+	for _, scope := range []string{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations} {
+		failures = append(failures, p.invalidations.Publish(scope, dto.UserID))
 	}
-	p.broadcastInvalidate(dto.UserID)
-	p.invalidations.Publish(invalidate.ScopeModules, dto.UserID)
-	p.invalidations.Publish(invalidate.ScopeCommands, dto.UserID)
-	p.invalidations.Publish(invalidate.ScopeFetches, dto.UserID)
-	p.invalidations.Publish(invalidate.ScopeAutomations, dto.UserID)
-	return nil
+	return errors.Join(append(failures, p.clearDeletedUserCounters(ctx, dto.UserID))...)
 }
 
 func (p *Projector) deleteUserProjection(ctx context.Context, dto data.UserDeletedDTO) (bool, error) {
@@ -188,13 +180,11 @@ func (p *Projector) clearDeletedUserCounters(ctx context.Context, id uint64) err
 	return p.live.DeleteLiveCounters(ctx, id, boardCounters)
 }
 
-func (p *Projector) broadcastInvalidate(userID uint64) {
+func (p *Projector) broadcastInvalidate(userID uint64) error {
 	if p.nc == nil || p.invalidateSubject == "" {
-		return
+		return nil
 	}
-	if err := p.nc.Publish(p.invalidateSubject, []byte(strconv.FormatUint(userID, 10))); err != nil {
-		p.log.Warn("failed to broadcast tier cache invalidation", zap.Uint64("user_id", userID), zap.Error(err))
-	}
+	return p.nc.Publish(p.invalidateSubject, []byte(strconv.FormatUint(userID, 10)))
 }
 
 func (p *Projector) HandleModuleChanged(msg *bus.Message) error {
@@ -225,8 +215,7 @@ func (p *Projector) applyModuleChanged(ctx context.Context, dto data.ModuleChang
 	}); err != nil {
 		return err
 	}
-	p.invalidations.Publish(invalidate.ScopeModules, dto.UserID)
-	return nil
+	return p.invalidations.Publish(invalidate.ScopeModules, dto.UserID)
 }
 
 func (p *Projector) HandleCommandChanged(msg *bus.Message) error {
@@ -238,19 +227,18 @@ func (p *Projector) HandleCommandChanged(msg *bus.Message) error {
 }
 
 func (p *Projector) applyCommandChanged(ctx context.Context, dto data.CommandChangedDTO) error {
-	if err := p.store.SetCommand(ctx, dto); err != nil {
+	fold, err := p.store.SetCommand(ctx, dto)
+	if err != nil {
 		return err
 	}
-	keys := append([]string{dto.Name}, dto.Aliases...)
-	p.invalidations.Publish(invalidate.ScopeCommands, dto.UserID, keys...)
-	return nil
+	if fold.Refresh && p.hydrator != nil {
+		p.hydrator.EnsureAsync(ctx, dto.UserID, hydration.Seed{RefreshCommands: true})
+	}
+	return p.invalidations.Publish(invalidate.ScopeCommands, dto.UserID, fold.Keys...)
 }
 
 func validateCommandChanged(dto data.CommandChangedDTO) error {
-	if err := validate.UserID(dto.UserID); err != nil {
-		return err
-	}
-	if err := validate.CommandName(dto.Name); err != nil {
+	if err := validateCommandIdentity(dto); err != nil {
 		return err
 	}
 	if dto.Deleted {
@@ -269,6 +257,19 @@ func validateCommandChanged(dto data.CommandChangedDTO) error {
 		return validate.UserID(dto.AllowedUserID)
 	}
 	return nil
+}
+
+func validateCommandIdentity(dto data.CommandChangedDTO) error {
+	if err := validate.UserID(dto.UserID); err != nil {
+		return err
+	}
+	if err := validate.CommandName(dto.Name); err != nil {
+		return err
+	}
+	if dto.PreviousName == "" {
+		return nil
+	}
+	return validate.CommandName(dto.PreviousName)
 }
 
 func validateCooldowns(dto data.CommandChangedDTO) error {
@@ -295,7 +296,8 @@ func (p *Projector) HandleStreamEvent(msg *bus.Message) error {
 		return nil
 	}
 
-	streamVersion := cmp.Or(st.Version, livekey.VersionNow())
+	at := cmp.Or(msg.StoredAt(), msg.DeliveredAt())
+	streamVersion := cmp.Or(st.Version, at.UnixMilli())
 	fold, err := p.store.SetStreamLive(msg.Context(), st.BroadcasterID, projection.StreamLive{
 		Live:    st.Live,
 		Version: streamVersion,
@@ -308,10 +310,10 @@ func (p *Projector) HandleStreamEvent(msg *bus.Message) error {
 		return nil
 	}
 
-	p.invalidations.Publish(invalidate.ScopeLive, st.BroadcasterID)
+	publishErr := p.invalidations.Publish(invalidate.ScopeLive, st.BroadcasterID)
 
 	if !st.Live {
-		return nil
+		return publishErr
 	}
 	if !fold.WasLive {
 		p.analytics.Count(catalog.LiveStarts)
@@ -322,10 +324,10 @@ func (p *Projector) HandleStreamEvent(msg *bus.Message) error {
 		return err
 	}
 	if !allowed {
-		return p.store.DiscardStreamBaseline(msg.Context(), st.BroadcasterID, streamVersion)
+		return errors.Join(publishErr, p.store.DiscardStreamBaseline(msg.Context(), st.BroadcasterID, streamVersion))
 	}
 
-	return p.refreshStream(msg.Context(), st.BroadcasterID, streamVersion)
+	return errors.Join(publishErr, p.refreshStream(msg.Context(), st.BroadcasterID, streamVersion))
 }
 
 func (p *Projector) refreshStream(ctx context.Context, id uint64, streamVersion int64) error {
@@ -340,8 +342,7 @@ func (p *Projector) refreshStream(ctx context.Context, id uint64, streamVersion 
 	if pending {
 		p.snapshotCounterBaseline(ctx, id, streamVersion, log)
 	}
-	p.invalidations.Publish(invalidate.ScopeTokenWarm, id)
-	return nil
+	return p.invalidations.Publish(invalidate.ScopeTokenWarm, id)
 }
 
 func (p *Projector) engageStream(ctx context.Context, id uint64, eventID string) (bool, error) {

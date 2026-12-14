@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"regexp"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 type messageKey string

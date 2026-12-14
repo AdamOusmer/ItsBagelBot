@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

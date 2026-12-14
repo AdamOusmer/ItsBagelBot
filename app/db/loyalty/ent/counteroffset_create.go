@@ -28,6 +28,20 @@ func (_c *CounterOffsetCreate) SetLastSeq(v uint64) *CounterOffsetCreate {
 	return _c
 }
 
+// SetStreamCreated sets the "stream_created" field.
+func (_c *CounterOffsetCreate) SetStreamCreated(v int64) *CounterOffsetCreate {
+	_c.mutation.SetStreamCreated(v)
+	return _c
+}
+
+// SetNillableStreamCreated sets the "stream_created" field if the given value is not nil.
+func (_c *CounterOffsetCreate) SetNillableStreamCreated(v *int64) *CounterOffsetCreate {
+	if v != nil {
+		_c.SetStreamCreated(*v)
+	}
+	return _c
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_c *CounterOffsetCreate) SetUpdatedAt(v int64) *CounterOffsetCreate {
 	_c.mutation.SetUpdatedAt(v)
@@ -47,6 +61,7 @@ func (_c *CounterOffsetCreate) Mutation() *CounterOffsetMutation {
 
 // Save creates the CounterOffset in the database.
 func (_c *CounterOffsetCreate) Save(ctx context.Context) (*CounterOffset, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -72,10 +87,21 @@ func (_c *CounterOffsetCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *CounterOffsetCreate) defaults() {
+	if _, ok := _c.mutation.StreamCreated(); !ok {
+		v := counteroffset.DefaultStreamCreated
+		_c.mutation.SetStreamCreated(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *CounterOffsetCreate) check() error {
 	if _, ok := _c.mutation.LastSeq(); !ok {
 		return &ValidationError{Name: "last_seq", err: errors.New(`ent: missing required field "CounterOffset.last_seq"`)}
+	}
+	if _, ok := _c.mutation.StreamCreated(); !ok {
+		return &ValidationError{Name: "stream_created", err: errors.New(`ent: missing required field "CounterOffset.stream_created"`)}
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "CounterOffset.updated_at"`)}
@@ -124,6 +150,10 @@ func (_c *CounterOffsetCreate) createSpec() (*CounterOffset, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.LastSeq(); ok {
 		_spec.SetField(counteroffset.FieldLastSeq, field.TypeUint64, value)
 		_node.LastSeq = value
+	}
+	if value, ok := _c.mutation.StreamCreated(); ok {
+		_spec.SetField(counteroffset.FieldStreamCreated, field.TypeInt64, value)
+		_node.StreamCreated = value
 	}
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(counteroffset.FieldUpdatedAt, field.TypeInt64, value)
@@ -196,6 +226,24 @@ func (u *CounterOffsetUpsert) UpdateLastSeq() *CounterOffsetUpsert {
 // AddLastSeq adds v to the "last_seq" field.
 func (u *CounterOffsetUpsert) AddLastSeq(v uint64) *CounterOffsetUpsert {
 	u.Add(counteroffset.FieldLastSeq, v)
+	return u
+}
+
+// SetStreamCreated sets the "stream_created" field.
+func (u *CounterOffsetUpsert) SetStreamCreated(v int64) *CounterOffsetUpsert {
+	u.Set(counteroffset.FieldStreamCreated, v)
+	return u
+}
+
+// UpdateStreamCreated sets the "stream_created" field to the value that was provided on create.
+func (u *CounterOffsetUpsert) UpdateStreamCreated() *CounterOffsetUpsert {
+	u.SetExcluded(counteroffset.FieldStreamCreated)
+	return u
+}
+
+// AddStreamCreated adds v to the "stream_created" field.
+func (u *CounterOffsetUpsert) AddStreamCreated(v int64) *CounterOffsetUpsert {
+	u.Add(counteroffset.FieldStreamCreated, v)
 	return u
 }
 
@@ -286,6 +334,27 @@ func (u *CounterOffsetUpsertOne) UpdateLastSeq() *CounterOffsetUpsertOne {
 	})
 }
 
+// SetStreamCreated sets the "stream_created" field.
+func (u *CounterOffsetUpsertOne) SetStreamCreated(v int64) *CounterOffsetUpsertOne {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.SetStreamCreated(v)
+	})
+}
+
+// AddStreamCreated adds v to the "stream_created" field.
+func (u *CounterOffsetUpsertOne) AddStreamCreated(v int64) *CounterOffsetUpsertOne {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.AddStreamCreated(v)
+	})
+}
+
+// UpdateStreamCreated sets the "stream_created" field to the value that was provided on create.
+func (u *CounterOffsetUpsertOne) UpdateStreamCreated() *CounterOffsetUpsertOne {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.UpdateStreamCreated()
+	})
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (u *CounterOffsetUpsertOne) SetUpdatedAt(v int64) *CounterOffsetUpsertOne {
 	return u.Update(func(s *CounterOffsetUpsert) {
@@ -364,6 +433,7 @@ func (_c *CounterOffsetCreateBulk) Save(ctx context.Context) ([]*CounterOffset, 
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*CounterOffsetMutation)
 				if !ok {
@@ -539,6 +609,27 @@ func (u *CounterOffsetUpsertBulk) AddLastSeq(v uint64) *CounterOffsetUpsertBulk 
 func (u *CounterOffsetUpsertBulk) UpdateLastSeq() *CounterOffsetUpsertBulk {
 	return u.Update(func(s *CounterOffsetUpsert) {
 		s.UpdateLastSeq()
+	})
+}
+
+// SetStreamCreated sets the "stream_created" field.
+func (u *CounterOffsetUpsertBulk) SetStreamCreated(v int64) *CounterOffsetUpsertBulk {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.SetStreamCreated(v)
+	})
+}
+
+// AddStreamCreated adds v to the "stream_created" field.
+func (u *CounterOffsetUpsertBulk) AddStreamCreated(v int64) *CounterOffsetUpsertBulk {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.AddStreamCreated(v)
+	})
+}
+
+// UpdateStreamCreated sets the "stream_created" field to the value that was provided on create.
+func (u *CounterOffsetUpsertBulk) UpdateStreamCreated() *CounterOffsetUpsertBulk {
+	return u.Update(func(s *CounterOffsetUpsert) {
+		s.UpdateStreamCreated()
 	})
 }
 

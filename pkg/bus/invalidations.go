@@ -246,6 +246,24 @@ func (p invalidatingPublisher) PublishOwnedWithID(ctx context.Context, subject, 
 	return err
 }
 
+func (p invalidatingPublisher) BeginConfirmed(ctx context.Context, publication Publication) (PublishFuture, error) {
+	dispatch := p.event(ctx, publication)
+	future, err := BeginConfirmed(ctx, p.Publisher, publication)
+	if err != nil {
+		dispatch()
+		return PublishFuture{}, err
+	}
+	if inner := future.dispatch; inner != nil {
+		future.dispatch = func() {
+			inner()
+			dispatch()
+		}
+	} else {
+		future.dispatch = dispatch
+	}
+	return future, nil
+}
+
 func WithInvalidations(pub Publisher) (Publisher, *Invalidations) {
 	if p, ok := pub.(invalidatingPublisher); ok {
 		return pub, p.hub

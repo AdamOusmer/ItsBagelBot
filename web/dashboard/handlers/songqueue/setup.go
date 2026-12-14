@@ -8,7 +8,7 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/console/platform/oauth"
 	"ItsBagelBot/web/dashboard/services"
 )
 

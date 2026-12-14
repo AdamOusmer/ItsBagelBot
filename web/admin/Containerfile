@@ -19,7 +19,7 @@ RUN cd web/admin && npm run build
 FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-COPY web/dashboard/go.mod web/dashboard/go.sum web/dashboard/
+COPY web/console/go.mod web/console/go.sum web/console/
 COPY web/admin/go.mod web/admin/go.sum web/admin/
 RUN cd web/admin && for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
 COPY internal/adminauth internal/adminauth
@@ -27,7 +27,7 @@ COPY internal/domain internal/domain
 COPY pkg pkg
 COPY locales locales
 COPY ui/templates ui/templates
-COPY web/dashboard web/dashboard
+COPY web/console web/console
 COPY web/admin web/admin
 RUN cd web/admin && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /admin . \
  && mkdir -p /out/storage

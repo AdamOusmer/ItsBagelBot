@@ -21,8 +21,8 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -14,11 +14,9 @@ import (
 func SubscribeProjection(w Wiring, subject string) error {
 	return bus.ServeForUser[projection.Request, projection.CommandsReply](w.RPCWiring, subject,
 		func(ctx context.Context, req projection.Request, id uint64) (projection.CommandsReply, error) {
-			views, err := w.Commands.List(ctx, id)
-			if err != nil {
-				return projection.CommandsReply{}, err
-			}
-			return projection.CommandsReply{UserID: req.UserID, Commands: views}, nil
+			reply, err := w.Commands.Snapshot(ctx, id)
+			reply.UserID = req.UserID
+			return reply, err
 		})
 }
 

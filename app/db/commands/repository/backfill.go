@@ -10,8 +10,6 @@ import (
 	"ItsBagelBot/app/db/commands/ent"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/migrations"
-	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/db"
 	"ItsBagelBot/pkg/tmpl"
 
@@ -46,14 +44,15 @@ func (r *Commands) BackfillBumpCounterFromTokens(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if err := r.backfillRow(ctx, row.UserID, row.Name, name); err != nil {
+		if err := r.backfillRow(ctx, row, name); err != nil {
 			r.log.Error("bump_counter backfill: row write failed",
 				zap.Uint64("user_id", row.UserID), zap.String("command", row.Name), zap.Error(err))
+			return err
 		}
 	}
 
 	return db.WithExec(ctx, func(ctx context.Context) error {
-		return r.client.Migrations.Create().SetName(bumpCounterBackfillName).Exec(ctx)
+		return r.client.Migrations.Create().SetName(bumpCounterBackfillName).OnConflict().Ignore().Exec(ctx)
 	})
 }
 
@@ -78,23 +77,26 @@ func isBareCounterSpan(tok tmpl.Token) bool {
 	return tok.Kind == tmpl.KindVar && tok.Name == "counter" && tok.HasPayload
 }
 
-func (r *Commands) backfillRow(ctx context.Context, userID uint64, name, bumpCounter string) error {
-	key := commandKey{userID: userID, name: name}
-	updated, err := db.WithQuery(ctx, func(ctx context.Context) (int, error) {
-		return r.client.Commands.Update().
-			Where(commands.UserIDEQ(userID), commands.NameEQ(name)).
-			SetBumpCounter(bumpCounter).
-			Save(ctx)
+func (r *Commands) backfillRow(ctx context.Context, row *ent.Commands, bumpCounter string) error {
+	err := db.WithExec(ctx, func(ctx context.Context) error {
+		return db.RetryWithTx(ctx, r.client, func(tx *ent.Tx) error {
+			if err := lockWatermark(ctx, tx, row.UserID); err != nil {
+				return err
+			}
+			updated, err := tx.Commands.UpdateOneID(row.ID).Where(commands.RevisionEQ(row.Revision), commands.MovingEQ(false)).SetBumpCounter(bumpCounter).AddRevision(1).Save(ctx)
+			if ent.IsNotFound(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			return queueChange(ctx, tx, commandState(updated))
+		})
 	})
-	if err != nil || updated == 0 {
+	if err != nil {
 		return err
 	}
-
-	states, serr := r.rowStates(ctx, []commandKey{key})
-	state, found := states[key]
-	if !found {
-		r.Invalidate(userID)
-		return serr
-	}
-	return bus.PublishJSON(ctx, r.pub, data.SubjectCommandChanged, state)
+	r.Invalidate(row.UserID)
+	r.dispatchChanges(ctx)
+	return nil
 }

@@ -150,3 +150,20 @@ func TestRegistryResolveCommandSplitsNumericSuffixes(t *testing.T) {
 		})
 	}
 }
+
+func TestProcessKeepsHandlerScopesWhenEarlierModulesAreDisabled(t *testing.T) {
+	var scopes []string
+	record := func(_ context.Context, c *module.Context, _ module.Emit) error {
+		scopes = append(scopes, c.EffectScope)
+		return nil
+	}
+	core := module.NewModule("", module.KindCore).On(chatType, record).Build()
+	named := module.NewModule("named", module.KindDefault).On(chatType, record).Build()
+	p := newPipelineWith(&fakePublisher{}, fakeReader{}, eventModule("off", module.KindOptIn, chatType), core, named)
+	defer p.Close()
+	for _, id := range []string{"first", "next"} {
+		msg := envelopeMsg(t, id, map[string]any{"event_id": id, "text": "hello"})
+		assert.NoError(t, p.Process(msg))
+	}
+	assert.Equal(t, []string{"handler:core:1", "handler:named", "handler:core:1", "handler:named"}, scopes)
+}

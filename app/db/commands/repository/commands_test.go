@@ -17,6 +17,7 @@ import (
 
 	"ItsBagelBot/internal/testdb"
 
+	entsql "entgo.io/ent/dialect/sql"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,11 +28,21 @@ import (
 func setup(t *testing.T) (*ent.Client, *bustest.Publisher, *repository.Commands) {
 	t.Helper()
 
-	client := testdb.Open(t, "commandsent", func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })
+	client := sqliteCommands(t, 1)
 
 	pub := bustest.NewPublisher()
 
 	return client, pub, repository.NewCommands(client, pub, nil, zap.NewNop())
+}
+
+func sqliteCommands(t *testing.T, connections int) *ent.Client {
+	t.Helper()
+	return testdb.Open(t, "commandsent", func(d, dsn string) *ent.Client {
+		driver, err := entsql.Open(d, dsn)
+		require.NoError(t, err)
+		driver.DB().SetMaxOpenConns(connections)
+		return enttest.NewClient(t, enttest.WithOptions(ent.Driver(driver)))
+	})
 }
 
 func spec(name, response string, streamOnlineOnly bool, cooldown uint) repository.CommandSpec {
@@ -246,30 +257,25 @@ func TestRenameUpdatesRowInPlace(t *testing.T) {
 	assert.True(t, rows[0].StreamOnlineOnly)
 
 	events := pub.On(data.SubjectCommandChanged)
-	require.Len(t, events, baseline+2)
-	renameEvents := events[baseline:]
-
-	var del, changed data.CommandChangedDTO
-	require.NoError(t, codec.Unmarshal(renameEvents[0].Payload, &del))
-	require.NoError(t, codec.Unmarshal(renameEvents[1].Payload, &changed))
-	assert.True(t, del.Deleted)
-	assert.Equal(t, "old", del.Name)
+	require.Len(t, events, baseline+1)
+	var changed data.CommandChangedDTO
+	require.NoError(t, codec.Unmarshal(events[baseline].Payload, &changed))
+	assert.Equal(t, "old", changed.PreviousName)
+	assert.Equal(t, originalID, changed.CommandID)
+	assert.Equal(t, 2, changed.Revision)
 	assert.False(t, changed.Deleted)
 	assert.Equal(t, "new", changed.Name)
 	assert.True(t, changed.StreamOnlineOnly)
 }
 
-func TestRenameMissingRowFallsBackToCreate(t *testing.T) {
+func TestRenameDeletedRowDoesNotRecreate(t *testing.T) {
 	client, _, repo := setup(t)
-	ctx := context.Background()
-
-	require.NoError(t, repo.Rename(ctx, 1001, "!ghost", spec("!new", "resp", true, 0)))
-	repo.Close(ctx)
-
-	rows := client.Commands.Query().AllX(ctx)
-	require.Len(t, rows, 1)
-	assert.Equal(t, "new", rows[0].Name)
-	assert.True(t, rows[0].StreamOnlineOnly)
+	ctx := t.Context()
+	defer repo.Close(ctx)
+	require.NoError(t, repo.Upsert(1001, spec("ghost", "old", true, 0)))
+	require.NoError(t, repo.Delete(ctx, 1001, "ghost"))
+	require.ErrorIs(t, repo.Rename(ctx, 1001, "ghost", spec("new", "resp", true, 0)), repository.ErrCommandConflict)
+	require.Empty(t, client.Commands.Query().AllX(ctx))
 }
 
 func TestListServedFromCache(t *testing.T) {
@@ -365,4 +371,20 @@ func TestDeleteAllForUserKeepsCommandsAReregisteredAccountCreated(t *testing.T) 
 		names = append(names, row.Name)
 	}
 	assert.Equal(t, []string{"new", "other"}, names)
+}
+
+func TestSetActiveOnMissingRowSkipsReadback(t *testing.T) {
+	client, pub, repo := setup(t)
+	ctx := t.Context()
+	defer repo.Close(ctx)
+	client.Commands.Intercept(ent.InterceptFunc(func(next ent.Querier) ent.Querier {
+		return ent.QuerierFunc(func(ctx context.Context, q ent.Query) (ent.Value, error) {
+			t.Error("missing command should not be read back")
+			return next.Query(ctx, q)
+		})
+	}))
+	view, err := repo.SetActive(ctx, 1001, repository.CommandTarget{Name: "missing"}, false)
+	require.NoError(t, err)
+	require.Nil(t, view)
+	require.Empty(t, pub.On(data.SubjectCommandChanged))
 }

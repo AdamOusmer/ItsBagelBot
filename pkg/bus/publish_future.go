@@ -8,10 +8,17 @@ import (
 	"errors"
 )
 
-type PublishFuture struct{ request publishRequest }
+type PublishFuture struct {
+	confirmed chan error
+	dispatch  func()
+}
 
 func (f PublishFuture) Await(ctx context.Context) error {
-	return awaitPublishConfirmation(ctx, f.request)
+	err := awaitPublishConfirmation(ctx, publishRequest{confirmed: f.confirmed})
+	if f.dispatch != nil {
+		f.dispatch()
+	}
+	return err
 }
 
 type AsyncPublisher interface {
@@ -27,7 +34,7 @@ func BeginConfirmed(ctx context.Context, pub Publisher, publication Publication)
 	}
 	request := publishRequest{confirmed: getConfirmChan()}
 	request.confirmed <- PublishConfirmed(ctx, pub, publication)
-	return PublishFuture{request: request}, nil
+	return PublishFuture{confirmed: request.confirmed}, nil
 }
 
 func (p *publisherPool) BeginConfirmed(ctx context.Context, publication Publication) (PublishFuture, error) {
@@ -42,5 +49,5 @@ func (p *publisherPool) BeginConfirmed(ctx context.Context, publication Publicat
 		releaseUnadmittedRequest(request)
 		return PublishFuture{}, err
 	}
-	return PublishFuture{request: request}, nil
+	return PublishFuture{confirmed: request.confirmed}, nil
 }

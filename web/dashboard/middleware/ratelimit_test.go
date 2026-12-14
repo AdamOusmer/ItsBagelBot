@@ -14,8 +14,9 @@ import (
 	laravelsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -64,7 +65,7 @@ func TestRateLimitReleasesBeforeHandler(t *testing.T) {
 	client := tests.New(t)
 	ctx, cancel := context.WithTimeout(client.Context(), 3*time.Second)
 	defer cancel()
-	identity := session.New(session.Session{UserID: tests.UniqueID()}, time.Hour)
+	identity := session.New(session.Session{UserID: consoletest.UniqueID()}, time.Hour)
 	request := func() *web.Request {
 		req := web.NewRequest(httptest.NewRequest(http.MethodGet, "/billing", nil)).WithContext(ctx)
 		req.SetSession(laravelsession.New("", nil))

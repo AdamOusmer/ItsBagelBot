@@ -9,8 +9,8 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/oauth"
 )
 
 const (

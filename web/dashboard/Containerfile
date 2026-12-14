@@ -19,6 +19,7 @@ RUN cd web/dashboard && npm run build
 FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY web/console/go.mod web/console/go.sum web/console/
 COPY web/dashboard/go.mod web/dashboard/go.sum web/dashboard/
 RUN cd web/dashboard && for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
 COPY internal/activity internal/activity
@@ -35,6 +36,7 @@ COPY brand/motion/gif/symbol/*-256.gif brand/motion/gif/symbol/
 COPY pkg pkg
 COPY locales locales
 COPY ui/templates ui/templates
+COPY web/console web/console
 COPY web/dashboard web/dashboard
 # cgo stays on: the Streamlabs Chatbot importer opens uploaded SQLite files through go-sqlite3, which needs glibc at run time.
 RUN cd web/dashboard && CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /dashboard .

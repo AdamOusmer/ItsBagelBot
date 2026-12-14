@@ -5,6 +5,7 @@ package ent
 import (
 	"ItsBagelBot/app/db/modules/ent/automation"
 	"ItsBagelBot/app/db/modules/ent/channelfeedcounter"
+	"ItsBagelBot/app/db/modules/ent/commandcursor"
 	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
 	"ItsBagelBot/app/db/modules/ent/countdown"
 	"ItsBagelBot/app/db/modules/ent/countdowndelivery"
@@ -88,6 +89,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			automation.Table:         automation.ValidColumn,
 			channelfeedcounter.Table: channelfeedcounter.ValidColumn,
+			commandcursor.Table:      commandcursor.ValidColumn,
 			cooldownclaim.Table:      cooldownclaim.ValidColumn,
 			countdown.Table:          countdown.ValidColumn,
 			countdowndelivery.Table:  countdowndelivery.ValidColumn,

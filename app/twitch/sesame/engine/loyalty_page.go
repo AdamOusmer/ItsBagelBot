@@ -38,15 +38,16 @@ type loyaltyAwardSnapshot struct {
 	config    LoyaltyModuleConfig
 }
 
-func (s *ValkeyLoyaltyClock) fire(parent context.Context, id uint64) {
+func (s *ValkeyLoyaltyClock) fire(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, loyaltyPageTimeout)
 	defer cancel()
-	page := loyaltyPage{clock: s, id: id, owner: nuid.Next()}
+	page := loyaltyPage{clock: s, owner: nuid.Next()}
 	if !page.claim(ctx) {
 		return
 	}
 	defer page.release()
-	state, err := s.readSchedule(ctx, id)
+	s.nudge()
+	state, err := s.readSchedule(ctx, page.id)
 	if err != nil {
 		page.retry(ctx, err, 0)
 		return
@@ -58,13 +59,17 @@ func (s *ValkeyLoyaltyClock) fire(parent context.Context, id uint64) {
 }
 
 func (p *loyaltyPage) claim(ctx context.Context) bool {
-	result, err := p.clock.eval(ctx, loyaltyClaimScript, []string{loyaltyScheduleKey(p.id), loyaltyDueKey, loyaltyClaimKey(p.id)}, strconv.FormatUint(p.id, 10), p.owner, strconv.FormatInt(p.clock.now().UnixMilli(), 10), strconv.FormatInt(loyaltyTickClaimTTL.Milliseconds(), 10))
+	result, err := p.clock.eval(ctx, pkg_valkey.ClaimDueWindow, []string{loyaltyDueKey},
+		p.owner, strconv.FormatInt(p.clock.now().UnixMilli(), 10), strconv.FormatInt(loyaltyTickClaimTTL.Milliseconds(), 10),
+		loyaltySchedulePrefix, loyaltyTickClaimPrefix, strconv.Itoa(loyaltyWorkers))
+	if err == nil {
+		p.id, err = result.AsUint64()
+	}
 	if err != nil {
-		p.clock.log.Warn("loyalty: window claim failed", module.BIDField(p.id), zap.Error(err))
+		p.clock.log.Warn("loyalty: window claim failed", zap.Error(err))
 		return false
 	}
-	won, err := result.AsInt64()
-	return err == nil && won == 1
+	return p.id != 0
 }
 
 func (p *loyaltyPage) release() {

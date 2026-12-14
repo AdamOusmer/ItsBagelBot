@@ -9,7 +9,7 @@ import (
 
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const donationsTimeout = 5 * time.Second

@@ -443,3 +443,53 @@ func TestProcessOutputKeepsOriginalEventTime(t *testing.T) {
 		})
 	}
 }
+
+func TestPipelineFiltersNestedBatchesBeforePublishing(t *testing.T) {
+	blocked := "so true " + moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0] + " moment"
+	b := module.NewModule("batch", module.KindCore)
+	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+		id := c.Env.BroadcasterUserID
+		bad := module.Output{Type: outgress.TypeChat, BroadcasterID: id, Text: blocked}
+		empty := module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{bad}}
+		emit(&module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{empty}})
+		nested := module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{
+			{Type: outgress.TypePin, BroadcasterID: id, Text: blocked},
+			{Type: outgress.TypeChat, BroadcasterID: id, Text: "kept"},
+		}}
+		emit(&module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{
+			bad, nested, {Type: outgress.TypeAnnounce, BroadcasterID: id, Text: blocked},
+		}})
+		assert.Equal(t, 1, c.Emitted)
+		return nil
+	})
+	pub := &fakePublisher{}
+	p := newPipelineWith(pub, fakeReader{}, b.Build())
+	require.NoError(t, p.Process(chatMsg(t, "standard", "hello")))
+	got := pub.snapshot()
+	require.Len(t, got, 1)
+	expected := module.Output{Type: outgress.TypeBatch, Items: []module.Output{
+		{Type: outgress.TypeBatch, Items: []module.Output{{Type: outgress.TypeChat, Text: "kept"}}},
+	}}
+	require.Equal(t, expected, outputOf(got[0].msg))
+}
+
+func TestFailedPublishLeavesFollowingProtectedHandlerForRetry(t *testing.T) {
+	pub := &fakePublisher{failErr: errors.New("publish failed")}
+	first := emitModule("first", module.KindCore, "first")
+	second := emitModule("second", module.KindCore, "second")
+	first.ProtectReplay, second.ProtectReplay = true, true
+	d := Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop(), Dedup: NewEventDedup(newRecordingStore(), "", time.Hour, nil)}
+	p := NewPipeline(d, NewRegistry(zap.NewNop(), first, second), Config{OutgressStandard: standardSubj})
+	t.Cleanup(p.Close)
+	msg := func() *bus.Message {
+		return envelopeMsg(t, "delivery", map[string]any{"event_id": "event", "text": "hello", "chatter_user_id": "999"})
+	}
+	firstTry := msg()
+	require.Error(t, p.Process(firstTry))
+	awaitCompletion(t, firstTry, false)
+	pub.failErr = nil
+	retry := msg()
+	require.NoError(t, p.Process(retry))
+	awaitCompletion(t, retry, true)
+	require.Equal(t, []string{"second"}, pub.chatTexts(t))
+}

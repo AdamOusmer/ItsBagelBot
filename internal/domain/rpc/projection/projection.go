@@ -10,10 +10,14 @@ import "ItsBagelBot/internal/domain/rpc"
 import "ItsBagelBot/pkg/codec"
 
 type Request struct {
-	UserID string `json:"user_id"`
+	FreshAccount bool   `json:"fresh_account,omitempty"`
+	UserID       string `json:"user_id"`
 }
 
 type CommandView struct {
+	AccountCreatedAt int64    `json:"account_created_at,omitempty"`
+	CommandID        int      `json:"command_id,omitempty"`
+	Revision         int      `json:"revision,omitempty"`
 	Name             string   `json:"name"`
 	Aliases          []string `json:"aliases,omitempty"`
 	Response         string   `json:"response"`
@@ -40,6 +44,7 @@ type ModuleView struct {
 
 // internal/projection.Client decodes this into projection.User; keep the tags in sync.
 type UserReply struct {
+	FreshAccount     bool             `json:"fresh_account,omitempty"`
 	VoicePlan        string           `json:"voice_plan,omitempty"`
 	Lifecycle        *lifecycle.State `json:"lifecycle,omitempty"`
 	StateRevision    int64            `json:"state_revision,omitempty"`
@@ -61,6 +66,7 @@ type UserReply struct {
 }
 
 type CommandsReply struct {
+	ChangeID int           `json:"change_id,omitempty"`
 	UserID   string        `json:"user_id"`
 	Commands []CommandView `json:"commands"`
 	rpc.Refusal

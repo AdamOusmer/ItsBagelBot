@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/services"
 )

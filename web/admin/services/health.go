@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const healthTimeout = 1500 * time.Millisecond

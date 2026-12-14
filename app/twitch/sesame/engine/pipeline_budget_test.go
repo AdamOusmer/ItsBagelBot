@@ -70,3 +70,16 @@ func TestProcessInheritsTheLaneDeadlineWhenShorter(t *testing.T) {
 
 	assert.Less(t, time.Since(started), 2*time.Second)
 }
+
+func TestPublishesShareTheGraceAfterMessageExpiry(t *testing.T) {
+	deadline := time.Now().Add(-time.Second)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	for range 2 {
+		publish, done := publishContext(ctx)
+		end, ok := publish.Deadline()
+		done()
+		require.True(t, ok)
+		require.Equal(t, deadline.Add(publishTimeout), end)
+	}
+}

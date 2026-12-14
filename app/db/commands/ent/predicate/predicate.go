@@ -6,11 +6,23 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// CommandMove is the predicate function for commandmove builders.
+type CommandMove func(*sql.Selector)
+
+// CommandPublication is the predicate function for commandpublication builders.
+type CommandPublication func(*sql.Selector)
+
 // CommandUseBatch is the predicate function for commandusebatch builders.
 type CommandUseBatch func(*sql.Selector)
 
+// CommandWatermark is the predicate function for commandwatermark builders.
+type CommandWatermark func(*sql.Selector)
+
 // Commands is the predicate function for commands builders.
 type Commands func(*sql.Selector)
+
+// DeliveryOffset is the predicate function for deliveryoffset builders.
+type DeliveryOffset func(*sql.Selector)
 
 // FetchDefinition is the predicate function for fetchdefinition builders.
 type FetchDefinition func(*sql.Selector)

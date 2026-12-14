@@ -6,66 +6,22 @@ package tests
 import (
 	"context"
 	"encoding/json"
-	"strconv"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	valkey_go "github.com/valkey-io/valkey-go"
 	"go.laravel.com/laraveltest"
 
 	"ItsBagelBot/internal/domain/consent"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
-var idSeq atomic.Int64
-
-func UniqueID() string {
-	return strconv.FormatInt(time.Now().UnixMicro()*1000+idSeq.Add(1)%1000, 10)
-}
-
-type Replies struct {
-	conn     *nats.Conn
-	mu       sync.Mutex
-	requests map[string][]string
-}
-
-func NewReplies(conn *nats.Conn) *Replies {
-	return &Replies{conn: conn, requests: map[string][]string{}}
-}
-
-func (g *Replies) Answer(t *testing.T, subject, reply string) {
-	t.Helper()
-	g.AnswerFunc(t, subject, func([]byte) string { return reply })
-}
-
-func (g *Replies) AnswerFunc(t *testing.T, subject string, reply func(body []byte) string) {
-	t.Helper()
-	sub, err := g.conn.Subscribe(subject, func(msg *nats.Msg) {
-		g.mu.Lock()
-		g.requests[subject] = append(g.requests[subject], string(msg.Data))
-		g.mu.Unlock()
-		_ = msg.Respond([]byte(reply(msg.Data)))
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sub.Unsubscribe() })
-}
-
-func (g *Replies) Seen(subject string) []string {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return append([]string(nil), g.requests[subject]...)
-}
-
 type Rig struct {
-	*Replies
+	*consoletest.Replies
 	Svc     *services.Services
 	Client  *laraveltest.Client
 	UID     string
@@ -77,7 +33,7 @@ func NewRig(t *testing.T, edit func(*session.Session)) *Rig {
 	client, conn := NewWithNATS(t)
 	client = client.WithoutRedirects()
 	svc := services.From(client.Context())
-	uid := UniqueID()
+	uid := consoletest.UniqueID()
 	now := time.Now().Unix()
 	current := session.Session{
 		UserID: uid, Login: "streamer", DisplayName: "Streamer", SID: "sid-" + uid, IssuedAt: now, ExpiresAt: now + 3600,
@@ -86,7 +42,7 @@ func NewRig(t *testing.T, edit func(*session.Session)) *Rig {
 	if edit != nil {
 		edit(&current)
 	}
-	return &Rig{Replies: NewReplies(conn), Svc: svc, Client: client.WithSession(map[string]any{session.Key: current}), UID: uid, OwnerID: current.DelegateOf}
+	return &Rig{Replies: consoletest.NewReplies(conn), Svc: svc, Client: client.WithSession(map[string]any{session.Key: current}), UID: uid, OwnerID: current.DelegateOf}
 }
 
 func NewDelegateRig(t *testing.T, edit func(*session.Session)) *Rig {

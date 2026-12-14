@@ -99,6 +99,7 @@ export function listCommands(sorted: readonly IndexedCommand[], q: ListQuery) {
 }
 
 export interface BulkResult {
+  revision?: number;
   name: string;
   ok: boolean;
   missing?: boolean;

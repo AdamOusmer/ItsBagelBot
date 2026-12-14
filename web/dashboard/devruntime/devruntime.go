@@ -24,9 +24,9 @@ import (
 	"ItsBagelBot/pkg/logger"
 	uitemplates "ItsBagelBot/ui/templates"
 
-	"ItsBagelBot/web/dashboard/kit"
-	bagelsession "ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/platform/store"
+	"ItsBagelBot/web/console/kit"
+	bagelsession "ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/console/platform/store"
 	"ItsBagelBot/web/dashboard/services"
 )
 

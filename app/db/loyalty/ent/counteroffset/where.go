@@ -68,6 +68,11 @@ func LastSeq(v uint64) predicate.CounterOffset {
 	return predicate.CounterOffset(sql.FieldEQ(FieldLastSeq, v))
 }
 
+// StreamCreated applies equality check predicate on the "stream_created" field. It's identical to StreamCreatedEQ.
+func StreamCreated(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldEQ(FieldStreamCreated, v))
+}
+
 // UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
 func UpdatedAt(v int64) predicate.CounterOffset {
 	return predicate.CounterOffset(sql.FieldEQ(FieldUpdatedAt, v))
@@ -111,6 +116,46 @@ func LastSeqLT(v uint64) predicate.CounterOffset {
 // LastSeqLTE applies the LTE predicate on the "last_seq" field.
 func LastSeqLTE(v uint64) predicate.CounterOffset {
 	return predicate.CounterOffset(sql.FieldLTE(FieldLastSeq, v))
+}
+
+// StreamCreatedEQ applies the EQ predicate on the "stream_created" field.
+func StreamCreatedEQ(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldEQ(FieldStreamCreated, v))
+}
+
+// StreamCreatedNEQ applies the NEQ predicate on the "stream_created" field.
+func StreamCreatedNEQ(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldNEQ(FieldStreamCreated, v))
+}
+
+// StreamCreatedIn applies the In predicate on the "stream_created" field.
+func StreamCreatedIn(vs ...int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldIn(FieldStreamCreated, vs...))
+}
+
+// StreamCreatedNotIn applies the NotIn predicate on the "stream_created" field.
+func StreamCreatedNotIn(vs ...int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldNotIn(FieldStreamCreated, vs...))
+}
+
+// StreamCreatedGT applies the GT predicate on the "stream_created" field.
+func StreamCreatedGT(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldGT(FieldStreamCreated, v))
+}
+
+// StreamCreatedGTE applies the GTE predicate on the "stream_created" field.
+func StreamCreatedGTE(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldGTE(FieldStreamCreated, v))
+}
+
+// StreamCreatedLT applies the LT predicate on the "stream_created" field.
+func StreamCreatedLT(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldLT(FieldStreamCreated, v))
+}
+
+// StreamCreatedLTE applies the LTE predicate on the "stream_created" field.
+func StreamCreatedLTE(v int64) predicate.CounterOffset {
+	return predicate.CounterOffset(sql.FieldLTE(FieldStreamCreated, v))
 }
 
 // UpdatedAtEQ applies the EQ predicate on the "updated_at" field.

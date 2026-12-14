@@ -14,8 +14,8 @@ import (
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	"ItsBagelBot/internal/domain/validate"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -51,7 +51,7 @@ func giftFailureOf(r *web.Request, g giftInput, outcome failure, message string)
 
 func giftCheckout(r *web.Request, current *session.Session, g giftInput) (string, *failure) {
 	svc := services.From(r.Context())
-	request := transactionsrpc.BasketCreateRequest{UserID: current.UserID, Username: current.Login, RecipientUsername: g.recipient, IPAddress: r.IP(), GiftMessage: g.message}
+	request := transactionsrpc.BasketCreateRequest{UserID: current.UserID, RecipientUsername: g.recipient, IPAddress: r.IP(), GiftMessage: g.message}
 	basket, err := createBasket(svc, r.Context(), request)
 	if err == nil && basket.CheckoutURL != "" {
 		return basket.CheckoutURL, nil

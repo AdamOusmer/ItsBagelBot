@@ -58,6 +58,11 @@ func (v *Store) SetUser(ctx context.Context, userID uint64, u UserProjection) er
 }
 
 func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) error {
+	_, err := v.WriteUserProjection(ctx, userID, u, ttl)
+	return err
+}
+
+func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) (int64, error) {
 
 	defer segment(ctx, "HSET")()
 	// Hydration and status write-back share this path with ordinary events.
@@ -66,7 +71,7 @@ func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProject
 	if u.AccountCreatedAt > 0 {
 		restored, err := v.RestoreAccount(ctx, userID, u.AccountCreatedAt)
 		if err != nil || !restored {
-			return err
+			return 0, err
 		}
 	}
 
@@ -74,7 +79,7 @@ func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProject
 
 	runtime, err := codec.Marshal(u.Lifecycle)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	args := []string{utils.BoolField(u.IsActive), utils.BoolField(u.Banned), u.Status, utils.BoolField(u.CommandsPageHidden), u.Locale, strconv.FormatInt(max(1, int64(ttl/time.Second)), 10), strconv.FormatInt(u.AccountCreatedAt, 10), strconv.FormatInt(u.StateRevision, 10), string(runtime)}
 	background := u.IsActive && !u.Banned
@@ -82,7 +87,12 @@ func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProject
 		background = background && u.Lifecycle.AllowsBackground()
 	}
 	args = append(args, utils.BoolField(background), utils.BoolField(u.LeaderboardPageHidden), u.CreatorCode, utils.BoolField(u.SongQueuePageHidden), u.VoicePlan, utils.BoolField(u.Alpha))
-	return pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).Error()
+	return pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).AsInt64()
+}
+
+func (v *Store) AcknowledgeOverlayInvalidation(ctx context.Context, id uint64, account, pending int64) error {
+	key := cache.UserKey(settingsKeyPrefix, id)
+	return pkg_valkey.AckOverlayInvalidation.Exec(ctx, v.primary, []string{key}, []string{strconv.FormatInt(account, 10), strconv.FormatInt(pending, 10)}).Error()
 }
 
 // GetUser retrieves the tier status, active flag, ban flag, UI locale and
@@ -158,11 +168,11 @@ type sectionRead struct {
 	marker string
 }
 
-func getSection[T any](ctx context.Context, v *Store, userID uint64, sec sectionRead) ([]T, bool, error) {
+func getSection[T any](ctx context.Context, client valkey.Client, userID uint64, sec sectionRead) ([]T, bool, error) {
 	defer segment(ctx, "HGETALL")()
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
-	fields, err := pkg_valkey.HashAll(ctx, v.client, key)
+	fields, err := pkg_valkey.HashAll(ctx, client, key)
 	if err != nil {
 		return nil, false, err
 	}

@@ -6,7 +6,7 @@ package services
 import (
 	"go.laravel.com/config"
 
-	"ItsBagelBot/web/dashboard/platform/configcheck"
+	"ItsBagelBot/web/console/platform/configcheck"
 )
 
 const (

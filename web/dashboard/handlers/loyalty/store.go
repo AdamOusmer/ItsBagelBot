@@ -12,7 +12,7 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/services"
 )
 

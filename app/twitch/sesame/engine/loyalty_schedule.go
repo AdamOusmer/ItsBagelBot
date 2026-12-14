@@ -10,8 +10,6 @@ var (
 	loyaltyDiscoveryPopScript  = pkg_valkey.PopQueueFront
 	loyaltyArmScript           = pkg_valkey.ArmWindow
 	loyaltyDisarmScript        = pkg_valkey.DisarmWindow
-	loyaltyDueScript           = pkg_valkey.DueWindows
-	loyaltyClaimScript         = pkg_valkey.ClaimWindow
 	loyaltySavePageScript      = pkg_valkey.SaveWindowPage
 	loyaltyCommitPageScript    = pkg_valkey.CommitWindowPage
 	loyaltyConfirmScript       = pkg_valkey.ConfirmWindow

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"ItsBagelBot/web/console/consoletest"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -40,7 +41,7 @@ func TestPublicCommandsPage(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			client, conn := tests.NewWithNATS(t)
 			svc := services.From(client.Context())
-			replies := tests.NewReplies(conn)
+			replies := consoletest.NewReplies(conn)
 			if !c.loginDown {
 				replies.Answer(t, svc.Config.Subjects.Dashboard+".login_resolve", `{"user_id":"42","username":"somechannel"}`)
 			}

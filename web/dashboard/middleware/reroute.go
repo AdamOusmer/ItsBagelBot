@@ -9,7 +9,7 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 var queuePath = regexp.MustCompile(`^/(@?\w+)(/data)?/?$`)

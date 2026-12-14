@@ -5,8 +5,6 @@ package engine
 
 import (
 	"context"
-	"slices"
-	"strconv"
 	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -19,9 +17,8 @@ import (
 )
 
 type boundHandler struct {
-	m       module.Module
-	handle  module.EventHandler
-	ordinal int
+	*registeredHandler
+	blocked error
 }
 
 func (p *Pipeline) dispatch(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) {
@@ -35,28 +32,33 @@ func (p *Pipeline) dispatch(ctx context.Context, mctx *module.Context, views map
 	}
 }
 
-func (p *Pipeline) runHandlers(ctx context.Context, views map[string]projection.ModuleView, mctx *module.Context, emit module.Emit) {
+func (p *Pipeline) runHandlers(ctx context.Context, views map[string]projection.ModuleView, emission *emitState, emit module.Emit) {
+	mctx := emission.mctx
 	eventType := mctx.Env.Type
-	p.loadAlpha(ctx, mctx)
-	ctx = p.prepareHandlerEffects(ctx, mctx, views)
+	route := p.registry.byEvent[eventType]
+	if route == nil {
+		return
+	}
+	if route.alpha {
+		p.loadAlpha(ctx, mctx)
+	}
+	ctx = p.prepareHandlerEffects(ctx, mctx, views, route)
 	switch eventType {
 	case "channel.cheer", "channel.subscription.message", RedemptionAddType:
 		cfg := automodConfigFrom(views, false)
 		mctx.BlocksText, mctx.SpeechPolicy = cfg.BlocksText, cfg.SpeechPolicy
 	}
-	for ordinal, m := range p.registry.For(eventType) {
-		if !p.enabled(m, views, mctx) {
+	for i := range route.handlers {
+		handler := &route.handlers[i]
+		if !p.enabled(handler.m, views, mctx) {
 			continue
 		}
-		h := boundHandler{m: m, handle: m.Events[eventType], ordinal: ordinal}
+		h := boundHandler{registeredHandler: handler, blocked: emission.err}
 		p.runHandler(ctx, mctx, &h, emit)
 	}
 }
 
 func (p *Pipeline) loadAlpha(ctx context.Context, mctx *module.Context) {
-	if !slices.ContainsFunc(p.registry.For(mctx.Env.Type), func(m module.Module) bool { return m.Alpha }) {
-		return
-	}
 	user, err := p.proj.User(ctx, mctx.BroadcasterID)
 	if err != nil {
 		p.log.Error("alpha lookup failed", module.BIDField(mctx.BroadcasterID), zap.Error(err))
@@ -75,9 +77,12 @@ func (p *Pipeline) runHandler(ctx context.Context, mctx *module.Context, h *boun
 	before := mctx.Emitted
 	mctx.EffectScope, mctx.EffectOrdinal = "", 0
 	if mctx.Env.EventID != "" || p.dedup != nil {
-		mctx.EffectScope = h.effectScope()
+		mctx.EffectScope = h.scope
 	}
 	err := p.runHandlerEffect(ctx, mctx, h, emit)
+	if h.blocked != nil {
+		return
+	}
 	if err != nil {
 		p.handlerFailed(ctx, mctx, h.m, err)
 		idempotency.Fail(ctx, err)
@@ -87,13 +92,6 @@ func (p *Pipeline) runHandler(ctx context.Context, mctx *module.Context, h *boun
 	if engagedBy(mctx, h.m, before) {
 		mctx.Engaged = true
 	}
-}
-
-func (h *boundHandler) effectScope() string {
-	if h.m.Name != "" {
-		return "handler:" + h.m.Name
-	}
-	return "handler:core:" + strconv.Itoa(h.ordinal)
 }
 
 func (p *Pipeline) runHandlerEffect(ctx context.Context, c *module.Context, h *boundHandler, emit module.Emit) error {
@@ -106,6 +104,10 @@ func (p *Pipeline) runHandlerEffect(ctx context.Context, c *module.Context, h *b
 }
 
 func (p *Pipeline) invokeHandler(ctx context.Context, c *module.Context, h *boundHandler, emit module.Emit) error {
+	// Return through Effect so unstarted handlers release their prepared leases.
+	if h.blocked != nil {
+		return h.blocked
+	}
 	c.EffectContext = ctx
 	before := c.Emitted
 	err := h.handle(ctx, c, emit)

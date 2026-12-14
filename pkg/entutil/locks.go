@@ -13,3 +13,9 @@ func ForUpdate(s *sql.Selector) {
 		s.ForUpdate()
 	}
 }
+
+func SkipLocked(s *sql.Selector) {
+	if s.Dialect() != dialect.SQLite {
+		s.ForUpdate(sql.WithLockAction(sql.SkipLocked))
+	}
+}

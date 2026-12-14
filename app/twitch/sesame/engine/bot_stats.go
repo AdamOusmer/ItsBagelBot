@@ -26,11 +26,7 @@ const (
 	counterCommandsAnswered = data.CounterCommandsAnswered
 	counterModActions       = data.CounterModActionsTaken
 
-	channelStatsFlushTicks = 1
-
 	channelStatsFlushKeys = 4096
-
-	flagRuleSlotCap = 24
 )
 
 type flagRule string
@@ -155,10 +151,9 @@ type botStats struct {
 
 	flagsTotal    atomic.Int64
 	flagsEnforced atomic.Int64
-	flagsByRule   [flagRuleSlotCap]atomic.Int64
+	flagsByRule   [bktCount]atomic.Int64
 
-	mu       sync.Mutex
-	channels map[uint64]*chanTally
+	channels map[uint64]chanTally
 
 	log      *zap.Logger
 	bumper   CounterBumper
@@ -173,7 +168,6 @@ type chanTally struct {
 	flags    int64
 	enforced int64
 	answered int64
-	rules    *[bktCount]int64
 }
 
 func newBotStats(bumper CounterBumper, log ...*zap.Logger) *botStats {
@@ -181,19 +175,15 @@ func newBotStats(bumper CounterBumper, log ...*zap.Logger) *botStats {
 	if len(log) > 0 && log[0] != nil {
 		l = log[0]
 	}
-	s := &botStats{bumper: bumper, done: make(chan struct{}), finished: make(chan struct{}), wake: make(chan struct{}, 1), channels: map[uint64]*chanTally{}, log: l}
+	s := &botStats{bumper: bumper, done: make(chan struct{}), finished: make(chan struct{}), wake: make(chan struct{}, 1), channels: map[uint64]chanTally{}, log: l}
 	go func() {
 		defer close(s.finished)
 		ticker := time.NewTicker(botStatsFlushInterval)
 		defer ticker.Stop()
-		ticks := 0
 		for {
 			select {
 			case <-ticker.C:
-				ticks++
-				if ticks%channelStatsFlushTicks == 0 {
-					s.flush()
-				}
+				s.flush()
 			case <-s.wake:
 				s.flush()
 			case <-s.done:
@@ -233,48 +223,36 @@ func (s *botStats) flag(broadcasterID uint64, rule flagRule, enforced bool) {
 		addStat(&s.flagsEnforced, 1)
 	}
 	if broadcasterID != 0 {
-		s.flagChannel(broadcasterID, b, enforcedDelta)
+		s.flagChannel(broadcasterID, enforcedDelta)
 	}
 }
 
 func (s *botStats) countChannel(broadcasterID uint64, d delta) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	tally := s.channelTallyLocked(broadcasterID)
 	addTally(&tally.events, counterDelta(d.events))
 	addTally(&tally.messages, counterDelta(d.messages))
+	s.channels[broadcasterID] = tally
 }
 
 func (s *botStats) countAnswered(broadcasterID uint64) {
 	if s == nil || broadcasterID == 0 {
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	tally := s.channelTallyLocked(broadcasterID)
 	addTally(&tally.answered, 1)
+	s.channels[broadcasterID] = tally
 }
 
-func (s *botStats) flagChannel(broadcasterID uint64, b flagRuleBucket, enforcedDelta int64) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *botStats) flagChannel(broadcasterID uint64, enforcedDelta int64) {
 	tally := s.channelTallyLocked(broadcasterID)
 	addTally(&tally.flags, 1)
 	addTally(&tally.enforced, counterDelta(enforcedDelta))
-	if tally.rules == nil {
-		tally.rules = new([bktCount]int64)
-	}
-	addTally(&tally.rules[b], 1)
+	s.channels[broadcasterID] = tally
 }
 
-func (s *botStats) channelTallyLocked(broadcasterID uint64) *chanTally {
-	tally := s.channels[broadcasterID]
-	if tally != nil {
-		return tally
-	}
-	tally = &chanTally{}
-	s.channels[broadcasterID] = tally
-	if len(s.channels) >= channelStatsFlushKeys {
+func (s *botStats) channelTallyLocked(broadcasterID uint64) chanTally {
+	tally, seen := s.channels[broadcasterID]
+	if !seen && len(s.channels)+1 == channelStatsFlushKeys {
 		s.nudge()
 	}
 	return tally
@@ -319,9 +297,7 @@ func (s *botStats) drainStats(ctx context.Context) *botStats {
 	for i := range s.flagsByRule {
 		batch.flagsByRule[i].Store(s.flagsByRule[i].Swap(0))
 	}
-	s.mu.Lock()
-	batch.channels, s.channels = s.channels, map[uint64]*chanTally{}
-	s.mu.Unlock()
+	batch.channels, s.channels = s.channels, map[uint64]chanTally{}
 	return batch
 }
 
@@ -359,17 +335,8 @@ func (s *botStats) flushFlags() {
 }
 
 func (s *botStats) flushChannels() {
-	s.mu.Lock()
-	channels := s.channels
-	if len(channels) == 0 {
-		s.mu.Unlock()
-		return
-	}
-	s.channels = map[uint64]*chanTally{}
-	s.mu.Unlock()
-
 	var flagged []flagChannelEntry
-	for id, tally := range channels {
+	for id, tally := range s.channels {
 		s.bump(ChannelBump(id, counterEventsProcessed), counterDelta(tally.events))
 		s.bump(ChannelBump(id, counterMessagesProcessed), counterDelta(tally.messages))
 		s.bump(ChannelBump(id, counterCommandsAnswered), counterDelta(tally.answered))

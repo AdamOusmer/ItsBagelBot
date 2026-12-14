@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/catalog"
@@ -129,7 +130,7 @@ func flowCommandToken(row projection.CommandView) string {
 	if aliases == nil {
 		aliases = []string{}
 	}
-	return flowToken([]any{row.Name, aliases, row.Response, row.IsActive, row.StreamOnlineOnly, flowPermOf(row), row.Cooldown, row.UserCooldown, row.AllowedUserID, row.BumpCounter})
+	return flowToken([]any{row.CommandID, row.Revision, row.Name, aliases, row.Response, row.IsActive, row.StreamOnlineOnly, flowPermOf(row), row.Cooldown, row.UserCooldown, row.AllowedUserID, row.BumpCounter})
 }
 
 func flowSimpleCommand(row projection.CommandView) flow.SimpleCommand {
@@ -256,6 +257,7 @@ func flowUsesTokenRefusal(definition domain.Definition) *FlowResult {
 func flowCommandInputOf(command flow.SimpleCommand, enabled bool, current *projection.CommandView) CommandInput {
 	in := CommandInput{Name: command.Name, Aliases: command.Aliases, Response: command.Response, IsActive: enabled, Perm: command.Perm, Cooldown: uint(command.Cooldown), UserCooldown: uint(command.UserCooldown)}
 	if current != nil {
+		in.ExpectedID, in.ExpectedRev = current.CommandID, current.Revision
 		in.StreamOnlineOnly, in.AllowedUserID, in.BumpCounter = current.StreamOnlineOnly, current.AllowedUserID, current.BumpCounter
 	}
 	return in
@@ -331,6 +333,7 @@ func (f *FlowStore) timeLeftTaken(ctx context.Context, userID string, command fl
 }
 
 type flowSave struct {
+	move   *commandsrpc.MoveRequest
 	userID string
 	input  SaveFlowInput
 	target flow.FlowLayer
@@ -367,10 +370,14 @@ func (f *FlowStore) writeCommand(ctx context.Context, req flowSave, previousName
 		return flowCommandExists, err
 	}
 	saved := flowCommandInputOf(command, input.Enabled, current)
-	if err := f.p.FlowCommandUpsert(ctx, userID, saved, previousName); err != nil {
+	if req.move != nil {
+		req.move.Command = upsertRequest(userID, saved, "")
+		return f.convertCommand(ctx, req, nil)
+	}
+	view, err := f.p.FlowCommandUpsert(ctx, userID, saved, previousName)
+	if err != nil {
 		return FlowResult{}, err
 	}
-	view := projection.CommandView{Name: saved.Name, Aliases: saved.Aliases, Response: saved.Response, IsActive: saved.IsActive, StreamOnlineOnly: saved.StreamOnlineOnly, Perm: saved.Perm, Cooldown: saved.Cooldown, UserCooldown: saved.UserCooldown, AllowedUserID: saved.AllowedUserID, BumpCounter: saved.BumpCounter}
 	warnings, err := f.sweepMisplaced(ctx, userID, flowSameCommand(command.Name))
 	return flowOK(flowCommandFlow(view), warnings), err
 }
@@ -488,6 +495,9 @@ func flowAutomationRevision(input SaveFlowInput, id string) *int64 {
 
 func (f *FlowStore) upsertAutomation(ctx context.Context, req flowSave, row flowRowRef, definition domain.Definition) (FlowResult, error) {
 	userID, input, dropping := req.userID, req.input, row.dropping
+	if req.move != nil {
+		return f.moveToRecipe(ctx, req, definition)
+	}
 	written, err := f.s.AutomationUpsert(ctx, userID, AutomationInput{ID: row.id, Name: input.Name, Enabled: input.Enabled, Definition: definition, Preview: input.Preview, ExpectedRevision: flowAutomationRevision(input, row.id)})
 	if err != nil {
 		return FlowResult{}, err

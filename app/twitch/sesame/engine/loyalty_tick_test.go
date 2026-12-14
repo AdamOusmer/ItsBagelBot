@@ -141,7 +141,7 @@ func TestWatchTickRetryStateSharedAndTypedDelay(t *testing.T) {
 			encoded, err := codec.Marshal(reply)
 			return &nats.Msg{Data: encoded}, err
 		}
-		c.fire(ctx, f.id)
+		c.fire(ctx)
 		fields := f.fields(t)
 		require.Equal(t, strconv.Itoa(i), fields["failures"])
 		require.Equal(t, strconv.FormatInt(retryAt, 10), fields["retry_at"])
@@ -173,14 +173,14 @@ func TestWatchTickUnauthorizedChattersParksWindow(t *testing.T) {
 		fields := f.fields(t)
 		return parkedWindow{failures: fields["failures"], window: fields["window"], due: fields["due"], calls: calls, logs: logs.Len()}
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	parkedUntil := strconv.FormatInt(f.now.Add(loyaltyUnauthorizedPark).UnixMilli(), 10)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 1, logs: 1}, observe())
 	f.now = f.now.Add(watchTickQuickRetry)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 1, logs: 1}, observe(), "a parked window is not retried early")
 	f.now = f.now.Add(loyaltyUnauthorizedPark)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	parkedUntil = strconv.FormatInt(f.now.Add(loyaltyUnauthorizedPark).UnixMilli(), 10)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 2, logs: 1}, observe(), "a repeated park logs nothing new")
 }
@@ -213,7 +213,7 @@ func TestWatchTickTenantAndLeaseFences(t *testing.T) {
 				encoded, err := codec.Marshal(reply)
 				return &nats.Msg{Data: encoded}, err
 			}
-			f.clock.fire(ctx, f.id)
+			f.clock.fire(ctx)
 			require.Zero(t, f.operations(t), "revoked/expired workers cannot enqueue awards")
 			if scenario == "new session" {
 				require.Equal(t, "1", f.fields(t)["active"])
@@ -237,7 +237,7 @@ func TestWatchTickEmptyPageAndOfflineConfirmation(t *testing.T) {
 				encoded, err := codec.Marshal(reply)
 				return &nats.Msg{Data: encoded}, err
 			}
-			f.clock.fire(context.Background(), f.id)
+			f.clock.fire(context.Background())
 			require.Zero(t, f.operations(t))
 			if live {
 				require.Empty(t, f.fields(t)["window"])
@@ -262,14 +262,14 @@ func TestWatchTickCompletionPreservesCadenceAfterSlowPage(t *testing.T) {
 		encoded, err := codec.Marshal(reply)
 		return &nats.Msg{Data: encoded}, err
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	next, err := strconv.ParseInt(f.fields(t)["due"], 10, 64)
 	require.NoError(t, err)
 	require.Equal(t, original+2*watchTickInterval.Milliseconds(), next)
 	require.Greater(t, next, f.now.UnixMilli(), "overdue intervals are skipped rather than backfilled")
 }
 
-func TestWatchBoundedQueueYieldsLargeTenantAfterOnePage(t *testing.T) {
+func TestWatchWorkerYieldsLargeTenantAfterOnePage(t *testing.T) {
 	large := watchFixture(t, 77204)
 	small := watchFixture(t, 77205)
 	ctx := t.Context()
@@ -294,19 +294,10 @@ func TestWatchBoundedQueueYieldsLargeTenantAfterOnePage(t *testing.T) {
 		b, err := codec.Marshal(reply)
 		return &nats.Msg{Data: b}, err
 	}
-	jobs := make(chan uint64, 1)
-	large.clock.queueDue(ctx, jobs)
-	require.Len(t, jobs, 1, "full bounded queue returns without blocking")
-	first := <-jobs
-	require.Equal(t, large.id, first)
-	large.clock.fire(ctx, first)
-	require.Len(t, calls, 1, "large tenant yields after one page")
+	large.clock.fire(ctx)
+	require.Equal(t, []string{strconv.FormatUint(large.id, 10)}, calls, "large tenant yields after one page")
 	require.Equal(t, "large-next-page", large.fields(t)["cursor"])
-	large.clock.queueDue(ctx, jobs)
-	require.Len(t, jobs, 1)
-	second := <-jobs
-	require.Equal(t, small.id, second, "small tenant remains eligible ahead of large continuation")
-	large.clock.fire(ctx, second)
+	large.clock.fire(ctx)
 	require.Equal(t, []string{strconv.FormatUint(large.id, 10), strconv.FormatUint(small.id, 10)}, calls)
 	require.Empty(t, small.fields(t)["window"])
 	require.NotEmpty(t, large.fields(t)["window"])

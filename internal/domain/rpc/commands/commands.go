@@ -9,6 +9,8 @@ import (
 )
 
 type DashboardRequest struct {
+	ExpectedID       int      `json:"expected_id,omitempty"`
+	ExpectedRev      int      `json:"expected_rev,omitempty"`
 	UserID           string   `json:"user_id"`
 	Name             string   `json:"name"`
 	Aliases          []string `json:"aliases"`
@@ -25,15 +27,18 @@ type DashboardRequest struct {
 }
 
 type DashboardReply struct {
+	Command  *projection.CommandView  `json:"command,omitempty"`
 	Commands []projection.CommandView `json:"commands"`
 	Restored bool                     `json:"restored,omitempty"`
 	rpc.Refusal
 }
 
 type SetActiveRequest struct {
-	UserID   string `json:"user_id"`
-	Name     string `json:"name"`
-	IsActive bool   `json:"is_active"`
+	ExpectedID  int    `json:"expected_id,omitempty"`
+	ExpectedRev int    `json:"expected_rev,omitempty"`
+	UserID      string `json:"user_id"`
+	Name        string `json:"name"`
+	IsActive    bool   `json:"is_active"`
 }
 
 type SetActiveReply struct {

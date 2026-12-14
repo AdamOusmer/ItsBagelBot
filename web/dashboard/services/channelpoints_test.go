@@ -11,7 +11,7 @@ import (
 
 	"ItsBagelBot/pkg/bus/bustest"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
