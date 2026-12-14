@@ -31,12 +31,21 @@ const observerQueueDepth = 256
 
 type observerLane struct {
 	obs     Observer
+	flush   func()
+	done    chan struct{}
 	ch      chan ObservedEvent
 	dropped atomic.Uint64
 }
 
 func (p *Pipeline) RegisterObserver(o Observer) {
-	lane := &observerLane{obs: o, ch: make(chan ObservedEvent, observerQueueDepth)}
+	lane := &observerLane{obs: o}
+	depth := observerQueueDepth
+	if buffered, ok := o.(interface{ FlushObservations() }); ok {
+		depth = 1
+		lane.flush = buffered.FlushObservations
+		lane.done = make(chan struct{})
+	}
+	lane.ch = make(chan ObservedEvent, depth)
 	p.observers = append(p.observers, lane)
 	go lane.run(p.log)
 }
@@ -47,19 +56,31 @@ func (l *observerLane) run(log *zap.Logger) {
 			log.Error("pipeline: observer panicked", zap.Any("panic", r))
 		}
 	}()
-	batch, ok := l.obs.(interface{ ObserveBatch([]ObservedEvent) })
-	var ready []ObservedEvent
+	if l.flush != nil {
+		defer close(l.done)
+		for range l.ch {
+			l.flush()
+		}
+		return
+	}
 	for ev := range l.ch {
-		if !ok || len(l.ch) == 0 {
-			l.obs.Observe(ev)
-			continue
+		l.obs.Observe(ev)
+	}
+}
+
+func (l *observerLane) submit(ev ObservedEvent) {
+	if l.flush != nil {
+		l.obs.Observe(ev)
+		select {
+		case l.ch <- ObservedEvent{}:
+		default:
 		}
-		ready = append(ready[:0], ev)
-		for range len(l.ch) {
-			ready = append(ready, <-l.ch)
-		}
-		batch.ObserveBatch(ready)
-		clear(ready)
+		return
+	}
+	select {
+	case l.ch <- ev:
+	default:
+		l.dropped.Add(1)
 	}
 }
 
@@ -73,17 +94,16 @@ func (p *Pipeline) notifyObservers(ev ObservedEvent) {
 	ev.Actor = strings.Clone(ev.Actor)
 
 	for _, l := range p.observers {
-		select {
-		case l.ch <- ev:
-		default:
-			l.dropped.Add(1)
-		}
+		l.submit(ev)
 	}
 }
 
 func (p *Pipeline) closeObservers() {
 	for _, l := range p.observers {
 		close(l.ch)
+		if l.done != nil {
+			<-l.done
+		}
 	}
 	p.observers = nil
 }
