@@ -48,16 +48,22 @@ func TestOverlayInstallsCountAddsRestylesAndRemoves(t *testing.T) {
 		OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: powered.ID}, Revision: powered.Revision,
 		Config: overlaysrpc.DefaultPoweredConfig(),
 	}
-	_, err = repo.SaveOverlay(ctx, userID, unchanged)
+	saved, err := repo.SaveOverlay(ctx, userID, unchanged)
+	require.NoError(t, err)
+	rebadge := unchanged
+	rebadge.Revision = saved.Revision
+	rebadge.Config.Style = overlaysrpc.PoweredTide
+	_, err = repo.SaveOverlay(ctx, userID, rebadge)
 	require.NoError(t, err)
 	require.NoError(t, repo.DeleteOverlay(ctx, userID, powered.ID))
 
 	require.Equal(t, map[string]int64{
-		"overlay.adds|system|powered|-":           1,
+		"overlay.adds|system|powered|classic":     1,
 		"overlay.adds|system|songqueue|glass":     1,
 		"overlay.adds|custom|custom|alerts":       1,
 		"overlay.restyles|system|songqueue|strip": 1,
-		"overlay.removes|system|powered|-":        1,
+		"overlay.restyles|system|powered|tide":    1,
+		"overlay.removes|system|powered|tide":     1,
 	}, capture.Counters())
 }
 

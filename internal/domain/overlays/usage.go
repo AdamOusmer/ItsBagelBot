@@ -4,6 +4,8 @@
 package overlays
 
 import (
+	"cmp"
+
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/codec"
 )
@@ -20,11 +22,24 @@ func classify(doc Document, starters Starters) overlaysrpc.Usage {
 	if doc.Kind == KindCustom {
 		return overlaysrpc.Usage{Section: overlaysrpc.SectionCustom, Kind: overlaysrpc.UsageCustom, Variant: starterVariant(doc.ID, starters)}
 	}
-	usage := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsageKind(doc.Template), Variant: overlaysrpc.NoVariant}
-	if doc.Template == TemplateSongs {
-		usage.Variant = overlaysrpc.UsageVariant(songStyle(doc.Songs))
+	return overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsageKind(doc.Template), Variant: systemVariant(doc)}
+}
+
+func systemVariant(doc Document) overlaysrpc.UsageVariant {
+	switch doc.Template {
+	case TemplateSongs:
+		songs := cmp.Or(doc.Songs, &overlaysrpc.SongsConfig{})
+		return styleVariant(songs.Style, overlaysrpc.DefaultSongsConfig().Style)
+	case TemplatePowered:
+		config := cmp.Or(doc.Config, &overlaysrpc.PoweredConfig{})
+		return styleVariant(config.Style, overlaysrpc.PoweredClassic)
+	default:
+		return overlaysrpc.NoVariant
 	}
-	return usage
+}
+
+func styleVariant[S ~string](style, fallback S) overlaysrpc.UsageVariant {
+	return overlaysrpc.UsageVariant(cmp.Or(style, fallback))
 }
 
 func starterVariant(id string, starters Starters) overlaysrpc.UsageVariant {
@@ -34,17 +49,16 @@ func starterVariant(id string, starters Starters) overlaysrpc.UsageVariant {
 	return overlaysrpc.NoVariant
 }
 
-func songStyle(songs *overlaysrpc.SongsConfig) overlaysrpc.SongStyle {
-	if songs == nil || songs.Style == "" {
-		return overlaysrpc.DefaultSongsConfig().Style
+func styleNames[S ~string](styles []S) []string {
+	names := make([]string, len(styles))
+	for i, style := range styles {
+		names[i] = string(style)
 	}
-	return songs.Style
+	return names
 }
 
 func UsageVariants(starters []string) []string {
-	variants := []string{string(overlaysrpc.NoVariant)}
-	for _, style := range overlaysrpc.SongStyles {
-		variants = append(variants, string(style))
-	}
+	variants := append([]string{string(overlaysrpc.NoVariant)}, styleNames(overlaysrpc.SongStyles)...)
+	variants = append(variants, styleNames(overlaysrpc.PoweredStyles)...)
 	return append(variants, starters...)
 }

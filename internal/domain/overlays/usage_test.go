@@ -25,7 +25,9 @@ func TestUsageOfClassifiesSectionKindAndVariant(t *testing.T) {
 		starters overlays.Starters
 		want     overlaysrpc.Usage
 	}{
-		{"powered", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplatePowered}, starters, overlaysrpc.Usage{Section: "system", Kind: "powered", Variant: "-"}},
+		{"powered without settings", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplatePowered}, starters, overlaysrpc.Usage{Section: "system", Kind: "powered", Variant: "classic"}},
+		{"powered without style", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplatePowered, Config: &overlaysrpc.PoweredConfig{}}, starters, overlaysrpc.Usage{Section: "system", Kind: "powered", Variant: "classic"}},
+		{"powered badge style", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplatePowered, Config: &overlaysrpc.PoweredConfig{Style: overlaysrpc.PoweredInk}}, starters, overlaysrpc.Usage{Section: "system", Kind: "powered", Variant: "ink"}},
 		{"song style", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplateSongs, Songs: songs(overlaysrpc.SongStyleStrip)}, starters, overlaysrpc.Usage{Section: "system", Kind: "songqueue", Variant: "strip"}},
 		{"song without style", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplateSongs, Songs: songs("")}, starters, overlaysrpc.Usage{Section: "system", Kind: "songqueue", Variant: "glass"}},
 		{"song without settings", overlays.Document{Kind: overlays.KindSystem, Template: overlays.TemplateSongs}, starters, overlaysrpc.Usage{Section: "system", Kind: "songqueue", Variant: "glass"}},
@@ -41,8 +43,8 @@ func TestUsageOfClassifiesSectionKindAndVariant(t *testing.T) {
 	}
 }
 
-func TestUsageVariantsListEverySongStyleAndStarter(t *testing.T) {
+func TestUsageVariantsListEveryStyleAndStarter(t *testing.T) {
 	variants := overlays.UsageVariants([]string{"alerts"})
-	assert.Len(t, variants, len(overlaysrpc.SongStyles)+2)
-	assert.Subset(t, variants, []string{"-", "glass", "ticker", "alerts"})
+	assert.Len(t, variants, len(overlaysrpc.SongStyles)+len(overlaysrpc.PoweredStyles)+2)
+	assert.Subset(t, variants, []string{"-", "glass", "ticker", "classic", "ink", "alerts"})
 }
