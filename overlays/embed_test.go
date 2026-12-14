@@ -14,9 +14,8 @@ import (
 )
 
 var (
-	moduleRef   = regexp.MustCompile(`(?:href|src)="/powered/((?:base|kinds)/[^"?]+)\?v=[0-9a-f]+"`)
-	styleScript = regexp.MustCompile(`^kinds/songs/styles/([a-z]+)\.js$`)
-	styleCall   = regexp.MustCompile(`registerStyle\('([a-z]+)'`)
+	moduleRef = regexp.MustCompile(`(?:href|src)="/powered/((?:base|kinds)/[^"?]+)\?v=[0-9a-f]+"`)
+	styleCall = regexp.MustCompile(`registerStyle\('([a-z]+)'`)
 )
 
 func shellModules(t *testing.T) []string {
@@ -60,10 +59,11 @@ func registeredIDs(calls [][]string) []string {
 	return ids
 }
 
-func TestStyleRegistryMatchesTheSongStyleContract(t *testing.T) {
-	var registered []overlaysrpc.SongStyle
+func registeredStyles(t *testing.T, script *regexp.Regexp) []string {
+	t.Helper()
+	var registered []string
 	for _, ref := range shellModules(t) {
-		match := styleScript.FindStringSubmatch(ref)
+		match := script.FindStringSubmatch(ref)
 		if match == nil {
 			continue
 		}
@@ -72,10 +72,28 @@ func TestStyleRegistryMatchesTheSongStyleContract(t *testing.T) {
 		if !slices.Equal(registeredIDs(calls), []string{match[1]}) {
 			t.Fatalf("%s registers %v, want exactly %q", ref, calls, match[1])
 		}
-		registered = append(registered, overlaysrpc.SongStyle(match[1]))
+		registered = append(registered, match[1])
 	}
-	if !slices.Equal(registered, overlaysrpc.SongStyles) {
-		t.Fatalf("style scripts register %v, contract lists %v", registered, overlaysrpc.SongStyles)
+	return registered
+}
+
+func styleNames[S ~string](styles []S) []string {
+	names := make([]string, len(styles))
+	for i, style := range styles {
+		names[i] = string(style)
+	}
+	return names
+}
+
+func TestStyleRegistriesMatchTheStyleContracts(t *testing.T) {
+	for kind, contract := range map[string][]string{
+		"songs":   styleNames(overlaysrpc.SongStyles),
+		"powered": styleNames(overlaysrpc.PoweredStyles),
+	} {
+		script := regexp.MustCompile(`^kinds/` + kind + `/styles/([a-z]+)\.js$`)
+		if registered := registeredStyles(t, script); !slices.Equal(registered, contract) {
+			t.Fatalf("%s style scripts register %v, contract lists %v", kind, registered, contract)
+		}
 	}
 }
 
@@ -84,6 +102,9 @@ func TestFileServesOnlyModulesAndAssets(t *testing.T) {
 		"base/page.js":                  true,
 		"kinds/songs/styles/halo.css":   true,
 		"assets/spotify-logo-white.svg": true,
+		"assets/premium-256.gif":        true,
+		"assets/standard-512.gif":       false,
+		"kinds/powered/styles/ink.js":   true,
 		"shell.html":                    false,
 		"embed.go":                      false,
 		"../go.mod":                     false,

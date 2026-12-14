@@ -62,13 +62,10 @@ const (
 	PoweredInk     PoweredStyle = "ink"
 )
 
+var PoweredStyles = []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk}
+
 func (style PoweredStyle) Valid() bool {
-	switch style {
-	case "", PoweredClassic, PoweredTide, PoweredFlare, PoweredInk:
-		return true
-	default:
-		return false
-	}
+	return style == "" || slices.Contains(PoweredStyles, style)
 }
 
 type PoweredConfig struct {

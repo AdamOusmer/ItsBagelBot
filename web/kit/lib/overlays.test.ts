@@ -15,6 +15,8 @@ const halo = await Bun.file(new URL('../../../overlays/kinds/songs/styles/halo.j
 
 const goInt = (name: string) => Number(source.match(new RegExp(`^\\s*${name}\\s*=\\s*(\\d+)$`, 'm'))?.[1]);
 const goValues = (type: string) => [...source.matchAll(new RegExp(`^\\s*\\w+\\s+${type}\\s*=\\s*"([a-z]+)"$`, 'gm'))].map((m) => m[1]);
+const shellStyles = (kind: string) =>
+  [...shell.matchAll(new RegExp(`<script src="/powered/kinds/${kind}/styles/(\\w+)\\.js`, 'g'))].map((m) => m[1]);
 
 test('powered overlay limits match the Go contract', () => {
   expect({
@@ -27,6 +29,7 @@ test('powered overlay limits match the Go contract', () => {
     Direction: POWERED_DIRECTIONS,
     Align: POWERED_ALIGNS,
     PoweredStyle: POWERED_STYLES,
+    PoweredBuilders: POWERED_STYLES,
     DefaultAlign: DEFAULT_POWERED_ALIGN,
     DefaultDirections: defaultPoweredConfig().directions,
     PageURL: `${POWERED_ORIGIN}/powered`
@@ -40,6 +43,7 @@ test('powered overlay limits match the Go contract', () => {
     Direction: goValues('Direction'),
     Align: goValues('Align'),
     PoweredStyle: goValues('PoweredStyle'),
+    PoweredBuilders: shellStyles('powered'),
     DefaultAlign: source.match(/Align:\s+Align(\w+),/)?.[1]?.toLowerCase(),
     DefaultDirections: [source.match(/Directions:\s+\[\]Direction\{Direction(\w+)\}/)?.[1]?.toLowerCase()],
     PageURL: source.match(/PoweredURLPrefix = "([^"#]+)#"/)?.[1]
@@ -68,7 +72,7 @@ test.each([
 test('song overlay styles match the Go contract', () => {
   expect({ Styles: SONG_STYLES, Builders: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
     Styles: goValues('SongStyle'),
-    Builders: [...shell.matchAll(/<script src="\/powered\/kinds\/songs\/styles\/(\w+)\.js/g)].map((m) => m[1]),
+    Builders: shellStyles('songs'),
     Default: { style: source.match(/Style:\s+SongStyle(\w+),/)?.[1]?.toLowerCase(), up_next: true }
   });
 });
