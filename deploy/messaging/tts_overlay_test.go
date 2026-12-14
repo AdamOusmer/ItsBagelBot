@@ -124,6 +124,7 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			"overlays.session.>",
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
 			"overlays.presence.*",
+			"overlays.usage",
 		}},
 		Subscribe: &natsacl.PermissionSpec{Allow: []string{"controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "_INBOX.>"}},
 	}, role)
@@ -187,7 +188,7 @@ func TestOverlayFeedPermissionsAreExact(t *testing.T) {
 	role := committedACL(t).Accounts[controlsGatewayAccount].Roles["overlays_feed_bus"]
 	assert.Equal(t, natsacl.RoleSpec{
 		Publish:   &natsacl.PermissionSpec{Allow: []string{"overlays.premium.custom.*", "overlays.standard.custom.*", "overlays.state.*"}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.usage"}},
 	}, role)
 }
 

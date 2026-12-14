@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/overlays/ent"
 	"ItsBagelBot/app/db/overlays/ent/poweredoverlay"
 	"ItsBagelBot/app/db/overlays/ent/predicate"
+	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/domain/event/data"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/bus"
@@ -34,6 +35,7 @@ type Overlays struct {
 	pub       bus.Publisher
 	objects   objectstore.Store
 	publicURL string
+	analytics *analytics.Recorder
 }
 
 func New(client *ent.Client, pub bus.Publisher, objects objectstore.Store, publicURL string) *Overlays {

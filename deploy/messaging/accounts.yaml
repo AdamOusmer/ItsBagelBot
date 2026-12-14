@@ -561,6 +561,7 @@ accounts:
                         - overlays.session.>
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
                         - overlays.presence.*
+                        - overlays.usage
                 subscribe:
                     allow:
                         - controls.tts.revoked.*
@@ -645,6 +646,7 @@ accounts:
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.usage
     DASHBOARD_RPC:
         imports:
             - service: rpc.dashboard.>
