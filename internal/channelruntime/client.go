@@ -59,7 +59,7 @@ func (c *Client) Get(ctx context.Context, id uint64) (Snapshot, error) {
 }
 
 func (c *Client) cached(ctx context.Context, id uint64) (Snapshot, bool, error) {
-	u, found, err := c.store.GetUserRuntime(ctx, id)
+	u, found, err := c.store.GetAdmission(ctx, id)
 	if err != nil || !found {
 		return Snapshot{}, false, err
 	}
