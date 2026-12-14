@@ -79,7 +79,7 @@ func TestOverlayResolveAllowsByKindAndAlpha(t *testing.T) {
 	require.NoError(t, o.f.store.SetUser(ctx, 43, projection.UserProjection{Status: "premium", IsActive: true}))
 	require.NoError(t, o.f.store.SetUser(ctx, 46, projection.UserProjection{Status: "free", IsActive: true, Alpha: true}))
 
-	systemUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsagePowered, Variant: overlaysrpc.NoVariant}
+	systemUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsagePowered, Variant: overlaysrpc.UsageVariant(overlaysrpc.PoweredClassic)}
 	customUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionCustom, Kind: overlaysrpc.UsageCustom, Variant: overlaysrpc.NoVariant}
 	cases := []struct {
 		name    string
