@@ -82,9 +82,10 @@ test.each([
   ...SONG_GRADIENTS.map(kind => ({
     name: kind, config: { style: 'pulse', up_next: true, background: { ...palette, kind } }, error: null
   })),
+  { name: 'cover', config: { style: 'pulse', up_next: true, background: { ...palette, kind: 'cover', stops: [] } }, error: null },
   ...SONG_STYLES.map((style) => ({ name: style, config: { style, up_next: false }, error: null })),
   ...[
-    { kind: 'unknown' }, { kind: 'solid' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
+    { kind: 'unknown' }, { kind: 'solid' }, { kind: 'cover' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
     { stops: [{ color: '#abc', position: 0 }, colors[1]] }, { stops: [colors[0], colors[0]] },
     { seed: -1 }, { seed: 4294967296 }, { fade: 101 }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
   ].map((invalid) => ({
