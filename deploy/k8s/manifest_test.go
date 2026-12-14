@@ -97,6 +97,7 @@ type envVar struct {
 }
 
 type spreadConstraint struct {
+	NodeTaintsPolicy  string   `yaml:"nodeTaintsPolicy"`
 	MinDomains        int      `yaml:"minDomains"`
 	TopologyKey       string   `yaml:"topologyKey"`
 	WhenUnsatisfiable string   `yaml:"whenUnsatisfiable"`
