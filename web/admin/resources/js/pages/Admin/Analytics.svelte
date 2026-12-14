@@ -20,6 +20,7 @@
   import AnalyticsEngagement from '#lib/components/analytics/AnalyticsEngagement.svelte';
   import AnalyticsFeatures from '#lib/components/analytics/AnalyticsFeatures.svelte';
   import AnalyticsGrowth from '#lib/components/analytics/AnalyticsGrowth.svelte';
+  import AnalyticsOverlays from '#lib/components/analytics/AnalyticsOverlays.svelte';
   import AnalyticsOverview from '#lib/components/analytics/AnalyticsOverview.svelte';
   import AnalyticsRecipes from '#lib/components/analytics/AnalyticsRecipes.svelte';
   import AnalyticsReliability from '#lib/components/analytics/AnalyticsReliability.svelte';
@@ -38,7 +39,7 @@
   let data: Props = $props();
   const { locale, t } = getI18n();
   const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format;
-  const sections = ['overview', 'growth', 'engagement', 'retention', 'revenue', 'features', 'community', 'recipes', 'reliability', 'commands', 'audience'] as const;
+  const sections = ['overview', 'growth', 'engagement', 'retention', 'revenue', 'features', 'overlays', 'community', 'recipes', 'reliability', 'commands', 'audience'] as const;
 
   type Snapshot<T> = { days: number; value: T };
   let analytics = $state.raw<Snapshot<{ view: AnalyticsView; degraded: boolean }>>();
@@ -153,6 +154,7 @@
     <AnalyticsRetention retention={view?.retention} />
     <AnalyticsRevenue revenue={view?.revenue} donations={donations?.view} donationsError={donations?.degraded} />
     <AnalyticsFeatures features={view?.features} />
+    <AnalyticsOverlays overlays={view?.overlays} />
     <AnalyticsCommunity community={view?.community} />
     <AnalyticsRecipes recipes={view?.recipes} />
     <AnalyticsReliability reliability={view?.reliability} />

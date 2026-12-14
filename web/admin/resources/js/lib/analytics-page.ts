@@ -38,6 +38,7 @@ export type AnalyticsView = {
   community: { ticks: Bar[]; timers: Bar[]; rounds: DataTable; entrants: DataTable; points: Bar[]; rewards: DataTable };
   recipes: { runs: Bar[]; outcomes: DataTable; channels: Kpi; totals: DataTable };
   reliability: { drops: DataTable; dailyDrops: Series; providers: DataTable; songs: Bar[]; songFacts: Fact[]; blocked: Bar[]; flags: DataTable };
+  overlays: { usage: DataTable; sections: Bar[]; kinds: Bar[]; variants: Bar[] };
 };
 
 export type DonationsView = { totals: DataTable; totalFacts: Fact[]; months: DataTable; kinds: Bar[] };

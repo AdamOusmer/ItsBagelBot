@@ -42,5 +42,9 @@
   "reliability": {
     "title": "Confiabilidade",
     "question": "Onde falham as solicitações e os envios?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "Quais overlays ficam na live?"
   }
 }

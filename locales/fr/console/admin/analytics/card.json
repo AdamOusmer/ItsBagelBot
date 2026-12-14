@@ -55,5 +55,9 @@
   "donationKinds": "Paiements Ko-fi par type",
   "stops": "Arrêts du bot par jour",
   "inactive": "Comptes inactifs par jour",
-  "dormant": "Chaînes en sommeil par jour"
+  "dormant": "Chaînes en sommeil par jour",
+  "overlayUsage": "Utilisation des overlays",
+  "overlaySections": "Minutes d’overlay par section",
+  "overlayKinds": "Minutes d’overlay par type",
+  "overlayVariants": "Minutes d’overlay par style"
 }

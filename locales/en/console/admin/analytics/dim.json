@@ -143,5 +143,16 @@
     "billing": "Billing",
     "settings": "Settings",
     "access": "Access"
+  },
+  "overlaySection": {
+    "system": "Built in",
+    "custom": "Custom",
+    "tts": "Text to speech"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Song requests",
+    "custom": "Custom",
+    "tts": "Text to speech"
   }
 }

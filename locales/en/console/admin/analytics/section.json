@@ -42,5 +42,9 @@
   "reliability": {
     "title": "Reliability",
     "question": "Where do requests and sends fail?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "Which overlays stay on stream?"
   }
 }

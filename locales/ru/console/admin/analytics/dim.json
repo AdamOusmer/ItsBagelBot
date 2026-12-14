@@ -143,5 +143,16 @@
     "billing": "Оплата",
     "settings": "Настройки",
     "access": "Доступ"
+  },
+  "overlaySection": {
+    "system": "Встроенные",
+    "custom": "Свои",
+    "tts": "Озвучка текста"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Заказы песен",
+    "custom": "Свой",
+    "tts": "Озвучка текста"
   }
 }

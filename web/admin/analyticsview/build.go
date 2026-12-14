@@ -30,6 +30,7 @@ func Build(r services.AnalyticsReads) View {
 		Community:   c.community(),
 		Recipes:     c.recipes(),
 		Reliability: c.reliability(),
+		Overlays:    c.overlays(),
 	}
 }
 

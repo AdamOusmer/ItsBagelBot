@@ -10,5 +10,6 @@
   "commands": "Commands",
   "audience": "Audience",
   "recipes": "Recipes",
-  "reliability": "Reliability"
+  "reliability": "Reliability",
+  "overlays": "Overlays"
 }

@@ -10,5 +10,6 @@
   "commands": "Команды",
   "audience": "Аудитория",
   "recipes": "Рецепты",
-  "reliability": "Надёжность"
+  "reliability": "Надёжность",
+  "overlays": "Оверлеи"
 }
