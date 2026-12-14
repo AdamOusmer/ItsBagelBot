@@ -48,6 +48,11 @@ func ModulesSeed(modules []projection.ModuleView) Seed {
 	return Seed{ModulesKnown: true, Modules: append([]projection.ModuleView(nil), modules...)}
 }
 
+type queryKey struct {
+	userID       uint64
+	commandsOnly bool
+}
+
 type job struct {
 	userID uint64
 	force  bool
@@ -70,7 +75,7 @@ type Hydrator struct {
 	log      *zap.Logger
 
 	mu            sync.Mutex
-	queryInFlight map[uint64]struct{}
+	queryInFlight map[queryKey]struct{}
 	userGates     map[uint64]*userGate
 }
 
@@ -105,18 +110,19 @@ func newHydrator(store store, fetch fetchers, queryTTL, liveTTL time.Duration, c
 		liveTTL:       liveTTL,
 		gate:          make(chan struct{}, concurrency),
 		log:           log,
-		queryInFlight: make(map[uint64]struct{}),
+		queryInFlight: make(map[queryKey]struct{}),
 		userGates:     make(map[uint64]*userGate),
 	}
 }
 
 func (h *Hydrator) EnsureAsync(ctx context.Context, userID uint64, seed Seed) {
-	if userID == 0 || !h.startQuery(userID) {
+	key := queryKey{userID, seed.RefreshCommands}
+	if userID == 0 || !h.startQuery(key) {
 		return
 	}
 	link := monitor.LinkFrom(ctx)
 	go func() {
-		defer h.finishQuery(userID)
+		defer h.finishQuery(key)
 		h.run(job{userID: userID, ttl: h.queryTTL, seed: seed, link: link})
 	}()
 }
@@ -128,19 +134,19 @@ func (h *Hydrator) RefreshAsync(ctx context.Context, userID uint64) {
 	go h.run(job{userID: userID, force: true, ttl: h.liveTTL, link: monitor.LinkFrom(ctx)})
 }
 
-func (h *Hydrator) startQuery(userID uint64) bool {
+func (h *Hydrator) startQuery(key queryKey) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, exists := h.queryInFlight[userID]; exists {
+	if _, exists := h.queryInFlight[key]; exists {
 		return false
 	}
-	h.queryInFlight[userID] = struct{}{}
+	h.queryInFlight[key] = struct{}{}
 	return true
 }
 
-func (h *Hydrator) finishQuery(userID uint64) {
+func (h *Hydrator) finishQuery(key queryKey) {
 	h.mu.Lock()
-	delete(h.queryInFlight, userID)
+	delete(h.queryInFlight, key)
 	h.mu.Unlock()
 }
 

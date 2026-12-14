@@ -36,7 +36,7 @@ func TestMustOpenRequiresConfiguredSchemaBeforeConnecting(t *testing.T) {
 
 func TestMustOpenOwnsIndependentClientsAndMigrations(t *testing.T) {
 	configureDatabase(t)
-	deadline := time.Now().Add(5 * time.Minute)
+	deadline := time.Now().Add(8 * time.Minute)
 	ctx, cancel := context.WithDeadline(t.Context(), deadline)
 	defer cancel()
 	core := svcboot.Core{Ctx: ctx, Log: zap.NewNop()}
@@ -63,6 +63,20 @@ func TestMustOpenOwnsIndependentClientsAndMigrations(t *testing.T) {
 	require.NotSame(t, first, second)
 	require.NotSame(t, one.Driver.DB(), two.Driver.DB())
 	require.ErrorContains(t, one.Driver.DB().PingContext(t.Context()), "database is closed")
+}
+
+func TestMigrationWithoutParentDeadlineIsBounded(t *testing.T) {
+	configureDatabase(t)
+	t.Setenv("DB_AUTO_MIGRATE", "true")
+	core := svcboot.Core{Ctx: t.Context(), Log: zap.NewNop()}
+	start := time.Now()
+	_, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, _ *ent.Client, _ string) error {
+		deadline, ok := ctx.Deadline()
+		require.True(t, ok)
+		require.WithinDuration(t, start.Add(5*time.Minute), deadline, 5*time.Second)
+		return nil
+	})
+	store.Close()
 }
 
 func configureDatabase(t *testing.T) {

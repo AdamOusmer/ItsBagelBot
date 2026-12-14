@@ -6,6 +6,7 @@ package databoot
 import (
 	"context"
 	"io"
+	"time"
 
 	"ItsBagelBot/pkg/db"
 
@@ -38,7 +39,12 @@ func (s Store) Migrate(run func(context.Context) error) error {
 	if !migrationsEnabled() {
 		return nil
 	}
-	return run(s.core.Ctx)
+	if _, ok := s.core.Ctx.Deadline(); ok {
+		return run(s.core.Ctx)
+	}
+	ctx, cancel := context.WithTimeout(s.core.Ctx, 5*time.Minute)
+	defer cancel()
+	return run(ctx)
 }
 
 func (s Store) Close() {
