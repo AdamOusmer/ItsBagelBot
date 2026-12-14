@@ -69,7 +69,7 @@ func TestStagingStreamsSurviveServiceReconciliationAndRestart(t *testing.T) {
 func assertServiceBootstrap(t *testing.T, ctx context.Context, url string) {
 	t.Helper()
 	sesame := append(bus.IngressLaneSpecs(), bus.IngressDeadLetterStream, bus.TwitchIngressRetryStream)
-	for _, specs := range [][]bus.StreamSpec{{bus.DataStream, bus.DataDeadLetterStream}, sesame} {
+	for _, specs := range [][]bus.StreamSpec{bus.DataOwnerStreams(), sesame} {
 		require.NoError(t, bus.EnsureStreams(ctx, url, specs, zap.NewNop()))
 	}
 	require.NoError(t, bus.CheckStagingStreams(ctx, url))

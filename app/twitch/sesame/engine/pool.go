@@ -96,3 +96,10 @@ func putRun(r *AutomationRun) {
 	*r = AutomationRun{}
 	runPool.Put(r)
 }
+
+var emissionPool = sync.Pool{New: func() any { return new(emitState) }}
+
+func putEmission(s *emitState) {
+	*s = emitState{}
+	emissionPool.Put(s)
+}

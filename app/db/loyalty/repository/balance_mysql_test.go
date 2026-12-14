@@ -23,6 +23,7 @@ const (
 )
 
 type balanceWriter struct {
+	streams *earningStreams
 	repo    *Loyalty
 	channel uint64
 }
@@ -57,7 +58,7 @@ func (w balanceWriter) round(ctx context.Context, round int) error {
 	if _, _, err := w.repo.BalanceAdjustViewer(ctx, adjust); err != nil {
 		return fmt.Errorf("adjust: %w", err)
 	}
-	return w.repo.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: fmt.Sprint(w.channel, ":", round), UserID: w.channel, Entries: []data.LoyaltyEarnEntry{{ViewerID: w.earner(round), ViewerLogin: fmt.Sprint("earner", round), Points: 3}}})
+	return w.streams.post(ctx, w.repo, data.LoyaltyEarnedDTO{BatchID: fmt.Sprint(w.channel, ":", round), UserID: w.channel, Entries: []data.LoyaltyEarnEntry{{ViewerID: w.earner(round), ViewerLogin: fmt.Sprint("earner", round), Points: 3}}})
 }
 
 func (w balanceWriter) run(errs chan<- error) {
@@ -75,8 +76,9 @@ func TestBalanceMySQLReplicasPostOtherChannelsWithoutLockConflicts(t *testing.T)
 	before := observedLocks(raw)
 	errs := make(chan error, balanceReplicas*balanceRounds)
 	var writers sync.WaitGroup
+	var streams earningStreams
 	for replica, repo := range replicas {
-		writers.Go(func() { balanceWriter{repo: repo, channel: uint64(1 + replica)}.run(errs) })
+		writers.Go(func() { balanceWriter{streams: &streams, repo: repo, channel: uint64(1 + replica)}.run(errs) })
 	}
 	writers.Wait()
 	close(errs)
@@ -98,6 +100,7 @@ func TestBalanceMySQLReplicasPostOtherChannelsWithoutLockConflicts(t *testing.T)
 }
 
 type sharedChannelWriter struct {
+	streams *earningStreams
 	repo    *Loyalty
 	replica int
 }
@@ -112,15 +115,16 @@ func (w sharedChannelWriter) round(ctx context.Context, round int) error {
 	if _, _, err := w.repo.BalanceAdjustViewer(ctx, adjust); err != nil {
 		return fmt.Errorf("adjust: %w", err)
 	}
-	return w.repo.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: fmt.Sprint(w.replica, ":", round), UserID: 1, Entries: []data.LoyaltyEarnEntry{{ViewerID: balanceSender, ViewerLogin: "sender", Points: 3}}})
+	return w.streams.post(ctx, w.repo, data.LoyaltyEarnedDTO{BatchID: fmt.Sprint(w.replica, ":", round), UserID: 1, Entries: []data.LoyaltyEarnEntry{{ViewerID: balanceSender, ViewerLogin: "sender", Points: 3}}})
 }
 
 func TestBalanceMySQLReplicasPostSameChannelExactly(t *testing.T) {
 	raw := loyaltyMySQL(t, "loyalty_shared_")
 	errs := make(chan error, balanceReplicas*balanceRounds)
 	var writers sync.WaitGroup
+	var streams earningStreams
 	for replica := range balanceReplicas {
-		w := sharedChannelWriter{repo: mysqlReplica(t, raw), replica: replica}
+		w := sharedChannelWriter{streams: &streams, repo: mysqlReplica(t, raw), replica: replica}
 		writers.Go(func() {
 			for round := range balanceRounds {
 				errs <- w.round(context.Background(), round)
@@ -137,4 +141,17 @@ func TestBalanceMySQLReplicasPostSameChannelExactly(t *testing.T) {
 	require.True(t, found)
 	points := row.Points
 	assert.EqualValues(t, balanceReplicas/2*balanceRounds*10+balanceReplicas*balanceRounds*(5+3), points)
+}
+
+type earningStreams [data.CounterPartitions]struct {
+	sync.Mutex
+	seq uint64
+}
+
+func (streams *earningStreams) post(ctx context.Context, r *Loyalty, event data.LoyaltyEarnedDTO) error {
+	stream := &streams[event.UserID%data.CounterPartitions]
+	stream.Lock()
+	defer stream.Unlock()
+	stream.seq++
+	return r.ApplyEarnings(ctx, data.EarnedSubject(event.UserID), []EarnedDelivery{{Sequence: stream.seq, Event: event}})
 }

@@ -68,7 +68,7 @@ func checkoutProvider(t *testing.T, db *ent.Client, userID uint64, failPackage b
 		_, _ = w.Write([]byte(`{"data":{"ident":"basket","links":{"checkout":"https://checkout.example/basket"}}}`))
 	}))
 	t.Cleanup(provider.Close)
-	client, err := tebex.New(tebex.Config{WebstoreToken: "store", PrivateKey: "private", PackageID: 42, BaseURL: provider.URL})
+	client, err := tebex.New(tebex.Config{WebhookSecret: "webhook-secret", WebstoreToken: "store", PrivateKey: "private", PackageID: 42, BaseURL: provider.URL})
 	require.NoError(t, err)
 	return client, calls
 }
@@ -101,7 +101,6 @@ type checkoutBasketCase struct {
 	wantCode      domainrpc.Code
 	wantError     string
 	wantCalls     int
-	skipCode      bool
 }
 
 func checkoutBasketGuard(t *testing.T, db *ent.Client, tc checkoutBasketCase) (*CheckoutGuard, <-chan bool) {
@@ -135,13 +134,23 @@ func requireCheckoutCoverageChecks(t *testing.T, coverageChecks <-chan bool, tc 
 	}
 }
 
+func checkoutCalls(t *testing.T, calls <-chan checkoutProviderCall) (map[string]any, map[string]any) {
+	t.Helper()
+	require.Len(t, calls, 2)
+	created, added := <-calls, <-calls
+	require.True(t, created.leaseHeld && added.leaseHeld, "lease must cover both provider calls")
+	require.Equal(t, "/api/accounts/store/baskets", created.path)
+	require.NotContains(t, created.body, "username")
+	return created.body, added.body
+}
+
 func TestCheckoutRPCBasketLeaseLifecycle(t *testing.T) {
 	for _, tc := range []checkoutBasketCase{
 		{name: "eligible buyer", wantCalls: 2},
 		{name: "package addition fails", providerFails: true, wantCode: domainrpc.CodeUnavailable, wantError: "checkout is unavailable right now", wantCalls: 2},
 		{name: "pending award", award: true, wantCode: domainrpc.CodeConflict, wantError: errAlreadyPremium.Error()},
-		{name: "coverage unavailable", coverage: fakeCoverage{err: errors.New("users down")}, skipCode: true, wantError: "could not verify premium coverage"},
-		{name: "checkout in progress", heldLease: true, wantCode: domainrpc.CodeConflict, wantError: "could not serialize premium coverage check"},
+		{name: "coverage unavailable", coverage: fakeCoverage{err: errors.New("users down")}, wantCode: domainrpc.CodeUnavailable, wantError: "could not verify premium coverage"},
+		{name: "checkout in progress", heldLease: true, wantCode: domainrpc.CodeConflict, wantError: errCheckoutInProgress.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := enttest.Open(t, testdb.Driver, testdb.MemDSN(testdb.Name(t.Name())))
@@ -150,21 +159,16 @@ func TestCheckoutRPCBasketLeaseLifecycle(t *testing.T) {
 			client, calls := checkoutProvider(t, db, 7, tc.providerFails)
 			nc := testnats.Connect(t)
 			require.NoError(t, SubscribeCheckout(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, client, CheckoutConfig{Prefix: "checkout", Guard: guard}))
-			reply := requestBasket(t, nc, transactionsrpc.BasketCreateRequest{UserID: "7", Username: " Buyer ", IPAddress: " 192.0.2.1 ", PackageType: "single"})
-			if !tc.skipCode {
-				require.Equal(t, tc.wantCode, reply.Code)
-			}
+			reply := requestBasket(t, nc, transactionsrpc.BasketCreateRequest{UserID: "7", IPAddress: " 192.0.2.1 ", PackageType: "single"})
+			require.Equal(t, tc.wantCode, reply.Code)
 			require.Equal(t, tc.wantError, reply.Error)
 			require.Len(t, calls, tc.wantCalls)
 			requireCheckoutCoverageChecks(t, coverageChecks, tc)
 			if tc.wantCalls != 0 {
-				created, added := <-calls, <-calls
-				require.True(t, created.leaseHeld, "lease must be held while creating basket")
-				require.True(t, added.leaseHeld, "lease must be held while adding package")
-				require.Equal(t, "/api/accounts/store/baskets", created.path)
-				require.Equal(t, map[string]any{"user_id": "7", "username": "Buyer"}, created.body["custom"])
-				require.Equal(t, "192.0.2.1", created.body["ip_address"])
-				require.Equal(t, map[string]any{"package_id": float64(42), "quantity": float64(1), "type": "single"}, added.body)
+				created, added := checkoutCalls(t, calls)
+				require.Equal(t, map[string]any{"user_id": "7"}, created["custom"])
+				require.Equal(t, "192.0.2.1", created["ip_address"])
+				require.Equal(t, map[string]any{"package_id": float64(42), "quantity": float64(1), "type": "single"}, added)
 			}
 			if tc.wantError == "" {
 				require.Equal(t, "basket", reply.Ident)
@@ -216,36 +220,41 @@ func eligibleRecipient(usersrpc.AdminRequest) usersrpc.AdminReply {
 
 func TestCheckoutRPCGiftRecipientAndAttribution(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		view        *usersrpc.AdminUserView
-		note        string
-		unavailable bool
-		wantError   string
+		name          string
+		view          *usersrpc.AdminUserView
+		note          string
+		unavailable   bool
+		lookupRefusal domainrpc.Refusal
+		wantError     string
+		wantCode      domainrpc.Code
 	}{
 		{name: "eligible recipient", view: &usersrpc.AdminUserView{ID: 9, Username: "Recipient", Status: "free"}, note: "  Enjoy\x00\tpremium!  "},
-		{name: "self gift", view: &usersrpc.AdminUserView{ID: 7, Username: "Buyer"}, wantError: "that is your own account — use Subscribe instead"},
-		{name: "banned recipient", view: &usersrpc.AdminUserView{ID: 9, Banned: true}, wantError: errRecipientNotEligible.Error()},
-		{name: "premium recipient", view: &usersrpc.AdminUserView{ID: 9, Status: "PAID"}, wantError: errRecipientAlreadyPremium.Error()},
-		{name: "unregistered recipient", wantError: errRecipientNotRegistered.Error()},
-		{name: "recipient lookup unavailable", unavailable: true, wantError: errRecipientLookup.Error()},
-		{name: "obfuscated gift link", view: &usersrpc.AdminUserView{ID: 9, Username: "Recipient"}, note: "visit example[.]com", wantError: errGiftMessageLink.Error()},
+		{name: "recipient without a Twitch ID", view: &usersrpc.AdminUserView{Username: "Recipient"}, wantCode: domainrpc.CodeInvalid, wantError: errRecipientNotEligible.Error()},
+		{name: "self gift", view: &usersrpc.AdminUserView{ID: 7, Username: "Buyer"}, wantCode: domainrpc.CodeInvalid, wantError: "that is your own account — use Subscribe instead"},
+		{name: "banned recipient", view: &usersrpc.AdminUserView{ID: 9, Banned: true}, wantCode: domainrpc.CodeInvalid, wantError: errRecipientNotEligible.Error()},
+		{name: "premium recipient", view: &usersrpc.AdminUserView{ID: 9, Status: "PAID"}, wantCode: domainrpc.CodeConflict, wantError: errRecipientAlreadyPremium.Error()},
+		{name: "unregistered recipient", wantCode: domainrpc.CodeInvalid, wantError: errRecipientNotRegistered.Error()},
+		{name: "users reports missing recipient", lookupRefusal: domainrpc.Refused(domainrpc.CodeNotFound, "missing"), wantCode: domainrpc.CodeInvalid, wantError: errRecipientNotRegistered.Error()},
+		{name: "users rejects lookup during outage", lookupRefusal: domainrpc.Refused(domainrpc.CodeInternal, "offline"), wantCode: domainrpc.CodeUnavailable, wantError: errRecipientLookup.Error()},
+		{name: "recipient lookup unavailable", unavailable: true, wantCode: domainrpc.CodeUnavailable, wantError: errRecipientLookup.Error()},
+		{name: "obfuscated gift link", view: &usersrpc.AdminUserView{ID: 9, Username: "Recipient"}, note: "visit example[.]com", wantCode: domainrpc.CodeInvalid, wantError: errGiftMessageLink.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var lookup func(usersrpc.AdminRequest) usersrpc.AdminReply
 			if !tc.unavailable {
-				lookup = func(usersrpc.AdminRequest) usersrpc.AdminReply { return usersrpc.AdminReply{User: tc.view} }
+				lookup = func(usersrpc.AdminRequest) usersrpc.AdminReply {
+					return usersrpc.AdminReply{User: tc.view, Refusal: tc.lookupRefusal}
+				}
 			}
 			h := newCheckoutHarness(t, 9, lookup)
-			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", Username: " Buyer ", RecipientUsername: " @ReCiPiEnT ", IPAddress: "2001:db8::1", PackageType: "subscription", GiftMessage: tc.note})
+			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", RecipientUsername: " @ReCiPiEnT ", IPAddress: "2001:db8::1", PackageType: "subscription", GiftMessage: tc.note})
 			require.Equal(t, tc.wantError, reply.Error)
 			if !tc.unavailable {
 				require.Len(t, h.lookups, 1)
 				require.Equal(t, "recipient", (<-h.lookups).Username)
 			}
 			if tc.wantError != "" {
-				if !tc.unavailable {
-					require.Equal(t, domainrpc.CodeInvalid, reply.Code)
-				}
+				require.Equal(t, tc.wantCode, reply.Code)
 				require.Empty(t, h.calls, "recipient refusal must not create a provider basket")
 				count, err := h.db.GiveawayUserLease.Query().Count(t.Context())
 				require.NoError(t, err)
@@ -255,13 +264,15 @@ func TestCheckoutRPCGiftRecipientAndAttribution(t *testing.T) {
 			require.Equal(t, "Recipient", reply.RecipientLogin)
 			require.Equal(t, "basket", reply.Ident)
 			require.Equal(t, "https://checkout.example/basket", reply.CheckoutURL)
-			require.Len(t, h.calls, 2)
-			created, added := <-h.calls, <-h.calls
-			require.True(t, created.leaseHeld)
-			require.True(t, added.leaseHeld)
-			require.Equal(t, map[string]any{"user_id": "9", "username": "Recipient", "gifted_by": "7", "gifted_by_login": "Buyer", "gift_message": "Enjoy premium!"}, created.body["custom"])
-			require.NotContains(t, created.body, "ip_address")
-			require.Equal(t, "single", added.body["type"], "gifts must use a nonrecurring package")
+			created, added := checkoutCalls(t, h.calls)
+			spec := tebex.BasketSpec{UserID: 9, GiftedByID: 7, GiftMessage: "Enjoy premium!"}
+			custom, ok := created["custom"].(map[string]any)
+			require.True(t, ok)
+			signature, _ := custom["sig"].(string)
+			require.True(t, spec.ValidGift("webhook-secret", signature))
+			require.Equal(t, map[string]any{"user_id": "9", "gifted_by": "7", "gift_message": "Enjoy premium!", "sig": signature}, custom)
+			require.NotContains(t, created, "ip_address")
+			require.Equal(t, "single", added["type"], "gifts must use a nonrecurring package")
 			lease, err := h.db.GiveawayUserLease.Get(t.Context(), "user:9")
 			require.NoError(t, err)
 			require.False(t, lease.LeaseUntil.After(time.Now()), "recipient's lease must be released")
@@ -287,7 +298,7 @@ func TestCheckoutRPCGiftMessageIsSanitizedBeforeTheProvider(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newCheckoutHarness(t, 9, eligibleRecipient)
-			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", Username: "Buyer", RecipientUsername: "recipient", PackageType: "single", GiftMessage: tc.note})
+			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", RecipientUsername: "recipient", PackageType: "single", GiftMessage: tc.note})
 			require.Empty(t, reply.Error)
 			created := <-h.calls
 			custom := h.customOf(t, created)
@@ -314,7 +325,7 @@ func TestCheckoutRPCGiftMessageLinksAreRefusedAfterSanitizing(t *testing.T) {
 	} {
 		t.Run(tc.note, func(t *testing.T) {
 			h := newCheckoutHarness(t, 9, eligibleRecipient)
-			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", Username: "Buyer", RecipientUsername: "recipient", PackageType: "single", GiftMessage: tc.note})
+			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", RecipientUsername: "recipient", PackageType: "single", GiftMessage: tc.note})
 			if tc.blocked {
 				require.Equal(t, errGiftMessageLink.Error(), reply.Error)
 				require.Empty(t, h.calls)
@@ -325,24 +336,26 @@ func TestCheckoutRPCGiftMessageLinksAreRefusedAfterSanitizing(t *testing.T) {
 	}
 }
 
-func TestCheckoutRPCBuyerLoginIsTrimmedAndClamped(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		login string
-		want  string
-	}{
-		{"keeps a short login", "bagelfan", "bagelfan"},
-		{"trims padding", "  bagelfan  ", "bagelfan"},
-		{"keeps a login at the limit", strings.Repeat("a", twitchLoginMaxLen), strings.Repeat("a", twitchLoginMaxLen)},
-		{"truncates a login over the limit", strings.Repeat("a", 100), strings.Repeat("a", twitchLoginMaxLen)},
+func TestCheckoutRPCRejectsUnattributableBaskets(t *testing.T) {
+	for _, req := range []transactionsrpc.BasketCreateRequest{
+		{UserID: "0"}, {UserID: "not_a_twitch_id"}, {UserID: "0", RecipientUsername: "recipient"}, {UserID: "7", RecipientUsername: " @ "},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newCheckoutHarness(t, 7, nil)
-			reply := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", Username: tc.login, PackageType: "single"})
-			require.Empty(t, reply.Error)
-			require.Equal(t, map[string]any{"user_id": "7", "username": tc.want}, h.customOf(t, <-h.calls))
-		})
+		h := newCheckoutHarness(t, 7, eligibleRecipient)
+		reply := requestBasket(t, h.nc, req)
+		require.Equal(t, domainrpc.CodeInvalid, reply.Code)
+		require.Empty(t, h.lookups)
+		require.Empty(t, h.calls)
 	}
+}
+
+func TestCheckoutRPCSubscriptionUsesOnlyTheTwitchID(t *testing.T) {
+	h := newCheckoutHarness(t, 7, nil)
+	msg, err := h.nc.Request("checkout.basket_create", []byte(`{"user_id":"7","username":"previous_login","package_type":"subscription"}`), 3*time.Second)
+	require.NoError(t, err)
+	require.Contains(t, string(msg.Data), "checkout_url")
+	created, added := checkoutCalls(t, h.calls)
+	require.Equal(t, map[string]any{"user_id": "7"}, created["custom"])
+	require.Equal(t, "subscription", added["type"])
 }
 
 func TestCheckoutLeaseReleasePreservesNewOwner(t *testing.T) {

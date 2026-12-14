@@ -4,16 +4,17 @@
 package tebex
 
 import (
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -21,15 +22,15 @@ import (
 const DefaultBaseURL = "https://headless.tebex.io"
 
 type Config struct {
-	WebstoreToken   string
-	PrivateKey      string
-	IncludeUsername bool
-	PackageID       int
-	PackageType     string
-	CompleteURL     string
-	CancelURL       string
-	BaseURL         string
-	HTTPClient      *http.Client
+	WebhookSecret string
+	WebstoreToken string
+	PrivateKey    string
+	PackageID     int
+	PackageType   string
+	CompleteURL   string
+	CancelURL     string
+	BaseURL       string
+	HTTPClient    *http.Client
 }
 
 type Client struct {
@@ -105,7 +106,7 @@ func (l *basketLinks) UnmarshalJSON(data []byte) error {
 		l.Checkout = checkout
 		return nil
 	default:
-		return fmt.Errorf("unexpected basket links shape: %s", truncate(data, 80))
+		return errors.New("unexpected basket links shape")
 	}
 }
 
@@ -129,41 +130,38 @@ func New(cfg Config) (*Client, error) {
 }
 
 type BasketSpec struct {
-	UserID        uint64
-	Username      string
-	IPAddress     string
-	GiftedByID    uint64
-	GiftedByLogin string
-	PackageType   string
-	GiftMessage   string
+	UserID      uint64
+	IPAddress   string
+	GiftedByID  uint64
+	PackageType string
+	GiftMessage string
 }
 
-// Tebex echoes the custom payload on the payment webhook: it is the whole attribution chain.
-func (c *Client) CreateBasket(ctx context.Context, spec BasketSpec) (Basket, error) {
-
-	custom := map[string]string{
-		"user_id":  strconv.FormatUint(spec.UserID, 10),
-		"username": spec.Username,
+func (c *Client) basketPayload(spec BasketSpec) (map[string]any, error) {
+	if err := validate.UserID(spec.UserID); err != nil {
+		return nil, err
 	}
-	if spec.GiftedByID != 0 {
-		custom["gifted_by"] = strconv.FormatUint(spec.GiftedByID, 10)
-		custom["gifted_by_login"] = spec.GiftedByLogin
-		if spec.GiftMessage != "" {
-			custom["gift_message"] = spec.GiftMessage
-		}
+	if spec.GiftedByID != 0 && c.cfg.WebhookSecret == "" {
+		return nil, errors.New("missing gift signing secret")
 	}
-
 	create := map[string]any{
 		"complete_url":           c.cfg.CompleteURL,
 		"cancel_url":             c.cfg.CancelURL,
 		"complete_auto_redirect": true,
-		"custom":                 custom,
-	}
-	if c.cfg.IncludeUsername && spec.Username != "" {
-		create["username"] = spec.Username
+		"custom":                 spec.Attribution(c.cfg.WebhookSecret),
 	}
 	if spec.IPAddress != "" && c.cfg.PrivateKey != "" {
 		create["ip_address"] = spec.IPAddress
+	}
+
+	return create, nil
+}
+
+// Universal rejects top-level usernames and echoes custom Twitch IDs on payment webhooks.
+func (c *Client) CreateBasket(ctx context.Context, spec BasketSpec) (Basket, error) {
+	create, err := c.basketPayload(spec)
+	if err != nil {
+		return Basket{}, err
 	}
 
 	var created basketData
@@ -175,15 +173,10 @@ func (c *Client) CreateBasket(ctx context.Context, spec BasketSpec) (Basket, err
 		return Basket{}, errors.New("create basket: response missing ident")
 	}
 
-	packageType := c.cfg.PackageType
-	if spec.PackageType != "" {
-		packageType = spec.PackageType
-	}
-
 	addPackage := map[string]any{
 		"package_id": c.cfg.PackageID,
 		"quantity":   1,
-		"type":       packageType,
+		"type":       cmp.Or(spec.PackageType, c.cfg.PackageType),
 	}
 
 	var updated basketData
@@ -192,11 +185,10 @@ func (c *Client) CreateBasket(ctx context.Context, spec BasketSpec) (Basket, err
 		return Basket{}, fmt.Errorf("add package: %w", err)
 	}
 
-	checkout := updated.Data.Links.Checkout
+	checkout := cmp.Or(strings.TrimSpace(updated.Data.Links.Checkout), strings.TrimSpace(created.Data.Links.Checkout))
 	if checkout == "" {
-		checkout = created.Data.Links.Checkout
+		return Basket{}, errors.New("create basket: response missing checkout link")
 	}
-
 	return Basket{Ident: created.Data.Ident, CheckoutURL: checkout}, nil
 }
 
@@ -209,7 +201,7 @@ func (c *Client) post(ctx context.Context, path string, payload any, out any) er
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.BaseURL+path, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return errors.New("invalid basket request URL")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -219,25 +211,24 @@ func (c *Client) post(ctx context.Context, path string, payload any, out any) er
 
 	resp, err := c.cfg.HTTPClient.Do(req)
 	if err != nil {
-		return err
+		return errors.New("basket request failed")
 	}
 	defer func() { _ = resp.Body.Close() }()
+	return decodeBasketResponse(resp, out)
+}
 
+func decodeBasketResponse(resp *http.Response, out any) error {
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return err
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("tebex responded %d: %s", resp.StatusCode, truncate(data, 300))
+		return fmt.Errorf("tebex responded %d", resp.StatusCode)
 	}
 
-	return codec.Unmarshal(data, out)
-}
-
-func truncate(b []byte, n int) string {
-	if len(b) <= n {
-		return string(b)
+	if err := codec.Unmarshal(data, out); err != nil {
+		return errors.New("invalid basket response")
 	}
-	return string(b[:n])
+	return nil
 }

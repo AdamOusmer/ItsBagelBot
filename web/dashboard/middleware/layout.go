@@ -14,10 +14,10 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/pkg/catalog"
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/layoutprop"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/layoutprop"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

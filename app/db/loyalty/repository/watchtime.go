@@ -20,6 +20,8 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
 )
 
 func (r *Loyalty) fence(ctx context.Context, tx *ent.Tx, id uint64, instance int64) (loyaltyAccountState, error) {
@@ -36,7 +38,7 @@ func (r *Loyalty) fence(ctx context.Context, tx *ent.Tx, id uint64, instance int
 }
 
 func readExistingFence(ctx context.Context, query *ent.AccountFenceQuery) (loyaltyAccountState, error) {
-	row, err := readLocked(ctx, query.Clone().ForUpdate().Only, query.Only)
+	row, err := entutil.ReadLocked(ctx, query.Clone().ForUpdate().Only, query.Only)
 	if err != nil {
 		return loyaltyAccountState{}, err
 	}
@@ -89,18 +91,8 @@ func (r *Loyalty) DeleteAccount(ctx context.Context, id uint64, instance int64) 
 }
 
 func (r *Loyalty) changeAccount(ctx context.Context, id uint64, change func(context.Context, *ent.Tx) (bool, error)) error {
-	var changed bool
-	err := retryTx(ctx, func(ctx context.Context) error {
-		tx, err := r.client.Tx(ctx)
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback()
-		changed, err = change(ctx, tx)
-		if err != nil {
-			return err
-		}
-		return tx.Commit()
+	changed, err := db.RetryWithTxResult(ctx, r.client, func(tx *ent.Tx) (bool, error) {
+		return change(ctx, tx)
 	})
 	if err == nil && changed {
 		r.publishAccountChange(id)

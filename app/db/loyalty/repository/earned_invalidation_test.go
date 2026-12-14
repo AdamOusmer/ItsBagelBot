@@ -30,7 +30,7 @@ func TestApplyEarnedBroadcastsViewersPerChannel(t *testing.T) {
 		{BatchID: "one", UserID: 1, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 50}, {ViewerID: 8, Points: 5}}},
 		{BatchID: "two", UserID: 2, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 50}}},
 	} {
-		require.NoError(t, repo.ApplyEarned(t.Context(), dto))
+		require.NoError(t, postEarnings(t.Context(), repo, 1, dto))
 	}
 	got := map[string][]string{}
 	for range 2 {

@@ -23,10 +23,10 @@ import (
 
 	"go.uber.org/zap"
 
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/swr"
 	"ItsBagelBot/web/dashboard/platform/edgepurge"
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/swr"
 )
 
 const (
@@ -45,6 +45,8 @@ func newEdgePurger(s *Services) *edgepurge.Purger {
 }
 
 type CommandInput struct {
+	ExpectedID       int
+	ExpectedRev      int
 	Name             string
 	Aliases          []string
 	Response         string
@@ -84,14 +86,12 @@ type ModuleBlob struct {
 	Configs map[string]any
 }
 
-func (s *Services) projectedStore() *projection.Store { return projection.NewStore(s.Valkey) }
-
 func (s *Services) projectedCommands(ctx context.Context, userID twitchID) ([]contract.CommandView, bool) {
 	id, err := strconv.ParseUint(userID, 10, 64)
 	if err != nil {
 		return nil, false
 	}
-	rows, projected, err := s.projectedStore().GetCommands(ctx, id)
+	rows, projected, err := s.Projection.GetCommandsPrimary(ctx, id)
 	return rows, err == nil && projected
 }
 
@@ -100,7 +100,7 @@ func (s *Services) projectedModules(ctx context.Context, userID twitchID) ([]con
 	if err != nil {
 		return nil, false
 	}
-	byName, projected, err := s.projectedStore().GetModules(ctx, id)
+	byName, projected, err := s.Projection.GetModulesPrimary(ctx, id)
 	if err != nil || !projected {
 		return nil, false
 	}
@@ -113,13 +113,17 @@ func (s *Services) projectorSubject(kind, verb string) string {
 	return s.Config.Subjects.Projector + "." + kind + "." + verb
 }
 
+func (s *Services) loadCommands(ctx context.Context, userID twitchID) ([]contract.CommandView, error) {
+	if rows, ok := s.projectedCommands(ctx, userID); ok {
+		return rows, nil
+	}
+	reply, err := rpc.Request[contract.CommandsReply](ctx, s.RPC, rpc.Call{Subject: s.projectorSubject("commands", "get"), Body: projectorrpc.DashboardRequest{UserID: userID}, Timeout: rpc.ReadTimeout})
+	return reply.Commands, err
+}
+
 func (s *Services) ListCommands(ctx context.Context, userID twitchID) ([]contract.CommandView, error) {
 	return fabric.Read(ctx, s.Fabric, commandsKey, userID, func(ctx context.Context) ([]contract.CommandView, error) {
-		if rows, ok := s.projectedCommands(ctx, userID); ok {
-			return rows, nil
-		}
-		reply, err := rpc.Request[contract.CommandsReply](ctx, s.RPC, rpc.Call{Subject: s.projectorSubject("commands", "get"), Body: projectorrpc.DashboardRequest{UserID: userID}, Timeout: rpc.ReadTimeout})
-		return reply.Commands, err
+		return s.loadCommands(ctx, userID)
 	})
 }
 
@@ -138,25 +142,16 @@ func (s *Services) ListModulesForEditing(ctx context.Context, userID twitchID) (
 	return reply.Modules, err
 }
 
-func optimistic[T any](key fabric.Key[T], synced bool) fabric.Key[T] {
-	if !synced {
-		key.Policy = swr.Policy{Fresh: unsyncedTTL}
-	}
-	return key
-}
-
-func (s *Services) replaceProjectedModules(ctx context.Context, userID string, rows []contract.ModuleView) bool {
+func (s *Services) replaceProjectedModules(ctx context.Context, userID string, rows []contract.ModuleView) ModuleWrite {
 	reply, err := rpc.Request[contract.ModulesReply](ctx, s.RPC, rpc.Call{Subject: s.projectorSubject("modules", "replace"), Body: projectorrpc.DashboardRequest{UserID: userID, Modules: rows}, Timeout: projectorReplaceTimeout})
+	// A delayed reply can predate another writer's invalidation. Refill from the primary.
+	s.Fabric.Invalidate(modulesKey.For(userID))
+	s.EdgePurger.SchedulePurgeChannel(context.WithoutCancel(ctx), userID)
 	if err != nil {
 		s.Log.Error("projector replace failed", zap.String("kind", "modules"), zap.Error(err))
+		return ModuleWrite{Modules: rows}
 	}
-	s.EdgePurger.SchedulePurgeChannel(context.WithoutCancel(ctx), userID)
-	synced := err == nil
-	if synced {
-		rows = reply.Modules
-	}
-	fabric.Commit(s.Fabric, optimistic(modulesKey, synced), userID, rows)
-	return synced
+	return ModuleWrite{Modules: reply.Modules, Synced: true}
 }
 
 func (s *Services) watchLoyaltyToggle(ctx context.Context, userID, name string, enabled bool) func() {
@@ -195,7 +190,7 @@ func (s *Services) UpsertModule(ctx context.Context, up ModuleUpsert) (ModuleWri
 		return ModuleWrite{}, err
 	}
 	afterWrite()
-	return ModuleWrite{Modules: reply.Modules, Synced: s.replaceProjectedModules(ctx, up.UserID, reply.Modules)}, nil
+	return s.replaceProjectedModules(ctx, up.UserID, reply.Modules), nil
 }
 
 func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchResult, error) {
@@ -226,7 +221,8 @@ func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchR
 	if rev == 0 {
 		rev = expected + 1
 	}
-	return ModulePatchResult{Rev: rev, Synced: s.replaceProjectedModules(ctx, p.UserID, reply.Modules), Modules: reply.Modules}, nil
+	written := s.replaceProjectedModules(ctx, p.UserID, reply.Modules)
+	return ModulePatchResult{Rev: rev, Synced: written.Synced, Modules: written.Modules}, nil
 }
 
 func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
@@ -276,7 +272,7 @@ func commandView(cmd CommandInput) contract.CommandView {
 
 func upsertRequest(userID twitchID, cmd CommandInput, originalName string) commandsrpc.DashboardRequest {
 	return commandsrpc.DashboardRequest{
-		UserID: userID, Name: cmd.Name, Aliases: cmd.Aliases, Response: cmd.Response, IsActive: cmd.IsActive,
+		ExpectedID: cmd.ExpectedID, ExpectedRev: cmd.ExpectedRev, UserID: userID, Name: cmd.Name, Aliases: cmd.Aliases, Response: cmd.Response, IsActive: cmd.IsActive,
 		StreamOnlineOnly: cmd.StreamOnlineOnly, Perm: cmd.Perm, Cooldown: cmd.Cooldown, UserCooldown: cmd.UserCooldown,
 		AllowedUserID: cmd.AllowedUserID, BumpCounter: cmd.BumpCounter, OriginalName: originalName, RestoreUses: cmd.RestoreUses,
 	}
@@ -294,30 +290,62 @@ func withCommandStats(row contract.CommandView, current []contract.CommandView, 
 }
 
 type commandChange struct {
-	original  string
+	before    swr.Snapshot[[]contract.CommandView]
 	row       contract.CommandView
+	target    contract.CommandView
 	keepStats bool
+}
+
+func (s *Services) commandEdit(userID twitchID, target contract.CommandView) commandChange {
+	return commandChange{
+		before: swr.Capture[[]contract.CommandView](s.Fabric.Cache, commandsKey.For(userID)),
+		target: target,
+	}
+}
+
+func (change commandChange) matches(current contract.CommandView) bool {
+	if current.Name == change.target.Name || current.Name == change.row.Name {
+		return true
+	}
+	return current.CommandID != 0 && current.CommandID == change.row.CommandID
+}
+
+func (change commandChange) superseded(current contract.CommandView) bool {
+	if !change.matches(current) {
+		return false
+	}
+	next := change.row
+	if next.Name == "" {
+		next = change.target
+	}
+	if current.CommandID != 0 && current.CommandID != next.CommandID {
+		return true
+	}
+	return current.Revision > next.Revision
 }
 
 func (s *Services) cacheCommandChange(ctx context.Context, userID twitchID, change commandChange) contract.CommandView {
 	s.EdgePurger.SchedulePurgeChannel(context.WithoutCancel(ctx), userID)
-	current, err := s.ListCommands(ctx, userID)
-	row := change.row
+	current := change.before.Value
+	var err error
+	if !change.before.Found {
+		current, err = s.loadCommands(ctx, userID)
+	}
 	if err != nil {
-		s.Fabric.Invalidate(commandsKey.For(userID))
+		return change.row
+	}
+	row := change.row
+	if change.keepStats {
+		row = withCommandStats(row, current, change.target.Name)
+	}
+	if slices.ContainsFunc(current, change.superseded) {
 		return row
 	}
-	if change.keepStats {
-		row = withCommandStats(row, current, change.original)
-	}
-	kept := slices.DeleteFunc(slices.Clone(current), func(c contract.CommandView) bool {
-		return c.Name == change.original || c.Name == row.Name
-	})
+	kept := slices.DeleteFunc(slices.Clone(current), change.matches)
 	if row.Name != "" {
 		kept = append(kept, row)
 	}
-	// Only the projector may fold committed events into shared command state. A cached list can erase another writer's edit.
-	fabric.Commit(s.Fabric, optimistic(commandsKey, false), userID, kept)
+	change.before.Commit(kept, swr.Policy{Fresh: unsyncedTTL})
 	return row
 }
 
@@ -326,35 +354,44 @@ func (s *Services) UpsertCommand(ctx context.Context, userID twitchID, cmd Comma
 	if cmd.Restore {
 		verb = ".restore"
 	}
+	change := s.commandEdit(userID, contract.CommandView{Name: originalName, CommandID: cmd.ExpectedID, Revision: cmd.ExpectedRev})
 	request := upsertRequest(userID, cmd, originalName)
-	_, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + verb, Body: request, Timeout: rpc.WriteTimeout})
+	reply, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + verb, Body: request, Timeout: rpc.WriteTimeout})
 	if err != nil {
 		return contract.CommandView{}, err
 	}
-	row := commandView(cmd)
-	row.Uses = cmd.RestoreUses
-	change := commandChange{original: originalName, row: row, keepStats: !cmd.Restore}
+	if reply.Command != nil {
+		change.row = *reply.Command
+	} else {
+		change.row = commandView(cmd)
+		change.row.Uses = cmd.RestoreUses
+		change.keepStats = !cmd.Restore
+	}
 	return s.cacheCommandChange(ctx, userID, change), nil
 }
 
-func (s *Services) SetCommandActive(ctx context.Context, userID twitchID, name string, active bool) (contract.CommandView, error) {
-	request := commandsrpc.SetActiveRequest{UserID: userID, Name: name, IsActive: active}
+func (s *Services) SetCommandActive(ctx context.Context, userID twitchID, target contract.CommandView, active bool) (contract.CommandView, error) {
+	change := s.commandEdit(userID, target)
+	request := commandsrpc.SetActiveRequest{UserID: userID, Name: target.Name, ExpectedID: target.CommandID, ExpectedRev: target.Revision, IsActive: active}
 	reply, err := rpc.Request[commandsrpc.SetActiveReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".set_active", Body: request, Timeout: rpc.WriteTimeout})
 	if err != nil {
 		s.Fabric.Invalidate(commandsKey.For(userID))
 		return contract.CommandView{}, err
 	}
-	if reply.Command.Name != name {
+	if reply.Command.Name != target.Name {
 		return contract.CommandView{}, errors.New("command toggle returned a different name")
 	}
-	return s.cacheCommandChange(ctx, userID, commandChange{row: reply.Command}), nil
+	change.row = reply.Command
+	return s.cacheCommandChange(ctx, userID, change), nil
 }
 
-func (s *Services) DeleteCommand(ctx context.Context, userID twitchID, name string) error {
-	if _, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".delete", Body: map[string]string{"user_id": userID, "name": name}, Timeout: rpc.WriteTimeout}); err != nil {
+func (s *Services) DeleteCommand(ctx context.Context, userID twitchID, row contract.CommandView) error {
+	change := s.commandEdit(userID, row)
+	req := commandsrpc.DashboardRequest{UserID: userID, Name: row.Name, ExpectedID: row.CommandID, ExpectedRev: row.Revision}
+	if _, err := rpc.Request[commandsrpc.DashboardReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Commands + ".delete", Body: req, Timeout: rpc.WriteTimeout}); err != nil {
 		return err
 	}
-	s.cacheCommandChange(ctx, userID, commandChange{original: name})
+	s.cacheCommandChange(ctx, userID, change)
 	return nil
 }
 

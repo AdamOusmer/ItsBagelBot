@@ -6,7 +6,7 @@ package engagement
 import (
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

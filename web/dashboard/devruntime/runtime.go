@@ -45,6 +45,7 @@ type runtime struct {
 	rotations     int
 	recipes       []object
 
+	commandSequence int
 	createdRecipes  int
 	overlaySequence int
 }
@@ -60,6 +61,10 @@ func newRuntime(cfg services.Config) *runtime {
 		voice:         object{"enabled": true, "voice": "Kore", "max_seconds": 30}, voiceRevision: 1,
 		blocked: []object{{"viewer_id": "9001", "viewer_login": "spamlord", "created_at": 1764000000}},
 		systems: seedSystems(),
+	}
+	for _, cmd := range rt.commands {
+		rt.commandSequence++
+		cmd["command_id"], cmd["revision"] = rt.commandSequence, 1
 	}
 	rt.modules = rt.seedModules()
 	rt.recipes = rt.seedRecipes()

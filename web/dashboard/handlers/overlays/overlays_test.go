@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

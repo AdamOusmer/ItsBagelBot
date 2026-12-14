@@ -82,13 +82,13 @@ func (v completionReceipts) replay(t *testing.T, js nats.JetStreamContext) {
 func (v completionReceipts) apply(t *testing.T, msg *nats.RawStreamMsg) {
 	t.Helper()
 	switch msg.Subject {
-	case data.SubjectLoyaltyEarned:
+	case data.EarnedSubject(123):
 		var dto data.LoyaltyEarnedDTO
 		require.NoError(t, codec.Unmarshal(msg.Data, &dto))
-		require.NoError(t, v.loyalty.ApplyEarned(t.Context(), dto))
-	case data.SubjectCommandUsed:
+		require.NoError(t, v.loyalty.ApplyEarnings(t.Context(), msg.Subject, []loyaltyrepo.EarnedDelivery{{Sequence: msg.Sequence, Event: dto}}))
+	case data.SubjectCommandUsed, data.CommandUseSubject(123):
 		var dto data.CommandUsedDTO
 		require.NoError(t, codec.Unmarshal(msg.Data, &dto))
-		require.NoError(t, v.commands.RecordUse(t.Context(), dto.BatchID, dto))
+		require.NoError(t, v.commands.ApplyUses(t.Context(), msg.Subject, []commandsrepo.UseDelivery{{Sequence: msg.Sequence, Event: dto}}))
 	}
 }

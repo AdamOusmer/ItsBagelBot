@@ -50,13 +50,8 @@ func main() {
 	defer done()
 	log := core.Log
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error {
-		return repository.MigrateSchema(ctx, client, driver.Dialect())
-	})
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, repository.MigrateSchema)
+	defer store.Close()
 
 	n, closeIntake := svcboot.MustNATS(core)
 	defer func() { _ = n.Pub.Close() }()
@@ -113,12 +108,7 @@ func main() {
 	projectionSubject := subscribeRPCs(rpcWiring{
 		nc: n.RPC, client: client, repo: repo, quotes: quotes, automations: automations, recipeState: recipeState, app: core.NR, log: log, invalidations: h,
 	})
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	}, bus.LaneCheck("data", n.Grouped))
+	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped))
 
 	log.Info("modules service ready", zap.String("projection_subject", projectionSubject))
 

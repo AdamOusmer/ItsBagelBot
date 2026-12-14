@@ -16,31 +16,11 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/bootstrap"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/services"
 )
-
-const LocalesDir = "../../../../locales"
-
-func BaseEnv() map[string]string {
-	return map[string]string{
-		"APP_ENV":              "testing",
-		"APP_DEBUG":            "true",
-		"BCRYPT_ROUNDS":        "4",
-		"BROADCAST_CONNECTION": "discard",
-		"CACHE_STORE":          "valkey",
-		"FEATURE_STORE":        "memory",
-		"MAIL_MAILER":          "log",
-		"OTEL_SDK_DISABLED":    "true",
-		"QUEUE_CONNECTION":     "sync",
-		"SESSION_DRIVER":       "valkey",
-		"SESSION_COOKIE":       "bagel_session",
-		"SMS_SENDER":           "log",
-		"WORKFLOW_STORE":       "memory",
-		"LOCALES_DIR":          LocalesDir,
-	}
-}
 
 func New(t *testing.T, with ...laraveltest.Option) *laraveltest.Client {
 	client, _ := NewWithNATS(t, with...)
@@ -58,7 +38,7 @@ func NewWithNATS(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client,
 		if err != nil {
 			t.Fatalf("valkey: %v", err)
 		}
-		catalog, err := kit.LoadCatalog(LocalesDir)
+		catalog, err := kit.LoadCatalog(consoletest.LocalesDir)
 		if err != nil {
 			t.Fatalf("locales: %v", err)
 		}
@@ -68,7 +48,7 @@ func NewWithNATS(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client,
 		}
 		return built
 	}
-	with = append([]laraveltest.Option{laraveltest.Env(BaseEnv())}, with...)
+	with = append([]laraveltest.Option{laraveltest.Env(consoletest.BaseEnv())}, with...)
 
 	return laraveltest.New(t, bootstrap.OptionsWith(build), with...), conn
 }

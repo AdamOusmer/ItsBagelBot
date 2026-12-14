@@ -15,7 +15,7 @@ import (
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
-func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items []counterItem) error {
+func (r *Loyalty) persistCounterItems(ctx context.Context, subject string, items []CounterDelivery) error {
 	if len(items) == 0 {
 		return nil
 	}

@@ -19,14 +19,14 @@ import (
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
 	"ItsBagelBot/internal/domain/voiceplan"
 
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/handlers/voice/settings"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

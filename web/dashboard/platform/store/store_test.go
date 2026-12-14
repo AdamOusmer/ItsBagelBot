@@ -14,7 +14,8 @@ import (
 	"go.laravel.com/session"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/store"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/store"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -59,7 +60,7 @@ func TestSessionStoreKeepsOnlyNewSessionsHoldingData(t *testing.T) {
 		{`{"token":"t","data":{"_flash":{"form":{"status":401}}},"flash_new":["_flash"]}`, true},
 	}
 	for _, c := range cases {
-		id := tests.UniqueID()
+		id := consoletest.UniqueID()
 		if err := sessions.Write(ctx, id, []byte(c.payload), session.Write{}); err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +86,7 @@ func TestSessionStoreSkipsUnchangedWritesAndRefreshesOnRead(t *testing.T) {
 		{"identical JSON with duplicate names", duplicate, duplicate, duplicate},
 	}
 	for _, c := range cases {
-		id := tests.UniqueID()
+		id := consoletest.UniqueID()
 		key := "laravel:session:" + id
 		if err := sessions.Write(ctx, id, []byte(c.initial), session.Write{}); err != nil {
 			t.Fatal(err)

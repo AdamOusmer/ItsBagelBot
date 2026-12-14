@@ -16,9 +16,9 @@ import (
 
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

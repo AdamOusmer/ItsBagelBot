@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

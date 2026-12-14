@@ -12,7 +12,7 @@ import (
 	"ItsBagelBot/internal/domain/rpc/giveaways"
 	"ItsBagelBot/pkg/bus/bustest"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/services"
 )

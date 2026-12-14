@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -30,7 +31,10 @@ type pausedCommandPublisher struct {
 	fail    func(context.Context) error
 }
 
-func (p *pausedCommandPublisher) PublishOwned(ctx context.Context, subject string, payload []byte) error {
+func (p *pausedCommandPublisher) PublishOwnedWithID(ctx context.Context, subject, id string, payload []byte) error {
+	if !strings.HasPrefix(id, "command-uses:") {
+		return p.Publisher.PublishOwnedWithID(ctx, subject, id, payload)
+	}
 	switch p.calls.Add(1) {
 	case 1:
 		close(p.entered)
@@ -56,7 +60,7 @@ func publicationRepository(t *testing.T) (*ent.Client, *pausedCommandPublisher, 
 	t.Cleanup(func() { require.NoError(t, r.Close(context.Background())) })
 	t.Cleanup(func() { close(pub.release) })
 	client.Commands.Create().SetUserID(1001).SetName("hello").SetResponse("old").SaveX(t.Context())
-	require.NoError(t, r.RecordUse(t.Context(), "first", data.CommandUsedDTO{UserID: 1001, Name: "hello", Count: 1}))
+	require.NoError(t, r.ApplyUses(t.Context(), data.SubjectCommandUsed, []repository.UseDelivery{legacyDelivery(1, "first", "hello", 1)}))
 	<-pub.entered
 	return client, pub, r
 }
@@ -143,7 +147,7 @@ func TestCommandUseInvalidatesCacheBeforeFailedReload(t *testing.T) {
 	client.Commands.Create().SetUserID(1001).SetName("next").SetResponse("hi").SaveX(t.Context())
 	_, err := r.List(t.Context(), 1001)
 	require.NoError(t, err)
-	require.NoError(t, r.RecordUse(t.Context(), "next", data.CommandUsedDTO{UserID: 1001, Name: "next"}))
+	require.NoError(t, r.ApplyUses(t.Context(), data.SubjectCommandUsed, []repository.UseDelivery{legacyDelivery(2, "next", "next", 0)}))
 	entered, release := make(chan struct{}), make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	var failed atomic.Bool
@@ -200,4 +204,26 @@ func assertPublishedUses(t *testing.T, pub *bustest.Publisher, want int) {
 	for name, uses := range names {
 		assert.Equal(t, int64(1), uses, name)
 	}
+}
+
+func TestCommandUsesRecoverWhileOriginalPublisherUnavailable(t *testing.T) {
+	client, paused, writer := publicationRepository(t)
+	ctx := t.Context()
+	require.True(t, client.Commands.Query().OnlyX(ctx).UsesDirty)
+	require.NoError(t, writer.ApplyUses(ctx, data.SubjectCommandUsed, []repository.UseDelivery{legacyDelivery(2, "second", "hello", 2)}))
+	pub := bustest.NewPublisher()
+	restarted := repository.NewCommands(client, pub, nil, zap.NewNop())
+	restarted.StartPublications(ctx, nil)
+	defer restarted.Close(ctx)
+	require.Eventually(t, func() bool {
+		row, err := client.Commands.Query().Only(ctx)
+		return err == nil && !row.UsesDirty
+	}, 3*time.Second, 20*time.Millisecond)
+	paused.release <- struct{}{}
+	events := pub.On(data.SubjectCommandChanged)
+	require.Len(t, events, 1)
+	var event data.CommandChangedDTO
+	require.NoError(t, codec.Unmarshal(events[0].Payload, &event))
+	require.EqualValues(t, 3, event.Uses)
+	require.Zero(t, event.ChangeID)
 }

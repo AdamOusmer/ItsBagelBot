@@ -20,11 +20,9 @@ import (
 	"ItsBagelBot/app/db/transactions/tebex"
 	"ItsBagelBot/app/db/transactions/web"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/db"
 	"ItsBagelBot/pkg/email"
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
-	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
 	"ItsBagelBot/pkg/tlsenv"
@@ -44,11 +42,10 @@ func main() {
 	defer done()
 	log := core.Log
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
 	repo := repository.NewTransactions(client)
 
@@ -56,13 +53,14 @@ func main() {
 	defer nc.Close()
 
 	dashboardOrigin := env.Get("DASHBOARD_ORIGIN", "https://dashboard.itsbagelbot.com")
-	checkoutConfigured, checkoutAuth := setupCheckout(checkoutRuntime{nc: nc, db: client, nrApp: core.NR, dashboardOrigin: dashboardOrigin, log: log})
+	webhookSecret := env.Get("TEBEX_WEBHOOK_SECRET", "")
+	checkoutConfigured, checkoutAuth := setupCheckout(checkoutRuntime{webhookSecret: webhookSecret, nc: nc, db: client, nrApp: core.NR, dashboardOrigin: dashboardOrigin, log: log})
 
 	sendSubject := conf.AdminNotifications.Get() + ".send"
 	mailer := newMailer(dashboardOrigin, log)
 
 	emailSubject := conf.UsersEmailSubject.Get()
-	notifier := rpc.NewGiftNotifier(bus.RPCWiring{NC: nc, Log: log.Named("gift")}, rpc.GiftNotifierConfig{SendSubject: sendSubject, EmailSubject: emailSubject, Mailer: mailer})
+	notifier := rpc.NewGiftNotifier(bus.RPCWiring{NC: nc, Log: log.Named("gift")}, rpc.GiftNotifierConfig{SendSubject: sendSubject, EmailSubject: emailSubject, UserGetSubject: conf.UsersGetSubject.Get(), Mailer: mailer})
 	billingSubject := conf.BillingApplySubject.Get()
 	billing := rpc.NewBillingApplier(nc, billingSubject)
 
@@ -86,12 +84,10 @@ func main() {
 		}
 	}()
 
-	healthSet := svcboot.NewHealthSet(svcboot.Health{
-		Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-	}, health.Degrades(db.HealthCheck("mysql", driver.DB())))
+	healthSet := store.NewHealthSet(nc, queueGroup)
 
 	handler := web.New(repo, web.Config{
-		WebhookSecret: env.Get("TEBEX_WEBHOOK_SECRET", ""),
+		WebhookSecret: webhookSecret,
 		Health:        healthSet,
 		NotifyGift:    notifier.Notify,
 		ApplyBilling:  billing.Apply,
@@ -120,28 +116,28 @@ func main() {
 		log.Fatal("transactions tls cert unusable", zap.Error(err))
 	}
 
-	logReady(log, readiness{listenAddr: core.ListenAddr, tls: tlsPair.Configured(), checkout: checkoutConfigured, checkoutAuth: checkoutAuth, giveaways: giveawayConfig})
+	logReady(log, readiness{webhookConfigured: webhookSecret != "", listenAddr: core.ListenAddr, tls: tlsPair.Configured(), checkout: checkoutConfigured, checkoutAuth: checkoutAuth, giveaways: giveawayConfig})
 
 	serveHTTP(core.Ctx, listener{srv: httpServer}, log)
 }
 
 type readiness struct {
-	listenAddr   string
-	tls          bool
-	checkout     bool
-	checkoutAuth bool
-	giveaways    giveawayengine.Config
+	webhookConfigured bool
+	listenAddr        string
+	tls               bool
+	checkout          bool
+	checkoutAuth      bool
+	giveaways         giveawayengine.Config
 }
 
 func logReady(log *zap.Logger, r readiness) {
 	log.Info("transactions service ready",
 		zap.String("listen_addr", r.listenAddr),
 		zap.Bool("tls_enabled", r.tls),
-		zap.Bool("tebex_webhook_configured", env.Get("TEBEX_WEBHOOK_SECRET", "") != ""),
+		zap.Bool("tebex_webhook_configured", r.webhookConfigured),
 		zap.Bool("kofi_webhook_configured", kofi.Token(env.Get("KOFI_VERIFICATION_TOKEN", "")).Configured()),
 		zap.Bool("tebex_checkout_configured", r.checkout),
 		zap.Bool("tebex_checkout_auth_configured", r.checkoutAuth),
-		zap.Bool("tebex_checkout_username_configured", env.GetBool("TEBEX_INCLUDE_USERNAME", false)),
 		zap.Bool("giveaways_new_awards_enabled", r.giveaways.NewAwardsEnabled),
 		zap.Bool("giveaways_interval_rule_verified", r.giveaways.IntervalRuleVerified),
 		zap.Bool("giveaways_provider_mutations_enabled", r.giveaways.CanMutateProvider()),
@@ -170,6 +166,7 @@ func subscribeAdminRPCs(a adminRPCs) {
 }
 
 type checkoutRuntime struct {
+	webhookSecret   string
 	nc              *nats.Conn
 	db              *ent.Client
 	nrApp           *newrelic.Application
@@ -189,13 +186,13 @@ func setupCheckout(runtime checkoutRuntime) (configured, auth bool) {
 	}
 
 	tebexClient, err := tebex.New(tebex.Config{
-		WebstoreToken:   webstoreToken,
-		PrivateKey:      privateKey,
-		IncludeUsername: env.GetBool("TEBEX_INCLUDE_USERNAME", false),
-		PackageID:       packageID,
-		PackageType:     env.Get("TEBEX_PACKAGE_TYPE", "subscription"),
-		CompleteURL:     dashboardOrigin + "/billing?checkout=complete",
-		CancelURL:       dashboardOrigin + "/billing?checkout=cancelled",
+		WebhookSecret: runtime.webhookSecret,
+		WebstoreToken: webstoreToken,
+		PrivateKey:    privateKey,
+		PackageID:     packageID,
+		PackageType:   env.Get("TEBEX_PACKAGE_TYPE", "subscription"),
+		CompleteURL:   dashboardOrigin + "/billing?checkout=complete",
+		CancelURL:     dashboardOrigin + "/billing?checkout=cancelled",
 	})
 	if err != nil {
 		log.Fatal("failed to build tebex client", zap.Error(err))

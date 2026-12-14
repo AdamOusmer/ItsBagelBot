@@ -6,3 +6,6 @@ package commandsrpc
 func (r DashboardRequest) Requested() string { return r.UserID }
 
 func (r SetActiveRequest) Requested() string { return r.UserID }
+
+func (r MoveRequest) Requested() string { return r.UserID }
+func (r ModuleMove) Requested() string  { return r.UserID }

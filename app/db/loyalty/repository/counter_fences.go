@@ -4,33 +4,17 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"context"
-	"database/sql"
-	"errors"
+
 	"maps"
 	"slices"
 
 	"ItsBagelBot/app/db/loyalty/ent"
 	"ItsBagelBot/app/db/loyalty/ent/accountfence"
-	"ItsBagelBot/pkg/db"
 
 	entsql "entgo.io/ent/dialect/sql"
 )
-
-func readLocked[T any](ctx context.Context, locked, plain func(context.Context) (T, error)) (T, error) {
-	rows, err := locked(ctx)
-	if db.RowLocksUnsupported(err) {
-		return plain(ctx)
-	}
-	return rows, err
-}
-
-func skippedConflict(err error) error {
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	return err
-}
 
 func lockCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
 	retired := make(map[uint64]bool, len(ids))
@@ -63,7 +47,7 @@ func lockCounterFenceChunk(ctx context.Context, tx *ent.Tx, ids []uint64) (map[u
 
 func readCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
 	query := tx.AccountFence.Query().Where(accountfence.IDIn(ids...)).Order(ent.Asc(accountfence.FieldID))
-	rows, err := readLocked(ctx, query.Clone().ForShare().All, query.All)
+	rows, err := entutil.ReadLocked(ctx, query.Clone().ForShare().All, query.All)
 	if err != nil {
 		return nil, err
 	}
@@ -78,5 +62,5 @@ func createCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) error {
 	err := tx.AccountFence.MapCreateBulk(ids, func(create *ent.AccountFenceCreate, i int) {
 		create.SetID(ids[i]).SetAccountCreatedAt(0)
 	}).OnConflict(entsql.DoNothing()).Exec(ctx)
-	return skippedConflict(err)
+	return entutil.IgnoreSkippedInsert(err)
 }

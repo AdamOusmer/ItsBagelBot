@@ -6,8 +6,8 @@ package middleware
 import (
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

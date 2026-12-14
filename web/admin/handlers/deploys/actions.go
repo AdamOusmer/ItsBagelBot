@@ -17,7 +17,7 @@ import (
 	"ItsBagelBot/internal/domain/rpc/deploy"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

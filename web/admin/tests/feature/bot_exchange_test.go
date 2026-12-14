@@ -18,7 +18,7 @@ import (
 
 	"ItsBagelBot/web/admin/services"
 	admintests "ItsBagelBot/web/admin/tests"
-	"ItsBagelBot/web/dashboard/tests"
+	"ItsBagelBot/web/console/consoletest"
 )
 
 const (
@@ -95,7 +95,7 @@ func TestBotOAuthExchange(t *testing.T) {
 				"access_token": "access-token", "refresh_token": "refresh-token", "scope": scopes,
 				"id_token": idToken(tokenClaims(authorize.Query().Get("nonce"), c.claims)),
 			}))
-			saved := tests.NewReplies(conn)
+			saved := consoletest.NewReplies(conn)
 			if !c.saveDown {
 				saved.Answer(t, "rpc.admin.user.bot_token_set", `{}`)
 			}

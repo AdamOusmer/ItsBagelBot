@@ -224,29 +224,26 @@ func (s accountCleanupSnapshot) hasNewerLoyalty(epoch int64) bool {
 }
 
 func (r *Modules) deleteAccountSnapshot(ctx context.Context, id uint64, epoch int64, snapshot accountCleanupSnapshot) (bool, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return false, err
+	err := db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		newer, err := newerPersistedLoyalty(ctx, tx, id, epoch)
+		if err != nil {
+			return err
+		}
+		if newer {
+			return errStaleAccount
+		}
+		if err := snapshot.deleteCapturedRows(ctx, tx); err != nil {
+			return err
+		}
+		if err := r.recipeState.deleteChannelRows(ctx, tx, id); err != nil {
+			return err
+		}
+		return snapshot.deleteGiveawayWinners(ctx, tx, id)
+	})
+	if errors.Is(err, errStaleAccount) {
+		return false, nil
 	}
-	defer tx.Rollback()
-	// A stamped replacement aborts every captured section, not just loyalty.
-	newer, err := newerPersistedLoyalty(ctx, tx, id, epoch)
-	if err != nil || newer {
-		return false, err
-	}
-	if err := snapshot.deleteCapturedRows(ctx, tx); err != nil {
-		return false, err
-	}
-	if err := r.recipeState.deleteChannelRows(ctx, tx, id); err != nil {
-		return false, err
-	}
-	if err := snapshot.deleteGiveawayWinners(ctx, tx, id); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(); err != nil {
-		return false, err
-	}
-	return true, nil
+	return err == nil, err
 }
 
 func (s accountCleanupSnapshot) deleteGiveawayWinners(ctx context.Context, tx *ent.Tx, id uint64) error {

@@ -16,7 +16,7 @@
 !web/tsconfig.base.json
 !web/sorted-readdir.mjs
 !web/kit
-!web/dashboard
+!web/console
 !web/admin
 
 **/node_modules

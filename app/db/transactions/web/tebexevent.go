@@ -5,11 +5,13 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"strconv"
 	"strings"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/tebex"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
 	"ItsBagelBot/pkg/codec"
 )
@@ -21,20 +23,33 @@ type tebexEvent struct {
 	Subject codec.RawMessage `json:"subject"`
 }
 
+type paymentCustom map[string]codec.RawMessage
+
+func (c *paymentCustom) UnmarshalJSON(data []byte) error {
+	raw := bytes.TrimSpace(data)
+	if rest, array := bytes.CutPrefix(raw, []byte("[")); array && bytes.Equal(bytes.TrimSpace(rest), []byte("]")) {
+		*c = nil
+		return nil
+	}
+	var fields map[string]codec.RawMessage
+	if err := codec.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	*c = fields
+	return nil
+}
+
 type paymentSubject struct {
-	TransactionID             string                      `json:"transaction_id"`
-	RecurringPaymentReference string                      `json:"recurring_payment_reference"`
-	Custom                    map[string]codec.RawMessage `json:"custom"`
-	Customer                  struct {
-		Username usernameRef `json:"username"`
-	} `json:"customer"`
-	Products []productLine `json:"products"`
+	CreatedAt                 string        `json:"created_at"`
+	TransactionID             string        `json:"transaction_id"`
+	RecurringPaymentReference string        `json:"recurring_payment_reference"`
+	Custom                    paymentCustom `json:"custom"`
+	Products                  []productLine `json:"products"`
 }
 
 type productLine struct {
-	Custom    map[string]codec.RawMessage `json:"custom"`
-	Username  usernameRef                 `json:"username"`
-	ExpiresAt string                      `json:"expires_at"`
+	Custom    paymentCustom `json:"custom"`
+	ExpiresAt string        `json:"expires_at"`
 }
 
 type recurringSubject struct {
@@ -44,15 +59,12 @@ type recurringSubject struct {
 	LastPayment    *paymentSubject `json:"last_payment"`
 }
 
-type usernameRef struct {
-	ID codec.RawMessage `json:"id"`
-}
-
 type recordablePayment struct {
 	TransactionID      string
 	UserID             uint64
 	GiftedByID         uint64
-	GiftedByLogin      string
+	giftRejection      string
+	claimedGifter      uint64
 	GiftMessage        string
 	RecurringReference string
 	ExpiresAt          *time.Time
@@ -87,8 +99,12 @@ func declinedRenewal(event tebexEvent) bool {
 	if err := codec.Unmarshal(event.Subject, &payment); err != nil {
 		return false
 	}
-	_, attributable := userIDFromPayment(payment)
-	return payment.RecurringPaymentReference != "" && attributable
+	var identity recordablePayment
+	err := identity.readAttribution(&payment, "")
+	if err != nil {
+		return false
+	}
+	return payment.RecurringPaymentReference != "" && identity.UserID != 0
 }
 
 func grantsPaid(action billingrpc.Action) bool {
@@ -108,80 +124,86 @@ func trialAction(eventType string) (billingrpc.Action, bool) {
 	}
 }
 
-func recordableFromEvent(event tebexEvent) (recordablePayment, error) {
+func (s *Server) recordableFromEvent(event tebexEvent) (recordablePayment, error) {
 	switch {
 	case strings.HasPrefix(event.Type, "payment."):
 		var payment paymentSubject
 		if err := codec.Unmarshal(event.Subject, &payment); err != nil {
 			return recordablePayment{}, err
 		}
-		return recordableFromPayment(payment)
+		return s.recordableFromPayment(event.Type, &payment, nil)
 
 	case strings.HasPrefix(event.Type, "recurring-payment."):
-		return recordableFromRecurring(event.Type, event.Subject)
+		return s.recordableFromRecurring(event.Type, event.Subject)
 
 	default:
 		return recordablePayment{}, errNoRecordablePayment
 	}
 }
 
-func recordableFromRecurring(eventType string, subject codec.RawMessage) (recordablePayment, error) {
+func (s *Server) recordableFromRecurring(eventType string, subject codec.RawMessage) (recordablePayment, error) {
 	var recurring recurringSubject
 	if err := codec.Unmarshal(subject, &recurring); err != nil {
 		return recordablePayment{}, err
 	}
-	source, ok := pickRecurringPayment(recurring, eventType)
-	if !ok {
+	source, alternate := recurring.paymentSources(eventType)
+	if source == nil {
 		return recordablePayment{}, errNoRecordablePayment
 	}
-	payment, err := recordableFromPayment(*source)
+	payment, err := s.recordableFromPayment(eventType, source, alternate)
 	if err != nil {
-		return recordablePayment{}, err
+		return payment, err
 	}
-	payment.RecurringReference = recurring.Reference
+	payment.RecurringReference = cmp.Or(recurring.Reference, payment.RecurringReference)
 	if expiresAt, ok := parseTebexTime(recurring.NextPaymentAt); ok {
 		payment.ExpiresAt = &expiresAt
+	} else if recurring.LastPayment != nil {
+		payment.ExpiresAt = cmp.Or(recurring.LastPayment.expiry(), payment.ExpiresAt)
 	}
 	return payment, nil
 }
 
-func pickRecurringPayment(recurring recurringSubject, eventType string) (*paymentSubject, bool) {
-	if eventType == "recurring-payment.renewed" && recurring.LastPayment != nil {
-		return recurring.LastPayment, true
+func (r recurringSubject) paymentSources(eventType string) (*paymentSubject, *paymentSubject) {
+	useLatest := eventType == "recurring-payment.renewed" && r.LastPayment != nil
+	if r.InitialPayment == nil || useLatest {
+		return r.LastPayment, r.InitialPayment
 	}
-	if recurring.InitialPayment != nil {
-		return recurring.InitialPayment, true
-	}
-	if recurring.LastPayment != nil {
-		return recurring.LastPayment, true
-	}
-	return nil, false
+	return r.InitialPayment, r.LastPayment
 }
 
-func recordableFromPayment(payment paymentSubject) (recordablePayment, error) {
-
+func (s *Server) recordableFromPayment(eventType string, payment, alternate *paymentSubject) (recordablePayment, error) {
 	if payment.TransactionID == "" {
 		return recordablePayment{}, errors.New("payment transaction_id missing")
 	}
-	userID, ok := userIDFromPayment(payment)
-	if !ok {
+	result := recordablePayment{
+		TransactionID:      payment.TransactionID,
+		RecurringReference: payment.RecurringPaymentReference,
+		ExpiresAt:          payment.expiry(),
+	}
+	for _, source := range []*paymentSubject{payment, alternate} {
+		if err := result.readAttribution(source, s.cfg.WebhookSecret); err != nil {
+			return recordablePayment{TransactionID: payment.TransactionID}, err
+		}
+	}
+	if result.UserID == 0 {
 		return recordablePayment{TransactionID: payment.TransactionID}, errPaymentUserMissing
 	}
-
-	giftedBy, giftedByLogin := giftFromPayment(payment)
-	giftMessage := giftMessageFromPayment(payment)
-	if giftedBy == userID {
-		giftedBy, giftedByLogin, giftMessage = 0, "", ""
+	if result.giftRejection != "" || eventType == "recurring-payment.renewed" {
+		result.GiftedByID, result.GiftMessage = 0, ""
 	}
-	return recordablePayment{
-		TransactionID:      payment.TransactionID,
-		UserID:             userID,
-		GiftedByID:         giftedBy,
-		GiftedByLogin:      giftedByLogin,
-		GiftMessage:        giftMessage,
-		RecurringReference: payment.RecurringPaymentReference,
-		ExpiresAt:          latestProductExpiry(payment.Products),
-	}, nil
+	return result, nil
+}
+
+func (p *paymentSubject) expiry() *time.Time {
+	if expiry := latestProductExpiry(p.Products); expiry != nil {
+		return expiry
+	}
+	created, ok := parseTebexTime(p.CreatedAt)
+	if !ok {
+		return nil
+	}
+	expires := created.AddDate(0, 1, 0)
+	return &expires
 }
 
 func latestProductExpiry(products []productLine) *time.Time {
@@ -207,78 +229,90 @@ func parseTebexTime(raw string) (time.Time, bool) {
 	return parsed, err == nil
 }
 
-func giftFromPayment(payment paymentSubject) (uint64, string) {
-
-	if id, ok := rawUint(payment.Custom["gifted_by"]); ok {
-		return id, rawString(payment.Custom["gifted_by_login"])
+func (p *recordablePayment) readAttribution(source *paymentSubject, secret string) error {
+	if source == nil {
+		return nil
 	}
-	for _, product := range payment.Products {
-		if id, ok := rawUint(product.Custom["gifted_by"]); ok {
-			return id, rawString(product.Custom["gifted_by_login"])
+	if err := p.readCustom(source.Custom, secret); err != nil {
+		return err
+	}
+	for _, product := range source.Products {
+		if err := p.readCustom(product.Custom, secret); err != nil {
+			return err
 		}
 	}
-	return 0, ""
+	return nil
 }
 
-func giftMessageFromPayment(payment paymentSubject) string {
-
-	if msg := rawString(payment.Custom["gift_message"]); msg != "" {
-		return msg
-	}
-	for _, product := range payment.Products {
-		if msg := rawString(product.Custom["gift_message"]); msg != "" {
-			return msg
+func (p *recordablePayment) readCustom(custom paymentCustom, secret string) error {
+	for _, key := range []string{"user_id", "twitch_user_id", "broadcaster_user_id"} {
+		if err := mergeTwitchID(&p.UserID, custom[key]); err != nil {
+			return err
 		}
+	}
+	if custom["gifted_by"] != nil || custom["gift_message"] != nil {
+		p.readGift(custom, secret)
+	}
+	return nil
+}
+
+func (p *recordablePayment) readGift(custom paymentCustom, secret string) {
+	if p.giftRejection != "" {
+		return
+	}
+	spec := tebex.BasketSpec{UserID: p.UserID, GiftMessage: rawString(custom["gift_message"])}
+	if err := mergeTwitchID(&spec.GiftedByID, custom["gifted_by"]); err != nil || spec.GiftedByID == 0 {
+		p.giftRejection = "invalid_gifter"
+		return
+	}
+	p.claimedGifter = spec.GiftedByID
+	p.giftRejection = p.checkGift(spec, custom, secret)
+	if p.giftRejection == "" {
+		p.GiftedByID, p.GiftMessage = spec.GiftedByID, spec.GiftMessage
+	}
+}
+
+func (p *recordablePayment) checkGift(spec tebex.BasketSpec, custom paymentCustom, secret string) string {
+	signature := rawString(custom["sig"])
+	switch {
+	case custom["user_id"] == nil:
+		return "missing_user_id"
+	case signature == "":
+		return "unsigned"
+	case !spec.ValidGift(secret, signature):
+		return "bad_sig"
+	case p.GiftedByID == 0:
+		return ""
+	case p.GiftedByID != spec.GiftedByID || p.GiftMessage != spec.GiftMessage:
+		return "conflict"
 	}
 	return ""
 }
 
+func mergeTwitchID(id *uint64, raw codec.RawMessage) error {
+	if raw == nil {
+		return nil
+	}
+	parsed, err := strconv.ParseUint(string(unquoteJSON(bytes.TrimSpace(raw))), 10, 64)
+	if err != nil || parsed == 0 {
+		return errors.New("invalid Twitch user id in payment")
+	}
+	if *id != 0 && *id != parsed {
+		return errors.New("conflicting Twitch user ids in payment")
+	}
+	*id = parsed
+	return nil
+}
+
 func rawString(raw codec.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
 	var value string
 	if err := codec.Unmarshal(raw, &value); err != nil {
 		return ""
 	}
 	return value
-}
-
-func userIDFromPayment(payment paymentSubject) (uint64, bool) {
-
-	if userID, ok := userIDFromCustom(payment.Custom); ok {
-		return userID, true
-	}
-	if userID, ok := rawUint(payment.Customer.Username.ID); ok {
-		return userID, true
-	}
-
-	for _, product := range payment.Products {
-		if userID, ok := userIDFromCustom(product.Custom); ok {
-			return userID, true
-		}
-		if userID, ok := rawUint(product.Username.ID); ok {
-			return userID, true
-		}
-	}
-
-	return 0, false
-}
-
-func userIDFromCustom(custom map[string]codec.RawMessage) (uint64, bool) {
-
-	for _, key := range []string{"user_id", "twitch_user_id", "broadcaster_user_id"} {
-		if userID, ok := rawUint(custom[key]); ok {
-			return userID, true
-		}
-	}
-	return 0, false
-}
-
-func rawUint(raw codec.RawMessage) (uint64, bool) {
-	raw = unquoteJSON(bytes.TrimSpace(raw))
-	if len(raw) == 0 {
-		return 0, false
-	}
-	parsed, err := strconv.ParseUint(string(raw), 10, 64)
-	return parsed, err == nil && parsed != 0
 }
 
 func unquoteJSON(raw []byte) []byte {

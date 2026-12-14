@@ -107,7 +107,7 @@ func TestEarnedAndWatchAwardsInvalidateOneViewerBatch(t *testing.T) {
 			entries := []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 1, WatchSeconds: 30}, {ViewerID: 8, WatchSeconds: 30}}
 			if operation == "earned" {
 				entries = append(entries, data.LoyaltyEarnEntry{ViewerID: 7, Points: 2}, data.LoyaltyEarnEntry{Points: 1}, data.LoyaltyEarnEntry{ViewerID: 9})
-				require.NoError(t, repo.ApplyEarned(t.Context(), data.LoyaltyEarnedDTO{BatchID: "batch", UserID: 17, Entries: entries}))
+				require.NoError(t, postEarnings(t.Context(), repo, 1, data.LoyaltyEarnedDTO{BatchID: "batch", UserID: 17, Entries: entries}))
 			} else {
 				award := watchAward(17, 7, 100)
 				award.Entries = entries
@@ -124,14 +124,14 @@ func TestFailedEarnedAndWatchWritesDoNotInvalidate(t *testing.T) {
 	events := captureInvalidations(repo)
 	award := watchAward(17, 7, 100)
 	require.Error(t, repo.ApplyWatchAward(t.Context(), award))
-	require.Error(t, repo.ApplyEarned(t.Context(), data.LoyaltyEarnedDTO{BatchID: "failed", UserID: 17, Entries: award.Entries}))
+	require.Error(t, postEarnings(t.Context(), repo, 1, data.LoyaltyEarnedDTO{BatchID: "failed", UserID: 17, Entries: award.Entries}))
 	assert.Empty(t, *events)
 }
 
 func TestEmptyEarnedWindowDoesNotInvalidate(t *testing.T) {
 	repo, _ := sqliteRetentionRepo(t)
 	events := captureInvalidations(repo)
-	require.NoError(t, repo.ApplyEarned(t.Context(), data.LoyaltyEarnedDTO{BatchID: "empty", UserID: 17, Entries: []data.LoyaltyEarnEntry{{Points: 1}, {ViewerID: 7}}}))
+	require.NoError(t, postEarnings(t.Context(), repo, 2, data.LoyaltyEarnedDTO{BatchID: "empty", UserID: 17, Entries: []data.LoyaltyEarnEntry{{Points: 1}, {ViewerID: 7}}}))
 	assert.Empty(t, *events)
 }
 
@@ -183,5 +183,5 @@ func TestEarnedInvalidationRunsOutsidePersistenceLock(t *testing.T) {
 		}
 	})
 	repo.SetInvalidations(h)
-	require.NoError(t, repo.ApplyEarned(t.Context(), data.LoyaltyEarnedDTO{BatchID: "lock", UserID: 17, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 1}}}))
+	require.NoError(t, postEarnings(t.Context(), repo, 3, data.LoyaltyEarnedDTO{BatchID: "lock", UserID: 17, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: 1}}}))
 }

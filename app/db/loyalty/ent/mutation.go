@@ -3518,17 +3518,19 @@ func (m *CounterEntryMutation) ResetEdge(name string) error {
 // CounterOffsetMutation represents an operation that mutates the CounterOffset nodes in the graph.
 type CounterOffsetMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	last_seq      *uint64
-	addlast_seq   *int64
-	updated_at    *int64
-	addupdated_at *int64
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*CounterOffset, error)
-	predicates    []predicate.CounterOffset
+	op                Op
+	typ               string
+	id                *string
+	last_seq          *uint64
+	addlast_seq       *int64
+	stream_created    *int64
+	addstream_created *int64
+	updated_at        *int64
+	addupdated_at     *int64
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*CounterOffset, error)
+	predicates        []predicate.CounterOffset
 }
 
 var _ ent.Mutation = (*CounterOffsetMutation)(nil)
@@ -3691,6 +3693,62 @@ func (m *CounterOffsetMutation) ResetLastSeq() {
 	m.addlast_seq = nil
 }
 
+// SetStreamCreated sets the "stream_created" field.
+func (m *CounterOffsetMutation) SetStreamCreated(i int64) {
+	m.stream_created = &i
+	m.addstream_created = nil
+}
+
+// StreamCreated returns the value of the "stream_created" field in the mutation.
+func (m *CounterOffsetMutation) StreamCreated() (r int64, exists bool) {
+	v := m.stream_created
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStreamCreated returns the old "stream_created" field's value of the CounterOffset entity.
+// If the CounterOffset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CounterOffsetMutation) OldStreamCreated(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStreamCreated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStreamCreated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStreamCreated: %w", err)
+	}
+	return oldValue.StreamCreated, nil
+}
+
+// AddStreamCreated adds i to the "stream_created" field.
+func (m *CounterOffsetMutation) AddStreamCreated(i int64) {
+	if m.addstream_created != nil {
+		*m.addstream_created += i
+	} else {
+		m.addstream_created = &i
+	}
+}
+
+// AddedStreamCreated returns the value that was added to the "stream_created" field in this mutation.
+func (m *CounterOffsetMutation) AddedStreamCreated() (r int64, exists bool) {
+	v := m.addstream_created
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStreamCreated resets all changes to the "stream_created" field.
+func (m *CounterOffsetMutation) ResetStreamCreated() {
+	m.stream_created = nil
+	m.addstream_created = nil
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (m *CounterOffsetMutation) SetUpdatedAt(i int64) {
 	m.updated_at = &i
@@ -3781,9 +3839,12 @@ func (m *CounterOffsetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CounterOffsetMutation) Fields() []string {
-	fields := make([]string, 0, 2)
+	fields := make([]string, 0, 3)
 	if m.last_seq != nil {
 		fields = append(fields, counteroffset.FieldLastSeq)
+	}
+	if m.stream_created != nil {
+		fields = append(fields, counteroffset.FieldStreamCreated)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, counteroffset.FieldUpdatedAt)
@@ -3798,6 +3859,8 @@ func (m *CounterOffsetMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case counteroffset.FieldLastSeq:
 		return m.LastSeq()
+	case counteroffset.FieldStreamCreated:
+		return m.StreamCreated()
 	case counteroffset.FieldUpdatedAt:
 		return m.UpdatedAt()
 	}
@@ -3811,6 +3874,8 @@ func (m *CounterOffsetMutation) OldField(ctx context.Context, name string) (ent.
 	switch name {
 	case counteroffset.FieldLastSeq:
 		return m.OldLastSeq(ctx)
+	case counteroffset.FieldStreamCreated:
+		return m.OldStreamCreated(ctx)
 	case counteroffset.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
 	}
@@ -3828,6 +3893,13 @@ func (m *CounterOffsetMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastSeq(v)
+		return nil
+	case counteroffset.FieldStreamCreated:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStreamCreated(v)
 		return nil
 	case counteroffset.FieldUpdatedAt:
 		v, ok := value.(int64)
@@ -3847,6 +3919,9 @@ func (m *CounterOffsetMutation) AddedFields() []string {
 	if m.addlast_seq != nil {
 		fields = append(fields, counteroffset.FieldLastSeq)
 	}
+	if m.addstream_created != nil {
+		fields = append(fields, counteroffset.FieldStreamCreated)
+	}
 	if m.addupdated_at != nil {
 		fields = append(fields, counteroffset.FieldUpdatedAt)
 	}
@@ -3860,6 +3935,8 @@ func (m *CounterOffsetMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case counteroffset.FieldLastSeq:
 		return m.AddedLastSeq()
+	case counteroffset.FieldStreamCreated:
+		return m.AddedStreamCreated()
 	case counteroffset.FieldUpdatedAt:
 		return m.AddedUpdatedAt()
 	}
@@ -3877,6 +3954,13 @@ func (m *CounterOffsetMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddLastSeq(v)
+		return nil
+	case counteroffset.FieldStreamCreated:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStreamCreated(v)
 		return nil
 	case counteroffset.FieldUpdatedAt:
 		v, ok := value.(int64)
@@ -3914,6 +3998,9 @@ func (m *CounterOffsetMutation) ResetField(name string) error {
 	switch name {
 	case counteroffset.FieldLastSeq:
 		m.ResetLastSeq()
+		return nil
+	case counteroffset.FieldStreamCreated:
+		m.ResetStreamCreated()
 		return nil
 	case counteroffset.FieldUpdatedAt:
 		m.ResetUpdatedAt()

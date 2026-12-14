@@ -29,6 +29,41 @@ func (_u *CommandsUpdate) Where(ps ...predicate.Commands) *CommandsUpdate {
 	return _u
 }
 
+// SetRevision sets the "revision" field.
+func (_u *CommandsUpdate) SetRevision(v int) *CommandsUpdate {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *CommandsUpdate) SetNillableRevision(v *int) *CommandsUpdate {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *CommandsUpdate) AddRevision(v int) *CommandsUpdate {
+	_u.mutation.AddRevision(v)
+	return _u
+}
+
+// SetMoving sets the "moving" field.
+func (_u *CommandsUpdate) SetMoving(v bool) *CommandsUpdate {
+	_u.mutation.SetMoving(v)
+	return _u
+}
+
+// SetNillableMoving sets the "moving" field if the given value is not nil.
+func (_u *CommandsUpdate) SetNillableMoving(v *bool) *CommandsUpdate {
+	if v != nil {
+		_u.SetMoving(*v)
+	}
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *CommandsUpdate) SetName(v string) *CommandsUpdate {
 	_u.mutation.SetName(v)
@@ -201,6 +236,20 @@ func (_u *CommandsUpdate) AddUses(v int64) *CommandsUpdate {
 	return _u
 }
 
+// SetUsesDirty sets the "uses_dirty" field.
+func (_u *CommandsUpdate) SetUsesDirty(v bool) *CommandsUpdate {
+	_u.mutation.SetUsesDirty(v)
+	return _u
+}
+
+// SetNillableUsesDirty sets the "uses_dirty" field if the given value is not nil.
+func (_u *CommandsUpdate) SetNillableUsesDirty(v *bool) *CommandsUpdate {
+	if v != nil {
+		_u.SetUsesDirty(*v)
+	}
+	return _u
+}
+
 // SetBumpCounter sets the "bump_counter" field.
 func (_u *CommandsUpdate) SetBumpCounter(v string) *CommandsUpdate {
 	_u.mutation.SetBumpCounter(v)
@@ -284,6 +333,11 @@ func (_u *CommandsUpdate) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CommandsUpdate) check() error {
+	if v, ok := _u.mutation.Revision(); ok {
+		if err := commands.RevisionValidator(v); err != nil {
+			return &ValidationError{Name: "revision", err: fmt.Errorf(`ent: validator failed for field "Commands.revision": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := commands.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Commands.name": %w`, err)}
@@ -318,6 +372,15 @@ func (_u *CommandsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(commands.FieldRevision, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(commands.FieldRevision, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Moving(); ok {
+		_spec.SetField(commands.FieldMoving, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(commands.FieldName, field.TypeString, value)
@@ -369,6 +432,9 @@ func (_u *CommandsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedUses(); ok {
 		_spec.AddField(commands.FieldUses, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.UsesDirty(); ok {
+		_spec.SetField(commands.FieldUsesDirty, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.BumpCounter(); ok {
 		_spec.SetField(commands.FieldBumpCounter, field.TypeString, value)
 	}
@@ -396,6 +462,41 @@ type CommandsUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *CommandsMutation
+}
+
+// SetRevision sets the "revision" field.
+func (_u *CommandsUpdateOne) SetRevision(v int) *CommandsUpdateOne {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *CommandsUpdateOne) SetNillableRevision(v *int) *CommandsUpdateOne {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *CommandsUpdateOne) AddRevision(v int) *CommandsUpdateOne {
+	_u.mutation.AddRevision(v)
+	return _u
+}
+
+// SetMoving sets the "moving" field.
+func (_u *CommandsUpdateOne) SetMoving(v bool) *CommandsUpdateOne {
+	_u.mutation.SetMoving(v)
+	return _u
+}
+
+// SetNillableMoving sets the "moving" field if the given value is not nil.
+func (_u *CommandsUpdateOne) SetNillableMoving(v *bool) *CommandsUpdateOne {
+	if v != nil {
+		_u.SetMoving(*v)
+	}
+	return _u
 }
 
 // SetName sets the "name" field.
@@ -570,6 +671,20 @@ func (_u *CommandsUpdateOne) AddUses(v int64) *CommandsUpdateOne {
 	return _u
 }
 
+// SetUsesDirty sets the "uses_dirty" field.
+func (_u *CommandsUpdateOne) SetUsesDirty(v bool) *CommandsUpdateOne {
+	_u.mutation.SetUsesDirty(v)
+	return _u
+}
+
+// SetNillableUsesDirty sets the "uses_dirty" field if the given value is not nil.
+func (_u *CommandsUpdateOne) SetNillableUsesDirty(v *bool) *CommandsUpdateOne {
+	if v != nil {
+		_u.SetUsesDirty(*v)
+	}
+	return _u
+}
+
 // SetBumpCounter sets the "bump_counter" field.
 func (_u *CommandsUpdateOne) SetBumpCounter(v string) *CommandsUpdateOne {
 	_u.mutation.SetBumpCounter(v)
@@ -666,6 +781,11 @@ func (_u *CommandsUpdateOne) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CommandsUpdateOne) check() error {
+	if v, ok := _u.mutation.Revision(); ok {
+		if err := commands.RevisionValidator(v); err != nil {
+			return &ValidationError{Name: "revision", err: fmt.Errorf(`ent: validator failed for field "Commands.revision": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := commands.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Commands.name": %w`, err)}
@@ -718,6 +838,15 @@ func (_u *CommandsUpdateOne) sqlSave(ctx context.Context) (_node *Commands, err 
 			}
 		}
 	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(commands.FieldRevision, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(commands.FieldRevision, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Moving(); ok {
+		_spec.SetField(commands.FieldMoving, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(commands.FieldName, field.TypeString, value)
 	}
@@ -767,6 +896,9 @@ func (_u *CommandsUpdateOne) sqlSave(ctx context.Context) (_node *Commands, err 
 	}
 	if value, ok := _u.mutation.AddedUses(); ok {
 		_spec.AddField(commands.FieldUses, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UsesDirty(); ok {
+		_spec.SetField(commands.FieldUsesDirty, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BumpCounter(); ok {
 		_spec.SetField(commands.FieldBumpCounter, field.TypeString, value)

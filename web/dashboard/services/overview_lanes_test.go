@@ -8,10 +8,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/swr"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/swr"
 	"ItsBagelBot/web/dashboard/services"
-	"ItsBagelBot/web/dashboard/tests"
 )
 
 func requireStreamTitle(t *testing.T, lanes *services.OverviewLanes, want string) {
@@ -23,7 +23,7 @@ func requireStreamTitle(t *testing.T, lanes *services.OverviewLanes, want string
 }
 
 func TestOverviewLanesReuseExpiryAndBoardIsolation(t *testing.T) {
-	board, neighbor := tests.UniqueID(), tests.UniqueID()
+	board, neighbor := consoletest.UniqueID(), consoletest.UniqueID()
 	synctest.Test(t, func(t *testing.T) {
 		streamMetaKey := fabric.Key[services.StreamMeta]{Prefix: "stream-meta", Policy: swr.Policy{Fresh: time.Hour}}
 		fab := fabric.New(2, "", nil, fabric.DashboardScopes())

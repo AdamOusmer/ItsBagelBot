@@ -11,7 +11,7 @@ import (
 
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const checkoutTimeout = 16 * time.Second

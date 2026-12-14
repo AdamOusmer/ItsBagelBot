@@ -86,10 +86,11 @@ func (f *FlowStore) toggleCommand(ctx context.Context, userID string, ref flow.F
 		return flowToggleStale, nil
 	}
 	if row.IsActive != toggle.Enabled {
-		if err := f.p.FlowCommandUpsert(ctx, userID, flowCommandInputOf(flowSimpleCommand(*row), toggle.Enabled, row), name); err != nil {
+		stored, err := f.p.FlowCommandUpsert(ctx, userID, flowCommandInputOf(flowSimpleCommand(*row), toggle.Enabled, row), name)
+		if err != nil {
 			return FlowResult{}, err
 		}
-		row.IsActive = toggle.Enabled
+		row = &stored
 	}
 	return FlowResult{Enabled: toggle.Enabled, Revision: flowCommandToken(*row), Warnings: []string{}}, nil
 }
@@ -139,7 +140,7 @@ func (f *FlowStore) removeCommand(ctx context.Context, userID string, ref flow.F
 	if err != nil || row == nil {
 		return flowRefuse("not_found"), err
 	}
-	return FlowResult{}, f.p.FlowCommandDelete(ctx, userID, ref.Name)
+	return FlowResult{}, f.p.FlowCommandDelete(ctx, userID, *row)
 }
 
 func (f *FlowStore) removeAutomation(ctx context.Context, userID string, ref flow.FlowRef) (FlowResult, error) {

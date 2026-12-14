@@ -13,11 +13,11 @@ import (
 
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/impersonation"
-	"ItsBagelBot/web/dashboard/platform/oauth"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/impersonation"
+	"ItsBagelBot/web/console/platform/oauth"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

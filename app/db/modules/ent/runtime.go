@@ -5,6 +5,7 @@ package ent
 import (
 	"ItsBagelBot/app/db/modules/ent/automation"
 	"ItsBagelBot/app/db/modules/ent/channelfeedcounter"
+	"ItsBagelBot/app/db/modules/ent/commandcursor"
 	"ItsBagelBot/app/db/modules/ent/cooldownclaim"
 	"ItsBagelBot/app/db/modules/ent/countdown"
 	"ItsBagelBot/app/db/modules/ent/countdowndelivery"
@@ -149,6 +150,12 @@ func init() {
 	channelfeedcounter.DefaultName = channelfeedcounterDescName.Default.(string)
 	// channelfeedcounter.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	channelfeedcounter.NameValidator = channelfeedcounterDescName.Validators[0].(func(string) error)
+	commandcursorFields := schema.CommandCursor{}.Fields()
+	_ = commandcursorFields
+	// commandcursorDescOutcome is the schema descriptor for outcome field.
+	commandcursorDescOutcome := commandcursorFields[2].Descriptor()
+	// commandcursor.OutcomeValidator is a validator for the "outcome" field. It is called by the builders before save.
+	commandcursor.OutcomeValidator = commandcursorDescOutcome.Validators[0].(func([]byte) error)
 	cooldownclaimFields := schema.CooldownClaim{}.Fields()
 	_ = cooldownclaimFields
 	// cooldownclaimDescCooldownKey is the schema descriptor for cooldown_key field.

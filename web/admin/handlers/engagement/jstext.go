@@ -8,7 +8,7 @@ import (
 
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 func SafeInt(raw string) (int64, bool) {

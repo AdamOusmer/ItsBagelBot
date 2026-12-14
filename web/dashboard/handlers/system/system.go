@@ -22,10 +22,10 @@ import (
 
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

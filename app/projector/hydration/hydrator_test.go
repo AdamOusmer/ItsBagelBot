@@ -31,9 +31,10 @@ const (
 var complete = projection.HydrationState{User: true, Modules: true, Commands: true}
 
 type write struct {
-	section string
-	ttl     time.Duration
-	count   int
+	section  string
+	ttl      time.Duration
+	count    int
+	position int
 }
 
 type memStore struct {
@@ -65,8 +66,8 @@ func (s *memStore) SetModulesWithTTL(_ context.Context, _ uint64, modules []proj
 	return nil
 }
 
-func (s *memStore) SetCommandsWithTTL(_ context.Context, _ uint64, commands []projection.CommandView, ttl time.Duration) error {
-	s.writes <- write{section: "commands", ttl: ttl, count: len(commands)}
+func (s *memStore) SetCommandsWithTTL(_ context.Context, _ uint64, snapshot rpcprojection.CommandsReply, ttl time.Duration) error {
+	s.writes <- write{section: "commands", ttl: ttl, count: len(snapshot.Commands), position: snapshot.ChangeID}
 	return nil
 }
 
@@ -178,43 +179,16 @@ func TestEnsureAsyncReturnsBeforeHydrationCheckCompletes(t *testing.T) {
 }
 
 func TestEnsureAsyncHydratesMissingSectionsWithQueryTTLAndReusesSeed(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		seed        hydration.Seed
-		wantWrites  map[string]write
-		wantFetched map[string]int32
-	}{
-		{
-			name: "an empty foreground commands result still counts as a reusable seed",
-			seed: hydration.CommandsSeed(nil),
-			wantWrites: map[string]write{
-				"user":     {section: "user", ttl: queryTTL},
-				"modules":  {section: "modules", ttl: queryTTL, count: 1},
-				"commands": {section: "commands", ttl: queryTTL},
-			},
-			wantFetched: map[string]int32{"users": 1, "modules": 1, "commands": 0},
-		},
-		{
-			name: "a known modules snapshot is written without a modules fetch",
-			seed: hydration.ModulesSeed([]projection.ModuleView{{Name: "queue"}, {Name: "greet"}}),
-			wantWrites: map[string]write{
-				"user":     {section: "user", ttl: queryTTL},
-				"modules":  {section: "modules", ttl: queryTTL, count: 2},
-				"commands": {section: "commands", ttl: queryTTL},
-			},
-			wantFetched: map[string]int32{"users": 1, "modules": 0, "commands": 1},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			nc, up := newUpstream(t, nil)
-			store := newMemStore(projection.HydrationState{})
-
-			newHydrator(nc, up, store, 2).EnsureAsync(context.Background(), 42, tc.seed)
-
-			assert.Equal(t, tc.wantWrites, store.collect(t, 3))
-			assert.Equal(t, tc.wantFetched, up.fetched())
-		})
-	}
+	nc, up := newUpstream(t, nil)
+	store := newMemStore(projection.HydrationState{})
+	seed := hydration.ModulesSeed([]projection.ModuleView{{Name: "queue"}, {Name: "greet"}})
+	newHydrator(nc, up, store, 2).EnsureAsync(t.Context(), 42, seed)
+	assert.Equal(t, map[string]write{
+		"user":     {section: "user", ttl: queryTTL},
+		"modules":  {section: "modules", ttl: queryTTL, count: 2},
+		"commands": {section: "commands", ttl: queryTTL},
+	}, store.collect(t, 3))
+	assert.Equal(t, map[string]int32{"users": 1, "modules": 0, "commands": 1}, up.fetched())
 }
 
 func TestEnsureAsyncSkipsFullyHydratedCache(t *testing.T) {
@@ -333,4 +307,12 @@ func TestMissingAccountIsFinalAndQuiet(t *testing.T) {
 			assert.Equal(t, tc.wantWarns, logs.Len())
 		})
 	}
+}
+
+func TestPrimeCommandsPreservesEmptySnapshotPosition(t *testing.T) {
+	nc, up := newUpstream(t, nil)
+	store := newMemStore(projection.HydrationState{})
+	h := newHydrator(nc, up, store, 1)
+	require.NoError(t, h.PrimeCommands(t.Context(), 42, rpcprojection.CommandsReply{ChangeID: 91}))
+	require.Equal(t, write{section: "commands", ttl: queryTTL, position: 91}, store.collect(t, 1)["commands"])
 }

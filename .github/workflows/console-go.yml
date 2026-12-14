@@ -1,0 +1,78 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+name: Console Go
+
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - 'pkg/**'
+      - 'internal/**'
+      - 'web/console/**'
+      - 'web/dashboard/**'
+      - 'web/admin/**'
+      - 'ui/**'
+      - 'locales/**'
+      - '.github/workflows/console-go.yml'
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - 'pkg/**'
+      - 'internal/**'
+      - 'web/console/**'
+      - 'web/dashboard/**'
+      - 'web/admin/**'
+      - 'ui/**'
+      - 'locales/**'
+      - '.github/workflows/console-go.yml'
+
+# Superseded PR runs are cancelled; main runs are grouped by commit and never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: ${{ matrix.app }} go vet and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [ console, dashboard, admin ]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: web/${{ matrix.app }}/go.mod
+          cache-dependency-path: |
+            go.sum
+            web/console/go.sum
+            web/${{ matrix.app }}/go.sum
+
+      - name: Check module dependencies
+        working-directory: web/${{ matrix.app }}
+        run: go mod tidy -diff
+
+      - name: Vet
+        working-directory: web/${{ matrix.app }}
+        run: go vet ./...
+
+      - name: Test
+        working-directory: web/${{ matrix.app }}
+        run: go test ./...
+
+      - name: Test console packages against application dependencies
+        if: matrix.app != 'console'
+        working-directory: web/${{ matrix.app }}
+        run: go test ItsBagelBot/web/console/...

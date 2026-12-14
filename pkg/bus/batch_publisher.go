@@ -60,6 +60,8 @@ type publisherPool struct {
 	fixedStream string
 }
 
+var errPublisherClosed = errors.New("bus: publisher is closed")
+
 type batchPublisher struct {
 	nc  *nats.Conn
 	js  nats.JetStreamContext
@@ -68,9 +70,11 @@ type batchPublisher struct {
 	wire   wireMode
 	modern jsapi.JetStream
 
-	mu      sync.RWMutex
-	closed  bool
-	workers map[string]*publishBatchWorker
+	mu         sync.RWMutex
+	closed     bool
+	closing    chan struct{}
+	admissions sync.WaitGroup
+	workers    map[string]*publishBatchWorker
 
 	stateMu       sync.Mutex
 	accepted      atomic.Uint64
@@ -120,6 +124,7 @@ type publishCommand struct {
 type publishBatchWorker struct {
 	js       nats.JetStreamContext
 	requests chan publishRequest
+	spare    chan []publishRequest
 	stop     chan struct{}
 	done     chan struct{}
 	owner    *batchPublisher
@@ -192,7 +197,7 @@ func newBatchPublisherConnection(url string, index int, wire wireMode, log *zap.
 	}
 	publisher := &batchPublisher{
 		nc: nc, js: js, modern: modern, log: log, wire: wire,
-		workers: make(map[string]*publishBatchWorker),
+		workers: make(map[string]*publishBatchWorker), closing: make(chan struct{}),
 	}
 	publisher.signal = sync.NewCond(&publisher.stateMu)
 	return publisher, nil
@@ -366,67 +371,68 @@ func (p *batchPublisher) admit(ctx context.Context, stream string, request publi
 	p.mu.RLock()
 	if p.closed {
 		p.mu.RUnlock()
-		return errors.New("bus: publisher is closed")
+		return errPublisherClosed
 	}
-	if worker := p.workers[stream]; worker != nil {
-		err := p.admitLocked(ctx, worker, request)
-		p.mu.RUnlock()
-		return err
-	}
+	p.admissions.Add(1)
+	worker := p.workers[stream]
 	p.mu.RUnlock()
-
-	created, err := p.startWorker(stream)
-	if err != nil {
-		return err
+	defer p.admissions.Done()
+	if worker == nil {
+		var err error
+		worker, err = p.startWorker(stream)
+		if err != nil {
+			return err
+		}
 	}
-
-	p.mu.RLock()
-	defer p.mu.RUnlock()
-	if p.closed {
-		return errors.New("bus: publisher is closed")
-	}
-	return p.admitLocked(ctx, created, request)
-}
-
-func (p *batchPublisher) admitLocked(ctx context.Context, worker *publishBatchWorker, request publishRequest) error {
 	request.sequence = p.markAccepted()
+	var err error
 	select {
 	case worker.requests <- request:
 		return nil
 	case <-ctx.Done():
-		// A cancelled send must resolve its reservation, or ordered Flush waits forever.
-		p.completeSequences([]uint64{request.sequence}, nil)
-		return ctx.Err()
+		err = ctx.Err()
+	case <-p.closing:
+		err = errPublisherClosed
 	}
+	// A cancelled send must resolve its reservation, or ordered Flush waits forever.
+	p.completeBatch([]publishRequest{request}, nil)
+	return err
 }
 
 func awaitPublishConfirmation(ctx context.Context, request publishRequest) error {
 	if request.confirmed == nil {
 		return nil
 	}
+	var err error
 	select {
-	case err := <-request.confirmed:
-		putConfirmChan(request.confirmed)
-		return err
+	case err = <-request.confirmed:
 	case <-ctx.Done():
-		return ctx.Err()
+		select {
+		case err = <-request.confirmed:
+		default:
+			return ctx.Err()
+		}
 	}
+	putConfirmChan(request.confirmed)
+	return err
 }
 
 func (p *batchPublisher) startWorker(stream string) (*publishBatchWorker, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
-		return nil, errors.New("bus: publisher is closed")
+		return nil, errPublisherClosed
 	}
 	if worker := p.workers[stream]; worker != nil {
 		return worker, nil
 	}
+	slots := publishInflightCohorts()
 	worker := &publishBatchWorker{
 		js:       p.js,
 		requests: make(chan publishRequest, publishQueueSize()),
 		stop:     make(chan struct{}), done: make(chan struct{}), owner: p,
-		slots:    make(chan struct{}, publishInflightCohorts()),
+		slots:    make(chan struct{}, slots),
+		spare:    make(chan []publishRequest, slots+1),
 		ackFirst: env.GetBool("NATS_ATOMIC_ACK_FIRST", true),
 
 		batchSize:     publishBatchSize(p.wire),
@@ -446,7 +452,9 @@ func (p *batchPublisher) Close() error {
 		return nil
 	}
 	p.closed = true
+	close(p.closing)
 	p.mu.Unlock()
+	p.admissions.Wait()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	flushErr := p.Flush(ctx)
@@ -457,6 +465,7 @@ func (p *batchPublisher) Close() error {
 	}
 	for _, worker := range p.workers {
 		<-worker.done
+		worker.rejectQueued()
 	}
 	if err := p.nc.Drain(); err != nil {
 		p.nc.Close()
@@ -493,20 +502,6 @@ func flushVisibleError(request publishRequest, err error) error {
 		return nil
 	}
 	return err
-}
-
-func (p *batchPublisher) completeSequences(sequences []uint64, err error) {
-	p.stateMu.Lock()
-	p.ensureResolutionCapacityLocked()
-	for _, sequence := range sequences {
-		p.resolved[sequence%uint64(len(p.resolved))] = publishResolution{sequence: sequence, err: err}
-	}
-	p.advanceCompletedLocked()
-	p.signal.Broadcast()
-	p.stateMu.Unlock()
-	if err != nil {
-		p.log.Error("asynchronous NATS publish failed", zap.Int("messages", len(sequences)), zap.Error(err))
-	}
 }
 
 func (p *batchPublisher) advanceCompletedLocked() {
@@ -669,6 +664,13 @@ func (p *batchPublisher) dropReportedErrorsLocked(target uint64) {
 	}
 }
 
+func (w *publishBatchWorker) rejectQueued() {
+	for len(w.requests) > 0 {
+		batch := w.drainReady([]publishRequest{<-w.requests})
+		w.finish(batch, errPublisherClosed)
+	}
+}
+
 func (w *publishBatchWorker) run() {
 	defer func() {
 		if w.timer != nil {
@@ -690,19 +692,33 @@ func (w *publishBatchWorker) nextBatch() ([]publishRequest, bool) {
 	select {
 	case <-w.stop:
 		return nil, false
+	default:
+	}
+	select {
+	case <-w.stop:
+		return nil, false
 	case first := <-w.requests:
 		return w.collectBatch(first)
 	}
 }
 
 func (w *publishBatchWorker) collectBatch(first publishRequest) ([]publishRequest, bool) {
-	batch := make([]publishRequest, 1, w.batchSize)
+	var batch []publishRequest
+	select {
+	case batch = <-w.spare:
+	default:
+		batch = make([]publishRequest, 1, w.batchSize)
+	}
 	batch[0] = first
 	if w.batchWait <= 0 {
-		return w.drainReady(batch), true
+		batch = w.drainReady(batch)
+		if !w.slotGated() {
+			return batch, true
+		}
+		return w.collectUntilReady(batch, nil, w.slots)
 	}
 	w.armWindowTimer()
-	return w.collectTimed(batch)
+	return w.collectUntilReady(batch, w.timer.C, nil)
 }
 
 func (w *publishBatchWorker) drainReady(batch []publishRequest) []publishRequest {
@@ -725,13 +741,12 @@ func (w *publishBatchWorker) armWindowTimer() {
 	}
 }
 
-func (w *publishBatchWorker) collectTimed(batch []publishRequest) ([]publishRequest, bool) {
-	var slots chan<- struct{}
+func (w *publishBatchWorker) collectUntilReady(batch []publishRequest, window <-chan time.Time, slots chan<- struct{}) ([]publishRequest, bool) {
 	for len(batch) < w.batchSize {
 		select {
 		case request := <-w.requests:
 			batch = append(batch, request)
-		case <-w.timer.C:
+		case <-window:
 			if !w.slotGated() {
 				return batch, true
 			}
@@ -740,7 +755,7 @@ func (w *publishBatchWorker) collectTimed(batch []publishRequest) ([]publishRequ
 			w.slotHeld = true
 			return batch, true
 		case <-w.stop:
-			w.fail(batch, errors.New("bus: publisher closed"))
+			w.finish(batch, errPublisherClosed)
 			return nil, false
 		}
 	}
@@ -868,11 +883,20 @@ func (w *publishBatchWorker) putAckTimer(timer *time.Timer) {
 	w.ackTimers.Put(timer)
 }
 
-func (w *publishBatchWorker) fail(batch []publishRequest, err error) {
-	w.finish(batch, err)
+func (w *publishBatchWorker) recycleBatch(batch []publishRequest) {
+	clear(batch)
+	select {
+	case w.spare <- batch[:1]:
+	default:
+	}
 }
 
 func (w *publishBatchWorker) finish(batch []publishRequest, err error) {
+	w.settle(batch, err)
+	w.recycleBatch(batch)
+}
+
+func (w *publishBatchWorker) settle(batch []publishRequest, err error) {
 	w.owner.completeBatch(batch, err)
 	for i := range batch {
 		if batch[i].confirmed != nil {

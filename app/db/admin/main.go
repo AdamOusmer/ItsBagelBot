@@ -31,10 +31,10 @@ const (
 func main() {
 	core, done := svcboot.NewCore(serviceName)
 	defer done()
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-	databoot.AutoMigrate(core.Ctx, core.Log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
 	nc := svcboot.MustRPCConn(core, core.NATSRPCURL)
 	defer nc.Close()
@@ -45,10 +45,7 @@ func main() {
 	seedStaff(core, client)
 	go rollupAnalytics(core.Ctx, rollup.New(vc, repo, analytics.RequestLevels(nc)), core.Log)
 
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{Log: core.Log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr},
-		Pool:   driver.DB(),
-	})
+	store.ServeHealth(nc, queueGroup)
 	core.Log.Info("admin service ready")
 	core.Await()
 }

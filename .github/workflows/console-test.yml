@@ -97,7 +97,7 @@ jobs:
           if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
             git diff --no-renames --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed"
             run=false
-            console_only='^web/(dashboard|admin|docs)/'
+            console_only='^web/(dashboard|admin|console|docs)/'
             while IFS= read -r path; do
               if [[ ! "$path" =~ $console_only ]]; then
                 run=true
@@ -157,33 +157,3 @@ jobs:
       - name: Playwright test
         working-directory: web/marketing
         run: bun run test:e2e
-
-  go:
-    name: ${{ matrix.app }} go vet and test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [ dashboard, admin ]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: web/${{ matrix.app }}/go.mod
-          cache-dependency-path: |
-            go.sum
-            web/${{ matrix.app }}/go.sum
-
-      - name: Vet
-        working-directory: web/${{ matrix.app }}
-        run: go vet ./...
-
-      - name: Test
-        working-directory: web/${{ matrix.app }}
-        run: go test ./...

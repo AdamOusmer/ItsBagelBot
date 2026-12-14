@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"context"
 	"errors"
 	"fmt"
@@ -154,7 +155,7 @@ func (p transferPair) lock(ctx context.Context, tx *ent.Tx, viewerID uint64) err
 		return ensureRecipient(ctx, tx, p.recipient)
 	}
 	q := tx.Balance.Query().Where(balance.UserIDEQ(p.sender.UserID), balance.ViewerIDEQ(viewerID))
-	_, err := readLocked(ctx, q.Clone().ForUpdate().All, q.All)
+	_, err := entutil.ReadLocked(ctx, q.Clone().ForUpdate().All, q.All)
 	return err
 }
 

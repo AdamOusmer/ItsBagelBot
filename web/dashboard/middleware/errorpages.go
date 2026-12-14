@@ -12,8 +12,8 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/errorpage"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/errorpage"
 )
 
 const (

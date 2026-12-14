@@ -17,8 +17,8 @@ import (
 	fetchkeyrpc "ItsBagelBot/internal/domain/rpc/fetchkey"
 	"ItsBagelBot/internal/domain/validate"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -12,7 +12,7 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 const (

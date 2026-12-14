@@ -8,7 +8,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
 )
@@ -23,12 +22,11 @@ func needsCompletion(d Deps, cfg Config) bool {
 	return false
 }
 
-func (p *Pipeline) startCompletion(ctx context.Context, msg *bus.Message) (context.Context, *idempotency.Work) {
+func (p *Pipeline) startCompletion(ctx context.Context, msg *bus.Message) (context.Context, *idempotency.Work, *bus.Completion) {
 	ctx = msg.WithDeliveryContext(ctx)
 	ctx, work := idempotency.NewWork(ctx)
-	completion := msg.DeferCompletion()
-	p.completions.add(completion)
-	return ctx, work
+	p.completions.add()
+	return ctx, work, msg.DeferCompletion()
 }
 
 type completionSet struct {
@@ -38,15 +36,15 @@ type completionSet struct {
 	deliveries idempotency.Deliveries
 }
 
-func (s *completionSet) add(c *bus.Completion) {
+func (s *completionSet) add() {
 	s.once.Do(func() {
 		s.progress = make(chan struct{}, 1)
-		s.deliveries.Retire = func() { s.remove(nil) }
+		s.deliveries.Retire = s.remove
 	})
 	s.count.Add(1)
 }
 
-func (s *completionSet) remove(c *bus.Completion) {
+func (s *completionSet) remove() {
 	s.count.Add(-1)
 	progress := s.progress
 	select {
@@ -103,8 +101,4 @@ func (s *completionSet) wait(ctx context.Context) {
 			return
 		}
 	}
-}
-
-func (p *Pipeline) countDecodedEffect(ctx context.Context, env *lane.Envelope, id uint64) {
-	p.countDecoded(ctx, env, id)
 }

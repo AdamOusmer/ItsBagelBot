@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/layoutprop"
+	"ItsBagelBot/web/console/platform/layoutprop"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/services"

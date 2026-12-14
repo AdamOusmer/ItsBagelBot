@@ -9,6 +9,7 @@ import (
 	"time"
 
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
+	"ItsBagelBot/pkg/bus"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -136,6 +137,30 @@ func TestAuditDeliveryCannotBeCalledByConsoles(t *testing.T) {
 				_, err := nc.Request(subject, nil, time.Second)
 				require.ErrorIs(t, err, nats.ErrNoResponders)
 			}
+		})
+	}
+}
+
+func TestDataOwnersAndConsumersShareDeferralStream(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	owner := s.connectRole(t, roleEndpoint{"BUS", "users_bus"})
+	js, err := owner.JetStream(nats.Domain("hub"))
+	require.NoError(t, err)
+	for _, spec := range bus.DataOwnerStreams() {
+		_, err = js.AddStream(&nats.StreamConfig{Name: spec.Name, Subjects: spec.Subjects, Storage: spec.Storage, MaxAge: spec.MaxAge, Replicas: 1})
+		require.NoError(t, err)
+	}
+	for _, role := range []string{"commands_bus", "modules_bus", "loyalty_bus", "overlays_bus", "projector_bus", "users_bus"} {
+		t.Run(role, func(t *testing.T) {
+			nc := s.connectRole(t, roleEndpoint{"BUS", role})
+			consumer, err := nc.JetStream(nats.Domain("hub"))
+			require.NoError(t, err)
+			subject := "bus.data.deferral." + role
+			ack, err := consumer.Publish(subject, nil)
+			require.NoError(t, err)
+			require.Equal(t, "DATA_DEFERRALS", ack.Stream)
+			_, err = consumer.GetLastMsg(ack.Stream, subject)
+			require.NoError(t, err)
 		})
 	}
 }

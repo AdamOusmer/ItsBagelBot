@@ -126,7 +126,11 @@ func TestContentMutationsEvictWriterAndReplicaAfterCommit(t *testing.T) {
 				bound := h.Publisher(pub)
 				rig := newContentRig(t, kind, []bus.Publisher{bound, bound})
 				requireContentNames(t, rig, "old")
-				require.ErrorIs(t, mutation.apply(t.Context(), rig), mutation.err)
+				wantErr := mutation.err
+				if kind == commandContent {
+					wantErr = nil
+				}
+				require.ErrorIs(t, mutation.apply(t.Context(), rig), wantErr)
 				requireContentNames(t, rig, mutation.want)
 			})
 		}

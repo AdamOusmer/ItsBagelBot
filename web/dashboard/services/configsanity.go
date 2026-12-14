@@ -12,7 +12,7 @@ import (
 
 	"go.laravel.com/config"
 
-	"ItsBagelBot/web/dashboard/platform/configcheck"
+	"ItsBagelBot/web/console/platform/configcheck"
 )
 
 var webhookSecret = regexp.MustCompile(`^whsec_[A-Za-z0-9+/]+={0,2}$`)

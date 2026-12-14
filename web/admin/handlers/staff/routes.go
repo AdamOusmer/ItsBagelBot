@@ -17,7 +17,7 @@ import (
 	"ItsBagelBot/internal/adminauth"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

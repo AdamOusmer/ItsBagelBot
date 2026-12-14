@@ -25,7 +25,7 @@ import (
 	"ItsBagelBot/pkg/svcboot/databoot"
 
 	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -58,26 +58,25 @@ func TestStagingOwnersMigrateFreshFilesAndReopen(t *testing.T) {
 func migrateStagingFile(t *testing.T, owner string) {
 	t.Helper()
 	core := svcboot.Core{Service: owner, Log: zap.NewNop(), Ctx: t.Context()}
-	driver := databoot.MustEntDriver(core)
-	defer driver.Close()
+	store := migrateOwner(core)
+	defer store.Close()
+	driver := store.Driver
 	require.Equal(t, dialect.SQLite, driver.Dialect())
 	require.Equal(t, 1, driver.DB().Stats().MaxOpenConnections)
-	databoot.AutoMigrate(core.Ctx, core.Log, func(ctx context.Context) error {
-		require.NoError(t, migrateOwner(ctx, owner, driver))
-		return nil
-	})
 	require.NoError(t, db.HealthCheck("sqlite", driver.DB()).Probe(core.Ctx))
 }
 
-func migrateOwner(ctx context.Context, owner string, driver *entsql.Driver) error {
-	switch owner {
+func migrateOwner(core svcboot.Core) databoot.Store {
+	var store databoot.Store
+	switch core.Service {
 	case "commands":
-		return commands.NewClient(commands.Driver(driver)).Schema.Create(ctx)
+		_, store = databoot.MustOpen(core, commands.NewClient, commands.Driver, func(ctx context.Context, c *commands.Client, _ string) error { return c.Schema.Create(ctx) })
 	case "modules":
-		return modulesrepo.MigrateSchema(ctx, modules.NewClient(modules.Driver(driver)), driver.Dialect())
+		_, store = databoot.MustOpen(core, modules.NewClient, modules.Driver, modulesrepo.MigrateSchema)
 	case "loyalty":
-		return loyaltyrepo.MigrateSchema(ctx, loyalty.NewClient(loyalty.Driver(driver)), driver.Dialect())
-	default:
-		return users.NewClient(users.Driver(driver)).Schema.Create(ctx)
+		_, store = databoot.MustOpen(core, loyalty.NewClient, loyalty.Driver, loyaltyrepo.MigrateSchema)
+	case "users":
+		_, store = databoot.MustOpen(core, users.NewClient, users.Driver, func(ctx context.Context, c *users.Client, _ string) error { return c.Schema.Create(ctx) })
 	}
+	return store
 }

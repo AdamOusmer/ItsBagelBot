@@ -7,7 +7,6 @@ import "ItsBagelBot/internal/domain/rpc"
 
 type BasketCreateRequest struct {
 	UserID            string `json:"user_id"`
-	Username          string `json:"username,omitempty"`
 	RecipientUsername string `json:"recipient_username,omitempty"`
 	IPAddress         string `json:"ip_address,omitempty"`
 	PackageType       string `json:"package_type,omitempty"`

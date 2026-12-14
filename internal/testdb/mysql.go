@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/pkg/db"
 	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
 )
@@ -24,12 +25,7 @@ func MySQL(t *testing.T, prefix string, options ...func(*mysql.Config)) *sql.DB 
 	cfg, err := mysql.ParseDSN(dsn)
 	require.NoError(t, err)
 	cfg.DBName = ""
-	cfg.ParseTime = true
-	cfg.ClientFoundRows = false
-	if cfg.Params == nil {
-		cfg.Params = make(map[string]string)
-	}
-	cfg.Params["transaction_isolation"] = "'READ-COMMITTED'"
+	db.ConfigureSession(cfg)
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 20 * time.Second
 	cfg.WriteTimeout = 20 * time.Second
@@ -42,7 +38,6 @@ func MySQL(t *testing.T, prefix string, options ...func(*mysql.Config)) *sql.DB 
 	require.NoError(t, err)
 	t.Cleanup(func() { dropMySQL(t, admin, name) })
 	cfg.DBName = name
-	cfg.InterpolateParams = true
 	for _, option := range options {
 		option(cfg)
 	}

@@ -73,6 +73,10 @@ type QuoteChangedDTO struct {
 }
 
 type CommandChangedDTO struct {
+	ChangeID         int      `json:"change_id,omitempty"`
+	PreviousName     string   `json:"previous_name,omitempty"`
+	CommandID        int      `json:"command_id,omitempty"`
+	Revision         int      `json:"revision,omitempty"`
 	UserID           uint64   `json:"user_id"`
 	Name             string   `json:"name"`
 	Aliases          []string `json:"aliases,omitempty"`
@@ -118,10 +122,11 @@ type AutomationChangedDTO struct {
 }
 
 type CommandUsedDTO struct {
-	BatchID string `json:"batch_id,omitempty"`
-	UserID  uint64 `json:"user_id"`
-	Name    string `json:"name"`
-	Count   int64  `json:"count,omitempty"`
+	CommandID int    `json:"command_id,omitempty"`
+	BatchID   string `json:"batch_id,omitempty"`
+	UserID    uint64 `json:"user_id"`
+	Name      string `json:"name"`
+	Count     int64  `json:"count,omitempty"`
 }
 
 const SubjectTtsOverlayChanged = "data.overlays.tts.changed"

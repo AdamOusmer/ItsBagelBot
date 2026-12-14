@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

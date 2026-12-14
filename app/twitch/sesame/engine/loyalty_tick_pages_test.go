@@ -49,20 +49,17 @@ func TestWatchTickMissedNotificationResumesDueWindowAndPagination(t *testing.T) 
 		return &nats.Msg{Data: encoded}, err
 	}
 	// No key expiry is delivered. Another instance discovers the persisted due
-	// window without resetting it and the bounded due queue still finds it.
+	// window without resetting it.
 	before := f.fields(t)["due"]
 	f.clock.Arm(ctx, f.id)
 	require.Equal(t, before, f.fields(t)["due"])
-	queue := make(chan uint64, loyaltyQueueSize)
-	f.clock.queueDue(ctx, queue)
-	require.Equal(t, f.id, <-queue)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	fields := f.fields(t)
 	require.Equal(t, window, fields["window"])
 	require.Equal(t, "next", fields["cursor"])
 	require.Equal(t, "1", fields["chunk"])
 	f.now = f.now.Add(time.Second)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Equal(t, 2, calls)
 	require.EqualValues(t, 2, f.operations(t))
 	require.Empty(t, f.fields(t)["window"])
@@ -79,7 +76,7 @@ func TestWatchTickRejectsCorrelationAndCursorCycles(t *testing.T) {
 		encoded, err := codec.Marshal(reply)
 		return &nats.Msg{Data: encoded}, err
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Zero(t, f.operations(t))
 	require.Equal(t, "1", f.fields(t)["failures"])
 	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyClaimKey(f.id)).Build()).Error())
@@ -96,7 +93,7 @@ func TestWatchTickRejectsCorrelationAndCursorCycles(t *testing.T) {
 		encoded, err := codec.Marshal(reply)
 		return &nats.Msg{Data: encoded}, err
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Zero(t, f.operations(t))
 	require.Contains(t, f.fields(t)["last_error"], "cursor cycle")
 }
@@ -156,7 +153,7 @@ func TestWatchTickRequestsTiersOnlyWithSubBonus(t *testing.T) {
 				return &nats.Msg{Data: encoded}, err
 			}
 
-			f.clock.fire(context.Background(), f.id)
+			f.clock.fire(context.Background())
 
 			require.Equal(t, 1, requests)
 		})
@@ -179,7 +176,7 @@ func TestWatchTickPageContract(t *testing.T) {
 				return &nats.Msg{Data: encoded}, err
 			}
 
-			f.clock.fire(context.Background(), f.id)
+			f.clock.fire(context.Background())
 
 			require.Zero(t, f.operations(t))
 			if scenario.wantError {
@@ -216,15 +213,15 @@ func TestWatchTickDefinitiveCursorErrorStartsFreshWindow(t *testing.T) {
 		encoded, err := codec.Marshal(reply)
 		return &nats.Msg{Data: encoded}, err
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	oldWindow := f.fields(t)["window"]
 	f.now = f.now.Add(time.Second)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Empty(t, f.fields(t)["window"])
 	require.Equal(t, "1", f.fields(t)["active"])
 	require.Equal(t, strconv.FormatInt(f.now.Add(watchTickInterval).UnixMilli(), 10), f.fields(t)["due"])
 	f.now = f.now.Add(watchTickInterval + time.Second)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Equal(t, 3, calls)
 	require.EqualValues(t, 2, f.operations(t), "accepted chunks from abandoned window remain intact")
 	require.Empty(t, f.fields(t)["window"])
@@ -255,9 +252,9 @@ func TestWatchViewerSnapshotRequiresCompleteFirstPage(t *testing.T) {
 			}
 			// First confirmation binds the actual stream identity, then a fresh
 			// due window samples the first page within that stream.
-			f.clock.fire(t.Context(), f.id)
+			f.clock.fire(t.Context())
 			f.due(t)
-			f.clock.fire(t.Context(), f.id)
+			f.clock.fire(t.Context())
 			entries, ok, err := f.clock.viewers.Snapshot(t.Context(), f.id)
 			require.NoError(t, err)
 			require.Equal(t, complete, ok)
@@ -294,7 +291,7 @@ func TestWatchTickCursorSeenStaysBoundedAcrossWindows(t *testing.T) {
 		f.due(t)
 		for page := 0; page < pagesPerWindow; page++ {
 			f.now = f.now.Add(time.Second)
-			f.clock.fire(ctx, f.id)
+			f.clock.fire(ctx)
 			require.LessOrEqual(t, cursorSeenCount(f.fields(t)), pagesPerWindow-1)
 		}
 		require.Zero(t, cursorSeenCount(f.fields(t)))

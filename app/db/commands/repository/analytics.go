@@ -11,7 +11,7 @@ import (
 	"ItsBagelBot/app/db/commands/ent/fetchkey"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
-	"ItsBagelBot/internal/domain/event/data"
+
 	"ItsBagelBot/pkg/db"
 )
 
@@ -158,7 +158,7 @@ func addFlags(tally analytics.Tally, c *ent.Commands) {
 	}
 }
 
-func commandKeys(items []data.CommandChangedDTO) []commandKey {
+func commandKeys(items []commandEdit) []commandKey {
 	keys := make([]commandKey, 0, len(items))
 	for _, item := range items {
 		keys = append(keys, commandKey{userID: item.UserID, name: item.Name})

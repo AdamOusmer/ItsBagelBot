@@ -55,7 +55,7 @@ func (v *Store) ApplyAutomation(ctx context.Context, dto data.AutomationChangedD
 }
 
 func (v *Store) GetAutomations(ctx context.Context, userID uint64) ([]automation.Automation, bool, error) {
-	return getSection[automation.Automation](ctx, v, userID, automationsSection)
+	return getSection[automation.Automation](ctx, v.client, userID, automationsSection)
 }
 
 func (v *Store) AutomationsProjected(ctx context.Context, userID uint64) (bool, error) {

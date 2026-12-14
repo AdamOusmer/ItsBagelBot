@@ -10,9 +10,9 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 func RequestLocale(r *web.Request) kit.Locale {

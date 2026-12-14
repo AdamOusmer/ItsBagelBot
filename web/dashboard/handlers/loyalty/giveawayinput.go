@@ -15,7 +15,7 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

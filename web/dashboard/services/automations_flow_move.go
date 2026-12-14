@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 )
@@ -25,49 +26,17 @@ func flowRevisionOf(input SaveFlowInput) *int64 {
 	return &n
 }
 
-func (f *FlowStore) downgradeRefusal(ctx context.Context, req flowSave, row *domain.Automation) (*FlowResult, error) {
-	if flowStale(req.input, strconv.FormatInt(row.Revision, 10)) {
-		return &flowConflict, nil
-	}
-	rows, err := f.p.FlowCommands(ctx, req.userID)
-	if err != nil {
-		return nil, err
-	}
-	if flowCommandNameTaken(rows, req.target.Command, "") {
-		return &flowCommandExists, nil
-	}
-	return nil, nil
-}
-
 func (f *FlowStore) downgradeToCommand(ctx context.Context, req flowSave, id string) (FlowResult, error) {
-	userID, input := req.userID, req.input
-	row, err := f.s.AutomationGet(ctx, userID, id)
+	row, err := f.s.AutomationGet(ctx, req.userID, id)
 	if err != nil || row == nil {
 		return flowRefuse("not_found"), err
 	}
-	if refusal, err := f.downgradeRefusal(ctx, req, row); refusal != nil || err != nil {
-		return derefFlow(refusal), err
+	if flowStale(req.input, strconv.FormatInt(row.Revision, 10)) {
+		return flowConflict, nil
 	}
-	parked, err := f.s.AutomationUpsert(ctx, userID, AutomationInput{ID: id, Name: row.Name, Enabled: row.Enabled, Definition: input.Definition, ExpectedRevision: &row.Revision})
-	if err != nil {
-		return FlowResult{}, err
-	}
-	if !parked.OK {
-		return flowUpsertFailure(parked), nil
-	}
-	return f.writeParkedCommand(ctx, req, *row, parked.Automation.Revision), nil
-}
-
-func (f *FlowStore) writeParkedCommand(ctx context.Context, req flowSave, row domain.Automation, parkedRevision int64) FlowResult {
 	req.input = flowAsNew(req.input)
-	written, err := f.writeCommand(ctx, req, "")
-	if err != nil {
-		written = flowFailed(err)
-	}
-	if !written.OK() {
-		_, _ = f.s.AutomationUpsert(ctx, req.userID, AutomationInput{ID: row.ID, Name: row.Name, Enabled: row.Enabled, Definition: row.Definition, ExpectedRevision: &parkedRevision})
-	}
-	return written
+	req.move = &commandsrpc.MoveRequest{Change: commandsrpc.ModuleChange{AutomationID: id, Revision: row.Revision}}
+	return f.writeCommand(ctx, req, "")
 }
 
 func (f *FlowStore) downgradeToAlert(ctx context.Context, req flowSave, id string) (FlowResult, error) {
@@ -142,16 +111,14 @@ func (f *FlowStore) moveCommand(ctx context.Context, req flowSave, name string) 
 	if !input.ConfirmUpgrade {
 		return FlowResult{Reason: "needs_upgrade", Upgrade: report}, nil
 	}
+	if row.CommandID < 1 || row.Revision < 1 {
+		return flowConflict, nil
+	}
 	req.input = flowAsNew(input)
+	req.move = &commandsrpc.MoveRequest{Command: commandsrpc.DashboardRequest{Name: row.Name, ExpectedID: row.CommandID, ExpectedRev: row.Revision}, Change: commandsrpc.ModuleChange{FromCommand: true}}
 	written, err := f.saveNew(ctx, req, row.Name)
-	if err != nil || !written.OK() {
-		return written, err
-	}
 	written.Upgrade = report
-	if deleteErr := f.p.FlowCommandDelete(ctx, userID, row.Name); deleteErr != nil {
-		written.Warnings = append(written.Warnings, "command_delete_failed")
-	}
-	return written, nil
+	return written, err
 }
 
 func (f *FlowStore) moveAlertToSimple(ctx context.Context, req flowSave, report FlowAlertUpgrade) (FlowResult, error) {
@@ -161,6 +128,9 @@ func (f *FlowStore) moveAlertToSimple(ctx context.Context, req flowSave, report 
 		return written, err
 	}
 	written.Upgrade = report
+	if req.move != nil {
+		return written, nil
+	}
 	off, err := f.toggleAlert(ctx, req.userID, report.Alert, FlowToggle{})
 	if err != nil {
 		return FlowResult{}, err
@@ -183,6 +153,11 @@ func (f *FlowStore) moveAlert(ctx context.Context, req flowSave, alert flow.Aler
 	report := flowAlertReport(alert)
 	if !input.ConfirmUpgrade {
 		return FlowResult{Reason: "needs_upgrade", Upgrade: report}, nil
+	}
+	if target.Layer == "command" {
+		req.input = flowAsNew(input)
+		req.move = &commandsrpc.MoveRequest{Change: commandsrpc.ModuleChange{Alert: flowEnableKey(alert), ModuleRevision: flowModuleRev(row)}}
+		return f.moveAlertToSimple(ctx, req, report)
 	}
 	if target.Layer != "automation" {
 		return f.moveAlertToSimple(ctx, req, report)

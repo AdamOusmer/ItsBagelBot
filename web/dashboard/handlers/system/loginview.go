@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 )
 

@@ -72,17 +72,16 @@ func (v *ValkeyRecent) Record(chanID channelID, env *lane.Envelope, now time.Tim
 	if v.client == nil {
 		return
 	}
-	entries := chatEntriesFromEnvelope(env, now)
-	if entries == nil {
+	var solo [1]recentEntry
+	entries := chatEntriesFromEnvelope(env, now, solo[:0])
+	if len(entries) == 0 {
 		return
 	}
-	var early bool
 	v.mu.Lock()
 	v.pending[uint64(chanID)] = append(v.pending[uint64(chanID)], entries...)
+	before := v.buffered
 	v.buffered += len(entries)
-	if v.buffered >= recentFlushMaxBuffer {
-		early = true
-	}
+	early := before < recentFlushMaxBuffer && v.buffered >= recentFlushMaxBuffer
 	v.mu.Unlock()
 	if early {
 		go v.flush(context.Background())

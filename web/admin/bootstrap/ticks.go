@@ -9,7 +9,7 @@ import (
 
 	laravel "go.laravel.com"
 
-	"ItsBagelBot/web/dashboard/platform/servetls"
+	"ItsBagelBot/web/console/platform/servetls"
 
 	"ItsBagelBot/web/admin/services"
 )

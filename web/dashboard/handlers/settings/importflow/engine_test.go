@@ -14,8 +14,8 @@ import (
 	"ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/importer"
 
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/settings/importflow"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 )
 
 type fakeStore struct {

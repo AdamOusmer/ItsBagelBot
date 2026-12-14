@@ -43,13 +43,22 @@ if prior and prior ~= 'null' and ARGV[9] ~= 'null' then
  changed=old.admission_generation ~= new.admission_generation
 end
 if active ~= ARGV[1] or banned ~= ARGV[2] or changed then redis.call('HINCRBY',KEYS[2],'epoch',1) end
+if (redis.call('HGET',KEYS[1],'alpha') or '0') ~= ARGV[15] then
+ local version=redis.call('HINCRBY',KEYS[1],'alpha_version',1)
+ redis.call('HSET',KEYS[1],'alpha_pending',version)
+end
 redis.call('HSET',KEYS[1],'active',ARGV[1],'banned',ARGV[2],'status',ARGV[3],'commands_page_hidden',ARGV[4])
 redis.call('HSET',KEYS[1],'account_created_at',ARGV[7],'lifecycle',ARGV[9])
 redis.call('HSET',KEYS[1],'runtime_background',ARGV[10],'leaderboard_page_hidden',ARGV[11],'creator_code',ARGV[12],'songqueue_page_hidden',ARGV[13])
 if ARGV[5] ~= '' then redis.call('HSET',KEYS[1],'locale',ARGV[5]) end
 redis.call('HSET',KEYS[1],'voice_plan',ARGV[14],'alpha',ARGV[15])
 local existing=redis.call('TTL',KEYS[1]); if existing<0 or existing<tonumber(ARGV[6]) then redis.call('EXPIRE',KEYS[1],ARGV[6]) end
-return 1`)
+return tonumber(redis.call('HGET',KEYS[1],'alpha_pending') or '0')`)
+
+var AckOverlayInvalidation = NewScript(`
+if redis.call('HGET',KEYS[1],'account_created_at')~=ARGV[1] then return 0 end
+if redis.call('HGET',KEYS[1],'alpha_pending')~=ARGV[2] then return 0 end
+return redis.call('HDEL',KEYS[1],'alpha_pending')`)
 
 var hashRevisionGateLegacyDeleteScript = valkey_go.NewLuaScript(`-- user watch deletion
 if tonumber(redis.call('HGET',KEYS[2],'instance') or '0') > 0 then return 0 end

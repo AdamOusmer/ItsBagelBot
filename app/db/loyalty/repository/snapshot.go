@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/entutil"
 	"context"
 	"time"
 
@@ -136,7 +137,7 @@ func privateRead[T any](ctx context.Context, client *ent.Client, key snapshotKey
 	return db.WithTxResult(ctx, client, func(tx *ent.Tx) (T, error) {
 		var zero T
 		q := tx.Snapshot.Query().Where(key.match(), snapshot.OwnerNotNil(), snapshot.ExpiresAtMsGT(time.Now().UnixMilli()))
-		_, err := readLocked(ctx, q.Clone().ForShare().Only, q.Only)
+		_, err := entutil.ReadLocked(ctx, q.Clone().ForShare().Only, q.Only)
 		if ent.IsNotFound(err) {
 			return zero, ErrSnapshotGone
 		}

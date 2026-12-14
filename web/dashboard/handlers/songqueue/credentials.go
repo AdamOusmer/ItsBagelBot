@@ -12,9 +12,9 @@ import (
 
 	"ItsBagelBot/pkg/importer"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 )
 
 const appSaveFailed = "save_failed"

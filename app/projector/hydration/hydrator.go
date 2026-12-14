@@ -29,7 +29,7 @@ type store interface {
 	GetHydrationState(context.Context, uint64) (projection.HydrationState, error)
 	SetUserWithTTL(context.Context, uint64, projection.UserProjection, time.Duration) error
 	SetModulesWithTTL(context.Context, uint64, []projection.ModuleView, time.Duration) error
-	SetCommandsWithTTL(context.Context, uint64, []projection.CommandView, time.Duration) error
+	SetCommandsWithTTL(context.Context, uint64, rpcprojection.CommandsReply, time.Duration) error
 }
 
 type fetchers struct {
@@ -39,14 +39,8 @@ type fetchers struct {
 }
 
 type Seed struct {
-	CommandsKnown bool
-	Commands      []projection.CommandView
-	ModulesKnown  bool
-	Modules       []projection.ModuleView
-}
-
-func CommandsSeed(commands []projection.CommandView) Seed {
-	return Seed{CommandsKnown: true, Commands: append([]projection.CommandView(nil), commands...)}
+	ModulesKnown bool
+	Modules      []projection.ModuleView
 }
 
 func ModulesSeed(modules []projection.ModuleView) Seed {
@@ -280,22 +274,20 @@ func (h *Hydrator) fillModules(ctx context.Context, j job) {
 	})
 }
 
+func (h *Hydrator) PrimeCommands(ctx context.Context, userID uint64, snapshot rpcprojection.CommandsReply) error {
+	if snapshot.Error != "" {
+		return errors.New(snapshot.Error)
+	}
+	return h.store.SetCommandsWithTTL(ctx, userID, snapshot, h.queryTTL)
+}
+
 func (h *Hydrator) fillCommands(ctx context.Context, j job) {
-	write := func(ctx context.Context, cmds []projection.CommandView) error {
-		return h.store.SetCommandsWithTTL(ctx, j.userID, cmds, j.ttl)
-	}
-	if j.seed.CommandsKnown {
-		if err := write(ctx, j.seed.Commands); err != nil {
-			h.logFailure("commands write", j.userID, err)
-		}
-		return
-	}
 	fillSection(ctx, h, j, section[rpcprojection.CommandsReply]{
 		name:     "commands",
 		fetch:    h.fetch.commands,
 		replyErr: func(r rpcprojection.CommandsReply) string { return r.Error },
 		write: func(ctx context.Context, r rpcprojection.CommandsReply) error {
-			return write(ctx, r.Commands)
+			return h.store.SetCommandsWithTTL(ctx, j.userID, r, j.ttl)
 		},
 	})
 }

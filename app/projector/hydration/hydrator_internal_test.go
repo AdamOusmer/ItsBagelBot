@@ -37,8 +37,8 @@ func (s *fakeStore) SetModulesWithTTL(ctx context.Context, id uint64, modules []
 	return s.setModules(ctx, id, modules, ttl)
 }
 
-func (s *fakeStore) SetCommandsWithTTL(ctx context.Context, id uint64, commands []projection.CommandView, ttl time.Duration) error {
-	return s.setCommands(ctx, id, commands, ttl)
+func (s *fakeStore) SetCommandsWithTTL(ctx context.Context, id uint64, snapshot rpcprojection.CommandsReply, ttl time.Duration) error {
+	return s.setCommands(ctx, id, snapshot.Commands, ttl)
 }
 
 type write struct {

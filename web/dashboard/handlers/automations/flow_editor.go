@@ -19,8 +19,8 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
 	"ItsBagelBot/web/dashboard/services"

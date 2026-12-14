@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 
+	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -70,9 +71,11 @@ func TestOverlayInstallsCountAddsRestylesAndRemoves(t *testing.T) {
 func TestUsageNoticesRecordStreamCounters(t *testing.T) {
 	_, repo := setup(t)
 	capture := usageCapture(t, repo)
-	nc := testnats.Connect(t)
-	_, err := bus.QueueSubscribeCore(nc, overlaysrpc.UsageSubject, "overlays-usage", repo.RecordUsage)
+	nc := testnats.Connect(t, nats.PermissionErrOnSubscribe(true))
+	usage, err := bus.QueueSubscribeCore(t.Context(), bus.CoreQueue{NC: nc, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}, repo.RecordUsage)
 	require.NoError(t, err)
+	defer usage.Close()
+	require.Eventually(t, usage.Ready, 5*time.Second, time.Millisecond)
 
 	songs := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsageSongs, Variant: "glass"}
 	tts := overlaysrpc.Usage{Section: overlaysrpc.SectionTTS, Kind: overlaysrpc.UsageTTS, Variant: overlaysrpc.NoVariant}

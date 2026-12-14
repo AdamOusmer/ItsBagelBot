@@ -11,7 +11,7 @@ import (
 
 	"ItsBagelBot/internal/adminauth"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/resources"
 	"ItsBagelBot/web/admin/services"

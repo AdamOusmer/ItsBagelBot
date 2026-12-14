@@ -8,7 +8,7 @@ import (
 
 	"ItsBagelBot/internal/domain/rpc/manage"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 

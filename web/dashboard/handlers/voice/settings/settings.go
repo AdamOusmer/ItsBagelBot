@@ -12,7 +12,7 @@ import (
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/pkg/catalog"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 type Fields map[string]string

@@ -47,25 +47,47 @@ func (d *EventDedup) Effect(ctx context.Context, ref EffectRef, run func(context
 	}
 	ref.Identity, ref.Effect = strings.Clone(ref.Identity), strings.Clone(ref.Effect)
 	effect, fresh := d.reserveForContext(ctx, ref)
-	confirmed := effect.handoff
-	idempotency.Join(ctx, confirmed)
+	joined := idempotency.Join(ctx, effect.handoff)
 	if !fresh {
-		return nil
+		return effect.joinPeer(ctx, joined)
 	}
 	state, err := d.acquireForContext(ctx, effect)
 	if err != nil || state != 0 {
 		return d.resolveAcquisition(effect, leaseResult{state: state, err: err})
 	}
-	if !d.beginEffect(effect) {
-		d.removeEffect(effect)
-		confirmed.Resolve(effectBusy{})
-		return effectBusy{}
+	if ok, lost := d.beginEffect(effect); !ok {
+		return d.rejectBeforeRun(effect, lost)
 	}
+	return d.runEffect(ctx, effect, run)
+}
+
+func (effect completedEffect) joinPeer(ctx context.Context, joined bool) error {
+	// Expired source deliveries only retain a local duplicate fence until reporter cleanup.
+	if joined || effect.owner == "" {
+		return nil
+	}
+	return waitEffect(ctx, effect.handoff)
+}
+
+func (d *EventDedup) rejectBeforeRun(effect completedEffect, lost bool) error {
+	effect.err = effectBusy{}
+	if lost {
+		d.resolveEffect(effect)
+	} else {
+		d.queueCompleted(effect)
+	}
+	return effect.err
+}
+
+func (d *EventDedup) runEffect(ctx context.Context, effect completedEffect, run func(context.Context) error) (err error) {
 	child, w := idempotency.NewWork(ctx)
 	w.Watch(func(r idempotency.Result) { d.finishEffect(effect, r) })
 	defer func() {
-		if !idempotency.Tracking(ctx) && !w.Deferred() {
-			waitEffect(ctx, confirmed)
+		if idempotency.Tracking(ctx) || w.Deferred() {
+			return
+		}
+		if settled := waitEffect(ctx, effect.handoff); err == nil {
+			err = settled
 		}
 	}()
 	defer w.SealOnReturn(&err)
@@ -128,33 +150,33 @@ func (d *EventDedup) reserveEffect(ctx context.Context, ref EffectRef) (complete
 	return completedEffect{ref: ref, handoff: h, owner: owner, delivery: delivery, ttl: ttl}, true
 }
 
-func (d *EventDedup) beginEffect(effect completedEffect) bool {
+func (d *EventDedup) beginEffect(effect completedEffect) (ready, lost bool) {
 	s := d.shard(effect.ref)
 	s.Lock()
 	defer s.Unlock()
 	entry := s.effects[effect.ref]
-	if entry == nil {
-		return false
+	if entry == nil || entry.handoff != effect.handoff {
+		return false, false
 	}
-	if entry.handoff != effect.handoff {
-		return false
+	if entry.lost {
+		return false, true
 	}
-	if entry.lost || !entry.delivery.alive() {
-		return false
-	}
-	return true
+	return entry.delivery.alive(), false
 }
 
-func waitEffect(ctx context.Context, h *idempotency.Handoff) {
-	done := make(chan struct{})
-	h.Watch(func(r idempotency.Result) {
+func waitEffect(ctx context.Context, h *idempotency.Handoff) error {
+	done := make(chan error, 1)
+	sub := h.Watch(func(r idempotency.Result) {
 		if r.Final {
-			close(done)
+			done <- r.Err
 		}
 	})
 	select {
 	case <-ctx.Done():
-	case <-done:
+		sub.Cancel()
+		return ctx.Err()
+	case err := <-done:
+		return err
 	}
 }
 
@@ -175,14 +197,16 @@ func (d *EventDedup) finishEffect(effect completedEffect, r idempotency.Result) 
 	if !r.Final {
 		return
 	}
+	// Counter bumps already changed the live balance and cannot safely replay.
+	if r.Err == errCounterUnsent {
+		switch effect.ref.Effect {
+		case effectUse, EffectEarn:
+			effect.committed = false
+		}
+	}
 	if effect.committed {
 		effect.delivery.hold()
 	}
 	effect.err = r.Err
-	if effect.delivery.sourceExpired() {
-		d.removeEffect(effect)
-		effect.handoff.Resolve(r.Err)
-		return
-	}
 	d.queueCompleted(effect)
 }

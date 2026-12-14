@@ -16,8 +16,38 @@ const (
 // Changing CounterPartitions reroutes channels between ordered lanes: drain every partition first.
 const CounterPartitions = 8
 
+var (
+	counterSubjects    = partitionSubjects(SubjectLoyaltyCounters)
+	commandUseSubjects = partitionSubjects(SubjectCommandUsed)
+	earnedSubjects     = partitionSubjects(SubjectLoyaltyEarned)
+)
+
 func CounterSubject(userID uint64) string {
-	return SubjectLoyaltyCounters + "." + strconv.FormatUint(userID%CounterPartitions, 10)
+	return counterSubjects[userID%CounterPartitions]
+}
+
+func CommandUseSubject(userID uint64) string {
+	return commandUseSubjects[userID%CounterPartitions]
+}
+
+func EarnedSubject(userID uint64) string {
+	return earnedSubjects[userID%CounterPartitions]
+}
+
+func partitionSubjects(prefix string) [CounterPartitions]string {
+	var subjects [CounterPartitions]string
+	for i := range subjects {
+		subjects[i] = prefix + "." + strconv.Itoa(i)
+	}
+	return subjects
+}
+
+func Partitions(subject func(uint64) string) []string {
+	subjects := make([]string, CounterPartitions)
+	for i := range subjects {
+		subjects[i] = subject(uint64(i))
+	}
+	return subjects
 }
 
 const (
@@ -76,8 +106,6 @@ type LoyaltyEarnEntry struct {
 	WatchSeconds uint64 `json:"watch_seconds,omitempty"`
 }
 
-// BatchID is stable across uncertain publish retries; old deliveries fall back
-// to their broker message UUID. SQL receipts have no expiry.
 type LoyaltyEarnedDTO struct {
 	BatchID string             `json:"batch_id,omitempty"`
 	UserID  uint64             `json:"user_id"`

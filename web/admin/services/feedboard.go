@@ -10,7 +10,7 @@ import (
 
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const feedBoardSize = 5

@@ -15,7 +15,6 @@ import (
 	projectorrpc "ItsBagelBot/internal/domain/rpc/projector"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/monitor"
 
 	"github.com/nats-io/nats.go"
@@ -29,7 +28,6 @@ type Dashboard struct {
 	invalidations *bus.Invalidations
 	hydrator      *hydration.Hydrator
 	log           *zap.Logger
-	writeGate     chan struct{}
 	commandsRead  sectionRead[[]projection.CommandView]
 	modulesRead   sectionRead[[]projection.ModuleView]
 }
@@ -46,34 +44,39 @@ type DashboardConfig struct {
 func SubscribeDashboard(w bus.RPCWiring, cfg DashboardConfig) error {
 	nc, store, prefix, commandsTopic, modulesTopic := w.NC, cfg.Store, cfg.Prefix, cfg.CommandsTopic, cfg.ModulesTopic
 	invalidations, hydrator, queueGroup, app, log := cfg.Invalidations, cfg.Hydrator, w.Queue, w.App, w.Log
-	writeConcurrency := env.GetInt("PROJECTOR_WRITE_CONCURRENCY", 8)
-	if writeConcurrency <= 0 {
-		writeConcurrency = 8
-	}
-
 	d := &Dashboard{
 		nc:            nc,
 		store:         store,
 		invalidations: invalidations,
 		hydrator:      hydrator,
 		log:           log,
-		writeGate:     make(chan struct{}, writeConcurrency),
 	}
-	commandsFlight := &sectionFlight[rpcprojection.CommandsReply, []projection.CommandView]{
-		nc:    nc,
-		topic: commandsTopic,
-		pick:  func(r rpcprojection.CommandsReply) ([]projection.CommandView, string) { return r.Commands, r.Error },
+	commandsFlight := &sectionFlight[rpcprojection.CommandsReply, struct{}]{
+		nc: nc, topic: commandsTopic,
+		pick: d.commandFill,
 	}
 	d.commandsRead = sectionRead[[]projection.CommandView]{
 		readFailure: "projector command valkey read failed",
-		cached:      store.GetCommands,
-		fill:        commandsFlight.load,
-		seed:        hydration.CommandsSeed,
+		cached:      store.GetCommandsPrimary,
+		fill: func(ctx context.Context, id uint64, req projectorrpc.DashboardRequest) ([]projection.CommandView, string) {
+			if _, failure := commandsFlight.load(ctx, id, req); failure != "" {
+				return nil, failure
+			}
+			rows, ready, err := store.GetCommandsPrimary(ctx, id)
+			if err != nil {
+				return nil, err.Error()
+			}
+			if !ready {
+				return nil, "command projection incomplete"
+			}
+			return rows, ""
+		},
+		seed: func([]projection.CommandView) hydration.Seed { return hydration.Seed{} },
 	}
 	modulesFlight := &sectionFlight[rpcprojection.ModulesReply, []projection.ModuleView]{
 		nc:    nc,
 		topic: modulesTopic,
-		pick:  func(r rpcprojection.ModulesReply) ([]projection.ModuleView, string) { return r.Modules, r.Error },
+		pick:  d.moduleFill,
 	}
 	d.modulesRead = sectionRead[[]projection.ModuleView]{
 		readFailure: "projector module valkey read failed",
@@ -83,9 +86,6 @@ func SubscribeDashboard(w bus.RPCWiring, cfg DashboardConfig) error {
 	}
 
 	if err := bus.QueueSubscribeJSON[projectorrpc.DashboardRequest, rpcprojection.CommandsReply](nc, prefix+".commands.get", queueGroup, 2*time.Second, app, log, d.handleCommandsGet); err != nil {
-		return err
-	}
-	if err := bus.QueueSubscribeJSON[projectorrpc.DashboardRequest, rpcprojection.CommandsReply](nc, prefix+".commands.replace", queueGroup, 2*time.Second, app, log, d.handleCommandsReplace); err != nil {
 		return err
 	}
 	if err := bus.QueueSubscribeJSON[projectorrpc.DashboardRequest, rpcprojection.ModulesReply](nc, prefix+".modules.get", queueGroup, 2*time.Second, app, log, d.handleModulesGet); err != nil {
@@ -114,12 +114,14 @@ type sectionFlight[Rep, T any] struct {
 	group singleflight.Group
 	nc    *nats.Conn
 	topic string
-	pick  func(Rep) (T, string)
+	pick  func(context.Context, uint64, Rep) (T, string)
 }
 
 func (f *sectionFlight[Rep, T]) load(ctx context.Context, userID uint64, req projectorrpc.DashboardRequest) (T, string) {
 	done := f.group.DoChan(strconv.FormatUint(userID, 10), func() (any, error) {
-		return f.fetch(ctx, req), nil
+		fillCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		return f.fetch(fillCtx, userID, req), nil
 	})
 	select {
 	case res := <-done:
@@ -131,12 +133,12 @@ func (f *sectionFlight[Rep, T]) load(ctx context.Context, userID uint64, req pro
 	}
 }
 
-func (f *sectionFlight[Rep, T]) fetch(ctx context.Context, req projectorrpc.DashboardRequest) sectionFill[T] {
+func (f *sectionFlight[Rep, T]) fetch(ctx context.Context, userID uint64, req projectorrpc.DashboardRequest) sectionFill[T] {
 	source, err := bus.RequestJSONTimeout[Rep](ctx, f.nc, f.topic, req, 1500*time.Millisecond)
 	if err != nil {
 		return sectionFill[T]{err: err.Error()}
 	}
-	items, failure := f.pick(source)
+	items, failure := f.pick(ctx, userID, source)
 	if failure != "" {
 		return sectionFill[T]{err: failure}
 	}
@@ -179,22 +181,50 @@ func (d *Dashboard) handleCommandsGet(ctx context.Context, req projectorrpc.Dash
 	return rpcprojection.CommandsReply{UserID: r.userID, Commands: r.items, Refusal: r.refusal}
 }
 
-func (d *Dashboard) handleCommandsReplace(ctx context.Context, req projectorrpc.DashboardRequest) rpcprojection.CommandsReply {
-	userID, err := bus.NonZeroUserID(req.UserID)
-	if err != nil {
-		return rpcprojection.CommandsReply{Refusal: bus.Classify(err)}
-	}
-	d.writeCommandsAsync(userID, req.Commands)
-	return rpcprojection.CommandsReply{UserID: req.UserID, Commands: req.Commands}
-}
-
 func (d *Dashboard) handleModulesGet(ctx context.Context, req projectorrpc.DashboardRequest) rpcprojection.ModulesReply {
 	r := readSection(ctx, d, req, d.modulesRead)
 	return rpcprojection.ModulesReply{UserID: r.userID, Modules: r.items, Refusal: r.refusal}
 }
 
+func (d *Dashboard) commandFill(ctx context.Context, id uint64, r rpcprojection.CommandsReply) (struct{}, string) {
+	if err := d.hydrator.PrimeCommands(ctx, id, r); err != nil {
+		return struct{}{}, err.Error()
+	}
+	return struct{}{}, ""
+}
+
+func (d *Dashboard) moduleFill(ctx context.Context, userID uint64, source rpcprojection.ModulesReply) ([]projection.ModuleView, string) {
+	if source.Error != "" {
+		return nil, source.Error
+	}
+	// An event can land on a cold hash while the owner is serving this snapshot.
+	current, _, err := d.store.GetModulesPrimary(ctx, userID)
+	if err != nil {
+		return nil, err.Error()
+	}
+	return mergeModuleSnapshot(current, source.Modules)
+}
+
+func mergeModuleSnapshot(current map[string]projection.ModuleView, fetchedRows []projection.ModuleView) ([]projection.ModuleView, string) {
+	if len(current) == 0 {
+		return fetchedRows, ""
+	}
+	incoming := projection.ModuleMap(fetchedRows)
+	known, fetched := current["loyalty"].AccountCreatedAt, incoming["loyalty"].AccountCreatedAt
+	if min(known, fetched) > 0 && known != fetched {
+		return nil, "module account changed during load"
+	}
+	for name, row := range current {
+		other, found := incoming[name]
+		if !found || row.Revision > other.Revision {
+			incoming[name] = row
+		}
+	}
+	return projection.ModuleList(incoming), ""
+}
+
 func (d *Dashboard) cachedModuleList(ctx context.Context, userID uint64) ([]projection.ModuleView, bool, error) {
-	byName, projected, err := d.store.GetModules(ctx, userID)
+	byName, projected, err := d.store.GetModulesPrimary(ctx, userID)
 	if err != nil || !projected {
 		return nil, projected, err
 	}
@@ -209,59 +239,15 @@ func (d *Dashboard) handleModulesReplace(ctx context.Context, req projectorrpc.D
 	if err := d.store.SetModules(ctx, userID, req.Modules); err != nil {
 		return rpcprojection.ModulesReply{Refusal: bus.Classify(err)}
 	}
-	// Invalidate only after the primary write and echo the accepted state.
-	byName, _, err := d.store.GetModulesPrimary(ctx, userID)
+	if err := d.invalidations.Publish(invalidate.ScopeModules, userID); err != nil {
+		return rpcprojection.ModulesReply{Refusal: bus.Classify(err)}
+	}
+	rows, projected, err := d.cachedModuleList(ctx, userID)
 	if err != nil {
 		return rpcprojection.ModulesReply{Refusal: bus.Classify(err)}
 	}
-	d.invalidations.Publish(invalidate.ScopeModules, userID)
-	return rpcprojection.ModulesReply{UserID: req.UserID, Modules: projection.ModuleList(byName)}
-}
-
-func (d *Dashboard) writeCommandsAsync(userID uint64, commands []projection.CommandView) {
-	commands = append([]projection.CommandView(nil), commands...)
-	d.writeAsync(userID, projectionWrite{
-		section: "commands",
-		failure: "projector command valkey write failed",
-		keys:    commandKeys(commands),
-		set:     func(ctx context.Context) error { return d.store.SetCommands(ctx, userID, commands) },
-	})
-}
-
-func commandKeys(commands []projection.CommandView) []string {
-	keys := make([]string, 0, len(commands))
-	for _, c := range commands {
-		keys = append(keys, c.Name)
-		keys = append(keys, c.Aliases...)
+	if !projected {
+		return rpcprojection.ModulesReply{Refusal: unreachable("module projection incomplete")}
 	}
-	return keys
-}
-
-type projectionWrite struct {
-	section string
-	failure string
-	keys    []string
-	set     func(ctx context.Context) error
-}
-
-func (d *Dashboard) writeAsync(userID uint64, w projectionWrite) {
-	go func() {
-		d.writeGate <- struct{}{}
-		defer func() { <-d.writeGate }()
-
-		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-		defer cancel()
-
-		if err := w.set(ctx); err != nil {
-			d.writeFailed(userID, w, err)
-			return
-		}
-		d.invalidations.Publish(w.section, userID, w.keys...)
-	}()
-}
-
-func (d *Dashboard) writeFailed(userID uint64, w projectionWrite, err error) {
-	if d.log != nil {
-		d.log.Warn(w.failure, zap.Uint64("user_id", userID), zap.Error(err))
-	}
+	return rpcprojection.ModulesReply{UserID: req.UserID, Modules: rows}
 }

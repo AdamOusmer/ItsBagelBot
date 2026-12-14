@@ -17,12 +17,12 @@ import (
 	"go.laravel.com/config"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/analytics"
 	"ItsBagelBot/web/dashboard/platform/edgepurge"
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 
 	"github.com/nats-io/nats.go"
 	valkey_go "github.com/valkey-io/valkey-go"

@@ -37,11 +37,10 @@ func main() {
 	defer done()
 	log := core.Log
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error { return repository.MigrateSchema(ctx, client) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return repository.MigrateSchema(ctx, client)
+	})
+	defer store.Close()
 
 	nc := svcboot.MustRPCConn(core, bus.RPCURL(core.NATSURL))
 	defer nc.Close()
@@ -83,12 +82,7 @@ func main() {
 	cleanupSubject := conf.NotificationsCleanup.Get()
 	svcboot.FatalIf(log, rpc.SubscribeMaintenance(wiring, cleanupSubject), "failed to subscribe maintenance rpc")
 
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	})
+	store.ServeHealth(nc, queueGroup)
 
 	log.Info("notifications service ready",
 		zap.String("admin_prefix", adminPrefix),

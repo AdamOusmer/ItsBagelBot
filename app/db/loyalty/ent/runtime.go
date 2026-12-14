@@ -172,6 +172,10 @@ func init() {
 	counterentry.UpdateDefaultUpdatedAt = counterentryDescUpdatedAt.UpdateDefault.(func() time.Time)
 	counteroffsetFields := schema.CounterOffset{}.Fields()
 	_ = counteroffsetFields
+	// counteroffsetDescStreamCreated is the schema descriptor for stream_created field.
+	counteroffsetDescStreamCreated := counteroffsetFields[2].Descriptor()
+	// counteroffset.DefaultStreamCreated holds the default value on creation for the stream_created field.
+	counteroffset.DefaultStreamCreated = counteroffsetDescStreamCreated.Default.(int64)
 	// counteroffsetDescID is the schema descriptor for id field.
 	counteroffsetDescID := counteroffsetFields[0].Descriptor()
 	// counteroffset.IDValidator is a validator for the "id" field. It is called by the builders before save.

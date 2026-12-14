@@ -6,6 +6,7 @@ ignore ./node_modules
 
 require (
 	ItsBagelBot v0.0.0
+	ItsBagelBot/web/console v0.0.0
 	github.com/google/uuid v1.6.0
 	github.com/nats-io/nats-server/v2 v2.15.2
 	github.com/nats-io/nats.go v1.55.0
@@ -45,7 +46,6 @@ require (
 	github.com/nats-io/nkeys v0.4.16 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/newrelic/go-agent/v3 v3.45.0 // indirect
-	github.com/puzpuzpuz/xsync/v4 v4.5.0 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/rs/cors v1.11.1 // indirect
 	github.com/synadia-io/orbit.go/jetstreamext v0.3.2 // indirect
@@ -75,4 +75,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace ItsBagelBot => ../..
+replace (
+	ItsBagelBot => ../..
+	ItsBagelBot/web/console => ../console
+)

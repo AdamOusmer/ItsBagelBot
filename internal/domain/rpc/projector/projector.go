@@ -10,9 +10,8 @@ import (
 )
 
 type DashboardRequest struct {
-	UserID   string                   `json:"user_id"`
-	Commands []projection.CommandView `json:"commands,omitempty"`
-	Modules  []projection.ModuleView  `json:"modules,omitempty"`
+	UserID  string                  `json:"user_id"`
+	Modules []projection.ModuleView `json:"modules,omitempty"`
 }
 
 type StatusRequest struct {

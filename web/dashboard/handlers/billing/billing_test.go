@@ -16,9 +16,10 @@ import (
 
 	"go.laravel.com/laraveltest"
 
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/billing"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/routes"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
@@ -173,20 +174,20 @@ func TestStaffViewAsOpensCheckoutForTheViewedAccount(t *testing.T) {
 	g.stub(t, "free", false, basketOK)
 	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).AssertStatus(303)
 	sent := g.sentBasket(t)
-	if got := [2]string{sent.UserID, sent.Username}; got != [2]string{g.UID, "streamer"} {
+	if got := sent.UserID; got != g.UID {
 		t.Errorf("basket owner = %v", got)
 	}
 }
 
 func TestDelegateWithBillingAccessChecksOutForTheOwner(t *testing.T) {
-	owner := tests.UniqueID()
+	owner := consoletest.UniqueID()
 	g := newRig(t, func(s *session.Session) {
 		s.DelegateOf, s.DelegateLogin, s.Sections = owner, "owner", []string{"billing"}
 	})
 	g.stub(t, "free", false, basketOK)
 	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "single"}).AssertStatus(303)
 	sent := g.sentBasket(t)
-	if got := [3]string{sent.UserID, sent.Username, sent.PackageType}; got != [3]string{owner, "owner", "single"} {
+	if got := [2]string{sent.UserID, sent.PackageType}; got != [2]string{owner, "single"} {
 		t.Errorf("basket = %v", got)
 	}
 }

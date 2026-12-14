@@ -18,26 +18,30 @@ type preparedEffect struct {
 	result chan leaseResult
 }
 
-func (p *Pipeline) prepareHandlerEffects(ctx context.Context, c *module.Context, views map[string]projection.ModuleView) context.Context {
-	if !p.dedup.active(EventIdentity(&c.Env)) {
+func (p *Pipeline) prepareHandlerEffects(ctx context.Context, c *module.Context, views map[string]projection.ModuleView, route *eventRoute) context.Context {
+	identity := EventIdentity(&c.Env)
+	if len(route.protected) == 0 || !p.dedup.active(identity) {
 		return ctx
 	}
-	plan := map[EffectRef]preparedEffect{}
-	for ordinal, m := range p.registry.For(c.Env.Type) {
-		if !m.ProtectReplay || m.Events[c.Env.Type] == nil {
+	var plan map[EffectRef]preparedEffect
+	for _, idx := range route.protected {
+		h := &route.handlers[idx]
+		if !p.enabled(h.m, views, c) {
 			continue
 		}
-		if !p.enabled(m, views, c) {
-			continue
+		if plan == nil {
+			plan = make(map[EffectRef]preparedEffect, len(route.protected))
 		}
-		h := boundHandler{m: m, ordinal: ordinal}
-		ref := EffectRef{Identity: EventIdentity(&c.Env), Effect: h.effectScope()}
+		ref := EffectRef{Identity: identity, Effect: h.scope}
 		effect, fresh := p.dedup.reserveEffect(ctx, ref)
 		prepared := preparedEffect{effect: effect, fresh: fresh}
 		if fresh {
 			prepared.result = p.dedup.enqueueAcquisition(ctx, effect)
 		}
 		plan[ref] = prepared
+	}
+	if plan == nil {
+		return ctx
 	}
 	return context.WithValue(ctx, effectPlanKey{}, plan)
 }

@@ -17,9 +17,9 @@ import (
 	flow "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

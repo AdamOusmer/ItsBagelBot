@@ -45,12 +45,21 @@ func WithTxResult[R any, T Tx](ctx context.Context, client TxStarter[T], fn func
 	if err != nil {
 		return zero, err
 	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
 	out, err := fn(tx)
 	if err != nil {
-		_ = tx.Rollback()
 		return zero, err
 	}
-	return out, tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return zero, err
+	}
+	committed = true
+	return out, nil
 }
 
 func RetryWithTx[T Tx](ctx context.Context, client TxStarter[T], fn func(tx T) error) error {

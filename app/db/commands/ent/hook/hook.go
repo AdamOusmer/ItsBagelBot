@@ -8,6 +8,30 @@ import (
 	"fmt"
 )
 
+// The CommandMoveFunc type is an adapter to allow the use of ordinary
+// function as CommandMove mutator.
+type CommandMoveFunc func(context.Context, *ent.CommandMoveMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CommandMoveFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CommandMoveMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandMoveMutation", m)
+}
+
+// The CommandPublicationFunc type is an adapter to allow the use of ordinary
+// function as CommandPublication mutator.
+type CommandPublicationFunc func(context.Context, *ent.CommandPublicationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CommandPublicationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CommandPublicationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandPublicationMutation", m)
+}
+
 // The CommandUseBatchFunc type is an adapter to allow the use of ordinary
 // function as CommandUseBatch mutator.
 type CommandUseBatchFunc func(context.Context, *ent.CommandUseBatchMutation) (ent.Value, error)
@@ -20,6 +44,18 @@ func (f CommandUseBatchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandUseBatchMutation", m)
 }
 
+// The CommandWatermarkFunc type is an adapter to allow the use of ordinary
+// function as CommandWatermark mutator.
+type CommandWatermarkFunc func(context.Context, *ent.CommandWatermarkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CommandWatermarkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CommandWatermarkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandWatermarkMutation", m)
+}
+
 // The CommandsFunc type is an adapter to allow the use of ordinary
 // function as Commands mutator.
 type CommandsFunc func(context.Context, *ent.CommandsMutation) (ent.Value, error)
@@ -30,6 +66,18 @@ func (f CommandsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommandsMutation", m)
+}
+
+// The DeliveryOffsetFunc type is an adapter to allow the use of ordinary
+// function as DeliveryOffset mutator.
+type DeliveryOffsetFunc func(context.Context, *ent.DeliveryOffsetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DeliveryOffsetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DeliveryOffsetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DeliveryOffsetMutation", m)
 }
 
 // The FetchDefinitionFunc type is an adapter to allow the use of ordinary

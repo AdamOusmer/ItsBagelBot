@@ -14,6 +14,8 @@ type Request struct {
 }
 
 type CommandView struct {
+	CommandID        int      `json:"command_id,omitempty"`
+	Revision         int      `json:"revision,omitempty"`
 	Name             string   `json:"name"`
 	Aliases          []string `json:"aliases,omitempty"`
 	Response         string   `json:"response"`
@@ -61,6 +63,7 @@ type UserReply struct {
 }
 
 type CommandsReply struct {
+	ChangeID int           `json:"change_id,omitempty"`
 	UserID   string        `json:"user_id"`
 	Commands []CommandView `json:"commands"`
 	rpc.Refusal

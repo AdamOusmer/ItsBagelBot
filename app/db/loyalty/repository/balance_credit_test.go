@@ -170,3 +170,34 @@ func TestBalanceCreditOverflowLeavesKeyAvailable(t *testing.T) {
 	require.EqualValues(t, math.MaxInt64, got.Balance.Points)
 	require.Equal(t, "viewer", got.Balance.ViewerLogin)
 }
+
+func TestBalanceCreditPinsFirstKnownAccountBeforeWatch(t *testing.T) {
+	for _, initial := range []int64{0, 100} {
+		t.Run(map[int64]string{0: "legacy", 100: "fresh"}[initial], func(t *testing.T) {
+			r, _ := sqliteRetentionRepo(t)
+			ctx := t.Context()
+			credit := loyaltyrepo.BalanceCredit{UserID: 42, ViewerID: 7, Value: 50, Key: "raffle:old:1", AccountCreatedAt: initial}
+			_, err := r.BalanceCredit(ctx, credit)
+			require.NoError(t, err)
+			credit.AccountCreatedAt = 100
+			credit.Key = "raffle:old:2"
+			_, err = r.BalanceCredit(ctx, credit)
+			require.NoError(t, err)
+
+			credit.AccountCreatedAt = 200
+			credit.Key = "raffle:new:1"
+			_, err = r.BalanceCredit(ctx, credit)
+			require.ErrorIs(t, err, loyaltyrepo.ErrCreditAccountMismatch)
+			require.NoError(t, r.RestoreUser(ctx, 42, 200))
+			current, err := r.BalanceCredit(ctx, credit)
+			require.NoError(t, err)
+			require.EqualValues(t, 50, current.Balance.Points)
+
+			require.NoError(t, r.DeleteAccount(ctx, 42, 100))
+			balance, found, err := r.BalanceGet(ctx, 42, 7)
+			require.NoError(t, err)
+			require.True(t, found)
+			require.EqualValues(t, 50, balance.Points)
+		})
+	}
+}

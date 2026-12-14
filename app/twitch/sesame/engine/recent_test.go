@@ -331,3 +331,14 @@ func TestNukeClampsTheRequestedDuration(t *testing.T) {
 		})
 	}
 }
+
+func TestRecentLogRecordsAfterWrappedEntriesExpire(t *testing.T) {
+	log := NewRecentLog()
+	for _, rec := range fillerRecords(recentRingCap + 8) {
+		log.Record(123, rec.env, rec.at)
+	}
+	now := nukeClockBase.Add(recentTTL + time.Minute)
+	log.Record(123, soloChatEnv("987", "fresh phrase"), now)
+	require.Equal(t, []RecentHit{{UserID: 987}}, log.Sweep(t.Context(), 123, "fresh phrase", now))
+	require.Empty(t, log.Sweep(t.Context(), 123, "filler", now))
+}

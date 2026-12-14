@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"sync"
@@ -13,7 +14,6 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
-	"errors"
 
 	"github.com/google/uuid"
 
@@ -55,26 +55,23 @@ type bumpAgg struct {
 }
 
 type LoyaltyReporter struct {
-	pub        bus.Publisher
-	log        *zap.Logger
-	done       chan struct{}
-	finished   chan struct{}
-	wake       chan struct{}
-	wakeup     counterReporterWake
-	earnWake   chan struct{}
-	earnWakeup counterReporterWake
+	backgroundCtx context.Context
+	cancel        context.CancelFunc
+	pub           bus.Publisher
+	log           *zap.Logger
+	done          chan struct{}
+	finished      chan struct{}
+	wake          chan struct{}
+	wakeup        counterReporterWake
+	earnWake      chan struct{}
+	earnWakeup    counterReporterWake
 
-	now                    func() time.Time
-	flushMu                sync.Mutex
-	pending                counterPublications
-	earnPending            counterPublications
-	dropped                int
-	nextLog                time.Time
-	mu                     sync.Mutex
-	earn                   map[earnKey]*earnAgg
-	bumps                  map[counterAgg]*bumpAgg
-	earnNext, bumpNext     *idempotency.Handoff
-	earnFlight, bumpFlight []*idempotency.Handoff
+	now     func() time.Time
+	flushMu sync.Mutex
+	workers sync.WaitGroup
+	nextLog time.Time
+	earn    counterQueue[earnKey, *earnAgg]
+	bumps   counterQueue[counterAgg, *bumpAgg]
 }
 
 func NewLoyaltyReporter(pub bus.Publisher, log *zap.Logger) *LoyaltyReporter {
@@ -86,21 +83,21 @@ func NewLoyaltyReporter(pub bus.Publisher, log *zap.Logger) *LoyaltyReporter {
 		finished: make(chan struct{}),
 		wake:     make(chan struct{}, 1),
 		earnWake: make(chan struct{}, 1),
-		earn:     map[earnKey]*earnAgg{},
-		bumps:    map[counterAgg]*bumpAgg{},
 	}
+	r.backgroundCtx, r.cancel = context.WithCancel(context.Background())
 	go func() {
 		defer close(r.finished)
+
 		ticker := time.NewTicker(loyaltyFlushInterval)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
-				r.flush(context.Background())
+				r.background(context.Background())
 			case <-r.wake:
-				r.wakeup.flush(r.flush)
+				r.wakeup.flush(r.background)
 			case <-r.earnWake:
-				r.earnWakeup.flush(r.flush)
+				r.earnWakeup.flush(r.background)
 			case <-r.done:
 				return
 			}
@@ -123,17 +120,21 @@ func (r *LoyaltyReporter) EarnContext(ctx context.Context, e PointEarning) {
 	}
 	key := earnKey{broadcasterID: e.BroadcasterID, viewerID: e.ViewerID}
 
-	r.mu.Lock()
-	joinGeneration(ctx, &r.earnNext)
-	agg := r.earn[key]
+	if !r.earn.begin(ctx) {
+		return
+	}
+	partition := r.earn.partition(data.EarnedSubject(key.broadcasterID))
+	partition.join(ctx, key)
+	agg := partition.aggregate[key]
 	if agg == nil {
 		agg = &earnAgg{}
-		r.earn[key] = agg
+		partition.aggregate[key] = agg
+		r.earn.keys++
 	}
 	agg.add(data.LoyaltyEarnEntry{ViewerLogin: e.Login, ViewerName: e.Name, Points: e.Points, WatchSeconds: e.WatchSeconds})
 
-	overflow := len(r.earn) >= loyaltyMaxKeys
-	r.mu.Unlock()
+	overflow := r.earn.keys >= loyaltyMaxKeys
+	r.earn.mu.Unlock()
 
 	if overflow {
 		r.earnWakeup.nudge(r.earnWake)
@@ -144,18 +145,23 @@ func (e PointEarning) validEarn() bool {
 	return e.BroadcasterID != 0 && e.ViewerID != 0 && (e.Points != 0 || e.WatchSeconds != 0)
 }
 
-// Saturate before serialization so a producer window cannot wrap earned points.
-func (agg *earnAgg) add(entry data.LoyaltyEarnEntry) {
-	if entry.Points > 0 && agg.points > math.MaxInt64-entry.Points {
-		agg.points = math.MaxInt64
-	} else {
-		agg.points += entry.Points
+func earnedTotal(current, delta int64) int64 {
+	if delta > 0 && current > math.MaxInt64-delta {
+		return math.MaxInt64
 	}
-	agg.watchSeconds += entry.WatchSeconds
-	if entry.ViewerLogin != "" {
+	if delta < 0 && current < math.MinInt64-delta {
+		return math.MinInt64
+	}
+	return current + delta
+}
+
+func (agg *earnAgg) add(entry data.LoyaltyEarnEntry) {
+	agg.points = earnedTotal(agg.points, entry.Points)
+	agg.watchSeconds += min(entry.WatchSeconds, math.MaxUint64-agg.watchSeconds)
+	if entry.ViewerLogin != "" && agg.login != entry.ViewerLogin {
 		agg.login = strings.Clone(entry.ViewerLogin)
 	}
-	if entry.ViewerName != "" {
+	if entry.ViewerName != "" && agg.name != entry.ViewerName {
 		agg.name = strings.Clone(entry.ViewerName)
 	}
 }
@@ -201,28 +207,32 @@ func (r *LoyaltyReporter) BumpContext(ctx context.Context, target CounterBumpTar
 		command:       strings.Clone(target.Command),
 	}
 
-	r.mu.Lock()
-	agg := r.bumps[key]
+	if !r.bumps.begin(ctx) {
+		return
+	}
+	partition := r.bumps.partition(data.CounterSubject(key.broadcasterID))
+	agg := partition.aggregate[key]
 	if agg == nil {
 		agg = &bumpAgg{}
-		r.bumps[key] = agg
+		partition.aggregate[key] = agg
+		r.bumps.keys++
 	}
 	if !agg.acceptsDelta(counterDelta(delta)) {
-		r.mu.Unlock()
+		r.bumps.mu.Unlock()
 		idempotency.Fail(ctx, errors.New("counter window exceeds signed integer range"))
 		r.log.Error("counter window exceeds signed integer range")
 		return
 	}
 	agg.delta += delta
-	joinGeneration(ctx, &r.bumpNext)
+	partition.join(ctx, key)
 	if viewer.Login != "" {
 		agg.login = strings.Clone(viewer.Login)
 	}
 	if viewer.Name != "" {
 		agg.name = strings.Clone(viewer.Name)
 	}
-	overflow := len(r.bumps) >= loyaltyMaxKeys
-	r.mu.Unlock()
+	overflow := r.bumps.keys >= loyaltyMaxKeys
+	r.bumps.mu.Unlock()
 
 	if overflow {
 		r.nudge()
@@ -259,61 +269,31 @@ func (r *LoyaltyReporter) flush(ctx context.Context) {
 	r.flushWith(ctx, counterPublicationAttempt{now: r.clock()})
 }
 
+func (r *LoyaltyReporter) background(ctx context.Context) {
+	if r.backgroundCtx != nil {
+		ctx = r.backgroundCtx
+	}
+	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), background: true})
+}
+
 func (r *LoyaltyReporter) flushWith(ctx context.Context, attempt counterPublicationAttempt) {
 	r.flushMu.Lock()
 	defer r.flushMu.Unlock()
-	defer r.reportBacklog()
-	defer r.resolveGenerations(attempt)
-	r.dropExpired(attempt.now)
-	if !attempt.final {
-		r.earnPending = r.earnPending.retry(ctx, r.pub, r.log, attempt)
-		r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
-		r.resolveGenerations(attempt)
+	if !attempt.closing {
+		select {
+		case <-r.done:
+			return
+		default:
+		}
 	}
-	earn, bumps := r.drain(attempt)
-	r.publishEarned(earn)
-	r.publishBumps(bumps)
-	if attempt.final || len(earn) > 0 {
-		r.earnPending = r.earnPending.retry(ctx, r.pub, r.log, attempt)
+	pass := &counterPass{ctx: ctx, pub: r.pub, log: r.log, attempt: attempt, workers: &r.workers, clock: r.clock}
+	r.earn.flush(pass, earnedPublications)
+	r.bumps.flush(pass, bumpPublications)
+	if !attempt.background {
+		pass.workers.Wait()
 	}
-	if attempt.final || len(bumps) > 0 {
-		r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
-	}
-}
-
-func (r *LoyaltyReporter) dropExpired(now time.Time) {
-	var earnDropped, bumpsDropped int
-	r.earnPending, earnDropped = r.earnPending.dropExpired(r.log, now)
-	r.pending, bumpsDropped = r.pending.dropExpired(r.log, now)
-	r.mu.Lock()
-	r.dropped += earnDropped + bumpsDropped
-	r.mu.Unlock()
-}
-
-func (r *LoyaltyReporter) drain(attempt counterPublicationAttempt) (map[earnKey]*earnAgg, map[counterAgg]*bumpAgg) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var earn map[earnKey]*earnAgg
-	if attempt.drains(r.earnPending) {
-		earn = r.earn
-	}
-	var bumps map[counterAgg]*bumpAgg
-	if attempt.drains(r.pending) {
-		bumps = r.bumps
-	}
-	if len(earn) > 0 {
-		r.earn = map[earnKey]*earnAgg{}
-		transferGeneration(&r.earnFlight, &r.earnNext)
-	} else {
-		earn = nil
-	}
-	if len(bumps) > 0 {
-		r.bumps = map[counterAgg]*bumpAgg{}
-		transferGeneration(&r.bumpFlight, &r.bumpNext)
-	} else {
-		bumps = nil
-	}
-	return earn, bumps
+	backlog := r.backlog()
+	backlog.log(r.log, &r.nextLog, r.clock())
 }
 
 func joinGeneration(ctx context.Context, generation **idempotency.Handoff) {
@@ -324,58 +304,12 @@ func joinGeneration(ctx context.Context, generation **idempotency.Handoff) {
 	bus.HoldDelivery(ctx)
 }
 
-func transferGeneration(flights *[]*idempotency.Handoff, next **idempotency.Handoff) {
-	if *next != nil {
-		*flights = append(*flights, *next)
-	}
-	*next = nil
-}
-
-func settleGeneration(generations *[]*idempotency.Handoff, pending counterPublications, attempt counterPublicationAttempt) {
-	if len(pending) > 0 && !failedAttempt(pending, attempt.now) {
-		return
-	}
-	for _, generation := range *generations {
-		reportGeneration(generation, len(pending))
-	}
-	if len(pending) == 0 {
-		*generations = nil
-	}
-}
-
-func failedAttempt(pending counterPublications, now time.Time) bool {
-	for _, publication := range pending {
-		if publication.lastAttempt.Equal(now) {
-			return true
-		}
-	}
-	return false
-}
-
-func reportGeneration(generation *idempotency.Handoff, pending int) {
-	if pending > 0 {
-		generation.Notify(errors.New("DATA handoff unconfirmed"))
-		return
-	}
-	generation.Resolve(nil)
-}
-
-func (r *LoyaltyReporter) resolveGenerations(attempt counterPublicationAttempt) {
-	settleGeneration(&r.earnFlight, r.earnPending, attempt)
-	settleGeneration(&r.bumpFlight, r.pending, attempt)
-}
-
 func (r *LoyaltyReporter) backlog() counterReporterBacklog {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return counterReporterBacklog{bumps: len(r.bumps), earn: len(r.earn), pending: len(r.pending) + len(r.earnPending), dropped: r.dropped}
-}
-
-func (r *LoyaltyReporter) reportBacklog() {
-	backlog := r.backlog()
-	r.wakeup.pending.Store(len(r.pending) > 0)
-	r.earnWakeup.pending.Store(len(r.earnPending) > 0)
-	backlog.log(r.log, &r.nextLog, r.clock())
+	earn, ep, ed := r.earn.counts()
+	bumps, bp, bd := r.bumps.counts()
+	r.wakeup.pending.Store(bp > 0)
+	r.earnWakeup.pending.Store(ep > 0)
+	return counterReporterBacklog{bumps: bumps, earn: earn, pending: ep + bp, dropped: ed + bd}
 }
 
 func (r *LoyaltyReporter) clock() time.Time {
@@ -385,9 +319,13 @@ func (r *LoyaltyReporter) clock() time.Time {
 	return r.now()
 }
 
-func (r *LoyaltyReporter) publishEarned(earn map[earnKey]*earnAgg) {
+func earnedPublications(earn map[earnKey]*earnAgg, joins map[earnKey]*idempotency.Handoff) counterPublications {
+	handoffs := map[uint64][]*idempotency.Handoff{}
 	perUser := map[uint64][]data.LoyaltyEarnEntry{}
 	for key, agg := range earn {
+		if joins != nil {
+			handoffs[key.broadcasterID] = append(handoffs[key.broadcasterID], joins[key])
+		}
 		perUser[key.broadcasterID] = append(perUser[key.broadcasterID], data.LoyaltyEarnEntry{
 			ViewerID:     key.viewerID,
 			ViewerLogin:  agg.login,
@@ -396,15 +334,18 @@ func (r *LoyaltyReporter) publishEarned(earn map[earnKey]*earnAgg) {
 			WatchSeconds: agg.watchSeconds,
 		})
 	}
-	route := publicationRoute{pending: &r.earnPending, subject: func(uint64) string { return data.SubjectLoyaltyEarned }}
-	publishPerUser(r, perUser, route, func(userID uint64, batchID string, chunk []data.LoyaltyEarnEntry) any {
+	return publishPerUser(perUser, handoffs, data.EarnedSubject, func(userID uint64, batchID string, chunk []data.LoyaltyEarnEntry) any {
 		return data.LoyaltyEarnedDTO{BatchID: batchID, UserID: userID, Entries: chunk}
 	})
 }
 
-func (r *LoyaltyReporter) publishBumps(bumps map[counterAgg]*bumpAgg) {
+func bumpPublications(bumps map[counterAgg]*bumpAgg, joins map[counterAgg]*idempotency.Handoff) counterPublications {
+	handoffs := map[uint64][]*idempotency.Handoff{}
 	perUser := map[uint64][]data.CounterBumpEntry{}
 	for key, agg := range bumps {
+		if joins != nil {
+			handoffs[key.broadcasterID] = append(handoffs[key.broadcasterID], joins[key])
+		}
 		perUser[key.broadcasterID] = append(perUser[key.broadcasterID], data.CounterBumpEntry{
 			Name:        key.name,
 			Scope:       key.scope,
@@ -415,35 +356,42 @@ func (r *LoyaltyReporter) publishBumps(bumps map[counterAgg]*bumpAgg) {
 			Delta:       agg.delta,
 		})
 	}
-	route := publicationRoute{pending: &r.pending, subject: data.CounterSubject}
-	publishPerUser(r, perUser, route, func(userID uint64, batchID string, chunk []data.CounterBumpEntry) any {
+	return publishPerUser(perUser, handoffs, data.CounterSubject, func(userID uint64, batchID string, chunk []data.CounterBumpEntry) any {
 		return data.CounterBumpedDTO{BatchID: batchID, UserID: userID, Bumps: chunk}
 	})
 }
 
-type publicationRoute struct {
-	pending *counterPublications
-	subject func(userID uint64) string
-}
-
-func publishPerUser[E any](r *LoyaltyReporter, perUser map[uint64][]E, route publicationRoute, wrap func(userID uint64, batchID string, chunk []E) any) {
+func publishPerUser[E any](perUser map[uint64][]E, handoffs map[uint64][]*idempotency.Handoff, subject func(uint64) string, wrap func(userID uint64, batchID string, chunk []E) any) counterPublications {
+	pending := make(counterPublications, 0, len(perUser))
 	for userID, entries := range perUser {
 		for start := 0; start < len(entries); start += loyaltyChunk {
 			chunk := entries[start:min(start+loyaltyChunk, len(entries))]
 			batchID := uuid.NewString()
-			*route.pending = append(*route.pending, counterPublication{
-				id: batchID, subject: route.subject(userID), payload: wrap(userID, batchID, chunk),
-				entries: len(chunk), firstAttempt: r.clock(),
+			var listeners []*idempotency.Handoff
+			if hs := handoffs[userID]; hs != nil {
+				listeners = hs[start : start+len(chunk)]
+			}
+			pending = append(pending, counterPublication{
+				handoffs: listeners, id: batchID, subject: subject(userID), payload: wrap(userID, batchID, chunk),
+				entries: len(chunk),
 			})
 		}
 	}
+	return pending
 }
 
 func (r *LoyaltyReporter) Close() {
 	close(r.done)
-	<-r.finished
+	r.earn.stop()
+	r.bumps.stop()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), final: true})
+	if r.cancel != nil {
+		defer r.cancel()
+		stop := context.AfterFunc(ctx, r.cancel)
+		defer stop()
+	}
+	<-r.finished
+	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), final: true, closing: true})
 	r.backlog().shutdown(r.log)
 }

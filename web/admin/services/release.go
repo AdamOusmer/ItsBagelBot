@@ -20,7 +20,7 @@ import (
 
 	"ItsBagelBot/internal/domain/rpc/deploy"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (

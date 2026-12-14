@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"strings"
 	"time"
@@ -57,10 +56,13 @@ func main() {
 	defer done()
 	log, ctx := core.Log, core.Ctx
 
-	client, dbPool, packer := openStore(ctx, core)
-	defer func() { _ = client.Close() }()
+	packer := crypto.MustFromEnv(log)
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
-	svcboot.FatalIf(log, bus.EnsureStreams(ctx, core.NATSURL, []bus.StreamSpec{bus.DataStream, bus.DataDeadLetterStream}, log),
+	svcboot.FatalIf(log, bus.EnsureStreams(ctx, core.NATSURL, bus.DataOwnerStreams(), log),
 		"failed to provision DATA streams")
 	n, closeIntake := svcboot.MustNATS(core)
 	defer func() { _ = n.Pub.Close() }()
@@ -112,12 +114,7 @@ func main() {
 		wiring.Campaigns = campaigns
 	}
 	subjects := subscribeRPCs(wiring, log)
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: dbPool,
-	})
+	store.ServeHealth(n.RPC, queueGroup)
 	subjects.logReady(log)
 
 	core.Await()
@@ -149,17 +146,6 @@ func loadDeviceAuthSigner(log *zap.Logger) *tokensign.Signer {
 		return nil
 	}
 	return signer
-}
-
-func openStore(ctx context.Context, core svcboot.Core) (*ent.Client, *sql.DB, *crypto.Crypto) {
-	log := core.Log
-
-	packer := crypto.MustFromEnv(log)
-
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	databoot.AutoMigrate(ctx, log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
-	return client, driver.DB(), packer
 }
 
 func startConsumers(core svcboot.Core, n svcboot.NATS, repo *repository.Users) {

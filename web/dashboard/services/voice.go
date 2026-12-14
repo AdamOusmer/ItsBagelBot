@@ -11,8 +11,8 @@ import (
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 func voiceActor(sess *session.Session) usersrpc.VoiceGetRequest {

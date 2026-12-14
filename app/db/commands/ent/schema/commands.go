@@ -22,6 +22,8 @@ type Commands struct {
 func (Commands) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("user_id").Immutable(),
+		field.Int("revision").Positive().Default(1),
+		field.Bool("moving").Default(false),
 
 		field.String("name").NotEmpty(),
 
@@ -42,6 +44,7 @@ func (Commands) Fields() []ent.Field {
 		field.Uint64("allowed_user_id").Default(0),
 
 		field.Int64("uses").Default(0).Min(0),
+		field.Bool("uses_dirty").Default(false),
 
 		field.String("bump_counter").Default("").MaxLen(64),
 
@@ -53,6 +56,7 @@ func (Commands) Fields() []ent.Field {
 
 func (Commands) Indexes() []ent.Index {
 	return []ent.Index{
+		index.Fields("uses_dirty"),
 		index.Fields("user_id", "name").
 			Unique(),
 	}

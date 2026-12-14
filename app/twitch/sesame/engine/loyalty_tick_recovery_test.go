@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/codec"
+	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/require"
@@ -23,7 +24,7 @@ func TestWatchTickCrashAfterOutboxReplaysSavedPage(t *testing.T) {
 	f := watchFixture(t, 77103)
 	ctx := context.Background()
 	owner := "crashed-worker"
-	result, err := f.clock.eval(ctx, loyaltyClaimScript, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+	result, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 	require.NoError(t, err)
 	won, err := result.AsInt64()
 	require.NoError(t, err)
@@ -45,7 +46,7 @@ func TestWatchTickCrashAfterOutboxReplaysSavedPage(t *testing.T) {
 		t.Fatal("saved page must not be fetched again")
 		return nil, nil
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.EqualValues(t, 1, f.operations(t))
 	require.Empty(t, f.fields(t)["pending"])
 	require.Empty(t, f.fields(t)["window"])
@@ -57,7 +58,7 @@ func TestWatchTickStaleSavedPageReconfirmsBeforeAcceptance(t *testing.T) {
 			f := watchFixture(t, 77108)
 			ctx := context.Background()
 			owner := "crashed-before-acceptance"
-			_, err := f.clock.eval(ctx, loyaltyClaimScript, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 			require.NoError(t, err)
 			state, err := f.clock.readSchedule(ctx, f.id)
 			require.NoError(t, err)
@@ -83,7 +84,7 @@ func TestWatchTickStaleSavedPageReconfirmsBeforeAcceptance(t *testing.T) {
 				encoded, err := codec.Marshal(reply)
 				return &nats.Msg{Data: encoded}, err
 			}
-			f.clock.fire(ctx, f.id)
+			f.clock.fire(ctx)
 			require.Equal(t, 1, calls)
 			if live {
 				require.EqualValues(t, 1, f.operations(t))
@@ -104,7 +105,7 @@ func TestWatchWindowCollectionAgeBeginsAtFirstClaim(t *testing.T) {
 	ctx := t.Context()
 	ancient := f.now.Add(-24 * time.Hour).UnixMilli()
 	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(loyaltyScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(ancient, 10)).Build()).Error())
-	_, err := f.clock.eval(ctx, loyaltyClaimScript, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), "first-claim", strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+	_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), "first-claim", strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 	require.NoError(t, err)
 	fields := f.fields(t)
 	require.Equal(t, strconv.FormatInt(f.now.UnixMilli(), 10), fields["window_started_at"])
@@ -119,7 +120,7 @@ func TestWatchExpiredUnsampledCursorAbandonedBeforeHTTP(t *testing.T) {
 		t.Fatal("expired unsampled cursor must be abandoned before HTTP")
 		return nil, nil
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	fields := f.fields(t)
 	require.Empty(t, fields["window"])
 	require.Empty(t, fields["cursor"])
@@ -136,7 +137,7 @@ func TestWatchExpiredSavedPageReconfirmationPreservesActualStreamBoundary(t *tes
 			f := watchFixture(t, 77203)
 			ctx := t.Context()
 			owner := "saved-page-worker"
-			_, err := f.clock.eval(ctx, loyaltyClaimScript, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 			require.NoError(t, err)
 			state, err := f.clock.readSchedule(ctx, f.id)
 			require.NoError(t, err)
@@ -168,7 +169,7 @@ func TestWatchExpiredSavedPageReconfirmationPreservesActualStreamBoundary(t *tes
 				b, err := codec.Marshal(reply)
 				return &nats.Msg{Data: b}, err
 			}
-			f.clock.fire(ctx, f.id)
+			f.clock.fire(ctx)
 			require.Equal(t, 1, calls)
 			fields := f.fields(t)
 			require.Equal(t, "2000", fields["session"], "provider identity changes independently of local event version")

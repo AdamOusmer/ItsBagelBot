@@ -3,8 +3,12 @@
 package ent
 
 import (
+	"ItsBagelBot/app/db/commands/ent/commandmove"
+	"ItsBagelBot/app/db/commands/ent/commandpublication"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/commandusebatch"
+	"ItsBagelBot/app/db/commands/ent/commandwatermark"
+	"ItsBagelBot/app/db/commands/ent/deliveryoffset"
 	"ItsBagelBot/app/db/commands/ent/fetchdefinition"
 	"ItsBagelBot/app/db/commands/ent/fetchkey"
 	"ItsBagelBot/app/db/commands/ent/migrations"
@@ -28,13 +32,1164 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeCommandUseBatch = "CommandUseBatch"
-	TypeCommands        = "Commands"
-	TypeFetchDefinition = "FetchDefinition"
-	TypeFetchKey        = "FetchKey"
-	TypeFetchQuota      = "FetchQuota"
-	TypeMigrations      = "Migrations"
+	TypeCommandMove        = "CommandMove"
+	TypeCommandPublication = "CommandPublication"
+	TypeCommandUseBatch    = "CommandUseBatch"
+	TypeCommandWatermark   = "CommandWatermark"
+	TypeCommands           = "Commands"
+	TypeDeliveryOffset     = "DeliveryOffset"
+	TypeFetchDefinition    = "FetchDefinition"
+	TypeFetchKey           = "FetchKey"
+	TypeFetchQuota         = "FetchQuota"
+	TypeMigrations         = "Migrations"
 )
+
+// CommandMoveMutation represents an operation that mutates the CommandMove nodes in the graph.
+type CommandMoveMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	user_id        *uint64
+	adduser_id     *int64
+	command_id     *int
+	addcommand_id  *int
+	lease_until    *int64
+	addlease_until *int64
+	revision       *int
+	addrevision    *int
+	active         *bool
+	payload        *[]byte
+	clearedFields  map[string]struct{}
+	done           bool
+	oldValue       func(context.Context) (*CommandMove, error)
+	predicates     []predicate.CommandMove
+}
+
+var _ ent.Mutation = (*CommandMoveMutation)(nil)
+
+// commandmoveOption allows management of the mutation configuration using functional options.
+type commandmoveOption func(*CommandMoveMutation)
+
+// newCommandMoveMutation creates new mutation for the CommandMove entity.
+func newCommandMoveMutation(c config, op Op, opts ...commandmoveOption) *CommandMoveMutation {
+	m := &CommandMoveMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCommandMove,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCommandMoveID sets the ID field of the mutation.
+func withCommandMoveID(id int) commandmoveOption {
+	return func(m *CommandMoveMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CommandMove
+		)
+		m.oldValue = func(ctx context.Context) (*CommandMove, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CommandMove.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCommandMove sets the old CommandMove of the mutation.
+func withCommandMove(node *CommandMove) commandmoveOption {
+	return func(m *CommandMoveMutation) {
+		m.oldValue = func(context.Context) (*CommandMove, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CommandMoveMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CommandMoveMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CommandMoveMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CommandMoveMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CommandMove.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *CommandMoveMutation) SetUserID(u uint64) {
+	m.user_id = &u
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *CommandMoveMutation) UserID() (r uint64, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldUserID(ctx context.Context) (v uint64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds u to the "user_id" field.
+func (m *CommandMoveMutation) AddUserID(u int64) {
+	if m.adduser_id != nil {
+		*m.adduser_id += u
+	} else {
+		m.adduser_id = &u
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *CommandMoveMutation) AddedUserID() (r int64, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *CommandMoveMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetCommandID sets the "command_id" field.
+func (m *CommandMoveMutation) SetCommandID(i int) {
+	m.command_id = &i
+	m.addcommand_id = nil
+}
+
+// CommandID returns the value of the "command_id" field in the mutation.
+func (m *CommandMoveMutation) CommandID() (r int, exists bool) {
+	v := m.command_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCommandID returns the old "command_id" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldCommandID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCommandID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCommandID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCommandID: %w", err)
+	}
+	return oldValue.CommandID, nil
+}
+
+// AddCommandID adds i to the "command_id" field.
+func (m *CommandMoveMutation) AddCommandID(i int) {
+	if m.addcommand_id != nil {
+		*m.addcommand_id += i
+	} else {
+		m.addcommand_id = &i
+	}
+}
+
+// AddedCommandID returns the value that was added to the "command_id" field in this mutation.
+func (m *CommandMoveMutation) AddedCommandID() (r int, exists bool) {
+	v := m.addcommand_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCommandID resets all changes to the "command_id" field.
+func (m *CommandMoveMutation) ResetCommandID() {
+	m.command_id = nil
+	m.addcommand_id = nil
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (m *CommandMoveMutation) SetLeaseUntil(i int64) {
+	m.lease_until = &i
+	m.addlease_until = nil
+}
+
+// LeaseUntil returns the value of the "lease_until" field in the mutation.
+func (m *CommandMoveMutation) LeaseUntil() (r int64, exists bool) {
+	v := m.lease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseUntil returns the old "lease_until" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldLeaseUntil(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseUntil: %w", err)
+	}
+	return oldValue.LeaseUntil, nil
+}
+
+// AddLeaseUntil adds i to the "lease_until" field.
+func (m *CommandMoveMutation) AddLeaseUntil(i int64) {
+	if m.addlease_until != nil {
+		*m.addlease_until += i
+	} else {
+		m.addlease_until = &i
+	}
+}
+
+// AddedLeaseUntil returns the value that was added to the "lease_until" field in this mutation.
+func (m *CommandMoveMutation) AddedLeaseUntil() (r int64, exists bool) {
+	v := m.addlease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLeaseUntil resets all changes to the "lease_until" field.
+func (m *CommandMoveMutation) ResetLeaseUntil() {
+	m.lease_until = nil
+	m.addlease_until = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *CommandMoveMutation) SetRevision(i int) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *CommandMoveMutation) Revision() (r int, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldRevision(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *CommandMoveMutation) AddRevision(i int) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *CommandMoveMutation) AddedRevision() (r int, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *CommandMoveMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetActive sets the "active" field.
+func (m *CommandMoveMutation) SetActive(b bool) {
+	m.active = &b
+}
+
+// Active returns the value of the "active" field in the mutation.
+func (m *CommandMoveMutation) Active() (r bool, exists bool) {
+	v := m.active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActive returns the old "active" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActive: %w", err)
+	}
+	return oldValue.Active, nil
+}
+
+// ResetActive resets all changes to the "active" field.
+func (m *CommandMoveMutation) ResetActive() {
+	m.active = nil
+}
+
+// SetPayload sets the "payload" field.
+func (m *CommandMoveMutation) SetPayload(b []byte) {
+	m.payload = &b
+}
+
+// Payload returns the value of the "payload" field in the mutation.
+func (m *CommandMoveMutation) Payload() (r []byte, exists bool) {
+	v := m.payload
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayload returns the old "payload" field's value of the CommandMove entity.
+// If the CommandMove object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandMoveMutation) OldPayload(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayload requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayload: %w", err)
+	}
+	return oldValue.Payload, nil
+}
+
+// ResetPayload resets all changes to the "payload" field.
+func (m *CommandMoveMutation) ResetPayload() {
+	m.payload = nil
+}
+
+// Where appends a list predicates to the CommandMoveMutation builder.
+func (m *CommandMoveMutation) Where(ps ...predicate.CommandMove) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CommandMoveMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CommandMoveMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CommandMove, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CommandMoveMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CommandMoveMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CommandMove).
+func (m *CommandMoveMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CommandMoveMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.user_id != nil {
+		fields = append(fields, commandmove.FieldUserID)
+	}
+	if m.command_id != nil {
+		fields = append(fields, commandmove.FieldCommandID)
+	}
+	if m.lease_until != nil {
+		fields = append(fields, commandmove.FieldLeaseUntil)
+	}
+	if m.revision != nil {
+		fields = append(fields, commandmove.FieldRevision)
+	}
+	if m.active != nil {
+		fields = append(fields, commandmove.FieldActive)
+	}
+	if m.payload != nil {
+		fields = append(fields, commandmove.FieldPayload)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CommandMoveMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case commandmove.FieldUserID:
+		return m.UserID()
+	case commandmove.FieldCommandID:
+		return m.CommandID()
+	case commandmove.FieldLeaseUntil:
+		return m.LeaseUntil()
+	case commandmove.FieldRevision:
+		return m.Revision()
+	case commandmove.FieldActive:
+		return m.Active()
+	case commandmove.FieldPayload:
+		return m.Payload()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CommandMoveMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case commandmove.FieldUserID:
+		return m.OldUserID(ctx)
+	case commandmove.FieldCommandID:
+		return m.OldCommandID(ctx)
+	case commandmove.FieldLeaseUntil:
+		return m.OldLeaseUntil(ctx)
+	case commandmove.FieldRevision:
+		return m.OldRevision(ctx)
+	case commandmove.FieldActive:
+		return m.OldActive(ctx)
+	case commandmove.FieldPayload:
+		return m.OldPayload(ctx)
+	}
+	return nil, fmt.Errorf("unknown CommandMove field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandMoveMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case commandmove.FieldUserID:
+		v, ok := value.(uint64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case commandmove.FieldCommandID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCommandID(v)
+		return nil
+	case commandmove.FieldLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseUntil(v)
+		return nil
+	case commandmove.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case commandmove.FieldActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActive(v)
+		return nil
+	case commandmove.FieldPayload:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayload(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandMove field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CommandMoveMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, commandmove.FieldUserID)
+	}
+	if m.addcommand_id != nil {
+		fields = append(fields, commandmove.FieldCommandID)
+	}
+	if m.addlease_until != nil {
+		fields = append(fields, commandmove.FieldLeaseUntil)
+	}
+	if m.addrevision != nil {
+		fields = append(fields, commandmove.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CommandMoveMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case commandmove.FieldUserID:
+		return m.AddedUserID()
+	case commandmove.FieldCommandID:
+		return m.AddedCommandID()
+	case commandmove.FieldLeaseUntil:
+		return m.AddedLeaseUntil()
+	case commandmove.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandMoveMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case commandmove.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	case commandmove.FieldCommandID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCommandID(v)
+		return nil
+	case commandmove.FieldLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLeaseUntil(v)
+		return nil
+	case commandmove.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandMove numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CommandMoveMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CommandMoveMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CommandMoveMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CommandMove nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CommandMoveMutation) ResetField(name string) error {
+	switch name {
+	case commandmove.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case commandmove.FieldCommandID:
+		m.ResetCommandID()
+		return nil
+	case commandmove.FieldLeaseUntil:
+		m.ResetLeaseUntil()
+		return nil
+	case commandmove.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case commandmove.FieldActive:
+		m.ResetActive()
+		return nil
+	case commandmove.FieldPayload:
+		m.ResetPayload()
+		return nil
+	}
+	return fmt.Errorf("unknown CommandMove field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CommandMoveMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CommandMoveMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CommandMoveMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CommandMoveMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CommandMoveMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CommandMoveMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CommandMoveMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown CommandMove unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CommandMoveMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown CommandMove edge %s", name)
+}
+
+// CommandPublicationMutation represents an operation that mutates the CommandPublication nodes in the graph.
+type CommandPublicationMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	payload        *[]byte
+	lease_until    *int64
+	addlease_until *int64
+	clearedFields  map[string]struct{}
+	done           bool
+	oldValue       func(context.Context) (*CommandPublication, error)
+	predicates     []predicate.CommandPublication
+}
+
+var _ ent.Mutation = (*CommandPublicationMutation)(nil)
+
+// commandpublicationOption allows management of the mutation configuration using functional options.
+type commandpublicationOption func(*CommandPublicationMutation)
+
+// newCommandPublicationMutation creates new mutation for the CommandPublication entity.
+func newCommandPublicationMutation(c config, op Op, opts ...commandpublicationOption) *CommandPublicationMutation {
+	m := &CommandPublicationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCommandPublication,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCommandPublicationID sets the ID field of the mutation.
+func withCommandPublicationID(id int) commandpublicationOption {
+	return func(m *CommandPublicationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CommandPublication
+		)
+		m.oldValue = func(ctx context.Context) (*CommandPublication, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CommandPublication.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCommandPublication sets the old CommandPublication of the mutation.
+func withCommandPublication(node *CommandPublication) commandpublicationOption {
+	return func(m *CommandPublicationMutation) {
+		m.oldValue = func(context.Context) (*CommandPublication, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CommandPublicationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CommandPublicationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CommandPublicationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CommandPublicationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CommandPublication.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPayload sets the "payload" field.
+func (m *CommandPublicationMutation) SetPayload(b []byte) {
+	m.payload = &b
+}
+
+// Payload returns the value of the "payload" field in the mutation.
+func (m *CommandPublicationMutation) Payload() (r []byte, exists bool) {
+	v := m.payload
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayload returns the old "payload" field's value of the CommandPublication entity.
+// If the CommandPublication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandPublicationMutation) OldPayload(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayload requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayload: %w", err)
+	}
+	return oldValue.Payload, nil
+}
+
+// ResetPayload resets all changes to the "payload" field.
+func (m *CommandPublicationMutation) ResetPayload() {
+	m.payload = nil
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (m *CommandPublicationMutation) SetLeaseUntil(i int64) {
+	m.lease_until = &i
+	m.addlease_until = nil
+}
+
+// LeaseUntil returns the value of the "lease_until" field in the mutation.
+func (m *CommandPublicationMutation) LeaseUntil() (r int64, exists bool) {
+	v := m.lease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseUntil returns the old "lease_until" field's value of the CommandPublication entity.
+// If the CommandPublication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandPublicationMutation) OldLeaseUntil(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseUntil: %w", err)
+	}
+	return oldValue.LeaseUntil, nil
+}
+
+// AddLeaseUntil adds i to the "lease_until" field.
+func (m *CommandPublicationMutation) AddLeaseUntil(i int64) {
+	if m.addlease_until != nil {
+		*m.addlease_until += i
+	} else {
+		m.addlease_until = &i
+	}
+}
+
+// AddedLeaseUntil returns the value that was added to the "lease_until" field in this mutation.
+func (m *CommandPublicationMutation) AddedLeaseUntil() (r int64, exists bool) {
+	v := m.addlease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLeaseUntil resets all changes to the "lease_until" field.
+func (m *CommandPublicationMutation) ResetLeaseUntil() {
+	m.lease_until = nil
+	m.addlease_until = nil
+}
+
+// Where appends a list predicates to the CommandPublicationMutation builder.
+func (m *CommandPublicationMutation) Where(ps ...predicate.CommandPublication) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CommandPublicationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CommandPublicationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CommandPublication, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CommandPublicationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CommandPublicationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CommandPublication).
+func (m *CommandPublicationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CommandPublicationMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.payload != nil {
+		fields = append(fields, commandpublication.FieldPayload)
+	}
+	if m.lease_until != nil {
+		fields = append(fields, commandpublication.FieldLeaseUntil)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CommandPublicationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case commandpublication.FieldPayload:
+		return m.Payload()
+	case commandpublication.FieldLeaseUntil:
+		return m.LeaseUntil()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CommandPublicationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case commandpublication.FieldPayload:
+		return m.OldPayload(ctx)
+	case commandpublication.FieldLeaseUntil:
+		return m.OldLeaseUntil(ctx)
+	}
+	return nil, fmt.Errorf("unknown CommandPublication field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandPublicationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case commandpublication.FieldPayload:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayload(v)
+		return nil
+	case commandpublication.FieldLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseUntil(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandPublication field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CommandPublicationMutation) AddedFields() []string {
+	var fields []string
+	if m.addlease_until != nil {
+		fields = append(fields, commandpublication.FieldLeaseUntil)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CommandPublicationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case commandpublication.FieldLeaseUntil:
+		return m.AddedLeaseUntil()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandPublicationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case commandpublication.FieldLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLeaseUntil(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandPublication numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CommandPublicationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CommandPublicationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CommandPublicationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CommandPublication nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CommandPublicationMutation) ResetField(name string) error {
+	switch name {
+	case commandpublication.FieldPayload:
+		m.ResetPayload()
+		return nil
+	case commandpublication.FieldLeaseUntil:
+		m.ResetLeaseUntil()
+		return nil
+	}
+	return fmt.Errorf("unknown CommandPublication field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CommandPublicationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CommandPublicationMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CommandPublicationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CommandPublicationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CommandPublicationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CommandPublicationMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CommandPublicationMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown CommandPublication unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CommandPublicationMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown CommandPublication edge %s", name)
+}
 
 // CommandUseBatchMutation represents an operation that mutates the CommandUseBatch nodes in the graph.
 type CommandUseBatchMutation struct {
@@ -599,6 +1754,374 @@ func (m *CommandUseBatchMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown CommandUseBatch edge %s", name)
 }
 
+// CommandWatermarkMutation represents an operation that mutates the CommandWatermark nodes in the graph.
+type CommandWatermarkMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *uint64
+	position      *int
+	addposition   *int
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*CommandWatermark, error)
+	predicates    []predicate.CommandWatermark
+}
+
+var _ ent.Mutation = (*CommandWatermarkMutation)(nil)
+
+// commandwatermarkOption allows management of the mutation configuration using functional options.
+type commandwatermarkOption func(*CommandWatermarkMutation)
+
+// newCommandWatermarkMutation creates new mutation for the CommandWatermark entity.
+func newCommandWatermarkMutation(c config, op Op, opts ...commandwatermarkOption) *CommandWatermarkMutation {
+	m := &CommandWatermarkMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCommandWatermark,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCommandWatermarkID sets the ID field of the mutation.
+func withCommandWatermarkID(id uint64) commandwatermarkOption {
+	return func(m *CommandWatermarkMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CommandWatermark
+		)
+		m.oldValue = func(ctx context.Context) (*CommandWatermark, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CommandWatermark.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCommandWatermark sets the old CommandWatermark of the mutation.
+func withCommandWatermark(node *CommandWatermark) commandwatermarkOption {
+	return func(m *CommandWatermarkMutation) {
+		m.oldValue = func(context.Context) (*CommandWatermark, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CommandWatermarkMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CommandWatermarkMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of CommandWatermark entities.
+func (m *CommandWatermarkMutation) SetID(id uint64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CommandWatermarkMutation) ID() (id uint64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CommandWatermarkMutation) IDs(ctx context.Context) ([]uint64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uint64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CommandWatermark.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPosition sets the "position" field.
+func (m *CommandWatermarkMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *CommandWatermarkMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the CommandWatermark entity.
+// If the CommandWatermark object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandWatermarkMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *CommandWatermarkMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *CommandWatermarkMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *CommandWatermarkMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// Where appends a list predicates to the CommandWatermarkMutation builder.
+func (m *CommandWatermarkMutation) Where(ps ...predicate.CommandWatermark) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CommandWatermarkMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CommandWatermarkMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CommandWatermark, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CommandWatermarkMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CommandWatermarkMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CommandWatermark).
+func (m *CommandWatermarkMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CommandWatermarkMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.position != nil {
+		fields = append(fields, commandwatermark.FieldPosition)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CommandWatermarkMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case commandwatermark.FieldPosition:
+		return m.Position()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CommandWatermarkMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case commandwatermark.FieldPosition:
+		return m.OldPosition(ctx)
+	}
+	return nil, fmt.Errorf("unknown CommandWatermark field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandWatermarkMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case commandwatermark.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandWatermark field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CommandWatermarkMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, commandwatermark.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CommandWatermarkMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case commandwatermark.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommandWatermarkMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case commandwatermark.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CommandWatermark numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CommandWatermarkMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CommandWatermarkMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CommandWatermarkMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown CommandWatermark nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CommandWatermarkMutation) ResetField(name string) error {
+	switch name {
+	case commandwatermark.FieldPosition:
+		m.ResetPosition()
+		return nil
+	}
+	return fmt.Errorf("unknown CommandWatermark field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CommandWatermarkMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CommandWatermarkMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CommandWatermarkMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CommandWatermarkMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CommandWatermarkMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CommandWatermarkMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CommandWatermarkMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown CommandWatermark unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CommandWatermarkMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown CommandWatermark edge %s", name)
+}
+
 // CommandsMutation represents an operation that mutates the Commands nodes in the graph.
 type CommandsMutation struct {
 	config
@@ -607,6 +2130,9 @@ type CommandsMutation struct {
 	id                 *int
 	user_id            *uint64
 	adduser_id         *int64
+	revision           *int
+	addrevision        *int
+	moving             *bool
 	name               *string
 	aliases            *[]string
 	appendaliases      []string
@@ -622,6 +2148,7 @@ type CommandsMutation struct {
 	addallowed_user_id *int64
 	uses               *int64
 	adduses            *int64
+	uses_dirty         *bool
 	bump_counter       *string
 	created_at         *time.Time
 	updated_at         *time.Time
@@ -783,6 +2310,98 @@ func (m *CommandsMutation) AddedUserID() (r int64, exists bool) {
 func (m *CommandsMutation) ResetUserID() {
 	m.user_id = nil
 	m.adduser_id = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *CommandsMutation) SetRevision(i int) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *CommandsMutation) Revision() (r int, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the Commands entity.
+// If the Commands object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandsMutation) OldRevision(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *CommandsMutation) AddRevision(i int) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *CommandsMutation) AddedRevision() (r int, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *CommandsMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetMoving sets the "moving" field.
+func (m *CommandsMutation) SetMoving(b bool) {
+	m.moving = &b
+}
+
+// Moving returns the value of the "moving" field in the mutation.
+func (m *CommandsMutation) Moving() (r bool, exists bool) {
+	v := m.moving
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMoving returns the old "moving" field's value of the Commands entity.
+// If the Commands object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandsMutation) OldMoving(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMoving is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMoving requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMoving: %w", err)
+	}
+	return oldValue.Moving, nil
+}
+
+// ResetMoving resets all changes to the "moving" field.
+func (m *CommandsMutation) ResetMoving() {
+	m.moving = nil
 }
 
 // SetName sets the "name" field.
@@ -1254,6 +2873,42 @@ func (m *CommandsMutation) ResetUses() {
 	m.adduses = nil
 }
 
+// SetUsesDirty sets the "uses_dirty" field.
+func (m *CommandsMutation) SetUsesDirty(b bool) {
+	m.uses_dirty = &b
+}
+
+// UsesDirty returns the value of the "uses_dirty" field in the mutation.
+func (m *CommandsMutation) UsesDirty() (r bool, exists bool) {
+	v := m.uses_dirty
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsesDirty returns the old "uses_dirty" field's value of the Commands entity.
+// If the Commands object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandsMutation) OldUsesDirty(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsesDirty is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsesDirty requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsesDirty: %w", err)
+	}
+	return oldValue.UsesDirty, nil
+}
+
+// ResetUsesDirty resets all changes to the "uses_dirty" field.
+func (m *CommandsMutation) ResetUsesDirty() {
+	m.uses_dirty = nil
+}
+
 // SetBumpCounter sets the "bump_counter" field.
 func (m *CommandsMutation) SetBumpCounter(s string) {
 	m.bump_counter = &s
@@ -1396,9 +3051,15 @@ func (m *CommandsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CommandsMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 17)
 	if m.user_id != nil {
 		fields = append(fields, commands.FieldUserID)
+	}
+	if m.revision != nil {
+		fields = append(fields, commands.FieldRevision)
+	}
+	if m.moving != nil {
+		fields = append(fields, commands.FieldMoving)
 	}
 	if m.name != nil {
 		fields = append(fields, commands.FieldName)
@@ -1430,6 +3091,9 @@ func (m *CommandsMutation) Fields() []string {
 	if m.uses != nil {
 		fields = append(fields, commands.FieldUses)
 	}
+	if m.uses_dirty != nil {
+		fields = append(fields, commands.FieldUsesDirty)
+	}
 	if m.bump_counter != nil {
 		fields = append(fields, commands.FieldBumpCounter)
 	}
@@ -1449,6 +3113,10 @@ func (m *CommandsMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case commands.FieldUserID:
 		return m.UserID()
+	case commands.FieldRevision:
+		return m.Revision()
+	case commands.FieldMoving:
+		return m.Moving()
 	case commands.FieldName:
 		return m.Name()
 	case commands.FieldAliases:
@@ -1469,6 +3137,8 @@ func (m *CommandsMutation) Field(name string) (ent.Value, bool) {
 		return m.AllowedUserID()
 	case commands.FieldUses:
 		return m.Uses()
+	case commands.FieldUsesDirty:
+		return m.UsesDirty()
 	case commands.FieldBumpCounter:
 		return m.BumpCounter()
 	case commands.FieldCreatedAt:
@@ -1486,6 +3156,10 @@ func (m *CommandsMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case commands.FieldUserID:
 		return m.OldUserID(ctx)
+	case commands.FieldRevision:
+		return m.OldRevision(ctx)
+	case commands.FieldMoving:
+		return m.OldMoving(ctx)
 	case commands.FieldName:
 		return m.OldName(ctx)
 	case commands.FieldAliases:
@@ -1506,6 +3180,8 @@ func (m *CommandsMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldAllowedUserID(ctx)
 	case commands.FieldUses:
 		return m.OldUses(ctx)
+	case commands.FieldUsesDirty:
+		return m.OldUsesDirty(ctx)
 	case commands.FieldBumpCounter:
 		return m.OldBumpCounter(ctx)
 	case commands.FieldCreatedAt:
@@ -1527,6 +3203,20 @@ func (m *CommandsMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
+		return nil
+	case commands.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case commands.FieldMoving:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMoving(v)
 		return nil
 	case commands.FieldName:
 		v, ok := value.(string)
@@ -1598,6 +3288,13 @@ func (m *CommandsMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUses(v)
 		return nil
+	case commands.FieldUsesDirty:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsesDirty(v)
+		return nil
 	case commands.FieldBumpCounter:
 		v, ok := value.(string)
 		if !ok {
@@ -1630,6 +3327,9 @@ func (m *CommandsMutation) AddedFields() []string {
 	if m.adduser_id != nil {
 		fields = append(fields, commands.FieldUserID)
 	}
+	if m.addrevision != nil {
+		fields = append(fields, commands.FieldRevision)
+	}
 	if m.addcooldown != nil {
 		fields = append(fields, commands.FieldCooldown)
 	}
@@ -1652,6 +3352,8 @@ func (m *CommandsMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case commands.FieldUserID:
 		return m.AddedUserID()
+	case commands.FieldRevision:
+		return m.AddedRevision()
 	case commands.FieldCooldown:
 		return m.AddedCooldown()
 	case commands.FieldUserCooldown:
@@ -1675,6 +3377,13 @@ func (m *CommandsMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddUserID(v)
+		return nil
+	case commands.FieldRevision:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
 		return nil
 	case commands.FieldCooldown:
 		v, ok := value.(int)
@@ -1743,6 +3452,12 @@ func (m *CommandsMutation) ResetField(name string) error {
 	case commands.FieldUserID:
 		m.ResetUserID()
 		return nil
+	case commands.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case commands.FieldMoving:
+		m.ResetMoving()
+		return nil
 	case commands.FieldName:
 		m.ResetName()
 		return nil
@@ -1772,6 +3487,9 @@ func (m *CommandsMutation) ResetField(name string) error {
 		return nil
 	case commands.FieldUses:
 		m.ResetUses()
+		return nil
+	case commands.FieldUsesDirty:
+		m.ResetUsesDirty()
 		return nil
 	case commands.FieldBumpCounter:
 		m.ResetBumpCounter()
@@ -1832,6 +3550,548 @@ func (m *CommandsMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *CommandsMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Commands edge %s", name)
+}
+
+// DeliveryOffsetMutation represents an operation that mutates the DeliveryOffset nodes in the graph.
+type DeliveryOffsetMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	last_seq          *uint64
+	addlast_seq       *int64
+	stream_created    *int64
+	addstream_created *int64
+	updated_at        *int64
+	addupdated_at     *int64
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*DeliveryOffset, error)
+	predicates        []predicate.DeliveryOffset
+}
+
+var _ ent.Mutation = (*DeliveryOffsetMutation)(nil)
+
+// deliveryoffsetOption allows management of the mutation configuration using functional options.
+type deliveryoffsetOption func(*DeliveryOffsetMutation)
+
+// newDeliveryOffsetMutation creates new mutation for the DeliveryOffset entity.
+func newDeliveryOffsetMutation(c config, op Op, opts ...deliveryoffsetOption) *DeliveryOffsetMutation {
+	m := &DeliveryOffsetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDeliveryOffset,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDeliveryOffsetID sets the ID field of the mutation.
+func withDeliveryOffsetID(id string) deliveryoffsetOption {
+	return func(m *DeliveryOffsetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DeliveryOffset
+		)
+		m.oldValue = func(ctx context.Context) (*DeliveryOffset, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DeliveryOffset.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDeliveryOffset sets the old DeliveryOffset of the mutation.
+func withDeliveryOffset(node *DeliveryOffset) deliveryoffsetOption {
+	return func(m *DeliveryOffsetMutation) {
+		m.oldValue = func(context.Context) (*DeliveryOffset, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DeliveryOffsetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DeliveryOffsetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DeliveryOffset entities.
+func (m *DeliveryOffsetMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DeliveryOffsetMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DeliveryOffsetMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DeliveryOffset.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetLastSeq sets the "last_seq" field.
+func (m *DeliveryOffsetMutation) SetLastSeq(u uint64) {
+	m.last_seq = &u
+	m.addlast_seq = nil
+}
+
+// LastSeq returns the value of the "last_seq" field in the mutation.
+func (m *DeliveryOffsetMutation) LastSeq() (r uint64, exists bool) {
+	v := m.last_seq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeq returns the old "last_seq" field's value of the DeliveryOffset entity.
+// If the DeliveryOffset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeliveryOffsetMutation) OldLastSeq(ctx context.Context) (v uint64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeq is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeq requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeq: %w", err)
+	}
+	return oldValue.LastSeq, nil
+}
+
+// AddLastSeq adds u to the "last_seq" field.
+func (m *DeliveryOffsetMutation) AddLastSeq(u int64) {
+	if m.addlast_seq != nil {
+		*m.addlast_seq += u
+	} else {
+		m.addlast_seq = &u
+	}
+}
+
+// AddedLastSeq returns the value that was added to the "last_seq" field in this mutation.
+func (m *DeliveryOffsetMutation) AddedLastSeq() (r int64, exists bool) {
+	v := m.addlast_seq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastSeq resets all changes to the "last_seq" field.
+func (m *DeliveryOffsetMutation) ResetLastSeq() {
+	m.last_seq = nil
+	m.addlast_seq = nil
+}
+
+// SetStreamCreated sets the "stream_created" field.
+func (m *DeliveryOffsetMutation) SetStreamCreated(i int64) {
+	m.stream_created = &i
+	m.addstream_created = nil
+}
+
+// StreamCreated returns the value of the "stream_created" field in the mutation.
+func (m *DeliveryOffsetMutation) StreamCreated() (r int64, exists bool) {
+	v := m.stream_created
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStreamCreated returns the old "stream_created" field's value of the DeliveryOffset entity.
+// If the DeliveryOffset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeliveryOffsetMutation) OldStreamCreated(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStreamCreated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStreamCreated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStreamCreated: %w", err)
+	}
+	return oldValue.StreamCreated, nil
+}
+
+// AddStreamCreated adds i to the "stream_created" field.
+func (m *DeliveryOffsetMutation) AddStreamCreated(i int64) {
+	if m.addstream_created != nil {
+		*m.addstream_created += i
+	} else {
+		m.addstream_created = &i
+	}
+}
+
+// AddedStreamCreated returns the value that was added to the "stream_created" field in this mutation.
+func (m *DeliveryOffsetMutation) AddedStreamCreated() (r int64, exists bool) {
+	v := m.addstream_created
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStreamCreated resets all changes to the "stream_created" field.
+func (m *DeliveryOffsetMutation) ResetStreamCreated() {
+	m.stream_created = nil
+	m.addstream_created = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DeliveryOffsetMutation) SetUpdatedAt(i int64) {
+	m.updated_at = &i
+	m.addupdated_at = nil
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DeliveryOffsetMutation) UpdatedAt() (r int64, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DeliveryOffset entity.
+// If the DeliveryOffset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeliveryOffsetMutation) OldUpdatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// AddUpdatedAt adds i to the "updated_at" field.
+func (m *DeliveryOffsetMutation) AddUpdatedAt(i int64) {
+	if m.addupdated_at != nil {
+		*m.addupdated_at += i
+	} else {
+		m.addupdated_at = &i
+	}
+}
+
+// AddedUpdatedAt returns the value that was added to the "updated_at" field in this mutation.
+func (m *DeliveryOffsetMutation) AddedUpdatedAt() (r int64, exists bool) {
+	v := m.addupdated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DeliveryOffsetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	m.addupdated_at = nil
+}
+
+// Where appends a list predicates to the DeliveryOffsetMutation builder.
+func (m *DeliveryOffsetMutation) Where(ps ...predicate.DeliveryOffset) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DeliveryOffsetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DeliveryOffsetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DeliveryOffset, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DeliveryOffsetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DeliveryOffsetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DeliveryOffset).
+func (m *DeliveryOffsetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DeliveryOffsetMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.last_seq != nil {
+		fields = append(fields, deliveryoffset.FieldLastSeq)
+	}
+	if m.stream_created != nil {
+		fields = append(fields, deliveryoffset.FieldStreamCreated)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, deliveryoffset.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DeliveryOffsetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		return m.LastSeq()
+	case deliveryoffset.FieldStreamCreated:
+		return m.StreamCreated()
+	case deliveryoffset.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DeliveryOffsetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		return m.OldLastSeq(ctx)
+	case deliveryoffset.FieldStreamCreated:
+		return m.OldStreamCreated(ctx)
+	case deliveryoffset.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DeliveryOffset field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeliveryOffsetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		v, ok := value.(uint64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeq(v)
+		return nil
+	case deliveryoffset.FieldStreamCreated:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStreamCreated(v)
+		return nil
+	case deliveryoffset.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DeliveryOffset field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DeliveryOffsetMutation) AddedFields() []string {
+	var fields []string
+	if m.addlast_seq != nil {
+		fields = append(fields, deliveryoffset.FieldLastSeq)
+	}
+	if m.addstream_created != nil {
+		fields = append(fields, deliveryoffset.FieldStreamCreated)
+	}
+	if m.addupdated_at != nil {
+		fields = append(fields, deliveryoffset.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DeliveryOffsetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		return m.AddedLastSeq()
+	case deliveryoffset.FieldStreamCreated:
+		return m.AddedStreamCreated()
+	case deliveryoffset.FieldUpdatedAt:
+		return m.AddedUpdatedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeliveryOffsetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastSeq(v)
+		return nil
+	case deliveryoffset.FieldStreamCreated:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStreamCreated(v)
+		return nil
+	case deliveryoffset.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DeliveryOffset numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DeliveryOffsetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DeliveryOffsetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DeliveryOffsetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DeliveryOffset nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DeliveryOffsetMutation) ResetField(name string) error {
+	switch name {
+	case deliveryoffset.FieldLastSeq:
+		m.ResetLastSeq()
+		return nil
+	case deliveryoffset.FieldStreamCreated:
+		m.ResetStreamCreated()
+		return nil
+	case deliveryoffset.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DeliveryOffset field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DeliveryOffsetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DeliveryOffsetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DeliveryOffsetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DeliveryOffsetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DeliveryOffsetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DeliveryOffsetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DeliveryOffsetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DeliveryOffset unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DeliveryOffsetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DeliveryOffset edge %s", name)
 }
 
 // FetchDefinitionMutation represents an operation that mutates the FetchDefinition nodes in the graph.

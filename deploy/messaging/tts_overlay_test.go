@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/natsacl"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -124,7 +125,7 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			"overlays.session.>",
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
 			"overlays.presence.*",
-			"overlays.usage",
+			overlaysrpc.UsageSubject,
 		}},
 		Subscribe: &natsacl.PermissionSpec{Allow: []string{"controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "_INBOX.>"}},
 	}, role)
@@ -188,7 +189,7 @@ func TestOverlayFeedPermissionsAreExact(t *testing.T) {
 	role := committedACL(t).Accounts[controlsGatewayAccount].Roles["overlays_feed_bus"]
 	assert.Equal(t, natsacl.RoleSpec{
 		Publish:   &natsacl.PermissionSpec{Allow: []string{"overlays.premium.custom.*", "overlays.standard.custom.*", "overlays.state.*"}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.usage"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", overlaysrpc.UsageSubject}},
 	}, role)
 }
 
@@ -374,4 +375,26 @@ func isOverlayResourceName(value string) bool {
 		return false
 	}
 	return strings.HasPrefix(value, "OVERLAY") || strings.HasPrefix(value, "TTS_")
+}
+
+func TestGatewayDeliversUsageToOverlayFeed(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	feed := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, nats.PermissionErrOnSubscribe(true))
+	gateway := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	received := make(chan overlaysrpc.UsageNotice, 1)
+	queue := bus.CoreQueue{NC: feed, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}
+	sub, err := bus.QueueSubscribeCore(t.Context(), queue, func(_ string, notice overlaysrpc.UsageNotice) { received <- notice })
+	require.NoError(t, err)
+	defer sub.Close()
+	require.Eventually(t, sub.Ready, 5*time.Second, 10*time.Millisecond)
+	notice := overlaysrpc.UsageNotice{UserID: 42, Event: overlaysrpc.UsageActive, Seconds: 15}
+	payload, err := codec.Marshal(notice)
+	require.NoError(t, err)
+	require.NoError(t, bus.PublishCore(t.Context(), gateway, queue.Subject, payload))
+	select {
+	case got := <-received:
+		require.Equal(t, notice, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("overlay feed did not receive gateway usage")
+	}
 }

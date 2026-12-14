@@ -18,6 +18,8 @@ type CounterOffset struct {
 	ID string `json:"id,omitempty"`
 	// LastSeq holds the value of the "last_seq" field.
 	LastSeq uint64 `json:"last_seq,omitempty"`
+	// StreamCreated holds the value of the "stream_created" field.
+	StreamCreated int64 `json:"stream_created,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt    int64 `json:"updated_at,omitempty"`
 	selectValues sql.SelectValues
@@ -28,7 +30,7 @@ func (*CounterOffset) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case counteroffset.FieldLastSeq, counteroffset.FieldUpdatedAt:
+		case counteroffset.FieldLastSeq, counteroffset.FieldStreamCreated, counteroffset.FieldUpdatedAt:
 			values[i] = new(sql.NullInt64)
 		case counteroffset.FieldID:
 			values[i] = new(sql.NullString)
@@ -58,6 +60,12 @@ func (_m *CounterOffset) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_seq", values[i])
 			} else if value.Valid {
 				_m.LastSeq = uint64(value.Int64)
+			}
+		case counteroffset.FieldStreamCreated:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field stream_created", values[i])
+			} else if value.Valid {
+				_m.StreamCreated = value.Int64
 			}
 		case counteroffset.FieldUpdatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -103,6 +111,9 @@ func (_m *CounterOffset) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("last_seq=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LastSeq))
+	builder.WriteString(", ")
+	builder.WriteString("stream_created=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StreamCreated))
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UpdatedAt))

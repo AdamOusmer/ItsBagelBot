@@ -239,3 +239,28 @@ func loggedFlagFields(logs *observer.ObservedLogs) (fleet map[string]int64, chan
 	}
 	return fleet, channels
 }
+
+func TestProcessConcurrentChannelCountsAndRosters(t *testing.T) {
+	bumper := &fakeBumper{}
+	p := statsPipeline(bumper, fakeReader{})
+	var workers sync.WaitGroup
+	const rounds = 32
+	channels := []uint64{1, 2, 17, 18}
+	for i := range rounds * len(channels) {
+		channel := strconv.FormatUint(channels[i%len(channels)], 10)
+		line := envelopeMsg(t, strconv.Itoa(i), map[string]any{
+			"broadcaster_user_id": channel, "chatter_user_id": channel + "0",
+			"chatter_user_login": "alex", "chatter_user_name": "Alex", "text": "hello",
+		})
+		workers.Go(func() { assert.NoError(t, p.Process(line)) })
+	}
+	workers.Wait()
+	p.Close()
+	totals := bumper.channelTotals()
+	for _, id := range channels {
+		viewer, ok := p.roster.Resolve(id, "Alex")
+		require.True(t, ok)
+		assert.Equal(t, Viewer{ID: id * 10, Login: "alex", Name: "Alex"}, viewer)
+		assert.Equal(t, processed(rounds, rounds), totals[id])
+	}
+}

@@ -15,8 +15,8 @@ import (
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/impersonation"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/impersonation"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

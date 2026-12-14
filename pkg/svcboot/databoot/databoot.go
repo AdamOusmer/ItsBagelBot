@@ -5,44 +5,60 @@ package databoot
 
 import (
 	"context"
-	"database/sql"
+	"io"
+	"time"
 
 	"ItsBagelBot/pkg/db"
+
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
 
+	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 )
 
-type Options struct {
+type Store struct {
+	Driver *entsql.Driver
+	core   svcboot.Core
+	client io.Closer
 }
 
-func MustEntDriver(core svcboot.Core) *entsql.Driver {
-	return MustEntDriverWith(core, Options{})
-}
-
-func MustEntDriverWith(core svcboot.Core, opts Options) *entsql.Driver {
+func MustOpen[C io.Closer, O any](core svcboot.Core, newClient func(...O) C, withDriver func(dialect.Driver) O, migrate func(context.Context, C, string) error) (C, Store) {
 	driver, err := db.NewDriver(databaseConfig(core))
 	svcboot.FatalIf(core.Log, err, "failed to open database")
-	return driver
+	client := newClient(withDriver(driver))
+	store := Store{Driver: driver, core: core, client: client}
+	err = store.Migrate(func(ctx context.Context) error { return migrate(ctx, client, driver.Dialect()) })
+	svcboot.FatalIf(core.Log, err, "failed to run migrations")
+	return client, store
 }
 
-func AutoMigrate(ctx context.Context, log *zap.Logger, create func(context.Context) error) {
+func (s Store) Migrate(run func(context.Context) error) error {
 	if !migrationsEnabled() {
-		return
+		return nil
 	}
-	svcboot.FatalIf(log, create(ctx), "failed to run migrations")
+	ctx, cancel := context.WithTimeout(s.core.Ctx, time.Minute)
+	defer cancel()
+	return run(ctx)
 }
 
-type Health struct {
-	svcboot.Health
-	Pool *sql.DB
+func (s Store) Close() {
+	if err := s.client.Close(); err != nil {
+		s.core.Log.Warn("failed to close database", zap.Error(err))
+	}
 }
 
-func ServeHealth(d Health, extra ...health.Check) {
+func (s Store) NewHealthSet(nc *nats.Conn, queue string, extra ...health.Check) *health.Set {
 	checks := make([]health.Check, 0, len(extra)+1)
 	checks = append(checks, extra...)
-	checks = append(checks, health.Degrades(db.HealthCheck(databaseCheck, d.Pool)))
-	svcboot.ServeHealth(d.Health, checks...)
+	checks = append(checks, health.Degrades(db.HealthCheck(databaseCheck, s.Driver.DB())))
+	return svcboot.NewHealthSet(svcboot.Health{
+		Log: s.core.Log, NC: nc, Service: s.core.Service, QueueGroup: queue, ListenAddr: s.core.ListenAddr,
+	}, checks...)
+}
+
+func (s Store) ServeHealth(nc *nats.Conn, queue string, extra ...health.Check) {
+	health.ServeSet(s.core.ListenAddr, s.NewHealthSet(nc, queue, extra...))
 }

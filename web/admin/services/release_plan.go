@@ -211,10 +211,11 @@ func changedServices(compare githubCompare) []string {
 		if match := serviceDir.FindStringSubmatch(file.Filename); match != nil {
 			found[match[1]] = true
 		}
-		if strings.HasPrefix(file.Filename, "web/dashboard/") {
+		shared := strings.HasPrefix(file.Filename, "web/console/")
+		if shared || strings.HasPrefix(file.Filename, "web/dashboard/") {
 			found["console-dashboard"] = true
 		}
-		if strings.HasPrefix(file.Filename, "web/admin/") {
+		if shared || strings.HasPrefix(file.Filename, "web/admin/") {
 			found["console-admin"] = true
 		}
 	}

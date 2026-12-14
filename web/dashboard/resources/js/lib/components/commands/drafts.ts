@@ -4,6 +4,8 @@
 import type { Perm } from '@bagel/kit';
 
 export interface CommandDraft {
+  command_id?: number;
+  revision?: number;
   edit: boolean;
   name: string;
   originalName: string;
@@ -56,6 +58,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const STORED_FIELDS: Record<string, (value: unknown) => boolean> = {
+  command_id: isFiniteNumber,
+  revision: isFiniteNumber,
   name: isString,
   aliases: isStringArray,
   response: isString,

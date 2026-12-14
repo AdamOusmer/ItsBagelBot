@@ -48,6 +48,27 @@ func (_u *CounterOffsetUpdate) AddLastSeq(v int64) *CounterOffsetUpdate {
 	return _u
 }
 
+// SetStreamCreated sets the "stream_created" field.
+func (_u *CounterOffsetUpdate) SetStreamCreated(v int64) *CounterOffsetUpdate {
+	_u.mutation.ResetStreamCreated()
+	_u.mutation.SetStreamCreated(v)
+	return _u
+}
+
+// SetNillableStreamCreated sets the "stream_created" field if the given value is not nil.
+func (_u *CounterOffsetUpdate) SetNillableStreamCreated(v *int64) *CounterOffsetUpdate {
+	if v != nil {
+		_u.SetStreamCreated(*v)
+	}
+	return _u
+}
+
+// AddStreamCreated adds value to the "stream_created" field.
+func (_u *CounterOffsetUpdate) AddStreamCreated(v int64) *CounterOffsetUpdate {
+	_u.mutation.AddStreamCreated(v)
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *CounterOffsetUpdate) SetUpdatedAt(v int64) *CounterOffsetUpdate {
 	_u.mutation.ResetUpdatedAt()
@@ -116,6 +137,12 @@ func (_u *CounterOffsetUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.AddedLastSeq(); ok {
 		_spec.AddField(counteroffset.FieldLastSeq, field.TypeUint64, value)
 	}
+	if value, ok := _u.mutation.StreamCreated(); ok {
+		_spec.SetField(counteroffset.FieldStreamCreated, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStreamCreated(); ok {
+		_spec.AddField(counteroffset.FieldStreamCreated, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(counteroffset.FieldUpdatedAt, field.TypeInt64, value)
 	}
@@ -160,6 +187,27 @@ func (_u *CounterOffsetUpdateOne) SetNillableLastSeq(v *uint64) *CounterOffsetUp
 // AddLastSeq adds value to the "last_seq" field.
 func (_u *CounterOffsetUpdateOne) AddLastSeq(v int64) *CounterOffsetUpdateOne {
 	_u.mutation.AddLastSeq(v)
+	return _u
+}
+
+// SetStreamCreated sets the "stream_created" field.
+func (_u *CounterOffsetUpdateOne) SetStreamCreated(v int64) *CounterOffsetUpdateOne {
+	_u.mutation.ResetStreamCreated()
+	_u.mutation.SetStreamCreated(v)
+	return _u
+}
+
+// SetNillableStreamCreated sets the "stream_created" field if the given value is not nil.
+func (_u *CounterOffsetUpdateOne) SetNillableStreamCreated(v *int64) *CounterOffsetUpdateOne {
+	if v != nil {
+		_u.SetStreamCreated(*v)
+	}
+	return _u
+}
+
+// AddStreamCreated adds value to the "stream_created" field.
+func (_u *CounterOffsetUpdateOne) AddStreamCreated(v int64) *CounterOffsetUpdateOne {
+	_u.mutation.AddStreamCreated(v)
 	return _u
 }
 
@@ -260,6 +308,12 @@ func (_u *CounterOffsetUpdateOne) sqlSave(ctx context.Context) (_node *CounterOf
 	}
 	if value, ok := _u.mutation.AddedLastSeq(); ok {
 		_spec.AddField(counteroffset.FieldLastSeq, field.TypeUint64, value)
+	}
+	if value, ok := _u.mutation.StreamCreated(); ok {
+		_spec.SetField(counteroffset.FieldStreamCreated, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStreamCreated(); ok {
+		_spec.AddField(counteroffset.FieldStreamCreated, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(counteroffset.FieldUpdatedAt, field.TypeInt64, value)

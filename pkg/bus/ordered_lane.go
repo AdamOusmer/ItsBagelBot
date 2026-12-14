@@ -47,8 +47,9 @@ type OrderedLaneConfig struct {
 }
 
 type OrderedBatch struct {
-	Subject  string
-	Messages []*Message
+	Subject       string
+	StreamCreated int64
+	Messages      []*Message
 }
 
 type OrderedHandler func(context.Context, OrderedBatch) error
@@ -64,16 +65,20 @@ type OrderedConsumer struct {
 }
 
 type orderedLane struct {
-	name     string
-	subject  string
-	maxBatch int
-	consumer jsapi.Consumer
-	handle   OrderedHandler
-	app      *newrelic.Application
-	txnName  string
-	log      *zap.Logger
-	errSince atomic.Int64
-	pinned   atomic.Bool
+	js              jsapi.JetStream
+	bound           time.Time
+	name            string
+	subject         string
+	maxBatch        int
+	pendingFetch    int
+	consumer        jsapi.Consumer
+	handle          OrderedHandler
+	app             *newrelic.Application
+	txnName         string
+	log             *zap.Logger
+	unresolvedSince atomic.Int64
+	pinnedAt        atomic.Int64
+	streamCreated   int64
 }
 
 type orderedDelivery struct {
@@ -105,22 +110,34 @@ func (c *OrderedConsumer) start(ctx context.Context, cfg OrderedLaneConfig, hand
 	if log == nil {
 		log = zap.NewNop()
 	}
+	stream, err := c.js.Stream(ctx, DataStream.Name)
+	if err != nil {
+		return err
+	}
 	for _, subject := range cfg.Subjects {
 		lane := &orderedLane{
-			name:     durableName(cfg.Group, subject),
-			subject:  subject,
-			maxBatch: max(cfg.MaxBatch, 1),
-			handle:   handle,
-			app:      monitor.Resolve(cfg.App),
-			txnName:  "consume " + normalizedDestination(subject),
-			log:      log.With(zap.String("subject", subject)),
+			js:            c.js,
+			streamCreated: stream.CachedInfo().Created.UnixNano(),
+			name:          durableName(cfg.Group, subject),
+			subject:       subject,
+			maxBatch:      max(cfg.MaxBatch, 1),
+			handle:        handle,
+			app:           monitor.Resolve(cfg.App),
+			txnName:       "consume " + normalizedDestination(subject),
+			log:           log.With(zap.String("subject", subject)),
 		}
 		consumer, err := provisionOrdered(ctx, c.js, lane.consumerConfig())
 		if err != nil {
 			return err
 		}
 		lane.consumer = consumer
+		lane.bound = consumer.CachedInfo().Created
 		c.lanes = append(c.lanes, lane)
+	}
+	if err := verifyDataGeneration(ctx, c.js, stream.CachedInfo().Created.UnixNano()); err != nil {
+		return err
+	}
+	for _, lane := range c.lanes {
 		c.running.Add(1)
 		go lane.run(ctx, &c.running)
 	}
@@ -147,7 +164,7 @@ func (c *OrderedConsumer) unpin() error {
 	}
 	var errs []error
 	for _, lane := range c.lanes {
-		if lane.pinned.Load() {
+		if time.Since(time.Unix(0, lane.pinnedAt.Load())) < orderedPinnedTTL {
 			errs = append(errs, stream.UnpinConsumer(ctx, lane.name, orderedPriorityGroup))
 		}
 	}
@@ -178,7 +195,7 @@ func (l *orderedLane) consumerConfig() jsapi.ConsumerConfig {
 		Name:           l.name,
 		Durable:        l.name,
 		Description:    "ItsBagelBot ordered partition lane consumer",
-		DeliverPolicy:  jsapi.DeliverNewPolicy,
+		DeliverPolicy:  jsapi.DeliverAllPolicy,
 		AckPolicy:      jsapi.AckAllPolicy,
 		AckWait:        orderedAckWait,
 		MaxDeliver:     -1,
@@ -204,6 +221,7 @@ func provisionOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.Con
 	}
 	desired.DeliverPolicy = info.Config.DeliverPolicy
 	desired.OptStartSeq = info.Config.OptStartSeq
+	desired.OptStartTime = info.Config.OptStartTime
 	consumer, err := js.CreateOrUpdateConsumer(provisionCtx, DataStream.Name, desired)
 	if requiresConsumerReplacement(err) {
 		return replaceOrdered(provisionCtx, js, desired, info)
@@ -212,6 +230,9 @@ func provisionOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.Con
 }
 
 func replaceOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, info *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
+	desired.DeliverPolicy = jsapi.DeliverAllPolicy
+	desired.OptStartSeq = 0
+	desired.OptStartTime = nil
 	if info.AckFloor.Stream > 0 {
 		desired.DeliverPolicy = jsapi.DeliverByStartSequencePolicy
 		desired.OptStartSeq = info.AckFloor.Stream + 1
@@ -230,13 +251,19 @@ func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {
 	defer running.Done()
 	retry := orderedRetryMin
 	for ctx.Err() == nil {
+		l.unresolvedSince.CompareAndSwap(0, time.Now().UnixNano())
 		err := l.pass(ctx)
+		if consumerGone(err) {
+			err = l.rebind(ctx)
+		}
 		if errors.Is(err, errOrderedStandby) {
+			l.pinnedAt.Store(0)
+			l.unresolvedSince.Store(0)
 			sleepOrDone(ctx, orderedStandbyPause)
 			continue
 		}
-		l.track(err)
 		if err == nil {
+			l.unresolvedSince.Store(0)
 			retry = orderedRetryMin
 			continue
 		}
@@ -246,12 +273,41 @@ func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {
 	}
 }
 
+func verifyDataGeneration(ctx context.Context, js jsapi.JetStream, epoch int64) error {
+	stream, err := js.Stream(ctx, DataStream.Name)
+	if err != nil {
+		return err
+	}
+	if stream.CachedInfo().Created.UnixNano() != epoch {
+		return errors.New("bus: DATA stream replaced, reconcile partition offsets")
+	}
+	return nil
+}
+
+func (l *orderedLane) rebind(ctx context.Context) error {
+	l.pinnedAt.Store(0)
+	if err := verifyDataGeneration(ctx, l.js, l.streamCreated); err != nil {
+		return err
+	}
+	consumer, err := provisionOrdered(ctx, l.js, l.consumerConfig())
+	if err != nil {
+		return err
+	}
+	if err := verifyDataGeneration(ctx, l.js, l.streamCreated); err != nil {
+		return err
+	}
+	l.pendingFetch = 0
+	l.consumer = consumer
+	l.bound = consumer.CachedInfo().Created
+	return nil
+}
+
 func (l *orderedLane) pass(ctx context.Context) error {
 	batch, err := l.fetch()
 	if err != nil || len(batch) == 0 {
 		return err
 	}
-	l.pinned.Store(true)
+	l.pinnedAt.Store(time.Now().UnixNano())
 	if err := l.resolve(ctx, batch); err != nil {
 		l.release(batch)
 		return err
@@ -267,7 +323,7 @@ func (l *orderedLane) resolve(ctx context.Context, batch []orderedDelivery) erro
 }
 
 func (l *orderedLane) fetch() ([]orderedDelivery, error) {
-	fetched, err := l.consumer.Fetch(l.maxBatch,
+	fetched, err := l.consumer.Fetch(max(l.maxBatch, l.pendingFetch),
 		jsapi.FetchMaxWait(orderedFetchWait), jsapi.FetchPriorityGroup(orderedPriorityGroup))
 	if err != nil {
 		return nil, err
@@ -276,14 +332,16 @@ func (l *orderedLane) fetch() ([]orderedDelivery, error) {
 	for wire := range fetched.Messages() {
 		core := pullWireMessage(wire)
 		msg, decodeErr := messageFromNATS(core)
-		releasePullEnvelope(core)
 		if decodeErr != nil {
-			l.release(batch)
-			return nil, decodeErr
+			l.log.Warn("ordered delivery ignoring invalid metadata", zap.Uint64("sequence", jetStreamSequence(core)))
+			core.Header = nil
+			msg, _ = messageFromNATS(core)
 		}
+		releasePullEnvelope(core)
 		batch = append(batch, orderedDelivery{wire: wire, msg: msg})
 	}
 	if errors.Is(fetched.Error(), jsapi.ErrPinIDMismatch) {
+		l.release(batch)
 		return nil, errOrderedStandby
 	}
 	if len(batch) == 0 {
@@ -311,9 +369,15 @@ func (l *orderedLane) verifyNothingEarlier(ctx context.Context, held int) error 
 	if err != nil {
 		return err
 	}
+	if !l.bound.Equal(info.Created) {
+		return jsapi.ErrConsumerDeleted
+	}
+	// A smaller replacement worker must take the entire outstanding batch before AckAll.
+	l.pendingFetch = info.NumAckPending
 	if info.NumAckPending != held {
 		return errOrderedUnresolved
 	}
+	l.pendingFetch = 0
 	return nil
 }
 
@@ -334,8 +398,11 @@ func (l *orderedLane) deliver(ctx context.Context, batch []orderedDelivery) (err
 			monitor.NoticeError(txn, err)
 		}
 	}()
-	handlerCtx := newrelic.NewContext(context.WithoutCancel(ctx), txn)
-	return l.handle(handlerCtx, OrderedBatch{Subject: l.subject, Messages: messages})
+	// A stalled database call must yield before another subscriber can take the pin.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), orderedPinnedTTL-orderedFetchWait)
+	defer cancel()
+	handlerCtx := newrelic.NewContext(work, txn)
+	return l.handle(handlerCtx, OrderedBatch{Subject: l.subject, StreamCreated: l.streamCreated, Messages: messages})
 }
 
 func (l *orderedLane) ack(ctx context.Context, last orderedDelivery) error {
@@ -352,15 +419,7 @@ func (l *orderedLane) release(batch []orderedDelivery) {
 	}
 }
 
-func (l *orderedLane) track(err error) {
-	if err == nil {
-		l.errSince.Store(0)
-		return
-	}
-	l.errSince.CompareAndSwap(0, time.Now().UnixNano())
-}
-
 func (l *orderedLane) stuck() bool {
-	since := l.errSince.Load()
+	since := l.unresolvedSince.Load()
 	return since != 0 && time.Since(time.Unix(0, since)) >= laneUnhealthyAfter
 }

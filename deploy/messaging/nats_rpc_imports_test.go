@@ -47,6 +47,7 @@ type rpcRequest struct {
 }
 
 var rpcRequests = map[string][]rpcRequest{
+	"commands_rpc": {{"rpc.internal.modules.command_move", "command conversion"}},
 	"admin_service_rpc": {
 		{"rpc.internal.users.analytics.levels", "internal/analytics level source"},
 		{"rpc.internal.modules.analytics.levels", "internal/analytics level source"},
@@ -213,7 +214,6 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.broadcaster.status.get", "web/dashboard SUB.broadcaster"},
 		{"rpc.broadcaster.stream_info.get", "web/dashboard/src/lib/server/stream.ts"},
 		{"rpc.projector.dashboard.commands.get", "web/dashboard/src/lib/server/commands-store.ts"},
-		{"rpc.projector.dashboard.commands.replace", "web/dashboard/src/lib/server/commands-store.ts"},
 		{"rpc.outgress.channel.get", "web/dashboard SUB.outgressRpc"},
 		{"rpc.outgress.channelpoints.list", "web/dashboard SUB.outgressRpc"},
 		{"rpc.outgress.accountage.get", "web/dashboard SUB.outgressRpc"},

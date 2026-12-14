@@ -35,7 +35,7 @@ func newOutageReporter(r *LoyaltyReporter, uses *useReporter, subject string) ou
 		return outageReporter{record: func(id uint64) { uses.Record(id, "hug") }, flush: uses.flush, close: uses.Close, wake: uses.wake, wakeup: &uses.wakeup, backlog: uses.backlog, limit: useMaxKeys, want: counterReporterBacklog{uses: useMaxKeys + 1, pending: 1}}
 	}
 	r.done, r.finished = stoppedReporter()
-	record := func(id uint64) { r.BumpChannel(id, "deaths", 1) }
+	record := func(id uint64) { r.BumpChannel(id*data.CounterPartitions+1, "deaths", 1) }
 	want := counterReporterBacklog{bumps: loyaltyMaxKeys + 1, pending: 1}
 	if subject == data.SubjectLoyaltyEarned {
 		record = func(id uint64) { r.Earn(PointEarning{BroadcasterID: 1, ViewerID: id, Points: 1, WatchSeconds: 1}) }
@@ -65,7 +65,7 @@ func counterReporterOutage(t *testing.T, subject string) {
 	r := retryReporter(pub, zap.New(core), clock)
 	r.wake = make(chan struct{}, 1)
 	r.earnWake = make(chan struct{}, 1)
-	uses := &useReporter{pub: pub, log: zap.New(core), now: clock, pend: map[useKey]int64{}, wake: make(chan struct{}, 1)}
+	uses := &useReporter{pub: pub, log: zap.New(core), now: clock, wake: make(chan struct{}, 1)}
 	reporter := newOutageReporter(r, uses, subject)
 	reporter.record(1)
 	reporter.flush(t.Context())
@@ -103,8 +103,8 @@ func counterReporterOutage(t *testing.T, subject string) {
 }
 
 func counterTestReporter(pub bus.Publisher, subject string, clock func() time.Time) outageReporter {
-	r := &LoyaltyReporter{pub: pub, log: zap.NewNop(), now: clock, earn: map[earnKey]*earnAgg{}, bumps: map[counterAgg]*bumpAgg{}, wake: make(chan struct{}, 1), earnWake: make(chan struct{}, 1)}
-	uses := &useReporter{pub: pub, log: zap.NewNop(), now: clock, pend: map[useKey]int64{}, wake: make(chan struct{}, 1)}
+	r := &LoyaltyReporter{pub: pub, log: zap.NewNop(), now: clock, wake: make(chan struct{}, 1), earnWake: make(chan struct{}, 1)}
+	uses := &useReporter{pub: pub, log: zap.NewNop(), now: clock, wake: make(chan struct{}, 1)}
 	return newOutageReporter(r, uses, subject)
 }
 
@@ -157,15 +157,19 @@ func counterReporterShutdown(t *testing.T, subject string, failures int) {
 	started := time.Now()
 	r.close()
 	bodies := pub.payloads[subject]
-	require.Len(t, bodies, attempts+pending+1, "shutdown must attempt every pending batch and the aggregate without advancing the clock")
-	require.Equal(t, original, bodies[attempts], "shutdown must preserve the uncertain batch identity and payload")
-	want := counterReporterBacklog{}
-	if failures < 0 {
-		want.pending = pending + 1
+	want := r.want
+	expected := attempts + pending
+	if failures == 0 {
+		expected++
+		want = counterReporterBacklog{}
 	} else {
-		want.pending = failures
+		want.earn = min(1, want.earn)
+		want.bumps = min(1, want.bumps)
+		want.uses = min(1, want.uses)
 	}
-	require.Equal(t, want, r.backlog(), "failed publications remain pending; all aggregates are drained")
+	require.Len(t, bodies, expected, "a later aggregate must never overtake a failed retry")
+	require.Equal(t, original, bodies[attempts], "shutdown must preserve the uncertain batch identity and payload")
+	require.Equal(t, want, r.backlog())
 	deadline := pub.deadlines[attempts]
 	require.WithinRange(t, deadline, started, started.Add(5*time.Second+time.Millisecond))
 	for _, observed := range pub.deadlines[attempts:] {

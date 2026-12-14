@@ -25,26 +25,33 @@ const (
 )
 
 type useKey struct {
-	userID uint64
-	name   string
+	commandID int
+	userID    uint64
+	name      string
+}
+
+func (key useKey) subject() string {
+	if key.commandID > 0 {
+		return data.CommandUseSubject(key.userID)
+	}
+	return data.SubjectCommandUsed
 }
 
 type useReporter struct {
-	pub      bus.Publisher
-	log      *zap.Logger
-	done     chan struct{}
-	finished chan struct{}
-	wake     chan struct{}
-	wakeup   counterReporterWake
-	flushMu  sync.Mutex
-	pending  counterPublications
-	now      func() time.Time
-	nextLog  time.Time
+	backgroundCtx context.Context
+	cancel        context.CancelFunc
+	pub           bus.Publisher
+	log           *zap.Logger
+	done          chan struct{}
+	finished      chan struct{}
+	wake          chan struct{}
+	wakeup        counterReporterWake
+	flushMu       sync.Mutex
+	workers       sync.WaitGroup
+	now           func() time.Time
+	nextLog       time.Time
 
-	mu     sync.Mutex
-	pend   map[useKey]int64
-	next   *idempotency.Handoff
-	flight []*idempotency.Handoff
+	uses counterQueue[useKey, int64]
 }
 
 func newUseReporter(pub bus.Publisher, log *zap.Logger) *useReporter {
@@ -55,18 +62,19 @@ func newUseReporter(pub bus.Publisher, log *zap.Logger) *useReporter {
 		done:     make(chan struct{}),
 		finished: make(chan struct{}),
 		wake:     make(chan struct{}, 1),
-		pend:     map[useKey]int64{},
 	}
+	r.backgroundCtx, r.cancel = context.WithCancel(context.Background())
 	go func() {
 		defer close(r.finished)
+
 		ticker := time.NewTicker(useFlushInterval)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
-				r.flush(context.Background())
+				r.background(context.Background())
 			case <-r.wake:
-				r.wakeup.flush(r.flush)
+				r.wakeup.flush(r.background)
 			case <-r.done:
 				return
 			}
@@ -86,17 +94,23 @@ func (r *useReporter) RecordContext(ctx context.Context, key useKey) {
 		return
 	}
 
-	r.mu.Lock()
-	if r.pend[key] >= data.MaxCounter {
-		r.mu.Unlock()
+	if !r.uses.begin(ctx) {
+		return
+	}
+	partition := r.uses.partition(key.subject())
+	if partition.aggregate[key] >= data.MaxCounter {
+		r.uses.mu.Unlock()
 		idempotency.Fail(ctx, errors.New("command use window exceeds exact integer range"))
 		r.log.Error("command use window exceeds exact integer range")
 		return
 	}
-	r.pend[key]++
-	joinGeneration(ctx, &r.next)
-	full := len(r.pend) >= useMaxKeys
-	r.mu.Unlock()
+	if partition.aggregate[key] == 0 {
+		r.uses.keys++
+	}
+	partition.aggregate[key]++
+	partition.join(ctx, key)
+	full := r.uses.keys >= useMaxKeys
+	r.uses.mu.Unlock()
 	if full {
 		r.wakeup.nudge(r.wake)
 	}
@@ -106,30 +120,41 @@ func (r *useReporter) flush(ctx context.Context) {
 	r.flushWith(ctx, counterPublicationAttempt{now: r.clock()})
 }
 
+func (r *useReporter) background(ctx context.Context) {
+	if r.backgroundCtx != nil {
+		ctx = r.backgroundCtx
+	}
+	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), background: true})
+}
+
 func (r *useReporter) flushWith(ctx context.Context, attempt counterPublicationAttempt) {
 	r.flushMu.Lock()
 	defer r.flushMu.Unlock()
-	defer r.reportBacklog()
-	defer func() { settleGeneration(&r.flight, r.pending, attempt) }()
-	if !attempt.final {
-		r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
-		settleGeneration(&r.flight, r.pending, attempt)
+	if !attempt.closing {
+		select {
+		case <-r.done:
+			return
+		default:
+		}
 	}
-	if !attempt.drains(r.pending) {
-		return
+	pass := &counterPass{ctx: ctx, pub: r.pub, log: r.log, attempt: attempt, workers: &r.workers, clock: r.clock}
+	r.uses.flush(pass, usePublications)
+	if !attempt.background {
+		pass.workers.Wait()
 	}
-	r.mu.Lock()
-	pend := r.pend
-	r.pend = map[useKey]int64{}
-	transferGeneration(&r.flight, &r.next)
-	r.mu.Unlock()
+	backlog := r.backlog()
+	backlog.log(r.log, &r.nextLog, r.clock())
+}
+
+func usePublications(pend map[useKey]int64, joins map[useKey]*idempotency.Handoff) counterPublications {
+	pending := make(counterPublications, 0, len(pend))
 	for key, n := range pend {
 		batchID := uuid.NewString()
-		r.pending = append(r.pending, counterPublication{id: batchID, subject: data.SubjectCommandUsed, entries: 1, firstAttempt: r.clock(), payload: data.CommandUsedDTO{
-			BatchID: batchID, UserID: key.userID, Name: key.name, Count: n,
+		pending = append(pending, counterPublication{handoffs: []*idempotency.Handoff{joins[key]}, id: batchID, subject: key.subject(), entries: 1, payload: data.CommandUsedDTO{
+			BatchID: batchID, CommandID: key.commandID, UserID: key.userID, Name: key.name, Count: n,
 		}})
 	}
-	r.pending = r.pending.retry(ctx, r.pub, r.log, attempt)
+	return pending
 }
 
 func (r *useReporter) clock() time.Time {
@@ -140,22 +165,22 @@ func (r *useReporter) clock() time.Time {
 }
 
 func (r *useReporter) backlog() counterReporterBacklog {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return counterReporterBacklog{uses: len(r.pend), pending: len(r.pending)}
-}
-
-func (r *useReporter) reportBacklog() {
-	backlog := r.backlog()
-	r.wakeup.pending.Store(backlog.pending > 0)
-	backlog.log(r.log, &r.nextLog, r.clock())
+	uses, pending, dropped := r.uses.counts()
+	r.wakeup.pending.Store(pending > 0)
+	return counterReporterBacklog{uses: uses, pending: pending, dropped: dropped}
 }
 
 func (r *useReporter) Close() {
 	close(r.done)
-	<-r.finished
+	r.uses.stop()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), final: true})
+	if r.cancel != nil {
+		defer r.cancel()
+		stop := context.AfterFunc(ctx, r.cancel)
+		defer stop()
+	}
+	<-r.finished
+	r.flushWith(ctx, counterPublicationAttempt{now: r.clock(), final: true, closing: true})
 	r.backlog().shutdown(r.log)
 }

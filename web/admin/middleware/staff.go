@@ -10,7 +10,7 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 )

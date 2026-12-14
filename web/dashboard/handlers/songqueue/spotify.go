@@ -17,9 +17,9 @@ import (
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/oauth"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/oauth"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

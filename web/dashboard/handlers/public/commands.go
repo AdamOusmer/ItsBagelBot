@@ -14,8 +14,8 @@ import (
 
 	"ItsBagelBot/internal/domain/rpc/projection"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/handlers/public/directory"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/services"
 )

@@ -157,7 +157,7 @@ func dataTierCheck(nc *nats.Conn, service string) health.Check {
 
 func connectBus(core svcboot.Core) (*nats.Conn, bus.Publisher, bus.Subscriber) {
 	log := core.Log
-	specs := []bus.StreamSpec{bus.DataStream, bus.DataDeadLetterStream}
+	specs := bus.DataOwnerStreams()
 	svcboot.FatalIf(log, bus.EnsureStreams(core.Ctx, core.NATSURL, specs, log), "failed to provision projector streams")
 
 	sub, err := bus.NewSubscriber(core.NATSURL, serviceName, log)

@@ -13,12 +13,12 @@ import (
 	"ItsBagelBot/internal/adminauth"
 
 	"ItsBagelBot/web/admin/services"
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/tests"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 type Rig struct {
-	*tests.Replies
+	*consoletest.Replies
 	Svc    *services.Services
 	Client *laraveltest.Client
 	UID    string
@@ -29,7 +29,7 @@ func NewRig(t *testing.T, role adminauth.Role, edit func(*session.Session)) *Rig
 	t.Helper()
 	client, conn := NewWithNATS(t)
 	client = client.WithoutRedirects()
-	uid := tests.UniqueID()
+	uid := consoletest.UniqueID()
 	now := time.Now().Unix()
 	current := session.Session{
 		UserID: uid, Login: "staff", DisplayName: "Staff", SID: "sid-" + uid, IssuedAt: now, ExpiresAt: now + 3600,
@@ -38,7 +38,7 @@ func NewRig(t *testing.T, role adminauth.Role, edit func(*session.Session)) *Rig
 		edit(&current)
 	}
 	g := &Rig{
-		Replies: tests.NewReplies(conn),
+		Replies: consoletest.NewReplies(conn),
 		Svc:     services.From(client.Context()),
 		Client:  client.WithSession(map[string]any{session.Key: current}),
 		UID:     uid,

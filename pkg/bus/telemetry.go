@@ -288,7 +288,27 @@ type laneStats struct {
 	alignStepdowns atomic.Uint64
 }
 
+type pushQueueSample struct {
+	depth       int
+	bytes       int
+	oldest      time.Duration
+	clientDepth int
+	clientBytes int
+}
+
+func (s *laneStats) recordPush(sample pushQueueSample) {
+	s.brokerMu.Lock()
+	defer s.brokerMu.Unlock()
+	q := &s.broker.push
+	q.depth = max(q.depth, sample.depth)
+	q.bytes = max(q.bytes, sample.bytes)
+	q.oldest = max(q.oldest, sample.oldest)
+	q.clientDepth = max(q.clientDepth, sample.clientDepth)
+	q.clientBytes = max(q.clientBytes, sample.clientBytes)
+}
+
 type laneBrokerSample struct {
+	push  pushQueueSample
 	count uint64
 	total time.Duration
 	peak  time.Duration
@@ -328,6 +348,12 @@ func (s *laneStats) setAlignment(aligned bool) {
 }
 
 func (s *laneStats) addLaneAttributes(params map[string]any, stepdowns uint64, broker laneBrokerSample) {
+	q := broker.push
+	params["push_queue_depth.max"] = float64(q.depth)
+	params["push_queue_bytes.max"] = float64(q.bytes)
+	params["push_queue_oldest_ms.max"] = brokerMillis(q.oldest)
+	params["push_client_depth.max"] = float64(q.clientDepth)
+	params["push_client_bytes.max"] = float64(q.clientBytes)
 	if broker.count != 0 {
 		params["broker_ms.avg"] = brokerMillis(broker.total) / float64(broker.count)
 		params["broker_ms.max"] = brokerMillis(broker.peak)
@@ -383,7 +409,7 @@ func (s *laneStats) drain() (map[string]any, bool) {
 	expired := s.expired.Swap(0)
 	stepdowns := s.alignStepdowns.Swap(0)
 	broker := s.takeBrokerSample()
-	if processed+expired+stepdowns+broker.count == 0 {
+	if processed+expired+stepdowns+broker.count == 0 && broker.push == (pushQueueSample{}) {
 		return nil, false
 	}
 

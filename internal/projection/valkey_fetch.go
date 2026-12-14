@@ -111,5 +111,5 @@ func (v *Store) GetFetch(ctx context.Context, userID uint64, name string) (view 
 var fetchesSection = sectionRead{prefix: fetchFieldPrefix, marker: fetchesMarkerField}
 
 func (v *Store) GetFetches(ctx context.Context, userID uint64) ([]FetchView, bool, error) {
-	return getSection[FetchView](ctx, v, userID, fetchesSection)
+	return getSection[FetchView](ctx, v.client, userID, fetchesSection)
 }

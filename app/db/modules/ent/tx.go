@@ -16,6 +16,8 @@ type Tx struct {
 	Automation *AutomationClient
 	// ChannelFeedCounter is the client for interacting with the ChannelFeedCounter builders.
 	ChannelFeedCounter *ChannelFeedCounterClient
+	// CommandCursor is the client for interacting with the CommandCursor builders.
+	CommandCursor *CommandCursorClient
 	// CooldownClaim is the client for interacting with the CooldownClaim builders.
 	CooldownClaim *CooldownClaimClient
 	// Countdown is the client for interacting with the Countdown builders.
@@ -173,6 +175,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.Automation = NewAutomationClient(tx.config)
 	tx.ChannelFeedCounter = NewChannelFeedCounterClient(tx.config)
+	tx.CommandCursor = NewCommandCursorClient(tx.config)
 	tx.CooldownClaim = NewCooldownClaimClient(tx.config)
 	tx.Countdown = NewCountdownClient(tx.config)
 	tx.CountdownDelivery = NewCountdownDeliveryClient(tx.config)

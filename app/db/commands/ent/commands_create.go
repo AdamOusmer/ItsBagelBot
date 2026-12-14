@@ -28,6 +28,34 @@ func (_c *CommandsCreate) SetUserID(v uint64) *CommandsCreate {
 	return _c
 }
 
+// SetRevision sets the "revision" field.
+func (_c *CommandsCreate) SetRevision(v int) *CommandsCreate {
+	_c.mutation.SetRevision(v)
+	return _c
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_c *CommandsCreate) SetNillableRevision(v *int) *CommandsCreate {
+	if v != nil {
+		_c.SetRevision(*v)
+	}
+	return _c
+}
+
+// SetMoving sets the "moving" field.
+func (_c *CommandsCreate) SetMoving(v bool) *CommandsCreate {
+	_c.mutation.SetMoving(v)
+	return _c
+}
+
+// SetNillableMoving sets the "moving" field if the given value is not nil.
+func (_c *CommandsCreate) SetNillableMoving(v *bool) *CommandsCreate {
+	if v != nil {
+		_c.SetMoving(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *CommandsCreate) SetName(v string) *CommandsCreate {
 	_c.mutation.SetName(v)
@@ -144,6 +172,20 @@ func (_c *CommandsCreate) SetNillableUses(v *int64) *CommandsCreate {
 	return _c
 }
 
+// SetUsesDirty sets the "uses_dirty" field.
+func (_c *CommandsCreate) SetUsesDirty(v bool) *CommandsCreate {
+	_c.mutation.SetUsesDirty(v)
+	return _c
+}
+
+// SetNillableUsesDirty sets the "uses_dirty" field if the given value is not nil.
+func (_c *CommandsCreate) SetNillableUsesDirty(v *bool) *CommandsCreate {
+	if v != nil {
+		_c.SetUsesDirty(*v)
+	}
+	return _c
+}
+
 // SetBumpCounter sets the "bump_counter" field.
 func (_c *CommandsCreate) SetBumpCounter(v string) *CommandsCreate {
 	_c.mutation.SetBumpCounter(v)
@@ -223,6 +265,14 @@ func (_c *CommandsCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *CommandsCreate) defaults() error {
+	if _, ok := _c.mutation.Revision(); !ok {
+		v := commands.DefaultRevision
+		_c.mutation.SetRevision(v)
+	}
+	if _, ok := _c.mutation.Moving(); !ok {
+		v := commands.DefaultMoving
+		_c.mutation.SetMoving(v)
+	}
 	if _, ok := _c.mutation.IsActive(); !ok {
 		v := commands.DefaultIsActive
 		_c.mutation.SetIsActive(v)
@@ -251,6 +301,10 @@ func (_c *CommandsCreate) defaults() error {
 		v := commands.DefaultUses
 		_c.mutation.SetUses(v)
 	}
+	if _, ok := _c.mutation.UsesDirty(); !ok {
+		v := commands.DefaultUsesDirty
+		_c.mutation.SetUsesDirty(v)
+	}
 	if _, ok := _c.mutation.BumpCounter(); !ok {
 		v := commands.DefaultBumpCounter
 		_c.mutation.SetBumpCounter(v)
@@ -276,6 +330,17 @@ func (_c *CommandsCreate) defaults() error {
 func (_c *CommandsCreate) check() error {
 	if _, ok := _c.mutation.UserID(); !ok {
 		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "Commands.user_id"`)}
+	}
+	if _, ok := _c.mutation.Revision(); !ok {
+		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "Commands.revision"`)}
+	}
+	if v, ok := _c.mutation.Revision(); ok {
+		if err := commands.RevisionValidator(v); err != nil {
+			return &ValidationError{Name: "revision", err: fmt.Errorf(`ent: validator failed for field "Commands.revision": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Moving(); !ok {
+		return &ValidationError{Name: "moving", err: errors.New(`ent: missing required field "Commands.moving"`)}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Commands.name"`)}
@@ -318,6 +383,9 @@ func (_c *CommandsCreate) check() error {
 		if err := commands.UsesValidator(v); err != nil {
 			return &ValidationError{Name: "uses", err: fmt.Errorf(`ent: validator failed for field "Commands.uses": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.UsesDirty(); !ok {
+		return &ValidationError{Name: "uses_dirty", err: errors.New(`ent: missing required field "Commands.uses_dirty"`)}
 	}
 	if _, ok := _c.mutation.BumpCounter(); !ok {
 		return &ValidationError{Name: "bump_counter", err: errors.New(`ent: missing required field "Commands.bump_counter"`)}
@@ -364,6 +432,14 @@ func (_c *CommandsCreate) createSpec() (*Commands, *sqlgraph.CreateSpec) {
 		_spec.SetField(commands.FieldUserID, field.TypeUint64, value)
 		_node.UserID = value
 	}
+	if value, ok := _c.mutation.Revision(); ok {
+		_spec.SetField(commands.FieldRevision, field.TypeInt, value)
+		_node.Revision = value
+	}
+	if value, ok := _c.mutation.Moving(); ok {
+		_spec.SetField(commands.FieldMoving, field.TypeBool, value)
+		_node.Moving = value
+	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(commands.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -403,6 +479,10 @@ func (_c *CommandsCreate) createSpec() (*Commands, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Uses(); ok {
 		_spec.SetField(commands.FieldUses, field.TypeInt64, value)
 		_node.Uses = value
+	}
+	if value, ok := _c.mutation.UsesDirty(); ok {
+		_spec.SetField(commands.FieldUsesDirty, field.TypeBool, value)
+		_node.UsesDirty = value
 	}
 	if value, ok := _c.mutation.BumpCounter(); ok {
 		_spec.SetField(commands.FieldBumpCounter, field.TypeString, value)
@@ -467,6 +547,36 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetRevision sets the "revision" field.
+func (u *CommandsUpsert) SetRevision(v int) *CommandsUpsert {
+	u.Set(commands.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CommandsUpsert) UpdateRevision() *CommandsUpsert {
+	u.SetExcluded(commands.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CommandsUpsert) AddRevision(v int) *CommandsUpsert {
+	u.Add(commands.FieldRevision, v)
+	return u
+}
+
+// SetMoving sets the "moving" field.
+func (u *CommandsUpsert) SetMoving(v bool) *CommandsUpsert {
+	u.Set(commands.FieldMoving, v)
+	return u
+}
+
+// UpdateMoving sets the "moving" field to the value that was provided on create.
+func (u *CommandsUpsert) UpdateMoving() *CommandsUpsert {
+	u.SetExcluded(commands.FieldMoving)
+	return u
+}
 
 // SetName sets the "name" field.
 func (u *CommandsUpsert) SetName(v string) *CommandsUpsert {
@@ -618,6 +728,18 @@ func (u *CommandsUpsert) AddUses(v int64) *CommandsUpsert {
 	return u
 }
 
+// SetUsesDirty sets the "uses_dirty" field.
+func (u *CommandsUpsert) SetUsesDirty(v bool) *CommandsUpsert {
+	u.Set(commands.FieldUsesDirty, v)
+	return u
+}
+
+// UpdateUsesDirty sets the "uses_dirty" field to the value that was provided on create.
+func (u *CommandsUpsert) UpdateUsesDirty() *CommandsUpsert {
+	u.SetExcluded(commands.FieldUsesDirty)
+	return u
+}
+
 // SetBumpCounter sets the "bump_counter" field.
 func (u *CommandsUpsert) SetBumpCounter(v string) *CommandsUpsert {
 	u.Set(commands.FieldBumpCounter, v)
@@ -697,6 +819,41 @@ func (u *CommandsUpsertOne) Update(set func(*CommandsUpsert)) *CommandsUpsertOne
 		set(&CommandsUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *CommandsUpsertOne) SetRevision(v int) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CommandsUpsertOne) AddRevision(v int) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CommandsUpsertOne) UpdateRevision() *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetMoving sets the "moving" field.
+func (u *CommandsUpsertOne) SetMoving(v bool) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetMoving(v)
+	})
+}
+
+// UpdateMoving sets the "moving" field to the value that was provided on create.
+func (u *CommandsUpsertOne) UpdateMoving() *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateMoving()
+	})
 }
 
 // SetName sets the "name" field.
@@ -871,6 +1028,20 @@ func (u *CommandsUpsertOne) AddUses(v int64) *CommandsUpsertOne {
 func (u *CommandsUpsertOne) UpdateUses() *CommandsUpsertOne {
 	return u.Update(func(s *CommandsUpsert) {
 		s.UpdateUses()
+	})
+}
+
+// SetUsesDirty sets the "uses_dirty" field.
+func (u *CommandsUpsertOne) SetUsesDirty(v bool) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetUsesDirty(v)
+	})
+}
+
+// UpdateUsesDirty sets the "uses_dirty" field to the value that was provided on create.
+func (u *CommandsUpsertOne) UpdateUsesDirty() *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateUsesDirty()
 	})
 }
 
@@ -1127,6 +1298,41 @@ func (u *CommandsUpsertBulk) Update(set func(*CommandsUpsert)) *CommandsUpsertBu
 	return u
 }
 
+// SetRevision sets the "revision" field.
+func (u *CommandsUpsertBulk) SetRevision(v int) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CommandsUpsertBulk) AddRevision(v int) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CommandsUpsertBulk) UpdateRevision() *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetMoving sets the "moving" field.
+func (u *CommandsUpsertBulk) SetMoving(v bool) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetMoving(v)
+	})
+}
+
+// UpdateMoving sets the "moving" field to the value that was provided on create.
+func (u *CommandsUpsertBulk) UpdateMoving() *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateMoving()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *CommandsUpsertBulk) SetName(v string) *CommandsUpsertBulk {
 	return u.Update(func(s *CommandsUpsert) {
@@ -1299,6 +1505,20 @@ func (u *CommandsUpsertBulk) AddUses(v int64) *CommandsUpsertBulk {
 func (u *CommandsUpsertBulk) UpdateUses() *CommandsUpsertBulk {
 	return u.Update(func(s *CommandsUpsert) {
 		s.UpdateUses()
+	})
+}
+
+// SetUsesDirty sets the "uses_dirty" field.
+func (u *CommandsUpsertBulk) SetUsesDirty(v bool) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetUsesDirty(v)
+	})
+}
+
+// UpdateUsesDirty sets the "uses_dirty" field to the value that was provided on create.
+func (u *CommandsUpsertBulk) UpdateUsesDirty() *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateUsesDirty()
 	})
 }
 

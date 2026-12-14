@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 )
 
 func TestDelegateCanOpen(t *testing.T) {

@@ -248,11 +248,19 @@ func rehearsal(object) any {
 }
 
 func (rt *runtime) deleteRecipe(body object) any {
-	at := rt.recipeAt(text(body, "id"))
-	if at >= 0 {
-		rt.recipes = slices.Delete(rt.recipes, at, at+1)
+	return object{"deleted": rt.removeRecipe(text(body, "id"), nil)}
+}
+
+func (rt *runtime) removeRecipe(id string, revision *int) bool {
+	at := rt.recipeAt(id)
+	if at < 0 {
+		return false
 	}
-	return object{"deleted": at >= 0}
+	if revision != nil && intOf(rt.recipes[at]["revision"]) != *revision {
+		return false
+	}
+	rt.recipes = slices.Delete(rt.recipes, at, at+1)
+	return true
 }
 
 var demoRuns = []object{
@@ -281,4 +289,45 @@ func (rt *runtime) listRuns(body object) any {
 		}
 	}
 	return object{"runs": runs}
+}
+
+func (rt *runtime) moveCommand(body object) any {
+	cmd, _ := body["command"].(object)
+	change, _ := body["change"].(object)
+	fromCommand := change["from_command"] == true
+	row := rt.command(text(cmd, "name"))
+	if fromCommand != (row != nil) || staleCommand(cmd, row) {
+		return object{"rejected": "conflict"}
+	}
+	result := object{"applied": true}
+	switch {
+	case text(change, "alert") != "":
+		result["module"] = rt.moveAlert(change)
+	case fromCommand:
+		saved, _ := rt.upsertRecipe(change).(object)
+		result["automation"] = saved["automation"]
+	default:
+		revision := intOf(change["revision"])
+		if !rt.removeRecipe(text(change, "automation_id"), &revision) {
+			return object{"rejected": "conflict"}
+		}
+	}
+	if fromCommand {
+		rt.deleteCommand(cmd)
+	} else {
+		result["command"] = rt.writeCommand(cmd, "", "0")
+	}
+	return result
+}
+
+func (rt *runtime) moveAlert(change object) object {
+	key := text(change, "alert")
+	patch := object{key: "off"}
+	if change["from_command"] == true {
+		patch[strings.TrimSuffix(key, "Enabled")+"Message"] = change["message"]
+		if change["enabled"] == true {
+			patch[key] = "on"
+		}
+	}
+	return rt.writeModule(object{"name": "alerts", "is_enabled": true, "configs": patch}, true)
 }

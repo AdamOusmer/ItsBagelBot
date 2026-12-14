@@ -11,7 +11,7 @@ import (
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/tests"
 )
 

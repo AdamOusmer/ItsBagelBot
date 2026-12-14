@@ -26,7 +26,10 @@ func (p *Pipeline) recordActivity(ctx context.Context, mctx *module.Context, emi
 	if p.runtime == nil || isStreamLifecycle(mctx.Env.Type) {
 		return
 	}
-	if !mctx.Engaged && emission.ordinal == 0 {
+	if emission.wakeAttempted {
+		return
+	}
+	if !mctx.Engaged && emission.accepted == 0 {
 		return
 	}
 	activity := channelruntime.Activity{EventID: mctx.Env.EventID, At: at}
@@ -46,17 +49,18 @@ func (s *emitState) outputCanWake() bool {
 }
 
 func (p *Pipeline) wakeForOutput(ctx context.Context, state *emitState) (bool, error) {
+	if state.wakeAttempted {
+		return state.admission.AllowsRuntime(), nil
+	}
 	if p.runtime == nil || !state.outputCanWake() {
 		return true, nil
 	}
 	activity := channelruntime.Activity{EventID: state.env.EventID, At: time.Now()}
+	state.wakeAttempted = true
 	next, err := p.runtime.Engage(ctx, state.mctx.BroadcasterID, state.admission, activity)
 	if err != nil {
 		return false, err
 	}
-	if !next.AllowsRuntime() {
-		return false, nil
-	}
 	state.admission = next
-	return true, nil
+	return next.AllowsRuntime(), nil
 }

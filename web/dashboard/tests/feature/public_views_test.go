@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 
+	"ItsBagelBot/web/console/consoletest"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -165,7 +166,7 @@ func TestBoardPagesRenderHeadSchemaAndHooks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			client, conn := tests.NewWithNATS(t)
 			svc := services.From(client.Context())
-			replies := tests.NewReplies(conn)
+			replies := consoletest.NewReplies(conn)
 			replies.Answer(t, svc.Config.Subjects.Dashboard+".login_resolve", `{"user_id":"42","username":"somechannel"}`)
 			replies.Answer(t, svc.Config.Subjects.Dashboard+".state_get", tests.WithConsent(t, stateWith(false)))
 			replies.Answer(t, svc.Config.Subjects.Projector+".modules.get", queueModules)
@@ -185,7 +186,7 @@ func TestBoardPagesRenderHeadSchemaAndHooks(t *testing.T) {
 func TestCommandsPageRendersTheDirectoryHooks(t *testing.T) {
 	client, conn := tests.NewWithNATS(t)
 	svc := services.From(client.Context())
-	replies := tests.NewReplies(conn)
+	replies := consoletest.NewReplies(conn)
 	replies.Answer(t, svc.Config.Subjects.Dashboard+".login_resolve", `{"user_id":"42","username":"somechannel"}`)
 	replies.Answer(t, svc.Config.Subjects.Dashboard+".state_get", tests.WithConsent(t, stateWith(false)))
 	replies.Answer(t, svc.Config.Subjects.Projector+".modules.get", `{"user_id":"42","modules":[]}`)

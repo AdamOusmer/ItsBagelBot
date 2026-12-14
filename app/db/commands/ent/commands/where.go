@@ -59,6 +59,16 @@ func UserID(v uint64) predicate.Commands {
 	return predicate.Commands(sql.FieldEQ(FieldUserID, v))
 }
 
+// Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
+func Revision(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldRevision, v))
+}
+
+// Moving applies equality check predicate on the "moving" field. It's identical to MovingEQ.
+func Moving(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldMoving, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.Commands {
 	return predicate.Commands(sql.FieldEQ(FieldName, v))
@@ -102,6 +112,11 @@ func AllowedUserID(v uint64) predicate.Commands {
 // Uses applies equality check predicate on the "uses" field. It's identical to UsesEQ.
 func Uses(v int64) predicate.Commands {
 	return predicate.Commands(sql.FieldEQ(FieldUses, v))
+}
+
+// UsesDirty applies equality check predicate on the "uses_dirty" field. It's identical to UsesDirtyEQ.
+func UsesDirty(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldUsesDirty, v))
 }
 
 // BumpCounter applies equality check predicate on the "bump_counter" field. It's identical to BumpCounterEQ.
@@ -157,6 +172,56 @@ func UserIDLT(v uint64) predicate.Commands {
 // UserIDLTE applies the LTE predicate on the "user_id" field.
 func UserIDLTE(v uint64) predicate.Commands {
 	return predicate.Commands(sql.FieldLTE(FieldUserID, v))
+}
+
+// RevisionEQ applies the EQ predicate on the "revision" field.
+func RevisionEQ(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldRevision, v))
+}
+
+// RevisionNEQ applies the NEQ predicate on the "revision" field.
+func RevisionNEQ(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldNEQ(FieldRevision, v))
+}
+
+// RevisionIn applies the In predicate on the "revision" field.
+func RevisionIn(vs ...int) predicate.Commands {
+	return predicate.Commands(sql.FieldIn(FieldRevision, vs...))
+}
+
+// RevisionNotIn applies the NotIn predicate on the "revision" field.
+func RevisionNotIn(vs ...int) predicate.Commands {
+	return predicate.Commands(sql.FieldNotIn(FieldRevision, vs...))
+}
+
+// RevisionGT applies the GT predicate on the "revision" field.
+func RevisionGT(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldGT(FieldRevision, v))
+}
+
+// RevisionGTE applies the GTE predicate on the "revision" field.
+func RevisionGTE(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldGTE(FieldRevision, v))
+}
+
+// RevisionLT applies the LT predicate on the "revision" field.
+func RevisionLT(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldLT(FieldRevision, v))
+}
+
+// RevisionLTE applies the LTE predicate on the "revision" field.
+func RevisionLTE(v int) predicate.Commands {
+	return predicate.Commands(sql.FieldLTE(FieldRevision, v))
+}
+
+// MovingEQ applies the EQ predicate on the "moving" field.
+func MovingEQ(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldMoving, v))
+}
+
+// MovingNEQ applies the NEQ predicate on the "moving" field.
+func MovingNEQ(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldNEQ(FieldMoving, v))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.
@@ -542,6 +607,16 @@ func UsesLT(v int64) predicate.Commands {
 // UsesLTE applies the LTE predicate on the "uses" field.
 func UsesLTE(v int64) predicate.Commands {
 	return predicate.Commands(sql.FieldLTE(FieldUses, v))
+}
+
+// UsesDirtyEQ applies the EQ predicate on the "uses_dirty" field.
+func UsesDirtyEQ(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldUsesDirty, v))
+}
+
+// UsesDirtyNEQ applies the NEQ predicate on the "uses_dirty" field.
+func UsesDirtyNEQ(v bool) predicate.Commands {
+	return predicate.Commands(sql.FieldNEQ(FieldUsesDirty, v))
 }
 
 // BumpCounterEQ applies the EQ predicate on the "bump_counter" field.

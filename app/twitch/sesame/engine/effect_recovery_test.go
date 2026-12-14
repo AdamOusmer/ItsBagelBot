@@ -166,3 +166,41 @@ func TestEffectWithoutHotDeliveryRetainsConfiguredReceiptHorizon(t *testing.T) {
 	require.NoError(t, err)
 	require.InDelta(t, time.Hour.Milliseconds(), ttl, 1000)
 }
+
+func TestUnsentReportCanRetryWithoutRepeatingLiveCounter(t *testing.T) {
+	d := recoveryDedup(t, valkeytest.Spawn(t))
+	for _, tc := range []struct {
+		effect string
+		want   int
+	}{{effectUse, 2}, {EffectEarn, 2}, {CounterEffect("wins"), 1}} {
+		t.Run(tc.effect, func(t *testing.T) {
+			ref := EffectRef{Identity: "shutdown", Effect: tc.effect}
+			calls := 0
+			err := d.Effect(t.Context(), ref, func(ctx context.Context) error { calls++; idempotency.Fail(ctx, errCounterUnsent); return nil })
+			require.ErrorIs(t, err, errCounterUnsent)
+			require.NoError(t, d.Effect(t.Context(), ref, func(context.Context) error { calls++; return nil }))
+			require.Equal(t, tc.want, calls)
+		})
+	}
+}
+
+func TestUntrackedPeerWaitsForEffectOutcome(t *testing.T) {
+	d := recoveryDedup(t, valkeytest.Spawn(t))
+	ref := EffectRef{Identity: "inflight", Effect: "write"}
+	started, release := make(chan struct{}), make(chan struct{})
+	owner := make(chan error, 1)
+	go func() {
+		owner <- d.Effect(t.Context(), ref, func(ctx context.Context) error { close(started); <-release; return nil })
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("effect never started")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	err := d.Effect(ctx, ref, func(context.Context) error { return errors.New("duplicate execution") })
+	close(release)
+	require.NoError(t, <-owner)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}

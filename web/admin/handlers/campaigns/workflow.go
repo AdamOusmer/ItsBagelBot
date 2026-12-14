@@ -9,7 +9,7 @@ import (
 
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 
 	"ItsBagelBot/web/admin/actions"
 )
