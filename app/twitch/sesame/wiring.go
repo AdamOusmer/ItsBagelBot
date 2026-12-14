@@ -248,7 +248,9 @@ func newSongWatch(w wireCtx, gossip engine.GossipCaller, songs engine.SongQueueS
 	observer := &engine.SpotifyQueueObserver{Proj: proj, Gossip: gossip, Songs: songs, Pages: pages, Valkey: w.in.vc, Now: time.Now}
 	pages.watch = songwatch.New(w.in.vc, observer.Observe, log)
 	go pages.watch.Run(w.ctx)
-	go w.connectSongPages(pages)
+	if externalConnectors {
+		go w.connectSongPages(pages)
+	}
 	return pages.watch
 }
 

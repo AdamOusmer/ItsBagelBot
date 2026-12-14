@@ -16,8 +16,6 @@ import (
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/tlsenv"
 
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/go-sql-driver/mysql"
 	"github.com/newrelic/go-agent/v3/newrelic"
 	"go.uber.org/zap"
@@ -49,24 +47,6 @@ const (
 	readTimeout  = 30 * time.Second
 	writeTimeout = 30 * time.Second
 )
-
-func NewDriver(cfg Config) (*entsql.Driver, error) {
-
-	mc := newMySQLConfig(cfg)
-
-	tlsName, err := registerTLS([]byte(env.Get("DB_CA_CERT", "")), cfg.Address)
-	if err != nil {
-		return nil, err
-	}
-	mc.TLSConfig = tlsName
-
-	pool, err := openPool(mc, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return entsql.OpenDB(dialect.MySQL, pool), nil
-}
 
 func newMySQLConfig(cfg Config) *mysql.Config {
 	mc := mysql.NewConfig()

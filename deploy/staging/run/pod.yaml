@@ -1,0 +1,177 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: staging
+  namespace: staging
+spec:
+  priorityClassName: bagel-staging
+  nodeSelector: {role: node}
+  serviceAccountName: staging
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  activeDeadlineSeconds: 900
+  terminationGracePeriodSeconds: 1
+  dnsPolicy: None
+  dnsConfig:
+    nameservers: ["127.0.0.1"]
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile: {type: RuntimeDefault}
+  volumes:
+    - {name: bus, emptyDir: {sizeLimit: 160Mi}}
+    - {name: cache, emptyDir: {sizeLimit: 16Mi}}
+    - {name: commands, emptyDir: {sizeLimit: 64Mi}}
+    - {name: modules, emptyDir: {sizeLimit: 64Mi}}
+    - {name: loyalty, emptyDir: {sizeLimit: 64Mi}}
+    - {name: users, emptyDir: {sizeLimit: 64Mi}}
+  initContainers:
+    - name: valkey
+      image: valkey/valkey:9.2.1@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+      restartPolicy: Always
+      command: [valkey-server, --bind, "127.0.0.1", --save, "", --appendonly, "no", --notify-keyspace-events, Ex, --maxmemory, 40mb, --maxmemory-policy, noeviction, --dir, /tmp]
+      volumeMounts: [{name: cache, mountPath: /tmp}]
+      startupProbe:
+        exec: {command: [valkey-cli, ping]}
+        periodSeconds: 2
+        failureThreshold: 15
+      securityContext: &restricted
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: &requests {cpu: 10m, memory: 12Mi, ephemeral-storage: 8Mi}
+        limits: {cpu: 100m, memory: 64Mi, ephemeral-storage: 80Mi}
+    - name: staging-bus
+      image: &candidate staging-build.invalid/candidate
+      restartPolicy: Always
+      command: [/staging-bus]
+      volumeMounts: [{name: bus, mountPath: /state}]
+      env:
+        - &threads {name: GOMAXPROCS, value: "1"}
+        - {name: GOMEMLIMIT, value: 116MiB}
+        - &flow {name: NATS_CONSUME_FLOW, value: "on"}
+        - &hot {name: NATS_HOT_LANE_MODE, value: "push"}
+      startupProbe:
+        exec: {command: [/staging-bus, ready]}
+        periodSeconds: 3
+        timeoutSeconds: 3
+        failureThreshold: 20
+      securityContext: *restricted
+      resources:
+        requests: *requests
+        limits: {cpu: 150m, memory: 160Mi, ephemeral-storage: 256Mi}
+  containers:
+    - name: commands
+      image: *candidate
+      command: [/commands]
+      securityContext: *restricted
+      volumeMounts: [{name: commands, mountPath: /state}]
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: GOMEMLIMIT, value: 72MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8081"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8081"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 100m, memory: 96Mi, ephemeral-storage: 80Mi}
+    - name: modules
+      image: *candidate
+      command: [/modules]
+      securityContext: *restricted
+      volumeMounts: [{name: modules, mountPath: /state}]
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: GOMEMLIMIT, value: 72MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8082"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8082"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 100m, memory: 96Mi, ephemeral-storage: 80Mi}
+    - name: loyalty
+      image: *candidate
+      command: [/loyalty]
+      securityContext: *restricted
+      volumeMounts: [{name: loyalty, mountPath: /state}]
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: GOMEMLIMIT, value: 72MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8083"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8083"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 100m, memory: 96Mi, ephemeral-storage: 80Mi}
+    - name: users
+      image: *candidate
+      command: [/users]
+      securityContext: *restricted
+      volumeMounts: [{name: users, mountPath: /state}]
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: GOMEMLIMIT, value: 72MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8084"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8084"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 100m, memory: 96Mi, ephemeral-storage: 80Mi}
+    - name: projector
+      image: *candidate
+      command: [/projector]
+      securityContext: *restricted
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: GOMEMLIMIT, value: 96MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8085"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8085"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 100m, memory: 128Mi, ephemeral-storage: 80Mi}
+    - name: sesame
+      image: *candidate
+      command: [/sesame]
+      securityContext: *restricted
+      env:
+        - *threads
+        - *flow
+        - *hot
+        - {name: SESAME_DRAIN_TIMEOUT, value: 1s}
+        - {name: GOMEMLIMIT, value: 144MiB}
+        - {name: LISTEN_ADDR, value: "127.0.0.1:8086"}
+      readinessProbe:
+        exec: {command: [/staging-bus, ready, "8086"]}
+        periodSeconds: 10
+        timeoutSeconds: 3
+      resources:
+        requests: *requests
+        limits: {cpu: 200m, memory: 192Mi, ephemeral-storage: 80Mi}

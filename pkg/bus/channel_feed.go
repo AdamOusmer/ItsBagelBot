@@ -22,7 +22,7 @@ var ChannelEventsStream = StreamSpec{
 	MaxAge:     feedMaxAge,
 	Duplicates: 5 * time.Minute,
 	Storage:    nats.MemoryStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 	MaxBytes:   256 << 20,
 }
 

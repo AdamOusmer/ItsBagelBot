@@ -8,7 +8,6 @@ import (
 	"database/sql"
 
 	"ItsBagelBot/pkg/db"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
 
@@ -24,19 +23,13 @@ func MustEntDriver(core svcboot.Core) *entsql.Driver {
 }
 
 func MustEntDriverWith(core svcboot.Core, opts Options) *entsql.Driver {
-	driver, err := db.NewDriver(db.Config{
-		Address:  env.Get("DB_ADDR", "127.0.0.1:3306"),
-		Username: env.MustGet("DB_USER"),
-		Password: env.MustGet("DB_PASS"),
-		Schema:   env.MustGet("DB_SCHEMA"),
-		Monitor:  core.NR,
-	})
+	driver, err := db.NewDriver(databaseConfig(core))
 	svcboot.FatalIf(core.Log, err, "failed to open database")
 	return driver
 }
 
 func AutoMigrate(ctx context.Context, log *zap.Logger, create func(context.Context) error) {
-	if !env.GetBool("DB_AUTO_MIGRATE", true) {
+	if !migrationsEnabled() {
 		return
 	}
 	svcboot.FatalIf(log, create(ctx), "failed to run migrations")
@@ -50,6 +43,6 @@ type Health struct {
 func ServeHealth(d Health, extra ...health.Check) {
 	checks := make([]health.Check, 0, len(extra)+1)
 	checks = append(checks, extra...)
-	checks = append(checks, health.Degrades(db.HealthCheck("mysql", d.Pool)))
+	checks = append(checks, health.Degrades(db.HealthCheck(databaseCheck, d.Pool)))
 	svcboot.ServeHealth(d.Health, checks...)
 }
