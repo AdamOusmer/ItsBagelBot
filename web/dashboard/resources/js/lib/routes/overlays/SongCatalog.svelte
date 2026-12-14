@@ -16,6 +16,7 @@
   import Modal from '@bagel/ui/svelte/Modal.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { previewFrame } from '#lib/preview-frame';
 
   let { config, previewOrigin, onPick, adding = false, busy = false, query = '', powered, onAddPowered }: {
     config: SongsConfig;
@@ -52,9 +53,13 @@
 
 {#snippet renderPreview(item: Item, live: boolean)}
   <span class="stage" class:live aria-hidden="true">
-    <iframe class="frame" title={item.name} tabindex="-1" loading={live ? 'eager' : 'lazy'}
-      sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"
-      src={live ? item.url : item.url + '&catalog=1'}></iframe>
+    {#if live}
+      <iframe class="frame" title={item.name} tabindex="-1"
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src={item.url}></iframe>
+    {:else}
+      <iframe class="frame" title={item.name} tabindex="-1"
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" use:previewFrame={item.url}></iframe>
+    {/if}
   </span>
 {/snippet}
 

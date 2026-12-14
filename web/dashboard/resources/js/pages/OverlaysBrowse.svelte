@@ -22,6 +22,7 @@
   import { postAction } from '#lib/client-actions.svelte';
   import { getOverlayLinks, getSongDraft } from '#lib/routes/overlays/links';
   import SongCatalog from '#lib/routes/overlays/SongCatalog.svelte';
+  import { previewFrame } from '#lib/preview-frame';
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
@@ -41,7 +42,7 @@
   const categories = $derived([
     { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', url: '', line: t('overlays.subtitle') },
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length,
-      url: songsPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin) + '&studio=1&catalog=1' },
+      url: songsPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin) + '&studio=1' },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: 1,
       url: poweredPreviewUrl(defaultPoweredConfig(), isPremium, previewOrigin) }
   ]);
@@ -141,7 +142,7 @@
       {#each categories.slice(1) as c}
         <Card as="a" href={c.href} hover flush style="--bb-cursor: quiet">
           <div class="art" class:warm={c.id === 'support'}>
-            <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" src={c.id === 'support' ? c.url + '&catalog=1' : c.url}
+            <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" use:previewFrame={c.url}
               sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
           </div>
           <div class="caption">
