@@ -33,6 +33,9 @@ defmodule Ingress.Nats.CohortSender do
     :ok
   end
 
+  defp assign(requests, [worker]), do: [{worker, requests}]
+  defp assign([request], [worker | _]), do: [{worker, [request]}]
+
   defp assign(requests, workers) do
     lane_count = min(length(requests), length(workers))
 
@@ -68,11 +71,8 @@ defmodule Ingress.Nats.CohortSender do
   end
 
   defp publish_lane(connection, requests, timeout) do
-    {tokens, messages} =
-      Enum.unzip(
-        for {token, subject, payload, opts} <- requests, do: {token, {subject, payload, opts}}
-      )
-
-    Enum.zip(tokens, Wire.safe_pub_many(connection, messages, timeout))
+    messages = for {_token, subject, payload, opts} <- requests, do: {subject, payload, opts}
+    results = Wire.safe_pub_many(connection, messages, timeout)
+    Enum.zip_with(requests, results, fn {token, _, _, _}, result -> {token, result} end)
   end
 end
