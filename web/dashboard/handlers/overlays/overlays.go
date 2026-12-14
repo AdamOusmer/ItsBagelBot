@@ -148,6 +148,16 @@ func spotifyLibrary(r *web.Request, cur *session.Session, props inertia.Props) {
 	}
 }
 
+func browseTarget(r *web.Request, cur *session.Session, props inertia.Props) *services.SystemSettings {
+	template := overlays.TemplateSongs
+	props["category"] = "spotify"
+	if r.URL.Path == browsePath+"/support" {
+		template = overlays.TemplatePowered
+		props["category"] = "support"
+	}
+	return systemOf(r, cur, listOf(r, cur), template)
+}
+
 func showBrowse(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if !session.HasOwnerAccess(cur) {
@@ -155,12 +165,11 @@ func showBrowse(r *web.Request) *web.Response {
 	}
 	props := inertia.Props{"category": "widgets", "previewOrigin": previewOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
-		target := systemOf(r, cur, listOf(r, cur), overlays.TemplateSongs)
+		target := browseTarget(r, cur, props)
 		if target == nil {
 			return web.Redirect(hubPath)
 		}
 		props["target"] = target
-		props["category"] = "spotify"
 	} else if r.URL.Path == songqueue.SpotifyLibraryPath {
 		spotifyLibrary(r, cur, props)
 	} else if r.URL.Path == browsePath+"/support" {

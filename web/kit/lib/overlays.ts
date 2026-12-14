@@ -17,14 +17,18 @@ export const POWERED_ORIGIN = 'https://overlay.itsbagelbot.com';
 export type PoweredDirection = (typeof POWERED_DIRECTIONS)[number];
 export type PoweredAlign = (typeof POWERED_ALIGNS)[number];
 
+export const POWERED_STYLES = ['classic', 'tide', 'flare', 'ink'] as const;
+export type PoweredStyle = (typeof POWERED_STYLES)[number];
+
 export interface PoweredConfig {
+  style?: PoweredStyle;
   every_minutes: number;
   show_seconds: number;
   directions: PoweredDirection[];
   align: PoweredAlign;
 }
 
-export type PoweredConfigError = 'overlays.invalidEvery' | 'overlays.invalidShow' | 'overlays.invalidFrom' | 'overlays.invalidAlign';
+export type PoweredConfigError = 'overlays.saveInvalid' | 'overlays.invalidEvery' | 'overlays.invalidShow' | 'overlays.invalidFrom' | 'overlays.invalidAlign';
 
 export function defaultPoweredConfig(): PoweredConfig {
   return {
@@ -42,6 +46,7 @@ function validDirections(list: readonly string[]): boolean {
 }
 
 export function poweredConfigError(config: PoweredConfig): PoweredConfigError | null {
+  if (!POWERED_STYLES.includes(config.style ?? 'classic')) return 'overlays.saveInvalid';
   if (!inRange(config.every_minutes, MIN_EVERY_MINUTES, MAX_EVERY_MINUTES)) return 'overlays.invalidEvery';
   if (!inRange(config.show_seconds, MIN_SHOW_SECONDS, MAX_SHOW_SECONDS)) return 'overlays.invalidShow';
   if (!validDirections(config.directions)) return 'overlays.invalidFrom';
@@ -52,6 +57,7 @@ export function poweredConfigError(config: PoweredConfig): PoweredConfigError | 
 export function poweredPreviewUrl(config: PoweredConfig, premium: boolean, origin: string = POWERED_ORIGIN): string {
   const query = new URLSearchParams({
     preview: '1',
+    style: config.style ?? 'classic',
     show: String(config.show_seconds),
     from: config.directions.join(','),
     align: config.align,

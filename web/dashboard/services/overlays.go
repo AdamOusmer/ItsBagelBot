@@ -17,13 +17,14 @@ import (
 )
 
 type OverlayView struct {
-	Songs    *overlaysrpc.SongsConfig `json:"songs,omitempty"`
-	ID       uint64                   `json:"id"`
-	Kind     string                   `json:"kind"`
-	Template string                   `json:"template,omitempty"`
-	Name     string                   `json:"name"`
-	Revision uint64                   `json:"revision"`
-	URL      string                   `json:"url,omitempty"`
+	Config   *overlaysrpc.PoweredConfig `json:"config,omitempty"`
+	Songs    *overlaysrpc.SongsConfig   `json:"songs,omitempty"`
+	ID       uint64                     `json:"id"`
+	Kind     string                     `json:"kind"`
+	Template string                     `json:"template,omitempty"`
+	Name     string                     `json:"name"`
+	Revision uint64                     `json:"revision"`
+	URL      string                     `json:"url,omitempty"`
 }
 
 type SystemSettings struct {
@@ -60,7 +61,7 @@ func displaySongs(songs *overlaysrpc.SongsConfig) *overlaysrpc.SongsConfig {
 }
 
 func overlayViewOf(wire overlaysrpc.OverlayView) OverlayView {
-	return OverlayView{Songs: displaySongs(wire.Songs), ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
+	return OverlayView{Config: wire.Config, Songs: displaySongs(wire.Songs), ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
 }
 
 type systemDocument struct {

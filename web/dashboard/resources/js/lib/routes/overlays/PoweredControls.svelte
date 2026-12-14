@@ -13,7 +13,10 @@
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
 
-  let { config, onChange }: {
+  import type { Snippet } from 'svelte';
+
+  let { config, gallery, onChange }: {
+    gallery: Snippet;
     config: PoweredConfig;
     onChange: (next: PoweredConfig) => void;
   } = $props();
@@ -50,9 +53,11 @@
 
   function align(value: string) {
     if (value !== config.align) onChange({ ...config, align: value as PoweredAlign });
-  }</script>
+  }
+</script>
 
 <Card as="section" class="dock" aria-labelledby="powered-timing">
+  {@render gallery()}
   <Heading level={6} as="h2" id="powered-timing">
     <bb-fit><span data-fit="">{t('overlays.timing')}</span></bb-fit>
   </Heading>

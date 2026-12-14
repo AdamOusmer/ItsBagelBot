@@ -56,6 +56,10 @@
   "songCatalog": "Стили оверлея",
   "songStyle": "Стиль",
   "songStyleOption": {
+    "classic": "Классика",
+    "tide": "Tide",
+    "flare": "Flare",
+    "ink": "Ink",
     "glass": "Стекло",
     "strip": "Полоса",
     "stripwide": "Широкая полоса",

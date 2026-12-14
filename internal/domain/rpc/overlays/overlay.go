@@ -71,6 +71,7 @@ type OverlaySaveRequest struct {
 }
 
 type OverlayView struct {
+	Config   *PoweredConfig   `json:"config,omitempty"`
 	Songs    *SongsConfig     `json:"songs,omitempty"`
 	ID       uint64           `json:"id"`
 	Kind     string           `json:"kind"`

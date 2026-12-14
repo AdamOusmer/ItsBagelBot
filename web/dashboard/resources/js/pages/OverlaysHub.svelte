@@ -43,7 +43,7 @@
   {:else if !data.overlays}
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
-    <OverlayList overlays={data.overlays} previewOrigin={data.previewOrigin} />
+    <OverlayList premium={data.isPremium} overlays={data.overlays} previewOrigin={data.previewOrigin} />
   {/if}
 </section>
 

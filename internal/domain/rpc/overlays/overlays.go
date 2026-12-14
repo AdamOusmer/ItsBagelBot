@@ -53,11 +53,30 @@ const (
 
 var Aligns = []Align{AlignStart, AlignCenter, AlignEnd}
 
+type PoweredStyle string
+
+const (
+	PoweredClassic PoweredStyle = "classic"
+	PoweredTide    PoweredStyle = "tide"
+	PoweredFlare   PoweredStyle = "flare"
+	PoweredInk     PoweredStyle = "ink"
+)
+
+func (style PoweredStyle) Valid() bool {
+	switch style {
+	case "", PoweredClassic, PoweredTide, PoweredFlare, PoweredInk:
+		return true
+	default:
+		return false
+	}
+}
+
 type PoweredConfig struct {
-	EveryMinutes int         `json:"every_minutes"`
-	ShowSeconds  int         `json:"show_seconds"`
-	Directions   []Direction `json:"directions"`
-	Align        Align       `json:"align"`
+	Style        PoweredStyle `json:"style,omitempty"`
+	EveryMinutes int          `json:"every_minutes"`
+	ShowSeconds  int          `json:"show_seconds"`
+	Directions   []Direction  `json:"directions"`
+	Align        Align        `json:"align"`
 }
 
 func DefaultPoweredConfig() PoweredConfig {
@@ -82,6 +101,9 @@ func (c PoweredConfig) Validate() error {
 	}
 	if c.ShowSeconds < MinShowSeconds || c.ShowSeconds > MaxShowSeconds {
 		return ErrShowRange
+	}
+	if !c.Style.Valid() {
+		return errors.New("invalid powered style")
 	}
 	if !validDirections(c.Directions) {
 		return ErrDirections

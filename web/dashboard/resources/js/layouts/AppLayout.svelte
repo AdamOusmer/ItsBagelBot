@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
   import { SvelteMap } from 'svelte/reactivity';
-  import { setOverlayLinks, setSongDraft } from '#lib/routes/overlays/links';
+  import { setOverlayLinks, setOverlayDraft } from '#lib/routes/overlays/links';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -78,7 +78,7 @@
   const overlayBoard = $derived(section === 'overlays' ? data.board : null);
   const links = $derived(overlayBoard === null ? null : new SvelteMap<number, string>());
   setOverlayLinks(() => links);
-  const draft = setSongDraft({});
+  const draft = setOverlayDraft({});
   $effect(() => {
     void overlayBoard;
     draft.current = undefined;

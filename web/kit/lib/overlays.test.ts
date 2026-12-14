@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import {
   DEFAULT_EVERY_MINUTES, DEFAULT_POWERED_ALIGN, DEFAULT_SHOW_SECONDS, MAX_EVERY_MINUTES, MAX_SHOW_SECONDS,
-  MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS, POWERED_ORIGIN,
+  MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS, POWERED_ORIGIN, POWERED_STYLES,
   HALO_BACKGROUND, SONG_GRADIENTS, SONG_STYLES, defaultPoweredConfig, defaultSongsConfig, poweredConfigError, poweredPreviewUrl, songsConfigError,
   songsPreviewUrl, type PoweredConfig, type SongsConfig
 } from './overlays';
@@ -24,6 +24,7 @@ test('powered overlay limits match the Go contract', () => {
     DefaultShowSeconds: DEFAULT_SHOW_SECONDS,
     Direction: POWERED_DIRECTIONS,
     Align: POWERED_ALIGNS,
+    PoweredStyle: POWERED_STYLES,
     DefaultAlign: DEFAULT_POWERED_ALIGN,
     DefaultDirections: defaultPoweredConfig().directions,
     PageURL: `${POWERED_ORIGIN}/powered`
@@ -36,6 +37,7 @@ test('powered overlay limits match the Go contract', () => {
     DefaultShowSeconds: goInt('DefaultShowSeconds'),
     Direction: goValues('Direction'),
     Align: goValues('Align'),
+    PoweredStyle: goValues('PoweredStyle'),
     DefaultAlign: source.match(/Align:\s+Align(\w+),/)?.[1]?.toLowerCase(),
     DefaultDirections: [source.match(/Directions:\s+\[\]Direction\{Direction(\w+)\}/)?.[1]?.toLowerCase()],
     PageURL: source.match(/PoweredURLPrefix = "([^"#]+)#"/)?.[1]
@@ -45,6 +47,7 @@ test('powered overlay limits match the Go contract', () => {
 const base = defaultPoweredConfig();
 
 test.each([
+  { name: 'unknown badge', config: { ...base, style: 'deck' }, error: 'overlays.saveInvalid' },
   { name: 'the default', config: base, error: null },
   { name: 'the shortest wait', config: { ...base, every_minutes: 5 }, error: null },
   { name: 'a wait under the floor', config: { ...base, every_minutes: 4 }, error: 'overlays.invalidEvery' },
@@ -114,8 +117,8 @@ test('song previews preserve a transparent gradient', () => {
 });
 
 test('the preview link carries the look and the plan, never a token', () => {
-  const url = new URL(poweredPreviewUrl({ ...base, show_seconds: 12, directions: ['left'], align: 'center' }, true));
+  const url = new URL(poweredPreviewUrl({ ...base, style: 'flare', show_seconds: 12, directions: ['left'], align: 'center' }, true));
   expect([url.origin + url.pathname, Object.fromEntries(url.searchParams), url.hash]).toEqual([
-    `${POWERED_ORIGIN}/powered`, { preview: '1', show: '12', from: 'left', align: 'center', premium: '1' }, ''
+    `${POWERED_ORIGIN}/powered`, { preview: '1', style: 'flare', show: '12', from: 'left', align: 'center', premium: '1' }, ''
   ]);
 });

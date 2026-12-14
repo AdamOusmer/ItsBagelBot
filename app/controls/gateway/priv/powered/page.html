@@ -67,8 +67,10 @@
 
     .slot {
       position: absolute;
-      width: 461px;
-      height: 114px;
+      --slot-width: 461px;
+      --slot-height: 114px;
+      width: var(--slot-width);
+      height: var(--slot-height);
       opacity: 0;
       pointer-events: none;
       will-change: opacity;
@@ -97,7 +99,7 @@
 
     .slot.dir-top.align-center,
     .slot.dir-bottom.align-center {
-      left: calc(50% - 230px);
+      left: calc(50% - var(--slot-width) / 2);
     }
 
     .slot.dir-top.align-end,
@@ -112,13 +114,56 @@
 
     .slot.dir-left.align-center,
     .slot.dir-right.align-center {
-      top: calc(50% - 57px);
+      top: calc(50% - var(--slot-height) / 2);
     }
 
     .slot.dir-left.align-end,
     .slot.dir-right.align-end {
       bottom: 48px;
     }
+
+    .slot[data-style="tide"] { --slot-width: 428px; --slot-height: 72px; }
+    .slot[data-style="flare"] { --slot-width: 300px; --slot-height: 244px; }
+    .slot[data-style="ink"] { --slot-width: 350px; --slot-height: 176px; }
+    .slot[data-style] .badge-float, .signature, .signature-ink { display: none; }
+    .slot:is([data-style="tide"], [data-style="flare"]) .signature,
+    .slot[data-style="ink"] .signature-ink {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      filter: drop-shadow(0 6px 9px #02080a66);
+      color: white;
+      white-space: nowrap;
+    }
+    .slot :is(.signature, .signature-ink) b { font: 40px/1.1 'Anna Luz Cut', sans-serif; letter-spacing: -.025em; }
+    [data-style="tide"] .signature { gap: 6px; text-shadow: 0 2px 5px #001e1d; }
+    [data-style="tide"] .symbol { width: 66px; order: 1; }
+    [data-style="tide"] .signature b { order: 2; }
+    [data-style="tide"] .signature small { font: 500 29px 'DM Sans', sans-serif; letter-spacing: -.03em; color: #e0f5ee; }
+    [data-style="flare"] .signature { flex-direction: column; text-shadow: 0 2px 7px #321604; }
+    [data-style="flare"] .symbol { width: 140px; filter: drop-shadow(0 5px 5px #35160080); }
+    [data-style="flare"] .signature small {
+      display: flex;
+      align-items: center;
+      gap: 1em;
+      margin: .4em 0;
+      font: 18px 'DM Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: .16em;
+    }
+    [data-style="flare"] .signature small::before, [data-style="flare"] .signature small::after {
+      content: '';
+      width: 3em;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, currentColor);
+    }
+    [data-style="flare"] .signature small::after { transform: scaleX(-1); }
+    .slot[data-style="flare"] .signature b { font-size: 54px; }
+    .signature-ink { flex-direction: column; rotate: -4deg; text-shadow: 0 2px 5px #081532; }
+    .signature-ink small { align-self: flex-start; width: 180px; margin-left: 18px; }
+    .slot[data-style="ink"] .signature-ink b { font-size: 66px; }
+    .signature-ink svg { display: block; width: 100%; margin-top: 6px; filter: drop-shadow(0 2px 2px #07172c); }
 
     .badge-float {
       position: relative;
@@ -894,6 +939,15 @@
 <body>
   <div class="canvas">
     <div class="slot" id="slot" aria-hidden="true">
+      <div class="signature">
+        <img class="symbol" alt="">
+        <small>Powered by</small>
+        <b>ItsBagelBot</b>
+      </div>
+      <div class="signature-ink">
+        <small aria-label="Powered by"><svg viewBox="0 0 170 48" fill="none" stroke="#baf2dc" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 34L17 8M4 14C38 -6 45 15 12 22M37 19C27 17 24 37 34 31Q41 26 37 19Q41 22 46 19C40 41 48 31 54 22C50 42 64 25 62 17M63 27C79 23 73 14 67 21S61 41 81 23M82 19L78 32Q87 15 91 20M91 27C110 20 98 14 93 22S90 38 106 26M118 21C112 13 98 35 109 31Q119 25 125 5Q109 42 124 28M146 5Q132 42 137 30C156 6 153 34 139 32M157 19Q148 44 166 20Q157 53 147 43Q144 40 163 33"/></svg></small>
+        <b>ItsBagelBot</b><svg viewBox="0 0 320 24"><path fill="#baf2dc" d="M3 17Q110 -6 315 8Q324 11 310 12Q145 7 9 23Q0 24 3 17"/></svg>
+      </div>
       <div class="badge-float" id="badgeFloat">
         <div class="plate-mask" id="plateMask">
           <div class="plate" id="plate">
@@ -981,7 +1035,8 @@
 
       function fitCanvas() {
         const widget = canvas.querySelector('#songs > div');
-        const sceneScale = badgeCatalog ? studioScale(canvas.querySelector('#slot'), 461, 114)
+        const badge = canvas.querySelector('#slot');
+        const sceneScale = badgeCatalog ? studioScale(badge, badge.offsetWidth, badge.offsetHeight)
           : Math.min(innerWidth / CANVAS_WIDTH, innerHeight / CANVAS_HEIGHT);
         const scale = (widget ? songScale(widget, sceneScale) : sceneScale) || 1;
         const snap = widget?.classList.contains('k-widget') && Number(canvas.style.zoom) !== scale;
@@ -1106,6 +1161,7 @@
 
       function sanitize(raw, base) {
         return {
+          style: ['tide', 'flare', 'ink'].includes(raw.style) ? raw.style : '',
           every: clampNumber(raw.every_minutes, 5, 120, base.every),
           show: clampNumber(raw.show_seconds, 6, 20, base.show),
           dirs: pickDirs(raw.directions, base.dirs),
@@ -1360,11 +1416,49 @@
         return ENTRANCE_MS + showMs + EXIT_MS;
       }
 
+      function setBadge() {
+        if (!config.style) {
+          delete slot.dataset.style;
+          return;
+        }
+        slot.dataset.style = config.style;
+        if (config.style === 'ink') return;
+        const animated = !prefersReduced();
+        const standard = animated ? '/powered/assets/standard-256.gif' : '/powered/assets/standard.svg';
+        const gold = animated ? '/powered/assets/premium-256.gif' : '/powered/assets/premium.svg';
+        slot.querySelector('.symbol').src = premium ? gold : standard;
+      }
+
+      function writeInk() {
+        const strokes = slot.querySelectorAll('.signature-ink svg');
+        strokes.forEach((stroke, index) => {
+          trackAnim(stroke.animate(
+            [{ clipPath: 'inset(-30% 100% -30% 0)' }, { clipPath: 'inset(-30% 0 -30% 0)' }],
+            { duration: 550, delay: index * 570, easing: 'ease-out', fill: 'both' }
+          ));
+        });
+      }
+
+      function runSignature(p, showMs) {
+        const axis = p.axis;
+        const offset = axis.vertical ? 'translateY(' + axis.y * 80 + 'px)' : 'translateX(' + axis.x * 80 + 'px)';
+        const frames = [{ transform: offset, opacity: 0 }, { transform: 'none', opacity: 1 }];
+        if (config.style === 'ink') writeInk();
+        trackAnim(slot.animate(frames, { duration: ENTRANCE_MS, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' }));
+        trackTimer(function () {
+          trackAnim(slot.animate(frames, { direction: 'reverse', duration: EXIT_MS, easing: 'ease-out', fill: 'forwards' }));
+          trackTimer(clearRun, EXIT_MS + 40);
+        }, ENTRANCE_MS + showMs);
+        return ENTRANCE_MS + showMs + EXIT_MS;
+      }
+
       function play(dir) {
         clearRun();
+        setBadge();
         const p = placement(DIRS.includes(dir) ? dir : nextDir());
         const showMs = config.show * 1000;
-        return prefersReduced() ? runReduced(showMs) : runFull(p, showMs);
+        if (prefersReduced()) return runReduced(showMs);
+        return config.style ? runSignature(p, showMs) : runFull(p, showMs);
       }
 
       function later(fn, ms) {
@@ -1373,6 +1467,7 @@
       }
 
       function applyDocument(body) {
+        if (premium && body.premium !== true) clearRun();
         config = sanitize(body.document.config || {}, config);
         premium = body.premium === true;
       }
@@ -2474,9 +2569,11 @@
           songsTemplate.tick();
         });
       } else if (previewMode) {
-        config = sanitize({ show_seconds: params.get('show'), directions: (params.get('from') || '').split(','), align: params.get('align') }, config);
-        premium = params.get('premium') === '1';
+        config = sanitize({ style: params.get('style'), show_seconds: params.get('show'), directions: (params.get('from') || '').split(','), align: params.get('align') }, config);
+        premium = window.parent !== window && params.get('premium') === '1';
         if (badgeCatalog) {
+          setBadge();
+          fitCanvas();
           slot.style.opacity = '1';
           coin.style.transform = premium ? 'rotateY(180deg)' : '';
         } else {

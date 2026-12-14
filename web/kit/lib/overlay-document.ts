@@ -147,7 +147,7 @@ const LEGACY_MEDIA = /^\/media\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|mp4|webm|mp3
 const DOCUMENT_KEYS = ['version', 'kind', 'id', 'name', 'width', 'height', 'rev', 'template', 'config', 'songs', 'widgets', 'assets'];
 const WIDGET_KEYS = ['id', 'name', 'kind', 'x', 'y', 'w', 'h', 'rotation', 'opacity', 'hidden', 'locked', 'settings'];
 const ASSET_KEYS = ['type', 'bytes', 'w', 'h', 'duration_ms', 'sha256', 'url'];
-const CONFIG_KEYS = ['every_minutes', 'show_seconds', 'directions', 'align'];
+const CONFIG_KEYS = ['style', 'every_minutes', 'show_seconds', 'directions', 'align'];
 const SONGS_KEYS = ['style', 'up_next', 'background', 'progress_color'];
 const ZERO: Record<Primitive, string | number | boolean> = { string: '', number: 0, boolean: false };
 
@@ -238,7 +238,9 @@ function decodeConfig(value: unknown): PoweredConfig {
   const reader = Reader.of(value, ROOT.field('config'), CONFIG_KEYS);
   const directions = reader.list('directions');
   if (!directions.every(isString)) reader.scope.field('directions').fail('invalid_document');
+  const style = reader.text('style') as PoweredConfig['style'];
   return {
+    ...(style ? { style } : {}),
     every_minutes: reader.integer('every_minutes'),
     show_seconds: reader.integer('show_seconds'),
     directions: directions as PoweredConfig['directions'],

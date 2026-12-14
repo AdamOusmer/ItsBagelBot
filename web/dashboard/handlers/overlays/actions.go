@@ -138,6 +138,9 @@ func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
 	if req.Instance && req.Template == string(overlays.TemplateSongs) {
 		return slices.Contains(overlaysrpc.SongStyles, req.Style)
 	}
+	if req.Instance {
+		return overlaysrpc.PoweredStyle(req.Style).Valid()
+	}
 	return req.Style == ""
 }
 
@@ -155,12 +158,13 @@ func deleteOverlay(r *web.Request) *web.Response {
 }
 
 type poweredForm struct {
-	ID           string `json:"id"`
-	EveryMinutes string `json:"every_minutes"`
-	ShowSeconds  string `json:"show_seconds"`
-	Directions   string `json:"directions"`
-	Align        string `json:"align"`
-	ExpectedRev  string `json:"expected_rev"`
+	Style        overlaysrpc.PoweredStyle `json:"style"`
+	ID           string                   `json:"id"`
+	EveryMinutes string                   `json:"every_minutes"`
+	ShowSeconds  string                   `json:"show_seconds"`
+	Directions   string                   `json:"directions"`
+	Align        string                   `json:"align"`
+	ExpectedRev  string                   `json:"expected_rev"`
 }
 
 func directionsOf(raw string) []overlaysrpc.Direction {
@@ -175,7 +179,7 @@ func directionsOf(raw string) []overlaysrpc.Direction {
 
 func (f poweredForm) save() (services.SystemSave, error) {
 	every, show := wholeOrInvalid(f.EveryMinutes), wholeOrInvalid(f.ShowSeconds)
-	config := overlaysrpc.PoweredConfig{EveryMinutes: every, ShowSeconds: show, Directions: directionsOf(f.Directions), Align: overlaysrpc.Align(f.Align)}
+	config := overlaysrpc.PoweredConfig{Style: f.Style, EveryMinutes: every, ShowSeconds: show, Directions: directionsOf(f.Directions), Align: overlaysrpc.Align(f.Align)}
 	return services.SystemSave{ID: wholeOrZero(f.ID), Config: config, Revision: wholeOrZero(f.ExpectedRev)}, config.Validate()
 }
 

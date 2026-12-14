@@ -4,6 +4,7 @@
 import type { PoweredConfig, SongsConfig } from '@bagel/kit/overlays';
 
 export type OverlayView = {
+  config?: PoweredConfig;
   songs?: SongsConfig;
   id: number;
   kind: 'system';
@@ -30,6 +31,7 @@ export type OverlaysPageData = {
 };
 
 export type OverlaysHubPageData = {
+  isPremium?: boolean;
   previewOrigin: string;
   readOnly: boolean;
   overlays: OverlayView[] | null;

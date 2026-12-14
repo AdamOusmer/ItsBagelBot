@@ -56,6 +56,10 @@
   "songCatalog": "Overlay-Stile",
   "songStyle": "Stil",
   "songStyleOption": {
+    "classic": "Klassisch",
+    "tide": "Tide",
+    "flare": "Flare",
+    "ink": "Ink",
     "glass": "Glas",
     "strip": "Leiste",
     "stripwide": "Breiter Streifen",

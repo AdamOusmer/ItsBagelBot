@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { songsPreviewUrl } from '@bagel/kit/overlays';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -15,11 +14,12 @@
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SystemLink from '../SystemLink.svelte';
-  import { getOverlayLinks } from '../links';
+  import { getOverlayLinks, studioPreviewUrl } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
 
-  let { overlays, previewOrigin }: {
+  let { overlays, previewOrigin, premium = false }: {
     overlays: OverlayView[];
+    premium?: boolean;
     previewOrigin: string;
   } = $props();
 
@@ -34,7 +34,8 @@
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
-    if (overlay.songs) return t(`overlays.songStyleOption.${overlay.songs.style}`) + ' #' + overlay.id;
+    const style = overlay.songs?.style ?? overlay.config?.style;
+    if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
     return overlay.name;
   }
@@ -69,12 +70,13 @@
   <ul class="cards">
     {#each ordered as overlay (overlay.id)}
       {@const name = nameOf(overlay)}
+      {@const config = overlay.songs ?? overlay.config}
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
           <div class="thumb" aria-hidden="true">
-            {#if overlay.songs}
+            {#if config}
               <iframe class="preview" title={name} tabindex="-1" loading="lazy" sandbox="allow-scripts allow-same-origin"
-                referrerpolicy="no-referrer" src={songsPreviewUrl(overlay.songs, previewOrigin) + '&studio=1&catalog=1'}></iframe>
+                referrerpolicy="no-referrer" src={studioPreviewUrl(config, previewOrigin, premium, true)}></iframe>
             {:else}
               <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
             {/if}
