@@ -94,6 +94,24 @@ func checkStorage(t *testing.T, c container) {
 	}
 }
 
+func stagingQuota(t *testing.T) map[string]string {
+	t.Helper()
+	f, err := os.Open("isolation.yaml")
+	require.NoError(t, err)
+	defer f.Close()
+	dec := yaml.NewDecoder(f)
+	for {
+		var doc struct {
+			Kind string
+			Spec struct{ Hard map[string]string }
+		}
+		require.NoError(t, dec.Decode(&doc), "missing staging quota")
+		if doc.Kind == "ResourceQuota" {
+			return doc.Spec.Hard
+		}
+	}
+}
+
 func checkQuota(t *testing.T, cs []container) {
 	totals := map[string]resource.Quantity{}
 	for _, c := range cs {
@@ -101,9 +119,11 @@ func checkQuota(t *testing.T, cs []container) {
 			addResources(t, totals, kind, c.Resources[kind])
 		}
 	}
-	for key, limit := range map[string]string{"requests.cpu": "100m", "limits.cpu": "1", "requests.memory": "128Mi", "limits.memory": "1Gi", "requests.ephemeral-storage": "128Mi", "limits.ephemeral-storage": "1Gi"} {
-		total := totals[key]
-		require.LessOrEqual(t, total.Cmp(resource.MustParse(limit)), 0, key)
+	hard := stagingQuota(t)
+	for key, total := range totals {
+		limit, err := resource.ParseQuantity(hard[key])
+		require.NoError(t, err, key)
+		require.LessOrEqual(t, total.Cmp(limit), 0, key)
 	}
 }
 
