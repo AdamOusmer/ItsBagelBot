@@ -726,6 +726,14 @@
     #songs.light-background { --bb-white: #111113; --bb-muted: #333339; --bb-muted-soft: #24242a; --bb-tan: #513412; --bb-tier-paid: #513412; --bb-green-glow: #175746; --bb-green-gradient: linear-gradient(90deg, #175746, #256752); }
     #songs.light-background .sp-logo { filter: drop-shadow(0 1px 2px #111113) drop-shadow(0 0 3px #11111399); }
     #songs.light-background { text-shadow: none; }
+    @property --cover-0 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+    @property --cover-1 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+    @property --cover-2 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+    @property --cover-3 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+    @property --cover-accent { syntax: '<color>'; inherits: true; initial-value: #d8bf91; }
+    #songs.has-cover { transition: --cover-0 1100ms ease, --cover-1 1100ms ease, --cover-2 1100ms ease, --cover-3 1100ms ease, --cover-accent 1100ms ease; }
+    #songs.has-cover.is-snap { transition: none; }
+    @media (prefers-reduced-motion: reduce) { #songs.has-cover { transition: none; } }
 
     #songs[data-style="pulse"] { --pulse-accent: #ffcf37; --pulse-panel: linear-gradient(115deg, #49342e, #221c1b); }
     #songs[data-style="pulse"].light-background { --pulse-accent: #613a05; }
@@ -1404,12 +1412,12 @@
       const SONGS_HINT = 'Song requests: !sr';
       const SONGS_COPY = { paused: 'Paused', next: 'Up next' };
       const SONGS_COVERS = [
-        'radial-gradient(circle at 50% 64%, #f3e6cb 0, #f3e6cb 13%, rgba(243,230,203,0) 14%), linear-gradient(180deg, #24584a 0%, #d8bf91 63%, #111113 63.5%, #1a1a1d 100%)',
-        'repeating-radial-gradient(circle at 30% 70%, rgba(234,219,189,.55) 0, rgba(234,219,189,.55) 2px, rgba(234,219,189,0) 2px, rgba(234,219,189,0) 9px), linear-gradient(150deg, #2f735f, #111113)',
-        'radial-gradient(circle at 26% 30%, rgba(216,191,145,.95) 0, rgba(216,191,145,0) 52%), radial-gradient(circle at 78% 74%, rgba(98,165,147,.9) 0, rgba(98,165,147,0) 56%), linear-gradient(160deg, #1f2926, #111113)',
-        'linear-gradient(115deg, #111113 0 28%, #2f735f 28% 50%, #d8bf91 50% 64%, #1a1a1d 64% 100%)',
-        'radial-gradient(ellipse 42% 58% at 50% 100%, #eadbbd 0, #eadbbd 96%, rgba(234,219,189,0) 100%), linear-gradient(180deg, #3d6b5c, #15201b)',
-        'radial-gradient(circle at 60% 40%, rgba(17,17,19,.55) 0, rgba(17,17,19,0) 40%), conic-gradient(from 200deg at 60% 40%, #24584a, #d8bf91, #62a593, #8f7a58, #24584a)'
+        { colors: ['#24584a', '#d8bf91', '#f3e6cb', '#111113'], paint: 'radial-gradient(circle at 50% 64%, #f3e6cb 0, #f3e6cb 13%, rgba(243,230,203,0) 14%), linear-gradient(180deg, #24584a 0%, #d8bf91 63%, #111113 63.5%, #1a1a1d 100%)' },
+        { colors: ['#2f735f', '#eadbbd', '#62a593', '#111113'], paint: 'repeating-radial-gradient(circle at 30% 70%, rgba(234,219,189,.55) 0, rgba(234,219,189,.55) 2px, rgba(234,219,189,0) 2px, rgba(234,219,189,0) 9px), linear-gradient(150deg, #2f735f, #111113)' },
+        { colors: ['#1f2926', '#d8bf91', '#62a593', '#111113'], paint: 'radial-gradient(circle at 26% 30%, rgba(216,191,145,.95) 0, rgba(216,191,145,0) 52%), radial-gradient(circle at 78% 74%, rgba(98,165,147,.9) 0, rgba(98,165,147,0) 56%), linear-gradient(160deg, #1f2926, #111113)' },
+        { colors: ['#2f735f', '#d8bf91', '#111113', '#1a1a1d'], paint: 'linear-gradient(115deg, #111113 0 28%, #2f735f 28% 50%, #d8bf91 50% 64%, #1a1a1d 64% 100%)' },
+        { colors: ['#3d6b5c', '#eadbbd', '#15201b', '#62a593'], paint: 'radial-gradient(ellipse 42% 58% at 50% 100%, #eadbbd 0, #eadbbd 96%, rgba(234,219,189,0) 100%), linear-gradient(180deg, #3d6b5c, #15201b)' },
+        { colors: ['#24584a', '#d8bf91', '#62a593', '#8f7a58'], paint: 'radial-gradient(circle at 60% 40%, rgba(17,17,19,.55) 0, rgba(17,17,19,0) 40%), conic-gradient(from 200deg at 60% 40%, #24584a, #d8bf91, #62a593, #8f7a58, #24584a)' }
       ];
       const SONGS_QUEUE_ROWS = 3;
       const SONGS_SCROLL_PX_SEC = 28;
@@ -1440,12 +1448,17 @@
         return SONGS_COVERS[hash % SONGS_COVERS.length];
       }
 
+      function coverUrl(track) {
+        return /^https:\/\//.test(track.image);
+      }
+
       function paintArt(node, track) {
         node.textContent = '';
-        node.style.background = track ? coverFor(track) : '';
-        if (!track || !/^https:\/\//.test(track.image)) return;
+        node.style.background = track ? coverFor(track).paint : '';
+        if (!track || !coverUrl(track)) return;
         const img = mk('img', 'songs-img');
         img.alt = '';
+        img.crossOrigin = 'anonymous';
         img.addEventListener('error', function () { img.remove(); });
         img.src = track.image;
         node.append(img);
@@ -2055,6 +2068,7 @@
       function songBackground(bg) {
         if (!bg || !Number.isInteger(bg.opacity)) return null;
         if (!Number.isInteger(bg.angle)) return null;
+        if (bg.kind === 'cover') return { cover: true, source: bg, opacity: bg.opacity / 100, light: false, paint: '', stops: [] };
         const stops = gradientStops(bg);
         if (!stops.length) return null;
         const paint = stops.length >= 2 ? gradientPaint(bg, stops) : stops[0].color;
@@ -2065,10 +2079,163 @@
 
 
       function paintBackground(bg) {
+        const palette = bg ? bg.palette : null;
+        const snap = !!palette && !songsRoot.classList.contains('has-cover');
         songsRoot.classList.toggle('has-background', !!bg);
         songsRoot.classList.toggle('light-background', !!bg && bg.light);
+        songsRoot.classList.toggle('has-cover', !!palette);
         songsRoot.style.setProperty('--song-opacity', bg ? String(bg.opacity) : '');
         songsRoot.style.setProperty('--song-background', bg ? bg.paint : '');
+        if (palette) paintCover(palette, snap);
+      }
+
+      const COVER_STOPS = [0, 33, 66, 100];
+      const COVER_SIZE = 24;
+      const COVER_HUES = 12;
+      const COVER_KEEP = 24;
+      const coverPalettes = new Map();
+      const coverLoading = new Set();
+
+      function paintCover(palette, snap) {
+        if (snap) songsRoot.classList.add('is-snap');
+        palette.colors.forEach(function (color, i) { songsRoot.style.setProperty('--cover-' + i, color); });
+        songsRoot.style.setProperty('--cover-accent', palette.accent);
+        if (!snap) return;
+        void songsRoot.offsetWidth;
+        songsRoot.classList.remove('is-snap');
+      }
+
+      function lumaOf(rgb) {
+        const lin = rgb.map(function (v) {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      }
+
+      function rgbToHsl(rgb) {
+        const [r, g, b] = rgb.map(function (v) { return v / 255; });
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const l = (max + min) / 2;
+        const d = max - min;
+        if (d === 0) return [0, 0, l];
+        const s = d / (1 - Math.abs(2 * l - 1));
+        const sector = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [sector * 60, s, l];
+      }
+
+      function hslToRgb(hsl) {
+        const hue = ((hsl[0] % 360) + 360) % 360;
+        const a = hsl[1] * Math.min(hsl[2], 1 - hsl[2]);
+        return [0, 8, 4].map(function (n) {
+          const k = (n + hue / 30) % 12;
+          return 255 * (hsl[2] - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+        });
+      }
+
+      function hexOf(rgb) {
+        return '#' + rgb.map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join('');
+      }
+
+      function hexRgb(hex) {
+        const value = parseInt(hex.slice(1), 16);
+        return [value >> 16, (value >> 8) & 255, value & 255];
+      }
+
+      function capLuma(hsl, max) {
+        let l = hsl[2];
+        while (l > 0.02 && lumaOf(hslToRgb([hsl[0], hsl[1], l])) > max) l -= 0.02;
+        return hslToRgb([hsl[0], hsl[1], l]);
+      }
+
+      function shiftHue(rgb, degrees) {
+        const hsl = rgbToHsl(rgb);
+        return hslToRgb([hsl[0] + degrees, hsl[1], hsl[2]]);
+      }
+
+      function coverPaletteOf(quad) {
+        const hsl = quad.map(rgbToHsl);
+        const accent = hsl[1];
+        const vivid = accent[1] > 0.12 ? Math.max(accent[1], 0.55) : accent[1];
+        const lift = [accent[0], vivid, Math.min(0.72, Math.max(0.58, accent[2]))];
+        const tones = [[hsl[0], 0.03], [hsl[2], 0.08], [hsl[1], 0.12], [hsl[3], 0.08]];
+        return {
+          colors: tones.map(function (tone) { return hexOf(capLuma(tone[0], tone[1])); }),
+          accent: hexOf(hslToRgb(lift))
+        };
+      }
+
+      function coverQuad(data) {
+        const buckets = [];
+        for (let i = 0; i < COVER_HUES; i += 1) buckets.push({ weight: 0, sum: [0, 0, 0] });
+        const total = [0, 0, 0];
+        let seen = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const rgb = [data[i], data[i + 1], data[i + 2]];
+          const hsl = rgbToHsl(rgb);
+          const weight = hsl[1] * (1 - Math.abs(hsl[2] * 2 - 1));
+          const bucket = buckets[Math.floor(hsl[0] / (360 / COVER_HUES)) % COVER_HUES];
+          bucket.weight += weight;
+          rgb.forEach(function (v, k) {
+            total[k] += v;
+            bucket.sum[k] += v * weight;
+          });
+          seen += 1;
+        }
+        if (!seen) return null;
+        const base = total.map(function (v) { return v / seen; });
+        const ranked = buckets.filter(function (b) { return b.weight > 1; })
+          .sort(function (a, b) { return b.weight - a.weight; })
+          .map(function (b) { return b.sum.map(function (v) { return v / b.weight; }); });
+        const accent = ranked[0] || base;
+        return [base, accent, ranked[1] || shiftHue(accent, 32), ranked[2] || shiftHue(accent, -32)];
+      }
+
+      function coverColors(img) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = COVER_SIZE;
+          canvas.height = COVER_SIZE;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context.drawImage(img, 0, 0, COVER_SIZE, COVER_SIZE);
+          const quad = coverQuad(context.getImageData(0, 0, COVER_SIZE, COVER_SIZE).data);
+          return quad ? coverPaletteOf(quad) : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function sampleCover(track) {
+        coverLoading.add(track.id);
+        return new Promise(function (resolve) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = function () { resolve(coverColors(img)); };
+          img.onerror = function () { resolve(null); };
+          img.src = track.image;
+        }).then(function (palette) {
+          coverLoading.delete(track.id);
+          if (coverPalettes.size >= COVER_KEEP) coverPalettes.delete(coverPalettes.keys().next().value);
+          coverPalettes.set(track.id, palette);
+        });
+      }
+
+      function coverFallback(track) {
+        const entry = track ? coverFor(track) : SONGS_COVERS[0];
+        return coverPaletteOf(entry.colors.map(function (hex) { return hexRgb(hex); }));
+      }
+
+      function coverBackground(spec, palette) {
+        const bg = songBackground({
+          kind: 'random', angle: spec.source.angle, seed: spec.source.seed, fade: spec.source.fade, opacity: spec.source.opacity,
+          stops: palette.colors.map(function (color, i) { return { color: color, position: COVER_STOPS[i] }; })
+        });
+        const live = bg.stops.map(function (stop, i) { return { color: 'var(--cover-' + i + ')', position: stop.position }; });
+        bg.paint = scatterGradient(live, bg);
+        bg.palette = palette;
+        return bg;
       }
 
       function previewBackground(encoded) {
@@ -2102,6 +2269,8 @@
 
       const songsTemplate = {
         view: null,
+        cfg: null,
+        palette: null,
         upNext: true,
         style: '',
         frame: null,
@@ -2131,11 +2300,37 @@
           else this.configure(cfg, false);
           if (!catalog && !this.raf) this.raf = window.requestAnimationFrame(songsTemplate.tick);
         },
+        repaint: function (bg) {
+          paintBackground(bg);
+          if (this.view.background) this.view.background(bg);
+        },
+        leaveCover: function (bg) {
+          this.palette = null;
+          this.repaint(bg);
+        },
+        recolor: function () {
+          const spec = this.cfg.background;
+          if (!spec || !spec.cover) return;
+          const track = this.frame ? this.frame.current : null;
+          const known = track ? coverPalettes.get(track.id) : null;
+          const waiting = !!track && known === undefined && coverUrl(track);
+          if (waiting && !coverLoading.has(track.id)) {
+            sampleCover(track).then(function () {
+              const now = songsTemplate.frame ? songsTemplate.frame.current : null;
+              if (now && now.id === track.id) songsTemplate.recolor();
+            });
+          }
+          this.palette = known || (waiting && this.palette) || coverFallback(track);
+          this.repaint(coverBackground(spec, this.palette));
+        },
         configure: function (cfg, immediate) {
-          paintBackground(cfg.background);
-          if (this.view.background) this.view.background(cfg.background);
-          songsRoot.classList.toggle('has-progress-color', !!cfg.progress);
-          songsRoot.style.setProperty('--progress-color', cfg.progress);
+          this.cfg = cfg;
+          const cover = !!cfg.background && !!cfg.background.cover;
+          if (cover) this.recolor();
+          else this.leaveCover(cfg.background);
+          const progress = cfg.progress || (cover ? 'var(--cover-accent)' : '');
+          songsRoot.classList.toggle('has-progress-color', !!progress);
+          songsRoot.style.setProperty('--progress-color', progress);
           if (!immediate && this.upNext === cfg.upNext) return;
           this.upNext = cfg.upNext;
           this.view.upNext(cfg.upNext, immediate);
@@ -2171,6 +2366,8 @@
           songsRoot.classList.remove('is-on');
           fitCanvas();
           this.view = null;
+          this.cfg = null;
+          this.palette = null;
           this.style = '';
           this.frame = null;
           this.shownId = null;
@@ -2201,6 +2398,7 @@
             this.view.show(f.current, f.queue, mode);
             this.shownId = f.current.id;
             this.queueKey = key;
+            if (changed) this.recolor();
           }
           this.view.paused(!f.playing);
           this.view.empty(false);

@@ -82,6 +82,8 @@ func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 		{"unknown style", overlaysrpc.SongsConfig{Style: "neon"}, domainrpc.CodeInvalid},
 		{"bad gradient", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Kind: "linear", Stops: []overlaysrpc.SongStop{{Color: "#445566"}, {Color: "url(foo)", Position: 100}}}}, domainrpc.CodeInvalid},
 		{"transparent poster", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Kind: "random", Stops: []overlaysrpc.SongStop{{Color: "#445566"}, {Color: "#abcdef", Position: 100}}, Angle: 150, Seed: 345, Fade: 80}}, domainrpc.CodeOK},
+		{"cover colors", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Kind: "cover", Stops: []overlaysrpc.SongStop{}, Angle: 150, Seed: 345, Fade: 80}}, domainrpc.CodeOK},
+		{"cover with stops", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStylePoster, Background: &overlaysrpc.SongBackground{Kind: "cover", Stops: []overlaysrpc.SongStop{{Color: "#445566"}}}}, domainrpc.CodeInvalid},
 		{"strip without up next", overlaysrpc.SongsConfig{Style: overlaysrpc.SongStyleStrip}, domainrpc.CodeOK},
 	}
 	revision := added.Revision
