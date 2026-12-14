@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"sync"
 	"time"
 
 	"ItsBagelBot/app/db/commands/ent"
@@ -25,6 +26,8 @@ import (
 )
 
 const moveLease = 8 * time.Second
+
+var invalidMovePayload = errors.New("invalid command move payload")
 
 type MoveCall func(context.Context, commandsrpc.ModuleMove) (commandsrpc.MoveReply, error)
 
@@ -83,11 +86,15 @@ func validateMove(id uint64, spec CommandSpec, change commandsrpc.ModuleChange) 
 		}
 		return validate.CommandName(spec.Name)
 	}
-	guardedRecipe := change.AutomationID != "" && change.Revision > 0
-	if change.Alert == "" && !guardedRecipe {
+	if !hasModuleSource(change) {
 		return ErrCommandConflict
 	}
 	return spec.validate()
+}
+
+func hasModuleSource(change commandsrpc.ModuleChange) bool {
+	guardedRecipe := change.AutomationID != "" && change.Revision > 0
+	return change.Alert != "" || guardedRecipe
 }
 
 type moveInput struct {
@@ -148,10 +155,23 @@ func (in moveInput) reserve(ctx context.Context, tx *ent.Tx, id uint64) (*ent.Co
 	return create.Save(ctx)
 }
 
+func (p pendingMove) valid() bool {
+	if p.AccountCreatedAt < 0 {
+		return false
+	}
+	if p.Change.FromCommand {
+		return p.WaitFor > 0
+	}
+	return p.WaitFor == 0 && hasModuleSource(p.Change)
+}
+
 func (r *Commands) resumeMove(ctx context.Context, move *ent.CommandMove) (commandsrpc.MoveReply, error) {
 	var pending pendingMove
 	if err := codec.Unmarshal(move.Payload, &pending); err != nil {
-		return commandsrpc.MoveReply{}, err
+		return commandsrpc.MoveReply{}, errors.Join(invalidMovePayload, err)
+	}
+	if !pending.valid() {
+		return commandsrpc.MoveReply{}, invalidMovePayload
 	}
 	result, err := r.requestDecision(ctx, move, pending)
 	if err != nil {
@@ -168,7 +188,7 @@ func (r *Commands) resumeMove(ctx context.Context, move *ent.CommandMove) (comma
 	}
 	result.Command = finished.view
 	r.Invalidate(move.UserID)
-	r.drainChanges(finishCtx)
+	r.dispatchChanges(finishCtx)
 	return result, nil
 }
 
@@ -245,7 +265,7 @@ func (r *Commands) checkDeactivation(ctx context.Context, id int) (bool, error) 
 		return false, invalidPublication
 	case row.LeaseUntil <= time.Now().UnixNano() && r.beginDrain():
 		defer r.deliveryGate.Release(1)
-		_, err = r.publishChanges(ctx)
+		_, err = r.publishChanges(ctx, id)
 	}
 	return false, err
 }
@@ -303,6 +323,9 @@ func (r *Commands) retryMoves(ctx context.Context) {
 	if !r.movesEnabled() {
 		return
 	}
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	slots := make(chan struct{}, max(2, db.QueryConcurrency()))
 	after := 0
 	for ctx.Err() == nil {
 		rows, err := db.WithQuery(ctx, r.client.CommandMove.Query().Where(commandmove.IDGT(after), commandmove.LeaseUntilLTE(time.Now().UnixNano())).Order(ent.Asc(commandmove.FieldID)).Limit(flushMaxSize).All)
@@ -310,9 +333,17 @@ func (r *Commands) retryMoves(ctx context.Context) {
 			r.log.Warn("pending command move scan failed", zap.Error(err))
 			return
 		}
-		for i := 0; i < len(rows) && ctx.Err() == nil; i++ {
-			after = rows[i].ID
-			r.retryMove(ctx, rows[i])
+		for _, move := range rows {
+			select {
+			case <-ctx.Done():
+				return
+			case slots <- struct{}{}:
+			}
+			after = move.ID
+			workers.Go(func() {
+				defer func() { <-slots }()
+				r.retryMove(ctx, move)
+			})
 		}
 		if len(rows) < flushMaxSize {
 			return
@@ -328,19 +359,37 @@ func (r *Commands) retryMove(ctx context.Context, move *ent.CommandMove) {
 		return
 	}
 	defer unlock()
-	if !r.claimMove(ctx, move.ID) {
+	if !r.claimMove(ctx, move) {
 		return
 	}
-	if _, err := r.resumeMove(ctx, move); err != nil {
+	_, err = r.resumeMove(ctx, move)
+	if errors.Is(err, invalidMovePayload) {
+		r.quarantineMove(ctx, move, err)
+		return
+	}
+	if err != nil {
 		r.log.Warn("command move pending", zap.Int("move", move.ID), zap.Error(err))
 	}
 }
 
-func (r *Commands) claimMove(ctx context.Context, id int) bool {
-	now := time.Now()
-	claimed, err := db.WithQuery(ctx, r.client.CommandMove.Update().Where(commandmove.IDEQ(id), commandmove.LeaseUntilLTE(now.UnixNano())).SetLeaseUntil(now.Add(moveLease).UnixNano()).Save)
+func (r *Commands) quarantineMove(ctx context.Context, move *ent.CommandMove, cause error) {
+	update := r.client.CommandMove.Update().Where(commandmove.IDEQ(move.ID), commandmove.LeaseUntilEQ(move.LeaseUntil)).SetLeaseUntil(math.MaxInt64)
+	n, err := db.WithQuery(ctx, update.Save)
 	if err != nil {
-		r.log.Warn("command move lease failed", zap.Int("move", id), zap.Error(err))
+		r.log.Warn("command move quarantine failed", zap.Int("move", move.ID), zap.Error(err))
+		return
+	}
+	if n != 0 {
+		r.log.Error("quarantined invalid command move", zap.Int("move", move.ID), zap.Error(cause))
+	}
+}
+
+func (r *Commands) claimMove(ctx context.Context, move *ent.CommandMove) bool {
+	now := time.Now()
+	move.LeaseUntil = now.Add(moveLease).UnixNano()
+	claimed, err := db.WithQuery(ctx, r.client.CommandMove.Update().Where(commandmove.IDEQ(move.ID), commandmove.LeaseUntilLTE(now.UnixNano())).SetLeaseUntil(move.LeaseUntil).Save)
+	if err != nil {
+		r.log.Warn("command move lease failed", zap.Int("move", move.ID), zap.Error(err))
 	}
 	return err == nil && claimed == 1
 }

@@ -97,6 +97,6 @@ func (r *Commands) backfillRow(ctx context.Context, row *ent.Commands, bumpCount
 		return err
 	}
 	r.Invalidate(row.UserID)
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 	return nil
 }

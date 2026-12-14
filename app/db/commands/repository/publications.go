@@ -63,19 +63,20 @@ func (r *Commands) StartPublications(ctx context.Context, call MoveCall) {
 	r.moveCall = call
 	ctx, r.cancelDelivery = context.WithCancel(ctx)
 	r.deliveryDone = make(chan struct{})
+	r.changesReady = make(chan struct{}, 1)
 	go r.runPublications(ctx)
 }
 
 func (r *Commands) runPublications(ctx context.Context) {
 	defer close(r.deliveryDone)
 	var workers sync.WaitGroup
-	for _, work := range []func(context.Context){r.drainChanges, r.recoverDirtyUses, r.retryMoves} {
-		workers.Go(func() { pollDelivery(ctx, work) })
-	}
+	workers.Go(func() { pollDelivery(ctx, r.changesReady, r.drainChanges) })
+	workers.Go(func() { pollDelivery(ctx, nil, r.recoverDirtyUses) })
+	workers.Go(func() { pollDelivery(ctx, nil, r.retryMoves) })
 	workers.Wait()
 }
 
-func pollDelivery(ctx context.Context, work func(context.Context)) {
+func pollDelivery(ctx context.Context, ready <-chan struct{}, work func(context.Context)) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for {
@@ -83,8 +84,9 @@ func pollDelivery(ctx context.Context, work func(context.Context)) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			work(ctx)
+		case <-ready:
 		}
+		work(ctx)
 	}
 }
 
@@ -113,6 +115,20 @@ func (r *Commands) beginDrain() bool {
 	return !r.deliveryStopped && r.deliveryGate.TryAcquire(1)
 }
 
+func (r *Commands) dispatchChanges(ctx context.Context) {
+	r.deliveryMu.Lock()
+	ready := r.changesReady
+	r.deliveryMu.Unlock()
+	if ready == nil {
+		r.drainChanges(ctx)
+		return
+	}
+	select {
+	case ready <- struct{}{}:
+	default:
+	}
+}
+
 func (r *Commands) drainChanges(ctx context.Context) {
 	if !r.draining.TryLock() {
 		return
@@ -131,7 +147,7 @@ func (r *Commands) drainChanges(ctx context.Context) {
 
 func (r *Commands) deliverAvailable(ctx context.Context) error {
 	for {
-		n, err := r.publishChanges(ctx)
+		n, err := r.publishChanges(ctx, 0)
 		if err != nil || n < flushMaxSize {
 			return err
 		}
@@ -192,9 +208,13 @@ type publicationClaim struct {
 	sent, quarantine, retry []int
 }
 
-func claimChanges(ctx context.Context, tx *ent.Tx) (publicationClaim, error) {
+func claimChanges(ctx context.Context, tx *ent.Tx, id int) (publicationClaim, error) {
 	now := time.Now()
-	rows, err := tx.CommandPublication.Query().Where(commandpublication.LeaseUntilLTE(now.UnixNano()), entutil.SkipLocked).Order(ent.Asc(commandpublication.FieldID)).Limit(flushMaxSize).All(ctx)
+	query := tx.CommandPublication.Query().Where(commandpublication.LeaseUntilLTE(now.UnixNano()), entutil.SkipLocked)
+	if id > 0 {
+		query.Where(commandpublication.IDEQ(id))
+	}
+	rows, err := query.Order(ent.Asc(commandpublication.FieldID)).Limit(flushMaxSize).All(ctx)
 	if err != nil || len(rows) == 0 {
 		return publicationClaim{}, err
 	}
@@ -207,11 +227,11 @@ func claimChanges(ctx context.Context, tx *ent.Tx) (publicationClaim, error) {
 	return claim, err
 }
 
-func (r *Commands) publishChanges(ctx context.Context) (int, error) {
+func (r *Commands) publishChanges(ctx context.Context, id int) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, publicationTimeout)
 	defer cancel()
 	claim, err := db.WithQuery(ctx, func(ctx context.Context) (publicationClaim, error) {
-		return db.RetryWithTxResult(ctx, r.client, func(tx *ent.Tx) (publicationClaim, error) { return claimChanges(ctx, tx) })
+		return db.RetryWithTxResult(ctx, r.client, func(tx *ent.Tx) (publicationClaim, error) { return claimChanges(ctx, tx, id) })
 	})
 	if err != nil || len(claim.rows) == 0 {
 		return 0, err
@@ -281,5 +301,5 @@ func (r *Commands) afterEdits(ctx context.Context, landed []commandEdit) {
 	for _, userID := range distinctUsers(commandKeys(landed)) {
 		r.Invalidate(userID)
 	}
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 }

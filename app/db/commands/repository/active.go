@@ -33,7 +33,7 @@ func (r *Commands) SetActive(ctx context.Context, userID uint64, target CommandT
 	}
 	view := commandView(row)
 	r.Invalidate(userID)
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 	return &view, nil
 }
 

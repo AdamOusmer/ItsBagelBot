@@ -96,6 +96,7 @@ type Commands struct {
 	moveCall         MoveCall
 	cancelDelivery   context.CancelFunc
 	deliveryDone     chan struct{}
+	changesReady     chan struct{}
 	draining         sync.Mutex
 	deliveryGate     *semaphore.Weighted
 	client           *ent.Client
@@ -311,7 +312,7 @@ func (r *Commands) Restore(ctx context.Context, userID uint64, spec CommandSpec,
 	}
 	r.analytics.Count(catalog.CustomCommands, "created")
 	r.Invalidate(userID)
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 	return restored, nil
 }
 
@@ -336,7 +337,7 @@ func (r *Commands) Rename(ctx context.Context, userID uint64, oldName string, sp
 		return err
 	}
 	r.Invalidate(userID)
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 	return nil
 }
 
@@ -416,7 +417,7 @@ func (r *Commands) deleteMatching(ctx context.Context, userID uint64, match pred
 	}
 	r.analytics.Add(catalog.CustomCommands, int64(n), "deleted")
 	r.Invalidate(userID)
-	r.drainChanges(ctx)
+	r.dispatchChanges(ctx)
 	return n, nil
 }
 
