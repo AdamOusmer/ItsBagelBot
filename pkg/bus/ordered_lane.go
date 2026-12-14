@@ -179,15 +179,22 @@ func (l *orderedLane) unpin(ctx context.Context, stream jsapi.Stream) error {
 	if err != nil {
 		return err
 	}
+	if l.ownsPin(info) {
+		return stream.UnpinConsumer(ctx, l.name, orderedPriorityGroup)
+	}
+	return nil
+}
+
+func (l *orderedLane) ownsPin(info *jsapi.ConsumerInfo) bool {
 	if !info.Created.Equal(l.bound) || time.Since(l.lastPull) >= orderedPinnedTTL {
-		return nil
+		return false
 	}
 	for _, group := range info.PriorityGroups {
 		if group.Group == orderedPriorityGroup && group.PinnedClientID == l.pinID {
-			return stream.UnpinConsumer(ctx, l.name, orderedPriorityGroup)
+			return true
 		}
 	}
-	return nil
+	return false
 }
 
 func (c *OrderedConsumer) Healthy() bool {
