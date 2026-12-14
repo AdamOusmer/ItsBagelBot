@@ -109,6 +109,10 @@ func (r *Modules) DeleteAccount(ctx context.Context, id uint64, epoch int64) err
 		return err
 	}
 
+	return r.applyAccountCleanup(ctx, id, epoch, snapshot)
+}
+
+func (r *Modules) applyAccountCleanup(ctx context.Context, id uint64, epoch int64, snapshot accountCleanupSnapshot) error {
 	applied, err := db.WithQuery(ctx, func(ctx context.Context) (bool, error) {
 		return r.deleteAccountSnapshot(ctx, id, epoch, snapshot)
 	})

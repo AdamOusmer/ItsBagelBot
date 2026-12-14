@@ -73,15 +73,15 @@ func (r *Loyalty) applyEarningEvents(ctx context.Context, tx *ent.Tx, subject st
 	if err != nil {
 		return applied, err
 	}
-	states, err := r.earningFences(ctx, tx, subject, events)
+	users, err := earningOwners(subject, events)
 	if err != nil {
 		return applied, err
 	}
-	for id, state := range states {
-		if state.created {
-			applied.replaced = append(applied.replaced, id)
-		}
+	states, replaced, err := r.earningFences(ctx, tx, users)
+	if err != nil {
+		return applied, err
 	}
+	applied.replaced = replaced
 	applied.events = events[:0]
 	for _, event := range events {
 		if !states[event.UserID].acceptsEarning(event) {
@@ -109,7 +109,7 @@ func earningsSubject(subject string, userID uint64) bool {
 	return subject == data.SubjectLoyaltyEarned || subject == data.EarnedSubject(userID)
 }
 
-func (r *Loyalty) earningFences(ctx context.Context, tx *ent.Tx, subject string, events []data.LoyaltyEarnedDTO) (map[uint64]loyaltyAccountState, error) {
+func earningOwners(subject string, events []data.LoyaltyEarnedDTO) (map[uint64]int64, error) {
 	users := make(map[uint64]int64, len(events))
 	for _, event := range events {
 		if event.AccountCreatedAt < 0 {
@@ -120,20 +120,29 @@ func (r *Loyalty) earningFences(ctx context.Context, tx *ent.Tx, subject string,
 		}
 		users[event.UserID] = max(users[event.UserID], event.AccountCreatedAt)
 	}
+	return users, nil
+}
+
+func (r *Loyalty) earningFences(ctx context.Context, tx *ent.Tx, users map[uint64]int64) (map[uint64]loyaltyAccountState, []uint64, error) {
+	var replaced []uint64
 	ids := slices.Sorted(maps.Keys(users))
 	states, err := lockCounterFences(ctx, tx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, id := range ids {
 		instance := users[id]
 		if instance <= states[id].instance {
 			continue
 		}
-		if _, err := r.restoreUser(ctx, tx, id, instance); err != nil {
-			return nil, err
+		changed, err := r.restoreUser(ctx, tx, id, instance)
+		if err != nil {
+			return nil, nil, err
 		}
-		states[id] = loyaltyAccountState{instance: instance, created: true}
+		states[id] = loyaltyAccountState{instance: instance}
+		if changed {
+			replaced = append(replaced, id)
+		}
 	}
-	return states, nil
+	return states, replaced, nil
 }

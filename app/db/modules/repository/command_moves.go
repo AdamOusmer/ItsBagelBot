@@ -51,17 +51,7 @@ func (a *Automations) MoveCommand(ctx context.Context, req commandsrpc.ModuleMov
 		return commandsrpc.MoveReply{}, err
 	}
 	step := commandTransition{userID, req, sha256.Sum256(body)}
-	failure, err := step.authorize(ctx, a.modules)
-	if err != nil {
-		return commandsrpc.MoveReply{}, err
-	}
-	if failure.Rejected != rpc.CodeOK && req.AccountCreatedAt != 0 {
-		return commandsrpc.MoveReply{Position: req.Position, Rejected: failure.Rejected}, nil
-	}
-	outcome, err := step.commit(ctx, a, failure)
-	if rejection, ok := moveRefusal(err); ok {
-		outcome, err = step.commit(ctx, a, rejection)
-	}
+	outcome, err := step.resolve(ctx, a)
 	if err != nil {
 		return commandsrpc.MoveReply{}, err
 	}
@@ -69,6 +59,21 @@ func (a *Automations) MoveCommand(ctx context.Context, req commandsrpc.ModuleMov
 		a.modules.evict(userID)
 	}
 	return step.deliver(ctx, a, outcome)
+}
+
+func (s commandTransition) resolve(ctx context.Context, a *Automations) (commandDecision, error) {
+	failure, err := s.authorize(ctx, a.modules)
+	if err != nil {
+		return commandDecision{}, err
+	}
+	if failure.Rejected != rpc.CodeOK && s.request.AccountCreatedAt != 0 {
+		return failure, nil
+	}
+	outcome, err := s.commit(ctx, a, failure)
+	if rejection, ok := moveRefusal(err); ok {
+		return s.commit(ctx, a, rejection)
+	}
+	return outcome, err
 }
 
 func (s commandTransition) authorize(ctx context.Context, modules *Modules) (commandDecision, error) {

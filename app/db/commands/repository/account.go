@@ -97,8 +97,9 @@ func (r *Commands) EraseAccount(ctx context.Context, dto data.UserDeletedDTO, cu
 }
 
 func retireMoves(ctx context.Context, tx *ent.Tx, dto data.UserDeletedDTO, rows []*ent.Commands) error {
+	moving := slices.IndexFunc(rows, func(row *ent.Commands) bool { return row.Moving })
 	if dto.AccountCreatedAt <= 0 {
-		if slices.ContainsFunc(rows, func(row *ent.Commands) bool { return row.Moving }) {
+		if moving >= 0 {
 			return ErrCommandConflict
 		}
 		return nil
@@ -106,11 +107,9 @@ func retireMoves(ctx context.Context, tx *ent.Tx, dto data.UserDeletedDTO, rows 
 	if err := tx.CommandWatermark.Update().Where(commandwatermark.IDEQ(dto.UserID), commandwatermark.RetiredThroughLT(dto.AccountCreatedAt)).SetRetiredThrough(dto.AccountCreatedAt).Exec(ctx); err != nil {
 		return err
 	}
-	for _, row := range rows {
-		if row.Moving {
-			_, err := tx.CommandMove.Delete().Where(commandmove.UserIDEQ(dto.UserID), commandmove.CommandIDEQ(row.ID)).Exec(ctx)
-			return err
-		}
+	if moving < 0 {
+		return nil
 	}
-	return nil
+	_, err := tx.CommandMove.Delete().Where(commandmove.UserIDEQ(dto.UserID), commandmove.CommandIDEQ(rows[moving].ID)).Exec(ctx)
+	return err
 }

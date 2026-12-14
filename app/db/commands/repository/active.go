@@ -13,18 +13,9 @@ import (
 )
 
 func (r *Commands) SetActive(ctx context.Context, userID uint64, target CommandTarget, active bool) (*CommandView, error) {
-	target.Name = tmpl.NormalizeName(target.Name)
-	if err := validate.UserID(userID); err != nil {
+	if err := r.prepareTarget(ctx, userID, &target); err != nil {
 		return nil, err
 	}
-	if err := validate.CommandName(target.Name); err != nil {
-		return nil, err
-	}
-	epoch, err := r.account(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	target.accountCreatedAt = epoch
 	unlock, err := r.editOrder.acquire(ctx, userID, true)
 	if err != nil {
 		return nil, err
@@ -64,4 +55,20 @@ func (r *Commands) setActiveRow(ctx context.Context, userID uint64, target Comma
 			return row, queueChange(ctx, tx, commandState(row))
 		})
 	})
+}
+
+func (r *Commands) prepareTarget(ctx context.Context, userID uint64, target *CommandTarget) error {
+	target.Name = tmpl.NormalizeName(target.Name)
+	if err := validate.UserID(userID); err != nil {
+		return err
+	}
+	if err := validate.CommandName(target.Name); err != nil {
+		return err
+	}
+	epoch, err := r.account(ctx, userID)
+	if err != nil {
+		return err
+	}
+	target.accountCreatedAt = epoch
+	return nil
 }

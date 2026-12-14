@@ -380,19 +380,10 @@ func (r *Commands) Delete(ctx context.Context, userID uint64, name string) error
 }
 
 func (r *Commands) DeleteCommand(ctx context.Context, userID uint64, target CommandTarget) error {
-	name := tmpl.NormalizeName(target.Name)
-	if err := validate.UserID(userID); err != nil {
+	if err := r.prepareTarget(ctx, userID, &target); err != nil {
 		return err
 	}
-	if err := validate.CommandName(name); err != nil {
-		return err
-	}
-	target.Name = name
-	epoch, err := r.account(ctx, userID)
-	if err != nil {
-		return err
-	}
-	n, err := r.deleteMatching(ctx, userID, commands.And(target.identity(userID), accountMatch(epoch)), 0)
+	n, err := r.deleteMatching(ctx, userID, commands.And(target.identity(userID), accountMatch(target.accountCreatedAt)), 0)
 	if err != nil {
 		return err
 	}

@@ -42,11 +42,11 @@ func AccountInstance(nc *nats.Conn) func(context.Context, uint64) (int64, error)
 
 // Only canonical not-found proves absence; other refusals must not authorize account cleanup.
 func canonicalAccountInstance(reply projection.UserReply, requested string) (int64, error) {
-	if !reply.FreshAccount {
+	if !reply.FreshAccount || reply.UserID != requested {
 		return 0, errors.New("missing fresh account proof")
 	}
 	if reply.Code == domainrpc.CodeNotFound {
-		if reply.UserID != requested || reply.AccountCreatedAt != 0 {
+		if reply.AccountCreatedAt != 0 {
 			return 0, errors.New("invalid canonical absence identity")
 		}
 		return 0, nil
@@ -57,7 +57,7 @@ func canonicalAccountInstance(reply projection.UserReply, requested string) (int
 	if reply.Code != domainrpc.CodeOK {
 		return 0, fmt.Errorf("canonical account refusal: %s", reply.Code)
 	}
-	if reply.UserID != requested || reply.AccountCreatedAt <= 0 {
+	if reply.AccountCreatedAt <= 0 {
 		return 0, errors.New("invalid canonical account identity")
 	}
 	return reply.AccountCreatedAt, nil
