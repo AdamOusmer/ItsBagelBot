@@ -430,9 +430,14 @@ defmodule Ingress.Nats.Publisher.WireTest do
       :ok
     end
 
-    test "single expiry counts one timeout", %{wire: wire} do
+    test "a stalled single expires once even if its reply arrives later", %{wire: wire} do
+      wire = stall_write(wire, 1)
       publish_single(wire)
-      Single.expire(swept_row(wire, 1), wire)
+      ref = single_ref(wire)
+      [row] = expired_rows(wire)
+      Single.expire(row, wire)
+      Single.ack(ref, @stored, wire)
+      require_dropped(wire, 1)
 
       assert Platform.Metrics.snapshot(Ingress.Metrics.Counters)["Nats/PublishSingleAckTimeout"] ==
                1
@@ -440,6 +445,7 @@ defmodule Ingress.Nats.Publisher.WireTest do
 
     for {reply, late} <- [{@stored, 3}, {@rejected, 0}, {@malformed, 0}] do
       test "late batch reply #{reply} settles at most once", %{wire: wire} do
+        wire = stall_write(wire, 3)
         publish_cohort(wire, 3)
         ref = commit_ref(wire, 3)
         [row] = expired_rows(wire)
