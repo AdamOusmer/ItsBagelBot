@@ -17,11 +17,10 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
-  import SongsGallery from './SongsGallery.svelte';
+  import type { Snippet } from 'svelte';
 
-  let { config, previewOrigin, onBrowse, onChange }: {
-    previewOrigin: string;
-    onBrowse?: () => Promise<void>;
+  let { config, gallery, onChange }: {
+    gallery: Snippet;
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -118,7 +117,7 @@
 
 <Stack gap={5}>
   <Card>
-    <SongsGallery {onBrowse} {config} {previewOrigin} onPick={(style) => onChange({ ...config, style })} />
+    {@render gallery()}
     <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
       hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
       onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />

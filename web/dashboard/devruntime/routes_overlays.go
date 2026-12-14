@@ -107,9 +107,7 @@ func (rt *runtime) listOverlays(object) any {
 	views := make([]object, 0, len(rt.systems))
 	for _, system := range rt.systems {
 		view := system.view()
-		if system.field == "songs" {
-			view["songs"] = system.value
-		}
+		view[system.field] = system.value
 		views = append(views, view)
 	}
 	return object{"overlays": views}

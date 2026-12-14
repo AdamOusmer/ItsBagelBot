@@ -196,3 +196,30 @@ func TestIndependentSongCopies(t *testing.T) {
 		assert.Equal(t, "songqueue", found.Template)
 	}
 }
+
+func TestPoweredStyleOnExistingLink(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	req := overlaysrpc.OverlayAddTemplateRequest{Template: "powered", Instance: true, Style: "flare"}
+	created, token, err := repo.AddTemplate(ctx, userID, req)
+	require.NoError(t, err)
+	doc, err := overlays.Parse(created.Document)
+	require.NoError(t, err)
+	assert.Equal(t, overlaysrpc.PoweredFlare, doc.Config.Style)
+
+	cfg := *doc.Config
+	cfg.Style = overlaysrpc.PoweredInk
+	cfg.EveryMinutes = 36
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision, Config: cfg}
+	_, err = repo.SaveOverlay(ctx, userID, save)
+	require.NoError(t, err)
+	found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(token))
+	require.NoError(t, err)
+	updated, err := overlays.Parse(found.Document)
+	require.NoError(t, err)
+	assert.Equal(t, cfg, *updated.Config)
+
+	req.Style = "deck"
+	_, _, err = repo.AddTemplate(ctx, userID, req)
+	require.ErrorIs(t, err, repository.ErrInvalidConfig)
+}

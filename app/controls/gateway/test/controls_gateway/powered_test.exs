@@ -7,7 +7,12 @@ defmodule ControlsGateway.PoweredTest do
   alias ControlsGateway.TestSupport.HttpClient
 
   @assets Path.expand("../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
+  @types %{
+    ".gif" => "image/gif",
+    ".webp" => "image/webp",
+    ".woff2" => "font/woff2",
+    ".svg" => "image/svg+xml"
+  }
   @page_headers %{
     "content-type" => "text/html; charset=utf-8",
     "cache-control" => "public, max-age=300",
@@ -53,6 +58,10 @@ defmodule ControlsGateway.PoweredTest do
 
         {path, body}
       end
+
+    for tier <- ["standard", "premium"] do
+      assert <<"GIF", _::binary>> = Map.fetch!(assets, "/powered/assets/#{tier}-256.gif")
+    end
 
     logos = ~r{<img\b(?=[^>]*\bclass="logo")[^>]*\bsrc="([^"]+\.svg)"}
     assert [[standard], [premium]] = Regex.scan(logos, page, capture: :all_but_first)

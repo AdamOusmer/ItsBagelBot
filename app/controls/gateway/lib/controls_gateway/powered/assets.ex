@@ -5,8 +5,15 @@ defmodule ControlsGateway.Powered.Assets do
   alias ControlsGateway.Http
 
   @dir Path.expand("../../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
-  @listing Path.wildcard(Path.join(@dir, "*"))
+  @types %{
+    ".gif" => "image/gif",
+    ".webp" => "image/webp",
+    ".woff2" => "font/woff2",
+    ".svg" => "image/svg+xml"
+  }
+  @symbols Path.expand("../../../../../../brand/motion/gif/symbol", __DIR__)
+  @motion Enum.map(["standard-256.gif", "premium-256.gif"], &Path.join(@symbols, &1))
+  @listing Path.wildcard(Path.join(@dir, "*")) ++ @motion
   @paths Enum.filter(@listing, &Map.has_key?(@types, Path.extname(&1)))
 
   for path <- @paths, do: @external_resource(path)
@@ -20,7 +27,7 @@ defmodule ControlsGateway.Powered.Assets do
     "x-content-type-options" => "nosniff"
   }
 
-  def __mix_recompile__?, do: Path.wildcard(Path.join(@dir, "*")) != @listing
+  def __mix_recompile__?, do: Path.wildcard(Path.join(@dir, "*")) ++ @motion != @listing
 
   def reply(conn, name) do
     case Map.fetch(@files, name) do

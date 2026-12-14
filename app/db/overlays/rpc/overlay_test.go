@@ -17,13 +17,16 @@ import (
 func TestOverlayRPCLifecycle(t *testing.T) {
 	nc := serve(t)
 	user := overlaysrpc.OverlayUserRequest{UserID: "1001"}
-	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject, overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: user, Template: "powered"})
+	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject, overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: user, Template: "powered", Instance: true, Style: "tide"})
 	require.Equal(t, domainrpc.CodeOK, added.Code, added.Error)
 	require.Contains(t, added.URL, overlaysrpc.OverlayURLPrefix)
 	ref := overlaysrpc.OverlayRefRequest{OverlayUserRequest: user, ID: added.ID}
 
 	list := request[overlaysrpc.OverlayListReply](t, nc, overlaysrpc.OverlayListSubject, user)
 	require.Len(t, list.Overlays, 1)
+	require.NotNil(t, list.Overlays[0].Config)
+	assert.Equal(t, overlaysrpc.PoweredTide, list.Overlays[0].Config.Style)
+
 	assert.Equal(t, [2]string{"system", "powered"}, [2]string{list.Overlays[0].Kind, list.Overlays[0].Template})
 
 	rotated := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayRotateSubject, ref)

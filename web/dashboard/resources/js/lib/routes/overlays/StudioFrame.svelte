@@ -79,6 +79,9 @@
       block-size: calc(100dvh - var(--bb-topbar-height) - 10px - var(--gutter, 28px) - 6px - var(--bb-dock-clearance));
     }
   }
+  @media (max-width: 760px) {
+    .actions { bottom: calc(var(--bb-dock-clearance) + env(safe-area-inset-bottom, 0px)); }
+  }
   @media (max-width: 640px) {
     .intro { block-size: 3em; line-height: 1.5; white-space: normal; align-content: start; }
   }
