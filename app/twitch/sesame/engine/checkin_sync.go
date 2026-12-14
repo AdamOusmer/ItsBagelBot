@@ -54,7 +54,6 @@ func (p *Pipeline) checkinSource(c *module.Context) bool {
 }
 
 type checkinSettings struct {
-	Enabled bool `json:"checkinSync"`
 	Rewards []struct {
 		Title   string `json:"title"`
 		Counter string `json:"counter"`
@@ -64,9 +63,6 @@ type checkinSettings struct {
 func checkinReward(view projection.ModuleView) string {
 	var cfg checkinSettings
 	if !view.IsEnabled || codec.Unmarshal(view.Configs, &cfg) != nil {
-		return ""
-	}
-	if !cfg.Enabled {
 		return ""
 	}
 	return cfg.rewardTitle()
