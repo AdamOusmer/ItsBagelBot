@@ -61,14 +61,14 @@ defmodule Ingress.Nats.Publisher.WireTest do
       assert PublishConfig.call_timeout_ms() < PublishConfig.ack_timeout_ms()
     end
 
-    test "a connection that never answers surfaces as :not_connected", %{wire: wire} do
+    test "an unanswered local publish is distinct from a missing connection", %{wire: wire} do
       conn = :gnat_bus_pub_wire_stalled
       start_fake_gnat(conn, mode: :stalled, id: :stalled_gnat)
 
       started = System.monotonic_time(:millisecond)
       opts = [reply_to: AckPath.single(wire.prefix, 1), headers: [{"traceparent", "00-a-b-01"}]]
 
-      assert Wire.safe_pub(conn, {@subject, "{}", opts}, 150) == {:error, :not_connected}
+      assert Wire.safe_pub(conn, {@subject, "{}", opts}, 150) == {:error, :publish_timeout}
 
       assert System.monotonic_time(:millisecond) - started < 1_000
     end
@@ -90,6 +90,46 @@ defmodule Ingress.Nats.Publisher.WireTest do
       assert [headers: _, reply_to: _] = traced_opts
       assert [reply_to: _] = plain_opts
     end
+  end
+
+  describe "local publish timeouts leave room for broker replies" do
+    test "the broker can reject a timed-out single and confirm its retry", %{wire: wire} do
+      wire = stall_write(wire, 1)
+      publish_single(wire)
+      original = single_ref(wire)
+      assert Pending.pending(wire.counter) == 1
+
+      Single.ack(original, @rejected, wire)
+      retry = single_ref(wire)
+      Single.ack(original, @stored, wire)
+      assert Pending.pending(wire.counter) == 1
+
+      Single.ack(retry, @stored, wire)
+      assert %{pending: 0, acked: 1, failed: 0, retried: 1, rows: 0} = counter_ledger(wire)
+    end
+
+    test "a timed-out commit still accepts exactly one stored reply", %{wire: wire} do
+      wire = stall_write(wire, 3)
+      publish_cohort(wire, 3)
+      ref = commit_ref(wire, 3)
+      assert Pending.batches_inflight(wire.counter) == 1
+
+      for _ <- 1..2, do: Atomic.ack(ref, @stored, wire)
+      assert %{pending: 0, acked: 3, failed: 0, inflight: 0, rows: 0} = counter_ledger(wire)
+    end
+
+    test "a timed-out body write still withholds the commit", %{wire: wire} do
+      wire = stall_write(wire, 2)
+      publish_cohort(wire, 3)
+      for _ <- 1..2, do: drain_reply()
+      require_dropped(wire, 3)
+    end
+  end
+
+  defp stall_write(wire, n) do
+    conn = :gnat_bus_pub_wire_delayed
+    start_fake_gnat(conn, mode: {:stall, elem(entry(n), 1)}, id: :delayed_gnat)
+    %{wire | conn: conn, call_timeout_ms: 100}
   end
 
   describe "the shipped default" do

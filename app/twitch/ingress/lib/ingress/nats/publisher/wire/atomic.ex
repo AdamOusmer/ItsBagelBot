@@ -37,7 +37,10 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
       |> Enum.split(-1)
 
     with :ok <- publish_body(body, wire) do
-      Wire.safe_pub(wire.conn, commit, wire.call_timeout_ms)
+      case Wire.safe_pub(wire.conn, commit, wire.call_timeout_ms) do
+        {:error, :publish_timeout} -> :ok
+        result -> result
+      end
     end
   end
 
