@@ -1,0 +1,100 @@
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+package overlays
+
+import (
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+)
+
+var (
+	moduleRef   = regexp.MustCompile(`(?:href|src)="/powered/((?:base|kinds)/[^"?]+)\?v=[0-9a-f]+"`)
+	styleScript = regexp.MustCompile(`^kinds/songs/styles/([a-z]+)\.js$`)
+	styleCall   = regexp.MustCompile(`registerStyle\('([a-z]+)'`)
+)
+
+func shellModules(t *testing.T) []string {
+	t.Helper()
+	var refs []string
+	for _, match := range moduleRef.FindAllStringSubmatch(string(Page()), -1) {
+		refs = append(refs, match[1])
+	}
+	return refs
+}
+
+func embeddedModules(t *testing.T) []string {
+	t.Helper()
+	var names []string
+	for _, root := range []string{"base", "kinds"} {
+		err := fs.WalkDir(files, root, func(name string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() {
+				names = append(names, name)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return names
+}
+
+func TestShellLinksEveryModuleOnce(t *testing.T) {
+	linked := slices.Sorted(slices.Values(shellModules(t)))
+	if want := slices.Sorted(slices.Values(embeddedModules(t))); !slices.Equal(linked, want) {
+		t.Fatalf("shell links %v, package holds %v", linked, want)
+	}
+}
+
+func registeredIDs(calls [][]string) []string {
+	ids := make([]string, 0, len(calls))
+	for _, call := range calls {
+		ids = append(ids, call[1])
+	}
+	return ids
+}
+
+func TestStyleRegistryMatchesTheSongStyleContract(t *testing.T) {
+	var registered []overlaysrpc.SongStyle
+	for _, ref := range shellModules(t) {
+		match := styleScript.FindStringSubmatch(ref)
+		if match == nil {
+			continue
+		}
+		asset, _ := File(ref)
+		calls := styleCall.FindAllStringSubmatch(string(asset.Body), -1)
+		if !slices.Equal(registeredIDs(calls), []string{match[1]}) {
+			t.Fatalf("%s registers %v, want exactly %q", ref, calls, match[1])
+		}
+		registered = append(registered, overlaysrpc.SongStyle(match[1]))
+	}
+	if !slices.Equal(registered, overlaysrpc.SongStyles) {
+		t.Fatalf("style scripts register %v, contract lists %v", registered, overlaysrpc.SongStyles)
+	}
+}
+
+func TestFileServesOnlyModulesAndAssets(t *testing.T) {
+	for name, want := range map[string]bool{
+		"base/page.js":                  true,
+		"kinds/songs/styles/halo.css":   true,
+		"assets/spotify-logo-white.svg": true,
+		"shell.html":                    false,
+		"embed.go":                      false,
+		"../go.mod":                     false,
+		"kinds/songs/styles/missing.js": false,
+		"kinds/songs/styles":            false,
+	} {
+		if _, ok := File(name); ok != want {
+			t.Errorf("File(%q) served = %v, want %v", name, ok, want)
+		}
+	}
+	if strings.Contains(string(Page()), "__OVERLAY_") {
+		t.Fatal("page keeps an unfilled placeholder")
+	}
+}

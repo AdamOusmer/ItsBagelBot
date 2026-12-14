@@ -1,0 +1,80 @@
+#songs {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  font-family: var(--bb-font-body);
+  text-rendering: optimizeLegibility;
+  color: var(--bb-white);
+  --bb-black: #111113;
+  --bb-card-bg: #1a1a1d;
+  --bb-inset-bg: #121214;
+  --bb-white: #f4f4f5;
+  --bb-muted: #a1a1aa;
+  --bb-muted-soft: #c2c2c9;
+  --bb-green-glow: #62a593;
+  --bb-tan: #d8bf91;
+  --bb-tan-light: #eadbbd;
+  --bb-gold-gradient: linear-gradient(180deg, #f3e6cb, #bfa27a);
+  --bb-green-gradient: linear-gradient(180deg, #b2d9cc, #4a8c78);
+  --bb-black-rgb: 17, 17, 19;
+  --bb-card-bg-rgb: 26, 26, 29;
+  --bb-white-pure-rgb: 255, 255, 255;
+  --bb-shadow-rgb: 0, 0, 0;
+  --bb-green-glow-rgb: 98, 165, 147;
+  --bb-mint-glow-rgb: 205, 229, 220;
+  --bb-tan-rgb: 216, 191, 145;
+  --bb-tan-light-rgb: 234, 219, 189;
+  --bb-tan-pale-rgb: 246, 239, 225;
+  --bb-muted-rgb: 161, 161, 170;
+  --bb-radius-sm: 8px;
+  --bb-radius-md: 12px;
+  --bb-radius-lg: 16px;
+  --bb-radius-pill: 999px;
+  --bb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --bb-dur-fast: 180ms;
+  --bb-dur-base: 320ms;
+  --bb-dur-slow: 600ms;
+  --bb-font-display: 'Anna Luz Cut', 'Inter Tight', sans-serif;
+  --bb-font-body: 'DM Sans', 'Inter', system-ui, sans-serif;
+  --bb-font-mono: 'DM Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --bb-tracking-display: -0.02em;
+  --bb-tracking-body: 0em;
+  --bb-tracking-eyebrow: 0.18em;
+  --bb-space-1: 4px;
+  --bb-space-2: 8px;
+  --bb-space-3: 12px;
+  --bb-space-4: 16px;
+  --bb-space-5: 24px;
+  --bb-space-6: 32px;
+  --bb-space-7: 48px;
+  --bb-text-xs: 12px;
+  --bb-text-sm: 13px;
+  --bb-text-lg: 18px;
+  --bb-text-xl: 20px;
+  --bb-elev-1: #18181b;
+  --bb-elev-2: #1f1f23;
+  --bb-gray-5-dark: #2a2a2e;
+  --bb-depth-0: inset 0 1px 3px rgba(var(--bb-shadow-rgb), 0.55);
+  --bb-depth-1: inset 0 1px 0 rgba(var(--bb-white-pure-rgb), 0.05), 0 1px 2px rgba(var(--bb-shadow-rgb), 0.35), 0 6px 16px -8px rgba(var(--bb-shadow-rgb), 0.5);
+  --bb-depth-2: inset 0 1px 0 rgba(var(--bb-white-pure-rgb), 0.07), 0 2px 4px rgba(var(--bb-shadow-rgb), 0.3), 0 16px 32px -12px rgba(var(--bb-shadow-rgb), 0.65);
+  --bb-depth-3: inset 0 1px 0 rgba(var(--bb-white-pure-rgb), 0.08), 0 10px 20px -6px rgba(var(--bb-shadow-rgb), 0.45), 0 28px 56px -12px rgba(var(--bb-shadow-rgb), 0.7);
+  --bb-surface-raised: linear-gradient(180deg, rgba(var(--bb-white-pure-rgb), 0.04), rgba(var(--bb-white-pure-rgb), 0) 55%), var(--bb-card-bg);
+  --bb-surface-raised-shadow: inset 0 1px 0 rgba(var(--bb-white-pure-rgb), 0.07), 0 30px 60px -30px rgba(var(--bb-shadow-rgb), 0.7);
+  --bb-glow-tan: rgba(var(--bb-tan-rgb), 0.18);
+  --bb-glow-green: rgba(var(--bb-green-glow-rgb), 0.16);
+  --bb-rule: color-mix(in srgb, var(--bb-muted) 15%, var(--bb-card-bg));
+  --bb-tier-paid: var(--bb-tan-light);
+  --bb-tier-inactive: var(--bb-muted);
+}
+
+#songs.is-on { display: block; }
+#songs.is-mounting * { transition: none !important; }
+#songs .no-t { transition: none !important; }
+#songs .sp-logo { display: block; flex: none; }
+#songs .songs-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+#songs .mq { display: inline-block; white-space: nowrap; }
+#songs .is-scroll > .mq { animation: songs-scroll var(--mq-dur, 10s) linear infinite; will-change: transform; }
+@keyframes songs-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--mq-d, 0px)); } }
+@keyframes songs-scroll-step { 0%, 50% { transform: translateX(0); } 50.01%, 100% { transform: translateX(var(--mq-d, 0px)); } }
+#songs.is-catalog *, #songs.is-catalog *::before { animation: none !important; transition: none !important; }

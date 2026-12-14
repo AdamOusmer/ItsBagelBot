@@ -1,0 +1,39 @@
+#songs[data-style="fluid"] { --player-width: 560px; --player-height: 208px; --player-gap: 36px; --player-art: 136px; }
+#songs[data-style="fluid"] .g-card { margin-inline: auto; border-radius: 28px; }
+#songs[data-style="fluid"] .g-foot { left: 208px; font-size: 13px; }
+#songs[data-style="fluid"] .g-meta { padding-top: 30px; }
+#songs[data-style="fluid"] .g-head { height: 16px; }
+#songs[data-style="fluid"] .g-widget:not(.is-paused) .g-eyebrow { display: none; }
+#songs[data-style="fluid"] .g-title { margin-top: 2px; font-size: 29px; line-height: 34px; }
+#songs[data-style="fluid"] .g-artist { font-size: 17px; line-height: 24px; }
+#songs[data-style="fluid"]:not(.has-background) { --bb-muted: #e3e6ff; --bb-muted-soft: #f5f4ff; --bb-green-glow: #fff; }
+#songs[data-style="fluid"]:not(.has-background) .g-tray { background: linear-gradient(125deg, #151d4c, #28215a); }
+#songs[data-style="fluid"] .g-card { background: none; }
+#songs[data-style="fluid"] .g-card::before, #songs[data-style="fluid"] .g-card::after { display: none; }
+#songs .fluid-surface {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit;
+  opacity: var(--song-opacity, 1); isolation: isolate;
+}
+#songs .fluid-field { display: block; width: 100%; height: 100%; }
+#songs .fluid-surface::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 4px 1px #fff9, inset 0 0 16px 2px #ffffff75;
+}
+@keyframes fluid-ring {
+  from { opacity: 1; transform: rotate(0deg); }
+  to { opacity: 0; transform: rotate(120deg); }
+}
+@keyframes fluid-open {
+  from { width: 116px; height: 116px; bottom: 46px; }
+  to { width: var(--player-width); height: var(--player-height); bottom: 0; }
+}
+@keyframes fluid-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  #songs[data-style="fluid"] .g-widget:not(.is-empty) .g-light {
+    position: absolute; inset: 0; width: 22px; height: 22px; margin: auto;
+    border-radius: 50%; border: 4px dotted white; opacity: 0;
+    animation: fluid-ring 440ms ease-in both;
+  }
+  #songs[data-style="fluid"] .g-widget:not(.is-empty) .g-card { animation: fluid-open 680ms cubic-bezier(.22,.8,.2,1); }
+  #songs[data-style="fluid"] .g-widget:not(.is-empty) :is(.g-main, .g-foot) { animation: fluid-reveal 240ms 380ms backwards; }
+}

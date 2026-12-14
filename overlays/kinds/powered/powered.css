@@ -1,0 +1,344 @@
+.slot {
+  position: absolute;
+  width: 461px;
+  height: 114px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.slot.dir-top {
+  top: 48px;
+}
+
+.slot.dir-bottom {
+  bottom: 48px;
+}
+
+.slot.dir-left {
+  left: 48px;
+}
+
+.slot.dir-right {
+  right: 48px;
+}
+
+.slot.dir-top.align-start,
+.slot.dir-bottom.align-start {
+  left: 48px;
+}
+
+.slot.dir-top.align-center,
+.slot.dir-bottom.align-center {
+  left: calc(50% - 230px);
+}
+
+.slot.dir-top.align-end,
+.slot.dir-bottom.align-end {
+  right: 48px;
+}
+
+.slot.dir-left.align-start,
+.slot.dir-right.align-start {
+  top: 48px;
+}
+
+.slot.dir-left.align-center,
+.slot.dir-right.align-center {
+  top: calc(50% - 57px);
+}
+
+.slot.dir-left.align-end,
+.slot.dir-right.align-end {
+  bottom: 48px;
+}
+
+.badge-float {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.plate-mask {
+  position: absolute;
+  top: -22px;
+  bottom: -51px;
+  left: 57px;
+  width: 444px;
+  padding: 25px 40px 54px 0;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.slot.is-mirrored .plate-mask {
+  left: auto;
+  right: 57px;
+  padding: 25px 0 54px 40px;
+}
+
+.plate {
+  position: relative;
+  width: 404px;
+  height: 108px;
+  padding: 0 30px 0 76px;
+  border-radius: 14px 48px 48px 14px;
+  background:
+    radial-gradient(70% 130% at 35% -30%, rgba(216, 191, 145, 0.13), rgba(216, 191, 145, 0) 70%),
+    linear-gradient(180deg, rgba(31, 31, 35, 0.96), rgba(17, 17, 19, 0.97));
+  border: 1px solid rgba(244, 244, 245, 0.12);
+  box-shadow:
+    0 22px 44px -14px rgba(0, 0, 0, 0.7),
+    0 4px 10px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(244, 244, 245, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.slot.is-mirrored .plate {
+  margin-left: auto;
+  padding: 0 76px 0 30px;
+  border-radius: 48px 14px 14px 48px;
+  text-align: right;
+}
+
+.plate-sheen {
+  position: absolute;
+  top: -24%;
+  left: 0;
+  width: 68px;
+  height: 148%;
+  background: linear-gradient(
+    90deg,
+    rgba(246, 239, 225, 0) 0%,
+    rgba(246, 239, 225, 0.07) 50%,
+    rgba(246, 239, 225, 0) 100%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+}
+
+.eyebrow {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f6efe1;
+  line-height: 1.1;
+  will-change: transform, opacity;
+}
+
+.wordmark {
+  font-family: 'Anna Luz Cut', sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f4f4f5;
+  line-height: 1.04;
+  margin-top: 3px;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.url {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #e4e4e7;
+  line-height: 1.1;
+  margin-top: 3px;
+  will-change: transform, opacity;
+}
+
+.medallion-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 114px;
+  height: 114px;
+  z-index: 3;
+}
+
+.slot.is-mirrored .medallion-anchor {
+  left: auto;
+  right: 0;
+}
+
+.pop-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #eadbbd;
+  box-shadow: 0 0 10px rgba(216, 191, 145, 0.15);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.medallion-shell {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+
+.halo {
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(216, 191, 145, 0.16) 0%,
+    rgba(216, 191, 145, 0.07) 40%,
+    rgba(216, 191, 145, 0) 60%,
+    rgba(17, 17, 19, 0) 74%
+  );
+  filter: blur(8px);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.medallion-bob {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  transform-origin: 50% 50%;
+  perspective: 560px;
+  will-change: transform;
+}
+
+.coin {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.coin-edge {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #e2c27a 0%, #b08a3e 52%, #7d5c22 100%);
+}
+
+.coin-edge:nth-child(1) {
+  transform: translateZ(-2.4px);
+}
+
+.coin-edge:nth-child(2) {
+  transform: translateZ(-1.2px);
+}
+
+.coin-edge:nth-child(3) {
+  transform: translateZ(0px);
+}
+
+.coin-edge:nth-child(4) {
+  transform: translateZ(1.2px);
+}
+
+.coin-edge:nth-child(5) {
+  transform: translateZ(2.4px);
+}
+
+.medallion {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  padding: 4px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f3e6cb, #bfa27a);
+  box-shadow:
+    0 14px 28px rgba(17, 17, 19, 0.54),
+    0 4px 10px rgba(17, 17, 19, 0.36),
+    0 0 16px rgba(216, 191, 145, 0.1),
+    inset 0 1.5px 1px rgba(246, 239, 225, 0.85);
+}
+
+.medallion-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #111113;
+  border: 2px solid #24584a;
+}
+
+.medallion-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 22%,
+    rgba(246, 239, 225, 0.1) 0%,
+    rgba(246, 239, 225, 0.03) 38%,
+    rgba(17, 17, 19, 0) 68%
+  );
+}
+
+.logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  transform: scale(1.04);
+}
+.coin-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.coin-front {
+  transform: translateZ(3px);
+}
+
+.coin-back {
+  transform: rotateY(180deg) translateZ(3px);
+}
+
+.medallion.is-premium {
+  background: linear-gradient(180deg, #f8e8b8 0%, #d9ad55 52%, #9a7129 100%);
+  box-shadow:
+    0 14px 28px rgba(17, 17, 19, 0.54),
+    0 4px 10px rgba(17, 17, 19, 0.36),
+    inset 0 1.5px 1px rgba(255, 246, 222, 0.9);
+}
+
+.is-premium .medallion-inner {
+  border-color: #7a5a1e;
+}
+
+.coin-glint {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 44px;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 234, 186, 0) 0%,
+    rgba(255, 234, 186, 0.5) 50%,
+    rgba(255, 234, 186, 0) 100%
+  );
+  opacity: 0;
+  transform: translate3d(-70px, 0, 0) rotate(18deg);
+  will-change: transform, opacity;
+}

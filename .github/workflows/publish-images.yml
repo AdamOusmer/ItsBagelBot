@@ -314,6 +314,10 @@ jobs:
               app/controls/gateway/*)
                 add "controls-gateway"
                 ;;
+              overlays/*)
+                add "controls-gateway"
+                add "console-dashboard"
+                ;;
               app/db/loyalty/*)
                 add "loyalty"
                 ;;

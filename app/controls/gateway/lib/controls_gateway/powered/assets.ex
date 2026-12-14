@@ -4,28 +4,51 @@
 defmodule ControlsGateway.Powered.Assets do
   alias ControlsGateway.Http
 
-  @dir Path.expand("../../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
-  @listing Path.wildcard(Path.join(@dir, "*"))
+  @root Path.expand("../../../../../../overlays", __DIR__)
+  @pattern Path.join(@root, "{assets,base,kinds}/**")
+  @types %{
+    ".css" => "text/css; charset=utf-8",
+    ".js" => "text/javascript; charset=utf-8",
+    ".webp" => "image/webp",
+    ".woff2" => "font/woff2",
+    ".svg" => "image/svg+xml"
+  }
+  @listing Path.wildcard(@pattern)
   @paths Enum.filter(@listing, &Map.has_key?(@types, Path.extname(&1)))
 
   for path <- @paths, do: @external_resource(path)
 
+  cache = fn
+    "assets/" <> _ -> "public, max-age=31536000, immutable"
+    _module -> "public, max-age=300"
+  end
+
   @files Map.new(@paths, fn path ->
-           {Path.basename(path), {Map.fetch!(@types, Path.extname(path)), File.read!(path)}}
+           name = Path.relative_to(path, @root)
+           {name, {Map.fetch!(@types, Path.extname(path)), cache.(name), File.read!(path)}}
          end)
 
-  @headers %{
-    "cache-control" => "public, max-age=31536000, immutable",
-    "x-content-type-options" => "nosniff"
-  }
+  @digest @files
+          |> Enum.sort()
+          |> Enum.map(fn {name, {_type, _cache, body}} -> [name, body] end)
+          |> then(&:crypto.hash(:sha256, &1))
 
-  def __mix_recompile__?, do: Path.wildcard(Path.join(@dir, "*")) != @listing
+  def __mix_recompile__?, do: Path.wildcard(@pattern) != @listing
 
-  def reply(conn, name) do
-    case Map.fetch(@files, name) do
-      {:ok, {type, body}} ->
-        Http.reply(conn, 200, Map.put(@headers, "content-type", type), body)
+  def root, do: @root
+
+  def digest, do: @digest
+
+  def reply(conn, segments) do
+    case Map.fetch(@files, Enum.join(segments, "/")) do
+      {:ok, {type, cache, body}} ->
+        headers = %{
+          "content-type" => type,
+          "cache-control" => cache,
+          "x-content-type-options" => "nosniff"
+        }
+
+        Http.reply(conn, 200, headers, body)
 
       :error ->
         Http.reply(conn, 404, %{"cache-control" => "no-store"})

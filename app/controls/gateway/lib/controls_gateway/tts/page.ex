@@ -8,7 +8,7 @@ defmodule ControlsGateway.Tts.Page do
     background: #222; color: white; font: 14px system-ui, sans-serif; cursor: pointer; }
   """
 
-  @client_path Path.expand("../../../priv/overlay/client.js", __DIR__)
+  @client_path Path.expand("../../../../../../overlays/base/client.js", __DIR__)
   @external_resource @client_path
   @client File.read!(@client_path)
 

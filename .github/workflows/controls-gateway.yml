@@ -15,6 +15,7 @@ on:
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
       - 'pkg/elixir/startup/**'
+      - 'overlays/**'
       - '.github/workflows/controls-gateway.yml'
   push:
     branches: [ "main" ]
@@ -25,6 +26,7 @@ on:
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
       - 'pkg/elixir/startup/**'
+      - 'overlays/**'
       - '.github/workflows/controls-gateway.yml'
 
 # Superseded PR runs are cancelled; main runs are grouped by commit and never are.

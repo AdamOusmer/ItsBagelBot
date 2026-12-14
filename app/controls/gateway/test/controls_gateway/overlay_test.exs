@@ -75,7 +75,7 @@ defmodule ControlsGateway.OverlayTest do
 
     refute csp == powered
     assert powered =~ "connect-src 'self'; base-uri"
-    assert csp =~ "script-src 'self' 'sha256-"
+    assert csp =~ "script-src 'self'; style-src 'self'; "
 
     assert csp =~
              "connect-src 'self' https://cdn.itsbagelbot.com; frame-src https://widgets.itsbagelbot.com; "

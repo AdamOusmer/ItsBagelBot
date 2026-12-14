@@ -89,7 +89,6 @@ type Config struct {
 	Nightbot               NightbotApp
 	EdgePurge              EdgeCredentials
 	OverlaysInternal       OverlaysInternal
-	OverlayOrigin          string
 	Replay                 ReplayApp
 	SpotifyRedirectURI     string
 	SpotifyScopes          []string
@@ -122,7 +121,6 @@ func LoadConfig(env *config.Env) Config {
 		},
 		EdgePurge:        EdgeCredentials{ZoneID: env.String("CF_ZONE_ID", ""), Token: env.String("CF_CACHE_PURGE_TOKEN", "")},
 		OverlaysInternal: OverlaysInternal{URL: env.String("OVERLAYS_INTERNAL_URL", ""), CAPEM: env.String("OVERLAYS_INTERNAL_CA_PEM", "")},
-		OverlayOrigin:    env.String("OVERLAY_ORIGIN", ""),
 		Replay: ReplayApp{
 			AccountID:     env.String("NR_ACCOUNT_ID", ""),
 			ApplicationID: env.String("NR_BROWSER_APPLICATION_ID", ""),

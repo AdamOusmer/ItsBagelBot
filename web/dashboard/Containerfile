@@ -29,6 +29,7 @@ COPY internal/domain internal/domain
 COPY internal/projection internal/projection
 COPY internal/utils internal/utils
 COPY internal/watchtime internal/watchtime
+COPY overlays overlays
 COPY pkg pkg
 COPY locales locales
 COPY ui/templates ui/templates

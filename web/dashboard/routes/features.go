@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/web/dashboard/handlers/loyalty"
 	"ItsBagelBot/web/dashboard/handlers/modules"
 	"ItsBagelBot/web/dashboard/handlers/onboarding"
+	"ItsBagelBot/web/dashboard/handlers/overlaypage"
 	"ItsBagelBot/web/dashboard/handlers/overlays"
 	"ItsBagelBot/web/dashboard/handlers/overview"
 	"ItsBagelBot/web/dashboard/handlers/public"
@@ -65,6 +66,7 @@ var EdgeFeatures = []Feature{
 }
 
 var BareFeatures = []Feature{
+	overlaypage.Register,
 	onboarding.RegisterBare,
 	public.RegisterBare,
 }

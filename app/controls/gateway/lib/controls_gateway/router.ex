@@ -26,7 +26,7 @@ defmodule ControlsGateway.Router do
   match("/sandbox/:widget", do: Overlay.Http.handle(conn, :sandbox))
 
   match("/powered", do: Powered.Http.handle(conn, :page))
-  match("/powered/assets/:name", do: Powered.Http.handle(conn, :asset))
+  match("/powered/*path", do: Powered.Http.handle(conn, :asset))
 
   match(_, do: Http.reply(conn, 404))
 

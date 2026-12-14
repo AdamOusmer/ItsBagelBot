@@ -6,8 +6,14 @@ defmodule ControlsGateway.PoweredTest do
 
   alias ControlsGateway.TestSupport.HttpClient
 
-  @assets Path.expand("../../priv/powered/assets", __DIR__)
-  @types %{".webp" => "image/webp", ".woff2" => "font/woff2", ".svg" => "image/svg+xml"}
+  @overlays Path.expand("../../../../../overlays", __DIR__)
+  @types %{
+    ".css" => "text/css; charset=utf-8",
+    ".js" => "text/javascript; charset=utf-8",
+    ".webp" => "image/webp",
+    ".woff2" => "font/woff2",
+    ".svg" => "image/svg+xml"
+  }
   @page_headers %{
     "content-type" => "text/html; charset=utf-8",
     "cache-control" => "public, max-age=300",
@@ -15,7 +21,7 @@ defmodule ControlsGateway.PoweredTest do
     "x-content-type-options" => "nosniff"
   }
 
-  test "the page sends a policy that matches its inline style and script", %{http_port: port} do
+  test "the page only runs scripts and styles from its own origin", %{http_port: port} do
     dashboard = "frame-ancestors https://dashboard.itsbagelbot.com"
 
     for {dev, ancestors} <- [
@@ -29,56 +35,58 @@ defmodule ControlsGateway.PoweredTest do
                HttpClient.request(port, "GET", "/powered")
 
       assert Map.take(headers, Map.keys(@page_headers)) == @page_headers
+      refute body =~ ~r/<(script|style)>/
 
       assert headers["content-security-policy"] ==
-               "default-src 'none'; script-src 'sha256-#{inline_hash(body, "script")}'; " <>
-                 "style-src 'sha256-#{inline_hash(body, "style")}'; " <>
+               "default-src 'none'; script-src 'self'; style-src 'self'; " <>
                  "img-src 'self' https://cdn.itsbagelbot.com; " <>
                  "media-src https://cdn.itsbagelbot.com; font-src 'self'; " <>
                  "connect-src 'self'; base-uri 'none'; form-action 'none'; " <> ancestors
     end
   end
 
-  test "the preview serves its referenced fonts and distinct tier logos", %{http_port: port} do
+  test "the preview serves every file it links, its fonts and distinct tier logos", %{
+    http_port: port
+  } do
     assert %{status: 200, body: page} = HttpClient.request(port, "GET", "/powered?preview=1")
 
-    paths = Regex.scan(~r{/powered/assets/[^"'\s)]+}, page)
-
-    assets =
-      for [path] <- Enum.uniq(paths), into: %{} do
-        type = Map.fetch!(@types, Path.extname(path))
+    served =
+      for [path] <- Enum.uniq(Regex.scan(~r{/powered/[^"'\s)]+}, page)), into: %{} do
+        type = Map.fetch!(@types, Path.extname(URI.parse(path).path))
 
         assert %{status: 200, body: body, headers: %{"content-type" => ^type}} =
                  HttpClient.request(port, "GET", path)
 
-        {path, body}
+        {URI.parse(path).path, body}
       end
 
     logos = ~r{<img\b(?=[^>]*\bclass="logo")[^>]*\bsrc="([^"]+\.svg)"}
     assert [[standard], [premium]] = Regex.scan(logos, page, capture: :all_but_first)
-    refute Map.fetch!(assets, standard) == Map.fetch!(assets, premium)
+    refute Map.fetch!(served, standard) == Map.fetch!(served, premium)
 
-    fonts = Regex.scan(~r{src:\s*url\(['"]?([^'")]+)}, page, capture: :all_but_first)
+    css = served |> Map.fetch!("/powered/base/page.css")
+    fonts = Regex.scan(~r{src:\s*url\(['"]?([^'")]+)}, css, capture: :all_but_first)
     assert fonts != []
 
     for [path] <- fonts do
-      assert <<"wOF2", _::binary>> = Map.fetch!(assets, path)
+      assert <<"wOF2", _::binary>> = Map.fetch!(served, path)
     end
   end
 
-  test "only compiled assets are served and they are immutable", %{http_port: port} do
-    for path <- Path.wildcard(Path.join(@assets, "*")) do
+  test "only the shared overlay files are served, assets immutable", %{http_port: port} do
+    for path <- Path.wildcard(Path.join(@overlays, "{assets,base,kinds}/**/*.*")) do
       body = File.read!(path)
       type = Map.fetch!(@types, Path.extname(path))
+      name = Path.relative_to(path, @overlays)
 
       assert %{status: 200, body: ^body, headers: %{"content-type" => ^type} = headers} =
-               HttpClient.request(port, "GET", "/powered/assets/" <> Path.basename(path))
+               HttpClient.request(port, "GET", "/powered/" <> name)
 
-      assert headers["cache-control"] == "public, max-age=31536000, immutable"
+      assert headers["cache-control"] == expected_cache(name)
     end
 
-    for name <- ["missing.webp", "page.html", "..%2Fpage.html"] do
-      assert %{status: 404} = HttpClient.request(port, "GET", "/powered/assets/" <> name)
+    for name <- ["assets/missing.webp", "shell.html", "embed.go", "assets/..%2Fshell.html"] do
+      assert %{status: 404} = HttpClient.request(port, "GET", "/powered/" <> name)
     end
   end
 
@@ -88,8 +96,6 @@ defmodule ControlsGateway.PoweredTest do
     end
   end
 
-  defp inline_hash(body, tag) do
-    [[_, content]] = Regex.scan(~r/<#{tag}>(.*?)<\/#{tag}>/s, body)
-    Base.encode64(:crypto.hash(:sha256, content))
-  end
+  defp expected_cache("assets/" <> _), do: "public, max-age=31536000, immutable"
+  defp expected_cache(_module), do: "public, max-age=300"
 end
