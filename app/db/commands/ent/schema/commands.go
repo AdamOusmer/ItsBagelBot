@@ -49,7 +49,7 @@ func (Commands) Fields() []ent.Field {
 
 		field.String("bump_counter").Default("").MaxLen(64),
 
-		field.Time("created_at").Default(time.Now),
+		field.Time("created_at").Default(func() time.Time { return time.Now().UTC() }),
 
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}
