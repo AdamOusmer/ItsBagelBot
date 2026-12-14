@@ -72,14 +72,6 @@ func loginRedirect(next string) *web.Response {
 	return web.Redirect("/login?next=" + url.QueryEscape(next))
 }
 
-func previewOrigin(r *web.Request) string {
-	if origin := services.From(r.Context()).Config.OverlayOrigin; origin != "" {
-		return origin
-	}
-	prefix, _ := url.Parse(overlaysrpc.PoweredURLPrefix)
-	return prefix.Scheme + "://" + prefix.Host
-}
-
 func systemOf(r *web.Request, cur *session.Session, list []services.OverlayView, template overlays.Template) *services.SystemSettings {
 	for _, overlay := range list {
 		if overlay.Template != string(template) || !matchesID(r, overlay.ID) {
@@ -122,7 +114,7 @@ func showRoot(r *web.Request) *web.Response {
 	if gate.AccountAlpha(r.Context(), services.From(r.Context()), cur.UserID) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"readOnly": true, "previewOrigin": previewOrigin(r), "overlays": nil, "powered": nil, "songs": nil}
+	props := inertia.Props{"readOnly": true, "previewOrigin": middleware.RequestOrigin(r), "overlays": nil, "powered": nil, "songs": nil}
 	if !session.HasOwnerAccess(cur) {
 		return inertia.Render("Overlays", props)
 	}
@@ -163,7 +155,7 @@ func showBrowse(r *web.Request) *web.Response {
 	if !session.HasOwnerAccess(cur) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"category": "widgets", "previewOrigin": previewOrigin(r), "target": nil}
+	props := inertia.Props{"category": "widgets", "previewOrigin": middleware.RequestOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
 		target := browseTarget(r, cur, props)
 		if target == nil {
@@ -187,7 +179,7 @@ func showHub(r *web.Request) *web.Response {
 		return inertia.Render("OverlaysHub", inertia.Props{"readOnly": true, "overlays": nil})
 	}
 	return inertia.Render("OverlaysHub", inertia.Props{
-		"readOnly": false, "previewOrigin": previewOrigin(r),
+		"readOnly": false, "previewOrigin": middleware.RequestOrigin(r),
 		"overlays": inertia.Lazy(func(context.Context) ([]services.OverlayView, error) { return listOf(r, cur), nil }),
 	})
 }
@@ -212,7 +204,7 @@ func (p systemPage) show(r *web.Request) *web.Response {
 	if !session.HasOwnerAccess(cur) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"previewOrigin": previewOrigin(r), p.key: nil}
+	props := inertia.Props{"previewOrigin": middleware.RequestOrigin(r), p.key: nil}
 	list := listOf(r, cur)
 	if list == nil {
 		return inertia.Render(p.component, props)

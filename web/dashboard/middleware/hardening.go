@@ -4,7 +4,6 @@
 package middleware
 
 import (
-	"cmp"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,10 +14,7 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const (
-	localEnv             = "local"
-	defaultOverlayOrigin = "https://overlay.itsbagelbot.com"
-)
+const localEnv = "local"
 
 const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), join-ad-interest-group=(), run-ad-auction=(), shared-storage=(), browsing-topics=()"
 
@@ -64,8 +60,7 @@ func setContentSecurityPolicy(r *web.Request, res *web.Response) {
 	if cfg.AppEnv == localEnv {
 		return
 	}
-	overlay := cmp.Or(cfg.OverlayOrigin, defaultOverlayOrigin)
-	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src "+overlay, "form-action 'self'"))
+	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src 'self'", "form-action 'self'"))
 }
 
 func annotateScripts(body []byte) []byte {
@@ -95,14 +90,23 @@ func Harden() web.Middleware {
 		if res.Status == http.StatusOK && isImmutableAsset(r.URL.Path) {
 			res.Header.Set("Cache-Control", "public,max-age=31536000,immutable")
 		}
+		framed := res.Header.Get("Content-Security-Policy") != ""
 		harden.Apply(res, permissionsPolicy)
+		if framed {
+			res.Header.Del("X-Frame-Options")
+			return res
+		}
 		if harden.IsHTML(res) {
-			if href := catalogPreloadHref(r, RequestLocale(r)); href != "" {
-				res.Header.Add("Link", "<"+href+">; rel=\"preload\"; as=\"fetch\"; crossorigin=\"anonymous\"; nopush")
-			}
-			setContentSecurityPolicy(r, res)
-			res.Body = annotateScripts(res.Body)
+			hardenPage(r, res)
 		}
 		return res
 	})
+}
+
+func hardenPage(r *web.Request, res *web.Response) {
+	if href := catalogPreloadHref(r, RequestLocale(r)); href != "" {
+		res.Header.Add("Link", "<"+href+">; rel=\"preload\"; as=\"fetch\"; crossorigin=\"anonymous\"; nopush")
+	}
+	setContentSecurityPolicy(r, res)
+	res.Body = annotateScripts(res.Body)
 }

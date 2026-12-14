@@ -1,0 +1,36 @@
+#songs.has-background :is(.g-card, .g-tray, .s-strip, .k-card[data-slot], .k-foot) {
+  background: none;
+  isolation: isolate;
+  box-shadow: none;
+}
+#songs.has-background .k-foot { position: relative; }
+#songs.has-background :is(.g-card, .g-tray, .s-strip, .k-card, .k-foot)::after,
+#songs.has-background[data-style="pulse"] .g-main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--song-background);
+  opacity: var(--song-opacity);
+}
+#songs.has-background[data-style="pulse"] .g-card::after { display: none; }
+#songs.has-background[data-style="pulse"] .g-main { background: none; isolation: isolate; }
+#songs.has-background .g-card::before, #songs.has-background .s-strip::before,
+#songs.has-background .k-sheen, #songs.has-background .k-shade { display: none; }
+#songs.has-background .k-card:is([data-slot="1"], [data-slot="2"], [data-slot="3"]) { clip-path: inset(0 0 72% 0 round var(--bb-radius-sm)); }
+#songs.has-background:not([data-style="poster"]) .g-tray { bottom: calc(100% - 144px); height: 144px; padding: var(--bb-space-3) var(--bb-space-4); }
+#songs.has-background { text-shadow: 0 1px 3px #0008; }
+#songs.has-background { --bb-muted: #dedee4; --bb-muted-soft: #eeeef2; }
+#songs.light-background { --bb-white: #111113; --bb-muted: #333339; --bb-muted-soft: #24242a; --bb-tan: #513412; --bb-tier-paid: #513412; --bb-green-glow: #175746; --bb-green-gradient: linear-gradient(90deg, #175746, #256752); }
+#songs.light-background .sp-logo { filter: drop-shadow(0 1px 2px #111113) drop-shadow(0 0 3px #11111399); }
+#songs.light-background { text-shadow: none; }
+@property --cover-0 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+@property --cover-1 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+@property --cover-2 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+@property --cover-3 { syntax: '<color>'; inherits: true; initial-value: #111113; }
+@property --cover-accent { syntax: '<color>'; inherits: true; initial-value: #d8bf91; }
+#songs.has-cover { transition: --cover-0 1100ms ease, --cover-1 1100ms ease, --cover-2 1100ms ease, --cover-3 1100ms ease, --cover-accent 1100ms ease; }
+#songs.has-cover.is-snap { transition: none; }
+@media (prefers-reduced-motion: reduce) { #songs.has-cover { transition: none; } }

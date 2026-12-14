@@ -69,7 +69,11 @@
     "air": "Air",
     "line": "Ligne",
     "halo": "Halo",
-    "fluid": "Fluide"
+    "fluid": "Fluide",
+    "gallery": "Galerie",
+    "headline": "Gros titre",
+    "wave": "Onde",
+    "ticker": "Bandeau"
   },
   "songCustomization": "Personnalisation",
   "songBackground": "Arrière-plan",
@@ -77,6 +81,7 @@
   "songReset": "Réinitialiser le style",
   "songSolid": "Uni",
   "songGradient": "Dégradé",
+  "songCover": "Couleurs de pochette",
   "songProgressColor": "Couleur de la barre de progression",
   "songColor": "Couleur",
   "songType": "Type",

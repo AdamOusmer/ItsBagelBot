@@ -94,7 +94,7 @@ defmodule ControlsGateway.OverlayStaticTest do
     assert %{headers: %{"content-security-policy" => csp}, body: body} =
              HttpClient.request(port, "GET", "/o")
 
-    assert csp =~ "script-src 'self' 'sha256-"
+    assert csp =~ "script-src 'self'; style-src 'self'; "
     assert csp =~ "connect-src 'self' #{@cdn}; frame-src https://widgets.itsbagelbot.com; "
     assert body =~ ~s(<meta name="overlay-runtime" content="#{Runtime.path()}">)
     assert body =~ ~s(<meta name="overlay-sandbox" content="https://widgets.itsbagelbot.com">)

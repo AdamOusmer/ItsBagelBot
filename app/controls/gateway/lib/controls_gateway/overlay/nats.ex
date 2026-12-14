@@ -58,7 +58,8 @@ defmodule ControlsGateway.Overlay.Nats do
          revision: revision,
          allowed: allowed,
          document: document,
-         premium: premium
+         premium: premium,
+         usage: usage(reply["usage"])
        }}
     else
       _ -> {:error, :invalid_reply}
@@ -68,6 +69,11 @@ defmodule ControlsGateway.Overlay.Nats do
   defp document(true, %{} = document), do: {:ok, document}
   defp document(false, _document), do: {:ok, nil}
   defp document(_allowed, _document), do: :error
+
+  defp usage(%{"section" => section, "kind" => kind, "variant" => variant}),
+    do: %{section: section, kind: kind, variant: variant}
+
+  defp usage(_usage), do: nil
 
   defp unavailable(reason), do: {:error, inspect(reason, limit: 5)}
 end

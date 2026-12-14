@@ -1,0 +1,4 @@
+#songs[data-style="stripwide"] .s-widget { left: 0; width: 100%; bottom: 0; }
+#songs[data-style="stripwide"] .s-widget:not(.is-upnext-off) { --strip-min: 1120px; }
+#songs[data-style="stripwide"] .s-widget.is-upnext-off :is(.s-strip, .s-np) { width: 100%; }
+#songs.is-studio[data-style="stripwide"] .s-widget { bottom: calc(50% - var(--strip-height) / 2); }

@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 
+	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/web/admin/services"
 )
 
@@ -21,34 +22,36 @@ type shareKey string
 type kpiKey string
 
 var enums = map[enumGroup][]string{
-	"size":      {"v0_9", "v10_49", "v50_199", "v200_999", "v1kp"},
-	"tick":      {"fired", "gated", "stopped", "floor", "blank", "refused"},
-	"opt":       {"plain", "gated", "capped", "ends", "offline"},
-	"rule":      {"ip_logger", "scam", "phish", "heuristic", "block_term", "lex_hate", "lex_harassment", "lex_sexual", "lex_profanity", "council_campaign", "repeat", "campaign", "shield_mode", "other"},
-	"runtime":   {"active", "dormant", "blocked", "disabled", "recovering", "degraded"},
-	"game":      {"raffle", "mraffle", "duel", "gamble"},
-	"flow":      {"gamble", "duel_stake", "transfer", "adjust", "reward_grant", "raffle_payout"},
-	"feature":   {"channelpoints", "govee"},
-	"login":     {"started", "ok", "declined", "oauth", "state", "bot", "scope", "link", "retry", "banned"},
-	"platform":  {"macos", "windows", "linux"},
-	"lifecycle": {"signup", "onboarded", "bot_enabled", "bot_disabled", "revoked", "chat_banned", "dormant", "account_deleted", "access_restored", "unbanned", "woke"},
-	"billing":   {"activate", "cancel_requested", "cancel_aborted", "revoke", "payment_failed", "expired"},
-	"tier":      {"free", "paid", "vip"},
-	"source":    {"tebex", "admin", "giveaway", "vip"},
-	"preset":    {"start-new", "integrate", "quiet", "import", "songs"},
-	"link":      {"spotify", "govee", "fetch_key"},
-	"page":      {"commands", "leaderboard", "songqueue"},
-	"perm":      {"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"},
-	"flag":      {"online_only", "aliased", "cooldown", "counter"},
-	"trigger":   {"command", "event", "timer", "reward", "manual", "countdown"},
-	"age":       {"d0", "d1", "d2_6", "d7_13", "d14_29", "d30p"},
-	"block":     {"perm", "offline", "cooldown"},
-	"song":      {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused"},
-	"send":      {"chat", "helix"},
-	"drop":      {"auth", "rejected", "exhausted", "chat_dropped"},
-	"plan":      {"monthly", "single", "gift"},
-	"onboard":   {"viewed", "consent_missing", "save_failed"},
-	"section":   {"overview", "commands", "flows", "automations", "modules", "timers", "loyalty", "counters", "quotes", "songqueue", "channelpoints", "govee", "voice", "overlays", "billing", "settings", "access"},
+	"size":           {"v0_9", "v10_49", "v50_199", "v200_999", "v1kp"},
+	"tick":           {"fired", "gated", "stopped", "floor", "blank", "refused"},
+	"opt":            {"plain", "gated", "capped", "ends", "offline"},
+	"rule":           {"ip_logger", "scam", "phish", "heuristic", "block_term", "lex_hate", "lex_harassment", "lex_sexual", "lex_profanity", "council_campaign", "repeat", "campaign", "shield_mode", "other"},
+	"runtime":        {"active", "dormant", "blocked", "disabled", "recovering", "degraded"},
+	"game":           {"raffle", "mraffle", "duel", "gamble"},
+	"flow":           {"gamble", "duel_stake", "transfer", "adjust", "reward_grant", "raffle_payout"},
+	"feature":        {"channelpoints", "govee"},
+	"login":          {"started", "ok", "declined", "oauth", "state", "bot", "scope", "link", "retry", "banned"},
+	"platform":       {"macos", "windows", "linux"},
+	"lifecycle":      {"signup", "onboarded", "bot_enabled", "bot_disabled", "revoked", "chat_banned", "dormant", "account_deleted", "access_restored", "unbanned", "woke"},
+	"billing":        {"activate", "cancel_requested", "cancel_aborted", "revoke", "payment_failed", "expired"},
+	"tier":           {"free", "paid", "vip"},
+	"source":         {"tebex", "admin", "giveaway", "vip"},
+	"preset":         {"start-new", "integrate", "quiet", "import", "songs"},
+	"link":           {"spotify", "govee", "fetch_key"},
+	"page":           {"commands", "leaderboard", "songqueue"},
+	"perm":           {"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"},
+	"flag":           {"online_only", "aliased", "cooldown", "counter"},
+	"trigger":        {"command", "event", "timer", "reward", "manual", "countdown"},
+	"age":            {"d0", "d1", "d2_6", "d7_13", "d14_29", "d30p"},
+	"block":          {"perm", "offline", "cooldown"},
+	"song":           {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused"},
+	"send":           {"chat", "helix"},
+	"drop":           {"auth", "rejected", "exhausted", "chat_dropped"},
+	"plan":           {"monthly", "single", "gift"},
+	"onboard":        {"viewed", "consent_missing", "save_failed"},
+	"overlaySection": catalog.Enum(catalog.KindOverlaySection),
+	"overlayKind":    catalog.Enum(catalog.KindOverlayKind),
+	"section":        {"overview", "commands", "flows", "automations", "modules", "timers", "loyalty", "counters", "quotes", "songqueue", "channelpoints", "govee", "voice", "overlays", "billing", "settings", "access"},
 }
 
 var roadmapEnums = []enumGroup{"tick", "opt", "rule", "runtime", "game", "flow", "feature", "login", "platform"}

@@ -10,6 +10,9 @@
 !pkg
 !ui
 !locales
+!overlays
+!brand/symbols.go
+!brand/motion/gif/symbol/*-256.gif
 !web/tsconfig.base.json
 !web/sorted-readdir.mjs
 !web/kit

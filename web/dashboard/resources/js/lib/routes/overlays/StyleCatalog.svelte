@@ -16,6 +16,7 @@
   import Modal from '@bagel/ui/svelte/Modal.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { previewFrame } from '#lib/preview-frame';
 
   import { studioPreviewUrl, type StudioConfig } from './links';
 
@@ -32,7 +33,7 @@
   type Item = { config: StudioConfig; name: string; fresh: boolean };
   const powered = $derived('directions' in config);
   const { t } = getI18n();
-  const fresh = new Set<string>(['tide', 'flare', 'ink', 'stripwide', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid']);
+  const fresh = new Set<string>(['tide', 'flare', 'ink', 'gallery', 'headline', 'wave', 'ticker']);
   let preview = $state<Item>();
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));
@@ -50,10 +51,15 @@
 </script>
 
 {#snippet renderPreview(item: Item, live: boolean)}
+  {@const url = studioPreviewUrl(item.config, previewOrigin, premium)}
   <span class="stage" class:live aria-hidden="true">
-    <iframe class="frame" title={item.name} tabindex="-1" loading={live ? 'eager' : 'lazy'}
-      sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"
-      src={studioPreviewUrl(item.config, previewOrigin, premium, !live)}></iframe>
+    {#if live}
+      <iframe class="frame" title={item.name} tabindex="-1"
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src={url}></iframe>
+    {:else}
+      <iframe class="frame" title={item.name} tabindex="-1"
+        sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" use:previewFrame={url}></iframe>
+    {/if}
   </span>
 {/snippet}
 

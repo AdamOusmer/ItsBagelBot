@@ -91,6 +91,18 @@ Other `ent/` files are generated from the schema.
   `data.overlays.overlay.changed` (`OverlayChangedDTO`, rotate sets
   `previous_token_hash`). Account deletion removes overlays by the same cutoff.
 
+## Usage analytics
+
+- `overlays.UsageOf` classifies a document as section, kind and variant (song
+  style, starter key or `-`). Projector puts it on the resolve reply; the
+  gateway reports stream events on core `overlays.usage` (queue group
+  `overlays-usage`, at most once), and `Overlays.RecordUsage` records
+  `overlay.opens`, `.seconds`, `.closes`, `.shows` and the distinct
+  `overlay.channels`.
+- `AddTemplate`, `CreateCustom` (starters included), `DeleteOverlay` and a
+  classification change in `writeOverlay` count `overlay.adds`, `.removes`
+  and `.restyles`.
+
 ## Overlay feed
 
 - `livefeed` folds `CHANNEL_EVENTS` (durable consumer, one per service group)

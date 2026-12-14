@@ -15,9 +15,8 @@ export function matchingDraft(draft: OverlayDraft | undefined, target: { id: num
   if (draft?.id === target.id && draft.revision === target.revision) return draft.config;
 }
 
-export function studioPreviewUrl(config: StudioConfig, origin: string, premium: boolean, catalog = false) {
-  const url = 'directions' in config
+export function studioPreviewUrl(config: StudioConfig, origin: string, premium: boolean) {
+  return 'directions' in config
     ? poweredPreviewUrl(config, premium, origin)
     : songsPreviewUrl(config, origin) + '&studio=1';
-  return catalog ? url + '&catalog=1' : url;
 }

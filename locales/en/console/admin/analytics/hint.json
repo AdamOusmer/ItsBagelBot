@@ -55,5 +55,9 @@
   "donationKinds": "Ko-fi payments in the window by type.",
   "stops": "Bots that stopped against accounts that came back, counted from Nov 18, 2026, when comebacks started being recorded. Dormant channels keep their bot and are not counted.",
   "inactive": "Accounts without a running bot at each moment: banned from chat, revoked access, turned off by the streamer, or other. Deleted accounts are not counted. Today updates live.",
-  "dormant": "Channels with no activity for 30 days, at each moment. Today updates live."
+  "dormant": "Channels with no activity for 30 days, at each moment. Today updates live.",
+  "overlayUsage": "Each overlay by section, kind and style or starter. Channels counts distinct channels with it open in the last full week; minutes and counts cover this period.",
+  "overlaySections": "Minutes overlays were open on stream in this period, by section.",
+  "overlayKinds": "Minutes overlays were open on stream in this period, by kind.",
+  "overlayVariants": "Minutes overlays were open on stream in this period, by song style or starter. A dash means none."
 }

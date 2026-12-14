@@ -10,5 +10,6 @@
   "commands": "Comandos",
   "audience": "Audiência",
   "recipes": "Receitas",
-  "reliability": "Confiabilidade"
+  "reliability": "Confiabilidade",
+  "overlays": "Overlays"
 }

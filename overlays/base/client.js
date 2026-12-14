@@ -115,6 +115,10 @@ var createOverlayClient = (function () {
       }
     }
 
+    shown() {
+      this.post('/shown', {});
+    }
+
     progress(handles) {
       for (let start = 0; start < handles.length; start += PROGRESS_BATCH) {
         this.post('/progress', { handles: handles.slice(start, start + PROGRESS_BATCH) });
@@ -149,6 +153,10 @@ var createOverlayClient = (function () {
 
     serverNow() {
       return this.env.now() + this.skewMs;
+    }
+
+    shown() {
+      this.http.shown();
     }
 
     start() {

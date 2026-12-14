@@ -10,9 +10,13 @@ import {
 } from './overlays';
 
 const source = await Bun.file(new URL('../../../internal/domain/rpc/overlays/overlays.go', import.meta.url)).text();
+const shell = await Bun.file(new URL('../../../overlays/shell.html', import.meta.url)).text();
+const halo = await Bun.file(new URL('../../../overlays/kinds/songs/styles/halo.js', import.meta.url)).text();
 
 const goInt = (name: string) => Number(source.match(new RegExp(`^\\s*${name}\\s*=\\s*(\\d+)$`, 'm'))?.[1]);
 const goValues = (type: string) => [...source.matchAll(new RegExp(`^\\s*\\w+\\s+${type}\\s*=\\s*"([a-z]+)"$`, 'gm'))].map((m) => m[1]);
+const shellStyles = (kind: string) =>
+  [...shell.matchAll(new RegExp(`<script src="/powered/kinds/${kind}/styles/(\\w+)\\.js`, 'g'))].map((m) => m[1]);
 
 test('powered overlay limits match the Go contract', () => {
   expect({
@@ -25,6 +29,7 @@ test('powered overlay limits match the Go contract', () => {
     Direction: POWERED_DIRECTIONS,
     Align: POWERED_ALIGNS,
     PoweredStyle: POWERED_STYLES,
+    PoweredBuilders: POWERED_STYLES,
     DefaultAlign: DEFAULT_POWERED_ALIGN,
     DefaultDirections: defaultPoweredConfig().directions,
     PageURL: `${POWERED_ORIGIN}/powered`
@@ -38,6 +43,7 @@ test('powered overlay limits match the Go contract', () => {
     Direction: goValues('Direction'),
     Align: goValues('Align'),
     PoweredStyle: goValues('PoweredStyle'),
+    PoweredBuilders: shellStyles('powered'),
     DefaultAlign: source.match(/Align:\s+Align(\w+),/)?.[1]?.toLowerCase(),
     DefaultDirections: [source.match(/Directions:\s+\[\]Direction\{Direction(\w+)\}/)?.[1]?.toLowerCase()],
     PageURL: source.match(/PoweredURLPrefix = "([^"#]+)#"/)?.[1]
@@ -64,15 +70,15 @@ test.each([
 });
 
 test('song overlay styles match the Go contract', () => {
-  expect({ Styles: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
+  expect({ Styles: SONG_STYLES, Builders: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
     Styles: goValues('SongStyle'),
+    Builders: shellStyles('songs'),
     Default: { style: source.match(/Style:\s+SongStyle(\w+),/)?.[1]?.toLowerCase(), up_next: true }
   });
 });
 
-test('Halo opens with the same editable random gradient in the dashboard and browser source', async () => {
-  const page = await Bun.file(new URL('../../../app/controls/gateway/priv/powered/page.html', import.meta.url)).text();
-  const preset = page.match(/const HALO_BACKGROUND = (.+);/)?.[1];
+test('Halo opens with the same editable random gradient in the dashboard and browser source', () => {
+  const preset = halo.match(/const HALO_BACKGROUND = (.+);/)?.[1];
   expect(JSON.parse(preset ?? 'null')).toEqual(HALO_BACKGROUND);
   expect(HALO_BACKGROUND.kind).toBe('random');
   expect(songsConfigError({ style: 'halo', up_next: true, background: HALO_BACKGROUND })).toBeNull();
@@ -85,9 +91,10 @@ test.each([
   ...SONG_GRADIENTS.map(kind => ({
     name: kind, config: { style: 'pulse', up_next: true, background: { ...palette, kind } }, error: null
   })),
+  { name: 'cover', config: { style: 'pulse', up_next: true, background: { ...palette, kind: 'cover', stops: [] } }, error: null },
   ...SONG_STYLES.map((style) => ({ name: style, config: { style, up_next: false }, error: null })),
   ...[
-    { kind: 'unknown' }, { kind: 'solid' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
+    { kind: 'unknown' }, { kind: 'solid' }, { kind: 'cover' }, { stops: [colors[0]] }, { stops: [...colors].reverse() },
     { stops: [{ color: '#abc', position: 0 }, colors[1]] }, { stops: [colors[0], colors[0]] },
     { seed: -1 }, { seed: 4294967296 }, { fade: 101 }, { opacity: -1 }, { opacity: 101 }, { angle: 1.5 }, { angle: 361 }
   ].map((invalid) => ({

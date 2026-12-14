@@ -69,7 +69,11 @@
     "air": "Aire",
     "line": "Línea",
     "halo": "Halo",
-    "fluid": "Fluido"
+    "fluid": "Fluido",
+    "gallery": "Galería",
+    "headline": "Titular",
+    "wave": "Onda",
+    "ticker": "Cinta"
   },
   "songCustomization": "Personalización",
   "songBackground": "Fondo",
@@ -77,6 +81,7 @@
   "songReset": "Restablecer estilo",
   "songSolid": "Sólido",
   "songGradient": "Degradado",
+  "songCover": "Colores de portada",
   "songProgressColor": "Color de la barra de progreso",
   "songColor": "Color",
   "songType": "Tipo",

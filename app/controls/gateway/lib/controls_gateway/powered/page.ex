@@ -4,18 +4,15 @@
 defmodule ControlsGateway.Powered.Page do
   alias ControlsGateway.{Config, Http}
   alias ControlsGateway.Overlay.Runtime
+  alias ControlsGateway.Powered.Assets
 
-  @path Path.expand("../../../priv/powered/page.html", __DIR__)
+  @path Path.join(Assets.root(), "shell.html")
   @external_resource @path
-  @client_path Path.expand("../../../priv/overlay/client.js", __DIR__)
-  @external_resource @client_path
-  @client File.read!(@client_path)
   @html @path
         |> File.read!()
-        |> String.replace("{{overlay_client}}", fn _ -> @client end)
         |> String.replace("__OVERLAY_RUNTIME__", Runtime.path())
 
-  @version Base.encode16(:crypto.hash(:sha256, @html), case: :lower)
+  @version Base.encode16(:crypto.hash(:sha256, [@html, Assets.digest()]), case: :lower)
   [head, tail] =
     @html
     |> String.replace("__OVERLAY_VERSION__", @version)
@@ -24,17 +21,8 @@ defmodule ControlsGateway.Powered.Page do
   @head head
   @tail tail
 
-  inline_hash = fn tag ->
-    [[_, body]] = Regex.scan(~r/<#{tag}>(.*?)<\/#{tag}>/s, @html)
-    Base.encode64(:crypto.hash(:sha256, body))
-  end
-
-  @script_hash inline_hash.("script")
-  @style_hash inline_hash.("style")
-
   @cdn "https://cdn.itsbagelbot.com"
-  @policy "default-src 'none'; script-src 'sha256-#{@script_hash}'; " <>
-            "style-src 'sha256-#{@style_hash}'; " <>
+  @policy "default-src 'none'; script-src 'self'; style-src 'self'; " <>
             "img-src 'self' #{@cdn}; media-src #{@cdn}; font-src 'self'; " <>
             "connect-src 'self'; base-uri 'none'; form-action 'none'; " <>
             "frame-ancestors "
@@ -64,8 +52,7 @@ defmodule ControlsGateway.Powered.Page do
   defp overlay_policy do
     origin = Config.sandbox_origin()
 
-    "default-src 'none'; script-src 'self' 'sha256-#{@script_hash}'; " <>
-      "style-src 'sha256-#{@style_hash}'; " <>
+    "default-src 'none'; script-src 'self'; style-src 'self'; " <>
       "img-src 'self' #{@cdn} https://static-cdn.jtvnw.net https://i.scdn.co; media-src #{@cdn}; " <>
       "font-src 'self' #{@cdn}; connect-src 'self' #{@cdn}; frame-src #{origin}; " <>
       "base-uri 'none'; form-action 'none'; " <>

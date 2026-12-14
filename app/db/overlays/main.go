@@ -12,8 +12,11 @@ import (
 	"ItsBagelBot/app/db/overlays/lapse"
 	"ItsBagelBot/app/db/overlays/repository"
 	"ItsBagelBot/app/db/overlays/rpc"
+	"ItsBagelBot/internal/analytics"
+	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/channelevents"
 	"ItsBagelBot/internal/domain/event/data"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/consumers"
 	"ItsBagelBot/pkg/env"
@@ -26,6 +29,7 @@ import (
 const (
 	serviceName = "overlays"
 	queueGroup  = "overlays-rpc"
+	usageQueue  = "overlays-usage"
 )
 
 func main() {
@@ -57,6 +61,9 @@ func main() {
 		invalidations: invalidations,
 		valkey:        svcboot.MustValkey(core),
 	}
+	recorder := analytics.New(clients.valkey, log, map[catalog.Kind][]string{catalog.KindOverlayVariant: repository.UsageVariants()})
+	defer recorder.Close()
+	repo.SetAnalytics(recorder)
 	uploads := newAssets(repo, objects, clients)
 	serveUploads(core, uploads)
 	sweeper := &lapse.Sweeper{Repo: repo, Alphas: clients.alphas}
@@ -69,6 +76,8 @@ func main() {
 
 	feedService, feedConn := newFeed(core, repo, clients)
 	defer feedConn.Close()
+	_, err = bus.QueueSubscribeCore(feedConn, overlaysrpc.UsageSubject, usageQueue, repo.RecordUsage)
+	svcboot.FatalIf(log, err, "failed to subscribe to overlay usage")
 	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, channelevents.EventsMatch, feedService.Consume, log), "failed to subscribe to channel events")
 
 	wiring := rpc.Wiring{

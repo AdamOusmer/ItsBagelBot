@@ -69,7 +69,11 @@
     "air": "Air",
     "line": "Line",
     "halo": "Halo",
-    "fluid": "Fluid"
+    "fluid": "Fluid",
+    "gallery": "Gallery",
+    "headline": "Headline",
+    "wave": "Wave",
+    "ticker": "Ticker"
   },
   "songCustomization": "Customization",
   "songBackground": "Background",
@@ -77,6 +81,7 @@
   "songReset": "Reset style",
   "songSolid": "Solid",
   "songGradient": "Gradient",
+  "songCover": "Cover colors",
   "songProgressColor": "Progress bar color",
   "songColor": "Color",
   "songType": "Type",

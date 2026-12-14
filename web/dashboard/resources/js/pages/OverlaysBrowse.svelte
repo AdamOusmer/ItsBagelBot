@@ -22,6 +22,7 @@
   import { postAction } from '#lib/client-actions.svelte';
   import { getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
+  import { previewFrame } from '#lib/preview-frame';
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
@@ -41,9 +42,9 @@
   const categories = $derived([
     { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', url: '', line: t('overlays.subtitle') },
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length,
-      url: studioPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin, isPremium, true) },
+      url: studioPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin, isPremium) },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length,
-      url: studioPreviewUrl(defaultPoweredConfig(), previewOrigin, isPremium, true) }
+      url: studioPreviewUrl(defaultPoweredConfig(), previewOrigin, isPremium) }
   ]);
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(target ? t('overlays.changeStyle') : active.label);
@@ -144,7 +145,7 @@
       {#each categories.slice(1) as c}
         <Card as="a" href={c.href} hover flush style="--bb-cursor: quiet">
           <div class="art" class:warm={c.id === 'support'}>
-            <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" src={c.url}
+            <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" use:previewFrame={c.url}
               sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
           </div>
           <div class="caption">

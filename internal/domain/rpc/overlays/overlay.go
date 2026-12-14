@@ -102,5 +102,6 @@ type OverlayResolveReply struct {
 	Allowed    bool             `json:"allowed"`
 	Premium    bool             `json:"premium"`
 	Document   codec.RawMessage `json:"document,omitempty"`
+	Usage      Usage            `json:"usage"`
 	rpc.Refusal
 }

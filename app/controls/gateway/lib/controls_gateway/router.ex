@@ -22,11 +22,12 @@ defmodule ControlsGateway.Router do
   match("/o/doc", do: Overlay.Http.handle(conn, :doc))
   match("/o/ack", do: Overlay.Http.handle(conn, :ack))
   match("/o/progress", do: Overlay.Http.handle(conn, :progress))
+  match("/o/shown", do: Overlay.Http.handle(conn, :shown))
   match("/o/runtime/:name", do: Overlay.Http.handle(conn, :runtime))
   match("/sandbox/:widget", do: Overlay.Http.handle(conn, :sandbox))
 
   match("/powered", do: Powered.Http.handle(conn, :page))
-  match("/powered/assets/:name", do: Powered.Http.handle(conn, :asset))
+  match("/powered/*path", do: Powered.Http.handle(conn, :asset))
 
   match(_, do: Http.reply(conn, 404))
 

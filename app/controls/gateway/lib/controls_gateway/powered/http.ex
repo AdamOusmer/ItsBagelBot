@@ -13,6 +13,6 @@ defmodule ControlsGateway.Powered.Http do
   }
 
   def handle(%{method: "GET"} = conn, :page), do: Page.reply(conn)
-  def handle(%{method: "GET"} = conn, :asset), do: Assets.reply(conn, conn.path_params["name"])
+  def handle(%{method: "GET"} = conn, :asset), do: Assets.reply(conn, conn.path_params["path"])
   def handle(conn, _route), do: Http.reply(conn, 405, @headers)
 end

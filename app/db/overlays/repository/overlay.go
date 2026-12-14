@@ -15,6 +15,7 @@ import (
 	entoverlay "ItsBagelBot/app/db/overlays/ent/overlay"
 	"ItsBagelBot/app/db/overlays/ent/poweredoverlay"
 	"ItsBagelBot/app/db/overlays/ent/predicate"
+	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
@@ -187,6 +188,7 @@ func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysr
 		return overlaysrpc.Overlay{}, "", err
 	}
 	created := cloudOverlayOf(row)
+	r.recordInstall(catalog.OverlayAdds, created.Document)
 	return created, token, r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: created})
 }
 
@@ -241,6 +243,9 @@ func (r *Overlays) writeOverlay(ctx context.Context, previous, next overlaysrpc.
 		return previous, ErrRevisionConflict
 	}
 	next.Revision = previous.Revision + 1
+	if restyled(previous.Document, next.Document) {
+		r.recordInstall(catalog.OverlayRestyles, next.Document)
+	}
 	change := data.OverlayChangedDTO{Overlay: next}
 	if previous.TokenHash != next.TokenHash {
 		change.PreviousTokenHash = previous.TokenHash
@@ -256,6 +261,7 @@ func (r *Overlays) DeleteOverlay(ctx context.Context, userID, id uint64) error {
 	if err := r.removeOverlay(ctx, current); err != nil {
 		return err
 	}
+	r.recordInstall(catalog.OverlayRemoves, current.Document)
 	return r.releaseAssets(ctx, userID, current)
 }
 

@@ -42,5 +42,9 @@
   "reliability": {
     "title": "Zuverlässigkeit",
     "question": "Wo scheitern Anfragen und Sendungen?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "Welche Overlays bleiben im Stream?"
   }
 }

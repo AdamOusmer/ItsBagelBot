@@ -1,0 +1,5 @@
+.slot[data-style="tide"] { --slot-width: 428px; --slot-height: 72px; }
+.slot[data-style="tide"] .signature { display: flex; gap: 6px; text-shadow: 0 2px 5px #001e1d; }
+.slot[data-style="tide"] .symbol { width: 66px; order: 1; }
+.slot[data-style="tide"] .signature b { order: 2; }
+.slot[data-style="tide"] .signature small { font: 500 29px 'DM Sans', sans-serif; letter-spacing: -.03em; color: #e0f5ee; }

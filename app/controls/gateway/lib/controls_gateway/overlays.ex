@@ -2,9 +2,9 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule ControlsGateway.Overlays do
-  @moduledoc "Queue pull loops, offer requester and their task supervisor."
+  @moduledoc "Queue pull loops, offer requester, task supervisor and the badge show window."
 
-  alias ControlsGateway.Overlays.{Delivery, Tiers}
+  alias ControlsGateway.Overlays.{Delivery, Tiers, Usage}
   alias Platform.Nats.{Pull, Requester}
 
   @tasks ControlsGateway.Overlays.Tasks
@@ -18,7 +18,8 @@ defmodule ControlsGateway.Overlays do
   def children do
     [
       {Task.Supervisor, name: @tasks},
-      {Requester, name: @offers, prefix: reply_prefix(), plane: :jetstream}
+      {Requester, name: @offers, prefix: reply_prefix(), plane: :jetstream},
+      Usage
     ] ++ Enum.map(Tiers.all(), &puller/1)
   end
 

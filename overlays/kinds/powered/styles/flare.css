@@ -1,0 +1,20 @@
+.slot[data-style="flare"] { --slot-width: 300px; --slot-height: 244px; }
+.slot[data-style="flare"] .signature { display: flex; flex-direction: column; text-shadow: 0 2px 7px #321604; }
+.slot[data-style="flare"] .symbol { width: 140px; filter: drop-shadow(0 5px 5px #35160080); }
+.slot[data-style="flare"] .signature small {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin: .4em 0;
+  font: 18px 'DM Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.slot[data-style="flare"] .signature small::before, .slot[data-style="flare"] .signature small::after {
+  content: '';
+  width: 3em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.slot[data-style="flare"] .signature small::after { transform: scaleX(-1); }
+.slot[data-style="flare"] .signature b { font-size: 54px; }

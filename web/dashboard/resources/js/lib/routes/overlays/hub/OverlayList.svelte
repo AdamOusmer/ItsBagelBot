@@ -16,6 +16,7 @@
   import SystemLink from '../SystemLink.svelte';
   import { getOverlayLinks, studioPreviewUrl } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
+  import { previewFrame } from '#lib/preview-frame';
 
   let { overlays, previewOrigin, premium = false }: {
     overlays: OverlayView[];
@@ -75,8 +76,8 @@
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
           <div class="thumb" aria-hidden="true">
             {#if config}
-              <iframe class="preview" title={name} tabindex="-1" loading="lazy" sandbox="allow-scripts allow-same-origin"
-                referrerpolicy="no-referrer" src={studioPreviewUrl(config, previewOrigin, premium, true)}></iframe>
+              <iframe class="preview" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
+                referrerpolicy="no-referrer" use:previewFrame={studioPreviewUrl(config, previewOrigin, premium)}></iframe>
             {:else}
               <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
             {/if}

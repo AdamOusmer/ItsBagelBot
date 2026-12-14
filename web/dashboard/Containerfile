@@ -29,6 +29,9 @@ COPY internal/domain internal/domain
 COPY internal/projection internal/projection
 COPY internal/utils internal/utils
 COPY internal/watchtime internal/watchtime
+COPY overlays overlays
+COPY brand/symbols.go brand/
+COPY brand/motion/gif/symbol/*-256.gif brand/motion/gif/symbol/
 COPY pkg pkg
 COPY locales locales
 COPY ui/templates ui/templates

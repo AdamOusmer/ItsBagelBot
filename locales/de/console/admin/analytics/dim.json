@@ -143,5 +143,16 @@
     "billing": "Abrechnung",
     "settings": "Einstellungen",
     "access": "Zugriff"
+  },
+  "overlaySection": {
+    "system": "Integriert",
+    "custom": "Eigene",
+    "tts": "Text-to-Speech"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Songwünsche",
+    "custom": "Eigenes",
+    "tts": "Text-to-Speech"
   }
 }

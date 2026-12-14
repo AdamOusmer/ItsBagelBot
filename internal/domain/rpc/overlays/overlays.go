@@ -62,13 +62,10 @@ const (
 	PoweredInk     PoweredStyle = "ink"
 )
 
+var PoweredStyles = []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk}
+
 func (style PoweredStyle) Valid() bool {
-	switch style {
-	case "", PoweredClassic, PoweredTide, PoweredFlare, PoweredInk:
-		return true
-	default:
-		return false
-	}
+	return style == "" || slices.Contains(PoweredStyles, style)
 }
 
 type PoweredConfig struct {
@@ -127,9 +124,13 @@ const (
 	SongStyleLine      SongStyle = "line"
 	SongStyleHalo      SongStyle = "halo"
 	SongStyleFluid     SongStyle = "fluid"
+	SongStyleGallery   SongStyle = "gallery"
+	SongStyleHeadline  SongStyle = "headline"
+	SongStyleWave      SongStyle = "wave"
+	SongStyleTicker    SongStyle = "ticker"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
 
 type SongStop struct {
 	Color    string `json:"color"`
@@ -171,8 +172,11 @@ func (b SongBackground) validStops() bool {
 		}
 		previous = stop.Position
 	}
-	if b.Kind == "solid" {
+	switch b.Kind {
+	case "solid":
 		return len(b.Stops) == 1
+	case "cover":
+		return len(b.Stops) == 0
 	}
 	return len(b.Stops) >= 2 && slices.Contains([]string{"linear", "radial", "conic", "random"}, b.Kind)
 }

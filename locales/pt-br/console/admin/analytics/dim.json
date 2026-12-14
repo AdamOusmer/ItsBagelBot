@@ -143,5 +143,16 @@
     "billing": "Cobrança",
     "settings": "Configurações",
     "access": "Acesso"
+  },
+  "overlaySection": {
+    "system": "Integrados",
+    "custom": "Personalizados",
+    "tts": "Texto para fala"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Pedidos de música",
+    "custom": "Personalizado",
+    "tts": "Texto para fala"
   }
 }

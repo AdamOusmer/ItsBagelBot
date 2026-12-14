@@ -29,20 +29,22 @@
   const modes = $derived([
     { value: 'default', label: t('overlays.songDefault') },
     { value: 'solid', label: t('overlays.songSolid') },
-    { value: 'gradient', label: t('overlays.songGradient') }
+    { value: 'gradient', label: t('overlays.songGradient') },
+    { value: 'cover', label: t('overlays.songCover') }
   ]);
   const swatches = ['#1A1A1D', '#173B3A', '#535286', '#853D55', '#F3E6CB'] as const;
   const initial: SongBackground = { kind: 'solid', stops: [{ color: swatches[0], position: 0 }], angle: 135, opacity: 100, seed: 0, fade: 70 };
   const background = $derived(config.background ?? (config.style === 'halo' ? HALO_BACKGROUND : undefined));
   const bg = $derived(background ?? initial);
-  const gradient = $derived(bg.kind !== 'solid');
-  const random = $derived(bg.kind === 'random');
-  const mode = $derived(!config.background ? 'default' : gradient ? 'gradient' : 'solid');
+  const cover = $derived(bg.kind === 'cover');
+  const gradient = $derived(bg.kind !== 'solid' && !cover);
+  const random = $derived(bg.kind === 'random' || cover);
+  const mode = $derived(!config.background ? 'default' : cover ? 'cover' : gradient ? 'gradient' : 'solid');
   const kinds = $derived(SONG_GRADIENTS.map(value => ({ value, label: t(`overlays.songGradientKind.${value}`) })));
   let index = $state(0);
   let stopAnchor = $state<HTMLElement>();
   let stopOpen = $state(false);
-  const selected = $derived(Math.min(index, bg.stops.length - 1));
+  const selected = $derived(Math.max(0, Math.min(index, bg.stops.length - 1)));
   const sliders = $derived([
     { key: 'opacity', label: t('overlays.songOpacity'), max: 100, unit: '%', visible: true },
     random
@@ -75,8 +77,9 @@
       return onChange(settings);
     }
     if (next === 'gradient' && gradient) return paint({});
-    const color = bg.stops[selected]!.color;
     index = 0;
+    if (next === 'cover') return paint({ kind: 'cover', stops: [] });
+    const color = bg.stops[selected]?.color ?? swatches[0];
     const stops: SongStop[] = [{ color, position: 0 }];
     if (next === 'gradient') stops.push({ color: swatches[1], position: 100 });
     paint({ kind: next === 'gradient' ? 'linear' : 'solid', stops });
@@ -155,10 +158,12 @@
                 onchange={(event) => paint({ kind: event.currentTarget.value as SongBackground['kind'] })} />
             </Field>
           {:else}
-            <Field label={t('overlays.songColor')} for="song-color" fit>
-              <ColorPicker compact {swatches} label={t('overlays.songColor')} id="song-color" value={bg.stops[0]!.color} disabled={!background}
-                onValueChange={(color) => editStop(0, { color })} />
-            </Field>
+            <div class="slot expandable" inert={cover}>
+              <Field label={t('overlays.songColor')} for="song-color" fit>
+                <ColorPicker compact {swatches} label={t('overlays.songColor')} id="song-color" value={bg.stops[0]?.color ?? swatches[0]} disabled={!background || cover}
+                  onValueChange={(color) => editStop(0, { color })} />
+              </Field>
+            </div>
           {/if}
           {#each sliders as slider (slider.key)}
             <div class="slot expandable" inert={!slider.visible}>

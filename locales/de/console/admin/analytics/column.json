@@ -80,5 +80,12 @@
   "month": "Monat",
   "via": "Quelle",
   "started": "Gestartete Logins",
-  "signup": "Neue Konten"
+  "signup": "Neue Konten",
+  "overlay": "Overlay",
+  "minutes": "Minuten",
+  "opens": "Öffnungen",
+  "shows": "Badge-Einblendungen",
+  "adds": "Hinzugefügt",
+  "removes": "Entfernt",
+  "restyles": "Umgestaltet"
 }

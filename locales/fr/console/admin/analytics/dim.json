@@ -143,5 +143,16 @@
     "billing": "Facturation",
     "settings": "Paramètres",
     "access": "Accès"
+  },
+  "overlaySection": {
+    "system": "Intégrés",
+    "custom": "Personnalisés",
+    "tts": "Synthèse vocale"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Demandes de musique",
+    "custom": "Personnalisé",
+    "tts": "Synthèse vocale"
   }
 }

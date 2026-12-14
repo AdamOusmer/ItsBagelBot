@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const CLIENT_SOURCE = fs.readFileSync(path.join(__dirname, '../../priv/overlay/client.js'), 'utf8');
+const CLIENT_SOURCE = fs.readFileSync(path.join(__dirname, '../../../../../overlays/base/client.js'), 'utf8');
 const START_MS = Date.parse('2026-11-23T12:00:00Z');
 const MINUTE_MS = 60000;
 const BASE = '/tts';

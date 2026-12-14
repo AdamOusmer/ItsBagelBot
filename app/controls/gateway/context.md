@@ -89,9 +89,9 @@ ends or fails twice. Outside OBS the sound hint appears when autoplay
 is blocked. In OBS the hint stays hidden and audio pauses while the source is
 inactive or hidden.
 
-Both pages run the shared client `priv/overlay/client.js`, inlined into each
-page's single `<script>` at compile time (`@external_resource`, so the CSP
-hashes cover it). It has no DOM access and takes its browser objects as
+Both pages run the shared client `overlays/base/client.js` at the repository
+root: the TTS page inlines it at compile time (`@external_resource`), the overlay
+page loads it as its own file. It has no DOM access and takes its browser objects as
 arguments, so `test/js/client.test.js` drives it with fakes
 (`node --test app/controls/gateway/test/js/`, run in CI). It owns:
 
@@ -166,6 +166,13 @@ kind `custom`; its alert data is a feed event keyed by `id`, which becomes the f
 stream announces itself on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
+Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
+connection as `{"event","user_id","section","kind","variant","seconds"}`: `opened` when a
+stream starts, `active` with 15 seconds on every ping, `closed` from a monitor process
+when the stream process ends, and `shown` from `POST /o/shown`. The triple comes from the
+resolve reply's `usage`, which Projector classifies; TTS streams send `tts`, `tts`, `-`.
+`POST /o/shown` is authorized like `/o/ack`, answers 204 and reports at most one show per
+overlay every five minutes per pod (`overlay_shown` cache).
 Right after `ready` a custom stream calls
 `rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
 `eventlist` or `chatbox` widget, 0 for the server default) and sends
@@ -178,12 +185,18 @@ when the entrance animation starts. A stream that dies first NAKs its unacked
 subjects at once (`Ack/NakOnClose`). `overlays.standard.powered.<user_id>` shows Powered by Bagel on that
 account's open sources.
 
-`GET /o` and `GET /powered` serve `priv/powered/page.html`, read at compile time.
-The page holds exactly one `<style>` and one `<script>` tag without attributes,
-(the shared client is inlined into that script at the `{{overlay_client}}` line) and the CSP carries their SHA-256 hashes, `img-src` and `media-src` for
-`https://cdn.itsbagelbot.com`, and `connect-src 'self'`. The script selects a
-template module by `document.template` for system overlays: `powered`, and
-`songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
+`GET /o` and `GET /powered` serve `overlays/shell.html`, read at compile time. The
+shell is the manifest: it links the base, each kind (`powered`, `songs`) and each
+style file of both kinds in order, and the gateway serves those files byte for byte under
+`/powered/<path>`. The shell has no inline `<style>` or `<script>`, so the CSP allows
+`script-src 'self'` and `style-src 'self'`, plus `img-src` and `media-src` for
+`https://cdn.itsbagelbot.com`, and `connect-src 'self'`. `overlays/embed_test.go` pins
+the manifest against the files and each kind's style list against `SongStyles` and
+`PoweredStyles`. The dashboard serves the same shell and files from the Go embed for its
+previews. Each kind registers once with the base registry, and each style file registers
+into its kind's style registry; the page selects a template by `document.template` for system
+overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare` or `ink`,
+default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
@@ -205,9 +218,11 @@ overlay page allows, since the directive checks the whole chain). Alert data goe
 the runtime's `event`; `snapshot`, `stats`, `credits`, `subathon` and `control` frames go to its feed
 state. Only the dashboard origin may
 frame the page. `powered_dev_frame_ancestors` adds localhost origins for
-dashboard development. `GET /powered/assets/<file>` serves only the `.svg`, `.webp` and
-`.woff2` files present in `priv/powered/assets` at compile time, cached as
-immutable.
+dashboard development. `GET /powered/<path>` serves only the `.css`, `.js`, `.svg`,
+`.webp` and `.woff2` files present in `overlays/{assets,base,kinds}` at compile time,
+plus the animated badge symbols `assets/{standard,premium}-256.gif`, read from
+`brand/motion/gif/symbol` (the dashboard embeds them through `brand/symbols.go`).
+Assets are cached as immutable, module files for five minutes.
 
 ## Desktop WebSocket
 
