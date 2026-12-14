@@ -24,7 +24,12 @@ defmodule ControlsGateway.OverlayTest do
     "template" => "powered",
     "config" => %{"every_minutes" => 15, "show_seconds" => 8}
   }
-  @custom %{kind: "custom", premium: true, document: %{"version" => 2, "kind" => "custom"}}
+  @custom %{
+    kind: "custom",
+    premium: true,
+    document: %{"version" => 2, "kind" => "custom"},
+    usage: %{section: "custom", kind: "custom", variant: "-"}
+  }
   @songs %{
     template: "songqueue",
     document: %{
@@ -32,7 +37,8 @@ defmodule ControlsGateway.OverlayTest do
       "kind" => "system",
       "template" => "songqueue",
       "songs" => %{"style" => "glass", "up_next" => true}
-    }
+    },
+    usage: %{section: "system", kind: "songqueue", variant: "glass"}
   }
   @ack "$JS.ACK.OVERLAYS_STANDARD.overlays-standard.1.1.1.1.0"
   @env_keys [:overlay_cookie_key, :overlay_check_ms, :overlay_recheck_ms, :overlay_presence_ms]
@@ -45,7 +51,8 @@ defmodule ControlsGateway.OverlayTest do
     generation: 5,
     allowed: true,
     premium: false,
-    document: @document
+    document: @document,
+    usage: %{section: "system", kind: "powered", variant: "-"}
   }
 
   setup tags do
@@ -86,6 +93,7 @@ defmodule ControlsGateway.OverlayTest do
           {"POST", "/o", "GET"},
           {"GET", "/o/ack", "POST"},
           {"GET", "/o/progress", "POST"},
+          {"GET", "/o/shown", "POST"},
           {"POST", "/o/doc", "GET"},
           {"POST", "/o/events", "GET, HEAD"}
         ] do
@@ -286,7 +294,9 @@ defmodule ControlsGateway.OverlayTest do
     end
   end
 
-  test "ack and progress need the session and handles signed for its user", %{http_port: port} do
+  test "ack, progress and shown need the session, and handles signed for its user", %{
+    http_port: port
+  } do
     link = link_header()
     good = Handle.sign(7, @ack)
     foreign = Handle.sign(42, @ack)
@@ -301,7 +311,10 @@ defmodule ControlsGateway.OverlayTest do
       {"/o/progress", [], %{handles: [good]}, 401},
       {"/o/progress", [link], %{handles: [good]}, 204},
       {"/o/progress", [link], %{handles: [good, foreign]}, 404},
-      {"/o/progress", [link], %{handles: List.duplicate(good, 33)}, 404}
+      {"/o/progress", [link], %{handles: List.duplicate(good, 33)}, 404},
+      {"/o/shown", [], %{}, 401},
+      {"/o/shown", [link_header(@unknown)], %{}, 403},
+      {"/o/shown", [link], %{}, 204}
     ]
 
     for {path, headers, body, status} <- cases do
@@ -544,31 +557,54 @@ defmodule ControlsGateway.OverlayTest do
   end
 
   @tag overlay: @songs
-  test "only live streams record usage and a style change moves the next sample", %{
+  test "only live streams report usage and a style change moves the next sample", %{
     http_port: port,
     agent: agent
   } do
-    before = usage_count("Opened/spotify/glass")
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.usage")
     HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])
-    assert usage_count("Opened/spotify/glass") == before
+    refute_receive {:msg, %{topic: "overlays.usage"}}, 200
     live = events(port, [link_header()])
-    assert usage_count("Opened/spotify/glass") == before + 1
+    glass = %{"user_id" => 7, "section" => "system", "kind" => "songqueue", "variant" => "glass"}
+    assert usage_notice("opened") == Map.merge(glass, %{"event" => "opened", "seconds" => 0})
 
     update_overlay(agent, fn entry ->
-      entry |> put_in([:document, "songs", "style"], "stripwide") |> Map.put(:revision, 4)
+      entry
+      |> put_in([:document, "songs", "style"], "stripwide")
+      |> put_in([:usage, :variant], "stripwide")
+      |> Map.put(:revision, 4)
     end)
 
     check_now()
     live = HttpClient.await(live, &String.contains?(&1.body, "event: revision\ndata: 4\n\n"))
-    seconds = usage_count("ActiveSeconds/spotify/stripwide")
     signal_streams(:ping)
-    HttpClient.await(live, &(byte_size(&1.body) > byte_size(live.body)))
-    assert usage_count("ActiveSeconds/spotify/stripwide") == seconds + 15
+    assert %{"variant" => "stripwide", "seconds" => 15} = usage_notice("active")
     HttpClient.close(live)
+    assert usage_notice("closed") == Map.merge(glass, %{"event" => "closed", "seconds" => 0})
   end
 
-  defp usage_count(key),
-    do: Map.get(Platform.Metrics.snapshot(ControlsGateway.Metrics), "Overlay/" <> key, 0)
+  test "shown reports once per overlay in the badge interval", %{http_port: port} do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.usage")
+    assert %{status: 204} = post(port, "/o/shown", %{}, [link_header()])
+    assert %{status: 204} = post(port, "/o/shown", %{}, [link_header()])
+
+    assert %{"event" => "shown", "user_id" => 7, "kind" => "powered", "variant" => "-"} =
+             usage_notice("shown")
+
+    refute_receive {:msg, %{topic: "overlays.usage"}}, 200
+  end
+
+  defp usage_notice(event) do
+    receive do
+      {:msg, %{topic: "overlays.usage", body: body}} ->
+        case Jason.decode!(body) do
+          %{"event" => ^event} = notice -> notice
+          _other -> usage_notice(event)
+        end
+    after
+      5_000 -> flunk("no #{event} usage notice")
+    end
+  end
 
   @tag overlay: @songs
   test "a song overlay announces itself open, alive and closed, and gets song frames", %{

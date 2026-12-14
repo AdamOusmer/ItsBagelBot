@@ -8,7 +8,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   alias ControlsGateway.{Metrics, Overlay, SignedCookie, Subjects, Tts}
   alias ControlsGateway.Overlay.Feed
-  alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence}
+  alias ControlsGateway.Overlays.{Delivery, Handle, Pending, Presence, Usage}
   alias ControlsGateway.Powered.Page
   alias Platform.Nats.Planes
 
@@ -142,7 +142,7 @@ defmodule ControlsGateway.Overlays.Stream do
          user_id: overlay.user_id,
          overlay_id: overlay.overlay_id,
          accepts: accepts(overlay.document),
-         usage: usage(overlay.document),
+         usage: overlay.usage,
          events: Feed.events(overlay.document),
          revision: overlay.revision
        }}
@@ -151,27 +151,17 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp check(:tts, session, rpc) do
     case Tts.Nats.check(session, rpc) do
-      true -> {:ok, %{user_id: session.user_id, accepts: "tts", revision: nil}}
+      true -> {:ok, tts_link(session)}
       false -> {:denied, :check_failed}
       :unavailable -> :unavailable
     end
   end
 
+  defp tts_link(session),
+    do: %{user_id: session.user_id, accepts: "tts", usage: Usage.tts(), revision: nil}
+
   defp accepts(%{"kind" => @custom}), do: @custom
   defp accepts(document), do: document["template"]
-
-  defp usage(%{"kind" => "system", "template" => "powered"}), do: "powered"
-
-  defp usage(%{"kind" => "system", "template" => @songs, "songs" => %{"style" => style}})
-       when style in @styles, do: "spotify/" <> style
-
-  defp usage(%{"kind" => "system", "template" => @songs}), do: "spotify/glass"
-  defp usage(_document), do: nil
-
-  defp record_usage(%{usage: name}, metric, amount) when is_binary(name),
-    do: Metrics.count("Overlay/" <> metric <> "/" <> name, amount)
-
-  defp record_usage(_state, _metric, _amount), do: :ok
 
   defp start(req, headers, state) do
     state =
@@ -188,7 +178,7 @@ defmodule ControlsGateway.Overlays.Stream do
     req = :cowboy_req.stream_reply(200, event_headers(headers), req)
     initial = [initial_frame(@retry_ms), ready_frame(state)]
     :ok = :cowboy_req.stream_body(initial, :nofin, req)
-    record_usage(state, "Opened", 1)
+    Usage.opened(state)
     Process.send_after(self(), :ping, @ping_ms)
     schedule_check(state)
     if state.accepts == @custom, do: send(self(), :snapshot)
@@ -279,7 +269,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   def info(:ping, req, state) do
     :ok = :cowboy_req.stream_body(@ping_frame, :nofin, req)
-    record_usage(state, "ActiveSeconds", div(@ping_ms, 1000))
+    Usage.active(state, div(@ping_ms, 1000))
     Process.send_after(self(), :ping, @ping_ms)
     continue(req, state)
   end
