@@ -7,6 +7,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	pkgvalkey "ItsBagelBot/pkg/valkey"
@@ -36,8 +37,11 @@ var (
 )
 
 type Store struct {
-	client valkey.Client
-	log    *zap.Logger
+	client         valkey.Client
+	log            *zap.Logger
+	mu             sync.Mutex
+	pending, spare updates
+	writer         sync.Mutex
 }
 
 func New(client valkey.Client, log *zap.Logger) *Store {
@@ -52,12 +56,8 @@ type Event struct {
 }
 
 func (s *Store) Observe(ev Event) {
-	switch ev.Type {
-	case typeStreamOnline:
-		s.reset(ev.BroadcasterID)
-	case typeChatMessage:
-		s.write([]minuteBump{{id: ev.BroadcasterID, epoch: epochMinute(ev.At), handled: ev.Handled, count: 1}})
-	}
+	s.Accumulate(ev)
+	s.Flush()
 }
 
 func (s *Store) reset(broadcasterID uint64) {
@@ -76,21 +76,47 @@ type minuteBump struct {
 	handled bool
 }
 
-func (s *Store) ObserveBatch(events []Event) {
-	latest := make(map[uint64]int)
-	bumps := make([]minuteBump, 0, len(events))
-	for _, ev := range events {
-		switch ev.Type {
-		case typeStreamOnline:
-			s.write(bumps)
-			bumps = bumps[:0]
-			clear(latest)
-			s.reset(ev.BroadcasterID)
-		case typeChatMessage:
-			bumps = addLine(bumps, latest, ev)
-		}
+type updates struct {
+	latest map[uint64]int
+	bumps  []minuteBump
+}
+
+func (s *Store) Accumulate(ev Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := &s.pending
+	if u.latest == nil {
+		u.latest = make(map[uint64]int)
 	}
-	s.write(bumps)
+	switch ev.Type {
+	case typeStreamOnline:
+		delete(u.latest, ev.BroadcasterID)
+		u.bumps = append(u.bumps, minuteBump{id: ev.BroadcasterID})
+	case typeChatMessage:
+		u.bumps = addLine(u.bumps, u.latest, ev)
+	}
+}
+
+func (s *Store) Flush() {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	s.mu.Lock()
+	batch := s.pending
+	s.pending = s.spare
+	s.mu.Unlock()
+	start := 0
+	for i, b := range batch.bumps {
+		if b.count != 0 {
+			continue
+		}
+		s.write(batch.bumps[start:i])
+		s.reset(b.id)
+		start = i + 1
+	}
+	s.write(batch.bumps[start:])
+	clear(batch.latest)
+	batch.bumps = batch.bumps[:0]
+	s.spare = batch
 }
 
 func addLine(bumps []minuteBump, latest map[uint64]int, ev Event) []minuteBump {

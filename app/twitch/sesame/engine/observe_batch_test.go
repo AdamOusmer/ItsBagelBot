@@ -4,50 +4,51 @@
 package engine
 
 import (
-	"github.com/stretchr/testify/require"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 type queuedObserver struct {
 	started   chan struct{}
 	resume    chan struct{}
-	delivered chan []string
+	first     sync.Once
+	pending   atomic.Int64
+	delivered int64
 }
 
 func (o *queuedObserver) Observe(ObservedEvent) {
-	o.started <- struct{}{}
-	<-o.resume
+	o.pending.Add(1)
 }
 
-func (o *queuedObserver) ObserveBatch(events []ObservedEvent) {
-	names := make([]string, len(events))
-	for i, ev := range events {
-		names[i] = ev.Actor
-	}
-	o.delivered <- names
+func (o *queuedObserver) FlushObservations() {
+	count := o.pending.Swap(0)
+	o.first.Do(func() {
+		close(o.started)
+		<-o.resume
+	})
+	o.delivered += count
 }
 
-func TestQueuedObserverDrainsReadyEventsInOrder(t *testing.T) {
+func TestQueuedObserverDrainsAfterSlowWrite(t *testing.T) {
 	p := newPipelineWith(&fakePublisher{}, &fakeReader{})
-	o := &queuedObserver{make(chan struct{}, 1), make(chan struct{}), make(chan []string, 1)}
+	o := &queuedObserver{started: make(chan struct{}), resume: make(chan struct{})}
 	p.RegisterObserver(o)
-	defer p.Close()
+	finish := sync.OnceFunc(func() { close(o.resume); p.Close() })
+	defer finish()
 	require.NoError(t, p.Process(chatMsg(t, "standard", "start")))
 	select {
 	case <-o.started:
 	case <-time.After(time.Second):
 		t.Fatal("observer did not start")
 	}
-	names := []string{"one", "two", "three"}
-	for _, name := range names {
-		require.NoError(t, p.Process(envelopeMsg(t, name, map[string]any{"chatter_user_id": "999", "chatter_user_name": name, "text": "hello"})))
+	const burst = 1024
+	for range burst {
+		require.NoError(t, p.Process(chatMsg(t, "standard", "chat")))
 	}
-	close(o.resume)
-	select {
-	case batch := <-o.delivered:
-		require.Equal(t, names, batch)
-	case <-time.After(time.Second):
-		t.Fatal("queued observations were not delivered")
-	}
+	finish()
+	require.EqualValues(t, burst+1, o.delivered)
 }
