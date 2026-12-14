@@ -57,6 +57,7 @@ spec:
         - &threads {name: GOMAXPROCS, value: "1"}
         - {name: GOMEMLIMIT, value: 116MiB}
         - &flow {name: NATS_CONSUME_FLOW, value: "on"}
+        - &hot {name: NATS_HOT_LANE_MODE, value: "push"}
       startupProbe:
         exec: {command: [/staging-bus, ready]}
         periodSeconds: 3
@@ -75,6 +76,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: GOMEMLIMIT, value: 72MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8081"}
       readinessProbe:
@@ -92,6 +94,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: GOMEMLIMIT, value: 72MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8082"}
       readinessProbe:
@@ -109,6 +112,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: GOMEMLIMIT, value: 72MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8083"}
       readinessProbe:
@@ -126,6 +130,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: GOMEMLIMIT, value: 72MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8084"}
       readinessProbe:
@@ -142,6 +147,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: GOMEMLIMIT, value: 96MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8085"}
       readinessProbe:
@@ -158,6 +164,7 @@ spec:
       env:
         - *threads
         - *flow
+        - *hot
         - {name: SESAME_DRAIN_TIMEOUT, value: 1s}
         - {name: GOMEMLIMIT, value: 144MiB}
         - {name: LISTEN_ADDR, value: "127.0.0.1:8086"}
