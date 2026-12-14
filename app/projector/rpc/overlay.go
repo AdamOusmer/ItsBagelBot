@@ -46,7 +46,7 @@ func resolveReply(o overlaysrpc.Overlay, premium, alpha bool) overlaysrpc.Overla
 	reply := overlaysrpc.OverlayResolveReply{
 		UserID: o.UserID, OverlayID: o.ID, Kind: o.Kind, Template: o.Template,
 		Revision: o.Revision, Generation: o.Generation, Premium: premium,
-		Allowed: overlays.Allowed(overlays.Kind(o.Kind), alpha),
+		Allowed: overlays.Allowed(overlays.Kind(o.Kind), alpha), Usage: overlays.UsageOf(o.Document, nil),
 	}
 	if reply.Allowed {
 		reply.Document = o.Document

@@ -42,5 +42,9 @@
   "reliability": {
     "title": "Fiabilidad",
     "question": "¿Dónde fallan las solicitudes y los envíos?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "¿Qué overlays se quedan en el directo?"
   }
 }

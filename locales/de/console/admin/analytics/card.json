@@ -55,5 +55,9 @@
   "donationKinds": "Ko-fi-Zahlungen nach Art",
   "stops": "Bot-Stopps pro Tag",
   "inactive": "Inaktive Konten pro Tag",
-  "dormant": "Ruhende Kanäle pro Tag"
+  "dormant": "Ruhende Kanäle pro Tag",
+  "overlayUsage": "Overlay-Nutzung",
+  "overlaySections": "Overlay-Minuten nach Bereich",
+  "overlayKinds": "Overlay-Minuten nach Art",
+  "overlayVariants": "Overlay-Minuten nach Stil"
 }

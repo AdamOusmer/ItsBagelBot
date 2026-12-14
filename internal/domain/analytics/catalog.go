@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"ItsBagelBot/internal/domain/consent"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 )
 
 type Metric string
@@ -107,6 +108,15 @@ const (
 
 	MarketingConsents     Metric = "marketing.consents"
 	MarketingSuppressions Metric = "marketing.suppressions"
+
+	OverlayOpens    Metric = "overlay.opens"
+	OverlaySeconds  Metric = "overlay.seconds"
+	OverlayShows    Metric = "overlay.shows"
+	OverlayCloses   Metric = "overlay.closes"
+	OverlayChannels Metric = "overlay.channels"
+	OverlayAdds     Metric = "overlay.adds"
+	OverlayRemoves  Metric = "overlay.removes"
+	OverlayRestyles Metric = "overlay.restyles"
 )
 
 const (
@@ -166,7 +176,13 @@ const (
 
 	KindConsentSource Kind = "consent_source"
 	KindSuppression   Kind = "suppression"
+
+	KindOverlaySection Kind = "overlay_section"
+	KindOverlayKind    Kind = "overlay_kind"
+	KindOverlayVariant Kind = "overlay_variant"
 )
+
+var overlayDims = []Kind{KindOverlaySection, KindOverlayKind, KindOverlayVariant}
 
 // CustomCommand stands in for every custom command name, which is streamer-written text.
 const CustomCommand = "custom"
@@ -240,6 +256,15 @@ var catalog = map[Metric]Spec{
 
 	MarketingConsents:     {Type: Counter, Dims: []Kind{KindStatus, KindConsentSource}},
 	MarketingSuppressions: {Type: Counter, Dims: []Kind{KindSuppression}},
+
+	OverlayOpens:    {Type: Counter, Dims: overlayDims},
+	OverlaySeconds:  {Type: Counter, Dims: overlayDims},
+	OverlayShows:    {Type: Counter, Dims: overlayDims},
+	OverlayCloses:   {Type: Counter, Dims: overlayDims},
+	OverlayChannels: {Type: Distinct, Dims: overlayDims, Windows: Day | Week | Month},
+	OverlayAdds:     {Type: Counter, Dims: overlayDims},
+	OverlayRemoves:  {Type: Counter, Dims: overlayDims},
+	OverlayRestyles: {Type: Counter, Dims: overlayDims},
 }
 
 var enums = map[Kind][]string{
@@ -266,7 +291,7 @@ var enums = map[Kind][]string{
 	KindDrop:      {"auth", "rejected", "exhausted", "chat_dropped"},
 	KindSection: {
 		"overview", "commands", "flows", "automations", "modules", "timers", "loyalty", "counters",
-		"quotes", "songqueue", "channelpoints", "govee", "voice", "billing", "settings", "access",
+		"quotes", "songqueue", "channelpoints", "govee", "voice", "overlays", "billing", "settings", "access",
 	},
 	KindRole:     {"owner", "delegate"},
 	KindPlan:     {"monthly", "single", "gift"},
@@ -301,8 +326,20 @@ var enums = map[Kind][]string{
 		string(consent.PreferencePage), string(consent.OneClick), string(consent.Complaint), string(consent.Admin),
 		string(consent.AddressChanged),
 	},
-	KindSuppression: {string(consent.SuppressUnsubscribe), string(consent.SuppressComplaint), string(consent.SuppressHardBounce)},
+	KindSuppression:    {string(consent.SuppressUnsubscribe), string(consent.SuppressComplaint), string(consent.SuppressHardBounce)},
+	KindOverlaySection: names(overlaysrpc.UsageSections),
+	KindOverlayKind:    names(overlaysrpc.UsageKinds),
 }
+
+func names[T ~string](values []T) []string {
+	out := make([]string, len(values))
+	for i, v := range values {
+		out[i] = string(v)
+	}
+	return out
+}
+
+var registeredKinds = []Kind{KindModule, KindCommand, KindOverlayVariant}
 
 var shapes = map[Kind]*regexp.Regexp{
 	KindModule:   regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`),
@@ -311,6 +348,8 @@ var shapes = map[Kind]*regexp.Regexp{
 	KindLocale:   regexp.MustCompile(`^[a-z]{2}(-[A-Za-z]{2,4})?$`),
 	KindBreadth:  regexp.MustCompile(`^[0-9]{1,3}$`),
 	KindProvider: regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`),
+
+	KindOverlayVariant: regexp.MustCompile(`^(-|[a-z0-9][a-z0-9_.-]{0,63})$`),
 }
 
 func Lookup(m Metric) (Spec, bool) {
@@ -391,7 +430,7 @@ func valueOK(kind Kind, v string, reg Registry) bool {
 }
 
 func registered(kind Kind) bool {
-	return kind == KindModule || kind == KindCommand
+	return slices.Contains(registeredKinds, kind)
 }
 
 func ShapeOK(kind Kind, v string) bool {

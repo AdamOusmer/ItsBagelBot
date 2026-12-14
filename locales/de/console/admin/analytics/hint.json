@@ -55,5 +55,9 @@
   "donationKinds": "Ko-fi-Zahlungen im Zeitraum nach Art.",
   "stops": "Gestoppte Bots gegenüber zurückgekehrten Konten, gezählt ab dem 18. Nov. 2026, seit Rückkehrer erfasst werden. Ruhende Kanäle behalten ihren Bot und zählen nicht.",
   "inactive": "Konten ohne laufenden Bot: im Chat gebannt, Zugriff widerrufen, vom Streamer ausgeschaltet oder sonstige. Gelöschte Konten zählen nicht. Heute wird live aktualisiert.",
-  "dormant": "Kanäle ohne Aktivität seit 30 Tagen. Heute wird live aktualisiert."
+  "dormant": "Kanäle ohne Aktivität seit 30 Tagen. Heute wird live aktualisiert.",
+  "overlayUsage": "Jedes Overlay nach Bereich, Art und Stil oder Vorlage. Kanäle zählt verschiedene Kanäle mit geöffnetem Overlay in der letzten vollen Woche; Minuten und Zahlen gelten für diesen Zeitraum.",
+  "overlaySections": "Minuten, in denen Overlays in diesem Zeitraum im Stream geöffnet waren, nach Bereich.",
+  "overlayKinds": "Minuten, in denen Overlays in diesem Zeitraum im Stream geöffnet waren, nach Art.",
+  "overlayVariants": "Minuten, in denen Overlays in diesem Zeitraum im Stream geöffnet waren, nach Songstil oder Vorlage. Ein Strich bedeutet keiner."
 }

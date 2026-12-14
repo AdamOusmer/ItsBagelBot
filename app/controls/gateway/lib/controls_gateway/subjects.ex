@@ -30,4 +30,7 @@ defmodule ControlsGateway.Subjects do
 
   @spec overlay_presence(pos_integer()) :: String.t()
   def overlay_presence(user_id), do: "overlays.presence.#{user_id}"
+
+  @spec overlay_usage() :: String.t()
+  def overlay_usage, do: "overlays.usage"
 end

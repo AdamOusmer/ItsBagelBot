@@ -64,7 +64,8 @@ func (o overlayFixture) resolve(t *testing.T, hash overlaysrpc.TokenHash) overla
 func testOverlay(id, userID uint64, kind, token string) overlaysrpc.Overlay {
 	return overlaysrpc.Overlay{
 		ID: id, UserID: userID, Kind: kind, Template: "powered", Name: "Powered by Bagel",
-		TokenHash: overlaysrpc.HashToken(token), Generation: 3, Revision: 1, Document: []byte(`{"version":2}`),
+		TokenHash: overlaysrpc.HashToken(token), Generation: 3, Revision: 1,
+		Document: []byte(`{"version":2,"kind":"` + kind + `","template":"powered"}`),
 	}
 }
 
@@ -78,22 +79,25 @@ func TestOverlayResolveAllowsByKindAndAlpha(t *testing.T) {
 	require.NoError(t, o.f.store.SetUser(ctx, 43, projection.UserProjection{Status: "premium", IsActive: true}))
 	require.NoError(t, o.f.store.SetUser(ctx, 46, projection.UserProjection{Status: "free", IsActive: true, Alpha: true}))
 
+	systemUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsagePowered, Variant: overlaysrpc.NoVariant}
+	customUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionCustom, Kind: overlaysrpc.UsageCustom, Variant: overlaysrpc.NoVariant}
 	cases := []struct {
 		name    string
 		overlay overlaysrpc.Overlay
 		allowed bool
 		premium bool
+		usage   overlaysrpc.Usage
 	}{
-		{"system overlay for a free user", system, true, false},
-		{"custom overlay for a free user", customFree, false, false},
-		{"custom overlay for a premium user without alpha", customPaid, false, true},
-		{"custom overlay for an alpha user", customAlpha, true, false},
+		{"system overlay for a free user", system, true, false, systemUsage},
+		{"custom overlay for a free user", customFree, false, false, customUsage},
+		{"custom overlay for a premium user without alpha", customPaid, false, true, customUsage},
+		{"custom overlay for an alpha user", customAlpha, true, false, customUsage},
 	}
 	for _, c := range cases {
 		reply := o.resolve(t, c.overlay.TokenHash)
 		want := overlaysrpc.OverlayResolveReply{
 			UserID: c.overlay.UserID, OverlayID: c.overlay.ID, Kind: c.overlay.Kind, Template: "powered",
-			Revision: 1, Generation: 3, Allowed: c.allowed, Premium: c.premium,
+			Revision: 1, Generation: 3, Allowed: c.allowed, Premium: c.premium, Usage: c.usage,
 		}
 		if c.allowed {
 			want.Document = c.overlay.Document

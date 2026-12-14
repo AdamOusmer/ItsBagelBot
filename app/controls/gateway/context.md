@@ -166,6 +166,13 @@ kind `custom`; its alert data is a feed event keyed by `id`, which becomes the f
 stream announces itself on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
+Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
+connection as `{"event","user_id","section","kind","variant","seconds"}`: `opened` when a
+stream starts, `active` with 15 seconds on every ping, `closed` from a monitor process
+when the stream process ends, and `shown` from `POST /o/shown`. The triple comes from the
+resolve reply's `usage`, which Projector classifies; TTS streams send `tts`, `tts`, `-`.
+`POST /o/shown` is authorized like `/o/ack`, answers 204 and reports at most one show per
+overlay every five minutes per pod (`overlay_shown` cache).
 Right after `ready` a custom stream calls
 `rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
 `eventlist` or `chatbox` widget, 0 for the server default) and sends

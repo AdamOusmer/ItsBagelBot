@@ -22,7 +22,8 @@ const (
 	DefaultAnalyticsWindow = 30
 
 	cohortSpan        = 120
-	cohortLifecycleAt = 5
+	overlaysAt        = 5
+	cohortLifecycleAt = 6
 	maxSpan           = 400
 	twoFullMonths     = 93
 	weekSpan          = 28
@@ -47,7 +48,11 @@ var (
 		"integrations.connected", "custom.total", "custom.perm", "custom.flags", "custom.channels",
 		"recipes.total", "accounts.delegating", "timers.total", "accounts.runtime", "accounts.inactive", "desktop.grants",
 	}
-	analyticsWeekly  = []string{"channels.active", "channels.live", "module.active", "command.channels", "recipe.channels", "activation.age", "channels.size"}
+	analyticsOverlays = []string{
+		"overlay.opens", "overlay.seconds", "overlay.shows", "overlay.closes", "overlay.channels",
+		"overlay.adds", "overlay.removes", "overlay.restyles",
+	}
+	analyticsWeekly  = []string{"channels.active", "channels.live", "module.active", "command.channels", "recipe.channels", "activation.age", "channels.size", "overlay.channels"}
 	analyticsMonthly = []string{"channels.active", "channels.live", "channels.size"}
 	cohortActive     = []string{"cohort.active"}
 	cohortLifecycle  = []string{"lifecycle"}
@@ -148,6 +153,7 @@ func (w AnalyticsWindow) seriesQueries() []seriesQuery {
 		{"w", analyticsWeekly, weekSpan},
 		{"m", analyticsMonthly, monthSpan},
 		{"w", cohortActive, cohortSpan},
+		{"d", analyticsOverlays, counterSpan},
 	}
 	if counterSpan < cohortSpan {
 		queries = append(queries, seriesQuery{"d", cohortLifecycle, cohortSpan})
@@ -177,7 +183,7 @@ func (s *Services) AnalyticsReads(ctx context.Context, actorID string, w Analyti
 	}
 	return AnalyticsReads{
 		End: w.End, Days: w.Days,
-		Counters: rows[0], Levels: rows[1], Week: rows[2], Month: rows[3], CohortWeeks: rows[4], CohortDays: w.cohortLifecycle(rows),
+		Counters: slices.Concat(rows[0], rows[overlaysAt]), Levels: rows[1], Week: rows[2], Month: rows[3], CohortWeeks: rows[4], CohortDays: w.cohortLifecycle(rows),
 	}, nil
 }
 

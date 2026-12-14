@@ -424,6 +424,19 @@ defmodule ControlsGateway.TtsTest do
     end)
   end
 
+  test "a TTS stream reports its usage as tts with no variant", %{http_port: port} do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.usage")
+    live = events(port, [cookie(port)])
+    tts = %{"user_id" => @user_id, "section" => "tts", "kind" => "tts", "variant" => "-"}
+
+    assert_receive {:msg, %{topic: "overlays.usage", body: body}}, 5_000
+    assert Map.merge(tts, %{"event" => "opened", "seconds" => 0}) == Jason.decode!(body)
+
+    HttpClient.close(live)
+    assert_receive {:msg, %{topic: "overlays.usage", body: body}}, 5_000
+    assert Map.merge(tts, %{"event" => "closed", "seconds" => 0}) == Jason.decode!(body)
+  end
+
   test "revocation closes an open event stream", %{http_port: port} do
     live = events(port, [cookie(port)])
 
