@@ -1,7 +1,6 @@
 # Controls gateway context
 
-Read [shared language](../../../CONTEXT.md) and the [app map](../../../CONTEXT-MAP.md)
-for neighboring owners.
+For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## TTS browser source beta
 

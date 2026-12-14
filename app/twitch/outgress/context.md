@@ -1,7 +1,6 @@
 # Twitch outgress context
 
-Agent guide for Twitch delivery and API execution. Read [shared language](../../../CONTEXT.md)
-and the [app map](../../../CONTEXT-MAP.md) for neighboring owners.
+Agent guide for Twitch delivery and API execution. For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Purpose and boundary
 

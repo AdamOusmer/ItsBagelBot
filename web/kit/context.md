@@ -1,6 +1,6 @@
 # Shared web kit context
 
-Use [shared terminology](../../CONTEXT.md) and the [context map](../../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../../CONTEXT.md). For ownership see the [context map](../../CONTEXT-MAP.md).
 `@bagel/kit` is a source-exported Bun workspace package shared by the four front ends.
 
 ## Responsibility and boundaries

@@ -2,7 +2,7 @@
 
 `web/` contains two Go consoles and a Bun workspace for Kit, Marketing, Docs and AI. The reusable `@bagel/ui` design system lives outside this workspace at `ui/` and is linked by the workspace install script.
 
-Use the [shared vocabulary](../CONTEXT.md) and [context map](../CONTEXT-MAP.md), then load only the guide for the app or package you are changing.
+Start with the affected app below. Look up unfamiliar terms in the [glossary](../CONTEXT.md) and service owners in the [context map](../CONTEXT-MAP.md).
 
 | Area | Responsibility | Guide |
 | --- | --- | --- |

@@ -1,8 +1,8 @@
 # ItsBagelBot context map
 
-Start here to choose the smallest relevant code area, then read that area's `context.md`. [CONTEXT.md](CONTEXT.md) remains the canonical shared product glossary; local guides add service vocabulary, responsibilities, code navigation, and focused validation commands.
+Search the tables by feature, service or path. Each row links to the owning guide. Use the [product glossary](CONTEXT.md) for unfamiliar domain terms.
 
-These guides describe the merged source used to prepare this documentation branch. Directories containing only a context guide are explicitly marked as placeholders; unmerged local experiments are not runtime capabilities. When changing behavior, verify the named implementation and update its guide if the ownership, vocabulary, entry points, or validation commands changed. A README or design specification may describe an earlier or future state.
+Verify entry points in the current source. A placeholder has no runtime. Update a guide when ownership, vocabulary, entry points or checks change.
 
 ## Apps and owners
 
@@ -98,10 +98,10 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 
 ## Efficient change workflow
 
-1. Select the owning app from this map and read its guide plus the shared glossary. Open the few relevant files listed there before broad searches.
+1. If the owner is known, jump directly to the relevant symbol or guide section. For example, use `rg -n '^## ' app/twitch/sesame/context.md` to locate focused checks.
 2. Follow a cross-service change through owner → contract → transport/projection → consumer. Keep ownership, authentication, invalidation, and retry behavior intact.
 3. Edit handwritten Ent schemas rather than generated clients. If generation is needed, retain both `sql/upsert` and `sql/lock`; the Go CI workflow documents the invocation.
-4. Run the guide's focused checks. Go commands run from the repository root; Bun, Mix, and Cargo commands state their required directories in local guides. Documentation-only edits need link/coverage validation rather than full service startup.
+4. Run focused checks in the directory specified by the owner. The dashboard and admin have separate Go modules. For documentation-only edits, check links and rule coverage.
 5. Update the relevant context when its facts change. Keep guides selective: no dependency dumps, generated-file inventories, secrets, transient deployment measurements, or duplicated shared glossaries.
 
 Source/runtime build artifacts under `node_modules`, `target`, `_build`, `deps`, `.svelte-kit`, `.astro`, `build`, and `dist` are not app boundaries. `output`, `brag-output`, and `ad_production` contain generated/design/media work rather than production application owners in this map.

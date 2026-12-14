@@ -1,6 +1,6 @@
 # Design library context
 
-Use [shared terminology](../CONTEXT.md) and the [context map](../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../CONTEXT.md). For ownership see the [context map](../CONTEXT-MAP.md).
 `@bagel/ui` is a standalone source package with its own lockfile and checks, outside `web/`.
 
 ## Responsibility and boundaries

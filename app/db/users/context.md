@@ -1,7 +1,6 @@
 # Users data service
 
-Agent guide for `app/db/users`. Read the [shared vocabulary](../../../CONTEXT.md)
-and [app map](../../../CONTEXT-MAP.md), especially account activity and Premium.
+Agent guide for `app/db/users`. For account activity and Premium see the [shared vocabulary](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 

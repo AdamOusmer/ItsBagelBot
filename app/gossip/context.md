@@ -2,7 +2,7 @@
 
 Gossip is the Go gateway for external APIs. Callers request typed data or external actions over NATS RPC; Gossip owns fetching, normalization, caching, credential resolution, and upstream budgets. It has no MySQL schema and consumes no JetStream event lanes.
 
-Read the [shared vocabulary](../../CONTEXT.md) and [context map](../../CONTEXT-MAP.md) first. This guide describes the current source; provider availability depends on runtime configuration.
+For unfamiliar terms see [shared vocabulary](../../CONTEXT.md). For ownership see [context map](../../CONTEXT-MAP.md). This guide describes the current source; provider availability depends on runtime configuration.
 
 ## Language
 

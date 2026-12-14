@@ -1,6 +1,6 @@
 # Documentation site context
 
-Use [shared terminology](../../CONTEXT.md) and the [context map](../../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../../CONTEXT.md). For ownership see the [context map](../../CONTEXT-MAP.md).
 This is the Astro documentation package, deployed as a static site.
 
 ## Responsibility and boundaries

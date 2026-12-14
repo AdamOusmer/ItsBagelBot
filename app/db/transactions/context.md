@@ -1,7 +1,6 @@
 # Transactions data service
 
-Agent guide for `app/db/transactions`. Read the [shared vocabulary](../../../CONTEXT.md)
-and [app map](../../../CONTEXT-MAP.md), especially Premium versus Tebex subscription.
+Agent guide for `app/db/transactions`. For Premium versus Tebex subscription see the [shared vocabulary](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 

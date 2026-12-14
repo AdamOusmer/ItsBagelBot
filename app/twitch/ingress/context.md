@@ -1,7 +1,6 @@
 # Twitch ingress context
 
-Agent guide for the Elixir EventSub receiver. Read [shared language](../../../CONTEXT.md)
-and the [app map](../../../CONTEXT-MAP.md) for neighboring owners.
+Agent guide for the Elixir EventSub receiver. For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 This describes the current merged Elixir routing and trial observation code.
 
 ## Purpose and boundary

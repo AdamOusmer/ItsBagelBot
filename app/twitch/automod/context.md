@@ -1,8 +1,7 @@
 # Standalone AutoMod context (unimplemented)
 
 This directory is a documentation placeholder for a potential standalone Twitch
-AutoMod app. Read [shared language](../../../CONTEXT.md) and the
-[app map](../../../CONTEXT-MAP.md) for the implemented owners.
+AutoMod app. For the implemented owners see the [app map](../../../CONTEXT-MAP.md).
 
 ## Current status
 
