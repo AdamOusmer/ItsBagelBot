@@ -105,7 +105,6 @@ const (
 	SongStyleLine      SongStyle = "line"
 	SongStyleHalo      SongStyle = "halo"
 	SongStyleFluid     SongStyle = "fluid"
-	SongStyleVinyl     SongStyle = "vinyl"
 	SongStyleCapsule   SongStyle = "capsule"
 	SongStyleGallery   SongStyle = "gallery"
 	SongStyleHeadline  SongStyle = "headline"
@@ -113,7 +112,7 @@ const (
 	SongStyleTicker    SongStyle = "ticker"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleVinyl, SongStyleCapsule, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleCapsule, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
 
 type SongStop struct {
 	Color    string `json:"color"`

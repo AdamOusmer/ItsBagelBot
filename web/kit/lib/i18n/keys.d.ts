@@ -6074,7 +6074,6 @@ export type KnownMessageKey =
   | 'overlays.songStyleOption.strip'
   | 'overlays.songStyleOption.stripwide'
   | 'overlays.songStyleOption.ticker'
-  | 'overlays.songStyleOption.vinyl'
   | 'overlays.songStyleOption.wave'
   | 'overlays.songType'
   | 'overlays.songUpNext'
