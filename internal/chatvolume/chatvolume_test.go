@@ -141,3 +141,29 @@ func TestStoreObserveBumpsTheMinuteRing(t *testing.T) {
 		})
 	}
 }
+
+func TestBatchPreservesChannelMinuteAndResetBoundaries(t *testing.T) {
+	client := valkeytest.Real(t)
+	a, b := newRing(t, client), newRing(t, client)
+	base := minuteAt(1800000)
+	line := func(r ring, minute int, handled bool) chatvolume.Event {
+		return chatvolume.Event{BroadcasterID: r.broadcaster, Type: typeChatMessage, At: base.Add(time.Duration(minute) * time.Minute), Handled: handled}
+	}
+	a.store.ObserveBatch([]chatvolume.Event{
+		line(a, 0, true), line(b, 0, true), line(a, 0, false), line(b, 0, false),
+		{Type: typeStreamOnline, BroadcasterID: a.broadcaster},
+		line(b, 0, false), line(a, 1, false), line(b, 1, false), line(a, 1, false),
+		line(b, 1, true), line(b, 1, false), line(a, 2, true),
+	})
+	for _, tc := range []struct {
+		r             ring
+		counts, ticks []int
+	}{
+		{a, []int{0, 2, 1}, []int{59}},
+		{b, []int{3, 3, 0}, []int{57, 58}},
+	} {
+		got := tc.r.read(t, base.Add(2*time.Minute))
+		assert.Equal(t, tc.counts, got.Buckets[ringWidth-3:])
+		assert.Equal(t, tc.ticks, got.CommandTicks)
+	}
+}

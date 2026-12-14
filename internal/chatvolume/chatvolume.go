@@ -56,7 +56,7 @@ func (s *Store) Observe(ev Event) {
 	case typeStreamOnline:
 		s.reset(ev.BroadcasterID)
 	case typeChatMessage:
-		s.bump(ev.BroadcasterID, ev.At, ev.Handled)
+		s.write([]minuteBump{{id: ev.BroadcasterID, epoch: epochMinute(ev.At), handled: ev.Handled, count: 1}})
 	}
 }
 
@@ -69,18 +69,65 @@ func (s *Store) reset(broadcasterID uint64) {
 	}
 }
 
-func (s *Store) bump(broadcasterID uint64, at time.Time, handled bool) {
+type minuteBump struct {
+	id      uint64
+	epoch   int64
+	count   int
+	handled bool
+}
+
+func (s *Store) ObserveBatch(events []Event) {
+	latest := make(map[uint64]int)
+	bumps := make([]minuteBump, 0, len(events))
+	for _, ev := range events {
+		switch ev.Type {
+		case typeStreamOnline:
+			s.write(bumps)
+			bumps = bumps[:0]
+			clear(latest)
+			s.reset(ev.BroadcasterID)
+		case typeChatMessage:
+			bumps = addLine(bumps, latest, ev)
+		}
+	}
+	s.write(bumps)
+}
+
+func addLine(bumps []minuteBump, latest map[uint64]int, ev Event) []minuteBump {
+	id, epoch := ev.BroadcasterID, epochMinute(ev.At)
+	i, ok := latest[id]
+	if !ok || bumps[i].epoch != epoch {
+		latest[id] = len(bumps)
+		return append(bumps, minuteBump{id: id, epoch: epoch, count: 1, handled: ev.Handled})
+	}
+	bumps[i].count++
+	bumps[i].handled = bumps[i].handled || ev.Handled
+	return bumps
+}
+
+func (b minuteBump) call() pkgvalkey.ScriptCall {
+	h := "0"
+	if b.handled {
+		h = "1"
+	}
+	return pkgvalkey.RingWindowBump(chatVolKey(b.id), []string{strconv.FormatInt(b.epoch, 10), h, ttlArg, widthArg, strconv.Itoa(b.count)})
+}
+
+func (s *Store) write(bumps []minuteBump) {
+	if len(bumps) == 0 {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 	c := pkgvalkey.Primary(s.client)
-	h := "0"
-	if handled {
-		h = "1"
+	calls := make([]pkgvalkey.ScriptCall, len(bumps))
+	for i, b := range bumps {
+		calls[i] = b.call()
 	}
-	epoch := strconv.FormatInt(epochMinute(at), 10)
-	_, err := pkgvalkey.RunRingWindowBump(ctx, c, []string{chatVolKey(broadcasterID)}, []string{epoch, h, ttlArg, widthArg}).AsInt64()
-	if err != nil && s.log != nil {
-		s.log.Warn("chatvolume: bump failed", zap.Uint64("broadcaster_id", broadcasterID), zap.Error(err))
+	for i, res := range pkgvalkey.RunScripts(ctx, c, calls) {
+		if err := res.Error(); err != nil && s.log != nil {
+			s.log.Warn("chatvolume: bump failed", zap.Uint64("broadcaster_id", bumps[i].id), zap.Error(err))
+		}
 	}
 }
 
