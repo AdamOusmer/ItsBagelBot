@@ -53,5 +53,5 @@ defmodule Ingress.PublisherCase do
     do: {id, :single, subject, json, attempts, expired}
 
   defp age_row({id, :batch, entries, _ts}, expired), do: {id, :batch, entries, expired}
-  defp age_row({id, :batch_hold, _ts}, expired), do: {id, :batch_hold, expired}
+  defp age_row({id, :batch_hold, count, _ts}, expired), do: {id, :batch_hold, count, expired}
 end

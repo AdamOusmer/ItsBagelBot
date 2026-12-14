@@ -59,8 +59,9 @@ defmodule Ingress.Nats.Publisher.Pending do
   def insert_batch(table, id, entries),
     do: :ets.insert(table, {id, :batch, entries, now_ms()})
 
-  @spec insert_batch_hold(table(), id(), integer()) :: true
-  def insert_batch_hold(table, id, stamp), do: :ets.insert(table, {id, :batch_hold, stamp})
+  @spec insert_batch_hold(table(), id(), integer(), pos_integer()) :: true
+  def insert_batch_hold(table, id, stamp, count),
+    do: :ets.insert(table, {id, :batch_hold, count, stamp})
 
   @spec lookup(table(), id()) :: [row()]
   def lookup(table, id), do: :ets.lookup(table, id)
@@ -73,7 +74,7 @@ defmodule Ingress.Nats.Publisher.Pending do
     :ets.select(table, [
       {{:_, :single, :_, :_, :_, :"$1"}, [{:"=<", :"$1", ack_deadline}], [:"$_"]},
       {{:_, :batch, :_, :"$1"}, [{:"=<", :"$1", ack_deadline}], [:"$_"]},
-      {{:_, :batch_hold, :"$1"}, [{:"=<", :"$1", batch_deadline}], [:"$_"]}
+      {{:_, :batch_hold, :_, :"$1"}, [{:"=<", :"$1", batch_deadline}], [:"$_"]}
     ])
   end
 

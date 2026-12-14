@@ -6,6 +6,7 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
 
   require Logger
 
+  alias Ingress.Metrics
   alias Ingress.Nats.CohortSender
   alias Ingress.Nats.Publisher.{AckPath, Pending, Wire}
   alias Ingress.Nats.Publisher.Wire.Single
@@ -74,21 +75,22 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
   def ack({:batch_start, _id}, "", %Wire{}), do: :ok
 
   def ack({:batch_start, id}, body, %Wire{} = wire),
-    do: with_row(id, wire, &opened(Wire.classify(body), &1, wire))
+    do: with_row(id, wire, Wire.classify(body), &opened/3)
 
   def ack({:batch_commit, id}, body, %Wire{} = wire),
-    do: with_row(id, wire, &committed(Wire.classify(body), &1, wire))
+    do: with_row(id, wire, Wire.classify(body), &committed/3)
 
   @impl Wire
   def expire({_id, :batch, _entries, _stamp} = row, %Wire{} = wire), do: abandon(row, wire)
-  def expire({id, :batch_hold, _stamp}, %Wire{} = wire), do: release_hold(id, wire)
+  def expire({id, :batch_hold, _count, _stamp}, %Wire{} = wire), do: release_hold(id, wire)
 
-  defp with_row(id, wire, resolve) do
+  defp with_row(id, wire, outcome, resolve) do
     case Pending.lookup(wire.table, id) do
       [{^id, :batch, _entries, _stamp} = row] ->
-        resolve.(row)
+        resolve.(outcome, row, wire)
 
-      [{^id, :batch_hold, _stamp}] ->
+      [{^id, :batch_hold, count, _stamp}] ->
+        if outcome == :ok, do: Metrics.count("Nats/PublishLateBatchAck", count)
         release_hold(id, wire)
 
       _ ->
@@ -144,8 +146,10 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
   end
 
   defp abandon({id, :batch, entries, stamp}, wire) do
-    settle_failed(id, entries, wire)
-    Pending.insert_batch_hold(wire.table, id, stamp)
+    count = length(entries)
+    Metrics.count("Nats/PublishBatchAckTimeout", count)
+    Pending.fail(wire.table, wire.counter, id, count)
+    Pending.insert_batch_hold(wire.table, id, stamp, count)
     :ok
   end
 

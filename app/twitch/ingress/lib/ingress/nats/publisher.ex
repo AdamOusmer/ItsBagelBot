@@ -341,7 +341,7 @@ defmodule Ingress.Nats.Publisher do
 
   defp row_wire({_id, :single, _subject, _payload, _attempts, _stamp}), do: Single
   defp row_wire({_id, :batch, _entries, _stamp}), do: Atomic
-  defp row_wire({_id, :batch_hold, _stamp}), do: Atomic
+  defp row_wire({_id, :batch_hold, _count, _stamp}), do: Atomic
 
   defp ensure_subscribed(state) do
     case Platform.Nats.connection_pid(state.wire.conn) do

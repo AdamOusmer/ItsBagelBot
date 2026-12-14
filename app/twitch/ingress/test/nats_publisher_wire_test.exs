@@ -312,6 +312,44 @@ defmodule Ingress.Nats.Publisher.WireTest do
     end
   end
 
+  describe "publisher deadlines" do
+    setup do
+      start_supervised!({Ingress.Metrics, flush_ms: 60_000})
+      :ok
+    end
+
+    test "single expiry counts one timeout", %{wire: wire} do
+      publish_single(wire)
+      Single.expire(swept_row(wire, 1), wire)
+
+      assert Platform.Metrics.snapshot(Ingress.Metrics.Counters)["Nats/PublishSingleAckTimeout"] ==
+               1
+    end
+
+    for {reply, late} <- [{@stored, 3}, {@rejected, 0}, {@malformed, 0}] do
+      test "late batch reply #{reply} settles at most once", %{wire: wire} do
+        publish_cohort(wire, 3)
+        ref = commit_ref(wire, 3)
+        [row] = :ets.tab2list(wire.table)
+        Atomic.expire(row, wire)
+        for _ <- 1..2, do: Atomic.ack(ref, unquote(reply), wire)
+        metrics = Platform.Metrics.snapshot(Ingress.Metrics.Counters)
+        assert metrics["Nats/PublishBatchAckTimeout"] == 3
+        assert Map.get(metrics, "Nats/PublishLateBatchAck", 0) == unquote(late)
+        require_dropped(wire, 3)
+      end
+    end
+
+    test "a single reply cannot settle a batch", %{wire: wire} do
+      publish_cohort(wire, 3)
+      {:batch_commit, id} = ref = commit_ref(wire, 3)
+      Single.ack({:single, id}, @stored, wire)
+      assert Pending.pending(wire.counter) == 3
+      Atomic.ack(ref, @stored, wire)
+      assert Pending.take_acked(wire.counter) == 3
+    end
+  end
+
   describe "a swept batch keeps the slot the broker is still holding" do
     test "the local slot outlives the events, then retires on its own row", %{wire: wire} do
       publish_cohort(wire, 3)
@@ -415,7 +453,7 @@ defmodule Ingress.Nats.Publisher.WireTest do
 
   defp require_batch_hold(wire, id, stamp) do
     assert Pending.batches_inflight(wire.counter) == 1
-    assert [{^id, :batch_hold, ^stamp} = hold] = :ets.tab2list(wire.table)
+    assert [{^id, :batch_hold, 3, ^stamp} = hold] = :ets.tab2list(wire.table)
     hold
   end
 

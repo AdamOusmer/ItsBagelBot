@@ -44,14 +44,17 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
       [{^id, :single, _subject, _payload, _attempts, _stamp} = row] ->
         settle(Wire.classify(body), row, wire)
 
-      [] ->
+      _ ->
         :ok
     end
   end
 
   # The broker may have stored it; without Nats-Msg-Id, drop rather than duplicate.
   @impl Wire
-  def expire(row, %Wire{} = wire), do: drop(row, wire)
+  def expire(row, %Wire{} = wire) do
+    Ingress.Metrics.count("Nats/PublishSingleAckTimeout")
+    drop(row, wire)
+  end
 
   defp settle(:ok, {id, :single, _subject, _payload, _attempts, stamp}, wire),
     do: resolve(id, stamp, wire)

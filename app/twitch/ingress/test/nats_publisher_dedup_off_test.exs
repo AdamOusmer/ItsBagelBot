@@ -96,7 +96,7 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     assert :atomics.get(ctx.counter, @idx_pending) == 0
     assert :atomics.get(ctx.counter, @idx_failed) == 3
 
-    assert [{_id, :batch_hold, _ts}] = :ets.tab2list(ctx.table)
+    assert [{_id, :batch_hold, 3, _ts}] = :ets.tab2list(ctx.table)
     assert :atomics.get(ctx.counter, @idx_batch_inflight) == 1
 
     age_pending_rows(ctx)
