@@ -147,7 +147,24 @@ spec:
         k8sBufferSize: "256k"
         fluentBitMetrics: none
         config:
+          parsers: |
+            [PARSER]
+                Name         worker-health-json
+                Format       json
+                Time_Key     time
+                Time_Format  %Y-%m-%dT%H:%M:%S%z
+                Time_Keep    On
           extraInputs: |
+            [INPUT]
+                Name              tail
+                Tag               worker-health
+                Path              /var/log/worker-health/summary-*.jsonl
+                DB                /var/log/flb_worker_health.db
+                Read_from_Head    On
+                Ignore_Older      48h
+                Refresh_Interval  10
+                Mem_Buf_Limit     1MB
+                Skip_Long_Lines   On
             [INPUT]
                 Name              tail
                 Alias             kube-audit-tailer
@@ -158,6 +175,12 @@ spec:
                 Skip_Long_Lines   On
                 Refresh_Interval  10
           extraFilters: |
+            [FILTER]
+                Name          parser
+                Match         worker-health
+                Key_Name      log
+                Parser        worker-health-json
+                Reserve_Data  On
             [FILTER]
                 Name         modify
                 Alias        kube-audit-logtype
