@@ -6061,7 +6061,6 @@ export type KnownMessageKey =
   | 'overlays.songSolid'
   | 'overlays.songStyle'
   | 'overlays.songStyleOption.air'
-  | 'overlays.songStyleOption.capsule'
   | 'overlays.songStyleOption.deck'
   | 'overlays.songStyleOption.fluid'
   | 'overlays.songStyleOption.gallery'
