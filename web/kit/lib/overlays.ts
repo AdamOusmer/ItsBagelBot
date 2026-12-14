@@ -60,7 +60,7 @@ export function poweredPreviewUrl(config: PoweredConfig, premium: boolean, origi
   return `${origin}/powered?${query}`;
 }
 
-export const SONG_STYLES = ['glass', 'strip', 'stripwide', 'deck', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid'] as const;
+export const SONG_STYLES = ['glass', 'strip', 'stripwide', 'deck', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid', 'vinyl', 'capsule', 'gallery', 'headline', 'wave', 'ticker'] as const;
 export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
 
 export type SongStyle = (typeof SONG_STYLES)[number];
@@ -68,7 +68,7 @@ export type SongStyle = (typeof SONG_STYLES)[number];
 export const SONG_GRADIENTS = ['linear', 'radial', 'conic', 'random'] as const;
 export type SongStop = { color: string; position: number };
 export interface SongBackground {
-  kind: 'solid' | (typeof SONG_GRADIENTS)[number];
+  kind: 'solid' | 'cover' | (typeof SONG_GRADIENTS)[number];
   stops: SongStop[];
   opacity: number;
   angle: number;
@@ -110,6 +110,7 @@ function validStop(stop: SongStop, index: number, stops: SongStop[]) {
 function validStops(bg: SongBackground) {
   if (!Array.isArray(bg.stops) || !bg.stops.every(validStop)) return false;
   if (bg.kind === 'solid') return bg.stops.length === 1;
+  if (bg.kind === 'cover') return bg.stops.length === 0;
   return bg.stops.length >= 2 && SONG_GRADIENTS.includes(bg.kind);
 }
 

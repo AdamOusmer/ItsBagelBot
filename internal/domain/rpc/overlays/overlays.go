@@ -105,9 +105,15 @@ const (
 	SongStyleLine      SongStyle = "line"
 	SongStyleHalo      SongStyle = "halo"
 	SongStyleFluid     SongStyle = "fluid"
+	SongStyleVinyl     SongStyle = "vinyl"
+	SongStyleCapsule   SongStyle = "capsule"
+	SongStyleGallery   SongStyle = "gallery"
+	SongStyleHeadline  SongStyle = "headline"
+	SongStyleWave      SongStyle = "wave"
+	SongStyleTicker    SongStyle = "ticker"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid}
+var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleVinyl, SongStyleCapsule, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
 
 type SongStop struct {
 	Color    string `json:"color"`
@@ -149,8 +155,11 @@ func (b SongBackground) validStops() bool {
 		}
 		previous = stop.Position
 	}
-	if b.Kind == "solid" {
+	switch b.Kind {
+	case "solid":
 		return len(b.Stops) == 1
+	case "cover":
+		return len(b.Stops) == 0
 	}
 	return len(b.Stops) >= 2 && slices.Contains([]string{"linear", "radial", "conic", "random"}, b.Kind)
 }

@@ -30,7 +30,7 @@
 
   type Item = { id: SongStyle | 'powered'; name: string; url: string; fresh: boolean };
   const { t } = getI18n();
-  const fresh = new Set<SongStyle>(['stripwide', 'pulse', 'poster', 'air', 'line', 'halo', 'fluid']);
+  const fresh = new Set<SongStyle>(['vinyl', 'capsule', 'gallery', 'headline', 'wave', 'ticker']);
   let preview = $state<Item>();
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));

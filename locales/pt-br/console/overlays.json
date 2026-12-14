@@ -65,7 +65,13 @@
     "air": "Ar",
     "line": "Linha",
     "halo": "Halo",
-    "fluid": "Fluido"
+    "fluid": "Fluido",
+    "vinyl": "Vinil",
+    "capsule": "Cápsula",
+    "gallery": "Galeria",
+    "headline": "Manchete",
+    "wave": "Onda",
+    "ticker": "Letreiro"
   },
   "songCustomization": "Personalização",
   "songBackground": "Fundo",
@@ -73,6 +79,7 @@
   "songReset": "Redefinir estilo",
   "songSolid": "Sólido",
   "songGradient": "Gradiente",
+  "songCover": "Cores da capa",
   "songProgressColor": "Cor da barra de progresso",
   "songColor": "Cor",
   "songType": "Tipo",

@@ -65,7 +65,13 @@
     "air": "Воздух",
     "line": "Линия",
     "halo": "Ореол",
-    "fluid": "Поток"
+    "fluid": "Поток",
+    "vinyl": "Винил",
+    "capsule": "Капсула",
+    "gallery": "Галерея",
+    "headline": "Заголовок",
+    "wave": "Волна",
+    "ticker": "Бегущая строка"
   },
   "songCustomization": "Оформление",
   "songBackground": "Фон",
@@ -73,6 +79,7 @@
   "songReset": "Сбросить стиль",
   "songSolid": "Цвет",
   "songGradient": "Градиент",
+  "songCover": "Цвета обложки",
   "songProgressColor": "Цвет шкалы прогресса",
   "songColor": "Цвет",
   "songType": "Тип",

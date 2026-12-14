@@ -65,7 +65,13 @@
     "air": "Luft",
     "line": "Linie",
     "halo": "Halo",
-    "fluid": "Fluid"
+    "fluid": "Fluid",
+    "vinyl": "Vinyl",
+    "capsule": "Kapsel",
+    "gallery": "Galerie",
+    "headline": "Schlagzeile",
+    "wave": "Welle",
+    "ticker": "Ticker"
   },
   "songCustomization": "Anpassung",
   "songBackground": "Hintergrund",
@@ -73,6 +79,7 @@
   "songReset": "Stil zurücksetzen",
   "songSolid": "Einfarbig",
   "songGradient": "Verlauf",
+  "songCover": "Coverfarben",
   "songProgressColor": "Farbe der Fortschrittsleiste",
   "songColor": "Farbe",
   "songType": "Typ",
