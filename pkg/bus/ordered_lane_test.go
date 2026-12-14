@@ -197,6 +197,23 @@ func TestConsumeOrderedPinsOneConsumerAndFailsOver(t *testing.T) {
 	require.Equal(t, sequentialInts(10, 20), standby.delivered(subject))
 }
 
+func TestConsumeOrderedDoesNotStealBetweenLegacyPulls(t *testing.T) {
+	f := newBusFixture(t)
+	subject := orderedSubject("pull")
+	group := "ordered-" + nuid.Next()
+	f.appendMessage(t, subject, "0")
+	cfg := laneConsumerConfig(subject, group, durableName(group, subject), 5)
+	cfg.DeliverSubject, cfg.DeliverGroup = "", ""
+	before, err := f.js.AddConsumer(DataStream.Name, cfg)
+	require.NoError(t, err)
+	recorder := &orderedRecorder{}
+	_, err = ConsumeOrdered(t.Context(), orderedTestConfig(f.url, group, 1, subject), recorder.handle)
+	require.ErrorContains(t, err, "explicit pull consumer cutover")
+	after, err := f.js.ConsumerInfo(DataStream.Name, cfg.Name)
+	require.NoError(t, err)
+	require.Equal(t, before.Created, after.Created)
+}
+
 func TestConsumeOrderedProtectsBothSidesOfLegacyHandoff(t *testing.T) {
 	fixture := newBusFixture(t)
 	subject := orderedSubject("handoff")

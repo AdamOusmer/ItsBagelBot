@@ -36,12 +36,15 @@ func TestMustOpenRequiresConfiguredSchemaBeforeConnecting(t *testing.T) {
 
 func TestMustOpenOwnsIndependentClientsAndMigrations(t *testing.T) {
 	configureDatabase(t)
-	core := svcboot.Core{Ctx: t.Context(), Log: zap.NewNop()}
+	deadline := time.Now().Add(5 * time.Minute)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	core := svcboot.Core{Ctx: ctx, Log: zap.NewNop()}
 	var migrated []*ent.Client
 	migrate := func(ctx context.Context, client *ent.Client, name string) error {
-		deadline, ok := ctx.Deadline()
+		got, ok := ctx.Deadline()
 		require.True(t, ok)
-		require.LessOrEqual(t, time.Until(deadline), time.Minute)
+		require.Equal(t, deadline, got)
 		require.Equal(t, dialect.MySQL, name)
 		migrated = append(migrated, client)
 		return nil

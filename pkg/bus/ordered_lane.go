@@ -254,7 +254,10 @@ func provisionOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.Con
 const orderedSuccessor = "__ordered_v4"
 
 func migrateOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, legacy *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
-	if legacy.PushBound || legacy.NumWaiting != 0 {
+	if legacy.Config.DeliverSubject == "" {
+		return nil, fmt.Errorf("bus: consumer %q requires an explicit pull consumer cutover", desired.Name)
+	}
+	if legacy.PushBound {
 		return nil, errOrderedStandby
 	}
 	if newerConsumerContract(legacy.Config.Metadata, desired.Metadata) {
@@ -284,11 +287,7 @@ func fenceLegacyConsumer(ctx context.Context, js jsapi.JetStream, cfg, desired j
 		cfg.Metadata = make(map[string]string)
 	}
 	cfg.Metadata[consumerContractMetadata] = desired.Metadata[consumerContractMetadata]
-	if cfg.DeliverSubject != "" {
-		_, err := js.UpdatePushConsumer(ctx, DataStream.Name, cfg)
-		return err
-	}
-	_, err := js.UpdateConsumer(ctx, DataStream.Name, cfg)
+	_, err := js.UpdatePushConsumer(ctx, DataStream.Name, cfg)
 	return err
 }
 
