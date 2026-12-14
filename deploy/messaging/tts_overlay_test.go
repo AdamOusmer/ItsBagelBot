@@ -379,10 +379,12 @@ func isOverlayResourceName(value string) bool {
 
 func TestGatewayDeliversUsageToOverlayFeed(t *testing.T) {
 	s := startLiveACLServer(t, committedACL(t), true)
-	feed := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, nats.PermissionErrOnSubscribe(true))
+	connect := func(string) (*nats.Conn, error) {
+		return s.connectRole(t, roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, nats.PermissionErrOnSubscribe(true)), nil
+	}
 	gateway := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
 	received := make(chan overlaysrpc.UsageNotice, 1)
-	queue := bus.CoreQueue{NC: feed, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}
+	queue := bus.CoreQueue{Connect: connect, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}
 	sub, err := bus.QueueSubscribeCore(t.Context(), queue, func(_ string, notice overlaysrpc.UsageNotice) { received <- notice })
 	require.NoError(t, err)
 	defer sub.Close()

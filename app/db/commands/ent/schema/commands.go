@@ -91,7 +91,10 @@ func (Commands) Annotations() []entschema.Annotation {
 }
 
 func normalizeCreatedAt(m ent.Mutation) error {
-	raw, _ := m.Field("created_at")
+	raw, set := m.Field("created_at")
+	if !set {
+		return nil
+	}
 	created, ok := raw.(time.Time)
 	if !ok {
 		return nil
