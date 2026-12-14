@@ -56,7 +56,7 @@ func (f *checkinFixture) pipeline(t *testing.T, channel string) *Pipeline {
 	t.Helper()
 	f.store.scope = data.CounterScopeViewerCommand
 	f.views = map[string]projection.ModuleView{
-		catalog.ModChannelpoints: {IsEnabled: true, Configs: []byte(`{"checkinSync":true,"rewards":[
+		catalog.ModChannelpoints: {IsEnabled: true, Configs: []byte(`{"rewards":[
 			{"title":"Another reward","counter":"other"},
 			{"title":"Check In","counter":"checkin","counterScope":"viewer_command","isEnabled":false,"action":"chat"}
 		]}`)},
@@ -130,13 +130,12 @@ func TestProcessCheckinSyncChannelAndSwitch(t *testing.T) {
 			require.Len(t, replies(t, p, env), 1)
 		})
 	}
-	for _, config := range []string{
-		`{"checkinSync":false,"rewards":[{"counter":"checkin","title":"Check In"}]}`,
-		`{"rewards":[{"counter":"checkin","title":"Check In"}]}`,
-		`{"checkinSync":true,"rewards":[{"counter":"other","title":"Check In"}]}`,
-		`{"checkinSync":true,"rewards":[{"counter":"checkin","title":"one"},{"counter":"checkin","title":"two"}]}`,
+	for _, view := range []projection.ModuleView{
+		{IsEnabled: false, Configs: []byte(`{"rewards":[{"counter":"checkin","title":"Check In"}]}`)},
+		{IsEnabled: true, Configs: []byte(`{"rewards":[{"counter":"other","title":"Check In"}]}`)},
+		{IsEnabled: true, Configs: []byte(`{"rewards":[{"counter":"checkin","title":"one"},{"counter":"checkin","title":"two"}]}`)},
 	} {
-		f.views[catalog.ModChannelpoints] = projection.ModuleView{IsEnabled: true, Configs: []byte(config)}
+		f.views[catalog.ModChannelpoints] = view
 		assert.Len(t, replies(t, p, checkinChat(text)), 1)
 	}
 	assert.Len(t, f.store.writes, 1)
