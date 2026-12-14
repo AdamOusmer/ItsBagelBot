@@ -128,12 +128,9 @@ func (c *OrderedConsumer) start(ctx context.Context, cfg OrderedLaneConfig, hand
 			txnName:       "consume " + normalizedDestination(subject),
 			log:           log.With(zap.String("subject", subject)),
 		}
-		consumer, err := provisionOrdered(ctx, c.js, lane.consumerConfig())
-		if err != nil {
+		if err := lane.attach(ctx); err != nil && !errors.Is(err, errOrderedStandby) {
 			return err
 		}
-		lane.consumer = consumer
-		lane.bound = consumer.CachedInfo().Created
 		c.lanes = append(c.lanes, lane)
 	}
 	if err := verifyDataGeneration(ctx, c.js, stream.CachedInfo().Created.UnixNano()); err != nil {
@@ -258,7 +255,7 @@ const orderedSuccessor = "__ordered_v4"
 
 func migrateOrdered(ctx context.Context, js jsapi.JetStream, desired jsapi.ConsumerConfig, legacy *jsapi.ConsumerInfo) (jsapi.Consumer, error) {
 	if legacy.PushBound || legacy.NumWaiting != 0 {
-		return nil, fmt.Errorf("bus: consumer %q still has an active subscriber", desired.Name)
+		return nil, errOrderedStandby
 	}
 	if newerConsumerContract(legacy.Config.Metadata, desired.Metadata) {
 		return nil, fmt.Errorf("bus: consumer %q requires a newer contract", desired.Name)
@@ -361,13 +358,29 @@ func (l *orderedLane) rebind(ctx context.Context) error {
 	if err := verifyDataGeneration(ctx, l.js, l.streamCreated); err != nil {
 		return err
 	}
-	l.pendingFetch = 0
-	l.consumer = consumer
-	l.bound = consumer.CachedInfo().Created
+	l.bind(consumer)
 	return nil
 }
 
+func (l *orderedLane) attach(ctx context.Context) error {
+	consumer, err := provisionOrdered(ctx, l.js, l.consumerConfig())
+	if err != nil {
+		return err
+	}
+	l.bind(consumer)
+	return nil
+}
+
+func (l *orderedLane) bind(consumer jsapi.Consumer) {
+	l.pendingFetch = 0
+	l.consumer = consumer
+	l.bound = consumer.CachedInfo().Created
+}
+
 func (l *orderedLane) pass(ctx context.Context) error {
+	if l.consumer == nil {
+		return jsapi.ErrConsumerNotFound
+	}
 	started := time.Now()
 	batch, err := l.fetch()
 	if err != nil {

@@ -210,18 +210,20 @@ func TestConsumeOrderedProtectsBothSidesOfLegacyHandoff(t *testing.T) {
 	msg := <-incoming
 	recorder := &orderedRecorder{}
 	ordered := orderedTestConfig(fixture.url, group, 5, subject)
-	_, err = ConsumeOrdered(t.Context(), ordered, recorder.handle)
-	require.ErrorContains(t, err, "active subscriber")
+	standby := openOrdered(t, ordered, recorder.handle)
+	require.True(t, standby.Healthy())
 	require.True(t, msg.Ack())
+	fixture.publishRange(t, subject, 1, 2)
+	require.True(t, (<-incoming).Ack())
+	require.Empty(t, recorder.delivered(subject))
 	require.NoError(t, legacy.Close())
 
-	openOrdered(t, ordered, recorder.handle)
+	fixture.publishRange(t, subject, 2, 4)
+	require.Eventually(t, func() bool {
+		return slices.Contains(recorder.delivered(subject), 3)
+	}, orderedTestTimeout, 20*time.Millisecond)
 	_, err = NewLaneSubscriber(cfg, zap.NewNop())
 	require.ErrorContains(t, err, "newer contract")
-	fixture.publishRange(t, subject, 1, 3)
-	require.Eventually(t, func() bool {
-		return slices.Contains(recorder.delivered(subject), 2)
-	}, orderedTestTimeout, 20*time.Millisecond)
 }
 
 func TestConsumeOrderedConvertsLegacyDurableAtTheAckFloor(t *testing.T) {

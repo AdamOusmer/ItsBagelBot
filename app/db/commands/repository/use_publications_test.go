@@ -215,10 +215,11 @@ func TestCommandUsesRecoverWhileOriginalPublisherUnavailable(t *testing.T) {
 	restarted := repository.NewCommands(client, pub, nil, zap.NewNop())
 	restarted.StartPublications(ctx, nil)
 	defer restarted.Close(ctx)
+	require.Never(t, func() bool { return len(pub.On(data.SubjectCommandChanged)) > 0 }, 1500*time.Millisecond, 20*time.Millisecond)
 	require.Eventually(t, func() bool {
 		row, err := client.Commands.Query().Only(ctx)
 		return err == nil && !row.UsesDirty
-	}, 3*time.Second, 20*time.Millisecond)
+	}, 6*time.Second, 20*time.Millisecond)
 	paused.release <- struct{}{}
 	events := pub.On(data.SubjectCommandChanged)
 	require.Len(t, events, 1)

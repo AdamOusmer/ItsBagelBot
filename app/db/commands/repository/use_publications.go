@@ -19,6 +19,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const usePublishTimeout = 3 * time.Second
+
 func (r *Commands) publishDirtyUses(keys []commandKey) []commandKey {
 	for len(keys) > 0 {
 		n := usePublicationSize(keys)
@@ -47,7 +49,7 @@ func usePublicationSize(keys []commandKey) int {
 }
 
 func (r *Commands) publishUseChunk(keys []commandKey) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), usePublishTimeout)
 	defer cancel()
 	txn := r.app.StartTransaction("publish command uses")
 	defer txn.End()
@@ -121,8 +123,9 @@ func (r *Commands) clearConfirmedUses(ctx context.Context, confirmed []predicate
 
 func (r *Commands) recoverDirtyUses(ctx context.Context) {
 	after := 0
+	cutoff := time.Now().Add(-usePublishTimeout)
 	for ctx.Err() == nil {
-		query := r.client.Commands.Query().Where(commands.UsesDirtyEQ(true), commands.IDGT(after)).Order(ent.Asc(commands.FieldID)).Limit(flushMaxSize)
+		query := r.client.Commands.Query().Where(commands.UsesDirtyEQ(true), commands.MovingEQ(false), commands.UpdatedAtLTE(cutoff), commands.IDGT(after)).Order(ent.Asc(commands.FieldID)).Limit(flushMaxSize)
 		query.Select(commands.FieldID, commands.FieldUserID)
 		rows, err := db.WithQuery(ctx, query.All)
 		if err != nil {
