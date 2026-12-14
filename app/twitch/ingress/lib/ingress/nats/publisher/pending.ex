@@ -17,7 +17,7 @@ defmodule Ingress.Nats.Publisher.Pending do
   @type table :: :ets.table()
   @type counter :: :atomics.atomics_ref()
   @type id :: pos_integer()
-  @type row :: tuple()
+  @type row :: {id(), :single | :batch | :batch_hold, pos_integer(), integer()}
 
   @spec new_table(non_neg_integer()) :: table()
   def new_table(index) do
@@ -51,20 +51,29 @@ defmodule Ingress.Nats.Publisher.Pending do
   @spec next_id(counter()) :: id()
   def next_id(counter), do: :atomics.add_get(counter, @idx_next_id, 1)
 
-  @spec insert_single(table(), id(), String.t(), term(), pos_integer()) :: true
-  def insert_single(table, id, subject, payload, attempts),
-    do: :ets.insert(table, {id, :single, subject, payload, attempts, now_ms()})
+  @spec insert_single(table(), id(), {String.t(), term()}, pos_integer()) :: true
+  def insert_single(table, id, message, attempts),
+    do: :ets.insert(table, {id, {id, :single, attempts, now_ms()}, message})
 
-  @spec insert_batch(table(), id(), [term()]) :: true
-  def insert_batch(table, id, entries),
-    do: :ets.insert(table, {id, :batch, entries, now_ms()})
+  @spec insert_batch(table(), id(), [term()]) :: pos_integer()
+  def insert_batch(table, id, entries) do
+    count = length(entries)
+    :ets.insert(table, {id, {id, :batch, count, now_ms()}, entries})
+    count
+  end
 
   @spec insert_batch_hold(table(), id(), integer(), pos_integer()) :: true
   def insert_batch_hold(table, id, stamp, count),
-    do: :ets.insert(table, {id, :batch_hold, count, stamp})
+    do: :ets.insert(table, {id, {id, :batch_hold, count, stamp}, nil})
 
-  @spec lookup(table(), id()) :: [row()]
-  def lookup(table, id), do: :ets.lookup(table, id)
+  @spec lookup(table(), id()) :: row() | nil
+  def lookup(table, id), do: :ets.lookup_element(table, id, 2, nil)
+
+  @spec take_rejected(table(), id()) :: term()
+  def take_rejected(table, id) do
+    [{^id, _metadata, payload}] = :ets.take(table, id)
+    payload
+  end
 
   @spec delete(table(), id()) :: true
   def delete(table, id), do: :ets.delete(table, id)
@@ -72,10 +81,14 @@ defmodule Ingress.Nats.Publisher.Pending do
   @spec expired(table(), integer(), integer()) :: [row()]
   def expired(table, ack_deadline, batch_deadline) do
     :ets.select(table, [
-      {{:_, :single, :_, :_, :_, :"$1"}, [{:"=<", :"$1", ack_deadline}], [:"$_"]},
-      {{:_, :batch, :_, :"$1"}, [{:"=<", :"$1", ack_deadline}], [:"$_"]},
-      {{:_, :batch_hold, :_, :"$1"}, [{:"=<", :"$1", batch_deadline}], [:"$_"]}
+      expired_row(:single, ack_deadline),
+      expired_row(:batch, ack_deadline),
+      expired_row(:batch_hold, batch_deadline)
     ])
+  end
+
+  defp expired_row(kind, deadline) do
+    {{:_, {:_, kind, :_, :"$1"}, :_}, [{:"=<", :"$1", deadline}], [{:element, 2, :"$_"}]}
   end
 
   # Settle via resolve/fail only: deleting a row without releasing its slot leaks the slot.

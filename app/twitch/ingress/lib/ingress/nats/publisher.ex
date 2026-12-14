@@ -339,8 +339,8 @@ defmodule Ingress.Nats.Publisher do
   defp ack_wire({:batch_start, _id}), do: Atomic
   defp ack_wire({:batch_commit, _id}), do: Atomic
 
-  defp row_wire({_id, :single, _subject, _payload, _attempts, _stamp}), do: Single
-  defp row_wire({_id, :batch, _entries, _stamp}), do: Atomic
+  defp row_wire({_id, :single, _attempts, _stamp}), do: Single
+  defp row_wire({_id, :batch, _count, _stamp}), do: Atomic
   defp row_wire({_id, :batch_hold, _count, _stamp}), do: Atomic
 
   defp ensure_subscribed(state) do

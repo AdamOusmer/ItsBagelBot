@@ -14,22 +14,21 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
   @impl Wire
   def send_cohort(entries, %Wire{} = wire) do
     id = Pending.next_id(wire.counter)
-    batch_id = wire.batch_token <> "-" <> Integer.to_string(id)
-    Pending.insert_batch(wire.table, id, entries)
+    count = Pending.insert_batch(wire.table, id, entries)
     Pending.batch_opened(wire.counter)
 
-    case write(entries, batch_id, id, wire) do
+    case write(entries, count, id, wire) do
       :ok ->
         :ok
 
       # The commit may have reached the socket: a replay could double-store the cohort.
       {:error, _reason} ->
-        fail(id, entries, wire)
+        fail(id, count, wire)
     end
   end
 
-  defp write(entries, batch_id, id, wire) do
-    last = length(entries)
+  defp write(entries, last, id, wire) do
+    batch_id = wire.batch_token <> "-" <> Integer.to_string(id)
 
     {body, [commit]} =
       entries
@@ -75,22 +74,22 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
   def ack({:batch_start, _id}, "", %Wire{}), do: :ok
 
   def ack({:batch_start, id}, body, %Wire{} = wire),
-    do: with_row(id, wire, Wire.classify(body), &opened/3)
+    do: with_row(id, wire, body, &opened/3)
 
   def ack({:batch_commit, id}, body, %Wire{} = wire),
-    do: with_row(id, wire, Wire.classify(body), &committed/3)
+    do: with_row(id, wire, body, &committed/3)
 
   @impl Wire
-  def expire({_id, :batch, _entries, _stamp} = row, %Wire{} = wire), do: abandon(row, wire)
+  def expire({_id, :batch, _count, _stamp} = row, %Wire{} = wire), do: abandon(row, wire)
   def expire({id, :batch_hold, _count, _stamp}, %Wire{} = wire), do: release_hold(id, wire)
 
-  defp with_row(id, wire, outcome, resolve) do
+  defp with_row(id, wire, body, resolve) do
     case Pending.lookup(wire.table, id) do
-      [{^id, :batch, _entries, _stamp} = row] ->
-        resolve.(outcome, row, wire)
+      {^id, :batch, _count, _stamp} = row ->
+        resolve.(Wire.classify(body), row, wire)
 
-      [{^id, :batch_hold, count, _stamp}] ->
-        if outcome == :ok, do: Metrics.count("Nats/PublishLateBatchAck", count)
+      {^id, :batch_hold, count, _stamp} ->
+        if Wire.classify(body) == :ok, do: Metrics.count("Nats/PublishLateBatchAck", count)
         release_hold(id, wire)
 
       _ ->
@@ -124,29 +123,27 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
     :ok
   end
 
-  defp fallback({id, :batch, entries, _stamp}, wire) do
-    Pending.delete(wire.table, id)
+  defp fallback({id, :batch, _count, _stamp}, wire) do
+    entries = Pending.take_rejected(wire.table, id)
     Pending.batch_closed(wire.counter)
     Pending.batch_fallback(wire.counter)
     Single.send_cohort(entries, wire)
   end
 
-  defp resolve({id, :batch, entries, stamp}, wire) do
-    count = length(entries)
+  defp resolve({id, :batch, count, stamp}, wire) do
     Pending.resolve(wire.table, wire.counter, id, count)
     Wire.record_ack_latency(id, stamp, count)
     Pending.batch_closed(wire.counter)
   end
 
-  defp fail({id, :batch, entries, _stamp}, wire), do: fail(id, entries, wire)
+  defp fail({id, :batch, count, _stamp}, wire), do: fail(id, count, wire)
 
-  defp fail(id, entries, wire) do
-    settle_failed(id, entries, wire)
+  defp fail(id, count, wire) do
+    Pending.fail(wire.table, wire.counter, id, count)
     Pending.batch_closed(wire.counter)
   end
 
-  defp abandon({id, :batch, entries, stamp}, wire) do
-    count = length(entries)
+  defp abandon({id, :batch, count, stamp}, wire) do
     Metrics.count("Nats/PublishBatchAckTimeout", count)
     Pending.fail(wire.table, wire.counter, id, count)
     Pending.insert_batch_hold(wire.table, id, stamp, count)
@@ -157,7 +154,4 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
     Pending.delete(wire.table, id)
     Pending.batch_closed(wire.counter)
   end
-
-  defp settle_failed(id, entries, wire),
-    do: Pending.fail(wire.table, wire.counter, id, length(entries))
 end

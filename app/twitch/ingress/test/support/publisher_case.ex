@@ -44,14 +44,10 @@ defmodule Ingress.PublisherCase do
   def age_pending_rows(ctx) do
     expired = System.monotonic_time(:millisecond) - 10_000_000
 
-    for row <- :ets.tab2list(ctx.table), do: :ets.insert(ctx.table, age_row(row, expired))
+    for {id, {id, kind, n, _stamp}, _payload} <- :ets.tab2list(ctx.table) do
+      :ets.update_element(ctx.table, id, {2, {id, kind, n, expired}})
+    end
 
     :ok
   end
-
-  defp age_row({id, :single, subject, json, attempts, _ts}, expired),
-    do: {id, :single, subject, json, attempts, expired}
-
-  defp age_row({id, :batch, entries, _ts}, expired), do: {id, :batch, entries, expired}
-  defp age_row({id, :batch_hold, count, _ts}, expired), do: {id, :batch_hold, count, expired}
 end
