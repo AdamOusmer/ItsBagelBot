@@ -69,6 +69,7 @@ var (
 	CommandWatermarksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUint64, Increment: true},
 		{Name: "position", Type: field.TypeInt},
+		{Name: "retired_through", Type: field.TypeInt64, Default: 0},
 	}
 	// CommandWatermarksTable holds the schema information for the "command_watermarks" table.
 	CommandWatermarksTable = &schema.Table{
@@ -80,6 +81,7 @@ var (
 	CommandsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "user_id", Type: field.TypeUint64},
+		{Name: "account_created_at", Type: field.TypeInt64, Default: 0},
 		{Name: "revision", Type: field.TypeInt, Default: 1},
 		{Name: "moving", Type: field.TypeBool, Default: false},
 		{Name: "name", Type: field.TypeString},
@@ -106,12 +108,12 @@ var (
 			{
 				Name:    "commands_uses_dirty",
 				Unique:  false,
-				Columns: []*schema.Column{CommandsColumns[14]},
+				Columns: []*schema.Column{CommandsColumns[15]},
 			},
 			{
 				Name:    "commands_user_id_name",
 				Unique:  true,
-				Columns: []*schema.Column{CommandsColumns[1], CommandsColumns[4]},
+				Columns: []*schema.Column{CommandsColumns[1], CommandsColumns[5]},
 			},
 		},
 	}

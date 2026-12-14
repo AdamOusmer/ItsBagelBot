@@ -65,11 +65,11 @@ func (s commandShutdown) stop() {
 }
 
 func deleteAllForUser(repo *repository.Commands, fetches *repository.Fetches, log *zap.Logger) func(*bus.Message) error {
-	return consumers.OnUserDeleted(serviceName, log, func(ctx context.Context, userID uint64, cutoff time.Time) error {
-		if err := repo.DeleteAllForUser(ctx, userID, cutoff); err != nil {
+	return consumers.OnAccountDeleted(serviceName, log, func(ctx context.Context, dto data.UserDeletedDTO, cutoff time.Time) error {
+		if err := repo.EraseAccount(ctx, dto, cutoff); err != nil {
 			return err
 		}
-		return fetches.DeleteAllForUser(ctx, userID, cutoff)
+		return fetches.DeleteAllForUser(ctx, dto.UserID, cutoff)
 	})
 }
 
@@ -97,6 +97,7 @@ func main() {
 	pub := h.Publisher(n.Pub)
 	repo := repository.NewCommands(client, pub, core.NR, log)
 	repo.SetAnalytics(recorder)
+	repo.SetAccountInstanceResolver(databoot.AccountInstance(n.RPC))
 	// Must run before RPC and consumer traffic so a concurrent edit cannot race it.
 	if err := store.Migrate(repo.BackfillBumpCounterFromTokens); err != nil {
 		log.Error("bump_counter backfill failed; commands keep their prior (unset) bump_counter", zap.Error(err))

@@ -7,6 +7,7 @@ import (
 	"ItsBagelBot/app/db/commands/ent/commandpublication"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/commandusebatch"
+	"ItsBagelBot/app/db/commands/ent/commandwatermark"
 	"ItsBagelBot/app/db/commands/ent/deliveryoffset"
 	"ItsBagelBot/app/db/commands/ent/fetchdefinition"
 	"ItsBagelBot/app/db/commands/ent/fetchkey"
@@ -63,26 +64,36 @@ func init() {
 			return nil
 		}
 	}()
+	commandwatermarkFields := schema.CommandWatermark{}.Fields()
+	_ = commandwatermarkFields
+	// commandwatermarkDescRetiredThrough is the schema descriptor for retired_through field.
+	commandwatermarkDescRetiredThrough := commandwatermarkFields[2].Descriptor()
+	// commandwatermark.DefaultRetiredThrough holds the default value on creation for the retired_through field.
+	commandwatermark.DefaultRetiredThrough = commandwatermarkDescRetiredThrough.Default.(int64)
 	commandsHooks := schema.Commands{}.Hooks()
 	commands.Hooks[0] = commandsHooks[0]
 	commandsFields := schema.Commands{}.Fields()
 	_ = commandsFields
+	// commandsDescAccountCreatedAt is the schema descriptor for account_created_at field.
+	commandsDescAccountCreatedAt := commandsFields[1].Descriptor()
+	// commands.DefaultAccountCreatedAt holds the default value on creation for the account_created_at field.
+	commands.DefaultAccountCreatedAt = commandsDescAccountCreatedAt.Default.(int64)
 	// commandsDescRevision is the schema descriptor for revision field.
-	commandsDescRevision := commandsFields[1].Descriptor()
+	commandsDescRevision := commandsFields[2].Descriptor()
 	// commands.DefaultRevision holds the default value on creation for the revision field.
 	commands.DefaultRevision = commandsDescRevision.Default.(int)
 	// commands.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
 	commands.RevisionValidator = commandsDescRevision.Validators[0].(func(int) error)
 	// commandsDescMoving is the schema descriptor for moving field.
-	commandsDescMoving := commandsFields[2].Descriptor()
+	commandsDescMoving := commandsFields[3].Descriptor()
 	// commands.DefaultMoving holds the default value on creation for the moving field.
 	commands.DefaultMoving = commandsDescMoving.Default.(bool)
 	// commandsDescName is the schema descriptor for name field.
-	commandsDescName := commandsFields[3].Descriptor()
+	commandsDescName := commandsFields[4].Descriptor()
 	// commands.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	commands.NameValidator = commandsDescName.Validators[0].(func(string) error)
 	// commandsDescResponse is the schema descriptor for response field.
-	commandsDescResponse := commandsFields[5].Descriptor()
+	commandsDescResponse := commandsFields[6].Descriptor()
 	// commands.ResponseValidator is a validator for the "response" field. It is called by the builders before save.
 	commands.ResponseValidator = func() func(string) error {
 		validators := commandsDescResponse.Validators
@@ -100,51 +111,51 @@ func init() {
 		}
 	}()
 	// commandsDescIsActive is the schema descriptor for is_active field.
-	commandsDescIsActive := commandsFields[6].Descriptor()
+	commandsDescIsActive := commandsFields[7].Descriptor()
 	// commands.DefaultIsActive holds the default value on creation for the is_active field.
 	commands.DefaultIsActive = commandsDescIsActive.Default.(bool)
 	// commandsDescStreamOnlineOnly is the schema descriptor for stream_online_only field.
-	commandsDescStreamOnlineOnly := commandsFields[7].Descriptor()
+	commandsDescStreamOnlineOnly := commandsFields[8].Descriptor()
 	// commands.DefaultStreamOnlineOnly holds the default value on creation for the stream_online_only field.
 	commands.DefaultStreamOnlineOnly = commandsDescStreamOnlineOnly.Default.(bool)
 	// commandsDescPerm is the schema descriptor for perm field.
-	commandsDescPerm := commandsFields[8].Descriptor()
+	commandsDescPerm := commandsFields[9].Descriptor()
 	// commands.DefaultPerm holds the default value on creation for the perm field.
 	commands.DefaultPerm = commandsDescPerm.Default.(string)
 	// commandsDescCooldown is the schema descriptor for cooldown field.
-	commandsDescCooldown := commandsFields[9].Descriptor()
+	commandsDescCooldown := commandsFields[10].Descriptor()
 	// commands.DefaultCooldown holds the default value on creation for the cooldown field.
 	commands.DefaultCooldown = commandsDescCooldown.Default.(uint)
 	// commandsDescUserCooldown is the schema descriptor for user_cooldown field.
-	commandsDescUserCooldown := commandsFields[10].Descriptor()
+	commandsDescUserCooldown := commandsFields[11].Descriptor()
 	// commands.DefaultUserCooldown holds the default value on creation for the user_cooldown field.
 	commands.DefaultUserCooldown = commandsDescUserCooldown.Default.(uint)
 	// commandsDescAllowedUserID is the schema descriptor for allowed_user_id field.
-	commandsDescAllowedUserID := commandsFields[11].Descriptor()
+	commandsDescAllowedUserID := commandsFields[12].Descriptor()
 	// commands.DefaultAllowedUserID holds the default value on creation for the allowed_user_id field.
 	commands.DefaultAllowedUserID = commandsDescAllowedUserID.Default.(uint64)
 	// commandsDescUses is the schema descriptor for uses field.
-	commandsDescUses := commandsFields[12].Descriptor()
+	commandsDescUses := commandsFields[13].Descriptor()
 	// commands.DefaultUses holds the default value on creation for the uses field.
 	commands.DefaultUses = commandsDescUses.Default.(int64)
 	// commands.UsesValidator is a validator for the "uses" field. It is called by the builders before save.
 	commands.UsesValidator = commandsDescUses.Validators[0].(func(int64) error)
 	// commandsDescUsesDirty is the schema descriptor for uses_dirty field.
-	commandsDescUsesDirty := commandsFields[13].Descriptor()
+	commandsDescUsesDirty := commandsFields[14].Descriptor()
 	// commands.DefaultUsesDirty holds the default value on creation for the uses_dirty field.
 	commands.DefaultUsesDirty = commandsDescUsesDirty.Default.(bool)
 	// commandsDescBumpCounter is the schema descriptor for bump_counter field.
-	commandsDescBumpCounter := commandsFields[14].Descriptor()
+	commandsDescBumpCounter := commandsFields[15].Descriptor()
 	// commands.DefaultBumpCounter holds the default value on creation for the bump_counter field.
 	commands.DefaultBumpCounter = commandsDescBumpCounter.Default.(string)
 	// commands.BumpCounterValidator is a validator for the "bump_counter" field. It is called by the builders before save.
 	commands.BumpCounterValidator = commandsDescBumpCounter.Validators[0].(func(string) error)
 	// commandsDescCreatedAt is the schema descriptor for created_at field.
-	commandsDescCreatedAt := commandsFields[15].Descriptor()
+	commandsDescCreatedAt := commandsFields[16].Descriptor()
 	// commands.DefaultCreatedAt holds the default value on creation for the created_at field.
 	commands.DefaultCreatedAt = commandsDescCreatedAt.Default.(func() time.Time)
 	// commandsDescUpdatedAt is the schema descriptor for updated_at field.
-	commandsDescUpdatedAt := commandsFields[16].Descriptor()
+	commandsDescUpdatedAt := commandsFields[17].Descriptor()
 	// commands.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	commands.DefaultUpdatedAt = commandsDescUpdatedAt.Default.(func() time.Time)
 	// commands.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

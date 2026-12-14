@@ -158,3 +158,61 @@ func TestLiveMoveExcludesOtherRecoveryWorkers(t *testing.T) {
 	require.Empty(t, started)
 	require.True(t, delivered)
 }
+
+func TestEraseAccountRetiresPendingMoveBeforeRecreation(t *testing.T) {
+	client, _, repo := setup(t)
+	ctx := t.Context()
+	defer repo.Close(ctx)
+	epoch := int64(100)
+	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return epoch, nil })
+	repo.StartPublications(ctx, func(_ context.Context, req commandsrpc.ModuleMove) (commandsrpc.MoveReply, error) {
+		require.EqualValues(t, 100, req.AccountCreatedAt)
+		return commandsrpc.MoveReply{}, context.DeadlineExceeded
+	})
+	in := spec("reserved", "new", false, 0)
+	_, err := repo.Move(ctx, 1001, in, commandsrpc.ModuleChange{Enabled: true, AutomationID: "recipe", Revision: 1})
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	deleted := data.UserDeletedDTO{UserID: 1001, AccountCreatedAt: epoch}
+	require.NoError(t, repo.EraseAccount(ctx, deleted, time.Time{}))
+	require.Zero(t, client.CommandMove.Query().CountX(ctx))
+	require.ErrorIs(t, repo.Upsert(1001, in), repository.ErrCommandConflict)
+	epoch = 101
+	require.NoError(t, repo.Upsert(1001, in))
+	require.NoError(t, repo.EraseAccount(ctx, deleted, time.Now().Add(time.Minute)))
+	require.Equal(t, epoch, client.Commands.Query().OnlyX(ctx).AccountCreatedAt)
+}
+
+func TestCommandSnapshotBackfillsLegacyStampOnce(t *testing.T) {
+	client, _, repo := setup(t)
+	ctx := t.Context()
+	defer repo.Close(ctx)
+	require.NoError(t, repo.Upsert(1001, spec("legacy", "keep", false, 0)))
+	epoch := time.Now().Add(-time.Minute).UnixMicro()
+	calls := 0
+	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { calls++; return epoch, nil })
+	for range 2 {
+		snapshot, err := repo.Snapshot(ctx, 1001)
+		require.NoError(t, err)
+		require.Len(t, snapshot.Commands, 1)
+		require.Equal(t, epoch, snapshot.Commands[0].AccountCreatedAt)
+	}
+	require.Equal(t, 1, calls)
+	require.Equal(t, epoch, client.Commands.Query().OnlyX(ctx).AccountCreatedAt)
+}
+
+func TestLegacyCommandOlderThanReplacementIsNotRebound(t *testing.T) {
+	client, _, repo := setup(t)
+	ctx := t.Context()
+	defer repo.Close(ctx)
+	in := spec("legacy", "private", false, 0)
+	require.NoError(t, repo.Upsert(1001, in))
+	old := client.Commands.Query().OnlyX(ctx)
+	epoch := old.CreatedAt.Add(time.Hour).UnixMicro()
+	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return epoch, nil })
+	snapshot, err := repo.Snapshot(ctx, 1001)
+	require.NoError(t, err)
+	require.Empty(t, snapshot.Commands)
+	in.ExpectedID, in.ExpectedRev = old.ID, old.Revision
+	require.ErrorIs(t, repo.Upsert(1001, in), repository.ErrCommandConflict)
+	require.Zero(t, client.Commands.GetX(ctx, old.ID).AccountCreatedAt)
+}

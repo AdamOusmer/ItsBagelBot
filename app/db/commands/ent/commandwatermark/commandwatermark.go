@@ -13,6 +13,8 @@ const (
 	FieldID = "id"
 	// FieldPosition holds the string denoting the position field in the database.
 	FieldPosition = "position"
+	// FieldRetiredThrough holds the string denoting the retired_through field in the database.
+	FieldRetiredThrough = "retired_through"
 	// Table holds the table name of the commandwatermark in the database.
 	Table = "command_watermarks"
 )
@@ -21,6 +23,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldPosition,
+	FieldRetiredThrough,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -33,6 +36,11 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+var (
+	// DefaultRetiredThrough holds the default value on creation for the "retired_through" field.
+	DefaultRetiredThrough int64
+)
+
 // OrderOption defines the ordering options for the CommandWatermark queries.
 type OrderOption func(*sql.Selector)
 
@@ -44,4 +52,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByPosition orders the results by the position field.
 func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
+// ByRetiredThrough orders the results by the retired_through field.
+func ByRetiredThrough(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetiredThrough, opts...).ToFunc()
 }

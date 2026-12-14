@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
 	loyaltyrepo "ItsBagelBot/app/db/loyalty/repository"
@@ -77,6 +78,7 @@ func TestEarnedRetiredAccountDoesNotResurrect(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, found, "a previously consumed batch cannot reappear after re-enrollment")
 	dto.BatchID = "new-earned"
+	dto.AccountCreatedAt = 200
 	require.NoError(t, postEarnings(t.Context(), r, 3, dto))
 	balance, found, err := r.BalanceGet(t.Context(), 17, 7)
 	require.NoError(t, err)
@@ -144,7 +146,7 @@ func TestOrderedEarningsRollbackAndReplay(t *testing.T) {
 }
 
 func postEarnings(ctx context.Context, r *loyaltyrepo.Loyalty, seq uint64, event data.LoyaltyEarnedDTO) error {
-	return r.ApplyEarnings(ctx, data.EarnedSubject(event.UserID), []loyaltyrepo.EarnedDelivery{{Sequence: seq, Event: event}})
+	return r.ApplyEarnings(ctx, data.EarnedSubject(event.UserID), []loyaltyrepo.EarnedDelivery{{Sequence: seq, Event: event, StoredAt: time.Now()}})
 }
 
 func TestLegacyEarningsReadOldReceiptsWithoutWritingMore(t *testing.T) {
@@ -160,4 +162,28 @@ func TestLegacyEarningsReadOldReceiptsWithoutWritingMore(t *testing.T) {
 	require.EqualValues(t, 10, raw.Balance.Query().OnlyX(ctx).Points)
 	require.Equal(t, 1, raw.EarnedReceipt.Query().CountX(ctx))
 	require.EqualValues(t, 2, raw.CounterOffset.GetX(ctx, data.SubjectLoyaltyEarned).LastSeq)
+}
+
+func TestEarningsFenceDelayedAndLegacyEventsAfterRecreation(t *testing.T) {
+	r, client := sqliteRetentionRepo(t)
+	ctx := t.Context()
+	require.NoError(t, r.DeleteAccount(ctx, 17, 100))
+	require.NoError(t, r.RestoreUser(ctx, 17, 200))
+	event := func(instance int64, points int64) data.LoyaltyEarnedDTO {
+		return data.LoyaltyEarnedDTO{UserID: 17, AccountCreatedAt: instance, Entries: []data.LoyaltyEarnEntry{{ViewerID: 7, Points: points}}}
+	}
+	batch := []loyaltyrepo.EarnedDelivery{
+		{Sequence: 1, Event: event(100, 1), StoredAt: time.UnixMicro(210)},
+		{Sequence: 2, Event: event(0, 2), StoredAt: time.UnixMicro(190)},
+		{Sequence: 3, Event: event(200, 4)},
+		{Sequence: 4, Event: event(0, 8), StoredAt: time.UnixMicro(210)},
+	}
+	subject := data.EarnedSubject(17)
+	require.NoError(t, r.ApplyEarnings(ctx, subject, batch))
+	require.EqualValues(t, 12, client.Balance.Query().OnlyX(ctx).Points)
+	require.EqualValues(t, 4, client.CounterOffset.GetX(ctx, subject).LastSeq)
+	batch = []loyaltyrepo.EarnedDelivery{{Sequence: 5, Event: event(300, 16)}, {Sequence: 6, Event: event(200, 32)}}
+	require.NoError(t, r.ApplyEarnings(ctx, subject, batch))
+	require.NoError(t, r.RestoreUser(ctx, 17, 300))
+	require.EqualValues(t, 16, client.Balance.Query().OnlyX(ctx).Points)
 }

@@ -4,6 +4,7 @@
 package repository_test
 
 import (
+	"context"
 	"testing"
 
 	"ItsBagelBot/internal/domain/event/data"
@@ -61,4 +62,25 @@ func TestCommandMoveFencesAnEditedAlert(t *testing.T) {
 	}
 	require.Equal(t, "off", rig.alertConfig(t)["followEnabled"])
 	require.Equal(t, "keep", rig.alertConfig(t)["followMessage"])
+}
+
+func TestMoveRejectsRetiredAccountAcrossRecreation(t *testing.T) {
+	rig := newAlertRig(t, "retired_move")
+	ctx := t.Context()
+	epoch := int64(100)
+	rig.modules.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return epoch, nil })
+	req := commandsrpc.ModuleMove{Position: 1, UserID: "1001", AccountCreatedAt: epoch, Change: commandsrpc.ModuleChange{FromCommand: true, Name: "Recipe", Definition: []byte(followFlow)}}
+	require.NoError(t, rig.modules.DeleteAccount(ctx, 1001, epoch))
+	for _, owner := range []int64{100, 101} {
+		epoch = owner
+		refused, err := rig.repo.MoveCommand(ctx, req, 1001)
+		require.NoError(t, err)
+		require.Equal(t, rpc.CodeConflict, refused.Rejected)
+		require.Zero(t, rig.client.Automation.Query().CountX(ctx))
+	}
+	req.AccountCreatedAt = epoch
+	req.Position++
+	result, err := rig.repo.MoveCommand(ctx, req, 1001)
+	require.NoError(t, err)
+	require.True(t, result.Applied)
 }

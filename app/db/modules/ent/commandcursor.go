@@ -18,6 +18,8 @@ type CommandCursor struct {
 	ID uint64 `json:"id,omitempty"`
 	// Position holds the value of the "position" field.
 	Position int `json:"position,omitempty"`
+	// RetiredThrough holds the value of the "retired_through" field.
+	RetiredThrough int64 `json:"retired_through,omitempty"`
 	// Outcome holds the value of the "outcome" field.
 	Outcome      []byte `json:"outcome,omitempty"`
 	selectValues sql.SelectValues
@@ -30,7 +32,7 @@ func (*CommandCursor) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case commandcursor.FieldOutcome:
 			values[i] = new([]byte)
-		case commandcursor.FieldID, commandcursor.FieldPosition:
+		case commandcursor.FieldID, commandcursor.FieldPosition, commandcursor.FieldRetiredThrough:
 			values[i] = new(sql.NullInt64)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -58,6 +60,12 @@ func (_m *CommandCursor) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field position", values[i])
 			} else if value.Valid {
 				_m.Position = int(value.Int64)
+			}
+		case commandcursor.FieldRetiredThrough:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field retired_through", values[i])
+			} else if value.Valid {
+				_m.RetiredThrough = value.Int64
 			}
 		case commandcursor.FieldOutcome:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -103,6 +111,9 @@ func (_m *CommandCursor) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
+	builder.WriteString("retired_through=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RetiredThrough))
 	builder.WriteString(", ")
 	builder.WriteString("outcome=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Outcome))

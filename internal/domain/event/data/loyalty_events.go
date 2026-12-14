@@ -107,9 +107,11 @@ type LoyaltyEarnEntry struct {
 }
 
 type LoyaltyEarnedDTO struct {
-	BatchID string             `json:"batch_id,omitempty"`
-	UserID  uint64             `json:"user_id"`
-	Entries []LoyaltyEarnEntry `json:"entries"`
+	AccountCreatedAt int64              `json:"account_created_at,omitempty"`
+	StoredAt         int64              `json:"-"`
+	BatchID          string             `json:"batch_id,omitempty"`
+	UserID           uint64             `json:"user_id"`
+	Entries          []LoyaltyEarnEntry `json:"entries"`
 }
 
 type CounterBumpEntry struct {

@@ -305,6 +305,7 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 
 	mctx := p.leaseContext(env, broadcasterID)
 	defer PutContext(mctx)
+	mctx.AccountCreatedAt = admission.AccountCreatedAt
 	views, err := p.loadMessageProjections(ctx, mctx)
 	if err != nil {
 		traceResult(ctx, "error")

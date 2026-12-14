@@ -22,6 +22,7 @@ type Commands struct {
 func (Commands) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("user_id").Immutable(),
+		field.Int64("account_created_at").Default(0),
 		field.Int("revision").Positive().Default(1),
 		field.Bool("moving").Default(false),
 

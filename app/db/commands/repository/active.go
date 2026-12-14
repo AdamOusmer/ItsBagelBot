@@ -20,6 +20,11 @@ func (r *Commands) SetActive(ctx context.Context, userID uint64, target CommandT
 	if err := validate.CommandName(target.Name); err != nil {
 		return nil, err
 	}
+	epoch, err := r.account(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	target.accountCreatedAt = epoch
 	unlock, err := r.editOrder.acquire(ctx, userID, true)
 	if err != nil {
 		return nil, err
@@ -45,7 +50,7 @@ func (r *Commands) setActiveRow(ctx context.Context, userID uint64, target Comma
 	return db.WithQuery(ctx, func(ctx context.Context) (*ent.Commands, error) {
 		return withCommandTx(ctx, r.client, userID, func(tx *ent.Tx) (*ent.Commands, error) {
 			match := target.match(userID)
-			n, err := tx.Commands.Update().Where(match).SetIsActive(active).AddRevision(1).Save(ctx)
+			n, err := tx.Commands.Update().Where(match, accountMatch(target.accountCreatedAt)).SetAccountCreatedAt(target.accountCreatedAt).SetIsActive(active).AddRevision(1).Save(ctx)
 			if err != nil {
 				return nil, err
 			}

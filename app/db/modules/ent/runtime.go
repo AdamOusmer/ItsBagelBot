@@ -152,8 +152,12 @@ func init() {
 	channelfeedcounter.NameValidator = channelfeedcounterDescName.Validators[0].(func(string) error)
 	commandcursorFields := schema.CommandCursor{}.Fields()
 	_ = commandcursorFields
+	// commandcursorDescRetiredThrough is the schema descriptor for retired_through field.
+	commandcursorDescRetiredThrough := commandcursorFields[2].Descriptor()
+	// commandcursor.DefaultRetiredThrough holds the default value on creation for the retired_through field.
+	commandcursor.DefaultRetiredThrough = commandcursorDescRetiredThrough.Default.(int64)
 	// commandcursorDescOutcome is the schema descriptor for outcome field.
-	commandcursorDescOutcome := commandcursorFields[2].Descriptor()
+	commandcursorDescOutcome := commandcursorFields[3].Descriptor()
 	// commandcursor.OutcomeValidator is a validator for the "outcome" field. It is called by the builders before save.
 	commandcursor.OutcomeValidator = commandcursorDescOutcome.Validators[0].(func([]byte) error)
 	cooldownclaimFields := schema.CooldownClaim{}.Fields()

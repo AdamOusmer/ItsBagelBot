@@ -1389,16 +1389,18 @@ func (m *ChannelFeedCounterMutation) ResetEdge(name string) error {
 // CommandCursorMutation represents an operation that mutates the CommandCursor nodes in the graph.
 type CommandCursorMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *uint64
-	position      *int
-	addposition   *int
-	outcome       *[]byte
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*CommandCursor, error)
-	predicates    []predicate.CommandCursor
+	op                 Op
+	typ                string
+	id                 *uint64
+	position           *int
+	addposition        *int
+	retired_through    *int64
+	addretired_through *int64
+	outcome            *[]byte
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*CommandCursor, error)
+	predicates         []predicate.CommandCursor
 }
 
 var _ ent.Mutation = (*CommandCursorMutation)(nil)
@@ -1561,6 +1563,62 @@ func (m *CommandCursorMutation) ResetPosition() {
 	m.addposition = nil
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (m *CommandCursorMutation) SetRetiredThrough(i int64) {
+	m.retired_through = &i
+	m.addretired_through = nil
+}
+
+// RetiredThrough returns the value of the "retired_through" field in the mutation.
+func (m *CommandCursorMutation) RetiredThrough() (r int64, exists bool) {
+	v := m.retired_through
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetiredThrough returns the old "retired_through" field's value of the CommandCursor entity.
+// If the CommandCursor object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandCursorMutation) OldRetiredThrough(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetiredThrough is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetiredThrough requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetiredThrough: %w", err)
+	}
+	return oldValue.RetiredThrough, nil
+}
+
+// AddRetiredThrough adds i to the "retired_through" field.
+func (m *CommandCursorMutation) AddRetiredThrough(i int64) {
+	if m.addretired_through != nil {
+		*m.addretired_through += i
+	} else {
+		m.addretired_through = &i
+	}
+}
+
+// AddedRetiredThrough returns the value that was added to the "retired_through" field in this mutation.
+func (m *CommandCursorMutation) AddedRetiredThrough() (r int64, exists bool) {
+	v := m.addretired_through
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetiredThrough resets all changes to the "retired_through" field.
+func (m *CommandCursorMutation) ResetRetiredThrough() {
+	m.retired_through = nil
+	m.addretired_through = nil
+}
+
 // SetOutcome sets the "outcome" field.
 func (m *CommandCursorMutation) SetOutcome(b []byte) {
 	m.outcome = &b
@@ -1631,9 +1689,12 @@ func (m *CommandCursorMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CommandCursorMutation) Fields() []string {
-	fields := make([]string, 0, 2)
+	fields := make([]string, 0, 3)
 	if m.position != nil {
 		fields = append(fields, commandcursor.FieldPosition)
+	}
+	if m.retired_through != nil {
+		fields = append(fields, commandcursor.FieldRetiredThrough)
 	}
 	if m.outcome != nil {
 		fields = append(fields, commandcursor.FieldOutcome)
@@ -1648,6 +1709,8 @@ func (m *CommandCursorMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case commandcursor.FieldPosition:
 		return m.Position()
+	case commandcursor.FieldRetiredThrough:
+		return m.RetiredThrough()
 	case commandcursor.FieldOutcome:
 		return m.Outcome()
 	}
@@ -1661,6 +1724,8 @@ func (m *CommandCursorMutation) OldField(ctx context.Context, name string) (ent.
 	switch name {
 	case commandcursor.FieldPosition:
 		return m.OldPosition(ctx)
+	case commandcursor.FieldRetiredThrough:
+		return m.OldRetiredThrough(ctx)
 	case commandcursor.FieldOutcome:
 		return m.OldOutcome(ctx)
 	}
@@ -1678,6 +1743,13 @@ func (m *CommandCursorMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPosition(v)
+		return nil
+	case commandcursor.FieldRetiredThrough:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetiredThrough(v)
 		return nil
 	case commandcursor.FieldOutcome:
 		v, ok := value.([]byte)
@@ -1697,6 +1769,9 @@ func (m *CommandCursorMutation) AddedFields() []string {
 	if m.addposition != nil {
 		fields = append(fields, commandcursor.FieldPosition)
 	}
+	if m.addretired_through != nil {
+		fields = append(fields, commandcursor.FieldRetiredThrough)
+	}
 	return fields
 }
 
@@ -1707,6 +1782,8 @@ func (m *CommandCursorMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case commandcursor.FieldPosition:
 		return m.AddedPosition()
+	case commandcursor.FieldRetiredThrough:
+		return m.AddedRetiredThrough()
 	}
 	return nil, false
 }
@@ -1722,6 +1799,13 @@ func (m *CommandCursorMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPosition(v)
+		return nil
+	case commandcursor.FieldRetiredThrough:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetiredThrough(v)
 		return nil
 	}
 	return fmt.Errorf("unknown CommandCursor numeric field %s", name)
@@ -1752,6 +1836,9 @@ func (m *CommandCursorMutation) ResetField(name string) error {
 	switch name {
 	case commandcursor.FieldPosition:
 		m.ResetPosition()
+		return nil
+	case commandcursor.FieldRetiredThrough:
+		m.ResetRetiredThrough()
 		return nil
 	case commandcursor.FieldOutcome:
 		m.ResetOutcome()

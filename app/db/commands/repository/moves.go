@@ -29,8 +29,9 @@ const moveLease = 8 * time.Second
 type MoveCall func(context.Context, commandsrpc.ModuleMove) (commandsrpc.MoveReply, error)
 
 type pendingMove struct {
-	Change  commandsrpc.ModuleChange
-	WaitFor int
+	AccountCreatedAt int64
+	Change           commandsrpc.ModuleChange
+	WaitFor          int
 }
 
 func (r *Commands) movesEnabled() bool {
@@ -47,6 +48,11 @@ func (r *Commands) Move(ctx context.Context, id uint64, spec CommandSpec, change
 	if err := validateMove(id, spec, change); err != nil {
 		return commandsrpc.MoveReply{}, err
 	}
+	epoch, err := r.account(ctx, id)
+	if err != nil {
+		return commandsrpc.MoveReply{}, err
+	}
+	spec.accountCreatedAt = epoch
 	unlock, err := r.editOrder.acquire(ctx, id, true)
 	if err != nil {
 		return commandsrpc.MoveReply{}, err
@@ -94,7 +100,7 @@ func reserveCommand(ctx context.Context, tx *ent.Tx, id uint64, in moveInput) (*
 	if err != nil {
 		return nil, err
 	}
-	payload := pendingMove{Change: in.change}
+	payload := pendingMove{AccountCreatedAt: in.spec.accountCreatedAt, Change: in.change}
 	active := in.change.Enabled
 	if in.change.FromCommand {
 		active = row.IsActive
@@ -111,7 +117,7 @@ func reserveCommand(ctx context.Context, tx *ent.Tx, id uint64, in moveInput) (*
 }
 
 func (p *pendingMove) disable(ctx context.Context, tx *ent.Tx, row *ent.Commands) (*ent.Commands, error) {
-	updated, err := tx.Commands.UpdateOneID(row.ID).SetMoving(true).SetIsActive(false).AddRevision(1).Save(ctx)
+	updated, err := tx.Commands.UpdateOneID(row.ID).SetAccountCreatedAt(p.AccountCreatedAt).SetMoving(true).SetIsActive(false).AddRevision(1).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -123,11 +129,18 @@ func (in moveInput) reserve(ctx context.Context, tx *ent.Tx, id uint64) (*ent.Co
 	spec := in.spec
 	if in.change.FromCommand {
 		target := CommandTarget{Name: spec.Name, ExpectedID: spec.ExpectedID, ExpectedRev: spec.ExpectedRev}
-		row, err := tx.Commands.Query().Where(target.match(id), entutil.ForUpdate).Only(ctx)
+		row, err := tx.Commands.Query().Where(target.match(id), accountMatch(spec.accountCreatedAt), entutil.ForUpdate).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil, ErrCommandConflict
 		}
 		return row, err
+	}
+	mark, err := tx.CommandWatermark.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if mark.RetiredThrough > 0 && spec.accountCreatedAt <= mark.RetiredThrough {
+		return nil, ErrCommandConflict
 	}
 	create := tx.Commands.Create().SetUserID(id).SetName(spec.Name).SetMoving(true)
 	spec.IsActive = false
@@ -167,7 +180,7 @@ func (r *Commands) requestDecision(ctx context.Context, move *ent.CommandMove, p
 	if err != nil {
 		return commandsrpc.MoveReply{}, err
 	}
-	request := commandsrpc.ModuleMove{UserID: strconv.FormatUint(move.UserID, 10), Position: move.ID, Change: pending.Change}
+	request := commandsrpc.ModuleMove{AccountCreatedAt: pending.AccountCreatedAt, UserID: strconv.FormatUint(move.UserID, 10), Position: move.ID, Change: pending.Change}
 	result, err := r.moveCall(ctx, request)
 	if err != nil {
 		return commandsrpc.MoveReply{}, err

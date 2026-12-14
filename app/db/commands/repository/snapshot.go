@@ -27,7 +27,7 @@ func withCommandTx[T any](ctx context.Context, client *ent.Client, userID uint64
 	})
 }
 
-func (r *Commands) Snapshot(ctx context.Context, userID uint64) (projection.CommandsReply, error) {
+func (r *Commands) readSnapshot(ctx context.Context, userID uint64) (projection.CommandsReply, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) (projection.CommandsReply, error) {
 		starter := db.TxWithOptions[*ent.Tx]{
 			Begin:   r.client.BeginTx,

@@ -16,19 +16,19 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 )
 
-func lockCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
-	retired := make(map[uint64]bool, len(ids))
+func lockCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]loyaltyAccountState, error) {
+	states := make(map[uint64]loyaltyAccountState, len(ids))
 	for chunk := range slices.Chunk(ids, upsertChunk) {
 		fences, err := lockCounterFenceChunk(ctx, tx, chunk)
 		if err != nil {
 			return nil, err
 		}
-		maps.Copy(retired, fences)
+		maps.Copy(states, fences)
 	}
-	return retired, nil
+	return states, nil
 }
 
-func lockCounterFenceChunk(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
+func lockCounterFenceChunk(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]loyaltyAccountState, error) {
 	fences, err := readCounterFences(ctx, tx, ids)
 	if err != nil {
 		return nil, err
@@ -45,15 +45,15 @@ func lockCounterFenceChunk(ctx context.Context, tx *ent.Tx, ids []uint64) (map[u
 	return fences, err
 }
 
-func readCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]bool, error) {
+func readCounterFences(ctx context.Context, tx *ent.Tx, ids []uint64) (map[uint64]loyaltyAccountState, error) {
 	query := tx.AccountFence.Query().Where(accountfence.IDIn(ids...)).Order(ent.Asc(accountfence.FieldID))
 	rows, err := entutil.ReadLocked(ctx, query.Clone().ForShare().All, query.All)
 	if err != nil {
 		return nil, err
 	}
-	fences := make(map[uint64]bool, len(rows))
+	fences := make(map[uint64]loyaltyAccountState, len(rows))
 	for _, row := range rows {
-		fences[row.ID] = row.Deleted != 0
+		fences[row.ID] = loyaltyAccountState{instance: row.AccountCreatedAt, deleted: row.Deleted != 0}
 	}
 	return fences, nil
 }

@@ -1757,15 +1757,17 @@ func (m *CommandUseBatchMutation) ResetEdge(name string) error {
 // CommandWatermarkMutation represents an operation that mutates the CommandWatermark nodes in the graph.
 type CommandWatermarkMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *uint64
-	position      *int
-	addposition   *int
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*CommandWatermark, error)
-	predicates    []predicate.CommandWatermark
+	op                 Op
+	typ                string
+	id                 *uint64
+	position           *int
+	addposition        *int
+	retired_through    *int64
+	addretired_through *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*CommandWatermark, error)
+	predicates         []predicate.CommandWatermark
 }
 
 var _ ent.Mutation = (*CommandWatermarkMutation)(nil)
@@ -1928,6 +1930,62 @@ func (m *CommandWatermarkMutation) ResetPosition() {
 	m.addposition = nil
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (m *CommandWatermarkMutation) SetRetiredThrough(i int64) {
+	m.retired_through = &i
+	m.addretired_through = nil
+}
+
+// RetiredThrough returns the value of the "retired_through" field in the mutation.
+func (m *CommandWatermarkMutation) RetiredThrough() (r int64, exists bool) {
+	v := m.retired_through
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetiredThrough returns the old "retired_through" field's value of the CommandWatermark entity.
+// If the CommandWatermark object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandWatermarkMutation) OldRetiredThrough(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetiredThrough is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetiredThrough requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetiredThrough: %w", err)
+	}
+	return oldValue.RetiredThrough, nil
+}
+
+// AddRetiredThrough adds i to the "retired_through" field.
+func (m *CommandWatermarkMutation) AddRetiredThrough(i int64) {
+	if m.addretired_through != nil {
+		*m.addretired_through += i
+	} else {
+		m.addretired_through = &i
+	}
+}
+
+// AddedRetiredThrough returns the value that was added to the "retired_through" field in this mutation.
+func (m *CommandWatermarkMutation) AddedRetiredThrough() (r int64, exists bool) {
+	v := m.addretired_through
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetiredThrough resets all changes to the "retired_through" field.
+func (m *CommandWatermarkMutation) ResetRetiredThrough() {
+	m.retired_through = nil
+	m.addretired_through = nil
+}
+
 // Where appends a list predicates to the CommandWatermarkMutation builder.
 func (m *CommandWatermarkMutation) Where(ps ...predicate.CommandWatermark) {
 	m.predicates = append(m.predicates, ps...)
@@ -1962,9 +2020,12 @@ func (m *CommandWatermarkMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CommandWatermarkMutation) Fields() []string {
-	fields := make([]string, 0, 1)
+	fields := make([]string, 0, 2)
 	if m.position != nil {
 		fields = append(fields, commandwatermark.FieldPosition)
+	}
+	if m.retired_through != nil {
+		fields = append(fields, commandwatermark.FieldRetiredThrough)
 	}
 	return fields
 }
@@ -1976,6 +2037,8 @@ func (m *CommandWatermarkMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case commandwatermark.FieldPosition:
 		return m.Position()
+	case commandwatermark.FieldRetiredThrough:
+		return m.RetiredThrough()
 	}
 	return nil, false
 }
@@ -1987,6 +2050,8 @@ func (m *CommandWatermarkMutation) OldField(ctx context.Context, name string) (e
 	switch name {
 	case commandwatermark.FieldPosition:
 		return m.OldPosition(ctx)
+	case commandwatermark.FieldRetiredThrough:
+		return m.OldRetiredThrough(ctx)
 	}
 	return nil, fmt.Errorf("unknown CommandWatermark field %s", name)
 }
@@ -2003,6 +2068,13 @@ func (m *CommandWatermarkMutation) SetField(name string, value ent.Value) error 
 		}
 		m.SetPosition(v)
 		return nil
+	case commandwatermark.FieldRetiredThrough:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetiredThrough(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CommandWatermark field %s", name)
 }
@@ -2014,6 +2086,9 @@ func (m *CommandWatermarkMutation) AddedFields() []string {
 	if m.addposition != nil {
 		fields = append(fields, commandwatermark.FieldPosition)
 	}
+	if m.addretired_through != nil {
+		fields = append(fields, commandwatermark.FieldRetiredThrough)
+	}
 	return fields
 }
 
@@ -2024,6 +2099,8 @@ func (m *CommandWatermarkMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case commandwatermark.FieldPosition:
 		return m.AddedPosition()
+	case commandwatermark.FieldRetiredThrough:
+		return m.AddedRetiredThrough()
 	}
 	return nil, false
 }
@@ -2039,6 +2116,13 @@ func (m *CommandWatermarkMutation) AddField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPosition(v)
+		return nil
+	case commandwatermark.FieldRetiredThrough:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetiredThrough(v)
 		return nil
 	}
 	return fmt.Errorf("unknown CommandWatermark numeric field %s", name)
@@ -2069,6 +2153,9 @@ func (m *CommandWatermarkMutation) ResetField(name string) error {
 	switch name {
 	case commandwatermark.FieldPosition:
 		m.ResetPosition()
+		return nil
+	case commandwatermark.FieldRetiredThrough:
+		m.ResetRetiredThrough()
 		return nil
 	}
 	return fmt.Errorf("unknown CommandWatermark field %s", name)
@@ -2125,37 +2212,39 @@ func (m *CommandWatermarkMutation) ResetEdge(name string) error {
 // CommandsMutation represents an operation that mutates the Commands nodes in the graph.
 type CommandsMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int
-	user_id            *uint64
-	adduser_id         *int64
-	revision           *int
-	addrevision        *int
-	moving             *bool
-	name               *string
-	aliases            *[]string
-	appendaliases      []string
-	response           *string
-	is_active          *bool
-	stream_online_only *bool
-	perm               *string
-	cooldown           *uint
-	addcooldown        *int
-	user_cooldown      *uint
-	adduser_cooldown   *int
-	allowed_user_id    *uint64
-	addallowed_user_id *int64
-	uses               *int64
-	adduses            *int64
-	uses_dirty         *bool
-	bump_counter       *string
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*Commands, error)
-	predicates         []predicate.Commands
+	op                    Op
+	typ                   string
+	id                    *int
+	user_id               *uint64
+	adduser_id            *int64
+	account_created_at    *int64
+	addaccount_created_at *int64
+	revision              *int
+	addrevision           *int
+	moving                *bool
+	name                  *string
+	aliases               *[]string
+	appendaliases         []string
+	response              *string
+	is_active             *bool
+	stream_online_only    *bool
+	perm                  *string
+	cooldown              *uint
+	addcooldown           *int
+	user_cooldown         *uint
+	adduser_cooldown      *int
+	allowed_user_id       *uint64
+	addallowed_user_id    *int64
+	uses                  *int64
+	adduses               *int64
+	uses_dirty            *bool
+	bump_counter          *string
+	created_at            *time.Time
+	updated_at            *time.Time
+	clearedFields         map[string]struct{}
+	done                  bool
+	oldValue              func(context.Context) (*Commands, error)
+	predicates            []predicate.Commands
 }
 
 var _ ent.Mutation = (*CommandsMutation)(nil)
@@ -2310,6 +2399,62 @@ func (m *CommandsMutation) AddedUserID() (r int64, exists bool) {
 func (m *CommandsMutation) ResetUserID() {
 	m.user_id = nil
 	m.adduser_id = nil
+}
+
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (m *CommandsMutation) SetAccountCreatedAt(i int64) {
+	m.account_created_at = &i
+	m.addaccount_created_at = nil
+}
+
+// AccountCreatedAt returns the value of the "account_created_at" field in the mutation.
+func (m *CommandsMutation) AccountCreatedAt() (r int64, exists bool) {
+	v := m.account_created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountCreatedAt returns the old "account_created_at" field's value of the Commands entity.
+// If the Commands object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommandsMutation) OldAccountCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountCreatedAt: %w", err)
+	}
+	return oldValue.AccountCreatedAt, nil
+}
+
+// AddAccountCreatedAt adds i to the "account_created_at" field.
+func (m *CommandsMutation) AddAccountCreatedAt(i int64) {
+	if m.addaccount_created_at != nil {
+		*m.addaccount_created_at += i
+	} else {
+		m.addaccount_created_at = &i
+	}
+}
+
+// AddedAccountCreatedAt returns the value that was added to the "account_created_at" field in this mutation.
+func (m *CommandsMutation) AddedAccountCreatedAt() (r int64, exists bool) {
+	v := m.addaccount_created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAccountCreatedAt resets all changes to the "account_created_at" field.
+func (m *CommandsMutation) ResetAccountCreatedAt() {
+	m.account_created_at = nil
+	m.addaccount_created_at = nil
 }
 
 // SetRevision sets the "revision" field.
@@ -3051,9 +3196,12 @@ func (m *CommandsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CommandsMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m.user_id != nil {
 		fields = append(fields, commands.FieldUserID)
+	}
+	if m.account_created_at != nil {
+		fields = append(fields, commands.FieldAccountCreatedAt)
 	}
 	if m.revision != nil {
 		fields = append(fields, commands.FieldRevision)
@@ -3113,6 +3261,8 @@ func (m *CommandsMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case commands.FieldUserID:
 		return m.UserID()
+	case commands.FieldAccountCreatedAt:
+		return m.AccountCreatedAt()
 	case commands.FieldRevision:
 		return m.Revision()
 	case commands.FieldMoving:
@@ -3156,6 +3306,8 @@ func (m *CommandsMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case commands.FieldUserID:
 		return m.OldUserID(ctx)
+	case commands.FieldAccountCreatedAt:
+		return m.OldAccountCreatedAt(ctx)
 	case commands.FieldRevision:
 		return m.OldRevision(ctx)
 	case commands.FieldMoving:
@@ -3203,6 +3355,13 @@ func (m *CommandsMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
+		return nil
+	case commands.FieldAccountCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountCreatedAt(v)
 		return nil
 	case commands.FieldRevision:
 		v, ok := value.(int)
@@ -3327,6 +3486,9 @@ func (m *CommandsMutation) AddedFields() []string {
 	if m.adduser_id != nil {
 		fields = append(fields, commands.FieldUserID)
 	}
+	if m.addaccount_created_at != nil {
+		fields = append(fields, commands.FieldAccountCreatedAt)
+	}
 	if m.addrevision != nil {
 		fields = append(fields, commands.FieldRevision)
 	}
@@ -3352,6 +3514,8 @@ func (m *CommandsMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case commands.FieldUserID:
 		return m.AddedUserID()
+	case commands.FieldAccountCreatedAt:
+		return m.AddedAccountCreatedAt()
 	case commands.FieldRevision:
 		return m.AddedRevision()
 	case commands.FieldCooldown:
@@ -3377,6 +3541,13 @@ func (m *CommandsMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddUserID(v)
+		return nil
+	case commands.FieldAccountCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAccountCreatedAt(v)
 		return nil
 	case commands.FieldRevision:
 		v, ok := value.(int)
@@ -3451,6 +3622,9 @@ func (m *CommandsMutation) ResetField(name string) error {
 	switch name {
 	case commands.FieldUserID:
 		m.ResetUserID()
+		return nil
+	case commands.FieldAccountCreatedAt:
+		m.ResetAccountCreatedAt()
 		return nil
 	case commands.FieldRevision:
 		m.ResetRevision()

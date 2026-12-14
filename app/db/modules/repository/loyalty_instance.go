@@ -95,6 +95,9 @@ func (r *Modules) DeleteAccount(ctx context.Context, id uint64, epoch int64) err
 	if epoch <= 0 || r.instanceResolver == nil {
 		return nil
 	}
+	if err := r.retireCommandMoves(ctx, id, epoch); err != nil {
+		return err
+	}
 	snapshot, err := db.WithRead(ctx, func(ctx context.Context) (accountCleanupSnapshot, error) {
 		return r.captureAccountCleanup(ctx, id)
 	})

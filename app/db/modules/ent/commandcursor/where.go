@@ -58,6 +58,11 @@ func Position(v int) predicate.CommandCursor {
 	return predicate.CommandCursor(sql.FieldEQ(FieldPosition, v))
 }
 
+// RetiredThrough applies equality check predicate on the "retired_through" field. It's identical to RetiredThroughEQ.
+func RetiredThrough(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldEQ(FieldRetiredThrough, v))
+}
+
 // Outcome applies equality check predicate on the "outcome" field. It's identical to OutcomeEQ.
 func Outcome(v []byte) predicate.CommandCursor {
 	return predicate.CommandCursor(sql.FieldEQ(FieldOutcome, v))
@@ -101,6 +106,46 @@ func PositionLT(v int) predicate.CommandCursor {
 // PositionLTE applies the LTE predicate on the "position" field.
 func PositionLTE(v int) predicate.CommandCursor {
 	return predicate.CommandCursor(sql.FieldLTE(FieldPosition, v))
+}
+
+// RetiredThroughEQ applies the EQ predicate on the "retired_through" field.
+func RetiredThroughEQ(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldEQ(FieldRetiredThrough, v))
+}
+
+// RetiredThroughNEQ applies the NEQ predicate on the "retired_through" field.
+func RetiredThroughNEQ(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldNEQ(FieldRetiredThrough, v))
+}
+
+// RetiredThroughIn applies the In predicate on the "retired_through" field.
+func RetiredThroughIn(vs ...int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldIn(FieldRetiredThrough, vs...))
+}
+
+// RetiredThroughNotIn applies the NotIn predicate on the "retired_through" field.
+func RetiredThroughNotIn(vs ...int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldNotIn(FieldRetiredThrough, vs...))
+}
+
+// RetiredThroughGT applies the GT predicate on the "retired_through" field.
+func RetiredThroughGT(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldGT(FieldRetiredThrough, v))
+}
+
+// RetiredThroughGTE applies the GTE predicate on the "retired_through" field.
+func RetiredThroughGTE(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldGTE(FieldRetiredThrough, v))
+}
+
+// RetiredThroughLT applies the LT predicate on the "retired_through" field.
+func RetiredThroughLT(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldLT(FieldRetiredThrough, v))
+}
+
+// RetiredThroughLTE applies the LTE predicate on the "retired_through" field.
+func RetiredThroughLTE(v int64) predicate.CommandCursor {
+	return predicate.CommandCursor(sql.FieldLTE(FieldRetiredThrough, v))
 }
 
 // OutcomeEQ applies the EQ predicate on the "outcome" field.

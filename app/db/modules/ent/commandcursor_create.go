@@ -27,6 +27,20 @@ func (_c *CommandCursorCreate) SetPosition(v int) *CommandCursorCreate {
 	return _c
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (_c *CommandCursorCreate) SetRetiredThrough(v int64) *CommandCursorCreate {
+	_c.mutation.SetRetiredThrough(v)
+	return _c
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_c *CommandCursorCreate) SetNillableRetiredThrough(v *int64) *CommandCursorCreate {
+	if v != nil {
+		_c.SetRetiredThrough(*v)
+	}
+	return _c
+}
+
 // SetOutcome sets the "outcome" field.
 func (_c *CommandCursorCreate) SetOutcome(v []byte) *CommandCursorCreate {
 	_c.mutation.SetOutcome(v)
@@ -46,6 +60,7 @@ func (_c *CommandCursorCreate) Mutation() *CommandCursorMutation {
 
 // Save creates the CommandCursor in the database.
 func (_c *CommandCursorCreate) Save(ctx context.Context) (*CommandCursor, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -71,10 +86,21 @@ func (_c *CommandCursorCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *CommandCursorCreate) defaults() {
+	if _, ok := _c.mutation.RetiredThrough(); !ok {
+		v := commandcursor.DefaultRetiredThrough
+		_c.mutation.SetRetiredThrough(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *CommandCursorCreate) check() error {
 	if _, ok := _c.mutation.Position(); !ok {
 		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "CommandCursor.position"`)}
+	}
+	if _, ok := _c.mutation.RetiredThrough(); !ok {
+		return &ValidationError{Name: "retired_through", err: errors.New(`ent: missing required field "CommandCursor.retired_through"`)}
 	}
 	if _, ok := _c.mutation.Outcome(); !ok {
 		return &ValidationError{Name: "outcome", err: errors.New(`ent: missing required field "CommandCursor.outcome"`)}
@@ -120,6 +146,10 @@ func (_c *CommandCursorCreate) createSpec() (*CommandCursor, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(commandcursor.FieldPosition, field.TypeInt, value)
 		_node.Position = value
+	}
+	if value, ok := _c.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandcursor.FieldRetiredThrough, field.TypeInt64, value)
+		_node.RetiredThrough = value
 	}
 	if value, ok := _c.mutation.Outcome(); ok {
 		_spec.SetField(commandcursor.FieldOutcome, field.TypeBytes, value)
@@ -192,6 +222,24 @@ func (u *CommandCursorUpsert) UpdatePosition() *CommandCursorUpsert {
 // AddPosition adds v to the "position" field.
 func (u *CommandCursorUpsert) AddPosition(v int) *CommandCursorUpsert {
 	u.Add(commandcursor.FieldPosition, v)
+	return u
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandCursorUpsert) SetRetiredThrough(v int64) *CommandCursorUpsert {
+	u.Set(commandcursor.FieldRetiredThrough, v)
+	return u
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandCursorUpsert) UpdateRetiredThrough() *CommandCursorUpsert {
+	u.SetExcluded(commandcursor.FieldRetiredThrough)
+	return u
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandCursorUpsert) AddRetiredThrough(v int64) *CommandCursorUpsert {
+	u.Add(commandcursor.FieldRetiredThrough, v)
 	return u
 }
 
@@ -276,6 +324,27 @@ func (u *CommandCursorUpsertOne) UpdatePosition() *CommandCursorUpsertOne {
 	})
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandCursorUpsertOne) SetRetiredThrough(v int64) *CommandCursorUpsertOne {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.SetRetiredThrough(v)
+	})
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandCursorUpsertOne) AddRetiredThrough(v int64) *CommandCursorUpsertOne {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.AddRetiredThrough(v)
+	})
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandCursorUpsertOne) UpdateRetiredThrough() *CommandCursorUpsertOne {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.UpdateRetiredThrough()
+	})
+}
+
 // SetOutcome sets the "outcome" field.
 func (u *CommandCursorUpsertOne) SetOutcome(v []byte) *CommandCursorUpsertOne {
 	return u.Update(func(s *CommandCursorUpsert) {
@@ -342,6 +411,7 @@ func (_c *CommandCursorCreateBulk) Save(ctx context.Context) ([]*CommandCursor, 
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*CommandCursorMutation)
 				if !ok {
@@ -521,6 +591,27 @@ func (u *CommandCursorUpsertBulk) AddPosition(v int) *CommandCursorUpsertBulk {
 func (u *CommandCursorUpsertBulk) UpdatePosition() *CommandCursorUpsertBulk {
 	return u.Update(func(s *CommandCursorUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandCursorUpsertBulk) SetRetiredThrough(v int64) *CommandCursorUpsertBulk {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.SetRetiredThrough(v)
+	})
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandCursorUpsertBulk) AddRetiredThrough(v int64) *CommandCursorUpsertBulk {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.AddRetiredThrough(v)
+	})
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandCursorUpsertBulk) UpdateRetiredThrough() *CommandCursorUpsertBulk {
+	return u.Update(func(s *CommandCursorUpsert) {
+		s.UpdateRetiredThrough()
 	})
 }
 

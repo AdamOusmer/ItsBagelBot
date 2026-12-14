@@ -64,6 +64,7 @@ var (
 	CommandCursorsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUint64, Increment: true},
 		{Name: "position", Type: field.TypeInt},
+		{Name: "retired_through", Type: field.TypeInt64, Default: 0},
 		{Name: "outcome", Type: field.TypeBytes, Size: 16777215},
 	}
 	// CommandCursorsTable holds the schema information for the "command_cursors" table.

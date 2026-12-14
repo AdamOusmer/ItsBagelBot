@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,22 +90,23 @@ type commandKey struct {
 }
 
 type Commands struct {
-	deliveryMu      sync.Mutex
-	deliveryStopped bool
-	moveCall        MoveCall
-	cancelDelivery  context.CancelFunc
-	deliveryDone    chan struct{}
-	draining        sync.Mutex
-	deliveryGate    *semaphore.Weighted
-	client          *ent.Client
-	views           *cache.Cache[[]CommandView]
-	pub             bus.Publisher
-	invalidations   *bus.Invalidations
-	edits           *batch.Group[commandEdit]
-	editOrder       editOrders
-	publications    *batch.Dirty[commandKey]
-	app             *newrelic.Application
-	log             *zap.Logger
+	instanceResolver func(context.Context, uint64) (int64, error)
+	deliveryMu       sync.Mutex
+	deliveryStopped  bool
+	moveCall         MoveCall
+	cancelDelivery   context.CancelFunc
+	deliveryDone     chan struct{}
+	draining         sync.Mutex
+	deliveryGate     *semaphore.Weighted
+	client           *ent.Client
+	views            *cache.Cache[[]CommandView]
+	pub              bus.Publisher
+	invalidations    *bus.Invalidations
+	edits            *batch.Group[commandEdit]
+	editOrder        editOrders
+	publications     *batch.Dirty[commandKey]
+	app              *newrelic.Application
+	log              *zap.Logger
 
 	analytics *analytics.Recorder
 }
@@ -138,16 +138,14 @@ func NewCommands(client *ent.Client, pub bus.Publisher, app *newrelic.Applicatio
 func (r *Commands) List(ctx context.Context, userID uint64) ([]CommandView, error) {
 
 	return r.views.GetOrLoad(ctx, cache.UserKey(commandsKeyPrefix, userID), func(ctx context.Context) ([]CommandView, error) {
-		return db.WithRead(ctx, func(ctx context.Context) ([]CommandView, error) {
-
-			return listCommands(ctx, r.client.Commands, userID)
-		})
+		reply, err := r.Snapshot(ctx, userID)
+		return reply.Commands, err
 	})
 }
 
 func commandView(row *ent.Commands) CommandView {
 	return CommandView{
-		CommandID: row.ID, Revision: row.Revision,
+		AccountCreatedAt: row.AccountCreatedAt, CommandID: row.ID, Revision: row.Revision,
 		Name:             row.Name,
 		Aliases:          row.Aliases,
 		Response:         row.Response,
@@ -165,7 +163,7 @@ func commandView(row *ent.Commands) CommandView {
 
 func commandState(row *ent.Commands) data.CommandChangedDTO {
 	return data.CommandChangedDTO{
-		CommandID: row.ID, Revision: row.Revision,
+		AccountCreatedAt: row.AccountCreatedAt, CommandID: row.ID, Revision: row.Revision,
 		UserID:           row.UserID,
 		Name:             row.Name,
 		Aliases:          row.Aliases,
@@ -188,6 +186,7 @@ type commandEdit struct {
 }
 
 type CommandSpec struct {
+	accountCreatedAt int64
 	ExpectedID       int
 	ExpectedRev      int
 	Result           *CommandView
@@ -234,7 +233,7 @@ func (s *CommandSpec) validate() error {
 
 func (s *CommandSpec) dto(userID uint64) data.CommandChangedDTO {
 	return data.CommandChangedDTO{
-		CommandID: s.ExpectedID, Revision: s.ExpectedRev,
+		AccountCreatedAt: s.accountCreatedAt, CommandID: s.ExpectedID, Revision: s.ExpectedRev,
 		UserID:           userID,
 		Name:             s.Name,
 		Aliases:          s.Aliases,
@@ -249,18 +248,26 @@ func (s *CommandSpec) dto(userID uint64) data.CommandChangedDTO {
 	}
 }
 
+func (r *Commands) prepareEdit(ctx context.Context, userID uint64, spec *CommandSpec) error {
+	spec.normalize()
+	if err := validate.UserID(userID); err != nil {
+		return err
+	}
+	if err := spec.validate(); err != nil {
+		return err
+	}
+	epoch, err := r.account(ctx, userID)
+	spec.accountCreatedAt = epoch
+	return err
+}
+
 func (r *Commands) Upsert(userID uint64, spec CommandSpec) error {
 	return r.UpsertContext(context.Background(), userID, spec)
 }
 
 func (r *Commands) UpsertContext(ctx context.Context, userID uint64, spec CommandSpec) error {
 
-	spec.normalize()
-
-	if err := validate.UserID(userID); err != nil {
-		return err
-	}
-	if err := spec.validate(); err != nil {
+	if err := r.prepareEdit(ctx, userID, &spec); err != nil {
 		return err
 	}
 
@@ -276,12 +283,7 @@ func (r *Commands) UpsertContext(ctx context.Context, userID uint64, spec Comman
 
 func (r *Commands) Restore(ctx context.Context, userID uint64, spec CommandSpec, uses int64) (bool, error) {
 
-	spec.normalize()
-
-	if err := validate.UserID(userID); err != nil {
-		return false, err
-	}
-	if err := spec.validate(); err != nil {
+	if err := r.prepareEdit(ctx, userID, &spec); err != nil {
 		return false, err
 	}
 
@@ -316,15 +318,10 @@ func (r *Commands) Restore(ctx context.Context, userID uint64, spec CommandSpec,
 func (r *Commands) Rename(ctx context.Context, userID uint64, oldName string, spec CommandSpec) error {
 
 	oldName = tmpl.NormalizeName(oldName)
-	spec.normalize()
-
-	if err := validate.UserID(userID); err != nil {
-		return err
-	}
 	if err := validate.CommandName(oldName); err != nil {
 		return err
 	}
-	if err := spec.validate(); err != nil {
+	if err := r.prepareEdit(ctx, userID, &spec); err != nil {
 		return err
 	}
 
@@ -344,6 +341,7 @@ func (r *Commands) Rename(ctx context.Context, userID uint64, oldName string, sp
 }
 
 func applyEdit(m *ent.CommandsMutation, item data.CommandChangedDTO) {
+	m.SetAccountCreatedAt(item.AccountCreatedAt)
 	m.SetAliases(item.Aliases)
 	m.SetResponse(item.Response)
 	m.SetIsActive(item.IsActive)
@@ -356,9 +354,10 @@ func applyEdit(m *ent.CommandsMutation, item data.CommandChangedDTO) {
 }
 
 type CommandTarget struct {
-	Name        string
-	ExpectedID  int
-	ExpectedRev int
+	accountCreatedAt int64
+	Name             string
+	ExpectedID       int
+	ExpectedRev      int
 }
 
 var ErrCommandConflict = errors.New("command identity or revision changed")
@@ -389,7 +388,11 @@ func (r *Commands) DeleteCommand(ctx context.Context, userID uint64, target Comm
 		return err
 	}
 	target.Name = name
-	n, err := r.deleteMatching(ctx, userID, target.identity(userID))
+	epoch, err := r.account(ctx, userID)
+	if err != nil {
+		return err
+	}
+	n, err := r.deleteMatching(ctx, userID, commands.And(target.identity(userID), accountMatch(epoch)), 0)
 	if err != nil {
 		return err
 	}
@@ -399,15 +402,7 @@ func (r *Commands) DeleteCommand(ctx context.Context, userID uint64, target Comm
 	return nil
 }
 
-func (r *Commands) DeleteAllForUser(ctx context.Context, userID uint64, cutoff time.Time) error {
-	match := commands.And(commands.UserIDEQ(userID), commands.CreatedAtLTE(cutoff))
-	if _, err := r.deleteMatching(ctx, userID, match); err != nil {
-		return err
-	}
-	return r.invalidations.Publish(invalidate.ScopeCommands, userID)
-}
-
-func (r *Commands) deleteMatching(ctx context.Context, userID uint64, match predicate.Commands) (int, error) {
+func (r *Commands) deleteMatching(ctx context.Context, userID uint64, match predicate.Commands, epoch int64) (int, error) {
 	unlock, err := r.editOrder.acquire(ctx, userID, true)
 	if err != nil {
 		return 0, err
@@ -419,8 +414,8 @@ func (r *Commands) deleteMatching(ctx context.Context, userID uint64, match pred
 			if err != nil {
 				return 0, err
 			}
-			if slices.ContainsFunc(rows, func(row *ent.Commands) bool { return row.Moving }) {
-				return 0, ErrCommandConflict
+			if err := retireMoves(ctx, tx, data.UserDeletedDTO{UserID: userID, AccountCreatedAt: epoch}, rows); err != nil {
+				return 0, err
 			}
 			return deleteRows(ctx, tx, rows)
 		})
@@ -441,7 +436,7 @@ func deleteRows(ctx context.Context, tx *ent.Tx, rows []*ent.Commands) (int, err
 	ids := make([]int, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
-		change := data.CommandChangedDTO{UserID: row.UserID, CommandID: row.ID, Revision: row.Revision + 1, Name: row.Name, Deleted: true}
+		change := data.CommandChangedDTO{UserID: row.UserID, CreatedAt: row.CreatedAt.Unix(), AccountCreatedAt: row.AccountCreatedAt, CommandID: row.ID, Revision: row.Revision + 1, Name: row.Name, Deleted: true}
 		if err := queueChange(ctx, tx, change); err != nil {
 			return 0, err
 		}
@@ -528,7 +523,7 @@ func (item commandEdit) insertMissing(ctx context.Context, tx *ent.Tx, target Co
 }
 
 func (item commandEdit) update(ctx context.Context, tx *ent.Tx, target CommandTarget) (int, error) {
-	update := tx.Commands.Update().Where(target.match(item.UserID)).AddRevision(1)
+	update := tx.Commands.Update().Where(target.match(item.UserID), accountMatch(item.AccountCreatedAt)).AddRevision(1)
 	if item.PreviousName != "" {
 		update.SetName(item.Name)
 	}
@@ -568,7 +563,10 @@ func commandEditKey(item commandEdit) any {
 	if item.result != nil || guarded {
 		return &item
 	}
-	return commandKey{userID: item.UserID, name: item.Name}
+	return struct {
+		key   commandKey
+		epoch int64
+	}{commandKey{userID: item.UserID, name: item.Name}, item.AccountCreatedAt}
 }
 
 func commandEditBytes(item commandEdit) int {

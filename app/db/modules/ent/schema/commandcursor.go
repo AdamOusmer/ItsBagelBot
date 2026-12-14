@@ -14,6 +14,7 @@ func (CommandCursor) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("id").Immutable(),
 		field.Int("position"),
+		field.Int64("retired_through").Default(0),
 		field.Bytes("outcome").MaxLen(16777215),
 	}
 }

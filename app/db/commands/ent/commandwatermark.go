@@ -17,8 +17,10 @@ type CommandWatermark struct {
 	// ID of the ent.
 	ID uint64 `json:"id,omitempty"`
 	// Position holds the value of the "position" field.
-	Position     int `json:"position,omitempty"`
-	selectValues sql.SelectValues
+	Position int `json:"position,omitempty"`
+	// RetiredThrough holds the value of the "retired_through" field.
+	RetiredThrough int64 `json:"retired_through,omitempty"`
+	selectValues   sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -26,7 +28,7 @@ func (*CommandWatermark) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case commandwatermark.FieldID, commandwatermark.FieldPosition:
+		case commandwatermark.FieldID, commandwatermark.FieldPosition, commandwatermark.FieldRetiredThrough:
 			values[i] = new(sql.NullInt64)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -54,6 +56,12 @@ func (_m *CommandWatermark) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field position", values[i])
 			} else if value.Valid {
 				_m.Position = int(value.Int64)
+			}
+		case commandwatermark.FieldRetiredThrough:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field retired_through", values[i])
+			} else if value.Valid {
+				_m.RetiredThrough = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -93,6 +101,9 @@ func (_m *CommandWatermark) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
+	builder.WriteString("retired_through=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RetiredThrough))
 	builder.WriteByte(')')
 	return builder.String()
 }

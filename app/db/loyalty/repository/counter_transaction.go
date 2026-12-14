@@ -19,11 +19,11 @@ func (o offsetStore) forSubject(subject string) entutil.Offset {
 func (r *Loyalty) commitCounterItems(ctx context.Context, subject string, items []CounterDelivery) error {
 	return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
 		return entutil.ApplyOrdered(ctx, offsetStore{tx}.forSubject(subject), items, func(events []data.CounterBumpedDTO) error {
-			retired, err := lockCounterFences(ctx, tx, counterEventUserIDs(events))
+			states, err := lockCounterFences(ctx, tx, counterEventUserIDs(events))
 			if err != nil {
 				return err
 			}
-			return applyCounterEvents(ctx, tx, events, retired)
+			return applyCounterEvents(ctx, tx, events, states)
 		})
 	})
 }

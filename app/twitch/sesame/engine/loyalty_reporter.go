@@ -28,9 +28,14 @@ const (
 	loyaltyChunk = 1000
 )
 
+type publicationOwner struct {
+	broadcasterID    uint64
+	accountCreatedAt int64
+}
+
 type earnKey struct {
-	broadcasterID uint64
-	viewerID      uint64
+	publicationOwner
+	viewerID uint64
 }
 
 type earnAgg struct {
@@ -118,7 +123,7 @@ func (r *LoyaltyReporter) EarnContext(ctx context.Context, e PointEarning) {
 	if !e.validEarn() {
 		return
 	}
-	key := earnKey{broadcasterID: e.BroadcasterID, viewerID: e.ViewerID}
+	key := earnKey{publicationOwner: publicationOwner{e.BroadcasterID, e.AccountCreatedAt}, viewerID: e.ViewerID}
 
 	if !r.earn.begin(ctx) {
 		return
@@ -320,13 +325,14 @@ func (r *LoyaltyReporter) clock() time.Time {
 }
 
 func earnedPublications(earn map[earnKey]*earnAgg, joins map[earnKey]*idempotency.Handoff) counterPublications {
-	handoffs := map[uint64][]*idempotency.Handoff{}
-	perUser := map[uint64][]data.LoyaltyEarnEntry{}
+	handoffs := map[publicationOwner][]*idempotency.Handoff{}
+	perUser := map[publicationOwner][]data.LoyaltyEarnEntry{}
 	for key, agg := range earn {
+		owner := key.publicationOwner
 		if joins != nil {
-			handoffs[key.broadcasterID] = append(handoffs[key.broadcasterID], joins[key])
+			handoffs[owner] = append(handoffs[owner], joins[key])
 		}
-		perUser[key.broadcasterID] = append(perUser[key.broadcasterID], data.LoyaltyEarnEntry{
+		perUser[owner] = append(perUser[owner], data.LoyaltyEarnEntry{
 			ViewerID:     key.viewerID,
 			ViewerLogin:  agg.login,
 			ViewerName:   agg.name,
@@ -334,19 +340,20 @@ func earnedPublications(earn map[earnKey]*earnAgg, joins map[earnKey]*idempotenc
 			WatchSeconds: agg.watchSeconds,
 		})
 	}
-	return publishPerUser(perUser, handoffs, data.EarnedSubject, func(userID uint64, batchID string, chunk []data.LoyaltyEarnEntry) any {
-		return data.LoyaltyEarnedDTO{BatchID: batchID, UserID: userID, Entries: chunk}
+	return publishPerUser(perUser, handoffs, data.EarnedSubject, func(owner publicationOwner, batchID string, chunk []data.LoyaltyEarnEntry) any {
+		return data.LoyaltyEarnedDTO{BatchID: batchID, UserID: owner.broadcasterID, AccountCreatedAt: owner.accountCreatedAt, Entries: chunk}
 	})
 }
 
 func bumpPublications(bumps map[counterAgg]*bumpAgg, joins map[counterAgg]*idempotency.Handoff) counterPublications {
-	handoffs := map[uint64][]*idempotency.Handoff{}
-	perUser := map[uint64][]data.CounterBumpEntry{}
+	handoffs := map[publicationOwner][]*idempotency.Handoff{}
+	perUser := map[publicationOwner][]data.CounterBumpEntry{}
 	for key, agg := range bumps {
+		owner := publicationOwner{broadcasterID: key.broadcasterID}
 		if joins != nil {
-			handoffs[key.broadcasterID] = append(handoffs[key.broadcasterID], joins[key])
+			handoffs[owner] = append(handoffs[owner], joins[key])
 		}
-		perUser[key.broadcasterID] = append(perUser[key.broadcasterID], data.CounterBumpEntry{
+		perUser[owner] = append(perUser[owner], data.CounterBumpEntry{
 			Name:        key.name,
 			Scope:       key.scope,
 			ViewerID:    key.viewerID,
@@ -356,23 +363,23 @@ func bumpPublications(bumps map[counterAgg]*bumpAgg, joins map[counterAgg]*idemp
 			Delta:       agg.delta,
 		})
 	}
-	return publishPerUser(perUser, handoffs, data.CounterSubject, func(userID uint64, batchID string, chunk []data.CounterBumpEntry) any {
-		return data.CounterBumpedDTO{BatchID: batchID, UserID: userID, Bumps: chunk}
+	return publishPerUser(perUser, handoffs, data.CounterSubject, func(owner publicationOwner, batchID string, chunk []data.CounterBumpEntry) any {
+		return data.CounterBumpedDTO{BatchID: batchID, UserID: owner.broadcasterID, Bumps: chunk}
 	})
 }
 
-func publishPerUser[E any](perUser map[uint64][]E, handoffs map[uint64][]*idempotency.Handoff, subject func(uint64) string, wrap func(userID uint64, batchID string, chunk []E) any) counterPublications {
+func publishPerUser[E any](perUser map[publicationOwner][]E, handoffs map[publicationOwner][]*idempotency.Handoff, subject func(uint64) string, wrap func(owner publicationOwner, batchID string, chunk []E) any) counterPublications {
 	pending := make(counterPublications, 0, len(perUser))
-	for userID, entries := range perUser {
+	for owner, entries := range perUser {
 		for start := 0; start < len(entries); start += loyaltyChunk {
 			chunk := entries[start:min(start+loyaltyChunk, len(entries))]
 			batchID := uuid.NewString()
 			var listeners []*idempotency.Handoff
-			if hs := handoffs[userID]; hs != nil {
+			if hs := handoffs[owner]; hs != nil {
 				listeners = hs[start : start+len(chunk)]
 			}
 			pending = append(pending, counterPublication{
-				handoffs: listeners, id: batchID, subject: subject(userID), payload: wrap(userID, batchID, chunk),
+				handoffs: listeners, id: batchID, subject: subject(owner.broadcasterID), payload: wrap(owner, batchID, chunk),
 				entries: len(chunk),
 			})
 		}

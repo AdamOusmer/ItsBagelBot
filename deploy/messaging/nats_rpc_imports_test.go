@@ -47,7 +47,7 @@ type rpcRequest struct {
 }
 
 var rpcRequests = map[string][]rpcRequest{
-	"commands_rpc": {{"rpc.internal.modules.command_move", "command conversion"}},
+	"commands_rpc": {{"rpc.internal.projection.users.get", "command account instance"}, {"rpc.internal.modules.command_move", "command conversion"}},
 	"admin_service_rpc": {
 		{"rpc.internal.users.analytics.levels", "internal/analytics level source"},
 		{"rpc.internal.modules.analytics.levels", "internal/analytics level source"},

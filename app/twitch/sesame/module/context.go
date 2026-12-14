@@ -20,15 +20,16 @@ type TriggerName string
 
 // Pooled by the engine: modules must not retain it past the call.
 type Context struct {
-	EffectScope   string
-	EffectOrdinal int
-	EffectContext context.Context
-	Failure       error
-	Env           lane.Envelope
-	Regress       Regress
-	Alpha         bool
-	BroadcasterID uint64
-	Log           *zap.Logger
+	EffectScope      string
+	EffectOrdinal    int
+	EffectContext    context.Context
+	Failure          error
+	Env              lane.Envelope
+	Regress          Regress
+	Alpha            bool
+	BroadcasterID    uint64
+	AccountCreatedAt int64
+	Log              *zap.Logger
 
 	Locale string
 	// LocaleLoaded records even default-language and failed lookups.
@@ -127,7 +128,8 @@ func (c *Context) EmoteCodes() map[string]struct{} {
 		runes := []rune(c.Env.Text)
 		codes := make(map[string]struct{}, len(c.Env.Emotes))
 		for _, s := range c.Env.Emotes {
-			if s.Begin < 0 || s.End > len(runes) || s.Begin >= s.End {
+			badRange := s.Begin < 0 || s.End > len(runes)
+			if badRange || s.Begin >= s.End {
 				continue
 			}
 			codes[strings.ToLower(string(runes[s.Begin:s.End]))] = struct{}{}
@@ -152,6 +154,7 @@ func (c *Context) Reset() {
 	c.Regress = RegressStandard
 	c.Alpha = false
 	c.BroadcasterID = 0
+	c.AccountCreatedAt = 0
 	c.Locale = ""
 	c.LocaleLoaded = false
 	c.LocaleLookup = nil

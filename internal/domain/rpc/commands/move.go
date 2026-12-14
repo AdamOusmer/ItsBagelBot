@@ -32,9 +32,10 @@ type ModuleChange struct {
 }
 
 type ModuleMove struct {
-	UserID   string       `json:"user_id"`
-	Position int          `json:"position"`
-	Change   ModuleChange `json:"change"`
+	AccountCreatedAt int64        `json:"account_created_at,omitempty"`
+	UserID           string       `json:"user_id"`
+	Position         int          `json:"position"`
+	Change           ModuleChange `json:"change"`
 }
 
 type MoveReply struct {

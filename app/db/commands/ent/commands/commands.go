@@ -16,6 +16,8 @@ const (
 	FieldID = "id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldAccountCreatedAt holds the string denoting the account_created_at field in the database.
+	FieldAccountCreatedAt = "account_created_at"
 	// FieldRevision holds the string denoting the revision field in the database.
 	FieldRevision = "revision"
 	// FieldMoving holds the string denoting the moving field in the database.
@@ -56,6 +58,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldUserID,
+	FieldAccountCreatedAt,
 	FieldRevision,
 	FieldMoving,
 	FieldName,
@@ -91,6 +94,8 @@ func ValidColumn(column string) bool {
 //	import _ "ItsBagelBot/app/db/commands/ent/runtime"
 var (
 	Hooks [1]ent.Hook
+	// DefaultAccountCreatedAt holds the default value on creation for the "account_created_at" field.
+	DefaultAccountCreatedAt int64
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int
 	// RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
@@ -142,6 +147,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// ByAccountCreatedAt orders the results by the account_created_at field.
+func ByAccountCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAccountCreatedAt, opts...).ToFunc()
 }
 
 // ByRevision orders the results by the revision field.

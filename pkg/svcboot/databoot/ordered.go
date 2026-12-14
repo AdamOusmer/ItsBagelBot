@@ -18,6 +18,7 @@ func Ordered[T any](log *zap.Logger, apply func(context.Context, string, []entut
 		for i, msg := range batch.Messages {
 			d := &deliveries[i]
 			d.StreamCreated = batch.StreamCreated
+			d.StoredAt = msg.StoredAt()
 			d.Sequence = msg.StreamSequence()
 			d.MessageID = msg.UUID
 			if err := codec.Unmarshal(msg.Payload, &d.Event); err != nil {

@@ -12,6 +12,7 @@ import (
 
 	"ItsBagelBot/internal/domain/event/data"
 	contract "ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
@@ -36,7 +37,7 @@ func commandViewFromEvent(dto data.CommandChangedDTO) CommandView {
 		allowed = strconv.FormatUint(dto.AllowedUserID, 10)
 	}
 	return CommandView{
-		CommandID: dto.CommandID, Revision: dto.Revision,
+		AccountCreatedAt: dto.AccountCreatedAt, CommandID: dto.CommandID, Revision: dto.Revision,
 		Name:             dto.Name,
 		Aliases:          dto.Aliases,
 		Response:         dto.Response,
@@ -65,8 +66,8 @@ func (v *Store) SetCommand(ctx context.Context, dto data.CommandChangedDTO) erro
 			return err
 		}
 	}
-	args := []string{strconv.Itoa(dto.CommandID), strconv.Itoa(dto.Revision), strings.ToLower(dto.Name), strings.ToLower(dto.PreviousName), string(body), strconv.FormatInt(dto.Uses, 10), strconv.Itoa(int(DefaultTTL / time.Second)), strconv.Itoa(dto.ChangeID)}
-	return pkg_valkey.FoldCommand.Exec(ctx, v.primary, []string{key}, args).Error()
+	args := []string{strconv.Itoa(dto.CommandID), strconv.Itoa(dto.Revision), strings.ToLower(dto.Name), strings.ToLower(dto.PreviousName), string(body), strconv.FormatInt(dto.Uses, 10), strconv.Itoa(int(DefaultTTL / time.Second)), strconv.Itoa(dto.ChangeID), strconv.FormatInt(dto.AccountCreatedAt, 10), strconv.FormatInt(dto.CreatedAt, 10)}
+	return pkg_valkey.FoldCommand.Exec(ctx, v.primary, []string{key, watchtime.AdmissionKey(dto.UserID)}, args).Error()
 }
 
 func (v *Store) GetCommand(ctx context.Context, userID uint64, name string) (view CommandView, found bool, projected bool, err error) {
@@ -129,7 +130,7 @@ func (v *Store) SetCommandsWithTTL(ctx context.Context, userID uint64, snapshot 
 		args = append(args, strings.ToLower(cmd.Name), string(body))
 	}
 	key := cache.UserKey(settingsKeyPrefix, userID)
-	return pkg_valkey.SeedCommands.Exec(ctx, v.primary, []string{key}, args).Error()
+	return pkg_valkey.SeedCommands.Exec(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).Error()
 }
 
 func (v *Store) GetCommandsPrimary(ctx context.Context, userID uint64) ([]CommandView, bool, error) {

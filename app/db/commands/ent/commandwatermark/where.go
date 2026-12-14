@@ -58,6 +58,11 @@ func Position(v int) predicate.CommandWatermark {
 	return predicate.CommandWatermark(sql.FieldEQ(FieldPosition, v))
 }
 
+// RetiredThrough applies equality check predicate on the "retired_through" field. It's identical to RetiredThroughEQ.
+func RetiredThrough(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldEQ(FieldRetiredThrough, v))
+}
+
 // PositionEQ applies the EQ predicate on the "position" field.
 func PositionEQ(v int) predicate.CommandWatermark {
 	return predicate.CommandWatermark(sql.FieldEQ(FieldPosition, v))
@@ -96,6 +101,46 @@ func PositionLT(v int) predicate.CommandWatermark {
 // PositionLTE applies the LTE predicate on the "position" field.
 func PositionLTE(v int) predicate.CommandWatermark {
 	return predicate.CommandWatermark(sql.FieldLTE(FieldPosition, v))
+}
+
+// RetiredThroughEQ applies the EQ predicate on the "retired_through" field.
+func RetiredThroughEQ(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldEQ(FieldRetiredThrough, v))
+}
+
+// RetiredThroughNEQ applies the NEQ predicate on the "retired_through" field.
+func RetiredThroughNEQ(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldNEQ(FieldRetiredThrough, v))
+}
+
+// RetiredThroughIn applies the In predicate on the "retired_through" field.
+func RetiredThroughIn(vs ...int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldIn(FieldRetiredThrough, vs...))
+}
+
+// RetiredThroughNotIn applies the NotIn predicate on the "retired_through" field.
+func RetiredThroughNotIn(vs ...int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldNotIn(FieldRetiredThrough, vs...))
+}
+
+// RetiredThroughGT applies the GT predicate on the "retired_through" field.
+func RetiredThroughGT(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldGT(FieldRetiredThrough, v))
+}
+
+// RetiredThroughGTE applies the GTE predicate on the "retired_through" field.
+func RetiredThroughGTE(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldGTE(FieldRetiredThrough, v))
+}
+
+// RetiredThroughLT applies the LT predicate on the "retired_through" field.
+func RetiredThroughLT(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldLT(FieldRetiredThrough, v))
+}
+
+// RetiredThroughLTE applies the LTE predicate on the "retired_through" field.
+func RetiredThroughLTE(v int64) predicate.CommandWatermark {
+	return predicate.CommandWatermark(sql.FieldLTE(FieldRetiredThrough, v))
 }
 
 // And groups predicates with the AND operator between them.

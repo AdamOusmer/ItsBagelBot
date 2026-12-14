@@ -65,6 +65,7 @@ type Offset struct {
 }
 
 type Delivery[T any] struct {
+	StoredAt      time.Time
 	MessageID     string
 	StreamCreated int64
 	Sequence      uint64

@@ -241,6 +241,16 @@ func (r *Users) createUser(ctx context.Context, reg registration) (bool, error) 
 	return err == nil, err
 }
 
+func (r *Users) AccountInstance(ctx context.Context, id uint64) (int64, error) {
+	return db.WithRead(ctx, func(ctx context.Context) (int64, error) {
+		row, err := r.client.User.Query().Where(user.IDEQ(id)).Select(user.FieldCreatedAt).Only(ctx)
+		if err != nil {
+			return 0, err
+		}
+		return row.CreatedAt.UnixMicro(), nil
+	})
+}
+
 func (r *Users) Get(ctx context.Context, id uint64) (UserView, error) {
 	key := cache.UserKey(userKeyPrefix, id)
 	return r.views.GetOrLoad(ctx, key, func(ctx context.Context) (UserView, error) {

@@ -511,6 +511,10 @@ accounts:
                         - _INBOX.>
     COMMANDS_RPC:
         imports:
+            - service: rpc.internal.projection.users.get
+              from: USERS_RPC
+            - service: rpc.internal.projection.users.get.node.*
+              from: USERS_RPC
             - service: rpc.internal.modules.command_move
               from: MODULES_RPC
             - service: rpc.internal.modules.command_move.node.*

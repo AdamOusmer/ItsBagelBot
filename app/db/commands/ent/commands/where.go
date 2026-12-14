@@ -59,6 +59,11 @@ func UserID(v uint64) predicate.Commands {
 	return predicate.Commands(sql.FieldEQ(FieldUserID, v))
 }
 
+// AccountCreatedAt applies equality check predicate on the "account_created_at" field. It's identical to AccountCreatedAtEQ.
+func AccountCreatedAt(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldAccountCreatedAt, v))
+}
+
 // Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
 func Revision(v int) predicate.Commands {
 	return predicate.Commands(sql.FieldEQ(FieldRevision, v))
@@ -172,6 +177,46 @@ func UserIDLT(v uint64) predicate.Commands {
 // UserIDLTE applies the LTE predicate on the "user_id" field.
 func UserIDLTE(v uint64) predicate.Commands {
 	return predicate.Commands(sql.FieldLTE(FieldUserID, v))
+}
+
+// AccountCreatedAtEQ applies the EQ predicate on the "account_created_at" field.
+func AccountCreatedAtEQ(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldEQ(FieldAccountCreatedAt, v))
+}
+
+// AccountCreatedAtNEQ applies the NEQ predicate on the "account_created_at" field.
+func AccountCreatedAtNEQ(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldNEQ(FieldAccountCreatedAt, v))
+}
+
+// AccountCreatedAtIn applies the In predicate on the "account_created_at" field.
+func AccountCreatedAtIn(vs ...int64) predicate.Commands {
+	return predicate.Commands(sql.FieldIn(FieldAccountCreatedAt, vs...))
+}
+
+// AccountCreatedAtNotIn applies the NotIn predicate on the "account_created_at" field.
+func AccountCreatedAtNotIn(vs ...int64) predicate.Commands {
+	return predicate.Commands(sql.FieldNotIn(FieldAccountCreatedAt, vs...))
+}
+
+// AccountCreatedAtGT applies the GT predicate on the "account_created_at" field.
+func AccountCreatedAtGT(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldGT(FieldAccountCreatedAt, v))
+}
+
+// AccountCreatedAtGTE applies the GTE predicate on the "account_created_at" field.
+func AccountCreatedAtGTE(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldGTE(FieldAccountCreatedAt, v))
+}
+
+// AccountCreatedAtLT applies the LT predicate on the "account_created_at" field.
+func AccountCreatedAtLT(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldLT(FieldAccountCreatedAt, v))
+}
+
+// AccountCreatedAtLTE applies the LTE predicate on the "account_created_at" field.
+func AccountCreatedAtLTE(v int64) predicate.Commands {
+	return predicate.Commands(sql.FieldLTE(FieldAccountCreatedAt, v))
 }
 
 // RevisionEQ applies the EQ predicate on the "revision" field.

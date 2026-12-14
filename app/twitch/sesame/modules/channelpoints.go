@@ -141,7 +141,7 @@ func (a rewardAward) grant(ctx context.Context) {
 		return
 	}
 	err = a.d.Dedup.Effect(ctx, engine.EffectRef{Identity: engine.EventIdentity(&a.c.Env), Effect: engine.EffectEarn}, func(ctx context.Context) error {
-		a.d.Loyalty.Earn(engine.PointEarning{Context: ctx, BroadcasterID: a.c.BroadcasterID, ViewerID: viewerID, Login: a.ev.UserLogin, Name: a.ev.UserName, Points: points})
+		a.d.Loyalty.Earn(engine.PointEarning{Context: ctx, AccountCreatedAt: a.c.AccountCreatedAt, BroadcasterID: a.c.BroadcasterID, ViewerID: viewerID, Login: a.ev.UserLogin, Name: a.ev.UserName, Points: points})
 		a.d.Analytics.AddContext(ctx, catalog.PointsFlows, 1, "reward_grant")
 		return nil
 	})

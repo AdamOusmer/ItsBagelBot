@@ -58,11 +58,20 @@ local function expire(ttl)
   redis.call('EXPIRE',key,ttl,'GT')
   return 1
 end
+if redis.call('HGET',KEYS[2],'deleted') == '1' then return 0 end
+local instance = redis.call('HGET',KEYS[2],'instance') or get('account_created_at')
+local function belongs(epoch,created,deleting)
+  if not instance or instance == '0' then return true end
+  if epoch and epoch ~= '0' then return epoch == instance end
+  if redis.call('HGET',KEYS[2],'recreated') == '1' then return false end
+  return deleting or (created and tonumber(created) * 1000000 >= tonumber(instance))
+end
 local floor = get('commands:floor') or '0'
 `
 
 var FoldCommand = NewScript(commandState + `
 local id,rev,name,previous,body,count,ttl,seq = unpack(ARGV)
+if not belongs(ARGV[9],ARGV[10],body == '' and id == '0') then return 0 end
 local last,position,known = stamp(id)
 local pending = 'cmduse:' .. id
 local prior = get('command:' .. known)
@@ -136,6 +145,14 @@ local seq,ttl = ARGV[1],ARGV[2]
 if newer(floor,seq) then return 0 end
 local latest = get('commands:latest')
 if seq == '0' and latest and get('commands:projected') then return 0 end
+local accepted,any = {},false
+for i=4,#ARGV,2 do
+  local epoch = string.match(ARGV[i],'"account_created_at"%s*:%s*(%d+)')
+  local created = string.match(ARGV[i],'"created_at"%s*:%s*(%d+)')
+  accepted[i] = belongs(epoch,created)
+  any = any or accepted[i]
+end
+if #ARGV > 2 and not any then return 0 end
 local fields = redis.call('HKEYS',key)
 local remove,counts = {},{}
 local function discard(field)
@@ -176,7 +193,7 @@ for i=3,#ARGV,2 do
   local id = identity(raw)
   local _,position = stamp(id)
   local legacy = id == '0' and latest
-  if not legacy and not newer(position,seq) and not newer(slot(name),seq) then
+  if accepted[i+1] and not legacy and not newer(position,seq) and not newer(slot(name),seq) then
     if id ~= '0' then
       versioned = true
       local rev = string.match(raw,'"revision"%s*:%s*(%d+)') or '0'

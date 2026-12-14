@@ -27,6 +27,20 @@ func (_c *CommandWatermarkCreate) SetPosition(v int) *CommandWatermarkCreate {
 	return _c
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (_c *CommandWatermarkCreate) SetRetiredThrough(v int64) *CommandWatermarkCreate {
+	_c.mutation.SetRetiredThrough(v)
+	return _c
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_c *CommandWatermarkCreate) SetNillableRetiredThrough(v *int64) *CommandWatermarkCreate {
+	if v != nil {
+		_c.SetRetiredThrough(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CommandWatermarkCreate) SetID(v uint64) *CommandWatermarkCreate {
 	_c.mutation.SetID(v)
@@ -40,6 +54,7 @@ func (_c *CommandWatermarkCreate) Mutation() *CommandWatermarkMutation {
 
 // Save creates the CommandWatermark in the database.
 func (_c *CommandWatermarkCreate) Save(ctx context.Context) (*CommandWatermark, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -65,10 +80,21 @@ func (_c *CommandWatermarkCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *CommandWatermarkCreate) defaults() {
+	if _, ok := _c.mutation.RetiredThrough(); !ok {
+		v := commandwatermark.DefaultRetiredThrough
+		_c.mutation.SetRetiredThrough(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *CommandWatermarkCreate) check() error {
 	if _, ok := _c.mutation.Position(); !ok {
 		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "CommandWatermark.position"`)}
+	}
+	if _, ok := _c.mutation.RetiredThrough(); !ok {
+		return &ValidationError{Name: "retired_through", err: errors.New(`ent: missing required field "CommandWatermark.retired_through"`)}
 	}
 	return nil
 }
@@ -106,6 +132,10 @@ func (_c *CommandWatermarkCreate) createSpec() (*CommandWatermark, *sqlgraph.Cre
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(commandwatermark.FieldPosition, field.TypeInt, value)
 		_node.Position = value
+	}
+	if value, ok := _c.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandwatermark.FieldRetiredThrough, field.TypeInt64, value)
+		_node.RetiredThrough = value
 	}
 	return _node, _spec
 }
@@ -174,6 +204,24 @@ func (u *CommandWatermarkUpsert) UpdatePosition() *CommandWatermarkUpsert {
 // AddPosition adds v to the "position" field.
 func (u *CommandWatermarkUpsert) AddPosition(v int) *CommandWatermarkUpsert {
 	u.Add(commandwatermark.FieldPosition, v)
+	return u
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandWatermarkUpsert) SetRetiredThrough(v int64) *CommandWatermarkUpsert {
+	u.Set(commandwatermark.FieldRetiredThrough, v)
+	return u
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandWatermarkUpsert) UpdateRetiredThrough() *CommandWatermarkUpsert {
+	u.SetExcluded(commandwatermark.FieldRetiredThrough)
+	return u
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandWatermarkUpsert) AddRetiredThrough(v int64) *CommandWatermarkUpsert {
+	u.Add(commandwatermark.FieldRetiredThrough, v)
 	return u
 }
 
@@ -246,6 +294,27 @@ func (u *CommandWatermarkUpsertOne) UpdatePosition() *CommandWatermarkUpsertOne 
 	})
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandWatermarkUpsertOne) SetRetiredThrough(v int64) *CommandWatermarkUpsertOne {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.SetRetiredThrough(v)
+	})
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandWatermarkUpsertOne) AddRetiredThrough(v int64) *CommandWatermarkUpsertOne {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.AddRetiredThrough(v)
+	})
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandWatermarkUpsertOne) UpdateRetiredThrough() *CommandWatermarkUpsertOne {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.UpdateRetiredThrough()
+	})
+}
+
 // Exec executes the query.
 func (u *CommandWatermarkUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -298,6 +367,7 @@ func (_c *CommandWatermarkCreateBulk) Save(ctx context.Context) ([]*CommandWater
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*CommandWatermarkMutation)
 				if !ok {
@@ -477,6 +547,27 @@ func (u *CommandWatermarkUpsertBulk) AddPosition(v int) *CommandWatermarkUpsertB
 func (u *CommandWatermarkUpsertBulk) UpdatePosition() *CommandWatermarkUpsertBulk {
 	return u.Update(func(s *CommandWatermarkUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (u *CommandWatermarkUpsertBulk) SetRetiredThrough(v int64) *CommandWatermarkUpsertBulk {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.SetRetiredThrough(v)
+	})
+}
+
+// AddRetiredThrough adds v to the "retired_through" field.
+func (u *CommandWatermarkUpsertBulk) AddRetiredThrough(v int64) *CommandWatermarkUpsertBulk {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.AddRetiredThrough(v)
+	})
+}
+
+// UpdateRetiredThrough sets the "retired_through" field to the value that was provided on create.
+func (u *CommandWatermarkUpsertBulk) UpdateRetiredThrough() *CommandWatermarkUpsertBulk {
+	return u.Update(func(s *CommandWatermarkUpsert) {
+		s.UpdateRetiredThrough()
 	})
 }
 

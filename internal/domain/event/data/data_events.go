@@ -73,6 +73,7 @@ type QuoteChangedDTO struct {
 }
 
 type CommandChangedDTO struct {
+	AccountCreatedAt int64    `json:"account_created_at,omitempty"`
 	ChangeID         int      `json:"change_id,omitempty"`
 	PreviousName     string   `json:"previous_name,omitempty"`
 	CommandID        int      `json:"command_id,omitempty"`

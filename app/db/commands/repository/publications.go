@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/app/db/commands/ent"
 	"ItsBagelBot/app/db/commands/ent/commandpublication"
+	"ItsBagelBot/app/db/commands/ent/commandwatermark"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -40,7 +41,17 @@ func storeChange(ctx context.Context, tx *ent.Tx, change data.CommandChangedDTO)
 	if err != nil {
 		return 0, err
 	}
-	return row.ID, tx.CommandWatermark.UpdateOneID(change.UserID).SetPosition(row.ID).Exec(ctx)
+	update := tx.CommandWatermark.UpdateOneID(change.UserID).SetPosition(row.ID)
+	if !change.Deleted && change.AccountCreatedAt > 0 {
+		update.Where(commandwatermark.RetiredThroughLT(change.AccountCreatedAt))
+	}
+	if err := update.Exec(ctx); err != nil {
+		if ent.IsNotFound(err) {
+			return 0, ErrCommandConflict
+		}
+		return 0, err
+	}
+	return row.ID, nil
 }
 
 func (r *Commands) StartPublications(ctx context.Context, call MoveCall) {

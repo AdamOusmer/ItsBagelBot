@@ -28,6 +28,20 @@ func (_c *CommandsCreate) SetUserID(v uint64) *CommandsCreate {
 	return _c
 }
 
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (_c *CommandsCreate) SetAccountCreatedAt(v int64) *CommandsCreate {
+	_c.mutation.SetAccountCreatedAt(v)
+	return _c
+}
+
+// SetNillableAccountCreatedAt sets the "account_created_at" field if the given value is not nil.
+func (_c *CommandsCreate) SetNillableAccountCreatedAt(v *int64) *CommandsCreate {
+	if v != nil {
+		_c.SetAccountCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetRevision sets the "revision" field.
 func (_c *CommandsCreate) SetRevision(v int) *CommandsCreate {
 	_c.mutation.SetRevision(v)
@@ -265,6 +279,10 @@ func (_c *CommandsCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *CommandsCreate) defaults() error {
+	if _, ok := _c.mutation.AccountCreatedAt(); !ok {
+		v := commands.DefaultAccountCreatedAt
+		_c.mutation.SetAccountCreatedAt(v)
+	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		v := commands.DefaultRevision
 		_c.mutation.SetRevision(v)
@@ -330,6 +348,9 @@ func (_c *CommandsCreate) defaults() error {
 func (_c *CommandsCreate) check() error {
 	if _, ok := _c.mutation.UserID(); !ok {
 		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "Commands.user_id"`)}
+	}
+	if _, ok := _c.mutation.AccountCreatedAt(); !ok {
+		return &ValidationError{Name: "account_created_at", err: errors.New(`ent: missing required field "Commands.account_created_at"`)}
 	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "Commands.revision"`)}
@@ -431,6 +452,10 @@ func (_c *CommandsCreate) createSpec() (*Commands, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UserID(); ok {
 		_spec.SetField(commands.FieldUserID, field.TypeUint64, value)
 		_node.UserID = value
+	}
+	if value, ok := _c.mutation.AccountCreatedAt(); ok {
+		_spec.SetField(commands.FieldAccountCreatedAt, field.TypeInt64, value)
+		_node.AccountCreatedAt = value
 	}
 	if value, ok := _c.mutation.Revision(); ok {
 		_spec.SetField(commands.FieldRevision, field.TypeInt, value)
@@ -547,6 +572,24 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (u *CommandsUpsert) SetAccountCreatedAt(v int64) *CommandsUpsert {
+	u.Set(commands.FieldAccountCreatedAt, v)
+	return u
+}
+
+// UpdateAccountCreatedAt sets the "account_created_at" field to the value that was provided on create.
+func (u *CommandsUpsert) UpdateAccountCreatedAt() *CommandsUpsert {
+	u.SetExcluded(commands.FieldAccountCreatedAt)
+	return u
+}
+
+// AddAccountCreatedAt adds v to the "account_created_at" field.
+func (u *CommandsUpsert) AddAccountCreatedAt(v int64) *CommandsUpsert {
+	u.Add(commands.FieldAccountCreatedAt, v)
+	return u
+}
 
 // SetRevision sets the "revision" field.
 func (u *CommandsUpsert) SetRevision(v int) *CommandsUpsert {
@@ -819,6 +862,27 @@ func (u *CommandsUpsertOne) Update(set func(*CommandsUpsert)) *CommandsUpsertOne
 		set(&CommandsUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (u *CommandsUpsertOne) SetAccountCreatedAt(v int64) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetAccountCreatedAt(v)
+	})
+}
+
+// AddAccountCreatedAt adds v to the "account_created_at" field.
+func (u *CommandsUpsertOne) AddAccountCreatedAt(v int64) *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.AddAccountCreatedAt(v)
+	})
+}
+
+// UpdateAccountCreatedAt sets the "account_created_at" field to the value that was provided on create.
+func (u *CommandsUpsertOne) UpdateAccountCreatedAt() *CommandsUpsertOne {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateAccountCreatedAt()
+	})
 }
 
 // SetRevision sets the "revision" field.
@@ -1296,6 +1360,27 @@ func (u *CommandsUpsertBulk) Update(set func(*CommandsUpsert)) *CommandsUpsertBu
 		set(&CommandsUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (u *CommandsUpsertBulk) SetAccountCreatedAt(v int64) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.SetAccountCreatedAt(v)
+	})
+}
+
+// AddAccountCreatedAt adds v to the "account_created_at" field.
+func (u *CommandsUpsertBulk) AddAccountCreatedAt(v int64) *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.AddAccountCreatedAt(v)
+	})
+}
+
+// UpdateAccountCreatedAt sets the "account_created_at" field to the value that was provided on create.
+func (u *CommandsUpsertBulk) UpdateAccountCreatedAt() *CommandsUpsertBulk {
+	return u.Update(func(s *CommandsUpsert) {
+		s.UpdateAccountCreatedAt()
+	})
 }
 
 // SetRevision sets the "revision" field.

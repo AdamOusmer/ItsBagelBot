@@ -27,12 +27,13 @@ import (
 )
 
 type commandDecision struct {
-	Delivered    bool
-	Digest       [32]byte
-	Rejected     rpc.Code
-	Issues       []automation.Issue
-	AutomationID string
-	Module       string
+	AccountCreatedAt int64
+	Delivered        bool
+	Digest           [32]byte
+	Rejected         rpc.Code
+	Issues           []automation.Issue
+	AutomationID     string
+	Module           string
 }
 
 type commandTransition struct {
@@ -50,7 +51,14 @@ func (a *Automations) MoveCommand(ctx context.Context, req commandsrpc.ModuleMov
 		return commandsrpc.MoveReply{}, err
 	}
 	step := commandTransition{userID, req, sha256.Sum256(body)}
-	outcome, err := step.commit(ctx, a, commandDecision{})
+	failure, err := step.authorize(ctx, a.modules)
+	if err != nil {
+		return commandsrpc.MoveReply{}, err
+	}
+	if failure.Rejected != rpc.CodeOK && req.AccountCreatedAt != 0 {
+		return commandsrpc.MoveReply{Position: req.Position, Rejected: failure.Rejected}, nil
+	}
+	outcome, err := step.commit(ctx, a, failure)
 	if rejection, ok := moveRefusal(err); ok {
 		outcome, err = step.commit(ctx, a, rejection)
 	}
@@ -61,6 +69,17 @@ func (a *Automations) MoveCommand(ctx context.Context, req commandsrpc.ModuleMov
 		a.modules.evict(userID)
 	}
 	return step.deliver(ctx, a, outcome)
+}
+
+func (s commandTransition) authorize(ctx context.Context, modules *Modules) (commandDecision, error) {
+	if modules == nil {
+		return commandDecision{}, nil
+	}
+	err := modules.validateCapturedAccount(ctx, s.user, s.request.AccountCreatedAt)
+	if errors.Is(err, errStaleAccount) {
+		return commandDecision{Rejected: rpc.CodeConflict}, nil
+	}
+	return commandDecision{}, err
 }
 
 func moveRefusal(err error) (commandDecision, bool) {
@@ -101,14 +120,14 @@ func (s commandTransition) commit(ctx context.Context, a *Automations, failure c
 }
 
 func (s commandTransition) decide(ctx context.Context, tx *ent.Tx, out commandDecision) (commandDecision, error) {
-	err := tx.CommandCursor.Create().SetID(s.user).SetPosition(0).SetOutcome([]byte("{}")).OnConflict(sql.DoNothing()).Exec(ctx)
-	if err := entutil.IgnoreSkippedInsert(err); err != nil {
-		return out, err
-	}
-	cursor, err := tx.CommandCursor.Query().Where(commandcursor.IDEQ(s.user), entutil.ForUpdate).Only(ctx)
+	cursor, err := lockCommandCursor(ctx, tx, s.user)
 	if err != nil {
 		return out, err
 	}
+	if cursor.RetiredThrough > 0 && s.request.AccountCreatedAt <= cursor.RetiredThrough {
+		return commandDecision{Rejected: rpc.CodeConflict}, nil
+	}
+
 	if cursor.Position >= s.request.Position {
 		return s.replay(cursor)
 	}
@@ -118,6 +137,7 @@ func (s commandTransition) decide(ctx context.Context, tx *ent.Tx, out commandDe
 			return out, err
 		}
 	}
+	out.AccountCreatedAt = s.request.AccountCreatedAt
 	out.Digest = s.digest
 	raw, err := codec.Marshal(out)
 	if err != nil {
@@ -130,6 +150,9 @@ func (s commandTransition) replay(cursor *ent.CommandCursor) (commandDecision, e
 	var out commandDecision
 	if err := codec.Unmarshal(cursor.Outcome, &out); err != nil {
 		return out, err
+	}
+	if out.AccountCreatedAt != s.request.AccountCreatedAt {
+		return out, errors.New("move account mismatch")
 	}
 	if cursor.Position != s.request.Position || out.Digest != s.digest {
 		return out, errors.New("move cursor mismatch")
@@ -274,4 +297,27 @@ func (s commandTransition) publish(ctx context.Context, pub bus.Publisher, subje
 	}
 	id := fmt.Sprintf("command-move:%d:%d:%s", s.user, s.request.Position, subject)
 	return bus.PublishConfirmed(ctx, pub, bus.Publication{Subject: subject, ID: id, Payload: payload})
+}
+
+func lockCommandCursor(ctx context.Context, tx *ent.Tx, id uint64) (*ent.CommandCursor, error) {
+	err := tx.CommandCursor.Create().SetID(id).SetPosition(0).SetOutcome([]byte("{}")).OnConflict(sql.DoNothing()).Exec(ctx)
+	if err := entutil.IgnoreSkippedInsert(err); err != nil {
+		return nil, err
+	}
+	return tx.CommandCursor.Query().Where(commandcursor.IDEQ(id), entutil.ForUpdate).Only(ctx)
+}
+
+func (r *Modules) retireCommandMoves(ctx context.Context, id uint64, epoch int64) error {
+	return db.WithExec(ctx, func(ctx context.Context) error {
+		return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+			cursor, err := lockCommandCursor(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if cursor.RetiredThrough >= epoch {
+				return nil
+			}
+			return tx.CommandCursor.UpdateOneID(id).SetRetiredThrough(epoch).Exec(ctx)
+		})
+	})
 }

@@ -542,7 +542,7 @@ func (a accrual) earn(ctx context.Context, d engine.Deps, c *module.Context, cfg
 		return
 	}
 	err = d.Dedup.Effect(ctx, engine.EffectRef{Identity: engine.EventIdentity(&c.Env), Effect: engine.EffectEarn}, func(ctx context.Context) error {
-		d.Loyalty.Earn(engine.PointEarning{Context: ctx, BroadcasterID: c.BroadcasterID, ViewerID: viewerID, Login: a.login, Name: a.name, Points: a.points})
+		d.Loyalty.Earn(engine.PointEarning{Context: ctx, AccountCreatedAt: c.AccountCreatedAt, BroadcasterID: c.BroadcasterID, ViewerID: viewerID, Login: a.login, Name: a.name, Points: a.points})
 		return nil
 	})
 	idempotency.Fail(ctx, err)

@@ -29,6 +29,27 @@ func (_u *CommandsUpdate) Where(ps ...predicate.Commands) *CommandsUpdate {
 	return _u
 }
 
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (_u *CommandsUpdate) SetAccountCreatedAt(v int64) *CommandsUpdate {
+	_u.mutation.ResetAccountCreatedAt()
+	_u.mutation.SetAccountCreatedAt(v)
+	return _u
+}
+
+// SetNillableAccountCreatedAt sets the "account_created_at" field if the given value is not nil.
+func (_u *CommandsUpdate) SetNillableAccountCreatedAt(v *int64) *CommandsUpdate {
+	if v != nil {
+		_u.SetAccountCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddAccountCreatedAt adds value to the "account_created_at" field.
+func (_u *CommandsUpdate) AddAccountCreatedAt(v int64) *CommandsUpdate {
+	_u.mutation.AddAccountCreatedAt(v)
+	return _u
+}
+
 // SetRevision sets the "revision" field.
 func (_u *CommandsUpdate) SetRevision(v int) *CommandsUpdate {
 	_u.mutation.ResetRevision()
@@ -373,6 +394,12 @@ func (_u *CommandsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.AccountCreatedAt(); ok {
+		_spec.SetField(commands.FieldAccountCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAccountCreatedAt(); ok {
+		_spec.AddField(commands.FieldAccountCreatedAt, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Revision(); ok {
 		_spec.SetField(commands.FieldRevision, field.TypeInt, value)
 	}
@@ -462,6 +489,27 @@ type CommandsUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *CommandsMutation
+}
+
+// SetAccountCreatedAt sets the "account_created_at" field.
+func (_u *CommandsUpdateOne) SetAccountCreatedAt(v int64) *CommandsUpdateOne {
+	_u.mutation.ResetAccountCreatedAt()
+	_u.mutation.SetAccountCreatedAt(v)
+	return _u
+}
+
+// SetNillableAccountCreatedAt sets the "account_created_at" field if the given value is not nil.
+func (_u *CommandsUpdateOne) SetNillableAccountCreatedAt(v *int64) *CommandsUpdateOne {
+	if v != nil {
+		_u.SetAccountCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddAccountCreatedAt adds value to the "account_created_at" field.
+func (_u *CommandsUpdateOne) AddAccountCreatedAt(v int64) *CommandsUpdateOne {
+	_u.mutation.AddAccountCreatedAt(v)
+	return _u
 }
 
 // SetRevision sets the "revision" field.
@@ -837,6 +885,12 @@ func (_u *CommandsUpdateOne) sqlSave(ctx context.Context) (_node *Commands, err 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.AccountCreatedAt(); ok {
+		_spec.SetField(commands.FieldAccountCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAccountCreatedAt(); ok {
+		_spec.AddField(commands.FieldAccountCreatedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revision(); ok {
 		_spec.SetField(commands.FieldRevision, field.TypeInt, value)

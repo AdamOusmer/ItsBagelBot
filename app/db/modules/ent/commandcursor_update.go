@@ -48,6 +48,27 @@ func (_u *CommandCursorUpdate) AddPosition(v int) *CommandCursorUpdate {
 	return _u
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (_u *CommandCursorUpdate) SetRetiredThrough(v int64) *CommandCursorUpdate {
+	_u.mutation.ResetRetiredThrough()
+	_u.mutation.SetRetiredThrough(v)
+	return _u
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_u *CommandCursorUpdate) SetNillableRetiredThrough(v *int64) *CommandCursorUpdate {
+	if v != nil {
+		_u.SetRetiredThrough(*v)
+	}
+	return _u
+}
+
+// AddRetiredThrough adds value to the "retired_through" field.
+func (_u *CommandCursorUpdate) AddRetiredThrough(v int64) *CommandCursorUpdate {
+	_u.mutation.AddRetiredThrough(v)
+	return _u
+}
+
 // SetOutcome sets the "outcome" field.
 func (_u *CommandCursorUpdate) SetOutcome(v []byte) *CommandCursorUpdate {
 	_u.mutation.SetOutcome(v)
@@ -114,6 +135,12 @@ func (_u *CommandCursorUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(commandcursor.FieldPosition, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandcursor.FieldRetiredThrough, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetiredThrough(); ok {
+		_spec.AddField(commandcursor.FieldRetiredThrough, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Outcome(); ok {
 		_spec.SetField(commandcursor.FieldOutcome, field.TypeBytes, value)
 	}
@@ -155,6 +182,27 @@ func (_u *CommandCursorUpdateOne) SetNillablePosition(v *int) *CommandCursorUpda
 // AddPosition adds value to the "position" field.
 func (_u *CommandCursorUpdateOne) AddPosition(v int) *CommandCursorUpdateOne {
 	_u.mutation.AddPosition(v)
+	return _u
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (_u *CommandCursorUpdateOne) SetRetiredThrough(v int64) *CommandCursorUpdateOne {
+	_u.mutation.ResetRetiredThrough()
+	_u.mutation.SetRetiredThrough(v)
+	return _u
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_u *CommandCursorUpdateOne) SetNillableRetiredThrough(v *int64) *CommandCursorUpdateOne {
+	if v != nil {
+		_u.SetRetiredThrough(*v)
+	}
+	return _u
+}
+
+// AddRetiredThrough adds value to the "retired_through" field.
+func (_u *CommandCursorUpdateOne) AddRetiredThrough(v int64) *CommandCursorUpdateOne {
+	_u.mutation.AddRetiredThrough(v)
 	return _u
 }
 
@@ -253,6 +301,12 @@ func (_u *CommandCursorUpdateOne) sqlSave(ctx context.Context) (_node *CommandCu
 	}
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(commandcursor.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandcursor.FieldRetiredThrough, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetiredThrough(); ok {
+		_spec.AddField(commandcursor.FieldRetiredThrough, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Outcome(); ok {
 		_spec.SetField(commandcursor.FieldOutcome, field.TypeBytes, value)

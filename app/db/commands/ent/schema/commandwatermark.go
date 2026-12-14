@@ -14,5 +14,6 @@ func (CommandWatermark) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("id").Immutable(),
 		field.Int("position"),
+		field.Int64("retired_through").Default(0),
 	}
 }

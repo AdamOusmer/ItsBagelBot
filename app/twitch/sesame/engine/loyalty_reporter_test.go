@@ -361,3 +361,20 @@ func TestLoyaltyReporterPreventsNegativePointsAndWatchTimeWraparound(t *testing.
 	require.Equal(t, int64(math.MinInt64), award.Entries[0].Points)
 	require.Equal(t, uint64(math.MaxUint64), award.Entries[0].WatchSeconds)
 }
+
+func TestLoyaltyReporterSeparatesAccountIncarnations(t *testing.T) {
+	pub := &rawPublisher{}
+	r := NewLoyaltyReporter(pub, zap.NewNop())
+	for _, epoch := range []int64{100, 200, 100} {
+		r.Earn(PointEarning{BroadcasterID: 1, AccountCreatedAt: epoch, ViewerID: 7, Points: 3})
+	}
+	r.Close()
+	totals := map[int64]int64{}
+	for _, body := range pub.payloads[data.EarnedSubject(1)] {
+		var dto data.LoyaltyEarnedDTO
+		require.NoError(t, codec.Unmarshal(body, &dto))
+		require.Len(t, dto.Entries, 1)
+		totals[dto.AccountCreatedAt] += dto.Entries[0].Points
+	}
+	require.Equal(t, map[int64]int64{100: 6, 200: 3}, totals)
+}

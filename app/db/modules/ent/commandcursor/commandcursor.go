@@ -13,6 +13,8 @@ const (
 	FieldID = "id"
 	// FieldPosition holds the string denoting the position field in the database.
 	FieldPosition = "position"
+	// FieldRetiredThrough holds the string denoting the retired_through field in the database.
+	FieldRetiredThrough = "retired_through"
 	// FieldOutcome holds the string denoting the outcome field in the database.
 	FieldOutcome = "outcome"
 	// Table holds the table name of the commandcursor in the database.
@@ -23,6 +25,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldPosition,
+	FieldRetiredThrough,
 	FieldOutcome,
 }
 
@@ -37,6 +40,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultRetiredThrough holds the default value on creation for the "retired_through" field.
+	DefaultRetiredThrough int64
 	// OutcomeValidator is a validator for the "outcome" field. It is called by the builders before save.
 	OutcomeValidator func([]byte) error
 )
@@ -52,4 +57,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByPosition orders the results by the position field.
 func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
+// ByRetiredThrough orders the results by the retired_through field.
+func ByRetiredThrough(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetiredThrough, opts...).ToFunc()
 }

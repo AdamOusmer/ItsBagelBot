@@ -264,3 +264,37 @@ func TestSnapshotCompactsDeletedUsesAndKeepsEarlyCounts(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, usage.Uses, row.Uses)
 }
+
+func TestCommandEventsAndSnapshotsCannotRestoreDeletedOwner(t *testing.T) {
+	store := NewStore(valkeytest.Spawn(t))
+	ctx := t.Context()
+	old := commandDTO(79, "cmd", "old", "oldalias")
+	old.AccountCreatedAt, old.CommandID, old.ChangeID, old.Revision = 100, 1, 10, 1
+	_, err := store.RestoreAccount(ctx, 79, 100)
+	require.NoError(t, err)
+	require.NoError(t, store.SetCommand(ctx, old))
+	_, err = store.DeleteAccount(ctx, 79, 100)
+	require.NoError(t, err)
+	snapshot := contract.CommandsReply{Commands: []CommandView{commandViewFromEvent(old)}, ChangeID: 11}
+	replay := func() {
+		require.NoError(t, store.SetCommand(ctx, old))
+		require.NoError(t, store.SetCommandsWithTTL(ctx, 79, snapshot, time.Hour))
+		_, found, _, err := store.GetCommand(ctx, 79, "oldalias")
+		require.NoError(t, err)
+		require.False(t, found)
+	}
+	replay()
+	_, err = store.RestoreAccount(ctx, 79, 101)
+	require.NoError(t, err)
+	current := commandDTO(79, "cmd", "new", "newalias")
+	current.AccountCreatedAt, current.CommandID, current.ChangeID, current.Revision = 101, 2, 9, 1
+	require.NoError(t, store.SetCommand(ctx, current))
+	replay()
+	old.AccountCreatedAt = 0
+	snapshot.Commands[0].AccountCreatedAt = 0
+	replay()
+	view, found, _, err := store.GetCommand(ctx, 79, "newalias")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, "new", view.Response)
+}

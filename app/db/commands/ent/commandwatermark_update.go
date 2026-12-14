@@ -48,6 +48,27 @@ func (_u *CommandWatermarkUpdate) AddPosition(v int) *CommandWatermarkUpdate {
 	return _u
 }
 
+// SetRetiredThrough sets the "retired_through" field.
+func (_u *CommandWatermarkUpdate) SetRetiredThrough(v int64) *CommandWatermarkUpdate {
+	_u.mutation.ResetRetiredThrough()
+	_u.mutation.SetRetiredThrough(v)
+	return _u
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_u *CommandWatermarkUpdate) SetNillableRetiredThrough(v *int64) *CommandWatermarkUpdate {
+	if v != nil {
+		_u.SetRetiredThrough(*v)
+	}
+	return _u
+}
+
+// AddRetiredThrough adds value to the "retired_through" field.
+func (_u *CommandWatermarkUpdate) AddRetiredThrough(v int64) *CommandWatermarkUpdate {
+	_u.mutation.AddRetiredThrough(v)
+	return _u
+}
+
 // Mutation returns the CommandWatermarkMutation object of the builder.
 func (_u *CommandWatermarkUpdate) Mutation() *CommandWatermarkMutation {
 	return _u.mutation
@@ -95,6 +116,12 @@ func (_u *CommandWatermarkUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(commandwatermark.FieldPosition, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandwatermark.FieldRetiredThrough, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetiredThrough(); ok {
+		_spec.AddField(commandwatermark.FieldRetiredThrough, field.TypeInt64, value)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{commandwatermark.Label}
@@ -133,6 +160,27 @@ func (_u *CommandWatermarkUpdateOne) SetNillablePosition(v *int) *CommandWaterma
 // AddPosition adds value to the "position" field.
 func (_u *CommandWatermarkUpdateOne) AddPosition(v int) *CommandWatermarkUpdateOne {
 	_u.mutation.AddPosition(v)
+	return _u
+}
+
+// SetRetiredThrough sets the "retired_through" field.
+func (_u *CommandWatermarkUpdateOne) SetRetiredThrough(v int64) *CommandWatermarkUpdateOne {
+	_u.mutation.ResetRetiredThrough()
+	_u.mutation.SetRetiredThrough(v)
+	return _u
+}
+
+// SetNillableRetiredThrough sets the "retired_through" field if the given value is not nil.
+func (_u *CommandWatermarkUpdateOne) SetNillableRetiredThrough(v *int64) *CommandWatermarkUpdateOne {
+	if v != nil {
+		_u.SetRetiredThrough(*v)
+	}
+	return _u
+}
+
+// AddRetiredThrough adds value to the "retired_through" field.
+func (_u *CommandWatermarkUpdateOne) AddRetiredThrough(v int64) *CommandWatermarkUpdateOne {
+	_u.mutation.AddRetiredThrough(v)
 	return _u
 }
 
@@ -212,6 +260,12 @@ func (_u *CommandWatermarkUpdateOne) sqlSave(ctx context.Context) (_node *Comman
 	}
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(commandwatermark.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.RetiredThrough(); ok {
+		_spec.SetField(commandwatermark.FieldRetiredThrough, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetiredThrough(); ok {
+		_spec.AddField(commandwatermark.FieldRetiredThrough, field.TypeInt64, value)
 	}
 	_node = &CommandWatermark{config: _u.config}
 	_spec.Assign = _node.assignValues
