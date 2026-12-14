@@ -121,7 +121,7 @@ defmodule Platform.NatsTest do
         end
       end)
 
-    assert {:error, :not_connected} =
+    assert {:error, :publish_timeout} =
              Platform.Nats.Wire.publish(pid, {"test.subject", "x", []}, 20)
   end
 
@@ -180,7 +180,7 @@ defmodule Platform.NatsTest do
     started = System.monotonic_time(:millisecond)
 
     assert Platform.Nats.Wire.publish_many(pid, List.duplicate({"test.s", "x", []}, 5), 50) ==
-             List.duplicate({:error, :not_connected}, 5)
+             List.duplicate({:error, :publish_timeout}, 5)
 
     assert System.monotonic_time(:millisecond) - started < 200
   end

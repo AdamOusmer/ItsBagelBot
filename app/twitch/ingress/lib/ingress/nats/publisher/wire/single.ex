@@ -33,6 +33,10 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
 
   defp finish_send({{_id, from}, :ok}, _wire), do: Wire.reply(from, :ok)
 
+  # A local call timeout can precede a stored PubAck. Keep the row until the ack deadline.
+  defp finish_send({{_id, from}, {:error, :publish_timeout} = error}, _wire),
+    do: Wire.reply(from, error)
+
   defp finish_send({{id, from}, {:error, reason}}, wire) do
     settle_failed(id, wire)
     Wire.reply(from, {:error, reason})
@@ -81,7 +85,7 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
     opts = Wire.publish_opts([reply_to: AckPath.single(wire.prefix, id)], trace_headers)
 
     case Wire.safe_pub(wire.conn, {subject, json, opts}, wire.call_timeout_ms) do
-      :ok -> Pending.retried(wire.counter)
+      result when result in [:ok, {:error, :publish_timeout}] -> Pending.retried(wire.counter)
       {:error, _reason} -> settle_failed(id, wire)
     end
   end

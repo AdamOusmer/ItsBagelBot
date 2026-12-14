@@ -69,10 +69,10 @@ defmodule Ingress.Nats.CohortSenderTest do
     elapsed = System.monotonic_time(:millisecond) - started
 
     assert Enum.sort(results) == [
-             {1, {:error, :not_connected}},
-             {2, {:error, :not_connected}},
-             {3, {:error, :not_connected}},
-             {4, {:error, :not_connected}}
+             {1, {:error, :publish_timeout}},
+             {2, {:error, :publish_timeout}},
+             {3, {:error, :publish_timeout}},
+             {4, {:error, :publish_timeout}}
            ]
 
     assert elapsed < 600
