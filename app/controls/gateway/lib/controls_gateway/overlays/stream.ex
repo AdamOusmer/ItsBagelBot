@@ -25,7 +25,6 @@ defmodule ControlsGateway.Overlays.Stream do
   @ping_frame ": ping\n\n"
   @custom "custom"
   @songs "songqueue"
-  @styles ~w(glass strip stripwide deck pulse poster air line halo fluid gallery headline wave ticker)
   @state_frames ["stats", "credits", "credits_replace", "subathon", "control", "songs"]
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}

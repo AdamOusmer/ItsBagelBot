@@ -101,6 +101,10 @@ var overlayPage = (function () {
     return overlay ? overlay.serverNow() : Date.now();
   }
 
+  function reportShown() {
+    if (overlay) overlay.shown();
+  }
+
   function loadRuntime() {
     if (!runtimeLoad) {
       runtimeLoad = new Promise(function (resolve, reject) {
@@ -330,6 +334,7 @@ var overlayPage = (function () {
     studioScale: studioScale,
     reduced: prefersReduced,
     now: serverNow,
+    shown: reportShown,
     fromParent: fromParent,
     boot: boot
   };

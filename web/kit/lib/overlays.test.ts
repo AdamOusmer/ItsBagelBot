@@ -12,7 +12,6 @@ import {
 const source = await Bun.file(new URL('../../../internal/domain/rpc/overlays/overlays.go', import.meta.url)).text();
 const shell = await Bun.file(new URL('../../../overlays/shell.html', import.meta.url)).text();
 const halo = await Bun.file(new URL('../../../overlays/kinds/songs/styles/halo.js', import.meta.url)).text();
-const stream = await Bun.file(new URL('../../../app/controls/gateway/lib/controls_gateway/overlays/stream.ex', import.meta.url)).text();
 
 const goInt = (name: string) => Number(source.match(new RegExp(`^\\s*${name}\\s*=\\s*(\\d+)$`, 'm'))?.[1]);
 const goValues = (type: string) => [...source.matchAll(new RegExp(`^\\s*\\w+\\s+${type}\\s*=\\s*"([a-z]+)"$`, 'gm'))].map((m) => m[1]);
@@ -64,10 +63,9 @@ test.each([
 });
 
 test('song overlay styles match the Go contract', () => {
-  expect({ Styles: SONG_STYLES, Builders: SONG_STYLES, Stream: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
+  expect({ Styles: SONG_STYLES, Builders: SONG_STYLES, Default: defaultSongsConfig() }).toEqual({
     Styles: goValues('SongStyle'),
     Builders: [...shell.matchAll(/<script src="\/powered\/kinds\/songs\/styles\/(\w+)\.js/g)].map((m) => m[1]),
-    Stream: stream.match(/@styles ~w\(([^)]*)\)/)?.[1]?.split(/\s+/),
     Default: { style: source.match(/Style:\s+SongStyle(\w+),/)?.[1]?.toLowerCase(), up_next: true }
   });
 });

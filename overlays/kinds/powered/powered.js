@@ -376,6 +376,7 @@
 
   function liveCycle() {
     const runMs = play(undefined);
+    page.shown();
     later(liveCycle, config.every * 60000);
     return runMs;
   }
