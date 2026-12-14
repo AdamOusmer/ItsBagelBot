@@ -54,7 +54,7 @@ spec:
       command: [/staging-bus]
       volumeMounts: [{name: bus, mountPath: /state}]
       env:
-        - &threads {name: GOMAXPROCS, value: "1"}
+        - &parallel {name: GOMAXPROCS, value: "2"}
         - {name: GOMEMLIMIT, value: 116MiB}
         - &flow {name: NATS_CONSUME_FLOW, value: "on"}
         - &hot {name: NATS_HOT_LANE_MODE, value: "push"}
@@ -66,7 +66,7 @@ spec:
       securityContext: *restricted
       resources:
         requests: *requests
-        limits: {cpu: 150m, memory: 160Mi, ephemeral-storage: 256Mi}
+        limits: {cpu: "2", memory: 160Mi, ephemeral-storage: 256Mi}
   containers:
     - name: commands
       image: *candidate
@@ -74,7 +74,7 @@ spec:
       securityContext: *restricted
       volumeMounts: [{name: commands, mountPath: /state}]
       env:
-        - *threads
+        - &threads {name: GOMAXPROCS, value: "1"}
         - *flow
         - *hot
         - {name: GOMEMLIMIT, value: 72MiB}
@@ -162,7 +162,7 @@ spec:
       command: [/sesame]
       securityContext: *restricted
       env:
-        - *threads
+        - *parallel
         - *flow
         - *hot
         - {name: SESAME_DRAIN_TIMEOUT, value: 1s}
@@ -174,4 +174,4 @@ spec:
         timeoutSeconds: 3
       resources:
         requests: *requests
-        limits: {cpu: 200m, memory: 192Mi, ephemeral-storage: 80Mi}
+        limits: {cpu: "2", memory: 192Mi, ephemeral-storage: 80Mi}
