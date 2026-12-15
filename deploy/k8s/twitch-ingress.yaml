@@ -104,7 +104,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: ingress
-          image: ghcr.io/adamousmer/itsbagelbot/twitch-ingress:main-1797136888-02ca4ca4d3b2@sha256:cb483876b7ee9f2f056cdfc2cedd4ab3d17ef6cfdc630d49f4f0ce57399a1429
+          image: ghcr.io/adamousmer/itsbagelbot/twitch-ingress:v1.1.0@sha256:367b7272de799082644dea62b3f445f3e7a564eb1fd52ea93c78aaa6681fc3d7
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:

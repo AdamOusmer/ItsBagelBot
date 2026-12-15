@@ -93,7 +93,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: overlays
-          image: ghcr.io/adamousmer/itsbagelbot/overlays:main-1797214491-d8c907528bf1@sha256:1a5948e0a610f578fefca5dc2916e10e6d6524faa083f3ba498a343e3212a0b4
+          image: ghcr.io/adamousmer/itsbagelbot/overlays:v1.1.0@sha256:27bb3765d0ac1601ebaca37c770d17f169ba607c87278bce733b6efdfb056531
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
