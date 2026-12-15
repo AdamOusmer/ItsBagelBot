@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Comparar",
+    "saved": "Versión guardada",
+    "dark": "Oscuro",
+    "bright": "Claro",
+    "stream": "Directo",
+    "safe": "Zona segura",
+    "previous": "Pista anterior",
+    "pause": "Pausar vista previa",
+    "resume": "Reanudar vista previa",
+    "next": "Pista siguiente",
+    "empty": "Vacío",
+    "replay": "Repetir",
+    "premium": "Insignia Premium",
+    "midnight": "Medianoche",
+    "warm": "Cálido",
+    "looks": "Preajustes",
+    "cadence": "≈ {count} por hora"
+  },
   "poweredTitle": "Insignia Powered by",
-  "poweredIntro": "Una pequeña insignia de ItsBagelBot entra en tu stream de vez en cuando y luego se va.",
   "replace": "Reemplazar enlace",
   "getObs": "Obtener enlace de OBS",
   "copyObs": "Copiar enlace de OBS",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} min",
   "show": "Tiempo en pantalla",
   "showValue": "{seconds} s",
-  "from": "Entra desde",
   "edge": {
     "top": "Arriba",
     "bottom": "Abajo",
     "left": "Izquierda",
     "right": "Derecha"
   },
-  "align": "Posición en el borde",
   "alignOption": {
     "start": "Inicio",
     "center": "Centro",
@@ -42,7 +58,6 @@
   "addPowered": "Añadir Powered by Bagel",
   "addSongs": "Añadir peticiones de canciones",
   "songsTitle": "Peticiones de canciones",
-  "songsIntro": "Muestra la canción que suena en Spotify y las próximas peticiones.",
   "songsPreviewFrame": "Vista previa de las peticiones",
   "addToLibrary": "Añadir",
   "changeStyle": "Cambiar estilo",

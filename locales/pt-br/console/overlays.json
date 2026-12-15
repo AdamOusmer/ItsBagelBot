@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Comparar",
+    "saved": "Versão salva",
+    "dark": "Escuro",
+    "bright": "Claro",
+    "stream": "Live",
+    "safe": "Área segura",
+    "previous": "Faixa anterior",
+    "pause": "Pausar prévia",
+    "resume": "Retomar prévia",
+    "next": "Próxima faixa",
+    "empty": "Vazio",
+    "replay": "Repetir",
+    "premium": "Emblema Premium",
+    "midnight": "Meia-noite",
+    "warm": "Quente",
+    "looks": "Predefinições",
+    "cadence": "≈ {count} por hora"
+  },
   "poweredTitle": "Selo Powered by",
-  "poweredIntro": "Um pequeno selo do ItsBagelBot entra na sua live de vez em quando e depois sai.",
   "replace": "Trocar link",
   "getObs": "Obter link do OBS",
   "copyObs": "Copiar link do OBS",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} min",
   "show": "Tempo na tela",
   "showValue": "{seconds} s",
-  "from": "Entra por",
   "edge": {
     "top": "Topo",
     "bottom": "Base",
     "left": "Esquerda",
     "right": "Direita"
   },
-  "align": "Posição na borda",
   "alignOption": {
     "start": "Início",
     "center": "Centro",
@@ -42,7 +58,6 @@
   "addPowered": "Adicionar Powered by Bagel",
   "addSongs": "Adicionar pedidos de músicas",
   "songsTitle": "Pedidos de músicas",
-  "songsIntro": "Mostra a música tocando no Spotify e os próximos pedidos.",
   "songsPreviewFrame": "Prévia dos pedidos de músicas",
   "addToLibrary": "Adicionar",
   "changeStyle": "Mudar estilo",

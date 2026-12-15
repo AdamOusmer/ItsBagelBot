@@ -11,12 +11,12 @@
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
 
-  let { titleId, title, intro, editor, library, page = false, children }: {
+  let { titleId, title, tools, editor, library, page = false, children }: {
     titleId: string;
     title: string;
-    intro: string;
+    tools: Snippet;
     editor: { dirty: boolean; status: Exclude<SaveState, 'live'>; save: () => Promise<void>; cancel: () => void };
     library?: string;
     page?: boolean;
@@ -47,31 +47,35 @@
       {/if}
     {/snippet}
   </PageHead>
-  <div class="intro bb-fit-box">
-    <Text as="p" size="sm" tone="muted"><bb-fit mode="block">{intro}</bb-fit></Text>
+  <div class="toolbar">
+    <Cluster gap={2}>{@render tools()}</Cluster>
+    <form class="actions" onsubmit={(event) => { event.preventDefault(); void editor.save(); }}>
+      <EditorFooter status={editor.status} dirty={editor.dirty} canSave={editor.dirty} onCancel={editor.cancel} />
+    </form>
   </div>
   {@render children()}
-  <form class="actions" onsubmit={(event) => { event.preventDefault(); void editor.save(); }}>
-    <EditorFooter status={editor.status} dirty={editor.dirty} canSave={editor.dirty} onCancel={editor.cancel} />
-  </form>
   <ConfirmDialog open={discard.open} title={t('overlayEditor.page.discardTitle')}
     confirmLabel={t('overlayEditor.page.discardConfirm')} cancelLabel={t('overlayEditor.page.discardKeep')}
     tone="danger" onConfirm={discard.confirm} onCancel={discard.cancel} />
 </section>
 
 <style>
-  .actions { position: sticky; bottom: 0; z-index: 1; margin-block-start: var(--bb-space-3); }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--bb-space-2);
+    padding: var(--bb-space-2) var(--bb-space-3);
+    background: var(--bb-bg-1);
+    border-radius: var(--bb-radius-md);
+    margin-block: var(--bb-space-3);
+  }
+  .actions { flex: 1 1 18rem; min-inline-size: 0; }
   .page-title { display: flex; align-items: center; gap: var(--bb-space-3); white-space: nowrap; }
   .page-title-copy { min-inline-size: 0; }
   .studio :global(.studio-head) { margin-block-end: var(--bb-space-2); }
   .page :global(.studio-head) { margin-block-end: var(--bb-space-1); }
-  .intro {
-    block-size: 1.5rem;
-    min-inline-size: 0;
-    margin-block-end: var(--bb-space-5);
-    align-content: center;
-    white-space: nowrap;
-  }
   @media (min-width: 1024px) {
     .studio {
       display: flex;
@@ -79,10 +83,7 @@
       block-size: calc(100dvh - var(--bb-topbar-height) - 10px - var(--gutter, 28px) - 6px - var(--bb-dock-clearance));
     }
   }
-  @media (max-width: 760px) {
-    .actions { bottom: calc(var(--bb-dock-clearance) + env(safe-area-inset-bottom, 0px)); }
-  }
-  @media (max-width: 640px) {
-    .intro { block-size: 3em; line-height: 1.5; white-space: normal; align-content: start; }
+  @media (max-width: 1023px) {
+    .toolbar { position: sticky; top: var(--bb-topbar-height); z-index: 2; padding: var(--bb-space-2); }
   }
 </style>

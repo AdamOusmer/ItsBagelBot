@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Compare",
+    "saved": "Saved version",
+    "dark": "Dark",
+    "bright": "Bright",
+    "stream": "Stream",
+    "safe": "Safe zone",
+    "previous": "Previous track",
+    "pause": "Pause preview",
+    "resume": "Resume preview",
+    "next": "Next track",
+    "empty": "Empty",
+    "replay": "Replay",
+    "premium": "Premium badge",
+    "midnight": "Midnight",
+    "warm": "Warm",
+    "looks": "Quick looks",
+    "cadence": "≈ {count} per hour"
+  },
   "poweredTitle": "Powered by badge",
-  "poweredIntro": "A small ItsBagelBot badge slides onto your stream now and then, then slides away.",
   "replace": "Replace link",
   "getObs": "Get OBS link",
   "copyObs": "Copy OBS link",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} min",
   "show": "Time on screen",
   "showValue": "{seconds} s",
-  "from": "Comes in from",
   "edge": {
     "top": "Top",
     "bottom": "Bottom",
     "left": "Left",
     "right": "Right"
   },
-  "align": "Position on the edge",
   "alignOption": {
     "start": "Start",
     "center": "Center",
@@ -42,7 +58,6 @@
   "addPowered": "Add Powered by Bagel",
   "addSongs": "Add Song requests",
   "songsTitle": "Song requests",
-  "songsIntro": "Shows the song playing on Spotify and the next requests.",
   "songsPreviewFrame": "Song requests preview",
   "addToLibrary": "Add to overlays",
   "changeStyle": "Change style",

@@ -5,18 +5,16 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import {
     MAX_EVERY_MINUTES, MAX_SHOW_SECONDS, MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS,
-    type PoweredAlign, type PoweredConfig, type PoweredDirection
+    type PoweredConfig
   } from '@bagel/kit/overlays';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
 
-  import type { Snippet } from 'svelte';
-
-  let { config, gallery, onChange }: {
-    gallery: Snippet;
+  let { config, onChange }: {
     config: PoweredConfig;
     onChange: (next: PoweredConfig) => void;
   } = $props();
@@ -46,18 +44,27 @@
   function commit(key: 'every_minutes' | 'show_seconds', value: number) {
     if (config[key] !== value) onChange({ ...config, [key]: value });
   }
-
-  function direction(value: string) {
-    if (value !== config.directions[0]) onChange({ ...config, directions: [value as PoweredDirection] });
-  }
-
-  function align(value: string) {
-    if (value !== config.align) onChange({ ...config, align: value as PoweredAlign });
-  }
 </script>
 
+<Card as="section" aria-labelledby="powered-placement">
+  <Heading level={6} as="h2" id="powered-placement">{t('overlays.placement')}</Heading>
+  <div class="placement" role="group" aria-labelledby="powered-placement">
+    {#each edges as edge (edge.value)}
+      <div class={['edge', edge.value]}>
+        {#each aligns as align (align.value)}
+          {@const selected = edge.value === config.directions[0] && align.value === config.align}
+          <IconButton size="sm" label={edge.label + ' · ' + align.label} aria-pressed={selected}
+            onclick={() => onChange({ ...config, directions: [edge.value], align: align.value })}>
+            {#if selected}<Icon name="check" size={16} />{:else}<span class="point"></span>{/if}
+          </IconButton>
+        {/each}
+      </div>
+    {/each}
+    <Text size="xs" mono>{t(`overlays.edge.${config.directions[0]!}`)} · {t(`overlays.alignOption.${config.align}`)}</Text>
+  </div>
+</Card>
+
 <Card as="section" class="dock" aria-labelledby="powered-timing">
-  {@render gallery()}
   <Heading level={6} as="h2" id="powered-timing">
     <bb-fit><span data-fit="">{t('overlays.timing')}</span></bb-fit>
   </Heading>
@@ -76,38 +83,37 @@
       </div>
     {/each}
   </div>
-</Card>
-
-<Card as="section" class="dock" aria-labelledby="powered-placement">
-  <Heading level={6} as="h2" id="powered-placement">
-    <bb-fit><span data-fit="">{t('overlays.placement')}</span></bb-fit>
-  </Heading>
-  <div class="fields">
-    <div class="field">
-      <span class="field-label bb-fit-box" id="powered-from">
-        <Text as="span" size="sm"><bb-fit group="powered-placement">{t('overlays.from')}</bb-fit></Text>
-      </span>
-      <SegmentedControl class="bb-tabs--plain" options={edges} value={config.directions[0] ?? ''} label={t('overlays.from')} even
-        onValueChange={direction} />
-    </div>
-    <div class="field">
-      <span class="field-label bb-fit-box" id="powered-align">
-        <Text as="span" size="sm"><bb-fit group="powered-placement">{t('overlays.align')}</bb-fit></Text>
-      </span>
-      <SegmentedControl class="bb-tabs--plain" options={aligns} value={config.align} label={t('overlays.align')} even
-        onValueChange={align} />
-    </div>
-  </div>
+  <Text size="xs" tone="muted">{t('overlays.studio.cadence', { count: Math.round(600 / every) / 10 })}</Text>
 </Card>
 
 <style>
+  .placement {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    min-block-size: 11rem;
+    margin-block-start: var(--bb-space-3);
+    background: var(--bb-bg-1);
+    border-radius: var(--bb-radius-sm);
+    box-shadow: inset 0 0 0 1px var(--bb-border);
+  }
+  .point { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--bb-muted); }
+  .edge { position: absolute; display: flex; justify-content: space-between; }
+  .top, .bottom { inset-inline: 12%; }
+  .left, .right { inset-block: 19%; flex-direction: column; }
+  .top { top: 0; }
+  .bottom { bottom: 0; }
+  .left { left: 0; }
+  .right { right: 0; }
   .fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     flex: 1;
     align-content: space-evenly;
     gap: var(--bb-space-5);
-    margin-block-start: var(--bb-space-4);
+    margin-block: var(--bb-space-4);
   }
   .field {
     display: grid;

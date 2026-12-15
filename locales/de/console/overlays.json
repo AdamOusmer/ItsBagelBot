@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Vergleichen",
+    "saved": "Gespeicherte Version",
+    "dark": "Dunkel",
+    "bright": "Hell",
+    "stream": "Stream",
+    "safe": "Sicherer Bereich",
+    "previous": "Voriger Titel",
+    "pause": "Vorschau pausieren",
+    "resume": "Vorschau fortsetzen",
+    "next": "Nächster Titel",
+    "empty": "Leer",
+    "replay": "Wiederholen",
+    "premium": "Premium-Abzeichen",
+    "midnight": "Mitternacht",
+    "warm": "Warm",
+    "looks": "Vorlagen",
+    "cadence": "≈ {count} pro Stunde"
+  },
   "poweredTitle": "Powered-by-Badge",
-  "poweredIntro": "Ein kleines ItsBagelBot-Badge gleitet ab und zu in deinen Stream und wieder hinaus.",
   "replace": "Link ersetzen",
   "getObs": "OBS-Link abrufen",
   "copyObs": "OBS-Link kopieren",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} Min.",
   "show": "Zeit im Bild",
   "showValue": "{seconds} s",
-  "from": "Kommt von",
   "edge": {
     "top": "Oben",
     "bottom": "Unten",
     "left": "Links",
     "right": "Rechts"
   },
-  "align": "Position am Rand",
   "alignOption": {
     "start": "Anfang",
     "center": "Mitte",
@@ -42,7 +58,6 @@
   "addPowered": "Powered by Bagel hinzufügen",
   "addSongs": "Songwünsche hinzufügen",
   "songsTitle": "Songwünsche",
-  "songsIntro": "Zeigt den Song, der auf Spotify läuft, und die nächsten Wünsche.",
   "songsPreviewFrame": "Vorschau der Songwünsche",
   "addToLibrary": "Hinzufügen",
   "changeStyle": "Stil ändern",

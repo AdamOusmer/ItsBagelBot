@@ -5,14 +5,11 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { StudioConfig } from './links';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
-  import Modal from '@bagel/ui/svelte/Modal.svelte';
+  import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
+  import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
-
   import StyleCatalog from './StyleCatalog.svelte';
 
   let { config, previewOrigin, premium = false, onBrowse, onPick }: {
@@ -28,34 +25,36 @@
 
   function choose(next: StudioConfig) {
     open = false;
+    query = '';
     if (next.style !== value) onPick(next);
   }
+  let anchor = $state<HTMLElement>();
+  let query = $state('');
 </script>
 
-<div class="style-row">
-  <div>
-    <Text as="span" size="xs" tone="muted">{t('overlays.songStyle')}</Text>
-    <Heading level={6} as="h2">{t(`overlays.songStyleOption.${value}`)}</Heading>
-  </div>
-  <Button variant="secondary" size="sm" aria-haspopup={onBrowse ? undefined : 'dialog'} onclick={() => onBrowse ? onBrowse() : open = true}>
-    <Icon name="modules" size={16} />
-    {t('overlays.changeStyle')}
+<span bind:this={anchor}>
+  <Button variant="secondary" size="sm" pressed={open} aria-haspopup="dialog" aria-expanded={open}
+    aria-label={t('overlays.changeStyle') + ' · ' + t(`overlays.songStyleOption.${value}`)}
+    onclick={() => { query = ''; open = !open; }}>
+    <Icon name="modules" size={15} />
+    {t(`overlays.songStyleOption.${value}`)}
+    <Icon name="chevron" size={12} />
   </Button>
-</div>
-
-<Modal bind:open class="bb-modal--wide songs-catalog" label={t('overlays.songCatalog')}>
-  <CardHead title={t('overlays.songCatalog')} headingLevel={2}>
-    {#snippet actions()}
-      <IconButton label={t('common.cancel')} onclick={() => open = false}><Icon name="x" size={16} /></IconButton>
-    {/snippet}
-  </CardHead>
-  <Scroller maxHeight="calc(100dvh - 10rem)" padding="4px">
-    <StyleCatalog {config} {premium} {previewOrigin} onPick={choose} />
-  </Scroller>
-</Modal>
+</span>
+<PickerPanel bind:open {anchor} label={t('overlays.songCatalog')} placement="below" width={280} maxHeight={520} onOpenChange={() => query = ''}>
+  <div class="styles">
+    <Stack gap={3}>
+      <SearchInput fill bind:value={query} placeholder={t('overlays.librarySearch')} aria-label={t('overlays.librarySearch')} />
+      <Scroller maxHeight="min(42dvh, 21rem)">
+        <StyleCatalog compact {query} {config} {premium} {previewOrigin} onPick={choose} />
+      </Scroller>
+      {#if onBrowse}
+        <Button block size="sm" variant="secondary" onclick={onBrowse}>{t('overlays.songBrowse')}</Button>
+      {/if}
+    </Stack>
+  </div>
+</PickerPanel>
 
 <style>
-  .style-row { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-2); }
-  .style-row { margin-block-end: var(--bb-space-5); }
-  :global(.songs-catalog) { --modal-wide-width: 72rem; }
+  .styles { padding: var(--bb-space-3); }
 </style>

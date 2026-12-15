@@ -17,10 +17,8 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
-  import type { Snippet } from 'svelte';
 
-  let { config, gallery, onChange }: {
-    gallery: Snippet;
+  let { config, onChange }: {
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -61,6 +59,16 @@
     if (color) next.progress_color = color;
     else delete next.progress_color;
     onChange(next);
+  }
+
+  const looks = $derived([
+    { label: t('overlays.songCover'), background: { ...initial, kind: 'cover', stops: [], opacity: 92, fade: 72 } },
+    { label: t('overlays.studio.midnight'), background: blend('#121826', '#1d3240', 135), progress_color: '#62A593' },
+    { label: t('overlays.studio.warm'), background: blend('#26221b', '#4a3f2e', 125), progress_color: '#D8BF91' }
+  ] satisfies (Pick<SongsConfig, 'background' | 'progress_color'> & { label: string })[]);
+
+  function blend(start: string, end: string, angle: number): SongBackground {
+    return { ...initial, kind: 'linear', opacity: 94, angle, stops: [{ color: start, position: 0 }, { color: end, position: 100 }] };
   }
 
   function resetStyle() {
@@ -120,10 +128,21 @@
 
 <Stack gap={5}>
   <Card>
-    {@render gallery()}
-    <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+    <Stack gap={3}>
+      <Heading level={6} as="h2">{t('overlays.studio.looks')}</Heading>
+      <Grid min="44%" gap={2}>
+        <Button size="sm" block variant="secondary" onclick={resetStyle}>{t('overlays.songDefault')}</Button>
+        {#each looks as { label, ...look } (label)}
+          <Button size="sm" block variant="secondary" onclick={() => {
+            index = 0;
+            onChange({ style: config.style, up_next: config.up_next, ...look });
+          }}><bb-fit>{label}</bb-fit></Button>
+        {/each}
+      </Grid>
+      <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+        hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+        onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+    </Stack>
   </Card>
 
   <Card as="section" aria-label={t('overlays.songCustomization')}>

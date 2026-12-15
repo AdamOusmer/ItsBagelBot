@@ -12,20 +12,25 @@
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Modal from '@bagel/ui/svelte/Modal.svelte';
+  import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
   import { getOverlayLinks } from './links';
 
-  let { id, disabled = false }: {
+  let { id, disabled = false, sourceHeight, lockRotation = false }: {
     id: number;
     disabled?: boolean;
+    sourceHeight?: number;
+    lockRotation?: boolean;
   } = $props();
 
   const { t } = getI18n();
   const links = getOverlayLinks();
   const url = $derived(links()?.get(id));
+  let anchor = $state<HTMLElement>();
+  let open = $state(false);
   let manual = $state(false);
   let confirm = $state(false);
   let busy = $state(false);
@@ -33,12 +38,17 @@
   let timer: ReturnType<typeof setTimeout>;
   onDestroy(() => clearTimeout(timer));
 
+  const rotationDisabled = $derived(disabled || busy || lockRotation);
+
+  function requestLink() {
+    open = false;
+    confirm = true;
+  }
+
   async function copy() {
-    if (!url) {
-      confirm = true;
-      return;
-    }
+    if (!url) return requestLink();
     if (!(await copyText(url, { legacyFallback: true }))) {
+      open = false;
       manual = true;
       return;
     }
@@ -48,7 +58,7 @@
   }
 
   async function replace() {
-    if (busy || disabled) return;
+    if (rotationDisabled) return;
     const target = links();
     const body = new FormData();
     body.set('id', String(id));
@@ -66,17 +76,35 @@
   }
 </script>
 
-<div class="link">
-  <Button block {disabled} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
-    <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
-    <bb-fit>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</bb-fit>
-  </Button>
-  {#if url}
-    <IconButton label={t('overlays.replace')} tooltip disabled={disabled || busy} aria-haspopup="dialog" onclick={() => confirm = true}>
-      <Icon name="link" size={16} />
-    </IconButton>
-  {/if}
-</div>
+{#snippet controls()}
+  <div class="link">
+    <Button block disabled={disabled || (!url && lockRotation)} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
+      <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
+      <bb-fit>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</bb-fit>
+    </Button>
+    {#if url}
+      <IconButton label={t('overlays.replace')} tooltip disabled={rotationDisabled} aria-haspopup="dialog" onclick={requestLink}>
+        <Icon name="link" size={16} />
+      </IconButton>
+    {/if}
+  </div>
+{/snippet}
+
+{#if sourceHeight}
+  <span bind:this={anchor}>
+    <Button size="sm" variant="secondary" aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
+      <Icon name="link" size={14} /> OBS<span class="dimensions">1920 × {sourceHeight}</span>
+    </Button>
+  </span>
+  <PickerPanel bind:open={open} {anchor} label={t('overlays.getObs')} placement="below" width={340}>
+    <div class="source">
+      <Text size="xs" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
+      {@render controls()}
+    </div>
+  </PickerPanel>
+{:else}
+  {@render controls()}
+{/if}
 
 {#if manual && url}
   <Modal bind:open={manual} title={t('overlays.copyObs')}>
@@ -94,6 +122,8 @@
   confirmLabel={t('overlays.replace')} cancelLabel={t('common.cancel')} tone="danger" {busy} onConfirm={replace} />
 
 <style>
+  @media (max-width: 540px) { .dimensions { display: none; } }
+  .source { display: grid; gap: var(--bb-space-3); padding: var(--bb-space-4); }
   .link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bb-space-2); min-inline-size: 0; }
   .link > :only-child { grid-column: 1 / -1; }
 </style>

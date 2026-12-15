@@ -4,6 +4,7 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES } from '@bagel/kit/overlays';
+  import PickerOption from '@bagel/ui/svelte/PickerOption.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -20,10 +21,11 @@
 
   import { studioPreviewUrl, type StudioConfig } from './links';
 
-  let { config, previewOrigin, onPick, adding = false, busy = false, query = '', premium = false }: {
+  let { config, previewOrigin, onPick, compact = false, adding = false, busy = false, query = '', premium = false }: {
     config: StudioConfig;
     previewOrigin: string;
     onPick: (next: StudioConfig) => void;
+    compact?: boolean;
     adding?: boolean;
     busy?: boolean;
     query?: string;
@@ -67,7 +69,14 @@
   <Badge shape="pill" tone="success">{t('overlays.libraryNew')}</Badge>
 {/snippet}
 
-{#if items.length}
+{#if compact && items.length}
+  {#each items as item (item.config.style)}
+    <PickerOption label={item.name} selected={(config.style ?? 'classic') === item.config.style}
+      onclick={() => onPick(item.config)}>
+      {#snippet trailing()}{#if item.fresh}{@render newBadge()}{/if}{/snippet}
+    </PickerOption>
+  {/each}
+{:else if items.length}
   <div>
     <Grid min="25rem" gap={5}>
       {#each items as item (item.config.style)}

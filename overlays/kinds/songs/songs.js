@@ -435,8 +435,34 @@
     demoLater(function () { demoNext(index); }, DEMO_TRACK_MS);
   }
 
+  const controlled = studio && params.get('controls') === '1';
+  let elapsed = 0;
+  let started = 0;
+
+  let advanceTimer;
+
+  function transport({ step, playing, empty }) {
+    window.clearTimeout(advanceTimer);
+    if (started) elapsed += Date.now() - started;
+    started = 0;
+    if (step === 1 || step === -1) {
+      demo.index = (demo.index + step + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+      elapsed = 0;
+    }
+    if (empty) return template.feed('songs', { current: null, up_next: [], playing: false });
+    if (playing) {
+      started = Date.now();
+      const track = DEMO_TRACKS[demo.index];
+      advanceTimer = window.setTimeout(function () {
+        transport({ step: 1, playing: true });
+      }, track.duration_ms - track.start - elapsed);
+    }
+    demoFeed(demo.index, elapsed, playing === true);
+  }
+
   function demoReady() {
     demo.ready = true;
+    if (controlled) return;
     if (catalog) {
       demoFeed(0, 0, true);
       template.tick();
@@ -453,7 +479,7 @@
     template.raf = 0;
     if (!shown) return;
     template.raf = window.requestAnimationFrame(template.tick);
-    if (demo.ready) demoStep(demo.index);
+    if (demo.ready && !controlled) demoStep(demo.index);
   }
 
   function startPreview() {
@@ -465,6 +491,12 @@
       if (!page.fromParent(event, 'songs-config')) return;
       template.start({ document: { songs: event.data.songs } });
     });
+    if (controlled) {
+      window.addEventListener('message', function (event) {
+        if (page.fromParent(event, 'songs-transport')) transport(event.data);
+      });
+      transport({ playing: true });
+    }
     document.fonts.ready.then(demoReady);
   }
 

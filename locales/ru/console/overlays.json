@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Сравнить",
+    "saved": "Сохранённая версия",
+    "dark": "Тёмный",
+    "bright": "Светлый",
+    "stream": "Стрим",
+    "safe": "Безопасная зона",
+    "previous": "Предыдущий трек",
+    "pause": "Приостановить просмотр",
+    "resume": "Продолжить просмотр",
+    "next": "Следующий трек",
+    "empty": "Пусто",
+    "replay": "Повторить",
+    "premium": "Значок Premium",
+    "midnight": "Полночь",
+    "warm": "Тёплый",
+    "looks": "Пресеты",
+    "cadence": "≈ {count} в час"
+  },
   "poweredTitle": "Значок Powered by",
-  "poweredIntro": "Небольшой значок ItsBagelBot время от времени появляется на трансляции и уходит.",
   "replace": "Заменить ссылку",
   "getObs": "Получить ссылку OBS",
   "copyObs": "Копировать ссылку OBS",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} мин",
   "show": "Время на экране",
   "showValue": "{seconds} с",
-  "from": "Появляется с",
   "edge": {
     "top": "Сверху",
     "bottom": "Снизу",
     "left": "Слева",
     "right": "Справа"
   },
-  "align": "Положение на краю",
   "alignOption": {
     "start": "В начале",
     "center": "По центру",
@@ -42,7 +58,6 @@
   "addPowered": "Добавить Powered by Bagel",
   "addSongs": "Добавить заказы песен",
   "songsTitle": "Заказы песен",
-  "songsIntro": "Показывает песню, которая играет в Spotify, и следующие заказы.",
   "songsPreviewFrame": "Предпросмотр заказов песен",
   "addToLibrary": "Добавить",
   "changeStyle": "Изменить стиль",

@@ -1,6 +1,24 @@
 {
+  "studio": {
+    "compare": "Comparer",
+    "saved": "Version enregistrée",
+    "dark": "Sombre",
+    "bright": "Clair",
+    "stream": "Stream",
+    "safe": "Zone sûre",
+    "previous": "Titre précédent",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "next": "Titre suivant",
+    "empty": "Vide",
+    "replay": "Rejouer",
+    "premium": "Badge Premium",
+    "midnight": "Minuit",
+    "warm": "Chaud",
+    "looks": "Préréglages",
+    "cadence": "≈ {count} par heure"
+  },
   "poweredTitle": "Badge Powered by",
-  "poweredIntro": "Un petit badge ItsBagelBot glisse sur votre stream de temps en temps, puis repart.",
   "replace": "Remplacer le lien",
   "getObs": "Obtenir le lien OBS",
   "copyObs": "Copier le lien OBS",
@@ -11,14 +29,12 @@
   "everyValue": "{minutes} min",
   "show": "Temps à l’écran",
   "showValue": "{seconds} s",
-  "from": "Arrive par",
   "edge": {
     "top": "Haut",
     "bottom": "Bas",
     "left": "Gauche",
     "right": "Droite"
   },
-  "align": "Position sur le bord",
   "alignOption": {
     "start": "Début",
     "center": "Centre",
@@ -42,7 +58,6 @@
   "addPowered": "Ajouter Powered by Bagel",
   "addSongs": "Ajouter les demandes de morceaux",
   "songsTitle": "Demandes de morceaux",
-  "songsIntro": "Affiche le morceau en cours sur Spotify et les prochaines demandes.",
   "songsPreviewFrame": "Aperçu des demandes de morceaux",
   "addToLibrary": "Ajouter",
   "changeStyle": "Changer de style",

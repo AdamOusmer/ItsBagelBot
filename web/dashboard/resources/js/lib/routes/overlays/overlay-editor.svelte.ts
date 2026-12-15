@@ -51,6 +51,7 @@ export class OverlayEditor<T> {
     this.#writer.reset(settings?.revision ?? 0);
   }
 
+  get saved() { return this.#saved; }
   get config() { return this.#config; }
   get revision() { return this.#writer.revision; }
   get dirty() {
