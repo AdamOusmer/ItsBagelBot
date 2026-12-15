@@ -44,13 +44,17 @@ func (s *Services) liveBroadcasterIDs(ctx context.Context) ([]uint64, bool) {
 	return ids, true
 }
 
-func (s *Services) userLiveTotal(ctx context.Context, actorID string, liveIDs []uint64) (int64, error) {
+func (s *Services) userLiveTotal(ctx context.Context, actorID string, liveIDs []uint64) *int64 {
 	reply, err := rpc.Request[usersrpc.AdminReply](ctx, s.RPC, rpc.Call{
 		Subject: s.Config.Subjects.User + ".list",
 		Body:    usersrpc.AdminRequest{ActorID: actorID, Page: 1, Limit: 1, OnlyLive: true, LiveIDs: liveIDs},
 		Timeout: rpc.ReadTimeout,
 	})
-	return int64(reply.Total), err
+	if err != nil {
+		return nil
+	}
+	total := int64(reply.Total)
+	return &total
 }
 
 func (s *Services) LiveUserCount(ctx context.Context, userID string) *int64 {
@@ -58,9 +62,5 @@ func (s *Services) LiveUserCount(ctx context.Context, userID string) *int64 {
 	if !known {
 		return nil
 	}
-	total, err := s.userLiveTotal(ctx, userID, ids)
-	if err != nil {
-		return nil
-	}
-	return &total
+	return s.userLiveTotal(ctx, userID, ids)
 }

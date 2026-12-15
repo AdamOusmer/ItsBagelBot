@@ -948,7 +948,7 @@
       {/snippet}
     </PageToolbar>
     <div class="toolbar-states">
-      <SegmentedControl even class="bb-tabs--plain" options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
+      <SegmentedControl even plain options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
       <span class="keys" aria-hidden="true"><Kbd>/</Kbd> {t('commands.keysSearch')} <Kbd>N</Kbd> {t('commands.keysNew')} <Kbd>Esc</Kbd> {t('commands.keysClear')}</span>
     </div>
   </div>

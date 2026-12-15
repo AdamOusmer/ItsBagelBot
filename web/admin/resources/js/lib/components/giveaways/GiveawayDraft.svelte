@@ -8,7 +8,6 @@
   import { giveawaySummary, MAX_PRIZE_MONTHS } from '@bagel/kit/giveaway';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
@@ -59,70 +58,68 @@
 </script>
 
 <section id="giveaway-draft" class="draft" tabindex="-1" aria-labelledby="giveaway-draft-label">
-  <Grid min="25rem" gap={4}>
-    <Card as="article">
-      <Stack gap={3}>
-        <div id="giveaway-draft-label"><CardHead title={t('admin.giveaways.newTitle')} headingLevel={2} /></div>
-        <Text size="sm" tone="muted">{t('admin.giveaways.oneEntry')}</Text>
+  <Grid min="25rem" gap={6}>
+    <Stack as="article" gap={3}>
+      <CardHead variant="list" headingId="giveaway-draft-label" title={t('admin.giveaways.newTitle')} headingLevel={2} />
+      <Text size="sm" tone="muted">{t('admin.giveaways.oneEntry')}</Text>
 
-        <form method="POST" action="?/preview" use:enhance={submit} aria-busy={Boolean(busy)} style="--field-mb: 0">
-          <Stack gap={3}>
-            <Field label={t('admin.giveaways.fieldTitle')} fit>
-              <Input name="title" bind:value={title} required maxlength={160} />
+      <form method="POST" action="?/preview" use:enhance={submit} aria-busy={Boolean(busy)} style="--field-mb: 0">
+        <Stack gap={3}>
+          <Field label={t('admin.giveaways.fieldTitle')} fit>
+            <Input fill name="title" bind:value={title} required maxlength={160} />
+          </Field>
+          <Field label={t('admin.giveaways.fieldReason')} fit>
+            <Input fill name="reason" bind:value={reason} required maxlength={500} />
+          </Field>
+          <div class="prize-fields">
+            <Field label={t('admin.giveaways.fieldWinners')} class="prize-field" fit>
+              <Input fill type="number" name="winner_count" min={1} step={1} bind:value={winners} aria-describedby={available === undefined ? undefined : 'giveaway-winner-limit'} required />
             </Field>
-            <Field label={t('admin.giveaways.fieldReason')} fit>
-              <Input name="reason" bind:value={reason} required maxlength={500} />
+            <Field label={t('admin.giveaways.fieldMonths')} class="prize-field" fit>
+              <Input fill type="number" name="prize_months" min={1} max={MAX_PRIZE_MONTHS} step={1} bind:value={months} aria-describedby="giveaway-month-hint" required />
             </Field>
-            <div class="prize-fields">
-              <Field label={t('admin.giveaways.fieldWinners')} class="prize-field" fit>
-                <Input type="number" name="winner_count" min={1} step={1} bind:value={winners} aria-describedby={available === undefined ? undefined : 'giveaway-winner-limit'} required />
-              </Field>
-              <Field label={t('admin.giveaways.fieldMonths')} class="prize-field" fit>
-                <Input type="number" name="prize_months" min={1} max={MAX_PRIZE_MONTHS} step={1} bind:value={months} aria-describedby="giveaway-month-hint" required />
-              </Field>
-            </div>
-            <div class="month-hint">
-              <Text size="xs" tone="muted" id="giveaway-month-hint"><bb-fit><span data-fit>{t('admin.giveaways.monthsHint')}</span></bb-fit></Text>
-            </div>
-            <div class="capacity" class:shown={available !== undefined} inert={available === undefined}>
-              <Text size="xs" tone={exceedsPool ? 'danger' : 'muted'} id="giveaway-winner-limit">
-                <bb-fit><span data-fit>{t(exceedsPool ? 'admin.giveaways.winnersExceedEligible' : 'admin.giveaways.winnerLimit', { eligible: number.format(available ?? 0) })}</span></bb-fit>
-              </Text>
-            </div>
-            <output class="summary">
-              <Text as="span" size="sm" tone="pale">
-                <bb-fit><span data-fit>
-                  {#if total === null}
-                    {t('admin.giveaways.summaryOverflow')}
-                  {:else}
-                    {t('admin.giveaways.previewSummary', {
-                      total: typeof total === 'number' ? number.format(total) : total
-                    })}
-                  {/if}
-                </span></bb-fit>
-              </Text>
-            </output>
-            <div class="draft-actions">
-              <Button type="submit" variant="secondary" formnovalidate block busy={busy === 'preview'} disabled={busy === 'create'}>
-                <bb-fit><span data-fit>{t('admin.giveaways.preview')}</span></bb-fit>
-              </Button>
-              <Button type="submit" formaction="?/create" block busy={busy === 'create'} disabled={busy === 'preview' || exceedsPool}>
-                <bb-fit><span data-fit>{t('admin.giveaways.create')}</span></bb-fit>
-              </Button>
-            </div>
-          </Stack>
-        </form>
+          </div>
+          <div class="month-hint">
+            <Text size="xs" tone="muted" id="giveaway-month-hint"><bb-fit><span data-fit>{t('admin.giveaways.monthsHint')}</span></bb-fit></Text>
+          </div>
+          <div class="capacity" class:shown={available !== undefined} inert={available === undefined}>
+            <Text size="xs" tone={exceedsPool ? 'danger' : 'muted'} id="giveaway-winner-limit">
+              <bb-fit><span data-fit>{t(exceedsPool ? 'admin.giveaways.winnersExceedEligible' : 'admin.giveaways.winnerLimit', { eligible: number.format(available ?? 0) })}</span></bb-fit>
+            </Text>
+          </div>
+          <output class="summary">
+            <Text as="span" size="sm" tone="pale">
+              <bb-fit><span data-fit>
+                {#if total === null}
+                  {t('admin.giveaways.summaryOverflow')}
+                {:else}
+                  {t('admin.giveaways.previewSummary', {
+                    total: typeof total === 'number' ? number.format(total) : total
+                  })}
+                {/if}
+              </span></bb-fit>
+            </Text>
+          </output>
+          <div class="draft-actions">
+            <Button type="submit" variant="secondary" formnovalidate block busy={busy === 'preview'} disabled={busy === 'create'}>
+              <bb-fit><span data-fit>{t('admin.giveaways.preview')}</span></bb-fit>
+            </Button>
+            <Button type="submit" formaction="?/create" block busy={busy === 'create'} disabled={busy === 'preview' || exceedsPool}>
+              <bb-fit><span data-fit>{t('admin.giveaways.create')}</span></bb-fit>
+            </Button>
+          </div>
+        </Stack>
+      </form>
 
-        <div class="action-feedback" aria-live="polite">
-          {#if notice}
-            <AlertBanner tone={notice.failed ? 'danger' : 'success'} role="note" flush>{notice.text}</AlertBanner>
-          {/if}
-        </div>
-        <div class="open-draft" class:shown={Boolean(createdId)} inert={!createdId}>
-          <TextLink variant="arrow" href={`/giveaways/${encodeURIComponent(createdId ?? '')}`}>{t('admin.giveaways.open')}</TextLink>
-        </div>
-      </Stack>
-    </Card>
+      <div class="action-feedback" aria-live="polite">
+        {#if notice}
+          <AlertBanner tone={notice.failed ? 'danger' : 'success'} role="note" flush>{notice.text}</AlertBanner>
+        {/if}
+      </div>
+      <div class="open-draft" class:shown={Boolean(createdId)} inert={!createdId}>
+        <TextLink variant="arrow" href={`/giveaways/${encodeURIComponent(createdId ?? '')}`}>{t('admin.giveaways.open')}</TextLink>
+      </div>
+    </Stack>
     <PoolPreview {preview} />
   </Grid>
 </section>
@@ -145,7 +142,7 @@
   }
 
   .draft-actions {
-    max-inline-size: 30rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     --btn-pad: 0 10px;
   }
 
@@ -166,7 +163,6 @@
     min-inline-size: 0;
   }
 
-  .action-feedback {
-    min-block-size: 4.5rem;
-  }
+  .action-feedback:empty { position: absolute; }
+  .open-draft:not(.shown) { display: none; }
 </style>

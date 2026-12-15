@@ -31,7 +31,7 @@
   const groups = $derived(groupLanes(rows));
 </script>
 
-<DeckList
+<DeckList plain
   style="container: lane-directory / inline-size;"
   role="region"
   aria-label={t('admin.lanes.listLabel')}
@@ -61,7 +61,7 @@
             <Heading level={2} variant="eyebrow">
               <bb-fit><span data-fit>{group.stream}</span></bb-fit>
             </Heading>
-            <Text as="span" size="xs" tone="muted" mono style="text-align: end;">
+            <Text as="span" size="xs" tone={group.pending > 0 ? 'accent' : 'muted'} mono style="text-align: end;">
               <bb-fit><span data-fit>{t('admin.lanes.groupSummary', {
                 lanes: nf.format(group.lanes.length),
                 pending: nf.format(group.pending)
@@ -104,6 +104,7 @@
     display: grid;
     align-items: center;
     padding-inline: var(--bb-space-4);
+    border-block: 1px solid var(--bb-rule);
     gap: var(--bb-space-3);
     block-size: 44px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);

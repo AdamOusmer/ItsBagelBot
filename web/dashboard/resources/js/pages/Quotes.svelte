@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
 	import '@bagel/ui/styles/elements/layout.css';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { untrack } from 'svelte';
@@ -319,9 +320,9 @@
     {/snippet}
   </PageToolbar>
 
-  <p class="bb-sr-only" role="status" aria-live="polite">
+  <VisuallyHidden as="p" role="status" aria-live="polite">
     {searching ? t('quotes.resultsCount', { n: rows.length }) : ''}
-  </p>
+  </VisuallyHidden>
 
   <DeckLayout easeOpen inspecting={inspector.isOpen}>
     <DeckList plain>

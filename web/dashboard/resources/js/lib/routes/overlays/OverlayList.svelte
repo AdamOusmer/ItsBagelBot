@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -57,7 +58,7 @@
 </script>
 
 <section class="list" aria-labelledby="overlays-title">
-  <div class="list-head">
+  <Cluster gap={3} justify="between">
     <Heading level={6} as="h2" id="overlays-title">
       <bb-fit><span data-fit="">{t('overlays.listTitle')}</span></bb-fit>
     </Heading>
@@ -72,7 +73,7 @@
         </form>
       {/each}
     </div>
-  </div>
+  </Cluster>
   <div class="feedback bb-fit-box" class:visible={!!error} role="status">
     <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{error}</bb-fit></Text>
   </div>
@@ -97,13 +98,6 @@
 
 <style>
   .list { display: grid; gap: var(--bb-space-3); margin-block-end: var(--bb-space-5); }
-  .list-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--bb-space-3);
-  }
   .list-actions { display: flex; flex-wrap: wrap; gap: var(--bb-space-3); }
   .action-label { line-height: 1.4; }
   .feedback {

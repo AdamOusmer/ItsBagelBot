@@ -2,8 +2,9 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { untrack } from 'svelte';
+  import { livePoll } from '@bagel/kit/live-poll';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
@@ -32,12 +33,13 @@
   const { t } = getI18n();
   const FILTERS = ['all', ...AUDIT_KINDS] as const;
 
-  let search = $state(untrack(() => data.search));
+  const submittedSearch = $derived(data.search);
+  let search = $state(untrack(() => submittedSearch));
   let kinds = $state<AuditKind[]>([]);
   let selectedId = $state<number | null>(null);
 
   $effect(() => {
-    search = data.search;
+    search = submittedSearch;
     closeInspector();
   });
 
@@ -99,6 +101,21 @@
     }
   }
 
+  $effect(() => {
+    const source = firstPage;
+    const query = term;
+    let stopped = false;
+    const stop = livePoll(async () => {
+      if (document.hidden || !first || more || selectedId !== null) return false;
+      const value = await fetchPage(first.page, query);
+      if (!stopped && !value.error && !more && selectedId === null && source === firstPage) {
+        resolved = { source, value };
+      }
+      return false;
+    }, { firstDelayMs: 15_000, delayMs: () => 15_000, timeoutMs: Infinity, refreshOnVisible: true });
+    return () => { stopped = true; stop(); };
+  });
+
   async function loadMore(page: number, loaded: AuditEntry[]) {
     if (more?.busy) return;
     const current = more ?? {
@@ -145,14 +162,31 @@
 </script>
 
 <section class="screen active">
-  <PageHead eyebrow={t('admin.audit.eyebrow')} description={t('admin.audit.description')}>
+  <PageHead compact description={t('admin.audit.description')}>
     {t('admin.audit.titlePre')}<em>{t('admin.audit.titleEm')}</em>
   </PageHead>
 
-  <Stack gap={3}>
-    <Stack gap={2}>
+  <div class="filters">
+    <Cluster justify="between" gap={3}>
+      <div class="search">
+        <SearchInput
+          tall
+          fill
+          bind:value={search}
+          placeholder={t('admin.audit.searchPlaceholder')}
+          aria-label={t('admin.audit.searchPlaceholder')}
+          debounceMs={350}
+          onValueChange={loadSearch}
+        />
+      </div>
+      <Button variant="secondary" onclick={() => exportCsv(rows)} disabled={rows.length === 0}>
+        <Icon name="share" />
+        {t('admin.audit.exportCsv')}
+      </Button>
+    </Cluster>
+    <Stack gap={2} style="margin-block-start: var(--bb-space-4)">
       <Cluster justify="between" nowrap>
-        <Text as="span" id="audit-kinds" size="xs" tone="muted" style="inline-size: min(10rem, 45%);">
+        <Text as="span" id="audit-kinds" size="sm" style="inline-size: min(13rem, 45%);">
           <bb-fit><span data-fit>{t('admin.audit.kindFilter')}</span></bb-fit>
         </Text>
         <div class="stats">
@@ -168,7 +202,7 @@
           </Text>
         </div>
       </Cluster>
-      <Grid min="8rem" gap={2} role="group" aria-labelledby="audit-kinds">
+      <Grid min="9rem" gap={2} role="group" aria-labelledby="audit-kinds">
         {#each FILTERS as kind (kind)}
           {@const count = kind === 'all' ? loaded.length : counts.get(kind) ?? 0}
           <Chip
@@ -183,39 +217,19 @@
         {/each}
       </Grid>
     </Stack>
-    <PageToolbar>
-      {#snippet leading()}
-        <div style="inline-size: 15rem; max-inline-size: 100%;">
-          <SearchInput
-            tall
-            fill
-            bind:value={search}
-            placeholder={t('admin.audit.searchPlaceholder')}
-            aria-label={t('admin.audit.searchPlaceholder')}
-            debounceMs={350}
-            onValueChange={loadSearch}
-          />
-        </div>
-      {/snippet}
-      {#snippet trailing()}
-        <Button variant="secondary" onclick={() => exportCsv(rows)} disabled={rows.length === 0} style="--btn-w: 9rem; --btn-justify: center;">
-          <bb-fit><span data-fit>{t('admin.audit.exportCsv')}</span></bb-fit>
-        </Button>
-      {/snippet}
-    </PageToolbar>
-  </Stack>
+  </div>
 
   {#if issue}
     <AlertBanner>{t('admin.audit.unreachable', { error: issue })}</AlertBanner>
   {/if}
 
   <DeckLayout inspecting={selected !== undefined} width="380px">
-    <DeckList>
+    <DeckList plain>
       {#if !first}
         <div aria-hidden="true">
           {#each Array(data.pageSize) as _, i (i)}
             <div class="row-skeleton">
-              <Skeleton variant="block" width="26px" height="26px" />
+              <Skeleton variant="block" width="32px" height="32px" />
               <Skeleton width="18ch" />
             </div>
           {/each}
@@ -272,8 +286,11 @@
 </section>
 
 <style>
+  .filters { margin-block-end: var(--bb-space-4); }
+  .search { flex: 1 1 15rem; max-inline-size: 30rem; min-inline-size: 0; }
+
   .stats {
-    inline-size: min(19ch, 50%);
+    inline-size: min(30ch, 50%);
     text-align: end;
   }
 
@@ -283,8 +300,10 @@
   }
 
   .kind-count {
-    flex: 0 0 4ch;
-    text-align: end;
+    flex: 0 0 5ch;
+    text-align: center;
+    font-family: var(--bb-font-mono);
+    font-size: var(--bb-text-xs);
     font-variant-numeric: tabular-nums;
   }
 

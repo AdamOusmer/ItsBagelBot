@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { untrack } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -193,7 +194,7 @@
                 error={err}
                 errorId="rate-err-{rf.key}"
               >
-                <span class="rate-input">
+                <Cluster as="span" gap={2} nowrap>
                   <span class="num">
                     <Input
                       fill
@@ -211,7 +212,7 @@
                     />
                   </span>
                   <Text as="span" size="sm" tone="muted">{rf.unit}</Text>
-                </span>
+                </Cluster>
               </Field>
               <span class="rate-switch">
                 <Switch
@@ -257,7 +258,7 @@
               error={err}
               errorId="tier-err-{tf.key}"
             >
-              <span class="rate-input">
+              <Cluster as="span" gap={2} nowrap>
                 <span class="num">
                   <Input
                     fill
@@ -275,7 +276,7 @@
                   />
                 </span>
                 <Text as="span" size="sm" tone="muted">{t('loyalty.unitMultiplier')}</Text>
-              </span>
+              </Cluster>
             </Field>
           {/each}
         </Grid>
@@ -312,7 +313,6 @@
 
   .rate { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
   .rate-switch { padding-top: 26px; min-height: 44px; display: inline-flex; align-items: flex-start; }
-  .rate-input { display: flex; align-items: center; gap: var(--bb-space-2); }
   .num { width: 100%; max-width: 160px; }
   .rates { --field-mb: 0; display: grid; gap: 16px; min-width: 0; }
 

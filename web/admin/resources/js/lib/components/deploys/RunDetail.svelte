@@ -1,12 +1,12 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import { tick, untrack } from 'svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
@@ -90,7 +90,7 @@
     <span class="run-title">{t(KIND_KEY[run.kind])} <em>{name}</em></span>
   </PageHead>
 
-  <Cluster justify="between" gap={3} style="margin-block-end: var(--bb-space-3);">
+  <Cluster justify="between" gap={3}>
     <RunStatus {run} conn={stream.conn} />
     <div class="toolbar-actions">
       <RunActions {run} onrun={(next) => stream.accept(next)} />
@@ -104,11 +104,12 @@
     <AlertBanner tone={failure ? 'danger' : 'warning'} role={failure ? 'alert' : 'status'} flush>{notice}</AlertBanner>
   </div>
 
+  <Divider flush />
   {#if selected}
     <div class="run-workspace">
-      <Card as="aside" aria-label={t('admin.deploys.stages')}>
+      <aside aria-label={t('admin.deploys.stages')}>
         <div class="stage-heading">
-          <CardHead title={t('admin.deploys.stages')} headingLevel={2} />
+          <Heading level={4} as="h2">{t('admin.deploys.stages')}</Heading>
         </div>
         <div class="run-progress">
           <Cluster justify="between" nowrap>
@@ -117,7 +118,7 @@
             </Text>
             <Text as="span" size="xs" mono>{percent.format(progress)}</Text>
           </Cluster>
-          <ProgressBar value={progress} tone="success" label={t('admin.deploys.overall')} size="sm" />
+          <ProgressBar value={progress} tone="success" label={t('admin.deploys.overall')} size="sm" gradient />
         </div>
         <div class="stage-list">
           <StepList {steps} {stateLabels} selected={selected.id} label={t('admin.deploys.stages')} onSelect={(id) => select(id, true)} />
@@ -131,11 +132,11 @@
             <bb-fit><span data-fit>{t('admin.deploys.run.follow')}</span></bb-fit>
           </Button>
         </div>
-      </Card>
+      </aside>
       <RunStage stage={selected} count={stageCount} bind:heading />
     </div>
   {:else}
-    <Card><EmptyState title={t('admin.deploys.run.noStages')} body={t('admin.deploys.run.noStagesBody')} /></Card>
+    <EmptyState title={t('admin.deploys.run.noStages')} body={t('admin.deploys.run.noStagesBody')} />
   {/if}
 </section>
 
@@ -144,9 +145,12 @@
     overflow-wrap: anywhere;
   }
   .run-notice {
-    min-block-size: 3.375rem;
-    margin-block-end: var(--bb-space-2);
+    margin-block: var(--bb-space-4);
     overflow-wrap: anywhere;
+  }
+  .run-notice.unavailable {
+    block-size: 0;
+    overflow: clip;
   }
   .toolbar-actions {
     display: grid;
@@ -158,9 +162,22 @@
   }
   .run-workspace {
     display: grid;
-    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
-    gap: var(--bb-space-4);
+    grid-template-columns: clamp(14rem, 22vw, 18rem) minmax(0, 1fr);
+    gap: var(--bb-space-5);
+    padding-block-start: var(--bb-space-5);
     align-items: start;
+  }
+  .run-workspace > aside {
+    min-inline-size: 0;
+  }
+  .stage-heading {
+    margin-block-end: var(--bb-space-3);
+  }
+  @media (min-width: 961px) {
+    .run-workspace > aside {
+      padding-inline-end: var(--bb-space-5);
+      border-inline-end: 1px solid var(--bb-border);
+    }
   }
   .stage-picker {
     display: none;
@@ -207,7 +224,11 @@
   }
 
   @media (max-width: 520px) {
-    .toolbar-actions {
+    .run-notice.unavailable {
+    block-size: 0;
+    overflow: clip;
+  }
+  .toolbar-actions {
       grid-template-columns: minmax(0, 1fr) 5.75rem;
     }
   }

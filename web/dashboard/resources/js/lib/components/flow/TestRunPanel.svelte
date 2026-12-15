@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { getI18n } from '@bagel/kit';
   import type { RehearsalOverrides, RehearsalScenario, RehearsalView } from '#lib/flow/rehearse';
   import type { RehearsalStatus } from '#lib/flow/rehearse-remote';
@@ -10,7 +11,6 @@
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Icon from './FlowIcon.svelte';
   import ScenarioInputs from './ScenarioInputs.svelte';
   import RehearsalTimeline from './RehearsalTimeline.svelte';
@@ -68,14 +68,14 @@
 {#snippet event()}
   <div class="event-body">
     <ScenarioInputs fields={view.fields} scenario={view.scenario} onChange={onScenario} />
-    <div class="bb-collapse" class:is-open={canStart} aria-hidden={!canStart} inert={!canStart}>
+    <Collapse open={canStart}>
       <div>
         <div class="start">
           <Button variant="secondary" size="sm" disabled={!canStart} onclick={makeStart}><bb-fit>{t('flows.test.makeStart')}</bb-fit></Button>
           <Text as="span" size="xs" tone="warning" class="start-rejected" role="status">{rejectedStart ? t('flows.test.repairBlocked') : ''}</Text>
         </div>
       </div>
-    </div>
+    </Collapse>
   </div>
 {/snippet}
 
@@ -88,22 +88,22 @@
   <div class="scroll">
     <div class="intro">
       <Text size="sm" class="run-headline bb-fit-box" role="status" aria-live="polite"><bb-fit mode="block">{headline}</bb-fit></Text>
-      <div class="bb-collapse intro-collapse" class:is-open={actionOpen} aria-hidden={!actionOpen} inert={!actionOpen}>
+      <Collapse open={actionOpen} gap="var(--bb-space-1)">
         <div>
           <Button variant="ghost" size="sm" onclick={showStep}><bb-fit>{t(shownFix ? 'flows.test.fixStep' : 'flows.test.showStep')}</bb-fit></Button>
         </div>
-      </div>
-      <div class="bb-collapse intro-collapse" class:is-open={retryOpen} aria-hidden={!retryOpen} inert={!retryOpen}>
+      </Collapse>
+      <Collapse open={retryOpen} gap="var(--bb-space-1)">
         <div>
           <Button variant="ghost" size="sm" disabled={!retryOpen} onclick={() => onRetry?.()}><bb-fit>{t('common.retry')}</bb-fit></Button>
         </div>
-      </div>
+      </Collapse>
       <Text size="xs" tone="muted" class="run-pretend bb-fit-box"><bb-fit mode="block">{t('flows.test.pretend')}</bb-fit></Text>
-      <div class="bb-collapse intro-collapse" class:is-open={noticeOpen} aria-hidden={!noticeOpen} inert={!noticeOpen}>
+      <Collapse open={noticeOpen} gap="var(--bb-space-1)">
         <div>
           <Text size="xs" tone="warning" class="run-definition bb-fit-box" role="status"><bb-fit mode="block">{shownNotice}</bb-fit></Text>
         </div>
-      </div>
+      </Collapse>
     </div>
     {#if !hasTrigger}
       <Card class="event-card">
@@ -162,7 +162,6 @@
     flex-direction: column;
     gap: var(--bb-space-1);
   }
-  .intro-collapse { --bb-collapse-gap: var(--bb-space-1); }
   .intro :global(.run-headline) {
     height: var(--bb-space-6);
     margin: 0;

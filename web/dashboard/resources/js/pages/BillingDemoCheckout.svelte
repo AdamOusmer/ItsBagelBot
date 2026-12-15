@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import AuroraBg from '@bagel/ui/svelte/AuroraBg.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -34,7 +35,7 @@
   <AlertBanner tone="danger" role="status">{data.copy.demoNotice}</AlertBanner>
 
   <Card>
-    <div class="checkout">
+    <Stack gap={1}>
       <div class="row">
         <Label mono as="span">{data.copy.demoPlan}</Label>
         <Text as="span" size="sm">{planLabel}</Text>
@@ -61,7 +62,7 @@
       <div class="cancel">
         <TextLink href="/billing" label={data.copy.demoCancel} />
       </div>
-    </div>
+    </Stack>
   </Card>
 </section>
 
@@ -80,11 +81,6 @@
     padding: 0 16px;
   }
 
-  .checkout {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
 
   .row {
     display: flex;

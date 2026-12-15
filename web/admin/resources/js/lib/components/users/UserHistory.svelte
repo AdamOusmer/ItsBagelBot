@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
@@ -10,7 +11,6 @@
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import type { StatusTone } from '@bagel/kit/status-tone';
-  import '@bagel/ui/styles/elements/collapse.css';
 
   type HistoryRow = {
     id: number | string;
@@ -69,13 +69,13 @@
   </div>
 
   {#if more}
-    <div class="bb-collapse" style="--bb-collapse-gap: var(--bb-space-2)" class:is-open={showMore} aria-hidden={!showMore} inert={!showMore}>
+    <Collapse open={showMore} gap="var(--bb-space-2)">
       <div>
         <Text size="xs">
           <bb-fit><TextLink variant="inline" href={more.href}><span data-fit>{more.label}</span></TextLink></bb-fit>
         </Text>
       </div>
-    </div>
+    </Collapse>
   {/if}
 </Stack>
 

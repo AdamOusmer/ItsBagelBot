@@ -7,10 +7,10 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { StatusTone } from '@bagel/kit/status-tone';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
@@ -251,116 +251,133 @@
 {/snippet}
 
 <section class="screen active">
-  <PageHead description={t('admin.events.description')}>
+  <PageHead compact description={t('admin.events.description')}>
     {t('admin.events.titlePre')}<em>{t('admin.events.titleEm')}</em>
   </PageHead>
 
-  <Card>
-    <Stack gap={3}>
-      <div>
-        <Cluster justify="between" gap={2}>
-          <Heading level={2} variant="card">{t('admin.events.subject')}</Heading>
-          <Tag bare status aria-describedby={unavailable ? 'feed-outage' : undefined}>
-            <StatusDot tone={status.tone} />
-            <span class="feed-status"><bb-fit>{statusLabel}</bb-fit></span>
-          </Tag>
-        </Cluster>
-        <div id="feed-outage" class="feed-reason" class:shown={unavailable} aria-hidden={!unavailable}>
-          <bb-fit>{t('admin.events.unavailableBody')}</bb-fit>
+  <Stack gap={4}>
+    <div>
+      <Cluster justify="between" gap={2}>
+        <Heading level={2} variant="section">{t('admin.events.subject')}</Heading>
+        <Tag status aria-describedby={unavailable ? 'feed-outage' : undefined}>
+          <StatusDot tone={status.tone} />
+          <span class="feed-status"><bb-fit>{statusLabel}</bb-fit></span>
+        </Tag>
+      </Cluster>
+      <div id="feed-outage" class="feed-reason" class:shown={unavailable} aria-hidden={!unavailable}>
+        <bb-fit>{t('admin.events.unavailableBody')}</bb-fit>
+      </div>
+    </div>
+
+    <FilterTabs
+      options={toneOptions}
+      value={tone}
+      label={t('admin.events.toneFilter')}
+      countWidth="3ch"
+      onValueChange={(value) => (tone = value === tone ? 'all' : value)}
+    />
+    <div class="feed-controls">
+      <div class="filters">
+        <div class="search">
+          <SearchInput
+            fill
+            tall
+            bind:value={search}
+            placeholder={t('admin.events.searchPlaceholder')}
+            aria-label={t('admin.events.searchPlaceholder')}
+          />
+        </div>
+        <div>
+          <Select fill
+            options={sourceOptions}
+            bind:value={source}
+            label={t('admin.events.sourceFilter')}
+            aria-label={t('admin.events.sourceFilter')}
+          />
+        </div>
+        <div>
+          <Select fill
+            options={densityOptions}
+            bind:value={density}
+            label={t('admin.events.densityLabel')}
+            aria-label={t('admin.events.densityLabel')}
+            onchange={({ currentTarget }) => saveDensity(currentTarget.value)}
+          />
         </div>
       </div>
-
-      <FilterTabs
-        options={toneOptions}
-        value={tone}
-        label={t('admin.events.toneFilter')}
-        countWidth="3ch"
-        onValueChange={(value) => (tone = value === tone ? 'all' : value)}
-      />
-      <Cluster justify="between" gap={3}>
-        <Cluster gap={2} style="min-inline-size: 0;">
-          <div style="inline-size: 15rem; max-inline-size: 100%;">
-            <SearchInput
-              fill
-              tall
-              bind:value={search}
-              placeholder={t('admin.events.searchPlaceholder')}
-              aria-label={t('admin.events.searchPlaceholder')}
-            />
-          </div>
-          <div style="--input-w: 10rem;">
-            <Select
-              options={sourceOptions}
-              bind:value={source}
-              label={t('admin.events.sourceFilter')}
-              aria-label={t('admin.events.sourceFilter')}
-            />
-          </div>
-          <div style="--input-w: 9rem;">
-            <Select
-              options={densityOptions}
-              bind:value={density}
-              label={t('admin.events.densityLabel')}
-              aria-label={t('admin.events.densityLabel')}
-              onchange={({ currentTarget }) => saveDensity(currentTarget.value)}
-            />
-          </div>
-        </Cluster>
-        <Cluster gap={2}>
-          <Button variant="secondary" aria-pressed={paused} onclick={togglePause}>
-            <span class="pause-label"><bb-fit>{pauseLabel}</bb-fit></span>
+      <Cluster gap={2}>
+        <Button variant="secondary" pressed={paused} onclick={togglePause}>
+          <Icon name={paused ? 'play' : 'clock'} size={14} />
+          <span class="pause-label"><bb-fit>{pauseLabel}</bb-fit></span>
+        </Button>
+        <Button variant="ghost" onclick={clearFeed} disabled={!loaded.length}>
+          <span class="clear-label"><bb-fit>{t('admin.events.clear')}</bb-fit></span>
+        </Button>
+        <span class="new-action" class:shown={showNew} aria-hidden={!showNew}>
+          <Button variant="secondary" disabled={!showNew} onclick={scrollToLatest}>
+            <span class="new-label"><bb-fit>{newLabel}</bb-fit></span>
           </Button>
-          <Button variant="ghost" onclick={clearFeed} disabled={!loaded.length}>
-            <span class="clear-label"><bb-fit>{t('admin.events.clear')}</bb-fit></span>
-          </Button>
-          <span class="new-action" class:shown={showNew} aria-hidden={!showNew}>
-            <Button variant="secondary" disabled={!showNew} onclick={scrollToLatest}>
-              <span class="new-label"><bb-fit>{newLabel}</bb-fit></span>
-            </Button>
-          </span>
-        </Cluster>
+        </span>
       </Cluster>
+    </div>
 
-      <div class="list-top" bind:this={listTop}></div>
-      <div aria-busy={!hasHistory && conn === 'connecting'}>
-        {#if !hasHistory && conn === 'connecting'}
-          <SkeletonStack rows={8} height={density === 'compact' ? '2.25rem' : '3.5rem'} />
-        {:else if !rows.length}
-          <EmptyState
-            title={events.length ? t('admin.events.emptyMatch') : statusLabel}
-            body={events.length || unavailable ? undefined : t('admin.events.idleBody')}
-          />
-        {:else}
-          <ul class="bb-feed" role="list" aria-label={t('admin.events.listLabel')}>
-            {#each rows as row (row.event.id)}
-              {#if row.liveDivider}{@render liveDivider()}{/if}
-              {#if row.dateDivider}
-                <li class="feed-divider"><Label as="span">{row.day}</Label></li>
-              {/if}
-              <li class="bb-feed__row event-row" class:compact={density === 'compact'}>
-                <span class="feed-dot" aria-label={t(TONE_LABEL[row.event.tone])} role="img">
-                  <StatusDot tone={TONE_DOT[row.event.tone]} />
-                </span>
-                <span class="bb-feed__body">
-                  <span class="bb-feed__title">{row.event.label}</span>
-                  {#if density === 'detailed' && row.event.payload}
-                    <span class="feed-payload">
-                      <Text as="span" size="xs" tone="muted" mono>{row.event.payload}</Text>
-                    </span>
-                  {/if}
-                </span>
-                <time class="bb-feed__trail" datetime={row.event.at}>{row.time}</time>
-              </li>
-            {/each}
-            {#if rows.at(-1)?.live}{@render liveDivider()}{/if}
-          </ul>
-        {/if}
-      </div>
-    </Stack>
-  </Card>
+    <div class="list-top" bind:this={listTop}></div>
+    <div aria-busy={!hasHistory && conn === 'connecting'}>
+      {#if !hasHistory && conn === 'connecting'}
+        <SkeletonStack rows={8} height={density === 'compact' ? '2.25rem' : '3.5rem'} />
+      {:else if !rows.length}
+        <EmptyState
+          title={events.length ? t('admin.events.emptyMatch') : statusLabel}
+          body={events.length || unavailable ? undefined : t('admin.events.idleBody')}
+        />
+      {:else}
+        <ul class="bb-feed" role="list" aria-label={t('admin.events.listLabel')}>
+          {#each rows as row (row.event.id)}
+            {#if row.liveDivider}{@render liveDivider()}{/if}
+            {#if row.dateDivider}
+              <li class="feed-divider"><Label as="span">{row.day}</Label></li>
+            {/if}
+            <li class="bb-feed__row event-row" class:compact={density === 'compact'}>
+              <span class="feed-dot" aria-label={t(TONE_LABEL[row.event.tone])} role="img">
+                <StatusDot flat tone={TONE_DOT[row.event.tone]} />
+              </span>
+              <time class="event-time" datetime={row.event.at}>{row.time}</time>
+              <span class="bb-feed__body">
+                <span class="bb-feed__title">{row.event.label}</span>
+                {#if density === 'detailed' && row.event.payload}
+                  <span class="feed-payload">
+                    <Text as="span" size="xs" tone="muted" mono>{row.event.payload}</Text>
+                  </span>
+                {/if}
+              </span>
+            </li>
+          {/each}
+          {#if rows.at(-1)?.live}{@render liveDivider()}{/if}
+        </ul>
+      {/if}
+    </div>
+  </Stack>
 </section>
 
 <style>
+  .feed-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bb-space-3);
+    align-items: center;
+    padding-block-end: var(--bb-space-4);
+    border-block-end: 1px solid var(--bb-border);
+  }
+
+  .filters {
+    display: grid;
+    flex: 1 1 34rem;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+    gap: var(--bb-space-2);
+    align-items: center;
+  }
+
   .list-top {
     block-size: 1px;
     margin-block-end: -1px;
@@ -436,7 +453,23 @@
   }
 
   .event-row {
+    display: grid;
+    grid-template-columns: auto 11ch minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--bb-space-3);
     overflow-wrap: anywhere;
+    padding-inline: var(--bb-space-2);
+  }
+
+  .event-row:hover {
+    background: var(--bb-elev-2);
+    border-radius: var(--bb-radius-sm);
+  }
+
+  .event-time {
+    color: var(--bb-muted);
+    font: 500 var(--bb-text-xs)/1.5 var(--bb-font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .event-row.compact {
@@ -444,16 +477,25 @@
   }
 
   .feed-dot {
-    display: flex;
-    padding-block-start: var(--bb-space-1);
+    display: inline-flex;
+    align-items: center;
   }
 
   .feed-payload {
     display: block;
-    margin-block-start: 2px;
+    margin-block-start: var(--bb-space-1);
+    white-space: pre-wrap;
   }
 
+  @media (max-width: 720px) {
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .search { grid-column: 1 / -1; }
+    .event-row { gap: var(--bb-space-2); padding-inline: 0; }
+  }
   @media (max-width: 460px) {
+    .event-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+    .event-time { grid-column: 2; }
+    .feed-dot { grid-area: 1 / 1 / 3 / 2; }
     .new-label {
       inline-size: 3rem;
     }

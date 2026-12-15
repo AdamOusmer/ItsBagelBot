@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -50,11 +51,14 @@
   />
   <PageToolbar>
     {#snippet leading()}
-      <SearchInput id="staff-search" bind:value={search} placeholder={t('admin.staff.search')} aria-label={t('admin.staff.search')} tall />
+      <div class="search">
+        <SearchInput fill id="staff-search" bind:value={search} placeholder={t('admin.staff.search')} aria-label={t('admin.staff.search')} tall />
+      </div>
     {/snippet}
     {#snippet trailing()}
       <div class="add">
         <Button block disabled={busy} onclick={onAdd}>
+          <Icon name="plus" size={16} />
           <bb-fit><span data-fit>{t('admin.staff.add')}</span></bb-fit>
         </Button>
       </div>
@@ -63,6 +67,8 @@
 </Stack>
 
 <style>
+  .search { flex: 1 1 14rem; min-inline-size: 0; max-inline-size: 26rem; }
+
   .add {
     inline-size: 10rem;
     max-inline-size: 100%;

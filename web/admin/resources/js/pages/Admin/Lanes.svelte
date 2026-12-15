@@ -34,9 +34,10 @@
   const categories = new SvelteSet<LaneCategory>();
   const filtered = $derived(filterLanes(result?.lanes ?? [], { query: search, categories, stage, traffic }));
 
+  const initialRead = $derived(deferred(data.lanes));
   $effect(() => {
     const signal = getAbortSignal();
-    const pending = deferred(data.lanes);
+    const pending = initialRead;
     let stop: (() => void) | undefined;
     void pending.catch(() => ({ lanes: [], degraded: true, notice: '' })).then((snapshot) => {
       if (signal.aborted) return;
@@ -95,7 +96,7 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.lanes.description')}>
+  <PageHead compact description={t('admin.lanes.description')}>
     <bb-fit><span data-fit>{t('admin.lanes.titlePre')}<em>{t('admin.lanes.titleEm')}</em></span></bb-fit>
   </PageHead>
 

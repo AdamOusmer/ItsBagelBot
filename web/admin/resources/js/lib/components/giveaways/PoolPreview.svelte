@@ -4,7 +4,6 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { giveawayDrawState } from '@bagel/kit/giveaway';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
@@ -24,39 +23,31 @@
   const categories = ['free', 'premium', 'subscribers', 'excluded'] as const;
 </script>
 
-<Card as="article" style="min-inline-size: 0">
-  <Stack gap={3}>
-    <CardHead title={t('admin.giveaways.poolTitle')} headingLevel={2} />
-    <div class="pool" aria-live="polite">
-      {#if preview}
-          <Stack gap={3}>
-            <StatTile label={t('admin.giveaways.eligible')} value={number.format(preview.eligible.eligible)} fitCopy static />
-            <FactList>
-              {#each categories as category (category)}
-                <Fact term={t(`admin.giveaways.${category}`)} fit>{number.format(preview.eligible[category])}</Fact>
-              {/each}
-            </FactList>
-            {#if exclusions.length}
-              <CardHead title={t('admin.giveaways.exclusionReasons')} headingLevel={3} />
-              <FactList>
-                {#each exclusions as [reason, count] (reason)}
-                  <Fact term={giveawayExclusionLabel(reason, t)} fit>{number.format(count)}</Fact>
-                {/each}
-              </FactList>
-            {/if}
-            {#if warning}
-              <AlertBanner tone="warning" role="note" flush>{t('admin.giveaways.protectionWarning')}</AlertBanner>
-            {/if}
-          </Stack>
-      {:else}
-        <EmptyState title={t('admin.giveaways.previewEmpty')} body={t('admin.giveaways.notLive')} />
-      {/if}
-    </div>
-  </Stack>
-</Card>
-
-<style>
-  .pool {
-    min-block-size: 24rem;
-  }
-</style>
+<Stack as="article" gap={3} style="min-inline-size: 0">
+  <CardHead variant="list" title={t('admin.giveaways.poolTitle')} headingLevel={2} />
+  <div aria-live="polite">
+    {#if preview}
+      <Stack gap={3}>
+        <StatTile inline tone="success" label={t('admin.giveaways.eligible')} value={number.format(preview.eligible.eligible)} fitCopy static />
+        <FactList>
+          {#each categories as category (category)}
+            <Fact term={t(`admin.giveaways.${category}`)} fit>{number.format(preview.eligible[category])}</Fact>
+          {/each}
+        </FactList>
+        {#if exclusions.length}
+          <CardHead variant="list" title={t('admin.giveaways.exclusionReasons')} headingLevel={3} />
+          <FactList>
+            {#each exclusions as [reason, count] (reason)}
+              <Fact term={giveawayExclusionLabel(reason, t)} fit>{number.format(count)}</Fact>
+            {/each}
+          </FactList>
+        {/if}
+        {#if warning}
+          <AlertBanner tone="warning" role="note" flush>{t('admin.giveaways.protectionWarning')}</AlertBanner>
+        {/if}
+      </Stack>
+    {:else}
+      <EmptyState title={t('admin.giveaways.previewEmpty')} body={t('admin.giveaways.notLive')} />
+    {/if}
+  </div>
+</Stack>

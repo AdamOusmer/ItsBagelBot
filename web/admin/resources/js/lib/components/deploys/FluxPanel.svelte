@@ -1,10 +1,12 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -80,101 +82,103 @@
 </script>
 
 <div class="flux">
-  <Card as="section">
-    <Stack gap={4}>
+  <Stack as="section" gap={4} aria-labelledby="flux-title">
+    <Cluster nowrap gap={3}>
+      <IconTile tone="success"><Icon name="server" size={18} /></IconTile>
       <Stack gap={1}>
-        <Heading level={3} as="h2" id="flux-title">{t('admin.deploys.flux.title')}</Heading>
+        <Heading level={4} as="h2" id="flux-title">{t('admin.deploys.flux.title')}</Heading>
         <Text size="sm" tone="muted">{t('admin.deploys.flux.body')}</Text>
       </Stack>
+    </Cluster>
 
-      {#if snapshot.fluxError}
-        <AlertBanner tone="danger">{t('admin.deploys.flux.error', { error: snapshot.fluxError })}</AlertBanner>
-      {:else if !tiers.length}
-        <EmptyState title={t('admin.deploys.flux.noTiers')} />
-      {/if}
+    {#if snapshot.fluxError}
+      <AlertBanner tone="danger">{t('admin.deploys.flux.error', { error: snapshot.fluxError })}</AlertBanner>
+    {:else if !tiers.length}
+      <EmptyState title={t('admin.deploys.flux.noTiers')} />
+    {/if}
 
-      {#if tiers.length}
-        <ul class="tiers">
-          {#each tiers as tier (tier.name)}
-            {@const state = tierState(tier)}
-            {@const tierLabel = `flux-tier-${tier.name}`}
-            <li class="tier">
-              <div class="name">
-                <StatusDot tone={tierStates[state]} />
-                <Text as="span" mono id={tierLabel}>{tier.name}</Text>
-                <Text as="span" size="xs" tone="muted" class="tier-state">
-                  <bb-fit><span data-fit>{t(`admin.deploys.flux.${state}`)}</span></bb-fit>
-                </Text>
-              </div>
-              <Text as="span" size="xs" mono tone="soft" truncate title={tier.ready === false ? tier.message : undefined}>
-                {tier.ready === false ? tier.reason : shortRevision(tier.revision)}
+    {#if tiers.length}
+      <ul class="tiers">
+        {#each tiers as tier (tier.name)}
+          {@const state = tierState(tier)}
+          {@const tierLabel = `flux-tier-${tier.name}`}
+          <li class="tier">
+            <div class="name">
+              <StatusDot tone={tierStates[state]} />
+              <Text as="span" mono id={tierLabel}>{tier.name}</Text>
+              <Text as="span" size="xs" tone="muted" class="tier-state">
+                <bb-fit><span data-fit>{t(`admin.deploys.flux.${state}`)}</span></bb-fit>
               </Text>
-              <Cluster gap={2} class="tier-actions">
-                <form method="POST" action="?/fluxSync" use:enhance={submit(`sync-${tier.name}`)}>
-                  <input type="hidden" name="tier" value={tier.name} />
-                  <Button type="submit" variant="secondary" aria-describedby={tierLabel} busy={pending.includes(`sync-${tier.name}`)}>
-                    <span class="tier-copy"><bb-fit><span data-fit>{t('admin.deploys.flux.sync')}</span></bb-fit></span>
-                  </Button>
-                </form>
-                <form
-                  method="POST"
-                  action={tier.suspended ? '?/fluxResume' : '?/fluxPause'}
-                  use:enhance={submit(`suspend-${tier.name}`)}
-                >
-                  <input type="hidden" name="tier" value={tier.name} />
-                  <Button type="submit" variant="ghost" aria-describedby={tierLabel} busy={pending.includes(`suspend-${tier.name}`)}>
-                    <span class="tier-copy"><bb-fit><span data-fit>{t(tier.suspended ? 'admin.deploys.flux.resume' : 'admin.deploys.flux.pause')}</span></bb-fit></span>
-                  </Button>
-                </form>
-              </Cluster>
+            </div>
+            <Text as="span" size="xs" mono tone="soft" truncate title={tier.ready === false ? tier.message : undefined}>
+              {tier.ready === false ? tier.reason : shortRevision(tier.revision)}
+            </Text>
+            <Cluster gap={2} class="tier-actions">
+              <form method="POST" action="?/fluxSync" use:enhance={submit(`sync-${tier.name}`)}>
+                <input type="hidden" name="tier" value={tier.name} />
+                <Button type="submit" variant="secondary" aria-describedby={tierLabel} busy={pending.includes(`sync-${tier.name}`)}>
+                  <span class="tier-copy"><bb-fit><span data-fit>{t('admin.deploys.flux.sync')}</span></bb-fit></span>
+                </Button>
+              </form>
+              <form
+                method="POST"
+                action={tier.suspended ? '?/fluxResume' : '?/fluxPause'}
+                use:enhance={submit(`suspend-${tier.name}`)}
+              >
+                <input type="hidden" name="tier" value={tier.name} />
+                <Button type="submit" variant="ghost" aria-describedby={tierLabel} busy={pending.includes(`suspend-${tier.name}`)}>
+                  <span class="tier-copy"><bb-fit><span data-fit>{t(tier.suspended ? 'admin.deploys.flux.resume' : 'admin.deploys.flux.pause')}</span></bb-fit></span>
+                </Button>
+              </form>
+            </Cluster>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <Divider flush />
+    <Stack gap={2}>
+      <Heading level={5} as="h3">{t('admin.deploys.flux.pins')}</Heading>
+      <Text size="sm" tone="muted">{t('admin.deploys.flux.pinsBody')}</Text>
+      {#if pins.length === 0}
+        <Text size="sm" tone="soft">{t('admin.deploys.flux.noPins')}</Text>
+      {:else}
+        <ul class="pins">
+          {#each pins as pin (`${pin.tier}/${pin.name}`)}
+            {@const pinLabel = `pin-${pin.tier}-${shortService(pin.name)}`}
+            <li class="pin">
+              <Tag tone="quiet" id={pinLabel}>{shortService(pin.name)}</Tag>
+              <Text as="span" size="xs" mono truncate title={pin.newTag ?? pin.digest}>{pin.newTag ?? pin.digest}</Text>
+              <form method="POST" action="?/fluxUnpin" use:enhance={submit(`unpin-${pin.name}`)}>
+                <input type="hidden" name="service" value={shortService(pin.name)} />
+                <Button type="submit" variant="ghost" aria-describedby={pinLabel} busy={pending.includes(`unpin-${pin.name}`)}>
+                  {t('admin.deploys.flux.clear')}
+                </Button>
+              </form>
             </li>
           {/each}
         </ul>
       {/if}
-
-      <Stack gap={2}>
-        <Heading level={4} as="h3">{t('admin.deploys.flux.pins')}</Heading>
-        <Text size="sm" tone="muted">{t('admin.deploys.flux.pinsBody')}</Text>
-        {#if pins.length === 0}
-          <Text size="sm" tone="soft">{t('admin.deploys.flux.noPins')}</Text>
-        {:else}
-          <ul class="pins">
-            {#each pins as pin (`${pin.tier}/${pin.name}`)}
-              {@const pinLabel = `pin-${pin.tier}-${shortService(pin.name)}`}
-              <li class="pin">
-                <Tag tone="quiet" id={pinLabel}>{shortService(pin.name)}</Tag>
-                <Text as="span" size="xs" mono truncate title={pin.newTag ?? pin.digest}>{pin.newTag ?? pin.digest}</Text>
-                <form method="POST" action="?/fluxUnpin" use:enhance={submit(`unpin-${pin.name}`)}>
-                  <input type="hidden" name="service" value={shortService(pin.name)} />
-                  <Button type="submit" variant="ghost" aria-describedby={pinLabel} busy={pending.includes(`unpin-${pin.name}`)}>
-                    {t('admin.deploys.flux.clear')}
-                  </Button>
-                </form>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        <form class="pinform" method="POST" action="?/fluxPin" use:enhance={submit('pin')}>
-          <Field fit label={t('admin.deploys.flux.service')} class="pin-field">
-            <Select
-              name="service"
-              label={t('admin.deploys.flux.service')}
-              placeholder={t('admin.deploys.flux.pickService')}
-              options={services}
-              bind:value={service}
-              fill
-            />
-          </Field>
-          <Field fit label={t('admin.deploys.flux.tag')} class="pin-field">
-            <Input name="tag" bind:value={tag} mono required fill />
-          </Field>
-          <Button type="submit" busy={pending.includes('pin')} disabled={!service || !tag}>
-            {t('admin.deploys.flux.pin')}
-          </Button>
-        </form>
-      </Stack>
+      <form class="pinform" method="POST" action="?/fluxPin" use:enhance={submit('pin')}>
+        <Field fit label={t('admin.deploys.flux.service')} class="pin-field">
+          <Select
+            name="service"
+            label={t('admin.deploys.flux.service')}
+            placeholder={t('admin.deploys.flux.pickService')}
+            options={services}
+            bind:value={service}
+            fill
+          />
+        </Field>
+        <Field fit label={t('admin.deploys.flux.tag')} class="pin-field">
+          <Input name="tag" bind:value={tag} mono required fill />
+        </Field>
+        <Button type="submit" busy={pending.includes('pin')} disabled={!service || !tag}>
+          {t('admin.deploys.flux.pin')}
+        </Button>
+      </form>
     </Stack>
-  </Card>
+  </Stack>
 </div>
 
 <style>
@@ -187,7 +191,6 @@
   .tiers,
   .pins {
     display: grid;
-    gap: var(--bb-space-2);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -198,14 +201,16 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--bb-space-3);
-    padding: var(--bb-space-2) var(--bb-space-3);
-    border-radius: var(--bb-radius-sm);
-    background: var(--bb-elev-1);
+    padding-block: var(--bb-space-3);
+  }
+  .tier + .tier,
+  .pin + .pin {
+    border-block-start: 1px solid var(--bb-border);
   }
   .name {
     display: flex;
     align-items: center;
-    gap: var(--bb-space-1);
+    gap: var(--bb-space-2);
     min-width: 0;
   }
 
@@ -218,6 +223,7 @@
     inline-size: 5rem;
   }
   .pinform {
+    margin-block-start: var(--bb-space-2);
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: end;

@@ -43,7 +43,7 @@
     meta={t('admin.staff.rowMeta', { login: member.login, id: String(member.id) })}
   >
     {#snippet leading()}
-      <Bolota name={member.display_name || member.login} size={28} active={selected} cycle={false} />
+      <Bolota name={member.display_name || member.login} size={34} active={selected} cycle={false} />
     {/snippet}
     {#snippet marks()}
       <span class="marks">

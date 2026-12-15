@@ -1,9 +1,10 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
@@ -69,15 +70,15 @@
           <Button variant="ghost" onclick={onEarning}>{t('loyalty.topEmptyCta')}</Button>
         </EmptyState>
       {:else}
-        <div class="bb-collapse" class:is-open={!!topFreeze} aria-hidden={!topFreeze}>
+        <Collapse open={!!topFreeze} inert={false}>
           <div>
             <div class="freeze-copy">
               <Text as="span" size="xs" tone="muted"><bb-fit mode="block">{topCaption}</bb-fit></Text>
             </div>
           </div>
-        </div>
+        </Collapse>
         <Table label={topCaption}>
-          <caption class="bb-sr-only">{topCaption}</caption>
+          <VisuallyHidden as="caption">{topCaption}</VisuallyHidden>
           <thead>
             <tr>
               <th scope="col" class="r">{t('loyalty.colRank')}</th>

@@ -7,8 +7,8 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import Brand from '@bagel/ui/svelte/Brand.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
-  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
-  import CategoryArt from '#lib/components/modules/CategoryArt.svelte';
+  import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
+  import CategoryArt from '@bagel/ui/drawings/CategoryArt.svelte';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
   import type { ConsentPageData } from '#lib/wire/public';

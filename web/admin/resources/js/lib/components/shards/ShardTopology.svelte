@@ -5,7 +5,6 @@
   import type { TrialSnapshot } from '#lib/wire/trials';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { RATE_AVG_SECONDS, RATE_NOW_SECONDS } from '@bagel/kit/rates';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -70,7 +69,7 @@
   </Stack>
 
   {#if showProduction}
-    <Card as="section" aria-label={t('admin.shards.production')} aria-busy={fleetLoading}>
+    <section aria-label={t('admin.shards.production')} aria-busy={fleetLoading}>
       <CardHead title={t('admin.shards.production')} headingLevel={3}>
         {#snippet actions()}
           <Tag tone="neutral">{snapshot && !inventoryUnavailable ? numberFormat.format(shardCount) : '–'}</Tag>
@@ -162,7 +161,7 @@
           />
         {/if}
       </Stack>
-    </Card>
+    </section>
   {/if}
 
   {#if showTrials}
@@ -179,9 +178,8 @@
     display: grid;
     gap: var(--bb-space-1);
     min-inline-size: 0;
-    padding: var(--bb-space-3) var(--bb-space-4);
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-2);
+    padding-block: var(--bb-space-3);
+    border-block: 1px solid var(--bb-rule);
   }
 
   .conduit-head, .pod-head {
@@ -225,7 +223,7 @@
   }
 
   .socket-list {
-    --socket-height: calc(9rem + 2 * var(--card-pad) + 3 * var(--bb-space-2));
+    --socket-height: calc(9rem + 2 * var(--bb-space-4) + 3 * var(--bb-space-2));
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
     gap: var(--bb-space-3);

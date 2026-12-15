@@ -1,13 +1,15 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
+  import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import Pager from '@bagel/ui/svelte/Pager.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { NotificationWire } from '#lib/wire/notifications';
@@ -42,23 +44,17 @@
   }
 </script>
 
-<DeckList class="notification-history">
+<DeckList plain class="notification-history">
+  <CardHead variant="list" headingLevel={2} title={t('admin.notifications.listLabel')} count={history && !history.degraded ? rows.length : undefined} />
   <div aria-busy={!history}>
     {#if !history}
-      <div aria-hidden="true">
-        {#each Array(6) as _, i (i)}
-          <div class="pending-row">
-            <Skeleton variant="text" width="60%" height="1rem" />
-            <Skeleton variant="text" width="42%" height="0.7rem" />
-          </div>
-        {/each}
-      </div>
+      <SkeletonStack rows={6} height="calc(var(--notification-row-height) - 10px)" />
     {:else if history.degraded}
       <AlertBanner class="history-alert">
         {t('admin.notifications.degraded')}
       </AlertBanner>
     {:else if rows.length}
-      <Stack class="history-list" as="ul" gap={0} role="list">
+      <ul class="bb-list" role="list">
         {#each rows as row (row.id)}
           <ManagementRow
             as="li"
@@ -71,6 +67,11 @@
             title={row.title}
             meta={rowMeta(row)}
           >
+            {#snippet leading()}
+              <IconTile size="sm" picked={selectedId === row.id}>
+                <Icon name={row.scope === 'direct' ? 'users' : 'bell'} size={16} />
+              </IconTile>
+            {/snippet}
             {#snippet marks()}
               <span class="severity">
                 <Tag contain tone={LEVEL_TONE[row.level]}><bb-fit>{t(LEVEL_LABEL[row.level])}</bb-fit></Tag>
@@ -78,7 +79,7 @@
             {/snippet}
           </ManagementRow>
         {/each}
-      </Stack>
+      </ul>
     {:else}
       <EmptyState
         title={t(filtered ? 'admin.notifications.filterEmpty' : 'admin.notifications.empty')}
@@ -105,23 +106,8 @@
     --notification-row-height: 3.75rem;
   }
 
-  :global(.notification-history .history-list) {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  :global(.notification-history .history-row),
-  .pending-row {
-    block-size: var(--notification-row-height);
-  }
-
-  .pending-row {
-    display: flex;
-    justify-content: center;
-    flex-direction: column;
-    gap: var(--bb-space-1);
-    padding-inline: var(--bb-space-4);
+  :global(.notification-history .history-row) {
+    min-block-size: var(--notification-row-height);
   }
 
   :global(.notification-history .history-alert) {

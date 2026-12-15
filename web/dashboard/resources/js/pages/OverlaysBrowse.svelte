@@ -23,8 +23,9 @@
   import type { OverlayView } from '#lib/wire/overlays';
   import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
-  import WidgetArt from '#lib/components/WidgetArt.svelte';
-  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
+  import { SITE_LOGO } from '@bagel/kit/site-links';
+  import WidgetArt from '@bagel/ui/drawings/WidgetArt.svelte';
+  import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
@@ -128,7 +129,7 @@
           </div>
         {:else}
           <div class="tabs">
-            <SectionNav class="bb-tabs--plain" label={t('overlays.songBrowse')} items={tabs} orientation="horizontal" />
+            <SectionNav plain label={t('overlays.songBrowse')} items={tabs} orientation="horizontal" />
           </div>
           <div class="picker">
             <Select fill label={t('overlays.songBrowse')} options={choices} value={active.href}
@@ -148,7 +149,7 @@
       {#each categories.slice(1) as c}
         <Card as="a" href={c.href} flush style="--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0">
           <div class="caption">
-            <WidgetArt music={c.id === 'spotify'} />
+            <WidgetArt logo={SITE_LOGO.standard} music={c.id === 'spotify'} />
             <div class="copy">
               <Heading as="h2" level={5}><bb-fit>{c.label}</bb-fit></Heading>
               <Text size="sm" tone="muted">{c.line}</Text>

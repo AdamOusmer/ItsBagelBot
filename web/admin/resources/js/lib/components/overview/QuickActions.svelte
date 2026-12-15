@@ -1,13 +1,11 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
 
   let { canNotify }: { canNotify: boolean } = $props();
@@ -17,22 +15,27 @@
   let q = $state('');
 </script>
 
-<Card as="section">
-  <CardHead title={t('admin.overview.quickTitle')} />
-
-  <Stack gap={3}>
-    <Cluster as="form" gap={2} nowrap method="GET" action="/users">
-      <SearchInput fill bind:value={q} placeholder={t('admin.overview.quickLookupPlaceholder')} />
-      <input type="hidden" name="q" value={q} />
-      <Button variant="ghost" type="submit">{t('admin.overview.quickLookupCta')}</Button>
-    </Cluster>
-
+<div class="toolbar">
+  <Cluster as="form" gap={2} method="GET" action="/users" aria-label={t('admin.overview.quickTitle')}>
+    <div class="lookup">
+      <SearchInput fill bind:value={q} placeholder={t('admin.overview.quickLookupPlaceholder')}
+        aria-label={t('admin.overview.quickLookupPlaceholder')} />
+    </div>
+    <input type="hidden" name="q" value={q} />
+    <Button variant="secondary" type="submit">{t('admin.overview.quickLookupCta')}</Button>
+    <ButtonLink variant="ghost" href="/users">{t('admin.overview.allUsers')}</ButtonLink>
     {#if canNotify}
-      <Cluster gap={2}>
-        <ButtonLink variant="ghost" href="/notifications">
-          {t('admin.overview.quickNotifications')}
-        </ButtonLink>
-      </Cluster>
+      <ButtonLink variant="ghost" href="/notifications">
+        <Icon name="bell" /> {t('admin.overview.quickNotifications')}
+      </ButtonLink>
     {/if}
-  </Stack>
-</Card>
+  </Cluster>
+</div>
+
+<style>
+  .toolbar { margin-block-end: var(--overview-gap); }
+  .lookup { flex: 1 1 16rem; min-inline-size: 0; }
+  @media (max-width: 600px) {
+    .lookup { flex-basis: 60%; }
+  }
+</style>

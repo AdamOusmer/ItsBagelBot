@@ -1,8 +1,9 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import FactList from '@bagel/ui/svelte/FactList.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
@@ -35,15 +36,15 @@
   );
 </script>
 
-<Card as="article" style="block-size: 100%;">
+<article class="entry">
   <div class="service-content">
-    <CardHead title={service.label} headingLevel={2}>
-      {#snippet actions()}
-        <Tag tone={statuses[status].tone} bare literal style="inline-size: min(45%, 9rem); justify-content: end;">
-          <bb-fit><span data-fit>{t(statuses[status].text)}</span></bb-fit>
-        </Tag>
-      {/snippet}
-    </CardHead>
+    <header class="service-head">
+      <IconTile size="sm" tone={status === 'scoped' ? 'success' : undefined}><Icon name="server" size={16} /></IconTile>
+      <Heading level={5} as="h2" title={service.label}><bb-fit>{service.label}</bb-fit></Heading>
+      <Tag tone={statuses[status].tone} bare contain literal style="justify-content: end">
+        <bb-fit>{t(statuses[status].text)}</bb-fit>
+      </Tag>
+    </header>
 
     <FactList>
       <Fact term={t('admin.secrets.factDoppler')} title={service.project + '/' + service.config} class="credential-fact" truncate fit>
@@ -75,14 +76,29 @@
       </div>
     {/if}
   </div>
-</Card>
+</article>
 
 <style>
+  .entry {
+    min-inline-size: 0;
+    block-size: 100%;
+    border-block-start: 1px solid var(--bb-rule);
+    padding-block-start: var(--bb-space-4);
+  }
+
   .service-content {
     display: flex;
     flex-direction: column;
+    gap: var(--bb-space-3);
     block-size: 100%;
     min-inline-size: 0;
+  }
+
+  .service-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) min(42%, 9rem);
+    gap: var(--bb-space-2);
+    align-items: center;
   }
 
   .service-content :global(.credential-fact) {

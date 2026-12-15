@@ -7,10 +7,15 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"ItsBagelBot/internal/adminauth"
+	"ItsBagelBot/internal/domain/invalidate"
+	"ItsBagelBot/pkg/bus"
+
+	admintests "ItsBagelBot/web/admin/tests"
 )
 
 const (
@@ -134,6 +139,12 @@ func TestUserDirectoryRefresh(t *testing.T) {
 	}
 	runExchanges(t, []exchange{
 		{
+			name: "normal directory refresh retains search and returns rows with the count", role: adminauth.Moderator, path: "/users/directory?q=crumbs",
+			replies: merged(omitted), status: http.StatusOK,
+			json: map[string]any{"directory.recent.0.username": "crumbs", "directory.degraded": false, "liveCount": 1},
+			sent: map[string]string{userOverview: `"search":"crumbs"`},
+		},
+		{
 			name: "an older service that omits the total leaves it null", role: adminauth.Moderator, path: "/users/directory?live=1&q=crumbs",
 			replies: merged(omitted), status: http.StatusOK,
 			json: map[string]any{"directory.total": nil, "directory.degraded": false, "liveCount": 1},
@@ -144,4 +155,38 @@ func TestUserDirectoryRefresh(t *testing.T) {
 			sent: map[string]string{userOverview: `"page":42`},
 		},
 	})
+}
+
+func TestUserProjectionRefreshesCachedDirectory(t *testing.T) {
+	g := admintests.NewRig(t, adminauth.Moderator, nil)
+	g.Answer(t, liveList, `{"ids":[10]}`)
+	g.Answer(t, userList, `{"total":0}`)
+	var inactive atomic.Bool
+	g.AnswerFunc(t, userOverview, func([]byte) string {
+		if inactive.Load() {
+			return `{"users":[{"id":10,"username":"crumbs","is_active":false}],"stats":{},"total":1}`
+		}
+		return `{"users":[],"stats":{},"total":0}`
+	})
+	updates, stop := g.Svc.WatchUsers()
+	defer stop()
+	read := func(want int) {
+		g.Client.Get("/users/directory?state=inactive").AssertStatus(http.StatusOK).AssertJSONPath("directory.total", want)
+	}
+	read(0)
+	inactive.Store(true)
+	g.Svc.Fabric.Apply(bus.InvalidationMessage{Scope: invalidate.ScopeCommands, BroadcasterID: "10"})
+	if len(updates) != 0 {
+		t.Fatal("unrelated update reached admin")
+	}
+	read(0)
+	g.Svc.Fabric.Apply(bus.InvalidationMessage{Scope: invalidate.ScopeUserProjection, BroadcasterID: "10"})
+	g.Svc.Fabric.Apply(bus.InvalidationMessage{Scope: invalidate.ScopeLive, BroadcasterID: "10"})
+	if len(updates) != 1 {
+		t.Fatal("expected one pending directory refresh")
+	}
+	read(1)
+	if got := len(g.Seen(userOverview)); got != 2 {
+		t.Fatalf("directory reads=%d, want 2", got)
+	}
 }

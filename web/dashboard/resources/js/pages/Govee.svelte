@@ -38,7 +38,7 @@
     type ActionOk
   } from '@bagel/kit';
   import { createInspector } from '@bagel/ui/svelte/inspector';
-  import LightArt from '#lib/components/govee/LightArt.svelte';
+  import LightArt from '@bagel/ui/drawings/LightArt.svelte';
   import GoveeLightRow from '#lib/components/govee/GoveeLightRow.svelte';
   import GoveeSetup from '#lib/components/govee/GoveeSetup.svelte';
   import {

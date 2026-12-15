@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+export type PollReason = 'timer' | 'visible' | 'signal';
+
 export type LivePollOptions = {
   firstDelayMs: number;
   delayMs: (elapsedMs: number) => number;
@@ -9,6 +11,7 @@ export type LivePollOptions = {
   now?: () => number;
   hiddenDelayMs?: number;
   refreshOnVisible?: boolean;
+  refreshOn?: EventTarget;
 };
 
 const NOOP = () => {};
@@ -29,7 +32,7 @@ function nextDelay(opts: LivePollOptions, elapsedMs: number): number {
 }
 
 export function livePoll(
-  tick: (elapsedMs: number) => Promise<boolean>,
+  tick: (elapsedMs: number, reason: PollReason) => Promise<boolean>,
   opts: LivePollOptions
 ): () => void {
   const clock = opts.now ?? Date.now;
@@ -37,6 +40,7 @@ export function livePoll(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let live = true;
   let inFlight = false;
+  let pending = false;
 
   const clearTimer = () => {
     if (timer) clearTimeout(timer);
@@ -48,21 +52,27 @@ export function livePoll(
     live = false;
     clearTimer();
     stopWatching();
+    opts.refreshOn?.removeEventListener('refresh', trigger);
     opts.onDone?.();
   };
 
-  const run = async () => {
+  const run = async (reason: PollReason = 'timer') => {
     timer = null;
     inFlight = true;
     let settled: boolean;
     try {
-      settled = await tick(clock() - started);
+      settled = await tick(clock() - started, reason);
     } finally {
       inFlight = false;
     }
     if (!live) return;
     const elapsed = clock() - started;
     if (settled || elapsed >= opts.timeoutMs) return finish();
+    if (pending && !pageHidden()) {
+      pending = false;
+      return void run('signal');
+    }
+    pending = false;
     timer = setTimeout(run, nextDelay(opts, elapsed));
   };
 
@@ -71,9 +81,20 @@ export function livePoll(
   const refresh = () => {
     if (!canRefresh()) return;
     clearTimer();
-    void run();
+    void run('visible');
   };
 
+  const trigger = () => {
+    if (!live || pageHidden()) return;
+    if (inFlight) {
+      pending = true;
+      return;
+    }
+    clearTimer();
+    void run('signal');
+  };
+
+  opts.refreshOn?.addEventListener('refresh', trigger);
   const stopWatching = watchVisibility(opts.refreshOnVisible ? refresh : null);
   timer = setTimeout(run, opts.firstDelayMs);
   return finish;

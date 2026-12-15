@@ -1,6 +1,10 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -37,7 +41,10 @@
   <Scroller fill padding="var(--bb-space-4)">
     <Stack gap={4}>
       {#if scope}
-        <Text size="xs" tone="muted" mono>{t('admin.counters.rowMeta', { scope })}</Text>
+        <Cluster gap={2} nowrap>
+          <IconTile size="sm"><Icon name="activity" size={16} /></IconTile>
+          <Text as="span" size="xs" tone="muted" mono truncate>{t('admin.counters.rowMeta', { scope })}</Text>
+        </Cluster>
       {/if}
       <Field fit label={t(creating ? 'admin.counters.fieldName' : 'admin.counters.fieldValue')}>
         <Input
@@ -57,6 +64,7 @@
         <Text as="div" id={hintId} size="sm" tone="muted" style="block-size: 2.5rem">
           <bb-fit mode="block"><span data-fit>{t('admin.counters.valueHint')}</span></bb-fit>
         </Text>
+        <Divider />
         <Button disabled={busy || !onDelete} onclick={onDelete} variant="secondary" tone="danger">{t('common.delete')}</Button>
       {/if}
     </Stack>

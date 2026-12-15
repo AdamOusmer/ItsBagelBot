@@ -72,6 +72,7 @@
     "./voice-plan": "./lib/voice-plan.ts",
     "./format": "./lib/format.ts",
     "./live-poll": "./lib/live-poll.ts",
+    "./visible-stream": "./lib/visible-stream.ts",
     "./rates": "./lib/rates.ts",
     "./social": "./lib/social.ts",
     "./site-links": "./lib/site-links.ts",

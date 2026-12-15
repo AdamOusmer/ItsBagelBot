@@ -13,6 +13,7 @@
     orientation?: 'auto' | 'horizontal' | 'vertical';
     variant?: 'tabs' | 'toc';
     index?: boolean;
+    plain?: boolean;
     class?: string;
   };
 
@@ -22,6 +23,7 @@
     orientation = 'auto',
     variant = 'tabs',
     index = false,
+    plain = false,
     class: className = '',
     ...rest
   }: Own & Omit<SvelteHTMLElements['nav'], keyof Own> = $props();
@@ -33,7 +35,7 @@
   } as const;
 
   const classes = $derived(
-    ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], className || null]
+    ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], plain && 'bb-tabs--plain', className || null]
       .filter(Boolean)
       .join(' '),
   );

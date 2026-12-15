@@ -35,7 +35,7 @@
     type ModuleState
   } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
-  import CategoryArt from '#lib/components/modules/CategoryArt.svelte';
+  import CategoryArt from '@bagel/ui/drawings/CategoryArt.svelte';
   import ModuleIndexRow from '#lib/components/modules/ModuleIndexRow.svelte';
   import type { ModulesPageData } from '#lib/wire/modules';
 
@@ -190,7 +190,7 @@
     </div>
     <SegmentedControl
       even
-      class="bb-tabs--plain"
+      plain
       options={statusOptions}
       label={t('modules.statusFilterLabel')}
       bind:value={() => statusFilter, (v) => (statusFilter = v === 'on' ? 'on' : 'all')}

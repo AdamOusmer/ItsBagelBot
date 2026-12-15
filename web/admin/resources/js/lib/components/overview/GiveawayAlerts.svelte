@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -18,7 +18,7 @@
   const format = new Intl.NumberFormat(locale);
 </script>
 
-<Card as="section" class={alerts.length ? 'overview-awards-panel overview-awards-pending' : 'overview-awards-panel'}>
+<Section size="flush">
   <CardHead title={t('admin.giveaways.alerts')} headingLevel={2}>
     {#snippet actions()}
       {#if alerts.length}
@@ -43,18 +43,9 @@
   {:else}
     <Text size="sm" tone="muted">{t('admin.overview.giveawaysClear')}</Text>
   {/if}
-</Card>
+</Section>
 
 <style>
-  :global(.overview-awards-panel) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  :global(.overview-awards-pending) {
-    --card-bg: color-mix(in srgb, var(--bb-warn) 10%, var(--bb-elev-1));
-  }
-
   :global(.overview-award-list) {
     list-style: none;
     margin: 0;

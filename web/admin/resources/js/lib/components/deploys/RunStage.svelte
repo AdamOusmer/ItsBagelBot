@@ -1,7 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -28,48 +29,45 @@
 </script>
 
 <Stack gap={4} class="stage-panel">
-  <Card as="section" aria-labelledby="run-stage-title">
-    <div class="summary">
-      <Text size="xs" tone="muted" mono>
-        <bb-fit><span data-fit>{count}</span></bb-fit>
+  <section class="summary" aria-labelledby="run-stage-title">
+    <Eyebrow tone="go"><bb-fit>{count}</bb-fit></Eyebrow>
+    <div class="stage-title bb-fit-box">
+      <Heading level={2} variant="card" id="run-stage-title" tabindex={-1} bind:element={heading}>
+        <bb-fit><span data-fit>{title}</span></bb-fit>
+      </Heading>
+    </div>
+    <div class="description bb-fit-box">
+      <Text size="sm" tone="muted">
+        <bb-fit mode="block"><span data-fit>{t(STAGE_ABOUT_KEY[stage.id])}</span></bb-fit>
       </Text>
-      <div class="stage-title bb-fit-box">
-        <Heading level={2} variant="card" id="run-stage-title" tabindex={-1} bind:element={heading}>
-          <bb-fit><span data-fit>{title}</span></bb-fit>
-        </Heading>
+    </div>
+    <div class="stage-status">
+      <div class="stage-state bb-fit-box">
+        <StatePill tone={stageTone(stage.state)}>
+          <bb-fit><span data-fit>{t(STEP_STATE_KEY[stage.state])}</span></bb-fit>
+        </StatePill>
       </div>
-      <div class="description bb-fit-box">
-        <Text size="sm" tone="muted">
-          <bb-fit mode="block"><span data-fit>{t(STAGE_ABOUT_KEY[stage.id])}</span></bb-fit>
-        </Text>
-      </div>
-      <div class="stage-status">
-        <div class="stage-state bb-fit-box">
-          <StatePill tone={stageTone(stage.state)}>
-            <bb-fit><span data-fit>{t(STEP_STATE_KEY[stage.state])}</span></bb-fit>
-          </StatePill>
-        </div>
-        <div class="state-body bb-fit-box">
-          <Text as="span" size="sm">
-            <bb-fit mode="block"><span data-fit>{t(STAGE_STATE_BODY_KEY[stage.state])}</span></bb-fit>
-          </Text>
-        </div>
-      </div>
-      <div class="progress" class:unavailable={value === undefined} aria-hidden={value === undefined}>
-        <ProgressBar value={value === undefined ? 0 : value} tone={stageTone(stage.state)} label={title} size="sm" />
-      </div>
-      <div class="meta bb-fit-box" class:unavailable={!meta} aria-hidden={!meta}>
-        <Text size="xs" tone="muted" mono>
-          <bb-fit mode="block"><span data-fit>{meta}</span></bb-fit>
+      <div class="state-body bb-fit-box">
+        <Text as="span" size="sm">
+          <bb-fit mode="block"><span data-fit>{t(STAGE_STATE_BODY_KEY[stage.state])}</span></bb-fit>
         </Text>
       </div>
     </div>
-  </Card>
+    <div class="progress" class:unavailable={value === undefined} aria-hidden={value === undefined}>
+      <ProgressBar value={value === undefined ? 0 : value} tone={stageTone(stage.state)} label={title} size="sm" />
+    </div>
+    <div class="meta bb-fit-box" class:unavailable={!meta} aria-hidden={!meta}>
+      <Text size="xs" tone="muted" mono>
+        <bb-fit mode="block"><span data-fit>{meta}</span></bb-fit>
+      </Text>
+    </div>
+  </section>
 
   {#if showBuild}
     <NowPanel {stage} />
   {/if}
   {#if hasDetail}
+    <Divider flush />
     <StageDetail {stage} />
   {/if}
 </Stack>

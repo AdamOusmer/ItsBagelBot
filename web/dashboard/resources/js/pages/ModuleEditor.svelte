@@ -448,7 +448,7 @@
   {/if}
 
   {#if navItems.length > 1}
-    <SectionNav class="bb-tabs--plain" label={t('modules.sectionNav')} items={navItems} />
+    <SectionNav plain label={t('modules.sectionNav')} items={navItems} />
   {/if}
 
   {#if hasSettings}

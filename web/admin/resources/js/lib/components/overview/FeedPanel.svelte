@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/feed.css';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import StatTile from '@bagel/ui/svelte/StatTile.svelte';
@@ -17,7 +17,7 @@
   const count = (raw: string) => formatCounterValue(raw, locale);
 </script>
 
-<Card as="section" class="overview-feed-panel">
+<Section size="flush">
   <CardHead title={t('admin.overview.feedTitle')} headingLevel={2} />
 
   {#if !ok}
@@ -28,6 +28,9 @@
       value={count(board.total)}
       delta={t('admin.overview.feedRanked', { count: count(board.ranked) })}
       flat
+      inline
+      static
+      fitCopy
     />
 
     {#if board.entries.length}
@@ -35,7 +38,7 @@
           {#each board.entries as entry, i (entry.id)}
             <li class="bb-node-list__row">
               <span class="rank">{i + 1}</span>
-              <span class="bb-node-list__name">{entry.name || t('admin.overview.feedUnnamed')}</span>
+              <span class="bb-node-list__name entry">{entry.name || t('admin.overview.feedUnnamed')}</span>
               <span class="bb-node-list__trail">{count(entry.count)}</span>
             </li>
           {/each}
@@ -44,19 +47,16 @@
       <EmptyState title={t('admin.overview.feedEmpty')} />
     {/if}
   {/if}
-</Card>
+</Section>
 
 <style>
-  :global(.overview-feed-panel) {
-    display: flex;
-    flex-direction: column;
-  }
-
   .board {
     list-style: none;
     padding: 0;
-    margin: 10px 0 0;
+    margin: var(--bb-space-3) 0 0;
+    font-variant-numeric: tabular-nums;
   }
+  .entry { min-inline-size: 0; overflow-wrap: anywhere; }
   .rank {
     min-width: 1.5em;
     font-family: var(--bb-font-mono);

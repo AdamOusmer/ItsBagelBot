@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto, invalidateAll } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
@@ -175,9 +176,9 @@
         </Field>
         <div class="basics-on"><SwitchRow control="end" bind:checked={enabled} label={t('automations.fieldEnabled')} hint={t('automations.fieldEnabledHint')} /></div>
       </div>
-      <div class="bb-collapse" class:is-open={!!nameCode} aria-hidden={!nameCode} inert={!nameCode}>
+      <Collapse open={!!nameCode}>
         <div><Text as="span" size="xs" tone="danger">{nameCode ? t(`automations.issue.${nameCode}` as MessageKey) : ''}</Text></div>
-      </div>
+      </Collapse>
     </section>
 
     <section class="sec">

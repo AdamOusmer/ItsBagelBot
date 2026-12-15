@@ -189,3 +189,31 @@ describe('livePoll', () => {
     c.restore();
   });
 });
+
+test('refresh signals queue one follow-up during a read and detach on stop', async () => {
+  const timer = clock();
+  try {
+    const events = new EventTarget();
+    const calls: string[] = [];
+    const stop = livePoll(async (_, reason) => {
+      calls.push(reason);
+      return false;
+    }, {
+      firstDelayMs: 5000, delayMs: () => 5000, timeoutMs: Infinity, refreshOn: events
+    });
+    const signal = () => events.dispatchEvent(new Event('refresh'));
+    signal();
+    signal();
+    signal();
+    expect(calls).toEqual(['signal']);
+    await timer.settle();
+    expect(calls).toEqual(['signal', 'signal']);
+    await timer.fire();
+    stop();
+    signal();
+    expect(calls).toEqual(['signal', 'signal', 'timer']);
+    expect(timer.queue).toHaveLength(0);
+  } finally {
+    timer.restore();
+  }
+});

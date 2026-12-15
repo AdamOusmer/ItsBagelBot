@@ -128,6 +128,7 @@ export { default as CommunityCard } from './CommunityCard.svelte';
 export { default as RankingCard } from './RankingCard.svelte';
 
 export { default as DeckLayout } from './DeckLayout.svelte';
+export { default as Collapse } from './Collapse.svelte';
 export { default as Disclosure } from './Disclosure.svelte';
 export { default as Fact } from './Fact.svelte';
 export { default as FactList } from './FactList.svelte';
@@ -138,6 +139,7 @@ export { default as Pager } from './Pager.svelte';
 export { default as Stepper } from './Stepper.svelte';
 export { default as PhaseProgress } from './PhaseProgress.svelte';
 export { default as SetupStage } from './SetupStage.svelte';
+export { default as SetupActions } from './SetupActions.svelte';
 export { default as SetupStep } from './SetupStep.svelte';
 export { default as SetupNote } from './SetupNote.svelte';
 export { default as IconTile } from './IconTile.svelte';

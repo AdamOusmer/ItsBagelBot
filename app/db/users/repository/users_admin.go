@@ -120,7 +120,7 @@ func whereAdminLive(q *ent.UserQuery, query AdminUserQuery) *ent.UserQuery {
 	if !query.OnlyLive {
 		return q
 	}
-	return q.Where(user.IDIn(query.LiveIDs...))
+	return q.Where(user.IsActiveEQ(true), user.BannedEQ(false), user.IDIn(query.LiveIDs...))
 }
 
 func AdminStatePredicate(state string) (predicate.User, bool) {

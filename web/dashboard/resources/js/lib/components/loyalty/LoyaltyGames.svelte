@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -24,9 +24,9 @@
     {t('loyalty.raffleUnpaid', { viewers: unpaid.map((name) => '@' + name).join(', ') })}
   </PageNotice>
   <DeckList plain>
-    <div class="bb-collapse" class:is-open={!enabled} inert={enabled} aria-hidden={enabled}>
+    <Collapse open={!enabled}>
       <div><div class="hint"><Text size="xs" tone="muted">{t('loyalty.gamesNeedsOn')}</Text></div></div>
-    </div>
+    </Collapse>
     <div class="games">
       {#each games as settings (settings.id)}
         {@const def = moduleDef(settings.id)}

@@ -4,7 +4,6 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
@@ -52,12 +51,12 @@
   }
 </script>
 
-<Card as="li">
+<li class="entry">
   <div class="trial-heading">
     <Heading id={`trial-name-${trial.broadcaster_id}`} level={2} variant="title" class="trial-name" title={name}>
       <bb-fit><span data-fit>{name}</span></bb-fit>
     </Heading>
-    <Tag bare class="trial-state">
+    <Tag tone={tone[trial.state]} bare contain class="trial-state">
       <StatusDot tone={tone[trial.state]} flat />
       <span class="trial-state-label"><bb-fit><span data-fit>{t(`admin.trials.state.${trial.state}`)}</span></bb-fit></span>
     </Tag>
@@ -77,7 +76,7 @@
   <div class="trial-body">
     <ul class="bb-list trial-metrics">
       {#each metrics as metric (metric.key)}
-        <Text as="li" size="xs" tone="muted">
+        <Text as="li" size="xs" tone={metric.key === 'failed' && trial.failed ? 'danger' : 'muted-light'}>
           <bb-fit><span data-fit>{metric.key === 'latency'
             ? metric.value
             : t(`admin.trials.${metric.key}`, { count: metric.value })}</span></bb-fit>
@@ -116,9 +115,15 @@
       </div>
     {/if}
   </div>
-</Card>
+</li>
 
 <style>
+  .entry {
+    min-inline-size: 0;
+    border-block-start: 1px solid var(--bb-rule);
+    padding-block-start: var(--bb-space-4);
+  }
+
   .trial-heading {
     display: flex;
     align-items: baseline;
@@ -133,7 +138,7 @@
   .trial-heading :global(.trial-state) {
     flex: none;
     inline-size: 7.25rem;
-    justify-content: end;
+    justify-content: center;
   }
 
   .trial-state-label {
@@ -158,8 +163,10 @@
     margin-block-start: var(--bb-space-2);
   }
 
-  .trial-metrics {
+  .trial-body .trial-metrics {
     flex: 1;
+    min-inline-size: 0;
+    padding-block: var(--bb-space-3);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--bb-space-1) var(--bb-space-3);
@@ -169,6 +176,7 @@
 
   .trial-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: end;
     gap: var(--bb-space-2);
@@ -193,9 +201,6 @@
 
   .trial-remove {
     inline-size: 6rem;
-  }
-
-  .trial-remove {
     transition: opacity var(--bb-dur-fast) ease;
   }
 
@@ -210,13 +215,13 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .trial-metrics {
+    .trial-body .trial-metrics {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 680px) {
-    .trial-metrics {
+    .trial-body .trial-metrics {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }

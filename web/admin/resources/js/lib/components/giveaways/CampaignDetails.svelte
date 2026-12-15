@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Grid from '@bagel/ui/svelte/Grid.svelte';
   import { invalidate } from '$app/navigation';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { actionPayload } from '@bagel/kit';
@@ -8,7 +9,6 @@
   import { giveawayDrawState } from '@bagel/kit/giveaway';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -16,6 +16,7 @@
   import FactList from '@bagel/ui/svelte/FactList.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -92,7 +93,7 @@
   }
 </script>
 
-<PageHead description={giveaway.reason}>
+<PageHead compact description={giveaway.reason}>
   <em>{giveaway.title}</em>
 </PageHead>
 
@@ -131,7 +132,7 @@
   {/snippet}
 </PageToolbar>
 
-<Stack gap={4}>
+<Stack gap={5}>
   <div class="operation-notice" aria-live="polite">
     {#if notice}
       <AlertBanner tone={notice.failed ? 'danger' : 'success'} role="note" flush>{notice.text}</AlertBanner>
@@ -140,34 +141,37 @@
     {/if}
   </div>
 
-  <Card as="section">
-    <Stack gap={3}>
-      <CardHead title={t('admin.giveaways.selection')} headingLevel={2} />
-      <FactList layout="tiles">
+  <Stack as="section" gap={3}>
+    <CardHead variant="list" title={t('admin.giveaways.selection')} headingLevel={2} />
+    <Grid min="23rem" gap={3}>
+      <FactList>
         <Fact term={t('admin.giveaways.award')} fit>{giveawayPrize(giveaway, number, t)}</Fact>
         <Fact term={t('admin.giveaways.eligible')} fit>{eligible === undefined ? t('admin.giveaways.notAvailable') : number.format(eligible)}</Fact>
         <Fact term={t('admin.giveaways.selectionMethod')} fit>{t(giveaway.selectionMethod === 'random_draw' ? 'admin.giveaways.randomDraw' : 'admin.giveaways.notAvailable')}</Fact>
         <Fact term={t('admin.giveaways.drawAlgorithm')} fit mono>{giveaway.algorithmVersion ?? t('admin.giveaways.notAvailable')}</Fact>
       </FactList>
       {#if draft}
-        <FactList layout="tiles">
+        <FactList>
           {#each poolBreakdown as category (category)}
             <Fact term={t(`admin.giveaways.${category}`)} fit>{reviewedPool ? number.format(reviewedPool.eligible[category]) : t('admin.giveaways.notAvailable')}</Fact>
           {/each}
-          <Fact term={t('admin.giveaways.addedBack')} fit wide>{reviewedPool ? number.format(reviewedPool.included) : t('admin.giveaways.notAvailable')}</Fact>
+          <Fact term={t('admin.giveaways.addedBack')} fit>{reviewedPool ? number.format(reviewedPool.included) : t('admin.giveaways.notAvailable')}</Fact>
         </FactList>
       {/if}
-    </Stack>
-  </Card>
+    </Grid>
+  </Stack>
 
   {#if draft || frozen || excluded.length}
+    <Divider flush />
     <ExcludedAccounts accounts={excluded} editable={draft} ready={!draft || Boolean(reviewedPool)} busy={Boolean(busy)} {submit} />
   {/if}
 
   {#if giveaway.winners.length}
+    <Divider flush />
     <CampaignAlerts {alerts} />
   {/if}
 
+  <Divider flush />
   <WinnerHistory winners={giveaway.winners} busy={Boolean(busy)} {submit} />
 </Stack>
 
@@ -212,9 +216,7 @@
     opacity: 1;
   }
 
-  .operation-notice {
-    min-block-size: 3rem;
-  }
+  .operation-notice:empty { position: absolute; }
 
   @media (max-width: 600px) {
     .campaign-actions {
@@ -225,10 +227,6 @@
     .draw-action {
       grid-column: 1;
       grid-row: 2;
-    }
-
-    .operation-notice {
-      min-block-size: 4.5rem;
     }
   }
 </style>

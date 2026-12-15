@@ -1,6 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -122,7 +124,7 @@
     </Field>
   {:else if field.kind === 'map'}
     <Field label={label}>
-      <div class="pf-filters">
+      <Stack gap={1}>
         {#each kindFields as name (name)}
           <label class="pf-filter">
             <Text as="span" size="xs" mono tone="muted" truncate>{name}</Text>
@@ -132,7 +134,7 @@
             </div>
           </label>
         {/each}
-      </div>
+      </Stack>
     </Field>
   {:else if field.kind === 'list' && field.values}
     <Field label={label}>
@@ -162,9 +164,9 @@
     </Field>
   {/if}
   {#if field.kind !== 'map'}
-    <div class="bb-collapse" class:is-open={!!code} aria-hidden={!code} inert={!code}>
+    <Collapse open={!!code}>
       <div id={errId} role={code ? 'alert' : undefined}><Text as="span" size="xs" tone="danger">{errorText}</Text></div>
-    </div>
+    </Collapse>
   {/if}
 </div>
 
@@ -173,7 +175,6 @@
   .pf.wide { grid-column: 1 / -1; }
   .pf-check { display: flex; align-items: center; min-height: 40px; --bb-check-align: center; }
   .pf-checks { display: flex; align-items: center; gap: 16px; min-height: 40px; }
-  .pf-filters { display: flex; flex-direction: column; gap: 4px; }
   .pf-filter { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 12px; }
   .pf-filter-err { grid-column: 2; --bb-collapse-gap: 0px; }
 </style>

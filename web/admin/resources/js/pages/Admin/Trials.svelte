@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import { getAbortSignal } from 'svelte';
   import { applyAction, enhance, type SubmitFunction } from '$app/forms';
   import { invalidate } from '$app/navigation';
@@ -51,7 +52,8 @@
   let filter = $state<TrialFilter>('all');
   let results: HTMLDivElement;
 
-  const awaiting = $derived(settledLoad !== deferred(data.snapshot));
+  const initialRead = $derived(deferred(data.snapshot));
+  const awaiting = $derived(settledLoad !== initialRead);
   const locked = $derived(awaiting || busy || degraded);
   const trials = $derived([...(snapshot?.trials ?? [])].sort((a, b) => a.broadcaster_id.localeCompare(b.broadcaster_id)));
   const current = $derived(trials.filter(isCurrent));
@@ -59,6 +61,10 @@
   const groups = $derived({ all: [...current, ...history], current, history });
   const activeCount = $derived(snapshot?.active_count ?? current.length);
   const maxChannels = $derived(snapshot?.max_channels ?? 30);
+  const capacityLabel = $derived(t('admin.trials.count', {
+    count: number.format(activeCount),
+    max: number.format(maxChannels)
+  }));
   const atCapacity = $derived(activeCount >= maxChannels);
   const options = $derived((Object.keys(FILTER_LABELS) as TrialFilter[]).map((value) => ({
     value,
@@ -67,7 +73,7 @@
   })));
 
   $effect(() => {
-    const pending = deferred(data.snapshot);
+    const pending = initialRead;
     applyStreamed(pending.catch(() => null), (next) => {
       applySnapshot(next);
       settledLoad = pending;
@@ -140,60 +146,65 @@
 </script>
 
 <section class="screen active trials">
-  <PageHead description={t('admin.trials.description')}>
+  <PageHead compact description={t('admin.trials.description')}>
     <bb-fit><span data-fit>{t('admin.trials.titlePre')}<em>{t('admin.trials.titleEm')}</em></span></bb-fit>
   </PageHead>
 
-  <Stack gap={3} style="margin-block-end: var(--bb-space-3);">
-    <FilterTabs
-      label={t('admin.trials.filterLabel')}
-      aria-controls="trial-results"
-      {options}
-      value={filter}
-      onValueChange={(value) => (filter = value as TrialFilter)}
-      countWidth="5ch"
-    />
-    <form method="POST" action="?/add" use:enhance={submit} class="trial-add">
-      <Label htmlFor="trial-broadcaster-id" class="trial-add-label">
-        <bb-fit><span data-fit>{t('admin.trials.idLabel')}</span></bb-fit>
-      </Label>
-      <Input
-        id="trial-broadcaster-id"
-        name="broadcaster_id"
-        inputmode="numeric"
-        pattern="[1-9][0-9]*"
-        maxlength={20}
-        autocomplete="off"
-        aria-describedby="trial-help"
-        readonly={busy}
-        fill
-        mono
-        required
-      />
-      <Button type="submit" aria-disabled={locked || atCapacity} block>
-        <bb-fit><span data-fit>{t('admin.trials.add')}</span></bb-fit>
-      </Button>
-    </form>
-  </Stack>
-
-  <div class="trial-summary">
-    <div class="trial-capacity" class:concealed={degraded} aria-hidden={degraded}>
-      <Text size="sm" mono style="inline-size: min(14.5rem, 100%); min-inline-size: 0">
-        {#if snapshot}
-          <bb-fit><span data-fit>{t('admin.trials.count', {
-            count: number.format(activeCount),
-            max: number.format(maxChannels)
-          })}</span></bb-fit>
-        {:else}
-          <Skeleton width="11rem" />
-        {/if}
-      </Text>
-      <Text id="trial-help" size="sm" tone="muted">{t('admin.trials.note')}</Text>
-    </div>
-    <div class="trial-alert" class:concealed={!degraded} aria-hidden={!degraded}>
-      <AlertBanner flush>{t('admin.trials.degraded')}</AlertBanner>
+  <div class="trial-controls">
+    <div class="enrollment">
+      <form method="POST" action="?/add" use:enhance={submit} class="trial-add">
+        <Label htmlFor="trial-broadcaster-id" class="trial-add-label">
+          <bb-fit><span data-fit>{t('admin.trials.idLabel')}</span></bb-fit>
+        </Label>
+        <Input
+          id="trial-broadcaster-id"
+          name="broadcaster_id"
+          inputmode="numeric"
+          pattern="[1-9][0-9]*"
+          maxlength={20}
+          autocomplete="off"
+          aria-describedby="trial-help"
+          readonly={busy}
+          fill
+          mono
+          required
+        />
+        <Button type="submit" aria-disabled={locked || atCapacity} block>
+          <bb-fit><span data-fit>{t('admin.trials.add')}</span></bb-fit>
+        </Button>
+      </form>
+      <div class="trial-summary">
+        <div class="trial-capacity" class:concealed={degraded} aria-hidden={degraded}>
+          <Text size="sm" mono>
+            {#if snapshot}
+              <bb-fit>{capacityLabel}</bb-fit>
+            {:else}
+              <Skeleton width="11rem" />
+            {/if}
+          </Text>
+          <ProgressBar
+            size="sm"
+            tone={atCapacity ? 'warning' : 'success'}
+            value={snapshot && maxChannels > 0 ? activeCount / maxChannels : null}
+            label={capacityLabel}
+          />
+          <Text id="trial-help" size="xs" tone="muted">{t('admin.trials.note')}</Text>
+        </div>
+        <div class="trial-alert" class:concealed={!degraded} aria-hidden={!degraded}>
+          <AlertBanner flush>{t('admin.trials.degraded')}</AlertBanner>
+        </div>
+      </div>
     </div>
   </div>
+
+  <FilterTabs
+    label={t('admin.trials.filterLabel')}
+    aria-controls="trial-results"
+    {options}
+    value={filter}
+    onValueChange={(value) => (filter = value as TrialFilter)}
+    countWidth="5ch"
+  />
 
   {#if form?.error}<AlertBanner>{form.error}</AlertBanner>{/if}
   {#if form?.notice}<AlertBanner tone="success" role="status">{form.notice}</AlertBanner>{/if}
@@ -226,7 +237,19 @@
 
 <style>
   .trials {
-    --trial-card-size: 8rem;
+    --trial-card-size: 10rem;
+  }
+
+  .trial-controls {
+    margin-block-end: var(--bb-space-4);
+    container-type: inline-size;
+  }
+
+  .enrollment {
+    display: grid;
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--bb-space-6);
   }
 
   .trial-add {
@@ -234,7 +257,7 @@
     grid-template-columns: minmax(0, 1fr) 8.75rem;
     align-items: stretch;
     gap: var(--bb-space-1) var(--bb-space-2);
-    inline-size: min(100%, 24rem);
+    min-inline-size: 0;
   }
 
   .trial-add :global(.trial-add-label) {
@@ -245,7 +268,7 @@
   .trial-summary {
     display: grid;
     align-items: center;
-    margin-block-end: var(--bb-space-3);
+    min-inline-size: 0;
   }
 
   .trial-capacity,
@@ -256,12 +279,19 @@
   }
 
   .trial-capacity {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--bb-space-5);
-    row-gap: var(--bb-space-1);
-    padding-block: var(--bb-space-2);
+    display: grid;
+    gap: var(--bb-space-2);
+  }
+
+  .trial-results {
+    margin-block-start: var(--bb-space-3);
+  }
+
+  @container (max-width: 44rem) {
+    .enrollment {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--bb-space-4);
+    }
   }
 
   .concealed {
@@ -276,15 +306,11 @@
 
   @media (max-width: 980px) {
     .trials {
-      --trial-card-size: 12rem;
+      --trial-card-size: 14rem;
     }
   }
 
   @media (max-width: 680px) {
-    .trials {
-      --trial-card-size: 12rem;
-    }
-
     .trial-add {
       grid-template-columns: minmax(0, 1fr) 7.75rem;
     }

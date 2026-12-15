@@ -4,9 +4,9 @@
 
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import hills from '../../../../pages/hills.svg';
+  import hills from '@bagel/ui/assets/hills.svg';
   import lake from '@bagel/kit/components/billing/lake.svg?url';
-  import WidgetArt from '#lib/components/WidgetArt.svelte';
+  import WidgetArt from '@bagel/ui/drawings/WidgetArt.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';

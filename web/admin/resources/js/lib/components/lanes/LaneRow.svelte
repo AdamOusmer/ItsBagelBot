@@ -146,7 +146,7 @@
     overflow: hidden;
     color: var(--bb-white);
     font-size: var(--bb-text-sm);
-    font-weight: 500;
+    font-weight: 600;
     line-height: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -178,6 +178,12 @@
     font-size: var(--bb-text-xs);
     font-variant-numeric: tabular-nums;
     line-height: 16px;
+  }
+
+  .metric.hot {
+    background: color-mix(in srgb, var(--bb-tan) 9%, transparent);
+    border-radius: var(--bb-radius-sm);
+    padding-inline: var(--bb-space-1);
   }
 
   .metric.hot .value {

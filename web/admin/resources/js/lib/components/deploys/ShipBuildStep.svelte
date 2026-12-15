@@ -1,8 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -43,9 +43,8 @@
       </Stack>
     </Grid>
   </div>
-  <Card flush>
-    <div class="commit-list"><CommitList commits={plan?.commits ?? []} since={plan?.last_tag ?? '-'} open /></div>
-  </Card>
+  <Divider flush />
+  <CommitList commits={plan?.commits ?? []} since={plan?.last_tag ?? '-'} open />
 </Stack>
 
 <style>
@@ -57,9 +56,5 @@
     display: flex;
     align-items: center;
     min-block-size: 38px;
-  }
-
-  .commit-list {
-    padding: var(--bb-space-2) var(--bb-space-4);
   }
 </style>

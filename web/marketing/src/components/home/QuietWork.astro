@@ -10,16 +10,17 @@ import SectionHeading from '@bagel/ui/astro/SectionHeading.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
 import VisuallyHidden from '@bagel/ui/astro/VisuallyHidden.astro';
 import { getLangFromUrl, useTranslations, localizePath } from '../../i18n/ui';
+import { stream } from '@bagel/ui/drawings/stream.ts';
 import StreamObject from './StreamObject.astro';
 import StringLights from './StringLights.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const features = [
-    { art: 'lamp', path: '/govee', name: t('footer.govee'), description: t('quietWork.goveeTitle') },
-    { art: 'keys', path: '/command-builder', name: t('footer.builder'), description: t('quietWork.cmdTitle') },
-    { art: 'queue', path: '/viewer-queue', name: t('viewerQueue.eyebrow'), description: t('quietWork.queueTitle') },
-    { art: 'gift', path: '/giveaways', name: t('giveaways.eyebrow'), description: t('quietWork.winTitle') },
+    { art: stream.lamp, path: '/govee', name: t('footer.govee'), description: t('quietWork.goveeTitle') },
+    { art: stream.keys, path: '/command-builder', name: t('footer.builder'), description: t('quietWork.cmdTitle') },
+    { art: stream.queue, path: '/viewer-queue', name: t('viewerQueue.eyebrow'), description: t('quietWork.queueTitle') },
+    { art: stream.gift, path: '/giveaways', name: t('giveaways.eyebrow'), description: t('quietWork.winTitle') },
 ] as const;
 ---
 
@@ -36,7 +37,7 @@ const features = [
             {features.map(({ art, path, name, description }) => (
                 <div class="entry">
                     <dt class="feature">
-                        <div class="object" aria-hidden="true"><StreamObject kind={art} /></div>
+                        <div class="object" aria-hidden="true"><StreamObject art={art} /></div>
                         <TextLink variant="inline" class="destination" href={localizePath(path, lang)}>
                             <bb-fit>{name}<VisuallyHidden> {t('rail.learnMore')}</VisuallyHidden></bb-fit>
                         </TextLink>

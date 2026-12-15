@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { untrack } from 'svelte';
   import { getI18n, type MessageKey } from '@bagel/kit';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -88,11 +89,11 @@
       </div>
     {:else}
       <p class="copy">{t('automations.share.exportBody')}</p>
-      <div class="tools">
+      <Cluster gap={2}>
         <span class="count">{t('automations.share.exportSelected', { n: picked.length })}</span>
         <Button variant="ghost" size="sm" onclick={() => (selected = new Set(rows.map((row) => row.key)))}>{t('automations.share.exportSelectAll')}</Button>
         <Button variant="ghost" size="sm" onclick={() => (selected = new Set())}>{t('automations.share.exportSelectNone')}</Button>
-      </div>
+      </Cluster>
       <ul class="list">
         {#each rows as row (row.key)}
           <li>
@@ -126,12 +127,6 @@
     gap: 4px;
     max-height: min(240px, 30vh);
     overflow-y: auto;
-  }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
   }
   .count {
     flex: 1;

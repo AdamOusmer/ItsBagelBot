@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { copyFlash } from '@bagel/ui/lib/clipboard';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -38,7 +39,7 @@
 </script>
 
 <div class="ask-ai">
-  <span class="bb-sr-only" id={`${uid}-description`}>{t('setupAi.description')}</span>
+  <VisuallyHidden id={`${uid}-description`}>{t('setupAi.description')}</VisuallyHidden>
   <Button block variant="secondary" size="sm" title={t('setupAi.description')} aria-describedby={`${uid}-description`} onclick={copyPrompt}>
     <bb-fit>{t(status)}</bb-fit>
   </Button>

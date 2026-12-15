@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { getI18n } from '@bagel/kit';
   import { activeRandomPaths } from '@bagel/kit/automations';
   import type { RehearsalOverrides, RehearsalScenario } from '#lib/flow/rehearse';
@@ -160,7 +161,7 @@
           {#if pretend && step.id}
             <div class="pretend">
               <Label as="span" class="pretend-label bb-fit-box"><bb-fit>{t('flows.test.pretendStep')}</bb-fit></Label>
-              <SegmentedControl class="bb-tabs--even bb-tabs--plain" label={t('flows.test.pretendStep')} options={pretendOptions(step, pretend)} value={pretendValue(step)} onValueChange={(value) => choose(step, value)} />
+              <SegmentedControl even wrap plain label={t('flows.test.pretendStep')} options={pretendOptions(step, pretend)} value={pretendValue(step)} onValueChange={(value) => choose(step, value)} />
             </div>
           {/if}
           {#if api && step.id}
@@ -180,12 +181,12 @@
               <Button variant="secondary" size="sm" onclick={() => step.id && onSelect(step.id, fixField(step))}><bb-fit>{t('flows.test.fixStep')}</bb-fit></Button>
             </div>
           {:else if step.kind === 'check' && !pretend}
-            <div class="bb-collapse" class:is-open={Boolean(step.repair)} aria-hidden={!step.repair} inert={!step.repair}>
+            <Collapse open={Boolean(step.repair)}>
               <div class="action">
                 <Button variant="secondary" size="sm" disabled={!step.repair} onclick={() => applyRepair(step)}><bb-fit>{t('flows.test.makePass')}</bb-fit></Button>
                 <Text as="span" size="xs" tone="warning" class="run-rejected" role="status">{rejected === step.key ? t('flows.test.repairBlocked') : ''}</Text>
               </div>
-            </div>
+            </Collapse>
           {/if}
           {#if row.more}<Text as="span" size="xs" tone="muted" class="run-context">{t('flows.test.moreRows', { count: row.more })}</Text>{/if}
         </Card>

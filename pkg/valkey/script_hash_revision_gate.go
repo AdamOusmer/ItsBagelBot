@@ -9,12 +9,24 @@ import (
 	valkey_go "github.com/valkey-io/valkey-go"
 )
 
-var hashRevisionGateRuntimeScript = valkey_go.NewLuaScript(`
+const retireInactiveLive = clearVersionedSlot + `
+local function retireLive(active, previous)
+ if active ~= '0' then return end
+ if previous ~= '1' and redis.call('EXISTS',KEYS[3]) == 0 and redis.call('HGET',KEYS[1],'live') ~= '1' then return end
+ local version = math.max(tonumber(ARGV[#ARGV-1]), tonumber(redis.call('GET',KEYS[4])) or 0, tonumber(redis.call('HGET',KEYS[1],'live_ver')) or 0)
+ clearSlot(KEYS[3], KEYS[4], version, ARGV[#ARGV])
+ redis.call('HSET',KEYS[1],'live','0','live_ver',version)
+ redis.call('HDEL',KEYS[1],'stream_baseline_pending_ver')
+end
+`
+
+var hashRevisionGateRuntimeScript = valkey_go.NewLuaScript(retireInactiveLive + `
 if redis.call('HGET',KEYS[2],'deleted')=='1' then return 0 end
 local instance=redis.call('HGET',KEYS[2],'instance')
 if instance and instance~=ARGV[1] then return 0 end
 local revision=tonumber(redis.call('HGET',KEYS[2],'state_revision') or '0')
 if tonumber(ARGV[2])<revision then return 0 end
+retireLive(ARGV[4],redis.call('HGET',KEYS[1],'active'))
 local prior=redis.call('HGET',KEYS[1],'lifecycle')
 local changed=true
 if prior and prior~='null' then
@@ -27,7 +39,7 @@ redis.call('HSET',KEYS[1],'runtime_background',ARGV[5])
 if redis.call('TTL',KEYS[1])<0 then redis.call('EXPIRE',KEYS[1],86400) end
 return 1`)
 
-var hashRevisionGateUserScript = valkey_go.NewLuaScript(`-- user watch admission write
+var hashRevisionGateUserScript = valkey_go.NewLuaScript(retireInactiveLive + `-- user watch admission write
 local instance=redis.call('HGET',KEYS[2],'instance')
 if redis.call('HGET',KEYS[2],'deleted') == '1' then return {} end
 if instance and instance ~= ARGV[7] then return {} end
@@ -42,6 +54,7 @@ if prior and prior ~= 'null' and ARGV[9] ~= 'null' then
  local old=cjson.decode(prior); local new=cjson.decode(ARGV[9])
  changed=old.admission_generation ~= new.admission_generation
 end
+retireLive(ARGV[1], active)
 if active ~= ARGV[1] or banned ~= ARGV[2] or changed then redis.call('HINCRBY',KEYS[2],'epoch',1) end
 if (redis.call('HGET',KEYS[1],'alpha') or '0') ~= ARGV[15] then
  local version=redis.call('HINCRBY',KEYS[1],'alpha_version',1)

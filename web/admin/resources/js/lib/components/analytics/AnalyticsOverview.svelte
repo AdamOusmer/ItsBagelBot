@@ -4,7 +4,7 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import AnalyticsSection from './AnalyticsSection.svelte';
   import AnalyticsStat from './AnalyticsStat.svelte';
   import type { Kpi } from '#lib/analytics-page';
@@ -17,7 +17,7 @@
 
 <AnalyticsSection id="overview">
   <div class="overview-body" aria-busy={!metrics}>
-    <div class="bb-collapse" class:is-open={!showStatus} aria-hidden={showStatus} inert={showStatus}>
+    <Collapse open={!showStatus}>
       <div>
         <div class="metrics">
           {#if metrics}
@@ -27,7 +27,7 @@
           {/if}
         </div>
       </div>
-    </div>
+    </Collapse>
     <div class="status" aria-live="polite">
       {#if degraded}
         <AlertBanner>{t('admin.analytics.degraded')}</AlertBanner>
@@ -44,7 +44,13 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--bb-space-4);
   }
-  @media (max-width: 1060px) {
+  @media (max-width: 1100px) {
     .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .metrics { gap: var(--bb-space-2); }
+  }
+  @media (max-width: 380px) {
+    .metrics { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

@@ -94,71 +94,73 @@
     countWidth="6ch"
   />
 
-  <Cluster justify="between" gap={3}>
-    <Cluster gap={2}>
-      <div class="search">
-        <SearchInput
-          id="lane-search"
-          fill
-          tall
-          bind:value={search}
-          placeholder={t('admin.lanes.searchPlaceholder')}
-          aria-label={t('admin.lanes.searchPlaceholder')}
-        />
-      </div>
-      <div class="traffic">
-        <Select
-          aria-label={t('admin.lanes.trafficFilter')}
-          options={trafficOptions}
-          value={traffic}
-          onchange={(event) => (traffic = event.currentTarget.value as PipelineTrafficFilter)}
-          fill
-        />
-      </div>
-    </Cluster>
-    <Cluster gap={2}>
-      <div class="summary-text" aria-busy={result === null}>
-        {#if ready}
-          <Text as="div" size="xs" tone="muted" mono>
-            <bb-fit><span data-fit>{summary}</span></bb-fit>
-          </Text>
-        {:else if result === null}
-          <Skeleton width="min(100%, 20ch)" height="1rem" />
-        {/if}
-      </div>
-      <Cluster gap={2} nowrap>
-        <div class="live-status" class:visible={result !== null} aria-hidden={result === null}>
-          <Tag tone={delayed ? 'warning' : 'live'} bare status style="display: flex;">
-            <bb-fit><span data-fit>{t(delayed ? 'admin.lanes.delayed' : 'admin.lanes.live')}</span></bb-fit>
-          </Tag>
+  <Stack gap={3}>
+    <Cluster justify="between" gap={3}>
+      <Cluster gap={2}>
+        <div class="search">
+          <SearchInput
+            id="lane-search"
+            fill
+            tall
+            bind:value={search}
+            placeholder={t('admin.lanes.searchPlaceholder')}
+            aria-label={t('admin.lanes.searchPlaceholder')}
+          />
         </div>
-        <Button variant="ghost" onclick={onRefresh} disabled={result === null} --btn-w="7rem">
-          <bb-fit><span data-fit>{t('admin.lanes.refresh')}</span></bb-fit>
-        </Button>
+        <div class="traffic">
+          <Select
+            aria-label={t('admin.lanes.trafficFilter')}
+            options={trafficOptions}
+            value={traffic}
+            onchange={(event) => (traffic = event.currentTarget.value as PipelineTrafficFilter)}
+            fill
+          />
+        </div>
+      </Cluster>
+      <Cluster gap={2}>
+        <div class="summary-text" aria-busy={result === null}>
+          {#if ready}
+            <Text as="div" size="xs" tone="muted" mono>
+              <bb-fit><span data-fit>{summary}</span></bb-fit>
+            </Text>
+          {:else if result === null}
+            <Skeleton width="min(100%, 20ch)" height="1rem" />
+          {/if}
+        </div>
+        <Cluster gap={2} nowrap style="max-inline-size: 100%">
+          <div class="live-status" class:visible={result !== null} aria-hidden={result === null}>
+            <Tag tone={delayed ? 'warning' : 'live'} bare status style="display: flex;">
+              <bb-fit><span data-fit>{t(delayed ? 'admin.lanes.delayed' : 'admin.lanes.live')}</span></bb-fit>
+            </Tag>
+          </div>
+          <Button variant="ghost" onclick={onRefresh} disabled={result === null} --btn-w="7rem">
+            <bb-fit><span data-fit>{t('admin.lanes.refresh')}</span></bb-fit>
+          </Button>
+        </Cluster>
       </Cluster>
     </Cluster>
-  </Cluster>
 
-  <Stack gap={1}>
-    <Label as="span" id="lane-category-filter"><bb-fit><span data-fit>{t('admin.lanes.categoryFilter')}</span></bb-fit></Label>
-    <div class="categories" role="group" aria-labelledby="lane-category-filter">
-      {#each options(CATEGORY, filtered.categoryCounts) as option (option.value)}
-        <Chip
-          pressed={option.value === 'all' ? categories.size === 0 : categories.has(option.value)}
-          onclick={() => toggleCategory(option.value)}
-          style="min-block-size: var(--btn-min-h); min-inline-size: 0; justify-content: space-between;"
-        >
-          <span class="category-label"><bb-fit><span data-fit>{option.label}</span></bb-fit></span>
-          <span class="category-count">{option.count}</span>
-        </Chip>
-      {/each}
-    </div>
+    <Stack gap={1}>
+      <Label as="span" id="lane-category-filter"><bb-fit><span data-fit>{t('admin.lanes.categoryFilter')}</span></bb-fit></Label>
+      <div class="categories" role="group" aria-labelledby="lane-category-filter">
+        {#each options(CATEGORY, filtered.categoryCounts) as option (option.value)}
+          <Chip
+            pressed={option.value === 'all' ? categories.size === 0 : categories.has(option.value)}
+            onclick={() => toggleCategory(option.value)}
+            style="min-block-size: var(--btn-min-h); min-inline-size: 0; justify-content: space-between;"
+          >
+            <span class="category-label"><bb-fit><span data-fit>{option.label}</span></bb-fit></span>
+            <span class="category-count">{option.count}</span>
+          </Chip>
+        {/each}
+      </div>
+    </Stack>
   </Stack>
 </Stack>
 
 <style>
-  .search { inline-size: 15rem; max-inline-size: 100%; }
-  .traffic { inline-size: 11rem; max-inline-size: 100%; }
+  .search { inline-size: 15rem; max-inline-size: 100%; flex: 1 1 15rem; }
+  .traffic { inline-size: 11rem; max-inline-size: 100%; flex: 1 1 11rem; }
 
   .summary-text {
     display: grid;
@@ -189,7 +191,8 @@
 
   .category-count {
     flex: none;
-    min-inline-size: 6ch;
+    font: 500 var(--bb-text-xs)/1 var(--bb-font-mono);
+    min-inline-size: 4ch;
     text-align: end;
     font-variant-numeric: tabular-nums;
   }

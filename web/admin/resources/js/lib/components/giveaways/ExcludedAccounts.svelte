@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -22,13 +23,11 @@
   const { t } = getI18n();
 </script>
 
-<DeckList as="section">
-  <div class="section-head">
-    <CardHead title={t('admin.giveaways.excludedAccounts')} headingLevel={2} />
-  </div>
+<DeckList plain as="section">
+  <CardHead variant="list" title={t('admin.giveaways.excludedAccounts')} headingLevel={2} count={ready ? accounts.length : undefined} />
   <div class="accounts">
     {#if accounts.length}
-        <ul class="account-list">
+        <ul class="bb-list">
           {#each accounts as account (account.userId)}
             {@const actionable = editable && account.includable}
             {@const actionLabel = t(account.included ? 'admin.giveaways.undoAddBack' : 'admin.giveaways.addBack')}
@@ -39,6 +38,9 @@
               meta={`${giveawayExclusionLabel(account.reason, t)} · ${account.userId}`}
               stackActions
             >
+              {#snippet leading()}
+                <Bolota name={account.login} size={32} cycle={false} />
+              {/snippet}
               {#snippet marks()}
                 <span class="account-status">
                   <Badge shape="status" tone={account.included ? 'success' : 'neutral'}>
@@ -71,19 +73,8 @@
 </DeckList>
 
 <style>
-  .section-head {
-    padding: var(--bb-space-3) var(--bb-space-4);
-    border-block-end: 1px solid var(--bb-border);
-  }
-
   .accounts {
     min-block-size: 13rem;
-  }
-
-  .account-list {
-    padding: 0;
-    margin: 0;
-    list-style: none;
   }
 
   .account-action {

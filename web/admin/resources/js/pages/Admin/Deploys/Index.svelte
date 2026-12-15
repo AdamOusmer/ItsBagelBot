@@ -1,8 +1,9 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ScenicHeading from '#lib/components/ScenicHeading.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -16,14 +17,16 @@
 </script>
 
 <section class="screen active">
-  <PageHead compact description={t('admin.deploys.description')}>
+  <ScenicHeading scene="coast" description={t('admin.deploys.description')}>
     {t('admin.deploys.titlePre')}<em>{t('admin.deploys.titleEm')}</em>
-  </PageHead>
+  </ScenicHeading>
 
-  <Stack gap={4}>
+  <Stack gap={5}>
     <StatusStrip planned={deferred(data.planned)} runs={deferred(data.runs)} />
+    <Divider flush />
     <RunHistory result={deferred(data.runs)} />
 
+    <Divider flush />
     <div class="cluster-slot">
       {#await deferred(data.flux)}
         <div class="cluster-loading" aria-busy="true" aria-label={t('admin.deploys.flux.title')} role="region">

@@ -96,6 +96,8 @@ func (r *Users) publishCommittedLifecycle(ctx context.Context, m lifecycleMutati
 	return usersrpc.LifecycleReply{State: *committed.Lifecycle, AccountCreatedAt: committed.CreatedAt.UnixMicro(), StateRevision: committed.StateRevision, Applied: true, TermsAccepted: committed.Onboarded}, nil
 }
 func (r *Users) publishLifecycleProjection(ctx context.Context, row *ent.User, revision int64) error {
+	r.Invalidate(row.ID)
+	r.stats.Invalidate(userStatsKey)
 	if err := r.publishChanged(ctx, row.ID); err != nil {
 		return err
 	}

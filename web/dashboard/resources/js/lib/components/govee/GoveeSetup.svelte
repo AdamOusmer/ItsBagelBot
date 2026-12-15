@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { tick } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -17,12 +18,11 @@
   import Spinner from '@bagel/ui/svelte/Spinner.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
-  import '@bagel/ui/styles/elements/setup-compact.css';
   import SetupNote from '@bagel/ui/svelte/SetupNote.svelte';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import WelcomeScenery from '../welcome/WelcomeScenery.svelte';
-  import SetupIllustration from '../shared/SetupIllustration.svelte';
-  import LightArt from './LightArt.svelte';
+  import SetupIllustration from '@bagel/ui/drawings/SetupIllustration.svelte';
+  import LightArt from '@bagel/ui/drawings/LightArt.svelte';
   import SetupAskAi from '#lib/components/shared/SetupAskAi.svelte';
 
   type DeviceList = { devices: GoveeDevice[]; error?: string; code?: 'key_rejected' | 'unreachable' };
@@ -128,7 +128,7 @@
   {#snippet end()}<TextLink variant="quiet" href="/modules" label={`${t('goveeSetup.later')} ↗`} />{/snippet}
   {#key `${step}-${done}`}
     <SetupStep
-      class="bb-setup-step--compact"
+      compact
       kicker={`${t('goveeSetup.eyebrow')} / ${String(step + 1).padStart(2, '0')}`}
       title={t(`goveeSetup.${titles[step]}`)}
       body={t(`goveeSetup.${bodies[step]}`)}
@@ -140,7 +140,7 @@
         <SetupNote title={t('goveeSetup.needNoteTitle')} body={t('goveeSetup.needNoteBody')}>
           {#snippet icon()}<Icon name="bulb" size={18} strokeWidth={1.7} />{/snippet}
         </SetupNote>
-        <div class="bb-setup-actions"><Button onclick={() => go(1)} onpointerenter={() => hover = true} onpointerleave={() => hover = false}>{t('goveeSetup.start')} →</Button></div>
+        <SetupActions><Button onclick={() => go(1)} onpointerenter={() => hover = true} onpointerleave={() => hover = false}>{t('goveeSetup.start')} →</Button></SetupActions>
       {:else if step === 1}
         <div class="block">
           <Label mono as="span">{t('goveeSetup.pathLabel')}</Label>
@@ -148,12 +148,12 @@
           <Text size="xs" tone="muted">{t('goveeSetup.keyEmailHint')}</Text>
           <Text size="xs" tone="muted">{t('goveeSetup.keyOlderHint')}</Text>
         </div>
-        <div class="bb-setup-actions"><Button variant="ghost" onclick={() => go(0)}>{t('onboarding.back')}</Button><Button onclick={() => go(2)}>{t('goveeSetup.haveKey')} →</Button></div>
+        <SetupActions><Button variant="ghost" onclick={() => go(0)}>{t('onboarding.back')}</Button><Button onclick={() => go(2)}>{t('goveeSetup.haveKey')} →</Button></SetupActions>
       {:else if step === 2}
         <form method="POST" action="?/saveKey" use:enhance={submit}>
           <Field label={t('govee.keyFieldLabel')}><Input fill mono name="key" type="password" placeholder={t('govee.keyPlaceholder')} autocomplete="off" spellcheck="false" required /></Field>
           <Text size="xs" tone="muted">{t('goveeSetup.keyStored')}</Text>
-          <div class="bb-setup-actions"><Button variant="ghost" onclick={() => go(1)} disabled={saving}>{t('onboarding.back')}</Button><Button type="submit" busy={saving}>{t('goveeSetup.saveContinue')} →</Button></div>
+          <SetupActions><Button variant="ghost" onclick={() => go(1)} disabled={saving}>{t('onboarding.back')}</Button><Button type="submit" busy={saving}>{t('goveeSetup.saveContinue')} →</Button></SetupActions>
         </form>
       {:else}
         <div class="lights-found">
@@ -176,7 +176,7 @@
             <Text size="sm" tone="muted">{t('govee.devicesError')}</Text>
           {/await}
         </div>
-        <div class="bb-setup-actions">
+        <SetupActions>
           {#await devices then dr}
             {#if dr.error && dr.code === 'key_rejected'}<Button variant="ghost" onclick={() => { done = false; void go(2); }}>{t('goveeSetup.railPaste')}</Button>{/if}
             {#if dr.error || !(dr.devices ?? []).some((d) => d.color)}<Button variant="secondary" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>{/if}
@@ -184,7 +184,7 @@
             <Button variant="secondary" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>
           {/await}
           <Button onclick={onFinish}>{t('goveeSetup.readyCta')} →</Button>
-        </div>
+        </SetupActions>
       {/if}
       {#snippet status()}
         {#if message}<AlertBanner tone={saveError ? 'danger' : 'warning'} flush>{message}</AlertBanner>{/if}

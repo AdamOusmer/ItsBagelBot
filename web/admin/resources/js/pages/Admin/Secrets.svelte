@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { invalidate } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -8,9 +9,7 @@
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { allows } from '#lib/access';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
   import CredentialDialog from '#lib/components/secrets/CredentialDialog.svelte';
@@ -72,27 +71,22 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.secrets.description')}>
+  <PageHead compact description={t('admin.secrets.description')}>
     {t('admin.secrets.titlePre')}<em>{t('admin.secrets.titleEm')}</em>
   </PageHead>
 
-  <Stack gap={3}>
+  <div class="inventory-tools">
     <FilterTabs
       options={filterOptions}
       bind:value={() => statusFilter, (value) => (statusFilter = value as StatusFilter)}
       label={t('admin.secrets.filterLabel')}
       countWidth="2ch"
     />
-    <PageToolbar>
-      {#snippet trailing()}
-        <div class="generator-action">
-          <Button variant="ghost" onclick={() => (generatorOpen = true)} block>
-            <bb-fit><span data-fit>{t('admin.secrets.genTitle')}</span></bb-fit>
-          </Button>
-        </div>
-      {/snippet}
-    </PageToolbar>
-  </Stack>
+    <Button variant="secondary" onclick={() => (generatorOpen = true)} block>
+      <Icon name="lock" size={16} />
+      <bb-fit>{t('admin.secrets.genTitle')}</bb-fit>
+    </Button>
+  </div>
 
   <div class="service-inventory" aria-busy={statuses === undefined || refreshing}>
     {#if statuses === undefined}
@@ -142,16 +136,24 @@
 {/if}
 
 <style>
-  .generator-action {
-    inline-size: min(100%, 13rem);
+  .inventory-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    align-items: center;
+    gap: var(--bb-space-3);
+    margin-block-end: var(--bb-space-4);
+  }
+
+  @media (max-width: 800px) {
+    .inventory-tools { grid-template-columns: minmax(0, 1fr); }
   }
 
   .service-inventory {
-    --credential-card-size: 16rem;
+    --service-height: 13.5rem;
   }
 
   .service-slot {
-    block-size: var(--credential-card-size);
+    min-block-size: var(--service-height);
     min-inline-size: 0;
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -131,10 +132,10 @@
   </Field>
 
   <Field label={t('timers.fieldEndsAt')} hint={t('timers.fieldEndsAtHint')}>
-    <div class="ends-row">
+    <Cluster gap={2} nowrap>
       <Input type="datetime-local" value={endsAtLocal} oninput={onEndsAtInput} />
       {#if tzAbbr}<Text as="span" size="xs" mono tone="muted" aria-hidden="true">{tzAbbr}</Text>{/if}
-    </div>
+    </Cluster>
   </Field>
 
   <div class="toggle">
@@ -159,7 +160,6 @@
   .counter { display: block; text-align: right; margin-top: 4px; }
   .num { display: block; width: 100px; flex: none; }
 
-  .ends-row { display: flex; align-items: center; gap: var(--bb-space-2); }
 
   .check { margin: 4px 0 8px; --bb-check-align: center; }
   .toggle { margin: var(--bb-space-4) 0 var(--bb-space-3); }

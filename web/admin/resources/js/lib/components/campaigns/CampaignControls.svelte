@@ -1,10 +1,10 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Grid from '@bagel/ui/svelte/Grid.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -42,36 +42,34 @@
   }
 </script>
 
-<Card as="section">
-  <Stack gap={3}>
-    <div class="controls">
-      <form method="POST" action="?/test" use:enhance={submit}>
-        <Button type="submit" variant="secondary" block busy={busy === 'test'} disabled={dirty || Boolean(busy)}>
-          <bb-fit><span data-fit>{t('admin.campaigns.sendTest')}</span></bb-fit>
-        </Button>
-      </form>
-      <form method="POST" action="?/approve" bind:this={approveForm} use:enhance={submit}>
-        <input type="hidden" name="revision" value={campaign.revision} />
-        <Button type="button" block busy={busy === 'approve'} disabled={!canSend || Boolean(busy)} onclick={() => (confirming = true)}>
-          <bb-fit><span data-fit>{t('admin.campaigns.approve')}</span></bb-fit>
-        </Button>
-      </form>
-      <form method="POST" action="?/pause" use:enhance={submit}>
-        <Button type="submit" variant="secondary" block busy={busy === 'pause'} disabled={!running || Boolean(busy)}>
-          <bb-fit><span data-fit>{t('admin.campaigns.pause')}</span></bb-fit>
-        </Button>
-      </form>
-      <form method="POST" action="?/resume" use:enhance={submit}>
-        <Button type="submit" variant="secondary" block busy={busy === 'resume'} disabled={campaign.status !== 'paused' || Boolean(busy)}>
-          <bb-fit><span data-fit>{t('admin.campaigns.resume')}</span></bb-fit>
-        </Button>
-      </form>
-    </div>
-    <div class="hint">
-      <Text size="sm" tone="muted">{t(hint)}</Text>
-    </div>
-  </Stack>
-</Card>
+<Stack as="section" gap={3}>
+  <Grid min="10rem" gap={2}>
+    <form method="POST" action="?/test" use:enhance={submit}>
+      <Button type="submit" variant="secondary" block busy={busy === 'test'} disabled={dirty || Boolean(busy)}>
+        <bb-fit><span data-fit>{t('admin.campaigns.sendTest')}</span></bb-fit>
+      </Button>
+    </form>
+    <form method="POST" action="?/approve" bind:this={approveForm} use:enhance={submit}>
+      <input type="hidden" name="revision" value={campaign.revision} />
+      <Button type="button" block busy={busy === 'approve'} disabled={!canSend || Boolean(busy)} onclick={() => (confirming = true)}>
+        <bb-fit><span data-fit>{t('admin.campaigns.approve')}</span></bb-fit>
+      </Button>
+    </form>
+    <form method="POST" action="?/pause" use:enhance={submit}>
+      <Button type="submit" variant="secondary" block busy={busy === 'pause'} disabled={!running || Boolean(busy)}>
+        <bb-fit><span data-fit>{t('admin.campaigns.pause')}</span></bb-fit>
+      </Button>
+    </form>
+    <form method="POST" action="?/resume" use:enhance={submit}>
+      <Button type="submit" variant="secondary" block busy={busy === 'resume'} disabled={campaign.status !== 'paused' || Boolean(busy)}>
+        <bb-fit><span data-fit>{t('admin.campaigns.resume')}</span></bb-fit>
+      </Button>
+    </form>
+  </Grid>
+  <div class="hint">
+    <Text size="sm" tone="muted">{t(hint)}</Text>
+  </div>
+</Stack>
 
 <ConfirmDialog
   bind:open={confirming}
@@ -82,12 +80,6 @@
 />
 
 <style>
-  .controls {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: var(--bb-space-2);
-  }
-
   .hint {
     min-block-size: 2.5rem;
   }

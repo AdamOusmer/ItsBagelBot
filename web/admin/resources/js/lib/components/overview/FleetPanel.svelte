@@ -2,7 +2,9 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/feed.css';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -77,14 +79,14 @@
   );
 </script>
 
-<Card as="section" class="overview-fleet-panel">
-  <CardHead title={t('admin.overview.fleetTitle')} headingLevel={2}>
+<Section size="flush">
+  <CardHead title={t('admin.overview.fleetTitle')} headingLevel={2} variant="list">
     {#snippet actions()}
-      <a class="bb-card-head__more" href="/shards">{t('admin.overview.fleetAll')}</a>
+      <TextLink variant="arrow" href="/shards">{t('admin.overview.fleetAll')}</TextLink>
     {/snippet}
   </CardHead>
 
-  <p class="summary">
+  <Cluster as="p" gap={2} style="margin: 0 0 var(--bb-space-3)">
     <StatusDot {tone} />
     <Text as="span" size="sm">
       {t('admin.overview.fleetSummary', {
@@ -101,15 +103,15 @@
         })}
       </Text>
     {/if}
-  </p>
+  </Cluster>
 
     {#if view.shards.length}
       <div class="bb-node-list bb-stagger">
         {#each view.shards as s (s.shard_id)}
-          <div class="bb-node-list__row">
-            <StatusDot tone={statusTone(s.state === 'connected' ? 'online' : 'degraded')} />
+          <div class="bb-node-list__row fleet-row">
+            <StatusDot flat tone={statusTone(s.state === 'connected' ? 'online' : 'degraded')} />
             <span class="bb-node-list__name">{t('admin.overview.fleetShard', { id: String(s.shard_id) })}</span>
-            <span class="bb-node-list__meta">{s.state} · {s.host || '-'}</span>
+            <span class="bb-node-list__meta context">{s.state} · {s.host || '-'}</span>
             <span class="bb-node-list__trail">{t('admin.overview.fleetAttempts', { n: String(s.attempts ?? 0) })}</span>
           </div>
         {/each}
@@ -130,10 +132,10 @@
             <Heading level={6} as="h3">{t('admin.shards.trialConnections')}</Heading>
             <div class="bb-node-list bb-stagger">
               {#each [...activeTrials].sort((a, b) => (a.display_name || a.broadcaster_id).localeCompare(b.display_name || b.broadcaster_id)) as trial (trial.broadcaster_id)}
-                <div class="bb-node-list__row">
-                  <StatusDot tone={statusTone(!trial.enabled ? 'unavailable' : trial.state === 'receiving' ? 'online' : 'degraded')} />
+                <div class="bb-node-list__row fleet-row">
+                  <StatusDot flat tone={statusTone(!trial.enabled ? 'unavailable' : trial.state === 'receiving' ? 'online' : 'degraded')} />
                   <span class="bb-node-list__name">{trial.display_name?.trim() || trial.broadcaster_id}</span>
-                  <span class="bb-node-list__meta">{trial.display_name?.trim() ? t('admin.shards.trialBroadcasterId', { id: trial.broadcaster_id }) : ''}</span>
+                  <span class="bb-node-list__meta context">{trial.display_name?.trim() ? t('admin.shards.trialBroadcasterId', { id: trial.broadcaster_id }) : ''}</span>
                   <span class="bb-node-list__trail">{trial.enabled ? t(`admin.trials.state.${trial.state}`) : t('admin.trials.off')}</span>
                 </div>
               {/each}
@@ -142,20 +144,21 @@
         {/if}
       {/if}
     {/if}
-</Card>
+</Section>
 
 <style>
-  :global(.overview-fleet-panel) {
-    display: flex;
-    flex-direction: column;
+  .fleet-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: var(--bb-space-3);
+    overflow-wrap: anywhere;
   }
-
-  .summary {
-    display: flex;
-    align-items: center;
-    gap: var(--bb-space-2);
-    flex-wrap: wrap;
-    margin: 0 0 12px;
+  @media (max-width: 760px) {
+    .fleet-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: var(--bb-space-1);
+    }
+    .context { grid-area: 2 / 2 / 3 / -1; }
   }
   .trials {
     display: flex;

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -454,14 +455,14 @@
       <div class="step-title"><Heading level={6} as="h2">{unnumbered(t('import.reviewTitle'))}</Heading></div>
       <div class="hint"><Text size="sm" tone="muted">{reviewHint}</Text></div>
 
-      <div class="review-bar">
+      <Cluster gap={2}>
         {#each session.statChips as c (c)}<Tag tone="quiet">{c}</Tag>{/each}
         <span class="review-spacer"></span>
         <span class="review-select">
           <Button type="button" variant="ghost" size="sm" onclick={() => session.setAll(true)}>{t('import.selectAll')}</Button>
           <Button type="button" variant="ghost" size="sm" onclick={() => session.setAll(false)}>{t('import.selectNone')}</Button>
         </span>
-      </div>
+      </Cluster>
     </Card>
     {:else}
       <div class="category-head">
@@ -690,12 +691,6 @@
     margin-bottom: 16px;
   }
 
-  .review-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
   .review-spacer {
     flex: 1;
   }

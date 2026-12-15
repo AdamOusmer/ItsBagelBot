@@ -2,6 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { page } from '$app/state';
   import { getI18n, moduleDef, builtinDef } from '@bagel/kit';
   import type { Snippet } from 'svelte';
@@ -194,33 +195,33 @@
 
         <div class="sheet-scroll">
           {#if replyChips.length > 0}
-            <section class="sec">
+            <Stack as="section" gap={2}>
               <Heading level={3} variant="label">{t('commandEditor.thisReply')}</Heading>
               {#if filteredReply.length === 0}
                 <Text size="xs" tone="muted">{t('commandEditor.noneHere')}</Text>
               {:else}
                 <ul class="rows">{#each filteredReply as c (c.token)}{@render row(c)}{/each}</ul>
               {/if}
-            </section>
+            </Stack>
           {/if}
 
           {#each groupRows as { group, chips } (group)}
-            <section class="sec">
+            <Stack as="section" gap={2}>
               <Heading level={3} variant="label">{t(`vars.group.${group}.label`)}</Heading>
               {#if chips.length === 0}
                 <Text size="xs" tone="muted">{t('commandEditor.noneHere')}</Text>
               {:else}
                 <ul class="rows">{#each chips as c (c.token)}{@render row(c)}{/each}</ul>
               {/if}
-            </section>
+            </Stack>
           {/each}
         </div>
 
         <Divider flush />
-        <div class="sheet-foot">
+        <Stack gap={2}>
           <Text size="xs" tone="muted">{t('commandEditor.fallbackHint')}</Text>
           <Text size="xs"><TextLink variant="inline" href={fullReferenceHref} external>{t('commandEditor.fullReference')}</TextLink></Text>
-        </div>
+        </Stack>
       </div>
     {/snippet}
   </PickerPanel>
@@ -276,10 +277,8 @@
     padding-right: 2px;
   }
 
-  .sec { display: flex; flex-direction: column; gap: 8px; }
 
   .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .row-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  .sheet-foot { display: flex; flex-direction: column; gap: 8px; }
 </style>
