@@ -130,15 +130,24 @@ export const LIVE_STALE_MS = 15_000;
 export const LIVE_LANES = ['stream', 'counters', 'volume', 'feed', 'answered'] as const satisfies readonly (keyof LiveSnapshot)[];
 export type LiveLane = (typeof LIVE_LANES)[number];
 
-export function okLanes(next: Partial<LiveSnapshot>): LiveLane[] {
-  return LIVE_LANES.filter((lane) => next[lane]?.ok === true);
+export type LiveState = { live: LiveLanes; healthy: LiveLane[] };
+
+export function applyLiveFrame(previous: LiveState, raw: string): LiveState {
+  if (raw === '{}') return previous;
+  try {
+    const next: LiveSnapshot = JSON.parse(raw);
+    const healthy = LIVE_LANES.filter((lane) => next[lane]?.ok === true);
+    return { live: mergeLive(previous.live, next, healthy), healthy };
+  } catch {
+    return { live: previous.live, healthy: [] };
+  }
 }
 
-export function mergeLive(prev: LiveLanes, next: LiveSnapshot): LiveLanes {
+function mergeLive(prev: LiveLanes, next: LiveSnapshot, healthy: LiveLane[]): LiveLanes {
   const merged: Record<string, unknown> = { ...prev };
-  for (const [lane, value] of Object.entries(next)) {
-    if (!value.ok) continue;
-    const before = merged[lane];
+  for (const lane of healthy) {
+    const before = prev[lane];
+    const value = next[lane];
     if (before === undefined || JSON.stringify(before) !== JSON.stringify(value)) merged[lane] = value;
   }
   return merged as LiveLanes;

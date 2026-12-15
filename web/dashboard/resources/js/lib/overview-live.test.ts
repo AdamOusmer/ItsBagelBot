@@ -9,8 +9,8 @@ import {
   degradedChatVolume,
   degradedStreamCounters,
   degradedStreamMeta,
-  mergeLive,
-  okLanes,
+  applyLiveFrame,
+  type LiveState,
   type LiveSnapshot
 } from './overview-live.ts';
 
@@ -24,12 +24,32 @@ function frame(streamOk: boolean, live: boolean): LiveSnapshot {
   };
 }
 
-test('a failed stream lookup keeps the last stream but does not freshen it', () => {
-  const first = mergeLive({}, frame(true, true));
-  const failed = frame(false, false);
-  const merged = mergeLive(first, failed);
+const initial: LiveState = { live: {}, healthy: [] };
+
+test('unchanged frames keep a quiet activity feed fresh without replacing its data', () => {
+  const next = frame(true, true);
+  next.feed.ok = true;
+  const first = applyLiveFrame(initial, JSON.stringify(next));
+  const repeat = applyLiveFrame(first, '{}');
+  assert.equal(repeat.healthy.includes('feed'), true);
+  assert.equal(repeat.live, first.live);
+});
+
+test('heartbeats preserve a failed lookup until a successful snapshot arrives', () => {
+  const first = applyLiveFrame(initial, JSON.stringify(frame(true, true)));
+  const failed = applyLiveFrame(first, JSON.stringify(frame(false, false)));
+  const repeat = applyLiveFrame(failed, '{}');
   assert.deepEqual(
-    { live: merged.stream?.live, lanes: okLanes(failed) },
+    { live: repeat.live.stream?.live, lanes: repeat.healthy },
     { live: true, lanes: ['counters', 'volume', 'answered'] }
   );
+  const recovered = applyLiveFrame(repeat, JSON.stringify(frame(true, false)));
+  assert.equal(recovered.healthy.includes('stream'), true);
+});
+
+test('heartbeats need a valid preceding snapshot', () => {
+  const first = applyLiveFrame(initial, JSON.stringify(frame(true, true)));
+  for (const state of [initial, applyLiveFrame(first, '{bad')]) {
+    assert.deepEqual(applyLiveFrame(state, '{}').healthy, []);
+  }
 });
