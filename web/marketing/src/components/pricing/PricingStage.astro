@@ -99,7 +99,7 @@ const donors = [
         position: absolute;
         inset: 0 0 auto;
         height: clamp(450px, 65svh, 740px);
-        background: linear-gradient(#0e131c, #1b353e 72%, #101013);
+        background: linear-gradient(#0e131c, #1b353e 72%, var(--bb-bg-0));
         overflow: hidden;
         pointer-events: none;
         mask-image: linear-gradient(black 54%, transparent);
@@ -110,7 +110,7 @@ const donors = [
         content: '';
         position: absolute;
         inset: 0;
-        background: linear-gradient(90deg, #101219ed, #11151d77 38%, transparent 72%), linear-gradient(0deg, #101013, transparent 52%), radial-gradient(ellipse 23% 30% at 55% 65%, #101219b8, transparent);
+        background: linear-gradient(90deg, #101219ed, #11151d77 38%, transparent 72%), linear-gradient(0deg, var(--bb-bg-0), transparent 52%), radial-gradient(ellipse 23% 30% at 55% 65%, #101219b8, transparent);
     }
     @media (max-width: 760px) {
         .intro { padding-block: calc(var(--nav-offset) + 42px) 24px; }

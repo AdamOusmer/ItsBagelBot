@@ -60,14 +60,14 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: #18181b;
+    background: var(--bb-bg-0);
     isolation: isolate;
   }
   .backdrop::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(transparent, #18181be6 52%, #18181b);
+    background: linear-gradient(transparent, rgba(var(--bb-black-rgb), .9) 52%, var(--bb-bg-0));
   }
   .permission {
     --bb-muted: #c7c7cf;

@@ -423,7 +423,7 @@
     content:"";
     position:absolute;
     inset:0;
-    background:linear-gradient(90deg,#111113b8,transparent 55%),linear-gradient(#11111355,transparent 38%,transparent 65%,#18181be6);
+    background:linear-gradient(90deg,#111113b8,transparent 55%),linear-gradient(#11111355,transparent 38%,transparent 65%,rgba(var(--bb-black-rgb), .9));
   }
   .hills {
     position:absolute;

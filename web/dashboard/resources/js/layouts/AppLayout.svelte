@@ -215,17 +215,10 @@
 
 <style>
   :global(:root):has(.status-link, .studio-actions) {
-    --bb-black: #18181b;
-    --bb-black-rgb: 24,24,27;
-    --bb-card-bg: #1f1f23;
-    --bb-card-bg-rgb: 31,31,35;
     --bb-page-title-rgb: var(--bb-white-rgb);
     --bb-page-title-filter: none;
     --bb-row-tint-rgb: var(--bb-white-rgb);
-    --bb-elev-1: #1f1f23;
-    --bb-elev-2: #2a2a2e;
-    --bb-elev-2-rgb: 42,42,46;
-    --bb-muted: #b4b4bc;
+    --bb-muted: var(--bb-muted-light);
     --bb-depth-1: inset 0 1px 0 rgba(var(--bb-white-rgb),.045);
     --bb-depth-2: inset 0 1px 0 rgba(var(--bb-white-rgb),.06),0 8px 16px -14px rgba(0,0,0,.32);
     --bb-topbar-depth: var(--bb-raised-shadow);

@@ -7,8 +7,8 @@
 @layer bb.tokens {
 
 :root {
-    --bb-black: #111113;
-    --bb-card-bg: #1a1a1d;
+    --bb-black: #18181b;
+    --bb-card-bg: #1f1f23;
     --bb-inset-bg: #121214;
     --bb-white: #f4f4f5;
     --bb-muted: #a1a1aa;
@@ -34,8 +34,8 @@
     --bb-warn: #f2c879;
     --bb-twitch: #9146ff;
 
-    --bb-black-rgb: 17, 17, 19;
-    --bb-card-bg-rgb: 26, 26, 29;
+    --bb-black-rgb: 24, 24, 27;
+    --bb-card-bg-rgb: 31, 31, 35;
     --bb-white-rgb: 244, 244, 245;
     --bb-white-pure-rgb: 255, 255, 255;
     --bb-shadow-rgb: 0, 0, 0;
@@ -125,9 +125,9 @@
     --bb-gray-5-dark: #2a2a2e;
     --bb-gray-6-dark: #1c1c1f;
 
-    --bb-elev-1: #18181b;
-    --bb-elev-2: #1f1f23;
-    --bb-elev-2-rgb: 31, 31, 35;
+    --bb-elev-1: var(--bb-card-bg);
+    --bb-elev-2: var(--bb-gray-5-dark);
+    --bb-elev-2-rgb: 42, 42, 46;
 
     --bb-mermaid-panel: #141416;
     --bb-mermaid-cluster: #15201b;

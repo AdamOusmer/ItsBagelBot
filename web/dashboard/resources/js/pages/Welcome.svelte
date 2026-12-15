@@ -405,14 +405,7 @@
 
 <style>
   .welcome {
-    --bb-black: #18181b;
-    --bb-black-rgb: 24, 24, 27;
-    --bb-bg-0: var(--bb-black);
-    --bb-card-bg: #1f1f23;
-    --bb-card-bg-rgb: 31, 31, 35;
-    --bb-elev-1: var(--bb-card-bg);
-    --bb-elev-2: #2a2a2e;
-    --bb-muted: #b4b4bc;
+    --bb-muted: var(--bb-muted-light);
     --bb-row-tint-rgb: var(--bb-white-rgb);
   }
   .switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }

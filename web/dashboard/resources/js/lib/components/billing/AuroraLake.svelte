@@ -23,7 +23,7 @@
     overflow: hidden;
     pointer-events: none;
     z-index: -1;
-    background: linear-gradient(#0e131c, #1b353e 72%, #18181b);
+    background: linear-gradient(#0e131c, #1b353e 72%, var(--bb-bg-0));
     mask-image: linear-gradient(black 53%,transparent 100%);
   }
   .lights { position: absolute; inset: -5% 13% 9% 38%; isolation: isolate; }
@@ -33,7 +33,7 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(0deg, #18181bd9, transparent 44%),
+      linear-gradient(0deg, rgba(var(--bb-black-rgb), .85), transparent 44%),
       linear-gradient(90deg, #101219e6, #11151d70 30%, transparent 62%),
       radial-gradient(ellipse 22% 42% at 53% 62%, #10131bf2 8%, #10131b94 46%, transparent);
   }
