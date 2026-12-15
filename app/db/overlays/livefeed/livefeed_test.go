@@ -81,7 +81,9 @@ func (f *fakeBus) stateTypes(t *testing.T) []feed.Frame {
 	defer f.mu.Unlock()
 	types := make([]feed.Frame, len(f.states))
 	for i, payload := range f.states {
-		var frame overlaysrpc.StateFrame
+		var frame struct {
+			Type feed.Frame `json:"type"`
+		}
 		require.NoError(t, codec.Unmarshal(payload, &frame))
 		types[i] = frame.Type
 	}

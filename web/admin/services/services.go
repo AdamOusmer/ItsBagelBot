@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	laravel "go.laravel.com"
@@ -85,7 +84,6 @@ func Assemble(cfg Config, log *zap.Logger, b Backends) (*Services, error) {
 func fatalIf(log *zap.Logger, err error, what string) {
 	if err != nil {
 		log.Error(what, zap.Error(err))
-		fmt.Fprintf(os.Stderr, "%s: %v\n", what, err)
 		os.Exit(1)
 	}
 }

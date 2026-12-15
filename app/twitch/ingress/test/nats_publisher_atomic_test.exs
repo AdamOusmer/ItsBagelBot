@@ -22,15 +22,6 @@ defmodule Ingress.Nats.PublisherAtomicTest do
     start_publisher(conn)
   end
 
-  defp enqueue_cohort do
-    for n <- 1..3 do
-      assert Publisher.enqueue(
-               "twitch.ingress.event.standard",
-               ~s({"n":#{n}})
-             ) == :ok
-    end
-  end
-
   defp collect_cohort do
     for _ <- 1..3 do
       assert_receive {:pub, _topic, _json, opts}, 500
@@ -39,10 +30,7 @@ defmodule Ingress.Nats.PublisherAtomicTest do
   end
 
   test "lanes on different streams never share one atomic batch", %{publisher: publisher} do
-    for subject <- ["twitch.ingress.event.standard", "twitch.ingress.event.premium"],
-        n <- 1..2 do
-      assert Publisher.enqueue(subject, ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst([{"twitch.ingress.event.standard", 2}, {"twitch.ingress.event.premium", 2}])
 
     by_subject =
       Enum.group_by(
@@ -78,7 +66,7 @@ defmodule Ingress.Nats.PublisherAtomicTest do
     publisher: publisher,
     ctx: ctx
   } do
-    enqueue_cohort()
+    enqueue_burst()
     [first, middle, last] = collect_cohort()
 
     [first_headers, middle_headers, last_headers] =
@@ -127,7 +115,7 @@ defmodule Ingress.Nats.PublisherAtomicTest do
     publisher: publisher,
     ctx: ctx
   } do
-    enqueue_cohort()
+    enqueue_burst()
     [_first, _middle, last] = collect_cohort()
 
     commit_reply = Keyword.fetch!(last, :reply_to)
@@ -174,7 +162,7 @@ defmodule Ingress.Nats.PublisherAtomicTest do
     publisher: publisher,
     ctx: ctx
   } do
-    enqueue_cohort()
+    enqueue_burst()
     [first, _middle, _last] = collect_cohort()
 
     send(
@@ -199,7 +187,7 @@ defmodule Ingress.Nats.PublisherAtomicTest do
   } do
     :atomics.put(ctx.counter, @idx_batch_inflight, 4)
 
-    enqueue_cohort()
+    enqueue_burst()
     cohort = collect_cohort()
 
     Enum.each(cohort, fn opts ->

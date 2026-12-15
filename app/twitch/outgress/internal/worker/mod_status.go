@@ -167,9 +167,6 @@ func (v *ModVerifier) canSchedule(check moderatorCheck) bool {
 	if v == nil {
 		return false
 	}
-	if !v.admitted(context.Background(), check) {
-		return false
-	}
 	if check.broadcasterID == "" {
 		return false
 	}

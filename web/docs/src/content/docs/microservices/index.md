@@ -27,9 +27,9 @@ The diagram shows the main paths, not every event or RPC. For message types and 
 | Area | Service | Source |
 | --- | --- | --- |
 | Twitch | [Ingress](/microservices/twitch-ingress/), [Sesame](/microservices/sesame/), [AutoMod](/microservices/automod/), [Outgress](/microservices/outgress/) | `app/twitch/` |
-| Data | [Users](/microservices/users/), [Commands](/microservices/commands/), [Modules](/microservices/modules/), [Loyalty](/microservices/loyalty/), [Notifications](/microservices/notifications/), [Transactions](/microservices/transactions/) | `app/db/` |
+| Data | [Users](/microservices/users/), [Commands](/microservices/commands/), [Modules](/microservices/modules/), [Loyalty](/microservices/loyalty/), [Notifications](/microservices/notifications/), [Transactions](/microservices/transactions/), [Overlays](https://github.com/AdamOusmer/ItsBagelBot/tree/main/app/db/overlays), [Admin data](https://github.com/AdamOusmer/ItsBagelBot/tree/main/app/db/admin) | `app/db/` |
 | Shared runtime | [Projector](/microservices/projector/), [Gossip](/microservices/gossip/), [WARP image](/microservices/warp/) | `app/projector/`, `app/gossip/`, `app/warp/` |
-| Desktop | [Controls gateway](/microservices/controls-gateway/), [Desktop app](/microservices/desktop/) | `app/controls/gateway/`, `app/desktop/` |
+| Overlays and desktop | [Controls gateway](/microservices/controls-gateway/), [Desktop app](/microservices/desktop/) | `app/controls/gateway/`, `app/desktop/` |
 | Web | [Dashboard](/microservices/console/), [Admin](/microservices/admin/), [Marketing](/microservices/web/) | `web/` |
 
-The repository also contains the desktop app (`app/desktop/`) and release tooling (`app/release/`). `app/plain/` is an unfinished scaffold and `app/yt-ingress/` is a placeholder. See `CONTEXT-MAP.md` for the full source map.
+The repository also contains release tooling (`app/release/`). `app/plain/` is an unfinished scaffold and `app/yt-ingress/` is a placeholder. See `CONTEXT-MAP.md` for the full source map.

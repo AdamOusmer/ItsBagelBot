@@ -127,7 +127,6 @@
   "answeredUnavailable": "Число ответов сейчас недоступно.",
   "kindCommand": "команда",
   "kindTimer": "таймер",
-  "kindAutomod": "AutoMod",
   "kindReward": "награда",
   "kindLoyalty": "баллы лояльности",
   "kindEvent": "событие",

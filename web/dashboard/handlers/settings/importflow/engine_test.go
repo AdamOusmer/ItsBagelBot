@@ -21,6 +21,7 @@ import (
 type fakeStore struct {
 	existing    []string
 	modulesDown bool
+	moduleReads int
 	patchErr    error
 	commandErr  func(name string) error
 	upserted    []importflow.Command
@@ -32,6 +33,7 @@ func (f *fakeStore) CommandNames(context.Context, importflow.UserID) ([]string, 
 }
 
 func (f *fakeStore) Modules(context.Context, importflow.UserID) ([]projection.ModuleView, error) {
+	f.moduleReads++
 	if f.modulesDown {
 		return nil, errors.New("down")
 	}
@@ -253,19 +255,27 @@ func TestCommitClampWarningsNameEachTimer(t *testing.T) {
 	}
 }
 
-func TestCommitAutomodOverflowReportsDroppedCount(t *testing.T) {
-	block := make([]string, 205)
-	for i := range block {
-		block[i] = fmt.Sprintf("term%d", i)
-	}
-	res, err := commit(t, &fakeStore{}, importer.Manifest{Automod: &importer.AutomodTerms{Block: block}}, false)
+func TestCommitSkipsModuleReadForCommandsOnly(t *testing.T) {
+	store := &fakeStore{modulesDown: true}
+	manifest := importer.Manifest{Commands: baseManifest().Commands}
+	result, err := commit(t, store, manifest, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range res.Diagnostics {
-		if d.Message == "5 term(s) dropped past the 200-term limit" {
-			return
-		}
+	if store.moduleReads != 0 || result.Applied.Commands != len(manifest.Commands) {
+		t.Fatalf("module reads = %d, applied = %+v", store.moduleReads, result.Applied)
 	}
-	t.Fatalf("diagnostics = %+v", res.Diagnostics)
+}
+
+func TestEmptySelectionNeedsNoStore(t *testing.T) {
+	engine := importflow.Engine{}
+	manifest := importer.Manifest{}
+	preview, err := engine.Preview(t.Context(), "u1", importflow.PreviewRequest{Manifest: &manifest})
+	if err != nil || !importer.IsEmptyStats(preview.Stats) {
+		t.Fatalf("preview = %+v, err = %v", preview, err)
+	}
+	result, err := engine.Commit(t.Context(), "u1", importflow.CommitRequest{Manifest: manifest})
+	if err != nil || !importer.IsEmptyStats(result.Applied) {
+		t.Fatalf("commit = %+v, err = %v", result, err)
+	}
 }

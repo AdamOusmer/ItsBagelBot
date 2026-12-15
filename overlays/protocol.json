@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "heartbeat_ms": 15000,
+  "session": ["ready", "heartbeat", "revision", "reconnect"],
+  "support": ["support"],
+  "commands": ["test", "refresh", "bypass"],
+  "delivery": ["alert"],
+  "feed": ["songs", "chat"]
+}

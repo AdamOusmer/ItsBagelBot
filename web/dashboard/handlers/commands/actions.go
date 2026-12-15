@@ -248,7 +248,7 @@ func patchBuiltin(c actionCtx, def catalog.BuiltinCommand, change builtinChange)
 		if err != nil {
 			return commandView{}, err
 		}
-		row := ModuleRow(rows, def.ID)
+		row := services.ModuleRow(rows, def.ID)
 		config, revision := services.ModuleEditState(row)
 		enabled, partial := change(row)
 		result, err := c.svc.PatchModule(ctx, services.ModulePatch{UserID: c.uid, Name: def.ID, IsEnabled: enabled, Partial: partial, ExpectedRev: &revision})

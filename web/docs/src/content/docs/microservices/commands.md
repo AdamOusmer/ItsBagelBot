@@ -12,7 +12,7 @@ Sesame reads command settings through projections or owner RPC. Gossip resolves 
 
 ## Interfaces
 
-The default RPC prefix is `rpc.commands`. Ordinary upserts are coalesced, so success means acceptance rather than immediate persistence; rename and delete persist immediately. A durable consumer records `data.commands.used`, committing its batch receipt and increment together before acknowledgement. Account deletion removes owned commands and fetch credentials subject to the deletion cutoff.
+The default RPC prefix is `rpc.commands`. Concurrent upserts can share one transaction, and each caller waits for the commit: success means the change is stored. Rename and delete use their own transactions. A durable consumer records `data.commands.used`, committing its batch receipt and increment together before acknowledgement. Account deletion removes owned commands and fetch credentials subject to the deletion cutoff.
 
 ## State and dependencies
 
@@ -20,7 +20,7 @@ Commands owns its schema; Projector and Gossip consume its views and internal RP
 
 ## Failure behavior
 
-An accepted coalesced upsert is not yet a committed change. Use-count receipt and increment commit together.
+An upsert that cannot commit within its budget returns an error instead of reporting acceptance. Use-count receipt and increment commit together, so a redelivered batch does not count again.
 
 ## Code map
 

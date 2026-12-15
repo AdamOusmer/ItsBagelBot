@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -61,7 +60,7 @@ func (e geminiError) blocked(upstream *core.UpstreamError) error {
 	if !e.namesSafetyBlock() {
 		return upstream
 	}
-	return fmt.Errorf("%w: %w", refusal{class: gossiprpc.RefusalPolicy, raw: "HTTP_" + strconv.Itoa(upstream.Status)}, upstream)
+	return fmt.Errorf("%w: %w", refusal{class: gossiprpc.RefusalPolicy}, upstream)
 }
 
 func (e geminiError) namesSafetyBlock() bool {

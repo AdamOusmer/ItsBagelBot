@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+type Name string
+
+const (
+	Standard Name = "standard"
+	Premium  Name = "premium"
+	Stream   Name = "stream"
+)
+
 type Badge struct {
 	SetID string `json:"set_id"`
 	ID    string `json:"id,omitempty"`
@@ -38,7 +46,7 @@ type Mention struct {
 // Built by app/twitch/ingress (Elixir); change both sides together.
 type Envelope struct {
 	Type            string `json:"type"`
-	Lane            string `json:"lane"`
+	Lane            Name   `json:"lane"`
 	EventID         string `json:"event_id,omitempty"`
 	Origin          string `json:"origin,omitempty"`
 	TrialGeneration uint64 `json:"trial_generation,omitempty"`

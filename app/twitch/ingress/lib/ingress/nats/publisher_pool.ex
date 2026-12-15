@@ -20,7 +20,9 @@ defmodule Ingress.Nats.PublisherPool do
         conn = connection_name(i)
 
         [
-          Platform.Nats.connection_child({:pub_conn, i}, conn, Config.nats_bus()),
+          Platform.Nats.connection_child({:pub_conn, i}, conn, Config.nats_bus(),
+            backoff_period: 250 + :rand.uniform(250)
+          ),
           Supervisor.child_spec(
             {Ingress.Nats.Publisher, [index: i, conn: conn]},
             id: {:publisher, i}

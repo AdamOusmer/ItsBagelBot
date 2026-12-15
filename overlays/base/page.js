@@ -14,11 +14,8 @@ var overlayPage = (function () {
   const canvas = document.querySelector('.canvas');
   const params = new URLSearchParams(window.location.search);
   const notice = document.getElementById('notice');
-  const runtimeUrl = metaContent('overlay-runtime');
-  const sandboxOrigin = metaContent('overlay-sandbox');
   const kinds = new Map();
   let linkHeaders = null;
-  let runtimeLoad = null;
   let retryFloorMs = 0;
   let activeTemplate = null;
   let syncTimer = 0;
@@ -105,66 +102,10 @@ var overlayPage = (function () {
     if (overlay) overlay.shown();
   }
 
-  function loadRuntime() {
-    if (!runtimeLoad) {
-      runtimeLoad = new Promise(function (resolve, reject) {
-        const tag = document.createElement('script');
-        tag.src = runtimeUrl;
-        tag.onload = function () { resolve(window.__overlayRuntime); };
-        tag.onerror = function () { reject(new Error('runtime unavailable')); };
-        document.head.append(tag);
-      }).catch(function (error) {
-        runtimeLoad = null;
-        throw error;
-      });
-    }
-    return runtimeLoad;
-  }
-
   function dropAlert(ctl) {
     ctl.started('dropped');
     ctl.done();
   }
-
-  const customTemplate = {
-    body: null,
-    overlay: null,
-    ready: null,
-    start: function (body) {
-      this.body = body;
-      this.ready = loadRuntime().then(function (api) {
-        const current = customTemplate.body;
-        if (!current) return null;
-        if (!customTemplate.overlay) customTemplate.overlay = api.mount(document.getElementById('custom'), sandboxOrigin);
-        customTemplate.overlay.setDocument(current.document);
-        return customTemplate.overlay;
-      });
-      this.ready.catch(retrySync);
-    },
-    stop: function () {
-      this.body = null;
-      this.ready = null;
-      if (this.overlay) this.overlay.dispose();
-      this.overlay = null;
-    },
-    feed: function (name, data) {
-      if (this.ready) this.ready.then(function (overlay) { if (overlay) overlay.feed(name, data); }).catch(function () {});
-    },
-    alert: function (data, ctl) {
-      const ready = this.ready;
-      if (!ready) {
-        dropAlert(ctl);
-        return;
-      }
-      ready.then(function (overlay) {
-        if (overlay) overlay.feed('event', JSON.stringify(data));
-        ctl.started(overlay ? undefined : 'dropped');
-        ctl.done();
-      }).catch(function () {
-        dropAlert(ctl);
-      });
-    }
-  };
 
   function showNotice(key) {
     notice.textContent = key ? NOTICES[key] || NOTICES.not_found : '';
@@ -234,10 +175,18 @@ var overlayPage = (function () {
       random: function () { return Math.random(); },
       basePath: '/o',
       pageVersion: metaContent('overlay-version'),
-      reload: function () { window.location.reload(); },
+      reload: function (bypass) {
+        if (!bypass) return window.location.reload();
+        const url = new URL(window.location.href);
+        url.searchParams.set('fresh', crypto.randomUUID());
+        window.location.replace(url.href);
+      },
       token: '',
-      onFeed: function (name, data) {
-        if (handles('feed')) activeTemplate.feed(name, data);
+      onFeed: function (event) {
+        if (handles('feed')) activeTemplate.feed(event.type, event.data);
+      },
+      onTest: function () {
+        if (handles('test')) activeTemplate.test();
       },
       onAlert: deliverAlert,
       onRevision: function () { sync(); },
@@ -269,7 +218,7 @@ var overlayPage = (function () {
 
   function render(body) {
     const doc = body.document;
-    const template = doc.kind === 'custom' ? customTemplate : kinds.get(doc.template);
+    const template = doc.kind === 'system' && kinds.get(doc.template);
     if (template) {
       showNotice('');
       if (activeTemplate && activeTemplate !== template) activeTemplate.stop();
@@ -277,7 +226,7 @@ var overlayPage = (function () {
       template.start(body);
     } else {
       haltTemplate();
-      showNotice('not_found');
+      return deny('not_found');
     }
     openEvents();
   }
@@ -315,6 +264,11 @@ var overlayPage = (function () {
   }
 
   function boot() {
+    if (params.has('fresh')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('fresh');
+      history.replaceState(history.state, '', url.href);
+    }
     const preview = previewKind();
     linkHeaders = { Authorization: 'Bearer ' + (preview ? '' : window.location.hash.slice(1)) };
     fitCanvas();

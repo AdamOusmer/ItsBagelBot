@@ -32,6 +32,7 @@ var (
 const migrateBatch = 200
 
 type systemSettings struct {
+	Widget *overlaysrpc.WidgetConfig
 	Config *overlaysrpc.PoweredConfig
 	Songs  *overlaysrpc.SongsConfig
 }
@@ -42,7 +43,18 @@ type systemTemplate struct {
 	saved    func(overlaysrpc.OverlaySaveRequest) systemSettings
 }
 
+func widgetTemplate(kind overlays.WidgetKind, name string) systemTemplate {
+	return systemTemplate{
+		name: name,
+		defaults: func() systemSettings {
+			return systemSettings{Widget: &overlaysrpc.WidgetConfig{Kind: string(kind), Settings: map[string]any{}}}
+		},
+		saved: func(req overlaysrpc.OverlaySaveRequest) systemSettings { return systemSettings{Widget: req.Widget} },
+	}
+}
+
 var systemTemplates = map[overlays.Template]systemTemplate{
+	overlays.TemplateChatbox: widgetTemplate(overlays.WidgetChatbox, "Chatbox"),
 	overlays.TemplatePowered: {
 		name:     "Powered by Bagel",
 		defaults: func() systemSettings { return poweredSettings(overlaysrpc.DefaultPoweredConfig()) },
@@ -80,7 +92,7 @@ func (s systemOverlay) createdAt() time.Time {
 func systemDocument(template overlays.Template, settings systemSettings, revision uint64) (codec.RawMessage, error) {
 	doc := overlays.Document{
 		Version: overlays.Version, Kind: overlays.KindSystem, ID: string(template), Name: systemTemplates[template].name,
-		Rev: int64(revision), Template: template, Config: settings.Config, Songs: settings.Songs,
+		Rev: int64(revision), Template: template, Widget: settings.Widget, Config: settings.Config, Songs: settings.Songs,
 	}
 	if err := overlays.Validate(doc); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
@@ -152,7 +164,7 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	if req.Style == "" {
 		return settings, nil
 	}
-	if !req.Instance {
+	if !req.Instance || settings.Widget != nil {
 		return systemSettings{}, ErrInvalidConfig
 	}
 	if settings.Config != nil {
@@ -203,6 +215,9 @@ func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysr
 	}
 	if current.Revision != req.Revision {
 		return current, ErrRevisionConflict
+	}
+	if req.Widget != nil && req.Widget.Kind != current.Template {
+		return current, ErrInvalidConfig
 	}
 	next := current
 	next.Document, err = systemDocument(overlays.Template(current.Template), system.saved(req), current.Revision+1)

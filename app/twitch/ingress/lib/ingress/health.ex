@@ -15,6 +15,10 @@ defmodule Ingress.Health do
 
   @spec checks() :: [Health.check()]
   def checks do
-    [Health.check("nats_rpc", :gnat), Health.check("nats_bus", :gnat_bus)]
+    [
+      Health.check("nats_rpc", :gnat),
+      Health.check("nats_bus", :gnat_bus),
+      Health.check("subscriptions", &Platform.Nats.SubscriptionRecovery.ready?/0)
+    ]
   end
 end

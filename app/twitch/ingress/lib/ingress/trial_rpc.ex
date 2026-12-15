@@ -78,7 +78,7 @@ defmodule Ingress.TrialRpc do
 
   defp stop_unchecked(id) do
     with {:error, reason} <- Trials.stop(id, "registration_check_unavailable") do
-      Logger.warning("trial unchecked stop failed for #{id}: #{inspect(reason)}")
+      Logger.warning("trial unchecked stop failed: #{Platform.LogFormatter.reason(reason)}")
     end
   end
 
@@ -88,7 +88,7 @@ defmodule Ingress.TrialRpc do
         %{error: "already_registered"}
 
       {:error, reason} ->
-        Logger.warning("trial promotion failed for #{id}: #{inspect(reason)}")
+        Logger.warning("trial promotion failed: #{Platform.LogFormatter.reason(reason)}")
         %{error: "unavailable"}
     end
   end

@@ -20,7 +20,6 @@ const (
 	ModTime          = "time"
 	ModEmoteplay     = "emoteplay"
 	ModPersonality   = "personality"
-	ModAutomod       = "automod"
 	ModShoutout      = "shoutout"
 	ModAlerts        = "alerts"
 	ModUrchin        = "urchin"
@@ -55,7 +54,6 @@ var moduleCatalog = func() []ModuleDef {
 		timeModule,
 		emoteplayModule,
 		personalityModule,
-		automodModule,
 		shoutoutModule,
 		alertsModule,
 		urchinModule,

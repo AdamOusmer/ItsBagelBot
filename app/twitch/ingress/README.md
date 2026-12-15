@@ -3,7 +3,7 @@
 # Twitch Ingress
 
 Elixir/BEAM service that owns the Twitch EventSub **Conduit** and its WebSocket shards, filters incoming payloads,
-and forwards normalized events to NATS. Design rationale: [ADR 0006](../../../web/docs/src/content/docs/adr/0006-adoption-of-elixir-for-twitch-ingress.md),
+and forwards normalized events to NATS. Design rationale: [ADR 0005](../../../web/docs/src/content/docs/adr/0005-elixir-twitch-ingress.md),
 full design: [microservices/twitch-ingress](../../../web/docs/src/content/docs/microservices/twitch-ingress.md).
 
 ## What it does
@@ -25,7 +25,7 @@ full design: [microservices/twitch-ingress](../../../web/docs/src/content/docs/m
 
 ## Event routing
 
-There are exactly three outbound lane subjects (`NATS_SUBJECT_LANE_*`). Every published event carries its EventSub
+There are exactly three outbound lane subjects (`NATS_SUBJECT_LANE_*`). Every event published to a lane carries its EventSub
 `type` in the payload; consumers filter on the payload, not the subject.
 
 - `twitch.ingress.event.premium` / `twitch.ingress.event.standard`: all events, laned by broadcaster status.
@@ -47,9 +47,18 @@ read-through cache (`Ingress.BroadcasterCache`, TTL `BROADCASTER_CACHE_TTL_SECON
 invalidation messages on `NATS_CACHE_INVALIDATION_SUBJECT` (`{"broadcaster_id": "<id>" | "*", "keys": [...]}`,
 the shared bus feed, read through `Platform.Invalidations`). RPC failures degrade to the standard lane and are negative-cached for 5s.
 
-All other EventSub types ride the same two lanes, routed by the event's broadcaster through the same cache. Events
+Other EventSub types ride the same two lanes, routed by the event's broadcaster through the same cache. Events
 without an extractable broadcaster (`broadcaster_user_id`, or `to_broadcaster_user_id` for inbound raids) default
 to standard.
+
+Two paths sit beside the lanes:
+
+- **Chat copies.** While a Chatbox overlay is open for a channel, its chat is also copied, before squashing, to
+  `chat.premium.<channel>` or `chat.standard.<channel>`. `channel.chat.message_delete`,
+  `channel.chat.clear_user_messages` and `channel.chat.clear` go only to `chat.moderation.<channel>` and never enter
+  a lane. The controls gateway selects the channels through its `chat.presence.*` lease. Trial channels are never copied.
+- **Trial handoff.** When a subject is configured, admitted trial chat is copied to external moderation. The
+  [AutoMod page](../../../web/docs/src/content/docs/microservices/automod.md) describes the contract.
 
 ## Configuration
 

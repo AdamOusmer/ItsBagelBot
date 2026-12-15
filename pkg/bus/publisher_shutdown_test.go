@@ -16,7 +16,7 @@ func TestBlockedPublisherDoesNotStallOtherStreamsOrShutdown(t *testing.T) {
 	p := newTestBatchPublisher()
 	p.nc = testnats.Connect(t)
 	stopped := &publishBatchWorker{owner: p, requests: make(chan publishRequest, 2), stop: make(chan struct{}), done: make(chan struct{}), batchSize: 1}
-	p.workers["slow"] = stopped
+	p.workers[publishLane{stream: "slow"}] = stopped
 	go func() { <-stopped.stop; close(stopped.done) }()
 	command := publishCommand{ctx: context.Background(), stream: "slow", topic: "slow", msgID: "unconfirmed"}
 	require.NoError(t, p.publish(command))
@@ -28,7 +28,7 @@ func TestBlockedPublisherDoesNotStallOtherStreamsOrShutdown(t *testing.T) {
 	go func() { blocked <- p.admit(t.Context(), "slow", publishRequest{}) }()
 	require.Eventually(t, func() bool { return p.accepted.Load() == 3 }, time.Second, time.Millisecond)
 	started := make(chan error, 1)
-	go func() { _, err := p.startWorker("other"); started <- err }()
+	go func() { _, err := p.startWorker(publishLane{stream: "other"}); started <- err }()
 	require.NoError(t, awaitPublisherResult(t, started))
 	closed := make(chan error, 1)
 	go func() { closed <- p.Close() }()

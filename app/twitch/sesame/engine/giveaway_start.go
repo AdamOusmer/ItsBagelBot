@@ -50,7 +50,7 @@ func StartGiveaway(ctx context.Context, d Deps, req GiveawayStart) (GiveawayStar
 	if !ok {
 		return startRefused("giveaway.open.preset")
 	}
-	if reason := validateGiveawayStart(d, req); reason != "" {
+	if reason := validateGiveawayStart(req); reason != "" {
 		return startRefused(reason)
 	}
 	if ok, reason := GiveawayOpenGate(ctx, d, req.Channel, preset.Rules); !ok {
@@ -92,13 +92,13 @@ func (c GiveawayModuleConfig) parseChatStart(args string) (preset, prize string)
 	return "", args
 }
 
-func validateGiveawayStart(d Deps, req GiveawayStart) string {
+func validateGiveawayStart(req GiveawayStart) string {
 	switch {
 	case req.Prize == "":
 		return "giveaway.open.prize"
 	case utf8.RuneCountInString(req.Prize) > modulesrpc.GiveawayPrizeMaxLen:
 		return "giveaway.open.prize_length"
-	case giveawayPrizeBlocked(d, req.Prize):
+	case giveawayPrizeBlocked(req.Prize):
 		return "giveaway.prize_blocked"
 	case req.Winners < 1 || req.Winners > draw.Pins.MaxWinners:
 		return "giveaway.open.winners"
@@ -109,11 +109,11 @@ func validateGiveawayStart(d Deps, req GiveawayStart) string {
 	}
 }
 
-func giveawayPrizeBlocked(d Deps, prize string) bool {
+func giveawayPrizeBlocked(prize string) bool {
 	if kind, _ := moderation.MatchFloorPrescan(prize); kind != moderation.FloorNone {
 		return true
 	}
-	return d.Automod.FloorPrescan(prize)
+	return moderation.EmbeddedLexicon().FloorPrescan(prize)
 }
 
 type giveawayLaunch struct {

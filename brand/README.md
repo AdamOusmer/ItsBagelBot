@@ -36,6 +36,6 @@ Every layout also loops in [motion](motion/) over 3.2 seconds. [Animated SVGs](m
 
 ![ItsBagelBot social banners](banners/Preview.jpg)
 
-[Banners](banners/) are sized for each platform, with editable [SVG artwork](banners/svg/). The Bolota character renderer is covered by [its own license](banners/Bolota-LICENSE.txt).
+[Banners](banners/) by Adam Ousmer are sized for each platform, with editable [SVG artwork](banners/svg/). The Bolota character renderer is covered by [its own license](banners/Bolota-LICENSE.txt).
 
 The artwork is subject to the [repository license](../LICENSE.md).

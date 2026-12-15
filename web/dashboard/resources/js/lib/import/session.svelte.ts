@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { toast } from '@bagel/ui/svelte/toast';
+import { toast, type ToastKind } from '@bagel/ui/svelte/toast';
 import { applyImportCaps } from '@bagel/kit/importer/caps';
 import {
   IMPORT_STRATEGIES,
@@ -29,6 +29,7 @@ import {
   type Selection
 } from './helpers';
 import { postImportAction, type ActionOutcome } from './request';
+import { importOutcome, type ImportOutcome } from './outcome';
 
 export type ImportTranslate = (text: string, params?: Record<string, string | number>) => string;
 export type RunResult = 'ok' | 'failed' | 'cancelled' | 'idle';
@@ -98,11 +99,20 @@ export class ImportSession {
     return parts;
   });
   statsLine = $derived(this.statChips.join(' · ') || this.t('statsNone'));
-  selectionLine = $derived(this.t('selectionLine', { n: this.rowPicked, total: this.rowTotal }));
+
+  selectionLine = $derived(this.t('selectionLine', {
+    n: this.rowPicked,
+    total: this.rowTotal
+  }));
+
+  outcome = $derived<ImportOutcome | null>(
+    this.commitResult ? importOutcome(this.commitResult) : null
+  );
 
   appliedTiles = $derived.by(() => {
-    const a = this.commitResult?.applied;
-    if (!a) return [] as { n: number; label: string }[];
+    const c = this.commitResult;
+    if (!c) return [] as { n: number; label: string }[];
+    const a = c.applied;
     const out: { n: number; label: string }[] = [];
     if (a.commands) out.push({ n: a.commands, label: this.t('hCommands') });
     if (a.timers) out.push({ n: a.timers, label: this.t('hTimers') });
@@ -294,8 +304,15 @@ export class ImportSession {
       return 'failed';
     }
     this.commitResult = previous ? mergeRetry(previous, commit) : commit;
-    toast('success', this.t(previous ? 'toastRetried' : 'toastApplied'));
+    const [kind, text] = this.commitToast(this.outcome ?? 'none', !!previous);
+    toast(kind, text);
     return 'ok';
+  }
+
+  private commitToast(outcome: ImportOutcome, retried: boolean): [ToastKind, string] {
+    if (outcome === 'none') return ['danger', this.t('nothingApplied')];
+    if (outcome === 'partial') return ['info', this.t('toastAppliedPartial')];
+    return ['success', this.t(retried ? 'toastRetried' : 'toastApplied')];
   }
 
   private prepareInput(spec: InputSpec, body: FormData): Promise<PreparedInput> | PreparedInput {

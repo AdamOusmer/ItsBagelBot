@@ -85,30 +85,18 @@ func (v *Store) SetFetchesWithTTL(ctx context.Context, userID uint64, fetches []
 	})
 }
 
-func (v *Store) GetFetch(ctx context.Context, userID uint64, name string) (view FetchView, found bool, projected bool, err error) {
-	defer segment(ctx, "HGET")()
-
-	key := cache.UserKey(settingsKeyPrefix, userID)
-	lname := strings.ToLower(name)
-
-	res := pkg_valkey.ExecMulti(ctx, v.client,
-		pkg_valkey.HGetCmd(v.client, key, fetchFieldPrefix+lname),
-		pkg_valkey.HGetCmd(v.client, key, fetchesMarkerField),
-	)
-
-	projected, err = markerProjected(res[1])
+func (v *Store) GetFetch(ctx context.Context, userID uint64, name string) (FetchView, bool, bool, error) {
+	defer segment(ctx, "HMGET")()
+	ref := pkg_valkey.HashField{Key: cache.UserKey(settingsKeyPrefix, userID), Field: strings.ToLower(name)}
+	row, err := fetchesSection.Read(ctx, v.client, ref)
 	if err != nil {
 		return FetchView{}, false, false, err
 	}
-
-	view, found, err = decodeJSONField[FetchView](res[0])
-	if err != nil {
-		return FetchView{}, false, projected, err
-	}
-	return view, found, projected, nil
+	view, found := decodeRow[FetchView](row.Body)
+	return view, found, row.Projected, nil
 }
 
-var fetchesSection = sectionRead{prefix: fetchFieldPrefix, marker: fetchesMarkerField}
+var fetchesSection = pkg_valkey.HashProjection{RowPrefix: fetchFieldPrefix, Marker: fetchesMarkerField}
 
 func (v *Store) GetFetches(ctx context.Context, userID uint64) ([]FetchView, bool, error) {
 	return getSection[FetchView](ctx, v.client, userID, fetchesSection)

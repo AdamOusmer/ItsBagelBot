@@ -48,8 +48,6 @@ const (
 	FieldStatus = "status"
 	// FieldLocale holds the string denoting the locale field in the database.
 	FieldLocale = "locale"
-	// FieldCustomCursor holds the string denoting the custom_cursor field in the database.
-	FieldCustomCursor = "custom_cursor"
 	// FieldCommandsPageHidden holds the string denoting the commands_page_hidden field in the database.
 	FieldCommandsPageHidden = "commands_page_hidden"
 	// FieldLeaderboardPageHidden holds the string denoting the leaderboard_page_hidden field in the database.
@@ -196,7 +194,6 @@ var Columns = []string{
 	FieldBanned,
 	FieldStatus,
 	FieldLocale,
-	FieldCustomCursor,
 	FieldCommandsPageHidden,
 	FieldLeaderboardPageHidden,
 	FieldSongqueuePageHidden,
@@ -263,8 +260,6 @@ var (
 	DefaultLocale string
 	// LocaleValidator is a validator for the "locale" field. It is called by the builders before save.
 	LocaleValidator func(string) error
-	// DefaultCustomCursor holds the default value on creation for the "custom_cursor" field.
-	DefaultCustomCursor bool
 	// DefaultCommandsPageHidden holds the default value on creation for the "commands_page_hidden" field.
 	DefaultCommandsPageHidden bool
 	// DefaultLeaderboardPageHidden holds the default value on creation for the "leaderboard_page_hidden" field.
@@ -429,11 +424,6 @@ func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByLocale orders the results by the locale field.
 func ByLocale(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLocale, opts...).ToFunc()
-}
-
-// ByCustomCursor orders the results by the custom_cursor field.
-func ByCustomCursor(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCustomCursor, opts...).ToFunc()
 }
 
 // ByCommandsPageHidden orders the results by the commands_page_hidden field.

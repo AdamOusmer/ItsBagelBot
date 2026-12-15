@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func TestConsumeLeavesDeferredFailuresWithTheirOwner(t *testing.T) {
@@ -64,4 +65,27 @@ func TestConsumeQuarantinesDeferredPoison(t *testing.T) {
 			require.Eventually(t, func() bool { return f.messageCount(TwitchIngressPremiumStream) == 0 }, time.Second, time.Millisecond)
 		})
 	}
+}
+
+func TestMalformedBurstQuarantinesWithoutNackWarnings(t *testing.T) {
+	core, logs := observer.New(zap.WarnLevel)
+	lane := newConsumeLane(nil, "test.malformed", func(*Message) error {
+		return Poison(errors.New("malformed input"))
+	}, zap.New(core))
+	lane.stats = &laneStats{sampleRate: 2}
+	for range 32 {
+		msg := NewMessage("event", nil)
+		msg.reject = func(*Message) error { return nil }
+		lane.process(msg)
+		select {
+		case <-msg.Acked():
+		case <-time.After(time.Second):
+			t.Fatal("missing quarantine ack")
+		}
+	}
+	require.Empty(t, logs.All())
+	attrs, ok := lane.stats.drain()
+	require.True(t, ok)
+	require.Equal(t, float64(32), attrs["malformed"])
+	require.Equal(t, float64(32), attrs["processed"])
 }

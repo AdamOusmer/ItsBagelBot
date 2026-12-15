@@ -221,6 +221,9 @@
       this.running = true;
       later(liveCycle, FIRST_DELAY_MS);
     },
+    test: function () {
+      if (this.running && !activeTimers.length) play(config.dirs[cycleIndex % config.dirs.length]);
+    },
     playNow: function () {
       return this.running ? liveCycle() : undefined;
     },

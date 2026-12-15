@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { CLOUD_VOICES, MONTHLY_VOICE_MINUTES } from '@bagel/kit/voice-plan';
+import type { CloudVoice, MONTHLY_VOICE_MINUTES } from '@bagel/kit/voice-plan';
 
 export type VoiceSettings = {
   enabled: boolean;
-  voice: (typeof CLOUD_VOICES)[number] | '';
+  voice: CloudVoice | '';
   max_seconds: number;
 };
 

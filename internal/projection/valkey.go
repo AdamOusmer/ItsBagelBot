@@ -156,19 +156,23 @@ func decodeJSONField[T any](res valkey.ValkeyResult) (T, bool, error) {
 		}
 		return zero, false, err
 	}
+	view, found := decodeRow[T](body)
+	return view, found, nil
+}
+
+func decodeRow[T any](body string) (T, bool) {
+	var zero T
+	if body == "" {
+		return zero, false
+	}
 	var view T
 	if codec.Unmarshal([]byte(body), &view) != nil {
-		return zero, false, nil
+		return zero, false
 	}
-	return view, true, nil
+	return view, true
 }
 
-type sectionRead struct {
-	prefix string
-	marker string
-}
-
-func getSection[T any](ctx context.Context, client valkey.Client, userID uint64, sec sectionRead) ([]T, bool, error) {
+func getSection[T any](ctx context.Context, client valkey.Client, userID uint64, sec pkg_valkey.HashProjection) ([]T, bool, error) {
 	defer segment(ctx, "HGETALL")()
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
@@ -177,18 +181,16 @@ func getSection[T any](ctx context.Context, client valkey.Client, userID uint64,
 		return nil, false, err
 	}
 
-	projected := fields[sec.marker] == "1"
+	projected := fields[sec.Marker] == "1"
 	out := make([]T, 0)
 	for field, value := range fields {
-		name, ok := strings.CutPrefix(field, sec.prefix)
+		name, ok := strings.CutPrefix(field, sec.RowPrefix)
 		if !ok || name == "" {
 			continue
 		}
-		var row T
-		if codec.Unmarshal([]byte(value), &row) != nil {
-			continue
+		if row, found := decodeRow[T](value); found {
+			out = append(out, row)
 		}
-		out = append(out, row)
 	}
 	return out, projected, nil
 }

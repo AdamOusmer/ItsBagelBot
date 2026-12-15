@@ -81,9 +81,7 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     publisher: publisher,
     ctx: ctx
   } do
-    for n <- 1..3 do
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst()
 
     for _ <- 1..3, do: assert_receive({:pub, _, _, _}, 500)
     assert [{id, {id, :batch, 3, _ts}, _entries}] = :ets.tab2list(ctx.table)
@@ -101,10 +99,8 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
 
     age_pending_rows(ctx)
     send(publisher, :sweep)
-    _state = :sys.get_state(publisher)
-
+    assert eventually(fn -> :atomics.get(ctx.counter, @idx_batch_inflight) == 0 end)
     assert :ets.info(ctx.table, :size) == 0
-    assert :atomics.get(ctx.counter, @idx_batch_inflight) == 0
   end
 
   @tag overrides: [publish_wire: :atomic, publish_batch_size: 3]
@@ -112,9 +108,7 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     publisher: publisher,
     ctx: ctx
   } do
-    for n <- 1..3 do
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst()
 
     publishes =
       for _ <- 1..3 do

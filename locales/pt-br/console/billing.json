@@ -18,7 +18,7 @@
   "eyebrow": "Conta",
   "free": "Gratuito",
   "freeDesc": "Todos os recursos funcionam no plano gratuito, sem limite de tempo. O Premium adiciona a prioridade descrita abaixo.",
-  "freeFeat1": "Moderação de chat e filtros automáticos",
+  "freeFeat1": "Ferramentas de moderação do chat",
   "freeFeat2": "Comandos e variáveis personalizados",
   "freeFeat3": "Todos os recursos futuros também",
   "giftCtaHint": "Pague pelo Premium de outro streamer. Ele precisa ter uma conta no ItsBagelBot e recebe uma notificação assim que seu pagamento é recebido.",
@@ -66,7 +66,7 @@
   "premiumFeat2": "Suas mensagens vão para a frente da fila",
   "premiumFeat3": "Respostas mais rápidas aos comandos",
   "premiumFeat4": "Suporte prioritário",
-  "premiumFeat5": "Acesso antecipado a recursos beta, começando pelo AutoMod",
+  "premiumFeat5": "Acesso antecipado a recursos beta",
   "premiumFeat6": "Voz Premium para alertas (beta)",
   "premiumFine": "A assinatura mensal renova automaticamente até ser cancelada. Um mês é uma cobrança única, sem renovação.",
   "premiumGateBody": "O Premium mantém os servidores aquecidos, coloca você na frente da fila e libera os recursos novos primeiro.",
@@ -97,5 +97,6 @@
   "paymentFailed": "O pagamento da última renovação falhou. Atualize sua forma de pagamento na Tebex para manter o Premium.",
   "updatePayment": "Atualizar forma de pagamento",
   "receiptsEmailed": "A Tebex envia um recibo ao e-mail da compra após cada pagamento.",
-  "premiumOnly": "Só no Premium"
+  "premiumOnly": "Só no Premium",
+  "refreshStatus": "Atualizar status"
 }

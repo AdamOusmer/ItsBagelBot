@@ -10,7 +10,6 @@ import (
 	"ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/codec"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -199,7 +198,7 @@ func serializeSr(sr SrConfig) map[string]any {
 }
 
 func hasSavedSr(rows []projection.ModuleView) bool {
-	row := commands.ModuleRow(rows, moduleName)
+	row := services.ModuleRow(rows, moduleName)
 	return row != nil && asMap(asMap(configsOf(*row))["sr"]) != nil
 }
 
@@ -219,7 +218,7 @@ func configsOf(row projection.ModuleView) any {
 }
 
 func rowView(rows []projection.ModuleView) View {
-	row := commands.ModuleRow(rows, moduleName)
+	row := services.ModuleRow(rows, moduleName)
 	if row == nil {
 		return readView(nil)
 	}

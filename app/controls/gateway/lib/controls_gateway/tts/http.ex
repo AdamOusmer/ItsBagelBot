@@ -39,15 +39,18 @@ defmodule ControlsGateway.Tts.Http do
 
     case with({:ok, hash} <- hashed, do: Nats.resolve(hash)) do
       {:ok, user_id, generation} ->
-        Logger.info("TTS session opened", user_id: user_id)
+        Logger.info("TTS session opened")
         conn |> Session.put(user_id, generation) |> Http.reply(204, @headers)
 
       {:not_found, reason} ->
-        Logger.warning("TTS session rejected", reason: reason)
+        Logger.warning("TTS session rejected", reason: Platform.LogFormatter.reason(reason))
         Http.reply(conn, 404, @headers)
 
       {:unavailable, reason} ->
-        Logger.warning("TTS session resolution unavailable", reason: reason)
+        Logger.warning("TTS session resolution unavailable",
+          reason: Platform.LogFormatter.reason(reason)
+        )
+
         Http.reply(conn, 503, @headers)
     end
   end

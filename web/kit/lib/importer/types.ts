@@ -66,18 +66,12 @@ export interface ManifestFetch {
   source: ImportSource;
 }
 
-export interface AutomodTerms {
-  block?: string[];
-  allow?: string[];
-}
-
 export interface ImportManifest {
   commands?: ManifestCommand[];
   timers?: ManifestTimer[];
   triggers?: ManifestTrigger[];
   quotes?: ManifestQuote[];
   fetches?: ManifestFetch[];
-  automod?: AutomodTerms;
 }
 
 export interface CollisionRef {
@@ -107,7 +101,7 @@ export interface PreviewResponse {
   error?: string;
 }
 
-export type ImportFailedKind = 'command' | 'timer' | 'trigger' | 'quote' | 'automod';
+export type ImportFailedKind = 'command' | 'timer' | 'trigger' | 'quote';
 
 export type ImportFailedReason = 'rejected' | 'invalid' | 'module';
 

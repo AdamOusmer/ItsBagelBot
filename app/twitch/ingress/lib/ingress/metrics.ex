@@ -60,6 +60,13 @@ defmodule Ingress.Metrics do
   @spec count(String.t(), integer()) :: :ok
   def count(name, value \\ 1), do: Platform.Metrics.count(@table, name, value)
 
+  def measure(stage, fun) when stage in [:decode, :publish_enqueue],
+    do: Platform.Metrics.measure(@table, stage, fun)
+
+  def observe(stage, us)
+      when stage in [:queue, :notification, :route, :broadcaster_status, :squash],
+      do: Platform.Metrics.observe(@table, stage, us)
+
   @spec count_drop(String.t(), atom() | String.t()) :: :ok
   def count_drop(total, reason) do
     count(total)

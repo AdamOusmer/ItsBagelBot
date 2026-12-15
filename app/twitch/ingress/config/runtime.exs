@@ -167,13 +167,8 @@ if level = System.get_env("LOG_LEVEL") do
   config :logger, level: String.to_existing_atom(level)
 end
 
-# Ingress preserves its existing log-forwarder and error reporting.
-config :new_relic_agent,
-       Platform.NewRelic.runtime_config("itsbagelbot-twitch-ingress",
-         logs_in_context: :forwarder,
-         error_collector: true
-       )
+config :new_relic_agent, Platform.NewRelic.runtime_config("itsbagelbot-twitch-ingress")
 
-if System.get_env("NEW_RELIC_LICENSE_KEY", "") != "" do
-  config :logger, :default_formatter, format: "$message\n", metadata: []
+if config_env() == :prod do
+  config :logger, :default_formatter, format: {Platform.LogFormatter, :format}
 end

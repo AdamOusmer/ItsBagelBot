@@ -103,7 +103,6 @@ export function buildSelectedManifest(preview: PreviewResponse | null, selected:
     const picked = rowsOf(m, kind).filter((_, i) => isChecked(selected, kind, i));
     out[kind] = picked.length ? picked : undefined;
   }
-  if (m.automod && countPicked(m, selected) > 0) out.automod = m.automod;
   return JSON.stringify(out);
 }
 
@@ -119,7 +118,7 @@ export const FAILED_CAP = 8;
 
 const MAX_LABEL_LENGTH = 80;
 
-const ROW_OF_FAILED: Record<Exclude<ImportFailedKind, 'automod'>, RowKind> = {
+const ROW_OF_FAILED: Record<ImportFailedKind, RowKind> = {
   command: 'commands',
   timer: 'timers',
   trigger: 'triggers',
@@ -163,7 +162,6 @@ export function buildRetryManifest(sentManifestJson: string, failedItems: Import
     const rows = rowsOf(sent, rowKind).filter((row) => labels.has(rowLabel(rowKind, row)));
     if (rows.length) out[rowKind] = rows;
   }
-  if (failed.some((f) => f.kind === 'automod') && sent.automod) out.automod = sent.automod;
   return Object.keys(out).length ? JSON.stringify(out) : '{}';
 }
 

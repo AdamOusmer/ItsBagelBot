@@ -106,8 +106,8 @@ describe('grouping and hrefs', () => {
     ]);
   });
 
-  test('puts Moderation first so AutoMod is at the top of the directory', () => {
-    const items = [state('timers'), state('automod'), state('fortnite')];
+  test('puts Moderation first', () => {
+    const items = [state('timers'), state('cmd'), state('fortnite')];
     expect(groupModulesByCategory(items).map((g) => g.name)).toEqual([
       'Moderation',
       'Chat',
@@ -117,7 +117,7 @@ describe('grouping and hrefs', () => {
 
   test('appends a category the order list does not know', () => {
     const weird: ModuleState = { ...state('timers'), def: { ...moduleDef('timers')!, category: 'Weird' } };
-    const items = [state('fortnite'), weird, state('triggers'), state('automod')];
+    const items = [state('fortnite'), weird, state('triggers'), state('cmd')];
     expect(groupModulesByCategory(items).map((g) => g.name)).toEqual(['Moderation', 'Chat', 'Stats', 'Weird']);
   });
 

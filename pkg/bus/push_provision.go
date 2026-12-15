@@ -98,7 +98,7 @@ func (h *hotLaneBinding) ensure() (jsapi.Consumer, error) {
 		return nil, fmt.Errorf("bus: read hot lane %q: %w", h.name, err)
 	}
 	if live == nil {
-		pullCreateStagger()
+		pullCreateStagger(150 * time.Millisecond)
 	}
 	if live != nil {
 		return h.ensureExisting(ctx, live)

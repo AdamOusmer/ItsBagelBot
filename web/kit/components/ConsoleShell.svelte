@@ -15,12 +15,12 @@
 
   const { t } = getI18n();
   let {
-    brandTitle = 'ItsBagelBot', brandSub, crumbRoot, crumb,
+    brandTitle = 'ItsBagelBot', brandSub, crumbRoot, crumb, backHref,
     accountName, accountRole, dashboards = [], groups, mobileItems, rail = false,
     offset = false, stacked = false, isPremium = false, topbarContext, immersive, banner, topActions, children,
     isDelegate = false, delegateExitHref = '', delegateExitLabel = ''
   }: {
-    brandTitle?: string; brandSub: string; crumbRoot: string; crumb: string;
+    brandTitle?: string; brandSub: string; crumbRoot: string; crumb: string; backHref?: string;
     accountName: string; accountRole: string; dashboards?: DashboardLink[];
     groups: NavGroupDef[]; mobileItems: NavLink[]; rail?: boolean;
     offset?: boolean; stacked?: boolean; isPremium?: boolean; topbarContext?: UiTopbarContext; immersive?: boolean; banner?: Snippet; topActions?: Snippet; children: Snippet;
@@ -50,7 +50,7 @@
 
 <AppShell
   brand={{ title: brandTitle, sub: brandSub, href: '/', logoSrc: isPremium ? SITE_LOGO.premium : SITE_LOGO.standard, logoAlt: '', logoShape: isPremium ? 'circle' : 'square' }}
-  crumbs={[{ label: crumbRoot, href: '/' }, { label: crumb }]}
+  crumbs={backHref ? [{ label: crumb, href: backHref }] : [{ label: crumbRoot, href: '/' }, { label: crumb }]}
   groups={withHints}
   dockItems={mobileItems}
   dockQuick={4}

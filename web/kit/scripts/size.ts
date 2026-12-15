@@ -31,10 +31,9 @@ const ENTRIES: {
              globalThis.x = [ADMIN_SECTIONS, adminNavGroups, adminSectionForPath, adminSectionLabelKey];`,
   },
   {
-    name: "overlay runtime page",
+    name: "chatbox renderer",
     budget: 12550,
-    source: `import { OverlayRuntime } from "../../overlay-runtime";
-             globalThis.x = OverlayRuntime;`,
+    source: `import "../../chatbox/entry";`,
   },
   {
     name: "dashboard public entry",

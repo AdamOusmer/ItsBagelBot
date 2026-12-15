@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
@@ -92,7 +91,7 @@ func (tc giveawayLifecycleCase) run(t *testing.T) {
 
 func (f fixture) giveawayDeps(snapshots engine.StandingsSnapshots) engine.Deps {
 	return engine.Deps{Draw: f.Store, StandingsSnapshots: snapshots, Proj: giveawayLifecycleProjection{},
-		LoyaltyTick: giveawayLifecycleClock{}, Automod: automod.New()}
+		LoyaltyTick: giveawayLifecycleClock{}}
 }
 
 func (f fixture) startSnapshotGiveaway(snapshots engine.StandingsSnapshots, window time.Duration) engine.GiveawayStartOutcome {

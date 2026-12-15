@@ -23,6 +23,6 @@ Choose the code, fixture and invariant to test. Start with the repository's exis
 
 Reproduce the failure with the recorded inputs and run the regression test. A future report can use `NNNN-YYYY-MM-DD-scope.md`, with the seed and reproduction command near the top. See [validation evidence](/qa/) for the other fields to retain.
 
-## Limitations
+## Reports
 
-This guide does not designate a randomized harness or claim that a run occurred. No numbered randomized-run reports are published in this section.
+- [December 14, 2026 chat review](/qa/monkey/0001-2026-12-14-chat/)

@@ -85,7 +85,6 @@ type Loyalty struct {
 	balanceCache  *pkg_valkey.LoyaltyCache
 
 	earnPend map[balKey]*earnSum
-	bumpPend map[bumpKey]*bumpSum
 }
 
 func NewLoyalty(client *ent.Client, driver *entsql.Driver, app *newrelic.Application, log *zap.Logger) *Loyalty {
@@ -127,20 +126,6 @@ func (r *Loyalty) foldEarn(key balKey, e data.LoyaltyEarnEntry) {
 	sum.name = displayUpdate(sum.name, e.ViewerName)
 }
 
-func (r *Loyalty) foldBump(key bumpKey, scope string, b data.CounterBumpEntry) {
-	sum := r.bumpPend[key]
-	if sum == nil {
-		sum = &bumpSum{scope: scope}
-		r.bumpPend[key] = sum
-	}
-	sum.delta += b.Delta
-	if key.viewerID == 0 {
-		return
-	}
-	sum.login = displayUpdate(sum.login, b.ViewerLogin)
-	sum.name = displayUpdate(sum.name, b.ViewerName)
-}
-
 func bumpTarget(userID uint64, b data.CounterBumpEntry) (bumpKey, string, bool) {
 	name := b.Name
 	if !usableBump(userID, name, b) {
@@ -150,15 +135,11 @@ func bumpTarget(userID uint64, b data.CounterBumpEntry) (bumpKey, string, bool) 
 	return key, scope, true
 }
 
-func viewerScoped(scope string) bool {
-	return scope == data.CounterScopeViewer || scope == data.CounterScopeViewerCommand
-}
-
 func usableBump(userID uint64, name string, b data.CounterBumpEntry) bool {
 	if b.Delta == 0 || !usableCounterName(name) {
 		return false
 	}
-	if viewerScoped(b.Scope) && b.ViewerID == 0 {
+	if data.CounterScope(b.Scope).ViewerScoped() && b.ViewerID == 0 {
 		return false
 	}
 	return (userID == 0) == (b.Scope == data.CounterScopeBot)

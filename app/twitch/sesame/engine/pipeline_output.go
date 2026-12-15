@@ -22,6 +22,7 @@ import (
 )
 
 type emitState struct {
+	intent        commandIntent
 	publishCtx    context.Context
 	admission     channelruntime.Snapshot
 	subject       string
@@ -215,7 +216,7 @@ func (p *Pipeline) publishOutput(ctx context.Context, state *emitState, replayID
 }
 
 func (p *Pipeline) encodeOutput(ctx context.Context, state *emitState, o *module.Output) ([]byte, error) {
-	encodeSegment := startStage(ctx, "sesame.output.encode")
+	encodeSegment := startStage(ctx, stageOutputEncode)
 	output, err := buildOutgressMessage(o)
 	if err != nil {
 		endStage(encodeSegment, "error")

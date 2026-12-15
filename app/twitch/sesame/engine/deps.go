@@ -7,7 +7,6 @@ import (
 	"context"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
@@ -46,6 +45,7 @@ type AlertVoicePublisher interface {
 }
 
 type Deps struct {
+	FailureText    func(string)
 	AlertVoice     AlertVoicePublisher
 	GiftBundles    GiftBundleStore
 	Eligibility    *eligibility.Checker
@@ -70,10 +70,7 @@ type Deps struct {
 	Viewers        ViewerLookup
 	Log            *zap.Logger
 	Timers         TimersStore
-	ChatLines      ChatLineCounter
-	Automod        *automod.Gate
-	Reputation     Reputation
-	Campaign       Campaign
+	ChatLines      chatLineCounter
 	Queue          QueueStore
 	SongQueue      SongQueueStore
 	SongWatch      SongWatcher
@@ -305,8 +302,8 @@ type TimersStore interface {
 	DisarmAll(ctx context.Context, broadcasterID uint64)
 }
 
-type ChatLineCounter interface {
-	CountChatLine(ctx context.Context, broadcasterID uint64)
+type chatLineCounter interface {
+	countChatLine(ctx context.Context, broadcasterID uint64, cfg timerChatConfig)
 }
 
 type NoopCooldown struct{}

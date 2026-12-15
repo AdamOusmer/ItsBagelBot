@@ -41,7 +41,7 @@ func Build(env *config.Env, app *laravel.App) *services.Services {
 	cfg := withDefaults(services.LoadConfig(env), env)
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
 	if err != nil {
-		log.Fatalf("dev runtime: locales: %v", err)
+		log.Fatalf("dev runtime: locales: %T", err)
 	}
 	client, live := connectValkey(cfg.ValkeyAddr, cfg.ValkeyPassword)
 	if live {
@@ -51,7 +51,7 @@ func Build(env *config.Env, app *laravel.App) *services.Services {
 	}
 	built, err := services.Assemble(app, cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(newRuntime(cfg)), Valkey: client, Catalog: catalog})
 	if err != nil {
-		log.Fatalf("dev runtime: services: %v", err)
+		log.Fatalf("dev runtime: services: %T", err)
 	}
 	return built
 }
@@ -69,7 +69,7 @@ func withDefaults(cfg services.Config, env *config.Env) services.Config {
 func startFixtureBus(rt *runtime) *nats.Conn {
 	server, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1, NoLog: true, NoSigs: true})
 	if err != nil {
-		log.Fatalf("dev runtime: nats: %v", err)
+		log.Fatalf("dev runtime: nats: %T", err)
 	}
 	server.Start()
 	if !server.ReadyForConnections(natsReadyTimeout) {
@@ -77,7 +77,7 @@ func startFixtureBus(rt *runtime) *nats.Conn {
 	}
 	conn, err := nats.Connect(server.ClientURL())
 	if err != nil {
-		log.Fatalf("dev runtime: nats connect: %v", err)
+		log.Fatalf("dev runtime: nats connect: %T", err)
 	}
 	_, err = conn.Subscribe(">", func(msg *nats.Msg) {
 		if !answerable(msg) {
@@ -86,7 +86,7 @@ func startFixtureBus(rt *runtime) *nats.Conn {
 		_ = msg.Respond(rt.reply(msg.Subject, msg.Data))
 	})
 	if err != nil {
-		log.Fatalf("dev runtime: nats subscribe: %v", err)
+		log.Fatalf("dev runtime: nats subscribe: %T", err)
 	}
 	return conn
 }
@@ -102,7 +102,7 @@ func isInternalSubject(subject string) bool {
 func unreachableValkey() valkey_go.Client {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		log.Fatalf("dev runtime: valkey placeholder: %v", err)
+		log.Fatalf("dev runtime: valkey placeholder: %T", err)
 	}
 	address := listener.Addr().String()
 	_ = listener.Close()

@@ -125,11 +125,6 @@ func Locale(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldLocale, v))
 }
 
-// CustomCursor applies equality check predicate on the "custom_cursor" field. It's identical to CustomCursorEQ.
-func CustomCursor(v bool) predicate.User {
-	return predicate.User(sql.FieldEQ(FieldCustomCursor, v))
-}
-
 // CommandsPageHidden applies equality check predicate on the "commands_page_hidden" field. It's identical to CommandsPageHiddenEQ.
 func CommandsPageHidden(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCommandsPageHidden, v))
@@ -863,16 +858,6 @@ func LocaleEqualFold(v string) predicate.User {
 // LocaleContainsFold applies the ContainsFold predicate on the "locale" field.
 func LocaleContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldLocale, v))
-}
-
-// CustomCursorEQ applies the EQ predicate on the "custom_cursor" field.
-func CustomCursorEQ(v bool) predicate.User {
-	return predicate.User(sql.FieldEQ(FieldCustomCursor, v))
-}
-
-// CustomCursorNEQ applies the NEQ predicate on the "custom_cursor" field.
-func CustomCursorNEQ(v bool) predicate.User {
-	return predicate.User(sql.FieldNEQ(FieldCustomCursor, v))
 }
 
 // CommandsPageHiddenEQ applies the EQ predicate on the "commands_page_hidden" field.

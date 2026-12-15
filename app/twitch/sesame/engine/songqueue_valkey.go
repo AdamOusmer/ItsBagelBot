@@ -19,9 +19,10 @@ import (
 )
 
 var (
-	ErrSongQuotaReached = errors.New("requester is at their song quota")
-	ErrSongQueueFull    = errors.New("song queue is at its depth cap")
-	errSongQueueStale   = errors.New("song queue changed under us")
+	ErrSongQueueNeedsSync = errors.New("existing song requests need reconciliation")
+	ErrSongQuotaReached   = errors.New("requester is at their song quota")
+	ErrSongQueueFull      = errors.New("song queue is at its depth cap")
+	errSongQueueStale     = errors.New("song queue changed under us")
 )
 
 type SongEntry = pkg_valkey.SongQueueEntry
@@ -37,6 +38,7 @@ type PlayerQueueIDs struct {
 }
 
 type SongQueueLimits struct {
+	RequireEmpty bool
 	MaxDepth     int
 	PerRequester int
 }
@@ -49,7 +51,7 @@ type SongQueueStore interface {
 	// SyncQueue reconciles the local request list with a fresh Spotify queue
 	// snapshot. The visible upcoming list can be truncated, so it must not
 	// discard unseen requests beyond that window.
-	SyncQueue(ctx context.Context, broadcasterID uint64, player PlayerQueueIDs) (bool, error)
+	SyncQueue(ctx context.Context, broadcasterID uint64, player PlayerQueueIDs, depth int) (SongQueueSnapshot, error)
 	Advance(ctx context.Context, broadcasterID uint64) (finished, nowPlaying *SongEntry, err error)
 	Clear(ctx context.Context, broadcasterID uint64) error
 	Snapshot(ctx context.Context, broadcasterID uint64, upNext int) (SongQueueSnapshot, error)
@@ -152,18 +154,33 @@ func (s *ValkeySongQueueStore) commit(ctx context.Context, st docState) (bool, e
 func (s *ValkeySongQueueStore) Add(ctx context.Context, broadcasterID uint64, entry SongEntry, limits SongQueueLimits) (int, error) {
 	var pos int
 	err := s.mutate(ctx, broadcasterID, func(d *songQueueDoc) error {
-		if limits.requesterAtQuota(d.Up, entry.RequesterID) {
-			return ErrSongQuotaReached
-		}
-		if limits.queueFull(d.Up) {
-			return ErrSongQueueFull
+		snapshot := SongQueueSnapshot{Current: d.Current, UpNext: d.Up}
+		if err := limits.Check(snapshot, entry.RequesterID); err != nil {
+			return err
 		}
 		entry.EnqueuedAt = time.Now().UnixMilli()
 		d.Up = append(d.Up, entry)
 		pos = len(d.Up)
 		return nil
 	})
-	return pos, err
+	if err != nil {
+		return 0, err
+	}
+	return pos, nil
+}
+
+func (l SongQueueLimits) Check(queue SongQueueSnapshot, requester string) error {
+	occupied := queue.Current != nil || len(queue.UpNext) != 0
+	if l.RequireEmpty && occupied {
+		return ErrSongQueueNeedsSync
+	}
+	if l.requesterAtQuota(queue.UpNext, requester) {
+		return ErrSongQuotaReached
+	}
+	if l.queueFull(queue.UpNext) {
+		return ErrSongQueueFull
+	}
+	return nil
 }
 
 func (l SongQueueLimits) requesterAtQuota(up []SongEntry, requesterID string) bool {
@@ -253,13 +270,17 @@ func (s *ValkeySongQueueStore) SyncPlaying(ctx context.Context, broadcasterID ui
 	return changed, err
 }
 
-func (s *ValkeySongQueueStore) SyncQueue(ctx context.Context, broadcasterID uint64, player PlayerQueueIDs) (bool, error) {
-	changed := false
+func (s *ValkeySongQueueStore) SyncQueue(ctx context.Context, broadcasterID uint64, player PlayerQueueIDs, depth int) (SongQueueSnapshot, error) {
+	var doc songQueueDoc
 	err := s.mutate(ctx, broadcasterID, func(d *songQueueDoc) error {
-		changed = reconcileSongQueue(d, player, time.Now())
+		reconcileSongQueue(d, player, time.Now())
+		doc = *d
 		return nil
 	})
-	return changed, err
+	if err != nil {
+		return SongQueueSnapshot{}, err
+	}
+	return songSnapshot(doc, depth), nil
 }
 
 // Spotify may expose only the first part of its upcoming queue. A later
@@ -448,14 +469,16 @@ func (s *ValkeySongQueueStore) Snapshot(ctx context.Context, broadcasterID uint6
 	if err := codec.Unmarshal([]byte(raw), &doc); err != nil {
 		return SongQueueSnapshot{}, err
 	}
-	snap := SongQueueSnapshot{Current: doc.Current}
-	if upNext < 0 || upNext > len(doc.Up) {
-		upNext = len(doc.Up)
+	return songSnapshot(doc, upNext), nil
+}
+
+func songSnapshot(doc songQueueDoc, depth int) SongQueueSnapshot {
+	if depth < 0 || depth > len(doc.Up) {
+		depth = len(doc.Up)
 	}
-	snap.UpNext = make([]SongEntry, upNext)
-	copy(snap.UpNext, doc.Up[:upNext])
+	snap := SongQueueSnapshot{Current: doc.Current, UpNext: doc.Up[:depth:depth]}
 	for i := range snap.UpNext {
 		snap.UpNext[i].Position = i + 1
 	}
-	return snap, nil
+	return snap
 }

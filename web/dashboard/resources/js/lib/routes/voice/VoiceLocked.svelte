@@ -2,8 +2,9 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { DEFAULT_VOICE } from '@bagel/kit/voice-plan';
+  import { DEFAULT_VOICE, type CloudVoice } from '@bagel/kit/voice-plan';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import LightField from '@bagel/ui/svelte/LightField.svelte';
   import { PREMIUM_MONTHLY_CAD } from '#lib/premium-price';
@@ -11,7 +12,7 @@
 
   const { t, locale } = getI18n();
   const price = new Intl.NumberFormat(locale, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(PREMIUM_MONTHLY_CAD);
-  let voice = $state(DEFAULT_VOICE);
+  let voice = $state<CloudVoice>(DEFAULT_VOICE);
 </script>
 
 <section class="sky bb-canvas-fill bb-no-orbs" aria-labelledby="voice-locked-title">
@@ -26,7 +27,7 @@
         </h1>
       {/snippet}
       {#snippet tail()}
-        <form class="buy" method="POST" action="/billing?/subscribe">
+        <form class="buy" method="POST" action="/billing?/subscribe&board={page.data.board}">
           <p class="price"><span class="amount">{price}</span><span class="per"><bb-fit><span data-fit="">{t('billing.perMonth')}</span></bb-fit></span></p>
           <input type="hidden" name="plan" value="monthly" />
           <Button type="submit" variant="primary" block>{t('billing.premiumGateCta')}</Button>

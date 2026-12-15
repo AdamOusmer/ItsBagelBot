@@ -29,6 +29,8 @@ func TestCounterMutationsPublishOnlyCounterInvalidations(t *testing.T) {
 	}{
 		{"counter.create", loyaltyrpc.Request{Name: "!Hugs", Scope: data.CounterScopeViewer}, []string{"hugs"}},
 		{"counter.set", loyaltyrpc.Request{Name: "hugs", ViewerID: "7", Value: 20}, []string{"hugs"}},
+		{loyaltyrpc.VerbCounterImport, loyaltyrpc.Request{Name: "hugs", Scope: data.CounterScopeViewer, Apply: true,
+			Entries: []loyaltyrpc.CounterEntry{{ViewerID: "8", ViewerLogin: "receiver", Value: 4}}}, []string{"hugs"}},
 		{"counter.rename", loyaltyrpc.Request{Name: "hugs", NewName: "!Waves"}, []string{"hugs", "waves"}},
 		{"counter.entry.delete", loyaltyrpc.Request{Name: "waves", ViewerID: "7"}, []string{"waves"}},
 		{"counter.delete", loyaltyrpc.Request{Name: "waves"}, []string{"waves"}},

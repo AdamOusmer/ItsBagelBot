@@ -271,11 +271,6 @@ type OnboardedSetRequest struct {
 	Onboarded         bool   `json:"onboarded"`
 }
 
-type CursorSetRequest struct {
-	BroadcasterUserID string `json:"broadcaster_user_id"`
-	CustomCursor      bool   `json:"custom_cursor"`
-}
-
 type CommandsPageSetRequest struct {
 	BroadcasterUserID string `json:"broadcaster_user_id"`
 	Hidden            bool   `json:"commands_page_hidden"`

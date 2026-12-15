@@ -6,6 +6,8 @@ package urchin
 import (
 	"context"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,189 +23,178 @@ const (
 	batchLimit         = 100
 )
 
-type batchRequest struct {
-	UUIDs []string `json:"uuids"`
-}
+type playerUUID string
 
-type batchTag struct {
-	TagType string `json:"tag_type"`
-	Reason  string `json:"reason"`
-	AddedOn int64  `json:"added_on"`
+type batchRequest struct {
+	UUIDs []playerUUID `json:"uuids"`
 }
 
 type batchResponse struct {
-	Players map[string][]batchTag `json:"players"`
+	Players map[playerUUID][]playerTag `json:"players"`
 }
 
-type batchOutcome struct {
-	resp tagsResponse
-	err  error
-}
-
-type batchSlot struct {
-	waiters []chan batchOutcome
+type tagBatch struct {
+	members map[playerUUID]int
+	active  int
+	timer   *time.Timer
+	cancel  context.CancelFunc
+	done    chan struct{}
+	players map[playerUUID][]playerTag
+	err     error
 }
 
 type tagsBatcher struct {
-	p      *api
+	http   *core.HTTPClient
 	window time.Duration
-	notify chan struct{}
 
-	mu     sync.Mutex
-	slots  map[string]*batchSlot
-	starts sync.Once
+	mu      sync.Mutex
+	pending *tagBatch
 }
 
-func newTagsBatcher(p *api, window time.Duration) *tagsBatcher {
-	return &tagsBatcher{
-		p:      p,
-		window: window,
-		notify: make(chan struct{}, 1),
-		slots:  make(map[string]*batchSlot),
-	}
-}
-
-func canonicalUUID(a account) (string, bool) {
+func canonicalUUID(a account) (playerUUID, bool) {
 	s := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(string(a))), "-", "")
 	if len(s) != 32 {
 		return "", false
 	}
-	if _, err := hex.DecodeString(s); err != nil {
+	var raw [16]byte
+	if _, err := hex.Decode(raw[:], []byte(s)); err != nil {
 		return "", false
 	}
-	return s, true
+	return playerUUID(s), true
 }
 
-func (b *tagsBatcher) await(ctx context.Context, uuid string) (tagsResponse, error) {
-	b.starts.Do(func() { go b.run() })
-
-	ch := make(chan batchOutcome, 1)
-	b.mu.Lock()
-	slot, ok := b.slots[uuid]
-	if !ok {
-		slot = &batchSlot{}
-		b.slots[uuid] = slot
+func (b *tagsBatcher) await(ctx context.Context, uuid playerUUID) (tagsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return tagsResponse{}, err
 	}
-	slot.waiters = append(slot.waiters, ch)
-	b.mu.Unlock()
-	if !ok {
-		select {
-		case b.notify <- struct{}{}:
-		default:
-		}
-	}
-
+	group := b.join(uuid)
 	select {
 	case <-ctx.Done():
+		b.leave(group, uuid)
 		return tagsResponse{}, ctx.Err()
-	case out := <-ch:
-		return out.resp, out.err
+	case <-group.done:
 	}
+	if err := ctx.Err(); err != nil {
+		return tagsResponse{}, err
+	}
+	return group.result(uuid)
 }
 
-func (b *tagsBatcher) run() {
-	for range b.notify {
-		time.Sleep(b.window)
-		b.flush()
-	}
-}
-
-func (b *tagsBatcher) flush() {
+func (b *tagsBatcher) join(uuid playerUUID) *tagBatch {
 	b.mu.Lock()
-	pending := b.slots
-	b.slots = make(map[string]*batchSlot)
-	b.mu.Unlock()
-
-	uuids := make([]string, 0, len(pending))
-	for u := range pending {
-		uuids = append(uuids, u)
+	defer b.mu.Unlock()
+	group := b.pending
+	if group == nil {
+		group = &tagBatch{members: make(map[playerUUID]int), done: make(chan struct{})}
+		b.pending = group
+		group.timer = time.AfterFunc(b.window, func() { b.flush(group) })
 	}
-	slices.Sort(uuids)
+	group.members[uuid]++
+	group.active++
+	if len(group.members) == batchLimit {
+		group.timer.Stop()
+		b.launch(group)
+	}
+	return group
+}
 
-	for len(uuids) > 0 {
-		chunk := uuids[:min(len(uuids), batchLimit)]
-		uuids = uuids[len(chunk):]
-		b.post(chunk, pending)
+func (b *tagsBatcher) flush(group *tagBatch) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.pending == group {
+		b.launch(group)
 	}
 }
 
-func (b *tagsBatcher) post(uuids []string, pending map[string]*batchSlot) {
+func (b *tagsBatcher) leave(group *tagBatch, uuid playerUUID) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	group.active--
+	if b.pending != group && group.active == 0 {
+		group.cancel()
+	}
+	if b.pending != group {
+		return
+	}
+	group.members[uuid]--
+	if group.members[uuid] == 0 {
+		delete(group.members, uuid)
+	}
+	if group.active == 0 {
+		group.timer.Stop()
+		b.pending = nil
+	}
+}
+
+func (b *tagsBatcher) launch(group *tagBatch) {
+	b.pending = nil
 	ctx, cancel := context.WithTimeout(context.Background(), httpTimeout)
-	defer cancel()
-
-	lookup, callErr := b.fetchBatch(ctx, uuids)
-	for _, u := range uuids {
-		deliver(pending[u], outcomeFor(u, lookup, callErr))
-	}
-	b.hydrate(ctx, uuids, lookup, callErr)
+	group.cancel = cancel
+	go func() {
+		defer cancel()
+		defer close(group.done)
+		uuids := make([]playerUUID, 0, len(group.members))
+		for uuid := range group.members {
+			uuids = append(uuids, uuid)
+		}
+		slices.Sort(uuids)
+		group.players, group.err = b.fetchBatch(ctx, uuids)
+	}()
 }
 
-func (b *tagsBatcher) fetchBatch(ctx context.Context, uuids []string) (map[string][]batchTag, error) {
-	var resp batchResponse
+func (b *tagsBatcher) fetchBatch(ctx context.Context, uuids []playerUUID) (map[playerUUID][]playerTag, error) {
 	body, err := codec.Marshal(batchRequest{UUIDs: uuids})
-	if err == nil {
-		err = b.p.http.Do(ctx, core.Request{
-			Method: http.MethodPost,
-			Path:   "/v3/players",
-			Body:   body,
-		}, &resp)
-	}
 	if err != nil {
 		return nil, err
 	}
-
-	lookup := make(map[string][]batchTag, len(resp.Players))
-	for k, v := range resp.Players {
-		if c, ok := canonicalUUID(account(k)); ok {
-			k = c
-		}
-		lookup[k] = v
+	var resp batchResponse
+	err = b.http.Do(ctx, core.Request{
+		Method:      http.MethodPost,
+		Path:        "/v3/players",
+		Body:        body,
+		DecodeError: batchError,
+	}, &resp)
+	if err != nil {
+		return nil, err
 	}
-	return lookup, nil
+	if resp.Players == nil {
+		return nil, errors.New("missing players in batch response")
+	}
+	return resp.canonicalPlayers()
 }
 
-func outcomeFor(uuid string, lookup map[string][]batchTag, callErr error) batchOutcome {
-	if callErr != nil {
-		return batchOutcome{err: callErr}
+func (resp batchResponse) canonicalPlayers() (map[playerUUID][]playerTag, error) {
+	for key, tags := range resp.Players {
+		id, ok := canonicalUUID(account(key))
+		if !ok {
+			return nil, errors.New("invalid player id in batch response")
+		}
+		if key == id {
+			continue
+		}
+		if _, duplicate := resp.Players[id]; duplicate {
+			return nil, errors.New("ambiguous player id in batch response")
+		}
+		delete(resp.Players, key)
+		resp.Players[id] = tags
 	}
-	tags, found := lookup[uuid]
+	return resp.Players, nil
+}
+
+func batchError(upstream *core.UpstreamError, _ []byte) error {
+	if upstream.Status == http.StatusBadRequest || upstream.Status == http.StatusNotFound {
+		return fmt.Errorf("player batch rejected with status %d", upstream.Status)
+	}
+	return upstream
+}
+
+func (g *tagBatch) result(uuid playerUUID) (tagsResponse, error) {
+	if g.err != nil {
+		return tagsResponse{}, g.err
+	}
+	tags, found := g.players[uuid]
 	if !found {
-		return batchOutcome{err: notFoundErr}
+		return tagsResponse{}, &core.UpstreamError{Status: http.StatusNotFound, Message: "player not found"}
 	}
-	return batchOutcome{resp: tagsResponse{UUID: uuid, Tags: toTagsResponse(tags)}}
-}
-
-func (b *tagsBatcher) hydrate(ctx context.Context, uuids []string, lookup map[string][]batchTag, callErr error) {
-	for _, u := range uuids {
-		out := outcomeFor(u, lookup, callErr)
-		core.StoreCached(ctx, b.p.cache, core.StoreRequest[tagsResponse]{
-			Key:         core.Key(providerName, "playertags", u),
-			TTL:         tagsTTL,
-			NegativeTTL: negativeTTL,
-			Value:       out.resp,
-			Err:         out.err,
-		})
-	}
-}
-
-var notFoundErr = &core.UpstreamError{Status: 404, Message: "player not found"}
-
-func deliver(s *batchSlot, out batchOutcome) {
-	if s == nil {
-		return
-	}
-	for _, ch := range s.waiters {
-		select {
-		case ch <- out:
-		default:
-		}
-	}
-}
-
-func toTagsResponse(tags []batchTag) []playerTag {
-	out := make([]playerTag, len(tags))
-	for i, t := range tags {
-		out[i] = playerTag{TagType: t.TagType, Reason: t.Reason, AddedOn: t.AddedOn}
-	}
-	return out
+	return tagsResponse{UUID: string(uuid), Tags: tags}, nil
 }

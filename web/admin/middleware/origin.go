@@ -12,7 +12,7 @@ import (
 )
 
 // A path added here posts without a CSRF token.
-var CSRFExcept = []string{"lang", "cursor", "auth/logout"}
+var CSRFExcept = []string{"lang", "auth/logout"}
 
 func requestOrigin(r *web.Request, configured string) string {
 	if configured != "" {

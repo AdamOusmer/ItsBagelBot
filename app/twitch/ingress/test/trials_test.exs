@@ -154,7 +154,7 @@ defmodule Ingress.TrialReceiverProtocolTest do
   if is_nil(System.find_executable("valkey-server")),
     do: @moduletag(skip: "valkey-server is not installed")
 
-  alias Ingress.{TrialAdmission, TrialReceiver, TrialValkey, Trials}
+  alias Ingress.{TrialAdmission, TrialMembership, TrialReceiver, TrialValkey, Trials}
   alias Platform.Sift
 
   setup do
@@ -339,21 +339,22 @@ defmodule Ingress.TrialReceiverProtocolTest do
 
   test "membership publishes generations and ignores counter churn" do
     {:ok, generation} = Trials.add("4242")
-    pid = start_supervised!(Ingress.TrialMembership)
+    pid = start_supervised!(TrialMembership)
     :sys.get_state(pid)
-    assert %{generation: ^generation} = Ingress.TrialMembership.lookup("4242")
-    published = :persistent_term.get({Ingress.TrialMembership, :rows})
+    assert %{generation: ^generation} = TrialMembership.lookup("channel.chat.message", "4242")
+    assert TrialMembership.lookup("stream.online", "4242") == nil
+    published = :persistent_term.get({TrialMembership, :rows})
 
     {:ok, _} = Trials.increment("4242", "received")
     send(pid, :refresh)
     :sys.get_state(pid)
-    assert :erts_debug.same(published, :persistent_term.get({Ingress.TrialMembership, :rows}))
+    assert :erts_debug.same(published, :persistent_term.get({TrialMembership, :rows}))
 
     {:ok, :changed} = Trials.stop("4242", "removed")
     {:ok, 1} = Trials.finish("4242")
     send(pid, :refresh)
     :sys.get_state(pid)
-    assert Ingress.TrialMembership.lookup("4242") == nil
+    assert TrialMembership.lookup("channel.chat.message", "4242") == nil
   end
 
   test "a disabled channel rejects a frame still present in the receiver snapshot" do

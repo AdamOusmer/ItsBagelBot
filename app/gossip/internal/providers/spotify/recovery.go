@@ -4,6 +4,7 @@
 package spotify
 
 import (
+	"cmp"
 	"iter"
 	"slices"
 	"strings"
@@ -12,15 +13,43 @@ import (
 type scoredCandidate struct {
 	candidate searchCandidate
 	score     matchScore
+	weight    int
 }
 
 func (s *textSearch) evidenceCandidates() []searchCandidate {
 	var candidates []scoredCandidate
+	for _, hint := range s.query.hints {
+		retry := scoredCandidate{candidate: hint, score: s.recoveryScore(hint.fields())}
+		retry.weight = retry.lookupWeight(s.pool)
+		candidates = append(candidates, retry)
+	}
 	for _, variant := range s.query.sources {
 		candidates = append(candidates, s.recoveryVariant(variant)...)
 	}
-	slices.SortStableFunc(candidates, func(a, b scoredCandidate) int { return b.score.compare(a.score) })
+	slices.SortStableFunc(candidates, func(a, b scoredCandidate) int {
+		if order := cmp.Compare(b.weight, a.weight); order != 0 {
+			return order
+		}
+		return b.score.compare(a.score)
+	})
 	return uniqueRecoveryCandidates(candidates)
+}
+
+func (c scoredCandidate) lookupWeight(pool []catalogTrack) int {
+	fields := c.candidate.fields()
+	weight := 0
+	if knownCredit(fields.artist, pool) {
+		weight += creditWeight
+	}
+	switch c.score.quality {
+	case titleOnly, versionIntent:
+		return weight + titleWeight
+	case titlePrefix:
+		return weight + titleWeight/2
+	case creditOnly, noMatch:
+		return weight
+	}
+	return 100 + c.score.textPoints()
 }
 
 func (s *textSearch) recoveryVariant(words sourceWords) []scoredCandidate {
@@ -37,7 +66,8 @@ func (s *textSearch) addRecovery(plan []scoredCandidate, recovery scoredCandidat
 	if recovery.candidate.q == "" {
 		return plan
 	}
-	if corrected, changed := correctFields(recovery.candidate, s.observed); changed {
+	recovery.weight = recovery.lookupWeight(s.pool)
+	if corrected, changed := correctFields(recovery.candidate, s.pool); changed {
 		recovery.candidate = corrected
 	}
 	return append(plan, recovery)
@@ -49,7 +79,7 @@ func (split fieldSplit) recovery(search *textSearch, words sourceWords) scoredCa
 	if score.quality == noMatch {
 		return scoredCandidate{}
 	}
-	return scoredCandidate{split.rawCandidate(search.query.raw, words), score}
+	return scoredCandidate{candidate: split.rawCandidate(search.query.raw, words), score: score}
 }
 
 func (split fieldSplit) shiftedRecovery(search *textSearch, words sourceWords, positions []int) scoredCandidate {
@@ -67,7 +97,7 @@ func (split fieldSplit) shiftedRecovery(search *textSearch, words sourceWords, p
 	suffix := raw.queryText(words.source(wordRange{cut, split.artist.end}))
 	artist := raw.queryText(words.source(wordRange{split.artist.start, cut}))
 	candidate, _ := recoveryCandidate(textSplit{left: base + " " + suffix, right: artist}, fields)
-	return scoredCandidate{candidate, score}
+	return scoredCandidate{candidate: candidate, score: score}
 }
 
 func recoveryCandidate(text textSplit, fields searchFields) (searchCandidate, bool) {
@@ -86,7 +116,7 @@ func trackCandidate(title queryField, fields searchFields) searchCandidate {
 
 func (s *textSearch) recoveryScore(fields searchFields) matchScore {
 	var best matchScore
-	for _, track := range s.observed {
+	for _, track := range s.pool {
 		score := s.scorer.recoveryScore(track, fields)
 		if score.compare(best) > 0 {
 			best = score
@@ -231,7 +261,7 @@ func (t titleForms) versionIdentity(query, _ matchPhrase) (int, bool) {
 }
 
 func (s *textSearch) recoveryPlan() []searchCandidate {
-	if s.remaining == 0 {
+	if s.remaining == 0 || s.query.constrained() {
 		return nil
 	}
 	top := s.best.top()
@@ -242,7 +272,7 @@ func (s *textSearch) recoveryPlan() []searchCandidate {
 		return s.recoverExplicit()
 	}
 	evidence := s.evidenceCandidates()
-	if clean := s.query.raw.withoutEmotes(); clean != s.query.raw {
+	if clean := s.query.raw.withoutChatSuffix(); clean != s.query.raw {
 		evidence = slices.Insert(evidence, 0, searchCandidate{q: normalizeText(string(clean)), name: viaText})
 	}
 	return s.withRawFallback(evidence, top.unqualifiedDerivative())
@@ -291,7 +321,7 @@ func (s *textSearch) fuzzyRecovery(original searchCandidate, top windowMatch) []
 	if s.best.ambiguous {
 		return []searchCandidate{original}
 	}
-	corrected, ok := correctFields(original, s.observed)
+	corrected, ok := correctFields(original, s.pool)
 	if !ok {
 		return []searchCandidate{original}
 	}
@@ -308,11 +338,8 @@ func (m windowMatch) originalCandidate(query textQuery) searchCandidate {
 		}
 	}
 	fields := m.score.fields
-	song := query.searchable(fields.song)
+	song := m.lookupTitle(query)
 	artist := query.searchable(fields.artist)
-	if song == "" {
-		song = normalizeText(m.track.title.baseText)
-	}
 	if artist == "" && len(fields.artist) > 0 {
 		artist = normalizeText(m.credit().text())
 	}
@@ -321,6 +348,17 @@ func (m windowMatch) originalCandidate(query textQuery) searchCandidate {
 	}
 	candidate, _ := recoveryCandidate(textSplit{left: song, right: artist}, fields)
 	return candidate
+}
+
+func (m windowMatch) lookupTitle(q textQuery) string {
+	words := m.score.fields.song
+	if song := q.searchable(words); song != "" {
+		return song
+	}
+	if m.score.quality == alternateMatch {
+		return words.text()
+	}
+	return normalizeText(m.track.title.baseText)
 }
 
 func (q textQuery) searchable(phrase matchPhrase) string {
@@ -347,9 +385,15 @@ func findPhrase(words, phrase matchPhrase) int {
 func (s *textSearch) recoverExplicit() []searchCandidate {
 	var candidates []searchCandidate
 	for _, candidate := range s.query.explicit {
-		if corrected, ok := correctFields(candidate, s.observed); ok {
+		if corrected, ok := correctFields(candidate, s.pool); ok {
 			candidates = append(candidates, corrected, corrected.plainFallback())
 		}
+	}
+	if len(s.query.explicit) == 1 && len(candidates) == 0 {
+		return slices.DeleteFunc(s.evidenceCandidates(), func(c searchCandidate) bool {
+			fields := c.fields()
+			return !slices.Contains(fields.song, "by") || !knownCredit(fields.artist, s.pool)
+		})
 	}
 	return candidates
 }
@@ -359,7 +403,7 @@ func (s *textSearch) withRawFallback(evidence []searchCandidate, unqualifiedDeri
 	for _, candidate := range evidence {
 		plan = appendRetry(plan, candidate)
 	}
-	if len(s.observed) == 0 || unqualifiedDerivative {
+	if len(s.pool) == 0 || unqualifiedDerivative {
 		return s.appendRawRetries(plan)
 	}
 	if len(plan) >= s.remaining {

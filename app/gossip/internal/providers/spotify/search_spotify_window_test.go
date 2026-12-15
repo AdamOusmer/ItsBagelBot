@@ -67,6 +67,9 @@ func tributeTitleWindow() []gossiprpc.SpotifyTrack {
 }
 
 var spotifyWindowCases = []spotifyWindowCase{
+	{query: "luna - da luz",
+		filtered: map[string][]gossiprpc.SpotifyTrack{`track:"da luz" artist:"luna"`: {searchTrack("right", "Da Luz", "Luna")}},
+		want:     spotifyWindowOutcome{pick: "right", queries: []string{`track:"da luz" artist:"luna"`}}},
 	{query: "hello", window: tributeTitleWindow(),
 		filtered: map[string][]gossiprpc.SpotifyTrack{"hello offset:10": {helloOriginal}},
 		want:     spotifyWindowOutcome{pick: "hello", queries: []string{"hello", "hello offset:10"}}},
@@ -185,7 +188,7 @@ var spotifyWindowCases = []spotifyWindowCase{
 			searchTrack("8", "Don't Go", "Marnz Malone"),
 			searchTrack("9", "Barz Simpson", "Sonnyjim", "The Purist", "MF DOOM", "J A Y E L E C T R O N I C A"),
 		},
-		want: spotifyWindowOutcome{pick: "", queries: []string{"hello live adele", "track:\"hello live\" artist:\"adele\"", "track:\"hello\" artist:\"live adele\"", "track:\"live adele\" artist:\"hello\""}}},
+		want: spotifyWindowOutcome{pick: "0", queries: []string{"hello live adele", `track:"hello live" artist:"adele"`}}},
 	{query: "mr brightside acoustic the killers",
 		window: []gossiprpc.SpotifyTrack{
 			searchTrack("0", "Mr. Brightside", "The Killers"),
@@ -199,7 +202,7 @@ var spotifyWindowCases = []spotifyWindowCase{
 			searchTrack("8", "2 Minutes To Midnight - Live '01", "Iron Maiden"),
 			searchTrack("9", "California", "Colonel Loud", "T.I.", "Young Dolph", "Ricco Barrino"),
 		},
-		want: spotifyWindowOutcome{pick: "", queries: []string{"mr brightside acoustic the killers", "track:\"mr brightside acoustic the\" artist:\"the killers\"", "mr brightside acoustic the the killers", "track:\"mr brightside - acoustic\" artist:\"the killers\""}}},
+		want: spotifyWindowOutcome{pick: "0", queries: []string{"mr brightside acoustic the killers", `track:"mr brightside acoustic" artist:"the killers"`}}},
 	{query: "sunflower post malone swae lee",
 		window: []gossiprpc.SpotifyTrack{
 			searchTrack("0", "Sunflower - Spider-Man: Into the Spider-Verse", "Post Malone", "Swae Lee"),

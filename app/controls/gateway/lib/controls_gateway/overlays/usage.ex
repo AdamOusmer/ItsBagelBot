@@ -35,22 +35,30 @@ defmodule ControlsGateway.Overlays.Usage do
 
   def closed(state), do: publish("closed", state, 0)
 
-  def shown(overlay) do
+  def shown(%{usage: %{} = usage, overlay_id: id, user_id: user_id}) do
     {:ok, _} =
-      Cache.get_or_load(@shown, overlay.overlay_id, fn ->
-        publish("shown", overlay, 0)
-        {:ok, true}
+      Cache.get_or_load(@shown, id, fn ->
+        case publish("shown", %{user_id: user_id, usage: usage}, 0) do
+          :ok -> {:ok, true}
+          {:error, _reason} -> {:skip, false}
+        end
       end)
 
     :ok
   end
 
+  def shown(_overlay), do: :ok
+
   defp publish(event, %{user_id: user_id, usage: %{} = usage}, seconds) do
     body = Jason.encode!(Map.merge(usage, %{event: event, user_id: user_id, seconds: seconds}))
 
-    case Planes.connection(:jetstream) do
-      %Planes{} = hub -> Planes.publish(hub, Subjects.overlay_usage(), body)
-      nil -> Metrics.count("Usage/NotConnected")
+    case Planes.publish(:jetstream, Subjects.overlay_usage(), body) do
+      :ok ->
+        :ok
+
+      {:error, reason} = error ->
+        Metrics.count(if reason == :not_connected, do: "Usage/NotConnected", else: "Usage/Failed")
+        error
     end
   end
 

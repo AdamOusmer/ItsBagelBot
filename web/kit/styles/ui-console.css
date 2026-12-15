@@ -47,6 +47,7 @@
 @import '@bagel/ui/styles/elements/var-card.css';
 @import '@bagel/ui/styles/elements/row-body.css';
 @import '@bagel/ui/styles/elements/swatch.css';
+@import '@bagel/ui/styles/elements/swap-stack.css';
 @import '@bagel/ui/styles/elements/chat-preview.css';
 @import '@bagel/ui/styles/elements/action-bar.css';
 @import '@bagel/ui/styles/elements/mark-badge.css';

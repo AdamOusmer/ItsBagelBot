@@ -64,11 +64,10 @@ Disallow: /stats/
 Disallow: /events
 
 # Session machinery. Crawling these spends budget on redirects to sign-in and,
-# for the two preference writes, on setting cookies for a client that has none.
+# for the locale preference write, on setting cookies for a client that has none.
 Disallow: /auth/
 Disallow: /delegate/
 Disallow: /lang
-Disallow: /cursor
 
 # Health and monitoring surfaces.
 Disallow: /healthz

@@ -34,7 +34,6 @@ const (
 	CodeTriggerInvalid         = "trigger_invalid"
 	CodeQuoteTextInvalid       = "quote_text_invalid"
 	CodeQuoteDateInvalid       = "quote_date_invalid"
-	CodeAutomodTermsTooMany    = "automod_terms_too_many"
 	CodeModuleReadFailed       = "module_read_failed"
 	CodeWriteFailed            = "write_failed"
 	CodeCommandTooMany         = "command_too_many"
@@ -45,7 +44,6 @@ const (
 	MaxResponseLines           = 5
 	MaxCooldownSeconds         = 86400
 	MinTimerIntervalSeconds    = 30
-	MaxAutomodTerms            = 200
 	maxQuoteTextLen            = 450
 	maxCommandNameLen          = 64
 	maxCommandAliases          = 25

@@ -81,7 +81,7 @@ rotation, ban revocation or deletion.
 - Stream lifecycle writes must remain synchronous before acknowledging the source event. Go-live side effects are best effort and must not turn into lifecycle redelivery requirements.
 - This service aggregates Users, Commands, Modules, Loyalty, Notifications and Overlays health. Transactions has its separate billing endpoint.
 - Live counter seeding stamps after owner reads so an already-included batch is not counted again. Keep dedup, source-storage-time and seed-barrier behavior in the shared projection implementation.
-- Incoming AutoMod currently lives in [Sesame](../twitch/sesame/context.md). This service has no AutoMod journal RPC or Rust enforcement role in the merged source.
+- This service has no moderation role and no moderation journal RPC.
 
 ## Focused validation
 

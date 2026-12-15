@@ -53,7 +53,7 @@
 .bagel-drop {
     position: fixed;
     top: -100px;
-    z-index: var(--bb-z-cursor);
+    z-index: calc(var(--bb-z-skip) + 1);
     user-select: none;
     pointer-events: none;
     animation: drop linear forwards;
@@ -72,7 +72,7 @@
     border-radius: 50%;
     corner-shape: round;
     pointer-events: none;
-    z-index: calc(var(--bb-z-cursor) - 1);
+    z-index: var(--bb-z-skip);
     animation: fade-out 1s forwards;
     transform: translate(-50%, -50%) rotate(var(--rot));
 }

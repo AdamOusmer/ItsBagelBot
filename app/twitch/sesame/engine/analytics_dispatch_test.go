@@ -56,7 +56,7 @@ func TestCommandAnswersRequireAcceptedOutput(t *testing.T) {
 			defer p.Close()
 			c := &module.Context{BroadcasterID: 123, Env: chatEnv(tc.text, "")}
 			state := &emitState{mctx: c, env: &c.Env}
-			require.NoError(t, p.dispatchCommand(context.Background(), c, nil, p.newEmit(context.Background(), "123", state)))
+			require.NoError(t, p.dispatchCommand(context.Background(), c, commandIntentForTest(p, c), p.newEmit(context.Background(), "123", state)))
 			require.Equal(t, tc.want, c.Emitted)
 			require.Equal(t, []bool{tc.want > 0, tc.engaged}, []bool{c.CommandAnswered, c.Engaged})
 		})

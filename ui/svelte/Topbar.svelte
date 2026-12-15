@@ -4,6 +4,7 @@
   import type { SvelteHTMLElements } from 'svelte/elements';
   import '../styles/elements/shell.css';
   import { getUiI18n } from './i18n';
+  import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
   import Bolota from './Bolota.svelte';
   import Button from './Button.svelte';
@@ -16,6 +17,7 @@
   const i18n = getUiI18n();
   type Own = {
     brand: UiBrand;
+    showBrand?: boolean;
     crumbs?: UiCrumb[];
     crumbLabel?: string;
     clock?: boolean;
@@ -29,6 +31,7 @@
 
   let {
     brand,
+    showBrand = true,
     crumbs = [],
     crumbLabel = i18n.t('nav.breadcrumb'),
     clock = true,
@@ -41,7 +44,7 @@
     ...rest
   }: Own & Omit<SvelteHTMLElements['header'], keyof Own> = $props();
 
-  const classes = $derived(topbarClasses({ context, className }));
+  const classes = $derived(topbarClasses({ showBrand, context, className }));
 
   let clockEl = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -54,7 +57,7 @@
   >{#if item.compactLabel}<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>{/if}{/snippet}
 
 <header class={classes} {...rest}
-  ><Brand
+  >{#if showBrand}<Brand
     title={brand.title}
     sub={brand.sub}
     href={brand.href}
@@ -62,14 +65,13 @@
     logoAlt={brand.logoAlt}
     size="sm"
     logoShape={brand.logoShape}
-    style="--bb-cursor: quiet"
-  />{#if crumbs.length}<nav
+  />{/if}{#if crumbs.length}<nav
       class="bb-topbar__crumb"
       aria-label={crumbLabel}
       ><ol
         >{#each crumbs as crumb, i (crumb.label)}<li
             class={i === crumbs.length - 1 ? 'is-current' : undefined}
-            >{#if crumb.href}<a href={crumb.href}>{crumb.label}</a>{:else}<span
+            >{#if crumb.href}<a href={crumb.href}>{#if crumbs.length === 1}<Icon name="arrowLeft" size={16} />{/if}{crumb.label}</a>{:else}<span
                 aria-current="page">{crumb.label}</span
               >{/if}</li
           >{/each}</ol

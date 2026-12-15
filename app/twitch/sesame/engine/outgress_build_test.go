@@ -98,9 +98,9 @@ func moderationWireCases() []wireCase {
 		},
 		{
 			name:    "a warning carries its target and reason",
-			out:     module.Output{Type: outgress.TypeWarn, BroadcasterID: "77", TargetUserID: "999", Reason: "automod:lex:harassment:x"},
+			out:     module.Output{Type: outgress.TypeWarn, BroadcasterID: "77", TargetUserID: "999", Reason: "manual warning"},
 			want:    outgress.Message{Type: outgress.TypeWarn, BroadcasterID: "77", Locale: "fr"},
-			payload: `{"data":{"user_id":"999","reason":"automod:lex:harassment:x"}}`,
+			payload: `{"data":{"user_id":"999","reason":"manual warning"}}`,
 		},
 		{
 			name:    "shield mode activates",

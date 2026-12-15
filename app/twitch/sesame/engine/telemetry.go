@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"time"
 
 	"ItsBagelBot/pkg/monitor"
 
@@ -38,20 +39,40 @@ func concurrentTrace(ctx context.Context) context.Context {
 	return withTrace(monitor.Concurrent(ctx))
 }
 
-func startStage(ctx context.Context, name string) *newrelic.Segment {
-	txn := traceFrom(ctx)
-	if txn == nil {
-		return nil
-	}
-	return txn.StartSegment(name)
+var (
+	stageDependencyProjection = monitor.NewStage("sesame.dependency.projection")
+	stageOutputEncode         = monitor.NewStage("sesame.output.encode")
+	stageUrlfetch             = monitor.NewStage("sesame.urlfetch")
+	stageDecode               = monitor.NewStage("sesame.decode")
+	stageAdmission            = monitor.NewStage("sesame.admission")
+	stageTotal                = monitor.NewStage("sesame.total")
+	stageEngine               = monitor.NewStage("sesame.engine")
+	stageOutputFlush          = monitor.NewStage("sesame.output.flush")
+	stageHandlers             = monitor.NewStage("sesame.handlers")
+	stageAutomations          = monitor.NewStage("sesame.automations")
+	stageDispatch             = monitor.NewStage("sesame.dispatch")
+)
+
+type stageSample struct {
+	profile *monitor.Stage
+	start   time.Time
+	segment *newrelic.Segment
 }
 
-func endStage(segment *newrelic.Segment, result string) {
-	if segment == nil {
-		return
+func startStage(ctx context.Context, profile *monitor.Stage) stageSample {
+	sample := stageSample{profile: profile, start: time.Now()}
+	if txn := traceFrom(ctx); txn != nil {
+		sample.segment = txn.StartSegment(profile.Name())
 	}
-	segment.AddAttribute(telemetryResultAttribute, result)
-	segment.End()
+	return sample
+}
+
+func endStage(sample stageSample, result string) {
+	sample.profile.Observe(time.Since(sample.start), result != "ok")
+	if sample.segment != nil {
+		sample.segment.AddAttribute(telemetryResultAttribute, result)
+		sample.segment.End()
+	}
 }
 
 func traceDecision(ctx context.Context, decision string, outputs int) {

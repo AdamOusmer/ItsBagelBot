@@ -39,7 +39,6 @@ func Web(s *services.Services) func(*routing.Router, *config.Config) {
 		route.Post("/consent", consent.Submit)
 		sameOrigin := route.Middleware(middleware.RequireSameOrigin())
 		sameOrigin.Post("/lang", system.Lang)
-		sameOrigin.Post("/cursor", system.Cursor)
 		route.Get("/error", system.ErrorPage)
 		route.Get("/not-found", system.NotFound)
 		register(route, s, PublicFeatures)

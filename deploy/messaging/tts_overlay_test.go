@@ -93,8 +93,8 @@ func assertTTSGrant(t *testing.T, catalog rpcCatalog, grant ttsGrant) {
 func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 	account := committedACL(t).Accounts[controlsGatewayAccount]
 	assert.NotNil(t, account.JetStream)
-	assert.Empty(t, account.Exports)
-	require.Len(t, account.Imports, 12)
+	assert.Equal(t, []natsacl.ExportSpec{{Stream: "chat.presence.*", Accounts: []string{"BUS"}}}, account.Exports)
+	require.Len(t, account.Imports, 15)
 	assert.Contains(t, account.Imports, natsacl.ImportSpec{Stream: "cache.invalidate.overlays", From: "PROJECTOR_RPC"})
 
 	role := account.Roles["controls_gateway_rpc"]
@@ -126,8 +126,10 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
 			"overlays.presence.*",
 			overlaysrpc.UsageSubject,
+			"_INBOX.overlaydev.*.>",
+			"chat.presence.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"dev.overlay.source.*.*", "controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "chat.premium.*", "chat.standard.*", "chat.moderation.*", "_INBOX.>"}},
 	}, role)
 }
 

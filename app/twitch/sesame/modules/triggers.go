@@ -22,20 +22,24 @@ type triggersConfig struct {
 	Rules string `json:"rules"`
 }
 
+type triggerMode string
+
 type triggerWord struct {
-	Phrase   string
-	Response string
-	Match    string
+	response string
+	mode     triggerMode
 	lower    string
 }
 
-func newTriggerWord(phrase, response, match string) triggerWord {
-	return triggerWord{
-		Phrase:   phrase,
-		Response: response,
-		Match:    match,
-		lower:    strings.ToLower(phrase),
+func (r triggerRuleJSON) compile() (triggerWord, bool) {
+	if r.Enabled != nil && !*r.Enabled {
+		return triggerWord{}, false
 	}
+	phrase, response := strings.TrimSpace(r.Phrase), strings.TrimSpace(r.Response)
+	if phrase == "" || response == "" {
+		return triggerWord{}, false
+	}
+	mode, _ := r.Match.normalized()
+	return triggerWord{response: response, mode: mode, lower: strings.ToLower(phrase)}, true
 }
 
 type triggerLine struct {
@@ -107,15 +111,15 @@ func triggerCandidate(c *module.Context) (string, bool) {
 	case strings.HasPrefix(text, "!"):
 		return "", false
 	default:
-		return text, true
+		return c.FoldedChat(), true
 	}
 }
 
 type triggerRuleJSON struct {
-	Phrase   string `json:"phrase"`
-	Response string `json:"response"`
-	Match    string `json:"match"`
-	Enabled  *bool  `json:"enabled"`
+	Phrase   string      `json:"phrase"`
+	Response string      `json:"response"`
+	Match    triggerMode `json:"match"`
+	Enabled  *bool       `json:"enabled"`
 }
 
 func (cfg triggersConfig) rules() []triggerWord {
@@ -124,10 +128,10 @@ func (cfg triggersConfig) rules() []triggerWord {
 		return nil
 	}
 	if s[0] == '[' {
-		return jsonRules(s)
+		return jsonRules([]byte(s))
 	}
 	var out []triggerWord
-	for _, ln := range strings.Split(cfg.Rules, "\n") {
+	for ln := range strings.SplitSeq(cfg.Rules, "\n") {
 		tw, ok := parseRuleLine(ln)
 		if !ok {
 			continue
@@ -140,22 +144,18 @@ func (cfg triggersConfig) rules() []triggerWord {
 	return out
 }
 
-func jsonRules(s string) []triggerWord {
+func jsonRules(s []byte) []triggerWord {
 	var raw []triggerRuleJSON
-	if err := codec.Unmarshal([]byte(s), &raw); err != nil {
+	if err := codec.Unmarshal(s, &raw); err != nil {
 		return nil
 	}
 	var out []triggerWord
 	for _, r := range raw {
-		if r.Enabled != nil && !*r.Enabled {
+		rule, ok := r.compile()
+		if !ok {
 			continue
 		}
-		phrase := strings.TrimSpace(r.Phrase)
-		response := strings.TrimSpace(r.Response)
-		if phrase == "" || response == "" {
-			continue
-		}
-		out = append(out, newTriggerWord(phrase, response, normalizeMatch(r.Match)))
+		out = append(out, rule)
 		if len(out) >= maxTriggers {
 			break
 		}
@@ -163,12 +163,13 @@ func jsonRules(s string) []triggerWord {
 	return out
 }
 
-func normalizeMatch(m string) string {
-	switch strings.ToLower(strings.TrimSpace(m)) {
-	case "contains", "exact", "prefix":
-		return strings.ToLower(strings.TrimSpace(m))
+func (m triggerMode) normalized() (triggerMode, bool) {
+	mode := triggerMode(strings.ToLower(strings.TrimSpace(string(m))))
+	switch mode {
+	case "word", "contains", "exact", "prefix":
+		return mode, true
 	default:
-		return "word"
+		return "word", false
 	}
 }
 
@@ -181,40 +182,21 @@ func parseRuleLine(ln string) (triggerWord, bool) {
 	if !ok {
 		return triggerWord{}, false
 	}
-	mode, phrase := splitMode(strings.TrimSpace(left))
-	response = strings.TrimSpace(response)
-	if phrase == "" || response == "" {
-		return triggerWord{}, false
+	rule := triggerRuleJSON{Phrase: left, Response: response}
+	prefix, rest, found := strings.Cut(left, ":")
+	if !found {
+		return rule.compile()
 	}
-	return newTriggerWord(phrase, response, mode), true
+	if mode, known := triggerMode(prefix).normalized(); known {
+		rule.Match, rule.Phrase = mode, rest
+	}
+	return rule.compile()
 }
 
-func splitMode(phrase string) (mode, rest string) {
-	pre, after, ok := strings.Cut(phrase, ":")
-	if !ok {
-		return "word", phrase
-	}
-	switch strings.ToLower(strings.TrimSpace(pre)) {
-	case "word", "contains", "exact", "prefix":
-		return strings.ToLower(strings.TrimSpace(pre)), strings.TrimSpace(after)
-	default:
-		return "word", phrase
-	}
-}
-
-func (l triggerLine) firstReply(rules []triggerWord) (string, bool) {
-	response, ok := l.firstResponse(rules)
-	if !ok {
-		return "", false
-	}
-	reply := l.expandReply(response)
-	return reply, reply != ""
-}
 func (l triggerLine) firstResponse(rules []triggerWord) (string, bool) {
-	text := strings.ToLower(l.text)
 	for _, tw := range rules {
-		if tw.matches(text) {
-			return tw.Response, true
+		if tw.matches(l.text) {
+			return tw.response, true
 		}
 	}
 	return "", false
@@ -225,7 +207,7 @@ func (l triggerLine) expandReply(response string) string {
 
 func (tw triggerWord) matches(text string) bool {
 	phrase := tw.lower
-	switch tw.Match {
+	switch tw.mode {
 	case "contains":
 		return strings.Contains(text, phrase)
 	case "exact":

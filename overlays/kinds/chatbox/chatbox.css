@@ -1,0 +1,30 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved. Proprietary. No license granted. See LICENSE.md. */
+
+.obs-chatbox { position: absolute; inset: 0; overflow: hidden; line-height: 1.2; isolation: isolate; }
+.obs-chatbox *, .obs-chatbox *::before { box-sizing: border-box; }
+.obs-chat-line { overflow-wrap: anywhere; white-space: pre-wrap; }
+.obs-chat-line {
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+  flex-shrink: 0;
+  margin-block-end: var(--chat-spacing);
+}
+.obs-chat-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--chat-fill, var(--chat-surface, transparent));
+  opacity: var(--chat-alpha, 1);
+  border-radius: inherit;
+}
+.obs-chat-bottom { display: flex; flex-direction: column; justify-content: flex-end; }
+.obs-chat-right .obs-chat-line { margin-inline-start: auto; text-align: right; }
+.obs-chat-right .obs-chat-author { justify-content: flex-end; }
+.obs-chat-emote { display: inline-block; width: auto; height: 1.25em; vertical-align: middle; }
+.obs-chat-badge { display: inline-flex; width: 1em; height: 1em; vertical-align: -0.12em; margin-inline-end: 0.23em; fill: #9de4b9; }
+.obs-chat-role-vip { fill: #dce4ed; }
+.obs-chat-role-subscriber, .obs-chat-role-founder { fill: #f4ce83; }
+.obs-chat-role-broadcaster { fill: #ffac8f; }
+.obs-chat-badge-image { height: 1em; margin-inline-end: 0.25em; vertical-align: -0.1em; }

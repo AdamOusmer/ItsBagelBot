@@ -14,15 +14,17 @@ It consumes earned and counter events and handles user lifecycle events. A watch
 
 The default RPC prefix is `rpc.loyalty`. The service consumes earned and counter events as well as user lifecycle events.
 
-Legacy earned events accumulate in memory, so an accepted delta may not appear in an immediate read. Counter events are acknowledged after SQL processing, with a time-limited Valkey receipt: a crash between SQL and the receipt can cause a replay to count again. Watch awards use a separate outbox; deduplication and credit commit together, and errors leave delivery pending. These paths do not share an exactly-once guarantee.
+Earned and counter events arrive on ordered partitions. Each SQL transaction applies a batch and advances the stored stream offset for its subject, and the batch is acknowledged after the commit. Events at or below the stored offset are skipped on redelivery. The unpartitioned subjects `data.loyalty.earned` and `data.loyalty.counters` are still consumed the same way. Watch awards use a separate Valkey outbox; deduplication and credit commit together, and errors leave delivery pending.
+
+`counter.import` previews or applies imported values for viewer and per-viewer command counters. It creates missing entries and returns existing values without overwriting them. The dashboard requires owner access for it, so delegates cannot use it.
 
 ## State and dependencies
 
-SQL owns balances and counters; Valkey supports watchtime delivery and counter receipts.
+SQL owns balances, counters and their stream offsets; Valkey supports the watch-award outbox and cached balances.
 
 ## Failure behavior
 
-The counter SQL-to-receipt crash gap permits a replay to count again. Watch-award errors leave delivery pending.
+A failed transaction changes neither the effects nor the offset, so the batch is delivered again. Watch-award errors leave delivery pending.
 
 ## Code map
 

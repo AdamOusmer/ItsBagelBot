@@ -4,6 +4,7 @@
 package repository
 
 import (
+	"ItsBagelBot/pkg/monitor"
 	"context"
 	"errors"
 	"fmt"
@@ -59,7 +60,7 @@ func (r *Commands) publishUseChunk(keys []commandKey) error {
 	}
 	states, err := r.rowStates(ctx, keys)
 	if err != nil {
-		txn.NoticeError(err)
+		monitor.NoticeError(txn, err)
 		r.log.Warn("failed to load rows after uses flush", zap.Error(err))
 		return err
 	}

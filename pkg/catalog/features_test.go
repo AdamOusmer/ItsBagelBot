@@ -112,17 +112,17 @@ func TestModuleFlags(t *testing.T) {
 }
 
 func TestWithBetaLocks(t *testing.T) {
-	flags := map[string]bool{"automod": true, "alerts": true}
+	flags := map[string]bool{"automations": true, "alerts": true}
 	tests := []struct {
 		premium bool
 		want    map[string]bool
 	}{
-		{false, map[string]bool{"automod": false, "alerts": true}},
-		{true, map[string]bool{"automod": true, "alerts": true}},
+		{false, map[string]bool{"automations": false, "alerts": true}},
+		{true, map[string]bool{"automations": true, "alerts": true}},
 	}
 	for _, tt := range tests {
 		got := catalog.WithBetaLocks(flags, tt.premium)
-		assert.Equal(t, tt.want["automod"], got["automod"])
+		assert.Equal(t, tt.want["automations"], got["automations"])
 		assert.Equal(t, tt.want["alerts"], got["alerts"])
 	}
 }

@@ -78,18 +78,12 @@ type ManifestFetch struct {
 	Source   Source   `json:"source"`
 }
 
-type AutomodTerms struct {
-	Block []string `json:"block,omitempty"`
-	Allow []string `json:"allow,omitempty"`
-}
-
 type Manifest struct {
 	Commands []ManifestCommand `json:"commands,omitempty"`
 	Timers   []ManifestTimer   `json:"timers,omitempty"`
 	Triggers []ManifestTrigger `json:"triggers,omitempty"`
 	Quotes   []ManifestQuote   `json:"quotes,omitempty"`
 	Fetches  []ManifestFetch   `json:"fetches,omitempty"`
-	Automod  *AutomodTerms     `json:"automod,omitempty"`
 }
 
 type CollisionRef struct {
@@ -126,7 +120,6 @@ const (
 	FailedTimer   FailedKind = "timer"
 	FailedTrigger FailedKind = "trigger"
 	FailedQuote   FailedKind = "quote"
-	FailedAutomod FailedKind = "automod"
 )
 
 type FailedReason string

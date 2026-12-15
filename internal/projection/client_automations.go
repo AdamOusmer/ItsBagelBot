@@ -19,10 +19,10 @@ type automationEntry struct {
 	index *automation.TriggerIndex
 }
 
-type automationLists = cache.Cache[automationEntry]
+type automationLists = cache.Keyed[uint64, automationEntry]
 
 func newAutomationCache(ttl time.Duration) *automationLists {
-	return cache.New[automationEntry](automationsCacheCapacity, ttl, cache.StaleOnError(ttl))
+	return cache.NewKeyed[uint64, automationEntry](automationsCacheCapacity, ttl, cache.BoundedFreshness(), cache.StaleOnError(ttl))
 }
 
 func (c *Client) automationsSubject() string {
@@ -45,7 +45,7 @@ func (c *Client) AutomationIndex(ctx context.Context, userID uint64) (*automatio
 }
 
 func (c *Client) automationEntry(ctx context.Context, userID uint64) (automationEntry, error) {
-	return c.automations.GetOrLoad(ctx, key("automations", userID), func(ctx context.Context) (automationEntry, error) {
+	return c.automations.GetOrLoad(ctx, userID, func(ctx context.Context) (automationEntry, error) {
 		if list, projected, err := c.store.GetAutomations(ctx, userID); err == nil && projected {
 			loadSource(ctx, "projection.automations.source", "valkey")
 			return automationEntry{list: list, index: automation.CompileIndex(list)}, nil

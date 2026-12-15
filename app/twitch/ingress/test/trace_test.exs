@@ -26,6 +26,53 @@ defmodule Ingress.TraceTest do
     assert [_offset, _duration] = String.split(step, ",")
   end
 
+  test "stream-only notifications skip random identity generation" do
+    {:module, :crypto} = Code.ensure_loaded(:crypto)
+    target = {:crypto, :strong_rand_bytes, 1}
+    :erlang.trace_pattern(target, true, [:global])
+    on_exit(fn -> :erlang.trace_pattern(target, false, [:global]) end)
+
+    reader = Task.async(&traced_reads/0)
+    pid = reader.pid
+    :erlang.trace(pid, true, [:call])
+    send(pid, :read)
+
+    assert {[], [_ | _]} = Task.await(reader)
+    delivered = :erlang.trace_delivered(:all)
+    assert_receive {:trace_delivered, :all, ^delivered}, 500
+    assert_received {:trace, ^pid, :call, {:crypto, :strong_rand_bytes, [24]}}
+    refute_received {:trace, ^pid, :call, {:crypto, :strong_rand_bytes, [24]}}
+  end
+
+  defp traced_reads do
+    receive do
+      :read -> :ok
+    end
+
+    read = fn lane ->
+      Trace.notification(System.monotonic_time(), %{}, %{msg_id: @message_id}, fn ->
+        Trace.headers_for(Config.lane_subject(lane), nil)
+      end)
+    end
+
+    {read.(:stream), read.(:standard)}
+  end
+
+  test "direct and held headers retain the same trace identity, start and queue wait" do
+    {held, first, second} =
+      Trace.notification(System.monotonic_time(), %{}, %{msg_id: @message_id}, fn ->
+        Trace.span("route", fn -> :routed end)
+        {Trace.hold(), Trace.trace_headers(), Trace.trace_headers()}
+      end)
+
+    assert [{"traceparent", parent}, {"bagel-ingress", timings}] = first
+    assert [{"traceparent", ^parent}, _] = second
+    assert [{"traceparent", ^parent}, {"bagel-ingress", later}] = Trace.held_headers(held)
+    ["v1", started, _, wait, @message_id, route] = String.split(timings, ";")
+    ["v1", ^started, _, ^wait, @message_id, steps] = String.split(later, ";")
+    assert String.starts_with?(steps, route <> "|squash,")
+  end
+
   test "only the chat lanes carry trace headers" do
     Trace.notification(System.monotonic_time(), %{}, %{msg_id: "event-1"}, fn ->
       assert Trace.headers_for("twitch.ingress.event.stream", nil) == []

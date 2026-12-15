@@ -8,11 +8,13 @@ docType: reference
 
 ## Responsabilités
 
-Il applique les événements des comptes, commandes, modules, automatisations et compteurs. L’écriture précède l’invalidation du cache ; les données invalides sont acquittées et les erreurs de stockage entraînent une nouvelle livraison. Une lecture à froid peut interroger le propriétaire et une hydratation en arrière-plan répare les sections manquantes. Les révisions protègent les données récentes.
+Il applique les événements des comptes, commandes, modules, automatisations, données de fidélité, overlays et synthèse vocale. L’écriture précède l’invalidation du cache ; les données invalides sont acquittées et les erreurs de stockage entraînent une nouvelle livraison. Une lecture à froid peut interroger le propriétaire et une hydratation en arrière-plan répare les sections manquantes. Les révisions protègent les données récentes.
 
 ## Interfaces
 
 Un consommateur durable valide les événements, met à jour l’état partagé puis diffuse les invalidations. Une section absente du tableau de bord peut être obtenue de son propriétaire ; l’hydratation asynchrone répare le cache sans bloquer toutes les lectures. Les écritures de cycle de vie précèdent l’acquittement ; les travaux consécutifs au début d’un direct sont exécutés au mieux. Projector n’écrit pas la clé `live:<id>` de Sesame.
+
+La livraison des overlays lit ses projections par des RPC sous `rpc.internal.projector.overlays`, notamment `resolve`, `tts.resolve`, `tts.check` et `tts.settings`.
 
 ## État et dépendances
 

@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { usageTone, VOICE_TOKENS_PER_SECOND } from '@bagel/kit/voice-plan';
+  import { usageTone, VOICE_TOKENS_PER_SECOND, type CloudVoice } from '@bagel/kit/voice-plan';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { VoiceAllowance } from '#lib/wire/voice';
@@ -11,8 +11,8 @@
 
   let { allowance, voice, onVoice }: {
     allowance: VoiceAllowance;
-    voice: string;
-    onVoice: (voice: string) => void;
+    voice: CloudVoice;
+    onVoice: (voice: CloudVoice) => void;
   } = $props();
 
   const { t, locale } = getI18n();

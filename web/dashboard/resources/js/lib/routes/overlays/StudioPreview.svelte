@@ -3,47 +3,95 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack } from 'svelte';
-  import type { StudioConfig } from './links';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import { getI18n } from '@bagel/kit/i18n/context';
+  import Button from '@bagel/ui/svelte/Button.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import { studioPreviewUrl, type StudioConfig } from './links';
   import PreviewStage from './PreviewStage.svelte';
 
-  let { src, config, label }: { src: string; config: StudioConfig; label: string } = $props();
+  let { page, stylesOpen, config, previewOrigin, premium, comparing, label }: {
+    page: boolean;
+    stylesOpen: boolean;
+    config: StudioConfig;
+    previewOrigin: string;
+    premium: boolean;
+    comparing: boolean;
+    label: string;
+  } = $props();
 
+  const { t } = getI18n();
+  const options = $derived((['dark', 'bright', 'stream'] as const).map(value => ({
+    value, label: t(`overlays.studio.${value}`)
+  })));
+  let backdrop = $state('dark');
+  let tier = $derived(premium);
+  let replay = $state(0);
+  let playing = $state(true);
   let loaded = $state('');
   let frame = $state<HTMLIFrameElement>();
-  const initialSrc = untrack(() => src);
-  const url = $derived('directions' in config ? src : initialSrc);
-  const id = $derived('directions' in config ? 'powered-preview' : 'songs-preview');
+  const initial = untrack(() => studioPreviewUrl(config, previewOrigin, premium));
+  const powered = $derived('directions' in config);
+  const url = $derived(powered ? studioPreviewUrl(config, previewOrigin, tier) : initial + '&controls=1');
+  function send(data: object) {
+    frame?.contentWindow?.postMessage(data, new URL(url).origin);
+  }
+
+  function transport(step: number) {
+    send({ type: 'songs-transport', step, playing });
+  }
 
   $effect(() => {
-    if ('directions' in config || loaded !== url) return;
-    const songs = $state.snapshot(config);
-    frame?.contentWindow?.postMessage({ type: 'songs-config', songs }, new URL(url).origin);
+    if (powered || loaded !== url) return;
+    send({ type: 'songs-config', songs: $state.snapshot(config) });
   });
 </script>
 
-<Card as="section" class="studio-scene" aria-labelledby={id}>
-  <PreviewStage {id} {label} sourceHeight={config.style === 'stripwide' ? 96 : 1080} pan>
-    <iframe bind:this={frame} class="frame" class:ready={loaded === url} onload={() => loaded = url} title={label} src={url} loading="lazy"
+<PreviewStage {page} {stylesOpen} {comparing} wide={config.style === 'stripwide'} {backdrop}>
+  {#key replay}
+    <iframe bind:this={frame} class="frame" onload={() => loaded = url} title={label} src={url}
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
-  </PreviewStage>
-</Card>
+  {/key}
+</PreviewStage>
+<div class="dock" class:floating={page}>
+  <SegmentedControl class="bb-tabs--plain" {options} value={backdrop} label={t('overlays.songBackground')}
+    onValueChange={value => backdrop = value} />
+  <div class="transport">
+    {#if powered}
+      <Button variant="ghost" size="sm" onclick={() => replay++}><Icon name="play" size={14} />{t('overlays.studio.replay')}</Button>
+      <Button variant="ghost" size="sm" pressed={tier} onclick={() => tier = !tier}>{t('overlays.studio.premium')}</Button>
+    {:else}
+      <IconButton tooltip size="sm" disabled={!loaded} label={t('overlays.studio.previous')} onclick={() => transport(-1)}>
+        <Icon name="arrowLeft" size={15} />
+      </IconButton>
+      <IconButton tooltip size="sm" disabled={!loaded} label={t(playing ? 'overlays.studio.pause' : 'overlays.studio.resume')}
+        onclick={() => { playing = !playing; transport(0); }}>
+        <Icon name={playing ? 'stop' : 'play'} size={14} />
+      </IconButton>
+      <IconButton tooltip size="sm" disabled={!loaded} label={t('overlays.studio.next')} onclick={() => transport(1)}>
+        <Icon name="arrowLeft" size={15} style="transform: rotate(180deg)" />
+      </IconButton>
+    {/if}
+  </div>
+</div>
 
 <style>
-  :global(.studio-scene) { display: flex; flex-direction: column; }
-  .frame {
+  .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; border-radius: inherit; color-scheme: light; pointer-events: none; }
+  .dock, .transport { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--bb-space-1); }
+  .floating {
     position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    border: 0;
-    color-scheme: light;
-    pointer-events: none;
-    opacity: 0;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 6;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 6px;
+    border-radius: var(--bb-radius-md);
+    background: var(--bb-bg-1);
+    box-shadow: var(--bb-depth-3);
   }
-  .frame.ready { opacity: 1; }
-  @media (prefers-reduced-motion: no-preference) {
-    .frame { transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo); }
-  }
+  .dock { gap: var(--bb-space-2); }
+  .transport { padding-inline: 8px; border-inline-start: 1px solid var(--bb-border); }
 </style>

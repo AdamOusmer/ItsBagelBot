@@ -155,12 +155,19 @@ func (n smallNumber) words() matchPhrase {
 	}
 }
 
+var playbackVerbs = map[string]bool{
+	"play": true, "add": true, "pon": true, "toca": true, "reproduce": true,
+	"mets": true, "joue": true, "spiel": true, "spielt": true, "metti": true,
+	"включи": true, "поставь": true, "شغل": true,
+}
+
 var leadingFiller = map[string]bool{
-	"play": true, "pls": true, "plz": true, "please": true, "sr": true, "add": true,
+	"pls": true, "plz": true, "please": true, "sr": true,
 	"can you play": true, "could you play": true, "please play": true, "pls play": true,
 }
 
 var trailingFiller = map[string]bool{
+	"틀어줘": true, "재생해줘": true,
 	"pls": true, "plz": true, "please": true, "song": true, "thanks": true, "thx": true, "ty": true, "lol": true, "next": true,
 }
 
@@ -180,7 +187,7 @@ func (p matchPhrase) contentRange() wordRange {
 	return wordRange{first, last}
 }
 
-var artistRequiredFiller = map[string]bool{"play": true, "add": true, "song": true, "next": true}
+var artistRequiredFiller = map[string]bool{"틀어줘": true, "재생해줘": true, "song": true, "next": true}
 var politeRequestEndings = map[string]bool{"pls": true, "plz": true, "please": true}
 
 func fillerAllowsTitle(leading, trailing matchPhrase) bool {
@@ -192,7 +199,7 @@ func fillerAllowsTitle(leading, trailing matchPhrase) bool {
 
 func (p matchPhrase) requiresArtist() bool {
 	for _, word := range p {
-		if artistRequiredFiller[word] {
+		if playbackVerbs[word] || artistRequiredFiller[word] {
 			return true
 		}
 	}
@@ -201,7 +208,7 @@ func (p matchPhrase) requiresArtist() bool {
 
 func (p matchPhrase) leadingFillerLength() int {
 	for n := min(len(p), 3); n > 0; n-- {
-		if leadingFiller[p[:n].text()] {
+		if leadingFiller[p[:n].text()] || playbackVerbs[p[:n].text()] {
 			return n
 		}
 	}

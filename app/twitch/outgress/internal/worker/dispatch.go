@@ -5,7 +5,7 @@ package worker
 
 import (
 	"context"
-	"strings"
+
 	"time"
 
 	catalog "ItsBagelBot/internal/domain/analytics"
@@ -19,10 +19,10 @@ import (
 	"go.uber.org/zap"
 )
 
-func (w *Worker) Process(msg *bus.Message) error {
+func (w *Worker) Process(msg *bus.Message) (result error) {
 	ctx := msg.Context()
 	processStarted := time.Now()
-	defer recordStageDuration(ctx, "outgress.total_ms", processStarted)
+	defer func() { recordStageDuration(ctx, stageTotal, processStarted, result != nil) }()
 
 	var payload outgress.Message
 	if !w.decodePayload(ctx, msg.Payload, &payload) {
@@ -61,9 +61,6 @@ func (w *Worker) processDecoded(ctx context.Context, payload *outgress.Message, 
 	if allowed, err := w.admit(ctx, payload); err != nil || !allowed {
 		return err
 	}
-	if w.rejectTrialOutput(ctx, payload) {
-		return nil
-	}
 
 	if err := w.checkPaused(ctx); err != nil {
 		return err
@@ -71,7 +68,12 @@ func (w *Worker) processDecoded(ctx context.Context, payload *outgress.Message, 
 	if payload.Type == outgress.TypeBatch {
 		return w.processBatchMessage(ctx, payload, uuid)
 	}
-	return w.processPayload(ctx, payload)
+	if w.dropStale(ctx, payload) {
+		return nil
+	}
+	ctx, cancel := w.actionContext(ctx, payload)
+	defer cancel()
+	return w.runAdmitted(ctx, payload)
 }
 
 func (w *Worker) processPayload(ctx context.Context, payload *outgress.Message) error {
@@ -83,9 +85,10 @@ func (w *Worker) processPayload(ctx context.Context, payload *outgress.Message) 
 	if allowed, err := w.admit(ctx, payload); err != nil || !allowed {
 		return err
 	}
-	if w.rejectTrialOutput(ctx, payload) {
-		return nil
-	}
+	return w.runAdmitted(ctx, payload)
+}
+
+func (w *Worker) runAdmitted(ctx context.Context, payload *outgress.Message) error {
 	act, ok := w.actions.Lookup(payload.Type)
 	if !ok {
 		w.log.Error("dropping message with unknown type", zap.String("type", payload.Type))
@@ -114,10 +117,14 @@ func (w *Worker) rejectTrialOutput(ctx context.Context, payload *outgress.Messag
 
 func (w *Worker) admit(ctx context.Context, payload *outgress.Message) (bool, error) {
 	allowed, err := w.admitPayload(ctx, payload)
-	if err == nil && !allowed {
-		markDropped(ctx, "admission")
+	if err != nil {
+		return false, err
 	}
-	return allowed, err
+	if !allowed {
+		markDropped(ctx, "admission")
+		return false, nil
+	}
+	return !w.rejectTrialOutput(ctx, payload), nil
 }
 
 const droppedAttribute = "outgress.dropped"
@@ -219,7 +226,7 @@ func (w *Worker) sendBotChat(ctx context.Context, broadcasterID, text string, fe
 func (w *Worker) decodePayload(ctx context.Context, data []byte, payload *outgress.Message) bool {
 	decodeStarted := time.Now()
 	err := decodeMessage(data, payload)
-	recordStageDuration(ctx, "outgress.decode_ms", decodeStarted)
+	recordStageDuration(ctx, stageDecode, decodeStarted, err != nil)
 	if err != nil {
 		w.log.Error("dropping malformed outgress message", zap.Error(err))
 		noticeError(ctx, err)
@@ -236,16 +243,13 @@ func annotateTxn(ctx context.Context, payload *outgress.Message) {
 	txn.AddAttribute("node.region", nodeRegion)
 	txn.AddAttribute("node.name", nodeName)
 	txn.AddAttribute("event.type", payload.Type)
-	if payload.Endpoint != "" {
-		endpointPath, _, _ := strings.Cut(payload.Endpoint, "?")
-		txn.AddAttribute("event.endpoint", endpointPath)
-	}
+
 }
 
 func (w *Worker) checkPaused(ctx context.Context) error {
 	pauseStarted := time.Now()
 	paused, err := w.registry.Paused(ctx)
-	recordStageDuration(ctx, "outgress.pause_ms", pauseStarted)
+	recordStageDuration(ctx, stagePause, pauseStarted, err != nil || paused)
 	if err != nil {
 		return err
 	}

@@ -144,7 +144,7 @@ func (w *publishBatchWorker) publishAtomicCohort(batch []publishRequest, held bo
 		return
 	}
 	w.dropSlot(held)
-	w.finish(batch, w.publishAtomic(batch))
+	w.finishAtomic(batch, w.publishAtomic(batch))
 }
 
 func (w *publishBatchWorker) publishAtomicOverlapped(batch []publishRequest, held bool) {
@@ -160,7 +160,7 @@ func (w *publishBatchWorker) publishAtomicOverlapped(batch []publishRequest, hel
 	go func() {
 		defer w.acks.Done()
 		defer func() { <-w.slots }()
-		w.finish(batch, w.resolveAtomic(cohort))
+		w.finishAtomic(batch, w.resolveAtomic(cohort))
 	}()
 }
 
@@ -190,9 +190,11 @@ func (w *publishBatchWorker) stageAtomic(batch []publishRequest) atomicCohort {
 	return atomicCohort{publisher: publisher, batch: batch}
 }
 
-func (w *publishBatchWorker) resolveAtomic(cohort atomicCohort) error {
+func (w *publishBatchWorker) resolveAtomic(cohort atomicCohort) (err error) {
+	started := time.Now()
+	defer func() { publishAckStage.Observe(time.Since(started), err != nil) }()
 	if cohort.stageErr != nil {
-		return w.atomicFallback(cohort.batch, cohort.stageErr)
+		return cohort.stageErr
 	}
 	last := len(cohort.batch) - 1
 	return w.commitAtomic(cohort.publisher, cohort.batch, cohort.batch[last].msg)
@@ -226,7 +228,7 @@ func (w *publishBatchWorker) commitAtomic(publisher atomicCohortPublisher, batch
 	ack, err := publisher.CommitMsg(ctx, commit)
 	cancel()
 	if err != nil {
-		return w.atomicFallback(batch, err)
+		return err
 	}
 	if ack == nil || ack.BatchSize != uint64(len(batch)) {
 		return fmt.Errorf("bus: Orbit atomic commit stored %d/%d messages", orbitBatchSize(ack), len(batch))
@@ -234,14 +236,19 @@ func (w *publishBatchWorker) commitAtomic(publisher atomicCohortPublisher, batch
 	return nil
 }
 
-func (w *publishBatchWorker) atomicFallback(batch []publishRequest, cause error) error {
-	if !brokerRejectedBatch(cause) {
-		return cause
+func (w *publishBatchWorker) finishAtomic(batch []publishRequest, cause error) {
+	if cause != nil && brokerRejectedBatch(cause) {
+		w.republishRejected(batch, cause)
+		return
 	}
-	w.owner.log.Warn("Orbit atomic batch rejected; re-publishing cohort individually",
-		zap.Int("messages", len(batch)), zap.Error(cause))
+	w.finish(batch, cause)
+}
+
+func (w *publishBatchWorker) republishRejected(batch []publishRequest, cause error) {
+	w.owner.log.Warn("Orbit rejected batch before storage, publishing individually", zap.Int("count", len(batch)), zap.Error(cause))
 	stripOrbitBatchFraming(batch)
-	return w.publishCohortIndividually(batch)
+	futures, err := w.startAsync(batch)
+	w.finishAsync(batch, futures, err)
 }
 
 // Only a typed broker rejection proves nothing was stored; replay nothing else.
@@ -280,7 +287,9 @@ type fastCohortOutcome struct {
 	err           error
 }
 
-func (w *publishBatchWorker) publishFast(batch []publishRequest) fastCohortOutcome {
+func (w *publishBatchWorker) publishFast(batch []publishRequest) (result fastCohortOutcome) {
+	started := time.Now()
+	defer func() { publishAckStage.Observe(time.Since(started), result.err != nil) }()
 	var asyncErr firstAsyncPublishError
 	outstanding := fastPublishOutstanding()
 	publisher, err := jetstreamext.NewFastPublisher(
@@ -295,24 +304,14 @@ func (w *publishBatchWorker) publishFast(batch []publishRequest) fastCohortOutco
 	if err != nil {
 		return fastCohortOutcome{err: err}
 	}
-	outcome := publishFastCohort(publisher, batch, &asyncErr)
-	if !outcome.rejectedFirst {
-		return outcome
-	}
-	return w.fastFallback(batch, outcome.err)
-}
-
-func (w *publishBatchWorker) fastFallback(batch []publishRequest, cause error) fastCohortOutcome {
-	w.owner.log.Warn("Orbit Fast-Ingest session rejected at its first message; re-publishing cohort individually",
-		zap.Int("messages", len(batch)), zap.Error(cause))
-	stripOrbitBatchFraming(batch)
-	if err := w.publishCohortIndividually(batch); err != nil {
-		return fastCohortOutcome{err: err}
-	}
-	return fastCohortOutcome{acked: len(batch)}
+	return publishFastCohort(publisher, batch, &asyncErr)
 }
 
 func (w *publishBatchWorker) finishFast(batch []publishRequest, outcome fastCohortOutcome) {
+	if outcome.rejectedFirst {
+		w.republishRejected(batch, outcome.err)
+		return
+	}
 	defer w.recycleBatch(batch)
 	stored := outcome.storedPrefix(len(batch))
 	if stored == 0 {

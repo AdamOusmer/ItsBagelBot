@@ -34,7 +34,7 @@ const storePrefix = "laravel:admin:"
 
 func valkeyOf(ctx context.Context) valkey_go.Client { return services.From(ctx).Valkey }
 
-func Options() laravel.Options { return OptionsWith(services.New) }
+func Options() laravel.Options { return spans.Protect(OptionsWith(services.New)) }
 
 func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) laravel.Options {
 	svc := &services.Services{}
@@ -50,7 +50,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 			m.Proxies = []string{"*"}
 			m.Global.Prepend(appmiddleware.Harden())
 			m.Remove(middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie, session.CursorCookie}})
+			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie}})
 			m.Replace(middleware.ValidateCSRFToken{Except: appmiddleware.CSRFExcept})
 			m.Web.Prepend(middleware.TrustHosts{}, session.CaptureLegacyCookie(), store.RememberSessionReads())
 			m.Web.Append(

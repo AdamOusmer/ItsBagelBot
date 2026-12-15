@@ -1,7 +1,6 @@
 # Modules data service
 
-Agent guide for `app/db/modules`. Read the [shared vocabulary](../../../CONTEXT.md)
-and [app map](../../../CONTEXT-MAP.md).
+Agent guide for `app/db/modules`. For unfamiliar terms see [shared vocabulary](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 

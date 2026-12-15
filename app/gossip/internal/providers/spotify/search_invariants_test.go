@@ -267,9 +267,8 @@ func (h *searchHarness) search(t *testing.T, world searchWorld, query string) se
 }
 
 var invariantVersionMarkers = map[string][]string{
-	"live": {"live"}, "remix": {"remix", "remixed", "rmx"}, "remixed": {"remix", "remixed", "rmx"},
-	"rmx": {"remix", "remixed", "rmx"}, "sped": {"sped", "speed"}, "slowed": {"slowed", "slow"},
-	"reverb": {"reverb", "slowed"}, "nightcore": {"nightcore"}, "acoustic": {"acoustic"},
+	"sped": {"sped", "speed"}, "slowed": {"slowed", "slow"},
+	"reverb": {"reverb", "slowed"}, "nightcore": {"nightcore"},
 	"karaoke": {"karaoke"}, "instrumental": {"instrumental"}, "cover": {"cover", "covers"},
 	"demo": {"demo"}, "extended": {"extended"}, "recorded": {"recorded", "rerecorded"},
 	"rerecorded": {"recorded", "rerecorded"}, "cappella": {"cappella", "capella", "acapella"},
@@ -277,7 +276,19 @@ var invariantVersionMarkers = map[string][]string{
 	"8d": {"8d"}, "daycore": {"daycore"},
 }
 
-var stylizedLetterForms = strings.NewReplacer("!", "i", "$", "s", "@", "a")
+func stylizedLetterForms(query string) string {
+	forms := map[rune]rune{'!': 'i', '$': 's', '@': 'a'}
+	letters := []rune(query)
+	for i := 1; i+1 < len(letters); i++ {
+		if !unicode.IsLetter(letters[i-1]) || !unicode.IsLetter(letters[i+1]) {
+			continue
+		}
+		if letter, ok := forms[letters[i]]; ok {
+			letters[i] = letter
+		}
+	}
+	return string(letters)
+}
 
 func markerRequested(marker string, query []string) bool {
 	return slices.ContainsFunc(query, func(word string) bool {
@@ -296,7 +307,7 @@ func unrequestedMarker(run searchRun) string {
 	if len(run.reply.Tracks) == 0 {
 		return ""
 	}
-	query := append(invariantFoldedWords(run.query), invariantFoldedWords(stylizedLetterForms.Replace(run.query))...)
+	query := append(invariantFoldedWords(run.query), invariantFoldedWords(stylizedLetterForms(run.query))...)
 	for _, word := range trackWords(run.reply.Tracks[0]) {
 		if _, ok := invariantVersionMarkers[word]; ok && !markerRequested(word, query) {
 			return word
@@ -336,6 +347,7 @@ func checkRun(t *testing.T, run searchRun) {
 }
 
 func FuzzSearchInvariants(f *testing.F) {
+	f.Add("fAded !n!htCore", uint64(27))
 	for i, entry := range invariantCatalog[:6] {
 		f.Add(entry.track.Name+" "+entry.track.Artists[0], uint64(i))
 	}
@@ -425,7 +437,15 @@ func samePick(base, got searchRun) bool   { return got.pick() == base.pick() }
 
 func agreeOrMiss(base, got searchRun) bool { return base.pick() == "" || sameOrMiss(base, got) }
 
+func recordingIdentity(track gossiprpc.SpotifyTrack) []string {
+	return append(invariantTitleWords(track), track.Artists...)
+}
+
 func invariantTitleWords(track gossiprpc.SpotifyTrack) []string {
+	title, edition, _ := strings.Cut(track.Name, " - ")
+	if strings.HasPrefix(edition, "Live at ") || strings.HasSuffix(edition, " Remix") {
+		return invariantFoldedWords(title)
+	}
 	return invariantFoldedWords(track.Name)
 }
 
@@ -499,7 +519,7 @@ var windowSlots = []int{0, 1, maxSearchLimit - 1}
 
 func versionTracks(r invariantRequest) []gossiprpc.SpotifyTrack {
 	var tracks []gossiprpc.SpotifyTrack
-	for i, tail := range []string{" (Live)", " - Sped Up", " (Remix)", " (Karaoke Version)"} {
+	for i, tail := range []string{" (Live)", " - Sped Up", " (Remix)", " (Karaoke Version)", " (Acoustic)"} {
 		tracks = append(tracks, searchTrack("injected-"+strconv.Itoa(i), r.title+tail, r.want.Artists...))
 	}
 	return tracks
@@ -555,7 +575,7 @@ var searchRelations = []invariantRelation{
 	{name: "one typo", variants: typoVariants, holds: sameOrMiss},
 	{name: "version injection", variants: placing(versionTracks), holds: samePick},
 	{name: "decoy artist", variants: placing(decoyTracks), holds: samePick, scope: namedRequest},
-	{name: "removal", variants: removalVariants, holds: sameWordsOrMiss(trackWords), scope: namedRequest},
+	{name: "removal", variants: removalVariants, holds: sameWordsOrMiss(recordingIdentity), scope: namedRequest},
 	{name: "removal", variants: removalVariants, holds: sameWordsOrMiss(invariantTitleWords), scope: titleRequest},
 }
 

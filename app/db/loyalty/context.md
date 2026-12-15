@@ -19,7 +19,7 @@ RPC reads and synchronous balance/counter management.
 | `user_id` | Channel owner (Twitch broadcaster), except reserved counter namespace 0. |
 | `viewer_id` | Twitch chatter; registration as a bot account is not required. |
 | Balance / standing | Spendable `points` plus lifetime `watch_seconds` for one channel/viewer. |
-| Earned delta | Legacy loss-tolerant summed additions received via `data.loyalty.earned`. |
+| Earned delta | Point and watch-second additions received on `data.loyalty.earned` and its ordered partitions. |
 | Watch award | Durable window posting delivered from the Valkey watchtime outbox. |
 | Account instance | Users' creation timestamp (`AccountCreatedAt`), separating recreation from stale work. |
 | Fence | SQL lifecycle state preventing retired-account events from restoring rows. |
@@ -27,7 +27,7 @@ RPC reads and synchronous balance/counter management.
 | Counter entry | Bucket value addressed by owner/name/command/viewer. |
 | Scope | `bot`, `channel`, `viewer`, `command`, or `viewer_command`; shared constants are authoritative. |
 | `BatchID` | Stable counter-delivery identity, reused on retry. |
-| Offset | `last_seq` per counter subject in `loyalty_counter_offsets`, advanced in the same transaction as the counter writes. |
+| Offset | `last_seq` per counter or earned subject in `loyalty_counter_offsets`, advanced in the same transaction as the writes. |
 | Trial promotion | One-time carry of observed decoded/answered totals into registered channel counters. |
 | Wager | Atomic settlement adding/removing a stake according to a caller-supplied outcome. |
 
@@ -35,8 +35,10 @@ RPC reads and synchronous balance/counter management.
 
 | File | Role |
 | --- | --- |
-| [main.go](main.go) | Earned and lifecycle consumers, the ordered counter lane, Valkey watchtime consumer and drain order. |
-| [repository/loyalty.go](repository/loyalty.go) | Earned and counter aggregation and receipt maintenance. |
+| [main.go](main.go) | Lifecycle consumers, the ordered counter and earned lane, Valkey watchtime consumer and drain order. |
+| [repository/loyalty.go](repository/loyalty.go) | Shared earned and counter aggregation helpers and receipt maintenance. |
+| [repository/earned_ordered.go](repository/earned_ordered.go), [earned_persist.go](repository/earned_persist.go) | `ApplyEarnings`: ordered earned batches, account fences and standings writes. |
+| [repository/counter_import.go](repository/counter_import.go) | `counter.import`: preview and insert-if-absent of viewer counter values. |
 | [repository/queries.go](repository/queries.go) | Balance read/set/add/top and counter management/read APIs. |
 | [repository/balance_credit.go](repository/balance_credit.go) | `balance.credit` and `balance.debit`: keyed mutations and replay receipts under the account fence. |
 | [repository/transfer.go](repository/transfer.go) | Transactional guarded debit and recipient credit/create. |
@@ -67,8 +69,16 @@ Generated Ent code is not the schema source.
 - `balance.credit` and `balance.debit` require a caller-prefixed key and account
   instance. Debit requires sufficient available points and records the outcome
   for replays, including refusals for missing balances or insufficient points.
-- Grouped earned events accumulate in memory and bulk-add standings. Reads hit
-  Ent directly; a just-accepted legacy delta may not yet appear in an RPC read.
+- Earned events arrive on the same ordered consumer as counters: the legacy subject
+  `data.loyalty.earned` plus the partitions from `data.EarnedSubject`.
+  `ApplyEarnings` writes the standings and advances the subject's offset in one
+  transaction, then the batch is acknowledged. Deleted or replaced account
+  instances are skipped under the account fence. RPC reads hit Ent directly, so a
+  published delta appears once its batch commits.
+- `counter.import` previews or applies imported `viewer` and `viewer_command`
+  values. It inserts missing buckets and returns existing values without
+  overwriting them. The dashboard requires
+  `session.HasOwnerAccess`, which excludes delegates.
 - Counters arrive on ordered lanes (`bus.ConsumeOrdered`): the legacy subject
   `data.loyalty.counters` plus eight partitions `data.loyalty.counters.<user_id % 8>`
   (`data.CounterSubject`). A pinned consumer group hands one pod each partition, one
@@ -118,9 +128,9 @@ Generated Ent code is not the schema source.
 
 ## Invariants and pitfalls
 
-- Keep the three durability paths distinct: legacy earned accumulation is
-  loss-tolerant, counters acknowledge committed SQL and dedup by stream offset,
-  watch awards use durable SQL posting and lifecycle fences.
+- Keep the two durability paths distinct: earned and counter batches acknowledge
+  committed SQL and dedup by stream offset, while watch awards use durable SQL
+  posting from the Valkey outbox with lifecycle fences.
 - Spend/transfer guards require `points >= amount` in the actual debit statement.
   Transfer credits only in the same transaction. A resolved TargetViewerID allows
   creating the recipient's first balance; legacy login-only calls need an existing

@@ -181,9 +181,20 @@ func NewUserIDCache(feeds ...cache.Feed) *cache.Cache[string] {
 	return c
 }
 
-func recordStageDuration(ctx context.Context, attribute string, started time.Time) {
+var (
+	stageRegistry = monitor.NewStage("outgress.registry_ms")
+	stageTwitch   = monitor.NewStage("outgress.twitch_ms")
+	stageTotal    = monitor.NewStage("outgress.total_ms")
+	stageDecode   = monitor.NewStage("outgress.decode_ms")
+	stagePause    = monitor.NewStage("outgress.pause_ms")
+	stageLimiter  = monitor.NewStage("outgress.limiter_ms")
+)
+
+func recordStageDuration(ctx context.Context, stage *monitor.Stage, started time.Time, exceptional bool) {
+	elapsed := time.Since(started)
+	stage.Observe(elapsed, exceptional)
 	if txn := newrelic.FromContext(ctx); txn != nil {
-		txn.AddAttribute(attribute, float64(time.Since(started).Microseconds())/1000)
+		txn.AddAttribute(stage.Name(), float64(elapsed.Microseconds())/1000)
 	}
 }
 
@@ -214,10 +225,11 @@ func (w *Worker) modStatus(ctx context.Context, payload *outgress.Message, ch ma
 }
 
 func (w *Worker) scheduleModStatus(ctx context.Context, broadcasterID, senderID string) {
-	if !w.backgroundAllowed(context.Background(), broadcasterID) {
+	if w.modVerifier == nil {
 		return
 	}
-	if w.modVerifier != nil {
-		w.modVerifier.Schedule(ctx, broadcasterID, senderID)
+	if w.modVerifier.Admit == nil && !w.backgroundAllowed(ctx, broadcasterID) {
+		return
 	}
+	w.modVerifier.Schedule(ctx, broadcasterID, senderID)
 }

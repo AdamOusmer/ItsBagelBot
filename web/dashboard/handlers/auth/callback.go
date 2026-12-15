@@ -159,13 +159,6 @@ func seedCookies(r *web.Request, svc *services.Services, userID string) []*http.
 			seeded = append(seeded, cookie.New(kit.LocaleCookie, saved, cookies.Year))
 		}
 	}
-	if on, err := svc.UserCursor(ctx, userID); err == nil {
-		value := "0"
-		if on {
-			value = "1"
-		}
-		seeded = append(seeded, cookie.New(session.CursorCookie, value, cookies.Year))
-	}
 	return seeded
 }
 

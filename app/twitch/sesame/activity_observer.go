@@ -15,8 +15,10 @@ import (
 
 type activityObserver struct{}
 
+func (activityObserver) AnsweredCommandsOnly() bool { return true }
+
 func (activityObserver) Observe(ev engine.ObservedEvent) {
-	if !ev.Handled || ev.Command == "" {
+	if !ev.AnsweredCommand() {
 		return
 	}
 	row := activity.Row{

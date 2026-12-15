@@ -110,17 +110,13 @@ func (s *ValkeyLoyaltyStore) scope(ctx context.Context, broadcasterID uint64, na
 	})
 }
 
-type counterScope string
+type counterScope = data.CounterScope
 
 func entryField(scope counterScope, viewerID uint64, command string) string {
-	if bucketedScope(scope) {
+	if scope.CommandScoped() {
 		return command + ":" + strconv.FormatUint(viewerID, 10)
 	}
 	return strconv.FormatUint(viewerID, 10)
-}
-
-func bucketedScope(scope counterScope) bool {
-	return scope == data.CounterScopeCommand || scope == data.CounterScopeViewerCommand
 }
 
 func rowScoped(scope counterScope) bool {

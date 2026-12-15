@@ -11,7 +11,7 @@
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
-  import { getI18n, automodToggleDefault, moduleDef, tModuleFieldOption, tModuleFieldPart, tModuleLabel, type ModuleDef, type ModuleField } from '@bagel/kit';
+  import { getI18n, moduleDef, tModuleFieldOption, tModuleFieldPart, tModuleLabel, type ModuleDef, type ModuleField } from '@bagel/kit';
   import TimezonePicker from './TimezonePicker.svelte';
 
   let { def, config, modStatus, saveSetting, locked = false, requiresOff = [], browserZone = '', tzZones = [] }: {
@@ -31,7 +31,6 @@
     const v = config[field.key] ?? '';
     if (v === 'on') return true;
     if (v === 'off') return false;
-    if (field.followsLevel) return automodToggleDefault(config['level'] || 'moderate', field.key);
     return field.defaultOn === true;
   }
 

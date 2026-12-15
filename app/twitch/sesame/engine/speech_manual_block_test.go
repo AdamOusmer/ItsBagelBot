@@ -37,7 +37,7 @@ func TestScreenDeniesManuallyBlockedViewer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			subject := SpeechSubject{BroadcasterID: 42, ViewerID: tc.viewer, Source: tc.source}
-			_, allowed, err := queue.Screen(context.Background(), subject, moderation.SpeechInput{Message: "hello"}, moderation.SpeechPolicy{})
+			_, allowed, err := queue.Screen(context.Background(), subject, moderation.SpeechInput{Message: "hello"})
 			require.NoError(t, err)
 			assert.Equal(t, tc.allowed, allowed)
 		})

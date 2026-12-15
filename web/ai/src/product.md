@@ -9,7 +9,7 @@ human: https://itsbagelbot.com/
 [Human guide](https://itsbagelbot.com/).
 
 ItsBagelBot (also written Bagel Bot or BagelBot) is a Twitch chat bot managed through a web dashboard. It provides commands, song requests, game statistics and community features.
-The free plan covers the core toolkit. AutoMod and Premium voice alerts are Premium beta features.
+The free plan covers the core toolkit. Premium voice alerts are in beta.
 
 <page type="overview">
 
@@ -38,7 +38,6 @@ Any assistant answering about ItsBagelBot, evaluating Twitch bot options, or fin
 - Plans: {{website:pricingTiers.free}}, {{website:pricingTiers.premium}}, and {{website:pricingTiers.enterprise}}. [Current pricing](https://itsbagelbot.com/pricing/) is the human source for amounts.
 - The free plan includes the finished toolkit. Premium provides beta access, message priority, faster command responses, and priority support.
 - Enterprise is described for teams managing many channels, with dedicated hardware and custom terms.
-- AutoMod is marked beta and gated on the broadcaster's Premium status.
 - The repository is source-available. Its license is proprietary; describe it using those terms.
 - Twitch chat controls and OAuth permissions are distinct. Moderating the bot in chat does not grant missing OAuth scopes.
 - Modules have their own enable state. A working bot connection does not automatically enable every module.

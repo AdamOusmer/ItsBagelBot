@@ -2,6 +2,10 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.Config do
+  @type chat_lane :: :premium | :standard
+  @type lane :: chat_lane() | :stream
+  @type admission :: chat_lane() | :drop
+
   @hot_path_key {__MODULE__, :hot_path}
 
   @doc false
@@ -41,6 +45,7 @@ defmodule Ingress.Config do
     hot_path().max_chat_text_bytes
   end
 
+  @spec hot_lane_subject(lane()) :: String.t()
   def hot_lane_subject(lane) do
     Map.fetch!(hot_path().lane_subjects, lane)
   end
@@ -51,6 +56,7 @@ defmodule Ingress.Config do
 
   def bot_user_id, do: Application.get_env(:ingress, :bot_user_id)
 
+  @spec lane_subject(lane()) :: String.t()
   def lane_subject(:premium), do: Application.fetch_env!(:ingress, :lane_subject_premium)
   def lane_subject(:standard), do: Application.fetch_env!(:ingress, :lane_subject_standard)
   def lane_subject(:stream), do: Application.fetch_env!(:ingress, :lane_subject_stream)

@@ -444,7 +444,7 @@ func TestCountChatLineFeedsTheTimersThatNeedIt(t *testing.T) {
 			ctx := context.Background()
 
 			for range 3 {
-				f.store.CountChatLine(ctx, f.bid)
+				f.store.countChatLine(ctx, f.bid, timerChatConfig{})
 			}
 
 			assert.Eventually(t, func() bool {
@@ -462,8 +462,8 @@ func TestCountChatLineIgnoresTimersThatNeedNothing(t *testing.T) {
 		timerDef{ID: "plain", Message: "hi", Interval: 60, Enabled: true},
 	)
 
-	f.store.CountChatLine(context.Background(), f.bid)
-	f.store.CountChatLine(context.Background(), 0)
+	f.store.countChatLine(context.Background(), f.bid, timerChatConfig{})
+	f.store.countChatLine(context.Background(), 0, timerChatConfig{})
 
 	assert.Never(t, func() bool {
 		return f.chatLogSize(t) > 0 || f.scheduleKeyExists(t, "plain") || f.scheduleKeyExists(t, "t1")

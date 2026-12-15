@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "check": "bun scripts/gen-i18n-keys.mjs --check",
-    "overlay-runtime:build": "bun overlay-runtime/build.ts",
+    "overlays:build": "bun chatbox/build.ts",
     "i18n:keys": "bun scripts/gen-i18n-keys.mjs",
     "variables:generate": "bun scripts/gen-module-variables.ts",
     "verify:ui-only": "bun scripts/assert-ui-only-in-ui.mjs"
@@ -39,9 +39,7 @@
     "./catalog/songqueue": "./lib/catalog/songqueue.ts",
     "./validation": "./lib/validation.ts",
     "./overlays": "./lib/overlays.ts",
-    "./overlay-document": "./lib/overlay-document.ts",
-    "./overlay-runtime": "./overlay-runtime/index.ts",
-    "./overlay-editor": "./lib/overlay-editor/index.ts",
+    "./chatbox": "./lib/chatbox.ts",
     "./timers": "./lib/timers.ts",
     "./uses": "./lib/uses.ts",
     "./i18n": "./lib/i18n/messages.ts",
@@ -59,7 +57,6 @@
     "./importer/validate": "./lib/importer/validate.ts",
     "./i18n/context": "./lib/i18n/context.ts",
     "./actions": "./lib/actions.ts",
-    "./cursor": "./lib/cursor.ts",
     "./connection-state": "./lib/connection-state.ts",
     "./consent": "./lib/consent.ts",
     "./types": "./lib/types.ts",

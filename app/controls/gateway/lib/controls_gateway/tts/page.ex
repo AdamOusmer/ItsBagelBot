@@ -9,8 +9,10 @@ defmodule ControlsGateway.Tts.Page do
   """
 
   @client_path Path.expand("../../../../../../overlays/base/client.js", __DIR__)
+  @protocol_path Path.join(Path.dirname(@client_path), "protocol.js")
+  @external_resource @protocol_path
   @external_resource @client_path
-  @client File.read!(@client_path)
+  @client File.read!(@protocol_path) <> "\n" <> File.read!(@client_path)
 
   @page_js """
   const audio = document.querySelector('audio');

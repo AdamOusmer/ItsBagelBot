@@ -127,7 +127,6 @@
   "answeredUnavailable": "Los recuentos de respuestas no están disponibles ahora.",
   "kindCommand": "comando",
   "kindTimer": "temporizador",
-  "kindAutomod": "automod",
   "kindReward": "recompensa",
   "kindLoyalty": "fidelidad",
   "kindEvent": "evento",

@@ -51,7 +51,7 @@ func (w *Worker) executeModAction(ctx context.Context, payload *outgress.Message
 	outcome, err := w.executeHelix(ctx, payload)
 	if outcome == helixSucceeded && activityKey != "" {
 		activity.Emit(ctx, payload.BroadcasterID, activity.Row{
-			Kind: activity.KindAutomod,
+			Kind: activity.KindEvent,
 			Text: i18n.T(payload.Locale, activityKey),
 			At:   time.Now(),
 		})

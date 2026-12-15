@@ -4,26 +4,9 @@
 package engine
 
 import (
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/pkg/tmpl"
 )
-
-func EmoteCatalogFrom(f *automod.EmoteFetcher) scope.EmoteSource {
-	if f == nil {
-		return nil
-	}
-	return emoteCatalog{fetcher: f}
-}
-
-type emoteCatalog struct {
-	fetcher *automod.EmoteFetcher
-}
-
-func (c emoteCatalog) Emotes() scope.EmoteSets {
-	cat := c.fetcher.Catalog()
-	return scope.EmoteSets{SevenTV: cat.SevenTV, BTTV: cat.BTTV, FFZ: cat.FFZ}
-}
 
 func (p *Pipeline) emotesScope(toks []tmpl.Token) (scope.Emotes, bool) {
 	if p.emotes == nil {

@@ -12,16 +12,17 @@ import (
 	"unicode/utf8"
 )
 
-func (raw matchText) withoutEmotes() matchText {
-	words := strings.Fields(string(raw))
-	if len(words) < 2 {
+func (raw matchText) withoutChatSuffix() matchText {
+	clean := videoLabel.ReplaceAllString(string(raw), "")
+	words := strings.Fields(clean)
+	if len(words) == 0 {
 		return raw
 	}
 	end := len(words)
 	for end > 1 && emoteShape(words[end-1]) {
 		end--
 	}
-	if end == len(words) {
+	if end == len(words) && clean == string(raw) {
 		return raw
 	}
 	return matchText(strings.Join(words[:end], " "))
@@ -67,7 +68,7 @@ func camelCase(word string) bool {
 
 func textCacheKey(raw matchText) string {
 	key := normalizeText(string(raw))
-	clean := raw.withoutEmotes()
+	clean := raw.withoutChatSuffix()
 	alternative := normalizeText(string(clean))
 	if alternative != key {
 		return key + "\x00" + strconv.FormatBool(raw.emoteTitleOnly(clean)) + "\x00" + alternative
@@ -109,3 +110,5 @@ func (word matchText) webToken() bool {
 }
 
 var chatCommand = regexp.MustCompile(`^![[:alnum:]_]+$`)
+
+var videoLabel = regexp.MustCompile(`(?i)\s+[\[(](?:official (?:music )?video|lyrics? video|official audio)[\])]([[:space:]]+\[(?:4k|8k|hd|uhd|1080p)\])?\s*$`)

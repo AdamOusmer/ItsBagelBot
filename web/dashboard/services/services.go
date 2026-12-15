@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"ItsBagelBot/internal/projection"
@@ -102,7 +101,6 @@ func Assemble(app *laravel.App, cfg Config, log *zap.Logger, b Backends) (*Servi
 func fatalIf(log *zap.Logger, err error, what string) {
 	if err != nil {
 		log.Error(what, zap.Error(err))
-		fmt.Fprintf(os.Stderr, "%s: %v\n", what, err)
 		os.Exit(1)
 	}
 }

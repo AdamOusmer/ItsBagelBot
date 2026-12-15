@@ -61,7 +61,6 @@ func SubscribeDashboard(w Wiring, prefix string) error {
 		"identity_sync":        d.handleIdentitySync,
 		"onboarded_set":        d.handleOnboardedSet,
 		"locale_set":           d.handleLocaleSet,
-		"cursor_set":           d.handleCursorSet,
 		"commands_page_set":    d.handleCommandsPageSet,
 		"leaderboard_page_set": d.handleLeaderboardPageSet,
 		"songqueue_page_set":   d.handleSongQueuePageSet,
@@ -256,7 +255,6 @@ func (d *dashboardRPC) handleStateGet(ctx context.Context, msg *nats.Msg) {
 			"session_replay":              view.SessionReplay,
 			"marketing_reachable":         view.MarketingReachable,
 			"locale":                      view.Locale,
-			"custom_cursor":               view.CustomCursor,
 			"commands_page_hidden":        view.CommandsPageHidden,
 			"leaderboard_page_hidden":     view.LeaderboardPageHidden,
 			"songqueue_page_hidden":       view.SongQueuePageHidden,
@@ -360,14 +358,6 @@ func (d *dashboardRPC) handleLocaleSet(ctx context.Context, msg *nats.Msg) {
 
 	d.writeThenInvalidate(ctx, msg, dashboardWrite{scope: invalidate.ScopeLocale, id: id, op: "locale_set",
 		write: func(ctx context.Context) error { return d.repo.SetLocale(ctx, id, req.Locale) }})
-}
-
-func (d *dashboardRPC) handleCursorSet(ctx context.Context, msg *nats.Msg) {
-	setBoolPref(d, ctx, msg, boolPref[usersrpc.CursorSetRequest]{op: "cursor_set",
-		broadcaster: func(r usersrpc.CursorSetRequest) string { return r.BroadcasterUserID },
-		write: func(ctx context.Context, id uint64, r usersrpc.CursorSetRequest) error {
-			return d.repo.SetCustomCursor(ctx, id, r.CustomCursor)
-		}})
 }
 
 type pagePref[T any] struct {

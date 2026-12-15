@@ -37,16 +37,15 @@ type FieldOption struct {
 }
 
 type Field struct {
-	Key          string        `json:"key"`
-	Label        string        `json:"label"`
-	Type         FieldType     `json:"type"`
-	Placeholder  string        `json:"placeholder,omitempty"`
-	Help         string        `json:"help,omitempty"`
-	Options      []FieldOption `json:"options,omitempty"`
-	Hidden       bool          `json:"hidden,omitempty"`
-	FollowsLevel bool          `json:"followsLevel,omitempty"`
-	DefaultOn    bool          `json:"defaultOn,omitempty"`
-	Requires     string        `json:"requires,omitempty"`
+	Key         string        `json:"key"`
+	Label       string        `json:"label"`
+	Type        FieldType     `json:"type"`
+	Placeholder string        `json:"placeholder,omitempty"`
+	Help        string        `json:"help,omitempty"`
+	Options     []FieldOption `json:"options,omitempty"`
+	Hidden      bool          `json:"hidden,omitempty"`
+	DefaultOn   bool          `json:"defaultOn,omitempty"`
+	Requires    string        `json:"requires,omitempty"`
 }
 
 type ReplyToken struct {

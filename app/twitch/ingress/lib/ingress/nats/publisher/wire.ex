@@ -47,11 +47,13 @@ defmodule Ingress.Nats.Publisher.Wire do
 
   @callback send_cohort([entry()], t()) :: :ok
 
-  @callback ack(Ingress.Nats.Publisher.AckPath.ref(), binary(), t()) :: :ok
+  @callback ack(Ingress.Nats.Publisher.AckPath.ref(), binary() | :no_responders, t()) :: :ok
 
   @callback expire(Pending.row(), t()) :: :ok
 
-  @spec classify(binary()) :: outcome()
+  @spec classify(binary() | :no_responders) :: outcome()
+  def classify(:no_responders), do: :rejected
+
   def classify(body) do
     case Nats.parse_pub_ack(body) do
       :ok -> :ok

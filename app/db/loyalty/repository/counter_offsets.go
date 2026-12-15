@@ -127,7 +127,7 @@ func validateCounterNamespace(userID uint64, bump data.CounterBumpEntry) error {
 	if (userID == 0) != (bump.Scope == data.CounterScopeBot) {
 		return fmt.Errorf("%w: counter namespace or viewer", ErrInvalidInput)
 	}
-	if viewerScoped(bump.Scope) && bump.ViewerID == 0 {
+	if data.CounterScope(bump.Scope).ViewerScoped() && bump.ViewerID == 0 {
 		return fmt.Errorf("%w: counter namespace or viewer", ErrInvalidInput)
 	}
 	return nil

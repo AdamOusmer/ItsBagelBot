@@ -14,7 +14,7 @@ is split up. Nothing in here knows anything about the bot.
 ```
 fonts/     self-hosted latin woff2
 styles/    layers.css, brand.css, semantic.css, a11y.css, card-atmosphere.css, elements/*.css, …
-lib/       framework-free browser engines (cursor-engine, light-field, reveal, …)
+lib/       framework-free browser engines (light-field, reveal, …)
 svelte/    Svelte adapters, plus `use:` actions over the lib/ engines
 astro/     Astro adapters
 locales/   default strings per language (generated index.ts)

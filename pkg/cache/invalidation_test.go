@@ -117,3 +117,54 @@ func TestClearAndUnboundCache(t *testing.T) {
 		assert.False(t, found)
 	}
 }
+
+func TestReplacementCanFinishBeforeOlderLoader(t *testing.T) {
+	for _, action := range []string{"set", "invalidate", "predicate", "gap"} {
+		t.Run(action, func(t *testing.T) {
+			c := cache.New[int](16, time.Minute)
+			defer c.Close()
+			entered, release, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			go func() {
+				defer close(finished)
+				_, err := c.GetOrLoad(t.Context(), "key", func(context.Context) (int, error) {
+					close(entered)
+					<-release
+					return 1, nil
+				})
+				assert.NoError(t, err)
+			}()
+			<-entered
+			switch action {
+			case "set":
+				c.Set("key", 2)
+			case "invalidate":
+				c.Invalidate("key")
+			case "predicate":
+				c.InvalidateWhere(func(k string) bool { return k == "key" })
+			case "gap":
+				c.Clear()
+			}
+			replacement := make(chan int, 1)
+			go func() {
+				value, err := c.GetOrLoad(t.Context(), "key", func(context.Context) (int, error) { return 2, nil })
+				assert.NoError(t, err)
+				replacement <- value
+			}()
+			select {
+			case value := <-replacement:
+				assert.Equal(t, 2, value)
+			case <-time.After(time.Second):
+				t.Error("replacement joined an invalidated loader")
+				close(release)
+				<-finished
+				<-replacement
+				return
+			}
+			close(release)
+			<-finished
+			value, ok := c.Get("key")
+			require.True(t, ok)
+			assert.Equal(t, 2, value)
+		})
+	}
+}

@@ -30,7 +30,7 @@ import (
 func Options() laravel.Options {
 	opts := OptionsWith(buildServices)
 	applyRuntime(&opts)
-	return opts
+	return spans.Protect(opts)
 }
 
 func dashboardValkey(ctx context.Context) valkey_go.Client { return services.From(ctx).Valkey }
@@ -58,7 +58,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(appmiddleware.InertiaDataURL(), appmiddleware.Reroute(), appmiddleware.Harden())
 			m.Remove(middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-			m.Replace(middleware.EncryptCookies{Except: []string{"locale", "bagel_cursor"}})
+			m.Replace(middleware.EncryptCookies{Except: []string{"locale"}})
 			m.Replace(middleware.ValidateCSRFToken{Except: appmiddleware.CSRFExcept})
 			m.Web = withOptionalSession(m.Web)
 			m.Web.Prepend(routes.TrustHosts(cfg), session.CaptureLegacyCookie(), store.RememberSessionReads())

@@ -69,7 +69,7 @@ func (rehearsalSpeech) Premium(context.Context, uint64) bool          { return t
 func (rehearsalSpeech) Allowed(context.Context, uint64) (bool, error) { return true, nil }
 func (rehearsalSpeech) Publish(context.Context, SpeechRequest) error  { return nil }
 
-func (rehearsalSpeech) Screen(_ context.Context, _ SpeechSubject, in moderation.SpeechInput, _ moderation.SpeechPolicy) (string, bool, error) {
+func (rehearsalSpeech) Screen(_ context.Context, _ SpeechSubject, in moderation.SpeechInput) (string, bool, error) {
 	return in.Message, true, nil
 }
 

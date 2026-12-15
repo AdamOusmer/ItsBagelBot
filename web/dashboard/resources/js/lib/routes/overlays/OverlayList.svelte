@@ -28,7 +28,8 @@
 
   const addable = $derived([
     { template: 'powered', label: t('overlays.addPowered') },
-    { template: 'songqueue', label: t('overlays.addSongs') }
+    { template: 'songqueue', label: t('overlays.addSongs') },
+    { template: 'chatbox', label: t('overlayEditor.kind.chatbox') }
   ].map((option) => ({ ...option, added: overlays.some((overlay) => overlay.template === option.template) })));
   const busy = $derived(busyId !== null);
 
@@ -82,7 +83,7 @@
         <Card as="section" class="item" aria-labelledby="overlay-{overlay.id}">
           <div class="name">
             <Heading level={6} as="h3" id="overlay-{overlay.id}">
-              <bb-fit><span data-fit="">{overlay.name}</span></bb-fit>
+              <bb-fit><span data-fit="">{overlay.widget ? t(`overlayEditor.kind.${overlay.widget.kind}`) : overlay.name}</span></bb-fit>
             </Heading>
             <Badge tone="free">{t('overlays.kind.system')}</Badge>
           </div>

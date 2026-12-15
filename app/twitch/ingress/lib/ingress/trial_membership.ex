@@ -10,7 +10,8 @@ defmodule Ingress.TrialMembership do
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
 
-  def lookup(id), do: :persistent_term.get(@key, %{})[id]
+  def lookup("channel.chat.message", id), do: :persistent_term.get(@key, %{})[id]
+  def lookup(_type, _id), do: nil
 
   @impl true
   def init(_) do

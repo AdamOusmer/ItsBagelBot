@@ -218,7 +218,7 @@ func (s alertSpeech) skipReason(ctx context.Context, in *alertSpeechInput) (spee
 	if reason := s.contentReason(*in); reason != "" {
 		return reason, nil
 	}
-	message, allowed, err := s.d.Speech().Screen(ctx, s.subject(*in), moderation.SpeechInput{Name: voiceplan.PlainText(in.speaker), Message: in.message}, s.c.Speech())
+	message, allowed, err := s.d.Speech().Screen(ctx, s.subject(*in), moderation.SpeechInput{Name: voiceplan.PlainText(in.speaker), Message: in.message})
 	in.message = message
 	switch {
 	case err != nil:

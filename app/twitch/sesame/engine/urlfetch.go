@@ -18,11 +18,8 @@ const urlFetchTokenPrefix = "urlfetch:"
 
 const maxUrlFetchTokens = 8
 
-func (p *Pipeline) fetchUrlValues(ctx context.Context, c *module.Context, command string, names []string) map[string]string {
-	seg := startStage(ctx, "sesame.urlfetch")
-	if seg != nil {
-		seg.AddAttribute("command", command)
-	}
+func (p *Pipeline) fetchUrlValues(ctx context.Context, c *module.Context, names []string) map[string]string {
+	seg := startStage(ctx, stageUrlfetch)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

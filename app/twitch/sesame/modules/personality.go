@@ -119,7 +119,7 @@ func personalityOnChat(d engine.Deps) module.EventHandler {
 		if !ok {
 			return nil
 		}
-		r, ok := matchReaction(strings.ToLower(text))
+		r, ok := matchReaction(text)
 		if !ok {
 			return nil
 		}

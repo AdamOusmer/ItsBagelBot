@@ -32,7 +32,7 @@ type RewardFailure struct {
 	MissingSpotifyScope bool
 	DuplicateTitle      bool
 	NotAffiliate        bool
-	Code                string
+	Code                domainrpc.Code
 	Error               string
 }
 
@@ -61,8 +61,11 @@ func (f RewardFailure) Refusal() (int, map[string]any) {
 		}
 		return flag.status, body
 	}
+	if f.Code == domainrpc.CodeConflict {
+		return 409, map[string]any{"ok": false, "code": string(f.Code)}
+	}
 	if f.Code != "" {
-		return 400, map[string]any{"ok": false, "code": f.Code}
+		return 400, map[string]any{"ok": false, "code": string(f.Code)}
 	}
 	message := f.Error
 	if message == "" {

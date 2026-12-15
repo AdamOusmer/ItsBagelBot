@@ -60,9 +60,10 @@ const (
 	PoweredTide    PoweredStyle = "tide"
 	PoweredFlare   PoweredStyle = "flare"
 	PoweredInk     PoweredStyle = "ink"
+	PoweredEcho    PoweredStyle = "echo"
 )
 
-var PoweredStyles = []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk}
+var PoweredStyles = []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk, PoweredEcho}
 
 func (style PoweredStyle) Valid() bool {
 	return style == "" || slices.Contains(PoweredStyles, style)

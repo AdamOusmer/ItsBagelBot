@@ -26,9 +26,8 @@ var (
 )
 
 type fetchEnvelope struct {
-	Commands       any   `json:"commands"`
-	Timers         any   `json:"timers"`
-	SpamProtection []any `json:"spam_protection"`
+	Commands any `json:"commands"`
+	Timers   any `json:"timers"`
 }
 
 type client struct {
@@ -61,23 +60,6 @@ func authHint(status int) string {
 	return ""
 }
 
-func (c client) spamFiltersOrEmpty(ctx context.Context) []any {
-	doc, err := c.get(ctx, "/1/spam_protection")
-	obj, _ := importer.AsObj(doc)
-	if err != nil || obj == nil {
-		return []any{}
-	}
-	list := obj["filters"]
-	if list == nil {
-		list = obj["spam_protection"]
-	}
-	filters, ok := list.([]any)
-	if !ok {
-		return []any{}
-	}
-	return filters
-}
-
 func Fetch(ctx context.Context, credential string) ([]byte, error) {
 	token := importer.TrimJS(credential)
 	if token == "" {
@@ -95,5 +77,5 @@ func Fetch(ctx context.Context, credential string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return codec.Marshal(fetchEnvelope{Commands: commands, Timers: timers, SpamProtection: c.spamFiltersOrEmpty(ctx)})
+	return codec.Marshal(fetchEnvelope{Commands: commands, Timers: timers})
 }

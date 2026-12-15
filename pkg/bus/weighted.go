@@ -5,6 +5,7 @@ package bus
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,43 +42,40 @@ func ConsumeWeighted(ctx context.Context, app *newrelic.Application, lanes []Wei
 	}
 
 	s := &supervisor{
-		ctx:        ctx,
-		app:        app,
-		lanes:      lanes,
-		reserves:   reserves,
-		policy:     policy,
-		log:        log,
-		dispatched: &sync.WaitGroup{},
+		ctx:      ctx,
+		finished: make(chan *consumerUnit),
+		app:      app,
+		lanes:    lanes,
+		reserves: reserves,
+		policy:   policy,
+		log:      log,
 	}
 
 	for len(s.units) < policy.MinConsumers {
 		unit, err := s.startUnit()
 		if err != nil {
 			for _, started := range s.units {
-				go started.stop()
+				started.cancel()
 			}
 			return nil, err
 		}
 		s.units = append(s.units, unit)
 	}
 
-	go s.run()
-
-	return &Weighted{dispatched: s.dispatched}, nil
-}
-
-type Weighted struct {
-	dispatched *sync.WaitGroup
-}
-
-func (w *Weighted) Drain(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() {
-		w.dispatched.Wait()
+		s.run()
+		s.draining.Wait()
 		close(done)
 	}()
+	return &Weighted{done: done}, nil
+}
+
+type Weighted struct{ done <-chan struct{} }
+
+func (w *Weighted) Drain(ctx context.Context) error {
 	select {
-	case <-done:
+	case <-w.done:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -92,7 +90,8 @@ type supervisor struct {
 	policy   ScalePolicy
 	log      *zap.Logger
 
-	dispatched *sync.WaitGroup
+	draining sync.WaitGroup
+	finished chan *consumerUnit
 
 	units []*consumerUnit
 }
@@ -101,48 +100,76 @@ func (s *supervisor) run() {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 
-	var saturatedSince, calmSince time.Time
+	var window scaleWindow
 
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
-		case now := <-ticker.C:
-			allMaxSaturated, allCalm := true, true
-			for _, u := range s.units {
-				inflight, capacity := u.pool.stats()
-				if !(capacity >= s.policy.MaxRoutines && inflight >= capacity) {
-					allMaxSaturated = false
-				}
-				if inflight*2 > capacity {
-					allCalm = false
-				}
+		case unit := <-s.finished:
+			s.units = slices.DeleteFunc(s.units, func(current *consumerUnit) bool { return current == unit })
+			if len(s.units) == 0 {
+				return
 			}
-
-			switch {
-			case len(s.units) < s.policy.MaxConsumers && allMaxSaturated:
-				calmSince = time.Time{}
-				if saturatedSince.IsZero() {
-					saturatedSince = now
-				}
-				if now.Sub(saturatedSince) >= s.policy.ScaleUpAfter {
-					s.addUnit()
-					saturatedSince = now
-				}
-			case len(s.units) > s.policy.MinConsumers && allCalm:
-				saturatedSince = time.Time{}
-				if calmSince.IsZero() {
-					calmSince = now
-				}
-				if now.Sub(calmSince) >= s.policy.ScaleDownAfter {
-					s.retireUnit()
-					calmSince = now
-				}
-			default:
-				saturatedSince, calmSince = time.Time{}, time.Time{}
+		case now := <-ticker.C:
+			switch window.change(now, s.pressure(), s.policy) {
+			case scaleUp:
+				s.addUnit()
+			case scaleDown:
+				s.retireUnit()
 			}
 		}
 	}
+}
+
+func (s *supervisor) pressure() scaleDirection {
+	grow := len(s.units) < s.policy.MaxConsumers
+	shrink := len(s.units) > s.policy.MinConsumers
+	for _, u := range s.units {
+		load := u.pool.stats()
+		grow = grow && load.capacity >= s.policy.MaxRoutines && load.saturated()
+		shrink = shrink && load.calm()
+	}
+	return direction(grow, shrink)
+}
+
+type scaleDirection int
+
+const (
+	scaleDown scaleDirection = -1
+	steady    scaleDirection = 0
+	scaleUp   scaleDirection = 1
+)
+
+func direction(grow, shrink bool) scaleDirection {
+	if grow {
+		return scaleUp
+	}
+	if shrink {
+		return scaleDown
+	}
+	return steady
+}
+
+type scaleWindow struct {
+	since time.Time
+	trend scaleDirection
+}
+
+func (w *scaleWindow) change(now time.Time, trend scaleDirection, policy ScalePolicy) scaleDirection {
+	if trend != w.trend {
+		w.trend, w.since = trend, now
+		return steady
+	}
+	delay := policy.ScaleUpAfter
+	if trend == scaleDown {
+		delay = policy.ScaleDownAfter
+	}
+	if trend == steady || now.Sub(w.since) < delay {
+		return steady
+	}
+	w.since = now
+	return trend
 }
 
 func (s *supervisor) addUnit() {
@@ -159,7 +186,7 @@ func (s *supervisor) retireUnit() {
 	last := len(s.units) - 1
 	u := s.units[last]
 	s.units = s.units[:last]
-	go u.stop()
+	u.cancel()
 	s.log.Info("weighted consumer retired", zap.Int("consumers", len(s.units)))
 }
 
@@ -173,19 +200,24 @@ func (s *supervisor) startUnit() (*consumerUnit, error) {
 	}
 
 	pool := newRoutinePool(s.reserves, s.policy.MinRoutines)
-	go func() {
-		<-uctx.Done()
-		pool.close()
-	}()
-
-	workers := newWorkerPool(newConsumeLanes(s.app, s.lanes, s.log), pool, s.dispatched, s.policy.MaxRoutines)
+	context.AfterFunc(uctx, pool.close)
+	workers := newWorkerPool(newConsumeLanes(s.app, s.lanes, s.log), pool, s.policy.MaxRoutines)
 	workers.resize(s.policy.MinRoutines)
-
-	readers := startReaders(channels, pool, workers.work, s.dispatched)
-
-	u := &consumerUnit{pool: pool, workers: workers, cancel: cancel, done: make(chan struct{})}
-	go u.awaitDrain(readers)
-	go u.autoscaleRoutines(uctx, s.policy, s.log)
+	u := &consumerUnit{pool: pool, workers: workers, cancel: cancel}
+	readers := u.startReaders(uctx, channels)
+	if s.policy.MinRoutines != s.policy.MaxRoutines {
+		u.scaler.Go(func() { u.autoscaleRoutines(uctx, s.policy, s.log) })
+	}
+	s.draining.Go(func() {
+		readers.Wait()
+		select {
+		case s.finished <- u:
+			cancel()
+		case <-uctx.Done():
+		}
+		u.scaler.Wait()
+		workers.stop()
+	})
 
 	return u, nil
 }
@@ -199,27 +231,15 @@ func newConsumeLanes(app *newrelic.Application, lanes []WeightedLane, log *zap.L
 }
 
 type consumerUnit struct {
+	scaler  sync.WaitGroup
 	pool    *routinePool
 	workers *workerPool
 	cancel  context.CancelFunc
-	done    chan struct{}
-}
-
-// Order is required: readers, then close work, then drain the pool.
-func (u *consumerUnit) awaitDrain(readers *sync.WaitGroup) {
-	defer close(u.done)
-	readers.Wait()
-	u.workers.stop()
-}
-
-func (u *consumerUnit) stop() {
-	u.cancel()
-	<-u.done
 }
 
 // Spawn before widening the gate and narrow it before retiring, so workers never drop below capacity.
 func (u *consumerUnit) setRoutines(n int) {
-	_, capacity := u.pool.stats()
+	capacity := u.pool.stats().capacity
 	if n > capacity {
 		u.workers.resize(n)
 		u.pool.setCapacity(n)
@@ -233,40 +253,19 @@ func (u *consumerUnit) autoscaleRoutines(ctx context.Context, policy ScalePolicy
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 
-	var saturatedSince, calmSince time.Time
+	var window scaleWindow
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
-			inflight, capacity := u.pool.stats()
-
-			switch {
-			case inflight >= capacity && capacity < policy.MaxRoutines:
-				calmSince = time.Time{}
-				if saturatedSince.IsZero() {
-					saturatedSince = now
-				}
-				if now.Sub(saturatedSince) >= policy.ScaleUpAfter {
-					u.setRoutines(capacity + 1)
-					saturatedSince = now
-					log.Debug("consumer routines scaled up",
-						zap.Int("routines", capacity+1), zap.Int("workers", u.workers.liveWorkers()))
-				}
-			case inflight*2 <= capacity && capacity > policy.MinRoutines:
-				saturatedSince = time.Time{}
-				if calmSince.IsZero() {
-					calmSince = now
-				}
-				if now.Sub(calmSince) >= policy.ScaleDownAfter {
-					u.setRoutines(capacity - 1)
-					calmSince = now
-					log.Debug("consumer routines scaled down",
-						zap.Int("routines", capacity-1), zap.Int("workers", u.workers.liveWorkers()))
-				}
-			default:
-				saturatedSince, calmSince = time.Time{}, time.Time{}
+			load := u.pool.stats()
+			trend := direction(load.capacity < policy.MaxRoutines && load.saturated(), load.capacity > policy.MinRoutines && load.calm())
+			if delta := window.change(now, trend, policy); delta != steady {
+				target := load.capacity + int(delta)
+				u.setRoutines(target)
+				log.Debug("consumer routines scaled", zap.Int("routines", target), zap.Int("workers", u.workers.liveWorkers()))
 			}
 		}
 	}
@@ -314,37 +313,38 @@ type dispatch struct {
 	lane int
 }
 
-func startReaders(channels []<-chan *Message, pool *routinePool, work chan<- dispatch, dispatched *sync.WaitGroup) *sync.WaitGroup {
-
+func (u *consumerUnit) startReaders(ctx context.Context, channels []<-chan *Message) *sync.WaitGroup {
 	var wg sync.WaitGroup
-
-	for i, messages := range channels {
-		wg.Add(1)
-		dispatched.Add(1)
-		go func(lane int, msgs <-chan *Message) {
-			defer wg.Done()
-			defer dispatched.Done()
-			for msg := range msgs {
-				if !pool.acquire(lane) {
-					msg.Nack()
-					return
-				}
-				dispatched.Add(1)
-				work <- dispatch{msg: msg, lane: lane}
-			}
-		}(i, messages)
+	for lane, messages := range channels {
+		wg.Go(func() { u.readLane(ctx, lane, messages) })
 	}
-
 	return &wg
+}
+
+func (u *consumerUnit) readLane(ctx context.Context, lane int, messages <-chan *Message) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case msg, ok := <-messages:
+			if !ok {
+				return
+			}
+			if !u.pool.acquire(lane) {
+				msg.Nack()
+				return
+			}
+			u.workers.work <- dispatch{msg: msg, lane: lane}
+		}
+	}
 }
 
 type workerPool struct {
 	work   chan dispatch
 	retire chan struct{}
 
-	procs      []consumeLane
-	gate       *routinePool
-	dispatched *sync.WaitGroup
+	procs []consumeLane
+	gate  *routinePool
 
 	alive sync.WaitGroup
 	live  atomic.Int64
@@ -353,13 +353,12 @@ type workerPool struct {
 	desired int
 }
 
-func newWorkerPool(procs []consumeLane, gate *routinePool, dispatched *sync.WaitGroup, max int) *workerPool {
+func newWorkerPool(procs []consumeLane, gate *routinePool, max int) *workerPool {
 	return &workerPool{
-		work:       make(chan dispatch, max),
-		retire:     make(chan struct{}, max),
-		procs:      procs,
-		gate:       gate,
-		dispatched: dispatched,
+		work:   make(chan dispatch, max),
+		retire: make(chan struct{}, max),
+		procs:  procs,
+		gate:   gate,
 	}
 }
 
@@ -411,7 +410,6 @@ func (w *workerPool) run() {
 }
 
 func (w *workerPool) handle(d dispatch) {
-	defer w.dispatched.Done()
 	defer w.gate.release(d.lane)
 	w.procs[d.lane].process(d.msg)
 }
@@ -513,10 +511,25 @@ func (p *routinePool) setCapacity(n int) {
 	p.mu.Unlock()
 }
 
-func (p *routinePool) stats() (inflight, capacity int) {
+type poolLoad struct {
+	inflight, capacity int
+	blocked            bool
+}
+
+func (l poolLoad) saturated() bool { return l.inflight >= l.capacity || l.blocked }
+func (l poolLoad) calm() bool      { return !l.blocked && l.inflight*2 <= l.capacity }
+
+func (p *routinePool) stats() poolLoad {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.inflight, p.capacity
+	load := poolLoad{inflight: p.inflight, capacity: p.capacity}
+	for lane, waiting := range p.waiters {
+		if waiting > 0 && p.laneInflight[lane] >= p.laneLimit(lane) {
+			load.blocked = true
+			break
+		}
+	}
+	return load
 }
 
 func (p *routinePool) close() {

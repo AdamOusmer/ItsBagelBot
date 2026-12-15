@@ -128,6 +128,12 @@ func (s *concurrentDurableSubscriber) publishDeadLetter(msg *nats.Msg, meta *nat
 	if _, err := s.js.PublishMsg(letter, nats.MsgId(id), nats.AckWait(deadLetterPublishTimeout)); err != nil {
 		return err
 	}
+	if reason == deadLetterMalformed {
+		if total := s.malformed.Add(1); total == 1 || total%1000 == 0 {
+			s.log.Warn("malformed deliveries quarantined", zap.String("stream", s.stream), zap.Int64("malformed_total", total))
+		}
+		return nil
+	}
 	s.log.Warn("message moved to the dead letter stream",
 		zap.String("subject", msg.Subject), zap.String("dead_letter_id", id), zap.String("reason", string(reason)))
 	return nil

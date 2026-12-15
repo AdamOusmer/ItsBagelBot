@@ -273,7 +273,7 @@ func (s *pullSubscriber) startSource(cfg flowLaneConfig) error {
 
 func (s *pullSubscriber) start() {
 	s.workers.Add(s.loops)
-	go s.heartbeat()
+	go s.heartbeat(s.nc.StatusChanged(nats.CONNECTED))
 	for i := range s.loops {
 		go s.pump(i)
 	}

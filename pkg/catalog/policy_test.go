@@ -176,7 +176,6 @@ var shippedContract = map[string]shippedModule{
 	"shoutout":      mod(optIn),
 	"alerts":        mod(deflt),
 	"automations":   mod(optIn).betaGated(),
-	"automod":       mod(deflt).betaGated(),
 	"channelpoints": mod(optIn).protectReplay(),
 	"govee":         mod(optIn).protectReplay(),
 	"triggers":      mod(optIn),

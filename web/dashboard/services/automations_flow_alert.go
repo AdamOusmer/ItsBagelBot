@@ -76,11 +76,7 @@ func (f *FlowStore) alertsRow(ctx context.Context, userID string) (*projection.M
 	if err != nil {
 		return nil, err
 	}
-	row, found := moduleRow(rows, flowAlertsModule)
-	if !found {
-		return nil, nil
-	}
-	return &row, nil
+	return ModuleRow(rows, flowAlertsModule), nil
 }
 
 func flowAlertLineTaken(state flowAlertState, message string, enabled bool) bool {

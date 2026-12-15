@@ -207,7 +207,10 @@ export function enhance<Success extends Data = Data, Failure extends Data = Data
   }
 
   form.addEventListener('submit', onSubmit);
-  return { destroy: () => form.removeEventListener('submit', onSubmit) };
+  return {
+    update(next: SubmitFunction<Success, Failure> = () => {}) { submit = next; },
+    destroy: () => form.removeEventListener('submit', onSubmit)
+  };
 }
 
 export function resetActionFormOnNavigate(): void {

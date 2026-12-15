@@ -51,8 +51,8 @@ func (s *Services) PublicLoyalty(ctx context.Context, userID twitchID) (PublicLo
 	if err != nil {
 		return PublicLoyalty{}, err
 	}
-	row, found := moduleRow(rows, catalog.ModLoyalty)
-	if !found {
+	row := ModuleRow(rows, catalog.ModLoyalty)
+	if row == nil {
 		return PublicLoyalty{}, nil
 	}
 	return PublicLoyalty{Enabled: row.IsEnabled, PointsName: pointsName(row.Configs)}, nil
@@ -95,7 +95,7 @@ type PublicStandingsRequest struct {
 }
 
 func (s *Services) PublicStandings(ctx context.Context, userID string, req PublicStandingsRequest) (PublicStandingsPage, error) {
-	reply, err := rpc.Request[loyaltyrpc.Reply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Loyalty + ".top.get", Body: loyaltyrpc.Request{
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbTopGet, rpc.Call{Body: loyaltyrpc.Request{
 		UserID: userID, Limit: req.Limit, Offset: req.Offset, ViewerID: req.ViewerID, ViewerLogin: req.ViewerLogin,
 		FreezeID: req.FreezeID, Live: req.Live,
 	}, Timeout: standingsWait})
@@ -134,7 +134,7 @@ func (s *Services) PublicGiveawayWinners(ctx context.Context, userID string) Pub
 	if err != nil {
 		return PublicGiveaways{Winners: []PublicGiveawayWinner{}, Degraded: true}
 	}
-	if row, _ := moduleRow(rows, catalog.ModGiveaway); !row.IsEnabled {
+	if row := ModuleRow(rows, catalog.ModGiveaway); row == nil || !row.IsEnabled {
 		return PublicGiveaways{Winners: []PublicGiveawayWinner{}}
 	}
 	subject := s.Config.Subjects.Modules + modulesrpc.GiveawaySuffix + "." + modulesrpc.VerbGiveawayRecent

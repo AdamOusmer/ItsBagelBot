@@ -28,7 +28,7 @@ func NewLoyaltyRPC(nc *nats.Conn, prefix LoyaltyRPCPrefix) *LoyaltyRPC {
 	return &LoyaltyRPC{nc: nc, prefix: prefix}
 }
 
-type loyaltyVerb string
+type loyaltyVerb = loyaltyrpc.Verb
 
 func (l *LoyaltyRPC) call(ctx context.Context, verb loyaltyVerb, req loyaltyrpc.Request) (loyaltyrpc.Reply, error) {
 	return requestLoyalty[loyaltyrpc.Reply](ctx, l, verb, req)
@@ -92,7 +92,7 @@ func (l *LoyaltyRPC) WatchStatus(ctx context.Context) (loyaltyrpc.WatchStatus, e
 }
 
 func (l *LoyaltyRPC) BalanceGet(ctx context.Context, broadcasterID, viewerID uint64) (loyaltyrpc.Balance, error) {
-	reply, err := l.call(ctx, "balance.get", loyaltyrpc.Request{UserID: fmtID(broadcasterID), ViewerID: fmtID(viewerID)})
+	reply, err := l.call(ctx, loyaltyrpc.VerbBalanceGet, loyaltyrpc.Request{UserID: fmtID(broadcasterID), ViewerID: fmtID(viewerID)})
 	if err != nil {
 		return loyaltyrpc.Balance{}, err
 	}
@@ -103,9 +103,9 @@ func (l *LoyaltyRPC) BalanceGet(ctx context.Context, broadcasterID, viewerID uin
 }
 
 func (l *LoyaltyRPC) BalanceAdjustViewer(ctx context.Context, adjustment BalanceAdjustment) (loyaltyrpc.Balance, bool, error) {
-	verb := loyaltyVerb("balance.add")
+	verb := loyaltyVerb(loyaltyrpc.VerbBalanceAdd)
 	if adjustment.Absolute {
-		verb = "balance.set"
+		verb = loyaltyrpc.VerbBalanceSet
 	}
 	req := loyaltyrpc.Request{UserID: fmtID(adjustment.BroadcasterID), ViewerLogin: adjustment.ViewerLogin, Value: adjustment.Value}
 	if adjustment.ViewerID != 0 {
@@ -122,7 +122,7 @@ func (l *LoyaltyRPC) BalanceAdjustViewer(ctx context.Context, adjustment Balance
 }
 
 func (l *LoyaltyRPC) BalanceTransfer(ctx context.Context, transfer PointTransfer) (bal loyaltyrpc.Balance, target *loyaltyrpc.Balance, found, moved bool, err error) {
-	reply, err := l.call(ctx, "balance.transfer", loyaltyrpc.Request{
+	reply, err := l.call(ctx, loyaltyrpc.VerbBalanceTransfer, loyaltyrpc.Request{
 		UserID:         fmtID(transfer.BroadcasterID),
 		ViewerID:       fmtID(transfer.FromViewerID),
 		ViewerLogin:    transfer.TargetLogin,
@@ -144,7 +144,7 @@ func (l *LoyaltyRPC) Top(ctx context.Context, broadcasterID uint64, limit int) (
 }
 
 func (l *LoyaltyRPC) topReply(ctx context.Context, broadcasterID uint64, limit int) (loyaltyrpc.Reply, error) {
-	return l.call(ctx, "top.get", loyaltyrpc.Request{UserID: fmtID(broadcasterID), Limit: limit})
+	return l.call(ctx, loyaltyrpc.VerbTopGet, loyaltyrpc.Request{UserID: fmtID(broadcasterID), Limit: limit})
 }
 
 func (l *LoyaltyRPC) CounterGet(ctx context.Context, target CounterTarget) (loyaltyrpc.Counter, bool, error) {
@@ -152,7 +152,7 @@ func (l *LoyaltyRPC) CounterGet(ctx context.Context, target CounterTarget) (loya
 	if target.ViewerID != 0 {
 		req.ViewerID = fmtID(target.ViewerID)
 	}
-	reply, err := l.call(ctx, "counter.get", req)
+	reply, err := l.call(ctx, loyaltyrpc.VerbCounterGet, req)
 	if err != nil {
 		return loyaltyrpc.Counter{}, false, err
 	}
@@ -163,7 +163,7 @@ func (l *LoyaltyRPC) CounterGet(ctx context.Context, target CounterTarget) (loya
 }
 
 func (l *LoyaltyRPC) CounterCreate(ctx context.Context, ref counterRef, scope counterScope) (loyaltyrpc.Counter, error) {
-	reply, err := l.call(ctx, "counter.create", loyaltyrpc.Request{UserID: fmtID(ref.broadcasterID), Name: ref.name, Scope: string(scope)})
+	reply, err := l.call(ctx, loyaltyrpc.VerbCounterCreate, loyaltyrpc.Request{UserID: fmtID(ref.broadcasterID), Name: ref.name, Scope: string(scope)})
 	if err != nil {
 		return loyaltyrpc.Counter{}, err
 	}
@@ -181,7 +181,7 @@ func (l *LoyaltyRPC) CounterSet(ctx context.Context, set CounterAssignment) (boo
 		req.ViewerID = fmtID(set.ViewerID)
 		req.ViewerLogin = set.ViewerLogin
 	}
-	reply, err := l.call(ctx, "counter.set", req)
+	reply, err := l.call(ctx, loyaltyrpc.VerbCounterSet, req)
 	if err != nil {
 		return false, err
 	}
@@ -189,17 +189,17 @@ func (l *LoyaltyRPC) CounterSet(ctx context.Context, set CounterAssignment) (boo
 }
 
 func (l *LoyaltyRPC) PromoteTrial(ctx context.Context, broadcasterID uint64) error {
-	_, err := l.call(ctx, "counter.promote_trial", loyaltyrpc.Request{UserID: fmtID(broadcasterID)})
+	_, err := l.call(ctx, loyaltyrpc.VerbCounterPromoteTrial, loyaltyrpc.Request{UserID: fmtID(broadcasterID)})
 	return err
 }
 
 func (l *LoyaltyRPC) CounterDelete(ctx context.Context, ref counterRef) error {
-	_, err := l.call(ctx, "counter.delete", loyaltyrpc.Request{UserID: fmtID(ref.broadcasterID), Name: ref.name})
+	_, err := l.call(ctx, loyaltyrpc.VerbCounterDelete, loyaltyrpc.Request{UserID: fmtID(ref.broadcasterID), Name: ref.name})
 	return err
 }
 
 func (l *LoyaltyRPC) CounterList(ctx context.Context, broadcasterID uint64) ([]loyaltyrpc.Counter, error) {
-	reply, err := l.call(ctx, "counter.list", loyaltyrpc.Request{UserID: fmtID(broadcasterID)})
+	reply, err := l.call(ctx, loyaltyrpc.VerbCounterList, loyaltyrpc.Request{UserID: fmtID(broadcasterID)})
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (l *LoyaltyRPC) CounterList(ctx context.Context, broadcasterID uint64) ([]l
 }
 
 func (l *LoyaltyRPC) BalanceWager(ctx context.Context, wager PointWager) (WagerOutcome, error) {
-	reply, err := l.call(ctx, "balance.wager", loyaltyrpc.Request{UserID: fmtID(wager.BroadcasterID), ViewerID: fmtID(wager.ViewerID), ViewerLogin: wager.Login, Value: wager.Amount, Won: wager.Won})
+	reply, err := l.call(ctx, loyaltyrpc.VerbBalanceWager, loyaltyrpc.Request{UserID: fmtID(wager.BroadcasterID), ViewerID: fmtID(wager.ViewerID), ViewerLogin: wager.Login, Value: wager.Amount, Won: wager.Won})
 	if err != nil {
 		return WagerOutcome{}, err
 	}

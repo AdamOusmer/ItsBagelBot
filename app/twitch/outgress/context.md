@@ -1,7 +1,6 @@
 # Twitch outgress context
 
-Agent guide for Twitch delivery and API execution. Read [shared language](../../../CONTEXT.md)
-and the [app map](../../../CONTEXT-MAP.md) for neighboring owners.
+Agent guide for Twitch delivery and API execution. For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Purpose and boundary
 
@@ -12,7 +11,7 @@ Sesame decides command behavior; ingress owns the Conduit sockets. Outgress read
 the pinned Conduit ID from `TWITCH_CONDUIT_ID` and tokens through the token-owning service.
 It holds no authoritative account/module/command MySQL persistence.
 Moderation actions use the same typed request path as other Sesame outputs;
-there is no Rust AutoMod journal/action adapter in this checkout.
+there is no separate moderation journal or action adapter.
 
 ## Local nomenclature
 
@@ -54,7 +53,7 @@ broadcaster, sender identity, route/body and trial origin. Workers fill declared
 route defaults and dispatch through an immutable [action registry](internal/action).
 Default subjects are `twitch.outgress.{premium,standard,system}`.
 `main` provisions chat and system streams before consumers;
-chat retention is five seconds, system retention five minutes. Chat failures use
+chat retention is 60 seconds, system retention five minutes ([streams.go](../../../pkg/bus/streams.go)). Chat failures use
 one-second paced retries with three redeliveries; control jobs have a longer budget.
 Stream migration order prevents overlapping subjects while narrowing old streams.
 
@@ -89,9 +88,12 @@ currently returns before fact publication.
   counters or assume one chat rate bucket covers every Helix endpoint.
 - A batch checkpoints completed children; changing checkpoint/lease ordering
   can repeat external side effects during redelivery.
-- Incoming AutoMod assessment/enforcement lives in Sesame's Go pipeline.
-  There is no `OUTGRESS_AUTOMOD_ENABLED` setting, Rust action stream or journal
-  claim/result protocol on main; do not document those as existing guarantees.
+- Nothing in this repository scores incoming chat. There is no
+  `OUTGRESS_AUTOMOD_ENABLED` setting, moderation action stream or journal
+  claim/result protocol; do not document those as existing guarantees.
+- Enrollment includes `channel.chat.message_delete`,
+  `channel.chat.clear_user_messages` and `channel.chat.clear` for the Chatbox
+  overlay ([eventsub.go](internal/twitch/eventsub.go)).
 - Do not infer replay safety from publication UUIDs; current bus contracts matter.
 - Service health is probed by Sesame for the Twitch vertical; maintain health
   token `outgress` compatibility when touching names or health RPCs.

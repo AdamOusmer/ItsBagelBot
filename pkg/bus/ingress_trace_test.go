@@ -50,7 +50,7 @@ func exportedTraceAPISpans(t *testing.T) (func() []map[string]any, func()) {
 func ingressMessage(id, traceID string) *Message {
 	msg := NewMessage(id, nil)
 	msg.Metadata.Set("traceparent", "00-"+traceID+"-00f067aa0ba902b7-01")
-	msg.Metadata.Set(ingressTraceHeader, "v1;1800000000000000;1800000000001500;250;"+id+";route,100,300")
+	msg.Metadata.Set(ingressTraceHeader, "v1;1800000000000000;1800000000001500;250;"+id+";route,100,300|private-chat,101,10")
 	return msg
 }
 
@@ -79,7 +79,7 @@ func TestIngressTraceIsReportedOnlyWhenTheMessageReachesAnotherService(t *testin
 	assert.Equal(t, []any{"5bf92f3577b34da6a3ce929d0e0e4737", "00f067aa0ba902b7", float64(1_800_000_000_000)},
 		[]any{root["trace.id"], root["id"], root["timestamp"]})
 	assert.Equal(t, map[string]any{"name": "Ingress/Notification", "service.name": "ItsBagelBot-Ingress", "duration.ms": 1.5,
-		"nr.entryPoint": true, "event.message_id": "reply", "dispatcher.wait_ms": 0.25,
+		"nr.entryPoint": true, "dispatcher.wait_ms": 0.25,
 		"messaging.destination": "twitch.ingress.event.standard"}, root["attributes"])
 	assert.Equal(t, map[string]any{"name": "route", "service.name": "ItsBagelBot-Ingress", "duration.ms": 0.3, "parent.id": "00f067aa0ba902b7"},
 		step["attributes"])

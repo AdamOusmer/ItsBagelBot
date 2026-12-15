@@ -12,12 +12,10 @@ import (
 	"ItsBagelBot/internal/moderation"
 
 	"github.com/newrelic/go-agent/v3/newrelic"
-	"go.uber.org/zap"
 )
 
 type refusal struct {
 	class gossiprpc.RefusalClass
-	raw   string
 }
 
 func (r refusal) Error() string { return errRefused.Error() }
@@ -55,11 +53,11 @@ var finishReasonClasses = map[string]gossiprpc.RefusalClass{
 }
 
 func blockRefusal(raw string) refusal {
-	return refusal{class: cmp.Or(blockReasonClasses[raw], gossiprpc.RefusalUnknown), raw: raw}
+	return refusal{class: cmp.Or(blockReasonClasses[raw], gossiprpc.RefusalUnknown)}
 }
 
 func finishRefusal(raw string) refusal {
-	return refusal{class: cmp.Or(finishReasonClasses[raw], gossiprpc.RefusalUnknown), raw: raw}
+	return refusal{class: cmp.Or(finishReasonClasses[raw], gossiprpc.RefusalUnknown)}
 }
 
 func (s *synthesizer) refusalReply(ctx context.Context, err error) (gossiprpc.TTSSynthesizeReply, bool) {
@@ -67,9 +65,9 @@ func (s *synthesizer) refusalReply(ctx context.Context, err error) (gossiprpc.TT
 	if !errors.As(err, &ref) {
 		return gossiprpc.TTSSynthesizeReply{}, false
 	}
-	newrelic.FromContext(ctx).AddAttribute("tts.refusal", string(ref.class)+":"+ref.raw)
+	newrelic.FromContext(ctx).AddAttribute("tts.refusal", string(ref.class))
 	if ref.class == gossiprpc.RefusalUnknown {
-		s.log.Warn("unknown speech refusal reason", zap.String("raw", ref.raw))
+		s.log.Warn("unknown speech refusal reason")
 	}
 	return ref.reply(), true
 }

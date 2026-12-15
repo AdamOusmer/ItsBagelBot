@@ -18,7 +18,6 @@ import (
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -46,7 +45,7 @@ func merge(rows []contract.ModuleView, cur *session.Session, premium bool) []mod
 		if !def.Indexable() || !gate.DelegateCanOpen(def, cur) {
 			continue
 		}
-		row := commands.ModuleRow(rows, def.ID)
+		row := services.ModuleRow(rows, def.ID)
 		config, revision := services.ModuleEditState(row)
 		enabled := def.DefaultEnabled
 		if row != nil {

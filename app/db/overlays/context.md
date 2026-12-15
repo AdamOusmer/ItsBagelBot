@@ -5,7 +5,7 @@ and [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 
-Owns each account's Powered-by and TTS overlay links and settings in the
+Owns each account's visual overlay documents, TTS settings and their links in the
 MySQL schema selected by `DB_SCHEMA` (`overlays`). Every write publishes the
 full overlay on the DATA stream so Projector can fold it into its read model;
 Projector answers the public overlay page (through the controls gateway) and
@@ -79,10 +79,15 @@ Other `ent/` files are generated from the schema.
   document and revision. The original system entry is unique per account and template.
   Gallery copies leave the indexed template column null and use the document
   template. Each copy has its own id, link, settings and revision.
-  System templates are `powered` (document `config`) and `songqueue`
-  (document `songs` with `style`, `up_next` and optional `background` and `progress_color`). Each
+  System templates are `powered` (document `config`), `songqueue`
+  (document `songs` with `style`, `up_next` and optional `background` and `progress_color`)
+  and `chatbox` (document `widget` with kind `chatbox` and its `settings`). Each
   save carries only its template's settings. Omitting the background restores
   the style's original appearance.
+- The dashboard offers these three templates. The service still stores custom
+  overlays and answers `rpc.overlays.overlay.create_custom`,
+  `rpc.overlays.assets.*` and `rpc.overlays.imports.begin` for alpha accounts, but
+  the dashboard has no custom editor and the browser page has no custom renderer.
 - Boot copies each `powered_overlay` row into a system overlay with the token
   hashed, insert-if-absent and without events; the old table stays readable.
 - `rpc.overlays.overlay.{list,add_template,get,save,rotate,delete}` are
@@ -124,7 +129,9 @@ Other `ent/` files are generated from the schema.
   `custom`, `event_id` is the Twitch event id, `expires_at` is the
   `bus.OverlayClipTTL` after publish, tier follows the owner's premium plan
   cached 60 s). Stats and, when the timer moved, subathon frames go on core
-  NATS `overlays.state.<user id>` as `{"type","data"}`, with no replay. Both
+  NATS `overlays.state.<user id>` as `{"type","data"}`, with no replay. The
+  controls gateway reads that subject only for song overlays and forwards only
+  `songs` frames, so no current page shows these frames. Both
   use the service's existing RPC connection. The `stats` frame carries no
   credit lists; a `credits` frame follows each event with the credit entries it
   touched as their new totals (merge by user id, so a repeat is harmless).
@@ -137,8 +144,7 @@ Other `ent/` files are generated from the schema.
 - Subathon rules come from the first timer widget in subathon mode
   (`settings.rules`).
 - Per-kind widget settings are checked against
-  `internal/domain/overlays/testdata/widget-settings.json`, shared with the
-  TypeScript runtime. Starter documents live in `templates/` and are added
+  `internal/domain/overlays/testdata/widget-settings.json`. Starter documents live in `templates/` and are added
   with `add_template` (alpha accounts only; custom overlays, assets, imports and
   the live feed are gated on `rpc.internal.users.alpha.check`).
 

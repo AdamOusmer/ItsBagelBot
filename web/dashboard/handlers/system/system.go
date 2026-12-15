@@ -189,23 +189,6 @@ func Lang(r *web.Request) *web.Response {
 	return res.WithCookie(cookie.New(kit.LocaleCookie, chosen, cookies.Year))
 }
 
-func Cursor(r *web.Request) *web.Response {
-	body, _ := r.Bind[struct {
-		Enabled bool `json:"enabled"`
-	}]()
-	value := "0"
-	if body.Enabled {
-		value = "1"
-	}
-	chosen := cookie.New(session.CursorCookie, value, cookies.Year)
-	if current := session.Current(r); session.IsSelfSignIn(current) {
-		if err := services.From(r.Context()).SetCursor(r.Context(), current.UserID, body.Enabled); err != nil {
-			return web.JSON(map[string]bool{"ok": false}).WithStatus(http.StatusBadGateway).WithCookie(chosen)
-		}
-	}
-	return web.JSON(map[string]bool{"ok": true}).WithCookie(chosen)
-}
-
 func LoginPage(r *web.Request) *web.Response {
 	if session.Current(r) != nil && !r.URL.Query().Has("e") {
 		return web.Redirect("/")

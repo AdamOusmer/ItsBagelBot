@@ -16,6 +16,8 @@ The default RPC subject prefix is `rpc.gossip`; individual provider endpoints ar
 
 Providers are registered in `internal/providers/`; each declares endpoints and trust before constructing clients. Cached absence differs from an infrastructure failure. Custom fetches revalidate destinations and apply channel, definition and host budgets. WARP listener health alone does not prove that upstream traffic succeeds; trusted providers can remain available when the untrusted route is down.
 
+Spotify text search shares four catalog requests across the initial query, fallbacks and pagination. The ranker checks the title, artist credits and recording version. An empty result can mean that no candidate matched closely enough. Provider failures return an error.
+
 ## State and dependencies
 
 Provider caches and shared upstream budgets support typed requests. Credentials remain with their owners and are resolved as needed.

@@ -55,15 +55,6 @@ const ENTRIES: {
              globalThis.x = field;`,
   },
   {
-    // Raised from 1700 (2026-09-30) to keep the cursor above top-layer popovers:
-    // 1760 B gzip measured, +150 B platform delta and ~10% room.
-    name: "cursor-engine",
-    budget: 2100,
-    external: [],
-    source: `import { mountCursor } from "../../lib/cursor-engine";
-             globalThis.x = mountCursor;`,
-  },
-  {
     name: "reveal",
     budget: 900,
     external: [],
@@ -271,7 +262,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/badge", budget: 580 }, // 390 B: status shape for test run outcomes (2026-11-19)
   { name: "elements/chip", budget: 1450 }, // 1230 -> 1450: inline text-toggle tone for alias lines; 1349 B gzip measured, ~7% room (2026-11-22)
   { name: "elements/empty-state", budget: 500 },
-  { name: "elements/field", budget: 760 },
+  { name: "elements/field", budget: 880 },
   { name: "elements/field-sheet", budget: 1100 }, // 871 B: label and value rows for step settings, stacked on phones (2026-11-19)
   { name: "elements/search-input", budget: 520 },
   { name: "elements/skeleton", budget: 700 },

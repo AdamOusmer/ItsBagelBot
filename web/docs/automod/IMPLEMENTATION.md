@@ -2,17 +2,16 @@
      Proprietary. No license granted. See LICENSE.md. -->
 # AutoMod: implementation status
 
-This is an authoring note, not a rollout plan. The merged implementation is Go code in Sesame. `app/twitch/automod/` is a placeholder for a possible standalone service: it contains no Rust executable or migration. A deployment manifest or a separate branch does not establish that such a service is running.
+This is an authoring note, not a rollout plan. The Go moderation engine that used to run in Sesame has been removed, and `app/twitch/automod/` is a placeholder with no executable. A deployment manifest or a separate branch does not establish that a moderation service is running.
 
 ## Current implementation
 
-- Twitch Ingress receives chat and folds duplicate messages into cohorts. Sesame assesses individual senders and cohorts in `app/twitch/sesame/engine/moderate.go` and `pipeline_automod.go`.
-- `app/twitch/sesame/automod/` contains the gate, verdicts, configuration, lexicon and style checks, emote knowledge, adaptive observations and link checking. Shared normalization and content-floor logic live in `internal/moderation/`.
-- Sesame produces typed moderation actions; Twitch Outgress executes them. Sesame also applies the outgoing content floor. Outgress does not provide an independent final text guard.
-- `SESAME_AUTOMOD_ENFORCE`, `SESAME_AUTOMOD_ADAPTIVE` and `SESAME_AUTOMOD_SHIELD` default to false in `app/twitch/sesame/internal/config/config.go`. A configured module does not by itself mean enforcement is enabled. Trial traffic skips incoming moderation and its output is marked for Outgress refusal.
+- Twitch Ingress can copy admitted trial chat to an external moderation service. `TrialAdmission` calls `AutomodTrialLane` when a subject is configured, and `Pipeline.trial_chat_input/3` builds one `chat_input` event per valid message before squashing. No decision returns to the bot.
+- Sesame does not score incoming chat. It checks its own outgoing replies in `app/twitch/sesame/engine/pipeline_output.go` and screens text bound for speech in `app/twitch/sesame/engine/speech.go`. Both use the shared rules in `internal/moderation/`.
+- Twitch Outgress executes typed moderation actions but does not provide an independent final text guard. It refuses output marked as trial.
 - Manual `Nuke` helpers and tests exist, but current production `buildDeps` does not assign `Deps.Nuke`; the registered command returns when that dependency is nil.
 
-For ownership and current caveats, see `app/twitch/automod/context.md` and `app/twitch/sesame/context.md`. The module's settings are registered in `app/twitch/sesame/modules/automod.go` and `web/kit/lib/catalog/automod.ts`.
+For ownership and current caveats, see `app/twitch/automod/context.md`, `app/twitch/ingress/context.md` and `app/twitch/sesame/context.md`. The published page is `web/docs/src/content/docs/microservices/automod.md`, with its French counterpart.
 
 ## Future work
 
@@ -21,7 +20,12 @@ A standalone implementation, new model or enforcement rollout would be a proposa
 From the repository root, focused checks include:
 
 ```sh
-go test ./app/twitch/sesame/automod/...
-go test ./app/twitch/sesame/engine -run 'Automod|Moderation|Nuke|Recent|Raid'
-go test ./app/twitch/sesame/modules -run 'Automod|Moderation'
+go test ./internal/moderation/...
+go test ./app/twitch/sesame/engine -run 'Nuke|Recent|Speech'
+```
+
+From `app/twitch/ingress`:
+
+```sh
+mix test test/automod_trial_lane_test.exs test/trial_chat_input_test.exs
 ```

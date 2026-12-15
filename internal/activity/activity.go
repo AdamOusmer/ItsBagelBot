@@ -14,7 +14,6 @@ type Kind string
 const (
 	KindCommand Kind = "command"
 	KindTimer   Kind = "timer"
-	KindAutomod Kind = "automod"
 	KindReward  Kind = "reward"
 	KindLoyalty Kind = "loyalty"
 	KindEvent   Kind = "event"

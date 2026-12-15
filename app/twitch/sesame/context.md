@@ -1,7 +1,6 @@
 # Sesame context
 
-Agent guide for Twitch command/event behavior. Read [shared language](../../../CONTEXT.md)
-and the [app map](../../../CONTEXT-MAP.md) for service ownership.
+Agent guide for Twitch command/event behavior. For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Purpose and boundary
 
@@ -10,9 +9,10 @@ settings and custom commands, gates invocations, expands reply variables, runs
 registered handlers and publishes typed Twitch requests. It does not hold Twitch
 HTTP execution ownership or write authoritative module/command/user SQL rows.
 Persistent owners are accessed through RPC; Projector/Valkey provide fast views.
-Incoming AutoMod is implemented in this app's Go `automod/` package and engine.
-Automatic enforcement defaults off (`SESAME_AUTOMOD_ENFORCE=false`). The outgoing
-floor check is also in Sesame; there is no separate Outgress reply-safety layer.
+Sesame does not score incoming chat or punish viewers automatically. The outgoing
+floor check and speech screening are here, built on
+[internal/moderation](../../../internal/moderation); there is no separate Outgress
+reply-safety layer.
 
 ## Local nomenclature
 
@@ -43,7 +43,7 @@ floor check is also in Sesame; there is no separate Outgress reply-safety layer.
 | Add/change a module | [modules/all.go](modules/all.go), [module/builder.go](module/builder.go), [module/module.go](module/module.go), [module/context.go](module/context.go) |
 | Reply variables | [engine/vars.go](engine/vars.go), [engine/scope/token_catalog.go](engine/scope/token_catalog.go), [modules/variables.go](modules/variables.go), [module/vars.go](module/vars.go) |
 | Outgoing routing and slash verbs | [engine/outgress_build.go](engine/outgress_build.go), [engine/slash.go](engine/slash.go), [shared slash grammar](../../../internal/domain/outgress/slash.go) |
-| Premium voice alert output | [modules/alerts_voice.go](modules/alerts_voice.go), [voice.go](voice.go), [internal/voice/worker.go](internal/voice/worker.go) |
+| Premium voice alert output | [modules/alerts_voice.go](modules/alerts_voice.go), [voice.go](voice.go), [internal/voice/publisher.go](internal/voice/publisher.go) |
 | Consumers and retry lanes | [internal/consumer/consumer.go](internal/consumer/consumer.go) |
 | Cooldowns/dedup/counters | [engine/cooldown_valkey.go](engine/cooldown_valkey.go), [engine/cooldown_long_marker.go](engine/cooldown_long_marker.go), [engine/cooldown_left.go](engine/cooldown_left.go), [engine/dedup.go](engine/dedup.go), [engine/use_reporter.go](engine/use_reporter.go) |
 | Loyalty and watch windows | [engine/loyalty_tick.go](engine/loyalty_tick.go), [engine/loyalty_schedule.go](engine/loyalty_schedule.go), [engine/loyalty_reporter.go](engine/loyalty_reporter.go), [modules/loyalty.go](modules/loyalty.go) |
@@ -51,7 +51,8 @@ floor check is also in Sesame; there is no separate Outgress reply-safety layer.
 | Queue, duel and song queue | Corresponding `modules/` entry and `engine/*_valkey.go` store |
 | Song watch (Spotify player sync while a song overlay is open) | [engine/songwatch](engine/songwatch), [engine/songqueue_watch.go](engine/songqueue_watch.go) |
 | External facts and lookups | `engine/*_rpc.go`, [engine/urlfetch.go](engine/urlfetch.go), [engine/gossip_rpc.go](engine/gossip_rpc.go) |
-| Incoming AutoMod | [automod/gate.go](automod/gate.go), [automod/config.go](automod/config.go), [engine/moderate.go](engine/moderate.go), [modules/automod.go](modules/automod.go) |
+| Outgoing floor check | [engine/pipeline_output.go](engine/pipeline_output.go): `floorSuppressed`; [internal/moderation](../../../internal/moderation) |
+| Speech screening | [engine/speech.go](engine/speech.go): `Screen`; [engine/speech_links.go](engine/speech_links.go) |
 | Manual sweep helpers | [engine/nuke.go](engine/nuke.go), [engine/recent.go](engine/recent.go), [engine/recent_valkey.go](engine/recent_valkey.go), [modules/moderation.go](modules/moderation.go) |
 | Timer cadence/gates/stops | [engine/timers_valkey.go](engine/timers_valkey.go), [engine/timers_rules.go](engine/timers_rules.go), [engine/timer_vars.go](engine/timer_vars.go) |
 | Live state and Twitch rechecks | [engine/live_valkey.go](engine/live_valkey.go), [engine/live_recheck.go](engine/live_recheck.go), [modules/live.go](modules/live.go) |
@@ -63,14 +64,14 @@ floor check is also in Sesame; there is no separate Outgress reply-safety layer.
 order. Premium and standard lanes share an autoscaling worker pool with a Premium
 reserve; receipt-flow mode adds scheduled retry lanes. Read [bus lane mode](../../../pkg/bus/lane_mode.go)
 for acknowledgement behavior: `NATS_CONSUME_FLOW=on` enables receipt-flow mode;
-unset/off uses explicit acknowledgements. This checkout has no v2 `chat_input`
-adapter or standalone Rust moderation consumer.
+unset/off uses explicit acknowledgements. Sesame does not consume the `chat_input`
+events that Ingress can hand to external moderation.
 
 `Process` decodes a pooled [lane envelope](../../../internal/domain/event/lane),
-records totals, filters bot/self and invalid events, handles trial provenance,
-loads projections, runs incoming moderation, dispatches an unconsumed solo-chat
-command, runs event handlers and emits requests. An enforced moderation action
-consumes the line; shadow verdicts record evidence while other processing continues.
+records totals, filters bot/self and invalid events, branches on trial provenance,
+checks runtime admission, records roster and recent chat, and loads projections.
+`runStages` then handles special redemptions, dispatches a solo-chat command, runs
+event handlers and runs automations, and the results are emitted.
 Projection infrastructure failures and emit failures can return retryable errors;
 individual module logic/gate failures are logged and skipped so sibling handlers
 are not repeatedly fired. Poison payloads are terminal.
@@ -108,12 +109,13 @@ configuration through Projector's `rpc.internal.projector.overlays.tts.settings`
 Users supplies the monthly allowance and records clip usage. Sesame combines
 those inputs with per-alert or chat-command overrides and sends the selected
 voice to Gossip.
-Every spoken name and message passes `moderation.CheckSpeech` first: a
-fixed floor (hate, explicit sexual acts, self-harm encouragement, real-world
-threats, personal data) plus the streamer's automod sections and term lists
-through `automod.Config.SpeechPolicy`. Banter and game violence pass. A
-viewer on the streamer's manual block list (TTS settings) is denied like
-blocked text; nothing blocks a viewer automatically.
+Every spoken name and message passes `SpeechQueue.Screen` first. A viewer on
+the streamer's manual block list (TTS settings) is denied like blocked text;
+nothing blocks a viewer automatically. Links are then stripped from the message,
+and `moderation.CheckSpeech` applies a fixed floor (hate, explicit sexual acts,
+self-harm encouragement, real-world threats, personal data) plus the harassment
+and sexual word lists. The policy is the same for every channel; there are no
+per-channel moderation sections or term lists.
 
 Chat Alerts controls chat lines and their follow/subscription cooldowns.
 A core handler reads the same Alerts row for Premium voice regardless of the
@@ -181,16 +183,14 @@ subscription succeed.
   reserve existing command spellings and public namespaces.
 - Pooled envelopes/contexts/outputs must not be retained after their invocation.
 - `floorSuppressed` checks nonempty chat/announcement/pin output through the
-  shared `internal/moderation.CheckFloor`; suppressing output is distinct from
-  `moderateChat` imposing a viewer consequence. Preserve checks after expansion.
-- Trial processing skips incoming moderation/refunds, exercises handlers and
+  shared `internal/moderation.CheckFloor`. It suppresses the bot's own output and
+  never acts on a viewer. Preserve checks after expansion.
+- Trial processing skips refunds, exercises handlers and
   marks outputs (including batch children) with trial origin/generation before
   publication. Outgress refuses tagged output; preserve this provenance.
 - `!nuke` has a moderator-gated local sweep implementation and fixtures, but
   current `buildDeps` does not wire `Deps.Nuke`; the registered command returns
   quietly when nil. `SESAME_NUKE` being parsed does not prove runtime wiring.
-- Emote/lexicon refreshers and optional adaptive/link-check layers really feed
-  the Go gate. Adaptive behavior defaults off; inspect main/config before edits.
 - A `stream.offline` is a claim, not a fact: Twitch can dispatch a restarted
   stream's old offline after the new online. Each applied offline is rechecked
   against Helix twice while the channel stays offline, and a cold read that
@@ -204,8 +204,8 @@ Go belongs to the repository root module; run these from the repository root:
 
 ```sh
 go test ./app/twitch/sesame/...
-go test ./app/twitch/sesame/engine -run 'Pipeline|Moderation|Trial|Dedup'
-go test ./app/twitch/sesame/automod/...
+go test ./app/twitch/sesame/engine -run 'Pipeline|Speech|Trial|Dedup'
+go test ./internal/moderation/...
 go test ./app/twitch/sesame/modules ./app/twitch/sesame/engine/scope
 ```
 

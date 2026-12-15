@@ -30,7 +30,7 @@
   import { keyboardSize, panelInsets } from '#lib/flow/touch';
   import { newFlow, specFor, type Flow } from '#lib/flow/model';
   import { prepareRehearsal, rehearsalRunOf, rehearseDraft } from '#lib/flow/rehearse';
-  import { remoteRehearsal, sameScenario } from '#lib/flow/rehearse-remote';
+  import { rehearsalStatusOf, remoteRehearsal, sameScenario, scenarioKey, type RehearsalStatus } from '#lib/flow/rehearse-remote';
   import type { RehearsalResult } from '@bagel/kit/automations';
   import { rehearsalTrace } from '#lib/flow/rehearsal-view';
   import { permRank, scenarioPatches } from '@bagel/kit/automations';
@@ -108,23 +108,30 @@
   const runRehearsal = remoteRehearsal(locale);
   const rehearsalRun = $derived(rehearsalRunOf(rehearsalDraft, t, { scenario, overrides }));
   const seeded = untrack(() => data.rehearsal ?? null);
-  let rehearsalResult = $state<RehearsalResult | null>(seeded?.result ?? null);
+  const runKey = $derived(rehearsalRun ? scenarioKey(rehearsalRun) : '');
+  let rehearsed = $state<{ key: string; result: RehearsalResult | null } | null>(null);
+  let rehearsalAttempt = $state(0);
+  const rehearsalResult = $derived(rehearsed?.key === runKey ? rehearsed.result : null);
+  const rehearsalStatus = $derived<RehearsalStatus>(rehearsalStatusOf(rehearsalRun, rehearsalResult, rehearsed?.key === runKey));
   let seedDefinition: unknown = null;
   const seedCovers = (run: RehearsalRun) =>
     sameScenario(run.scenario, seeded!.scenario) && Object.keys(run.overrides).length === 0 && (seedDefinition === null || sameScenario(run.definition, seedDefinition));
   let seedPending = seeded !== null;
   $effect(() => {
     const run = rehearsalRun;
+    const key = runKey;
+    void rehearsalAttempt;
     if (!run) return;
     if (seedPending && seedCovers(run)) {
       seedDefinition ??= run.definition;
+      rehearsed = { key, result: seeded!.result };
       return;
     }
     seedPending = false;
     let stale = false;
     const timer = setTimeout(() => {
       void runRehearsal(run).then((result) => {
-        if (!stale && result) rehearsalResult = result;
+        if (!stale) rehearsed = { key, result };
       });
     }, 150);
     return () => {
@@ -132,6 +139,10 @@
       clearTimeout(timer);
     };
   });
+  function retryRehearsal() {
+    rehearsed = null;
+    rehearsalAttempt++;
+  }
   const rehearsal = $derived(rehearseDraft(rehearsalDraft, t, { scenario, overrides }, { result: rehearsalResult, run: runRehearsal }));
   const permissionRank = $derived(rehearsalDraft.compiled.ok ? permRank(rehearsalDraft.compiled.value.definition.conditions ?? []) : -1);
   const runTrace = $derived(rehearsalTrace(rehearsalDraft.flow, rehearsal.steps));
@@ -596,8 +607,8 @@
     void invalidate('flows:choices');
     ref = parseFlowRouteId(reply.id);
     revision = reply.revision;
-    flow.name = reply.name;
-    flow.enabled = reply.enabled;
+    if (flow.name === sent.name) flow.name = reply.name;
+    if (flow.enabled === sent.enabled) flow.enabled = reply.enabled;
     for (const drawn of [flow, sent]) adoptRewardId(drawn, reply.rewardId);
     baseline = contentOf({ ...sent, name: reply.name });
     toast('success', t('flows.saved', { name: reply.name }), { ttlMs: sheetMode ? 2000 : undefined });
@@ -826,7 +837,7 @@
   {#if testRunOpen}
     <div class="panel-slot">
     {#await loadTestRun() then { default: TestRunPanel }}
-      <TestRunPanel view={rehearsal} {overrides} onScenario={changeScenario} onOverride={changeOverride} onSelect={(id, fieldKey) => { inspectField = fieldKey; openSettings(id); }} onClose={closeTestRun} />
+      <TestRunPanel view={rehearsal} status={rehearsalStatus} onRetry={retryRehearsal} {overrides} onScenario={changeScenario} onOverride={changeOverride} onSelect={(id, fieldKey) => { inspectField = fieldKey; openSettings(id); }} onClose={closeTestRun} />
     {/await}
     </div>
   {:else if recipeOpen}

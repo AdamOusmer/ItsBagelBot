@@ -66,15 +66,19 @@ defmodule ControlsGateway.Overlays.Delivery do
         expires_at: expires_at(metadata.timestamp)
       })
 
-    outcome = outcome(ask(Subjects.overlay_session(user_id, kind), request))
+    outcome =
+      Metrics.measure(:offer, fn ->
+        outcome(ask(Subjects.overlay_session(user_id, kind), request))
+      end)
+
     Metrics.count(Map.fetch!(@offer_metrics, outcome))
-    settle(outcome, ack, {user_id, data["event_id"], delivered})
+    settle(outcome, ack, delivered)
   end
 
-  defp settle(:accepted, _ack, _clip), do: :ok
+  defp settle(:accepted, _ack, _delivered), do: :ok
 
-  defp settle(_outcome, ack, {user_id, event_id, delivered}) do
-    Logger.info("overlay clip requeued", user_id: user_id, event_id: event_id)
+  defp settle(_outcome, ack, delivered) do
+    Logger.info("overlay clip requeued")
     Metrics.count("Ack/Nak")
     count_failure(Ack.nak(:jetstream, ack, delay_ns(delivered)))
   end

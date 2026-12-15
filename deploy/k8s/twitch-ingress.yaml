@@ -79,6 +79,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -169,8 +170,6 @@ spec:
                   key: BAGELBOT_ERLANG_COOKIE
             - name: NEW_RELIC_APP_NAME
               value: "ItsBagelBot-Ingress"
-            - name: NEW_RELIC_LOGS_IN_CONTEXT
-              value: "forwarder"
             - name: INGRESS_DISPATCHER_MAX_RUNNING
               value: "512"
             - name: INGRESS_DISPATCHER_MAX_QUEUE
@@ -193,7 +192,7 @@ spec:
           resources:
             requests:
               cpu: 300m
-              memory: 384Mi
+              memory: 160Mi
             limits:
               cpu: "2"
               memory: 1Gi

@@ -101,9 +101,16 @@ func unsupportedMessage(source string) string {
 	return source + ": unsupported source"
 }
 
+func needsCollisionLookup(m importer.Manifest) bool {
+	return len(m.Commands) > 0 || len(m.Fetches) > 0
+}
+
 func (e Engine) finishPreview(ctx context.Context, userID string, manifest importer.Manifest, parseDiags []importer.Diagnostic) importer.PreviewResponse {
 	diags := append(append([]importer.Diagnostic{}, parseDiags...), importer.ValidateManifest(&manifest)...)
 	resp := importer.PreviewResponse{Manifest: &manifest, Diagnostics: diags, Stats: importer.StatsOf(&manifest)}
+	if !needsCollisionLookup(manifest) {
+		return resp
+	}
 	names, err := e.Store.CommandNames(ctx, UserID(userID))
 	if err != nil {
 		resp.Diagnostics = append(resp.Diagnostics, importer.WarnDiag(-1, importer.CodeCollisionLookupFailed, errText(err)))
@@ -125,7 +132,6 @@ type commit struct {
 	failures     []importer.FailedItem
 	applied      importer.Stats
 	modules      []projection.ModuleView
-	modulesOK    bool
 }
 
 func (e Engine) Commit(ctx context.Context, userID string, req CommitRequest) (importer.CommitResponse, error) {
@@ -137,14 +143,20 @@ func (e Engine) Commit(ctx context.Context, userID string, req CommitRequest) (i
 	if err := c.run(ctx); err != nil {
 		return importer.CommitResponse{}, err
 	}
-	e.Store.Committed(ctx, UserID(userID))
+	if !importer.IsEmptyStats(c.applied) {
+		e.Store.Committed(ctx, UserID(userID))
+	}
 	return importer.CommitResponse{Applied: c.applied, Skipped: nonNil(c.collisions), Failed: c.failures, Diagnostics: nonNil(c.diags)}, nil
 }
 
 func (c *commit) run(ctx context.Context) error {
-	c.skipCollisions(ctx)
-	c.skipRecipeNames(ctx)
-	steps := []func(context.Context) error{c.commitCommands, c.loadModules, c.commitTimersAndTriggers, c.commitQuotes, c.commitAutomod}
+	if needsCollisionLookup(c.manifest) && !c.overwrite {
+		c.skipCollisions(ctx)
+	}
+	if len(c.manifest.Commands) > 0 {
+		c.skipRecipeNames(ctx)
+	}
+	steps := []func(context.Context) error{c.commitCommands, c.commitTimersAndTriggers, c.commitQuotes}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return err
@@ -167,9 +179,6 @@ func (c *commit) skipCollisions(ctx context.Context) {
 	names, err := c.store.CommandNames(ctx, c.userID)
 	if err != nil {
 		c.diags = append(c.diags, importer.WarnDiag(-1, importer.CodeCollisionLookupFailed, errText(err)))
-		return
-	}
-	if c.overwrite {
 		return
 	}
 	c.collisions = importer.FindCollisions(names, &c.manifest)
@@ -240,17 +249,6 @@ func (c *commit) upsertOne(ctx context.Context, idx int, cmd importer.ManifestCo
 	return nil
 }
 
-func (c *commit) loadModules(ctx context.Context) error {
-	modules, err := c.store.Modules(ctx, c.userID)
-	if err != nil {
-		message := fmt.Sprintf("modules unavailable (%s); timers, triggers and automod terms not imported", errText(err))
-		c.diags = append(c.diags, importer.ErrDiag(-1, importer.CodeModuleReadFailed, message))
-		return nil
-	}
-	c.modules, c.modulesOK = modules, true
-	return nil
-}
-
 func (c *commit) blob(name string) map[string]any {
 	for _, row := range c.modules {
 		if row.Name == name {
@@ -277,16 +275,20 @@ func (c *commit) failUnavailableModules() {
 	for _, idx := range c.eligible("triggers", len(c.manifest.Triggers)) {
 		c.failures = append(c.failures, importer.FailedItem{Kind: importer.FailedTrigger, Name: triggerLabel(c.manifest.Triggers[idx]), Reason: importer.ReasonModule})
 	}
-	if c.manifest.Automod != nil {
-		c.failures = append(c.failures, importer.FailedItem{Kind: importer.FailedAutomod, Name: "automod", Reason: importer.ReasonModule})
-	}
 }
 
 func (c *commit) commitTimersAndTriggers(ctx context.Context) error {
-	if !c.modulesOK {
+	if len(c.manifest.Timers) == 0 && len(c.manifest.Triggers) == 0 {
+		return nil
+	}
+	modules, err := c.store.Modules(ctx, c.userID)
+	if err != nil {
+		message := fmt.Sprintf("modules unavailable (%s); timers and triggers not imported", errText(err))
+		c.diags = append(c.diags, importer.ErrDiag(-1, importer.CodeModuleReadFailed, message))
 		c.failUnavailableModules()
 		return nil
 	}
+	c.modules = modules
 	if err := c.applyTimers(ctx); err != nil {
 		return err
 	}
@@ -305,32 +307,5 @@ func (c *commit) commitQuotes(ctx context.Context) error {
 		}
 		c.applied.Quotes++
 	}
-	return nil
-}
-
-func (c *commit) commitAutomod(ctx context.Context) error {
-	if c.manifest.Automod == nil || !c.modulesOK {
-		return nil
-	}
-	blob := c.blob("automod")
-	partial := map[string]any{}
-	for _, list := range []struct {
-		key      string
-		imported []string
-	}{{"block_terms", c.manifest.Automod.Block}, {"allow_terms", c.manifest.Automod.Allow}} {
-		existing, _ := blob[list.key].(string)
-		merged := mergeTermList(splitTermList(existing), list.imported)
-		partial[list.key] = merged.value
-		c.diags = append(c.diags, merged.diags...)
-	}
-	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: "automod", Configs: partial})
-	if err == nil {
-		return nil
-	}
-	if !isRefusal(err) {
-		return err
-	}
-	c.failures = append(c.failures, importer.FailedItem{Kind: importer.FailedAutomod, Name: "automod", Reason: importer.ReasonModule})
-	c.diags = append(c.diags, importer.ErrDiag(-1, importer.CodeWriteFailed, "module automod patch failed: "+errText(err)))
 	return nil
 }

@@ -8,6 +8,7 @@ FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d51
 WORKDIR /src
 COPY ui ui
 COPY web/kit web/kit
+COPY overlays/kinds/chatbox overlays/kinds/chatbox
 COPY web/dashboard/package.json web/dashboard/package-lock.json web/dashboard/
 RUN cd web/dashboard && npm ci --no-audit --no-fund
 COPY locales locales

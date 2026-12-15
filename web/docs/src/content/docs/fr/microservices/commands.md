@@ -12,7 +12,7 @@ Sesame lit la configuration par projection ou RPC. Gossip résout les définitio
 
 ## Interfaces
 
-Le préfixe RPC par défaut est `rpc.commands`. Les écritures ordinaires sont regroupées : une réponse positive signifie leur acceptation, pas leur persistance immédiate. Le renommage et la suppression sont immédiats. Un consommateur durable traite `data.commands.used` et persiste le reçu du lot avec son incrément avant acquittement. La suppression d’un compte retire ses commandes et identifiants de sources selon la date limite de suppression.
+Le préfixe RPC par défaut est `rpc.commands`. Des écritures simultanées peuvent partager une transaction, et chaque appelant attend sa validation : une réponse positive signifie que le changement est enregistré. Le renommage et la suppression utilisent leurs propres transactions. Un consommateur durable traite `data.commands.used` et persiste le reçu du lot avec son incrément avant acquittement. La suppression d’un compte retire ses commandes et identifiants de sources selon la date limite de suppression.
 
 ## État et dépendances
 
@@ -20,7 +20,7 @@ Commands possède son schéma ; Projector et Gossip utilisent ses vues et RPC in
 
 ## Comportement en cas d’échec
 
-Une écriture regroupée acceptée n’est pas encore persistée. Le reçu du compteur et son incrément sont enregistrés ensemble.
+Une écriture qui ne peut pas être validée dans le délai prévu renvoie une erreur plutôt qu’une acceptation. Le reçu du compteur et son incrément sont enregistrés ensemble ; un lot livré à nouveau n’est donc pas recompté.
 
 ## Code
 

@@ -28,8 +28,10 @@ type concurrentDurableSubscriber struct {
 	ackSync         bool
 	log             *zap.Logger
 
-	dropped atomic.Int64
-	wheel   *keepAliveWheel
+	dropped   atomic.Int64
+	malformed atomic.Int64
+	denials   atomic.Uint64
+	wheel     *keepAliveWheel
 
 	mu        sync.Mutex
 	closed    bool
@@ -141,6 +143,7 @@ func newConcurrentDurableSubscriber(cfg concurrentSubscriberConfig) *concurrentD
 		ackSync: workQueueRetention(cfg.stream),
 		subs:    make(map[*nats.Subscription]ownedSubscription), closeCh: make(chan struct{}),
 	}
+	s.watchPermissions()
 	s.acks.Add(1)
 	s.wheel = newKeepAliveWheel(wheelStepCount(s.handlerDeadline, s.progress), s.progress, s.closeCh)
 	return s
@@ -179,24 +182,14 @@ func (s *concurrentDurableSubscriber) Subscribe(ctx context.Context, subject str
 		stopSubscription(sub, callbacks, pump)
 		return nil, errors.New("bus: subscriber closed during subscribe")
 	}
-	s.subs[sub] = ownedSubscription{sub: sub, callbacks: callbacks, pump: pump}
+	owned := ownedSubscription{subject: subject, sub: sub, callbacks: callbacks, pump: pump}
+	s.subs[sub] = owned
 	s.mu.Unlock()
 
-	go s.watchBind(ctx, sub, callbacks, pump)
+	go s.watchBind(ctx, owned, callback)
 	go s.runPump(ctx, output, callbacks, pump)
 
 	return output, nil
-}
-
-func (s *concurrentDurableSubscriber) watchBind(ctx context.Context, sub *nats.Subscription, callbacks *callbackGate, pump *subscriptionPump) {
-	select {
-	case <-ctx.Done():
-	case <-s.closeCh:
-	}
-	stopSubscription(sub, callbacks, pump)
-	s.mu.Lock()
-	delete(s.subs, sub)
-	s.mu.Unlock()
 }
 
 func (s *concurrentDurableSubscriber) runPump(ctx context.Context, output chan<- *Message, callbacks *callbackGate, pump *subscriptionPump) {
@@ -246,7 +239,6 @@ func (s *concurrentDurableSubscriber) deliveryCallback(
 
 		msg, err := messageFromNATS(natsMsg)
 		if err != nil {
-			s.log.Warn("terminating malformed NATS delivery", zap.String("subject", subject), zap.Error(err))
 			s.transferDeadLetter(natsMsg, deadLetterMalformed)
 			return
 		}
@@ -562,10 +554,11 @@ func (s *concurrentDurableSubscriber) Close() error {
 func (s *concurrentDurableSubscriber) shutdown() error {
 	subs := s.beginClose()
 
-	deadline := time.NewTimer(subscriberDrainTimeout)
-	defer deadline.Stop()
 	s.stopCallbacks(subs)
-
+	// The last callback can arm a full watch immediately before shutdown.
+	drain := max(subscriberDrainTimeout, s.handlerDeadline+s.progress+ackSyncTimeout)
+	deadline := time.NewTimer(drain)
+	defer deadline.Stop()
 	s.acks.Done()
 	if !waitGroupBefore(&s.acks, deadline.C) {
 		return s.abortClose(errors.New("bus: timed out draining durable acknowledgements"))
@@ -581,6 +574,7 @@ func (s *concurrentDurableSubscriber) shutdown() error {
 }
 
 type ownedSubscription struct {
+	subject   string
 	sub       *nats.Subscription
 	callbacks *callbackGate
 	pump      *subscriptionPump

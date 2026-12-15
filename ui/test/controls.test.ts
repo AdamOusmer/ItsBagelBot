@@ -60,9 +60,9 @@ describe('Button, ButtonLink and IconButton', () => {
     },
     {
       name: 'a static button is a span with no button semantics',
-      props: { as: 'span', variant: 'secondary', style: '--bb-cursor: follow' },
+      props: { as: 'span', variant: 'secondary', style: '--gap: 8px' },
       slots: { default: 'Open guide' },
-      html: `<span class="bb-btn bb-btn--secondary bb-btn--static" style="--bb-cursor: follow">${MARK}<span class="bb-btn__content">Open guide</span></span>`,
+      html: `<span class="bb-btn bb-btn--secondary bb-btn--static" style="--gap: 8px">${MARK}<span class="bb-btn__content">Open guide</span></span>`,
     },
   ]);
 

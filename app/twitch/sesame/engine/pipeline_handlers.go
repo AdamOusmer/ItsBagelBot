@@ -21,9 +21,9 @@ type boundHandler struct {
 	blocked error
 }
 
-func (p *Pipeline) dispatch(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) {
+func (p *Pipeline) dispatch(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) {
 	mctx.EffectScope, mctx.EffectOrdinal = "command", 0
-	err := p.dispatchCommand(ctx, mctx, views, emit)
+	err := p.dispatchCommand(ctx, mctx, intent, emit)
 	if err != nil {
 		p.log.Error("command dispatch failed", module.BIDField(mctx.BroadcasterID), zap.Error(err))
 		notice(ctx, err)
@@ -34,28 +34,32 @@ func (p *Pipeline) dispatch(ctx context.Context, mctx *module.Context, views map
 
 func (p *Pipeline) runHandlers(ctx context.Context, views map[string]projection.ModuleView, emission *emitState, emit module.Emit) {
 	mctx := emission.mctx
-	eventType := mctx.Env.Type
-	route := p.registry.byEvent[eventType]
-	if route == nil {
+	route := p.registry.handlerRoute(emission)
+	if route == nil || len(route.handlers) == 0 {
 		return
 	}
+	stage := startStage(ctx, stageHandlers)
+	p.ensureHandlerLocale(ctx, mctx)
 	if route.alpha {
 		p.loadAlpha(ctx, mctx)
 	}
 	ctx = p.prepareHandlerEffects(ctx, mctx, views, route)
-	switch eventType {
-	case "channel.cheer", "channel.subscription.message", RedemptionAddType:
-		cfg := automodConfigFrom(views, false)
-		mctx.BlocksText, mctx.SpeechPolicy = cfg.BlocksText, cfg.SpeechPolicy
-	}
 	for i := range route.handlers {
 		handler := &route.handlers[i]
-		if !p.enabled(handler.m, views, mctx) {
+		if !handler.bind(mctx, views) {
 			continue
 		}
 		h := boundHandler{registeredHandler: handler, blocked: emission.err}
 		p.runHandler(ctx, mctx, &h, emit)
 	}
+	endStageForError(stage, emission.err, "error")
+}
+
+func (r *Registry) handlerRoute(s *emitState) *eventRoute {
+	if s.intent.plan != nil {
+		return s.intent.plan.route
+	}
+	return r.byEvent[s.mctx.Env.Type]
 }
 
 func (p *Pipeline) loadAlpha(ctx context.Context, mctx *module.Context) {
@@ -84,12 +88,12 @@ func (p *Pipeline) runHandler(ctx context.Context, mctx *module.Context, h *boun
 		return
 	}
 	if err != nil {
-		p.handlerFailed(ctx, mctx, h.m, err)
+		p.handlerFailed(ctx, mctx, *h.m, err)
 		idempotency.Fail(ctx, err)
 		mctx.Failure = err
 		return
 	}
-	if engagedBy(mctx, h.m, before) {
+	if engagedBy(mctx, h.m.Kind, before) {
 		mctx.Engaged = true
 	}
 }
@@ -111,17 +115,17 @@ func (p *Pipeline) invokeHandler(ctx context.Context, c *module.Context, h *boun
 	c.EffectContext = ctx
 	before := c.Emitted
 	err := h.handle(ctx, c, emit)
-	if err == nil {
-		p.recordHandled(ctx, c, h.m, before)
+	if err == nil && c.Emitted > before {
+		p.recordModuleOutputs(ctx, c, moduleLabel(*h.m), before)
 	}
 	return err
 }
 
-func engagedBy(mctx *module.Context, m module.Module, emittedBefore int) bool {
+func engagedBy(mctx *module.Context, kind module.Kind, emittedBefore int) bool {
 	if !viewerEngagement(mctx.Env.Type) {
 		return false
 	}
-	return mctx.Emitted > emittedBefore || m.Kind == module.KindOptIn
+	return mctx.Emitted > emittedBefore || kind == module.KindOptIn
 }
 
 func viewerEngagement(eventType string) bool {
@@ -147,52 +151,4 @@ func notice(ctx context.Context, err error) {
 	if txn := newrelic.FromContext(ctx); txn != nil {
 		monitor.NoticeError(txn, err)
 	}
-}
-
-func (p *Pipeline) enabled(m module.Module, views map[string]projection.ModuleView, mctx *module.Context) bool {
-	if m.Trial {
-		mctx.Config = nil
-		return mctx.Env.Origin == "trial"
-	}
-	if lacksAccess(m, mctx) {
-		return false
-	}
-	switch m.Kind {
-	case module.KindCore:
-		mctx.Config = nil
-		return true
-	case module.KindDefault:
-		mv, ok := views[m.Name]
-		return enabledByView(mv, ok, mctx, module.KindDefault)
-	case module.KindOptIn:
-		mv, ok := views[m.Name]
-		return enabledByView(mv, ok, mctx, module.KindOptIn)
-	default:
-		return false
-	}
-}
-
-func lacksAccess(m module.Module, mctx *module.Context) bool {
-	if m.Beta && !mctx.Regress.IsPremium() {
-		return true
-	}
-	return m.Alpha && !mctx.Alpha
-}
-
-func enabledByView(mv projection.ModuleView, ok bool, mctx *module.Context, kind module.Kind) bool {
-	optIn := kind == module.KindOptIn
-	if optIn && mctx.Env.Origin == "trial" {
-		return false
-	}
-	if !ok {
-		if !optIn {
-			mctx.Config = nil
-		}
-		return !optIn
-	}
-	if !mv.IsEnabled {
-		return false
-	}
-	mctx.Config = mv.Configs
-	return true
 }

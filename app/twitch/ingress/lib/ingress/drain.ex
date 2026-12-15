@@ -27,7 +27,10 @@ defmodule Ingress.Drain do
     :ok
   rescue
     error ->
-      Logger.error("drain failed: #{Exception.message(error)}; shutting down without handoff")
+      Logger.error(
+        "drain failed: #{Platform.LogFormatter.reason(error)}; shutting down without handoff"
+      )
+
       :ok
   end
 
@@ -102,7 +105,10 @@ defmodule Ingress.Drain do
         start_successor(shard_id, attempts - 1)
 
       other ->
-        Logger.warning("successor for shard #{shard_id} did not start: #{inspect(other)}")
+        Logger.warning(
+          "successor for shard #{shard_id} did not start: #{Platform.LogFormatter.reason(other)}"
+        )
+
         :error
     end
   end

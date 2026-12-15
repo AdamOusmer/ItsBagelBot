@@ -46,6 +46,7 @@ type podVolume struct {
 	Name     string `yaml:"name"`
 	EmptyDir *struct {
 		SizeLimit string `yaml:"sizeLimit"`
+		Medium    string `yaml:"medium"`
 	} `yaml:"emptyDir"`
 }
 
@@ -164,7 +165,7 @@ func TestFirstPartyContainersAreHardened(t *testing.T) {
 		"db/overlays/overlays":                    hardened("/tmp"),
 		"app/outgress/outgress":                   hardened(),
 		"db/projector/projector":                  hardened(),
-		"app/sesame/sesame":                       hardened(),
+		"app/sesame/sesame":                       hardened("/run/sesame-private"),
 		"db/transactions/transactions":            hardened(),
 		"app/twitch-ingress/ingress":              hardened(),
 		"db/users/users":                          hardened(),
@@ -195,4 +196,20 @@ func collectFirstParty(w hardenedWorkload, got map[string]containerPosture, unbo
 	if names := pod.unboundedScratch(); firstParty && len(names) > 0 {
 		unbounded[key] = names
 	}
+}
+
+func TestPrivateDiagnosticsUseOnlyBoundedMemory(t *testing.T) {
+	for _, workload := range decodeFile[hardenedWorkload](t, "sesame.yaml") {
+		for _, volume := range workload.pod().Volumes {
+			if volume.Name != "private-diagnostics" {
+				continue
+			}
+			if assert.NotNil(t, volume.EmptyDir) {
+				assert.Equal(t, "Memory", volume.EmptyDir.Medium)
+				assert.Equal(t, "8Mi", volume.EmptyDir.SizeLimit)
+			}
+			return
+		}
+	}
+	t.Fatal("missing private diagnostics volume")
 }

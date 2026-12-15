@@ -2,14 +2,16 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import type { Snippet } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
+  import type { CloudVoice } from '@bagel/kit/voice-plan';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AudioOrb from '@bagel/ui/svelte/AudioOrb.svelte';
+  import { VOICE_SETTLE_MS } from '#lib/components/voice/voice-options';
   import VoiceWheel from './VoiceWheel.svelte';
 
   let { voice, onVoice, orbSize, autoplay = false, lead, tail }: {
-    voice: string;
-    onVoice: (voice: string) => void;
+    voice: CloudVoice;
+    onVoice: (voice: CloudVoice) => void;
     orbSize?: string;
     autoplay?: boolean;
     lead?: Snippet;
@@ -20,7 +22,7 @@
 
   let audio = $state<HTMLAudioElement>();
   let analyser = $state<AnalyserNode | null>(null);
-  let playing = $state<string | null>(null);
+  let playing = $state<CloudVoice | null>(null);
 
   function connect(element: HTMLAudioElement) {
     const context = new AudioContext();
@@ -32,7 +34,15 @@
     return node;
   }
 
-  function play(next: string) {
+  let preview: ReturnType<typeof setTimeout>;
+  onDestroy(() => {
+    clearTimeout(preview);
+    audio?.pause();
+    if (analyser) void (analyser.context as AudioContext).close();
+  });
+
+  function play(next: CloudVoice) {
+    clearTimeout(preview);
     if (!audio) return;
     analyser ??= connect(audio);
     void (analyser.context as AudioContext).resume();
@@ -42,16 +52,20 @@
     }
     audio.src = `/voice-previews/${locale}/${next}.mp3`;
     playing = next;
-    void audio.play().catch(() => (playing = null));
+    void audio.play().catch(() => {
+      if (playing === next) playing = null;
+    });
   }
 
-  function select(next: string) {
+  function select(next: CloudVoice) {
     onVoice(next);
-    if (autoplay && playing !== next) play(next);
+    clearTimeout(preview);
+    if (playing && playing !== next) audio?.pause();
+    if (autoplay) preview = setTimeout(() => play(next), VOICE_SETTLE_MS);
   }
 </script>
 
-<audio bind:this={audio} preload="none" onpause={() => (playing = null)} onended={() => (playing = null)}></audio>
+<audio bind:this={audio} preload="none" onpause={() => { if (audio?.paused) playing = null; }} onended={() => (playing = null)}></audio>
 
 <div class="orb-slot" class:sized={!!orbSize} style:--orb-size={orbSize}>
   <div class="orb-fit"><AudioOrb {analyser} /></div>

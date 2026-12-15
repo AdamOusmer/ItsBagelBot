@@ -23,6 +23,6 @@ Choisissez le code, le jeu de données et l’invariant à tester. Commencez par
 
 Reproduisez l’échec avec les entrées consignées et exécutez le test de régression. Un futur rapport peut utiliser le nom `NNNN-YYYY-MM-DD-scope.md`, avec la graine et la commande de reproduction près du début. Voir les [preuves de validation](/fr/qa/) pour les autres éléments à conserver.
 
-## Limites
+## Rapports
 
-Ce guide ne désigne pas de banc de tests aléatoires et n’affirme pas qu’une exécution a eu lieu. Aucun rapport numéroté de tests aléatoires n’est publié dans cette section.
+- [Revue du chat du 14 décembre 2026](/fr/qa/monkey/0001-2026-12-14-chat/)

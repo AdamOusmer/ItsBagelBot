@@ -10,7 +10,6 @@
     block-size: 40px;
   }
   .bb-gradient-stops__rail {
-    --bb-cursor: quiet;
     display: block;
     inline-size: 100%;
     block-size: 14px;
@@ -28,7 +27,6 @@
     pointer-events: none;
   }
   .bb-gradient-stops__handle {
-    --bb-cursor: knob;
     position: absolute;
     top: 28px;
     translate: -50% -50%;

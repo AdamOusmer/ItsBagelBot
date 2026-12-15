@@ -23,15 +23,24 @@ defmodule Platform.Nats.Requester do
     %{id: {__MODULE__, Keyword.fetch!(opts, :name)}, start: {__MODULE__, :start_link, [opts]}}
   end
 
-  def request(name, subject, body, timeout_ms) when is_integer(timeout_ms) and timeout_ms > 0 do
-    headers = Platform.NewRelic.trace_headers()
-    GenServer.call(name, {:request, subject, body, headers, timeout_ms}, timeout_ms + 1_000)
+  def attached?(name) do
+    GenServer.call(name, :attached?, 500)
   catch
-    :exit, {:noproc, _} -> {:error, :not_connected}
+    :exit, _ -> false
+  end
+
+  def request(name, subject, body, timeout_ms) when is_integer(timeout_ms) and timeout_ms > 0 do
+    deadline = System.monotonic_time(:millisecond) + timeout_ms
+    headers = Platform.NewRelic.trace_headers()
+    GenServer.call(name, {:request, subject, body, headers, deadline}, timeout_ms)
+  catch
+    :exit, {:timeout, _} -> {:error, :timeout}
+    :exit, _ -> {:error, :not_connected}
   end
 
   @impl true
   def init(config) do
+    Process.flag(:message_queue_data, :off_heap)
     send(self(), :attach)
 
     {:ok,
@@ -39,21 +48,32 @@ defmodule Platform.Nats.Requester do
   end
 
   @impl true
+  def handle_call(:attached?, _from, state) do
+    {:reply, state.sid != nil and state.conn == Planes.connection(state.plane), state}
+  end
+
   def handle_call(
-        {:request, _subject, _body, _headers, _timeout_ms},
+        {:request, _subject, _body, _headers, _deadline},
         _from,
         %{conn: nil} = state
       ),
       do: {:reply, {:error, :not_connected}, state}
 
-  def handle_call({:request, subject, body, headers, timeout_ms}, from, state) do
+  def handle_call({:request, _subject, _body, _headers, deadline} = request, from, state) do
+    if System.monotonic_time(:millisecond) >= deadline,
+      do: {:reply, {:error, :timeout}, state},
+      else: publish(request, from, state)
+  end
+
+  defp publish({:request, subject, body, headers, deadline}, from, state) do
     nonce = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
     opts = publish_opts(state.prefix <> "." <> nonce, headers)
 
     case Nats.publish(state.conn.pid, subject, body, opts) do
       :ok ->
-        timer = Process.send_after(self(), {:expired, nonce}, timeout_ms)
-        {:noreply, %{state | waiting: Map.put(state.waiting, nonce, {from, timer})}}
+        timer = Process.send_after(self(), {:expired, nonce}, deadline, abs: true)
+        waiting = Map.put(state.waiting, nonce, {from, timer, deadline})
+        {:noreply, %{state | waiting: waiting}}
 
       {:error, _reason} ->
         {:reply, {:error, :not_connected}, state}
@@ -73,8 +93,11 @@ defmodule Platform.Nats.Requester do
     end
   end
 
-  def handle_info({:msg, %{sid: sid} = message}, %{sid: sid} = state),
-    do: {:noreply, settle(state, nonce(message.topic, state.skip), answer(message))}
+  def handle_info(
+        {:msg, %{sid: sid, gnat: pid} = message},
+        %{sid: sid, conn: %{pid: pid}} = state
+      ),
+      do: {:noreply, settle(state, nonce(message.topic, state.skip), answer(message))}
 
   def handle_info({:expired, nonce}, state),
     do: {:noreply, settle(state, nonce, {:error, :timeout})}
@@ -82,10 +105,10 @@ defmodule Platform.Nats.Requester do
   def handle_info({:DOWN, _ref, :process, pid, _reason}, %{conn: %{pid: pid}} = state) do
     Process.send_after(self(), :attach, @retry_ms)
 
-    for {_nonce, {from, timer}} <- state.waiting do
-      Process.cancel_timer(timer)
+    Enum.each(state.waiting, fn {_nonce, {from, timer, _deadline}} ->
+      Process.cancel_timer(timer, async: true, info: false)
       GenServer.reply(from, {:error, :not_connected})
-    end
+    end)
 
     {:noreply, %{state | conn: nil, sid: nil, waiting: %{}}}
   end
@@ -107,9 +130,10 @@ defmodule Platform.Nats.Requester do
       {nil, _waiting} ->
         state
 
-      {{from, timer}, waiting} ->
-        Process.cancel_timer(timer)
-        GenServer.reply(from, result)
+      {{from, timer, deadline}, waiting} ->
+        Process.cancel_timer(timer, async: true, info: false)
+        expired = System.monotonic_time(:millisecond) >= deadline
+        GenServer.reply(from, if(expired, do: {:error, :timeout}, else: result))
         %{state | waiting: waiting}
     end
   end

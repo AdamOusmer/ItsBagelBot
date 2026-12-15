@@ -40,11 +40,13 @@ local existing=redis.call('TTL',KEYS[1]); if existing<0 or existing<ttl then red
 return 1`)
 
 var hashSnapshotReadScript = valkey_go.NewLuaScriptReadOnly(`-- module-only settings snapshot
+local include={}
+for _,field in ipairs(ARGV) do include[field]=true end
 local fields=redis.call('HGETALL',KEYS[1])
 local out={}
 for i=1,#fields,2 do
  local name=fields[i]
- if name == 'modules:projected' or string.sub(name,1,7) == 'module:' then
+ if include[name] or name == 'modules:projected' or string.sub(name,1,7) == 'module:' then
   out[#out+1]=name; out[#out+1]=fields[i+1]
  end
 end
@@ -56,6 +58,6 @@ func RunHashSnapshotSeed(ctx context.Context, client valkey_go.Client, keys, arg
 }
 
 // RunHashSnapshotRead runs the read-only filtered hash snapshot script.
-func RunHashSnapshotRead(ctx context.Context, client valkey_go.Client, key string) valkey_go.ValkeyResult {
-	return hashSnapshotReadScript.Exec(ctx, client, []string{key}, nil)
+func RunHashSnapshotRead(ctx context.Context, client valkey_go.Client, key string, fields ...string) valkey_go.ValkeyResult {
+	return hashSnapshotReadScript.Exec(ctx, client, []string{key}, fields)
 }

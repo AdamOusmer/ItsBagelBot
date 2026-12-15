@@ -12,7 +12,7 @@ defmodule Ingress.Squash do
   @type base :: %{
           broadcaster_user_id: String.t(),
           broadcaster_user_login: String.t() | nil,
-          lane: :premium | :standard,
+          lane: Config.chat_lane(),
           text: String.t(),
           emotes: [map()]
         }
@@ -30,25 +30,25 @@ defmodule Ingress.Squash do
 
   @spec observe(base(), sender(), GenServer.server()) :: :first | :buffered
   def observe(base, sender, server \\ __MODULE__) do
-    observe_keyed(server, &prepared_key/1, base, {:prepared, base, sender})
+    observe_keyed(server, {:prepared, base, sender})
   end
 
-  @spec observe_chat(:premium | :standard, map(), String.t(), map()) :: :first | :buffered
+  @spec observe_chat(Config.chat_lane(), map(), String.t(), map()) :: :first | :buffered
   def observe_chat(lane, event, text, meta) do
-    observe_keyed(__MODULE__, &chat_key/1, {event, text, meta}, {:chat, lane, event, text, meta})
+    observe_keyed(__MODULE__, {:chat, lane, event, text, meta})
   end
 
-  defp prepared_key(base) do
+  defp cohort_key({:prepared, base, _sender}) do
     {base.broadcaster_user_id, base[:origin], base[:trial_generation], String.trim(base.text)}
   end
 
-  defp chat_key({event, text, meta}) do
+  defp cohort_key({:chat, _lane, event, text, meta}) do
     {event["broadcaster_user_id"], Map.get(meta, :origin), Map.get(meta, :trial_generation),
      String.trim(text)}
   end
 
-  defp observe_keyed(server, key_of, source, entry) do
-    key = key_of.(source)
+  defp observe_keyed(server, entry) do
+    key = cohort_key(entry)
 
     with %{table: table, server: owner, window_ms: window_ms} <- context(server, key) do
       do_observe(table, owner, key, entry, window_ms)
@@ -131,15 +131,18 @@ defmodule Ingress.Squash do
   end
 
   defp collect_duplicate({key, generation} = cohort_key, single, state) do
-    cohorts = Map.update(state.cohorts, cohort_key, single, &join(&1, single))
-    cohort = Map.fetch!(cohorts, cohort_key)
+    cohort =
+      case state.cohorts do
+        %{^cohort_key => previous} -> join(previous, single)
+        _ -> single
+      end
 
     if cohort.count >= state.max_senders do
       emit(cohort, state)
       delete_generation(state.table, key, generation)
-      {:noreply, %{state | cohorts: Map.delete(cohorts, cohort_key)}}
+      {:noreply, %{state | cohorts: Map.delete(state.cohorts, cohort_key)}}
     else
-      {:noreply, %{state | cohorts: cohorts}}
+      {:noreply, %{state | cohorts: Map.put(state.cohorts, cohort_key, cohort)}}
     end
   end
 
@@ -157,14 +160,15 @@ defmodule Ingress.Squash do
     now = now_ms()
 
     cohorts =
-      state.cohorts
-      |> Enum.filter(fn {{key, generation}, _cohort} ->
-        expired?(state.table, key, generation, now)
-      end)
-      |> Enum.reduce(state.cohorts, fn {{key, _generation} = cohort_key, cohort}, acc ->
-        :ets.delete(state.table, key)
-        emit(cohort, state)
-        Map.delete(acc, cohort_key)
+      Enum.reduce(state.cohorts, state.cohorts, fn {{key, generation} = cohort_key, cohort},
+                                                   acc ->
+        if expired?(state.table, key, generation, now) do
+          :ets.delete(state.table, key)
+          emit(cohort, state)
+          Map.delete(acc, cohort_key)
+        else
+          acc
+        end
       end)
 
     :ets.select_delete(state.table, [{{:_, :"$1", :_}, [{:"=<", :"$1", now}], [true]}])
@@ -180,7 +184,7 @@ defmodule Ingress.Squash do
   end
 
   defp emit(%{base: base, senders: senders, count: count, trace: trace}, state) do
-    distinct = senders |> Enum.map(& &1.chatter_user_id) |> Enum.uniq() |> length()
+    distinct = senders |> MapSet.new(& &1.chatter_user_id) |> MapSet.size()
     ordered = Enum.reverse(senders)
 
     message = %{

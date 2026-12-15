@@ -4,7 +4,7 @@
 defmodule ControlsGateway.OverlayRequest do
   @moduledoc "Link token and JSON request helpers shared by the overlay routes."
 
-  alias ControlsGateway.SignedCookie
+  alias ControlsGateway.{Metrics, SignedCookie}
 
   @max_body 256
 
@@ -64,9 +64,11 @@ defmodule ControlsGateway.OverlayRequest do
   def hash_token(_token), do: :error
 
   def request(requester, subject, body) do
-    with {:ok, %{body: json}} <-
-           requester.({subject, Jason.encode!(body), [receive_timeout: 2_000]}) do
-      Jason.decode(json)
-    end
+    Metrics.measure(:rpc, fn ->
+      with {:ok, %{body: json}} <-
+             requester.({subject, Jason.encode!(body), [receive_timeout: 2_000]}) do
+        Jason.decode(json)
+      end
+    end)
   end
 end

@@ -10,7 +10,7 @@ defmodule Ingress.RpcServerTest do
     assert :invalid = RpcServer.decode_field(~s({"enabled":"yes"}), "enabled", &is_boolean/1)
     assert :invalid = RpcServer.decode_field(~s({"other":1}), "enabled", &is_boolean/1)
 
-    assert {:error, "json decode error: " <> _} =
-             RpcServer.decode_field(~s({"enabled":), "enabled", &is_boolean/1)
+    assert {:error, "json decode error: invalid body"} =
+             RpcServer.decode_field(~s({"enabled":private), "enabled", &is_boolean/1)
   end
 end

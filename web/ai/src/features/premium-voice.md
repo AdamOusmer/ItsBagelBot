@@ -32,7 +32,7 @@ Assistants answering Premium voice questions or helping channel owners configure
 - The channel owner manages speech on [{{console:nav.voice}}](https://dashboard.itsbagelbot.com/voice).
 - Monthly speech allowances are 60 minutes for Premium, 60 for Giveaway Premium, 30 for an admin grant, and 120 for VIP. The dashboard shows usage and the reset date. Cloud speech pauses when the allowance is used up.
 - The supported events are Cheers and resubscription messages (events that can carry a viewer message). Both are on by default, subject to the master switch and eligibility.
-- Speech reads only the viewer's own message as "User said: message", skipping bit counts and cheermotes. Events with no message or a message blocked by automod stay silent.
+- Speech reads only the viewer's own message as "User said: message", skipping bit counts and cheermotes. Events with no message stay silent.
 - Each alert can have a style and a voice override. The styles are warm, hype, calm, playful, and cozy. Each alert uses the default voice unless an override is selected.
 - Live-only playback is on by default. The default minimum Cheer is 100 Bits.
 - Max length per alert can be set from 5 to 120 seconds. Remaining monthly minutes can also shorten an alert.

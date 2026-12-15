@@ -67,6 +67,7 @@ type ModuleWrite struct {
 }
 
 type ModulePatch struct {
+	configOnly  bool
 	UserID      string
 	Name        string
 	IsEnabled   bool
@@ -159,9 +160,10 @@ func (s *Services) watchLoyaltyToggle(ctx context.Context, userID, name string, 
 		return func() {}
 	}
 	rows, err := s.ListModules(ctx, userID)
-	before, _ := moduleRow(rows, name)
+	row := ModuleRow(rows, name)
+	before := row != nil && row.IsEnabled
 	return func() {
-		if err != nil || before.IsEnabled != enabled {
+		if err != nil || before != enabled {
 			s.EdgePurger.ScheduleLeaderboardPurge(context.WithoutCancel(ctx), userID)
 		}
 	}
@@ -194,7 +196,10 @@ func (s *Services) UpsertModule(ctx context.Context, up ModuleUpsert) (ModuleWri
 }
 
 func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchResult, error) {
-	afterWrite := s.watchLoyaltyToggle(ctx, p.UserID, p.Name, p.IsEnabled)
+	afterWrite := func() {}
+	if !p.configOnly {
+		afterWrite = s.watchLoyaltyToggle(ctx, p.UserID, p.Name, p.IsEnabled)
+	}
 	partial, err := codec.Marshal(p.Partial)
 	if err != nil {
 		return ModulePatchResult{}, err
@@ -230,8 +235,15 @@ func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, p
 	if err != nil {
 		return err
 	}
-	row, _ := moduleRow(rows, name)
-	_, err = s.PatchModule(ctx, ModulePatch{UserID: userID, Name: name, IsEnabled: row.IsEnabled, Partial: partial})
+	row := ModuleRow(rows, name)
+	_, revision := ModuleEditState(row)
+	result, err := s.PatchModule(ctx, ModulePatch{
+		UserID: userID, Name: name, IsEnabled: row != nil && row.IsEnabled,
+		Partial: partial, ExpectedRev: &revision, configOnly: true,
+	})
+	if result.Conflict {
+		return rpc.Refusal("module settings changed", rpc.CodeConflict)
+	}
 	return err
 }
 
@@ -240,15 +252,19 @@ func (s *Services) ReadModuleBlob(ctx context.Context, userID, modID string) (Mo
 	if err != nil {
 		return ModuleBlob{}, err
 	}
+	return ModuleBlobFromRows(rows, modID), nil
+}
+
+func ModuleBlobFromRows(rows []contract.ModuleView, modID string) ModuleBlob {
 	blob := ModuleBlob{Configs: map[string]any{}}
-	if row, found := moduleRow(rows, modID); found {
+	if row := ModuleRow(rows, modID); row != nil {
 		blob.Enabled = row.IsEnabled
 		_ = json.Unmarshal(row.Configs, &blob.Configs)
 		if blob.Configs == nil {
 			blob.Configs = map[string]any{}
 		}
 	}
-	return blob, nil
+	return blob
 }
 
 func (s *Services) SetModuleEnabled(ctx context.Context, userID, modID string, enabled bool) (*contract.ModuleView, error) {
@@ -256,10 +272,7 @@ func (s *Services) SetModuleEnabled(ctx context.Context, userID, modID string, e
 	if err != nil {
 		return nil, err
 	}
-	if row, found := moduleRow(written.Modules, modID); found {
-		return &row, nil
-	}
-	return nil, nil
+	return ModuleRow(written.Modules, modID), nil
 }
 
 func commandView(cmd CommandInput) contract.CommandView {

@@ -18,15 +18,15 @@ func (v *Store) ClaimUnknownLive(ctx context.Context, id uint64) (bool, error) {
 	return pkg_valkey.ClaimOnce(ctx, v.primary, "live:cold:"+strconv.FormatUint(id, 10), 30*time.Second)
 }
 
-var admissionFields = []string{"status", "banned", "account_created_at", "lifecycle"}
-var runtimeFields = append(admissionFields, "active", "locale", "commands_page_hidden", "leaderboard_page_hidden", "creator_code", "songqueue_page_hidden", "voice_plan", "alpha")
+var runtimeFields = [...]string{"status", "banned", "account_created_at", "lifecycle", "active", "locale", "commands_page_hidden", "leaderboard_page_hidden", "creator_code", "songqueue_page_hidden", "voice_plan", "alpha"}
+var admissionFields = runtimeFields[:4]
 
 func (v *Store) GetAdmission(ctx context.Context, id uint64) (User, bool, error) {
 	return v.readRuntime(ctx, id, admissionFields)
 }
 
 func (v *Store) GetUserRuntime(ctx context.Context, id uint64) (User, bool, error) {
-	return v.readRuntime(ctx, id, runtimeFields)
+	return v.readRuntime(ctx, id, runtimeFields[:])
 }
 
 func (v *Store) readRuntime(ctx context.Context, id uint64, names []string) (User, bool, error) {
@@ -36,7 +36,19 @@ func (v *Store) readRuntime(ctx context.Context, id uint64, names []string) (Use
 	if err != nil {
 		return User{}, false, err
 	}
-	if len(fields) < len(names) || fields[0] == "" {
+	return parseRuntime(fields, len(names))
+}
+
+func userFromSettings(values map[string]string) (User, bool, error) {
+	var fields [len(runtimeFields)]string
+	for i, name := range runtimeFields {
+		fields[i] = values[name]
+	}
+	return parseRuntime(fields[:], len(fields))
+}
+
+func parseRuntime(fields []string, required int) (User, bool, error) {
+	if len(fields) < required || fields[0] == "" {
 		return User{}, false, nil
 	}
 	u := User{Status: fields[0], Banned: fields[1] == "1"}

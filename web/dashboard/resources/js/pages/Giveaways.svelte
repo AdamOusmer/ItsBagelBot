@@ -30,7 +30,9 @@
 
   const { t } = getI18n();
   const def = moduleDef(MOD.giveaway)!;
-  const loadKey = 'giveaways:live';
+  const settingsKey = 'giveaways:settings';
+  const roundsKey = 'giveaways:rounds';
+  const refreshKey = (action: URL) => action.search === '?/savePresets' ? settingsKey : roundsKey;
 
   let live: LiveGiveaways = $derived(data.live);
   let now = $state(untrack(() => data.serverNow));
@@ -76,7 +78,7 @@
       const next: LiveGiveaways = await response.json();
       if (request.signal.aborted) return;
       if (completed(next)) {
-        await invalidate(loadKey);
+        await invalidate(roundsKey);
         return;
       }
       live = next.degraded ? { ...live, degraded: true } : next;
@@ -86,14 +88,14 @@
     }
   }
 
-  const submit: SubmitFunction = ({ cancel }) => {
+  const submit: SubmitFunction = ({ action, cancel }) => {
     if (busy || setting) return cancel();
     busy = true;
     poll?.abort();
     return async ({ result, update }) => {
       try {
         await update({ reset: false, refreshAll: false });
-        if (refreshAfter(result)) await invalidate(loadKey);
+        if (refreshAfter(result)) await invalidate(refreshKey(action));
       } finally {
         busy = false;
       }
@@ -114,7 +116,7 @@
       const result = await postAction(action, body);
       if (!result?.ok) toast('danger', result?.error ?? t('giveaways.actionFailed'));
       statuses[key] = result?.ok ? 'saved' : 'error';
-      await invalidate(loadKey);
+      await invalidate(settingsKey);
     } finally {
       setting = '';
     }

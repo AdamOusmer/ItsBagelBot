@@ -26,10 +26,7 @@ func New(env string) *zap.Logger {
 		config.EncoderConfig.LevelKey = "level"
 		config.EncoderConfig.MessageKey = "message"
 
-		config.Sampling = &zap.SamplingConfig{
-			Initial:    100,
-			Thereafter: 100,
-		}
+		config.Sampling = nil
 	} else if env == "development" || env == "debug" {
 		config = zap.NewDevelopmentConfig()
 		config.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
@@ -37,7 +34,7 @@ func New(env string) *zap.Logger {
 		panic("Unknown environment for logger: " + env)
 	}
 
-	logger, err := config.Build()
+	logger, err := config.Build(privacy(env == "production"))
 	if err != nil {
 		panic(err)
 	}

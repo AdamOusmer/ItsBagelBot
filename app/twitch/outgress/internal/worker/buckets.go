@@ -138,9 +138,9 @@ func waitForSystemGuard(ctx context.Context, wait time.Duration) error {
 	}
 }
 
-func (w *Worker) take(ctx context.Context, req ratelimit.Request) error {
+func (w *Worker) take(ctx context.Context, req ratelimit.Request) (result error) {
 	started := time.Now()
-	defer recordStageDuration(ctx, "outgress.limiter_ms", started)
+	defer func() { recordStageDuration(ctx, stageLimiter, started, result != nil) }()
 	allowed, err := w.limiter.Allow(ctx, req)
 	if err != nil {
 		return err
@@ -151,9 +151,9 @@ func (w *Worker) take(ctx context.Context, req ratelimit.Request) error {
 	return nil
 }
 
-func (w *Worker) takeOrdered(ctx context.Context, first, shared ratelimit.Request) error {
+func (w *Worker) takeOrdered(ctx context.Context, first, shared ratelimit.Request) (result error) {
 	started := time.Now()
-	defer recordStageDuration(ctx, "outgress.limiter_ms", started)
+	defer func() { recordStageDuration(ctx, stageLimiter, started, result != nil) }()
 	denied, err := w.limiter.AllowOrdered(ctx, first, shared)
 	if err != nil {
 		return err

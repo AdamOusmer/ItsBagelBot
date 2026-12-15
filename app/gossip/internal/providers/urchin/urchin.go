@@ -67,7 +67,7 @@ func New(cfg Config, d provider.Deps) provider.Provider {
 		Budget(p.sniperBudget).
 		Fallback("score lookup failed").
 		Fetch(p.sniperFetch)
-	b.Endpoint("tags").Timeout(handlerTimeout).
+	b.Endpoint("tags").BatchWidth(maxBurst).Timeout(handlerTimeout).
 		Cached(tagsTTL, negativeTTL).
 		Reply(tagsErrReply).
 		Budget(p.budget).
@@ -95,7 +95,7 @@ func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
 		limiter: d.Limiter,
 		buckets: core.NewPacedBuckets("ratelimit:gossip:urchin", cfg.RateLimit, rateWindowSeconds, maxBurst),
 	}
-	a.tags = newTagsBatcher(a, window)
+	a.tags = &tagsBatcher{http: a.http, window: window}
 	return a
 }
 
@@ -205,7 +205,7 @@ func (p *api) playerTags(ctx context.Context, acct account) (tagsResponse, error
 	id := acct.cacheKey()
 	fetch := func(ctx context.Context) (tagsResponse, error) { return p.fetchTags(ctx, acct) }
 	if cuuid, ok := canonicalUUID(acct); ok {
-		id = cuuid
+		id = string(cuuid)
 		fetch = func(ctx context.Context) (tagsResponse, error) { return p.tags.await(ctx, cuuid) }
 	}
 	key := core.Key(providerName, "playertags", id)

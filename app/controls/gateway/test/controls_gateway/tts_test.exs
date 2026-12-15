@@ -232,7 +232,7 @@ defmodule ControlsGateway.TtsTest do
   end
 
   @tag overlay_check: %{error: "unavailable"}
-  test "unavailable checks are logged with the user id on status and stream open", %{
+  test "unavailable checks are logged without the user id on status and stream open", %{
     http_port: port
   } do
     headers = [cookie(port)]
@@ -245,12 +245,13 @@ defmodule ControlsGateway.TtsTest do
       end)
 
     expected = [
-      "TTS check unavailable user_id=#{@user_id}",
-      "TTS events status unavailable user_id=#{@user_id}",
-      "TTS events unavailable user_id=#{@user_id}"
+      "TTS check unavailable",
+      "TTS events status unavailable",
+      "TTS events unavailable"
     ]
 
     for line <- expected, do: assert(log =~ line)
+    refute log =~ "user_id="
   end
 
   test "a published clip reaches an open stream with a handle until it is acked", %{
@@ -446,7 +447,8 @@ defmodule ControlsGateway.TtsTest do
         assert HttpClient.await(live, & &1.done).done
       end)
 
-    assert log =~ "TTS events stream closed user_id=#{@user_id} reason=revoked"
+    assert log =~ "TTS events stream closed reason=revoked"
+    refute log =~ "user_id="
     HttpClient.close(live)
   end
 

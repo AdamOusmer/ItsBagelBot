@@ -133,7 +133,7 @@ defmodule Ingress.HordeSupervisorTest do
     assert {:error, :timeout} = HordeSupervisor.start_child(proxy, spec, 10)
     assert_receive {:late_start, {:ok, pid}}, 1_000
     assert Process.alive?(pid)
-    assert [{^pid, _}] = Horde.Registry.lookup(Ingress.Registry, {:rescue, 7})
+    assert_rescue_owner(7, pid)
     assert {:error, {:already_started, ^pid}} = HordeSupervisor.start_child(supervisor, spec)
 
     state = ConduitManager.refresh_rescues(%{rescues: %{}, unhealthy_counts: %{7 => 2}})
@@ -160,8 +160,7 @@ defmodule Ingress.HordeSupervisorTest do
              ShardSession.handle_info({:DOWN, ref, :process, winner, :normal}, state)
 
     assert recovered.name_state == :rescue
-    assert [{owner, _}] = Horde.Registry.lookup(Ingress.Registry, {:rescue, 4})
-    assert owner == self()
+    assert_rescue_owner(4, self())
     assert [] = Horde.Registry.lookup(Ingress.Registry, {:shard, 4})
 
     assert {:reply, {:error, :rescue_session}, ^recovered} =
@@ -169,6 +168,12 @@ defmodule Ingress.HordeSupervisorTest do
 
     assert {:reply, {:error, :rescue_session}, ^recovered} =
              ShardSession.handle_call(:reclaim_name, self(), recovered)
+  end
+
+  defp assert_rescue_owner(id, owner) do
+    assert Ingress.EnvCase.eventually(fn ->
+             match?([{^owner, _}], Horde.Registry.lookup(Ingress.Registry, {:rescue, id}))
+           end)
   end
 
   defp start_registry do

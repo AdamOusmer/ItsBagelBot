@@ -40,6 +40,6 @@ export function installSvelteKitShim({ routes, dependencies = {}, preload }: Shi
   router.on('httpException', (event) => {
     const { response } = event.detail;
     if (response.headers['x-inertia']) return;
-    reportFailure(event, response.status);
+    if (response.status === 429 || response.status >= 500) reportFailure(event, response.status);
   });
 }

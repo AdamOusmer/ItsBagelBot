@@ -26,7 +26,7 @@ defmodule ControlsGateway.ProjectorCacheTest do
     generation: @generation,
     allowed: true,
     premium: false,
-    document: %{"template" => "powered", "config" => %{}}
+    document: %{"kind" => "system", "template" => "powered", "config" => %{}}
   }
 
   setup do

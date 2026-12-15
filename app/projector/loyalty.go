@@ -35,7 +35,7 @@ func newLoyaltyCounters(nc *nats.Conn, prefix string) *loyaltyCounters {
 }
 
 func (l *loyaltyCounters) get(ctx context.Context, userID, name string) (int64, bool) {
-	reply, ok := l.call(ctx, "counter.get", loyaltyrpc.Request{UserID: userID, Name: name})
+	reply, ok := l.call(ctx, loyaltyrpc.VerbCounterGet, loyaltyrpc.Request{UserID: userID, Name: name})
 	return foundValue(reply), ok
 }
 
@@ -47,12 +47,12 @@ func foundValue(reply loyaltyrpc.Reply) int64 {
 }
 
 func (l *loyaltyCounters) board(ctx context.Context, name string, limit int) ([]loyaltyrpc.CounterRank, bool) {
-	reply, ok := l.call(ctx, "counter.board", loyaltyrpc.Request{UserID: "0", Name: name, Limit: limit})
+	reply, ok := l.call(ctx, loyaltyrpc.VerbCounterBoard, loyaltyrpc.Request{UserID: "0", Name: name, Limit: limit})
 	return reply.Board, ok
 }
 
-func (l *loyaltyCounters) call(ctx context.Context, verb string, req loyaltyrpc.Request) (loyaltyrpc.Reply, bool) {
-	reply, err := l.request(ctx, l.prefix+"."+verb, req)
+func (l *loyaltyCounters) call(ctx context.Context, verb loyaltyrpc.Verb, req loyaltyrpc.Request) (loyaltyrpc.Reply, bool) {
+	reply, err := l.request(ctx, l.prefix+"."+string(verb), req)
 	if err != nil {
 		return loyaltyrpc.Reply{}, false
 	}

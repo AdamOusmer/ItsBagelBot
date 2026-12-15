@@ -23,18 +23,14 @@ func Middleware() web.Middleware {
 		if route == "" {
 			route = "unmatched"
 		}
-		span.SetName(r.Method + " " + route)
 		span.SetAttributes(
 			attribute.String("route.id", route),
-			attribute.String("http.method", r.Method),
+			attribute.String("url.path", route),
 			attribute.Bool("enduser.authenticated", session.Current(r) != nil),
 			attribute.Bool("stream", strings.Contains(r.Header.Get("Accept"), "text/event-stream")),
 		)
 		res := next(r)
 		if res.Status >= http.StatusInternalServerError {
-			if cause := res.Cause(); cause != nil {
-				span.RecordError(cause)
-			}
 			span.SetStatus(codes.Error, http.StatusText(res.Status))
 		}
 		return res

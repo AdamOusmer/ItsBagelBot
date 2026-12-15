@@ -23,7 +23,6 @@ import (
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/handlers/voice/settings"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
@@ -98,8 +97,8 @@ func voicePanels(ctx context.Context, svc *services.Services, sess *session.Sess
 	if rowsErr != nil || overlay == nil {
 		return panels
 	}
-	panels["alerts"] = alertsView(commands.ModuleRow(rows, alertsModule))
-	panels["command"] = commandView(commands.ModuleRow(rows, ttsModule))
+	panels["alerts"] = alertsView(services.ModuleRow(rows, alertsModule))
+	panels["command"] = commandView(services.ModuleRow(rows, ttsModule))
 	return panels
 }
 
@@ -229,7 +228,7 @@ func saveAlerts(c call, save settings.VoiceSave) (conflict bool, rev int, err er
 	if err != nil {
 		return false, 0, err
 	}
-	row := commands.ModuleRow(rows, alertsModule)
+	row := services.ModuleRow(rows, alertsModule)
 	if len(save.Alerts) == 0 {
 		_, current := services.ModuleEditState(row)
 		return false, current, nil
@@ -334,7 +333,7 @@ func writeCommand(c call, parsed settings.CommandSave) (commandResult, error) {
 	if err != nil {
 		return commandResult{}, err
 	}
-	row := commands.ModuleRow(rows, ttsModule)
+	row := services.ModuleRow(rows, ttsModule)
 	enabled := row != nil && row.IsEnabled
 	if parsed.Enabled != nil {
 		enabled = *parsed.Enabled

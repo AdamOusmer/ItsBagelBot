@@ -132,5 +132,7 @@
   "rewardPaused": "приостановлена",
   "rewardResumed": "возобновлена",
   "rewardCooldown": "время ожидания: {cooldown}",
-  "rewardCooldownOff": "время ожидания отключено"
+  "rewardCooldownOff": "время ожидания отключено",
+  "running": "Проверяем этот сценарий",
+  "unavailable": "Проверка не завершилась. Повторите, чтобы увидеть результаты."
 }

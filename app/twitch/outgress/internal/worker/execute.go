@@ -35,7 +35,7 @@ type twitchRateLimited struct {
 	retryAfter time.Duration
 }
 
-func (e twitchRateLimited) Error() string            { return fmt.Sprintf("twitch 429 on %s", e.endpoint) }
+func (e twitchRateLimited) Error() string             { return fmt.Sprintf("twitch 429 on %s", e.endpoint) }
 func (e twitchRateLimited) ExpectedNack() bool        { return true }
 func (e twitchRateLimited) RetryAfter() time.Duration { return e.retryAfter }
 
@@ -69,10 +69,10 @@ func (w *Worker) executeHelix(ctx context.Context, payload *outgress.Message) (h
 
 func (w *Worker) executeRequest(ctx context.Context, payload *outgress.Message) (*http.Response, error) {
 	started := time.Now()
-	defer recordStageDuration(ctx, "outgress.twitch_ms", started)
 
 	res, err := w.callTwitch(ctx, twitch.ParseIdentity(payload.As), payload.BroadcasterID,
 		twitch.HelixCall{Method: payload.Method, Endpoint: payload.Endpoint, Body: payload.Payload})
+	recordStageDuration(ctx, stageTwitch, started, err != nil || res.StatusCode >= 400)
 	if err != nil {
 		w.log.Error("twitch request failed", zap.Error(err))
 		return nil, err

@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
 )
@@ -22,13 +23,19 @@ const autoTimerPrefix = "auto:"
 func (p *Pipeline) automationsEnabled(ctx context.Context, broadcasterID uint64) bool {
 	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: AutomationsModuleName, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
+		idempotency.Fail(ctx, err)
 		p.log.Warn("automations: module state read failed", module.BIDField(broadcasterID), zap.Error(err))
 	}
 	return state == ModuleOn
 }
 
 func (p *Pipeline) timerAutomations(ctx context.Context, broadcasterID uint64) []automation.Automation {
-	if p.automations.Source == nil || p.automationsLockedFor(ctx, broadcasterID) {
+	if p.automations.Source == nil {
+		return nil
+	}
+	locked, err := p.automationLock(ctx, broadcasterID)
+	if locked {
+		idempotency.Fail(ctx, err)
 		return nil
 	}
 	if !p.automationsEnabled(ctx, broadcasterID) {
@@ -36,6 +43,7 @@ func (p *Pipeline) timerAutomations(ctx context.Context, broadcasterID uint64) [
 	}
 	list, err := p.automations.Source.Automations(ctx, broadcasterID)
 	if err != nil {
+		idempotency.Fail(ctx, err)
 		p.log.Warn("automations: timer load failed", module.BIDField(broadcasterID), zap.Error(err))
 		return nil
 	}
@@ -127,6 +135,7 @@ func (p *Pipeline) timerPlan(ctx context.Context, broadcasterID uint64, automati
 		}
 		index, err := p.automations.Source.AutomationIndex(ctx, broadcasterID)
 		if err != nil {
+			idempotency.Fail(ctx, err)
 			p.log.Warn("automations: timer load failed", module.BIDField(broadcasterID), zap.Error(err))
 			return nil, false
 		}

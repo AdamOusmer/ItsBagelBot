@@ -52,6 +52,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -207,7 +208,7 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 192Mi
+              memory: 96Mi
             limits:
               cpu: 1000m
               memory: 384Mi

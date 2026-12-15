@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES, defaultSongsConfig, defaultPoweredConfig, type SongStyle } from '@bagel/kit/overlays';
@@ -20,7 +21,8 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
-  import { getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
+  import type { OverlayView } from '#lib/wire/overlays';
+  import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
   import { previewFrame } from '#lib/preview-frame';
   import type { SystemSettings } from '#lib/wire/overlays';
@@ -51,7 +53,7 @@
   const tabs = $derived(categories.map(c => ({ href: c.href, label: c.label, count: c.count, current: c.id === category })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category !== 'widgets');
-  const editor = $derived('/overlays/' + (category === 'support' ? 'powered' : 'songqueue') + '?id=' + target?.id);
+  const editor = $derived(target ? editorUrl(category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
   const links = getOverlayLinks();
   const draft = getOverlayDraft();
   const current = $derived.by(() => {
@@ -73,17 +75,17 @@
     }
   }
 
-  async function added(item: Added | null) {
+  async function added(item: Added | null, template: OverlayView['template']) {
     if (!item?.id) return toast('danger', t('overlays.listFailed'));
     if (item.url) links()?.set(item.id, item.url);
-    await goto('/overlays/hub');
+    await goto(editorUrl(template, item.id));
   }
 
-  async function add(template: string, style?: StudioConfig['style']) {
+  async function add(template: OverlayView['template'], style?: StudioConfig['style']) {
     const body = new FormData();
     body.set('template', template);
     if (style) body.set('style', style);
-    await added(await postAction<Added>('add', body, '/overlays/browse'));
+    await added(await postAction<Added>('add', body, '/overlays/browse'), template);
   }
 
   async function choose(next: StudioConfig) {
@@ -143,7 +145,7 @@
   {#if category === 'widgets'}
     <Grid min="24rem" gap={5}>
       {#each categories.slice(1) as c}
-        <Card as="a" href={c.href} hover flush style="--bb-cursor: quiet">
+        <Card as="a" href={c.href} hover flush>
           <div class="art" class:warm={c.id === 'support'}>
             <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" use:previewFrame={c.url}
               sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
@@ -157,6 +159,16 @@
           </div>
         </Card>
       {/each}
+      <Card as="section" flush>
+        <div class="art"><ChatPreview widget={{ kind: 'chatbox', settings: {} }} /></div>
+        <div class="caption">
+          <div class="copy">
+            <Heading as="h2" level={4}><bb-fit>{t('overlayEditor.kind.chatbox')}</bb-fit></Heading>
+            <div class="line bb-fit-box"><Text as="span" size="sm" tone="muted"><bb-fit mode="block">{t('overlayEditor.kindHint.chatbox')}</bb-fit></Text></div>
+          </div>
+          <Button variant="secondary" disabled={busy} onclick={() => run(() => add('chatbox'))}><bb-fit>{t('overlayEditor.ui.addWidget')}</bb-fit></Button>
+        </div>
+      </Card>
     </Grid>
   {:else}
     <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}

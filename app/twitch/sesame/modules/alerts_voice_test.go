@@ -53,8 +53,6 @@ type alertVoiceCase struct {
 	missingID  bool
 	wantSkip   speechSkipReason
 	offline    bool
-	blocked    string
-	automodOff bool
 	wantChat   bool
 	wantChecks int
 	wantSpeech speechExpectation
@@ -85,17 +83,14 @@ func TestProcessAlertVoiceOutputs(t *testing.T) {
 		{name: "cheer strips cheermotes and skips bits amount", event: eventInput{"channel.cheer", cheerWithViewerText, `{"__rev":10,"cheerTtsVoice":"Zephyr","cheerTtsStyle":"calm"}`},
 			wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"Cool laugh Viewer said: whispers {user}!", "calm, gentle, relaxed", "Zephyr"}},
 		{name: "cheer with only cheermotes skips speech without checking allowance", wantSkip: speechEmpty, event: eventInput{"channel.cheer", cheerOnlyBits, ""}, wantChat: true},
-		{name: "blocked cheer message drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"whispers"}`, event: eventInput{"channel.cheer", cheerWithViewerText, ""}, wantChat: true},
-		{name: "blocked resub message drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"months"}`, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
 		{name: "control characters in username and message", event: eventInput{
 			"channel.cheer", `{"user_name":"Cool\u0001Viewer","broadcaster_user_id":"2","bits":100,"message":"Great\tstream!"}`, "",
 		}, wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"CoolViewer said: Great stream!", "playful, light, amused", ""}},
-		{name: "blocked viewer name drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"coolviewer"}`, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
-		{name: "floor applies with automod disabled", wantSkip: speechBlocked, automodOff: true, wantChat: true,
+		{name: "blocked viewer name drops speech completely", wantSkip: speechBlocked, wantChat: true,
+			event: eventInput{"channel.cheer", `{"user_name":"kys","broadcaster_user_id":"2","bits":100,"message":"hello"}`, ""}},
+		{name: "floor applies", wantSkip: speechBlocked, wantChat: true,
 			event: eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"kys"}`, ""}},
-		{name: "allow term cannot unblock the floor", wantSkip: speechBlocked, blocked: `{"allow_terms":"kys"}`, wantChat: true,
-			event: eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"kys"}`, ""}},
-		{name: "banter passes the floor", automodOff: true, wantChat: true, wantChecks: 1,
+		{name: "banter passes the floor", wantChat: true, wantChecks: 1,
 			event:      eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"headshot, you are trash"}`, ""},
 			wantSpeech: speechExpectation{"Viewer said: headshot, you are trash", "playful, light, amused", ""}},
 		{name: "offline only drops speech", wantSkip: speechOffline, event: eventInput{"channel.subscription.message", resubJSON, ""}, offline: true, wantChat: true},
@@ -132,7 +127,6 @@ func (tc alertVoiceCase) run(t *testing.T) {
 			user: projection.User{Locale: tc.locale},
 			modules: []projection.ModuleView{
 				{Name: "alerts", IsEnabled: !tc.chatOff, Configs: []byte(tc.event.cfg)},
-				{Name: "automod", IsEnabled: !tc.automodOff, Configs: []byte(tc.blocked)},
 			},
 		},
 	}
@@ -216,5 +210,5 @@ func alertEnvelopeMessage(t *testing.T, env lane.Envelope) *bus.Message {
 }
 
 func alertTestRegistry(d engine.Deps) *engine.Registry {
-	return engine.NewRegistry(d.Log, Alerts(d), AlertVoice(d), Automod(d))
+	return engine.NewRegistry(d.Log, Alerts(d), AlertVoice(d))
 }

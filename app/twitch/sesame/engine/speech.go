@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/internal/projection"
@@ -59,7 +58,7 @@ const (
 	speechBlockManual = "manual"
 )
 
-func (q SpeechQueue) Screen(ctx context.Context, subject SpeechSubject, in moderation.SpeechInput, policy moderation.SpeechPolicy) (string, bool, error) {
+func (q SpeechQueue) Screen(ctx context.Context, subject SpeechSubject, in moderation.SpeechInput) (string, bool, error) {
 	txn := newrelic.FromContext(ctx)
 	blocked, err := q.manuallyBlocked(ctx, subject)
 	if err != nil {
@@ -69,8 +68,8 @@ func (q SpeechQueue) Screen(ctx context.Context, subject SpeechSubject, in moder
 		txn.AddAttribute(speechBreakerAttr, speechBlockManual)
 		return "", false, nil
 	}
-	in.Message = automod.StripLinks(in.Message)
-	verdict := moderation.CheckSpeech(in, policy)
+	in.Message = stripLinks(in.Message)
+	verdict := moderation.CheckSpeech(in, moderation.SpeechPolicy{Harassment: true, Sexual: true})
 	txn.AddAttribute(speechGateAttr, cmp.Or(string(verdict.Reason), speechGatePass))
 	return verdict.Message, !verdict.Blocked, nil
 }

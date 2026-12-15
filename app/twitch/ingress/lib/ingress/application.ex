@@ -11,6 +11,8 @@ defmodule Ingress.Application do
 
   @impl true
   def start(_type, _args) do
+    :ok = Platform.LogFormatter.install(Ingress)
+
     Platform.Startup.start_link(
       name: Ingress.Supervisor,
       enabled: Application.get_env(:ingress, :server, true),
@@ -47,6 +49,7 @@ defmodule Ingress.Application do
       {Cluster.Supervisor, [Config.cluster_topologies(), [name: Ingress.ClusterSupervisor]]},
       {Horde.Registry, [name: Ingress.Registry, keys: :unique, members: :auto]},
       {Horde.DynamicSupervisor, shard_supervisor_options()},
+      {Platform.Nats.SubscriptionRecovery, connections: [:gnat, :gnat_bus]},
       Platform.Nats.connection_child(:nats_connection, :gnat, Config.nats()),
       Platform.Nats.connection_child(:nats_bus_connection, :gnat_bus, Config.nats_bus()),
       # Never :gnat_bus here: it dials the hub, so leaf failback would recycle it forever as displaced.
@@ -60,6 +63,14 @@ defmodule Ingress.Application do
       invalidated_cache_child(
         [name: Ingress.Invalidations, plane: :gnat, prefix: invalidation_prefix()],
         scope: invalidation_scope()
+      ),
+      Ingress.ChatPresence,
+      Ingress.ChatFork.Publisher,
+      Platform.Nats.consumer_child(
+        :chat_presence_consumer,
+        :gnat_bus,
+        Ingress.ChatPresence.Feed,
+        [%{topic: Ingress.ChatPresence.subject()}]
       ),
       Ingress.Squash.Pool,
       Ingress.Dispatcher.Supervisor

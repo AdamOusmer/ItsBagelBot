@@ -2,30 +2,20 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 title: AutoMod
-description: "La modération des messages entrants est implémentée dans Sesame. app/twitch/automod/ est un emplacement réservé, pas un service Rust en cours d’exécution."
+description: Transmission facultative des messages du chat admis par Ingress au service externe de modération.
 docType: reference
 ---
 
 ## Responsabilités
 
-Sesame évalue les messages entrants et décrit les actions à exécuter pour Twitch Outgress. L’application automatique est désactivée par défaut. Sesame vérifie aussi les réponses sortantes complètes ; Projector ne possède pas d’API de journal AutoMod.
+Pour les essais, Ingress peut transmettre une copie des messages admis à un service externe. Sesame ne contient plus le moteur de modération historique. Cette transmission ne confirme aucune sanction.
 
-## Interfaces
+## Contrat et échecs
 
-Le filtre évalue les règles et indices configurés dans `automod/` ; `engine/moderate.go` relie les décisions au pipeline de Sesame. L’application produit des actions typées pour Outgress au lieu d’appeler Twitch directement. La vérification minimale des réponses sortantes est une étape distincte.
+Lorsque le sujet est configuré, `TrialAdmission` appelle `AutomodTrialLane`. Avant le regroupement, `Pipeline.trial_chat_input/3` crée un événement `chat_input` par message valide et le répartit par chaîne. Une entrée invalide ou trop longue ne produit aucune copie.
 
-## État et dépendances
+En cas de surcharge ou d’échec de publication, la file incrémente `Trial/AutomodLaneDropped`. La diffusion ordinaire du chat n’attend aucune décision de modération.
 
-L’implémentation s’exécute dans Sesame ; le répertoire séparé `app/twitch/automod/` est un emplacement réservé.
+## Sources et validation
 
-## Comportement en cas d’échec
-
-L’application automatique est désactivée par défaut ; les actions décrites passent par Outgress.
-
-## Code
-
-Source : [app/twitch/sesame/automod/](https://github.com/AdamOusmer/ItsBagelBot/tree/main/app/twitch/sesame/automod). Voir `automod/gate.go`, `automod/config.go`, `engine/moderate.go` et `modules/automod.go` dans `app/twitch/sesame/`.
-
-## Validation
-
-Depuis la racine, exécuter `go test ./app/twitch/sesame/automod/... ./app/twitch/sesame/engine/...`.
+Voir [le code d’Ingress](https://github.com/AdamOusmer/ItsBagelBot/tree/main/app/twitch/ingress/lib/ingress), notamment `trial_admission.ex`, `automod_trial_lane.ex` et `pipeline.ex`. Depuis `app/twitch/ingress`, exécutez `mix test test/automod_trial_lane_test.exs test/trial_chat_input_test.exs` pour vérifier la transmission.

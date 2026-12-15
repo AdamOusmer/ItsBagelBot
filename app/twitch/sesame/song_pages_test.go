@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine"
+	"ItsBagelBot/internal/domain/overlays/feed"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/testnats"
 
@@ -21,7 +21,7 @@ func TestShowSongsPublishesWithoutPresenceSubscription(t *testing.T) {
 
 	pages := new(songPages)
 	pages.conn.Store(nc)
-	frame := engine.SongFrame{Playing: true}
+	frame := feed.SongFrame{Playing: true}
 	require.NoError(t, pages.ShowSongs(t.Context(), 7, frame))
 	msg, err := frames.NextMsg(time.Second)
 	require.NoError(t, err)

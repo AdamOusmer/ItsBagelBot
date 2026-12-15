@@ -39,14 +39,20 @@ func TestPatchRefusesABrokenPartial(t *testing.T) {
 	}
 }
 
-func TestEditorRefusesUnknownModulesAndActions(t *testing.T) {
-	g := newRig(t)
-	g.Client.PostJSON("/modules/not-a-module?/save", map[string]any{}).AssertStatus(404)
-	g.Client.PostJSON("/modules/"+openModule(t).ID+"?/nope", map[string]any{}).AssertStatus(404)
+func TestUnknownModuleWritesAreRefused(t *testing.T) {
+	for _, id := range []string{"not-a-module", "automod"} {
+		t.Run(id, func(t *testing.T) {
+			g := newRig(t)
+			g.Client.PostJSON("/modules/"+id+"?/save", map[string]any{}).AssertStatus(404)
+			g.Client.PostJSON("/modules/"+id+"?/patch", map[string]any{"partial": "{}"}).AssertStatus(404)
+			g.Client.PostJSON("/modules?/toggle", map[string]any{"name": id, "is_enabled": "on"}).AssertStatus(400)
+		})
+	}
 }
 
-func TestIndexToggleRefusesUnknownModule(t *testing.T) {
-	newRig(t).Client.PostJSON("/modules?/toggle", map[string]any{"name": "not-a-module", "is_enabled": "on"}).AssertStatus(400)
+func TestEditorRefusesUnknownAction(t *testing.T) {
+	g := newRig(t)
+	g.Client.PostJSON("/modules/"+openModule(t).ID+"?/nope", map[string]any{}).AssertStatus(404)
 }
 
 func TestSaveUsesPatchModule(t *testing.T) {

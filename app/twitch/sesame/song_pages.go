@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	"ItsBagelBot/internal/domain/overlays"
 	"ItsBagelBot/internal/domain/overlays/feed"
@@ -33,12 +32,12 @@ type songPages struct {
 	log   *zap.Logger
 }
 
-func (p *songPages) ShowSongs(ctx context.Context, channel uint64, frame engine.SongFrame) error {
+func (p *songPages) ShowSongs(ctx context.Context, channel uint64, frame feed.SongFrame) error {
 	nc := p.conn.Load()
 	if nc == nil || !nc.IsConnected() {
 		return errSongPagesDown
 	}
-	payload, err := codec.Marshal(overlaysrpc.StateFrame{Type: feed.FrameSongs, Data: frame})
+	payload, err := codec.Marshal(feed.NewFrame(frame))
 	if err != nil {
 		return err
 	}

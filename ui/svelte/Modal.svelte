@@ -99,7 +99,6 @@
       class="bb-modal__backdrop"
       type="button"
       aria-label={closeLabel}
-      style="--bb-cursor: quiet"
       onclick={tryClose}
     ></button><div
       class="bb-modal__card"

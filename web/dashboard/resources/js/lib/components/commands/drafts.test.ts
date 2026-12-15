@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draftSavePlan, type CommandDraft } from './drafts.ts';
+import { draftSavePlan, rebaseDraft, type CommandDraft } from './drafts.ts';
 
 const draft: CommandDraft = {
   edit: true, originalName: 'hello', name: 'renamed', response: 'Unsaved changes',
@@ -40,4 +40,11 @@ test('an edit keeps its own revision for server conflict detection while new dra
   assert.equal(draftSavePlan(edit, live), 'save');
   assert.deepEqual([edit.command_id, edit.revision], [18, 7]);
   assert.equal(draftSavePlan({ ...draft, edit: false }), 'save');
+});
+
+test('edits made while saving keep their contents and use the confirmed identity after a rename or restore', () => {
+  const edited = { ...draft, command_id: 27, revision: 7, name: 'next' };
+  const saved = { ...live, name: 'renamed' };
+  assert.deepEqual(rebaseDraft(edited, saved), { ...edited, originalName: 'renamed', command_id: 42, revision: 3 });
+  assert.equal(edited.originalName, 'hello');
 });

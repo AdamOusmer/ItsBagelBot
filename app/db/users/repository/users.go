@@ -60,7 +60,6 @@ type UserView struct {
 	Status                    string                  `json:"status"`
 	Banned                    bool                    `json:"banned"`
 	Locale                    string                  `json:"locale"`
-	CustomCursor              bool                    `json:"custom_cursor"`
 	CommandsPageHidden        bool                    `json:"commands_page_hidden"`
 	LeaderboardPageHidden     bool                    `json:"leaderboard_page_hidden"`
 	SongQueuePageHidden       bool                    `json:"songqueue_page_hidden"`
@@ -290,7 +289,6 @@ func userView(u *ent.User) UserView {
 		Status:                    string(u.Status),
 		Banned:                    u.Banned,
 		Locale:                    u.Locale,
-		CustomCursor:              u.CustomCursor,
 		CommandsPageHidden:        u.CommandsPageHidden,
 		LeaderboardPageHidden:     u.LeaderboardPageHidden,
 		SongQueuePageHidden:       u.SongqueuePageHidden,

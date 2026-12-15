@@ -4,26 +4,9 @@
 package engine
 
 import (
-	"context"
-
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 )
-
-func (p *Pipeline) recordFlag(ctx context.Context, rule flagRule, enforced bool) {
-	mode := "shadow"
-	if enforced {
-		mode = "enforced"
-	}
-	name := string(flagRuleNames[flagBucket(rule)])
-	switch rule {
-	case ruleSuffixRepeat:
-		name = "repeat"
-	case ruleSuffixCampaign:
-		name = "campaign"
-	}
-	p.analytics.AddContext(ctx, catalog.AutomodFlags, 1, name, mode)
-}
 
 func entrantBucket(n int64) string {
 	switch {

@@ -92,7 +92,6 @@ func TestStatsOf(t *testing.T) {
 		Commands: []importer.ManifestCommand{{Name: "a", Responses: []string{"x"}}, {Name: "b", Responses: []string{"y"}}},
 		Timers:   []importer.ManifestTimer{{Message: "m", IntervalSeconds: 60}},
 		Quotes:   []importer.ManifestQuote{{Text: "q1"}, {Text: "q2"}, {Text: "q3"}},
-		Automod:  &importer.AutomodTerms{},
 	}
 	want := importer.Stats{Commands: 2, Timers: 1, Triggers: 0, Quotes: 3}
 	if got := importer.StatsOf(m); got != want {
@@ -262,7 +261,7 @@ func TestFailedItems(t *testing.T) {
 	failed := importer.NewFailedItems([]importer.Diagnostic{
 		{Severity: importer.SeverityError, ItemIndex: 3, Code: "command_response_invalid"},
 		{Severity: importer.SeverityWarn, ItemIndex: 1, Code: "timer_interval_clamped"},
-		{Severity: importer.SeverityError, ItemIndex: -1, Code: "automod_terms_too_many"},
+		{Severity: importer.SeverityError, ItemIndex: -1, Code: "manifest_empty"},
 		{Severity: importer.SeverityError, ItemIndex: 2, Code: "quote_text_invalid"},
 	})
 	cases := []struct {

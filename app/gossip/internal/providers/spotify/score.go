@@ -69,6 +69,7 @@ const (
 	titleOnly
 	versionIntent
 	blockedRecording
+	alternateMatch
 	fallbackMatch
 	partialMatch
 	fuzzyMatch
@@ -76,15 +77,24 @@ const (
 )
 
 type matchScore struct {
-	quality matchQuality
-	title   titleResult
-	artist  artistMatch
-	fields  searchFields
+	confirmed  bool
+	evidence   identityEvidence
+	quality    matchQuality
+	preference int
+	title      titleResult
+	artist     artistMatch
+	fields     searchFields
 }
 
 func (s matchScore) compare(other matchScore) int {
+	if order := cmp.Compare(s.identity(), other.identity()); order != 0 {
+		return order
+	}
 	if order := cmp.Compare(s.quality, other.quality); order != 0 {
 		return order
+	}
+	if s.preference != other.preference {
+		return cmp.Compare(s.preference, other.preference)
 	}
 	return cmp.Compare(other.edits(), s.edits())
 }
@@ -106,10 +116,7 @@ func (m windowMatch) credit() matchPhrase {
 }
 
 func (m windowMatch) sameSong(other windowMatch) bool {
-	if m.track.isrc != "" && m.track.isrc == other.track.isrc {
-		return true
-	}
-	return m.sameTitle(other.track) && sameCompact(m.track.primaryCredit(), other.track.primaryCredit())
+	return m.sameTitle(other.track) && m.track.creditKey == other.track.creditKey
 }
 
 func (m windowMatch) sameTitle(track catalogTrack) bool {
@@ -117,6 +124,8 @@ func (m windowMatch) sameTitle(track catalogTrack) bool {
 }
 
 type rankedWindow struct {
+	rejected  rejectedMatch
+	runnerUp  int
 	matches   []windowMatch
 	ambiguous bool
 }
@@ -130,14 +139,22 @@ func (w rankedWindow) top() windowMatch {
 
 func (scorer windowScorer) rank(window []catalogTrack, fields []searchFields) rankedWindow {
 	matches := make([]windowMatch, len(window))
-	for _, interpretation := range fields {
-		scorer.rankInterpretation(matches, window, interpretation)
+	var rejected rejectedMatch
+	for i, track := range window {
+		match, refused := scorer.rankTrack(track, fields, window)
+		matches[i] = match
+		if match.score.quality <= blockedRecording && refused.points > rejected.points {
+			rejected = refused
+		}
 	}
 	matches = slices.DeleteFunc(matches, func(m windowMatch) bool { return m.score.quality == noMatch })
-	slices.SortStableFunc(matches, compareWindowMatches)
-	matches = preferAlbum(matches)
-	preferUnarranged(matches)
-	return rankedWindow{matches: matches, ambiguous: ambiguousTop(matches) || competingPartial(matches, window)}
+	slices.SortStableFunc(matches, compareIdentity)
+	ranked := chooseSong(matches)
+	ranked.rejected = rejected
+	ranked.chooseEdition()
+	ranked.matches = preferAlbum(ranked.matches)
+	ranked.ambiguous = ranked.ambiguous || competingPartial(ranked.matches, window)
+	return ranked
 }
 
 type windowScorer struct {
@@ -145,20 +162,38 @@ type windowScorer struct {
 	parts   []catalogTrack
 }
 
-func (scorer windowScorer) rankInterpretation(matches []windowMatch, window []catalogTrack, fields searchFields) {
-	for i, track := range window {
+func (scorer windowScorer) rankTrack(track catalogTrack, variants []searchFields, window []catalogTrack) (windowMatch, rejectedMatch) {
+	var best matchScore
+	var rejected rejectedMatch
+	for _, fields := range variants {
 		score := scorer.score(track, fields)
-		if score.eligible(window) && score.compare(matches[i].score) > 0 {
-			matches[i] = windowMatch{track, score}
+		eligible := score.eligible(window)
+		if !eligible || score.quality <= blockedRecording {
+			rejected = rejected.prefer(score.rejected(track))
+		}
+		if eligible && score.compare(best) > 0 {
+			best = score
 		}
 	}
+	return windowMatch{track, best}, rejected
+}
+
+func (r rejectedMatch) prefer(other rejectedMatch) rejectedMatch {
+	if other.points > r.points {
+		return other
+	}
+	return r
 }
 
 func (scorer windowScorer) score(track catalogTrack, fields searchFields) matchScore {
 	score := track.score(fields, scorer.credits)
+	if score.weakTitleOnly() && scorer.embeddedCredit(fields.song, track) {
+		return matchScore{}
+	}
 	if score.quality == fallbackMatch && scorer.competingPart(track, score.title) {
 		score.quality = blockedRecording
 	}
+	score.measure(track)
 	return score
 }
 
@@ -193,7 +228,7 @@ func (m windowMatch) prefersUnarranged(other windowMatch) bool {
 	if other.track.arranged || other.score.title.version {
 		return false
 	}
-	return other.score.quality == exactMatch && sameCompact(m.track.title.base, other.track.title.base)
+	return other.score.quality == exactMatch && m.sameTitle(other.track)
 }
 
 func competingPartial(matches []windowMatch, window []catalogTrack) bool {
@@ -267,11 +302,44 @@ func knownCredit(artist matchPhrase, window []catalogTrack) bool {
 	})
 }
 
+func compareIdentity(a, b windowMatch) int {
+	if order := cmp.Compare(b.score.identity(), a.score.identity()); order != 0 {
+		return order
+	}
+	if order := cmp.Compare(b.score.quality, a.score.quality); order != 0 {
+		return order
+	}
+	if order := cmp.Compare(a.score.versionPriority(), b.score.versionPriority()); order != 0 {
+		return order
+	}
+	return cmp.Compare(a.creditPriority(), b.creditPriority())
+}
+
+func (m windowMatch) comparableEdition(other windowMatch) bool {
+	if m.score.artist.level == artistNone {
+		return m.sameSong(other)
+	}
+	return m.sameIntent(other)
+}
+
+func (w *rankedWindow) chooseEdition() {
+	best := w.top()
+	for i, other := range w.matches {
+		if !best.comparableEdition(other) {
+			continue
+		}
+		if compareWindowMatches(other, w.top()) < 0 {
+			w.matches[0], w.matches[i] = other, w.matches[0]
+		}
+	}
+	preferUnarranged(w.matches)
+}
+
 func compareWindowMatches(a, b windowMatch) int {
 	if order := b.score.compare(a.score); order != 0 {
 		return order
 	}
-	return cmp.Compare(a.score.versionPriority(), b.score.versionPriority())
+	return compareIdentity(a, b)
 }
 
 func (s matchScore) versionPriority() int {
@@ -284,15 +352,15 @@ func (s matchScore) versionPriority() int {
 func (a artistMatch) exact() bool { return a.level == artistFull && a.edits == 0 }
 
 func preferAlbum(matches []windowMatch) []windowMatch {
-	first := make(map[string]int)
+	first := make(map[releaseKey]int)
 	out := matches[:0]
 	for _, candidate := range matches {
-		id := candidate.track.isrc
+		id := candidate.releaseKey()
 		if i, ok := first[id]; ok {
 			out[i] = preferredRelease(out[i], candidate)
 			continue
 		}
-		if id != "" {
+		if id.isrc != "" {
 			first[id] = len(out)
 		}
 		out = append(out, candidate)
@@ -307,26 +375,45 @@ func preferredRelease(first, other windowMatch) windowMatch {
 	return first
 }
 
-func ambiguousTop(matches []windowMatch) bool {
-	if len(matches) < 2 || matches[0].score.quality > fuzzyMatch {
-		return false
+func chooseSong(matches []windowMatch) rankedWindow {
+	w := rankedWindow{matches: matches}
+	best := w.top()
+	for _, m := range matches {
+		if best.sameIntent(m) {
+			continue
+		}
+		w.runnerUp = m.score.identity()
+		break
 	}
-	top := matches[0]
-	return slices.ContainsFunc(matches[1:], top.conflicts)
+	w.ambiguous = best.score.quality == fuzzyMatch && w.lead() < minimumLead
+	return w
 }
 
-func (m windowMatch) conflicts(other windowMatch) bool {
-	if m.score.quality != other.score.quality || m.sameSong(other) {
+func (m windowMatch) sameIntent(other windowMatch) bool {
+	if m.sameSong(other) {
+		return true
+	}
+	if !m.sameTitle(other.track) {
 		return false
 	}
-	if m.score.quality == partialMatch {
-		return !sameCompact(m.credit(), other.credit())
+	return sameCompact(m.credit(), other.credit())
+}
+
+type releaseKey struct {
+	isrc, title, artist string
+	part                int
+}
+
+func (m windowMatch) releaseKey() releaseKey {
+	if m.track.isrc == "" {
+		return releaseKey{}
 	}
-	if m.score.quality != fuzzyMatch {
-		return false
+	return releaseKey{m.track.isrc, m.track.title.base.compact(), m.track.creditKey, m.track.title.part}
+}
+
+func (m windowMatch) creditPriority() int {
+	if m.score.artist.level != artistNone && m.score.artist.index >= len(m.track.track.Artists) {
+		return 1
 	}
-	if sameCompact(m.track.title.base, other.track.title.base) {
-		return m.score.compare(other.score) == 0
-	}
-	return other.score.edits()-m.score.edits() <= 1
+	return 0
 }

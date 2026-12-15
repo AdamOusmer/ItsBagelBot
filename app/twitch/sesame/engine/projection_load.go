@@ -3,23 +3,18 @@
 package engine
 
 import (
+	"context"
+
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
-	"context"
-	"strings"
 )
 
 func traceEnvelope(ctx context.Context, env *lane.Envelope) {
 	if txn := traceFrom(ctx); txn != nil {
 		txn.AddAttribute("event.type", env.Type)
-		txn.AddAttribute("event.lane", env.Lane)
+		txn.AddAttribute("event.lane", string(env.Lane))
 		txn.AddAttribute("event.origin", env.Origin)
-		txn.AddAttribute("event.message_id", env.MsgID)
-		txn.AddAttribute("event.chat_message_id", env.ChatMessageID)
-		if env.Origin == "trial" {
-			txn.AddAttribute("event.trial_generation", env.TrialGeneration)
-		}
 	}
 }
 func (p *Pipeline) ensureLocale(ctx context.Context, c *module.Context) { c.EnsureLocale(ctx) }
@@ -33,33 +28,68 @@ type channelLoader interface {
 	LoadChannel(context.Context, uint64, bool) (map[string]projection.ModuleView, projection.User, error)
 }
 
-func (p *Pipeline) loadMessageProjections(ctx context.Context, c *module.Context) (map[string]projection.ModuleView, error) {
-	loader, ok := p.proj.(channelLoader)
-	if !ok || !p.needsMessageLocale(c) {
-		return p.tracedModuleViews(ctx, c.Env.Type, c.BroadcasterID)
-	}
-	segment := startStage(ctx, "sesame.dependency.projection")
-	views, u, err := loader.LoadChannel(ctx, c.BroadcasterID, p.registry.NeedsModuleViews(c.Env.Type))
-	endStageForError(segment, err, "error")
-	if err == nil {
-		c.Locale = u.Locale
-		c.LocaleLoaded = true
-	}
-	return views, err
+type snapshotLoader interface {
+	LoadChannelSnapshot(context.Context, uint64, bool, bool) (*projection.ModuleSnapshot, projection.User, error)
 }
-func (p *Pipeline) needsMessageLocale(c *module.Context) bool {
+
+func (p *Pipeline) loadMessageProjections(ctx context.Context, c *module.Context, intent *commandIntent) (map[string]projection.ModuleView, error) {
+	segment := startStage(ctx, stageDependencyProjection)
+	needLocale := p.needsMessageLocale(c, intent)
+	views, err := p.loadChannel(ctx, c, intent, needLocale)
+	endStageForError(segment, err, "error")
+	if err != nil {
+		return nil, err
+	}
+	if c.Env.Type == chatType && intent.plan == nil {
+		intent.plan = p.registry.baseChat
+		if views != nil {
+			intent.plan = p.registry.compileChat(views)
+		}
+	}
+	return views, nil
+}
+
+func (p *Pipeline) loadChannel(ctx context.Context, c *module.Context, intent *commandIntent, locale bool) (map[string]projection.ModuleView, error) {
+	needModules := p.registry.NeedsModuleViews(c.Env.Type)
+	if loader, ok := p.proj.(snapshotLoader); ok {
+		snapshot, user, err := loader.LoadChannelSnapshot(ctx, c.BroadcasterID, needModules, locale)
+		if locale {
+			c.Locale, c.LocaleLoaded = user.Locale, true
+		}
+		if snapshot == nil {
+			return nil, err
+		}
+		if c.Env.Type == chatType {
+			intent.plan = p.registry.chatPlan(snapshot)
+		}
+		return snapshot.Views, err
+	}
+	if loader, ok := p.proj.(channelLoader); ok && locale {
+		views, user, err := loader.LoadChannel(ctx, c.BroadcasterID, needModules)
+		c.Locale, c.LocaleLoaded = user.Locale, true
+		return views, err
+	}
+	return p.moduleViews(ctx, c.Env.Type, c.BroadcasterID)
+}
+
+func (p *Pipeline) needsMessageLocale(c *module.Context, intent *commandIntent) bool {
+	if c.Env.Origin == "trial" {
+		return false
+	}
 	if c.Env.Type != chatType {
 		return p.registry.byEvent[c.Env.Type] != nil
 	}
-	if len(c.Env.Senders) > 0 {
+	if len(intent.owners) == 0 {
 		return false
 	}
-	input, ok := parseCommand(c.Env.Text)
-	if !ok {
+	bc := &intent.owners[0]
+	if bc.Owner.Trial {
 		return false
 	}
-	bc, _, baked := p.registry.ResolveCommand(strings.ToLower(input.name))
-	return baked && !bc.Owner.Trial && permits(c, bc.Cmd.AllowedUserID, bc.Cmd.Perm) && (!bc.Owner.Beta || c.Regress.IsPremium())
+	if bc.Owner.Beta && !c.Regress.IsPremium() {
+		return false
+	}
+	return permits(c, bc.Cmd.AllowedUserID, bc.Cmd.Perm)
 }
 
 // Resolve at emit time, after a baked command or a lazy chat handler has loaded

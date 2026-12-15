@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
+	"ItsBagelBot/internal/domain/overlays/feed"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
@@ -39,18 +40,14 @@ type syncedSongs struct {
 	synced   []engine.PlayerQueueIDs
 }
 
-func (s *syncedSongs) SyncQueue(_ context.Context, _ uint64, ids engine.PlayerQueueIDs) (bool, error) {
+func (s *syncedSongs) SyncQueue(_ context.Context, _ uint64, ids engine.PlayerQueueIDs, _ int) (engine.SongQueueSnapshot, error) {
 	s.synced = append(s.synced, ids)
-	return true, nil
-}
-
-func (s *syncedSongs) Snapshot(context.Context, uint64, int) (engine.SongQueueSnapshot, error) {
 	return s.requests, nil
 }
 
-type shownPages struct{ frames []engine.SongFrame }
+type shownPages struct{ frames []feed.SongFrame }
 
-func (p *shownPages) ShowSongs(_ context.Context, _ uint64, frame engine.SongFrame) error {
+func (p *shownPages) ShowSongs(_ context.Context, _ uint64, frame feed.SongFrame) error {
 	p.frames = append(p.frames, frame)
 	return nil
 }
@@ -128,10 +125,10 @@ func TestSpotifyQueueObserverShowsTheRequesters(t *testing.T) {
 	rig := observe(t, requests, reply)
 
 	require.Len(t, rig.pages.frames, 1)
-	assert.Equal(t, engine.SongFrame{RequestsEnabled: true,
-		Current: &engine.SongCard{ID: "t1", Title: "Neon Tides", Artists: []string{"Halcyon Static"}, Image: "https://i.scdn.co/image/a",
+	assert.Equal(t, feed.SongFrame{RequestsEnabled: true,
+		Current: &feed.SongCard{ID: "t1", Title: "Neon Tides", Artists: []string{"Halcyon Static"}, Image: "https://i.scdn.co/image/a",
 			DurationMS: 222_000, Requester: "pixelmonk"},
-		UpNext:     []engine.SongCard{{ID: "t2", Title: "Low Tide Radio"}, {ID: "t3", Title: "Gold Leaf Drift", Requester: "lunawave"}},
+		UpNext:     []feed.SongCard{{ID: "t2", Title: "Low Tide Radio"}, {ID: "t3", Title: "Gold Leaf Drift", Requester: "lunawave"}},
 		ProgressMS: 58_000, Playing: true, At: observedAt.UnixMilli(),
 	}, rig.pages.frames[0])
 }
@@ -145,18 +142,18 @@ func TestSpotifyQueueObserverKeepsTheQueueWhileTheTrackPlays(t *testing.T) {
 	type looks struct {
 		named  []string
 		synced int
-		shown  []engine.SongFrame
+		shown  []feed.SongFrame
 	}
 	got := looks{synced: len(rig.songs.synced), shown: rig.pages.frames}
 	for _, req := range rig.player.requests {
 		got.named = append(got.named, req.TrackID)
 	}
-	card := engine.SongCard{ID: "t1"}
-	queued := []engine.SongCard{{ID: "t2"}}
+	card := feed.SongCard{ID: "t1"}
+	queued := []feed.SongCard{{ID: "t2"}}
 	assert.Equal(t, looks{
 		named:  []string{"", "t1"},
 		synced: 1,
-		shown: []engine.SongFrame{
+		shown: []feed.SongFrame{
 			{RequestsEnabled: true, Current: &card, UpNext: queued, Playing: true, At: observedAt.UnixMilli()},
 			{RequestsEnabled: true, Current: &card, UpNext: queued, ProgressMS: 9_000, At: observedAt.UnixMilli()},
 		},

@@ -152,7 +152,6 @@ export * from './loyalty';
 export * from './govee';
 
 export type {
-  AutomodTerms,
   CollisionRef,
   ImportDiagnostic,
   ImportFailedItem,

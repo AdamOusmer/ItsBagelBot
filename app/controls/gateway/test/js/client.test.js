@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const CLIENT_SOURCE = fs.readFileSync(path.join(__dirname, '../../../../../overlays/base/client.js'), 'utf8');
+const root = path.join(__dirname, '../../../../../overlays');
+const CLIENT_SOURCE = ['protocol.js', 'client.js'].map((file) => fs.readFileSync(path.join(root, 'base', file), 'utf8')).join('\n');
 const START_MS = Date.parse('2026-11-23T12:00:00Z');
 const MINUTE_MS = 60000;
 const BASE = '/tts';
@@ -118,7 +119,8 @@ function harness({ token = '', random = () => 0.5, stored = null, store = new Ma
     random,
     basePath: BASE,
     pageVersion,
-    reload: () => h.reloads++,
+    reload: bypass => { h.reloads++; h.bypass = bypass; },
+    onTest: () => h.tested = true,
     headers,
     token,
     onAlert: (alert, ctl) => {
@@ -129,7 +131,7 @@ function harness({ token = '', random = () => 0.5, stored = null, store = new Ma
       ctl.done();
     },
     onRevision: (n) => h.revisions.push(n),
-    onFeed: (name, data) => h.feeds.push([name, JSON.parse(data)]),
+    onFeed: (event) => h.feeds.push([event.type, JSON.parse(JSON.stringify(event.data))]),
     onStop: (reason) => h.stops.push(reason)
   });
   h.sources = FakeEventSource.instances;
@@ -268,7 +270,7 @@ test('seen is keyed by overlay, merged across clients and pruned of expired entr
 
 test('feed frames reach onFeed with their name and data', async () => {
   const h = await open();
-  const frames = { snapshot: { stats: {} }, stats: { counts: {} }, credits: { cheer: [] }, subathon: { running: true }, control: { paused: false }, songs: { current: null } };
+  const frames = { songs: { current: null }, chat: { items: [] } };
   Object.entries(frames).forEach(([name, data]) => h.sources[0].emit(name, data));
   assert.deepEqual(h.feeds, Object.entries(frames));
 });
@@ -319,6 +321,21 @@ test('a 204 from a stale cookie exchanges the held token once before stopping', 
       { name: c.name, sessions: 1, urls: [BASE + '/events'], stops: c.stops }
     );
   }
+});
+
+test('a transient exchange failure leaves a stale cookie recoverable with jitter', async () => {
+  let attempt = 0;
+  const respond = (url, method) => {
+    if (method === 'HEAD') return reply(204);
+    if (url.endsWith('/session')) return ++attempt === 1 ? reply(503, 7) : reply(204);
+  };
+  const h = await open({ token: 'tok', random: () => 0.5, respond });
+  h.timers.advance(7000);
+  await flush();
+  assert.equal(h.sessions(), 1);
+  h.timers.advance(500);
+  await flush();
+  assert.deepEqual([h.sessions(), h.sources.length, h.stops], [2, 1, []]);
 });
 
 test('only a persistent page change across a stream handoff reloads the overlay', async () => {
@@ -432,6 +449,29 @@ test('a replacement failing before ready is retried while the old stream lives',
     { sources: h.sources.length, oldClosed: h.sources[0].closed },
     { sources: 3, oldClosed: true }
   );
+});
+
+test('primary traffic cannot reset backoff for an unhealthy replacement', async () => {
+  const h = await open({ random: () => 1 });
+  const primary = h.sources[0];
+  primary.emit('reconnect', { after_ms: 0 });
+  h.timers.advance(0);
+  h.sources[1].fail();
+  primary.emit('revision', 1);
+  h.timers.advance(1000);
+  await flush();
+  h.sources[2].fail();
+  assert.equal(h.timers.delays.at(-1), 2000);
+});
+
+test('unnegotiated replacement frames cannot play alerts or extend the handshake', async () => {
+  const h = await open();
+  h.sources[0].emit('ready', {});
+  h.sources[0].emit('reconnect', { after_ms: 0 });
+  h.timers.advance(15000);
+  h.sources[1].emit('alert', frame('early'));
+  h.timers.advance(15000);
+  assert.deepEqual([h.alerts, h.sources[0].closed, h.sources[1].closed], [[], false, true]);
 });
 
 test('a replacement retry checks the stream first and honors retry-after', async () => {
@@ -607,7 +647,7 @@ function streamBody(chunks) {
   });
 }
 
-async function streamed({ chunks, status = 200, closeOnFirst = false }) {
+async function streamed({ chunks, status = 200, closeOnFirst = false, mime = "text/event-stream; charset=utf-8" }) {
   const calls = [];
   const context = vm.createContext({
     AbortController,
@@ -615,7 +655,7 @@ async function streamed({ chunks, status = 200, closeOnFirst = false }) {
     fetch: (url, init) => {
       calls.push({ url, headers: init.headers });
       const body = status === 204 ? null : streamBody(chunks);
-      return Promise.resolve(new Response(body, { status }));
+      return Promise.resolve(new Response(body, { status, headers: { 'content-type': mime } }));
     }
   });
   vm.runInContext(CLIENT_SOURCE, context);
@@ -656,4 +696,127 @@ test('HeaderEventSource parses named events, sends headers and reports the end o
       { name: c.name, ...c.expected, calls: [{ url: '/tts/events', headers: { Authorization: 'Bearer t' } }] }
     );
   }
+});
+
+const contract = JSON.parse(fs.readFileSync(path.join(root, 'protocol.json'), 'utf8'));
+const hello = { protocol: contract.version, now: START_MS, key: 'k', heartbeat_ms: contract.heartbeat_ms };
+
+test('the browser registers exactly the negotiated event vocabulary', async () => {
+  const h = await open();
+  const events = [...contract.session, ...contract.support, ...contract.delivery, ...contract.feed];
+  assert.deepEqual(Object.keys(h.sources[0].listeners).sort(), events.sort());
+});
+
+test('a silent active stream reconnects while a healthy idle stream stays open', async () => {
+  const h = await open();
+  const source = h.sources[0];
+  source.emit('ready', hello);
+  for (let i = 0; i < 5; i++) {
+    h.timers.advance(contract.heartbeat_ms);
+    source.emit('heartbeat', h.clock.now);
+  }
+  assert.equal(source.closed, false);
+  h.timers.advance(3 * contract.heartbeat_ms);
+  assert.equal(source.closed, true);
+  h.timers.advance(1000);
+  await flush();
+  assert.equal(h.sources.length, 2);
+  source.emit('alert', frame('old'));
+  assert.deepEqual(h.alerts, []);
+});
+
+test('a stalled handshake or unsupported contract never replaces a healthy source', async () => {
+  const handshakes = [null, { ...hello, protocol: 99 }, { command: 'test' }, { key: false }, { now: [] }];
+  for (const handshake of handshakes) {
+    const h = await open();
+    const source = h.sources[0];
+    source.emit('ready', hello);
+    source.emit('reconnect', { after_ms: 0 });
+    h.timers.advance(0);
+    const replacement = h.sources[1];
+    if (handshake === null) h.timers.advance(30000);
+    else replacement.emit('ready', handshake);
+    assert.equal(replacement.closed, true);
+    assert.equal(source.closed, false);
+  }
+});
+
+test('invalid frames leave the connection and queue usable', async () => {
+  const h = await open();
+  const source = h.sources[0];
+  source.emit('ready', hello);
+  source.emit('alert', '{');
+  source.emit('alert', { ...frame('bad'), expires_at: 'broken' });
+  source.emit('alert', { ...frame('bad'), data: null });
+  source.emit('revision', -1);
+  for (const bad of [{}, { command: 'test' }, { up_next: [false] }, { current: { artists: false } }, { up_next: [{}] }]) {
+    source.emit('songs', bad);
+  }
+  source.emit('chat', {});
+  source.emit('chat', { items: [null] });
+  source.emit('reconnect', { after_ms: -1 });
+  source.emit('alert', frame('valid'));
+  h.timers.advance(0);
+  assert.deepEqual(h.alerts, ['valid']);
+  assert.deepEqual(h.revisions, []);
+  assert.deepEqual(h.feeds, []);
+  assert.equal(h.sources.length, 1);
+});
+
+test('header transport handles CRLF boundaries and rejects an unrelated response', async () => {
+  const chunks = ['event: ready\r', '\ndata: {}\r\n\r', '\n'];
+  assert.deepEqual((await streamed({ chunks })).got, [['ready', '{}']]);
+  assert.deepEqual((await streamed({ chunks, mime: 'text/html' })).got, []);
+});
+
+test('source reload recovers queued items and preserves already played IDs', async () => {
+  const store = new Map();
+  const first = await open({ hold: true, store });
+  first.sources[0].emit('ready', hello);
+  alertFrames(first, [frame('started'), frame('queued')]);
+  first.ctls[0].started();
+  first.client.stop();
+  const next = await open({ store });
+  next.sources[0].emit('ready', hello);
+  alertFrames(next, [frame('started'), frame('queued')]);
+  assert.deepEqual(next.alerts, ['queued']);
+  assert.deepEqual(next.acks(), [['h-started', 'duplicate'], ['h-queued', 'played']]);
+});
+
+test('support commands stay out of live delivery and reject unknown actions', async () => {
+  const h = await open();
+  const source = h.sources[0];
+  source.emit('ready', hello);
+  for (const command of [...contract.commands, 'unknown']) {
+    source.emit('support', { command });
+    if (command === 'refresh') assert.equal(h.bypass, false);
+  }
+  assert.deepEqual([h.tested, h.reloads, h.bypass, h.acks()], [true, 2, true, []]);
+});
+
+test('only the active connection acts on support commands during handoff', async () => {
+  const h = await open();
+  h.sources[0].emit('ready', hello);
+  h.sources[0].emit('reconnect', { after_ms: 300 });
+  h.timers.advance(300);
+  for (const source of h.sources) source.emit('support', { command: 'refresh' });
+  assert.equal(h.reloads, 1);
+});
+
+test('chat is scoped to the active stream through handoff and disconnect', async () => {
+  const h = await open();
+  const first = h.sources[0];
+  first.emit('ready', hello);
+  first.emit('reconnect', { after_ms: 10 });
+  h.timers.advance(10);
+  await flush();
+  const next = h.sources[1];
+  const batch = { items: [{ kind: 'chat', id: 'abc' }] };
+  next.emit('chat', batch);
+  first.emit('chat', batch);
+  next.emit('ready', hello);
+  first.emit('chat', batch);
+  next.emit('chat', batch);
+  next.fail();
+  assert.deepEqual(h.feeds, [['chat', batch], ['chat_reset', {}], ['chat', batch], ['chat_reset', {}]]);
 });
