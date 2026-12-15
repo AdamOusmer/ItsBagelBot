@@ -42,11 +42,9 @@
     LIVE_STALE_MS,
     degradedStreamMeta,
     isFreshChannel,
-    mergeLive,
-    okLanes,
+    applyLiveFrame,
     type LiveLane,
-    type LiveLanes,
-    type LiveSnapshot
+    type LiveState
   } from '#lib/overview-live';
   import { deferred } from '@bagel/kit/inertia';
   let data = $props();
@@ -82,7 +80,8 @@
     return () => clearInterval(id);
   });
 
-  let live = $state.raw<LiveLanes>({});
+  let snapshot = $state.raw<LiveState>({ live: {}, healthy: [] });
+  const live = $derived(snapshot.live);
   let staleLanes = $state.raw<ReadonlySet<LiveLane>>(new Set());
   const laneTimers = new Map<LiveLane, ReturnType<typeof setTimeout>>();
   const STREAM_LANES: LiveLane[] = ['stream', 'counters', 'volume'];
@@ -101,21 +100,17 @@
   }
 
   function onLiveFrame(raw: string) {
-    let lanes: LiveLane[];
-    try {
-      const next: LiveSnapshot = JSON.parse(raw);
-      live = mergeLive(live, next);
-      lanes = okLanes(next);
-    } catch {
-      return;
-    }
-    freshen(lanes);
+    snapshot = applyLiveFrame(snapshot, raw);
+    freshen(snapshot.healthy);
   }
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;
     for (const lane of LIVE_LANES) armLane(lane);
     const stop = visibleEventSource('/overview/stream', (es) => {
+      es.addEventListener('ready', () => {
+        snapshot = { live: snapshot.live, healthy: [] };
+      });
       es.addEventListener('live', (e) => onLiveFrame((e as MessageEvent).data));
     });
     return () => {
