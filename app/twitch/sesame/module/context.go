@@ -128,29 +128,7 @@ func (c *Context) Decode(out any) error {
 }
 
 func (c *Context) Reset() {
-	c.EffectScope, c.EffectOrdinal, c.EffectContext, c.Failure = "", 0, nil, nil
-	c.Env = lane.Envelope{}
-	c.Regress = RegressStandard
-	c.Alpha = false
-	c.BroadcasterID = 0
-	c.AccountCreatedAt = 0
-	c.Locale = ""
-	c.LocaleLoaded = false
-	c.LocaleLookup = nil
-	c.ModuleLookup = nil
-	c.TriggerDisabledLookup = nil
-	c.Config = nil
-	c.Num = ""
-	c.Command = ""
-	c.CommandState = nil
-	c.AutomationIndex, c.AutomationLoaded = nil, false
-	c.foldedText, c.originalText = "", ""
-	c.Engaged = false
-	c.Emitted = 0
-	c.CommandAnswered = false
-	c.role = RoleEveryone
-	c.roleSet = false
-	c.eventVersion = 0
+	*c = Context{}
 }
 
 func (c *Context) BID() zap.Field { return BIDField(c.BroadcasterID) }

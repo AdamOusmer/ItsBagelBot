@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/app/db/users/ent"
+	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/domain/lifecycle"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/db"
@@ -144,7 +145,12 @@ func (m lifecycleMutation) noticeEligible() bool {
 	return m.state.DesiredEnabled
 }
 func (r *Users) lifecycleAttempt(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, bool, error) {
-	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.User, error) { return r.client.User.Get(ctx, req.UserID) })
+	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.User, error) {
+		return r.client.User.Query().Where(user.IDEQ(req.UserID)).Select(
+			user.FieldID, user.FieldLifecycle, user.FieldIsActive, user.FieldBanned,
+			user.FieldCreatedAt, user.FieldStateRevision, user.FieldOnboarded,
+		).Only(ctx)
+	})
 	if err != nil {
 		return usersrpc.LifecycleReply{}, false, err
 	}

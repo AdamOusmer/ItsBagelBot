@@ -35,8 +35,7 @@ func (r *Loyalty) ApplyCounters(ctx context.Context, subject string, batch []Cou
 func (r *Loyalty) screenCounters(subject string, batch []CounterDelivery) []CounterDelivery {
 	items := make([]CounterDelivery, len(batch))
 	for i, delivery := range batch {
-		event := normalizedCounterEvent(delivery.Event)
-		err := validateCounterEvent(event)
+		event, err := screenCounterEvent(subject, delivery.Event)
 		if err != nil {
 			r.warnDroppedCounter(subject, delivery.Sequence, err)
 		}
@@ -72,7 +71,10 @@ func (o offsetStore) advance(ctx context.Context, subject string, position entut
 		SetLastSeq(position.Sequence).SetStreamCreated(position.StreamCreated).SetUpdatedAt(now).Exec(ctx)
 }
 
-func normalizedCounterEvent(event data.CounterBumpedDTO) data.CounterBumpedDTO {
+func screenCounterEvent(subject string, event data.CounterBumpedDTO) (data.CounterBumpedDTO, error) {
+	if event.Channels != nil {
+		return event, event.ValidatePartition(subject)
+	}
 	event.Bumps = append([]data.CounterBumpEntry(nil), event.Bumps...)
 	for i := range event.Bumps {
 		bump := &event.Bumps[i]
@@ -81,7 +83,7 @@ func normalizedCounterEvent(event data.CounterBumpedDTO) data.CounterBumpedDTO {
 			bump.Scope = data.CounterScopeChannel
 		}
 	}
-	return event
+	return event, validateCounterEvent(event)
 }
 
 func validateCounterEvent(dto data.CounterBumpedDTO) error {

@@ -71,12 +71,15 @@ local function board(key, user, value)
 end
 `
 
-var decimalLedgerApplyScript = valkey_go.NewLuaScript(decimalLedgerPrelude + `
-local seeded = redis.call('HGET', KEYS[1], 'seeded_at')
-if not seeded then return 2 end
-if tonumber(ARGV[2]) < tonumber(seeded) then return 1 end
+var DecimalLedgerApply = NewScript(decimalLedgerPrelude + `
 if redis.call('EXISTS',KEYS[2]) == 1 then return 1 end
-for k = 3, #KEYS do validateBoard(KEYS[k]) end
+local seeded = redis.call('HGET', KEYS[1], 'seeded_at')
+if not seeded then
+ if redis.call('HGET',KEYS[3],'deleted') == '1' then return 1 end
+ return 2
+end
+if tonumber(ARGV[2]) < tonumber(seeded) then return 1 end
+for k = 4, #KEYS do validateBoard(KEYS[k]) end
 local totals = {}
 local i = 4
 while ARGV[i] do
@@ -93,20 +96,21 @@ while ARGV[i] do
   local total = totals[ARGV[i]]
   redis.call('HSET', KEYS[1], ARGV[i], total)
   n = n + 1
-  if KEYS[2 + n] then board(KEYS[2+n],ARGV[1],total) end
+  if KEYS[3 + n] then board(KEYS[3+n],ARGV[1],total) end
   i = i + 2
 end
 return 0`)
 
-var decimalLedgerSeedScript = valkey_go.NewLuaScript(decimalLedgerPrelude + `
+var decimalLedgerSeedScript = NewScript(decimalLedgerPrelude + `
+if redis.call('HGET',KEYS[2],'deleted') == '1' then return 0 end
 if redis.call('HEXISTS', KEYS[1], 'seeded_at') == 1 then return 0 end
-for k = 2, #KEYS do validateBoard(KEYS[k]) end
+for k = 3, #KEYS do validateBoard(KEYS[k]) end
 local i = 3
 local n = 0
 while ARGV[i] do
   redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1])
   n = n + 1
-  if KEYS[1 + n] then board(KEYS[1+n],ARGV[1],ARGV[i+1]) end
+  if KEYS[2 + n] then board(KEYS[2+n],ARGV[1],ARGV[i+1]) end
   i = i + 2
 end
 redis.call('HSET', KEYS[1], 'seeded_at', ARGV[2])
@@ -142,14 +146,11 @@ end
 redis.call('DEL',KEYS[1])
 return 1`)
 
-// RunDecimalLedgerApply runs the idempotent decimal-counter batch apply script.
-func RunDecimalLedgerApply(ctx context.Context, client valkey_go.Client, keys, args []string) valkey_go.ValkeyResult {
-	return decimalLedgerApplyScript.Exec(ctx, client, keys, args)
-}
-
-// RunDecimalLedgerSeed runs the one-time decimal-counter seed script.
-func RunDecimalLedgerSeed(ctx context.Context, client valkey_go.Client, keys, args []string) valkey_go.ValkeyResult {
-	return decimalLedgerSeedScript.Exec(ctx, client, keys, args)
+func RunDecimalLedgerSeeds(ctx context.Context, client valkey_go.Client, calls []ScriptCall) error {
+	for i := range calls {
+		calls[i].Script = decimalLedgerSeedScript
+	}
+	return firstError(RunScripts(ctx, client, calls))
 }
 
 // RunDecimalLedgerSeedBoard runs the one-time leaderboard seed script.

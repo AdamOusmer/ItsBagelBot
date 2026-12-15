@@ -5,6 +5,7 @@ package repository
 
 import (
 	"context"
+	"iter"
 	"maps"
 	"slices"
 
@@ -45,9 +46,21 @@ func (sums counterSums) apply(ctx context.Context, tx *ent.Tx, ids []uint64) err
 	return verifyTrialPromotions(ctx, tx, unpromoted)
 }
 
+func counterOwners(events []data.CounterBumpedDTO) iter.Seq[data.CounterChannel] {
+	return func(yield func(data.CounterChannel) bool) {
+		for _, dto := range events {
+			for _, owner := range dto.Owners() {
+				if !yield(owner) {
+					return
+				}
+			}
+		}
+	}
+}
+
 func counterEventUserIDs(events []data.CounterBumpedDTO) []uint64 {
 	users := make(map[uint64]bool)
-	for _, event := range events {
+	for event := range counterOwners(events) {
 		if event.UserID != 0 {
 			users[event.UserID] = true
 		}
@@ -57,7 +70,7 @@ func counterEventUserIDs(events []data.CounterBumpedDTO) []uint64 {
 
 func collectCounterSums(events []data.CounterBumpedDTO, states map[uint64]loyaltyAccountState) (counterSums, error) {
 	sums := make(counterSums)
-	for _, event := range events {
+	for event := range counterOwners(events) {
 		if states[event.UserID].deleted {
 			continue
 		}
@@ -68,7 +81,7 @@ func collectCounterSums(events []data.CounterBumpedDTO, states map[uint64]loyalt
 	return sums, nil
 }
 
-func (sums counterSums) collectEvent(event data.CounterBumpedDTO) error {
+func (sums counterSums) collectEvent(event data.CounterChannel) error {
 	for _, bump := range event.Bumps {
 		if err := sums.collectBatchBump(event.UserID, bump); err != nil {
 			return err

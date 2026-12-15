@@ -13,9 +13,7 @@ import (
 var ctxPool = sync.Pool{New: func() any { return new(module.Context) }}
 
 func GetContext() *module.Context {
-	c := ctxPool.Get().(*module.Context)
-	c.Reset()
-	return c
+	return ctxPool.Get().(*module.Context)
 }
 
 func PutContext(c *module.Context) {
@@ -29,9 +27,7 @@ func PutContext(c *module.Context) {
 var envPool = sync.Pool{New: func() any { return new(lane.Envelope) }}
 
 func GetEnvelope() *lane.Envelope {
-	e := envPool.Get().(*lane.Envelope)
-	resetEnvelope(e)
-	return e
+	return envPool.Get().(*lane.Envelope)
 }
 
 func PutEnvelope(e *lane.Envelope) {
@@ -43,17 +39,14 @@ func PutEnvelope(e *lane.Envelope) {
 }
 
 func resetEnvelope(e *lane.Envelope) {
-	badges := e.Badges[:0]
-	*e = lane.Envelope{}
-	e.Badges = badges
+	clear(e.Badges[:cap(e.Badges)])
+	*e = lane.Envelope{Badges: e.Badges[:0]}
 }
 
 var outPool = sync.Pool{New: func() any { return new(module.Output) }}
 
 func GetOutput() *module.Output {
-	o := outPool.Get().(*module.Output)
-	*o = module.Output{}
-	return o
+	return outPool.Get().(*module.Output)
 }
 
 func PutOutput(o *module.Output) {
@@ -100,6 +93,6 @@ func putRun(r *AutomationRun) {
 var emissionPool = sync.Pool{New: func() any { return new(emitState) }}
 
 func putEmission(s *emitState) {
-	*s = emitState{}
+	*s = emitState{emit: s.emit}
 	emissionPool.Put(s)
 }

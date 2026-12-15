@@ -98,8 +98,8 @@ func (w *publishBatchWorker) gather(batch []publishRequest, started time.Time) (
 	if len(batch) == w.batchSize {
 		return batch, true
 	}
-	if w.collectsArrivals(started, len(batch)) {
-		w.armWindowTimer()
+	if wait := w.collectionWindow(started, batch); wait > 0 {
+		w.armWindowTimer(wait)
 		return w.collectUntilReady(batch, w.timer.C, nil)
 	}
 	if !w.slotGated() {
@@ -108,11 +108,18 @@ func (w *publishBatchWorker) gather(batch []publishRequest, started time.Time) (
 	return w.collectUntilReady(batch, nil, w.slots)
 }
 
-func (w *publishBatchWorker) collectsArrivals(started time.Time, ready int) bool {
+func (w *publishBatchWorker) collectionWindow(started time.Time, batch []publishRequest) time.Duration {
 	if w.batchWait <= 0 {
-		return false
+		return 0
 	}
-	return ready > 1 || started.Sub(w.lastDispatch) < w.batchWait
+	if len(batch) == 1 && started.Sub(w.lastDispatch) >= w.batchWait {
+		return 0
+	}
+	queued := batch[0].queuedAt
+	if queued == 0 {
+		return w.batchWait
+	}
+	return w.batchWait - max(0, time.Duration(started.UnixNano()-queued))
 }
 
 func (w *publishBatchWorker) drainReady(batch []publishRequest) []publishRequest {
@@ -127,11 +134,11 @@ func (w *publishBatchWorker) drainReady(batch []publishRequest) []publishRequest
 	return batch
 }
 
-func (w *publishBatchWorker) armWindowTimer() {
+func (w *publishBatchWorker) armWindowTimer(wait time.Duration) {
 	if w.timer == nil {
-		w.timer = time.NewTimer(w.batchWait)
+		w.timer = time.NewTimer(wait)
 	} else {
-		w.timer.Reset(w.batchWait)
+		w.timer.Reset(wait)
 	}
 }
 

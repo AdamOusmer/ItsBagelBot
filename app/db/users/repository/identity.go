@@ -7,28 +7,55 @@ import (
 	"context"
 	"strings"
 
+	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/db"
 )
 
+type displayName string
+
+func (d displayName) storable() displayName {
+	if validate.DisplayName(string(d)) != nil {
+		return ""
+	}
+	return d
+}
+
+func (d displayName) changes(existing *ent.User, username string) bool {
+	if existing.Username != username {
+		return true
+	}
+	return d != "" && existing.DisplayName != string(d)
+}
+
+func (d displayName) apply(upd *ent.UserUpdateOne) *ent.UserUpdateOne {
+	if d == "" {
+		return upd
+	}
+	return upd.SetDisplayName(string(d))
+}
+
 type identityChange struct {
+	row     *ent.User
 	prior   string
 	changed bool
 }
 
-// SyncIdentity applies a Twitch rename to an existing account and returns the replaced login ("" when unchanged).
-// Unlike Register it never creates a row: a public lookup must not sign anyone up.
+// A public identity lookup must never register a new account.
 func (r *Users) SyncIdentity(ctx context.Context, id uint64, username, rawDisplayName string) (string, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	if err := validateIdentity(id, username); err != nil {
 		return "", err
 	}
-	change, err := r.applyIdentity(ctx, id, username, displayName(rawDisplayName).storable())
+	name := displayName(rawDisplayName).storable()
+	change, err := db.WithQuery(ctx, func(ctx context.Context) (identityChange, error) {
+		return r.applyIdentity(ctx, id, username, name)
+	})
 	if err != nil || !change.changed {
 		return "", err
 	}
-	return change.prior, r.publishChanged(ctx, id)
+	return change.prior, r.publishUserView(ctx, userView(change.row))
 }
 
 func validateIdentity(id uint64, username string) error {
@@ -39,20 +66,15 @@ func validateIdentity(id uint64, username string) error {
 }
 
 func (r *Users) applyIdentity(ctx context.Context, id uint64, username string, name displayName) (identityChange, error) {
-	var change identityChange
-	err := db.WithExec(ctx, func(ctx context.Context) error {
-		existing, err := r.client.User.Query().
-			Where(user.IDEQ(id)).
-			Only(ctx)
-		if err != nil || !name.changes(existing, username) {
-			return err
-		}
-		if existing.Username != username {
-			change.prior = existing.Username
-		}
-		_, err = name.apply(existing.Update().SetUsername(username)).Save(ctx)
-		change.changed = err == nil
-		return err
-	})
+	row, err := r.changedUserQuery(id).Only(ctx)
+	if err != nil || !name.changes(row, username) {
+		return identityChange{row: row}, err
+	}
+	change := identityChange{changed: true}
+	if row.Username != username {
+		change.prior = row.Username
+	}
+	change.row, err = name.apply(row.Update().SetUsername(username)).
+		Select(user.FieldID, changedUserFields...).Save(ctx)
 	return change, err
 }

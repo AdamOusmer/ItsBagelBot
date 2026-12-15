@@ -32,8 +32,8 @@ var (
 var errLiveSeedRead = errors.New("live counter seed: loyalty read failed")
 
 type liveCounterStore interface {
-	ApplyLiveCounters(ctx context.Context, b projection.LiveBatch) (projection.LiveOutcome, error)
-	SeedLiveCounters(ctx context.Context, userID uint64, values []projection.CounterValue, seededAt time.Time) error
+	ApplyLiveCounters(ctx context.Context, batches []projection.LiveBatch) ([]projection.LiveOutcome, error)
+	SeedLiveCounterBatch(ctx context.Context, seeds map[uint64][]projection.CounterValue, seededAt time.Time) error
 	GetLiveCounters(ctx context.Context, userID uint64, names []projection.CounterName) (map[projection.CounterName]int64, bool, error)
 	BoardSeeded(ctx context.Context, name projection.CounterName) (bool, error)
 	SeedBoard(ctx context.Context, name projection.CounterName, entries []projection.BoardEntry) error
@@ -57,11 +57,11 @@ func (s liveScope) tracks(b data.CounterBumpEntry) bool {
 	return b.Scope == s.scope && b.ViewerID == 0 && b.Command == ""
 }
 
-func (s liveScope) values(value func(name projection.CounterName) int64) []projection.CounterValue {
+func (s liveScope) values(totals map[projection.CounterName]int64) []projection.CounterValue {
 	out := make([]projection.CounterValue, 0, len(s.names))
 	for _, name := range s.names {
 		out = append(out, projection.CounterValue{
-			Name: name, Value: value(name), Board: s.boards && slices.Contains(boardCounters, name),
+			Name: name, Value: totals[name], Board: s.boards && slices.Contains(boardCounters, name),
 		})
 	}
 	return out
@@ -74,13 +74,17 @@ func (s liveScope) deltas(bumps []data.CounterBumpEntry) []projection.CounterVal
 			sums[projection.CounterName(b.Name)] += b.Delta
 		}
 	}
-	return slices.DeleteFunc(s.values(func(name projection.CounterName) int64 { return sums[name] }),
+	return slices.DeleteFunc(s.values(sums),
 		func(v projection.CounterValue) bool { return v.Value == 0 })
 }
 
 func (p *Projector) HandleCounterBumps(msg *bus.Message) error {
 	var dto data.CounterBumpedDTO
 	if err := codec.Unmarshal(msg.Payload, &dto); err != nil {
+		p.drop(msg, data.SubjectLoyaltyCounters, err)
+		return nil
+	}
+	if err := dto.ValidatePartition(msg.Subject()); err != nil {
 		p.drop(msg, data.SubjectLoyaltyCounters, err)
 		return nil
 	}
@@ -91,37 +95,57 @@ func (p *Projector) HandleCounterBumps(msg *bus.Message) error {
 	return p.applyCounterBumps(msg.Context(), msg.UUID, storedAt, dto)
 }
 
-func (p *Projector) applyCounterBumps(ctx context.Context, msgID string, storedAt time.Time, dto data.CounterBumpedDTO) error {
-	deltas := liveScopeFor(dto.UserID).deltas(dto.Bumps)
-	if p.live == nil || len(deltas) == 0 {
-		return nil
+func liveCounterBatches(msgID string, storedAt time.Time, dto data.CounterBumpedDTO) []projection.LiveBatch {
+	owners := dto.Owners()
+	batches := make([]projection.LiveBatch, 0, len(owners))
+	for _, owner := range owners {
+		deltas := liveScopeFor(owner.UserID).deltas(owner.Bumps)
+		if len(deltas) == 0 {
+			continue
+		}
+		id := msgID
+		if dto.Channels != nil {
+			id += ":" + strconv.FormatUint(owner.UserID, 10)
+		}
+		batches = append(batches, projection.LiveBatch{UserID: owner.UserID, MsgID: id, StoredAt: storedAt, Deltas: deltas})
 	}
-	out, err := p.live.ApplyLiveCounters(ctx, projection.LiveBatch{
-		UserID: dto.UserID, MsgID: msgID, StoredAt: storedAt, Deltas: deltas,
-	})
-	if err != nil || out != projection.LiveNeedsSeed {
-		return err
-	}
-	return p.seedLiveCounters(ctx, dto.UserID)
+	return batches
 }
 
-func (p *Projector) seedLiveCounters(ctx context.Context, userID uint64) error {
+func (p *Projector) applyCounterBumps(ctx context.Context, msgID string, storedAt time.Time, dto data.CounterBumpedDTO) error {
+	if p.live == nil {
+		return nil
+	}
+	batches := liveCounterBatches(msgID, storedAt, dto)
+	if len(batches) == 0 {
+		return nil
+	}
+	outcomes, err := p.live.ApplyLiveCounters(ctx, batches)
+	var cold []uint64
+	for i, out := range outcomes {
+		if out == projection.LiveNeedsSeed {
+			cold = append(cold, batches[i].UserID)
+		}
+	}
+	if len(cold) == 0 {
+		return err
+	}
+	return errors.Join(err, p.seedLiveCounters(ctx, cold...))
+}
+
+func (p *Projector) seedLiveCounters(ctx context.Context, ids ...uint64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if p.loyalty == nil {
 		return errLiveSeedRead
 	}
-	uid := strconv.FormatUint(userID, 10)
-	scope := liveScopeFor(userID)
-	read := make(map[projection.CounterName]int64, len(scope.names))
-	for _, name := range scope.names {
-		v, ok := p.loyalty.get(ctx, uid, string(name))
-		if !ok {
-			return errLiveSeedRead
-		}
-		read[name] = v
+	seeds, err := p.loyalty.snapshot(ctx, ids)
+	if err != nil {
+		return err
 	}
 	// Stamped after the reads: a batch the reads may already include is skipped, never counted twice.
-	seededAt := time.Now()
-	return p.live.SeedLiveCounters(ctx, userID, scope.values(func(name projection.CounterName) int64 { return read[name] }), seededAt)
+	return p.live.SeedLiveCounterBatch(ctx, seeds, time.Now())
 }
 
 func (p *Projector) liveTotals(ctx context.Context, userID uint64, names []projection.CounterName) (map[projection.CounterName]int64, bool) {

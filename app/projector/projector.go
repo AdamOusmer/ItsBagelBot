@@ -109,20 +109,14 @@ func validateUserChanged(dto data.UserChangedDTO) error {
 }
 
 func (p *Projector) applyUserChanged(ctx context.Context, dto data.UserChangedDTO) error {
-	if dto.AccountCreatedAt > 0 {
-		allowed, err := p.store.RestoreAccount(ctx, dto.UserID, dto.AccountCreatedAt)
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return nil // a delayed change cannot revive a retired incarnation
-		}
-	}
-	pending, err := p.store.WriteUserProjection(ctx, dto.UserID, projection.UserFromChanged(dto), projection.DefaultTTL)
-	if err != nil {
+	result, err := p.store.WriteUserProjection(ctx, dto.UserID, projection.UserFromChanged(dto), projection.DefaultTTL)
+	if err != nil || !result.Applied {
 		return err
 	}
-	return errors.Join(p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, pending))
+	if result.NeedsHydration && p.hydrator != nil {
+		p.hydrator.EnsureAsync(ctx, dto.UserID, hydration.Seed{})
+	}
+	return errors.Join(p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, result.PendingOverlay))
 }
 
 func (p *Projector) invalidateOverlays(ctx context.Context, dto data.UserChangedDTO, pending int64) error {

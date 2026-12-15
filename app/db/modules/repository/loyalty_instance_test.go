@@ -19,7 +19,6 @@ import (
 
 func TestLoyaltyCapturedInstanceDoesNotReviveRecreatedAccount(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	epochs := []int64{100, 101}
 	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) {
 		epoch := epochs[0]
@@ -38,7 +37,6 @@ func TestLoyaltyMetadataIsServerOwnedAndPublished(t *testing.T) {
 	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 100, nil })
 	_, err := repo.SetNow(t.Context(), repository.ModuleWrite{UserID: 1001, Name: "loyalty", Enabled: true, Configs: codec.RawMessage(`{"__account_created_at":999}`)})
 	require.NoError(t, err)
-	repo.Close(t.Context())
 	row := client.Modules.Query().OnlyX(t.Context())
 	var cfg map[string]codec.RawMessage
 	require.NoError(t, codec.Unmarshal(row.Configs, &cfg))
@@ -51,7 +49,6 @@ func TestLoyaltyMetadataIsServerOwnedAndPublished(t *testing.T) {
 }
 func TestLoyaltyPatchReplacesOldOwnerAndOldDeleteKeepsNewOwner(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	client.Modules.Create().SetUserID(1001).SetName("loyalty").SetConfigs([]byte(`{"__account_created_at":100,"old_secret":"old"}`)).SetRevision(1).SaveX(t.Context())
 	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 101, nil })
 	_, err := repo.Patch(t.Context(), 1001, "loyalty", true, map[string]codec.RawMessage{"__account_created_at": codec.RawMessage(`999`)}, nil)
@@ -68,7 +65,6 @@ func TestLoyaltyPatchReplacesOldOwnerAndOldDeleteKeepsNewOwner(t *testing.T) {
 }
 func TestLoyaltyUnavailableSourceRejectsWritesAndLegacyReadIsClosed(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	client.Modules.Create().SetUserID(1001).SetName("loyalty").SetConfigs([]byte(`{}`)).SaveX(t.Context())
 	client.Modules.Create().SetUserID(1001).SetName("welcome").SetConfigs([]byte(`{}`)).SaveX(t.Context())
 	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 0, errors.New("authority down") })
@@ -87,7 +83,6 @@ func TestOldAndUnknownDeletionPreserveEveryRecreatedSection(t *testing.T) {
 	for _, deleted := range []int64{0, 100} {
 		t.Run(fmt.Sprint(deleted), func(t *testing.T) {
 			client, _, repo := setup(t)
-			defer repo.Close(t.Context())
 			ctx := t.Context()
 			client.Modules.Create().SetUserID(1001).SetName("welcome").SetConfigs([]byte(`{}`)).SaveX(ctx)
 			client.Quote.Create().SetUserID(1001).SetNumber(1).SetText("replacement quote").SaveX(ctx)
@@ -107,7 +102,6 @@ func TestOldAndUnknownDeletionPreserveEveryRecreatedSection(t *testing.T) {
 
 func TestDeletionAuthorityFailurePreservesEverySection(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	client.Modules.Create().SetUserID(1001).SetName("welcome").SetConfigs([]byte(`{}`)).SaveX(ctx)
 	client.GoveeCredential.Create().SetUserID(1001).SetKeyEnc([]byte("key")).SaveX(ctx)
@@ -122,7 +116,6 @@ func TestDeletionAuthorityFailurePreservesEverySection(t *testing.T) {
 
 func TestDeletionPreservesRowsUpdatedDuringCanonicalCheck(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	mod := client.Modules.Create().SetUserID(1001).SetName("welcome").SetConfigs([]byte(`{}`)).SetRevision(1).SaveX(ctx)
 	key := client.GoveeCredential.Create().SetUserID(1001).SetKeyEnc([]byte("old-key")).SaveX(ctx)
@@ -144,7 +137,6 @@ func TestDeletionPreservesRowsUpdatedDuringCanonicalCheck(t *testing.T) {
 
 func TestCurrentDeletionRemovesCapturedRowsAndCredentials(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	client.Modules.Create().SetUserID(1001).SetName("welcome").SetConfigs([]byte(`{}`)).SaveX(ctx)
 	client.Quote.Create().SetUserID(1001).SetNumber(1).SetText("old quote").SaveX(ctx)
@@ -160,7 +152,6 @@ func TestCurrentDeletionRemovesCapturedRowsAndCredentials(t *testing.T) {
 
 func TestCurrentDeletionRemovesAutomations(t *testing.T) {
 	client, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	client.Automation.Create().SetID("a1").SetUserID(1001).SetName("n").SetNameKey("n").SetTriggerType("manual").SetDefinition("{}").SaveX(ctx)
 	client.Automation.Create().SetID("a2").SetUserID(2002).SetName("n").SetNameKey("n").SetTriggerType("manual").SetDefinition("{}").SaveX(ctx)

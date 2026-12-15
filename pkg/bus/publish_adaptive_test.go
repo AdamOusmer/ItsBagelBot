@@ -148,3 +148,41 @@ func TestAsyncStalledPrefixReleasesHealthyConfirmationsBeforeTimeout(t *testing.
 		require.NoError(t, worker.owner.Flush(t.Context()))
 	})
 }
+
+func TestQueuedPublishOnlyWaitsForRemainingWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, age := range []time.Duration{defaultPublishBatchWait / 2, 2 * defaultPublishBatchWait} {
+			worker := newOverlapWorker()
+			requests := stagedBatch(2)
+			requests[0].setDispatchDeadline(t.Context(), time.Second)
+			time.Sleep(age)
+			worker.requests <- requests[1]
+			started := time.Now()
+			batch, ok := worker.collectBatch(requests[0])
+			require.True(t, ok)
+			require.Equal(t, requests, batch)
+			require.Equal(t, max(0, worker.batchWait-age), time.Since(started))
+		}
+	})
+}
+
+func TestAsyncConfirmedPrefixDoesNotWaitForStalledNeighbor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		worker := newOverlapWorker()
+		batch, results := confirmationBatch(worker, 3)
+		late := controlledAck{reject: make(chan error, 1)}
+		go worker.finishAsync(batch, []nats.PubAckFuture{resolvedAck(nil), resolvedAck(nil), late}, nil)
+		synctest.Wait()
+		for _, result := range results[:2] {
+			require.Len(t, result, 1)
+			require.NoError(t, <-result)
+		}
+		require.Empty(t, results[2])
+		require.EqualValues(t, 2, worker.owner.completed)
+		denied := errors.New("broker refusal")
+		late.reject <- denied
+		synctest.Wait()
+		require.ErrorIs(t, <-results[2], denied)
+		require.NoError(t, worker.owner.Flush(t.Context()))
+	})
+}

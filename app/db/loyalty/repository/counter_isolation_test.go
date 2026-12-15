@@ -54,3 +54,29 @@ func mixedTrialEvent(userID uint64, delta int64) data.CounterBumpedDTO {
 		{Name: data.CounterTrialDecoded, Delta: delta},
 	}}
 }
+
+func TestPartitionCountersFenceEachOwnerAndCommitOnce(t *testing.T) {
+	repo, client := counterTestRepo(t)
+	ctx := t.Context()
+	require.NoError(t, client.AccountFence.Create().SetID(9).SetAccountCreatedAt(10).SetDeleted(1).Exec(ctx))
+	subject := data.CounterSubject(1)
+	group := func(id uint64) data.CounterChannel {
+		return data.CounterChannel{UserID: id, Bumps: []data.CounterBumpEntry{{Name: data.CounterEventsProcessed, Scope: data.CounterScopeChannel, Delta: 3}}}
+	}
+	batch := sequencedCounters(1,
+		data.CounterBumpedDTO{BatchID: "mixed", Channels: []data.CounterChannel{group(17), group(9), group(1)}},
+		data.CounterBumpedDTO{BatchID: "wrong partition", Channels: []data.CounterChannel{group(1), group(2)}},
+		data.CounterBumpedDTO{BatchID: "duplicate owner", Channels: []data.CounterChannel{group(1), group(1)}},
+		data.CounterBumpedDTO{BatchID: "ambiguous", UserID: 1, Bumps: group(1).Bumps, Channels: []data.CounterChannel{group(1), group(9)}},
+		counterTestEvent(5),
+	)
+	for range 2 {
+		require.NoError(t, repo.ApplyCounters(ctx, subject, batch))
+	}
+	got := map[uint64]int64{}
+	for _, row := range client.Counter.Query().AllX(ctx) {
+		got[row.UserID] += row.Value
+	}
+	require.Equal(t, map[uint64]int64{1: 8, 17: 3}, got)
+	require.EqualValues(t, len(batch), counterTestOffset(t, client, subject))
+}

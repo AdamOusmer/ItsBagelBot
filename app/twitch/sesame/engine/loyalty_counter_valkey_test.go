@@ -44,7 +44,7 @@ func counterRigFor(t *testing.T, def loyaltyrpc.Counter) counterStoreRig {
 	require.NoError(t, err)
 	require.NoError(t, nc.Flush())
 	pub := &rawPublisher{}
-	reporter := NewLoyaltyReporter(pub, zap.NewNop())
+	reporter := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	store := NewValkeyLoyaltyStore(newHotPathTestClient(t), NewLoyaltyRPC(nc, counterRPCPrefix), reporter, nil)
 	rig := counterStoreRig{store: store, reporter: reporter, pub: pub, id: freshChannel()}
 	t.Cleanup(func() { store.CounterInvalidate(context.Background(), rig.id, def.Name) })

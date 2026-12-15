@@ -142,7 +142,7 @@ func (p *slowCounterPublisher) PublishOwnedWithID(ctx context.Context, subject, 
 
 func TestCounterPartitionDrainsDuringBlockedPublish(t *testing.T) {
 	pub := &slowCounterPublisher{started: make(chan struct{}), release: make(chan struct{})}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	defer r.Close()
 	defer close(pub.release)
 	earn := trackedCounter{record: func(ctx context.Context, id uint64) {

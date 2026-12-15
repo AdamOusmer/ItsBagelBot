@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/watchtime"
+
 	"github.com/stretchr/testify/require"
 	"github.com/valkey-io/valkey-go"
 )
@@ -58,9 +60,14 @@ func (f liveFixture) seed(messages int64) {
 	require.NoError(f.t, f.store.SeedLiveCounters(f.ctx, f.user, f.values(messages), f.seeded))
 }
 
+func (f liveFixture) applyOne(b LiveBatch) (LiveOutcome, error) {
+	outcomes, err := f.store.ApplyLiveCounters(f.ctx, []LiveBatch{b})
+	return outcomes[0], err
+}
+
 func (f liveFixture) apply(msgID string, storedAt time.Time, messages int64) LiveOutcome {
 	f.t.Helper()
-	out, err := f.store.ApplyLiveCounters(f.ctx, LiveBatch{
+	out, err := f.applyOne(LiveBatch{
 		UserID: f.user, MsgID: f.member() + msgID, StoredAt: storedAt, Deltas: f.values(messages),
 	})
 	require.NoError(f.t, err)
@@ -192,7 +199,7 @@ func TestLiveCountersPreserveFullInt64AndExactRanking(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"9223372036854775807:2", "9223372036854775806:" + f.member(), "9223372036854775805:1"}, members)
 	batch := LiveBatch{UserID: f.user, MsgID: f.member() + "max", StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: f.board, Value: 1, Board: true}}}
-	outcome, err := f.store.ApplyLiveCounters(f.ctx, batch)
+	outcome, err := f.applyOne(batch)
 	require.NoError(t, err)
 	require.Equal(t, LiveApplied, outcome)
 	score, _ := f.boardScore(f.member())
@@ -200,10 +207,10 @@ func TestLiveCountersPreserveFullInt64AndExactRanking(t *testing.T) {
 	totals, _ := f.totals()
 	require.Equal(t, max, totals[f.board])
 	batch.MsgID += "overflow"
-	_, err = f.store.ApplyLiveCounters(f.ctx, batch)
+	_, err = f.applyOne(batch)
 	require.Error(t, err)
 	batch.Deltas[0].Value = -1
-	outcome, err = f.store.ApplyLiveCounters(f.ctx, batch)
+	outcome, err = f.applyOne(batch)
 	require.NoError(t, err, "rejected overflow must not consume the batch receipt")
 	require.Equal(t, LiveApplied, outcome)
 	score, _ = f.boardScore(f.member())
@@ -213,7 +220,7 @@ func TestLiveCountersPreserveFullInt64AndExactRanking(t *testing.T) {
 func TestLiveCounterRejectsUnderflowWithoutPartialUpdate(t *testing.T) {
 	f := newLiveFixture(t)
 	f.seed(1)
-	_, err := f.store.ApplyLiveCounters(f.ctx, LiveBatch{UserID: f.user, MsgID: f.member() + "underflow", StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: "events", Value: 2}, {Name: f.board, Value: -2, Board: true}}})
+	_, err := f.applyOne(LiveBatch{UserID: f.user, MsgID: f.member() + "underflow", StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: "events", Value: 2}, {Name: f.board, Value: -2, Board: true}}})
 	require.Error(t, err)
 	totals, _ := f.totals()
 	require.Equal(t, int64(2), totals["events"])
@@ -224,7 +231,7 @@ func TestLiveCountersApplyFullInt64Delta(t *testing.T) {
 	f := newLiveFixture(t)
 	require.NoError(t, f.store.SeedLiveCounters(f.ctx, f.user, []CounterValue{{Name: f.board, Value: 0, Board: true}}, f.seeded))
 	for i, delta := range []int64{math.MaxInt64, -math.MaxInt64} {
-		outcome, err := f.store.ApplyLiveCounters(f.ctx, LiveBatch{UserID: f.user, MsgID: f.member() + "full-delta-" + strconv.Itoa(i), StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: f.board, Value: delta, Board: true}}})
+		outcome, err := f.applyOne(LiveBatch{UserID: f.user, MsgID: f.member() + "full-delta-" + strconv.Itoa(i), StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: f.board, Value: delta, Board: true}}})
 		require.NoError(t, err)
 		require.Equal(t, LiveApplied, outcome)
 		value, _ := f.boardScore(f.member())
@@ -286,7 +293,7 @@ func TestLiveCounterWrongBoardTypeDoesNotConsumeReceiptOrPartiallyApply(t *testi
 				f.client.Do(f.ctx, f.client.B().Del().Key(badKey, liveBoardKey(badBoard), liveBoardMemberPrefix+string(badBoard)).Build())
 			})
 			batch := LiveBatch{UserID: f.user, MsgID: f.member() + "wrong-type", StoredAt: f.seeded.Add(time.Second), Deltas: []CounterValue{{Name: f.board, Value: 1, Board: true}, {Name: badBoard, Value: 1, Board: true}}}
-			_, err := f.store.ApplyLiveCounters(f.ctx, batch)
+			_, err := f.applyOne(batch)
 			require.Error(t, err)
 			totals, _ := f.totals()
 			require.Equal(t, int64(5), totals[f.board])
@@ -296,7 +303,7 @@ func TestLiveCounterWrongBoardTypeDoesNotConsumeReceiptOrPartiallyApply(t *testi
 			require.NoError(t, err)
 			require.Zero(t, receipt)
 			require.NoError(t, f.client.Do(f.ctx, f.client.B().Del().Key(badKey).Build()).Error())
-			outcome, err := f.store.ApplyLiveCounters(f.ctx, batch)
+			outcome, err := f.applyOne(batch)
 			require.NoError(t, err)
 			require.Equal(t, LiveApplied, outcome)
 			totals, _ = f.totals()
@@ -348,4 +355,64 @@ func TestGetModulesPrimaryReadsFencingWithoutChangingTheHash(t *testing.T) {
 	after, err := f.client.Do(f.ctx, f.client.B().Hgetall().Key(key).Build()).AsStrMap()
 	require.NoError(t, err)
 	require.Equal(t, before, after, "read-only snapshot must preserve the settings hash")
+}
+
+func TestLiveCountersReplayAfterPartialPipelineFailure(t *testing.T) {
+	a, b, c := newLiveFixture(t), newLiveFixture(t), newLiveFixture(t)
+	a.seed(10)
+	b.seed(5)
+	when := c.seeded.Add(time.Second)
+	batches := []LiveBatch{
+		{UserID: a.user, MsgID: a.member() + "-partition", StoredAt: when, Deltas: a.values(3)},
+		{UserID: b.user, MsgID: b.member() + "-partition", StoredAt: when, Deltas: b.values(-6)},
+		{UserID: c.user, MsgID: c.member() + "-partition", StoredAt: when, Deltas: c.values(1)},
+	}
+	outcomes, err := a.store.ApplyLiveCounters(a.ctx, batches)
+	require.Error(t, err)
+	require.Equal(t, []LiveOutcome{LiveApplied, LiveSkipped, LiveNeedsSeed}, outcomes)
+	b.apply("repair", when, 1)
+	c.seed(4)
+	outcomes, err = a.store.ApplyLiveCounters(a.ctx, batches)
+	require.NoError(t, err)
+	require.Equal(t, []LiveOutcome{LiveSkipped, LiveApplied, LiveApplied}, outcomes)
+	for _, tc := range []struct {
+		f    liveFixture
+		want int64
+	}{{a, 13}, {b, 0}, {c, 5}} {
+		got, _ := tc.f.totals()
+		require.Equal(t, tc.want, got[tc.f.board])
+	}
+}
+
+func TestLiveCounterRetryAndLateSeedRespectAccountDeletion(t *testing.T) {
+	a, b := newLiveFixture(t), newLiveFixture(t)
+	t.Cleanup(func() { a.client.Do(a.ctx, a.client.B().Del().Key(watchtime.AdmissionKey(a.user)).Build()) })
+	a.seed(3)
+	b.seed(1)
+	when := b.seeded.Add(time.Second)
+	batches := []LiveBatch{
+		{UserID: a.user, MsgID: a.member(), StoredAt: when, Deltas: a.values(1)},
+		{UserID: b.user, MsgID: b.member(), StoredAt: when, Deltas: b.values(-2)},
+	}
+	out, err := a.store.ApplyLiveCounters(a.ctx, batches)
+	require.Error(t, err)
+	require.Equal(t, []LiveOutcome{LiveApplied, LiveSkipped}, out)
+
+	deleted, err := a.store.DeleteAccount(a.ctx, a.user, 101)
+	require.NoError(t, err)
+	require.True(t, deleted)
+	require.NoError(t, a.store.DeleteLiveCounters(a.ctx, a.user, []CounterName{a.board}))
+	b.apply("repair", when, 1)
+	out, err = a.store.ApplyLiveCounters(a.ctx, batches)
+	require.NoError(t, err)
+	require.Equal(t, []LiveOutcome{LiveSkipped, LiveApplied}, out)
+	require.Equal(t, LiveSkipped, a.apply("unseen", when, 1))
+
+	require.NoError(t, a.store.SeedLiveCounterBatch(a.ctx, map[uint64][]CounterValue{a.user: a.values(4), b.user: b.values(42)}, when))
+	_, seeded := a.totals()
+	_, onBoard := a.boardScore(a.member())
+	require.False(t, seeded)
+	require.False(t, onBoard)
+	got, _ := b.totals()
+	require.Zero(t, got[b.board])
 }

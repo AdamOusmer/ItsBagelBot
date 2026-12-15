@@ -22,6 +22,10 @@ import (
 )
 
 type emitState struct {
+	emit          module.Emit
+	pipeline      *Pipeline
+	ctx           context.Context
+	partition     string
 	intent        commandIntent
 	publishCtx    context.Context
 	admission     channelruntime.Snapshot
@@ -78,33 +82,39 @@ func outputCount(o *module.Output) int {
 }
 
 func (p *Pipeline) newEmit(ctx context.Context, partition string, state *emitState) module.Emit {
-	return func(o *module.Output) {
-		if state.err != nil {
-			state.fail(ctx, state.err)
-			return
-		}
-		if !p.prepareEmission(ctx, state, o) {
-			return
-		}
-		state.countOutput()
-		replayID := state.replayID()
-		if state.publishCtx == nil {
-			state.publishCtx = bus.WithPublishPartition(ctx, partition)
-		}
-		accepted, err := p.publishOutput(state.publishCtx, state, replayID, o)
-		if err != nil {
-			state.err = err
-			state.fail(ctx, err)
-			return
-		}
-		if !accepted {
-			return
-		}
-		state.acceptOutput(o)
-		if replayID == "" {
-			state.needsFlush = true
-			state.joinLegacy(ctx)
-		}
+	state.pipeline, state.ctx, state.partition = p, ctx, partition
+	if state.emit == nil {
+		state.emit = state.send
+	}
+	return state.emit
+}
+
+func (s *emitState) send(o *module.Output) {
+	if s.err != nil {
+		s.fail(s.ctx, s.err)
+		return
+	}
+	if !s.pipeline.prepareEmission(s.ctx, s, o) {
+		return
+	}
+	s.countOutput()
+	replayID := s.replayID()
+	if s.publishCtx == nil {
+		s.publishCtx = bus.WithPublishPartition(s.ctx, s.partition)
+	}
+	accepted, err := s.pipeline.publishOutput(s.publishCtx, s, replayID, o)
+	if err != nil {
+		s.err = err
+		s.fail(s.ctx, err)
+		return
+	}
+	if !accepted {
+		return
+	}
+	s.acceptOutput(o)
+	if replayID == "" {
+		s.needsFlush = true
+		s.joinLegacy(s.ctx)
 	}
 }
 

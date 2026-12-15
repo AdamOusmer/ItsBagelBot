@@ -74,7 +74,7 @@ func main() {
 
 	timers := newTimers(w, proj, live)
 
-	loyaltyReporter := engine.NewLoyaltyReporter(pub, log)
+	loyaltyReporter := engine.NewLoyaltyReporter(pub, log, cfg.PartitionCounters)
 	defer loyaltyReporter.Close()
 	chatters := engine.NewValkeyChatters(valkeyClient, log)
 	loyalty, loyaltyTick := newLoyalty(w, loyaltyDeps{proj: proj, live: live, reporter: loyaltyReporter, chatters: chatters})

@@ -37,3 +37,10 @@ func TestSesameColdStartCapacity(t *testing.T) {
 		})
 	}
 }
+
+func TestPartitionCounterRollout(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("SESAME_PARTITION_COUNTERS", value)
+		require.Equal(t, want, config.Load().PartitionCounters)
+	}
+}

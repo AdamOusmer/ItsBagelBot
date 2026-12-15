@@ -25,7 +25,7 @@ import (
 
 func TestLoyaltyReporterAggregatesAndChunks(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Login: "viewer7", Points: 100, WatchSeconds: 300})
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Name: "Viewer7", Points: 50})
@@ -81,7 +81,7 @@ func TestLoyaltyReporterAggregatesAndChunks(t *testing.T) {
 
 func TestLoyaltyReporterSkipsEmpty(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	r.Earn(PointEarning{ViewerID: 7, Points: 10})
 	r.Earn(PointEarning{BroadcasterID: 1, Points: 10})
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7})
@@ -95,7 +95,7 @@ func TestLoyaltyReporterSkipsEmpty(t *testing.T) {
 
 func TestLoyaltyReporterBotNamespace(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	r.Bump(BotBump("feeds"), 2)
 	r.Close()
 
@@ -111,7 +111,7 @@ func TestLoyaltyReporterBotNamespace(t *testing.T) {
 
 func TestLoyaltyReporterCapsEarnedPointsBeforePublish(t *testing.T) {
 	pub := &rawPublisher{}
-	reporter := NewLoyaltyReporter(pub, zap.NewNop())
+	reporter := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Login: "viewer", Name: "Viewer", Points: math.MaxInt64 - 1, WatchSeconds: 300})
 	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: 10, WatchSeconds: 300})
 	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: 1})
@@ -156,7 +156,7 @@ func (p *blockedLoyaltyPublisher) PublishOwnedWithID(ctx context.Context, subjec
 
 func TestLoyaltyReporterCloseWaitsForPublish(t *testing.T) {
 	pub := &blockedLoyaltyPublisher{started: make(chan struct{}), release: make(chan struct{})}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	r.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Login: "viewer", Points: 10, WatchSeconds: 300})
 	r.nudge()
 	<-pub.started
@@ -250,7 +250,7 @@ func counterPublicationWindow(t *testing.T, kind outageKind) {
 
 func TestCounterBatchesPublishToTheirUserPartition(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	r.BumpChannel(11, "deaths", 1)
 	r.BumpChannel(4, "deaths", 1)
 	r.BumpBot("feeds", 1)
@@ -352,7 +352,7 @@ func TestEarnedPublicationRetriesImmutableIdentity(t *testing.T) {
 
 func TestLoyaltyReporterPreventsNegativePointsAndWatchTimeWraparound(t *testing.T) {
 	pub := &rawPublisher{}
-	reporter := NewLoyaltyReporter(pub, zap.NewNop())
+	reporter := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: math.MinInt64, WatchSeconds: math.MaxUint64})
 	reporter.Earn(PointEarning{BroadcasterID: 1, ViewerID: 7, Points: -1, WatchSeconds: 1})
 	reporter.Close()
@@ -364,7 +364,7 @@ func TestLoyaltyReporterPreventsNegativePointsAndWatchTimeWraparound(t *testing.
 
 func TestLoyaltyReporterSeparatesAccountIncarnations(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	for _, epoch := range []int64{100, 200, 100} {
 		r.Earn(PointEarning{BroadcasterID: 1, AccountCreatedAt: epoch, ViewerID: 7, Points: 3})
 	}

@@ -29,11 +29,11 @@ return 1`)
 
 var hashRevisionGateUserScript = valkey_go.NewLuaScript(`-- user watch admission write
 local instance=redis.call('HGET',KEYS[2],'instance')
-if redis.call('HGET',KEYS[2],'deleted') == '1' then return 0 end
-if instance and instance ~= ARGV[7] then return 0 end
+if redis.call('HGET',KEYS[2],'deleted') == '1' then return {} end
+if instance and instance ~= ARGV[7] then return {} end
 local revision=tonumber(redis.call('HGET',KEYS[2],'state_revision') or '0')
 local incoming=tonumber(ARGV[8])
-if incoming < revision then return 0 end
+if incoming < revision then return {} end
 if incoming > 0 then redis.call('HSET',KEYS[2],'state_revision',ARGV[8]) end
 local active=redis.call('HGET',KEYS[1],'active'); local banned=redis.call('HGET',KEYS[1],'banned')
 local prior=redis.call('HGET',KEYS[1],'lifecycle')
@@ -53,7 +53,12 @@ redis.call('HSET',KEYS[1],'runtime_background',ARGV[10],'leaderboard_page_hidden
 if ARGV[5] ~= '' then redis.call('HSET',KEYS[1],'locale',ARGV[5]) end
 redis.call('HSET',KEYS[1],'voice_plan',ARGV[14],'alpha',ARGV[15])
 local existing=redis.call('TTL',KEYS[1]); if existing<0 or existing<tonumber(ARGV[6]) then redis.call('EXPIRE',KEYS[1],ARGV[6]) end
-return tonumber(redis.call('HGET',KEYS[1],'alpha_pending') or '0')`)
+local cold=0
+if ARGV[10]=='1' and ARGV[9]~='null' then
+ local markers=redis.call('HMGET',KEYS[1],ARGV[16],ARGV[17])
+ if markers[1]~='1' or markers[2]~='1' then cold=1 end
+end
+return {tonumber(redis.call('HGET',KEYS[1],'alpha_pending') or '0'),cold}`)
 
 var AckOverlayInvalidation = NewScript(`
 if redis.call('HGET',KEYS[1],'account_created_at')~=ARGV[1] then return 0 end
