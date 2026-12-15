@@ -125,7 +125,7 @@
           <Input fill maxlength={120} aria-label={t('overlayEditor.ui.layerName')} bind:value={draft} onkeydown={renameKey} onblur={commit} />
         </div>
       {:else}
-        <Button variant="ghost" pressed={layer.id === selected} class="row-main" style="--bb-cursor: quiet" onclick={() => actions.select(layer.id)} ondblclick={() => startRename(layer.id, layer.name)}>
+        <Button variant="ghost" pressed={layer.id === selected} class="row-main" onclick={() => actions.select(layer.id)} ondblclick={() => startRename(layer.id, layer.name)}>
           <span class="row-body">
             <IconTile size="sm" style="--tile: 28px"><Icon name={kindIcon(layer.kind)} size={14} /></IconTile>
             <span class="name">{layer.name}</span>

@@ -514,7 +514,6 @@
     <Field label={t('billing.twitchUsername')}>
       <Input
         name="recipient"
-        style="--bb-cursor: follow"
         placeholder={t('billing.usernamePlaceholder')}
         autocomplete="off"
         spellcheck="false"
@@ -531,7 +530,6 @@
     >
       <Textarea
         name="message"
-        style="--bb-cursor: follow"
         placeholder={t('billing.messagePlaceholder')}
         maxlength={280}
         rows={3}

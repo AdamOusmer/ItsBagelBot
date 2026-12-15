@@ -105,7 +105,7 @@
       </li>
     {:else}
       <li>
-        <Card as="a" href="/overlays/browse" dashed hover class="tile-card" style="--bb-cursor: quiet">
+        <Card as="a" href="/overlays/browse" dashed hover class="tile-card">
           <IconTile size="lg"><Icon name="plus" size={20} /></IconTile>
           <span class="tile-title"><bb-fit><span data-fit="">{t('overlays.emptyTitle')}</span></bb-fit></span>
           <span class="tile-body bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.emptyBody')}</bb-fit></Text></span>

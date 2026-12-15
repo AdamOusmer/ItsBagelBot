@@ -54,8 +54,6 @@ func (User) Fields() []ent.Field {
 
 		field.String("locale").Default("en").MaxLen(8),
 
-		field.Bool("custom_cursor").Default(true),
-
 		field.Bool("commands_page_hidden").Default(false),
 		field.Bool("leaderboard_page_hidden").Default(false),
 		field.Bool("songqueue_page_hidden").Default(false),

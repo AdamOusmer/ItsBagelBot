@@ -100,7 +100,6 @@ func DashboardScopes() Scopes {
 		invalidate.ScopeDelegation:    delegationKeys,
 		invalidate.ScopeNotifications: notificationKeys,
 		invalidate.ScopeLocale:        stateKeys,
-		invalidate.ScopeCursor:        stateKeys,
 		invalidate.ScopeLive:          keysOf("stream-meta"),
 		invalidate.ScopeFetches:       keysOf("fetches"),
 		invalidate.ScopeRename:        renamedKeys,

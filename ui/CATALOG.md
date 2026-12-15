@@ -4,11 +4,11 @@
 
 # @bagel/ui block catalog
 
-Every block the library ships, by family. **139** blocks;
-**112** ship both adapters.
+Every block the library ships, by family. **138** blocks;
+**111** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 139 times
+omitted: nearly every block takes both, and listing them 138 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -181,7 +181,6 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **BackgroundOrbs** | none | svelte + astro | stable | `styles/elements/bg-orbs.css, styles/orbs.css` |
 | **Brackets** | `variant`: 'page' \| 'loader'<br>`label`: string | svelte + astro | stable | `styles/elements/brackets.css` |
 | **CardAtmosphere** | none | svelte + astro | stable | `styles/elements/card.css` |
-| **Cursor** | none | svelte + astro | stable | `styles/elements/cursor.css` |
 | **FooterSky** | none | svelte + astro | stable | `styles/elements/footer.css` |
 | **LightField** | none | svelte + astro | stable | `styles/elements/light-field.css` |
 | **NavProgress** | none | svelte + astro | stable | `styles/elements/nav-progress.css` |

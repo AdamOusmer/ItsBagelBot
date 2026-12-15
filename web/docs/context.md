@@ -36,7 +36,7 @@ An old ADR describes the decision at the time; it may have been superseded by la
 - [src/lib/spaces.ts](src/lib/spaces.ts): which page sits in which space, group and order.
 - [src/lib/pages.ts](src/lib/pages.ts): per-locale page lookup, with English fallback for untranslated pages.
 - [src/i18n/ui.ts](src/i18n/ui.ts): docs catalogs from root `locales/*/docs/`, the marketing footer copy and the language-switch options.
-- [src/layouts/Base.astro](src/layouts/Base.astro): head, shared `Nav` and `Footer`, search, cursor and reading progress.
+- [src/layouts/Base.astro](src/layouts/Base.astro): head, shared `Nav` and `Footer`, search and reading progress.
 - [src/pages/[...slug].astro](src/pages/[...slug].astro): the route for every Markdown page.
 - [src/components/Home.astro](src/components/Home.astro): the home page, rendered for each locale.
 - [src/styles/docs.css](src/styles/docs.css): page grid. [src/styles/prose.css](src/styles/prose.css): rendered Markdown.

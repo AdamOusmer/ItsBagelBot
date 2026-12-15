@@ -59,7 +59,6 @@
     "./importer/validate": "./lib/importer/validate.ts",
     "./i18n/context": "./lib/i18n/context.ts",
     "./actions": "./lib/actions.ts",
-    "./cursor": "./lib/cursor.ts",
     "./connection-state": "./lib/connection-state.ts",
     "./consent": "./lib/consent.ts",
     "./types": "./lib/types.ts",

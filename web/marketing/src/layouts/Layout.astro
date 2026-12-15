@@ -14,7 +14,6 @@ import dmSansLatinWoff2 from '@bagel/ui/fonts/dm-sans-latin.woff2?url';
 import { ClientRouter } from 'astro:transitions';
 import { getImage } from 'astro:assets';
 import logoImage from '../assets/LogoBOT.png';
-import Cursor from '@bagel/ui/astro/Cursor.astro'
 import Nav from '@bagel/ui/astro/Nav.astro'
 import Footer from '@bagel/ui/astro/Footer.astro'
 import LanguageSwitcher from '@bagel/ui/astro/LanguageSwitcher.astro'
@@ -314,7 +313,6 @@ const contentSecurityPolicy = [
             <p><bb-fit mode="block">{keyBefore}<TextLink variant="inline" href={OWNER_PROFILE_URL} external>{OWNER_IGN}</TextLink>{keyAfter}</bb-fit></p>
         </div>}
     </Footer>
-    <Cursor/>
 
     <script>
         import '../script/scroll.js';

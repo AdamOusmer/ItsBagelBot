@@ -16,7 +16,6 @@ import (
 const (
 	// Use Put or Clear for changes to Key that keep the framework session ID.
 	Key              = "bagel"
-	CursorCookie     = "bagel_cursor"
 	DeletedCookie    = "bagel_account_deleted"
 	TTL              = 7 * 24 * time.Hour
 	ImpersonationTTL = time.Hour

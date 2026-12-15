@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -25,7 +24,6 @@ func PublicShell() web.Middleware {
 			Locale:  RequestLocale(r),
 			Path:    OriginalPath(r),
 			Query:   r.URL.Query(),
-			Cursor:  r.CookieValue(session.CursorCookie) != "0",
 			Catalog: services.From(r.Context()).Catalog,
 		}
 		return next(r.WithContext(kit.WithPublicRequest(r.Context(), request)))

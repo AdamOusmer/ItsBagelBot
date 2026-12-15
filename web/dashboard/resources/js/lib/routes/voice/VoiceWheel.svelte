@@ -102,7 +102,6 @@
   .wheel::-webkit-scrollbar { display: none; }
   .wheel:focus-visible { box-shadow: 0 0 0 2px rgba(var(--bb-tan-rgb), 0.5); }
   .item {
-    --bb-cursor: quiet;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;

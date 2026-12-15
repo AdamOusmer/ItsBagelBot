@@ -3,14 +3,11 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { browser } from '$app/env';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { updated } from '$app/state';
   import { toast } from '@bagel/ui/svelte/toast';
   import NavProgress from './NavProgress.svelte';
-  import Cursor from '@bagel/ui/svelte/Cursor.svelte';
   import BackgroundOrbs from '@bagel/ui/svelte/BackgroundOrbs.svelte';
-  import { customCursor } from '../lib/cursor';
   import { initLenis, resetSmoothScroll, syncSmoothScroll } from '../lib/actions';
   import { getI18n, setI18n } from '../lib/i18n/context';
   import { setUiI18n } from '@bagel/ui/svelte/i18n';
@@ -21,12 +18,10 @@
   let {
     children,
     locale = DEFAULT_LOCALE,
-    cursorEnabled = true,
     orbs = true
   }: {
     children: Snippet;
     locale?: Locale;
-    cursorEnabled?: boolean;
     orbs?: boolean;
   } = $props();
 
@@ -37,9 +32,6 @@
   setUiI18n(locale, (key, uiLocale) =>
     key === 'status.live' ? translate(uiLocale, 'common.syncedToChat') : undefined
   );
-
-  // svelte-ignore state_referenced_locally
-  if (browser) customCursor.set(cursorEnabled);
 
   beforeNavigate((navigation) => {
     if (updated.current && navigation.to?.url && !navigation.willUnload) {
@@ -82,5 +74,4 @@
 
 <NavProgress />
 {#if orbs}<BackgroundOrbs />{/if}
-<Cursor enabled={$customCursor} />
 {@render children()}

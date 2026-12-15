@@ -38,7 +38,7 @@ Overlays owns account voice settings and OBS links.
 | Premium grant | Users-owned promotional interval identified by giveaway+award. |
 | Staff | Admin-owned active role membership: moderator, admin or owner; distinct from Premium/VIP. |
 | Delegation | Single-use invitation leading to scoped access to an owner's dashboard. |
-| Preference write | Commit-waiting locale/cursor/onboarding/creator-code batching; active intent changes persist immediately through lifecycle CAS. |
+| Preference write | Commit-waiting locale/onboarding/creator-code batching; active intent changes persist immediately through lifecycle CAS. |
 | Payment failed | Separate billing condition; does not itself mean access has expired. |
 | Device grant | One desktop app authorization: `device_id` (stable across refresh) and `grant_id` identify it; owns the current refresh-token family. |
 | Authorization code | Single-use, 60s-lived PKCE code; stored only as a SHA-256 hash. Reuse revokes whatever grant it produced. |
@@ -88,7 +88,7 @@ Edit schemas rather than generated Ent code.
   the same wildcard export.
 - Registration persists identity immediately; contact-email capture is a separate
   best-effort step. Sensitive token/email reads use internal RPCs, not projections.
-- Locale/cursor/onboarded/creator-code preferences coalesce
+- Locale/onboarded/creator-code preferences coalesce
   per user/field over 3 ms, bounded by 256 rows and 256 KiB of estimated statement
   bytes. Each user gets one merged UPDATE per group. Success means committed;
   superseded callers share its committed outcome, with fallback to the previous

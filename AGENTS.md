@@ -71,7 +71,7 @@ This repository is public. Keep operator runbooks, host scripts, benchmark resul
 - No emoji, grid or checker patterns, or colored accent borders. Reuse the site background (motes, ring, orbs). Texture belongs on chosen sections only.
 - No layout shift. Conditional controls stay in the tree and fade, and a language switch never reloads a stepped flow. Keep no step state in the URL. No magnetic buttons.
 - Onboarding and setup stages fit the viewport without scrolling on desktop and phone.
-- Frame limiters skip whole refreshes, never a time accumulator. The cursor keeps its difference blend.
+- Frame limiters skip whole refreshes, never a time accumulator.
 
 ## Locales and copy
 

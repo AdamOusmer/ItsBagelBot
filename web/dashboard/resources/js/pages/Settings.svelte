@@ -31,7 +31,6 @@
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import FetchKeyManager from '#lib/components/commands/fetches/FetchKeyManager.svelte';
   import LangSwitch from '#lib/components/LangSwitch.svelte';
-  import CursorSwitch from '#lib/components/CursorSwitch.svelte';
   import SectionPicker from '#lib/components/settings/SectionPicker.svelte';
   import DeleteAccountDialog from '#lib/components/settings/DeleteAccountDialog.svelte';
   import { busyEnhance } from '#lib/components/settings/busy-enhance';
@@ -619,13 +618,6 @@
         <Text size="sm" tone="muted">{t('settings.languageHint')}</Text>
       </div>
       <LangSwitch selected={savedLocale} />
-    </div>
-    <div class="row">
-      <div class="row-text">
-        <Text as="span" size="sm" id="cursor-label">{t('settings.customCursor')}</Text>
-        <Text size="sm" tone="muted" id="cursor-hint">{t('settings.customCursorHint')}</Text>
-      </div>
-      <CursorSwitch describedby="cursor-hint" />
     </div>
     {#if data.emailPreferences}
       <div class="row">

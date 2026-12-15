@@ -54,7 +54,6 @@ type StateReply struct {
 	DisplayName  *string `json:"display_name"`
 	Lifecycle    any     `json:"lifecycle"`
 	Locale       any     `json:"locale"`
-	CustomCursor any     `json:"custom_cursor"`
 
 	CommandsPageHidden    bool `json:"commands_page_hidden"`
 	LeaderboardPageHidden bool `json:"leaderboard_page_hidden"`
@@ -151,11 +150,6 @@ func (s *Services) UserLocale(ctx context.Context, userID twitchID) (string, err
 	return string(kit.DefaultLocale), err
 }
 
-func (s *Services) UserCursor(ctx context.Context, userID twitchID) (bool, error) {
-	reply, err := s.StateReply(ctx, userID)
-	return reply.CustomCursor != false, err
-}
-
 func (s *Services) setState(ctx context.Context, verb string, userID twitchID, request any) error {
 	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(verb), Body: request, Timeout: rpc.WriteTimeout})
 	if err == nil {
@@ -166,10 +160,6 @@ func (s *Services) setState(ctx context.Context, verb string, userID twitchID, r
 
 func (s *Services) SetLocale(ctx context.Context, userID, locale string) error {
 	return s.setState(ctx, "locale_set", userID, usersrpc.LocaleSetRequest{BroadcasterUserID: userID, Locale: locale})
-}
-
-func (s *Services) SetCursor(ctx context.Context, userID twitchID, enabled bool) error {
-	return s.setState(ctx, "cursor_set", userID, usersrpc.CursorSetRequest{BroadcasterUserID: userID, CustomCursor: enabled})
 }
 
 func (s *Services) IsBanned(ctx context.Context, userID twitchID) bool {

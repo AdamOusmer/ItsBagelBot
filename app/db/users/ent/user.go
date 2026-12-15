@@ -51,8 +51,6 @@ type User struct {
 	Status user.Status `json:"status,omitempty"`
 	// Locale holds the value of the "locale" field.
 	Locale string `json:"locale,omitempty"`
-	// CustomCursor holds the value of the "custom_cursor" field.
-	CustomCursor bool `json:"custom_cursor,omitempty"`
 	// CommandsPageHidden holds the value of the "commands_page_hidden" field.
 	CommandsPageHidden bool `json:"commands_page_hidden,omitempty"`
 	// LeaderboardPageHidden holds the value of the "leaderboard_page_hidden" field.
@@ -214,7 +212,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailEnc, user.FieldLifecycle:
 			values[i] = new([]byte)
-		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCustomCursor, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldSessionReplay, user.FieldTestAccount, user.FieldAlpha:
+		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldSessionReplay, user.FieldTestAccount, user.FieldAlpha:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldStateRevision, user.FieldGiftsSent:
 			values[i] = new(sql.NullInt64)
@@ -343,12 +341,6 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field locale", values[i])
 			} else if value.Valid {
 				_m.Locale = value.String
-			}
-		case user.FieldCustomCursor:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field custom_cursor", values[i])
-			} else if value.Valid {
-				_m.CustomCursor = value.Bool
 			}
 		case user.FieldCommandsPageHidden:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -615,9 +607,6 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("locale=")
 	builder.WriteString(_m.Locale)
-	builder.WriteString(", ")
-	builder.WriteString("custom_cursor=")
-	builder.WriteString(fmt.Sprintf("%v", _m.CustomCursor))
 	builder.WriteString(", ")
 	builder.WriteString("commands_page_hidden=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CommandsPageHidden))

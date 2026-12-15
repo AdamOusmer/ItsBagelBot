@@ -103,7 +103,6 @@
     --bb-z-popover: 90;
     --bb-z-overlay: 300;
     --bb-z-skip: 1000;
-    --bb-z-cursor: 9999;
 
     --d: 1;
     --gutter: calc(28px * var(--d));

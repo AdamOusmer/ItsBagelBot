@@ -26,8 +26,7 @@ const bellPeek = 5
 func RootProps(r *web.Request) (inertia.Props, error) {
 	svc := services.From(r.Context())
 	return inertia.Props{
-		"locale":        RequestLocale(r),
-		"cursorEnabled": cursorEnabled(r),
+		"locale": RequestLocale(r),
 		"localeNames": inertia.Lazy(func(context.Context) (map[string]string, error) {
 			return svc.Catalog.LocaleNames(), nil
 		}),

@@ -74,7 +74,7 @@
         {@const current = !adding && (config.style ?? 'classic') === item.config.style}
         <div class="tile" data-style-option={item.config.style}>
           <Card as="button" type="button" hover flush selected={current} aria-haspopup="dialog"
-            aria-label={t('overlays.libraryPreview') + ' · ' + item.name} style="--bb-cursor: quiet"
+            aria-label={t('overlays.libraryPreview') + ' · ' + item.name}
             onclick={() => { preview = item; open = true; }}>
             {@render renderPreview(item, false)}
             {#if item.fresh}<span class="flag">{@render newBadge()}</span>{/if}

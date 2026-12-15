@@ -264,7 +264,7 @@ describe('Modal viewer and InspectorSurface idle', () => {
       slots: { default: '<svg></svg>', toolbar: '<button>+</button>', hint: '<span>Drag to pan</span>' },
       html:
         '<div class="bb-modal bb-modal--viewer" style="z-index: 200">' +
-        '<button class="bb-modal__backdrop" type="button" aria-label="Close" style="--bb-cursor: quiet"></button>' +
+        '<button class="bb-modal__backdrop" type="button" aria-label="Close"></button>' +
         '<div class="bb-modal__card" role="dialog" aria-modal="true" tabindex="-1" aria-label="Diagram" data-lenis-prevent>' +
         '<div class="bb-modal__stage"><svg></svg></div>' +
         '<div class="bb-modal__toolbar" role="toolbar" aria-label="Controls"><button>+</button></div>' +

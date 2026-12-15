@@ -143,7 +143,7 @@
   {#if category === 'widgets'}
     <Grid min="24rem" gap={5}>
       {#each categories.slice(1) as c}
-        <Card as="a" href={c.href} hover flush style="--bb-cursor: quiet">
+        <Card as="a" href={c.href} hover flush>
           <div class="art" class:warm={c.id === 'support'}>
             <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" use:previewFrame={c.url}
               sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>

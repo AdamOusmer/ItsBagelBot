@@ -62,7 +62,6 @@
     logoAlt={brand.logoAlt}
     size="sm"
     logoShape={brand.logoShape}
-    style="--bb-cursor: quiet"
   />{#if crumbs.length}<nav
       class="bb-topbar__crumb"
       aria-label={crumbLabel}

@@ -99,17 +99,16 @@ func TestPreferenceInvalidationsFollowFlush(t *testing.T) {
 	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "account", Email: "account@example.com"}))
 	require.NoError(t, repo.SetCreatorCode(ctx, 1001, "account"))
 	var committed []string
-	for _, scope := range []string{invalidate.ScopeCursor, invalidate.ScopeLocale, invalidate.ScopeStatus} {
+	for _, scope := range []string{invalidate.ScopeLocale, invalidate.ScopeStatus} {
 		repo.Invalidations().Watch(scope, func(e cache.Event) {
 			row := client.User.GetX(ctx, e.ID)
-			committed = append(committed, fmt.Sprintf("%s:%t:%s:%s", e.Scope, row.CustomCursor, row.Locale, *row.CreatorCode))
+			committed = append(committed, fmt.Sprintf("%s:%s:%s", e.Scope, row.Locale, *row.CreatorCode))
 		})
 	}
-	require.NoError(t, repo.SetCustomCursor(ctx, 1001, false))
 	require.NoError(t, repo.SetLocale(ctx, 1001, "fr"))
 	require.NoError(t, repo.SetCreatorCode(ctx, 1001, "account"))
 	repo.Close(ctx)
-	require.ElementsMatch(t, []string{"status:false:en:account", "cursor:false:en:account", "status:false:fr:account", "locale:false:fr:account", "status:false:fr:account"}, committed)
+	require.ElementsMatch(t, []string{"status:fr:account", "locale:fr:account", "status:fr:account"}, committed)
 }
 
 func TestCommittedGrantReplayInvalidatesStatus(t *testing.T) {
