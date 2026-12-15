@@ -1,10 +1,4 @@
 {
-  "kind": {
-    "chatbox": "Chat box"
-  },
-  "kindHint": {
-    "chatbox": "Shows live chat with badges and emotes."
-  },
   "field": {
     "family": "Font",
     "size": "Font size",
@@ -42,8 +36,7 @@
     "chatAgain": "One more run?",
     "chatWall": "Watch the left wall this time",
     "chatMissed": "I blinked and missed it",
-    "textSettings": "Text settings",
-    "addWidget": "Add widget"
+    "textSettings": "Text settings"
   },
   "page": {
     "discardConfirm": "Discard",

@@ -1,10 +1,4 @@
 {
-  "kind": {
-    "chatbox": "Chatfenster"
-  },
-  "kindHint": {
-    "chatbox": "Zeigt den Live-Chat mit Badges und Emotes."
-  },
   "field": {
     "family": "Schriftart",
     "size": "Schriftgröße",
@@ -42,8 +36,7 @@
     "chatAgain": "Noch eine Runde?",
     "chatWall": "Achte diesmal auf die linke Wand",
     "chatMissed": "Einmal geblinzelt und schon verpasst",
-    "textSettings": "Texteinstellungen",
-    "addWidget": "Widget hinzufügen"
+    "textSettings": "Texteinstellungen"
   },
   "page": {
     "discardConfirm": "Verwerfen",

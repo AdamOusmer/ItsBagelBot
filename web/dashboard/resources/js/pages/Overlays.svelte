@@ -5,7 +5,6 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import WidgetStudio from '#lib/routes/overlays/WidgetStudio.svelte';
   import OverlayStudio from '#lib/routes/overlays/OverlayStudio.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import OverlayList from '#lib/routes/overlays/OverlayList.svelte';
@@ -30,9 +29,6 @@
     <PageNotice tone="warning">{t('overlays.unavailable')}</PageNotice>
   {:else}
     <OverlayList overlays={data.overlays} />
-    {#each data.overlays as item (item.id)}
-      {#if item.widget}<WidgetStudio settings={item} widget={item.widget} />{/if}
-    {/each}
     {#if data.powered}
       <OverlayStudio powered settings={data.powered} premium={data.isPremium} previewOrigin={data.previewOrigin} />
     {/if}

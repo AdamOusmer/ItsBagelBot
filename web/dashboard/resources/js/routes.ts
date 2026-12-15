@@ -20,7 +20,6 @@ export const routeIds = {
   OverlaysBrowse: ['/(app)/overlays/browse', '/(app)/overlays/browse/spotify', '/(app)/overlays/browse/support'],
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',
-  OverlaysWidget: '/(app)/overlays/widget',
   OverlaysSongqueue: '/(app)/overlays/songqueue',
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',

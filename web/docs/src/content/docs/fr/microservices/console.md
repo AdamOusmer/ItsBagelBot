@@ -14,7 +14,7 @@ Le tableau de bord est un serveur Go qui affiche des pages Svelte 5 au moyen d�
 
 Les routes sont enregistrées dans `routes/web.go`, avec un package par ressource sous `handlers/`. `middleware/guard.go` vérifie le compte et la délégation, et limite un délégué aux sections qui lui ont été accordées. Les actions de modules, commandes, compteurs et overlays valident les données et appellent leurs propriétaires.
 
-L’accueil reprend la scène du Studio et propose des raccourcis vers les éditeurs. Le Studio ouvre la Chatbox sur `/overlays/widget`, la file musicale sur `/overlays/songqueue` et Powered by Bagel sur `/overlays/powered`. Les deux derniers éditeurs ne reprennent un brouillon que si l’identifiant et la révision de l’overlay correspondent.
+L’accueil reprend la scène du Studio et propose des raccourcis vers les éditeurs. Le Studio ouvre la file musicale sur `/overlays/songqueue` et Powered by Bagel sur `/overlays/powered`. Les deux éditeurs ne reprennent un brouillon que si l’identifiant et la révision de l’overlay correspondent.
 
 ## État et dépendances
 

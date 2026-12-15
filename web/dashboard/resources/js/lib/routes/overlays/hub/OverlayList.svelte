@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import hills from '../../../../pages/hills.svg';
@@ -38,7 +37,6 @@
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
-    if (overlay.widget) return t(`overlayEditor.kind.${overlay.widget.kind}`) + ' #' + overlay.id;
     const style = overlay.songs?.style ?? overlay.config?.style;
     if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
@@ -74,11 +72,9 @@
       {@const config = overlay.songs ?? overlay.config}
       {@const editor = editorUrl(overlay.template, overlay.id)}
       <li class="item" aria-busy={busyId === overlay.id}>
-        <div class="thumb" aria-hidden={overlay.widget ? 'true' : undefined} class:music={overlay.template === 'songqueue'}>
+        <div class="thumb" class:music={overlay.template === 'songqueue'}>
           <img class="landscape" src={overlay.template === 'songqueue' ? hills : lake} alt="" />
-          {#if overlay.widget}
-            <ChatPreview widget={overlay.widget} />
-          {:else if config}
+          {#if config}
             <OverlayPreview mode="landscape" {config} {name} {previewOrigin} {premium} />
             <div class="expand">
               <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"

@@ -37,6 +37,7 @@ func TestOverlayListDropsDocumentsAndKeepsAnEmptyList(t *testing.T) {
 		{"projects the view", `{"overlays":[{"id":7,"kind":"system","template":"powered","name":"P","revision":9,"document":{"x":1}}]}`,
 			[]services.OverlayView{{ID: 7, Kind: "system", Template: "powered", Name: "P", Revision: 9}}},
 		{"custom stays outside the dashboard", `{"overlays":[{"id":8,"kind":"custom"}]}`, []services.OverlayView{}},
+		{"chatbox stays outside the dashboard", `{"overlays":[{"id":9,"kind":"system","template":"chatbox"}]}`, []services.OverlayView{}},
 		{"empty stays a list", `{}`, []services.OverlayView{}},
 	}
 	for _, c := range cases {

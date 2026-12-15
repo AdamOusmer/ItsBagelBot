@@ -1,10 +1,4 @@
 {
-  "kind": {
-    "chatbox": "Boîte de chat"
-  },
-  "kindHint": {
-    "chatbox": "Affiche le chat en direct avec badges et emotes."
-  },
   "field": {
     "family": "Police",
     "size": "Taille de police",
@@ -42,8 +36,7 @@
     "chatAgain": "On en refait une ?",
     "chatWall": "Regarde le mur de gauche cette fois",
     "chatMissed": "J’ai cligné des yeux et j’ai tout raté",
-    "textSettings": "Réglages du texte",
-    "addWidget": "Ajouter un widget"
+    "textSettings": "Réglages du texte"
   },
   "page": {
     "discardConfirm": "Abandonner",

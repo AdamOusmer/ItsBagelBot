@@ -115,8 +115,6 @@ type templateForm struct {
 	Template string                `json:"template"`
 }
 
-var addableTemplates = []overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs, overlays.TemplateChatbox}
-
 func addTemplate(r *web.Request) *web.Response {
 	cur, refused := ownerOnly(r, listErrorKey)
 	if refused != nil {
@@ -126,7 +124,7 @@ func addTemplate(r *web.Request) *web.Response {
 	template := overlays.Template(form.Template)
 	instance := r.URL.Path == browsePath
 	req := overlaysrpc.OverlayAddTemplateRequest{Template: form.Template, Instance: instance, Style: form.Style}
-	if !slices.Contains(addableTemplates, template) || !validSelection(req) {
+	if !services.SupportsOverlayTemplate(template) || !validSelection(req) {
 		return forms.Fail(r, http.StatusBadRequest, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)})
 	}
 	return runLink(r, cur, "overlays:add_template", func(r *web.Request, cur *session.Session) (services.OverlayView, error) {
@@ -135,9 +133,6 @@ func addTemplate(r *web.Request) *web.Response {
 }
 
 func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
-	if overlays.Template(req.Template) == overlays.TemplateChatbox {
-		return req.Style == ""
-	}
 	if req.Instance && req.Template == string(overlays.TemplateSongs) {
 		return slices.Contains(overlaysrpc.SongStyles, req.Style)
 	}
@@ -262,25 +257,4 @@ var savePowered = saveSystem("overlays:powered_save", func(r *web.Request) (serv
 var saveSongs = saveSystem("overlays:songs_save", func(r *web.Request) (services.SystemSave, error) {
 	form, _ := r.Bind[songsForm]()
 	return form.save()
-})
-
-type widgetForm struct {
-	ID          string `json:"id"`
-	ExpectedRev string `json:"expected_rev"`
-	Widget      string `json:"widget"`
-}
-
-var saveWidget = saveSystem("overlays:widget_save", func(r *web.Request) (services.SystemSave, error) {
-	form, err := r.Bind[widgetForm]()
-	if err != nil {
-		return services.SystemSave{}, err
-	}
-	var cfg overlaysrpc.WidgetConfig
-	if err := codec.UnmarshalStrict([]byte(form.Widget), &cfg); err != nil {
-		return services.SystemSave{}, err
-	}
-	if overlays.Template(cfg.Kind) != overlays.TemplateChatbox || cfg.Settings == nil {
-		return services.SystemSave{}, errors.New("invalid widget")
-	}
-	return services.SystemSave{ID: wholeOrZero(form.ID), Revision: wholeOrZero(form.ExpectedRev), Widget: &cfg}, nil
 })

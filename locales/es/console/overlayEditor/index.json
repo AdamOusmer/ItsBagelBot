@@ -1,10 +1,4 @@
 {
-  "kind": {
-    "chatbox": "Cuadro de chat"
-  },
-  "kindHint": {
-    "chatbox": "Muestra el chat en vivo con insignias y emotes."
-  },
   "field": {
     "family": "Fuente",
     "size": "Tamaño de fuente",
@@ -42,8 +36,7 @@
     "chatAgain": "¿Otra partida?",
     "chatWall": "Fíjate en la pared izquierda esta vez",
     "chatMissed": "Parpadeé y me lo perdí",
-    "textSettings": "Ajustes de texto",
-    "addWidget": "Añadir widget"
+    "textSettings": "Ajustes de texto"
   },
   "page": {
     "discardConfirm": "Descartar",
