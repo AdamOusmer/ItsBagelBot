@@ -1,4 +1,28 @@
 {
+  "styleInfo": {
+    "styles": "Estilos",
+    "cards": "Tarjetas",
+    "bars": "Barras y franjas",
+    "editorial": "Editorial",
+    "glass": "Tarjeta de vidrio esmerilado",
+    "deck": "Tarjetas apiladas",
+    "pulse": "Ecualizador luminoso",
+    "poster": "Portada destacada",
+    "halo": "Halo de color",
+    "fluid": "Malla de color animada",
+    "strip": "Barra compacta",
+    "stripwide": "Franja de ancho completo",
+    "line": "Línea fina",
+    "ticker": "Texto en movimiento",
+    "air": "Texto flotante",
+    "gallery": "Portada enmarcada",
+    "headline": "Titular grande",
+    "wave": "Cinta de audio animada",
+    "classic": "Moneda giratoria",
+    "tide": "Ola suave",
+    "flare": "Destello cálido",
+    "ink": "Firma a mano"
+  },
   "studio": {
     "compare": "Comparar",
     "saved": "Versión guardada",

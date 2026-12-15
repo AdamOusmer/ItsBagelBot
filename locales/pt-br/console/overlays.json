@@ -1,4 +1,28 @@
 {
+  "styleInfo": {
+    "styles": "Estilos",
+    "cards": "Cartões",
+    "bars": "Barras e faixas",
+    "editorial": "Editorial",
+    "glass": "Cartão de vidro fosco",
+    "deck": "Cartões empilhados",
+    "pulse": "Equalizador brilhante",
+    "poster": "Capa em destaque",
+    "halo": "Halo de cor",
+    "fluid": "Gradiente animado",
+    "strip": "Barra compacta",
+    "stripwide": "Faixa de largura total",
+    "line": "Linha fina",
+    "ticker": "Faixa de texto rolante",
+    "air": "Texto flutuante",
+    "gallery": "Capa emoldurada",
+    "headline": "Título grande",
+    "wave": "Faixa de áudio animada",
+    "classic": "Moeda giratória",
+    "tide": "Onda suave",
+    "flare": "Brilho quente",
+    "ink": "Assinatura à mão"
+  },
   "studio": {
     "compare": "Comparar",
     "saved": "Versão salva",

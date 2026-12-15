@@ -1,4 +1,28 @@
 {
+  "styleInfo": {
+    "styles": "Styles",
+    "cards": "Cards",
+    "bars": "Bars & strips",
+    "editorial": "Editorial",
+    "glass": "Frosted translucent card",
+    "deck": "Stacked media deck",
+    "pulse": "Equalizer glow",
+    "poster": "Bold artwork focus",
+    "halo": "Ambient color halo",
+    "fluid": "Moving color mesh",
+    "strip": "Compact horizontal bar",
+    "stripwide": "Full-width banner",
+    "line": "Minimal hairline bar",
+    "ticker": "Scrolling broadcast ticker",
+    "air": "Floating borderless type",
+    "gallery": "Framed album sleeve",
+    "headline": "Large editorial title",
+    "wave": "Animated audio ribbon",
+    "classic": "Spinning coin and plate",
+    "tide": "Smooth coastal sweep",
+    "flare": "Warm luminous reveal",
+    "ink": "Hand-drawn signature"
+  },
   "studio": {
     "compare": "Compare",
     "saved": "Saved version",

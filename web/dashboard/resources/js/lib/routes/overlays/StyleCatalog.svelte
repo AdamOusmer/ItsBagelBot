@@ -32,7 +32,7 @@
     premium?: boolean;
   } = $props();
 
-  type Item = { config: StudioConfig; name: string; fresh: boolean };
+  type Item = { description: string; config: StudioConfig; name: string; fresh: boolean };
   const powered = $derived('directions' in config);
   const { t } = getI18n();
   const fresh = new Set<string>(['tide', 'flare', 'ink', 'gallery', 'headline', 'wave', 'ticker']);
@@ -40,6 +40,13 @@
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));
   const family = $derived(powered ? t('overlays.librarySupport') : 'Spotify');
+  const groups = $derived(powered ? ['badge'] as const : ['cards', 'bars', 'editorial'] as const);
+  function groupFor(style: StudioConfig['style']) {
+    if (powered) return 'badge';
+    if (['strip', 'stripwide', 'line', 'ticker'].includes(style ?? '')) return 'bars';
+    if (['air', 'gallery', 'headline', 'wave'].includes(style ?? '')) return 'editorial';
+    return 'cards';
+  }
   const items = $derived.by((): Item[] => {
     const base = config;
     const needle = query.trim().toLowerCase();
@@ -47,8 +54,8 @@
       ? POWERED_STYLES.map(style => ({ ...base, style }))
       : SONG_STYLES.map(style => ({ ...base, style }));
     return options.map(config => ({
-      config, name: t(`overlays.songStyleOption.${config.style}`), fresh: fresh.has(config.style)
-    })).filter(item => (family + ' ' + item.name).toLowerCase().includes(needle));
+      config, description: t(`overlays.styleInfo.${config.style}`), name: t(`overlays.songStyleOption.${config.style}`), fresh: fresh.has(config.style)
+    })).filter(item => (family + ' ' + item.name + ' ' + item.description).toLowerCase().includes(needle));
   });
 </script>
 
@@ -70,12 +77,24 @@
 {/snippet}
 
 {#if compact && items.length}
-  {#each items as item (item.config.style)}
-    <PickerOption label={item.name} selected={(config.style ?? 'classic') === item.config.style}
-      onclick={() => onPick(item.config)}>
-      {#snippet trailing()}{#if item.fresh}{@render newBadge()}{/if}{/snippet}
-    </PickerOption>
-  {/each}
+  <Stack gap={4}>
+    {#each groups as group (group)}
+      {@const choices = items.filter(item => groupFor(item.config.style) === group)}
+      {#if choices.length}
+        <div class="style-group">
+          {#if group !== 'badge'}
+            <Text as="p" size="xs" tone="muted" mono class="group-title">{t(`overlays.styleInfo.${group}`)}</Text>
+          {/if}
+          {#each choices as item (item.config.style)}
+            <PickerOption layout="stacked" label={item.name} description={item.description}
+              selected={(config.style ?? 'classic') === item.config.style} onclick={() => onPick(item.config)}>
+              {#snippet trailing()}{#if item.fresh}<span>{@render newBadge()}</span>{/if}{/snippet}
+            </PickerOption>
+          {/each}
+        </div>
+      {/if}
+    {/each}
+  </Stack>
 {:else if items.length}
   <div>
     <Grid min="25rem" gap={5}>
@@ -133,6 +152,8 @@
 </Modal>
 
 <style>
+  .style-group { display: flex; flex-direction: column; gap: 4px; }
+  .style-group :global(.group-title) { padding-inline: 8px; letter-spacing: 0.12em; text-transform: uppercase; }
   .tile {
     --action-width: min(11rem, 48%);
     --foot-height: 4.75rem;

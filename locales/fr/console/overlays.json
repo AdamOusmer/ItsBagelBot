@@ -1,4 +1,28 @@
 {
+  "styleInfo": {
+    "styles": "Styles",
+    "cards": "Cartes",
+    "bars": "Bandeaux",
+    "editorial": "Éditorial",
+    "glass": "Carte en verre dépoli",
+    "deck": "Cartes superposées",
+    "pulse": "Égaliseur lumineux",
+    "poster": "Pochette au premier plan",
+    "halo": "Halo coloré",
+    "fluid": "Dégradé animé",
+    "strip": "Barre compacte",
+    "stripwide": "Bandeau pleine largeur",
+    "line": "Ligne fine",
+    "ticker": "Bandeau défilant",
+    "air": "Texte flottant",
+    "gallery": "Pochette encadrée",
+    "headline": "Grand titre",
+    "wave": "Ruban sonore animé",
+    "classic": "Pièce en rotation",
+    "tide": "Vague douce",
+    "flare": "Lueur chaude",
+    "ink": "Signature manuscrite"
+  },
   "studio": {
     "compare": "Comparer",
     "saved": "Version enregistrée",

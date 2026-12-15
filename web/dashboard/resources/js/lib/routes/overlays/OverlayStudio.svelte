@@ -5,9 +5,6 @@
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Button from '@bagel/ui/svelte/Button.svelte';
-  import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
   import { songsFields } from './songs-form';
   import { poweredFields } from './powered-form';
@@ -43,9 +40,6 @@
   });
 
   const config = $derived(editor.config);
-  let compared = $state.raw<StudioConfig>();
-  const comparing = $derived(compared === config && editor.dirty);
-  const preview = $derived(comparing ? editor.saved : config);
   const height = $derived(config.style === 'stripwide' ? 96 : 1080);
   const library = $derived('/overlays/browse/' + (powered ? 'support' : 'spotify') + '?id=' + settings.id);
 
@@ -56,56 +50,22 @@
   }
 </script>
 
-{#snippet tools()}
-  <StyleGallery onBrowse={page ? changeStyle : undefined} {config} {premium} {previewOrigin} onPick={editor.change} />
-  <Button size="sm" variant="ghost" disabled={!editor.dirty} pressed={comparing}
-    onclick={() => compared = comparing ? undefined : config}>{t('overlays.studio.compare')}</Button>
-  {#if page}
+<StudioFrame {page} {powered} {editor} {library} styleName={t(`overlays.songStyleOption.${config.style ?? 'classic'}`)}>
+  {#snippet gallery(close)}
+    <StyleGallery {close} onBrowse={page ? changeStyle : undefined} {config} {premium} {previewOrigin} onPick={editor.change} />
+  {/snippet}
+  {#snippet source()}
     <SystemLink id={settings.id} sourceHeight={height} lockRotation={editor.dirty || editor.status === 'saving'} />
-  {/if}
-{/snippet}
-
-<StudioFrame {page} titleId={powered ? 'powered-title' : 'songs-title'}
-  title={t(powered ? 'overlays.poweredTitle' : 'overlays.songsTitle')}
-  {tools} {editor} {library}>
-  <div class="studio-grid">
-    <div class="studio-main">
-      <StudioPreview config={preview} {premium} {previewOrigin} {comparing} label={t(powered ? 'overlays.previewFrame' : 'overlays.songsPreviewFrame')} />
-    </div>
-    <Scroller class="studio-side" data-lenis-prevent>
-      {#if 'directions' in config}
-        <Stack gap={5}><PoweredControls {config} onChange={editor.change} /></Stack>
-      {:else}
-        <SongsControls {config} onChange={editor.change} />
-      {/if}
-    </Scroller>
-  </div>
+  {/snippet}
+  {#snippet inspector()}
+    {#if 'directions' in config}
+      <PoweredControls {config} onChange={editor.change} />
+    {:else}
+      <SongsControls {config} onChange={editor.change} />
+    {/if}
+  {/snippet}
+  {#snippet children(stylesOpen, comparing)}
+    <StudioPreview config={comparing ? editor.saved : config} {page} {stylesOpen} {premium} {previewOrigin} {comparing}
+      label={t(powered ? 'overlays.previewFrame' : 'overlays.songsPreviewFrame')} />
+  {/snippet}
 </StudioFrame>
-
-<style>
-  .studio-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--bb-space-4);
-  }
-  .studio-main {
-    display: flex;
-    --scene-min: clamp(10rem, 25dvh, 18rem);
-    flex-direction: column;
-    gap: var(--bb-space-4);
-    min-inline-size: 0;
-  }
-  .studio-grid > :global(.studio-side) { min-inline-size: 0; }
-  @media (min-width: 1024px) {
-    .studio-grid {
-      flex: 1;
-      min-block-size: 0;
-      grid-template-rows: minmax(0, 1fr);
-      grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
-    }
-    .studio-main > :global(.studio-scene) { flex: 1; min-block-size: 0; --scene-min: 0; }
-    .studio-grid > :global(.studio-side) { min-block-size: 0; overscroll-behavior: contain; }
-    .studio-grid > :global(.studio-side:has([aria-expanded="true"])) { overflow-y: hidden; }
-    .studio-main { min-block-size: 0; }
-  }
-</style>

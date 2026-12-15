@@ -7,7 +7,6 @@
     MAX_EVERY_MINUTES, MAX_SHOW_SECONDS, MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS,
     type PoweredConfig
   } from '@bagel/kit/overlays';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
@@ -46,7 +45,7 @@
   }
 </script>
 
-<Card as="section" aria-labelledby="powered-placement">
+<div>
   <Heading level={6} as="h2" id="powered-placement">{t('overlays.placement')}</Heading>
   <div class="placement" role="group" aria-labelledby="powered-placement">
     {#each edges as edge (edge.value)}
@@ -62,9 +61,9 @@
     {/each}
     <Text size="xs" mono>{t(`overlays.edge.${config.directions[0]!}`)} · {t(`overlays.alignOption.${config.align}`)}</Text>
   </div>
-</Card>
+</div>
 
-<Card as="section" class="dock" aria-labelledby="powered-timing">
+<div>
   <Heading level={6} as="h2" id="powered-timing">
     <bb-fit><span data-fit="">{t('overlays.timing')}</span></bb-fit>
   </Heading>
@@ -84,7 +83,7 @@
     {/each}
   </div>
   <Text size="xs" tone="muted">{t('overlays.studio.cadence', { count: Math.round(600 / every) / 10 })}</Text>
-</Card>
+</div>
 
 <style>
   .placement {

@@ -92,8 +92,8 @@
 
 {#if sourceHeight}
   <span bind:this={anchor}>
-    <Button size="sm" variant="secondary" aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
-      <Icon name="link" size={14} /> OBS<span class="dimensions">1920 × {sourceHeight}</span>
+    <Button size="sm" variant="secondary" aria-label={t('overlays.getObs')} aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
+      <Icon name="link" size={14} /> <span class="source-label">OBS</span><span class="dimensions">1920 × {sourceHeight}</span>
     </Button>
   </span>
   <PickerPanel bind:open={open} {anchor} label={t('overlays.getObs')} placement="below" width={340}>
@@ -122,7 +122,8 @@
   confirmLabel={t('overlays.replace')} cancelLabel={t('common.cancel')} tone="danger" {busy} onConfirm={replace} />
 
 <style>
-  @media (max-width: 540px) { .dimensions { display: none; } }
+  @media (max-width: 375px) { .source-label { display: none; } }
+  @media (max-width: 980px) { .dimensions { display: none; } }
   .source { display: grid; gap: var(--bb-space-3); padding: var(--bb-space-4); }
   .link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bb-space-2); min-inline-size: 0; }
   .link > :only-child { grid-column: 1 / -1; }

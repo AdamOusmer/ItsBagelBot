@@ -4,13 +4,13 @@
 
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import Badge from '@bagel/ui/svelte/Badge.svelte';
 
-  let { id, label, sourceHeight = 1080, backdrop, safe, children }: {
-    id: string;
-    label: string;
-    sourceHeight?: number;
+  let { page, stylesOpen, wide, comparing, backdrop, safe, children }: {
+    page: boolean;
+    stylesOpen: boolean;
+    wide: boolean;
+    comparing: boolean;
     backdrop: string;
     safe: boolean;
     children: Snippet;
@@ -18,61 +18,89 @@
   const { t } = getI18n();
 </script>
 
-<div class="scene-frame">
-  <div class="scene-label">
-    <Heading level={6} as="h2" {id}>
-      <bb-fit><span data-fit="">{label}</span></bb-fit>
-    </Heading>
-    <div class="size bb-fit-box">
-      <Text as="span" size="xs" tone="muted" mono>
-        <bb-fit><span data-fit="">{t('overlays.obsHint', { height: String(sourceHeight) })}</span></bb-fit>
-      </Text>
-    </div>
-  </div>
-  <div class={["stage", backdrop]}>
+<div class="stage-area" class:has-left={stylesOpen} class:embedded={!page}>
+  <div class={['stage-frame', backdrop]} class:is-wide={wide}>
     {@render children()}
-    {#if safe}<div class="safe" aria-hidden="true"></div>{/if}
+    {#if safe}
+      <div class="safe-zone" aria-hidden="true"><span class="safe-tag">{t('overlays.studio.safe')} · 90%</span></div>
+    {/if}
+    {#if comparing}
+      <div class="compare-badge"><Badge shape="pill" tone="paid">{t('overlays.studio.saved')}</Badge></div>
+    {/if}
   </div>
 </div>
 
 <style>
-  .scene-frame {
-    --scene-head-h: 1.5rem;
-    --scene-gap: var(--bb-space-3);
-    display: grid;
-    flex: 1;
-    grid-template-rows: auto minmax(var(--scene-min, 18rem), 1fr);
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--scene-gap);
-    min-block-size: 0;
-    container-type: inline-size;
-  }
-  .scene-label {
-    min-block-size: var(--scene-head-h);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  .stage-area {
+    position: absolute;
+    inset: 76px 392px 84px 24px;
+    display: flex;
     align-items: center;
-    gap: var(--bb-space-3);
+    justify-content: center;
+    transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo);
   }
-  .size { min-inline-size: 0; text-align: end; white-space: nowrap; }
-  .stage {
+  .stage-area.has-left {
+    inset-inline-start: 300px;
+  }
+  .stage-frame {
     position: relative;
-    justify-self: center;
-    inline-size: 100%;
-    min-block-size: 0;
+    width: 100%;
+    max-width: 1000px;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--bb-radius-lg);
     overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), var(--bb-depth-3);
+    transition: background var(--bb-dur-base) var(--bb-ease-out-expo);
+  }
+  .stage-frame.is-wide {
+    aspect-ratio: auto;
+    height: 164px;
+  }
+  .stage-frame.dark { background-color: var(--bb-bg-1); }
+  .stage-frame.bright {
+    background: radial-gradient(ellipse 80% 70% at 20% 10%, var(--bb-paper), var(--bb-paper-cluster) 75%);
+  }
+  .stage-frame.stream {
+    background:
+      radial-gradient(circle at 22% 28%, rgba(74, 114, 168, 0.62), transparent 50%),
+      radial-gradient(circle at 78% 24%, rgba(216, 191, 145, 0.45), transparent 48%),
+      radial-gradient(circle at 58% 82%, rgba(47, 115, 95, 0.62), transparent 54%),
+      linear-gradient(145deg, #1b2233 0%, #241e2e 50%, #192624 100%);
+  }
+  .safe-zone {
+    position: absolute;
+    inset: 5%;
+    border: 1px dashed rgba(var(--bb-tan-rgb), 0.55);
     border-radius: var(--bb-radius-sm);
-    background-color: color-mix(in srgb, var(--bb-gray-4-dark) 55%, var(--bb-gray-5-dark));
-    box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), 0 16px 48px rgba(var(--bb-shadow-rgb), 0.55);
+    pointer-events: none;
   }
-  .bright { background: #ede9df; }
-  .stream {
-    background: radial-gradient(ellipse at 20% 20%, #396e73, transparent 60%),
-      radial-gradient(ellipse at 80% 85%, #984e4f, transparent 65%), #25223d;
+  .stage-frame.bright .safe-zone {
+    border-color: rgba(var(--bb-black-rgb), 0.35);
   }
-  .safe { position: absolute; inset: 5%; border: 1px dashed white; mix-blend-mode: difference; pointer-events: none; }
-  @container (width < 30rem) {
-    .scene-label { grid-template-columns: minmax(0, 1fr); gap: var(--bb-space-1); }
-    .size { text-align: start; }
+  .safe-tag {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    padding: 2px 7px;
+    border-radius: var(--bb-radius-xs);
+    background: rgba(var(--bb-black-rgb), 0.78);
+    color: var(--bb-tan-light);
+    font-family: var(--bb-font-mono);
+    font-size: 10.5px;
+  }
+  .compare-badge {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .stage-area.embedded { position: relative; inset: auto; }
+  @media (max-width: 1279px) {
+    .stage-area:not(.embedded) { inset: 76px 16px 84px; }
+  }
+  @media (max-width: 760px) {
+    .stage-area:not(.embedded) { inset: 134px 16px 148px; }
   }
 </style>

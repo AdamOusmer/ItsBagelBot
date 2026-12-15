@@ -1,4 +1,28 @@
 {
+  "styleInfo": {
+    "styles": "Stile",
+    "cards": "Karten",
+    "bars": "Leisten",
+    "editorial": "Editorial",
+    "glass": "Milchglaskarte",
+    "deck": "Gestapelte Karten",
+    "pulse": "Leuchtender Equalizer",
+    "poster": "Cover im Fokus",
+    "halo": "Farblicher Lichtschein",
+    "fluid": "Bewegter Farbverlauf",
+    "strip": "Kompakte Leiste",
+    "stripwide": "Banner in voller Breite",
+    "line": "Feine Linie",
+    "ticker": "Laufband",
+    "air": "Schwebender Text",
+    "gallery": "Gerahmtes Cover",
+    "headline": "Große Überschrift",
+    "wave": "Animiertes Klangband",
+    "classic": "Rotierende Münze",
+    "tide": "Sanfte Welle",
+    "flare": "Warmes Leuchten",
+    "ink": "Handschriftlicher Schriftzug"
+  },
   "studio": {
     "compare": "Vergleichen",
     "saved": "Gespeicherte Version",

@@ -142,6 +142,7 @@
   {groups}
   mobileItems={items}
   rail
+  immersive={path === '/overlays/songqueue' || path === '/overlays/powered'}
   {topbarContext}
   isPremium={data.isPremium}
   {isDelegate}
