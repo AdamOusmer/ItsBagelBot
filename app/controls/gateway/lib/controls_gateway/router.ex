@@ -23,8 +23,6 @@ defmodule ControlsGateway.Router do
   match("/o/ack", do: Overlay.Http.handle(conn, :ack))
   match("/o/progress", do: Overlay.Http.handle(conn, :progress))
   match("/o/shown", do: Overlay.Http.handle(conn, :shown))
-  match("/o/runtime/:name", do: Overlay.Http.handle(conn, :runtime))
-  match("/sandbox/:widget", do: Overlay.Http.handle(conn, :sandbox))
 
   match("/powered", do: Powered.Http.handle(conn, :page))
   match("/powered/*path", do: Powered.Http.handle(conn, :asset))
@@ -37,6 +35,8 @@ defmodule ControlsGateway.Router do
         {"draining", &Drain.ready?/0},
         {"jetstream", :gnat_jetstream},
         {"rpc", :gnat_rpc},
+        {"subscriptions", &Platform.Nats.SubscriptionRecovery.ready?/0},
+        {"offers", fn -> Platform.Nats.Requester.attached?(Overlays.offers()) end},
         {"pullers", &Overlays.pullers_attached?/0}
       ])
 

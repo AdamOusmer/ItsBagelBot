@@ -81,15 +81,6 @@ func TestLangStoresAKnownLocaleAndRefusesAnOffsiteReturn(t *testing.T) {
 	}
 }
 
-func TestCursorUpdatesCookieSameOriginWithoutCSRFToken(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"ORIGIN": "https://dashboard.test"})).
-		WithHeader("Origin", "https://dashboard.test")
-	res := client.PostJSON("/cursor", map[string]bool{"enabled": false}).AssertOK()
-	if c := res.Cookie("bagel_cursor"); c == nil || c.Value != "0" {
-		t.Fatalf("bagel_cursor cookie = %+v, want 0", c)
-	}
-}
-
 func TestEventsRejectsAnonymousAndDelegate(t *testing.T) {
 	tests.New(t).Get("/events").AssertStatus(http.StatusUnauthorized)
 	d := tests.NewDelegateRig(t, nil)

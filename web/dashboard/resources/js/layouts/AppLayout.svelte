@@ -3,7 +3,8 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
   import { SvelteMap } from 'svelte/reactivity';
-  import { setOverlayLinks, setOverlayDraft } from '#lib/routes/overlays/links';
+  import { setOverlayLinks, setOverlayDraft, setStudioActions, studioPaths } from '#lib/routes/overlays/links';
+  import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -27,6 +28,14 @@
 
   const i18n = getI18n();
   const { t } = i18n;
+
+  onMount(() => router.on('httpException', (event) => {
+    const { status, data } = event.detail.response;
+    if (status !== 409 || typeof data === 'string') return;
+    if (data.code !== 'board_changed') return;
+    event.preventDefault();
+    toast('danger', t('common.boardChanged'));
+  }));
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;
@@ -78,11 +87,14 @@
   const overlayBoard = $derived(section === 'overlays' ? data.board : null);
   const links = $derived(overlayBoard === null ? null : new SvelteMap<number, string>());
   setOverlayLinks(() => links);
+  const studioActions = $state<Parameters<typeof setStudioActions>[0]>({});
+  setStudioActions(studioActions);
   const draft = setOverlayDraft({});
   $effect(() => {
     void overlayBoard;
     draft.current = undefined;
   });
+  const studio = $derived(studioPaths.includes(path));
   const crumb = $derived(t(`nav.${section}`));
 
   afterNavigate(({ type }) => {
@@ -142,6 +154,8 @@
   {groups}
   mobileItems={items}
   rail
+  immersive={studio}
+  backHref={studio ? '/overlays/hub' : undefined}
   {topbarContext}
   isPremium={data.isPremium}
   {isDelegate}
@@ -149,39 +163,43 @@
   delegateExitLabel={t('banner.leaveShared')}
 >
   {#snippet topActions()}
-    <span class="live-chip" class:live-chip--on={reconnecting} role="status" aria-live="polite">
-      <StatusDot tone="warning" flat />
-      <VisuallyHidden>{reconnecting ? t('topbar.reconnecting') : ''}</VisuallyHidden>
-    </span>
-    <span class="status-link">
-      <TextLink variant="quiet" href="https://status.itsbagelbot.com" external>
-        {t('nav.status')}<VisuallyHidden> {t('common.opensInNewTab')}</VisuallyHidden>
-        <Icon name="arrowUpRight" size={11} strokeWidth={2} />
-      </TextLink>
-    </span>
-    {#if !isDelegate}
-      {#await deferred(data.bell)}
-        <span class="bell-slot" aria-hidden="true"></span>
-      {:then bell}
-        <NotificationBell
-          notifications={bell.notifications}
-          unreadCount={bell.unreadCount}
-          viewAllHref="/settings#notifications"
-          onMarkRead={markRead}
-          onOpen={peek}
-          title={t('bell.title')}
-          viewAllLabel={t('bell.viewAll')}
-          emptyLabel={t('bell.empty')}
-          readLabel={t('bell.read')}
-          unreadLabel={(count) => t('bell.unread', { count })}
-          levelLabels={{
-            info: t('bell.levelInfo'),
-            success: t('bell.levelSuccess'),
-            warning: t('bell.levelWarning'),
-            critical: t('bell.levelCritical')
-          }}
-        />
-      {/await}
+    {#if studio}
+      {@render studioActions.current?.()}
+    {:else}
+      <span class="live-chip" class:live-chip--on={reconnecting} role="status" aria-live="polite">
+        <StatusDot tone="warning" flat />
+        <VisuallyHidden>{reconnecting ? t('topbar.reconnecting') : ''}</VisuallyHidden>
+      </span>
+      <span class="status-link">
+        <TextLink variant="quiet" href="https://status.itsbagelbot.com" external>
+          {t('nav.status')}<VisuallyHidden> {t('common.opensInNewTab')}</VisuallyHidden>
+          <Icon name="arrowUpRight" size={11} strokeWidth={2} />
+        </TextLink>
+      </span>
+      {#if !isDelegate}
+        {#await deferred(data.bell)}
+          <span class="bell-slot" aria-hidden="true"></span>
+        {:then bell}
+          <NotificationBell
+            notifications={bell.notifications}
+            unreadCount={bell.unreadCount}
+            viewAllHref="/settings#notifications"
+            onMarkRead={markRead}
+            onOpen={peek}
+            title={t('bell.title')}
+            viewAllLabel={t('bell.viewAll')}
+            emptyLabel={t('bell.empty')}
+            readLabel={t('bell.read')}
+            unreadLabel={(count) => t('bell.unread', { count })}
+            levelLabels={{
+              info: t('bell.levelInfo'),
+              success: t('bell.levelSuccess'),
+              warning: t('bell.levelWarning'),
+              critical: t('bell.levelCritical')
+            }}
+          />
+        {/await}
+      {/if}
     {/if}
   {/snippet}
   {@render children()}

@@ -149,7 +149,7 @@ func TestFlushRegressionCancelledAdmissionResolvesItsReservation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	pub.workers["blocked"] = &publishBatchWorker{requests: make(chan publishRequest)}
+	pub.workers[publishLane{stream: "blocked"}] = &publishBatchWorker{requests: make(chan publishRequest)}
 	err := pub.admit(ctx, "blocked", publishRequest{})
 
 	require.ErrorIs(t, err, context.Canceled)

@@ -264,6 +264,7 @@
     shownId: null,
     queueKey: '',
     raf: 0,
+    testTimer: 0,
     timers: new Set(),
     ctx: {
       later: function (fn, ms) {
@@ -335,6 +336,7 @@
       this.timers.clear();
     },
     stop: function () {
+      this.cancelTest();
       window.cancelAnimationFrame(this.raf);
       this.raf = 0;
       this.clearTimers();
@@ -349,14 +351,34 @@
       this.shownId = null;
       this.queueKey = '';
     },
+    test: function () {
+      if (this.testTimer || !this.view) return;
+      const previous = this.frame || songsFrame({});
+      demoFeed(0, 0, true);
+      this.testTimer = window.setTimeout(() => {
+        this.testTimer = 0;
+        this.render(previous);
+      }, DEMO_TRACK_MS);
+    },
+    cancelTest: function () {
+      if (!this.testTimer) return;
+      window.clearTimeout(this.testTimer);
+      this.testTimer = 0;
+    },
     feed: function (name, data) {
       if (name !== 'songs' || !this.view) return;
+      let frame;
       try {
-        this.frame = songsFrame(data);
-        songsRoot.classList.toggle('requests-off', !this.frame.requestsEnabled);
+        frame = songsFrame(data);
       } catch (_) {
         return;
       }
+      this.cancelTest();
+      this.render(frame);
+    },
+    render: function (frame) {
+      this.frame = frame;
+      songsRoot.classList.toggle('requests-off', !frame.requestsEnabled);
       this.apply();
     },
     clearShown: function () {
@@ -435,8 +457,33 @@
     demoLater(function () { demoNext(index); }, DEMO_TRACK_MS);
   }
 
+  const controlled = studio && params.get('controls') === '1';
+  let elapsed = 0;
+  let started = 0;
+
+  let advanceTimer;
+
+  function transport({ step, playing }) {
+    window.clearTimeout(advanceTimer);
+    if (started) elapsed += Date.now() - started;
+    started = 0;
+    if (step === 1 || step === -1) {
+      demo.index = (demo.index + step + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+      elapsed = 0;
+    }
+    if (playing) {
+      started = Date.now();
+      const track = DEMO_TRACKS[demo.index];
+      advanceTimer = window.setTimeout(function () {
+        transport({ step: 1, playing: true });
+      }, track.duration_ms - track.start - elapsed);
+    }
+    demoFeed(demo.index, elapsed, playing === true);
+  }
+
   function demoReady() {
     demo.ready = true;
+    if (controlled) return;
     if (catalog) {
       demoFeed(0, 0, true);
       template.tick();
@@ -453,7 +500,7 @@
     template.raf = 0;
     if (!shown) return;
     template.raf = window.requestAnimationFrame(template.tick);
-    if (demo.ready) demoStep(demo.index);
+    if (demo.ready && !controlled) demoStep(demo.index);
   }
 
   function startPreview() {
@@ -465,6 +512,12 @@
       if (!page.fromParent(event, 'songs-config')) return;
       template.start({ document: { songs: event.data.songs } });
     });
+    if (controlled) {
+      window.addEventListener('message', function (event) {
+        if (page.fromParent(event, 'songs-transport')) transport(event.data);
+      });
+      transport({ playing: true });
+    }
     document.fonts.ready.then(demoReady);
   }
 

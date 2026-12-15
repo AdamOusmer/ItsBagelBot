@@ -34,25 +34,11 @@ func writableCounterName(userID uint64, name string) (string, error) {
 }
 
 func ValidScope(scope string) (string, error) {
-	switch scope {
-	case "", data.CounterScopeChannel:
+	if scope == "" {
 		return data.CounterScopeChannel, nil
-	case data.CounterScopeBot, data.CounterScopeViewer, data.CounterScopeCommand, data.CounterScopeViewerCommand:
+	}
+	if scope == data.CounterScopeBot || data.CounterScope(scope).ChannelOwned() {
 		return scope, nil
-	default:
-		return "", fmt.Errorf("%w: scope", ErrInvalidInput)
 	}
-}
-
-func entryScoped(scope string) bool {
-	switch scope {
-	case data.CounterScopeViewer, data.CounterScopeCommand, data.CounterScopeViewerCommand:
-		return true
-	default:
-		return false
-	}
-}
-
-func bucketed(scope string) bool {
-	return scope == data.CounterScopeCommand || scope == data.CounterScopeViewerCommand
+	return "", fmt.Errorf("%w: scope", ErrInvalidInput)
 }

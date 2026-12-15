@@ -66,12 +66,13 @@ func NewCore(serviceName string) (Core, func()) {
 	nrApp, err := monitor.New(serviceName, log)
 	FatalIf(log, err, "failed to start new relic")
 	monitor.Install(nrApp)
-	log = monitor.WrapLogger(log, nrApp)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
+	flush := monitor.StartProfiles(log)
 	cleanup := func() {
 		stop()
+		flush()
 		monitor.Shutdown(nrApp)
 		_ = log.Sync()
 	}

@@ -18,7 +18,7 @@ defmodule ControlsGateway.CacheTest do
     generation: 2,
     allowed: true,
     premium: false,
-    document: %{"template" => "powered", "config" => %{}}
+    document: %{"kind" => "system", "template" => "powered", "config" => %{}}
   }
 
   setup do

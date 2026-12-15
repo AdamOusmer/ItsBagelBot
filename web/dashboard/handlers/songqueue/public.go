@@ -20,7 +20,6 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -218,7 +217,7 @@ func lookupChannel(r *web.Request, svc *services.Services, login string) (boardC
 
 func moduleVisible(ctx context.Context, svc *services.Services, userID, name string) (visibility, map[string]any) {
 	rows, err := svc.ListModules(ctx, userID)
-	row := commands.ModuleRow(rows, name)
+	row := services.ModuleRow(rows, name)
 	if row == nil {
 		return visibilityOf(false, err), nil
 	}

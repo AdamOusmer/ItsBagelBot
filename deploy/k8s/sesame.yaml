@@ -61,6 +61,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -212,6 +213,7 @@ spec:
             - secretRef:
                 name: sesame-env
           volumeMounts:
+            - {name: private-diagnostics, mountPath: /run/sesame-private}
             - {name: nats-client-tls, mountPath: /etc/nats-client/tls, readOnly: true}
             - {name: health-tls, mountPath: /etc/sesame/tls, readOnly: true}
             - name: fleet-ca
@@ -250,6 +252,10 @@ spec:
             failureThreshold: 18
             periodSeconds: 5
       volumes:
+        - name: private-diagnostics
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
         - name: nats-client-tls
           secret:
             secretName: nats-client-tls

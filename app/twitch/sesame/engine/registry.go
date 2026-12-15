@@ -9,6 +9,8 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
 )
@@ -25,6 +27,8 @@ type Registry struct {
 	byEvent         map[string]*eventRoute
 	commands        map[string][]BoundCommand
 	needViews       map[string]bool
+	baseChat        *chatPlan
+	buildChat       func(map[string]projection.ModuleView) *chatPlan
 }
 
 func NewRegistry(log *zap.Logger, mods ...module.Module) *Registry {
@@ -47,6 +51,8 @@ func NewRegistry(log *zap.Logger, mods ...module.Module) *Registry {
 		r.indexEvents(m)
 		r.indexCommands(log, m)
 	}
+	r.buildChat = r.compileChat
+	r.baseChat = r.compileChat(nil)
 	return r
 }
 
@@ -57,9 +63,11 @@ type eventRoute struct {
 }
 
 type registeredHandler struct {
-	m      module.Module
-	handle module.EventHandler
-	scope  string
+	m        *module.Module
+	config   codec.RawMessage
+	compiled bool
+	handle   module.EventHandler
+	scope    string
 }
 
 func (r *Registry) indexEvents(m module.Module) {
@@ -77,14 +85,18 @@ func (r *Registry) indexEvents(m module.Module) {
 }
 
 func (r *eventRoute) add(m module.Module, handle module.EventHandler) {
-	ordinal := len(r.handlers)
 	scope := "handler:" + m.Name
 	if m.Name == "" {
-		scope = "handler:core:" + strconv.Itoa(ordinal)
+		scope = "handler:core:" + strconv.Itoa(len(r.handlers))
 	}
-	r.handlers = append(r.handlers, registeredHandler{m: m, handle: handle, scope: scope})
-	r.alpha = r.alpha || m.Alpha
-	if m.ProtectReplay && handle != nil {
+	r.register(registeredHandler{m: &m, handle: handle, scope: scope})
+}
+
+func (r *eventRoute) register(h registeredHandler) {
+	ordinal := len(r.handlers)
+	r.handlers = append(r.handlers, h)
+	r.alpha = r.alpha || h.m.Alpha
+	if h.m.ProtectReplay && h.handle != nil {
 		r.protected = append(r.protected, ordinal)
 	}
 }
@@ -127,7 +139,7 @@ func (r *Registry) For(eventType string) []module.Module {
 	}
 	mods := make([]module.Module, len(route.handlers))
 	for i := range route.handlers {
-		mods[i] = route.handlers[i].m
+		mods[i] = *route.handlers[i].m
 	}
 	return mods
 }
@@ -186,4 +198,13 @@ func moduleLabel(m module.Module) string {
 		return m.Name
 	}
 	return "core"
+}
+
+func moduleBeta(reg *Registry, name string) bool {
+	for _, m := range reg.For(chatType) {
+		if m.Name == name {
+			return m.Beta
+		}
+	}
+	return false
 }

@@ -5,7 +5,7 @@ import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
 import { watchOnstage } from '@bagel/ui/lib/offstage';
 
 function sourceFor(src: string): string {
-  return prefersReducedMotion() ? src + '&catalog=1' : src;
+  return prefersReducedMotion() && !src.includes('&catalog=1') ? src + '&catalog=1' : src;
 }
 
 export function previewFrame(frame: HTMLIFrameElement, src: string) {

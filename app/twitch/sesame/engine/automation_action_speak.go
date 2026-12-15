@@ -23,7 +23,7 @@ func (x *actionExec) speak(s step, p automation.SpeakAction) error {
 		Identity: x.run.replayKey() + ":" + s.EffectKey + x.iter, TraceID: bus.OriginTraceID(x.ctx),
 		Style: voiceplan.Style(p.Style), Voice: p.Voice,
 	}
-	text, ok, err := x.ports.speech.Screen(x.ctx, req.Subject(), moderation.SpeechInput{Message: text}, x.run.Ctx.Speech())
+	text, ok, err := x.ports.speech.Screen(x.ctx, req.Subject(), moderation.SpeechInput{Message: text})
 	if err != nil {
 		return err
 	}

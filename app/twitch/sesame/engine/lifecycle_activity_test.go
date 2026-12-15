@@ -17,7 +17,7 @@ func TestLifecycleActivityRequiresAHandledCommand(t *testing.T) {
 	p := customCommandPipeline(projection.Command{}, nil)
 	p.proj = fakeReader{}
 	c := &module.Context{Env: chatEnv("!unknown", ""), BroadcasterID: 1}
-	require.NoError(t, p.dispatchCommand(ctx, c, nil, func(*module.Output) {}))
+	require.NoError(t, p.dispatchCommand(ctx, c, commandIntentForTest(p, c), func(*module.Output) {}))
 	require.False(t, c.Engaged, "unknown commands must not keep unused accounts active")
 
 	cmd := module.Command{Name: "silent", Run: func(context.Context, *module.Context, string, module.Emit) error { return nil }}

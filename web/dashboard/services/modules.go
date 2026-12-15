@@ -18,18 +18,18 @@ func emptyIfNil[T any](items []T) []T {
 	return items
 }
 
-func moduleRow(rows []contract.ModuleView, name string) (contract.ModuleView, bool) {
+func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
 	at := slices.IndexFunc(rows, func(row contract.ModuleView) bool { return row.Name == name })
 	if at < 0 {
-		return contract.ModuleView{}, false
+		return nil
 	}
-	return rows[at], true
+	return &rows[at]
 }
 
 func (s *Services) ModuleParentEnabled(ctx context.Context, userID, parentID string) (bool, error) {
 	rows, err := s.ListModules(ctx, userID)
-	row, _ := moduleRow(rows, parentID)
-	return row.IsEnabled, err
+	row := ModuleRow(rows, parentID)
+	return row != nil && row.IsEnabled, err
 }
 
 func (s *Services) DisableChildren(ctx context.Context, userID, parentID string) error {
@@ -38,8 +38,8 @@ func (s *Services) DisableChildren(ctx context.Context, userID, parentID string)
 		return err
 	}
 	for _, child := range catalog.Children(parentID) {
-		row, found := moduleRow(rows, child.ID)
-		if !found || !row.IsEnabled {
+		row := ModuleRow(rows, child.ID)
+		if row == nil || !row.IsEnabled {
 			continue
 		}
 		if _, err := s.PatchModule(ctx, ModulePatch{UserID: userID, Name: child.ID, IsEnabled: false, Partial: map[string]any{}}); err != nil {

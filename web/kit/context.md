@@ -1,6 +1,6 @@
 # Shared web kit context
 
-Use [shared terminology](../../CONTEXT.md) and the [context map](../../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../../CONTEXT.md). For ownership see the [context map](../../CONTEXT-MAP.md).
 `@bagel/kit` is a source-exported Bun workspace package shared by the four front ends.
 
 ## Responsibility and boundaries
@@ -43,9 +43,7 @@ Catalog metadata, preview samples, and running service behavior are related but 
 - `lib/engine/tmpl.ts`, `pure.ts`, `rehearsal.ts`: token grammar, pure evaluation and preview.
 - `lib/engine/commands-validate.ts`, `fetch-validate.ts`, `fetch-tokens.ts`: command/data-source validation.
 - `lib/importer/`: browser parser, caps, strategies and canonical import types.
-- `lib/overlay-editor/` and `components/overlay-editor/`: the custom overlay editor shared by the dashboard and the
-  desktop app. It edits the v2 document from `lib/overlay-document.ts` and reaches storage only through a
-  `MediaAdapter` (uploads) and the host's save callback; imports report through `import-report.ts`.
+- `chatbox/` builds the chat renderer and shared background paint with `bun run overlays:build`.
 - `lib/i18n/`: runtime/context, tree/flat catalog readers and generated keys. Catalog data lives in
   root `locales/<lang>/{chat,console,website,docs}/`. The console Vite configs use
   [i18n-catalogs.ts](scripts/i18n-catalogs.ts) for English fallback and
@@ -56,7 +54,7 @@ Catalog metadata, preview samples, and running service behavior are related but 
 ## Console data flow
 
 - The Go handlers in [Dashboard](../dashboard/handlers/) and [Admin](../admin/handlers/) load page props through each app's services.
-- [Dashboard platform](../dashboard/platform/) provides shared RPC, cache, session and OAuth infrastructure.
+- [Console packages](../console/) provide shared RPC, cache, session and OAuth infrastructure; [Dashboard platform](../dashboard/platform/) keeps the dashboard-only pieces.
 - [Import flow](../dashboard/handlers/settings/importflow/) selects the [Go adapters](../../pkg/importer/) and coordinates persistence.
 
 ## Invariants and generation

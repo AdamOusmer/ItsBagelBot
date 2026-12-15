@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -41,7 +42,10 @@
   {#if !answered.ok}
     <div class="ov-ans__empty"><Text size="sm" tone="muted">{t('overview.answeredUnavailable')}</Text></div>
   {:else if !bars.length}
-    <div class="ov-ans__empty"><Text size="sm" tone="muted">{t('overview.answeredEmpty')}</Text></div>
+    <div class="ov-ans__empty">
+      <span aria-hidden="true"><Bolota name="mirafox" size={58} palette="pale" expression="attentive" active gate cycle={false} /></span>
+      <Text size="sm" tone="muted">{t('overview.answeredEmpty')}</Text>
+    </div>
   {:else}
     <ul class="ov-ans__list">
       {#each bars as bar (bar.name)}
@@ -85,6 +89,9 @@
     gap: 10px;
   }
   .ov-ans__empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 16px 20px;
   }
 </style>

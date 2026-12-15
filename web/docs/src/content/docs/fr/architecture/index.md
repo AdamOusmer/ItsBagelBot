@@ -22,7 +22,7 @@ flowchart LR
     Sesame --> Projection
 ```
 
-L'entrée Twitch est en Elixir (`app/twitch/ingress`); Sesame et la sortie sont en Go (`app/twitch/sesame`, `app/twitch/outgress`). Les applications dashboard et admin sont sous `web/`.
+L'entrée Twitch est en Elixir (`app/twitch/ingress`); Sesame et la sortie sont en Go (`app/twitch/sesame`, `app/twitch/outgress`). Le tableau de bord et Admin sont des serveurs Go avec des pages Svelte sous `web/`. La [passerelle de contrôle](/fr/microservices/controls-gateway/) en Elixir (`app/controls/gateway`) sert les overlays OBS; tant qu'un overlay Chatbox est ouvert, l'entrée lui envoie aussi une copie en direct du chat de cette chaîne.
 
 Ce diagramme est un point de départ, pas un graphe complet des dépendances. Voir [État du système](/fr/reference/system-overview/), [Données et état](/fr/data-and-state/) et `CONTEXT-MAP.md` à la racine. La configuration de déploiement se trouve sous `deploy/`.
 

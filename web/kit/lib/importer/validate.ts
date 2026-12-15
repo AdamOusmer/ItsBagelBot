@@ -47,7 +47,6 @@ export const CODE = {
   triggerInvalid: 'trigger_invalid',
   quoteTextInvalid: 'quote_text_invalid',
   quoteDateInvalid: 'quote_date_invalid',
-  automodTermsTooMany: 'automod_terms_too_many',
   moduleReadFailed: 'module_read_failed',
   writeFailed: 'write_failed',
   commandTooMany: 'command_too_many',
@@ -202,7 +201,6 @@ const MAX_IMPORT_QUOTES = IMPORT_ITEM_CAPS.quotes;
 
 const MAX_QUOTE_TEXT_LEN = 450;
 export const MIN_TIMER_INTERVAL_SECONDS = 30;
-export const MAX_AUTOMOD_TERMS = 200;
 
 const MAX_FETCH_SLUG_SUFFIX = 5;
 
@@ -230,7 +228,7 @@ function errDiag(d: Omit<ImportDiagnostic, 'severity'>): ImportDiagnostic {
   return { severity: 'error', ...d };
 }
 
-export function warnDiag(itemIndex: number, code: string, message: string): ImportDiagnostic {
+export function warnDiag(itemIndex: ImportDiagnostic['item_index'], code: ImportDiagnostic['code'], message: ImportDiagnostic['message']): ImportDiagnostic {
   return { severity: 'warn', item_index: itemIndex, code, message };
 }
 
@@ -293,12 +291,11 @@ function hasControlChars(line: string): boolean {
 export function validateManifest(m: ImportManifest | null | undefined): ImportDiagnostic[] {
   if (!m) return [];
   const diags: ImportDiagnostic[] = [];
-  if (isEmptyStats(stats(m)) && !m.automod)
+  if (isEmptyStats(stats(m)))
     diags.push(warnDiag(-1, CODE.manifestEmpty, 'manifest carries no items'));
 
   for (const walk of KIND_WALKERS) diags.push(...walk(m));
 
-  if (m.automod) diags.push(...automodDiags(m.automod));
   return diags;
 }
 
@@ -347,13 +344,6 @@ const KIND_WALKERS: ((m: ImportManifest) => ImportDiagnostic[])[] = [
     validateItem: validateQuoteItem
   })
 ];
-
-function automodDiags(terms: NonNullable<ImportManifest['automod']>): ImportDiagnostic[] {
-  if ((terms.block?.length ?? 0) <= MAX_AUTOMOD_TERMS && (terms.allow?.length ?? 0) <= MAX_AUTOMOD_TERMS) return [];
-  return [
-    warnDiag(-1, CODE.automodTermsTooMany, `automod term lists truncated to ${MAX_AUTOMOD_TERMS} entries per list at commit`)
-  ];
-}
 
 interface CommandItem {
   command: ManifestCommand;

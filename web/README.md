@@ -110,7 +110,7 @@ data centers are located in a region where hydroelectric power is abundant, maki
 - [Marketing](marketing/) and [Docs](docs/) build the public Astro sites. [AI](ai/) generates machine-readable documentation.
 - [Kit](kit/) shares product catalogs, validation, localization, navigation and Svelte components.
 
-Both consoles use Go handlers and Inertia with Svelte. They share [platform services](dashboard/platform/) for sessions, caching and RPC.
+Both consoles use Go handlers and Inertia with Svelte. They share [console packages](console/) for sessions, caching, forms, OAuth and RPC.
 
 ***
 
@@ -122,7 +122,8 @@ UI has its own lockfile. Run `bun install` in `ui/` to work on the library itsel
 
 Run `bun run check` and `bun run test` in `web/` for workspace checks.
 Dashboard and Admin each have their own Go module and npm lockfile.
-Run `npm ci`, `npm run check` and `npm run build` in each console directory.
+Run `npm ci`, `npm run check`, `npm run build` and `go test ./...` in each console directory.
+The shared [console](console/) code is a third Go module with its own `go test ./...`.
 
 ***
 

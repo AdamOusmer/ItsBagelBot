@@ -4,12 +4,13 @@
 package module
 
 import (
-	"ItsBagelBot/internal/domain/event/lane"
-	livekey "ItsBagelBot/internal/domain/live"
-	"ItsBagelBot/internal/moderation"
-	"ItsBagelBot/pkg/codec"
 	"context"
 	"strings"
+
+	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/lane"
+	livekey "ItsBagelBot/internal/domain/live"
+	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
 )
@@ -40,15 +41,17 @@ type Context struct {
 
 	ModuleLookup          func(name string) bool
 	TriggerDisabledLookup func(moduleName ModuleName, trigger TriggerName) bool
-	BlocksText            func(text string) bool
-	SpeechPolicy          func() moderation.SpeechPolicy
 
 	Config codec.RawMessage
 
 	Num string
 
-	Command      string
-	CommandState any
+	Command          string
+	CommandState     any
+	AutomationIndex  *automation.TriggerIndex
+	AutomationLoaded bool
+	foldedText       string
+	originalText     string
 	// Engaged means an admitted command or enabled feature handled real activity.
 	// Parsing an unknown command and background stream bookkeeping do not qualify.
 	Engaged         bool
@@ -57,9 +60,6 @@ type Context struct {
 
 	role    Role
 	roleSet bool
-
-	emoteCodes  map[string]struct{}
-	emotesBuilt bool
 
 	eventVersion int64
 }
@@ -82,6 +82,14 @@ func (c *Context) EnsureLocale(ctx context.Context) {
 	if locale, err := c.LocaleLookup(ctx, c.BroadcasterID); err == nil {
 		c.Locale = locale
 	}
+}
+
+func (c *Context) FoldedChat() string {
+	if c.Env.Text != c.originalText {
+		c.originalText = c.Env.Text
+		c.foldedText = strings.ToLower(strings.TrimSpace(c.originalText))
+	}
+	return c.foldedText
 }
 
 func (c *Context) ModuleOn(name string) bool {
@@ -119,35 +127,6 @@ func (c *Context) Decode(out any) error {
 	return codec.Unmarshal(c.Config, out)
 }
 
-func (c *Context) EmoteCodes() map[string]struct{} {
-	if c.emotesBuilt {
-		return c.emoteCodes
-	}
-	c.emotesBuilt = true
-	if len(c.Env.Emotes) > 0 && c.Env.Text != "" {
-		runes := []rune(c.Env.Text)
-		codes := make(map[string]struct{}, len(c.Env.Emotes))
-		for _, s := range c.Env.Emotes {
-			badRange := s.Begin < 0 || s.End > len(runes)
-			if badRange || s.Begin >= s.End {
-				continue
-			}
-			codes[strings.ToLower(string(runes[s.Begin:s.End]))] = struct{}{}
-		}
-		if len(codes) > 0 {
-			c.emoteCodes = codes
-		}
-	}
-	return c.emoteCodes
-}
-
-func (c *Context) Speech() moderation.SpeechPolicy {
-	if c == nil || c.SpeechPolicy == nil {
-		return moderation.SpeechPolicy{}
-	}
-	return c.SpeechPolicy()
-}
-
 func (c *Context) Reset() {
 	c.EffectScope, c.EffectOrdinal, c.EffectContext, c.Failure = "", 0, nil, nil
 	c.Env = lane.Envelope{}
@@ -160,19 +139,17 @@ func (c *Context) Reset() {
 	c.LocaleLookup = nil
 	c.ModuleLookup = nil
 	c.TriggerDisabledLookup = nil
-	c.BlocksText = nil
-	c.SpeechPolicy = nil
 	c.Config = nil
 	c.Num = ""
 	c.Command = ""
 	c.CommandState = nil
+	c.AutomationIndex, c.AutomationLoaded = nil, false
+	c.foldedText, c.originalText = "", ""
 	c.Engaged = false
 	c.Emitted = 0
 	c.CommandAnswered = false
 	c.role = RoleEveryone
 	c.roleSet = false
-	c.emoteCodes = nil
-	c.emotesBuilt = false
 	c.eventVersion = 0
 }
 

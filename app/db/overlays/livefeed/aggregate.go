@@ -53,7 +53,7 @@ func (s *Service) handleSession(ctx context.Context, c channel, e channelevents.
 	if err := s.Channels.PurgeFeedReceipts(ctx, userID, time.Now().Add(-repository.FeedReceiptTTL)); err != nil {
 		return err
 	}
-	if err := s.publishState(ctx, c, feed.FrameCreditsReplace, map[feed.Kind][]feed.Leader{}); err != nil {
+	if err := s.publishState(ctx, c, feed.CreditsReplace{}); err != nil {
 		return err
 	}
 	return s.publishStats(ctx, c)
@@ -86,7 +86,7 @@ func (s *Service) handleEvent(ctx context.Context, c channel, e channelevents.Ev
 	if clock == nil {
 		return nil
 	}
-	return s.publishState(ctx, c, feed.FrameSubathon, clock)
+	return s.publishState(ctx, c, *clock)
 }
 
 func (s *Service) countDurable(ctx context.Context, f folding, rules feed.SubathonRules) (*feed.Subathon, error) {
@@ -118,5 +118,5 @@ func (s *Service) publishCredits(ctx context.Context, f folding) error {
 	if err != nil {
 		return err
 	}
-	return s.publishState(ctx, f.c, feed.FrameCredits, touched)
+	return s.publishState(ctx, f.c, feed.Credits(touched))
 }

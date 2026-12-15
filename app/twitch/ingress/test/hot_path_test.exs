@@ -6,7 +6,7 @@ defmodule Ingress.HotPathTest do
 
   import Ingress.EnvCase
 
-  alias Ingress.Config
+  alias Ingress.{Config, Trace}
   alias Platform.Sift
 
   test "native JSON preserves Elixir nil and atom-key wire semantics" do
@@ -37,5 +37,8 @@ defmodule Ingress.HotPathTest do
     assert Config.hot_special_user_ids() == MapSet.new(["before"])
     assert Config.hot_max_chat_text_bytes() == 321
     assert Config.hot_lane_subject(:standard) == "lane.before"
+    headers = [{"traceparent", "held"}]
+    assert Trace.headers_for("lane.before", headers) == headers
+    assert Trace.headers_for("lane.after", headers) == []
   end
 end

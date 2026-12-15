@@ -17,12 +17,11 @@ defmodule Ingress.ShardHealth do
         do: {int_id, shard}
   end
 
-  def describe(%{"status" => status} = shard) do
-    transport = shard["transport"] || %{}
+  def describe(%{"status" => status})
+      when status in ~w(websocket_disconnected websocket_failed_ping_pong websocket_failed_to_reconnect websocket_network_timeout websocket_network_error websocket_internal_error websocket_received_inbound_traffic websocket_connection_unused),
+      do: "status=#{status}"
 
-    "status=#{status} session=#{transport["session_id"]} " <>
-      "connected_at=#{transport["connected_at"]} disconnected_at=#{transport["disconnected_at"]}"
-  end
+  def describe(_), do: "status=unknown"
 
   def heal_action(probe, seen, now \\ DateTime.utc_now())
   def heal_action(:unreachable, _seen, _now), do: :restart

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
@@ -18,19 +19,17 @@
   const KIND_LABEL: Record<ActivityKind, string> = {
     command: 'overview.kindCommand',
     timer: 'overview.kindTimer',
-    automod: 'overview.kindAutomod',
     reward: 'overview.kindReward',
     loyalty: 'overview.kindLoyalty',
     event: 'overview.kindEvent',
     queue: 'overview.kindQueue'
   };
 
-  type KindTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+  type KindTone = 'success' | 'warning' | 'info' | 'neutral';
 
   const KIND_TONE: Record<ActivityKind, KindTone> = {
     command: 'success',
     timer: 'warning',
-    automod: 'danger',
     reward: 'warning',
     loyalty: 'neutral',
     event: 'info',
@@ -65,7 +64,10 @@
   {#if !feed.ok}
     <div class="ov-log__empty"><Text size="sm" tone="muted">{t('overview.feedUnavailable')}</Text></div>
   {:else if !feed.rows.length}
-    <div class="ov-log__empty"><Text size="sm" tone="muted">{t('overview.feedEmpty')}</Text></div>
+    <div class="ov-log__empty">
+      <span aria-hidden="true"><Bolota name="sesame_742" size={58} palette="tan" expression="curious" active gate cycle={false} /></span>
+      <Text size="sm" tone="muted">{t('overview.feedEmpty')}</Text>
+    </div>
   {:else}
     <ul class="ov-log__list" class:ov-log__list--stale={stale}>
       {#each feed.rows as row (row.id)}
@@ -135,6 +137,9 @@
     padding: 12px 20px;
   }
   .ov-log__empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 16px 20px;
   }
 

@@ -21,7 +21,7 @@ const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(),
 var scriptTag = regexp.MustCompile(`<script[\s>]`)
 
 // A path added here posts without a CSRF token.
-var CSRFExcept = []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "cursor", "auth/logout"}
+var CSRFExcept = []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "auth/logout"}
 
 func requestOrigin(r *web.Request, configured string) string {
 	if configured != "" {

@@ -29,10 +29,6 @@ func RequestLocale(r *web.Request) kit.Locale {
 	return kit.DetectLocale(chosen, r.Header.Get("Accept-Language"))
 }
 
-func cursorEnabled(r *web.Request) bool {
-	return r.CookieValue(session.CursorCookie) != "0"
-}
-
 var catalogHrefsByDir sync.Map
 
 func catalogPreloadHref(r *web.Request, locale kit.Locale) string {

@@ -12,6 +12,7 @@
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
   import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
   import OverviewGrid from '@bagel/ui/svelte/OverviewGrid.svelte';
+  import StudioScene from '@bagel/ui/svelte/StudioScene.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -36,7 +37,17 @@
     connectionPollSettled,
     type ConnectionPollGoal
   } from '#lib/connection-poll';
-  import { LIVE_STALE_MS, isFreshChannel, mergeLive, type LiveLanes } from '#lib/overview-live';
+  import {
+    LIVE_LANES,
+    LIVE_STALE_MS,
+    degradedStreamMeta,
+    isFreshChannel,
+    mergeLive,
+    okLanes,
+    type LiveLane,
+    type LiveLanes,
+    type LiveSnapshot
+  } from '#lib/overview-live';
   import { deferred } from '@bagel/kit/inertia';
   let data = $props();
 
@@ -76,33 +87,44 @@
   });
 
   let live = $state.raw<LiveLanes>({});
-  let liveStale = $state(false);
-  let staleTimer: ReturnType<typeof setTimeout> | undefined;
+  let staleLanes = $state.raw<ReadonlySet<LiveLane>>(new Set());
+  const laneTimers = new Map<LiveLane, ReturnType<typeof setTimeout>>();
+  const STREAM_LANES: LiveLane[] = ['stream', 'counters', 'volume'];
+  const streamStale = $derived(STREAM_LANES.some((lane) => staleLanes.has(lane)));
 
-  function armStale() {
-    clearTimeout(staleTimer);
-    staleTimer = setTimeout(() => (liveStale = true), LIVE_STALE_MS);
+  function armLane(lane: LiveLane) {
+    clearTimeout(laneTimers.get(lane));
+    laneTimers.set(lane, setTimeout(() => (staleLanes = new Set([...staleLanes, lane])), LIVE_STALE_MS));
+  }
+
+  function freshen(lanes: LiveLane[]) {
+    for (const lane of lanes) armLane(lane);
+    if (lanes.some((lane) => staleLanes.has(lane))) {
+      staleLanes = new Set([...staleLanes].filter((lane) => !lanes.includes(lane)));
+    }
   }
 
   function onLiveFrame(raw: string) {
+    let lanes: LiveLane[];
     try {
-      live = mergeLive(live, JSON.parse(raw));
+      const next: LiveSnapshot = JSON.parse(raw);
+      live = mergeLive(live, next);
+      lanes = okLanes(next);
     } catch {
       return;
     }
-    liveStale = false;
-    armStale();
+    freshen(lanes);
   }
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;
-    armStale();
+    for (const lane of LIVE_LANES) armLane(lane);
     const stop = visibleEventSource('/overview/stream', (es) => {
       es.addEventListener('live', (e) => onLiveFrame((e as MessageEvent).data));
     });
     return () => {
       stop();
-      clearTimeout(staleTimer);
+      for (const timer of laneTimers.values()) clearTimeout(timer);
     };
   });
 
@@ -228,11 +250,15 @@
 </script>
 
 <section class="screen active">
-  <PageHead
-    compact
-    eyebrow={t('overview.eyebrow')}
-    description={t('overview.description')}
-  >{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
+  <header class="ov-welcome">
+    <div class="ov-welcome__copy">
+      <PageHead eyebrow={t('overview.eyebrow')} description={t('overview.description')}>
+        {greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em>
+      </PageHead>
+    </div>
+    <div class="bb-studio-hero ov-art" aria-hidden="true"><StudioScene /></div>
+    <QuickActions />
+  </header>
 
   {#await deferred(data.conn)}
     <BotStatusPanel loading logoSrc={logo} checkingText={t('overview.checking')} />
@@ -262,16 +288,17 @@
       <SkeletonStack rows={1} height="316px" />
     </section>
   {:then [meta, counters, volume, cd, c, md]}
-    {@const fresh = isFreshChannel(meta, cd)}
+    {@const currentMeta = live.stream ?? meta}
+    {@const fresh = isFreshChannel(currentMeta, cd)}
     {#if fresh}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={live.stream ?? meta}
+      meta={staleLanes.has('stream') ? degradedStreamMeta() : currentMeta}
       counters={live.counters ?? counters}
       volume={live.volume ?? volume}
       {now}
-      stale={liveStale}
+      stale={streamStale}
       slim={fresh}
     />
   {/await}
@@ -281,7 +308,7 @@
       {#await deferred(data.feed)}
         <Skeleton variant="block" height="420px" />
       {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={liveStale} />
+        <ActivityLog feed={live.feed ?? feed} stale={staleLanes.has('feed')} />
       {/await}
     {/snippet}
 
@@ -318,8 +345,6 @@
       {/await}
     {/snippet}
   </OverviewGrid>
-
-  <QuickActions />
 
   {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
@@ -372,6 +397,60 @@
 {/if}
 
 <style>
+  .ov-welcome {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    padding: clamp(20px, 3vw, 36px);
+    margin-bottom: var(--row-gap);
+    overflow: hidden;
+    border-radius: var(--bb-radius-lg);
+    background:
+      radial-gradient(ellipse at 77% 64%, rgba(var(--bb-green-glow-rgb), .14), transparent 52%),
+      linear-gradient(115deg, rgba(var(--bb-tan-rgb), .09), transparent 55%),
+      var(--bb-bg-0);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  }
+  .ov-welcome__copy {
+    width: 60%;
+    display: flow-root;
+    overflow-wrap: anywhere;
+  }
+  .ov-art {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 auto;
+    width: 54%;
+    min-height: 0;
+    padding: 0;
+    grid-template-columns: min(61%, 290px);
+    justify-content: center;
+    background: transparent;
+    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent, black 32%);
+  }
+  @container (max-width: 820px) {
+    .ov-welcome__copy { min-height: 158px; }
+    .ov-art {
+      height: 152px;
+      grid-template-columns: min(66%, 178px);
+    }
+  }
+  @container (max-width: 440px) {
+    .ov-welcome__copy {
+      width: 100%;
+      min-height: 0;
+    }
+    .nr-mask { display: block; }
+    .ov-art {
+      position: relative;
+      width: 100%;
+      height: 128px;
+      margin: -18px 0 10px;
+      mask-image: radial-gradient(ellipse 50% 50%, black 77%, transparent);
+    }
+  }
+
   .ov-loading {
     margin-bottom: var(--row-gap);
   }

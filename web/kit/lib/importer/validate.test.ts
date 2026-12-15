@@ -82,7 +82,6 @@ test('Stats counts what the manifest holds', () => {
     commands: [{ name: 'a', responses: ['x'] }, { name: 'b', responses: ['y'] }],
     timers: [{ message: 'm', interval_seconds: 60 }],
     quotes: [{ text: 'q1' }, { text: 'q2' }, { text: 'q3' }],
-    automod: {}
   };
   expect(stats(m)).toEqual({ commands: 2, timers: 1, triggers: 0, quotes: 3 });
   expect(isEmptyStats(stats(m))).toBe(false);
@@ -241,7 +240,7 @@ describe('FailedItems', () => {
     const failed = new FailedItems([
       { severity: 'error', item_index: 3, code: 'command_response_invalid', message: '' },
       { severity: 'warn', item_index: 1, code: 'timer_interval_clamped', message: '' },
-      { severity: 'error', item_index: -1, code: 'automod_terms_too_many', message: '' },
+      { severity: 'error', item_index: -1, code: 'manifest_empty', message: '' },
       { severity: 'error', item_index: 2, code: 'quote_text_invalid', message: '' }
     ]);
     expect(failed.has('commands', 3)).toBe(true);

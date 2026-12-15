@@ -61,7 +61,7 @@ func (pending counterPublications) retry(ctx context.Context, pub bus.Publisher,
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	started := pending.begin(ctx, pub, attempt)
+	started := pending.begin(bus.WithPublishDeduplication(ctx), pub, attempt)
 	remaining := pending[:0]
 	for i, publication := range pending {
 		if publication.finish(ctx, started[i], log, attempt.clock) {

@@ -9,23 +9,17 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
-	"ItsBagelBot/internal/projection"
 )
 
 const subMessageKind = "channel.subscription.message"
 
-type recipeCommand struct {
-	input commandInput
-	views map[string]projection.ModuleView
-}
-
-func (p *Pipeline) runAutomationCommand(ctx context.Context, c *module.Context, cmd recipeCommand, emit module.Emit) {
+func (p *Pipeline) runAutomationCommand(ctx context.Context, c *module.Context, input commandInput, emit module.Emit) {
 	if p.automationsLocked(c) {
 		return
 	}
-	for _, t := range p.channelIndex(ctx, c, cmd.views).Command(c.Command) {
-		if matchesDispatchedCommand(t.Command, cmd.input) {
-			p.runChatTrigger(ctx, c, triggerMatch{plan: t.Plan, args: cmd.input.args, left: t.Left, countdownLeft: t.CountdownLeft}, emit)
+	for _, t := range p.loadIndex(ctx, c).Command(c.Command) {
+		if matchesDispatchedCommand(t.Command, input) {
+			p.runChatTrigger(ctx, c, triggerMatch{plan: t.Plan, args: input.args, left: t.Left, countdownLeft: t.CountdownLeft}, emit)
 		}
 	}
 }

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/domain/rpc"
@@ -163,7 +162,7 @@ func TestGiveawayRPC(t *testing.T) {
 	log := zap.NewNop()
 	d := giveawayRPCCalls{calls: make(chan any, 1)}
 	server := engine.GiveawayRPC{Deps: engine.Deps{
-		Draw: d, LoyaltyTick: giveawayRPCClock{}, GiveawayWinners: d, StandingsSnapshots: d, Proj: giveawayRPCProjection{}, Automod: automod.New(), Log: log,
+		Draw: d, LoyaltyTick: giveawayRPCClock{}, GiveawayWinners: d, StandingsSnapshots: d, Proj: giveawayRPCProjection{}, Log: log,
 	}, Standings: d}
 	require.NoError(t, server.Subscribe(bus.RPCWiring{NC: nc, Log: log}))
 	for _, tc := range giveawayRPCCases() {

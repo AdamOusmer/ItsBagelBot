@@ -29,8 +29,12 @@ defmodule Ingress.Nats do
   @spec publish_acked(String.t(), map(), [{String.t(), String.t()}] | nil) ::
           :ok | {:error, term()}
   def publish_acked(subject, payload, headers \\ nil) do
-    headers = Trace.headers_for(subject, headers)
+    Metrics.measure(:publish_enqueue, fn ->
+      enqueue(subject, payload, Trace.headers_for(subject, headers))
+    end)
+  end
 
+  defp enqueue(subject, payload, headers) do
     case Publisher.enqueue(subject, Sift.encode!(payload), headers) do
       :ok ->
         :ok

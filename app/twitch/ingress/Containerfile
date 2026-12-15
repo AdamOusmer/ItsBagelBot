@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
-FROM docker.io/library/elixir:1.20-otp-28@sha256:9deb9fe8bf7c8cfa02bd3b7b6b1932fbb9c313151eb1e76eba112fdde7628337 AS build
+FROM docker.io/library/elixir:1.20-otp-28@sha256:617cf341e71fe0b4211e225cb56e5dca2a486866cc2659dda71c51c1d73c1f4d AS build
 
 ENV MIX_ENV=prod
 # Torque picks its NIF by the build host's CPU; pin the AVX2 build the EPYC nodes run.
@@ -29,7 +29,7 @@ COPY app/twitch/ingress/lib lib
 RUN mix compile && mix release
 
 # Must match the builder's base distro: the release links against its glibc.
-FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \

@@ -43,7 +43,6 @@ func gatedSilent() module.Module {
 
 func benchViewsReader() fakeReader {
 	return fakeReader{modules: projection.ModuleMap([]projection.ModuleView{
-		{Name: automodModuleName, IsEnabled: true},
 		{Name: "gated", IsEnabled: true},
 	})}
 }
@@ -114,42 +113,4 @@ func BenchmarkProcessNoOutputWithRecording(b *testing.B) {
 		OutgressPremium: premiumSubj, OutgressStandard: standardSubj,
 	})
 	benchProcess(b, p, benchMsg())
-}
-
-func benchAutomodConfigBlob() codec.RawMessage {
-	blob, err := codec.Marshal(map[string]string{
-		"level":       "strict",
-		"harassment":  "on",
-		"clips_only":  "off",
-		"block_terms": "kappa scam, free follows, example.gg/x, buy viewers, cheap prime",
-		"allow_terms": "gg, poggers, kekw",
-	})
-	if err != nil {
-		panic(err)
-	}
-	return blob
-}
-
-func benchConfiguredViewsReader() fakeReader {
-	return fakeReader{modules: projection.ModuleMap([]projection.ModuleView{
-		{Name: automodModuleName, IsEnabled: true, Configs: benchAutomodConfigBlob()},
-		{Name: "gated", IsEnabled: true},
-	})}
-}
-
-func BenchmarkProcessNoOutputWithAutomodConfig(b *testing.B) {
-	p, msg := benchPipeline(b, benchConfiguredViewsReader(), gatedSilent())
-	benchProcess(b, p, msg)
-}
-
-func TestProcessWithAutomodConfigAllocCeiling(t *testing.T) {
-	p, msg := benchPipeline(t, benchConfiguredViewsReader(), gatedSilent())
-
-	avg := testing.AllocsPerRun(500, func() {
-		_ = p.Process(msg)
-	})
-
-	if avg > allocViewsCeiling {
-		t.Fatalf("configured-automod hot path allocates %.1f allocs/op, ceiling %.0f: the config cache is missing", avg, allocViewsCeiling)
-	}
 }

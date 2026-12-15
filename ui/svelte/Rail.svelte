@@ -112,7 +112,6 @@
     logoSrc={brand.logoSrc}
     logoAlt={brand.logoAlt}
     logoShape={brand.logoShape}
-    style="--bb-cursor: quiet"
   /><Glide /><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div bind:this={navEl} class="bb-rail__nav" onclick={handleNav}
     >{#each groups as group, groupAt (group.label ?? '')}{#if group.label}<div
@@ -134,7 +133,8 @@
               /><button
                 class="bb-rail__chev"
                 type="button"
-                aria-expanded={isOpen(item)}
+                disabled={folded}
+                aria-expanded={!folded && isOpen(item)}
                 aria-label={item.label}
                 aria-controls="bb-rail-subs-{groupAt}-{itemAt}"
                 onclick={() => toggle(item)}
@@ -143,7 +143,7 @@
                 ></button
               ></div
             ><div
-              class={['bb-rail__subs', isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+              class={['bb-rail__subs', !folded && isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
               id="bb-rail-subs-{groupAt}-{itemAt}"
               inert={!isOpen(item) || folded}
               ><div class="bb-rail__subs-clip"

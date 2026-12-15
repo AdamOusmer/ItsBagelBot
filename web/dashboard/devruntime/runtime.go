@@ -31,6 +31,7 @@ type runtime struct {
 	modules       []object
 	quotes        []object
 	counters      []object
+	counterValues map[string][]object
 	reconciled    map[string]string
 	freeze        object
 	fetchDefs     []object
@@ -65,6 +66,10 @@ func newRuntime(cfg services.Config) *runtime {
 	for _, cmd := range rt.commands {
 		rt.commandSequence++
 		cmd["command_id"], cmd["revision"] = rt.commandSequence, 1
+	}
+	rt.counterValues = map[string][]object{}
+	for _, name := range []string{"redeems", "hugs", "raids"} {
+		rt.counterValues[name] = counterEntries(name)
 	}
 	rt.modules = rt.seedModules()
 	rt.recipes = rt.seedRecipes()

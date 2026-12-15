@@ -163,6 +163,18 @@ func TestCheckoutActions(t *testing.T) {
 	}
 }
 
+func TestStaleCheckoutDoesNotOpenABasket(t *testing.T) {
+	g := newRig(t, nil)
+	g.stub(t, "free", false, basketOK)
+	for _, header := range []string{"", g.UID} {
+		client := g.client.WithHeader("X-Dashboard-Board", header)
+		client.PostJSON("/billing?/subscribe&board=previous", map[string]string{"plan": "monthly"}).AssertStatus(409)
+	}
+	if sent := g.seen(g.svc.Config.Subjects.Transactions + ".basket_create"); len(sent) != 0 {
+		t.Fatalf("basket requests = %v", sent)
+	}
+}
+
 func TestRedirectsGoToTheBasket(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "free", false, basketOK)
@@ -241,12 +253,40 @@ func TestBillingPageProps(t *testing.T) {
 		AssertProp("autostart", true).AssertProp("prizes.0.state", "scheduled")
 }
 
-func TestBillingPageDegradesWhenTheAccountReadFails(t *testing.T) {
+func TestBillingPageSeparatesPlanAndPrizeFailures(t *testing.T) {
+	cases := []struct {
+		name, state, prizes string
+		account             any
+		degraded, prizeDown bool
+	}{
+		{"plan unknown", refusal("internal", "down"), `{}`, nil, true, false},
+		{"prizes unknown", `{"status":"free","active":true}`, refusal("internal", "down"), "free", false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.AnswerState(t, c.state)
+			g.answer(t, "rpc.transactions.giveaways.mine", c.prizes)
+			res := g.client.Get("/billing").AssertOK().AssertInertia("Billing").
+				AssertProp("degraded", c.degraded).AssertProp("prizeDegraded", c.prizeDown)
+			if c.account == nil {
+				res.AssertProp("account", nil)
+				return
+			}
+			res.AssertProp("account.status", c.account)
+		})
+	}
+}
+
+func TestSubscribeWaitsForAKnownPlan(t *testing.T) {
 	g := newRig(t, nil)
-	g.answer(t, g.svc.Config.Subjects.Dashboard+".state_get", refusal("internal", "down"))
-	g.answer(t, "rpc.transactions.giveaways.mine", `{}`)
-	g.client.Get("/billing").AssertOK().AssertInertia("Billing").
-		AssertProp("account.status", "free").AssertProp("degraded", true).AssertProp("prizeDegraded", false)
+	g.AnswerState(t, `{"status":"free","active":true}`)
+	g.answer(t, "rpc.transactions.giveaways.mine", refusal("internal", "down"))
+	g.answer(t, g.svc.Config.Subjects.Transactions+".basket_create", basketOK)
+	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).AssertStatus(502)
+	if sent := g.seen(g.svc.Config.Subjects.Transactions + ".basket_create"); len(sent) != 0 {
+		t.Errorf("basket requests = %v", sent)
+	}
 }
 
 func TestSubStateReportsConnectionAndLifecycle(t *testing.T) {

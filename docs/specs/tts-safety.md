@@ -1,7 +1,7 @@
 # TTS content safety
 
 Date: 2026-11-22
-Status: Draft, revised after review rounds 1 and 2. Nothing in this spec is implemented yet.
+Status: Historical draft, revised after review rounds 1 and 2. Screening shipped in `internal/moderation/speech.go` and `app/twitch/sesame/engine/speech.go`, and differs from this draft: the `app/twitch/sesame/automod/` package it cites has been removed, so every channel uses the same fixed policy and there are no per-channel automod sections or term lists. See the [Sesame context](../../app/twitch/sesame/context.md) for current behavior.
 
 ## Goal
 

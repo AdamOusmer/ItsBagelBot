@@ -177,7 +177,7 @@ func TestSongQueueSpotifyRefusalWarnIsThrottledPerMinute(t *testing.T) {
 
 func TestSongQueueGenericRepliesExpandPlaceholders(t *testing.T) {
 	transport := errors.New("connection reset")
-	for _, locale := range []string{"en", "fr"} {
+	for _, locale := range []string{"en", "fr", "es", "de", "pt-br", "ru"} {
 		for _, tc := range songQueueFailureCases {
 			t.Run(locale+"/"+tc.endpoint, func(t *testing.T) {
 				text := songQueueFailureReplyLogged(t, tc, songQueueFailureRun{gossip: songQueueFailureGossip(tc, transport), log: zap.NewNop(), locale: locale})

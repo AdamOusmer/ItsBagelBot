@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
 
 type bumpCall struct {
@@ -218,26 +217,6 @@ func TestStatsReachTheLoyaltyReporterUnderTheirOwnScopes(t *testing.T) {
 		0:   {data.CounterScopeBot, data.CounterScopeBot},
 		123: {data.CounterScopeChannel, data.CounterScopeChannel},
 	}, scopes)
-}
-
-func loggedFlagFields(logs *observer.ObservedLogs) (fleet map[string]int64, channels map[uint64][2]int64) {
-	for _, entry := range logs.All() {
-		fields := entry.ContextMap()
-		switch entry.Message {
-		case "automod detection flags":
-			fleet = map[string]int64{}
-			for name, value := range fields {
-				fleet[name] = value.(int64)
-			}
-		case "automod detection flags by channel":
-			channels = map[uint64][2]int64{}
-			for _, e := range fields["channels"].([]any) {
-				m := e.(map[string]any)
-				channels[m["broadcaster_id"].(uint64)] = [2]int64{m["flags_total"].(int64), m["flags_enforced"].(int64)}
-			}
-		}
-	}
-	return fleet, channels
 }
 
 func TestProcessConcurrentChannelCountsAndRosters(t *testing.T) {

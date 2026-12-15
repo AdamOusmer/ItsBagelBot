@@ -309,7 +309,7 @@ func (r *Loyalty) CounterSet(ctx context.Context, ref CounterRef, target SetTarg
 }
 
 func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target SetTarget, value int64) error {
-	if !entryScoped(row.Scope) {
+	if !data.CounterScope(row.Scope).HasEntries() {
 		return r.client.Counter.Update().
 			Where(counter.UserIDEQ(row.UserID), counter.NameEQ(row.Name)).
 			SetValue(value).
@@ -319,7 +319,7 @@ func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target 
 	if targeted {
 		target.ViewerID = entryViewer
 		target.Command = cmd
-		return r.setCounterEntry(ctx, row, target, value)
+		return r.setCounterEntry(ctx, row, target)
 	}
 	if target.RequireTarget {
 		return ErrCounterTargetRequired
@@ -330,23 +330,26 @@ func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target 
 	return err
 }
 
-func (r *Loyalty) setCounterEntry(ctx context.Context, row *ent.Counter, target SetTarget, value int64) error {
-	login := normalizeLogin(target.ViewerLogin)
-	return r.client.CounterEntry.Create().
-		SetUserID(row.UserID).
-		SetName(row.Name).
-		SetCommand(target.Command).
-		SetViewerID(target.ViewerID).
-		SetViewerLogin(login).
-		SetValue(value).
+func (r *Loyalty) setCounterEntry(ctx context.Context, row *ent.Counter, target SetTarget) error {
+	return newCounterEntry(r.client, row, target).
 		OnConflict(entsql.ConflictColumns(counterentry.FieldUserID, counterentry.FieldName, counterentry.FieldCommand, counterentry.FieldViewerID)).
 		Update(func(u *ent.CounterEntryUpsert) {
 			u.UpdateValue()
-			if login != "" {
+			if normalizeLogin(target.ViewerLogin) != "" {
 				u.UpdateViewerLogin()
 			}
 		}).
 		Exec(ctx)
+}
+
+func newCounterEntry(client *ent.Client, row *ent.Counter, target SetTarget) *ent.CounterEntryCreate {
+	return client.CounterEntry.Create().
+		SetUserID(row.UserID).
+		SetName(row.Name).
+		SetCommand(target.Command).
+		SetViewerID(target.ViewerID).
+		SetViewerLogin(normalizeLogin(target.ViewerLogin)).
+		SetValue(target.Value)
 }
 
 // Must refuse an untargeted call, or it resets the whole counter.
@@ -356,7 +359,7 @@ func (r *Loyalty) CounterEntryDelete(ctx context.Context, ref CounterRef, target
 	if err != nil || !found {
 		return found, err
 	}
-	if !entryScoped(row.Scope) {
+	if !data.CounterScope(row.Scope).HasEntries() {
 		return false, nil
 	}
 	entryViewer, cmd, targeted := entryTarget(row, target)

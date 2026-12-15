@@ -20,6 +20,7 @@ export const routeIds = {
   OverlaysBrowse: ['/(app)/overlays/browse', '/(app)/overlays/browse/spotify', '/(app)/overlays/browse/support'],
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',
+  OverlaysWidget: '/(app)/overlays/widget',
   OverlaysSongqueue: '/(app)/overlays/songqueue',
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',
@@ -38,6 +39,8 @@ export const routeIds = {
 export const dependencies: Record<string, string[]> = {
   'commands:fetches': ['fetches'],
   'giveaways:live': ['live', 'serverNow'],
+  'giveaways:settings': ['enabled', 'revision', 'config', 'disabledTriggers', 'degraded'],
+  'giveaways:rounds': ['live', 'serverNow', 'history'],
   'flows:govee': ['govee'],
   'flows:choices': ['rewards', 'manageableRewards', 'counters', 'namedCooldowns', 'namedCountdowns', 'recipes']
 };

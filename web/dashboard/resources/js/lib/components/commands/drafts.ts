@@ -35,6 +35,10 @@ export function draftSavePlan(draft: CommandDraft, live?: CommandView): 'save' |
   return { command_id: live.command_id, revision: live.revision };
 }
 
+export function rebaseDraft(current: CommandDraft, saved: CommandView): CommandDraft {
+  return { ...current, edit: true, originalName: saved.name, command_id: saved.command_id, revision: saved.revision };
+}
+
 export type BoardId = string;
 
 export interface DraftRef {

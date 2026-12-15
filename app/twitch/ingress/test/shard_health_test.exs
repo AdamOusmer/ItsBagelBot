@@ -43,7 +43,7 @@ defmodule Ingress.ShardHealthTest do
   end
 
   describe "describe/1" do
-    test "reports the Twitch status and transport times of a disabled shard" do
+    test "only reports a known Twitch status for a disabled shard" do
       shard = %{
         "id" => "2",
         "status" => "websocket_disconnected",
@@ -55,9 +55,8 @@ defmodule Ingress.ShardHealthTest do
         }
       }
 
-      assert ShardHealth.describe(shard) ==
-               "status=websocket_disconnected session=abc " <>
-                 "connected_at=2026-11-13T03:00:00Z disconnected_at=2026-11-13T03:17:00Z"
+      assert ShardHealth.describe(shard) == "status=websocket_disconnected"
+      assert ShardHealth.describe(%{"status" => "private"}) == "status=unknown"
     end
   end
 

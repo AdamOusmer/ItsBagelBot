@@ -8,7 +8,7 @@ import { Autosave } from '#lib/autosave.svelte';
 import type { SystemSettings } from '#lib/wire/overlays';
 
 type Options<T> = {
-  settings: () => SystemSettings | null | undefined;
+  settings: () => Pick<SystemSettings, 'id' | 'revision'> | null | undefined;
   read: () => T;
   fields: (config: T) => Record<string, string>;
   action?: string;
@@ -51,6 +51,7 @@ export class OverlayEditor<T> {
     this.#writer.reset(settings?.revision ?? 0);
   }
 
+  get saved() { return this.#saved; }
   get config() { return this.#config; }
   get revision() { return this.#writer.revision; }
   get dirty() {

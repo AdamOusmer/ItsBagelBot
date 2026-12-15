@@ -74,6 +74,7 @@ type GoveeGroup struct {
 type GoveeView struct {
 	Enabled    bool           `json:"enabled"`
 	KeyPresent bool           `json:"keyPresent"`
+	KeyUnknown bool           `json:"keyUnknown"`
 	Bindings   []GoveeBinding `json:"bindings"`
 	Groups     []GoveeGroup   `json:"groups"`
 }
@@ -233,9 +234,12 @@ type GoveeStore struct {
 
 func (s *Services) GoveeStore(userID string) *GoveeStore { return &GoveeStore{svc: s, userID: userID} }
 
-func (g *GoveeStore) keyPresent(ctx context.Context) bool {
+func (g *GoveeStore) keyStatus(ctx context.Context) (present, unknown bool) {
 	reply, err := rpc.Request[goveerpc.KeyStatusReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.GoveeKey + ".status", Body: goveerpc.KeyStatusRequest{UserID: g.userID}, Timeout: goveeKeyTimeout})
-	return err == nil && reply.Present
+	if err != nil {
+		return false, true
+	}
+	return reply.Present, false
 }
 
 func (g *GoveeStore) Read(ctx context.Context) (GoveeView, error) {
@@ -243,7 +247,8 @@ func (g *GoveeStore) Read(ctx context.Context) (GoveeView, error) {
 	if err != nil {
 		return GoveeView{}, err
 	}
-	return GoveeView{Enabled: blob.Enabled, KeyPresent: g.keyPresent(ctx), Bindings: readBindings(blob.Configs), Groups: readGroups(blob.Configs)}, nil
+	present, unknown := g.keyStatus(ctx)
+	return GoveeView{Enabled: blob.Enabled, KeyPresent: present, KeyUnknown: unknown, Bindings: readBindings(blob.Configs), Groups: readGroups(blob.Configs)}, nil
 }
 
 func (g *GoveeStore) writeConfig(ctx context.Context, view GoveeView) error {

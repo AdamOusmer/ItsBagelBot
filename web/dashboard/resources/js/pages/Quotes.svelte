@@ -39,7 +39,7 @@
   import QuoteRow from '#lib/components/quotes/QuoteRow.svelte';
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
-  import { createTriggerToggle } from '#lib/client-actions.svelte';
+  import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
 
   let data = $props();
   const { t } = getI18n();
@@ -53,16 +53,20 @@
   // svelte-ignore state_referenced_locally
   let editPerm = $state<string>(data.editPerm ?? 'mod');
   // svelte-ignore state_referenced_locally
-  let seed = data;
-  $effect(() => {
-    if (data !== seed) {
-      seed = data;
-      quotes = data.quotes ?? [];
-      enabled = data.enabled ?? false;
-      addPerm = data.addPerm ?? 'mod';
-      editPerm = data.editPerm ?? 'mod';
-      savedPerm = { add: addPerm, edit: editPerm };
-    }
+  let savedPerm = { add: addPerm, edit: editPerm };
+  reseedOnChange(() => data.quotes, (next) => {
+    quotes = next ?? [];
+  });
+  reseedOnChange(() => data.enabled, (next) => {
+    enabled = next ?? false;
+  });
+  reseedOnChange(() => data.addPerm, (next) => {
+    addPerm = next ?? 'mod';
+    savedPerm.add = addPerm;
+  });
+  reseedOnChange(() => data.editPerm, (next) => {
+    editPerm = next ?? 'mod';
+    savedPerm.edit = editPerm;
   });
 
   const quoteCommands = QUOTES_MODULE.commands ?? [];
@@ -117,6 +121,7 @@
   let busy = $state(false);
   let validationAttempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
+  let editorSession = $state(0);
 
   $effect(() => {
     const snap = draft ? { ...draft } : null;
@@ -141,6 +146,10 @@
     validationAttempted = false;
     inspector.open(id, { ...next });
     draft = { ...next };
+    editorSession++;
+  }
+  function quoteDraft(quote: QuoteView): QuoteDraft {
+    return { text: quote.text, quoteDate: quote.created_at.slice(0, 10) };
   }
   function openNew() {
     guarded(() => present(NEW, { text: '', quoteDate: todayInput() }));
@@ -150,7 +159,7 @@
       closeInspector();
       return;
     }
-    guarded(() => present(String(quote.number), { text: quote.text, quoteDate: quote.created_at.slice(0, 10) }));
+    guarded(() => present(String(quote.number), quoteDraft(quote)));
   }
   function closeInspector() {
     guarded(() => {
@@ -188,8 +197,7 @@
       }
       toast('success', t(wasCreating ? 'quotes.toastAdded' : 'quotes.toastEdited'));
       if (wasCreating && applied) {
-        inspector.reset();
-        draft = null;
+        settleCreated(payload?.quote);
       } else if (payload?.quote) {
         const updated = payload.quote;
         quotes = quotes.map((quote) => (quote.number === updated.number ? updated : quote));
@@ -198,9 +206,19 @@
     };
   };
 
+  function settleCreated(created: QuoteView | undefined) {
+    const latest = inspector.dirty ? draft : null;
+    if (created && latest) {
+      quotes = [...quotes.filter((quote) => quote.number !== created.number), created];
+      inspector.open(String(created.number), quoteDraft(created));
+      inspector.edit({ ...latest });
+      return;
+    }
+    inspector.reset();
+    draft = null;
+  }
+
   let permPending = $state<'add' | 'edit' | null>(null);
-  // svelte-ignore state_referenced_locally
-  let savedPerm = { add: data.addPerm ?? 'mod', edit: data.editPerm ?? 'mod' };
   function permSubmitFor(kind: 'add' | 'edit', set: (value: string) => void): SubmitFunction {
     return () => {
       permPending = kind;
@@ -381,7 +399,7 @@
             <input type="hidden" name="number" value={selectedQuote.number} />
           {/if}
           <Scroller fill padding="16px" smooth>
-            {#key inspector.selectedId}
+            {#key editorSession}
               <QuoteEditor bind:draft attempted={validationAttempted} addedBy={selectedQuote?.added_by ?? ''} />
             {/key}
           </Scroller>

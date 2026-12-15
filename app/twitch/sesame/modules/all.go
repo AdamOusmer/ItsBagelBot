@@ -34,7 +34,6 @@ func All(d engine.Deps) []module.Module {
 		Giveaway(d),
 		Queue(d),
 		Quotes(d),
-		Automod(d),
 		Moderation(d),
 		ChannelPoints(d),
 		Loyalty(d),

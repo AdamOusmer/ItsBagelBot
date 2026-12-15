@@ -25,6 +25,12 @@ defmodule Platform.Nats.TestSupport.NatsServer do
     port
   end
 
+  def start_configured(path) do
+    port = free_port()
+    spawn_server(port, nil, nil, ["-c", path])
+    port
+  end
+
   @doc """
   Starts separate RPC and JetStream servers owned by the calling process and
   supervises their Platform.Nats connections in the test supervisor.
@@ -66,10 +72,10 @@ defmodule Platform.Nats.TestSupport.NatsServer do
     end
   end
 
-  defp spawn_server(port, store_dir, server_name \\ nil) do
+  defp spawn_server(port, store_dir, server_name \\ nil, extra \\ []) do
     exe = System.find_executable("nats-server") || raise "nats-server not found on PATH"
 
-    args = ["-p", Integer.to_string(port), "-a", "127.0.0.1"]
+    args = ["-p", Integer.to_string(port), "-a", "127.0.0.1"] ++ extra
     args = if store_dir, do: args ++ ["-js", "-sd", store_dir], else: args
     args = if server_name, do: args ++ ["-n", server_name], else: args
 

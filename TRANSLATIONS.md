@@ -132,7 +132,7 @@ Long-form content keeps its own layout outside `locales/`:
 | Release notes | `web/marketing/src/content/changelog/*.json` (`title` and `description` locale maps) |
 | Technical documentation pages | `web/docs/src/content/docs/` (Markdown; see the docs README for locale layout) |
 | Manually sent support emails | `mail/` (HTML and plain-text versions; see its README) |
-| Development-only checkout copy | `web/dashboard/src/routes/(app)/billing/demo-checkout/copy/<code>.json` (kept out of production bundles) |
+| Development-only checkout copy | `web/dashboard/handlers/billing/demo_copy/<code>.json` (embedded only in builds with the `dev` tag) |
 
 Marketing guides are data-driven; they are **not** separate Astro pages per language. Translate the plain JSON `<slug>.<code>.json` files; English structure remains in `<slug>.en.ts` and does not need editing. A locale's string map overlays the English structure. Preserve string IDs, block order, anchors, and widget/sample data. Existing guide files must satisfy the guide parity check; a completely absent locale guide falls back to English. The hub has its own `hub.<code>.json` file. Ask a maintainer to generate the initial guide key map when starting a language.
 

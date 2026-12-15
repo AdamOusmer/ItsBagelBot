@@ -430,7 +430,11 @@ func SubscriberHealthy(sub Subscriber) bool {
 
 func (s *fleetSubscriber) Healthy() bool {
 	s.mu.Lock()
-	lanes := make([]Subscriber, 0, len(s.flowLanes))
+	if s.closed {
+		s.mu.Unlock()
+		return false
+	}
+	lanes := slices.Clone(s.subs)
 	for _, lane := range s.flowLanes {
 		lanes = append(lanes, lane.sub)
 	}

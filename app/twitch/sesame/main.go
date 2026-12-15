@@ -7,16 +7,15 @@ import (
 	"context"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/internal/config"
+	"ItsBagelBot/app/twitch/sesame/internal/emotes"
 	"ItsBagelBot/app/twitch/sesame/modules"
 	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/chatvolume"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
@@ -85,26 +84,25 @@ func main() {
 	defer recorder.Close()
 	duel := newDuel(w, proj, loyalty, recorder)
 
-	guard := automod.New()
-	if cfg.AdaptiveEnabled {
-		guard.SetExtraEmotes(automod.NewVocab())
-		guard.SetBaseline(automod.NewBaseline(automod.DefaultCeiling()))
-	}
-	var emotes *automod.EmoteFetcher
-	if externalConnectors && cfg.EmotesEnabled {
-		emotes = automod.NewEmoteFetcher(nil, automod.DefaultEmoteEndpoints)
-	}
 	deps := buildDeps(w, engineRuntime{
 		analytics: recorder,
-		proj:      proj, live: live, timers: timers, guard: guard, loyalty: loyalty, tick: loyaltyTick,
-		stats: loyaltyReporter, duel: duel, emotes: emotes,
+		proj:      proj, live: live, timers: timers, loyalty: loyalty, tick: loyaltyTick,
+		stats: loyaltyReporter, duel: duel,
 		seq: engine.NewSequencer(), chatters: chatters, runs: runs,
 	})
 	defer deps.Eligibility.Close()
+	diagnostics := messageDiagnostics{dir: "/run/sesame-private", log: log}
+	deps.FailureText = diagnostics.start(ctx, cfg.PrivateFailureText)
+	if diagnostics.done != nil {
+		defer func() { <-diagnostics.done }()
+	}
+	if externalConnectors && cfg.EmotesEnabled {
+		fetcher := emotes.NewFetcher(nil, emotes.DefaultEndpoints)
+		deps.Emotes = fetcher
+		go refreshEmotes(w.ctx, fetcher, w.log)
+	}
 	defer startVoice(w, &deps)()
 	registry := engine.NewRegistry(log, modules.All(deps)...)
-	startRefreshers(w, guard, emotes)
-
 	deps.Analytics.Register(registry.AnalyticsNames())
 	pipe := newPipeline(deps, registry, cfg)
 	defer pipe.Close()
@@ -155,18 +153,6 @@ func serveHealth(w wireCtx) {
 	}, checks...)
 }
 
-func startRefreshers(w wireCtx, guard *automod.Gate, emotes *automod.EmoteFetcher) {
-	if emotes != nil {
-		go refreshEmotes(w.ctx, emotes, guard, w.log)
-	}
-	if dir := env.Get("SESAME_AUTOMOD_LEXICON_DIR", ""); dir != "" {
-		go reloadLexicon(w.ctx, dir, guard, w.log)
-	}
-	if w.cfg.LinkCheckEnabled {
-		go runLinkCheck(w.ctx, guard, w.cfg, w.log)
-	}
-}
-
 func logReady(cfg *config.Config, specialUsers int, log *zap.Logger) {
 	log.Info("sesame ready",
 		zap.String("consumer_name", cfg.ConsumerName),
@@ -200,36 +186,10 @@ const (
 	emoteRetryInterval   = 5 * time.Minute
 )
 
-const lexiconReloadInterval = 5 * time.Minute
-
-func reloadLexicon(ctx context.Context, dir string, guard *automod.Gate, log *zap.Logger) {
-	load := func() {
-		l, err := automod.LoadLexiconDir(dir)
-		if err != nil {
-			log.Warn("lexicon override load failed, keeping previous", zap.String("dir", dir), zap.Error(err))
-			return
-		}
-		guard.SetLexicon(l)
-		log.Info("lexicon override loaded", zap.String("dir", dir))
-	}
-
-	load()
-	ticker := time.NewTicker(lexiconReloadInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			load()
-		}
-	}
-}
-
-func refreshEmotes(ctx context.Context, fetcher *automod.EmoteFetcher, guard *automod.Gate, log *zap.Logger) {
+func refreshEmotes(ctx context.Context, fetcher *emotes.Fetcher, log *zap.Logger) {
 	for {
 		wait := emoteRefreshInterval
-		if !loadEmotes(ctx, fetcher, guard, log) {
+		if !loadEmotes(ctx, fetcher, log) {
 			wait = emoteRetryInterval
 		}
 		select {
@@ -240,12 +200,12 @@ func refreshEmotes(ctx context.Context, fetcher *automod.EmoteFetcher, guard *au
 	}
 }
 
-func loadEmotes(ctx context.Context, fetcher *automod.EmoteFetcher, guard *automod.Gate, log *zap.Logger) bool {
-	res, err := fetcher.Refresh(ctx, guard)
-	fields := []zap.Field{zap.Int("codes", res.Codes), zap.Int("failed_providers", res.Failed), zap.Error(err)}
+func loadEmotes(ctx context.Context, fetcher *emotes.Fetcher, log *zap.Logger) bool {
+	res, err := fetcher.Refresh(ctx)
+	fields := []zap.Field{zap.Int("provider_codes", res.Codes), zap.Int("failed_providers", res.Failed), zap.Error(err)}
 	switch {
 	case err == nil:
-		log.Info("emote set refreshed", zap.Int("codes", res.Codes))
+		log.Info("emote set refreshed", zap.Int("provider_codes", res.Codes))
 	case res.AllFailed() || res.Codes == 0:
 		log.Warn("emote set refresh partial or failed", fields...)
 	default:

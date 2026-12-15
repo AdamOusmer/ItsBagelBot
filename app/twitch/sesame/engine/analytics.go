@@ -100,10 +100,6 @@ func (p *Pipeline) recordProcessedMetrics(ctx context.Context, m processedMetric
 	p.recordProcessed(ctx, m)
 }
 
-func (p *Pipeline) recordHandled(ctx context.Context, mctx *module.Context, m module.Module, emittedBefore int) {
-	p.recordModuleOutputs(ctx, mctx, moduleLabel(m), emittedBefore)
-}
-
 func countsOutputs(c *module.Context, emittedBefore int) bool {
 	return c.Env.Origin != "trial" && c.Emitted > emittedBefore
 }

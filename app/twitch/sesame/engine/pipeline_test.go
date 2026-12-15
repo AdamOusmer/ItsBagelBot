@@ -344,7 +344,7 @@ type countingChatLines struct {
 	calls []uint64
 }
 
-func (c *countingChatLines) CountChatLine(_ context.Context, broadcasterID uint64) {
+func (c *countingChatLines) countChatLine(_ context.Context, broadcasterID uint64, _ timerChatConfig) {
 	c.calls = append(c.calls, broadcasterID)
 }
 
@@ -492,4 +492,40 @@ func TestFailedPublishLeavesFollowingProtectedHandlerForRetry(t *testing.T) {
 	require.NoError(t, p.Process(retry))
 	awaitCompletion(t, retry, true)
 	require.Equal(t, []string{"second"}, pub.chatTexts(t))
+}
+
+func TestProcessSkipsInactiveTimerWork(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		enabled    bool
+		config     string
+		automation bool
+		want       int
+	}{
+		{"absent", false, "", false, 0},
+		{"module off", false, `{"timers":[{"enabled":true,"minChatLines":1}]}`, false, 0},
+		{"empty", true, "", false, 0},
+		{"disabled timer", true, `{"timers":[{"enabled":false,"minChatLines":1,"allowOffline":true}]}`, false, 0},
+		{"scheduled only", true, `{"timers":[{"enabled":true}]}`, false, 0},
+		{"gated", true, `{"timers":[{"enabled":true,"minChatLines":1}]}`, false, 1},
+		{"offline", true, `{"timers":[{"enabled":true,"allowOffline":true}]}`, false, 1},
+		{"automation only", false, "", true, 1},
+		{"invalid config", true, "{", false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			views := map[string]projection.ModuleView{}
+			if tc.enabled || tc.config != "" {
+				views[timersModuleName] = projection.ModuleView{Name: timersModuleName, IsEnabled: tc.enabled, Configs: []byte(tc.config)}
+			}
+			if tc.automation {
+				views[AutomationsModuleName] = projection.ModuleView{Name: AutomationsModuleName, IsEnabled: true}
+			}
+			counter := &countingChatLines{}
+			d := Deps{Proj: fakeReader{modules: views}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), ChatLines: counter}
+			p := NewPipeline(d, NewRegistry(d.Log, gatedSilent()), Config{OutgressPremium: premiumSubj, OutgressStandard: standardSubj})
+			t.Cleanup(p.Close)
+			require.NoError(t, p.Process(chatMsg(t, "standard", "hi")))
+			require.Len(t, counter.calls, tc.want)
+		})
+	}
 }

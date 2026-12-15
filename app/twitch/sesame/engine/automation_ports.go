@@ -47,7 +47,7 @@ type cooldownPort interface {
 type speechPort interface {
 	Premium(ctx context.Context, broadcasterID uint64) bool
 	Allowed(ctx context.Context, broadcasterID uint64) (bool, error)
-	Screen(ctx context.Context, subject SpeechSubject, in moderation.SpeechInput, policy moderation.SpeechPolicy) (string, bool, error)
+	Screen(ctx context.Context, subject SpeechSubject, in moderation.SpeechInput) (string, bool, error)
 	Publish(ctx context.Context, r SpeechRequest) error
 }
 

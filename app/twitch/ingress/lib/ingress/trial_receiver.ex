@@ -261,7 +261,10 @@ defmodule Ingress.TrialReceiver do
           %{state | socket: socket, connected_at: now_ms(), last_frame_at: now_ms()}
 
         {:error, reason} ->
-          Logger.warning("trial WebSocket connect failed: #{inspect(reason)}")
+          Logger.warning(
+            "trial WebSocket connect failed: #{Platform.LogFormatter.reason(reason)}"
+          )
+
           schedule_reconnect(state)
       end
     else

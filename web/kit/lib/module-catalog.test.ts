@@ -133,7 +133,6 @@ const POLICY_ROWS: PolicyRow[] = [
     }
   },
   { name: 'songqueue opens for modules and channel-points delegates', id: 'songqueue', want: { delegates: ['modules', 'channelpoints'] } },
-  { name: 'AutoMod stays a visible Moderation row', id: 'automod', want: { listed: true, category: 'Moderation' } },
   { name: 'loyalty owns the /loyalty page', id: 'loyalty', want: { href: '/loyalty' } }
 ];
 

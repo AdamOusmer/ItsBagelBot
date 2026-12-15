@@ -24,6 +24,6 @@ flowchart LR
 
 ## Durabilité et échecs
 
-Les modifications de commandes et les préférences attendent le commit de leur transaction MySQL groupée avant de répondre positivement. Les paramètres de modules, opérations financières et identifiants utilisent des chemins synchrones. Un arrêt avant le commit impose une nouvelle tentative; les reçus de compteurs rendent les événements idempotents. Consultez le dépôt concerné pour les limites de transaction et de publication. Voir [Cache et écritures validées](/fr/data-and-state/caching/).
+Les modifications de commandes et les préférences attendent le commit de leur transaction MySQL groupée avant de répondre positivement. Les paramètres de modules, opérations financières et identifiants utilisent des chemins synchrones. Un arrêt avant le commit impose une nouvelle tentative; les reçus de lots dans Commands et les positions de flux enregistrées dans Loyalty rendent idempotentes les nouvelles livraisons d'événements. Consultez le dépôt concerné pour les limites de transaction et de publication. Voir [Cache et écritures validées](/fr/data-and-state/caching/).
 
 Le démarrage configure les migrations et les identifiants; consultez `pkg/db/provider.go` et la configuration du service avant d'utiliser une base existante. Le code généré n'est pas la définition source du schéma.

@@ -49,6 +49,29 @@
         gap: var(--stack-gap);
     }
 
+    .bb-stack--collapse, .bb-stack--reserve { min-inline-size: 0; }
+    .bb-stack--collapse[inert] {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+        overflow: hidden;
+    }
+
+    .bb-stack--collapse[inert], .bb-stack--reserve[inert] {
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .bb-stack--collapse, .bb-stack--reserve {
+            transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo), visibility 0s;
+        }
+
+        .bb-stack--collapse[inert], .bb-stack--reserve[inert] {
+            transition-delay: 0s, var(--bb-dur-base);
+        }
+    }
+
     .bb-stack--0 { --stack-gap: 0; }
     .bb-stack--1 { --stack-gap: var(--bb-space-1); }
     .bb-stack--2 { --stack-gap: var(--bb-space-2); }

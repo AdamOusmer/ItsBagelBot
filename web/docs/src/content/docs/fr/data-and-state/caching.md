@@ -12,7 +12,7 @@ docType: explanation
 
 ## Écriture et durabilité
 
-`pkg/batch/group.go` regroupe les modifications de commandes et les préférences avant d'appeler une transaction fournie par le service. La réponse positive attend le commit MySQL. Les modules utilisent les opérations synchrones `SetNow` et patch. Le travail en attente reste en mémoire : un arrêt avant le commit impose une nouvelle tentative. Les événements de compteurs gardent des reçus stables pour rendre les tentatives idempotentes. Les écritures financières et les identifiants conservent leurs chemins synchrones dédiés.
+`pkg/batch/group.go` regroupe les modifications de commandes et les préférences avant d'appeler une transaction fournie par le service. La réponse positive attend le commit MySQL. Les modules utilisent les opérations synchrones `SetNow` et patch. Le travail en attente reste en mémoire : un arrêt avant le commit impose une nouvelle tentative. Les compteurs d'utilisation des commandes valident un reçu de lot avec leur incrément, et Loyalty valide la position dans le flux avec les effets des gains et des compteurs; un événement livré à nouveau n'est donc pas appliqué deux fois. Les écritures financières et les identifiants conservent leurs chemins synchrones dédiés.
 
 ```mermaid
 sequenceDiagram

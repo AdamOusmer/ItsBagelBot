@@ -22,9 +22,10 @@ from exact differences. The projector's `ctr:board:v2:` members encode a
   `bus.PublishConfirmed` helper and a stable ID derived from the source message.
   Source processing returns an error until the broker confirms publication.
 - Loyalty applies each counter batch in one SQL transaction and acknowledges
-  only after commit. Deduplication uses a short-lived Valkey receipt
-  (`loyalty:counter:receipt:<user_id>:<sha256(batch_id)>`), not a SQL receipt
-  row. See `docs/operations/counter-valkey-rollout.md` for the replay tradeoff.
+  only after commit. The same transaction advances the stream offset stored for
+  the subject in `loyalty_counter_offsets`, so a redelivered batch is skipped. The
+  earlier Valkey receipt design in `docs/operations/counter-valkey-rollout.md` is
+  superseded. See `app/db/loyalty/context.md` for the current contract.
 - Command-use batches retain their IDs on retry. The commands service likewise
   commits a receipt and increment together before acknowledging the event.
 - Feed lifetime and channel totals commit together in modules SQL, with an

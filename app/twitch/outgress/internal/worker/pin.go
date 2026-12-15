@@ -64,7 +64,7 @@ func (w *Worker) preparePin(ctx context.Context, payload *outgress.Message) (out
 func (w *Worker) takePinChat(ctx context.Context, payload *outgress.Message) error {
 	registryStarted := time.Now()
 	ch, found := w.chatChannel(ctx, payload.BroadcasterID)
-	recordStageDuration(ctx, "outgress.registry_ms", registryStarted)
+	recordStageDuration(ctx, stageRegistry, registryStarted, !found)
 	return w.takeChat(ctx, payload.BroadcasterID, w.modStatus(ctx, payload, ch, found))
 }
 

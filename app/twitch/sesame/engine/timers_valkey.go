@@ -136,8 +136,8 @@ func NewValkeyTimerStore(client valkey.Client, pub bus.Publisher, proj projectio
 		keyspaceDB:       cfg.KeyspaceDB,
 		expiry:           cfg.Expiry,
 		log:              log,
-		flagsCache:       cache.NewKeyed[uint64, chatFlags](gatedCacheCapacity, gatedCacheTTL, gatedCacheKeyFn),
-		rearmThrottle:    cache.NewKeyed[uint64, bool](gatedCacheCapacity, chatRearmInterval, gatedCacheKeyFn),
+		flagsCache:       cache.NewKeyed[uint64, chatFlags](gatedCacheCapacity, gatedCacheTTL),
+		rearmThrottle:    cache.NewKeyed[uint64, bool](gatedCacheCapacity, chatRearmInterval),
 		now:              time.Now,
 	}
 }
@@ -147,10 +147,6 @@ const gatedCacheCapacity int64 = 4096
 const gatedCacheTTL = 10 * time.Minute
 
 const chatRearmInterval = time.Minute
-
-func gatedCacheKeyFn(broadcasterID uint64) string {
-	return strconv.FormatUint(broadcasterID, 10)
-}
 
 type timerRef struct {
 	broadcasterID uint64
@@ -433,7 +429,10 @@ func (s *ValkeyTimerStore) StartRearmWatcher(ctx context.Context) {
 	}
 	s.invalidations.Watch(invalidate.ScopeModules, s.onRearm)
 	s.invalidations.Watch(invalidate.ScopeAutomations, s.onRearm)
-	s.invalidations.WatchGap(s.flagsCache.Clear)
+	s.invalidations.WatchGap(func() {
+		s.flagsCache.Clear()
+		s.rearmThrottle.Clear()
+	})
 }
 
 func (s *ValkeyTimerStore) onRearm(e cache.Event) {
@@ -599,25 +598,48 @@ func (s *ValkeyTimerStore) recentLines(ctx context.Context, at armedTimer) int64
 	return n
 }
 
-type chatFlags struct {
-	gated   bool
-	offline bool
-}
-
-func (s *ValkeyTimerStore) CountChatLine(ctx context.Context, broadcasterID uint64) {
+func (s *ValkeyTimerStore) countChatLine(ctx context.Context, broadcasterID uint64, cfg timerChatConfig) {
 	if broadcasterID == 0 {
 		return
 	}
-	timeout := countChatLineTimeout
-	if deadline, ok := ctx.Deadline(); ok {
-		timeout = min(timeout, time.Until(deadline))
+	flags, known := cfg.flags, cfg.valid
+	if !known {
+		flags, known = s.flagsCache.Get(broadcasterID)
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
-	flags := s.chatFlags(ctx, broadcasterID)
-	if !flags.gated && !flags.offline {
+	if known && s.skipChatLine(broadcasterID, flags) {
+		return
+	}
+	ctx, cancel := chatLineContext(ctx)
+	if !known {
+		flags = s.chatFlags(ctx, broadcasterID)
+	}
+	if !flags.active() {
 		cancel()
 		return
 	}
+	s.countChatAsync(ctx, cancel, broadcasterID, flags)
+}
+
+func chatLineContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	deadline := time.Now().Add(countChatLineTimeout)
+	if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
+		deadline = limit
+	}
+	return context.WithDeadline(context.WithoutCancel(ctx), deadline)
+}
+
+func (s *ValkeyTimerStore) skipChatLine(id uint64, flags chatFlags) bool {
+	if flags.gated {
+		return false
+	}
+	if !flags.offline {
+		return true
+	}
+	_, throttled := s.rearmThrottle.Get(id)
+	return throttled
+}
+
+func (s *ValkeyTimerStore) countChatAsync(ctx context.Context, cancel context.CancelFunc, broadcasterID uint64, flags chatFlags) {
 	go func() {
 		defer cancel()
 		if flags.gated {
@@ -647,11 +669,16 @@ func (s *ValkeyTimerStore) throttledRearm(ctx context.Context, broadcasterID uin
 }
 
 func (s *ValkeyTimerStore) chatFlags(ctx context.Context, broadcasterID uint64) chatFlags {
-	flags, err := s.flagsCache.GetOrLoad(ctx, broadcasterID, func(ctx context.Context) (chatFlags, error) {
+	flags, err := s.flagsCache.GetOrLoadTTL(ctx, broadcasterID, func(ctx context.Context) (chatFlags, time.Duration, error) {
 		ctx, work := idempotency.NewWork(ctx)
 		cfg, _ := s.config(ctx, broadcasterID)
 		work.Seal(nil)
-		return flagsOf(cfg.Timers), idempotency.Failure(ctx)
+		flags := flagsOf(cfg.Timers)
+		err := idempotency.Failure(ctx)
+		if err != nil && flags.active() {
+			return flags, cache.SkipStoreTTL, nil
+		}
+		return flags, gatedCacheTTL, err
 	})
 	if err != nil {
 		idempotency.Fail(ctx, err)

@@ -12,7 +12,27 @@ const InvalidateScope = invalidate.ScopeLoyalty
 
 const CounterTargetRequired = "counter_target_required"
 
+type Verb string
+
 const (
+	VerbBalanceGet          = "balance.get"
+	VerbBalanceSet          = "balance.set"
+	VerbBalanceAdd          = "balance.add"
+	VerbBalanceWager        = "balance.wager"
+	VerbBalanceTransfer     = "balance.transfer"
+	VerbBalanceReset        = "balance.reset"
+	VerbTopGet              = "top.get"
+	VerbCounterGet          = "counter.get"
+	VerbCounterCreate       = "counter.create"
+	VerbCounterSet          = "counter.set"
+	VerbCounterRename       = "counter.rename"
+	VerbCounterDelete       = "counter.delete"
+	VerbCounterEntryDelete  = "counter.entry.delete"
+	VerbCounterList         = "counter.list"
+	VerbCounterBoard        = "counter.board"
+	VerbCounterEntries      = "counter.entries"
+	VerbCounterPromoteTrial = "counter.promote_trial"
+	VerbCounterImport       = "counter.import"
 	VerbBalanceCredit       = "balance.credit"
 	VerbBalanceDebit        = "balance.debit"
 	VerbBalanceSnapshot     = "balance.snapshot"
@@ -31,25 +51,27 @@ const (
 )
 
 type Request struct {
-	UserID           string `json:"user_id"`
-	ViewerID         string `json:"viewer_id,omitempty"`
-	ViewerLogin      string `json:"viewer_login,omitempty"`
-	TargetViewerID   string `json:"target_viewer_id,omitempty"`
-	Name             string `json:"name,omitempty"`
-	NewName          string `json:"new_name,omitempty"`
-	Scope            string `json:"scope,omitempty"`
-	Command          string `json:"command,omitempty"`
-	RequireTarget    bool   `json:"require_target,omitempty"`
-	Value            int64  `json:"value,omitempty"`
-	Key              string `json:"key,omitempty"`
-	AccountCreatedAt *int64 `json:"account_created_at,omitempty"`
-	Won              bool   `json:"won,omitempty"`
-	CounterValue     string `json:"counter_value,omitempty"`
-	Limit            int    `json:"limit,omitempty"`
-	Offset           int    `json:"offset,omitempty"`
-	Query            string `json:"query,omitempty"`
-	FreezeID         string `json:"freeze_id,omitempty"`
-	Live             bool   `json:"live,omitempty"`
+	Entries          []CounterEntry `json:"entries,omitempty"`
+	Apply            bool           `json:"apply,omitempty"`
+	UserID           string         `json:"user_id"`
+	ViewerID         string         `json:"viewer_id,omitempty"`
+	ViewerLogin      string         `json:"viewer_login,omitempty"`
+	TargetViewerID   string         `json:"target_viewer_id,omitempty"`
+	Name             string         `json:"name,omitempty"`
+	NewName          string         `json:"new_name,omitempty"`
+	Scope            string         `json:"scope,omitempty"`
+	Command          string         `json:"command,omitempty"`
+	RequireTarget    bool           `json:"require_target,omitempty"`
+	Value            int64          `json:"value,omitempty"`
+	Key              string         `json:"key,omitempty"`
+	AccountCreatedAt *int64         `json:"account_created_at,omitempty"`
+	Won              bool           `json:"won,omitempty"`
+	CounterValue     string         `json:"counter_value,omitempty"`
+	Limit            int            `json:"limit,omitempty"`
+	Offset           int            `json:"offset,omitempty"`
+	Query            string         `json:"query,omitempty"`
+	FreezeID         string         `json:"freeze_id,omitempty"`
+	Live             bool           `json:"live,omitempty"`
 }
 
 type Balance struct {

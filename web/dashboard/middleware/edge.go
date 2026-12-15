@@ -37,7 +37,7 @@ func readOnly(r *web.Request) bool {
 }
 
 func customizedRender(r *web.Request) bool {
-	return r.CookieValue(kit.LocaleCookie) != "" || r.URL.Query().Has("lang") || r.CookieValue(session.CursorCookie) == "0"
+	return r.CookieValue(kit.LocaleCookie) != "" || r.URL.Query().Has("lang")
 }
 
 func anonymousDefaultRender(r *web.Request) bool {

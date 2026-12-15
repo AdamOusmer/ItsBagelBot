@@ -99,13 +99,9 @@ func watchSpotify(ctx context.Context, deps provider.Deps, h *bus.Invalidations)
 }
 
 func logReady(active []provider.Provider, cfg *config.Config, log *zap.Logger) {
-	names := make([]string, 0, len(active))
-	for _, p := range active {
-		names = append(names, p.Name())
-	}
 	log.Info("gossip ready",
 		zap.String("subject_prefix", cfg.SubjectPrefix),
-		zap.Strings("providers", names),
+		zap.Int("providers", len(active)),
 	)
 }
 

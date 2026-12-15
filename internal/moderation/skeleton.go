@@ -15,6 +15,9 @@ import (
 func Normalize(dst []byte, text string) []byte {
 	dst = dst[:0]
 	if isPlainASCII(text) {
+		if cap(dst) < len(text) {
+			dst = make([]byte, 0, len(text))
+		}
 		return normalizeASCII(dst, text)
 	}
 	return normalizeUnicode(dst, text)

@@ -60,6 +60,16 @@ func TestChatActionsPostAsTheApp(t *testing.T) {
 			want: []recordedRequest{call("POST", "/helix/chat/messages", appAuth, `{"broadcaster_id":"44322889","message":"hello","sender_id":"987654"}`)},
 		},
 		{
+			name: "chat text matching the sender field still gets a sender",
+			msg:  testMessage{Type: "chat", Payload: `{"message":"sender_id"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/messages", appAuth, `{"message":"sender_id","sender_id":"987654"}`)},
+		},
+		{
+			name: "chat preserves an existing sender with whitespace",
+			msg:  testMessage{Type: "chat", Payload: `{"message":"hello","sender_id" : "42"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/messages", appAuth, `{"message":"hello","sender_id" : "42"}`)},
+		},
+		{
 			name: "chat honours an explicit sender",
 			msg:  testMessage{Type: "chat", Sender: "555", Payload: `{"message":"hello"}`},
 			want: []recordedRequest{call("POST", "/helix/chat/messages", appAuth, `{"message":"hello","sender_id":"555"}`)},
@@ -68,16 +78,6 @@ func TestChatActionsPostAsTheApp(t *testing.T) {
 			name: "chat forwards the reply parent to Twitch",
 			msg:  testMessage{Type: "chat", Payload: `{"message":"hello","reply_parent_message_id":"parent"}`},
 			want: []recordedRequest{call("POST", "/helix/chat/messages", appAuth, `{"message":"hello","reply_parent_message_id":"parent","sender_id":"987654"}`)},
-		},
-		{
-			name: "announce posts as the app and defaults the color",
-			msg:  testMessage{Type: "announce", Payload: `{"message":"gm"}`},
-			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"gm","color":"primary"}`)},
-		},
-		{
-			name: "announce keeps an explicit color",
-			msg:  testMessage{Type: "announce", Color: "blue", Payload: `{"message":"gm"}`},
-			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"gm","color":"blue"}`)},
 		},
 		{
 			name:   "shoutout resolves the target login then posts as the app",
@@ -114,6 +114,31 @@ func TestChatActionsPostAsTheApp(t *testing.T) {
 				call("POST", "/helix/chat/messages", appAuth, `{"message":"rules","sender_id":"c&d"}`),
 				call("PUT", "/helix/chat/pins?broadcaster_id=44322889&moderator_id=c%26d&message_id=e%3Ff", appAuth, ""),
 			},
+		},
+	})
+}
+
+func TestAnnouncementsPostWithColor(t *testing.T) {
+	runActionCases(t, []actionCase{
+		{
+			name: "announce posts as the app and defaults the color",
+			msg:  testMessage{Type: "announce", Payload: `{"message":"gm"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"gm","color":"primary"}`)},
+		},
+		{
+			name: "announce text matching the color field still gets its default",
+			msg:  testMessage{Type: "announce", Payload: `{"message":"color"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"color","color":"primary"}`)},
+		},
+		{
+			name: "announce escapes the color value",
+			msg:  testMessage{Type: "announce", Color: `red\"blue`, Payload: `{"message":"hello"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"hello","color":"red\"blue"}`)},
+		},
+		{
+			name: "announce keeps an explicit color",
+			msg:  testMessage{Type: "announce", Color: "blue", Payload: `{"message":"gm"}`},
+			want: []recordedRequest{call("POST", "/helix/chat/announcements?broadcaster_id=44322889&"+mod, appAuth, `{"message":"gm","color":"blue"}`)},
 		},
 	})
 }

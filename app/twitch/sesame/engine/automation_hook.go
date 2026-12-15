@@ -22,7 +22,7 @@ func (h *AutomationHook) Wire(p *Pipeline) {
 
 // Chat is registered so chat events load module views; chat triggers themselves run from the command and scan stages.
 func (h *AutomationHook) Register(b *module.Builder) {
-	b.On(chatType, h.Event(chatType))
+	b.On(chatType, nil)
 	for _, kind := range automation.EventKinds() {
 		b.On(kind.Kind, h.Event(kind.Kind))
 	}

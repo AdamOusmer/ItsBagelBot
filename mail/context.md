@@ -1,6 +1,6 @@
 # Human email template context
 
-Use [shared terminology](../CONTEXT.md) and the [context map](../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../CONTEXT.md). For ownership see the [context map](../CONTEXT-MAP.md).
 This directory holds English/French support mail artifacts; it is not an executable app/package.
 
 ## Responsibility and boundaries

@@ -13,7 +13,7 @@ defmodule Ingress.RpcServer do
 
       @impl true
       def error(_message, error) do
-        Logger.error("#{unquote(label)} error: #{inspect(error)}")
+        Logger.error("#{unquote(label)} error: #{Platform.LogFormatter.reason(error)}")
         :ok
       end
     end
@@ -29,8 +29,8 @@ defmodule Ingress.RpcServer do
       {:ok, _other} ->
         :invalid
 
-      {:error, error} ->
-        {:error, "json decode error: #{Exception.message(error)}"}
+      {:error, _error} ->
+        {:error, "json decode error: invalid body"}
     end
   end
 
@@ -39,7 +39,7 @@ defmodule Ingress.RpcServer do
   end
 
   @spec scaler_reply({:error, term()}) :: %{error: String.t()}
-  def scaler_reply({:error, message}) when is_binary(message), do: %{error: message}
+  def scaler_reply({:error, "json decode error: invalid body" = message}), do: %{error: message}
   def scaler_reply({:error, :not_running}), do: %{error: "shard_scaler not running"}
-  def scaler_reply({:error, reason}), do: %{error: inspect(reason)}
+  def scaler_reply({:error, _reason}), do: %{error: "shard_scaler unavailable"}
 end

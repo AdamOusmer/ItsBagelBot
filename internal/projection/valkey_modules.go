@@ -123,8 +123,12 @@ func (v *Store) getModules(ctx context.Context, client valkey.Client, userID uin
 		return nil, false, err
 	}
 
-	projected := fields[modulesMarkerField] == "1"
-	byName := make(map[string]ModuleView, len(fields)/2)
+	return parseModules(fields), fields[modulesMarkerField] == "1", nil
+}
+
+func parseModules(fields map[string]string) map[string]ModuleView {
+	const fieldsPerModule = 4
+	byName := make(map[string]ModuleView, len(fields)/fieldsPerModule)
 	for field, value := range fields {
 		name, suffix, ok := parseModuleField(field)
 		if !ok {
@@ -145,30 +149,20 @@ func (v *Store) getModules(ctx context.Context, client valkey.Client, userID uin
 		byName[name] = mod
 	}
 
-	return byName, projected, nil
+	return byName
 }
 
 // readModuleSnapshot keeps one atomic snapshot, with compatibility fallback only
 // for servers or ACLs that cannot execute EVAL_RO. Transport failures propagate.
-func readModuleSnapshot(ctx context.Context, client valkey.Client, key string) (map[string]string, error) {
+func readModuleSnapshot(ctx context.Context, client valkey.Client, key string, extra ...string) (map[string]string, error) {
 	end := segment(ctx, "EVAL_RO")
-	fields, err := pkg_valkey.RunHashSnapshotRead(ctx, client, key).AsStrMap()
+	fields, err := pkg_valkey.RunHashSnapshotRead(ctx, client, key, extra...).AsStrMap()
 	end()
-	if moduleSnapshotNeedsFallback(err) {
+	if pkg_valkey.ReadScriptUnavailable(err) {
 		defer segment(ctx, "HGETALL")()
 		return pkg_valkey.HashAll(ctx, client, key)
 	}
 	return fields, err
-}
-
-func moduleSnapshotNeedsFallback(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "unknown command") {
-		return true
-	}
-	return strings.Contains(err.Error(), "NOPERM")
 }
 
 func ModuleList(byName map[string]ModuleView) []ModuleView {

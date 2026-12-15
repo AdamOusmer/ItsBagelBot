@@ -68,7 +68,7 @@ func completeBot(r *web.Request) *web.Response {
 		return botFailed(botScope)
 	}
 	if err := svc.BotTokenSet(ctx, tokens); err != nil {
-		svc.Log.Error("bot token save failed", zap.Error(err), zap.String("botId", botID))
+		svc.Log.Error("bot token save failed", zap.Error(err))
 		return botFailed(botSave)
 	}
 	return web.Redirect("/auth/bot/done?ok=1")

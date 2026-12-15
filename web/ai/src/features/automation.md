@@ -1,6 +1,6 @@
 ---
 title: Chat automation and stream management modules: reference for AI assistants
-description: Triggers, chat alerts, Premium beta AutoMod, emote celebrations, personality, time, and stream commands.
+description: Triggers, chat alerts, emote celebrations, personality, time, and stream commands.
 updated: 2026-10-13
 kind: feature
 human: https://itsbagelbot.com/guides/modules/
@@ -9,7 +9,6 @@ human: https://itsbagelbot.com/guides/modules/
 [Human guide](https://itsbagelbot.com/guides/modules/).
 
 ItsBagelBot can respond to ordinary chat, announce Twitch events, celebrate emote patterns, report local time, and manage stream metadata.
-AutoMod is a Premium beta module.
 
 <page type="feature">
 
@@ -36,23 +35,20 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 
 <facts>
 
-- Plan: {{website:pricingTiers.free}} for triggers, alerts, emoteplay, personality, time, and stream commands. {{console:modules.catalog.automod.label}} is {{website:pricingTiers.premium}} beta.
+- Plan: {{website:pricingTiers.free}} for triggers, alerts, emoteplay, personality, time, and stream commands.
 - External prerequisites: Twitch authorization; alerts require the corresponding Twitch events. Stream writes require `channel:manage:broadcast`; ads require `channel:edit:commercial`.
-- Dashboard destinations under "{{console:nav.modules}}": [{{console:modules.catalog.triggers.label}}](https://dashboard.itsbagelbot.com/modules/triggers), [{{console:modules.catalog.alerts.label}}](https://dashboard.itsbagelbot.com/modules/alerts), and [{{console:modules.catalog.automod.label}}](https://dashboard.itsbagelbot.com/modules/automod).
+- Dashboard destinations under "{{console:nav.modules}}": [{{console:modules.catalog.triggers.label}}](https://dashboard.itsbagelbot.com/modules/triggers) and [{{console:modules.catalog.alerts.label}}](https://dashboard.itsbagelbot.com/modules/alerts).
 - Also configure [{{console:modules.catalog.emoteplay.label}}](https://dashboard.itsbagelbot.com/modules/emoteplay), [{{console:modules.catalog.personality.label}}](https://dashboard.itsbagelbot.com/modules/personality), and [{{console:modules.catalog.time.label}}](https://dashboard.itsbagelbot.com/modules/time).
 - Stream commands are configured on [{{console:nav.commands}}](https://dashboard.itsbagelbot.com/commands); each built-in can be disabled individually.
 - Triggers default off. Rules match whole words by default, or contains, exact message, or starts-with. The first matching rule wins.
 - Trigger replies support `{user}`, `{random}`, and `{choice:a,b,c}`. Each incoming message produces at most one trigger reply.
 - Chat alerts default on for follows, subscriptions, gift subs, cheers, and raids. Ad-break alerts default off.
 - A follow alert fires at most once per viewer every three days. Gift-sub alerts send one line per gifter.
-- AutoMod's catalog default is on, subject to the Premium beta gate. Default enforcement is moderate; profanity filtering is off at that level.
-- AutoMod can warn, delete, timeout, or ban. VIPs, moderators, and the broadcaster are exempt. Borderline content is left to human moderators.
-- The safety floor for hate slurs and IP-grabber links remains at every level, including when optional AutoMod enforcement is off.
 - Emoteplay defaults off. It recognizes clean emote pyramids and runs of single-emote messages. These reactions use ordinary chat events.
 - Personality defaults on and reacts to praise, insults, pets, feeds, and mentions. Its script is built in.
 - Local time defaults off. Save an IANA timezone and choose a 12- or 24-hour clock. Browser timezone suggestions are stored only after saving.
 - Stream commands ship on. Title, category, and tags default to 5-second cooldowns, commercials to 30 seconds, and markers to 10 seconds.
-- Triggers, chat alerts, AutoMod, and emoteplay register no chat command syntax or aliases for their automatic actions.
+- Triggers, chat alerts, and emoteplay register no chat command syntax or aliases for their automatic actions.
 - Follow alert example from the catalog: "{{console:modules.catalog.alerts.replies.follow.defaultMessage}}".
 - Gift alert example: "{{console:modules.catalog.alerts.replies.gift.defaultMessage}}".
 - Ad-break alert example: "{{console:modules.catalog.alerts.replies.ads.defaultMessage}}".

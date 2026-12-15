@@ -1,6 +1,6 @@
 # Design library context
 
-Use [shared terminology](../CONTEXT.md) and the [context map](../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../CONTEXT.md). For ownership see the [context map](../CONTEXT-MAP.md).
 `@bagel/ui` is a standalone source package with its own lockfile and checks, outside `web/`.
 
 ## Responsibility and boundaries
@@ -49,7 +49,7 @@ Svelte `setUiI18n` and Astro `uiI18n(Astro)` resolve locale without product-spec
 - [lib/overlay-stack.ts](lib/overlay-stack.ts): overlay order, portals, anchors, containment and focus traps.
 - [lib/inspector-machine.ts](lib/inspector-machine.ts): pure draft/save transitions;
   `svelte/inspector.svelte.ts` and `discard-guard.svelte.ts` adapt state/navigation behavior.
-- `lib/light-field.ts`, `cursor-engine.ts`, `reveal.ts`, `decode.ts`:
+- `lib/light-field.ts`, `reveal.ts`, `decode.ts`:
   reusable visual effects; keep mount/dispose cleanup and reduced-motion behavior intact.
 - [lib/raf-loop.ts](lib/raf-loop.ts): shared animation subscription/wake scheduling.
 - [lib/box-transform.ts](lib/box-transform.ts): drag/resize/snap math for `svelte/OverlayCanvas.svelte`.

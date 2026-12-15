@@ -76,6 +76,7 @@ defmodule Ingress.Nats.PublisherTest do
         Supervisor.child_spec({Publisher, [index: 1, conn: conn]}, id: :fallback_publisher)
       )
 
+      _ = :sys.get_state(Publisher.process_name(1))
       :persistent_term.put({Publisher, :n}, 2)
 
       :atomics.put(ctx.counter, @idx_pending, 2)
@@ -94,18 +95,95 @@ defmodule Ingress.Nats.PublisherTest do
       start_publisher(conn)
     end
 
-    test "enqueues already in the mailbox share one cohort and flush without a timer", %{
-      ctx: ctx,
-      publisher: publisher
-    } do
-      :sys.suspend(publisher)
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":1})) == :ok
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":2})) == :ok
-      :sys.resume(publisher)
+    test "queued enqueues share one cohort without a timer", %{ctx: ctx} do
+      enqueue_burst([{"twitch.ingress.event.standard", 2}])
 
       assert_receive {:pub, _, ~s({"n":1}), _opts}, 500
       assert_receive {:pub, _, ~s({"n":2}), _opts}, 500
       assert :atomics.get(ctx.counter, @idx_cohorts) == 1
+    end
+  end
+
+  describe "adaptive publish window" do
+    setup do
+      conn = :gnat_bus_adaptive_window_test
+      put_env(publish_batch_size: 3, publish_batch_wait_ms: 5_000, publish_wire: :atomic)
+      start_fake_gnat(conn)
+      start_publisher(conn)
+    end
+
+    test "only a no-responder commit can replay a missing atomic batch", %{publisher: publisher} do
+      subject = "twitch.ingress.event.standard"
+      enqueue_burst([{subject, 3}])
+      assert_receive {:pub, ^subject, first, start}, 500
+      assert_receive {:pub, ^subject, middle, _}, 500
+      assert_receive {:pub, ^subject, last, commit}, 500
+
+      reject = fn opts ->
+        send(
+          publisher,
+          {:msg, %{topic: Keyword.fetch!(opts, :reply_to), status: "503", body: ""}}
+        )
+      end
+
+      reject.(start)
+      refute_receive {:pub, _, _, _}, 150
+      reject.(commit)
+
+      for body <- [first, middle, last] do
+        assert_receive {:pub, ^subject, actual, opts}, 500
+        assert actual == body
+        refute Map.has_key?(headers_map(opts), "nats-batch-id")
+      end
+    end
+
+    test "an idle shard sends a singleton without waiting for the configured window" do
+      assert Publisher.enqueue("twitch.ingress.event.standard", "{}") == :ok
+      assert_receive {:pub, _, "{}", opts}, 500
+      refute Map.has_key?(headers_map(opts), "nats-batch-id")
+    end
+
+    test "steady arrivals share the window while a previous send awaits its ack", %{
+      publisher: publisher
+    } do
+      subject = "twitch.ingress.event.standard"
+      assert Publisher.enqueue(subject, "1") == :ok
+      assert_receive {:pub, ^subject, "1", _}, 500
+      assert Publisher.enqueue(subject, "2") == :ok
+      {1, _, timer} = Map.fetch!(:sys.get_state(publisher).queues, subject)
+      assert is_integer(Process.read_timer(timer))
+      assert Publisher.enqueue(subject, "3") == :ok
+      assert Publisher.enqueue(subject, "4") == :ok
+
+      ids =
+        for body <- ["2", "3", "4"] do
+          assert_receive {:pub, ^subject, ^body, opts}, 500
+          Map.fetch!(headers_map(opts), "nats-batch-id")
+        end
+
+      assert length(Enum.uniq(ids)) == 1
+      assert eventually(fn -> Process.read_timer(timer) == false end)
+    end
+
+    test "a cold lane bypasses a busy lane's window without splitting its batch" do
+      busy = "twitch.ingress.event.standard"
+      cold = "twitch.ingress.event.premium"
+      enqueue_burst([{busy, 2}, {cold, 1}])
+
+      assert_receive {:pub, ^cold, _, opts}, 500
+      refute Map.has_key?(headers_map(opts), "nats-batch-id")
+      refute_received {:pub, ^busy, _, _}
+
+      assert Publisher.enqueue(busy, ~s({"n":3})) == :ok
+
+      batch_ids =
+        for n <- 1..3 do
+          body = ~s({"n":#{n}})
+          assert_receive {:pub, ^busy, ^body, opts}, 500
+          Map.fetch!(headers_map(opts), "nats-batch-id")
+        end
+
+      assert length(Enum.uniq(batch_ids)) == 1
     end
   end
 
@@ -212,6 +290,32 @@ defmodule Ingress.Nats.PublisherTest do
       start_publisher(conn)
     end
 
+    test "an explicit no-responder signal retries only the unresolved single", %{
+      publisher: publisher,
+      ctx: ctx
+    } do
+      assert :ok = Publisher.enqueue("twitch.ingress.event.standard", "{}")
+      assert_receive {:pub, subject, "{}", opts}, 500
+      original = Keyword.fetch!(opts, :reply_to)
+      rejected = {:msg, %{topic: original, status: "503", body: ""}}
+      send(publisher, rejected)
+      send(publisher, rejected)
+      assert_receive {:pub, ^subject, "{}", retry}, 500
+      topic = Keyword.fetch!(retry, :reply_to)
+      refute topic == original
+      send(publisher, {:msg, %{topic: topic, body: ~s({"stream":"TWITCH_INGRESS","seq":1})}})
+      refute_receive {:pub, _, _, _}, 150
+      assert :atomics.get(ctx.counter, @idx_acked) == 1
+      assert :atomics.get(ctx.counter, @idx_pending) == 0
+    end
+
+    test "empty replies without a no-responder status never replay", %{publisher: publisher} do
+      assert :ok = Publisher.enqueue("twitch.ingress.event.standard", "{}")
+      assert_receive {:pub, _, "{}", opts}, 500
+      send(publisher, {:msg, %{topic: Keyword.fetch!(opts, :reply_to), body: ""}})
+      refute_receive {:pub, _, _, _}, 150
+    end
+
     test "a PubAck queued behind the tick resolves its row instead of expiring it", %{
       publisher: publisher,
       ctx: ctx
@@ -263,11 +367,11 @@ defmodule Ingress.Nats.PublisherTest do
     end
 
     test "flushes entries still queued for a batch before it drops the connection", %{gnat: gnat} do
-      assert Publisher.enqueue("twitch.ingress.event.standard", "{}") == :ok
+      enqueue_burst([{"twitch.ingress.event.standard", 2}])
 
       Publisher.failback(0)
 
-      assert_receive {:pub, "twitch.ingress.event.standard", "{}", _opts}, 500
+      for _ <- 1..2, do: assert_receive({:pub, "twitch.ingress.event.standard", _, _}, 500)
       refute_receive {:DOWN, _, :process, ^gnat, _}, 200
     end
   end
@@ -293,6 +397,33 @@ defmodule Ingress.Nats.PublisherTest do
   end
 
   describe "connection monitors" do
+    test "a replacement connection must subscribe before admitting new entries" do
+      conn = :gnat_bus_pub_replacement_test
+      start_fake_gnat(conn)
+      %{publisher: publisher, ctx: ctx} = start_publisher(conn)
+      :sys.suspend(publisher)
+
+      try do
+        stop_supervised!(FakeGnat)
+        start_fake_gnat(conn)
+
+        assert Publisher.enqueue("twitch.ingress.event.standard", "{}") ==
+                 {:error, :not_connected}
+
+        assert :atomics.get(ctx.counter, @idx_pending) == 0
+      after
+        :sys.resume(publisher)
+      end
+
+      assert eventually(fn -> Publisher.enqueue("twitch.ingress.event.standard", "{}") == :ok end)
+      assert_receive {:pub, _topic, "{}", opts}, 500
+      reply = Keyword.fetch!(opts, :reply_to)
+      send(publisher, {:msg, %{topic: reply, body: ~s({"stream":"TWITCH_INGRESS","seq":1})}})
+      _ = :sys.get_state(publisher)
+      assert :atomics.get(ctx.counter, @idx_acked) == 1
+      assert :atomics.get(ctx.counter, @idx_pending) == 0
+    end
+
     test "the monitor is taken only by the path that stores it" do
       conn = :gnat_bus_pub_monitor_test
       silent = spawn(fn -> Process.sleep(:infinity) end)

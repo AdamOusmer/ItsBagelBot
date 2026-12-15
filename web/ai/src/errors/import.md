@@ -667,15 +667,6 @@ Checks: Diagnostic code: `quote_date_invalid`. Check date, time, and timezone.
 
 Next action: Correct the source timestamp or omit it.
 
-<a id="automod-terms-too-many"></a>
-## Moderation term list capped
-
-Meaning: Terms beyond the 200-entry per-list limit are dropped.
-
-Checks: Diagnostic code: `automod_terms_too_many`. Inspect both block and allow lists.
-
-Next action: Keep the intended terms within each list limit.
-
 <a id="module-read-failed"></a>
 ## Module data unavailable
 
@@ -900,24 +891,6 @@ Meaning: Timer messages beyond the line cap were omitted.
 Checks: Diagnostic code: `timer_message_line_dropped`. Compare source and preview.
 
 Next action: Retain only supported intended messages.
-
-<a id="automod-term-regex-skipped"></a>
-## Nightbot regex term skipped
-
-Meaning: A regular-expression moderation term was omitted.
-
-Checks: Diagnostic code: `automod_term_regex_skipped`. Inspect omitted terms.
-
-Next action: Configure supported literal block or allow terms manually.
-
-<a id="automod-terms-capped"></a>
-## Nightbot terms capped
-
-Meaning: Source moderation terms beyond the cap were omitted.
-
-Checks: Diagnostic code: `automod_terms_capped`. Inspect retained block and allow terms.
-
-Next action: Keep intended lists within supported limits.
 
 <a id="command-regex-skipped"></a>
 ## StreamElements regex command skipped

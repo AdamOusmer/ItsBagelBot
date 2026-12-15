@@ -127,7 +127,6 @@
   "answeredUnavailable": "Answered counts are unavailable right now.",
   "kindCommand": "command",
   "kindTimer": "timer",
-  "kindAutomod": "automod",
   "kindReward": "reward",
   "kindLoyalty": "loyalty",
   "kindEvent": "event",

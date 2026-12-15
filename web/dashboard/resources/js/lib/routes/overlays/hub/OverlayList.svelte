@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
@@ -14,9 +15,10 @@
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SystemLink from '../SystemLink.svelte';
-  import { getOverlayLinks, studioPreviewUrl } from '../links';
+  import { editorUrl, getOverlayLinks } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
-  import { previewFrame } from '#lib/preview-frame';
+  import OverlayPreview from '../OverlayPreview.svelte';
+  import PreviewDialog from '../PreviewDialog.svelte';
 
   let { overlays, previewOrigin, premium = false }: {
     overlays: OverlayView[];
@@ -29,12 +31,14 @@
   const links = getOverlayLinks();
   let busyId = $state<number | null>(null);
   let error = $state('');
+  let preview = $state<OverlayView | null>(null);
   let deleteTarget = $state<OverlayView | null>(null);
   let deleteForm = $state<HTMLFormElement>();
 
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
+    if (overlay.widget) return t(`overlayEditor.kind.${overlay.widget.kind}`) + ' #' + overlay.id;
     const style = overlay.songs?.style ?? overlay.config?.style;
     if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
@@ -74,10 +78,15 @@
       {@const config = overlay.songs ?? overlay.config}
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
-          <div class="thumb" aria-hidden="true">
-            {#if config}
-              <iframe class="preview" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
-                referrerpolicy="no-referrer" use:previewFrame={studioPreviewUrl(config, previewOrigin, premium)}></iframe>
+          <div class="thumb" aria-hidden={overlay.widget ? 'true' : undefined}>
+            {#if overlay.widget}
+              <ChatPreview widget={overlay.widget} />
+            {:else if config}
+              <OverlayPreview {config} {name} {previewOrigin} {premium} />
+              <div class="expand">
+                <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"
+                  onclick={() => preview = overlay}><Icon name="expand" size={16} /></IconButton>
+              </div>
             {:else}
               <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
             {/if}
@@ -95,7 +104,7 @@
                 <Icon name="trash" size={16} />
               </IconButton>
               <div class="edit">
-                <ButtonLink variant="secondary" href="/overlays/{overlay.template}?id={overlay.id}" aria-label={t('overlays.editNamed', { name })}>
+                <ButtonLink variant="secondary" href={editorUrl(overlay.template, overlay.id)} aria-label={t('overlays.editNamed', { name })}>
                   <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
                 </ButtonLink>
               </div>
@@ -105,7 +114,7 @@
       </li>
     {:else}
       <li>
-        <Card as="a" href="/overlays/browse" dashed hover class="tile-card" style="--bb-cursor: quiet">
+        <Card as="a" href="/overlays/browse" dashed hover class="tile-card">
           <IconTile size="lg"><Icon name="plus" size={20} /></IconTile>
           <span class="tile-title"><bb-fit><span data-fit="">{t('overlays.emptyTitle')}</span></bb-fit></span>
           <span class="tile-body bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.emptyBody')}</bb-fit></Text></span>
@@ -114,6 +123,13 @@
     {/each}
   </ul>
 </section>
+
+{#if preview}
+  {@const config = preview.songs ?? preview.config}
+  {#if config}
+    <PreviewDialog bind:open={() => !!preview, value => { if (!value) preview = null; }} name={nameOf(preview)} {config} {previewOrigin} {premium} />
+  {/if}
+{/if}
 
 <form class="hidden-form" method="POST" action="?/delete" use:enhance={submit} bind:this={deleteForm}>
   <input type="hidden" name="id" value={deleteTarget?.id ?? ''} />
@@ -152,7 +168,7 @@
   }
   .cards > li { display: grid; min-inline-size: 0; }
   .list :global(.item) { display: grid; grid-template-rows: auto 1fr; block-size: 100%; }
-  .preview { position: absolute; inset: 0; width: 100%; height: 100%; color-scheme: light; border: 0; pointer-events: none; }
+  .expand { position: absolute; top: 8px; right: 8px; border-radius: var(--bb-radius-sm); background: var(--bb-bg-1); }
   .thumb {
     position: relative;
     display: grid;

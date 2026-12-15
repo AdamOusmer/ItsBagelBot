@@ -50,6 +50,8 @@ func Partitions(subject func(uint64) string) []string {
 	return subjects
 }
 
+type CounterScope string
+
 const (
 	CounterScopeBot           = "bot"
 	CounterScopeChannel       = "channel"
@@ -57,6 +59,22 @@ const (
 	CounterScopeCommand       = "command"
 	CounterScopeViewerCommand = "viewer_command"
 )
+
+func (s CounterScope) ViewerScoped() bool {
+	return s == CounterScopeViewer || s == CounterScopeViewerCommand
+}
+
+func (s CounterScope) CommandScoped() bool {
+	return s == CounterScopeCommand || s == CounterScopeViewerCommand
+}
+
+func (s CounterScope) HasEntries() bool {
+	return s.ViewerScoped() || s.CommandScoped()
+}
+
+func (s CounterScope) ChannelOwned() bool {
+	return s == CounterScopeChannel || s.HasEntries()
+}
 
 const (
 	CounterMessagesProcessed = "messages_processed"

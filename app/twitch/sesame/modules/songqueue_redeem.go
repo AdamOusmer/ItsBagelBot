@@ -101,8 +101,7 @@ func (r songqueueRedeemRun) apply(ctx context.Context) error {
 		r.refund(failure + " " + i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
 		return nil
 	}
-	r.qc.syncWithPlayer(ctx)
-	pos, err := r.qc.store.Add(ctx, r.qc.c.BroadcasterID, r.qc.entry(*track), engine.SongQueueLimits{MaxDepth: r.qc.maxDepth, PerRequester: r.qc.quotaFor()})
+	pos, err := r.qc.addRequest(ctx, *track)
 	if err != nil {
 		switch {
 		case errors.Is(err, engine.ErrSongQuotaReached):

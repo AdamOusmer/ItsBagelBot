@@ -669,6 +669,77 @@
     "chatbox": {
       "fields": [
         {
+          "key": "align",
+          "type": "select",
+          "options": [
+            "left",
+            "right"
+          ]
+        },
+        {
+          "key": "spacing",
+          "type": "number",
+          "max": 60
+        },
+        {
+          "key": "background",
+          "type": "object",
+          "fields": [
+            {
+              "key": "kind",
+              "type": "select",
+              "options": [
+                "solid",
+                "linear",
+                "radial",
+                "conic",
+                "random"
+              ]
+            },
+            {
+              "key": "opacity",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "angle",
+              "type": "number",
+              "max": 360
+            },
+            {
+              "key": "seed",
+              "type": "number",
+              "max": 4294967295
+            },
+            {
+              "key": "fade",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "stops",
+              "type": "array",
+              "limit": 101,
+              "fields": [
+                {
+                  "key": "color",
+                  "type": "color"
+                },
+                {
+                  "key": "position",
+                  "type": "number",
+                  "max": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "moderationDelay",
+          "type": "number",
+          "max": 30
+        },
+        {
           "key": "count",
           "type": "number",
           "min": 1,
@@ -717,7 +788,8 @@
           "options": [
             "clean",
             "bubbles",
-            "boxed"
+            "boxed",
+            "studio"
           ]
         },
         {
@@ -768,6 +840,11 @@
     },
     "emotewall": {
       "fields": [
+        {
+          "key": "moderationDelay",
+          "type": "number",
+          "max": 30
+        },
         {
           "key": "motion",
           "type": "select",

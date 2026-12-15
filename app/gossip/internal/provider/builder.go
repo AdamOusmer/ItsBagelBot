@@ -26,10 +26,11 @@ type clientSpec struct {
 }
 
 type endpointSpec struct {
-	name    string
-	timeout time.Duration
-	handle  HandlerFunc
-	flow    *flowSpec
+	batchWidth int
+	name       string
+	timeout    time.Duration
+	handle     HandlerFunc
+	flow       *flowSpec
 }
 
 func NewProvider(name string, d Deps) *Builder {
@@ -92,7 +93,7 @@ func (b *Builder) Build() Provider {
 	b.logClientTally()
 	eps := make([]Endpoint, len(b.eps))
 	for i, s := range b.eps {
-		eps[i] = Endpoint{Name: s.name, Timeout: s.timeout, Handle: s.handler(b)}
+		eps[i] = Endpoint{Name: s.name, BatchWidth: s.batchWidth, Timeout: s.timeout, Handle: s.handler(b)}
 	}
 	return built{name: b.name, endpoints: eps}
 }
@@ -117,6 +118,9 @@ func (b *Builder) Validate() error {
 }
 
 func (b *Builder) validateEndpoint(claimed map[string]struct{}, s *endpointSpec) error {
+	if s.batchWidth < 0 {
+		return fmt.Errorf("endpoint %q has a negative batch width", s.name)
+	}
 	if s.name == "" {
 		return fmt.Errorf("provider %q has an endpoint with an empty name", b.name)
 	}
@@ -148,6 +152,11 @@ func (s *endpointSpec) handler(b *Builder) HandlerFunc {
 
 type EndpointBuilder struct {
 	s *endpointSpec
+}
+
+func (e *EndpointBuilder) BatchWidth(width int) *EndpointBuilder {
+	e.s.batchWidth = width
+	return e
 }
 
 func (e *EndpointBuilder) Timeout(d time.Duration) *EndpointBuilder {

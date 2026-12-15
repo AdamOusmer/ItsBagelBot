@@ -7,7 +7,6 @@ import (
 	"context"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
@@ -64,13 +63,11 @@ type engineRuntime struct {
 	proj      *projection.Client
 	live      *engine.ValkeyLiveStore
 	timers    *engine.ValkeyTimerStore
-	guard     *automod.Gate
 	loyalty   *engine.ValkeyLoyaltyStore
 	tick      *engine.ValkeyLoyaltyClock
 	stats     *engine.LoyaltyReporter
 	duel      *engine.ValkeyDuelStore
 	seq       *engine.Sequencer
-	emotes    *automod.EmoteFetcher
 	chatters  *engine.ValkeyChatters
 	runs      *engine.ValkeyRunLog
 	analytics *analytics.Recorder
@@ -120,9 +117,6 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		ChannelCounts:  engine.NewChannelCountsRPC(in.nc, cfg.OutgressRPCPrefix),
 		Viewers:        engine.NewViewerRPC(in.nc, cfg.OutgressRPCPrefix, rt.chatters, log),
 		Log:            log,
-		Automod:        rt.guard,
-		Reputation:     engine.NewValkeyReputation(in.vc, 6*time.Hour, log),
-		Campaign:       engine.NewValkeyCampaign(in.vc, log),
 		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
 		SongQueue:      songs,
 		SongWatch:      newSongWatch(w, gossipRPC, songs, rt.proj),
@@ -141,8 +135,6 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		Personality: engine.NewValkeyPersonality(in.vc, engine.NewPersonalityRPC(in.nc, cfg.ModulesRPCPrefix), log),
 
 		EmotePlay: engine.NewValkeyEmotePlay(in.vc),
-
-		Emotes: engine.EmoteCatalogFrom(rt.emotes),
 
 		Dedup: newDedup(w),
 
@@ -323,7 +315,6 @@ func newPipeline(deps engine.Deps, registry *engine.Registry, cfg *config.Config
 		OutgressPremium:   cfg.OutgressPremiumSubject,
 		OutgressStandard:  cfg.OutgressStandardSubject,
 		CountUses:         true,
-		AutomodEnforce:    cfg.AutomodEnforce,
 		ShieldEnabled:     cfg.ShieldEnabled,
 		AutoRefundChannel: cfg.AutoRefundChannel,
 		CheckinChannelID:  cfg.CheckinChannelID,

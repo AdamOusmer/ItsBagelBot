@@ -12,6 +12,8 @@ type chatVolumeObserver struct {
 	store *chatvolume.Store
 }
 
+func (chatVolumeObserver) SummaryOnly() bool { return true }
+
 func (o chatVolumeObserver) Observe(ev engine.ObservedEvent) {
 	o.store.Accumulate(chatvolume.Event{
 		BroadcasterID: ev.BroadcasterID,

@@ -98,5 +98,6 @@
   "noLightsCta": "Leuchten aktualisieren",
   "errCost": "Gib eine ganze Zahl von mindestens 1 Punkt ein.",
   "errCooldown": "Gib eine Abklingzeit zwischen 0 Sekunden und 7 Tagen ein.",
-  "keyCardTitle": "Govee-Verbindung"
+  "keyCardTitle": "Govee-Verbindung",
+  "keyStatusUnknown": "Dein Govee-Schlüssel konnte gerade nicht geprüft werden. Deine gespeicherten Lampen und Belohnungen bleiben unverändert."
 }

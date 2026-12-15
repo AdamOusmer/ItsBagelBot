@@ -15,7 +15,6 @@ import (
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/handlers/modules"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/services"
@@ -40,7 +39,7 @@ func normalizeMidCount(config map[string]string) {
 func gameSettings(rows []contract.ModuleView) []gameView {
 	games := []gameView{}
 	for _, def := range catalog.Children(catalog.ModLoyalty) {
-		row := commands.ModuleRow(rows, def.ID)
+		row := services.ModuleRow(rows, def.ID)
 		config, revision := services.ModuleEditState(row)
 		if def.ID == catalog.ModRaffle {
 			normalizeMidCount(config)
@@ -54,13 +53,12 @@ func gameSettings(rows []contract.ModuleView) []gameView {
 	return games
 }
 
-func gameRows(ctx context.Context, svc *services.Services, userID string, fresh bool) []contract.ModuleView {
+func loyaltyRows(ctx context.Context, svc *services.Services, userID string, fresh bool) ([]contract.ModuleView, error) {
 	read := svc.ListModules
 	if fresh {
 		read = svc.ListModulesForEditing
 	}
-	rows, _ := read(ctx, userID)
-	return rows
+	return read(ctx, userID)
 }
 
 func loyaltyGame(id string) (catalog.ModuleDef, bool) {

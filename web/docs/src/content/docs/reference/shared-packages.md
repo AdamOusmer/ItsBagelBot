@@ -19,12 +19,12 @@ Service code uses the shared packages for infrastructure access. If a backend op
 | `pkg/valkey` | Valkey client operations and atomic primitives |
 | `pkg/ratelimit` | Rate-limit coordination and storage |
 | `pkg/cache` | Local caches, loading and invalidation helpers |
-| `pkg/batch` | In-memory coalescing and flush lifecycle |
+| `pkg/batch` | Grouped transactions that wait for commit, and coalesced publication |
 | `pkg/svcboot` | Common service startup and infrastructure wiring |
 | `pkg/health` and `pkg/monitor` | Health and monitoring support |
 
 ## Failure contracts
 
-These packages do not all have the same failure contract. For example, `pkg/batch` keeps pending updates in memory and retries failed flushes; an accepted write is not automatically durable. A NATS timeout may mean no reply was received, not that a remote operation did not run. Read the function, tests and calling service before choosing retries or reporting success.
+These packages do not all have the same failure contract. For example, `batch.Group` holds pending updates in memory and returns success only after their transaction commits, while `batch.Dirty` coalesces best-effort publications and retries the keys that fail. A NATS timeout may mean no reply was received, not that a remote operation did not run. Read the function, tests and calling service before choosing retries or reporting success.
 
 The package tests live beside their implementations. Service-specific wiring and domain rules remain in `app/` and `internal/`; use the shared layer for backend mechanics and the owning service for business decisions.

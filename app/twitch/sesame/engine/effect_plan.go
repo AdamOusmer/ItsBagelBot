@@ -26,7 +26,7 @@ func (p *Pipeline) prepareHandlerEffects(ctx context.Context, c *module.Context,
 	var plan map[EffectRef]preparedEffect
 	for _, idx := range route.protected {
 		h := &route.handlers[idx]
-		if !p.enabled(h.m, views, c) {
+		if !h.bind(c, views) {
 			continue
 		}
 		if plan == nil {

@@ -53,11 +53,7 @@ func loyaltyAllowedTriggers() catalog.TriggerSet {
 
 func rate(v any) float64 { return finiteOrZero(numberOf(v)) }
 
-func readLoyalty(ctx context.Context, svc *services.Services, userID string) (loyaltyView, error) {
-	blob, err := svc.ReadModuleBlob(ctx, userID, catalog.ModLoyalty)
-	if err != nil {
-		return loyaltyView{}, err
-	}
+func loyaltyFromBlob(blob services.ModuleBlob) loyaltyView {
 	raw, enabled := blob.Configs, blob.Enabled
 	config := loyaltyConfig{
 		PointsName: services.JSString(raw["pointsName"]), WatchSubBonus: raw["watchSubBonus"] == true,
@@ -68,31 +64,26 @@ func readLoyalty(ctx context.Context, svc *services.Services, userID string) (lo
 		WatchTier1Percent: rate(raw["watchTier1Percent"]), WatchTier2Percent: rate(raw["watchTier2Percent"]),
 		WatchTier3Percent: rate(raw["watchTier3Percent"]),
 	}
-	return loyaltyView{Enabled: enabled, Config: config, DisabledTriggers: services.JSString(raw[catalog.DisabledTriggersKey])}, nil
+	return loyaltyView{Enabled: enabled, Config: config, DisabledTriggers: services.JSString(raw[catalog.DisabledTriggersKey])}
 }
 
-func writeLoyalty(ctx context.Context, svc *services.Services, userID string, view loyaltyView) error {
-	partial := map[string]any{
-		"pointsName":         view.Config.PointsName,
-		"watchSubBonus":      view.Config.WatchSubBonus,
-		"subPoints":          view.Config.SubPoints,
-		"resubPoints":        view.Config.ResubPoints,
-		"giftSubPoints":      view.Config.GiftSubPoints,
-		"cheerPointsPer100":  view.Config.CheerPointsPer100,
-		"watchPointsPerTick": view.Config.WatchPointsPerTick,
-		"modSetPoints":       view.Config.ModSetPoints,
-		"modAdjustPoints":    view.Config.ModAdjustPoints,
-		"viewerTransfers":    view.Config.ViewerTransfers,
-		"streamerPoints":     view.Config.StreamerPoints,
-		"watchTier1Percent":  view.Config.WatchTier1Percent,
-		"watchTier2Percent":  view.Config.WatchTier2Percent,
-		"watchTier3Percent":  view.Config.WatchTier3Percent,
+func (c loyaltyConfig) partial() map[string]any {
+	return map[string]any{
+		"pointsName":         c.PointsName,
+		"watchSubBonus":      c.WatchSubBonus,
+		"subPoints":          c.SubPoints,
+		"resubPoints":        c.ResubPoints,
+		"giftSubPoints":      c.GiftSubPoints,
+		"cheerPointsPer100":  c.CheerPointsPer100,
+		"watchPointsPerTick": c.WatchPointsPerTick,
+		"modSetPoints":       c.ModSetPoints,
+		"modAdjustPoints":    c.ModAdjustPoints,
+		"viewerTransfers":    c.ViewerTransfers,
+		"streamerPoints":     c.StreamerPoints,
+		"watchTier1Percent":  c.WatchTier1Percent,
+		"watchTier2Percent":  c.WatchTier2Percent,
+		"watchTier3Percent":  c.WatchTier3Percent,
 	}
-	if view.DisabledTriggers != "" {
-		partial[catalog.DisabledTriggersKey] = view.DisabledTriggers
-	}
-	_, err := svc.PatchModule(ctx, services.ModulePatch{UserID: userID, Name: catalog.ModLoyalty, IsEnabled: view.Enabled, Partial: partial})
-	return err
 }
 
 func writeLoyaltyTriggers(ctx context.Context, svc *services.Services, userID, raw string) (string, error) {

@@ -6,14 +6,15 @@ import type { HTMLAttributes } from 'astro/types';
 import '../styles/elements/layout.css';
 
 interface Props extends Omit<HTMLAttributes<'div'>, 'gap' | 'align' | 'as' | 'class'> {
+    hideWhenInert?: 'collapse' | 'reserve';
     gap?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
     align?: 'start' | 'center' | 'end';
     as?: 'div' | 'ul' | 'ol' | 'li' | 'section' | 'form' | 'nav' | 'header' | 'footer' | 'aside';
     class?: string;
 }
 
-const { gap = 4, align, as: Tag = 'div', class: className = '', ...rest } = Astro.props;
-const classes = ['bb-stack', `bb-stack--${gap}`, align ? `bb-stack--${align}` : null, className]
+const { gap = 4, hideWhenInert, align, as: Tag = 'div', class: className = '', ...rest } = Astro.props;
+const classes = ['bb-stack', `bb-stack--${gap}`, align ? `bb-stack--${align}` : null, hideWhenInert && `bb-stack--${hideWhenInert}`, className]
     .filter(Boolean)
     .join(' ');
 ---

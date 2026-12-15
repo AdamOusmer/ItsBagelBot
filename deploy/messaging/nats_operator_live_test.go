@@ -164,3 +164,28 @@ func TestDataOwnersAndConsumersShareDeferralStream(t *testing.T) {
 		})
 	}
 }
+
+func TestLiveChatSubjectsCrossOnlyTheirDeclaredAccounts(t *testing.T) {
+	server := newLiveACLServer(t, committedACL(t))
+	ingress := server.connectRole(t, roleEndpoint{"BUS", "twitch_ingress_bus"})
+	gateway := server.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	for _, route := range []struct {
+		sender, receiver *nats.Conn
+		subject          string
+	}{
+		{gateway, ingress, "chat.presence.instance"},
+		{ingress, gateway, "chat.premium.42"},
+		{ingress, gateway, "chat.standard.42"},
+		{ingress, gateway, "chat.moderation.42"},
+	} {
+		t.Run(route.subject, func(t *testing.T) {
+			sub, err := route.receiver.SubscribeSync(route.subject)
+			require.NoError(t, err)
+			require.NoError(t, route.receiver.Flush())
+			require.NoError(t, route.sender.Publish(route.subject, []byte("fact")))
+			msg, err := sub.NextMsg(3 * time.Second)
+			require.NoError(t, err)
+			assert.Equal(t, "fact", string(msg.Data))
+		})
+	}
+}

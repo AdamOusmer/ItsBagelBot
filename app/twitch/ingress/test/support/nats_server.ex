@@ -6,9 +6,8 @@ defmodule Ingress.TestSupport.NatsServer do
 
   @supervisor ~S("$0" "$@" & server=$!; trap 'kill $server 2>/dev/null; exit' TERM INT; read -r line; kill $server 2>/dev/null; wait $server)
 
-  def start do
+  def start(port \\ free_port()) do
     exe = System.find_executable("nats-server") || raise "nats-server not found on PATH"
-    port = free_port()
 
     Port.open({:spawn_executable, "/bin/sh"}, [
       :binary,
@@ -20,7 +19,7 @@ defmodule Ingress.TestSupport.NatsServer do
     port
   end
 
-  defp free_port do
+  def free_port do
     {:ok, socket} = :gen_tcp.listen(0, [])
     {:ok, port} = :inet.port(socket)
     :gen_tcp.close(socket)

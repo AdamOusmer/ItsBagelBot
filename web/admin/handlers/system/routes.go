@@ -12,7 +12,6 @@ import (
 
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/cookies"
-	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/middleware"
@@ -22,7 +21,6 @@ import (
 func Register(route *routing.Router, _ *services.Services) {
 	sameOrigin := route.Middleware(middleware.RequireSameOrigin())
 	sameOrigin.Post("/lang", lang)
-	sameOrigin.Post("/cursor", cursor)
 }
 
 func RegisterBare(route *routing.Router, _ *services.Services) {
@@ -61,26 +59,4 @@ func lang(r *web.Request) *web.Response {
 	return web.Redirect(destination).
 		WithStatus(http.StatusSeeOther).
 		WithCookie(cookie.New(kit.LocaleCookie, form.To, cookies.Year))
-}
-
-type cursorForm struct {
-	Enabled *bool `json:"enabled"`
-}
-
-func cursor(r *web.Request) *web.Response {
-	if access.RequireAdmin(r) == nil {
-		return web.Abort(http.StatusForbidden)
-	}
-	if !r.IsJSON() {
-		return web.Abort(http.StatusBadRequest)
-	}
-	body, err := r.JSON[cursorForm]()
-	if err != nil || body.Enabled == nil {
-		return web.Abort(http.StatusBadRequest)
-	}
-	value := "0"
-	if *body.Enabled {
-		value = "1"
-	}
-	return web.NoContent().WithCookie(cookie.New(session.CursorCookie, value, cookies.Year))
 }

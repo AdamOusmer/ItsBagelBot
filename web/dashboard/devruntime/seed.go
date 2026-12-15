@@ -72,7 +72,6 @@ var activityRows = []struct {
 	ms         int
 }{
 	{activity.KindCommand, "!bagel answered @novaburst", "41ms", 41},
-	{activity.KindAutomod, "timeout 10m @linkspam_99 · link", "floor 0.94", 0},
 	{activity.KindTimer, "socials posted to chat", "every 25m", 0},
 	{activity.KindCommand, "!deaths incremented → 14", "33ms", 33},
 	{activity.KindReward, "Bagel Rain redeemed by @kettle", "500 pts", 0},
@@ -124,7 +123,7 @@ func seedValkey(client valkey_go.Client) {
 		"public boards":     seedPublicBoards,
 	} {
 		if err := seed(ctx, client); err != nil {
-			log.Printf("dev runtime: seed %s: %v", name, err)
+			log.Printf("dev runtime: seed %s: %T", name, err)
 		}
 	}
 }

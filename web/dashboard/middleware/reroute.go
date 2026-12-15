@@ -15,7 +15,7 @@ import (
 var queuePath = regexp.MustCompile(`^/(@?\w+)(/data)?/?$`)
 
 var topLevelRoutes = map[string]bool{
-	"auth": true, "cursor": true, "delegate": true, "events": true, "goodbye": true, "healthz": true, "lang": true,
+	"auth": true, "delegate": true, "events": true, "goodbye": true, "healthz": true, "lang": true,
 	"login": true, "queue": true, "readyz": true, "spotify": true, "stats": true, "status": true, "user": true, "welcome": true,
 }
 

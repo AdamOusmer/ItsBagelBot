@@ -17,8 +17,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// Gate reads before they reach the real wire client. Waiting for both gates
-// proves foreground overlap without relying on timing or network scheduling.
 type gatedProjectionReads struct {
 	valkey.Client
 	started chan string
@@ -47,7 +45,7 @@ func (c *gatedProjectionReads) Do(ctx context.Context, cmd valkey.Completed) val
 func seedChannel(f *fakeValkey) {
 	for _, kv := range []fakeField{
 		{"status", "premium"}, {"active", "1"}, {"locale", "fr"}, {modulesMarkerField, "1"},
-		{"module:automod:enabled", "1"}, {"module:automod:revision", "7"},
+		{"module:timers:enabled", "1"}, {"module:timers:revision", "7"},
 	} {
 		f.seed("settings:81", kv)
 	}
@@ -63,42 +61,19 @@ func channelTestClient(t *testing.T) (*Client, *gatedProjectionReads, *fakeValke
 	return c, reads, f
 }
 
-func TestLoadChannelColdReadsOverlap(t *testing.T) {
-	c, reads, _ := channelTestClient(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	release := make(chan struct{})
-	defer close(release)
-	reads.release = release
-	reads.started = make(chan string, 2)
-	done := make(chan struct{})
-	var mods map[string]ModuleView
-	var user User
-	var err error
-	go func() {
-		mods, user, err = c.LoadChannel(ctx, 81, true)
-		close(done)
-	}()
-	seen := make(map[string]bool)
-	for range 2 {
-		select {
-		case verb := <-reads.started:
-			seen[verb] = true
-		case <-ctx.Done():
-			t.Fatal("user and modules must start before either read completes")
-		}
-	}
-	require.Equal(t, map[string]bool{"HMGET": true, "EVAL_RO": true}, seen)
-	release <- struct{}{}
-	release <- struct{}{}
-	<-done
+func TestLoadChannelColdReadUsesOneFilteredSnapshot(t *testing.T) {
+	c, reads, f := channelTestClient(t)
+	f.seed("settings:81", fakeField{"command:hello", "ignored"})
+	reads.started = make(chan string, 4)
+	mods, user, err := c.LoadChannel(t.Context(), 81, true)
 	require.NoError(t, err)
-	require.Equal(t, "fr", user.Locale)
-	require.True(t, user.Premium())
-	require.Equal(t, 7, mods["automod"].Revision)
-	_, _, err = c.LoadChannel(ctx, 81, true)
+	require.Equal(t, User{Status: "premium", IsActive: true, Locale: "fr"}, user)
+	require.Equal(t, map[string]ModuleView{"timers": {Name: "timers", IsEnabled: true, Revision: 7}}, mods)
+	require.Len(t, reads.started, 1)
+	require.Equal(t, "EVAL_RO", <-reads.started)
+	_, _, err = c.LoadChannel(t.Context(), 81, true)
 	require.NoError(t, err)
-	require.EqualValues(t, 2, reads.reads.Load(), "a repeated load performs no additional wire read")
+	require.EqualValues(t, 1, reads.reads.Load())
 }
 
 func TestLoadChannelInvalidatesUserAndModulesIndependently(t *testing.T) {
@@ -118,19 +93,19 @@ func TestLoadChannelInvalidatesUserAndModulesIndependently(t *testing.T) {
 	require.Equal(t, "fr", user.Locale)
 	require.EqualValues(t, 1, reads.reads.Load(), "user-only loads must not read modules")
 	mods, _ := load()
-	require.True(t, mods["automod"].IsEnabled)
+	require.True(t, mods["timers"].IsEnabled)
 	require.EqualValues(t, 2, reads.reads.Load())
 
 	f.seed("settings:81", fakeField{"locale", "en"})
 	evict("user-projection", 81)
 	require.Eventually(t, func() bool { _, u := load(); return u.Locale == "en" }, 2*time.Second, 5*time.Millisecond)
 	mods, _ = load()
-	assert.True(t, mods["automod"].IsEnabled)
+	assert.True(t, mods["timers"].IsEnabled)
 	assert.EqualValues(t, 3, reads.reads.Load(), "user projection invalidation reloads only User")
 
-	f.seed("settings:81", fakeField{"module:automod:enabled", "0"})
+	f.seed("settings:81", fakeField{"module:timers:enabled", "0"})
 	evict("modules", 81)
-	require.Eventually(t, func() bool { m, _ := load(); return !m["automod"].IsEnabled }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { m, _ := load(); return !m["timers"].IsEnabled }, 2*time.Second, 5*time.Millisecond)
 	_, user = load()
 	assert.Equal(t, "en", user.Locale)
 	assert.EqualValues(t, 4, reads.reads.Load(), "modules invalidation reloads only Modules")
@@ -153,23 +128,21 @@ func TestLoadChannelConcurrentColdLoadsSingleflight(t *testing.T) {
 			if !user.Premium() {
 				t.Errorf("channel user must retain premium state: %+v", user)
 			}
-			if mods["automod"].Revision != 7 {
+			if mods["timers"].Revision != 7 {
 				t.Errorf("channel modules must retain revision 7: %+v", mods)
 			}
 		})
 	}
-	for range 2 {
-		select {
-		case <-reads.started:
-		case <-ctx.Done():
-			close(release)
-			wg.Wait()
-			t.Fatal("cold reads did not start")
-		}
+	select {
+	case <-reads.started:
+	case <-ctx.Done():
+		close(release)
+		wg.Wait()
+		t.Fatal("cold read did not start")
 	}
 	close(release)
 	wg.Wait()
-	require.EqualValues(t, 2, reads.reads.Load(), "concurrent callers share both cache fills")
+	require.EqualValues(t, 1, reads.reads.Load(), "concurrent callers share one snapshot")
 }
 
 func TestLoadChannelFailurePolicies(t *testing.T) {
@@ -182,19 +155,19 @@ func TestLoadChannelFailurePolicies(t *testing.T) {
 	f.seed("settings:999", fakeField{"status", "paid"})
 	f.seed("settings:999", fakeField{"active", "1"})
 	f.seed("settings:999", fakeField{modulesMarkerField, "1"})
-	f.seed("settings:999", fakeField{"module:automod:enabled", "1"})
+	f.seed("settings:999", fakeField{"module:timers:enabled", "1"})
 
 	mods, user, err := c.LoadChannel(ctx, 999, true)
 	require.NoError(t, err, "the failed modules load must not have been cached")
-	assert.True(t, mods["automod"].IsEnabled)
+	assert.True(t, mods["timers"].IsEnabled)
 	assert.Equal(t, "paid", user.Status, "the failed user load must not have been cached")
 }
 
 func BenchmarkLoadChannelHot(b *testing.B) {
 	c := NewClient(Config{Store: &Store{}, TTL: time.Minute, Log: zap.NewNop()})
 	defer c.Close()
-	c.users.Set(key("user", 81), User{Status: "standard", Locale: "en"})
-	c.modules.Set(key("modules", 81), map[string]ModuleView{"automod": {Name: "automod", Revision: 7}})
+	c.users.Set(81, User{Status: "standard", Locale: "en"})
+	c.modules.Set(81, &ModuleSnapshot{Views: map[string]ModuleView{"timers": {Name: "timers", Revision: 7}}})
 	ctx := context.Background()
 	for _, combined := range []bool{false, true} {
 		name := "separate"

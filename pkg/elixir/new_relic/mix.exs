@@ -11,5 +11,5 @@ defmodule PlatformNewRelic.MixProject do
       deps: [{:new_relic_agent, "== 1.42.0"}]
     ]
 
-  def application, do: []
+  def application, do: [extra_applications: [:logger]]
 end

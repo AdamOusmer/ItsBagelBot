@@ -29,12 +29,24 @@ defmodule ControlsGateway.Overlay.Nats do
 
   def check(session) do
     case resolve(session.token_hash) do
-      {:ok, %{allowed: false}} -> {:denied, :alpha_required}
-      {:ok, overlay} -> {:ok, overlay}
-      {:not_found, _reason} -> {:denied, :not_found}
-      {:unavailable, _reason} -> :unavailable
+      {:ok, %{allowed: false}} ->
+        {:denied, :alpha_required}
+
+      {:ok, %{document: document} = overlay} ->
+        if supported?(document), do: {:ok, overlay}, else: {:denied, :not_found}
+
+      {:not_found, _reason} ->
+        {:denied, :not_found}
+
+      {:unavailable, _reason} ->
+        :unavailable
     end
   end
+
+  defp supported?(%{"kind" => "system", "template" => template})
+       when template in ["powered", "songqueue"], do: true
+
+  defp supported?(document), do: ControlsGateway.Chat.wanted?(document)
 
   defp overlay(reply) do
     with %{
@@ -75,5 +87,5 @@ defmodule ControlsGateway.Overlay.Nats do
 
   defp usage(_usage), do: nil
 
-  defp unavailable(reason), do: {:error, inspect(reason, limit: 5)}
+  defp unavailable(reason), do: {:error, Platform.LogFormatter.reason(reason)}
 end

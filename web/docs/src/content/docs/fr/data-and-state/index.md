@@ -31,5 +31,7 @@ flowchart LR
 | `app/db/loyalty` | Soldes, temps de visionnement et compteurs |
 | `app/db/transactions` | Facturation, concours et récompenses |
 | `app/db/notifications` | Notifications |
+| `app/db/overlays` | Documents, réglages et jetons de lien des overlays |
+| `app/db/admin` | Membres du personnel, historique d'audit et statistiques agrégées |
 
 Voir [Base de données](/fr/data-and-state/database/), [Cache et écritures validées](/fr/data-and-state/caching/), [Conception](/fr/data-and-state/design/) et [Projection](/fr/data-and-state/projection/). Les événements sont définis dans `internal/domain/event/data` et les flux dans `pkg/bus/streams.go`. Un consommateur durable ne reprend que les messages encore conservés; le flux n'est pas un journal permanent.

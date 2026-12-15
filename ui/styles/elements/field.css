@@ -19,6 +19,33 @@
 
     .bb-field__tag { margin-left: 4px; }
 
+    :where(.bb-field:not(.bb-field-row *)) > .bb-field__label:has(.bb-field__text) {
+        display: flex;
+        align-items: center;
+        gap: var(--bb-space-2);
+        font-size: var(--bb-text-sm);
+        color: var(--bb-muted-light);
+    }
+
+    :where(.bb-field:not(.bb-field-row *)) .bb-field__text {
+        flex: 1;
+        min-inline-size: 0;
+        line-height: var(--bb-space-5);
+        block-size: var(--bb-space-5);
+        white-space: nowrap;
+    }
+
+    .bb-field__text + .bb-field__tag:where(:not(.bb-field-row *)) {
+        flex: none;
+        border: 0;
+        margin: 0;
+        padding: 0;
+        font: var(--bb-text-sm)/var(--bb-space-5) var(--bb-font-mono);
+        color: var(--bb-white);
+        text-transform: none;
+        letter-spacing: normal;
+    }
+
     .bb-field__hint {
         display: block;
         font-family: var(--bb-font-body);
@@ -35,7 +62,6 @@
     }
 
     .bb-input {
-        --bb-cursor: text;
         display: flex;
         align-items: center;
         gap: 9px;

@@ -86,6 +86,11 @@ func decodeRow(raw string) (Row, bool) {
 	if err := codec.Unmarshal([]byte(raw), &w); err != nil {
 		return Row{}, false
 	}
+	switch w.Kind {
+	case KindCommand, KindTimer, KindReward, KindLoyalty, KindEvent, KindQueue:
+	default:
+		return Row{}, false
+	}
 	at, err := time.Parse(time.RFC3339Nano, w.At)
 	if err != nil {
 		return Row{}, false

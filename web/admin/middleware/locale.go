@@ -12,7 +12,6 @@ import (
 
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/cookies"
-	"ItsBagelBot/web/console/platform/session"
 )
 
 func RequestLocale(r *web.Request) kit.Locale {
@@ -34,7 +33,6 @@ func Locale() web.Middleware {
 
 func RootProps(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
-		"locale":        RequestLocale(r),
-		"cursorEnabled": r.CookieValue(session.CursorCookie) != "0",
+		"locale": RequestLocale(r),
 	}, nil
 }

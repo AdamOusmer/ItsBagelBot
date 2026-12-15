@@ -53,20 +53,18 @@ func TestPreferenceSuccessMeansCommitted(t *testing.T) {
 	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "Mavey", DisplayName: "Mavey", Email: "mavey@concordia.ca"}))
 	baseline := len(decodeChanged(t, pub))
 
-	require.NoError(t, repo.SetCustomCursor(ctx, 1001, false))
+	require.NoError(t, repo.SetCreatorCode(ctx, 1001, "fresh"))
 	require.NoError(t, repo.SetLocale(ctx, 1001, "fr"))
 
 	assert.Len(t, decodeChanged(t, pub), baseline+2)
 
 	row := client.User.Query().OnlyX(ctx)
-	assert.False(t, row.CustomCursor)
-	assert.Equal(t, "fr", row.Locale)
+	assert.Equal(t, []any{"fresh", "fr"}, []any{*row.CreatorCode, row.Locale})
 
 	repo.Close(context.Background())
 
 	row = client.User.Query().OnlyX(ctx)
-	assert.False(t, row.CustomCursor)
-	assert.Equal(t, "fr", row.Locale)
+	assert.Equal(t, []any{"fresh", "fr"}, []any{*row.CreatorCode, row.Locale})
 
 	events := decodeChanged(t, pub)
 	require.Len(t, events, baseline+2)
@@ -88,9 +86,8 @@ func TestPreferenceWindowMergesPerUser(t *testing.T) {
 	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "Mavey", DisplayName: "Mavey", Email: "mavey@concordia.ca"}))
 	baseline := len(decodeChanged(t, pub))
 
-	require.NoError(t, repo.SetCustomCursor(ctx, 1001, false))
+	require.NoError(t, repo.SetLocale(ctx, 1001, "fr"))
 	require.NoError(t, repo.SetLocale(ctx, 1001, "de"))
-	require.NoError(t, repo.SetCustomCursor(ctx, 1001, true))
 	require.NoError(t, repo.SetCreatorCode(ctx, 1001, " bagel10 "))
 	require.NoError(t, repo.SetCreatorCode(ctx, 1001, "bagel20"))
 
@@ -98,14 +95,11 @@ func TestPreferenceWindowMergesPerUser(t *testing.T) {
 
 	view, err := repo.Get(ctx, 1001)
 	require.NoError(t, err)
-	assert.True(t, view.IsActive)
-	assert.Equal(t, "de", view.Locale)
-	assert.True(t, view.CustomCursor)
 	require.NotNil(t, view.CreatorCode)
-	assert.Equal(t, "bagel20", *view.CreatorCode, "the latest queued value must win")
+	assert.Equal(t, []any{true, "de", "bagel20"}, []any{view.IsActive, view.Locale, *view.CreatorCode}, "the latest queued value must win")
 
 	events := decodeChanged(t, pub)
-	require.Len(t, events, baseline+5)
+	require.Len(t, events, baseline+4)
 	assert.Equal(t, uint64(1001), events[len(events)-1].UserID)
 }
 

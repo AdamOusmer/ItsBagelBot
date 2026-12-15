@@ -11,6 +11,8 @@ defmodule Ingress.Application do
 
   @impl true
   def start(_type, _args) do
+    :ok = Platform.LogFormatter.install(Ingress)
+
     Platform.Startup.start_link(
       name: Ingress.Supervisor,
       enabled: Application.get_env(:ingress, :server, true),
@@ -60,6 +62,14 @@ defmodule Ingress.Application do
       invalidated_cache_child(
         [name: Ingress.Invalidations, plane: :gnat, prefix: invalidation_prefix()],
         scope: invalidation_scope()
+      ),
+      Ingress.ChatPresence,
+      Ingress.ChatFork.Publisher,
+      Platform.Nats.consumer_child(
+        :chat_presence_consumer,
+        :gnat_bus,
+        Ingress.ChatPresence.Feed,
+        [%{topic: Ingress.ChatPresence.subject()}]
       ),
       Ingress.Squash.Pool,
       Ingress.Dispatcher.Supervisor

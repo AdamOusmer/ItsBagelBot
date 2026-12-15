@@ -25,7 +25,7 @@ import (
 const (
 	nightbotAuthorizeURL = "https://api.nightbot.tv/oauth2/authorize"
 	nightbotTokenURL     = "https://api.nightbot.tv/oauth2/token"
-	nightbotScopes       = "commands timers spam_protection"
+	nightbotScopes       = "commands timers"
 
 	nightbotStateCookie  = "nb_oauth_state"
 	nightbotTokenCookie  = "nb_import_token"

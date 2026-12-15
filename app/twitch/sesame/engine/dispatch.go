@@ -13,7 +13,6 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
 	autocore "ItsBagelBot/pkg/automation"
@@ -23,22 +22,17 @@ import (
 	"go.uber.org/zap"
 )
 
-func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, views map[string]projection.ModuleView, emit module.Emit) error {
+func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, intent commandIntent, emit module.Emit) error {
 	before := c.Emitted
 	defer func() { c.CommandAnswered = c.Emitted > before }()
-	input, ok := parseCommand(c.Env.Text)
-	if !ok {
-		return nil
-	}
-	name := strings.ToLower(input.name)
-	owners, num := p.registry.resolveOwners(name)
+	input, name, owners := intent.input, intent.name, intent.owners
 	if c.Env.Origin == "trial" && !trialCommand(owners, name) {
 		return nil
 	}
-	p.bindCommand(c, views, name)
-	if bc, ok := p.claimOwner(ctx, owners, views, c); ok {
+	c.Command = name
+	if bc, ok := p.claimOwner(ctx, intent, c); ok {
 		emittedBefore := c.Emitted
-		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: num, args: input.args}, emit)
+		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: intent.num, args: input.args}, emit)
 		return p.finishBaked(ctx, c, bakedRun{bc: bc, emittedBefore: emittedBefore, err: err})
 	}
 	if c.Env.Origin == "trial" {
@@ -48,17 +42,10 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, views
 	if claimed || err != nil {
 		return err
 	}
-	p.runAutomationCommand(ctx, c, recipeCommand{input: input, views: views}, emit)
-	return nil
-}
-
-func (p *Pipeline) bindCommand(c *module.Context, views map[string]projection.ModuleView, name string) {
-	c.Command = name
-	cfg := automodConfigFrom(views, false)
-	c.SpeechPolicy = cfg.SpeechPolicy
-	if name == voiceplan.ChatCommand {
-		c.BlocksText = cfg.BlocksText
+	if intent.plan.automations {
+		p.runAutomationCommand(ctx, c, input, emit)
 	}
+	return nil
 }
 
 type bakedRun struct {
@@ -78,40 +65,46 @@ func trialCommand(owners []BoundCommand, name string) bool {
 	return (len(owners) > 0 && owners[0].Owner.Trial) || trialReadOnlyCommand(name)
 }
 
-func (p *Pipeline) claimOwner(ctx context.Context, owners []BoundCommand, views map[string]projection.ModuleView, c *module.Context) (BoundCommand, bool) {
+func (p *Pipeline) claimOwner(ctx context.Context, intent commandIntent, c *module.Context) (BoundCommand, bool) {
+	owners := intent.owners
 	if len(owners) == 0 {
 		return BoundCommand{}, false
 	}
-	c.ModuleLookup = p.moduleLookup(views, c)
-	c.TriggerDisabledLookup = p.triggerDisabledLookup(views)
+	c.ModuleLookup = p.moduleLookup(intent.plan.views, c)
+	c.TriggerDisabledLookup = intent.plan.disabled
 	declined := -1
-	for i, bc := range owners {
-		if !p.ownerActive(bc.Owner, views, c) {
+	for i := range owners {
+		bc := &owners[i]
+		if !intent.plan.ownerActive(&bc.Owner, c) {
 			continue
 		}
 		if bc.Cmd.When == nil || bc.Cmd.When(ctx, c) {
-			return bc, true
+			return *bc, true
 		}
 		if declined < 0 && !bc.Cmd.Yield {
 			declined = i
 		}
 	}
-	return p.fallbackOwner(owners, views, c, declined)
+	return intent.fallbackOwner(declined, c)
 }
 
-func (p *Pipeline) ownerActive(owner module.Module, views map[string]projection.ModuleView, c *module.Context) bool {
-	if !p.enabled(owner, views, c) {
-		return false
-	}
-	return owner.Kind == module.KindCore || !triggerDisabled(c.Config, module.TriggerName(c.Command))
-}
-
-func (p *Pipeline) fallbackOwner(owners []BoundCommand, views map[string]projection.ModuleView, c *module.Context, declined int) (BoundCommand, bool) {
+func (intent *commandIntent) fallbackOwner(declined int, c *module.Context) (BoundCommand, bool) {
 	if declined < 0 {
 		return BoundCommand{}, false
 	}
-	p.enabled(owners[declined].Owner, views, c)
-	return owners[declined], true
+	fallback := &intent.owners[declined]
+	enableModule(&fallback.Owner, intent.plan.views, c)
+	return *fallback, true
+}
+
+func (plan *chatPlan) ownerActive(owner *module.Module, c *module.Context) bool {
+	if !enableModule(owner, plan.views, c) {
+		return false
+	}
+	if len(c.Config) == 0 {
+		return true
+	}
+	return !c.TriggerDisabled(module.ModuleName(owner.Name), module.TriggerName(c.Command))
 }
 
 func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *module.Context) func(string) bool {
@@ -121,16 +114,9 @@ func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *modul
 			return false
 		}
 		config := c.Config
-		on := p.enabled(m, views, c)
+		on := enableModule(&m, views, c)
 		c.Config = config
 		return on
-	}
-}
-
-func (p *Pipeline) triggerDisabledLookup(views map[string]projection.ModuleView) func(module.ModuleName, module.TriggerName) bool {
-	return func(name module.ModuleName, trigger module.TriggerName) bool {
-		mv, ok := views[string(name)]
-		return ok && triggerDisabled(mv.Configs, trigger)
 	}
 }
 

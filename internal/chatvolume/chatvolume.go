@@ -5,6 +5,8 @@ package chatvolume
 
 import (
 	"context"
+	"errors"
+	"net"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,7 +18,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// web/dashboard/src/lib/server/chat-volume.ts parses this hash layout; change both together.
 const (
 	keyPrefix = "chatvol:"
 
@@ -27,7 +28,7 @@ const (
 	typeChatMessage  = "channel.chat.message"
 	typeStreamOnline = "stream.online"
 
-	writeTimeout = 200 * time.Millisecond
+	writeTimeout = 4 * time.Second
 	readTimeout  = 200 * time.Millisecond
 )
 
@@ -58,15 +59,6 @@ type Event struct {
 func (s *Store) Observe(ev Event) {
 	s.Accumulate(ev)
 	s.Flush()
-}
-
-func (s *Store) reset(broadcasterID uint64) {
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
-	c := pkgvalkey.Primary(s.client)
-	if err := pkgvalkey.Exec1(ctx, c, pkgvalkey.DelCmd(c, chatVolKey(broadcasterID))).Error(); err != nil && s.log != nil {
-		s.log.Warn("chatvolume: reset failed", zap.Uint64("broadcaster_id", broadcasterID), zap.Error(err))
-	}
 }
 
 type minuteBump struct {
@@ -104,16 +96,9 @@ func (s *Store) Flush() {
 	batch := s.pending
 	s.pending = s.spare
 	s.mu.Unlock()
-	start := 0
-	for i, b := range batch.bumps {
-		if b.count != 0 {
-			continue
-		}
-		s.write(batch.bumps[start:i])
-		s.reset(b.id)
-		start = i + 1
+	if len(batch.bumps) != 0 {
+		s.write(batch.bumps)
 	}
-	s.write(batch.bumps[start:])
 	clear(batch.latest)
 	batch.bumps = batch.bumps[:0]
 	s.spare = batch
@@ -139,21 +124,101 @@ func (b minuteBump) call() pkgvalkey.ScriptCall {
 	return pkgvalkey.RingWindowBump(chatVolKey(b.id), []string{strconv.FormatInt(b.epoch, 10), h, ttlArg, widthArg, strconv.Itoa(b.count)})
 }
 
+type volumeWriter struct {
+	client      valkey.Client
+	unconfirmed int
+	err         error
+}
+
 func (s *Store) write(bumps []minuteBump) {
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+	w := volumeWriter{client: pkgvalkey.Primary(s.client)}
+	start := 0
+	for i, b := range bumps {
+		if b.count != 0 {
+			continue
+		}
+		w.bump(ctx, bumps[start:i])
+		w.reset(ctx, b.id)
+		start = i + 1
+	}
+	w.bump(ctx, bumps[start:])
+	if w.err != nil && s.log != nil {
+		s.log.Warn("chatvolume: flush incomplete", zap.Int("unconfirmed_updates", w.unconfirmed), zap.Error(w.err))
+	}
+}
+
+func (w *volumeWriter) reset(ctx context.Context, id uint64) {
+	key := chatVolKey(id)
+	for delay := 25 * time.Millisecond; ; delay *= 2 {
+		err := pkgvalkey.Exec1(ctx, w.client, pkgvalkey.DelCmd(w.client, key)).Error()
+		if err == nil {
+			return
+		}
+		if !rejected(err) || !waitRetry(ctx, delay) {
+			w.failed(1, err)
+			return
+		}
+	}
+}
+
+func (w *volumeWriter) failed(count int, err error) {
+	w.unconfirmed += count
+	w.err = err
+}
+
+func (w *volumeWriter) bump(ctx context.Context, bumps []minuteBump) {
 	if len(bumps) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
-	c := pkgvalkey.Primary(s.client)
 	calls := make([]pkgvalkey.ScriptCall, len(bumps))
 	for i, b := range bumps {
 		calls[i] = b.call()
 	}
-	for i, res := range pkgvalkey.RunScripts(ctx, c, calls) {
-		if err := res.Error(); err != nil && s.log != nil {
-			s.log.Warn("chatvolume: bump failed", zap.Uint64("broadcaster_id", bumps[i].id), zap.Error(err))
+	for delay := 25 * time.Millisecond; ; delay *= 2 {
+		calls = w.send(ctx, calls)
+		if len(calls) == 0 {
+			return
 		}
+		if !waitRetry(ctx, delay) {
+			w.failed(len(calls), ctx.Err())
+			return
+		}
+	}
+}
+
+func (w *volumeWriter) send(ctx context.Context, calls []pkgvalkey.ScriptCall) []pkgvalkey.ScriptCall {
+	pending := calls[:0]
+	for i, res := range pkgvalkey.RunScripts(ctx, w.client, calls) {
+		err := res.Error()
+		if err == nil {
+			continue
+		}
+		if rejected(err) {
+			pending = append(pending, calls[i])
+			continue
+		}
+		w.failed(1, err)
+	}
+	return pending
+}
+
+// Lost replies can hide committed increments or resets. Only retry pre-execution refusals.
+func rejected(err error) bool {
+	if v, ok := valkey.IsValkeyErr(err); ok {
+		return v.IsLoading() || v.IsTryAgain() || v.IsClusterDown()
+	}
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+func waitRetry(ctx context.Context, delay time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(min(delay, 500*time.Millisecond)):
+		return true
 	}
 }
 

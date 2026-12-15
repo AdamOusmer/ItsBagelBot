@@ -119,17 +119,15 @@ func (w *Worker) channelAttemptContext(ctx context.Context, broadcasterID string
 		return ctx, nil
 	}
 	fence, present := ctx.Value(admissionFenceKey{}).(admissionFence)
-	payload := &outgress.Message{BroadcasterID: broadcasterID, AccountCreatedAt: fence.incarnation, AdmissionGeneration: fence.generation}
 	if !present {
+		payload := &outgress.Message{BroadcasterID: broadcasterID}
 		if err := w.stampCurrent(ctx, payload); err != nil {
 			return ctx, err
 		}
 		fence = admissionFence{payload.AccountCreatedAt, payload.AdmissionGeneration}
 		ctx = context.WithValue(ctx, admissionFenceKey{}, fence)
 	}
-	if err := w.checkAttemptAdmission(ctx, payload); err != nil {
-		return ctx, err
-	}
+	// The Twitch client checks this fence before and after credential acquisition on every attempt.
 	return twitch.WithChannelAdmission(ctx, func(ctx context.Context) error {
 		p := &outgress.Message{BroadcasterID: broadcasterID, AccountCreatedAt: fence.incarnation, AdmissionGeneration: fence.generation}
 		return w.checkAttemptAdmission(ctx, p)

@@ -1,7 +1,6 @@
 # Twitch ingress context
 
-Agent guide for the Elixir EventSub receiver. Read [shared language](../../../CONTEXT.md)
-and the [app map](../../../CONTEXT-MAP.md) for neighboring owners.
+Agent guide for the Elixir EventSub receiver. For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 This describes the current merged Elixir routing and trial observation code.
 
 ## Purpose and boundary
@@ -39,6 +38,8 @@ It obtains broadcaster status through RPC, never by reading MySQL.
 | Bounded delivery and broker verdicts | [dispatcher.ex](lib/ingress/dispatcher.ex), [scaler.ex](lib/ingress/dispatcher/scaler.ex), [nats.ex](lib/ingress/nats.ex), [publisher.ex](lib/ingress/nats/publisher.ex), [wire.ex](lib/ingress/nats/publisher/wire.ex) |
 | Status lookup/invalidation | [broadcaster_cache.ex](lib/ingress/broadcaster_cache.ex) |
 | Trials and registration eviction | [trial_receiver.ex](lib/ingress/trial_receiver.ex), [trials.ex](lib/ingress/trials.ex), [trial_user_changed.ex](lib/ingress/trial_user_changed.ex) |
+| Trial handoff to external moderation | [trial_admission.ex](lib/ingress/trial_admission.ex), [automod_trial_lane.ex](lib/ingress/automod_trial_lane.ex) |
+| Chat copies for the Chatbox overlay | [chat_fork.ex](lib/ingress/chat_fork.ex), [chat_fork/publisher.ex](lib/ingress/chat_fork/publisher.ex), [chat_presence.ex](lib/ingress/chat_presence.ex) |
 | Capacity and scaling | [capacity.ex](lib/ingress/capacity.ex), [shard_scaler.ex](lib/ingress/shard_scaler.ex), [shard_scaler/policy.ex](lib/ingress/shard_scaler/policy.ex) |
 | Effective configuration | [runtime.exs](config/runtime.exs), [config.ex](lib/ingress/config.ex), `lib/ingress/config/` |
 | HTTP/RPC health and telemetry | [status_plug.ex](lib/ingress/status_plug.ex), [health.ex](lib/ingress/health.ex), [metrics.ex](lib/ingress/metrics.ex), [trace.ex](lib/ingress/trace.ex) |
@@ -74,9 +75,22 @@ Chat has a flattened envelope; non-chat events retain nested `event` data.
 Preserve `type`, `lane`, `msg_id`, event identity, receive time and shard metadata.
 `chat_message_id` identifies the actual Twitch chat line, while notification IDs
 identify transport events. Emote offsets count Unicode codepoints, end-exclusive.
-There is no Rust AutoMod v2 routing flag or `chat_input` adapter in this checkout.
 Trial provenance is derived from receiver metadata only; trial reception and
 Conduit membership have their own lifecycle and generation handling.
+
+When `automod_trial_subject` is configured, `TrialAdmission` hands admitted trial
+chat to `AutomodTrialLane` before squashing. `Pipeline.trial_chat_input/3` builds
+one `chat_input` event per valid message, partitioned by channel. Overload and
+publication failures count `Trial/AutomodLaneDropped`; no decision comes back.
+
+The chat fork feeds the Chatbox overlay. The controls gateway publishes a
+`chat.presence.<boot id>` lease listing watched channels, and `ChatPresence`
+expires a lease after 45 seconds without renewal. For watched channels,
+`ChatFork` copies chat before squash to `chat.premium.<channel>` or
+`chat.standard.<channel>`. Message deletions, user clears and chat clears go only
+to `chat.moderation.<channel>`, never to the bot lanes. Trial channels are never
+copied. Copies use core NATS, have no replay and are dropped once stale
+(`ChatFork/Stale`), so they cannot hold back the lanes.
 
 Ingress configures its RPC leaf and BUS hub separately because they use different
 identities. The shared `Platform.Nats.LeafFailback` targets the `:gnat` RPC connection, and

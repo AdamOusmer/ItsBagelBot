@@ -380,7 +380,7 @@ Meaning: "{{console:spotify.index.liveOnlyLabel}}" is on, and it is on by defaul
 
 Message: "{{chat:songqueue.search.none}}"
 
-Tell the viewer to try a Spotify link or an "artist - song" pair.
+The bot queues the closest available version when it can identify the song. If the search misses, a Spotify track link identifies the recording directly.
 
 <a id="chat-quota"></a>
 ### Viewer at song limit

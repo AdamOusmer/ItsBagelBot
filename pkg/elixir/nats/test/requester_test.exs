@@ -50,6 +50,15 @@ defmodule Platform.Nats.RequesterTest do
     assert {:error, :no_responders} = ask("svc.nobody", 1_000, :ignore)
   end
 
+  test "a request that expires in the mailbox is never published" do
+    :ok = :sys.suspend(:requester)
+    assert {:error, :timeout} = Requester.request(:requester, "svc.echo", "stale", 100)
+    :ok = :sys.resume(:requester)
+    assert Requester.attached?(:requester)
+    refute_receive {:msg, %{body: "stale"}}
+    assert {:ok, "pong"} = ask("svc.echo", 1_000, :answer)
+  end
+
   test "concurrent requests each get their own reply" do
     tasks =
       for body <- ["a", "b"],

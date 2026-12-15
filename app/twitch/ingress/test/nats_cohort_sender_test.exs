@@ -54,6 +54,32 @@ defmodule Ingress.Nats.CohortSenderTest do
     assert_received {:coalesced, 3}
   end
 
+  test "the ordered batch lane pipelines the entire body before collecting its result" do
+    {:ok, connection} = start_supervised({BarrierGnat, expected: 3, owner: self()})
+    [sender] = senders = CohortSender.start(1)
+    on_exit(fn -> CohortSender.stop(senders) end)
+
+    body = for i <- 1..3, do: {"twitch.ingress.event.standard", Integer.to_string(i), []}
+
+    assert :ok = CohortSender.publish_body(sender, connection, body, 1_000)
+    assert_received {:coalesced, 3}
+  end
+
+  test "a stalled body sender times out and cannot leak a late reply" do
+    {:ok, connection} = start_supervised({BarrierGnat, expected: 1, owner: self()})
+    [sender] = CohortSender.start(1)
+    ref = Process.monitor(sender)
+    :erlang.suspend_process(sender)
+    body = [{"twitch.ingress.event.standard", "{}", []}]
+
+    assert {:error, :publish_timeout} = CohortSender.publish_body(sender, connection, body, 20)
+    :erlang.resume_process(sender)
+    CohortSender.stop([sender])
+    assert_receive {:DOWN, ^ref, :process, ^sender, :normal}, 1000
+    refute_received {:published, _, _}
+    assert {:error, :sender_down} = CohortSender.publish_body(sender, connection, body, 1000)
+  end
+
   test "a wedged connection costs one timeout for the whole lane, not one per write" do
     {:ok, connection} = start_supervised({BarrierGnat, expected: 99, owner: self()})
     senders = CohortSender.start(1)

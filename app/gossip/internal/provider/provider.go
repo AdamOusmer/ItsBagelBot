@@ -17,9 +17,10 @@ import (
 type HandlerFunc func(ctx context.Context, req gossiprpc.Request) any
 
 type Endpoint struct {
-	Name    string
-	Timeout time.Duration
-	Handle  HandlerFunc
+	BatchWidth int
+	Name       string
+	Timeout    time.Duration
+	Handle     HandlerFunc
 }
 
 type Provider interface {

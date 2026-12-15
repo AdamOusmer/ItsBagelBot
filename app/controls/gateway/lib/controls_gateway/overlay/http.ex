@@ -5,7 +5,7 @@ defmodule ControlsGateway.Overlay.Http do
   require Logger
 
   alias ControlsGateway.Http
-  alias ControlsGateway.Overlay.{Nats, Runtime, Sandbox, Session}
+  alias ControlsGateway.Overlay.{Nats, Session}
   alias ControlsGateway.Overlays.{Acks, Usage}
   alias ControlsGateway.Powered.Page
 
@@ -17,12 +17,6 @@ defmodule ControlsGateway.Overlay.Http do
   @posts [:ack, :progress, :shown]
 
   def handle(%{method: "GET"} = conn, :page), do: Page.reply_overlay(conn)
-
-  def handle(%{method: "GET"} = conn, :runtime),
-    do: Runtime.reply(conn, conn.path_params["name"])
-
-  def handle(%{method: "GET"} = conn, :sandbox),
-    do: Sandbox.reply(conn, conn.path_params["widget"])
 
   def handle(%{method: "GET"} = conn, :doc), do: authorized(conn, :doc)
 
@@ -48,7 +42,7 @@ defmodule ControlsGateway.Overlay.Http do
         reply(route, conn, overlay)
 
       {:denied, reason} ->
-        Logger.info("Overlay request refused", overlay_ref: session.ref, reason: reason)
+        Logger.info("Overlay request refused", reason: Platform.LogFormatter.reason(reason))
         Http.json(conn, 403, @headers, %{reason: reason})
 
       :unavailable ->

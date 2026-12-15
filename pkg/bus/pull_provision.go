@@ -130,7 +130,7 @@ func provisionPullConsumer(
 		return nil, nil, err
 	}
 	if info == nil {
-		pullCreateStagger()
+		pullCreateStagger(2 * time.Second)
 	}
 	if info != nil {
 		return bindExistingPull(ctx, js, desired, info)
@@ -300,8 +300,8 @@ func pullConsumerConverged(live, desired jsapi.ConsumerConfig) bool {
 	return shapeOfPullConsumer(live) == shapeOfPullConsumer(desired)
 }
 
-func pullCreateStagger() {
-	window := env.GetDuration("NATS_PULL_CREATE_STAGGER", 2*time.Second)
+func pullCreateStagger(defaultWindow time.Duration) {
+	window := env.GetDuration("NATS_PULL_CREATE_STAGGER", defaultWindow)
 	if window <= 0 {
 		return
 	}

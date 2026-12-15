@@ -14,29 +14,27 @@ import (
 	"golang.org/x/net/html"
 )
 
-func (p *api) shareLinkFetch(tok accessToken, link string, limit int) searchFetch {
-	return func(ctx context.Context) (gossiprpc.SpotifySearchReply, error) {
-		var embed struct {
-			HTML string `json:"html"`
-		}
-		// The fixed Spotify host resolves the share. Neither the share URL nor
-		// returned HTML gets fetched locally, and no bearer token rides oEmbed.
-		if err := p.embeds.Do(ctx, core.Request{
-			Method: http.MethodGet, Path: "/oembed", Query: url.Values{"url": {link}}, NoRedirects: true,
-		}, &embed); err != nil {
-			return gossiprpc.SpotifySearchReply{}, err
-		}
-		target := embedTarget(embed.HTML)
-		switch target.kind {
-		case resolveTrackID:
-			return p.trackByIDFetch(tok, target.id)(ctx)
-		case resolveAlbumID:
-			return p.albumTracks(ctx, tok, target.id, limit)
-		case resolveUnsupportedLink:
-			return gossiprpc.SpotifySearchReply{Error: "that Spotify link type isn't supported; share a track or album"}, nil
-		default:
-			return gossiprpc.SpotifySearchReply{Error: "not found on Spotify"}, nil
-		}
+func (p *api) shareLinkFetch(ctx context.Context, tok accessToken, link string, limit int) (gossiprpc.SpotifySearchReply, error) {
+	var embed struct {
+		HTML string `json:"html"`
+	}
+	// The fixed Spotify host resolves the share. Neither the share URL nor
+	// returned HTML gets fetched locally, and no bearer token rides oEmbed.
+	if err := p.embeds.Do(ctx, core.Request{
+		Method: http.MethodGet, Path: "/oembed", Query: url.Values{"url": {link}}, NoRedirects: true,
+	}, &embed); err != nil {
+		return gossiprpc.SpotifySearchReply{}, err
+	}
+	target := embedTarget(embed.HTML)
+	switch target.kind {
+	case resolveTrackID:
+		return p.trackSearch(ctx, tok, target.id)
+	case resolveAlbumID:
+		return p.albumTracks(ctx, tok, target.id, limit)
+	case resolveUnsupportedLink:
+		return gossiprpc.SpotifySearchReply{Error: "that Spotify link type isn't supported; share a track or album"}, nil
+	default:
+		return gossiprpc.SpotifySearchReply{Error: "not found on Spotify"}, nil
 	}
 }
 

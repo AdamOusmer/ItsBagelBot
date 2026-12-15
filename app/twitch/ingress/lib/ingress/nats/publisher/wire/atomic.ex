@@ -30,13 +30,16 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
   defp write(entries, last, id, wire) do
     batch_id = wire.batch_token <> "-" <> Integer.to_string(id)
 
-    {body, [commit]} =
-      entries
-      |> Enum.with_index(1)
-      |> Enum.map(fn {entry, seq} -> message(entry, seq, last, {batch_id, id, wire}) end)
-      |> Enum.split(-1)
+    batch = {batch_id, id, wire}
+    {prefix, [final]} = Enum.split(entries, last - 1)
+    body = Enum.with_index(prefix, fn entry, i -> message(entry, i + 1, last, batch) end)
 
-    with :ok <- publish_body(body, wire) do
+    sender = hd(wire.senders)
+
+    # Never send a commit until the entire body has been written.
+    with :ok <- CohortSender.publish_body(sender, wire.conn, body, wire.call_timeout_ms) do
+      commit = message(final, last, last, batch)
+
       case Wire.safe_pub(wire.conn, commit, wire.call_timeout_ms) do
         {:error, :publish_timeout} -> :ok
         result -> result
@@ -48,15 +51,6 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
     {subject, json, trace_headers} = Wire.parts(entry)
     headers = batch_headers(batch_id, seq, last) ++ trace_headers
     {subject, json, pub_opts(headers, reply_for(seq, last, id, wire))}
-  end
-
-  # The commit goes out only after every earlier entry is confirmed written.
-  defp publish_body(body, wire) do
-    requests = for {subject, json, opts} <- body, do: {nil, subject, json, opts}
-
-    [hd(wire.senders)]
-    |> CohortSender.publish(wire.conn, requests, wire.call_timeout_ms)
-    |> Enum.find_value(:ok, fn {_token, result} -> if result != :ok, do: result end)
   end
 
   defp batch_headers(batch_id, seq, last) do
@@ -130,7 +124,7 @@ defmodule Ingress.Nats.Publisher.Wire.Atomic do
     entries = Pending.take_rejected(wire.table, id)
     Pending.batch_closed(wire.counter)
     Pending.batch_fallback(wire.counter)
-    Single.send_cohort(entries, wire)
+    Single.send_cohort(entries, %{wire | senders: [hd(wire.senders)]})
   end
 
   defp resolve({id, :batch, count, stamp}, wire) do

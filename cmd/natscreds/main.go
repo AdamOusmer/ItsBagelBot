@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"ItsBagelBot/internal/natsacl"
 )
@@ -23,11 +24,17 @@ type Config struct {
 }
 
 func main() {
-	cfg := parseFlags()
-	if err := execute(cfg, cliDoppler{}, os.Stdout); err != nil {
+	if err := runCLI(); err != nil {
 		fmt.Fprintln(os.Stderr, "natscreds:", err)
 		os.Exit(1)
 	}
+}
+
+func runCLI() error {
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		return runOverlay(os.Args[1:], cliDoppler{}, os.Stdout)
+	}
+	return execute(parseFlags(), cliDoppler{}, os.Stdout)
 }
 
 func parseFlags() Config {

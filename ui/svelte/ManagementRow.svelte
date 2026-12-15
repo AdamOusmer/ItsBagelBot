@@ -4,7 +4,6 @@
   import type { SvelteHTMLElements } from 'svelte/elements';
   import '../styles/elements/management-row.css';
   import type { Snippet } from 'svelte';
-  import { CURSOR_QUIET as QUIET } from '../lib/cursor-prop';
 
   type Own = {
     as?: T;
@@ -77,14 +76,13 @@
   function primaryElement() {
     const current: 'true' | undefined = selected ? 'true' : undefined;
     if (href) {
-      return { tag: 'a', attrs: { href, style: QUIET, 'aria-current': current, 'aria-label': label } };
+      return { tag: 'a', attrs: { href, 'aria-current': current, 'aria-label': label } };
     }
-    if (isStatic) return { tag: 'div', attrs: { style: QUIET } };
+    if (isStatic) return { tag: 'div', attrs: {} };
     return {
       tag: 'button',
       attrs: {
         type: 'button',
-        style: QUIET,
         'aria-expanded': expanded,
         'aria-controls': controls,
         'aria-current': current,

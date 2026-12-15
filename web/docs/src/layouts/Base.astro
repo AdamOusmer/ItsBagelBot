@@ -8,7 +8,6 @@ import { getImage } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
 
 import Brackets from '@bagel/ui/astro/Brackets.astro';
-import Cursor from '@bagel/ui/astro/Cursor.astro';
 import Footer from '@bagel/ui/astro/Footer.astro';
 import Nav from '@bagel/ui/astro/Nav.astro';
 import ReadingProgress from '@bagel/ui/astro/ReadingProgress.astro';
@@ -142,7 +141,6 @@ const structuredData = {
     <ReadingProgress />
     <Brackets />
     <Footer {...footer} />
-    <Cursor />
     <SearchDialog locale={locale} />
 
     <script>

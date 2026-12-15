@@ -29,19 +29,8 @@ type fakeSongQueue struct {
 }
 
 func (f *fakeSongQueue) Add(_ context.Context, _ uint64, e engine.SongEntry, limits engine.SongQueueLimits) (int, error) {
-	if limits.PerRequester > 0 {
-		mine := 0
-		for i := range f.up {
-			if f.up[i].RequesterID == e.RequesterID {
-				mine++
-			}
-		}
-		if mine >= limits.PerRequester {
-			return 0, engine.ErrSongQuotaReached
-		}
-	}
-	if limits.MaxDepth > 0 && len(f.up) >= limits.MaxDepth {
-		return 0, engine.ErrSongQueueFull
+	if err := limits.Check(engine.SongQueueSnapshot{Current: f.current, UpNext: f.up}, e.RequesterID); err != nil {
+		return 0, err
 	}
 	e.EnqueuedAt = time.Now().UnixMilli()
 	f.up = append(f.up, e)
@@ -89,12 +78,12 @@ func (f *fakeSongQueue) SyncPlaying(_ context.Context, _ uint64, trackID string)
 	return false, nil
 }
 
-func (f *fakeSongQueue) SyncQueue(ctx context.Context, id uint64, player engine.PlayerQueueIDs) (bool, error) {
-	changed := f.syncQueueCurrent(ctx, id, player.CurrentID)
-	if len(player.UpcomingIDs) == 0 {
-		return changed, nil
+func (f *fakeSongQueue) SyncQueue(ctx context.Context, id uint64, player engine.PlayerQueueIDs, depth int) (engine.SongQueueSnapshot, error) {
+	f.syncQueueCurrent(ctx, id, player.CurrentID)
+	if len(player.UpcomingIDs) > 0 {
+		f.dropSkippedBefore(player.UpcomingIDs[0])
 	}
-	return f.dropSkippedBefore(player.UpcomingIDs[0]) || changed, nil
+	return f.Snapshot(ctx, id, depth)
 }
 
 func (f *fakeSongQueue) syncQueueCurrent(ctx context.Context, id uint64, currentID string) bool {
@@ -205,10 +194,8 @@ func TestSongRequestAddsResolvedTrack(t *testing.T) {
 	g := srSearchGossip(srTrack("t1", "Mr. Brightside", "The Killers"))
 	store := &fakeSongQueue{}
 	out := runChat(t, SongQueue(songDeps(store, g)), chatCtx("42", "alice"), "!sr brightside by the killers")
-	require.Len(t, g.calls, 4)
-	search, queueRead, sync, push := g.calls[0], g.calls[1], g.calls[2], g.calls[3]
-	assert.Equal(t, "playerqueue", queueRead.endpoint)
-	assert.Equal(t, "nowplaying", sync.endpoint)
+	require.Len(t, g.calls, 2)
+	search, push := g.calls[0], g.calls[1]
 	assert.Equal(t, "spotify", search.provider)
 	assert.Equal(t, "search", search.endpoint)
 	assert.Equal(t, "100", search.req.ChannelID, "the broadcaster id scopes gossip's per-channel credential")
@@ -293,7 +280,7 @@ func TestSongRequest(t *testing.T) {
 		{name: "a provider error maps to the setup line", replies: map[string]any{"spotify.search": gossiprpc.SpotifySearchReply{Error: "no Spotify connection on file"}},
 			contains: []string{"song requests are not set up yet"}},
 		{name: "a transport error stays generic", gossipErr: errors.New("connection reset"), contains: []string{"music lookup is down"}},
-		{name: "no results is friendly", text: "!sr zzzz", noTracks: true, contains: []string{"no track found"}},
+		{name: "no results is friendly", text: "!sr zzzz", noTracks: true, contains: []string{"couldn’t find a close match on Spotify"}},
 		{name: "the played head reconciles before the position is chosen", text: "!sr human", queued: 1, current: "t1", contains: []string{"#1"},
 			store:   fakeSongQueue{up: []engine.SongEntry{entry("t1", "Played Already", "7", "bob")}},
 			replies: map[string]any{"spotify.nowplaying": playing(srTrack("t1", "Played Already", "Someone"))}},
@@ -427,16 +414,27 @@ func TestSongRequestViewShowsNowPlayingAndUpNext(t *testing.T) {
 	assert.Contains(t, text, "1. Two (by bob)", "bob's pending request renders with its requester")
 }
 
-func TestSRViewRenumbersAfterSpotifySkippedPendingTrack(t *testing.T) {
-	store := &fakeSongQueue{up: []engine.SongEntry{entry("a", "Skipped", "", "alice"), entry("b", "Survivor", "", "bob")}}
-	g := srSearchGossip()
-	g.replies["spotify.playerqueue"] = gossiprpc.SpotifyQueueReply{
-		Current: &gossiprpc.SpotifyTrack{ID: "external"},
-		UpNext:  []gossiprpc.SpotifyTrack{{ID: "b"}},
+func TestQueueViewsReconcileSkippedTracksOnce(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		current *gossiprpc.SpotifyTrack
+	}{
+		{"!sr", &gossiprpc.SpotifyTrack{ID: "external"}},
+		{"!song", nil},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			store := &fakeSongQueue{up: []engine.SongEntry{entry("a", "Skipped", "", "alice"), entry("b", "Survivor", "", "bob")}}
+			g := srSearchGossip()
+			g.replies["spotify.playerqueue"] = gossiprpc.SpotifyQueueReply{
+				Current: tc.current,
+				UpNext:  []gossiprpc.SpotifyTrack{{ID: "b"}},
+			}
+			text := chatText(t, runChat(t, SongQueue(songDeps(store, g)), chatCtx("9", "viewer"), tc.command))
+			require.Len(t, g.calls, 1)
+			assert.Equal(t, "playerqueue", g.calls[0].endpoint)
+			assertText(t, text, textWant{"", []string{"1. Survivor (by bob)"}, []string{"Skipped"}})
+		})
 	}
-	text := chatText(t, runChat(t, SongQueue(songDeps(store, g)), chatCtx("9", "viewer"), "!sr"))
-	assert.Contains(t, text, "1. Survivor (by bob)")
-	assert.NotContains(t, text, "Skipped")
 }
 
 func TestSRQueueAndListShowTheViewEvenWhenChatRequestsAreOff(t *testing.T) {

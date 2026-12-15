@@ -17,7 +17,7 @@ import (
 var modIDs = []string{
 	catalog.ModChannelpoints, catalog.ModTimers, catalog.ModAutomations, catalog.ModLoyalty, catalog.ModCounters,
 	catalog.ModGamble, catalog.ModDuel, catalog.ModTriggers, catalog.ModTime, catalog.ModEmoteplay,
-	catalog.ModPersonality, catalog.ModAutomod, catalog.ModShoutout, catalog.ModAlerts, catalog.ModUrchin,
+	catalog.ModPersonality, catalog.ModShoutout, catalog.ModAlerts, catalog.ModUrchin,
 	catalog.ModMcsr, catalog.ModFortnite, catalog.ModCodm, catalog.ModClashroyale, catalog.ModValorant,
 	catalog.ModQueue, catalog.ModRaffle, catalog.ModQuotes, catalog.ModGovee, catalog.ModGiveaway,
 	catalog.ModSongqueue, catalog.ModStream, catalog.ModCmd,
@@ -132,9 +132,6 @@ var policyRows = []policyRow{
 	}), []string{"Gear", "/songqueue"}},
 	{"songqueue lists its commands", "songqueue", field(triggersOf), []string{"!sr", "!remove", "!skip", "!clear", "!srlist", "!current"}},
 	{"songqueue opens for modules and channel-points delegates", "songqueue", field(catalog.ModuleDef.Delegates), []string{"modules", "channelpoints"}},
-	{"AutoMod stays a visible Moderation row", "automod", field(func(d catalog.ModuleDef) []any {
-		return []any{d.Hidden, d.Category}
-	}), []any{false, "Moderation"}},
 	{"loyalty owns the /loyalty page", "loyalty", field(func(d catalog.ModuleDef) string { return d.Href }), "/loyalty"},
 }
 

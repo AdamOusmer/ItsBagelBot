@@ -15,16 +15,13 @@ func ValidateManifest(m *Manifest) []Diagnostic {
 	if m == nil {
 		return diags
 	}
-	if IsEmptyStats(StatsOf(m)) && m.Automod == nil {
+	if IsEmptyStats(StatsOf(m)) {
 		diags = append(diags, WarnDiag(-1, CodeManifestEmpty, "manifest carries no items"))
 	}
 	diags = append(diags, walkKind(m.Commands, kindCommands, validateCommandItem)...)
 	diags = append(diags, walkKind(m.Timers, kindTimers, validateTimerItem)...)
 	diags = append(diags, walkKind(m.Triggers, kindTriggers, validateTriggerItem)...)
 	diags = append(diags, walkKind(m.Quotes, kindQuotes, validateQuoteItem)...)
-	if m.Automod != nil {
-		diags = append(diags, automodDiags(m.Automod)...)
-	}
 	return diags
 }
 
@@ -52,14 +49,6 @@ func walkKind[T any](items []T, kind collectionKind, validate func(T, int) []Dia
 		out = append(out, validate(item, i)...)
 	}
 	return out
-}
-
-func automodDiags(terms *AutomodTerms) []Diagnostic {
-	if len(terms.Block) <= MaxAutomodTerms && len(terms.Allow) <= MaxAutomodTerms {
-		return nil
-	}
-	message := fmt.Sprintf("automod term lists truncated to %d entries per list at commit", MaxAutomodTerms)
-	return []Diagnostic{WarnDiag(-1, CodeAutomodTermsTooMany, message)}
 }
 
 type commandItem struct {

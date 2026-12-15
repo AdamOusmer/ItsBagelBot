@@ -43,8 +43,6 @@
     }
 
     .bb-slider__thumb {
-        --bb-cursor: knob;
-
         position: absolute;
         z-index: 1;
         top: 50%;

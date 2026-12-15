@@ -119,6 +119,7 @@ func (e *SpanExporter) flush(batch []Span) []Span {
 		e.log.Warn("trace api export failed", zap.Int("spans", len(batch)),
 			zap.Uint64("dropped", e.dropped.Load()), zap.Error(err))
 	}
+	clear(batch)
 	return batch[:0]
 }
 
@@ -136,7 +137,10 @@ type traceAPISpan struct {
 func wireSpan(span Span) traceAPISpan {
 	attributes := make(map[string]any, len(span.Attributes)+4)
 	for key, value := range span.Attributes {
-		attributes[key] = value
+		switch key {
+		case "nr.entryPoint", "dispatcher.wait_ms", "messaging.destination":
+			attributes[key] = value
+		}
 	}
 	attributes["name"] = span.Name
 	attributes["service.name"] = span.Service

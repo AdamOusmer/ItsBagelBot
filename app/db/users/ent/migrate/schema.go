@@ -447,7 +447,6 @@ var (
 		{Name: "banned", Type: field.TypeBool, Default: false},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"free", "paid", "vip"}, Default: "free"},
 		{Name: "locale", Type: field.TypeString, Size: 8, Default: "en"},
-		{Name: "custom_cursor", Type: field.TypeBool, Default: true},
 		{Name: "commands_page_hidden", Type: field.TypeBool, Default: false},
 		{Name: "leaderboard_page_hidden", Type: field.TypeBool, Default: false},
 		{Name: "songqueue_page_hidden", Type: field.TypeBool, Default: false},
@@ -479,7 +478,7 @@ var (
 			{
 				Name:    "user_status_subscription_source_subscription_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[15], UsersColumns[22], UsersColumns[23]},
+				Columns: []*schema.Column{UsersColumns[15], UsersColumns[21], UsersColumns[22]},
 			},
 			{
 				Name:    "user_username",
@@ -514,7 +513,7 @@ var (
 			{
 				Name:    "user_marketing_status_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[32], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[31], UsersColumns[0]},
 			},
 		},
 	}

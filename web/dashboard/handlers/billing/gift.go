@@ -61,7 +61,7 @@ func giftCheckout(r *web.Request, current *session.Session, g giftInput) (string
 		result = checkoutError(err)
 	}
 	if refusal := asRefusal(err); refusal != nil {
-		svc.Log.Warn("billing gift rejected", zap.String("user", current.UserID), zap.String("recipient", g.recipient), zap.Error(err))
+		svc.Log.Warn("billing gift rejected", zap.Error(err))
 		refused := giftFailureOf(r, g, failure{result: result, status: http.StatusConflict}, refusal.Message)
 		return "", &refused
 	}

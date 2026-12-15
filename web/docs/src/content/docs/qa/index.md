@@ -14,6 +14,7 @@ Record the source commit, date, scope, command or method, environment and outcom
 
 ## Guides and sources
 
+- [December 14, 2026 chat review](/qa/monkey/0001-2026-12-14-chat/)
 - [Run randomized checks](/qa/monkey/) to make generated failures reproducible.
 - [Review a candidate finding](/qa/ai-review/) to document a trigger and its evidence.
 - [Validate Twitch delivery](/qa/outgress-hot-path-canary/) to check the Outgress path.

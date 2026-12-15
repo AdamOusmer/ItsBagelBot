@@ -59,20 +59,6 @@ func TestRoutinePoolStandardCannotTakeReservedSlots(t *testing.T) {
 	awaitSignal(t, blocked, "standard acquire did not unblock after release")
 }
 
-func newTestFleet(capacity, max int, handle func(*Message) error) (*workerPool, *routinePool, *sync.WaitGroup) {
-	gate := newRoutinePool([]int{0}, capacity)
-	dispatched := &sync.WaitGroup{}
-	procs := newConsumeLanes(nil, []WeightedLane{{Subject: "test.lane", Handle: handle}}, zap.NewNop())
-	return newWorkerPool(procs, gate, dispatched, max), gate, dispatched
-}
-
-func dispatchOne(t *testing.T, w *workerPool, gate *routinePool, dispatched *sync.WaitGroup) {
-	t.Helper()
-	require.True(t, gate.acquire(0), "gate refused an acquire on an open pool")
-	dispatched.Add(1)
-	w.work <- dispatch{msg: NewMessage("id", nil), lane: 0}
-}
-
 type laneSub struct {
 	lanes map[string]chan *Message
 }
@@ -352,17 +338,17 @@ func BenchmarkDispatchGoroutinePerMessage(b *testing.B) {
 func BenchmarkDispatchWorkerPool(b *testing.B) {
 	const routines = 8
 
-	w, gate, dispatched := newTestFleet(routines, routines, func(*Message) error { return nil })
+	gate := newRoutinePool([]int{0}, routines)
+	procs := newConsumeLanes(nil, []WeightedLane{{Subject: "test.lane", Handle: func(*Message) error { return nil }}}, zap.NewNop())
+	w := newWorkerPool(procs, gate, routines)
 	w.resize(routines)
 
 	b.ReportAllocs()
 	for b.Loop() {
 		msg := NewMessage("bench", nil)
 		gate.acquire(0)
-		dispatched.Add(1)
 		w.work <- dispatch{msg: msg, lane: 0}
 	}
 
 	w.stop()
-	dispatched.Wait()
 }

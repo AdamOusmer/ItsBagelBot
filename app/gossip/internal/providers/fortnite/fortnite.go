@@ -167,9 +167,6 @@ type seasonResponse struct {
 }
 
 func (p *api) seasonStartTime(ctx context.Context) int64 {
-	if p.seasonStart > 0 {
-		return p.seasonStart
-	}
 	key := core.Key(providerName, "season", "start")
 	start, err := core.Cached(ctx, p.cache, key, seasonTTL, negativeTTL, nil, func(ctx context.Context) (int64, error) {
 		var resp seasonResponse
@@ -178,6 +175,9 @@ func (p *api) seasonStartTime(ctx context.Context) int64 {
 		}
 		return resp.SeasonDateBegin.Unix(), nil
 	})
+	if errors.Is(err, context.Canceled) {
+		return 0
+	}
 	if err != nil || start <= 0 {
 		p.log.Warn("fortnite season start resolve failed, serving lifetime", zap.Error(err))
 		return 0
@@ -287,7 +287,7 @@ func (p *api) resolveStatsWindow(ctx context.Context, q statsQuery) (accountRef,
 		return err
 	})
 	g.Go(func() error {
-		sctx, cancel := core.WithFetchTimeout(context.WithoutCancel(gctx), seasonResolveTimeout)
+		sctx, cancel := core.WithFetchTimeout(gctx, seasonResolveTimeout)
 		defer cancel()
 		season = p.seasonStartTime(sctx)
 		return nil

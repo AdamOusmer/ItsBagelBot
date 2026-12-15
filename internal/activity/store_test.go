@@ -53,12 +53,12 @@ func TestStoreEmitAndRead(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 
-	f.store.Emit(ctx, f.channelID, activity.Row{Kind: activity.KindAutomod, Text: "ban issued", At: time.Now()})
+	f.store.Emit(ctx, f.channelID, activity.Row{Kind: "automod", Text: "ban issued", At: time.Now()})
 	f.store.Emit(ctx, f.channelID, activity.Row{Kind: activity.KindCommand, Text: "!bagel answered @novaburst", Meta: "41ms", At: time.Now(), DurationMS: 41})
 	f.store.Emit(ctx, f.channelID, activity.Row{Kind: activity.KindCommand, Text: "!bagel answered @kip", Meta: "21ms", At: time.Now(), DurationMS: 21})
 
 	feed := f.read(t)
-	require.Len(t, feed.Rows, 3)
+	require.Len(t, feed.Rows, 2)
 	assert.Equal(t, "!bagel answered @kip", feed.Rows[0].Text)
 	require.NotNil(t, feed.MedianMS)
 	assert.Equal(t, 41, *feed.MedianMS)

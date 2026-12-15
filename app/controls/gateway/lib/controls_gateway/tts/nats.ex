@@ -26,7 +26,7 @@ defmodule ControlsGateway.Tts.Nats do
         valid
 
       {:error, reason} ->
-        Logger.warning("TTS check unavailable", user_id: id, reason: reason)
+        Logger.warning("TTS check unavailable", reason: Platform.LogFormatter.reason(reason))
         :unavailable
     end
   end
@@ -56,7 +56,7 @@ defmodule ControlsGateway.Tts.Nats do
     end
   end
 
-  defp unavailable(reason), do: {:error, inspect(reason, limit: 5)}
+  defp unavailable(reason), do: {:error, Platform.LogFormatter.reason(reason)}
 
   defp identity(id, generation) do
     if Session.valid_identity?(id, generation),

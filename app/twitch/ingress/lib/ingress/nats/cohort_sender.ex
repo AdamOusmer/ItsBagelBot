@@ -27,6 +27,34 @@ defmodule Ingress.Nats.CohortSender do
     collect(reference, length(assignments), [])
   end
 
+  @spec publish_body(pid(), GenServer.server(), [Wire.message()], pos_integer()) ::
+          :ok | {:error, term()}
+  def publish_body(worker, connection, messages, timeout) do
+    reference = :erlang.monitor(:process, worker, [{:alias, :demonitor}])
+    send(worker, {:publish, reference, reference, connection, {:body, messages}, timeout})
+
+    receive do
+      {:published, ^reference, result} ->
+        Process.demonitor(reference, [:flush])
+        result
+
+      {:DOWN, ^reference, :process, ^worker, _reason} ->
+        {:error, :sender_down}
+    after
+      timeout ->
+        Process.demonitor(reference, [:flush])
+        discard_late_reply(reference)
+    end
+  end
+
+  defp discard_late_reply(reference) do
+    receive do
+      {:published, ^reference, result} -> result
+    after
+      0 -> {:error, :publish_timeout}
+    end
+  end
+
   @spec stop([pid()]) :: :ok
   def stop(workers) do
     Enum.each(workers, &send(&1, :stop))
@@ -68,6 +96,12 @@ defmodule Ingress.Nats.CohortSender do
       :stop ->
         :ok
     end
+  end
+
+  defp publish_lane(connection, {:body, messages}, timeout) do
+    connection
+    |> Wire.safe_pub_many(messages, timeout)
+    |> Enum.find(:ok, &(&1 != :ok))
   end
 
   defp publish_lane(connection, requests, timeout) do

@@ -1,7 +1,6 @@
 # Controls gateway context
 
-Read [shared language](../../../CONTEXT.md) and the [app map](../../../CONTEXT-MAP.md)
-for neighboring owners.
+For unfamiliar terms see [shared language](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## TTS browser source beta
 
@@ -156,14 +155,10 @@ closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses
-before reopening. It registers with the shared drain like TTS events. Each stream
-also subscribes to `overlays.session.<user_id>.<template>` (the resolve reply's `user_id`), so it
-receives only offers whose kind matches the overlay's template. A custom document accepts
-kind `custom`; its alert data is a feed event keyed by `id`, which becomes the frame's
-`event_id`. A custom or `songqueue` stream also subscribes to the core subject `overlays.state.<user_id>`
-(no queue group, no replay) and forwards `{"type","data"}` messages of type `stats`, `credits`,
-`credits_replace`, `subathon`, `control` or `songs` as `event: <type>` frames. Every overlay
-stream announces itself on `overlays.presence.<user_id>` over the hub connection as
+before reopening. It registers with the shared drain like TTS events. Powered and song streams
+subscribe to `overlays.session.<user_id>.<template>` for offers. Song streams also
+subscribe to `overlays.state.<user_id>` and forward only `songs` frames.
+Both kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
 Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
@@ -173,11 +168,14 @@ when the stream process ends, and `shown` from `POST /o/shown`. The triple comes
 resolve reply's `usage`, which Projector classifies; TTS streams send `tts`, `tts`, `-`.
 `POST /o/shown` is authorized like `/o/ack`, answers 204 and reports at most one show per
 overlay every five minutes per pod (`overlay_shown` cache).
-Right after `ready` a custom stream calls
-`rpc.internal.overlays.feed.snapshot` (`{"user_id","events"}`, reply `{"snapshot"}`; `events` is the largest `count` of an
-`eventlist` or `chatbox` widget, 0 for the server default) and sends
-`event: snapshot`, retrying every `overlay_recheck_ms` while the RPC is unavailable. A
-revision change that moves the overlay between templates sends `event: reconnect` so the
+Chatbox uses the shared chat fanout and leases one channel per gateway while any
+of its browser sources are connected. It receives live chat and moderation frames
+from `chat.premium.<channel>`, `chat.standard.<channel>` and
+`chat.moderation.<channel>` on core NATS, with one subscription set per channel
+however many sources are open. The gateway publishes the watched channels on
+`chat.presence.<boot id>` every 15 seconds so Twitch Ingress copies only those.
+Chat has no replay: a source that reconnects starts from the next message.
+A revision change that moves the overlay between templates sends `event: reconnect` so the
 page reopens its stream with the new subscriptions. Delivery is
 at-least-once like TTS: it writes the `alert` frame, tracks the ack subject, replies
 `{"accepted": true}` and leaves the message unacked until the page posts `/o/ack`
@@ -195,7 +193,7 @@ the manifest against the files and each kind's style list against `SongStyles` a
 `PoweredStyles`. The dashboard serves the same shell and files from the Go embed for its
 previews. Each kind registers once with the base registry, and each style file registers
 into its kind's style registry; the page selects a template by `document.template` for system
-overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare` or `ink`,
+overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare`, `ink` or `echo`,
 default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
@@ -207,16 +205,10 @@ The song styles follow Spotify's branding rules: artwork stays square, unaltered
 unmoved with at most an 8px radius, overflowing titles and artists scroll instead of
 truncating, and the white Spotify logo (`/powered/assets/spotify-logo-white.svg`, at
 least 70px wide with clear space of half its height) attributes the content.
-`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. A custom document loads the overlay runtime (`GET /o/runtime/<hash>.js`, content
-hashed from `priv/overlay/runtime.js`, built by `bun run overlay-runtime:build` in
-`web/kit`) and mounts it. `GET /o` carries a wider policy than `/powered`: `script-src
-'self'`, the CDN, Twitch and Spotify (`i.scdn.co`) image hosts, and `frame-src` for the sandbox origin
-(`overlay_sandbox_origin`, default `https://widgets.itsbagelbot.com`), which serves
-`GET /sandbox/<widget>` (`priv/overlay/frame.js` under a sandboxed CSP whose
-`frame-ancestors` lists the overlay origin, `overlay_origin`, and every ancestor the
-overlay page allows, since the directive checks the whole chain). Alert data goes to
-the runtime's `event`; `snapshot`, `stats`, `credits`, `subathon` and `control` frames go to its feed
-state. Only the dashboard origin may
+`/o?preview=songqueue&style=<style>&upnext=0|1` plays demo tracks. The three system
+kinds register with the page shell. Chatbox shares its renderer with the dashboard
+preview. Run `bun run overlays:build` in `web/kit` to rebuild the renderer and
+shared background paint. Only the dashboard origin may
 frame the page. `powered_dev_frame_ancestors` adds localhost origins for
 dashboard development. `GET /powered/<path>` serves only the `.css`, `.js`, `.svg`,
 `.webp` and `.woff2` files present in `overlays/{assets,base,kinds}` at compile time,
@@ -261,6 +253,7 @@ open desktop and TTS SSE connections.
 | Browser page and token exchange | [page.ex](lib/controls_gateway/tts/page.ex), [http.ex](lib/controls_gateway/tts/http.ex) |
 | Session and caches | [session.ex](lib/controls_gateway/tts/session.ex), [caches.ex](lib/controls_gateway/caches.ex) |
 | Event streams (TTS and visual) | [stream.ex](lib/controls_gateway/overlays/stream.ex), [events_handler.ex](lib/controls_gateway/events_handler.ex) |
+| Chatbox fanout and presence lease | [chat.ex](lib/controls_gateway/chat.ex), [chat/fanout.ex](lib/controls_gateway/chat/fanout.ex), [chat/fact.ex](lib/controls_gateway/chat/fact.ex), [chat/viewer.ex](lib/controls_gateway/chat/viewer.ex) |
 | Clip downloads | [clips.ex](lib/controls_gateway/tts/clips.ex) |
 | Queue pull loops and acks | [overlays.ex](lib/controls_gateway/overlays.ex), [delivery.ex](lib/controls_gateway/overlays/delivery.ex), [acks.ex](lib/controls_gateway/overlays/acks.ex), [handle.ex](lib/controls_gateway/overlays/handle.ex) |
 | Projector TTS RPC | [tts/nats.ex](lib/controls_gateway/tts/nats.ex) |
@@ -284,7 +277,7 @@ projector is down. `Platform.Invalidations` listens on `cache.invalidate.overlay
 user's check entries, `*` clears every cache, and a NATS reconnect clears them too. The same feed (`overlays/link_watch.ex`) sends every open stream of that user (all streams on `*` or a reconnect) a link check after a 0.1 to 1 second jitter, so a rotated or revoked link ends without waiting for the five minute check.
 The projector publishes an `overlays`-scope invalidation on TTS changes too (`app/projector/tts.go`). `allowed` and `premium` ride in the cached overlay, so a premium change reaches open streams and documents up to 30 seconds late (5 minutes if the projector is down). A visual stream keeps running when its check is unavailable and rechecks in 15 seconds. Counters are `Cache/Hit`, `Miss`, `Stale`, `Invalidated` and `Gap`, suffixed with the cache name.
 
-The listener is `Platform.Cowboy.Server`: the Plug router serves every route except the two SSE streams and the desktop WebSocket, which stay Cowboy loop routes. Counters go through `Platform.Metrics` (prefix `Custom/ControlsGateway/`) to New Relic. `/readyz` is a `Platform.Health` report: not draining, `:gnat_jetstream` and `:gnat_rpc` connected, and both overlay pullers attached (503 otherwise); `/healthz` only proves the process. Both SSE streams monitor both NATS connections and end with `Stream/Closed/nats_down` (hub) or `rpc_down` (leaf) when either drops, counting `Stream/Opened` and `Stream/Closed/<reason>`. Offers that find no connected requester count `Offer/NotConnected`; a failed `-NAK` or `+TERM` publish counts `Ack/Failed`. Drain (`drain.ex`) runs in this order: set the draining flag (`/readyz` 503, new streams 503 with `Retry-After`); pause the pullers (the inbox subscription stays, so a message already on the wire is NAKed with a short delay instead of waiting out `AckWait`, counted as `Pull/PausedNak`; the subscription is dropped once the drain's idle wait returns or 1 second after the pause); await both tiers' in-flight offers concurrently (at most one 2 second offer timeout); send every registered SSE stream `{:reconnect, after_ms, :drain}` with `after_ms` uniform in 0 to 1,500; then poll until every registered stream, desktop socket and `/tts/clip` download has finished or the deadline passes (`drain_deadline_ms`, 25 seconds). Streams, sockets and downloads register in `ControlsGateway.Connections` with their kind; desktop sockets keep their own jittered `shutdown_close`. It counts `Drain/DurationMs` (elapsed milliseconds) and `Drain/StreamsLeft` (SSE streams still open at the deadline). Its last step flushes the counters to New Relic. While draining, Plug responses on HTTP/1.1 carry `Connection: close`. The overlay `IngressRoute` services use `nativeLB: false` so Traefik balances over pod endpoints and stops sending new requests to a terminating pod during the preStop window.
+The listener is `Platform.Cowboy.Server`: the Plug router serves every route except the two SSE streams, which stay Cowboy loop routes. The desktop WebSocket is unmounted. Counters go through `Platform.Metrics` (prefix `Custom/ControlsGateway/`) to New Relic. `/readyz` is a `Platform.Health` report: not draining, `:gnat_jetstream` and `:gnat_rpc` connected, subscriptions recovered, the offer requester attached, and both overlay pullers attached (503 otherwise); `/healthz` only proves the process. Both SSE streams monitor both NATS connections and end with `Stream/Closed/nats_down` (hub) or `rpc_down` (leaf) when either drops, counting `Stream/Opened` and `Stream/Closed/<reason>`. Offers that find no connected requester count `Offer/NotConnected`; a failed `-NAK` or `+TERM` publish counts `Ack/Failed`. Drain (`drain.ex`) runs in this order: set the draining flag (`/readyz` 503, new streams 503 with `Retry-After`); pause the pullers (the inbox subscription stays, so a message already on the wire is NAKed with a short delay instead of waiting out `AckWait`, counted as `Pull/PausedNak`; the subscription is dropped once the drain's idle wait returns or 1 second after the pause); await both tiers' in-flight offers concurrently (at most one 2 second offer timeout); send every registered SSE stream `{:reconnect, after_ms, :drain}` with `after_ms` uniform in 0 to 1,500; then poll until every registered stream, desktop socket and `/tts/clip` download has finished or the deadline passes (`drain_deadline_ms`, 25 seconds). Streams, sockets and downloads register in `ControlsGateway.Connections` with their kind; desktop sockets keep their own jittered `shutdown_close`. It counts `Drain/DurationMs` (elapsed milliseconds) and `Drain/StreamsLeft` (SSE streams still open at the deadline). Its last step flushes the counters to New Relic. While draining, Plug responses on HTTP/1.1 carry `Connection: close`. The overlay `IngressRoute` services use `nativeLB: false` so Traefik balances over pod endpoints and stops sending new requests to a terminating pod during the preStop window.
 
 A stream told to reconnect (drain, or a NATS plane going down) writes `event: reconnect` with `data: {"after_ms": n}` and counts `Stream/Reconnect/<reason>` (`drain`, `nats_down`, `rpc_down`). It keeps accepting offers so the page can overlap the old and new stream, and closes when the client does or when the forced close fires: 10 seconds after a drain reconnect (`stream_force_close_ms`), after a plane `DOWN` whose `after_ms` is uniform in 0 to 1,500: `after_ms` plus 1 second when the hub drops (`stream_down_grace_ms`, the stream can no longer receive offers) and the full 10 seconds when the leaf drops (`rpc_down`, it can still deliver). Closes are counted as `Stream/Closed/<reason>`, and `Stream/Closed/client` when the client closed first. Revocation, link denial and session expiry still end the stream with no reconnect frame.
 

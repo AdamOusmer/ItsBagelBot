@@ -14,7 +14,7 @@ Dashboard writes go to the owner; Sesame reads projected settings. Gossip resolv
 
 The default RPC prefix is `rpc.modules`, including `list`, `upsert`, `patch` and `patch-existing`. Projection repair uses `rpc.internal.projection.modules.get`.
 
-Dashboard upserts persist before returning; background writes may coalesce. A patch with a stale expected revision returns a conflict. `patch-existing` also requires the expected row ID and never creates a replacement. Committed changes invalidate local caches, and the internal projection RPC returns a secret-free view.
+Upserts and patches persist before returning. A patch with a stale expected revision returns a conflict. `patch-existing` also requires the expected row ID and never creates a replacement. Committed changes invalidate local caches, and the internal projection RPC returns a secret-free view.
 
 ## State and dependencies
 
@@ -22,7 +22,7 @@ Modules owns channel settings and integration credentials; Projector stores secr
 
 ## Failure behavior
 
-A stale expected revision produces a conflict. Background writes can remain pending after acceptance.
+A stale expected revision produces a conflict and leaves the stored row unchanged. A write that cannot persist returns an error to its caller.
 
 ## Code map
 

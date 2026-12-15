@@ -20,7 +20,7 @@
 #songs.has-background .g-card::before, #songs.has-background .s-strip::before,
 #songs.has-background .k-sheen, #songs.has-background .k-shade { display: none; }
 #songs.has-background .k-card:is([data-slot="1"], [data-slot="2"], [data-slot="3"]) { clip-path: inset(0 0 72% 0 round var(--bb-radius-sm)); }
-#songs.has-background:not([data-style="poster"]) .g-tray { bottom: calc(100% - 144px); height: 144px; padding: var(--bb-space-3) var(--bb-space-4); }
+#songs.has-background:not([data-style="poster"], [data-style="glass"]) .g-tray { bottom: calc(100% - 144px); height: 144px; padding: var(--bb-space-3) var(--bb-space-4); }
 #songs.has-background { text-shadow: 0 1px 3px #0008; }
 #songs.has-background { --bb-muted: #dedee4; --bb-muted-soft: #eeeef2; }
 #songs.light-background { --bb-white: #111113; --bb-muted: #333339; --bb-muted-soft: #24242a; --bb-tan: #513412; --bb-tier-paid: #513412; --bb-green-glow: #175746; --bb-green-gradient: linear-gradient(90deg, #175746, #256752); }

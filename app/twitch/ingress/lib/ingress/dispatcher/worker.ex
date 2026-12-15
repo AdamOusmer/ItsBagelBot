@@ -8,7 +8,7 @@ defmodule Ingress.Dispatcher.Worker do
 
   require Logger
 
-  alias Ingress.{Dispatcher, Pipeline, Trace}
+  alias Ingress.{Dispatcher, Metrics, Pipeline, Trace}
 
   @hibernate_after_ms 1_000
 
@@ -52,11 +52,16 @@ defmodule Ingress.Dispatcher.Worker do
   def handle_info({:process, enqueued_at, notification, meta}, state) do
     _result =
       try do
-        payload = Pipeline.notification_payload(notification)
-        Trace.notification(enqueued_at, payload, meta, fn -> state.handler.(payload, meta) end)
+        Trace.notification(enqueued_at, notification, meta, fn ->
+          payload =
+            Metrics.measure(:decode, fn -> Pipeline.notification_payload(notification) end)
+
+          state.handler.(payload, meta)
+        end)
       catch
         kind, reason ->
-          Logger.error("Worker pipeline failed: #{kind} #{inspect(reason)}")
+          Metrics.count("Dispatcher/PipelineFailed")
+          Logger.error("Worker pipeline failed: #{kind} #{Platform.LogFormatter.reason(reason)}")
       end
 
     state = record_completion(state, Map.get(meta, :broadcaster_id))

@@ -38,7 +38,7 @@ func BeginConfirmed(ctx context.Context, pub Publisher, publication Publication)
 }
 
 func (p *publisherPool) BeginConfirmed(ctx context.Context, publication Publication) (PublishFuture, error) {
-	stream, err := p.streamFor(publication.Subject)
+	stream, err := streamForTopic(publication.Subject)
 	if err != nil {
 		return PublishFuture{}, err
 	}

@@ -29,10 +29,10 @@ const (
 	tempoQualifier
 	countedPart
 	countedDuration
-	guestRemix
 	albumLive
 	sourceRelease
 	derivativeRecording
+	remastered
 )
 
 type recordingTerm struct {
@@ -43,7 +43,7 @@ type recordingTerm struct {
 
 var recordingVocabulary = []recordingTerm{
 	{"live", differentRecording | albumLive, "live|en vivo|ao vivo|en directo|concierto|concert|konzert|концерт|ライブ|라이브"},
-	{"remix", differentRecording | guestRemix, "remix|remixed|rmx|remezcla|ремикс|リミックス|리믹스"},
+	{"remix", differentRecording, "remix|remixed|rmx|remezcla|ремикс|リミックス|리믹스"},
 	{"mix", differentRecording, "mix"},
 	{"rework", differentRecording, "rework"},
 	{"refix", differentRecording, "refix"},
@@ -51,7 +51,7 @@ var recordingVocabulary = []recordingTerm{
 	{"flip", differentRecording, "flip"},
 	{"bootleg", differentRecording, "bootleg"},
 	{"dub", differentRecording, "dub"},
-	{"edit", differentRecording, "edit"},
+	{"edit", differentRecording, "edited version|edit version|edited|edit"},
 	{"sped up", differentRecording | creditVersion | tempoChange, "sped up|speed up"},
 	{"slowed", differentRecording | creditVersion | tempoChange, "slowed down|slowed"},
 	{"nightcore", differentRecording | creditVersion, "nightcore"},
@@ -101,7 +101,7 @@ var recordingVocabulary = []recordingTerm{
 	{"skit", differentRecording, "skit"},
 	{"part", differentRecording | countedPart | exactVersion, "part|pt"},
 	{"version", differentRecording | bareVersion, "version"},
-	{"remaster", sameRecording, "remaster|remastered|re master|re mastered"},
+	{"remaster", sameRecording | remastered, "remaster|remastered|re master|re mastered"},
 	{"release", sameRecording, "explicit version|explicit|deluxe|bonus track|bonus|soundtrack|official audio|lyrics|original mix|original version"},
 	{"source", sameRecording | sourceRelease, "from|theme from"},
 	{"feature", sameRecording | featureCredit, "featuring|feat|ft|with"},
@@ -270,7 +270,7 @@ func (f recordingForm) matches(words matchPhrase) bool {
 	return true
 }
 
-const requestedRecordingRoles = differentRecording | fallbackEdition | naturalRerecord
+const requestedRecordingRoles = differentRecording | fallbackEdition | naturalRerecord | remastered
 
 func versionPositions(words matchPhrase) []int {
 	var positions []int

@@ -64,7 +64,7 @@ func (p *Pipeline) namespaceContext(ctx context.Context, original *module.Contex
 	}
 	c := *original
 	// Share native gates so default, trial and premium restrictions cannot drift.
-	if !p.enabled(m, views, &c) {
+	if !enableModule(&m, views, &c) {
 		return nil, false
 	}
 	if !p.namespaceParentEnabled(ctx, c.BroadcasterID, m.Name) {

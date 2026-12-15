@@ -14,7 +14,7 @@ import (
 
 func needsCompletion(d Deps, cfg Config) bool {
 	_, bufferedLoyalty := d.Loyalty.(*ValkeyLoyaltyStore)
-	for _, needed := range []bool{cfg.CountUses, d.Dedup != nil, d.Stats != nil, d.Analytics != nil, d.Seq != nil, d.ChatLines != nil, d.Reputation != nil, bufferedLoyalty} {
+	for _, needed := range []bool{cfg.CountUses, d.Dedup != nil, d.Stats != nil, d.Analytics != nil, d.Seq != nil, d.ChatLines != nil, bufferedLoyalty} {
 		if needed {
 			return true
 		}

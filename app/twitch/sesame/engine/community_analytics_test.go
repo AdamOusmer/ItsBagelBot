@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -98,32 +97,6 @@ func TestTimerRejectedFireAnalyticsRegression(t *testing.T) {
 			store.fire(t.Context(), at)
 			store.fire(t.Context(), at)
 			require.Equal(t, map[string]int64{"timers.ticks|" + row.result: 2}, capture.Counters())
-		})
-	}
-}
-
-func TestModerationAnalyticsFromProcess(t *testing.T) {
-	for _, row := range []struct {
-		name   string
-		shadow bool
-		cohort int
-		rule   string
-	}{
-		{"shadow", true, 0, "ip_logger"}, {"cohort shadow", true, 2, "ip_logger"},
-		{"enforced", false, 0, "ip_logger"}, {"cohort enforced", false, 2, "ip_logger"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			run := (automodRig{shadow: row.shadow}).build()
-			capture := analyticstest.New(t)
-			run.p.analytics = capture.Recorder
-			run.pub.failErr = fmt.Errorf("publication rejected")
-			_ = run.p.Process((automodMsg{text: ipLogger.text, cohort: row.cohort}).message(t))
-			run.p.Close()
-			mode := "enforced"
-			if row.shadow {
-				mode = "shadow"
-			}
-			require.EqualValues(t, 1, capture.Counters()["automod.flags|"+row.rule+"|"+mode])
 		})
 	}
 }

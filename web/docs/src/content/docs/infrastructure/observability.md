@@ -17,7 +17,9 @@ Choose a slow operation, a time window and the affected service or lane. Access 
 
 Check whether the service has monitoring configured, then inspect its logs and available traces for the chosen operation. Go services start monitoring through `pkg/svcboot`. `pkg/monitor.New` returns no application when `NEW_RELIC_LICENSE_KEY` is absent, so local execution and tests do not require an observability account.
 
-`pkg/monitor` attaches entity metadata to logs and trace/span IDs when a transaction exists. It disables agent log forwarding, excludes request/response attributes and HTTP URLs, and disables datastore raw query and parameter capture. `ScrubError` keeps a bounded error prefix and type. These controls reduce captured data; they are not a reason to put tokens or message bodies into log fields.
+`pkg/monitor` attaches entity metadata to logs and trace/span IDs when a transaction exists. It disables agent log forwarding, excludes request/response attributes and HTTP URLs, and disables datastore raw query and parameter capture. `ScrubError` keeps only an error class, such as `timeout`, `canceled` or the Go type, and drops the message text. `pkg/logger` applies a field allowlist, so an unlisted field does not reach the output and an error is recorded as its class. These controls reduce captured data; they are not a reason to put tokens or message bodies into log fields.
+
+Services started through `pkg/svcboot` also log periodic runtime and stage profiles, including latency percentiles per stage. `PROFILE_HOTSPOTS=true` adds sampled CPU and heap captures that name the busiest application call sites.
 
 `pkg/bus/telemetry.go` carries tracing across bus boundaries. Preserve the handler context when calling dependencies so the next segment can belong to the same request.
 

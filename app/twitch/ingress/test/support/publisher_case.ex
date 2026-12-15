@@ -26,11 +26,25 @@ defmodule Ingress.PublisherCase do
 
   @spec start_publisher(atom()) :: %{publisher: atom(), ctx: map()}
   def start_publisher(conn) do
-    ExUnit.Callbacks.start_supervised!({Publisher, [index: 0, conn: conn]})
+    publisher = ExUnit.Callbacks.start_supervised!({Publisher, [index: 0, conn: conn]})
+    _ = :sys.get_state(publisher)
     :persistent_term.put({Publisher, :n}, 1)
     ExUnit.Callbacks.on_exit(fn -> :persistent_term.erase({Publisher, :n}) end)
 
     %{publisher: Publisher.process_name(0), ctx: :persistent_term.get({Publisher, :ctx, 0})}
+  end
+
+  def enqueue_burst(lanes \\ [{"twitch.ingress.event.standard", 3}]) do
+    publisher = Publisher.process_name(0)
+    :sys.suspend(publisher)
+
+    try do
+      for {subject, count} <- lanes, n <- 1..count do
+        :ok = Publisher.enqueue(subject, ~s({"n":#{n}}))
+      end
+    after
+      :sys.resume(publisher)
+    end
   end
 
   @spec headers_map(keyword()) :: %{String.t() => String.t()}

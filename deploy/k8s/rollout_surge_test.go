@@ -15,7 +15,7 @@ import (
 const hostnameKey = "kubernetes.io/hostname"
 
 // Application nodes a one-per-node workload can land on; if the fleet shrinks below this, a deadlocking roll passes.
-const eligibleHosts = 3
+const eligibleHosts = 2
 
 type rollStrategy struct {
 	Type          string `yaml:"type"`
@@ -38,45 +38,49 @@ type rolloutManifest struct {
 						Required []antiTerm `yaml:"requiredDuringSchedulingIgnoredDuringExecution"`
 					} `yaml:"podAntiAffinity"`
 				} `yaml:"affinity"`
-				Spread []spreadRule `yaml:"topologySpreadConstraints"`
+				Spread []spreadConstraint `yaml:"topologySpreadConstraints"`
 			} `yaml:"spec"`
 		} `yaml:"template"`
 	} `yaml:"spec"`
 }
 
 type antiTerm struct {
-	TopologyKey string `yaml:"topologyKey"`
+	MatchLabelKeys []string `yaml:"matchLabelKeys"`
+	TopologyKey    string   `yaml:"topologyKey"`
 }
 
-type spreadRule struct {
-	TopologyKey       string   `yaml:"topologyKey"`
-	WhenUnsatisfiable string   `yaml:"whenUnsatisfiable"`
-	MatchLabelKeys    []string `yaml:"matchLabelKeys"`
+func (a antiTerm) globalPin() bool {
+	return a.TopologyKey == hostnameKey && !slices.Contains(a.MatchLabelKeys, "pod-template-hash")
 }
 
-func (a antiTerm) pinsHost() bool { return a.TopologyKey == hostnameKey }
+func (a antiTerm) hostPin() bool { return a.TopologyKey == hostnameKey }
 
-func (s spreadRule) pinsHost() bool {
-	if s.TopologyKey != hostnameKey {
+func (s spreadConstraint) excludesFailedHosts() bool {
+	if s.TopologyKey != hostnameKey || s.WhenUnsatisfiable != "DoNotSchedule" {
+		return true
+	}
+	if !slices.Contains(s.MatchLabelKeys, "pod-template-hash") {
 		return false
 	}
-	if s.WhenUnsatisfiable != "DoNotSchedule" {
-		return false
-	}
-	return !slices.Contains(s.MatchLabelKeys, "pod-template-hash")
-}
-
-func (m rolloutManifest) onePerNode() bool {
-	pod := m.Spec.Template.Spec
-	return slices.ContainsFunc(pod.Affinity.PodAntiAffinity.Required, antiTerm.pinsHost) ||
-		slices.ContainsFunc(pod.Spread, spreadRule.pinsHost)
+	return s.NodeTaintsPolicy == "Honor" && s.MinDomains == 0
 }
 
 func (m rolloutManifest) deadlocks() bool {
 	if m.Kind != "Deployment" && m.Kind != "DaemonSet" {
 		return false
 	}
-	return m.onePerNode() && m.nodesForRoll() > eligibleHosts
+	pod := m.Spec.Template.Spec
+	terms := pod.Affinity.PodAntiAffinity.Required
+	if slices.ContainsFunc(terms, antiTerm.globalPin) {
+		return m.nodesForRoll() > eligibleHosts
+	}
+	if m.Kind == "DaemonSet" {
+		return slices.ContainsFunc(terms, antiTerm.hostPin) && m.nodesForRoll() > eligibleHosts
+	}
+	if m.Spec.Replicas != nil && *m.Spec.Replicas > eligibleHosts {
+		return slices.ContainsFunc(terms, antiTerm.hostPin)
+	}
+	return false
 }
 
 func (m rolloutManifest) nodesForRoll() int {
@@ -111,6 +115,15 @@ func TestOnePerNodeRollsFitTheEligibleHosts(t *testing.T) {
 		}
 	}
 
-	assert.Empty(t, deadlocks, "the surge pod has no free node and the rollout deadlocks; use maxSurge 0 / maxUnavailable 1, "+
-		"keep replicas + maxSurge <= %d, or scope a DoNotSchedule spread with matchLabelKeys [pod-template-hash]", eligibleHosts)
+	assert.Empty(t, deadlocks, "scope required hostname anti-affinity to each revision or keep the rollout within %d workers", eligibleHosts)
+}
+
+func TestHardSpreadExcludesUnavailableWorkers(t *testing.T) {
+	for _, filename := range manifestFilenames(t) {
+		for _, m := range decodeFile[rolloutManifest](t, filename) {
+			for _, rule := range m.Spec.Template.Spec.Spread {
+				assert.True(t, rule.excludesFailedHosts(), "%s must spread each revision across eligible hosts, honoring taints without a minimum domain count", m.Metadata.Name)
+			}
+		}
+	}
 }

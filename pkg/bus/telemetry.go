@@ -23,7 +23,6 @@ const (
 	messagingOperationAttribute   = "messaging.operation"
 	messagingDestinationAttribute = "messaging.destination"
 	queueMillisAttribute          = "messaging.queue_ms"
-	messageIDAttribute            = "messaging.message.id"
 	sampledTraceFlags             = "-01"
 	sampledAttribute              = "sampled"
 	resultAttribute               = "result"
@@ -36,8 +35,9 @@ const (
 )
 
 const (
-	resultOK       = "ok"
-	resultDeferred = "deferred"
+	resultOK        = "ok"
+	resultDeferred  = "deferred"
+	resultMalformed = "malformed"
 )
 
 var rpcDestinations = map[string]struct{}{
@@ -275,9 +275,10 @@ type laneStats struct {
 	sampleRate   uint64
 	sampleCursor atomic.Uint64
 
-	ok       atomic.Uint64
-	deferred atomic.Uint64
-	failed   atomic.Uint64
+	ok        atomic.Uint64
+	deferred  atomic.Uint64
+	failed    atomic.Uint64
+	malformed atomic.Uint64
 
 	queueMicros    atomic.Uint64
 	queueMaxMicros atomic.Uint64
@@ -378,6 +379,8 @@ func (s *laneStats) record(result string, wait time.Duration) {
 	switch result {
 	case resultOK:
 		s.ok.Add(1)
+	case resultMalformed:
+		s.malformed.Add(1)
 	case resultDeferred:
 		s.deferred.Add(1)
 	default:
@@ -405,7 +408,8 @@ func (s *laneStats) drain() (map[string]any, bool) {
 	deferred := s.deferred.Swap(0)
 	failed := s.failed.Swap(0)
 
-	processed := ok + deferred + failed
+	malformed := s.malformed.Swap(0)
+	processed := ok + deferred + failed + malformed
 	expired := s.expired.Swap(0)
 	stepdowns := s.alignStepdowns.Swap(0)
 	broker := s.takeBrokerSample()
@@ -425,6 +429,7 @@ func (s *laneStats) drain() (map[string]any, bool) {
 		"deliveries_expired":          float64(expired),
 		resultOK:                      float64(ok),
 		resultDeferred:                float64(deferred),
+		resultMalformed:               float64(malformed),
 		"failed":                      float64(failed),
 		"queue_ms.avg":                float64(micros) / float64(max(processed, 1)) / 1000,
 		"queue_ms.max":                float64(peak) / 1000,

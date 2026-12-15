@@ -20,13 +20,14 @@ func (p *Pipeline) processTrial(ctx context.Context, env *lane.Envelope, broadca
 	defer func() {
 		p.finishTrial(ctx, env, trialOutcome{err: err, answered: answered, duration: time.Since(started).Nanoseconds()})
 	}()
-	views, err := p.tracedModuleViews(ctx, env.Type, broadcasterID)
+	mctx := p.leaseContext(env, broadcasterID)
+	defer PutContext(mctx)
+	intent := p.registry.commandIntent(mctx)
+	views, err := p.loadMessageProjections(ctx, mctx, &intent)
 	if err != nil {
 		return err
 	}
-	mctx := p.leaseContext(env, broadcasterID)
-	defer PutContext(mctx)
-	emission := emitState{subject: p.laneSubject(mctx.Regress), env: env, mctx: mctx}
+	emission := emitState{intent: intent, subject: p.laneSubject(mctx.Regress), env: env, mctx: mctx}
 	p.runTracedStages(ctx, mctx, views, &emission)
 	p.flushLegacyOutput(ctx, &emission)
 	answered = mctx.CommandAnswered

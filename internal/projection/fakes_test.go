@@ -5,6 +5,7 @@ package projection
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -75,6 +76,13 @@ func (f *fakeValkey) hash(key string) fakeHash {
 	return out
 }
 
+func isSnapshotField(name string, extra []string) bool {
+	if strings.HasPrefix(name, moduleFieldPrefix) {
+		return true
+	}
+	return name == modulesMarkerField || slices.Contains(extra, name)
+}
+
 func execEVALRO(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	if !strings.Contains(args[0], "module-only settings snapshot") {
 		return valkeytest.Err("unsupported read-only script")
@@ -83,7 +91,7 @@ func execEVALRO(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	flat := []string{}
 	if s.Alive(key) {
 		for name, value := range s.Hashes[key] {
-			if name == modulesMarkerField || strings.HasPrefix(name, moduleFieldPrefix) {
+			if isSnapshotField(name, args[3:]) {
 				flat = append(flat, name, value)
 			}
 		}

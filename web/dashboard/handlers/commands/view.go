@@ -12,14 +12,6 @@ import (
 	"ItsBagelBot/pkg/catalog"
 )
 
-func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
-	at := slices.IndexFunc(rows, func(row contract.ModuleView) bool { return row.Name == name })
-	if at < 0 {
-		return nil
-	}
-	return &rows[at]
-}
-
 // An alias inherits UnmarshalJSON, which prevents Inertia from encoding the embedded row.
 type commandRow contract.CommandView
 

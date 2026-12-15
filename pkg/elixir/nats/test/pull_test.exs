@@ -121,8 +121,8 @@ defmodule Platform.Nats.PullTest do
   test "an error status re-attaches through the consumer check" do
     quick = start_extra(:statused, "d", fn message -> message end)
     assert Jetstream.eventually(fn -> Pull.attached?(quick) end, 20)
-    %{sid: sid} = :sys.get_state(quick)
-    send(quick, {:msg, %{sid: sid, status: "409"}})
+    %{sid: sid, conn: conn} = :sys.get_state(quick)
+    send(quick, {:msg, %{sid: sid, gnat: conn.pid, status: "409"}})
     refute Pull.attached?(quick)
     assert Jetstream.eventually(fn -> Pull.attached?(quick) end, 40)
   end
@@ -152,6 +152,45 @@ defmodule Platform.Nats.PullTest do
     assert Jetstream.eventually(fn -> Pull.attached?(once) end, 100)
     assert_receive {:attach, :once_pull}, 5_000
     refute_receive {:attach, :once_pull}, 2_500
+  end
+
+  test "a silent inbox withdraws readiness and reattaches on the same connection", %{pull: pull} do
+    %{conn: conn, sid: sid} = :sys.get_state(pull)
+    :ok = Planes.unsubscribe(conn, sid)
+    assert Jetstream.eventually(fn -> not Pull.attached?(pull) end)
+    assert Jetstream.eventually(fn -> Pull.attached?(pull) end)
+    assert %{conn: ^conn, sid: replacement} = :sys.get_state(pull)
+    refute replacement == sid
+    Jetstream.publish!("p.resume", "resumed")
+    assert_receive {:handled, _task, "resumed"}, 2_000
+  end
+
+  test "a reused subscription id from another connection cannot interrupt a pull", %{pull: pull} do
+    %{sid: sid} = :sys.get_state(pull)
+    send(pull, {:msg, %{sid: sid, gnat: self(), status: "409"}})
+    assert Pull.attached?(pull)
+  end
+
+  test "outstanding handlers defer the next pull until a slot is released" do
+    parent = self()
+    Jetstream.create_consumer!("P", "busy")
+
+    handler = fn message ->
+      send(parent, {:started, self(), message.body})
+      receive do: (:release -> Ack.ack(:jetstream, message.reply_to))
+    end
+
+    busy = start_extra(:busy, "busy", handler, batch: 2)
+    assert Jetstream.eventually(fn -> Pull.attached?(busy) end)
+    for n <- 1..3, do: Jetstream.publish!("p.slow", "slow#{n}")
+    assert_receive {:started, first, "slow1"}, 2_000
+    assert_receive {:started, second, "slow2"}, 2_000
+    refute_receive {:started, _, "slow3"}, 200
+    send(first, :release)
+    assert_receive {:started, third, "slow3"}, 2_000
+    send(second, :release)
+    send(third, :release)
+    assert :ok = Pull.await_idle(busy, 2_000)
   end
 
   test "a missing consumer keeps attached? false" do
@@ -245,9 +284,40 @@ defmodule Platform.Nats.PullTest do
        durable: durable,
        handler: handler,
        task_supervisor: supervisor,
+       batch: Keyword.get(opts, :batch, 16),
        expires_ns: Keyword.get(opts, :expires_ns, 10_000_000_000)}
     )
   end
 
   defp task_running?(supervisor), do: Supervisor.which_children(supervisor) != []
+end
+
+defmodule Platform.Nats.PullReadinessTest do
+  use ExUnit.Case, async: false
+
+  alias Platform.Nats.Pull
+  alias Platform.Nats.TestSupport.NatsServer
+
+  test "consumer info without a pull response never marks the consumer ready" do
+    NatsServer.start_planes(nil)
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "$JS.API.CONSUMER.>")
+    start_supervised!({Task.Supervisor, name: :silent_tasks})
+
+    pull =
+      start_supervised!(
+        {Pull,
+         name: :silent_pull,
+         stream: "P",
+         durable: "silent",
+         handler: fn _ -> flunk("unexpected message") end,
+         task_supervisor: :silent_tasks}
+      )
+
+    for _ <- 1..2 do
+      assert_receive {:msg, %{topic: "$JS.API.CONSUMER.INFO.P.silent", reply_to: reply}}, 5_000
+      :ok = Gnat.pub(:gnat_jetstream, reply, ~s({"config":{}}))
+      assert_receive {:msg, %{topic: "$JS.API.CONSUMER.MSG.NEXT.P.silent"}}, 2_000
+      refute Pull.attached?(pull)
+    end
+  end
 end

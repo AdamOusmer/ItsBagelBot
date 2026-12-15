@@ -12,6 +12,7 @@ defmodule Ingress.Nats.Publisher do
   alias Ingress.Nats.Publisher.{AckPath, Pending, Wire}
   alias Ingress.Nats.Publisher.Wire.{Atomic, Single}
 
+  @attach_interval_ms 100
   @sweep_interval_ms 500
   @gauge_interval_ms 5_000
   @failback_poll_ms 100
@@ -24,18 +25,11 @@ defmodule Ingress.Nats.Publisher do
 
       n ->
         index = rem(max(:erlang.system_info(:scheduler_id), 1) - 1, n)
-        enqueue_from(index, n, subject, json, trace_headers, nil)
+        enqueue_from(index, n, n, subject, json, trace_headers)
     end
   end
 
-  defp enqueue_from(_index, 0, _subject, _json, _headers, nil),
-    do: {:error, :not_connected}
-
-  defp enqueue_from(_index, 0, _subject, _json, _headers, last_error), do: last_error
-
-  defp enqueue_from(index, remaining, subject, json, trace_headers, _last_error) do
-    n = :persistent_term.get({__MODULE__, :n})
-
+  defp enqueue_from(index, n, remaining, subject, json, trace_headers) do
     result =
       case :persistent_term.get({__MODULE__, :ctx, index}, nil) do
         nil -> {:error, :not_connected}
@@ -43,11 +37,11 @@ defmodule Ingress.Nats.Publisher do
       end
 
     case result do
-      :ok ->
-        :ok
+      {:error, reason} when remaining > 1 and reason in [:overloaded, :not_connected] ->
+        enqueue_from(rem(index + 1, n), n, remaining - 1, subject, json, trace_headers)
 
-      {:error, reason} = error when reason in [:overloaded, :not_connected] ->
-        enqueue_from(rem(index + 1, n), remaining - 1, subject, json, trace_headers, error)
+      outcome ->
+        outcome
     end
   end
 
@@ -65,7 +59,7 @@ defmodule Ingress.Nats.Publisher do
         Pending.release(counter)
         {:error, :overloaded}
 
-      not Process.alive?(pid) or is_nil(Platform.Nats.connection_pid(conn)) ->
+      not Process.alive?(pid) or not subscribed?(conn) ->
         Pending.release(counter)
         {:error, :not_connected}
 
@@ -74,6 +68,8 @@ defmodule Ingress.Nats.Publisher do
         :ok
     end
   end
+
+  defp subscribed?(conn), do: is_pid(conn) and Process.alive?(conn)
 
   defp enqueue_cast(pid, subject, json, []), do: GenServer.cast(pid, {:enqueue, subject, json})
 
@@ -103,7 +99,6 @@ defmodule Ingress.Nats.Publisher do
     {token, prefix} = AckPath.new_inbox()
 
     wire = %Wire{
-      conn: Keyword.fetch!(opts, :conn),
       table: Pending.new_table(index),
       counter: Pending.new_counter(),
       prefix: prefix,
@@ -113,7 +108,7 @@ defmodule Ingress.Nats.Publisher do
       call_timeout_ms: PublishConfig.call_timeout_ms()
     }
 
-    state = initial_state(index, wire)
+    state = initial_state(index, wire, Keyword.fetch!(opts, :conn))
     publish_context(state)
 
     send(self(), :connect)
@@ -122,9 +117,10 @@ defmodule Ingress.Nats.Publisher do
     {:ok, state}
   end
 
-  defp initial_state(index, %Wire{} = wire) do
+  defp initial_state(index, %Wire{} = wire, connection) do
     %{
       index: index,
+      connection: connection,
       wire: wire,
       sub_topic: AckPath.subscription(wire.prefix),
       sid: nil,
@@ -138,7 +134,7 @@ defmodule Ingress.Nats.Publisher do
       batch_inflight_cap: PublishConfig.batch_inflight(),
       queues: %{},
       queue_count: 0,
-      flush_token: nil,
+      recent_subject: nil,
       failback_deadline: nil
     }
   end
@@ -178,32 +174,82 @@ defmodule Ingress.Nats.Publisher do
     enqueue_entry({subject, json, trace_headers, nil}, state)
   end
 
-  defp enqueue_entry(entry, state) do
+  defp enqueue_entry(entry, %{queue_count: 0} = state) do
+    if state.batch_size == 1 or Pending.pending(state.wire.counter) == 1 do
+      {:noreply, send_cohort(state, [entry])}
+    else
+      queue_entry(entry, state)
+    end
+  end
+
+  defp enqueue_entry(entry, state), do: queue_entry(entry, state)
+
+  defp queue_entry(entry, state) do
     subject = elem(entry, 0)
-    {count, entries} = Map.get(state.queues, subject, {0, []})
-    count = count + 1
+
+    {count, _, _} = queue = append_entry(state, subject, entry)
 
     state = %{
       state
-      | queues: Map.put(state.queues, subject, {count, [entry | entries]}),
+      | queues: Map.put(state.queues, subject, queue),
         queue_count: state.queue_count + 1
     }
 
     if count >= state.batch_size do
       {:noreply, flush_subject(state, subject)}
     else
-      {:noreply, ensure_flush_scheduled(state)}
+      {:noreply, state}
+    end
+  end
+
+  defp append_entry(state, subject, entry) do
+    case Map.get(state.queues, subject) do
+      nil ->
+        {1, [entry], start_window(state, subject)}
+
+      {count, entries, token} ->
+        {count + 1, [entry | entries], token}
+    end
+  end
+
+  defp start_window(state, subject) do
+    now = Pending.now_ms()
+
+    case state.recent_subject do
+      {^subject, until} when until > now ->
+        :erlang.start_timer(state.batch_wait_ms, self(), {:flush_batch, subject})
+
+      _ ->
+        token = make_ref()
+        send(self(), {:probe_batch, subject, token, now + state.batch_wait_ms})
+        token
     end
   end
 
   @impl true
-  def handle_info({:flush_batch, token}, %{flush_token: token} = state),
-    do: {:noreply, flush_queue(state)}
+  def handle_info({:timeout, token, {:flush_batch, subject}}, state) do
+    case Map.get(state.queues, subject) do
+      {_, _, ^token} -> {:noreply, flush_subject(state, subject)}
+      _ -> {:noreply, state}
+    end
+  end
 
-  def handle_info({:flush_batch, _stale_token}, state), do: {:noreply, state}
+  def handle_info({:probe_batch, subject, token, deadline}, state) do
+    case Map.get(state.queues, subject) do
+      {count, entries, ^token} when count > 1 ->
+        {:noreply, finish_window(state, subject, {count, entries}, deadline)}
+
+      {_, _, ^token} ->
+        {:noreply, flush_subject(state, subject)}
+
+      _ ->
+        {:noreply, state}
+    end
+  end
 
   @impl true
-  def handle_info(:connect, state), do: {:noreply, ensure_subscribed(state)}
+  def handle_info(:connect, %{conn_ref: nil} = state), do: {:noreply, ensure_subscribed(state)}
+  def handle_info(:connect, state), do: {:noreply, state}
 
   def handle_info({:DOWN, ref, :process, _pid, _reason}, %{conn_ref: ref} = state) do
     send(self(), :connect)
@@ -211,6 +257,21 @@ defmodule Ingress.Nats.Publisher do
   end
 
   def handle_info({:DOWN, _ref, :process, _pid, _reason}, state), do: {:noreply, state}
+
+  def handle_info({:msg, %{topic: topic, status: "503", body: ""}}, state) do
+    case AckPath.parse(topic, state.wire.prefix) do
+      {kind, _} = ref when kind in [:single, :batch_commit] ->
+        schedule({:no_responders, ref}, 50 + :rand.uniform(50))
+
+      _ ->
+        :ok
+    end
+
+    {:noreply, state}
+  end
+
+  def handle_info({:no_responders, ref}, state),
+    do: {:noreply, apply_ack(ref, :no_responders, state)}
 
   def handle_info({:msg, %{topic: topic, body: body}}, state),
     do: {:noreply, apply_reply(topic, body, state)}
@@ -230,7 +291,7 @@ defmodule Ingress.Nats.Publisher do
           "nats cohort publisher #{state.index} drained, reconnecting toward the node-local hub"
         )
 
-        Platform.Nats.stop(state.wire.conn)
+        if subscribed?(state.wire.conn), do: Platform.Nats.stop(state.wire.conn)
         {:noreply, end_failback(state)}
 
       Pending.now_ms() >= state.failback_deadline ->
@@ -281,35 +342,33 @@ defmodule Ingress.Nats.Publisher do
     state
   end
 
-  defp ensure_flush_scheduled(%{flush_token: token} = state) when not is_nil(token), do: state
+  defp finish_window(state, subject, {count, entries}, deadline) do
+    remaining = deadline - Pending.now_ms()
 
-  defp ensure_flush_scheduled(state) do
-    token = make_ref()
-    schedule({:flush_batch, token}, state.batch_wait_ms)
-    %{state | flush_token: token}
+    if remaining > 0 do
+      timer = :erlang.start_timer(remaining, self(), {:flush_batch, subject})
+      %{state | queues: Map.put(state.queues, subject, {count, entries, timer})}
+    else
+      flush_subject(state, subject)
+    end
   end
 
-  defp flush_queue(%{queue_count: 0} = state), do: %{state | flush_token: nil}
-
   defp flush_queue(state) do
-    state = Enum.reduce(Map.keys(state.queues), state, &flush_subject(&2, &1))
-    %{state | flush_token: nil}
+    Enum.reduce(Map.keys(state.queues), state, &flush_subject(&2, &1))
   end
 
   # Per subject, never per shard: a batch spanning two streams is silently rejected and lost.
   defp flush_subject(state, subject) do
-    case Map.pop(state.queues, subject) do
-      {nil, _queues} -> state
-      {{count, entries}, queues} -> send_cohort(state, queues, count, Enum.reverse(entries))
-    end
+    {{count, entries, token}, queues} = Map.pop(state.queues, subject)
+    Process.cancel_timer(token, async: true, info: false)
+    state = %{state | queues: queues, queue_count: state.queue_count - count}
+    send_cohort(state, Enum.reverse(entries))
   end
 
-  defp send_cohort(state, queues, count, entries) do
-    state = %{state | queues: queues, queue_count: state.queue_count - count}
+  defp send_cohort(state, entries) do
     Pending.cohort(state.wire.counter)
-
     cohort_wire(state, entries).send_cohort(entries, state.wire)
-    state
+    %{state | recent_subject: {elem(hd(entries), 0), Pending.now_ms() + state.batch_wait_ms}}
   end
 
   defp cohort_wire(%{wire_mode: :atomic} = state, [_, _ | _]) do
@@ -344,9 +403,9 @@ defmodule Ingress.Nats.Publisher do
   defp row_wire({_id, :batch_hold, _count, _stamp}), do: Atomic
 
   defp ensure_subscribed(state) do
-    case Platform.Nats.connection_pid(state.wire.conn) do
+    case Platform.Nats.connection_pid(state.connection) do
       nil ->
-        schedule(:connect, 500)
+        schedule(:connect, @attach_interval_ms)
         state
 
       pid ->
@@ -354,21 +413,27 @@ defmodule Ingress.Nats.Publisher do
     end
   catch
     :exit, _ ->
-      schedule(:connect, 500)
+      schedule(:connect, @attach_interval_ms)
       state
   end
 
   defp subscribe(state, pid) do
-    case Platform.Nats.subscribe(state.wire.conn, self(), state.sub_topic) do
+    case Platform.Nats.subscribe(pid, self(), state.sub_topic) do
       {:ok, sid} ->
-        Logger.info("nats cohort publisher #{state.index} awaiting acks on #{state.sub_topic}")
+        Logger.info("nats cohort publisher #{state.index} awaiting acks")
 
-        %{state | sid: sid, conn_ref: Process.monitor(pid)}
+        # A replacement registered under the same name cannot receive this subscription's acks.
+        wire = %{state.wire | conn: pid}
+        state = %{state | wire: wire, sid: sid, conn_ref: Process.monitor(pid)}
+        publish_context(state)
+        state
 
       other ->
-        Logger.warning("nats cohort publisher #{state.index} subscribe failed: #{inspect(other)}")
+        Logger.warning(
+          "nats cohort publisher #{state.index} subscribe failed: #{Platform.LogFormatter.reason(other)}"
+        )
 
-        schedule(:connect, 500)
+        schedule(:connect, @attach_interval_ms)
         state
     end
   end
@@ -420,6 +485,5 @@ defmodule Ingress.Nats.Publisher do
     :ok
   end
 
-  defp schedule(msg, 0), do: send(self(), msg)
   defp schedule(msg, ms), do: Process.send_after(self(), msg, ms)
 end

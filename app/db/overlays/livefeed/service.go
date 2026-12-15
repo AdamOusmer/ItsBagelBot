@@ -155,8 +155,8 @@ func (s *Service) publishAlert(ctx context.Context, c channel, id string, delive
 	return s.Alerts.Publish(ctx, bus.OverlayMessage{Tier: tier, Kind: bus.OverlayKindCustom, UserID: string(c), EventID: id, Value: value})
 }
 
-func (s *Service) publishState(ctx context.Context, c channel, frame feed.Frame, data any) error {
-	payload, err := codec.Marshal(overlaysrpc.StateFrame{Type: frame, Data: data})
+func (s *Service) publishState(ctx context.Context, c channel, data feed.FrameData) error {
+	payload, err := codec.Marshal(feed.NewFrame(data))
 	if err != nil {
 		return err
 	}
@@ -176,5 +176,5 @@ func (s *Service) publishStats(ctx context.Context, c channel) error {
 	if err != nil {
 		return err
 	}
-	return s.publishState(ctx, c, feed.FrameStats, stats)
+	return s.publishState(ctx, c, stats)
 }

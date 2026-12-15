@@ -14,6 +14,7 @@ Indiquez le commit source, la date, le périmètre, la commande ou méthode, l�
 
 ## Guides et sources
 
+- [Revue du chat du 14 décembre 2026](/fr/qa/monkey/0001-2026-12-14-chat/)
 - [Exécuter des vérifications aléatoires](/fr/qa/monkey/) pour rendre les échecs générés reproductibles.
 - [Examiner un constat candidat](/fr/qa/ai-review/) pour documenter son déclencheur et ses preuves.
 - [Valider la livraison Twitch](/fr/qa/outgress-hot-path-canary/) pour vérifier le parcours Outgress.

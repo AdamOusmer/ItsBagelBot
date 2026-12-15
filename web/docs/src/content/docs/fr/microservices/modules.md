@@ -14,7 +14,7 @@ Le tableau de bord écrit auprès du service propriétaire ; Sesame lit les proj
 
 Le préfixe RPC par défaut est `rpc.modules`, notamment `list`, `upsert`, `patch` et `patch-existing`. La réparation des projections utilise `rpc.internal.projection.modules.get`.
 
-Les écritures du tableau de bord sont persistées avant la réponse ; celles en arrière-plan peuvent être regroupées. Une modification avec une révision attendue périmée renvoie un conflit. `patch-existing` exige aussi l’identifiant attendu et ne crée jamais de remplacement. Les changements persistés invalident les caches locaux et la RPC interne de projection renvoie une vue sans secrets.
+Les écritures et modifications partielles sont persistées avant la réponse. Une modification avec une révision attendue périmée renvoie un conflit. `patch-existing` exige aussi l’identifiant attendu et ne crée jamais de remplacement. Les changements persistés invalident les caches locaux et la RPC interne de projection renvoie une vue sans secrets.
 
 ## État et dépendances
 
@@ -22,7 +22,7 @@ Modules possède les réglages des chaînes et les identifiants d’intégration
 
 ## Comportement en cas d’échec
 
-Une révision attendue périmée produit un conflit. Les écritures en arrière-plan peuvent rester en attente après acceptation.
+Une révision attendue périmée produit un conflit et laisse la ligne enregistrée inchangée. Une écriture qui ne peut pas être persistée renvoie une erreur à l’appelant.
 
 ## Code
 

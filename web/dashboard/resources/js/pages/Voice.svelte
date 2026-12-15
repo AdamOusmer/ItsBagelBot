@@ -7,7 +7,7 @@
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import {
-    alertVoiceKeys, DEFAULT_VOICE, MAX_CLIP_SECONDS, type VoiceAlertKind
+    alertVoiceKeys, DEFAULT_VOICE, MAX_CLIP_SECONDS, type CloudVoice, type VoiceAlertKind
   } from '@bagel/kit/voice-plan';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -17,7 +17,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
-  import { voiceOptions } from '#lib/components/voice/voice-options';
+  import { VOICE_SETTLE_MS, voiceOptions } from '#lib/components/voice/voice-options';
   import { Autosave } from '#lib/autosave.svelte';
   import VoiceBlocksCard from '#lib/routes/voice/VoiceBlocksCard.svelte';
   import { utcDateTime } from '#lib/routes/voice/voice-settings';
@@ -44,7 +44,7 @@
   const pausedTimes = utcDateTime(getI18n().locale);
   const pausedCopy = $derived(paused ? t('voice.paused', { time: pausedTimes.format(new Date(pausedUntil)) }) : '');
 
-  function loadedValues(): Record<string, string> {
+  function loadedValues(): Record<string, string> & { voice: CloudVoice } {
     return {
       ...data.alerts?.config,
       enabled: String(overlay?.settings.enabled ?? false),
@@ -54,6 +54,8 @@
   }
 
   let values = $state(untrack(loadedValues));
+
+  let savedVoice = untrack(() => values.voice);
 
   function loadedCommand(): Record<string, string> {
     const command = data.readOnly ? null : data.command;
@@ -71,9 +73,11 @@
     onConflict: async () => {
       await invalidateAll();
       values = loadedValues();
+      savedVoice = values.voice;
       autosave.reset(data.alerts?.revision ?? 0);
     },
-    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') }
+    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
+    detail: (reply) => reply.error
   });
 
   const commandSave = new Autosave({
@@ -84,14 +88,14 @@
       commandValues = loadedCommand();
       commandSave.reset((data.readOnly ? null : data.command)?.revision ?? 0);
     },
-    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') }
+    text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
+    detail: (reply) => reply.error
   });
 
   async function changeCommand(key: string, value: string) {
     const before = commandValues[key] ?? '';
     if (value === before) return;
-    commandValues[key] = value;
-    if (await commandSave.save(key, { [key]: value }) === 'failed') commandValues[key] = before;
+    await commandSave.change(key, { value, before, apply: (next) => (commandValues[key] = next) });
   }
 
   const overrides = $derived([{ value: '', label: t('voice.useDefault', { voice: values.voice }) }, ...options]);
@@ -99,8 +103,16 @@
   async function change(key: string, value: string) {
     const before = values[key] ?? '';
     if (value === before) return;
-    values[key] = value;
-    if (await autosave.save(key, { [key]: value }) === 'failed') values[key] = before;
+    await autosave.change(key, { value, before, apply: (next) => (values[key] = next) });
+  }
+
+  function selectVoice(voice: CloudVoice) {
+    values.voice = voice;
+    const unchanged = savedVoice === voice && autosave.status.voice !== 'saving';
+    autosave.schedule('voice', unchanged ? null : { voice }, VOICE_SETTLE_MS, (outcome) => {
+      if (outcome === 'saved') savedVoice = voice;
+      if (outcome === 'failed' && values.voice === voice) values.voice = savedVoice;
+    });
   }
 
   function alertStatus(kind: VoiceAlertKind): SaveState {
@@ -140,10 +152,20 @@
     if (form?.testAlertError) toast('danger', form.testAlertError);
   });
 
-  const submitVoice = (action: VoiceAction): SubmitFunction => ({ cancel }) => {
+  async function voiceReady() {
+    const selected = values.voice;
+    await autosave.flush();
+    return selected === values.voice && selected === savedVoice;
+  }
+
+  const submitVoice = (action: VoiceAction): SubmitFunction => async ({ cancel }) => {
     if (pending) return cancel();
     pending = action;
     if (action === 'rotateOverlay') overlayError = undefined;
+    if (action === 'testAlert' && !await voiceReady()) {
+      pending = null;
+      return cancel();
+    }
     return async ({ update, result }) => {
       try {
         if (result.type === 'success' && typeof result.data?.overlayUrl === 'string') overlayUrl = result.data.overlayUrl;
@@ -178,7 +200,7 @@
   <section class="screen active split">
     <aside class="split-side" bind:this={side} style="--side-top: {sideTop}px; --side-bottom: {sideBottom}px">
       {@render title()}
-      <VoiceStage {allowance} voice={values.voice} onVoice={(voice) => change('voice', voice)} />
+      <VoiceStage {allowance} voice={values.voice} onVoice={selectVoice} />
     </aside>
     <div class="split-main">
       <PageNotice tone="warning" visible={paused}>{pausedCopy}</PageNotice>

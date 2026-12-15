@@ -97,15 +97,29 @@ func moduleBlocked(r *web.Request, svc *services.Services, s *session.Session) b
 	return gate.ModuleLocked(r.Context(), svc, s, def)
 }
 
+func boardChanged(r *web.Request, s *session.Session) bool {
+	effective := s.EffectiveID()
+	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != effective {
+		return true
+	}
+	if r.Method != http.MethodPost || r.URL.Path != "/billing" {
+		return false
+	}
+	board := r.URL.Query().Get("board")
+	return board != "" && board != effective
+}
+
 func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Response {
+	if boardChanged(r, s) {
+		body := map[string]any{"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged")}
+		if !readOnly(r) {
+			return forms.Fail(r, http.StatusConflict, body)
+		}
+		return web.JSON(body).WithStatus(http.StatusConflict)
+	}
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
 		return see("/login?e=" + slug)
-	}
-	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != s.EffectiveID() {
-		return forms.Fail(r, http.StatusConflict, map[string]any{
-			"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged"),
-		})
 	}
 	if s.DelegateOf != "" && r.URL.Path != delegateExit {
 		return guardDelegateBoard(r, svc, s)

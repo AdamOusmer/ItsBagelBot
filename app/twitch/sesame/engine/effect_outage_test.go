@@ -10,30 +10,25 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
-	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
-func TestProcessMetricsOutageKeepsChatAndBaseModerationRunnable(t *testing.T) {
+func TestProcessMetricsOutageKeepsChatRunnable(t *testing.T) {
 	client := valkeytest.Spawn(t)
-	run := (automodRig{stats: true, rep: true}).build()
-	t.Cleanup(run.p.Close)
-	run.p.dedup = recoveryDedup(t, client)
-	run.p.reputation = NewValkeyReputation(client, time.Hour, zap.NewNop())
+	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: recoveryDedup(t, client), Stats: &fakeBumper{}}, NewRegistry(zap.NewNop()), Config{})
+	t.Cleanup(p.Close)
 	client.Close()
-	msg := (automodMsg{text: "https://grabify.link/abc", chatter: "999", msgID: "outage"}).message(t)
+	msg := commandMsg(t, "outage", "hello")
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 	msg.SetContext(ctx)
-	require.NoError(t, run.p.Process(msg))
-	run.p.Finish(t.Context())
+	require.NoError(t, p.Process(msg))
+	p.Finish(t.Context())
 	awaitCompletion(t, msg, true)
-	require.NotEmpty(t, run.pub.snapshot())
-	require.Contains(t, run.pub.types(), outgress.TypeTimeout)
-	require.EqualValues(t, 0, run.p.stats.events.Load())
+	require.EqualValues(t, 0, p.stats.events.Load())
 }
 
 func TestProcessMoneyOutageDefersMutation(t *testing.T) {
@@ -53,7 +48,7 @@ func TestProcessMoneyOutageDefersMutation(t *testing.T) {
 
 type failingChatLineMetrics struct{}
 
-func (failingChatLineMetrics) CountChatLine(ctx context.Context, _ uint64) {
+func (failingChatLineMetrics) countChatLine(ctx context.Context, _ uint64, _ timerChatConfig) {
 	idempotency.Fail(ctx, assertChatLineFailure)
 }
 

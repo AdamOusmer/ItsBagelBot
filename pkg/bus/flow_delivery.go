@@ -48,6 +48,7 @@ type flowSubscriber struct {
 
 	cursor      flowCursor
 	dropped     atomic.Int64
+	malformed   atomic.Int64
 	retried     atomic.Int64
 	stale       atomic.Int64
 	overrun     atomic.Int64
@@ -152,7 +153,9 @@ func (s *flowSubscriber) enqueue(wire *nats.Msg) {
 	s.recordReceipt(wire)
 	msg, err := messageFromNATS(wire)
 	if err != nil {
-		s.log.Warn("dropping malformed lane delivery", zap.String("subject", s.subject), zap.Error(err))
+		if total := s.malformed.Add(1); total == 1 || total%1000 == 0 {
+			s.log.Warn("dropping malformed lane delivery", zap.String("destination", normalizedDestination(s.subject)), zap.Int64("malformed_total", total))
+		}
 		return
 	}
 	msg.SetContext(s.laneContext())

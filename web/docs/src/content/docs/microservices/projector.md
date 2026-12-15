@@ -8,11 +8,13 @@ docType: reference
 
 ## Responsibilities
 
-It folds user, command, module, automation and loyalty events. Writes precede cache invalidation; invalid payloads are acknowledged while storage failures return errors for redelivery. Cold reads can fetch from owners, and background hydration repairs missing sections. Revision checks protect newer state from older updates.
+It folds user, command, module, automation, loyalty, overlay and TTS events. Writes precede cache invalidation; invalid payloads are acknowledged while storage failures return errors for redelivery. Cold reads can fetch from owners, and background hydration repairs missing sections. Revision checks protect newer state from older updates.
 
 ## Interfaces
 
 A durable consumer validates events, folds them into shared state and only then broadcasts invalidations. A missing dashboard section can be fetched from its owner; asynchronous hydration repairs the cache without blocking every read. Live lifecycle writes happen before acknowledging the event, while go-live followup work is best effort. Projector does not write Sesame’s `live:<id>` key.
+
+Overlay delivery reads its projections through RPCs under `rpc.internal.projector.overlays`, including `resolve`, `tts.resolve`, `tts.check` and `tts.settings`.
 
 ## State and dependencies
 

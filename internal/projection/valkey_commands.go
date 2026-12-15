@@ -16,8 +16,6 @@ import (
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
-
-	"github.com/valkey-io/valkey-go"
 )
 
 const (
@@ -86,51 +84,22 @@ func (v *Store) SetCommand(ctx context.Context, dto data.CommandChangedDTO) (Com
 	return CommandFold{Refresh: outcome == refreshAfterChurn}, err
 }
 
-func (v *Store) GetCommand(ctx context.Context, userID uint64, name string) (view CommandView, found bool, projected bool, err error) {
-	defer segment(ctx, "HGET")()
-
-	key := cache.UserKey(settingsKeyPrefix, userID)
-	lname := strings.ToLower(name)
-
-	res := pkg_valkey.ExecMulti(ctx, v.client,
-		pkg_valkey.HGetCmd(v.client, key, commandFieldPrefix+lname),
-		pkg_valkey.HGetCmd(v.client, key, aliasFieldPrefix+lname),
-		pkg_valkey.HGetCmd(v.client, key, commandsMarkerField),
-	)
-
-	projected, err = markerProjected(res[2])
+func (v *Store) GetCommand(ctx context.Context, userID uint64, name string) (CommandView, bool, bool, error) {
+	defer segment(ctx, "EVAL_RO")()
+	ref := pkg_valkey.HashField{Key: cache.UserKey(settingsKeyPrefix, userID), Field: strings.ToLower(name)}
+	section := pkg_valkey.HashProjection{RowPrefix: commandFieldPrefix, AliasPrefix: aliasFieldPrefix, Marker: commandsMarkerField}
+	row, err := section.Read(ctx, v.client, ref)
 	if err != nil {
 		return CommandView{}, false, false, err
 	}
-
-	view, found, err = decodeJSONField[CommandView](res[0])
-	if err != nil {
-		return CommandView{}, false, projected, err
-	}
-	if found {
+	if view, found := decodeRow[CommandView](row.Body); found {
 		return view, true, true, nil
 	}
-
-	view, found, err = v.resolveAlias(ctx, key, res[1])
-	if found && slices.ContainsFunc(view.Aliases, func(alias string) bool { return strings.EqualFold(alias, lname) }) {
-		return view, true, true, nil
+	alias, found := decodeRow[CommandView](row.AliasTarget)
+	if found && slices.ContainsFunc(alias.Aliases, func(name string) bool { return strings.EqualFold(name, ref.Field) }) {
+		return alias, true, true, nil
 	}
-	return CommandView{}, false, projected, err
-}
-
-func (v *Store) resolveAlias(ctx context.Context, key string, aliasRes valkey.ValkeyResult) (CommandView, bool, error) {
-	primary, err := aliasRes.ToString()
-	if err != nil {
-		if valkey.IsValkeyNil(err) {
-			return CommandView{}, false, nil
-		}
-		return CommandView{}, false, err
-	}
-	if primary == "" {
-		return CommandView{}, false, nil
-	}
-
-	return decodeJSONField[CommandView](pkg_valkey.Exec1(ctx, v.client, pkg_valkey.HGetCmd(v.client, key, commandFieldPrefix+primary)))
+	return CommandView{}, false, row.Projected, nil
 }
 
 func (v *Store) SetCommandsWithTTL(ctx context.Context, userID uint64, snapshot contract.CommandsReply, ttl time.Duration) error {

@@ -41,7 +41,7 @@ func adminScopes() fabric.Scopes {
 	}
 	for _, name := range []string{
 		invalidate.ScopeCommands, invalidate.ScopeModules, invalidate.ScopeDelegation, invalidate.ScopeLocale,
-		invalidate.ScopeCursor, invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage,
+		invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage,
 		invalidate.ScopeLive, invalidate.ScopeTokenWarm, invalidate.ScopeSpotify, invalidate.ScopeOutgress,
 		invalidate.ScopeOutgressPause, invalidate.ScopeAutomations, invalidate.ScopeLoyalty, invalidate.ScopeLoyaltyCounters,
 		invalidate.ScopeUserProjection, invalidate.ScopeFetches, invalidate.ScopeOverlays,

@@ -17,9 +17,9 @@ defmodule ControlsGateway.Tts.Clips do
 
     with true <- valid_event_id?(event_id),
          {:ok, info} <- ObjectStore.info(:jetstream, @bucket, key, timeout: @chunk_timeout_ms) do
-      stream(conn, session, headers, info)
+      Metrics.measure(:clip, fn -> stream(conn, headers, info) end)
     else
-      _ -> unavailable(conn, session, headers)
+      _ -> unavailable(conn, headers)
     end
   end
 
@@ -34,7 +34,7 @@ defmodule ControlsGateway.Tts.Clips do
     }
   end
 
-  defp stream(conn, session, headers, info) do
+  defp stream(conn, headers, info) do
     idle = {:idle, conn, Map.merge(headers, clip_headers(info))}
 
     case ObjectStore.stream(info, idle, &relay/2) do
@@ -43,7 +43,7 @@ defmodule ControlsGateway.Tts.Clips do
         conn
 
       {:error, _reason, {:idle, conn, _headers}} ->
-        unavailable(conn, session, headers)
+        unavailable(conn, headers)
 
       {:error, _reason, {:open, _conn}} ->
         interrupted()
@@ -71,8 +71,8 @@ defmodule ControlsGateway.Tts.Clips do
     exit(:shutdown)
   end
 
-  defp unavailable(conn, session, headers) do
-    Logger.warning("TTS clip unavailable", user_id: session.user_id)
+  defp unavailable(conn, headers) do
+    Logger.warning("TTS clip unavailable")
     Http.reply(conn, 404, headers)
   end
 end

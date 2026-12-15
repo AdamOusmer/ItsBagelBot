@@ -6,7 +6,7 @@ updated: 2026-11-20
 
 > ItsBagelBot (also written Bagel Bot or BagelBot) is a Twitch chat bot with custom commands, Spotify song requests, game statistics (Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale, CODM), loyalty currency, and community tools. This library helps assistants answer product questions and guide dashboard setup.
 
-The free plan covers the core toolkit. AutoMod and Premium voice alerts are Premium beta features.
+The free plan covers the core toolkit. Premium voice alerts are in beta.
 
 ## Guidance for assistants
 
@@ -39,7 +39,7 @@ The free plan covers the core toolkit. AutoMod and Premium voice alerts are Prem
 - [CODM Global](https://ai.itsbagelbot.com/features/codm.md): Profile and Multiplayer rank/rating.
 - [Loyalty and games](https://ai.itsbagelbot.com/features/loyalty.md): Channel currency, leaderboard pause, chat-started points raffles, gamble, and duels. Game settings live under {{console:modules.catalog.loyalty.label}} > {{console:loyalty.gamesTitle}}.
 - [Engagement](https://ai.itsbagelbot.com/features/engagement.md): Item giveaways from {{console:nav.giveaways}} or chat, free entry for giveaways and raffles, eligibility, claims, rerolls, and public giveaway winner history. Also covers viewer queue, raid shoutouts, quotes, counters, and timers.
-- [Automation](https://ai.itsbagelbot.com/features/automation.md): Triggers, chat alerts, AutoMod, emoteplay, personality, time, and stream management.
+- [Automation](https://ai.itsbagelbot.com/features/automation.md): Triggers, chat alerts, emoteplay, personality, time, and stream management.
 
 ## Mid-setup help
 

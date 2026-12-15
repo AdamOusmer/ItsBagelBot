@@ -24,7 +24,6 @@ import (
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/lazyprop"
@@ -93,7 +92,7 @@ func giveawaySettings(ctx context.Context, svc *services.Services, userID string
 	}
 	var view giveawaySettingsView
 	var stored map[string]any
-	if row := commands.ModuleRow(rows, catalog.ModGiveaway); row != nil {
+	if row := services.ModuleRow(rows, catalog.ModGiveaway); row != nil {
 		_ = json.Unmarshal(row.Configs, &stored)
 		view.Enabled, view.Revision = row.IsEnabled, row.Revision
 	}
@@ -164,31 +163,26 @@ func showGiveaways(r *web.Request) *web.Response {
 		return redirect
 	}
 	ctx, svc, uid := r.Context(), services.From(r.Context()), cur.EffectiveID()
-	page := sync.OnceValue(func() giveawayPage {
-		var loaded giveawayPage
+	settings := sync.OnceValue(func() giveawaySettingsView { return giveawaySettings(ctx, svc, uid) })
+	current := sync.OnceValue(func() services.LiveGiveaways { return svc.LiveGiveaways(ctx, uid) })
+	history := sync.OnceValue(func() winnerHistory { return pastWinners(ctx, svc, uid, r.URL.Query().Get("winners")) })
+	if r.Header.Get("X-Inertia-Partial-Data") == "" {
 		var wg sync.WaitGroup
-		wg.Go(func() { loaded.settings = giveawaySettings(ctx, svc, uid) })
-		wg.Go(func() { loaded.live = svc.LiveGiveaways(ctx, uid) })
-		wg.Go(func() { loaded.history = pastWinners(ctx, svc, uid, r.URL.Query().Get("winners")) })
+		wg.Go(func() { settings() })
+		wg.Go(func() { current() })
+		wg.Go(func() { history() })
 		wg.Wait()
-		return loaded
-	})
+	}
 	return inertia.Render("Giveaways", inertia.Props{
-		"enabled":          lazyprop.Pick(page, func(p giveawayPage) bool { return p.settings.Enabled }),
-		"revision":         lazyprop.Pick(page, func(p giveawayPage) int { return p.settings.Revision }),
-		"config":           lazyprop.Pick(page, func(p giveawayPage) giveawayConfig { return p.settings.Config }),
-		"disabledTriggers": lazyprop.Pick(page, func(p giveawayPage) string { return p.settings.DisabledTriggers }),
-		"degraded":         lazyprop.Pick(page, func(p giveawayPage) bool { return p.settings.Degraded }),
-		"serverNow":        lazyprop.Pick(page, func(giveawayPage) int64 { return time.Now().UnixMilli() }),
-		"live":             lazyprop.Pick(page, func(p giveawayPage) services.LiveGiveaways { return p.live }),
-		"history":          lazyprop.Pick(page, func(p giveawayPage) winnerHistory { return p.history }),
+		"enabled":          lazyprop.Pick(settings, func(p giveawaySettingsView) bool { return p.Enabled }),
+		"revision":         lazyprop.Pick(settings, func(p giveawaySettingsView) int { return p.Revision }),
+		"config":           lazyprop.Pick(settings, func(p giveawaySettingsView) giveawayConfig { return p.Config }),
+		"disabledTriggers": lazyprop.Pick(settings, func(p giveawaySettingsView) string { return p.DisabledTriggers }),
+		"degraded":         lazyprop.Pick(settings, func(p giveawaySettingsView) bool { return p.Degraded }),
+		"serverNow":        lazyprop.Pick(current, func(services.LiveGiveaways) int64 { return time.Now().UnixMilli() }),
+		"live":             lazyprop.Pick(current, func(p services.LiveGiveaways) services.LiveGiveaways { return p }),
+		"history":          lazyprop.Pick(history, func(p winnerHistory) winnerHistory { return p }),
 	})
-}
-
-type giveawayPage struct {
-	settings giveawaySettingsView
-	live     services.LiveGiveaways
-	history  winnerHistory
 }
 
 func eligible(r *web.Request) *web.Response {

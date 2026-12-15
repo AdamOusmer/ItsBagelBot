@@ -19,7 +19,7 @@ const automationFieldPrefix = "automation:"
 
 const automationsMarkerField = "automations:projected"
 
-var automationsSection = sectionRead{prefix: automationFieldPrefix, marker: automationsMarkerField}
+var automationsSection = pkg_valkey.HashProjection{RowPrefix: automationFieldPrefix, Marker: automationsMarkerField}
 
 func (v *Store) SetAutomations(ctx context.Context, userID uint64, automations []automation.Automation) error {
 	defer segment(ctx, "HSET")()

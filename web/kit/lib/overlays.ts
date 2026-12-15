@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { inRange, overlayColor, validBackground, type OverlayBackground as SongBackground } from './overlay-background';
+
 export const MIN_EVERY_MINUTES = 5;
 export const MAX_EVERY_MINUTES = 120;
 export const DEFAULT_EVERY_MINUTES = 15;
@@ -17,7 +19,7 @@ export const POWERED_ORIGIN = 'https://overlay.itsbagelbot.com';
 export type PoweredDirection = (typeof POWERED_DIRECTIONS)[number];
 export type PoweredAlign = (typeof POWERED_ALIGNS)[number];
 
-export const POWERED_STYLES = ['classic', 'tide', 'flare', 'ink'] as const;
+export const POWERED_STYLES = ['classic', 'tide', 'flare', 'ink', 'echo'] as const;
 export type PoweredStyle = (typeof POWERED_STYLES)[number];
 
 export interface PoweredConfig {
@@ -39,7 +41,6 @@ export function defaultPoweredConfig(): PoweredConfig {
   };
 }
 
-const inRange = (value: number, min: number, max: number) => Number.isInteger(value) && Math.min(Math.max(value, min), max) === value;
 
 function validDirections(list: readonly string[]): boolean {
   return list.length === 1 && (POWERED_DIRECTIONS as readonly string[]).includes(list[0]!);
@@ -71,16 +72,7 @@ export const DEFAULT_SONG_STYLE: SongStyle = 'glass';
 
 export type SongStyle = (typeof SONG_STYLES)[number];
 
-export const SONG_GRADIENTS = ['linear', 'radial', 'conic', 'random'] as const;
-export type SongStop = { color: string; position: number };
-export interface SongBackground {
-  kind: 'solid' | 'cover' | (typeof SONG_GRADIENTS)[number];
-  stops: SongStop[];
-  opacity: number;
-  angle: number;
-  seed: number;
-  fade: number;
-}
+export { swatches as overlaySwatches, GRADIENTS as SONG_GRADIENTS, type ColorStop as SongStop, type OverlayBackground as SongBackground } from './overlay-background';
 
 export const HALO_BACKGROUND: SongBackground = {
   kind: 'random', angle: 135, opacity: 100, seed: 34, fade: 54,
@@ -105,32 +97,11 @@ export function defaultSongsConfig(): SongsConfig {
   return { style: DEFAULT_SONG_STYLE, up_next: true };
 }
 
-const songColor = /^#[0-9a-f]{6}$/i;
-
-function validStop(stop: SongStop, index: number, stops: SongStop[]) {
-  if (!songColor.test(stop?.color)) return false;
-  const previous = stops[index - 1]?.position ?? -1;
-  return inRange(stop.position, 0, 100) && stop.position > previous;
-}
-
-function validStops(bg: SongBackground) {
-  if (!Array.isArray(bg.stops) || !bg.stops.every(validStop)) return false;
-  if (bg.kind === 'solid') return bg.stops.length === 1;
-  if (bg.kind === 'cover') return bg.stops.length === 0;
-  return bg.stops.length >= 2 && SONG_GRADIENTS.includes(bg.kind);
-}
-
 export function songsConfigError(config: SongsConfig): SongsConfigError | null {
   if (!(SONG_STYLES as readonly string[]).includes(config.style)) return 'overlays.invalidSongStyle';
-  if (config.progress_color !== undefined && !songColor.test(config.progress_color)) return 'overlays.saveInvalid';
+  if (config.progress_color !== undefined && !overlayColor.test(config.progress_color)) return 'overlays.saveInvalid';
   if (config.background && !validBackground(config.background)) return 'overlays.saveInvalid';
   return null;
-}
-
-function validBackground(bg: SongBackground) {
-  if (!validStops(bg)) return false;
-  if (!inRange(bg.fade, 0, 100) || !inRange(bg.seed, 0, 4294967295)) return false;
-  return inRange(bg.opacity, 0, 100) && inRange(bg.angle, 0, 360);
 }
 
 export function songsPreviewUrl(config: SongsConfig, origin: string = POWERED_ORIGIN): string {

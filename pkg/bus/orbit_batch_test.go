@@ -12,8 +12,8 @@ import (
 
 func newOverlapWorker() *publishBatchWorker {
 	owner := newTestBatchPublisher()
-	owner.wire = wireAtomic
 	return &publishBatchWorker{
+		wire:          wireAtomic,
 		owner:         owner,
 		requests:      make(chan publishRequest, 8),
 		stop:          make(chan struct{}),
@@ -74,7 +74,7 @@ func TestCollectBatchUngatedWireClosesOnTheWindow(t *testing.T) {
 func TestAtomicZeroWaitCollectsReadyRequestsWithoutTimer(t *testing.T) {
 	t.Setenv("NATS_ATOMIC_PUBLISH_BATCH_WAIT", "0s")
 	worker := newOverlapWorker()
-	worker.batchWait = publishBatchWait(worker.owner.wire)
+	worker.batchWait = publishBatchWait(worker.wire)
 	staged := stagedBatch(3)
 	worker.requests <- staged[1]
 	worker.requests <- staged[2]

@@ -1,8 +1,8 @@
 # ItsBagelBot context map
 
-Start here to choose the smallest relevant code area, then read that area's `context.md`. [CONTEXT.md](CONTEXT.md) remains the canonical shared product glossary; local guides add service vocabulary, responsibilities, code navigation, and focused validation commands.
+Search the tables by feature, service or path. Each row links to the owning guide. Use the [product glossary](CONTEXT.md) for unfamiliar domain terms.
 
-These guides describe the merged source used to prepare this documentation branch. Directories containing only a context guide are explicitly marked as placeholders; unmerged local experiments are not runtime capabilities. When changing behavior, verify the named implementation and update its guide if the ownership, vocabulary, entry points, or validation commands changed. A README or design specification may describe an earlier or future state.
+Verify entry points in the current source. A placeholder has no runtime. Update a guide when ownership, vocabulary, entry points or checks change.
 
 ## Apps and owners
 
@@ -11,8 +11,8 @@ These guides describe the merged source used to prepare this documentation branc
 | App | Owns / answers | Context |
 | --- | --- | --- |
 | Ingress (Elixir/OTP) | Twitch EventSub connection/conduit management, admission, normalization, duplicate squashing, bus publication. | [app/twitch/ingress](app/twitch/ingress/context.md) |
-| Sesame (Go) | Chat/module/command processing, incoming AutoMod, variable resolution, reply generation, timers and activity reporting. | [app/twitch/sesame](app/twitch/sesame/context.md) |
-| AutoMod (Rust) | Documentation placeholder; no standalone Rust implementation on main. Incoming AutoMod lives in Sesame. | [app/twitch/automod](app/twitch/automod/context.md) |
+| Sesame (Go) | Chat/module/command processing, variable resolution, reply generation, outgoing reply and speech checks, timers and activity reporting. | [app/twitch/sesame](app/twitch/sesame/context.md) |
+| AutoMod | Documentation placeholder with no implementation on main. Ingress can hand admitted trial chat to external moderation. | [app/twitch/automod](app/twitch/automod/context.md) |
 | Outgress (Go) | Twitch API effects, chat sends, token lifecycle, authorization, and rate-limited action execution. | [app/twitch/outgress](app/twitch/outgress/context.md) |
 
 ### Persistent data services (Go + Ent/MySQL)
@@ -28,7 +28,7 @@ Each service owns its schema. Its repository, RPC handlers, and `ent/schema` are
 | Loyalty | Viewer loyalty balances, watchtime, and channel counters/entries. | [app/db/loyalty](app/db/loyalty/context.md) |
 | Transactions | Billing/Tebex integration and webhook audits, giveaway orchestration, winners and award delivery. | [app/db/transactions](app/db/transactions/context.md) |
 | Notifications | Account-facing notification records and their cleanup. | [app/db/notifications](app/db/notifications/context.md) |
-| Overlays | Powered-by overlay links (rotatable tokens) and their display settings. | [app/db/overlays](app/db/overlays/context.md) |
+| Overlays | Overlay documents, settings and rotatable links (Powered by Bagel, song queue, Chatbox), account TTS settings and viewer blocks, and overlay usage counts. | [app/db/overlays](app/db/overlays/context.md) |
 
 ### Shared runtime and scaffolds
 
@@ -42,11 +42,11 @@ Each service owns its schema. Its repository, RPC handlers, and `ent/schema` are
 | Plain | Unfinished Go scaffold; not a wired chat engine. | [app/plain](app/plain/context.md) |
 | YouTube ingress directory | Documentation placeholder with no tracked application implementation. | [app/yt-ingress](app/yt-ingress/context.md) |
 
-### Desktop controls
+### Overlay delivery and desktop controls
 
 | App | Owns / answers | Context |
 | --- | --- | --- |
-| Controls gateway (Elixir) | The desktop app's WebSocket connection (`/v1/connect`), access-token verification, device event/command relay and takeover/revocation over core NATS. Verifies tokens only; Users owns device grants and signing. | [app/controls/gateway](app/controls/gateway/context.md) |
+| Controls gateway (Elixir) | OBS browser sources: TTS and visual overlay pages, their event streams, page acknowledgements, clip downloads and live Chatbox delivery. Overlays owns link tokens. The desktop WebSocket handler (`/v1/connect`) is in the tree but unmounted; Users owns device grants and signing. | [app/controls/gateway](app/controls/gateway/context.md) |
 
 ### Web apps and shared packages
 
@@ -64,12 +64,13 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 
 ## Relationships and vocabulary traps
 
-- **Twitch Ingress → Sesame / Projector**: normalized events use the shared lane envelope. Premium/standard are routing tiers; stream lifecycle has additional consumers. See Ingress for current dual-publication. Incoming moderation runs in Sesame; no standalone Rust consumer is present on main.
-- **Sesame → Twitch Outgress**: the engine generates action messages; Outgress owns platform effects and delivery limits. Incoming AutoMod and completed outgoing reply safety are separate concerns.
+- **Twitch Ingress → Sesame / Projector**: normalized events use the shared lane envelope. Premium/standard are routing tiers; stream lifecycle has additional consumers. See Ingress for current dual-publication. Sesame does not score incoming chat.
+- **Twitch Ingress → Controls gateway**: while a Chatbox overlay is open, Ingress copies that channel's chat to core `chat.*` subjects. The gateway's `chat.presence.*` lease selects the channels. Chat removal events travel only on this path.
+- **Sesame → Twitch Outgress**: the engine generates action messages after its outgoing reply check; Outgress owns platform effects and delivery limits.
 - **DB owners → Projector → consumers**: owner events update shared read models, then invalidations evict process caches. A cache miss may fall back to owner RPC; no service should read another owner's MySQL schema directly.
 - **Commands / Modules → Gossip**: owners retain definitions and secrets; Gossip resolves them when performing upstream requests. Projected configuration must not expose decrypted credentials.
 - **Users ↔ Transactions**: Users owns account eligibility and access state; Transactions owns giveaway draws, winner records, billing, and award orchestration. A promotional Premium award is not a Tebex subscription.
-- **Sesame AutoMod → Twitch Outgress**: incoming moderation decisions become described Twitch actions. Projector owns settings/live projections and has no AutoMod journal API. A future Rust extraction must establish its contracts and ownership before replacing the current Go path.
+- **Twitch Ingress → external moderation**: an optional handoff copies admitted trial chat to a configured subject. It returns no decision to the bot, and no moderation consumer exists in this repository.
 - **Web apps → Kit / UI**: Kit contains product semantics and server helpers; UI contains shared visual and interaction behavior. A variable is the product concept, a token is its literal spelling, a form is its accepted shape, and a chip is only presentation. Timers distinguish cadence, per-tick gates and per-stream stops; use the root glossary.
 - **Broadcaster / chatter / bot account**: don't replace stable numeric IDs or logins with mutable display names. Account VIP, channel Twitch VIP, Premium, staff membership, trial channel, and test account are distinct.
 - **Outgress** is the repository's established name for outbound action services; use the actual paths/subjects rather than searching for an `egress` app.
@@ -82,11 +83,11 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 | [internal/domain/event/data/](internal/domain/event/data/) | Data-owner change events and activity/loyalty contracts. |
 | [internal/domain/rpc/](internal/domain/rpc/) | Cross-service Go request/reply DTOs, refusals, guards, subject conventions. |
 | [internal/domain/outgress/](internal/domain/outgress/) | Twitch outbound action and job contracts. |
-| [app/twitch/sesame/automod/](app/twitch/sesame/automod/) / [moderation engine](app/twitch/sesame/engine/moderate.go) | Current incoming-chat moderation rules, evidence, decisions and enforcement wiring. |
+| [web/console/](web/console/) | Go server code shared by Dashboard and Admin: sessions, RPC, OAuth, forms and caching. |
 | [internal/projection/](internal/projection/) | Shared Valkey key layout, revision/incarnation protection, settings views, and client read caches. |
 | [internal/domain/modulevars/](internal/domain/modulevars/) and [Kit variable source](web/kit/lib/variables/) | Module-template variable catalog and shared generated representation. |
 | [locales/](locales/) / [internal/domain/i18n/](internal/domain/i18n/) | Canonical locale manifest and `<language>/<surface>` catalogs (`chat`, `console`, `website`, `docs`); Go bot formatting/lookup loads the chat surface. |
-| [internal/moderation/](internal/moderation/) / [Sesame pipeline](app/twitch/sesame/engine/pipeline.go) | Shared banned-word matching/normalization and completed outgoing reply floor guard. |
+| [internal/moderation/](internal/moderation/) / [Sesame output](app/twitch/sesame/engine/pipeline_output.go) | Shared banned-word matching/normalization, speech screening rules and the completed outgoing reply floor guard. |
 | [internal/watchtime/](internal/watchtime/) / [internal/activity/](internal/activity/) | Viewer watchtime/activity storage and reporting infrastructure. |
 | [pkg/bus/streams.go](pkg/bus/streams.go) / [pkg/bus/](pkg/bus/) | JetStream catalog, provisioning, publication, consumption, retry/failback, RPC pools and transport conventions. |
 | [pkg/svcboot/](pkg/svcboot/) / [pkg/svcboot/databoot/](pkg/svcboot/databoot/) | Shared Go lifecycle and database-service boot. |
@@ -98,10 +99,10 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 
 ## Efficient change workflow
 
-1. Select the owning app from this map and read its guide plus the shared glossary. Open the few relevant files listed there before broad searches.
+1. If the owner is known, jump directly to the relevant symbol or guide section. For example, use `rg -n '^## ' app/twitch/sesame/context.md` to locate focused checks.
 2. Follow a cross-service change through owner → contract → transport/projection → consumer. Keep ownership, authentication, invalidation, and retry behavior intact.
 3. Edit handwritten Ent schemas rather than generated clients. If generation is needed, retain both `sql/upsert` and `sql/lock`; the Go CI workflow documents the invocation.
-4. Run the guide's focused checks. Go commands run from the repository root; Bun, Mix, and Cargo commands state their required directories in local guides. Documentation-only edits need link/coverage validation rather than full service startup.
+4. Run focused checks in the directory specified by the owner. The dashboard and admin have separate Go modules. For documentation-only edits, check links and rule coverage.
 5. Update the relevant context when its facts change. Keep guides selective: no dependency dumps, generated-file inventories, secrets, transient deployment measurements, or duplicated shared glossaries.
 
 Source/runtime build artifacts under `node_modules`, `target`, `_build`, `deps`, `.svelte-kit`, `.astro`, `build`, and `dist` are not app boundaries. `output`, `brag-output`, and `ad_production` contain generated/design/media work rather than production application owners in this map.

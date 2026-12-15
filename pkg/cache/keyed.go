@@ -5,15 +5,11 @@ package cache
 
 import (
 	"context"
-	"hash/maphash"
 	"math/rand/v2"
-	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/Yiling-J/theine-go"
-	"golang.org/x/sync/singleflight"
 )
 
 const SkipStoreTTL time.Duration = -1
@@ -21,7 +17,12 @@ const SkipStoreTTL time.Duration = -1
 type Option func(*options)
 
 type options struct {
+	bounded     bool
 	staleWindow time.Duration
+}
+
+func BoundedFreshness() Option {
+	return func(o *options) { o.bounded = true }
 }
 
 func StaleOnError(window time.Duration) Option {
@@ -37,25 +38,26 @@ func (e *entry[V]) fresh() bool {
 	return e.freshUntil.IsZero() || time.Now().Before(e.freshUntil)
 }
 
-const generationStripes = 256
+type fill[V any] struct {
+	done  chan struct{}
+	value V
+	err   error
+	retry bool
+}
 
 type Keyed[K comparable, V any] struct {
 	client  *theine.Cache[K, entry[V]]
-	group   singleflight.Group
-	keyFn   func(K) string
 	mu      sync.Mutex
-	seed    maphash.Seed
-	epoch   atomic.Uint64
-	stripes [generationStripes]atomic.Uint64
-	loading map[K]int
+	loading map[K]*fill[V]
+	bounded bool
 
-	entryBytes  func(V) int64
+	entryBytes  func(K, V) int64
 	capacity    int64
 	ttl         time.Duration
 	staleWindow time.Duration
 }
 
-func NewKeyed[K comparable, V any](capacity int64, ttl time.Duration, keyFn func(K) string, opts ...Option) *Keyed[K, V] {
+func NewKeyed[K comparable, V any](capacity int64, ttl time.Duration, opts ...Option) *Keyed[K, V] {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
@@ -66,9 +68,8 @@ func NewKeyed[K comparable, V any](capacity int64, ttl time.Duration, keyFn func
 	}
 	return &Keyed[K, V]{
 		client:      client,
-		keyFn:       keyFn,
-		seed:        maphash.MakeSeed(),
-		loading:     make(map[K]int),
+		bounded:     o.bounded,
+		loading:     make(map[K]*fill[V]),
 		capacity:    capacity,
 		ttl:         ttl,
 		staleWindow: o.staleWindow,
@@ -99,69 +100,86 @@ func (c *Keyed[K, V]) GetOrLoadTTL(ctx context.Context, key K, loader func(conte
 		return value, nil
 	}
 
-	name := c.keyFn(key)
-	flight := strconv.FormatUint(c.generation(name), 10) + ":" + name
-	result, err, _ := c.group.Do(flight, func() (any, error) {
-		return c.load(ctx, key, loader)
-	})
-
-	if err != nil {
-		var zero V
-		return zero, err
+	var zero V
+	for ctx.Err() == nil {
+		f, leader := c.reserve(key)
+		if leader {
+			return c.load(ctx, key, f, loader)
+		}
+		select {
+		case <-ctx.Done():
+			return zero, ctx.Err()
+		case <-f.done:
+			if !f.retry {
+				return f.value, f.err
+			}
+		}
 	}
-
-	return result.(V), nil
+	return zero, ctx.Err()
 }
 
-func (c *Keyed[K, V]) load(ctx context.Context, key K, loader func(context.Context) (V, time.Duration, error)) (V, error) {
-	if value, ok := c.Get(key); ok {
-		return value, nil
-	}
-
-	name := c.keyFn(key)
-	c.mu.Lock()
-	c.loading[key]++
-	generation := c.generation(name)
-	c.mu.Unlock()
-	defer c.finishedLoad(key)
-	value, ttl, err := loader(ctx)
-	if err != nil {
-		return c.staleOr(key, value, err)
-	}
-
-	c.mu.Lock()
-	if generation == c.generation(name) {
-		c.setLoaded(key, value, ttl)
-	}
-	c.mu.Unlock()
-	return value, nil
-}
-
-func (c *Keyed[K, V]) finishedLoad(key K) {
+func (c *Keyed[K, V]) reserve(key K) (*fill[V], bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.loading[key]--
-	if c.loading[key] == 0 {
+	if f := c.loading[key]; f != nil {
+		return f, false
+	}
+	f := &fill[V]{done: make(chan struct{}), retry: true}
+	c.loading[key] = f
+	return f, true
+}
+
+func (c *Keyed[K, V]) load(ctx context.Context, key K, f *fill[V], loader func(context.Context) (V, time.Duration, error)) (V, error) {
+	defer c.release(key, f)
+	if value, ok := c.Get(key); ok {
+		f.value, f.retry = value, false
+		return value, nil
+	}
+	value, ttl, err := loader(ctx)
+	if err == nil {
+		c.publish(key, f, value, ttl)
+		f.value, f.retry = value, false
+		return value, nil
+	}
+	if ctx.Err() != nil {
+		return f.value, ctx.Err()
+	}
+	f.value, f.err = c.staleOr(key, err)
+	f.retry = false
+	return f.value, f.err
+}
+
+func (c *Keyed[K, V]) release(key K, f *fill[V]) {
+	c.mu.Lock()
+	if c.loading[key] == f {
 		delete(c.loading, key)
 	}
+	c.mu.Unlock()
+	close(f.done)
 }
 
-func (c *Keyed[K, V]) stripe(name string) *atomic.Uint64 {
-	return &c.stripes[maphash.String(c.seed, name)%generationStripes]
+func (c *Keyed[K, V]) publish(key K, f *fill[V], value V, ttl time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.loading[key] != f || ttl == SkipStoreTTL {
+		return
+	}
+	if ttl < c.ttl {
+		c.store(key, value, ttl)
+		return
+	}
+	c.store(key, value, c.jitter(ttl))
 }
 
-func (c *Keyed[K, V]) generation(name string) uint64 {
-	return c.epoch.Load() + c.stripe(name).Load()
-}
-
-func (c *Keyed[K, V]) staleOr(key K, value V, err error) (V, error) {
+func (c *Keyed[K, V]) staleOr(key K, err error) (V, error) {
+	var zero V
 	if c.staleWindow <= 0 {
-		return value, err
+		return zero, err
 	}
 	if e, ok := c.client.Get(key); ok {
 		return e.value, nil
 	}
-	return value, err
+	return zero, err
 }
 
 func (c *Keyed[K, V]) Set(key K, value V) {
@@ -169,18 +187,18 @@ func (c *Keyed[K, V]) Set(key K, value V) {
 }
 
 func (c *Keyed[K, V]) SetFor(key K, value V, ttl time.Duration) {
-	c.store(key, value, ttl+rand.N(ttl/10+1))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.loading, key)
+	c.store(key, value, c.jitter(ttl))
 }
 
-func (c *Keyed[K, V]) setLoaded(key K, value V, ttl time.Duration) {
-	if ttl == SkipStoreTTL {
-		return
+func (c *Keyed[K, V]) jitter(ttl time.Duration) time.Duration {
+	spread := rand.N(ttl/10 + 1)
+	if c.bounded {
+		return ttl - spread
 	}
-	if ttl < c.ttl {
-		c.store(key, value, ttl)
-		return
-	}
-	c.SetFor(key, value, ttl)
+	return ttl + spread
 }
 
 func (c *Keyed[K, V]) store(key K, value V, ttl time.Duration) {
@@ -190,7 +208,7 @@ func (c *Keyed[K, V]) store(key K, value V, ttl time.Duration) {
 	}
 	cost := int64(1)
 	if c.entryBytes != nil {
-		cost = max(cost, c.entryBytes(value))
+		cost = max(cost, c.entryBytes(key, value))
 	}
 	if !c.client.SetWithTTL(key, e, cost, ttl+c.staleWindow) {
 		// An oversized replacement must not leave the previous revision readable.
@@ -201,7 +219,7 @@ func (c *Keyed[K, V]) store(key K, value V, ttl time.Duration) {
 func (c *Keyed[K, V]) Invalidate(key K) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.stripe(c.keyFn(key)).Add(1)
+	delete(c.loading, key)
 	c.client.Delete(key)
 }
 
@@ -221,13 +239,12 @@ func (c *Keyed[K, V]) InvalidateWhere(match func(K) bool) {
 		}
 	}
 	for key := range stale {
-		c.stripe(c.keyFn(key)).Add(1)
+		delete(c.loading, key)
 		c.client.Delete(key)
 	}
 }
 
 func (c *Keyed[K, V]) Clear() {
-	c.epoch.Add(1)
 	c.InvalidateWhere(func(K) bool { return true })
 }
 

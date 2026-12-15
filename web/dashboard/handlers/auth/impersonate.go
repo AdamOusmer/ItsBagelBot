@@ -41,7 +41,7 @@ func Impersonate(r *web.Request) *web.Response {
 		span.SetAttributes(attribute.String("viewas.claim", "replayed"))
 		return web.Redirect("/login?e=imp")
 	}
-	span.SetAttributes(attribute.String("viewas.by", payload.ByID))
+	span.SetAttributes(attribute.Bool("viewas.started", true))
 	started := session.New(session.Session{
 		UserID: payload.Sub, Login: payload.Login, DisplayName: payload.DisplayName,
 		SID: oauth.RandomToken(sidBytes), Role: session.RoleStreamer,

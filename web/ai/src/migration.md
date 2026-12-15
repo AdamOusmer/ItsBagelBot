@@ -43,12 +43,11 @@ Assistants answering migration questions or helping the channel owner evaluate a
 - Supported command variables are translated. Unsupported variables may remain literal text with a diagnostic.
 - Source roles with no equivalent can widen access. Review permission warnings before applying.
 - Applied counts, skipped collisions, and failed items are reported separately. A successful request can still contain individual failures.
-- Commands, timers, triggers, and quotes are distinct item types. The generic manifest also supports moderation term lists.
+- Commands, timers, triggers, and quotes are distinct item types.
 - Manifest validation caps: 2000 commands, 300 timers, 1000 triggers, and 5000 quotes.
 - Imported timers and triggers are merged into existing module configuration and enable those modules. Review the result before going live.
 - Imported quotes receive destination quote numbers; source numbering is not guaranteed to survive.
 - General module settings are not part of supported exports. Connect Spotify and Govee separately.
-- Imported AutoMod terms do not remove the Premium beta gate on optional AutoMod functionality.
 
 </facts>
 

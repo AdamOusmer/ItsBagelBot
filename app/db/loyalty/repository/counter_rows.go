@@ -4,7 +4,6 @@
 package repository
 
 import (
-	"ItsBagelBot/pkg/entutil"
 	"cmp"
 	"context"
 	"maps"
@@ -15,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/counterentry"
 	"ItsBagelBot/app/db/loyalty/ent/predicate"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/pkg/entutil"
 
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -63,7 +63,7 @@ func counterPlans(keys []bumpKey, bumps map[bumpKey]*bumpSum) []counterPlan {
 
 func newCounterPlan(key bumpKey, sum *bumpSum) counterPlan {
 	plan := counterPlan{key: bumpKey{userID: key.userID, name: key.name}, scope: sum.scope}
-	if !entryScoped(sum.scope) {
+	if !data.CounterScope(sum.scope).HasEntries() {
 		plan.delta = sum.delta
 	}
 	return plan
@@ -137,8 +137,9 @@ func lockCounterValues(ctx context.Context, tx *ent.Tx, plans []counterPlan) (ma
 	for i, plan := range plans {
 		targets[i] = counter.And(counter.UserIDEQ(plan.key.userID), counter.NameEQ(plan.key.name))
 	}
-	query := tx.Counter.Query().Where(counter.Or(targets...)).Order(ent.Asc(counter.FieldUserID), ent.Asc(counter.FieldName))
-	rows, err := entutil.ReadLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	rows, err := tx.Counter.Query().Where(counter.Or(targets...), entutil.ForUpdate).
+		Order(ent.Asc(counter.FieldUserID), ent.Asc(counter.FieldName)).
+		Select(counter.FieldUserID, counter.FieldName, counter.FieldValue).All(ctx)
 	for _, row := range rows {
 		values[bumpKey{userID: row.UserID, name: row.Name}] = row.Value
 	}
@@ -173,7 +174,7 @@ func saveCounters(ctx context.Context, tx *ent.Tx, writes []counterWrite) error 
 func entryKeys(keys []bumpKey, bumps map[bumpKey]*bumpSum) []bumpKey {
 	var entries []bumpKey
 	for _, key := range keys {
-		if entryScoped(bumps[key].scope) {
+		if data.CounterScope(bumps[key].scope).HasEntries() {
 			entries = append(entries, key)
 		}
 	}
@@ -249,9 +250,10 @@ func lockEntries(ctx context.Context, tx *ent.Tx, keys []bumpKey) (map[bumpKey]*
 			counterentry.ViewerIDEQ(key.viewerID),
 		)
 	}
-	query := tx.CounterEntry.Query().Where(counterentry.Or(targets...)).
-		Order(ent.Asc(counterentry.FieldUserID), ent.Asc(counterentry.FieldName), ent.Asc(counterentry.FieldCommand), ent.Asc(counterentry.FieldViewerID))
-	rows, err := entutil.ReadLocked(ctx, query.Clone().ForUpdate().All, query.All)
+	rows, err := tx.CounterEntry.Query().Where(counterentry.Or(targets...), entutil.ForUpdate).
+		Order(ent.Asc(counterentry.FieldUserID), ent.Asc(counterentry.FieldName), ent.Asc(counterentry.FieldCommand), ent.Asc(counterentry.FieldViewerID)).
+		Select(counterentry.FieldUserID, counterentry.FieldName, counterentry.FieldCommand, counterentry.FieldViewerID,
+			counterentry.FieldValue, counterentry.FieldViewerLogin, counterentry.FieldViewerName).All(ctx)
 	current := make(map[bumpKey]*ent.CounterEntry, len(rows))
 	for _, row := range rows {
 		current[bumpKey{userID: row.UserID, name: row.Name, command: row.Command, viewerID: row.ViewerID}] = row

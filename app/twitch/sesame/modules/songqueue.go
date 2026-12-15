@@ -81,10 +81,8 @@ func SongQueue(d engine.Deps) module.Module {
 }
 
 func newSpotifyWarnThrottle() *cache.Keyed[string, bool] {
-	return cache.NewKeyed[string, bool](spotifyWarnCapacity, spotifyWarnWindow, spotifyWarnKey)
+	return cache.New[bool](spotifyWarnCapacity, spotifyWarnWindow)
 }
-
-func spotifyWarnKey(key string) string { return key }
 
 func songQueueLog(d engine.Deps) *zap.Logger {
 	if d.Log == nil {
@@ -141,14 +139,14 @@ func songQueueView(d engine.Deps, log *zap.Logger, warn *cache.Keyed[string, boo
 }
 
 func (qc songQueueCmd) current(ctx context.Context, emit module.Emit) error {
-	player, failure := qc.readPlayer(ctx)
+	player, failure := qc.readPlayer(ctx, songqueueListLen)
 	if failure != "" {
 		qc.say(emit, failure)
 		return nil
 	}
 	track := player.track
 	if track == nil {
-		return qc.view(ctx, emit)
+		return qc.renderSnapshot(ctx, player, songqueueListLen, emit)
 	}
 	kv := []string{
 		"title", track.Name,
@@ -156,7 +154,7 @@ func (qc songQueueCmd) current(ctx context.Context, emit module.Emit) error {
 		"url", track.URL,
 	}
 	key := replyKey("songqueue.current.ok")
-	if req := qc.requesterOf(ctx, track.ID); req != "" {
+	if req := qc.requesterOf(ctx, player); req != "" {
 		kv = append(kv, "req", req)
 		key = "songqueue.current.req"
 	}
@@ -179,12 +177,12 @@ func (qc songQueueCmd) livePlayer(ctx context.Context) (*gossiprpc.SpotifyTrack,
 	return engine.PlayingTrack(reply), ""
 }
 
-func (qc songQueueCmd) requesterOf(ctx context.Context, trackID string) string {
-	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, songqueueListLen)
+func (qc songQueueCmd) requesterOf(ctx context.Context, player playerObservation) string {
+	snap, err := qc.snapshot(ctx, player, 0)
 	if err != nil {
 		return ""
 	}
-	return songRequester(snap.Current, trackID)
+	return songRequester(snap.Current, player.track.ID)
 }
 
 func songRequester(current *engine.SongEntry, trackID string) string {
@@ -197,15 +195,17 @@ func songRequester(current *engine.SongEntry, trackID string) string {
 	return current.RequesterName
 }
 
-func (qc songQueueCmd) syncWithPlayer(ctx context.Context) (*gossiprpc.SpotifyTrack, bool) {
-	player, _ := qc.readPlayer(ctx)
-	return player.track, player.fresh
+func (qc songQueueCmd) snapshot(ctx context.Context, player playerObservation, depth int) (engine.SongQueueSnapshot, error) {
+	if player.snapshot != nil {
+		return *player.snapshot, nil
+	}
+	return qc.store.Snapshot(ctx, qc.c.BroadcasterID, depth)
 }
 
-func (qc songQueueCmd) readPlayer(ctx context.Context) (playerObservation, string) {
+func (qc songQueueCmd) readPlayer(ctx context.Context, depth int) (playerObservation, string) {
 	if reply, ok := qc.playerQueue(ctx); ok {
-		qc.syncQueueSnapshot(ctx, reply)
-		return playerObservation{track: reply.Current, fresh: true}, ""
+		snapshot := qc.syncQueueSnapshot(ctx, reply, depth)
+		return playerObservation{track: reply.Current, fresh: true, snapshot: snapshot}, ""
 	}
 	// A queue-read failure must not prevent a normal request or queue view.
 	// The older now-playing endpoint still reconciles any request it sees live.
@@ -227,10 +227,13 @@ func (qc songQueueCmd) playerQueue(ctx context.Context) (gossiprpc.SpotifyQueueR
 	return reply, err == nil && reply.Error == ""
 }
 
-func (qc songQueueCmd) syncQueueSnapshot(ctx context.Context, reply gossiprpc.SpotifyQueueReply) {
-	if _, err := qc.store.SyncQueue(ctx, qc.c.BroadcasterID, engine.PlayerQueueIDsOf(reply)); err != nil {
+func (qc songQueueCmd) syncQueueSnapshot(ctx context.Context, reply gossiprpc.SpotifyQueueReply, depth int) *engine.SongQueueSnapshot {
+	snap, err := qc.store.SyncQueue(ctx, qc.c.BroadcasterID, engine.PlayerQueueIDsOf(reply), depth)
+	if err != nil {
 		qc.log.Warn("songqueue: player queue sync failed", qc.c.BID(), zap.Error(err))
+		return nil
 	}
+	return &snap
 }
 
 func (qc songQueueCmd) syncPlaying(ctx context.Context, trackID string) {
@@ -243,17 +246,15 @@ type playerSnapshot struct {
 	track *gossiprpc.SpotifyTrack
 }
 
-func songVariableCacheKey(broadcasterID uint64) string { return strconv.FormatUint(broadcasterID, 10) }
-
-func (qc songQueueCmd) cachedReadPlayer(ctx context.Context, players *cache.Keyed[uint64, playerSnapshot]) (*gossiprpc.SpotifyTrack, string) {
+func (qc songQueueCmd) cachedReadPlayer(ctx context.Context, players *cache.Keyed[uint64, playerSnapshot]) (playerObservation, string) {
 	if snap, ok := players.Get(qc.c.BroadcasterID); ok {
-		return snap.track, ""
+		return playerObservation{track: snap.track}, ""
 	}
-	player, failure := qc.readPlayer(ctx)
+	player, failure := qc.readPlayer(ctx, 0)
 	if failure == "" {
 		players.Set(qc.c.BroadcasterID, playerSnapshot{track: player.track})
 	}
-	return player.track, failure
+	return player, failure
 }
 
 type songMutation uint8
@@ -385,8 +386,7 @@ func (qc songQueueCmd) request(ctx context.Context, query string, emit module.Em
 		qc.say(emit, failure)
 		return nil
 	}
-	qc.syncWithPlayer(ctx)
-	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, qc.entry(*track), engine.SongQueueLimits{MaxDepth: qc.maxDepth, PerRequester: qc.quotaFor()})
+	pos, err := qc.addRequest(ctx, *track)
 	if err != nil {
 		return qc.reportAdd(emit, *track, pos, err)
 	}
@@ -398,6 +398,18 @@ func (qc songQueueCmd) request(ctx context.Context, query string, emit module.Em
 	}
 	qc.recordRequest("queued")
 	return qc.reportAdd(emit, *track, pos, nil)
+}
+
+func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, error) {
+	limits := engine.SongQueueLimits{RequireEmpty: true, MaxDepth: qc.maxDepth, PerRequester: qc.quotaFor()}
+	entry := qc.entry(track)
+	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, entry, limits)
+	if !errors.Is(err, engine.ErrSongQueueNeedsSync) {
+		return pos, err
+	}
+	qc.readPlayer(ctx, 0)
+	limits.RequireEmpty = false
+	return qc.store.Add(ctx, qc.c.BroadcasterID, entry, limits)
 }
 
 func (qc songQueueCmd) retractRefused(ctx context.Context) {
@@ -626,7 +638,7 @@ func (qc songQueueCmd) entry(t gossiprpc.SpotifyTrack) engine.SongEntry {
 }
 
 func (qc songQueueCmd) retract(ctx context.Context, emit module.Emit) error {
-	qc.syncWithPlayer(ctx)
+	qc.readPlayer(ctx, 0)
 	entry, removed, err := qc.store.RetractOwn(ctx, qc.c.BroadcasterID, qc.c.Env.ChatterUserID)
 	if err != nil {
 		qc.log.Warn("songqueue: retract failed", qc.c.BID(), zap.Error(err))
@@ -641,7 +653,7 @@ func (qc songQueueCmd) retract(ctx context.Context, emit module.Emit) error {
 }
 
 func (qc songQueueCmd) removeAt(ctx context.Context, pos int, emit module.Emit) error {
-	qc.syncWithPlayer(ctx)
+	qc.readPlayer(ctx, 0)
 	entry, removed, err := qc.store.RemoveAt(ctx, qc.c.BroadcasterID, pos)
 	if err != nil {
 		qc.log.Warn("songqueue: remove-at failed", zap.Int("position", pos), qc.c.BID(), zap.Error(err))
@@ -660,24 +672,23 @@ func (qc songQueueCmd) removeAt(ctx context.Context, pos int, emit module.Emit) 
 }
 
 func (qc songQueueCmd) nextTrack(ctx context.Context, emit module.Emit) error {
-	before, beforeFresh := qc.syncWithPlayer(ctx)
+	before, _ := qc.readPlayer(ctx, 0)
 	if failure := qc.skipPlayer(ctx); failure != "" {
 		qc.say(emit, failure)
 		return nil
 	}
-	after, afterFresh := qc.syncWithPlayer(ctx)
-	return qc.reportSkip(ctx, emit,
-		playerObservation{track: before, fresh: beforeFresh},
-		playerObservation{track: after, fresh: afterFresh})
+	after, _ := qc.readPlayer(ctx, 1)
+	return qc.reportSkip(ctx, emit, before, after)
 }
 
 type playerObservation struct {
-	track *gossiprpc.SpotifyTrack
-	fresh bool
+	snapshot *engine.SongQueueSnapshot
+	track    *gossiprpc.SpotifyTrack
+	fresh    bool
 }
 
 func (qc songQueueCmd) reportSkip(ctx context.Context, emit module.Emit, before, after playerObservation) error {
-	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 1)
+	snap, err := qc.snapshot(ctx, after, 1)
 	if err != nil {
 		qc.log.Warn("songqueue: snapshot after skip failed", qc.c.BID(), zap.Error(err))
 		return err
@@ -757,8 +768,12 @@ func (qc songQueueCmd) viewLinked(ctx context.Context, depth int, emit module.Em
 }
 
 func (qc songQueueCmd) viewDepth(ctx context.Context, depth int, emit module.Emit) error {
-	qc.syncWithPlayer(ctx)
-	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, depth)
+	player, _ := qc.readPlayer(ctx, depth)
+	return qc.renderSnapshot(ctx, player, depth, emit)
+}
+
+func (qc songQueueCmd) renderSnapshot(ctx context.Context, player playerObservation, depth int, emit module.Emit) error {
+	snap, err := qc.snapshot(ctx, player, depth)
 	if err != nil {
 		qc.log.Warn("songqueue: snapshot failed", qc.c.BID(), zap.Error(err))
 		return err

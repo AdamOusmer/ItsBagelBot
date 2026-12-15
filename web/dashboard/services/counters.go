@@ -6,41 +6,27 @@ package services
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
+	"ItsBagelBot/internal/domain/event/data"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
 
 	"ItsBagelBot/web/console/platform/rpc"
 )
 
-const (
-	loyaltyTimeout = 4 * time.Second
-
-	verbCounterGet         = "counter.get"
-	verbCounterList        = "counter.list"
-	verbCounterCreate      = "counter.create"
-	verbCounterSet         = "counter.set"
-	verbCounterRename      = "counter.rename"
-	verbCounterDelete      = "counter.delete"
-	verbCounterEntryDelete = "counter.entry.delete"
-	verbCounterEntries     = "counter.entries"
-)
-
-type CounterScope string
+type CounterScope = data.CounterScope
 
 const (
-	ScopeChannel       CounterScope = "channel"
-	ScopeViewer        CounterScope = "viewer"
-	ScopeCommand       CounterScope = "command"
-	ScopeViewerCommand CounterScope = "viewer_command"
+	ScopeChannel       CounterScope = data.CounterScopeChannel
+	ScopeViewer        CounterScope = data.CounterScopeViewer
+	ScopeCommand       CounterScope = data.CounterScopeCommand
+	ScopeViewerCommand CounterScope = data.CounterScopeViewerCommand
 )
-
-var counterScopes = []CounterScope{ScopeChannel, ScopeViewer, ScopeCommand, ScopeViewerCommand}
 
 var counterValueDigits = regexp.MustCompile(`^\d{1,19}$`)
 
@@ -73,7 +59,7 @@ type CounterWrite struct {
 }
 
 func ValidCounterScope(raw string) bool {
-	return slices.Contains(counterScopes, CounterScope(raw))
+	return CounterScope(raw).ChannelOwned()
 }
 
 func ParseCounterValue(raw string) (string, bool) {
@@ -98,7 +84,7 @@ func counterText(value int64) (string, error) {
 func counterDef(wire loyaltyrpc.Counter) (CounterDef, error) {
 	value, err := counterText(wire.Value)
 	scope := CounterScope(wire.Scope)
-	if !slices.Contains(counterScopes, scope) {
+	if !scope.ChannelOwned() {
 		scope = ScopeChannel
 	}
 	return CounterDef{Name: wire.Name, Scope: scope, Value: value}, err
@@ -116,12 +102,8 @@ func counterDefs(wire []loyaltyrpc.Counter) ([]CounterDef, error) {
 	return out, nil
 }
 
-func (s *Services) loyalty(ctx context.Context, verb string, req loyaltyrpc.Request) (loyaltyrpc.Reply, error) {
-	return rpc.Request[loyaltyrpc.Reply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Loyalty + "." + verb, Body: req, Timeout: loyaltyTimeout})
-}
-
 func (s *Services) ListCounters(ctx context.Context, userID twitchID) ([]CounterDef, error) {
-	reply, err := s.loyalty(ctx, verbCounterList, loyaltyrpc.Request{UserID: userID})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterList, rpc.Call{Body: loyaltyrpc.Request{UserID: userID}})
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +111,7 @@ func (s *Services) ListCounters(ctx context.Context, userID twitchID) ([]Counter
 }
 
 func (s *Services) CreateCounter(ctx context.Context, userID twitchID, name string, scope CounterScope) (CounterDef, error) {
-	reply, err := s.loyalty(ctx, verbCounterCreate, loyaltyrpc.Request{UserID: userID, Name: name, Scope: string(scope)})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterCreate, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name, Scope: string(scope)}})
 	if err != nil {
 		return CounterDef{}, err
 	}
@@ -140,19 +122,20 @@ func (s *Services) CreateCounter(ctx context.Context, userID twitchID, name stri
 }
 
 func (s *Services) SetCounter(ctx context.Context, userID twitchID, write CounterWrite) (bool, error) {
-	reply, err := s.loyalty(ctx, verbCounterSet, loyaltyrpc.Request{
-		UserID:       userID,
-		Name:         write.Name,
-		CounterValue: write.Value,
-		ViewerID:     write.Target.ViewerID,
-		Command:      write.Target.Command,
-		ViewerLogin:  write.Target.ViewerLogin,
-	})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterSet, rpc.Call{Body: loyaltyrpc.Request{
+		UserID:        userID,
+		Name:          write.Name,
+		CounterValue:  write.Value,
+		ViewerID:      write.Target.ViewerID,
+		Command:       write.Target.Command,
+		ViewerLogin:   write.Target.ViewerLogin,
+		RequireTarget: write.Target.ViewerID != "" || write.Target.Command != "",
+	}})
 	return reply.Found, err
 }
 
 func (s *Services) GetCounter(ctx context.Context, userID twitchID, name string) (*CounterDef, error) {
-	reply, err := s.loyalty(ctx, verbCounterGet, loyaltyrpc.Request{UserID: userID, Name: name})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterGet, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name}})
 	found := reply.Found && reply.Counter != nil
 	if err != nil || !found {
 		return nil, err
@@ -163,29 +146,38 @@ func (s *Services) GetCounter(ctx context.Context, userID twitchID, name string)
 
 func (s *Services) ResolveViewerID(ctx context.Context, login string) (string, error) {
 	reply, err := s.AccountAge(ctx, outgressrpc.AccountAgeRequest{TargetLogin: login})
-	if err != nil || !reply.UserFound {
+	if err != nil {
 		return "", err
+	}
+	if reply.Error != "" {
+		return "", errors.New("viewer lookup failed")
+	}
+	if !accountResolved(reply) {
+		return "", nil
+	}
+	if reply.Login != "" && !strings.EqualFold(reply.Login, login) {
+		return "", nil
 	}
 	return reply.TargetID, nil
 }
 
 func (s *Services) RenameCounter(ctx context.Context, userID twitchID, name, newName string) (bool, error) {
-	reply, err := s.loyalty(ctx, verbCounterRename, loyaltyrpc.Request{UserID: userID, Name: name, NewName: newName})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterRename, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name, NewName: newName}})
 	return reply.Found, err
 }
 
 func (s *Services) DeleteCounter(ctx context.Context, userID twitchID, name string) error {
-	_, err := s.loyalty(ctx, verbCounterDelete, loyaltyrpc.Request{UserID: userID, Name: name})
+	_, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterDelete, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name}})
 	return err
 }
 
 func (s *Services) DeleteCounterEntry(ctx context.Context, userID twitchID, name string, target CounterTarget) (bool, error) {
-	reply, err := s.loyalty(ctx, verbCounterEntryDelete, loyaltyrpc.Request{UserID: userID, Name: name, ViewerID: target.ViewerID, Command: target.Command})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterEntryDelete, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name, ViewerID: target.ViewerID, Command: target.Command}})
 	return reply.Found, err
 }
 
 func (s *Services) CounterEntries(ctx context.Context, userID twitchID, name string, limit int) ([]CounterEntryView, error) {
-	reply, err := s.loyalty(ctx, verbCounterEntries, loyaltyrpc.Request{UserID: userID, Name: name, Limit: limit})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterEntries, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name, Limit: limit}})
 	if err != nil {
 		return nil, err
 	}
@@ -200,4 +192,34 @@ func (s *Services) CounterEntries(ctx context.Context, userID twitchID, name str
 		})
 	}
 	return out, nil
+}
+
+func (s *Services) ImportCounterEntries(ctx context.Context, req loyaltyrpc.Request) (map[string]string, error) {
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterImport, rpc.Call{Body: req})
+	if err != nil {
+		return nil, err
+	}
+	if !reply.Found {
+		return nil, errors.New("counter unavailable")
+	}
+	existing := make(map[string]string, len(reply.Entries))
+	for _, row := range reply.Entries {
+		existing[row.ViewerID] = strconv.FormatInt(row.Value, 10)
+	}
+	return existing, nil
+}
+
+func (s *Services) ResolveViewerIDs(ctx context.Context, logins []string) (map[string]string, error) {
+	ids := make(map[string]string, len(logins))
+	for batch := range slices.Chunk(logins, outgressrpc.MaxUserLookup) {
+		reply, err := s.AccountAge(ctx, outgressrpc.AccountAgeRequest{TargetLogins: batch})
+		if err != nil {
+			return nil, err
+		}
+		if reply.Error != "" {
+			return nil, errors.New("viewer lookup failed")
+		}
+		maps.Copy(ids, reply.ViewerIDs)
+	}
+	return ids, nil
 }

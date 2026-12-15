@@ -5,13 +5,10 @@ package modules
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/projection"
@@ -103,7 +100,7 @@ func TestGiveawayProcess(t *testing.T) {
 	}
 }
 
-const blockedGiveawayPrize = "blocked prize"
+const blockedGiveawayPrize = "grabify.link"
 
 func (tc giveawayChatCase) run(t *testing.T) {
 	store := &giveawayChatDraw{busy: tc.busy, openErr: tc.openErr}
@@ -115,7 +112,7 @@ func (tc giveawayChatCase) run(t *testing.T) {
    "presets":[{"name":"regulars","rules":{"min_follow_days":7}},{"name":"points","rules":{"min_points":100}}]}`),
 	}}
 	log := zap.NewNop()
-	deps := engine.Deps{Draw: store, Pub: pub, Proj: proj, Log: log, LoyaltyTick: giveawayChatWatch{}, Automod: giveawayTestGate(t)}
+	deps := engine.Deps{Draw: store, Pub: pub, Proj: proj, Log: log, LoyaltyTick: giveawayChatWatch{}}
 	pipe := engine.NewPipeline(deps, engine.NewRegistry(log, Giveaway(deps)), engine.Config{OutgressStandard: "outgress.standard"})
 	t.Cleanup(pipe.Close)
 	command := tc.command
@@ -155,17 +152,6 @@ func (tc giveawayChatCase) check(t *testing.T, store *giveawayChatDraw, reply st
 		return
 	}
 	require.Contains(t, reply, tc.reply)
-}
-
-func giveawayTestGate(t *testing.T) *automod.Gate {
-	t.Helper()
-	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "hate.txt"), []byte(blockedGiveawayPrize+"\n"), 0600))
-	lexicon, err := automod.LoadLexiconDir(dir)
-	require.NoError(t, err)
-	gate := automod.New()
-	gate.SetLexicon(lexicon)
-	return gate
 }
 
 type giveawayVariableDraw struct {

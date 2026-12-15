@@ -20,7 +20,7 @@ import (
 )
 
 func newTestBatchPublisher() *batchPublisher {
-	publisher := &batchPublisher{log: zap.NewNop(), closing: make(chan struct{}), workers: make(map[string]*publishBatchWorker)}
+	publisher := &batchPublisher{log: zap.NewNop(), closing: make(chan struct{}), workers: make(map[publishLane]*publishBatchWorker)}
 	publisher.signal = sync.NewCond(&publisher.stateMu)
 	return publisher
 }

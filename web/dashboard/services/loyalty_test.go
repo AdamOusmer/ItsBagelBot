@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 
 	"ItsBagelBot/web/dashboard/tests"
@@ -67,5 +68,17 @@ func TestReadFreezeNeedsBothTimes(t *testing.T) {
 		if got := view != nil; err != nil || got != c.want {
 			t.Errorf("%+v = %v (err %v), want %v", c.times, got, err, c.want)
 		}
+	}
+}
+
+func TestRaffleStatusReadsActiveRound(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	answerJSON(t, g, drawrpc.RaffleStatusSubject, drawrpc.RaffleStatus{Rounds: []drawrpc.RaffleRound{{ID: "live"}}})
+	status, err := g.Svc.RaffleStatus(g.Client.Context(), g.UID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Rounds) != 1 || status.Rounds[0].ID != "live" {
+		t.Fatalf("unexpected raffle status: %+v", status)
 	}
 }

@@ -206,7 +206,7 @@ func raffleVariables(d engine.Deps) variableRead {
 
 func songVariables(d engine.Deps) variableRead {
 	warn := newSpotifyWarnThrottle()
-	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL, songVariableCacheKey)
+	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL)
 	return func(ctx context.Context, c *module.Context) (map[string]string, error) {
 		qc, ok := newSongQueueCmd(d, c, songQueueLog(d), warn)
 		if !ok {
@@ -218,14 +218,14 @@ func songVariables(d engine.Deps) variableRead {
 
 // A failure resolves empty: chat failure text must never land in a custom command reply.
 func (qc songQueueCmd) nowPlayingVariables(ctx context.Context, players *cache.Keyed[uint64, playerSnapshot]) (map[string]string, error) {
-	track, failure := qc.cachedReadPlayer(ctx, players)
+	player, failure := qc.cachedReadPlayer(ctx, players)
 	if failure != "" {
 		return nil, nil
 	}
-	if track != nil {
-		return songVariableValues(track.Name, track.Artists, track.URL, qc.requesterOf(ctx, track.ID)), nil
+	if track := player.track; track != nil {
+		return songVariableValues(track.Name, track.Artists, track.URL, qc.requesterOf(ctx, player)), nil
 	}
-	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, songqueueListLen)
+	snap, err := qc.snapshot(ctx, player, 0)
 	if err != nil {
 		return nil, err
 	}

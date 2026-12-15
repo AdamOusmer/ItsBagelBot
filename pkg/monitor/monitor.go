@@ -13,7 +13,6 @@ import (
 	"github.com/newrelic/go-agent/v3/newrelic"
 
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -45,9 +44,9 @@ func New(service string, log *zap.Logger) (*newrelic.Application, error) {
 		newrelic.ConfigAppName("ItsBagelBot-"+service),
 		newrelic.ConfigDistributedTracerEnabled(true),
 		newrelic.ConfigRemoteParentSampled(newrelic.AlwaysOn),
-		newrelic.ConfigAppLogForwardingEnabled(false),
 		newrelic.ConfigAppLogMetricsEnabled(true),
 		newrelic.ConfigFromEnvironment(),
+		newrelic.ConfigAppLogForwardingEnabled(false),
 		excludeIdentifyingAttributes,
 	)
 	if err != nil {
@@ -57,56 +56,23 @@ func New(service string, log *zap.Logger) (*newrelic.Application, error) {
 	return app, nil
 }
 
-type linkingCore struct {
-	zapcore.Core
-	app *newrelic.Application
-}
-
-func (c linkingCore) With(fields []zapcore.Field) zapcore.Core {
-	return linkingCore{Core: c.Core.With(fields), app: c.app}
-}
-
-func (c linkingCore) Check(entry zapcore.Entry, checked *zapcore.CheckedEntry) *zapcore.CheckedEntry {
-
-	if c.Enabled(entry.Level) {
-		return checked.AddCore(entry, c)
+func LinkedFields(fields []zap.Field) []zap.Field {
+	app := processApp.Load()
+	if app == nil {
+		return fields
 	}
-
-	return checked
-}
-
-func (c linkingCore) Write(entry zapcore.Entry, fields []zapcore.Field) error {
-	return c.Core.Write(entry, append(fields, linkingFields(c.app.GetLinkingMetadata())...))
-}
-
-func linkingFields(md newrelic.LinkingMetadata) []zapcore.Field {
-
-	if md.EntityGUID == "" {
-		return nil
+	md := app.GetLinkingMetadata()
+	fields = append(fields, zap.String("entity.name", md.EntityName), zap.String("hostname", md.Hostname))
+	if md.EntityGUID != "" {
+		fields = append(fields, zap.String("entity.guid", md.EntityGUID))
 	}
-
-	return []zapcore.Field{
-		zap.String("entity.guid", md.EntityGUID),
-		zap.String("entity.name", md.EntityName),
-		zap.String("hostname", md.Hostname),
-	}
+	return fields
 }
 
 func excludeIdentifyingAttributes(cfg *newrelic.Config) {
 	cfg.Attributes.Exclude = append(cfg.Attributes.Exclude, SpanAttributeExcludes()...)
 	cfg.DatastoreTracer.QueryParameters.Enabled = false
 	cfg.DatastoreTracer.RawQuery.Enabled = false
-}
-
-func WrapLogger(log *zap.Logger, app *newrelic.Application) *zap.Logger {
-
-	if app == nil {
-		return log
-	}
-
-	return log.WithOptions(zap.WrapCore(func(core zapcore.Core) zapcore.Core {
-		return linkingCore{Core: core, app: app}
-	}))
 }
 
 func TxnLogger(ctx context.Context, log *zap.Logger) *zap.Logger {

@@ -4,11 +4,11 @@
 
 # @bagel/ui block catalog
 
-Every block the library ships, by family. **139** blocks;
-**112** ship both adapters.
+Every block the library ships, by family. **138** blocks;
+**111** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 139 times
+omitted: nearly every block takes both, and listing them 138 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -50,7 +50,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **SetupStage** | `label*`: string<br>`steps`: readonly StepperStep[]<br>`current`: number<br>`maxStep`: number<br>`stepLabel`: string<br>`onSelect`: (index: number) => void<br>`wide`: boolean<br>`full`: boolean<br>`fill`: boolean<br>`hero`: boolean<br>`leaving`: boolean<br>`orbs`: boolean<br>`start`: Snippet<br>`progress`: Snippet<br>`trail`: Snippet<br>`art`: Snippet<br>`aside`: Snippet<br>`foot`: Snippet<br>`end`: Snippet | svelte | svelte-only | `styles/elements/setup-stage.css` |
 | **SetupStep** | `kicker*`: string<br>`title*`: string<br>`body`: string<br>`dir`: number<br>`instant`: boolean<br>`deferControls`: boolean<br>`hero`: boolean<br>`heading`: HTMLHeadingElement \| null<br>`status`: Snippet | svelte | svelte-only | `styles/elements/page-hero.css, styles/elements/setup-step.css` |
 | **Spacer** | `size`: 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| 8<br>`grow`: boolean | svelte + astro | stable | `styles/elements/layout.css` |
-| **Stack** | `gap`: 0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| 8<br>`align`: 'start' \| 'center' \| 'end'<br>`as`: T | svelte + astro | stable | `styles/elements/layout.css` |
+| **Stack** | `hideWhenInert`: 'collapse' \| 'reserve'<br>`gap`: 0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7 \| 8<br>`align`: 'start' \| 'center' \| 'end'<br>`as`: T | svelte + astro | stable | `styles/elements/layout.css` |
 | **SwapStack** | `alternate*`: boolean<br>`primary*`: Snippet<br>`secondary*`: Snippet | svelte | svelte-only | `styles/elements/swap-stack.css` |
 | **Well** | `container`: boolean<br>`as`: T | svelte + astro | stable | `styles/elements/well.css` |
 | **Window** | none | astro<br>*Astro only: a static frame around a screenshot-like body; the title and actions are named slots.* | astro-only | `styles/elements/window.css` |
@@ -134,7 +134,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **SkipLink** | `href*`: string<br>`label`: string | svelte + astro | stable | `styles/elements/skip-link.css` |
 | **SocialRail** | `items*`: readonly { label: string; href: string; icon: IconName }[]<br>`label*`: string<br>`size`: number | svelte + astro | stable | `styles/elements/nav.css` |
 | **Stepper** | `steps*`: readonly StepperStep[]<br>`current*`: number<br>`label*`: string<br>`orientation`: 'horizontal' \| 'vertical'<br>`maxStep`: number<br>`compact`: boolean<br>`onSelect`: (index: number) => void | svelte + astro<br>*Clickable steps (`onSelect`) are Svelte only; Astro renders the static rail.* | stable | `styles/elements/stepper.css` |
-| **Topbar** | `brand*`: UiBrand<br>`crumbs`: UiCrumb[]<br>`crumbLabel`: string<br>`clock`: boolean<br>`clockText`: string<br>`railed`: boolean<br>`context`: UiTopbarContext<br>`actions`: Snippet<br>`account`: Snippet | svelte + astro | stable | `styles/elements/shell.css` |
+| **Topbar** | `brand*`: UiBrand<br>`showBrand`: boolean<br>`crumbs`: UiCrumb[]<br>`crumbLabel`: string<br>`clock`: boolean<br>`clockText`: string<br>`railed`: boolean<br>`context`: UiTopbarContext<br>`actions`: Snippet<br>`account`: Snippet | svelte + astro | stable | `styles/elements/shell.css` |
 
 ## Data
 
@@ -181,7 +181,6 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **BackgroundOrbs** | none | svelte + astro | stable | `styles/elements/bg-orbs.css, styles/orbs.css` |
 | **Brackets** | `variant`: 'page' \| 'loader'<br>`label`: string | svelte + astro | stable | `styles/elements/brackets.css` |
 | **CardAtmosphere** | none | svelte + astro | stable | `styles/elements/card.css` |
-| **Cursor** | none | svelte + astro | stable | `styles/elements/cursor.css` |
 | **FooterSky** | none | svelte + astro | stable | `styles/elements/footer.css` |
 | **LightField** | none | svelte + astro | stable | `styles/elements/light-field.css` |
 | **NavProgress** | none | svelte + astro | stable | `styles/elements/nav-progress.css` |

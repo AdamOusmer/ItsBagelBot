@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import RootShell from '@bagel/kit/components/RootShell.svelte';
   let { children } = $props();
-  const data = $derived(page.data as { locale: string; cursorEnabled: boolean });
+  const data = $derived(page.data as { locale: string });
 
   const DEFAULT_TITLE = 'ItsBagelBot Admin';
 </script>
@@ -14,7 +14,7 @@
 </svelte:head>
 
 {#key data.locale}
-  <RootShell locale={data.locale} cursorEnabled={data.cursorEnabled}>
+  <RootShell locale={data.locale}>
     {@render children()}
   </RootShell>
 {/key}

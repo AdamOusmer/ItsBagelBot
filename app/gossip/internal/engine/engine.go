@@ -24,11 +24,8 @@ const defaultTimeout = 5 * time.Second
 
 var badRequestReply = []byte(`{"error":"bad request"}`)
 
-var handlerPolicy = bus.RPCPoolPolicy{MinWorkers: 1, MaxWorkers: 4, QueueDepth: 4}
-
 // Handlers run concurrently with themselves; one closing over mutable state must guard it.
 func Serve(wiring bus.RPCWiring, prefix string, providers []provider.Provider) error {
-	wiring.Pool = handlerPolicy
 	for _, p := range providers {
 		for _, ep := range p.Endpoints() {
 			subject := gossiprpc.Subject(prefix, p.Name(), ep.Name)
@@ -53,12 +50,15 @@ type serverEndpoint struct {
 }
 
 func (e serverEndpoint) subscribe(wiring bus.RPCWiring) error {
+	wiring.Pool.MaxWorkers = max(wiring.Pool.MaxWorkers, e.spec.BatchWidth)
 	timeout := e.spec.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
 	return bus.ServeMsg(wiring.Within(timeout), e.subject, e.handle)
 }
+
+var fetchStage = monitor.NewStage("gossip.fetch")
 
 func (e serverEndpoint) handle(ctx context.Context, msg *nats.Msg) {
 	start := time.Now()
@@ -81,8 +81,13 @@ func (e serverEndpoint) handle(ctx context.Context, msg *nats.Msg) {
 
 	fetchCtx, cancel := core.FetchContext(ctx)
 	defer cancel()
-	body := encode(e.subject, e.spec.Handle(fetchCtx, req), log)
-	recordOutcome(txn, core.ReplyOutcome(fetchCtx, body))
+	started := time.Now()
+	result := e.spec.Handle(fetchCtx, req)
+	elapsed := time.Since(started)
+	body := encode(e.subject, result, log)
+	outcome := core.ReplyOutcome(fetchCtx, body)
+	fetchStage.Observe(elapsed, outcome != "ok")
+	recordOutcome(txn, outcome)
 	e.respondAndLog(msg, start, txn, body)
 }
 

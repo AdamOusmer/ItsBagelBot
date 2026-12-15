@@ -143,7 +143,6 @@ var runtimeModules = []RuntimeModule{
 	named("shoutout", RuntimeOptIn),
 	named("alerts", RuntimeDefault),
 	{Key: "automations", Name: "automations", Kind: RuntimeOptIn, Beta: true},
-	{Key: "automod", Name: "automod", Kind: RuntimeDefault, Beta: true},
 	{Key: "channelpoints", Name: "channelpoints", Kind: RuntimeOptIn, ProtectReplay: true},
 	{Key: "govee", Name: "govee", Kind: RuntimeOptIn, ProtectReplay: true},
 	named("triggers", RuntimeOptIn),

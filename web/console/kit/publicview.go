@@ -15,7 +15,6 @@ type PublicRequest struct {
 	Locale  Locale
 	Path    string
 	Query   url.Values
-	Cursor  bool
 	Catalog *Catalog
 }
 
@@ -216,7 +215,6 @@ func publicFuncs(ctx context.Context) template.FuncMap {
 		"publicNav":     request.nav,
 		"publicFooter":  request.footer,
 		"publicPath":    func() string { return request.Path },
-		"publicCursor":  func() bool { return request.Cursor },
 		"publicLocale":  func() string { return string(request.Locale) },
 		"publicInstall": func() string { return request.dashboardHref("/?install=1") },
 		"publicLocales": request.localeOptions,

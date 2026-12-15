@@ -12,49 +12,59 @@ const BEACON = 'bam.nr-data.net';
 export const LOADER_SRC = 'https://js-agent.newrelic.com/nr-loader-full-1.325.1.min.js';
 export const LOADER_INTEGRITY = 'sha384-llGFqduDSwEpoydG1GFJRdASdXNzF8POS+RVTXb5BQonPh8twnB0DJ2uVRSh/JMu';
 
-const SECRET_SELECTOR = [
-  'input[type="password"]',
-  '[name="client_id"]',
-  '[name="client_secret"]',
+const BLOCK_SELECTOR = [
+  '.nr-block',
+  '.bolota',
+  'script',
+  'meta',
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]',
+  '[value]',
+  '[placeholder]',
+  '[alt]',
+  '[title]',
+  '[aria-label]',
+  '[aria-valuetext]',
+  '[src]',
+  '[srcset]',
+  '[style*="url("]',
+  'a[href]',
+  '[formaction]',
+  '[action*="?"]',
   '[name*="token"]',
   '[name*="secret"]',
   '[name*="api_key"]',
-  '[name*="apikey"]',
-  '[autocomplete="new-password"]',
-  '[autocomplete="current-password"]',
-  '.nr-block'
+  '[name*="apikey"]'
 ].join(',');
-
-const IDENTITY_TEXT = [
-  '.nr-mask',
-  '.bb-profile__head b',
-  '.bb-profile-topbar__op-id b',
-  '.bb-profile-rail__who b',
-  '.bb-topbar-ctx__text',
-  '.bb-topbar__clock'
-].join(',');
-
-const MASK_SELECTOR = `${SECRET_SELECTOR},${IDENTITY_TEXT}`;
-const BLOCK_SELECTOR = `${SECRET_SELECTOR},.bolota`;
 
 export function replayInit() {
   return {
     privacy: { cookies_enabled: true },
     session_replay: {
       enabled: true,
-      mask_all_inputs: false,
-      mask_text_selector: MASK_SELECTOR,
+      mask_all_inputs: true,
+      mask_text_selector: '*',
       mask_input_options: { password: true },
       block_selector: BLOCK_SELECTOR,
       collect_fonts: false,
       inline_images: false
     },
     session_trace: { enabled: true },
-    ajax: { capture_payloads: 'none' },
+    ajax: { enabled: false, capture_payloads: 'none' },
+    generic_events: { enabled: false },
+    jserrors: { enabled: false },
+    user_actions: { enabled: false },
+    soft_navigations: { enabled: false },
     distributed_tracing: { enabled: false },
     logging: { enabled: false },
     page_action: { enabled: false },
-    obfuscate: [{ regex: /([?&](?:code|state)=)[^&#\s"']*/g, replacement: '$1redacted' }]
+    obfuscate: [
+      { regex: /\?[^\s"'<>\\]*/g, replacement: '?redacted' },
+      { regex: /(\/[^\s"'<>\\/?#]*)#[^\s"'<>\\]*/g, replacement: '$1#redacted' },
+      { regex: /(\/(?:automations|flows|u)\/)[^\s"'<>\\/?#]+/gi, replacement: '$1redacted' }
+    ]
   };
 }
 
@@ -67,18 +77,45 @@ export function replayGlobals(config: ReplayConfig) {
   };
 }
 
+const REPLAY_CHANNEL = 'dashboard-replay-consent';
+let listener: BroadcastChannel | undefined;
 let started = false;
+let withdrawn = false;
 
-export const replayStarted = (): boolean => started;
+function pauseReplay(): void {
+  withdrawn = true;
+  listener?.close();
+  listener = undefined;
+  const agent = (window as Window & { newrelic?: { pauseReplay?: () => void } }).newrelic;
+  agent?.pauseReplay?.();
+}
+
+export function withdrawReplay(): void {
+  pauseReplay();
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel(REPLAY_CHANNEL);
+  channel.postMessage('withdrawn');
+  channel.close();
+}
+
+export const replayWithdrawn = (): boolean => withdrawn;
 
 export function startReplay(config: ReplayConfig): void {
-  if (started) return;
+  if (started || withdrawn) return;
   started = true;
+  if (typeof BroadcastChannel !== 'undefined') {
+    listener = new BroadcastChannel(REPLAY_CHANNEL);
+    listener.onmessage = ({ data }) => {
+      if (data === 'withdrawn') pauseReplay();
+    };
+  }
   Object.assign(window, { NREUM: replayGlobals(config) });
   const script = document.createElement('script');
   script.src = LOADER_SRC;
   script.integrity = LOADER_INTEGRITY;
   script.crossOrigin = 'anonymous';
+  script.referrerPolicy = 'no-referrer';
   script.async = true;
+  script.onload = () => { if (withdrawn) pauseReplay(); };
   document.head.append(script);
 }

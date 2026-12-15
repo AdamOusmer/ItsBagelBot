@@ -210,7 +210,7 @@ func (v *ValkeyRecent) noteFailure(failed int64, first error) {
 	}
 	now := time.Now().UnixNano()
 	last := v.lastWriteLogNs.Load()
-	if last == 0 || now-last > int64(campaignErrLogInterval) {
+	if last == 0 || now-last > int64(30*time.Second) {
 		if v.lastWriteLogNs.CompareAndSwap(last, now) {
 			v.log.Warn("nuke recent-chat store errors",
 				zap.Int64("suppressed", v.errPending.Load()+failed),

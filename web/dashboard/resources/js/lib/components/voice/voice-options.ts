@@ -8,16 +8,26 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 
 const GROUPS = ['energetic', 'warm', 'calm', 'authoritative'] as const;
 
+export const VOICE_SETTLE_MS = 260;
+
+const ordered = GROUPS.flatMap((group) => CLOUD_VOICE_CATALOG
+  .filter(([, character]) => VOICE_GROUPS[character] === group));
+
+export const wheelVoices = Object.freeze(ordered.map(([name]) => name));
+
+export function wheelPosition(index: number): number {
+  const span = wheelVoices.length;
+  return index + span * (1 - Math.floor(Math.round(index) / span));
+}
+
 export function voiceOptions(t: Translate): SelectOption[] {
-  return GROUPS.flatMap((group) => CLOUD_VOICE_CATALOG
-    .filter(([, character]) => VOICE_GROUPS[character] === group)
-    .map(([name, character]) => ({
-      value: name,
-      label: name,
-      description: t(`voice.character.${character.toLowerCase()}`),
-      group: t(`voice.group.${group}`),
-      searchText: character
-    })));
+  return ordered.map(([name, character]) => ({
+    value: name,
+    label: name,
+    description: t(`voice.character.${character.toLowerCase()}`),
+    group: t(`voice.group.${VOICE_GROUPS[character]}`),
+    searchText: character
+  }));
 }
 
 export function styleOptions(t: Translate): SelectOption[] {

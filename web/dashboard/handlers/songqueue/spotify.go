@@ -145,10 +145,11 @@ func exchangeCode(r *web.Request, svc *services.Services, userID, code string) (
 	if err == nil && reply.Error == "" {
 		return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes, warning: reply.Warning}, nil
 	}
-	svc.Log.Warn("spotify code exchange failed", zap.Error(err), zap.String("reply", reply.Error))
 	if err == nil && reply.Error == gossiprpc.SpotifyCodeInvalidClient {
+		svc.Log.Warn("spotify code exchange rejected invalid client")
 		return spotifyGrant{}, connectFailure{gossiprpc.SpotifyCodeInvalidClient}
 	}
+	svc.Log.Warn("spotify code exchange failed", zap.Error(err))
 	return spotifyGrant{}, connectFailure{"oauth"}
 }
 

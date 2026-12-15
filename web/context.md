@@ -2,7 +2,7 @@
 
 `web/` contains two Go consoles and a Bun workspace for Kit, Marketing, Docs and AI. The reusable `@bagel/ui` design system lives outside this workspace at `ui/` and is linked by the workspace install script.
 
-Use the [shared vocabulary](../CONTEXT.md) and [context map](../CONTEXT-MAP.md), then load only the guide for the app or package you are changing.
+Start with the affected app below. Look up unfamiliar terms in the [glossary](../CONTEXT.md) and service owners in the [context map](../CONTEXT-MAP.md).
 
 | Area | Responsibility | Guide |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Use the [shared vocabulary](../CONTEXT.md) and [context map](../CONTEXT-MAP.md),
 - Dashboard and Admin serve Inertia pages written in Svelte from Go. Marketing and Docs use Astro. Read each app's scripts instead of assuming all apps build or test the same way.
 - Product vocabulary is shared across UI copy, validation, Go contracts, and bot behavior. Premium access, Tebex subscriptions, account VIP, Twitch VIP, and trial channels are different concepts.
 - Kit carries ItsBagelBot-specific semantics; UI carries reusable presentation and interaction. Decide ownership before adding a component or catalog entry.
+- [console/](console/) holds the Go server code both consoles share: sessions, RPC, forms, OAuth and caching. Code used by one console stays in that app.
 - Web server handlers reach domain services through the established server/RPC helpers. Trace DTO changes to the Go owner rather than introducing another service's direct database reads.
 - `package.json` is the command authority. The workspace `test` script runs isolated Bun suites, excludes browser specs and checks bundle and motion budgets. Each console has its own npm lockfile.
 - Avoid exploring `node_modules`, `.astro`, `build`, or `dist` to learn source behavior. Generated catalogs have source generators documented in the package guides.

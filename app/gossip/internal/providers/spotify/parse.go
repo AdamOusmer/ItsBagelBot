@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
@@ -46,7 +47,7 @@ func (r resolvedInput) cacheKey() string {
 		return "share:" + r.text
 	default:
 		// A new matcher must not reuse an old cached first-result selection.
-		return "text:v10:" + r.text
+		return "text:v11:" + r.text
 	}
 }
 
@@ -246,6 +247,7 @@ type searchCandidate struct {
 	corrected     bool
 	offset        int
 	checkPlain    bool
+	inferred      bool
 }
 
 func (c searchCandidate) hasFields() bool { return c.song != "" || c.artist != "" }
@@ -259,7 +261,7 @@ func (c searchCandidate) fields() searchFields {
 
 func (c searchCandidate) plainFallback() searchCandidate {
 	q := strings.TrimSpace(c.song + " " + c.artist)
-	return searchCandidate{q: q, name: viaText, song: c.song, artist: c.artist, match: c.match, confirmCredit: c.confirmCredit}
+	return searchCandidate{q: q, name: viaText, song: c.song, artist: c.artist, match: c.match, corrected: c.corrected, confirmCredit: c.confirmCredit}
 }
 
 func (raw matchText) validLength() bool {
@@ -275,28 +277,67 @@ func planTextSearch(raw matchText) []searchCandidate {
 		return []searchCandidate{candidate}
 	}
 	plain := searchCandidate{q: s.text, name: viaText}
-	convention := normalizedQuery{text: trimLeadingFiller(matchText(s.text))}
-	split := convention.splitBy()
+	trimmed := normalizedQuery{text: trimLeadingFiller(matchText(s.text))}
+	plan := trimmed.conventionPlan(plain)
+	if trimmed == s {
+		return plan
+	}
+	for _, candidate := range s.conventionPlan(plain) {
+		if candidate.hasFields() && !alreadyPlanned(candidate, plan) {
+			plan = append(plan, candidate)
+		}
+	}
+	return plan
+}
+
+func (s normalizedQuery) conventionPlan(plain searchCandidate) []searchCandidate {
+	if split := s.splitDash(); split.ok {
+		return split.dashPlan(plain)
+	}
+	split := s.splitBy()
 	first, ok := split.candidate()
 	if !ok {
-		return convention.dashPlan(plain)
+		return s.tightDashPlan(plain)
 	}
-	if len(strings.Fields(split.left)) == 1 {
+	first.inferred = split.plainFirst
+	if first.inferred || len(strings.Fields(split.left)) == 1 {
 		return []searchCandidate{plain, first}
 	}
 	first.checkPlain = true
 	return []searchCandidate{first, plain}
 }
 
-func (s normalizedQuery) dashPlan(plain searchCandidate) []searchCandidate {
-	split := s.splitDash()
-	if !split.ok {
-		return []searchCandidate{plain}
-	}
+func (split textSplit) dashPlan(plain searchCandidate) []searchCandidate {
 	reverse, _ := split.candidate()
 	split.swap()
 	first, _ := split.candidate()
 	return []searchCandidate{first, reverse, plain}
+}
+
+func (s normalizedQuery) tightDashPlan(plain searchCandidate) []searchCandidate {
+	left, right, ok := strings.Cut(s.text, "-")
+	if !ok || strings.Contains(right, "-") {
+		return []searchCandidate{plain}
+	}
+	if endsInDigit(left) {
+		return []searchCandidate{plain}
+	}
+	if !strings.Contains(left, " ") || !strings.Contains(right, " ") {
+		return []searchCandidate{plain}
+	}
+	pair := textSplit{left: left, right: right}
+	first, ok := pair.candidate()
+	if !ok {
+		return []searchCandidate{plain}
+	}
+	pair.swap()
+	reverse, _ := pair.candidate()
+	return []searchCandidate{plain, first, reverse}
+}
+
+func endsInDigit(text string) bool {
+	last, _ := utf8.DecodeLastRuneInString(text)
+	return unicode.IsDigit(last)
 }
 
 func trimLeadingFiller(text matchText) string {
@@ -311,6 +352,7 @@ func trimLeadingFiller(text matchText) string {
 type normalizedQuery struct{ text string }
 
 type textSplit struct {
+	plainFirst  bool
 	left, right string
 	ok          bool
 }
@@ -333,13 +375,21 @@ func (t textSplit) candidate() (searchCandidate, bool) {
 
 func (s normalizedQuery) splitBy() textSplit {
 	fields := strings.Fields(s.text)
+	index := 0
 	for i := len(fields) - 2; i >= 1; i-- {
-		if !strings.EqualFold(fields[i], "by") {
-			continue
+		if fields[i] == "by" {
+			index = i
+			break
 		}
-		return textSplit{left: strings.Join(fields[:i], " "), right: strings.Join(fields[i+1:], " "), ok: true}
+		switch fields[i] {
+		case "di", "de", "von", "por", "par", "do", "da", "dos", "das", "av", "van", "door", "od", "af", "dello", "della":
+			index = max(index, i)
+		}
 	}
-	return textSplit{}
+	if index == 0 {
+		return textSplit{}
+	}
+	return textSplit{left: strings.Join(fields[:index], " "), right: strings.Join(fields[index+1:], " "), ok: true, plainFirst: fields[index] != "by"}
 }
 
 func (q normalizedQuery) splitDash() textSplit {

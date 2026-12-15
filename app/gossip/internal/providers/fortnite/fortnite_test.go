@@ -218,14 +218,13 @@ func TestStatsSeasonWindow(t *testing.T) {
 type seasonRaceUpstream struct {
 	seasonCalls   int32
 	seasonStarted chan struct{}
-	accountFailed chan struct{}
-	seasonCtxErr  error
+	releaseSeason chan struct{}
 }
 
 func newSeasonRaceUpstream() *seasonRaceUpstream {
 	return &seasonRaceUpstream{
 		seasonStarted: make(chan struct{}),
-		accountFailed: make(chan struct{}),
+		releaseSeason: make(chan struct{}),
 	}
 }
 
@@ -235,18 +234,15 @@ func (u *seasonRaceUpstream) calls() int32 {
 
 func (u *seasonRaceUpstream) handler(t *testing.T) http.Handler {
 	t.Helper()
+	stats := newStatsUpstream(t, "Ninja", syntheticBlob)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == seasonPath:
 			u.serveSeason(t, w, r)
 		case r.URL.Path == displayNamePath+"Ghosty":
 			u.serveFailingAccount(t, w)
-		case strings.EqualFold(r.URL.Path, displayNamePath+"Ninja"):
-			_, _ = w.Write([]byte(`{"id":"deadbeef","displayName":"Ninja"}`))
-		case r.URL.Path == statsLookupPath:
-			_, _ = w.Write([]byte(syntheticBlob))
 		default:
-			t.Errorf("unexpected stats-upstream path %s", r.URL.Path)
+			stats.ServeHTTP(w, r)
 		}
 	})
 }
@@ -256,11 +252,10 @@ func (u *seasonRaceUpstream) serveSeason(t *testing.T, w http.ResponseWriter, r 
 	if atomic.AddInt32(&u.seasonCalls, 1) == 1 {
 		close(u.seasonStarted)
 		select {
-		case <-u.accountFailed:
-		case <-time.After(2 * time.Second):
-			t.Error("account leg never resolved")
+		case <-u.releaseSeason:
+		case <-r.Context().Done():
+			t.Error("shared season fetch was canceled before the missing account reply")
 		}
-		u.seasonCtxErr = r.Context().Err()
 	}
 	_, _ = w.Write([]byte(seasonBody))
 }
@@ -274,7 +269,6 @@ func (u *seasonRaceUpstream) serveFailingAccount(t *testing.T, w http.ResponseWr
 	}
 	w.WriteHeader(http.StatusNotFound)
 	_, _ = w.Write([]byte(`{"status":404,"error":"Upstream API error: not found"}`))
-	close(u.accountFailed)
 }
 
 func TestStatsSeasonSurvivesAccountFailure(t *testing.T) {
@@ -282,8 +276,8 @@ func TestStatsSeasonSurvivesAccountFailure(t *testing.T) {
 	p := newTestProvider(t, race.handler(t), providertest.Forbid(t))
 
 	reply := providertest.Call[gossiprpc.FortniteStatsReply](t, p, "stats", gossiprpc.Request{Account: "Ghosty", TimeWindow: "season"})
+	close(race.releaseSeason)
 	assert.Equal(t, "player not found", reply.Error)
-	assert.NoError(t, race.seasonCtxErr, "the account leg's failure must not cancel the shared season fetch")
 
 	reply2 := providertest.Call[gossiprpc.FortniteStatsReply](t, p, "stats", gossiprpc.Request{Account: "Ninja", TimeWindow: "season"})
 	require.Empty(t, reply2.Error)
@@ -301,16 +295,13 @@ func newSlowSeasonUpstream() *slowSeasonUpstream {
 
 func (u *slowSeasonUpstream) handler(t *testing.T) http.Handler {
 	t.Helper()
+	stats := newStatsUpstream(t, "Ninja", syntheticBlob)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case seasonPath:
+		if r.URL.Path == seasonPath {
 			u.parkUntilHangup(t, r)
-		case displayNamePath + "Ghosty":
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"status":404,"error":"Upstream API error: not found"}`))
-		default:
-			t.Errorf("unexpected stats-upstream path %s", r.URL.Path)
+			return
 		}
+		stats.ServeHTTP(w, r)
 	})
 }
 
@@ -329,10 +320,12 @@ func TestStatsSeasonLegIsBounded(t *testing.T) {
 	p := newTestProvider(t, up.handler(t), providertest.Forbid(t))
 
 	start := time.Now()
-	reply := providertest.Call[gossiprpc.FortniteStatsReply](t, p, "stats", gossiprpc.Request{Account: "Ghosty", TimeWindow: "season"})
+	reply := providertest.Call[gossiprpc.FortniteStatsReply](t, p, "stats", gossiprpc.Request{Account: "Ninja", TimeWindow: "season"})
 	elapsed := time.Since(start)
 
-	assert.Equal(t, "player not found", reply.Error)
+	require.Empty(t, reply.Error)
+	assert.Equal(t, "lifetime", reply.Window)
+
 	assert.GreaterOrEqual(t, elapsed, seasonResolveTimeout,
 		"the season leg cannot end before its own bound")
 	assert.Less(t, elapsed, seasonResolveTimeout+2*time.Second,

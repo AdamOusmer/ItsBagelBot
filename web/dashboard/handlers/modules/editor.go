@@ -16,7 +16,6 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -36,7 +35,7 @@ func freshCookie(r *web.Request, id string, set bool) *http.Cookie {
 }
 
 func moduleOn(rows []contract.ModuleView, name string) bool {
-	row := commands.ModuleRow(rows, name)
+	row := services.ModuleRow(rows, name)
 	return row != nil && row.IsEnabled
 }
 
@@ -106,7 +105,7 @@ func fillProps(r *web.Request, userID string, def catalog.ModuleDef, props inert
 }
 
 func fill(props inertia.Props, def catalog.ModuleDef, rows []contract.ModuleView) {
-	row := commands.ModuleRow(rows, def.ID)
+	row := services.ModuleRow(rows, def.ID)
 	props["config"], props["revision"] = services.ModuleEditState(row)
 	if row != nil {
 		props["enabled"] = row.IsEnabled
