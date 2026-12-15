@@ -55,6 +55,12 @@ func (s *Services) CheckoutBasketCreate(ctx context.Context, req transactionsrpc
 	return CheckoutBasket{Ident: reply.Ident, CheckoutURL: httpsURL(reply.CheckoutURL), RecipientLogin: reply.RecipientLogin}, nil
 }
 
+func (s *Services) TrialDays(ctx context.Context, userID string) (int, error) {
+	subject := s.Config.Subjects.Transactions + "." + transactionsrpc.VerbTrialOffer
+	reply, err := rpc.Request[transactionsrpc.TrialOfferReply](ctx, s.RPC, rpc.Call{Subject: subject, Body: transactionsrpc.TrialOfferRequest{UserID: userID}, Timeout: rpc.ReadTimeout})
+	return reply.TrialDays, err
+}
+
 type BillingLinks struct {
 	CancelURL *string `json:"cancelUrl"`
 }

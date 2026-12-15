@@ -22,15 +22,16 @@ import (
 const DefaultBaseURL = "https://headless.tebex.io"
 
 type Config struct {
-	WebhookSecret string
-	WebstoreToken string
-	PrivateKey    string
-	PackageID     int
-	PackageType   string
-	CompleteURL   string
-	CancelURL     string
-	BaseURL       string
-	HTTPClient    *http.Client
+	WebhookSecret  string
+	WebstoreToken  string
+	PrivateKey     string
+	PackageID      int
+	TrialPackageID int
+	PackageType    string
+	CompleteURL    string
+	CancelURL      string
+	BaseURL        string
+	HTTPClient     *http.Client
 }
 
 type Client struct {
@@ -53,6 +54,21 @@ type basketLinks struct {
 	Checkout string
 }
 
+type basketLink struct {
+	Rel      string `json:"rel"`
+	Name     string `json:"name"`
+	Href     string `json:"href"`
+	URL      string `json:"url"`
+	Checkout string `json:"checkout"`
+}
+
+func (l basketLink) checkoutURL() string {
+	if strings.EqualFold(l.Rel, "checkout") || strings.EqualFold(l.Name, "checkout") {
+		return cmp.Or(l.Checkout, l.Href, l.URL)
+	}
+	return l.Checkout
+}
+
 func (l *basketLinks) UnmarshalJSON(data []byte) error {
 
 	data = bytes.TrimSpace(data)
@@ -71,31 +87,12 @@ func (l *basketLinks) UnmarshalJSON(data []byte) error {
 		l.Checkout = obj.Checkout
 		return nil
 	case '[':
-		var arr []struct {
-			Rel      string `json:"rel"`
-			Name     string `json:"name"`
-			Href     string `json:"href"`
-			URL      string `json:"url"`
-			Checkout string `json:"checkout"`
-		}
-		if err := codec.Unmarshal(data, &arr); err != nil {
+		var links []basketLink
+		if err := codec.Unmarshal(data, &links); err != nil {
 			return err
 		}
-		for _, link := range arr {
-			if link.Checkout != "" {
-				l.Checkout = link.Checkout
-				return nil
-			}
-			if strings.EqualFold(link.Rel, "checkout") || strings.EqualFold(link.Name, "checkout") {
-				if link.Href != "" {
-					l.Checkout = link.Href
-					return nil
-				}
-				if link.URL != "" {
-					l.Checkout = link.URL
-					return nil
-				}
-			}
+		for _, link := range links {
+			l.Checkout = cmp.Or(l.Checkout, link.checkoutURL())
 		}
 		return nil
 	case '"':
@@ -135,6 +132,16 @@ type BasketSpec struct {
 	GiftedByID  uint64
 	PackageType string
 	GiftMessage string
+	Trial       bool
+}
+
+func (c *Client) OffersTrial() bool { return c.cfg.TrialPackageID > 0 }
+
+func (c *Client) packageID(spec BasketSpec) int {
+	if spec.Trial {
+		return c.cfg.TrialPackageID
+	}
+	return c.cfg.PackageID
 }
 
 func (c *Client) basketPayload(spec BasketSpec) (map[string]any, error) {
@@ -174,7 +181,7 @@ func (c *Client) CreateBasket(ctx context.Context, spec BasketSpec) (Basket, err
 	}
 
 	addPackage := map[string]any{
-		"package_id": c.cfg.PackageID,
+		"package_id": c.packageID(spec),
 		"quantity":   1,
 		"type":       cmp.Or(spec.PackageType, c.cfg.PackageType),
 	}

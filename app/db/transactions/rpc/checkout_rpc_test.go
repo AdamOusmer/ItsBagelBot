@@ -15,6 +15,7 @@ import (
 
 	"ItsBagelBot/app/db/transactions/ent"
 	"ItsBagelBot/app/db/transactions/ent/enttest"
+	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
@@ -68,7 +69,7 @@ func checkoutProvider(t *testing.T, db *ent.Client, userID uint64, failPackage b
 		_, _ = w.Write([]byte(`{"data":{"ident":"basket","links":{"checkout":"https://checkout.example/basket"}}}`))
 	}))
 	t.Cleanup(provider.Close)
-	client, err := tebex.New(tebex.Config{WebhookSecret: "webhook-secret", WebstoreToken: "store", PrivateKey: "private", PackageID: 42, BaseURL: provider.URL})
+	client, err := tebex.New(tebex.Config{WebhookSecret: "webhook-secret", WebstoreToken: "store", PrivateKey: "private", PackageID: 42, TrialPackageID: 43, BaseURL: provider.URL})
 	require.NoError(t, err)
 	return client, calls
 }
@@ -203,8 +204,63 @@ func newCheckoutHarness(t *testing.T, leaseUser uint64, lookup func(usersrpc.Adm
 			return lookup(req)
 		}))
 	}
-	require.NoError(t, SubscribeCheckout(wiring, client, CheckoutConfig{Prefix: "checkout", UserGetSubject: "users.get", Guard: NewCheckoutGuard(db, fakeCoverage{})}))
+	require.NoError(t, SubscribeCheckout(wiring, client, CheckoutConfig{Prefix: "checkout", UserGetSubject: "users.get", Guard: NewCheckoutGuard(db, fakeCoverage{}), History: repository.NewTransactions(db)}))
 	return h
+}
+
+func requestTrialOffer(t *testing.T, nc *nats.Conn, userID string) transactionsrpc.TrialOfferReply {
+	t.Helper()
+	reply, err := bus.RequestJSONTimeout[transactionsrpc.TrialOfferReply](t.Context(), nc, "checkout.trial_offer", transactionsrpc.TrialOfferRequest{UserID: userID}, 3*time.Second)
+	require.NoError(t, err)
+	return reply
+}
+
+func TestTrialIsOfferedOnlyToAccountsTebexNeverBilled(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		event       repository.WebhookEvent
+		packageType string
+		wantDays    int
+		wantPackage float64
+	}{
+		{name: "new account on monthly", packageType: "subscription", wantDays: 14, wantPackage: 43},
+		{name: "new account on one month", packageType: "single", wantDays: 14, wantPackage: 42},
+		{name: "used its trial", event: repository.WebhookEvent{Type: "recurring-payment.trial.started", Status: repository.WebhookProcessed, UserID: 7}, packageType: "subscription", wantPackage: 42},
+		{name: "another account was billed", event: repository.WebhookEvent{Type: "payment.completed", Status: repository.WebhookProcessed, UserID: 8}, packageType: "subscription", wantDays: 14, wantPackage: 43},
+		{name: "a failed event is not a purchase", event: repository.WebhookEvent{Type: "payment.completed", Status: repository.WebhookFailed, UserID: 7}, packageType: "subscription", wantDays: 14, wantPackage: 43},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newCheckoutHarness(t, 7, nil)
+			if tc.event.Type != "" {
+				tc.event.ID = "evt"
+				require.NoError(t, repository.NewTransactions(h.db).SaveWebhookEvent(t.Context(), tc.event))
+			}
+			require.Equal(t, tc.wantDays, requestTrialOffer(t, h.nc, "7").TrialDays)
+			require.Empty(t, requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", PackageType: tc.packageType}).Error)
+			_, added := checkoutCalls(t, h.calls)
+			require.Equal(t, map[string]any{"package_id": tc.wantPackage, "quantity": float64(1), "type": tc.packageType}, added)
+		})
+	}
+}
+
+func TestTrialIsNotOfferedWithoutATrialPackage(t *testing.T) {
+	client, err := tebex.New(tebex.Config{WebstoreToken: "store", PackageID: 42})
+	require.NoError(t, err)
+	nc := testnats.Connect(t)
+	require.NoError(t, SubscribeCheckout(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, client, CheckoutConfig{Prefix: "checkout"}))
+	require.Equal(t, transactionsrpc.TrialOfferReply{}, requestTrialOffer(t, nc, "7"))
+}
+
+func TestCheckoutStopsWhenTrialEligibilityIsUnknown(t *testing.T) {
+	h := newCheckoutHarness(t, 7, nil)
+	broken := enttest.Open(t, testdb.Driver, testdb.MemDSN(testdb.Name(t.Name()+"-history")))
+	require.NoError(t, broken.Close())
+	client, calls := checkoutProvider(t, h.db, 7, false)
+	require.NoError(t, SubscribeCheckout(bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, client, CheckoutConfig{Prefix: "broken", Guard: NewCheckoutGuard(h.db, fakeCoverage{}), History: repository.NewTransactions(broken)}))
+	reply, err := bus.RequestJSONTimeout[transactionsrpc.BasketCreateReply](t.Context(), h.nc, "broken.basket_create", transactionsrpc.BasketCreateRequest{UserID: "7", PackageType: "subscription"}, 3*time.Second)
+	require.ErrorContains(t, err, "checkout is unavailable right now")
+	require.Empty(t, reply.CheckoutURL)
+	require.Empty(t, calls, "an account promised a trial must not reach the paid package")
 }
 
 func (h *checkoutHarness) customOf(t *testing.T, call checkoutProviderCall) map[string]any {

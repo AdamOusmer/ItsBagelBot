@@ -186,13 +186,14 @@ func setupCheckout(runtime checkoutRuntime) (configured, auth bool) {
 	}
 
 	tebexClient, err := tebex.New(tebex.Config{
-		WebhookSecret: runtime.webhookSecret,
-		WebstoreToken: webstoreToken,
-		PrivateKey:    privateKey,
-		PackageID:     packageID,
-		PackageType:   env.Get("TEBEX_PACKAGE_TYPE", "subscription"),
-		CompleteURL:   dashboardOrigin + "/billing?checkout=complete",
-		CancelURL:     dashboardOrigin + "/billing?checkout=cancelled",
+		WebhookSecret:  runtime.webhookSecret,
+		WebstoreToken:  webstoreToken,
+		PrivateKey:     privateKey,
+		PackageID:      packageID,
+		TrialPackageID: env.GetInt("TEBEX_TRIAL_PACKAGE_ID", 0),
+		PackageType:    env.Get("TEBEX_PACKAGE_TYPE", "subscription"),
+		CompleteURL:    dashboardOrigin + "/billing?checkout=complete",
+		CancelURL:      dashboardOrigin + "/billing?checkout=cancelled",
 	})
 	if err != nil {
 		log.Fatal("failed to build tebex client", zap.Error(err))
@@ -205,7 +206,7 @@ func setupCheckout(runtime checkoutRuntime) (configured, auth bool) {
 	if err := rpc.SubscribeCheckout(
 		bus.RPCWiring{NC: nc, App: nrApp, Queue: queueGroup, Log: log},
 		tebexClient,
-		rpc.CheckoutConfig{Prefix: prefix, UserGetSubject: userGetSubject, Guard: guard},
+		rpc.CheckoutConfig{Prefix: prefix, UserGetSubject: userGetSubject, Guard: guard, History: repository.NewTransactions(db)},
 	); err != nil {
 		log.Fatal("failed to subscribe checkout rpc", zap.Error(err))
 	}

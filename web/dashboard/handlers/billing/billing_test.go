@@ -253,6 +253,25 @@ func TestBillingPageProps(t *testing.T) {
 		AssertProp("autostart", true).AssertProp("prizes.0.state", "scheduled")
 }
 
+func TestBillingPageShowsTheTrialOffer(t *testing.T) {
+	for _, c := range []struct {
+		name, offer string
+		days        int
+	}{
+		{"eligible", `{"trial_days":14}`, 14},
+		{"already billed", `{"trial_days":0}`, 0},
+		{"offer unavailable", refusal("unavailable", "down"), 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.stub(t, "free", false, "")
+			g.answer(t, g.svc.Config.Subjects.Transactions+".trial_offer", c.offer)
+			g.client.Get("/billing").AssertOK().AssertInertia("Billing").
+				AssertProp("account.status", "free").AssertProp("trialDays", c.days)
+		})
+	}
+}
+
 func TestBillingPageSeparatesPlanAndPrizeFailures(t *testing.T) {
 	cases := []struct {
 		name, state, prizes string

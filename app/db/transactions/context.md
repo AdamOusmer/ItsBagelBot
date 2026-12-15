@@ -39,7 +39,7 @@ delivers emails through the app's mail adapter.
 | [main.go](main.go) | Boot, optional checkout/mailer, giveaway dispatcher and HTTP/TLS server. |
 | [web/server.go](web/server.go) | HTTP verification/dispatch, synchronous billing apply, audit and gift callback. |
 | [web/signature.go](web/signature.go), [tebexevent.go](web/tebexevent.go) | Signature check and provider event classification/parsing. |
-| [repository/transactions.go](repository/transactions.go) | Immediate webhook audit insert/update; this repository is only the webhook log. |
+| [repository/transactions.go](repository/transactions.go) | Immediate webhook audit insert/update and the billing-history check; this repository is only the webhook log. |
 | [rpc/checkout.go](rpc/checkout.go) | Basket creation, recipient validation and fail-closed coverage/award guard. |
 | [rpc/billing.go](rpc/billing.go), [giftnotify.go](rpc/giftnotify.go) | Users billing application and best-effort gift notifications/email. |
 | [rpc/giveaways.go](rpc/giveaways.go), [giveaways_campaign.go](rpc/giveaways_campaign.go) | Admin/user views, authorization, preview/freeze/draw/retry. |
@@ -78,6 +78,15 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   logs at error level with the failing field, since that payment is not counted.
 - Default checkout prefix `rpc.transactions` exposes `.basket_create`.
   Missing webstore token/package ID disables checkout while webhook handling runs.
+- Free trial: Tebex sets trials per package, so `TEBEX_TRIAL_PACKAGE_ID` names the
+  monthly package with the trial enabled (it may equal `TEBEX_PACKAGE_ID`); unset
+  means the dashboard offers no trial. The Tebex webhook endpoint must have the
+  `recurring-payment.trial.*` types ticked, or trial events never arrive. A monthly
+  basket uses it only when the account has no `processed` webhook row, and
+  `.trial_offer` gives the dashboard the same answer. An eligibility read failure
+  refuses the basket. `transactionsrpc.TrialDays` must match the package's trial length.
+  Tebex lists `recurring-payment.trial.*` in its panel but does not document the
+  payloads; a trial event without attributable payment is audited as `ignored`.
 - Giveaway preview/freeze obtains the full authoritative Users pool. Draw persists
   selected awards and outbox intent transactionally. RPC subjects come from the
   shared giveaways contract constants, not hand-built dashboard subjects.

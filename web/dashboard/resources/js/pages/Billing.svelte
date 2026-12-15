@@ -67,6 +67,7 @@
   const freeMoney = $derived(cad.format(0));
   const paidUntil = $derived(account?.expiresAt ?? null);
   const canSubscribe = $derived(statusKnown && !isPaid);
+  const trialDays = $derived(Number(data.trialDays ?? 0));
   const canManage = $derived(tebexPaid);
   const paymentFailed = $derived(tebexPaid && account?.paymentFailed === true);
   const statusLabel = $derived(isVip ? 'VIP' : t('billing.premium'));
@@ -466,7 +467,7 @@
                     disabled={launching === 'once' || subscribeLocked}
                     aria-describedby="premium-fine"
                   >
-                    <bb-fit>{t('billing.subscribeMonthly')}</bb-fit>
+                    <bb-fit>{trialDays ? t('billing.startTrial', { days: trialDays }) : t('billing.subscribeMonthly')}</bb-fit>
                   </Button>
                 </form>
                 <form method="POST" action="?/subscribe&board={page.data.board}" onsubmit={() => onSubscribeSubmit('once')}>
@@ -486,7 +487,7 @@
               <div class="launch-note bb-collapse" role="status" class:is-open={launching !== null}>
                 <div><Text size="sm" tone="accent">{launching ? t('billing.takingToCheckout') : ''}</Text></div>
               </div>
-              <p class="plan-fine" id="premium-fine">{t('billing.premiumFine')} &middot; {t('billing.tebexNote')}</p>
+              <p class="plan-fine" id="premium-fine">{trialDays ? t('billing.trialFine', { days: trialDays }) : t('billing.premiumFine')} &middot; {t('billing.tebexNote')}</p>
             </div>
           </section>
         </div>

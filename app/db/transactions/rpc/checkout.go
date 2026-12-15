@@ -34,12 +34,18 @@ type checkoutRPC struct {
 	userGetSubject string
 	log            *zap.Logger
 	guard          *CheckoutGuard
+	history        BillingHistory
 }
 
 type CheckoutConfig struct {
 	Prefix         string
 	UserGetSubject string
 	Guard          *CheckoutGuard
+	History        BillingHistory
+}
+
+type BillingHistory interface {
+	HasBillingHistory(context.Context, uint64) (bool, error)
 }
 
 type CoverageReader interface {
@@ -162,9 +168,47 @@ func (r entAwardReader) HasPendingOrActiveAward(ctx context.Context, userID uint
 const basketBudget = 15 * time.Second
 
 func SubscribeCheckout(w bus.RPCWiring, client *tebex.Client, cfg CheckoutConfig) error {
-	c := &checkoutRPC{tebex: client, nc: w.NC, userGetSubject: cfg.UserGetSubject, log: w.Log, guard: cfg.Guard}
+	c := &checkoutRPC{tebex: client, nc: w.NC, userGetSubject: cfg.UserGetSubject, log: w.Log, guard: cfg.Guard, history: cfg.History}
 
+	if err := bus.Serve(w, cfg.Prefix+"."+transactionsrpc.VerbTrialOffer, c.trialOffer); err != nil {
+		return err
+	}
 	return bus.Serve(w.Within(basketBudget), cfg.Prefix+".basket_create", c.basketCreate)
+}
+
+func (c *checkoutRPC) trialOffer(ctx context.Context, req transactionsrpc.TrialOfferRequest) transactionsrpc.TrialOfferReply {
+	userID, err := bus.NonZeroUserID(req.UserID)
+	if err != nil {
+		return transactionsrpc.TrialOfferReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, bus.ErrInvalidUserID.Error())}
+	}
+	eligible, err := c.trialEligible(ctx, userID)
+	if err != nil {
+		monitor.TxnLogger(ctx, c.log).Warn("trial eligibility lookup failed", zap.Uint64("user_id", userID), zap.Error(err))
+		return transactionsrpc.TrialOfferReply{Refusal: domainrpc.Refused(domainrpc.CodeUnavailable, "trial eligibility is unavailable right now")}
+	}
+	if !eligible {
+		return transactionsrpc.TrialOfferReply{}
+	}
+	return transactionsrpc.TrialOfferReply{TrialDays: transactionsrpc.TrialDays}
+}
+
+func (c *checkoutRPC) trialEligible(ctx context.Context, userID uint64) (bool, error) {
+	if !c.tebex.OffersTrial() {
+		return false, nil
+	}
+	billed, err := c.history.HasBillingHistory(ctx, userID)
+	return err == nil && !billed, err
+}
+
+func (c *checkoutRPC) createBasket(ctx context.Context, spec tebex.BasketSpec) (tebex.Basket, error) {
+	if spec.PackageType == "subscription" {
+		eligible, err := c.trialEligible(ctx, spec.UserID)
+		if err != nil {
+			return tebex.Basket{}, err
+		}
+		spec.Trial = eligible
+	}
+	return c.tebex.CreateBasket(ctx, spec)
 }
 
 func checkoutRefusal(err error, code domainrpc.Code) transactionsrpc.BasketCreateReply {
@@ -189,7 +233,7 @@ func (c *checkoutRPC) basketCreate(ctx context.Context, req transactionsrpc.Bask
 	}
 	defer release()
 
-	basket, err := c.tebex.CreateBasket(ctx, spec)
+	basket, err := c.createBasket(ctx, spec)
 	if err != nil {
 		log.Warn("tebex basket create failed",
 			zap.Uint64("user_id", spec.UserID), zap.Uint64("gifted_by", spec.GiftedByID), zap.Error(err))
