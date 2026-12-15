@@ -219,6 +219,14 @@ func (r *Loyalty) CounterGet(ctx context.Context, ref CounterRef, target SetTarg
 	return row, entry.Value, true, nil
 }
 
+func (r *Loyalty) ChannelCounters(ctx context.Context, ids []uint64) ([]*ent.Counter, error) {
+	return db.WithRead(ctx, func(ctx context.Context) ([]*ent.Counter, error) {
+		return r.client.Counter.Query().Where(
+			counter.UserIDIn(ids...), counter.ScopeEQ(data.CounterScopeChannel), counter.NameIn(data.SystemCounterNames()...),
+		).Select(counter.FieldUserID, counter.FieldName, counter.FieldValue).All(ctx)
+	})
+}
+
 func (r *Loyalty) CountersList(ctx context.Context, userID uint64) ([]*ent.Counter, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Counter, error) {
 		q := r.client.Counter.Query().Where(counter.UserIDEQ(userID))

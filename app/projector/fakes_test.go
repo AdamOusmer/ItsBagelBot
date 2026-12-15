@@ -43,16 +43,22 @@ func newFakeLiveStore() *fakeLiveStore {
 	return &fakeLiveStore{totals: map[uint64]map[projection.CounterName]int64{}, boards: map[projection.CounterName][]projection.BoardEntry{}}
 }
 
-func (f *fakeLiveStore) ApplyLiveCounters(_ context.Context, b projection.LiveBatch) (projection.LiveOutcome, error) {
-	f.batches = append(f.batches, b)
-	return f.outcome, f.applyErr
+func (f *fakeLiveStore) ApplyLiveCounters(_ context.Context, b []projection.LiveBatch) ([]projection.LiveOutcome, error) {
+	f.batches = append(f.batches, b...)
+	results := make([]projection.LiveOutcome, len(b))
+	for i := range results {
+		results[i] = f.outcome
+	}
+	return results, f.applyErr
 }
 
-func (f *fakeLiveStore) SeedLiveCounters(_ context.Context, userID uint64, values []projection.CounterValue, seededAt time.Time) error {
+func (f *fakeLiveStore) SeedLiveCounterBatch(_ context.Context, seeds map[uint64][]projection.CounterValue, seededAt time.Time) error {
 	f.seededAt = seededAt
-	f.totals[userID] = map[projection.CounterName]int64{}
-	for _, v := range values {
-		f.totals[userID][v.Name] = v.Value
+	for userID, values := range seeds {
+		f.totals[userID] = map[projection.CounterName]int64{}
+		for _, v := range values {
+			f.totals[userID][v.Name] = v.Value
+		}
 	}
 	return nil
 }

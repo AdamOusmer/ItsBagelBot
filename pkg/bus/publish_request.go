@@ -20,11 +20,14 @@ type publishRequest struct {
 	msg        *nats.Msg
 	confirmed  chan error
 	sequence   uint64
+	queuedAt   int64
 	dispatchBy int64
 }
 
 func (r *publishRequest) setDispatchDeadline(ctx context.Context, budget time.Duration) {
-	r.dispatchBy = time.Now().Add(budget).UnixNano()
+	now := time.Now()
+	r.queuedAt = now.UnixNano()
+	r.dispatchBy = now.Add(budget).UnixNano()
 	if deadline, ok := ctx.Deadline(); ok && r.confirmed != nil {
 		r.dispatchBy = min(r.dispatchBy, deadline.UnixNano())
 	}

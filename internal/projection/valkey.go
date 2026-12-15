@@ -5,6 +5,7 @@ package projection
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -62,7 +63,13 @@ func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProject
 	return err
 }
 
-func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) (int64, error) {
+type UserWriteResult struct {
+	Applied        bool
+	PendingOverlay int64
+	NeedsHydration bool
+}
+
+func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) (UserWriteResult, error) {
 
 	defer segment(ctx, "HSET")()
 	// Hydration and status write-back share this path with ordinary events.
@@ -71,23 +78,41 @@ func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserPr
 	if u.AccountCreatedAt > 0 {
 		restored, err := v.RestoreAccount(ctx, userID, u.AccountCreatedAt)
 		if err != nil || !restored {
-			return 0, err
+			return UserWriteResult{}, err
 		}
 	}
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
 
+	args, err := u.writeArgs(ttl)
+	if err != nil {
+		return UserWriteResult{}, err
+	}
+	result, err := pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).AsIntSlice()
+	if err != nil || len(result) == 0 {
+		return UserWriteResult{}, err
+	}
+	if len(result) != 2 {
+		return UserWriteResult{}, errors.New("malformed user projection write result")
+	}
+	return UserWriteResult{Applied: true, PendingOverlay: result[0], NeedsHydration: result[1] == 1}, nil
+}
+
+func (u UserProjection) writeArgs(ttl time.Duration) ([]string, error) {
 	runtime, err := codec.Marshal(u.Lifecycle)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	args := []string{utils.BoolField(u.IsActive), utils.BoolField(u.Banned), u.Status, utils.BoolField(u.CommandsPageHidden), u.Locale, strconv.FormatInt(max(1, int64(ttl/time.Second)), 10), strconv.FormatInt(u.AccountCreatedAt, 10), strconv.FormatInt(u.StateRevision, 10), string(runtime)}
 	background := u.IsActive && !u.Banned
 	if u.Lifecycle != nil {
 		background = background && u.Lifecycle.AllowsBackground()
 	}
-	args = append(args, utils.BoolField(background), utils.BoolField(u.LeaderboardPageHidden), u.CreatorCode, utils.BoolField(u.SongQueuePageHidden), u.VoicePlan, utils.BoolField(u.Alpha))
-	return pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).AsInt64()
+	return []string{
+		utils.BoolField(u.IsActive), utils.BoolField(u.Banned), u.Status, utils.BoolField(u.CommandsPageHidden), u.Locale,
+		strconv.FormatInt(max(1, int64(ttl/time.Second)), 10), strconv.FormatInt(u.AccountCreatedAt, 10), strconv.FormatInt(u.StateRevision, 10), string(runtime),
+		utils.BoolField(background), utils.BoolField(u.LeaderboardPageHidden), u.CreatorCode, utils.BoolField(u.SongQueuePageHidden),
+		u.VoicePlan, utils.BoolField(u.Alpha), modulesMarkerField, commandsMarkerField,
+	}, nil
 }
 
 func (v *Store) AcknowledgeOverlayInvalidation(ctx context.Context, id uint64, account, pending int64) error {

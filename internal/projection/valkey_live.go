@@ -4,13 +4,15 @@
 package projection
 
 import (
-	"ItsBagelBot/internal/domain/event/data"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"time"
 
+	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/watchtime"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/valkey-io/valkey-go"
@@ -88,32 +90,57 @@ func counterArgs(head []string, values []CounterValue) []string {
 	return args
 }
 
-// Batches stored before the seed are already in the seeded value, so they are skipped rather than counted twice.
-func (v *Store) ApplyLiveCounters(ctx context.Context, b LiveBatch) (LiveOutcome, error) {
-	defer segment(ctx, "EVALSHA")()
-
+func (b LiveBatch) applyCall() pkg_valkey.ScriptCall {
 	ordered, boards := boardsFirst(b.Deltas)
-	keys := append([]string{liveCounterKey(b.UserID), liveSeenPrefix + b.MsgID}, boards...)
+	also := append([]string{liveSeenPrefix + b.MsgID, watchtime.AdmissionKey(b.UserID)}, boards...)
 	args := counterArgs([]string{strconv.FormatUint(b.UserID, 10), strconv.FormatInt(b.StoredAt.UnixMilli(), 10), liveSeenTTLSeconds}, ordered)
-	code, err := pkg_valkey.RunDecimalLedgerApply(ctx, v.primary, keys, args).AsInt64()
-	if err != nil {
-		return LiveSkipped, err
+	return pkg_valkey.ScriptCall{Script: pkg_valkey.DecimalLedgerApply, Key: liveCounterKey(b.UserID), Also: also, Args: args}
+}
+
+// On partial failure the caller retries the same identities, including already applied batches.
+func (v *Store) ApplyLiveCounters(ctx context.Context, batches []LiveBatch) ([]LiveOutcome, error) {
+	defer segment(ctx, "EVALSHA")()
+	calls := make([]pkg_valkey.ScriptCall, len(batches))
+	for i, b := range batches {
+		calls[i] = b.applyCall()
 	}
-	return LiveOutcome(code), nil
+	outcomes := make([]LiveOutcome, len(batches))
+	var failed []error
+	for i, result := range pkg_valkey.RunScripts(ctx, v.primary, calls) {
+		code, err := result.AsInt64()
+		if err != nil {
+			failed = append(failed, err)
+			outcomes[i] = LiveSkipped
+			continue
+		}
+		outcomes[i] = LiveOutcome(code)
+	}
+	return outcomes, errors.Join(failed...)
 }
 
 func (v *Store) SeedLiveCounters(ctx context.Context, userID uint64, values []CounterValue, seededAt time.Time) error {
-	for _, value := range values {
-		if value.Value < 0 {
-			return fmt.Errorf("negative live counter: %s", value.Name)
-		}
+	return v.SeedLiveCounterBatch(ctx, map[uint64][]CounterValue{userID: values}, seededAt)
+}
+
+func (v *Store) SeedLiveCounterBatch(ctx context.Context, seeds map[uint64][]CounterValue, seededAt time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	defer segment(ctx, "EVALSHA")()
-
-	ordered, boards := boardsFirst(values)
-	keys := append([]string{liveCounterKey(userID)}, boards...)
-	args := counterArgs([]string{strconv.FormatUint(userID, 10), strconv.FormatInt(seededAt.UnixMilli(), 10)}, ordered)
-	return pkg_valkey.RunDecimalLedgerSeed(ctx, v.primary, keys, args).Error()
+	stamp := strconv.FormatInt(seededAt.UnixMilli(), 10)
+	calls := make([]pkg_valkey.ScriptCall, 0, len(seeds))
+	for id, values := range seeds {
+		if slices.ContainsFunc(values, func(value CounterValue) bool { return value.Value < 0 }) {
+			return fmt.Errorf("negative live counter for user %d", id)
+		}
+		ordered, boards := boardsFirst(values)
+		calls = append(calls, pkg_valkey.ScriptCall{
+			Key:  liveCounterKey(id),
+			Also: append([]string{watchtime.AdmissionKey(id)}, boards...),
+			Args: counterArgs([]string{strconv.FormatUint(id, 10), stamp}, ordered),
+		})
+	}
+	return pkg_valkey.RunDecimalLedgerSeeds(ctx, v.primary, calls)
 }
 
 func (v *Store) GetLiveCounters(ctx context.Context, userID uint64, names []CounterName) (map[CounterName]int64, bool, error) {

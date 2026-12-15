@@ -15,8 +15,6 @@ import (
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
 
-	"github.com/google/uuid"
-
 	"go.uber.org/zap"
 )
 
@@ -25,7 +23,7 @@ const (
 
 	loyaltyMaxKeys = 8192
 
-	loyaltyChunk = 1000
+	loyaltyChunk = data.CounterChunkSize
 )
 
 type publicationOwner struct {
@@ -60,16 +58,17 @@ type bumpAgg struct {
 }
 
 type LoyaltyReporter struct {
-	backgroundCtx context.Context
-	cancel        context.CancelFunc
-	pub           bus.Publisher
-	log           *zap.Logger
-	done          chan struct{}
-	finished      chan struct{}
-	wake          chan struct{}
-	wakeup        counterReporterWake
-	earnWake      chan struct{}
-	earnWakeup    counterReporterWake
+	partitionCounters bool
+	backgroundCtx     context.Context
+	cancel            context.CancelFunc
+	pub               bus.Publisher
+	log               *zap.Logger
+	done              chan struct{}
+	finished          chan struct{}
+	wake              chan struct{}
+	wakeup            counterReporterWake
+	earnWake          chan struct{}
+	earnWakeup        counterReporterWake
 
 	now     func() time.Time
 	flushMu sync.Mutex
@@ -79,15 +78,16 @@ type LoyaltyReporter struct {
 	bumps   counterQueue[counterAgg, *bumpAgg]
 }
 
-func NewLoyaltyReporter(pub bus.Publisher, log *zap.Logger) *LoyaltyReporter {
+func NewLoyaltyReporter(pub bus.Publisher, log *zap.Logger, partitionCounters bool) *LoyaltyReporter {
 	r := &LoyaltyReporter{
-		pub:      pub,
-		log:      log,
-		now:      time.Now,
-		done:     make(chan struct{}),
-		finished: make(chan struct{}),
-		wake:     make(chan struct{}, 1),
-		earnWake: make(chan struct{}, 1),
+		partitionCounters: partitionCounters,
+		pub:               pub,
+		log:               log,
+		now:               time.Now,
+		done:              make(chan struct{}),
+		finished:          make(chan struct{}),
+		wake:              make(chan struct{}, 1),
+		earnWake:          make(chan struct{}, 1),
 	}
 	r.backgroundCtx, r.cancel = context.WithCancel(context.Background())
 	go func() {
@@ -293,7 +293,7 @@ func (r *LoyaltyReporter) flushWith(ctx context.Context, attempt counterPublicat
 	}
 	pass := &counterPass{ctx: ctx, pub: r.pub, log: r.log, attempt: attempt, workers: &r.workers, clock: r.clock}
 	r.earn.flush(pass, earnedPublications)
-	r.bumps.flush(pass, bumpPublications)
+	r.bumps.flush(pass, r.bumpPublications)
 	if !attempt.background {
 		pass.workers.Wait()
 	}
@@ -322,69 +322,6 @@ func (r *LoyaltyReporter) clock() time.Time {
 		return time.Now()
 	}
 	return r.now()
-}
-
-func earnedPublications(earn map[earnKey]*earnAgg, joins map[earnKey]*idempotency.Handoff) counterPublications {
-	handoffs := map[publicationOwner][]*idempotency.Handoff{}
-	perUser := map[publicationOwner][]data.LoyaltyEarnEntry{}
-	for key, agg := range earn {
-		owner := key.publicationOwner
-		if joins != nil {
-			handoffs[owner] = append(handoffs[owner], joins[key])
-		}
-		perUser[owner] = append(perUser[owner], data.LoyaltyEarnEntry{
-			ViewerID:     key.viewerID,
-			ViewerLogin:  agg.login,
-			ViewerName:   agg.name,
-			Points:       agg.points,
-			WatchSeconds: agg.watchSeconds,
-		})
-	}
-	return publishPerUser(perUser, handoffs, data.EarnedSubject, func(owner publicationOwner, batchID string, chunk []data.LoyaltyEarnEntry) any {
-		return data.LoyaltyEarnedDTO{BatchID: batchID, UserID: owner.broadcasterID, AccountCreatedAt: owner.accountCreatedAt, Entries: chunk}
-	})
-}
-
-func bumpPublications(bumps map[counterAgg]*bumpAgg, joins map[counterAgg]*idempotency.Handoff) counterPublications {
-	handoffs := map[publicationOwner][]*idempotency.Handoff{}
-	perUser := map[publicationOwner][]data.CounterBumpEntry{}
-	for key, agg := range bumps {
-		owner := publicationOwner{broadcasterID: key.broadcasterID}
-		if joins != nil {
-			handoffs[owner] = append(handoffs[owner], joins[key])
-		}
-		perUser[owner] = append(perUser[owner], data.CounterBumpEntry{
-			Name:        key.name,
-			Scope:       key.scope,
-			ViewerID:    key.viewerID,
-			ViewerLogin: agg.login,
-			ViewerName:  agg.name,
-			Command:     key.command,
-			Delta:       agg.delta,
-		})
-	}
-	return publishPerUser(perUser, handoffs, data.CounterSubject, func(owner publicationOwner, batchID string, chunk []data.CounterBumpEntry) any {
-		return data.CounterBumpedDTO{BatchID: batchID, UserID: owner.broadcasterID, Bumps: chunk}
-	})
-}
-
-func publishPerUser[E any](perUser map[publicationOwner][]E, handoffs map[publicationOwner][]*idempotency.Handoff, subject func(uint64) string, wrap func(owner publicationOwner, batchID string, chunk []E) any) counterPublications {
-	pending := make(counterPublications, 0, len(perUser))
-	for owner, entries := range perUser {
-		for start := 0; start < len(entries); start += loyaltyChunk {
-			chunk := entries[start:min(start+loyaltyChunk, len(entries))]
-			batchID := uuid.NewString()
-			var listeners []*idempotency.Handoff
-			if hs := handoffs[owner]; hs != nil {
-				listeners = hs[start : start+len(chunk)]
-			}
-			pending = append(pending, counterPublication{
-				handoffs: listeners, id: batchID, subject: subject(owner.broadcasterID), payload: wrap(owner, batchID, chunk),
-				entries: len(chunk),
-			})
-		}
-	}
-	return pending
 }
 
 func (r *LoyaltyReporter) Close() {

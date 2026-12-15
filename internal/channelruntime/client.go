@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -41,17 +42,35 @@ type Client struct {
 	store        *projection.Store
 	nc           *nats.Conn
 	usersSubject string
+	mu           sync.Mutex
+	pending      map[uint64]*admissionBatch
 }
 
 func NewClient(store *projection.Store, nc *nats.Conn, usersSubject string) *Client {
 	if usersSubject == "" {
 		usersSubject = conf.ProjectionUsersSubject.Get()
 	}
-	return &Client{store: store, nc: nc, usersSubject: usersSubject}
+	return &Client{store: store, nc: nc, usersSubject: usersSubject, pending: make(map[uint64]*admissionBatch)}
 }
 
 func (c *Client) Get(ctx context.Context, id uint64) (Snapshot, error) {
-	current, found, err := c.cached(ctx, id)
+	if err := ctx.Err(); err != nil {
+		return Snapshot{}, err
+	}
+	if batch := c.enqueue(id); batch != nil {
+		return c.await(ctx, batch)
+	}
+	return c.read(ctx, id)
+}
+
+func (c *Client) read(ctx context.Context, id uint64) (Snapshot, error) {
+	current, found, err := func() (Snapshot, bool, error) {
+		defer c.advance(id)
+		return c.cached(ctx, id)
+	}()
+	if canceled := ctx.Err(); canceled != nil {
+		return Snapshot{}, canceled
+	}
 	if err != nil || found {
 		return current, err
 	}
@@ -83,11 +102,18 @@ func (c *Client) loadOwner(ctx context.Context, id uint64) (Snapshot, error) {
 	if r.Lifecycle == nil {
 		return Snapshot{}, errors.New("lifecycle snapshot unavailable")
 	}
-	if err := c.store.SetUser(ctx, id, projection.UserFromReply(r)); err != nil {
+	write, err := c.store.WriteUserProjection(ctx, id, projection.UserFromReply(r), projection.DefaultTTL)
+	if err != nil {
 		return Snapshot{}, err
 	}
-	// Re-read after the fenced write: a concurrent ban may have won while the
-	// owner RPC was in flight. Never return the stale response in that case.
+	if write.Applied && r.Status != "" {
+		return snapshot(projection.User{AccountCreatedAt: r.AccountCreatedAt, Banned: r.Banned, Lifecycle: r.Lifecycle}), nil
+	}
+	// A rejected write can mean a ban won the race with the owner RPC.
+	return c.readAfterConflict(ctx, id)
+}
+
+func (c *Client) readAfterConflict(ctx context.Context, id uint64) (Snapshot, error) {
 	current, found, err := c.cached(ctx, id)
 	if err == nil && !found {
 		err = errors.New("lifecycle projection unavailable")

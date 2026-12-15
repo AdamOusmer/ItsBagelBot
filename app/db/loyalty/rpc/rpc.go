@@ -262,10 +262,6 @@ func (l *loyaltyRPC) handleCounterEntries(ctx context.Context, req loyaltyrpc.Re
 	return loyaltyrpc.Reply{Entries: entries, Found: true}
 }
 
-func (l *loyaltyRPC) handleCounterGet(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {
-	return l.queryCounter(ctx, req, false)
-}
-
 func (l *loyaltyRPC) queryCounter(ctx context.Context, req loyaltyrpc.Request, create bool) loyaltyrpc.Reply {
 	userID, viewerID, ok, reply := parseIDs(req, true)
 	if !ok {

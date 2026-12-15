@@ -124,10 +124,17 @@ func execEVAL(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 
 func execUserAdmissionWrite(s *valkeytest.Server, keys, argv valkeytest.Args) valkeytest.Reply {
 	if !userAdmissionWriteAllowed(s, keys[1], argv) {
-		return valkeytest.Int(0)
+		return valkeytest.Array(nil)
 	}
 	applyUserAdmissionWrite(s, keys[0], keys[1], argv)
-	return valkeytest.Int(1)
+	settings := s.Hashes[keys[0]]
+	var cold int64
+	missing := settings[argv[15]] != "1" || settings[argv[16]] != "1"
+	eligible := argv[9] == "1" && argv[8] != "null"
+	if eligible && missing {
+		cold = 1
+	}
+	return valkeytest.Array([]valkeytest.Reply{valkeytest.Int(0), valkeytest.Int(cold)})
 }
 
 func userAdmissionWriteAllowed(s *valkeytest.Server, admission string, argv valkeytest.Args) bool {

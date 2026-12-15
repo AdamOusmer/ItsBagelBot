@@ -314,14 +314,12 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 
 	emission := emissionPool.Get().(*emitState)
 	defer putEmission(emission)
-	*emission = emitState{
-		admission: admission,
-		intent:    intent,
-		subject:   p.laneSubject(mctx.Regress),
-		env:       env,
-		locale:    mctx.Locale,
-		mctx:      mctx,
-	}
+	emission.admission = admission
+	emission.intent = intent
+	emission.subject = p.laneSubject(mctx.Regress)
+	emission.env = env
+	emission.locale = mctx.Locale
+	emission.mctx = mctx
 	started := time.Now()
 	p.runTracedStages(ctx, mctx, views, emission)
 	p.flushLegacyOutput(ctx, emission)

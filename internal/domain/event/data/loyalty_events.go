@@ -143,9 +143,10 @@ type CounterBumpEntry struct {
 }
 
 type CounterBumpedDTO struct {
-	BatchID string             `json:"batch_id,omitempty"`
-	UserID  uint64             `json:"user_id"`
-	Bumps   []CounterBumpEntry `json:"bumps"`
+	BatchID  string             `json:"batch_id,omitempty"`
+	UserID   uint64             `json:"user_id"`
+	Bumps    []CounterBumpEntry `json:"bumps"`
+	Channels []CounterChannel   `json:"channels,omitempty"`
 }
 
 // WatchAwardDTO is immutable, admission-fenced work accepted into the Valkey

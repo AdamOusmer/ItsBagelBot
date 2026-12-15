@@ -197,7 +197,7 @@ func TestProcessTracksEveryChannelBeyondFlushThreshold(t *testing.T) {
 
 func TestStatsReachTheLoyaltyReporterUnderTheirOwnScopes(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	p := statsPipeline(r, fakeReader{})
 	require.NoError(t, p.Process(chatMsg(t, "standard", "hi")))
 	p.Close()

@@ -51,6 +51,7 @@ const (
 )
 
 type Request struct {
+	ChannelIDs       []string       `json:"channel_ids,omitempty"`
 	Entries          []CounterEntry `json:"entries,omitempty"`
 	Apply            bool           `json:"apply,omitempty"`
 	UserID           string         `json:"user_id"`
@@ -168,6 +169,8 @@ type BalanceSnapshotRequest struct {
 
 type Reply struct {
 	FreezeStamp
+	ChannelCounters map[string][]Counter `json:"channel_counters,omitempty"`
+
 	Balance       *Balance       `json:"balance,omitempty"`
 	TargetBalance *Balance       `json:"target_balance,omitempty"`
 	Top           []Balance      `json:"top,omitempty"`

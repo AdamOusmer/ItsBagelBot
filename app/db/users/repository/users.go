@@ -3,8 +3,6 @@
 
 package repository
 
-import "ItsBagelBot/internal/domain/lifecycle"
-
 import (
 	"context"
 	"errors"
@@ -25,8 +23,8 @@ import (
 	domaincrypto "ItsBagelBot/internal/domain/crypto"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/invalidate"
+	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/pkg/batch"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
@@ -140,104 +138,6 @@ func NewUsers(cfg UsersConfig) *Users {
 	r.preferences = r.newPreferenceGroup()
 
 	return r
-}
-
-type displayName string
-
-func (d displayName) storable() displayName {
-	if validate.DisplayName(string(d)) != nil {
-		return ""
-	}
-	return d
-}
-
-func (d displayName) changes(existing *ent.User, username string) bool {
-	if existing.Username != username {
-		return true
-	}
-	return d != "" && existing.DisplayName != string(d)
-}
-
-func (d displayName) apply(upd *ent.UserUpdateOne) *ent.UserUpdateOne {
-	if d == "" {
-		return upd
-	}
-	return upd.SetDisplayName(string(d))
-}
-
-type Registration struct {
-	ID          uint64
-	Username    string
-	DisplayName string
-	Email       string
-}
-
-func (reg Registration) validate() error {
-	if err := validate.UserID(reg.ID); err != nil {
-		return err
-	}
-	if err := validate.Username(reg.Username); err != nil {
-		return err
-	}
-	return validate.Email(reg.Email)
-}
-
-func (r *Users) Register(ctx context.Context, request Registration) error {
-	id, username, email := request.ID, request.Username, request.Email
-	if err := request.validate(); err != nil {
-		return err
-	}
-	name := displayName(request.DisplayName).storable()
-	reg := registration{id: id, username: username, email: email, name: name}
-
-	created := false
-	if err := db.WithExec(ctx, func(ctx context.Context) error {
-		existing, err := r.client.User.Query().
-			Where(user.IDEQ(id)).
-			Only(ctx)
-
-		switch {
-		case ent.IsNotFound(err):
-			created, err = r.createUser(ctx, reg)
-
-		case err == nil && name.changes(existing, username):
-			_, err = name.apply(existing.Update().SetUsername(username)).
-				Save(ctx)
-		}
-
-		return err
-	}); err != nil {
-		return err
-	}
-	if created {
-		r.analytics.Count(catalog.Lifecycle, "signup")
-	}
-
-	return r.publishChanged(ctx, id)
-}
-
-type registration struct {
-	id       uint64
-	username string
-	email    string
-	name     displayName
-}
-
-func (r *Users) createUser(ctx context.Context, reg registration) (bool, error) {
-	_, err := r.client.User.Create().
-		SetID(reg.id).
-		SetUsername(reg.username).
-		SetDisplayName(string(reg.name)).
-		SetEmail(reg.email).
-		SetLifecycle(&lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy, LastEngagedAt: time.Now().UTC()}).
-		SetLifecycleState(lifecycle.Active).
-		SetDormantAfter(time.Now().UTC().Add(lifecycle.DormancyPeriod)).
-		Save(ctx)
-	if ent.IsConstraintError(err) {
-		_, err = reg.name.apply(r.client.User.UpdateOneID(reg.id).SetUsername(reg.username)).Save(ctx)
-		return false, err
-	}
-	return err == nil, err
 }
 
 func (r *Users) AccountInstance(ctx context.Context, id uint64) (int64, error) {
@@ -459,90 +359,6 @@ func (r *Users) Close(ctx context.Context) {
 	}
 	r.views.Close()
 	r.stats.Close()
-}
-
-func (r *Users) publishChanged(ctx context.Context, id uint64) error {
-	view, err := r.loadUser(ctx, id)
-	if err != nil {
-		r.Invalidate(id)
-		return err
-	}
-
-	err = bus.PublishJSON(ctx, r.pub, data.SubjectUserChanged, changedDTO(view))
-	r.invalidations.Publish(invalidate.ScopeStatus, id)
-	return err
-}
-
-func changedDTO(view UserView) data.UserChangedDTO {
-	return data.UserChangedDTO{
-		Lifecycle:          view.Lifecycle,
-		VoicePlan:          string(voiceplan.PlanFor(view.Status, view.SubscriptionSource, view.IsActive, view.Banned)),
-		UserID:             view.ID,
-		AccountCreatedAt:   view.AccountCreatedAt,
-		StateRevision:      view.StateRevision,
-		Username:           view.Username,
-		IsActive:           view.IsActive,
-		Status:             view.Status,
-		Banned:             view.Banned,
-		Locale:             view.Locale,
-		CommandsPageHidden: view.CommandsPageHidden,
-
-		LeaderboardPageHidden: view.LeaderboardPageHidden,
-		SongQueuePageHidden:   view.SongQueuePageHidden,
-		CreatorCode:           view.CreatorCodeText(),
-		Alpha:                 view.Alpha,
-	}
-}
-
-func (r *Users) Reproject(ctx context.Context) error {
-
-	const pageSize = 500
-
-	var afterID uint64
-
-	for {
-		rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.User, error) {
-			return r.client.User.Query().
-				Where(user.IDGT(afterID)).
-				Order(ent.Asc(user.FieldID)).
-				Limit(pageSize).
-				All(ctx)
-		})
-		if err != nil {
-			return err
-		}
-
-		if err := r.publishReprojectedPage(ctx, rows); err != nil {
-			return err
-		}
-
-		if len(rows) < pageSize {
-			return nil
-		}
-
-		afterID = rows[len(rows)-1].ID
-	}
-}
-
-func (r *Users) publishReprojectedPage(ctx context.Context, rows []*ent.User) error {
-	for _, row := range rows {
-		if err := r.publishReprojectedUser(ctx, row); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (r *Users) publishReprojectedUser(ctx context.Context, row *ent.User) error {
-	return bus.PublishJSON(ctx, r.pub, data.SubjectUserChanged, data.UserChangedDTO{
-		Lifecycle: row.Lifecycle,
-		VoicePlan: string(voiceplan.PlanFor(string(row.Status), row.SubscriptionSource, row.IsActive, row.Banned)),
-		UserID:    row.ID, Username: row.Username, IsActive: row.IsActive,
-		AccountCreatedAt: row.CreatedAt.UnixMicro(),
-		StateRevision:    row.StateRevision,
-		Status:           string(row.Status), Banned: row.Banned, Locale: row.Locale,
-		CreatorCode: UserView{CreatorCode: row.CreatorCode}.CreatorCodeText(),
-	})
 }
 
 type TokenWrite struct {

@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/bustest"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -17,14 +18,10 @@ import (
 func TestModuleCleanupEvictsEveryBoundRepository(t *testing.T) {
 	for _, account := range []bool{false, true} {
 		t.Run(map[bool]string{false: "all rows", true: "account incarnation"}[account], func(t *testing.T) {
-			client, pub, unused := setup(t)
-			t.Cleanup(func() { unused.Close(t.Context()) })
-			h := bus.NewInvalidations(nil, "", nil)
-			bound := h.Publisher(pub)
-			repo := repository.NewModules(client, bound, nil, zap.NewNop())
-			t.Cleanup(func() { repo.Close(t.Context()) })
-			reader := repository.NewModules(client, bound, nil, zap.NewNop())
-			t.Cleanup(func() { reader.Close(t.Context()) })
+			client := moduleClient(t)
+			bound := bus.NewInvalidations(nil, "", nil).Publisher(bustest.NewPublisher())
+			repo := openModules(t, client, bound)
+			reader := openModules(t, client, bound)
 			repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 0, nil })
 			quotes := repository.NewQuotes(client, bound, zap.NewNop())
 			t.Cleanup(quotes.Close)

@@ -90,14 +90,27 @@ func (w *publishBatchWorker) awaitAsync(batch []publishRequest, futures []nats.P
 	}
 }
 
+func acknowledged(future nats.PubAckFuture) bool {
+	select {
+	case <-future.Ok():
+		return true
+	default:
+		return false
+	}
+}
+
 func (w *publishBatchWorker) settleReady(batch []publishRequest, futures []nats.PubAckFuture, window *ackWindow) (pending int, failed bool) {
 	first := 0
 	for i, future := range futures {
+		if i > first && acknowledged(future) {
+			continue
+		}
+		w.settle(batch[first:i], nil)
+		first = i
 		err := window.await(future)
 		if err == nil {
 			continue
 		}
-		w.settle(batch[first:i], nil)
 		first = i + 1
 		if err == errAckPending {
 			batch[pending], futures[pending] = batch[i], future
