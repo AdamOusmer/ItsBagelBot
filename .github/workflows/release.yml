@@ -82,6 +82,13 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
+      - name: Restore Go module cache
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
       - name: Build release CLI
         if: steps.built.outputs.cache-hit != 'true'
         run: CGO_ENABLED=0 go build -trimpath -o release ./app/release

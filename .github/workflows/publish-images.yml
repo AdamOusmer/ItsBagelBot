@@ -4,8 +4,17 @@
 name: Publish Container Images
 
 on:
+  # PRs skip image builds: the test workflows already compile the code and
+  # install the dependencies. Only the build recipe itself has no other check.
   pull_request:
     branches: [ "main" ]
+    paths:
+      - '**/Containerfile'
+      - '**/Containerfile.ignore'
+      - '.containerignore'
+      - '.github/actions/image-go-cache/**'
+      - '.github/scripts/*select_images.py'
+      - '.github/workflows/publish-images.yml'
   push:
     branches: [ "main" ]
     tags: [ "v*" ]
@@ -24,10 +33,6 @@ on:
           - modules
           - notifications
           - overlays
-
-
-
-
           - outgress
           - projector
           - transactions
@@ -52,398 +57,194 @@ permissions:
 env:
   GO_VERSION: '1.27.5'
   REGISTRY: ghcr.io
-  IMAGE_REPOSITORY: itsbagelbot
+  # Built images land under this one tag; the manifest job gives them their public tags.
+  NATIVE_TAG: sha-${{ github.sha }}-linuxx86_64
 
 jobs:
   changes:
     name: Select images
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
+      has-go: ${{ steps.plan.outputs.has-go }}
+      has-standalone: ${{ steps.plan.outputs.has-standalone }}
       has-changes: ${{ steps.plan.outputs.has-changes }}
-      matrix: ${{ steps.plan.outputs.matrix }}
-      build_matrix: ${{ steps.plan.outputs.build_matrix }}
-      services: ${{ steps.plan.outputs.services }}
-      build_ts: ${{ steps.plan.outputs.build_ts }}
+      go-packages: ${{ steps.plan.outputs.go-packages }}
+      go-images: ${{ steps.plan.outputs.go-images }}
+      standalone: ${{ steps.plan.outputs.standalone }}
+      images: ${{ steps.plan.outputs.images }}
+      repository: ${{ steps.tags.outputs.repository }}
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
+      - name: Test image selection
+        run: python3 .github/scripts/test_select_images.py
+
+      - name: List changed paths
+        id: diff
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/changed"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            # Three dots: commits main gained since the branch point are not this PR's changes.
+            # Only recipe files select images here, whatever else the PR touches.
+            git diff --no-renames --name-only "$PR_BASE...$PR_HEAD" -- \
+              ':(glob)**/Containerfile' ':(glob)**/Containerfile.ignore' .containerignore .github > "$changed"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" > "$changed"
+          else
+            exit 0
+          fi
+          echo "file=$changed" >> "$GITHUB_OUTPUT"
+          echo "needs-go=$(python3 .github/scripts/select_images.py --changed "$changed" --needs-go)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Go
+        if: steps.diff.outputs.needs-go == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
       - name: Restore Go module cache
+        if: steps.diff.outputs.needs-go == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
 
-      - name: Build image matrix from changed paths
+      - name: Plan image builds
         id: plan
-        shell: bash
         env:
-          CGO_ENABLED: '0'
-          GOOS: linux
+          CHANGED: ${{ steps.diff.outputs.file }}
+          REQUESTED: ${{ inputs.service || 'all' }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$CHANGED" ]]; then
+            python3 .github/scripts/select_images.py --changed "$CHANGED" >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/select_images.py --image "$REQUESTED" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compute tags
+        id: tags
+        run: |
+          set -euo pipefail
+          tags="sha-${GITHUB_SHA::12}"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tags+=" main latest main-$(git show -s --format=%ct "$GITHUB_SHA")-${GITHUB_SHA::12}"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tags+=" ${GITHUB_REF_NAME} ${GITHUB_REF_NAME#v}"
+          fi
+          echo "repository=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/itsbagelbot" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+  # Every selected root-module service in one compile: they share almost all of
+  # their packages, so one job per service rebuilt the same tree twelve times.
+  go-images:
+    name: Build go-services Intel x86_64
+    needs: changes
+    if: needs.changes.outputs.has-go == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore Go caches
+        id: cache
+        uses: ./.github/actions/image-go-cache
+        with:
+          name: services
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Compile services
+        env:
+          SERVICES: ${{ needs.changes.outputs.go-packages }}
+        run: |
+          buildah bud --layers --format oci --ulimit nofile=65536:65536 \
+            -v "$HOME/go/pkg/mod:/go/pkg/mod" -v "$HOME/.cache/go-build:/root/.cache/go-build" \
+            --build-arg "SERVICES=$SERVICES" --target build -f app/Containerfile .
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | buildah login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Assemble and push images
+        env:
+          SERVICES: ${{ needs.changes.outputs.go-packages }}
+          IMAGES: ${{ needs.changes.outputs.go-images }}
+          REPOSITORY: ${{ needs.changes.outputs.repository }}
         run: |
           set -euo pipefail
 
-          all_services='[
-            {
-              "image": "admin",
-              "context": ".",
-              "containerfile": "app/db/admin/Containerfile",
-              "description": "ItsBagelBot administration data service"
-            },
-            {
-              "image": "commands",
-              "context": ".",
-              "containerfile": "app/db/commands/Containerfile",
-              "description": "ItsBagelBot commands data service"
-            },
-            {
-              "image": "loyalty",
-              "context": ".",
-              "containerfile": "app/db/loyalty/Containerfile",
-              "description": "ItsBagelBot loyalty data service"
-            },
-            {
-              "image": "modules",
-              "context": ".",
-              "containerfile": "app/db/modules/Containerfile",
-              "description": "ItsBagelBot modules data service"
-            },
-            {
-              "image": "notifications",
-              "context": ".",
-              "containerfile": "app/db/notifications/Containerfile",
-              "description": "ItsBagelBot notifications data service"
-            },
-            {
-              "image": "overlays",
-              "context": ".",
-              "containerfile": "app/db/overlays/Containerfile",
-              "description": "ItsBagelBot overlays data service"
-            },
-            {
-              "image": "outgress",
-              "context": ".",
-              "containerfile": "app/twitch/outgress/Containerfile",
-              "description": "ItsBagelBot Twitch egress service"
-            },
-            {
-              "image": "projector",
-              "context": ".",
-              "containerfile": "app/projector/Containerfile",
-              "description": "ItsBagelBot settings projection service"
-            },
-            {
-              "image": "transactions",
-              "context": ".",
-              "containerfile": "app/db/transactions/Containerfile",
-              "description": "ItsBagelBot transactions data service"
-            },
-            {
-              "image": "users",
-              "context": ".",
-              "containerfile": "app/db/users/Containerfile",
-              "description": "ItsBagelBot users data service"
-            },
-            {
-              "image": "sesame",
-              "context": ".",
-              "containerfile": "app/twitch/sesame/Containerfile",
-              "description": "ItsBagelBot Twitch event worker (sesame)"
-            },
-            {
-              "image": "warp",
-              "context": ".",
-              "containerfile": "app/warp/Containerfile",
-              "layer_cache": false,
-              "description": "Cloudflare WARP client for the gossip untrusted-egress sidecar"
-            },
-            {
-              "image": "gossip",
-              "context": ".",
-              "containerfile": "app/gossip/Containerfile",
-              "description": "ItsBagelBot external API gossip service"
-            },
-            {
-              "image": "twitch-ingress",
-              "context": ".",
-              "containerfile": "app/twitch/ingress/Containerfile",
-              "layer_cache": false,
-              "description": "ItsBagelBot Twitch ingress service"
-            },
-            {
-              "image": "controls-gateway",
-              "context": ".",
-              "containerfile": "app/controls/gateway/Containerfile",
-              "layer_cache": false,
-              "description": "ItsBagelBot TTS overlay gateway"
-            },
-            {
-              "image": "console-dashboard",
-              "context": ".",
-              "containerfile": "web/dashboard/Containerfile",
-              "ignorefile": "web/dashboard/Containerfile.ignore",
-              "description": "ItsBagelBot console dashboard (Go, Inertia)"
-            },
-            {
-              "image": "console-admin",
-              "context": ".",
-              "containerfile": "web/admin/Containerfile",
-              "ignorefile": "web/admin/Containerfile.ignore",
-              "description": "ItsBagelBot console admin (Go, Inertia)"
-            }
-          ]'
-
-          declare -A selected=()
-          shared_go=()
-
-          add() {
-            selected["$1"]=1
+          # Same flags as the compile step, so the build stage comes from its local layers.
+          ship() {
+            local image="$1" description="$2" ref="${REPOSITORY}/$1:${NATIVE_TAG}"
+            buildah bud --layers --format oci --ulimit nofile=65536:65536 \
+              -v "$HOME/go/pkg/mod:/go/pkg/mod" -v "$HOME/.cache/go-build:/root/.cache/go-build" \
+              --build-arg "SERVICES=$SERVICES" --target "$image" -f app/Containerfile \
+              --label "org.opencontainers.image.title=ItsBagelBot ${image}" \
+              --label "org.opencontainers.image.description=${description}" \
+              --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+              --label "org.opencontainers.image.licenses=LicenseRef-Proprietary" \
+              -t "$ref" . || return 1
+            [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] || buildah push "$ref" "docker://$ref"
           }
 
-          # Every image below runs in production. Load rigs, capacity probes and
-          # hardware benchmarks are deliberately absent and must stay absent:
-          # they were previously listed here, which meant an unrelated pkg/*
-          # commit published a capacity probe to GHCR under :main and :latest,
-          # signed with the same build provenance as a real service. A benchmark
-          # belongs in an operator's working copy, not in the registry the
-          # cluster pulls from.
-          root_go_services=(admin commands loyalty modules notifications overlays outgress projector transactions users sesame gossip)
+          images=() pids=()
+          while IFS=$'\t' read -r image description; do
+            ship "$image" "$description" > "$RUNNER_TEMP/$image.log" 2>&1 &
+            images+=("$image") pids+=("$!")
+          done <<< "$IMAGES"
 
-          add_root_go_services() {
-            local service
-            for service in "${root_go_services[@]}"; do
-              add "$service"
-            done
-          }
+          failed=0
+          for i in "${!images[@]}"; do
+            image="${images[$i]}" result=ok
+            wait "${pids[$i]}" || { result=FAILED; failed=1; }
+            echo "::group::$image $result"
+            cat "$RUNNER_TEMP/$image.log"
+            echo "::endgroup::"
+            [[ "$result" == ok ]] || echo "::error::$image was not built or pushed"
+          done
+          exit "$failed"
 
-          add_all_services() {
-            add_root_go_services
-            add "warp"
-            add "twitch-ingress"
-            add "controls-gateway"
-            add "console-dashboard"
-            add "console-admin"
-          }
-
-          # The source files and package directories a service binary is built
-          # from, as Go resolves them for the image's GOOS and CGO setting.
-          go_sources() {
-            go list -deps -f '{{if and .Module .Module.Main}}{{$d := .Dir}}{{$d}}/{{"\n"}}{{range .GoFiles}}{{$d}}/{{.}}{{"\n"}}{{end}}{{range .EmbedFiles}}{{$d}}/{{.}}{{"\n"}}{{end}}{{end}}' "./$1" \
-              | sed "s|^$PWD/||"
-          }
-
-          # A changed shared file selects only the services whose binary
-          # compiles or embeds it. A non-test .go file also matches by its
-          # directory, so an added or deleted file in an imported package counts.
-          add_go_importers() {
-            local service containerfile path
-            for path in "${shared_go[@]}"; do
-              printf '%s\n' "$path"
-              if [[ "$path" == *.go && "$path" != *_test.go ]]; then
-                printf '%s/\n' "$(dirname "$path")"
-              fi
-            done > "$RUNNER_TEMP/shared-keys"
-            for service in "${root_go_services[@]}"; do
-              containerfile=$(jq -r --arg s "$service" '.[] | select(.image == $s) | .containerfile' <<< "$all_services")
-              go_sources "$(dirname "$containerfile")" > "$RUNNER_TEMP/$service.sources"
-              if grep -qxFf "$RUNNER_TEMP/shared-keys" "$RUNNER_TEMP/$service.sources"; then
-                echo "$service builds from a changed shared file"
-                add "$service"
-              fi
-            done
-          }
-
-          select_for_path() {
-            local path="$1"
-
-            case "$path" in
-              .github/workflows/publish-images.yml)
-                add_all_services
-                ;;
-              pkg/elixir/nats/*|pkg/elixir/new_relic/*)
-                add "twitch-ingress"
-                add "controls-gateway"
-                ;;
-              pkg/elixir/cache/*)
-                add "twitch-ingress"
-                add "controls-gateway"
-                ;;
-              pkg/elixir/cowboy/*|pkg/elixir/startup/*)
-                add "twitch-ingress"
-                add "controls-gateway"
-                ;;
-              pkg/elixir/valkey/*|pkg/elixir/websocket/*|pkg/elixir/sift/*)
-                add "twitch-ingress"
-                ;;
-              pkg/elixir/*)
-                # Other BEAM boundaries are not dependencies of root Go images.
-                ;;
-              .containerignore)
-                add_root_go_services
-                ;;
-              go.mod|go.sum)
-                add_root_go_services
-                add "console-dashboard"
-                add "console-admin"
-                ;;
-              # Importers are resolved with go list after the loop, never kept
-              # by hand: a hand list once missed internal/projection and shipped
-              # a sesame image without its matching projector.
-              pkg/*|internal/*|locales/embed.go|locales/manifest.json|locales/*/chat/*)
-                shared_go+=("$path")
-                add "console-dashboard"
-                add "console-admin"
-                ;;
-              locales/*/console/*)
-                add "console-dashboard"
-                add "console-admin"
-                ;;
-              app/db/admin/*)
-                add "admin"
-                ;;
-              app/db/commands/*)
-                add "commands"
-                ;;
-              app/twitch/ingress/*)
-                add "twitch-ingress"
-                ;;
-              app/controls/gateway/*)
-                add "controls-gateway"
-                ;;
-              overlays/*)
-                add "controls-gateway"
-                add "console-dashboard"
-                ;;
-              app/db/loyalty/*)
-                add "loyalty"
-                ;;
-              app/db/modules/*)
-                add "modules"
-                ;;
-              app/db/notifications/*)
-                add "notifications"
-                ;;
-              app/db/overlays/*)
-                add "overlays"
-                ;;
-              app/twitch/outgress/*)
-                add "outgress"
-                ;;
-              app/projector/*)
-                add "projector"
-                ;;
-              app/db/transactions/*)
-                add "transactions"
-                ;;
-              app/db/users/*)
-                add "users"
-                ;;
-              app/twitch/sesame/*)
-                add "sesame"
-                ;;
-              app/gossip/*)
-                add "gossip"
-                ;;
-              app/warp/*)
-                add "warp"
-                ;;
-              ui/*|web/console/*|web/kit/*|web/bunfig.toml|web/bun.lock|web/package.json|web/tsconfig.base.json|web/sorted-readdir.mjs)
-                add "console-dashboard"
-                add "console-admin"
-                ;;
-              web/dashboard/*)
-                add "console-dashboard"
-                ;;
-              web/admin/*)
-                add "console-admin"
-                ;;
-            esac
-          }
-
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            requested="${{ inputs.service }}"
-            if [[ "$requested" == "all" ]]; then
-              add_all_services
-            else
-              add "$requested"
-            fi
-          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            add_all_services
-          else
-            if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
-              base="${{ github.event.pull_request.base.sha }}"
-              head="${{ github.event.pull_request.head.sha }}"
-            else
-              base="${{ github.event.before }}"
-              head="${{ github.sha }}"
-            fi
-
-            if [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-              add_all_services
-            else
-              mapfile -t changed_files < <(git diff --no-renames --name-only "$base" "$head")
-              for path in "${changed_files[@]}"; do
-                select_for_path "$path"
-              done
-              if (( ${#shared_go[@]} )); then
-                add_go_importers
-              fi
-            fi
-          fi
-
-          selected_json=$(
-            for service in "${!selected[@]}"; do
-              printf '%s\n' "$service"
-            done | jq -R . | jq -cs .
-          )
-          matrix=$(jq -c --argjson selected "$selected_json" '[.[] | select(.image as $image | $selected | index($image))]' <<< "$all_services")
-          build_matrix=$(jq -c '
-            [
-              .[] as $service
-              | ($service + {
-                  platform: "linux/amd64",
-                  arch_label: "Intel x86_64",
-                  runner: "ubuntu-24.04",
-                  tag_suffix: "linuxx86_64"
-                })
-            ]
-          ' <<< "$matrix")
-          services=$(jq -r '.[].image' <<< "$matrix" | paste -sd ',' -)
-
-          if [[ "$matrix" == "[]" ]]; then
-            echo "No service image changes detected."
-            echo "has-changes=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Selected service images: $services"
-            echo "has-changes=true" >> "$GITHUB_OUTPUT"
-          fi
-
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "build_matrix=$build_matrix" >> "$GITHUB_OUTPUT"
-          echo "services=$services" >> "$GITHUB_OUTPUT"
-          echo "build_ts=$(git show -s --format=%ct "${GITHUB_SHA}")" >> "$GITHUB_OUTPUT"
+      - name: Save Go build cache
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.cache.outputs.key }}
 
   build:
-    name: Build ${{ matrix.image }} ${{ matrix.arch_label }}
+    name: Build ${{ matrix.image }} Intel x86_64
     needs: changes
-    if: needs.changes.outputs.has-changes == 'true'
-    runs-on: ${{ matrix.runner }}
+    if: needs.changes.outputs.has-standalone == 'true'
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJson(needs.changes.outputs.build_matrix) }}
+        include: ${{ fromJson(needs.changes.outputs.standalone) }}
 
     steps:
       - name: Checkout
@@ -451,164 +252,65 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare image metadata
-        id: meta
-        shell: bash
-        env:
-          BUILD_TS: ${{ needs.changes.outputs.build_ts }}
-        run: |
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          image="${IMAGE_REPOSITORY}/${{ matrix.image }}"
-          registry="${REGISTRY}/${owner}"
-          base_tags="sha-${GITHUB_SHA::12}"
+      - name: Restore Go caches
+        id: cache
+        if: matrix.go_module
+        uses: ./.github/actions/image-go-cache
+        with:
+          name: ${{ matrix.image }}
+          go-version: ${{ env.GO_VERSION }}
 
-          if [[ "${GITHUB_EVENT_NAME}" == "push" || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] && [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
-            base_tags="${base_tags} main latest main-${BUILD_TS}-${GITHUB_SHA::12}"
-          fi
-
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            version="${GITHUB_REF_NAME#v}"
-            base_tags="${base_tags} ${GITHUB_REF_NAME} ${version}"
-          fi
-
-          tags=""
-          for tag in $base_tags; do
-            tags="${tags} ${tag}-${{ matrix.tag_suffix }}"
-          done
-          tags="${tags# }"
-
-          echo "image=${image}" >> "${GITHUB_OUTPUT}"
-          echo "registry=${registry}" >> "${GITHUB_OUTPUT}"
-          echo "subject=${registry}/${image}" >> "${GITHUB_OUTPUT}"
-          echo "tags=${tags}" >> "${GITHUB_OUTPUT}"
-
-      - name: Install Podman toolchain
-        run: |
-          # The ubuntu-24.04 image ships Ubuntu's own buildah and podman, the
-          # same packages apt would install, so apt only runs when either is
-          # missing. That skips an apt-get update on every build job.
-          if command -v buildah >/dev/null && command -v podman >/dev/null; then
-            buildah version
-            podman version
-            exit 0
-          fi
-          # GitHub-hosted Ubuntu runners may ship optional Microsoft apt feeds.
-          # If those feeds 403, apt-get update fails before reaching Ubuntu's
-          # buildah/podman packages, so remove only the optional feeds here.
-          sudo rm -f \
-            /etc/apt/sources.list.d/azure-cli.list \
-            /etc/apt/sources.list.d/azure-cli.sources \
-            /etc/apt/sources.list.d/microsoft-prod.list \
-            /etc/apt/sources.list.d/microsoft-prod.sources
-          sudo apt-get update
-          sudo apt-get install -y buildah podman
-          buildah version
-          podman version
-
-      # Before the build, and on PRs too: the layer cache below lives in GHCR
-      # and the build reads it. Pushing stays main/tag/dispatch only.
-      - name: Login to GHCR
-        shell: bash
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | buildah login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
-
+      # No registry layer cache: pulling and pushing each step's layer took
+      # longer than running the steps, and cached apt layers go stale.
       - name: Build native image
-        id: build
-        shell: bash
         env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-          CONTEXT: ${{ matrix.context }}
+          REF: ${{ needs.changes.outputs.repository }}/${{ matrix.image }}:${{ env.NATIVE_TAG }}
+          IMAGE: ${{ matrix.image }}
           CONTAINERFILE: ${{ matrix.containerfile }}
           IGNOREFILE: ${{ matrix.ignorefile }}
-          PLATFORM: ${{ matrix.platform }}
+          GO_MODULE: ${{ matrix.go_module }}
           DESCRIPTION: ${{ matrix.description }}
-          LAYER_CACHE: ${{ matrix.layer_cache }}
-          CACHE_REPO: ${{ steps.meta.outputs.registry }}/${{ env.IMAGE_REPOSITORY }}/buildcache
         run: |
           set -euo pipefail
-
-          tag_args=()
-          for tag in $TAGS; do
-            tag_args+=(-t "${IMAGE}:${tag}")
-          done
-
-          # Only the two console images set `ignorefile` in the matrix. They
-          # build from the repository root (the standalone ui/ design library
-          # has to be inside their context) and each needs its OWN whitelist of
-          # that root, which the shared .containerignore cannot express: one
-          # file, two different trees to admit. Every other image leaves the key
-          # unset and uses the build context's .containerignore.
-          ignore_args=()
-          if [[ -n "${IGNOREFILE:-}" ]]; then
-            ignore_args+=(--ignorefile "$IGNOREFILE")
+          args=()
+          # The consoles each admit a different part of the repository root, so
+          # they cannot share its .containerignore.
+          if [[ -n "$IGNOREFILE" ]]; then
+            args+=(--ignorefile "$IGNOREFILE" --build-arg "BUILD_VERSION=${GITHUB_SHA::12}")
           fi
-
-          # Layer cache in GHCR. It only skips steps whose inputs are byte-for-byte
-          # unchanged (go.mod/go.sum + `go mod download`, the bun lockfile
-          # installs), so it never changes what a cached step produces. Images
-          # whose steps run apt-get/apk opt out with "layer_cache": false: a
-          # cached layer would keep shipping the OS packages of the day it was
-          # cached instead of picking up security updates on every rebuild.
-          # PRs read the cache and never write it, so a branch cannot seed a
-          # layer that main later ships.
-          cache_args=()
-          if [[ "${LAYER_CACHE:-true}" != "false" ]]; then
-            cache_args+=(--layers --cache-from "$CACHE_REPO")
-            if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-              cache_args+=(--cache-to "$CACHE_REPO")
-            fi
+          if [[ -n "$GO_MODULE" ]]; then
+            args+=(-v "$HOME/go/pkg/mod:/go/pkg/mod" -v "$HOME/.cache/go-build:/root/.cache/go-build")
           fi
-
-          build() {
-            buildah bud \
-            --platform "$PLATFORM" \
-            --format oci \
-            --ulimit nofile=65536:65536 \
-            --build-arg "BUILD_VERSION=${GITHUB_SHA::12}" \
-            --label "org.opencontainers.image.title=ItsBagelBot ${{ matrix.image }}" \
+          buildah bud --format oci --ulimit nofile=65536:65536 \
+            --label "org.opencontainers.image.title=ItsBagelBot ${IMAGE}" \
             --label "org.opencontainers.image.description=${DESCRIPTION}" \
-            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
-            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --label "org.opencontainers.image.licenses=LicenseRef-Proprietary" \
-            -f "$CONTAINERFILE" \
-            "${ignore_args[@]}" \
-            "${tag_args[@]}" \
-            "$@" \
-            "$CONTEXT"
-          }
-
-          # The cache is an optimisation, never a reason a main build fails: if
-          # the cached build errors (registry hiccup, cache push refused), build
-          # again without it. A real build error fails both and still fails the
-          # job.
-          if (( ${#cache_args[@]} )) && build "${cache_args[@]}"; then
-            exit 0
-          fi
-          if (( ${#cache_args[@]} )); then
-            echo "::warning::cached build failed; rebuilding without the layer cache"
-            # --layers alone keeps the same layer layout as a cached build.
-            build --layers
-          else
-            build
-          fi
+            -f "$CONTAINERFILE" "${args[@]}" -t "$REF" .
 
       - name: Push native image to GHCR
         if: github.event_name != 'pull_request'
-        shell: bash
         env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          REGISTRY_PATH: ${{ steps.meta.outputs.registry }}
-          TAGS: ${{ steps.meta.outputs.tags }}
+          REF: ${{ needs.changes.outputs.repository }}/${{ matrix.image }}:${{ env.NATIVE_TAG }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for tag in $TAGS; do
-            buildah push "${IMAGE}:${tag}" "docker://${REGISTRY_PATH}/${IMAGE}:${tag}"
-          done
+          printf '%s' "$GHCR_TOKEN" | buildah login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+          buildah push "$REF" "docker://$REF"
 
+      - name: Save Go build cache
+        if: matrix.go_module && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.cache.outputs.key }}
+
+  # Apart from the builds so that only this job, which runs no project code,
+  # can sign provenance. The release train reads its name to learn what was built.
   manifest:
     name: Publish manifest ${{ matrix.image }}
-    needs: [ changes, build ]
+    needs: [ changes, go-images, build ]
     # One failed image build must not withhold the manifests of the images that built.
     if: ${{ !cancelled() && needs.changes.outputs.has-changes == 'true' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
@@ -620,87 +322,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJson(needs.changes.outputs.matrix) }}
+        image: ${{ fromJson(needs.changes.outputs.images) }}
 
     steps:
-      - name: Prepare image metadata
-        id: meta
-        shell: bash
-        env:
-          BUILD_TS: ${{ needs.changes.outputs.build_ts }}
-        run: |
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          image="${IMAGE_REPOSITORY}/${{ matrix.image }}"
-          registry="${REGISTRY}/${owner}"
-          tags="sha-${GITHUB_SHA::12}"
-
-          if [[ "${GITHUB_EVENT_NAME}" == "push" || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] && [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
-            tags="${tags} main latest main-${BUILD_TS}-${GITHUB_SHA::12}"
-          fi
-
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            version="${GITHUB_REF_NAME#v}"
-            tags="${tags} ${GITHUB_REF_NAME} ${version}"
-          fi
-
-          echo "image=${image}" >> "${GITHUB_OUTPUT}"
-          echo "registry=${registry}" >> "${GITHUB_OUTPUT}"
-          echo "subject=${registry}/${image}" >> "${GITHUB_OUTPUT}"
-          echo "tags=${tags}" >> "${GITHUB_OUTPUT}"
-
-      - name: Install Podman toolchain
-        run: |
-          # Preinstalled on ubuntu-24.04; apt only runs when it is missing.
-          if command -v podman >/dev/null; then
-            podman version
-            exit 0
-          fi
-          # GitHub-hosted Ubuntu runners may ship optional Microsoft apt feeds.
-          # If those feeds 403, apt-get update fails before reaching Ubuntu's
-          # podman package, so remove only the optional feeds here.
-          sudo rm -f \
-            /etc/apt/sources.list.d/azure-cli.list \
-            /etc/apt/sources.list.d/azure-cli.sources \
-            /etc/apt/sources.list.d/microsoft-prod.list \
-            /etc/apt/sources.list.d/microsoft-prod.sources
-          sudo apt-get update
-          sudo apt-get install -y podman
-          podman version
-
-      - name: Login to GHCR
-        shell: bash
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | podman login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
-
       - name: Publish manifests
         id: publish
-        shell: bash
         env:
-          SUBJECT: ${{ steps.meta.outputs.subject }}
-          TAGS: ${{ steps.meta.outputs.tags }}
+          SUBJECT: ${{ needs.changes.outputs.repository }}/${{ matrix.image }}
+          TAGS: ${{ needs.changes.outputs.tags }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          first_digest=""
-
-          for tag in $TAGS; do
-            manifest="${SUBJECT}:${tag}"
-            digest_file="$(mktemp)"
-            podman manifest create "$manifest"
-            podman manifest add "$manifest" "docker://${SUBJECT}:${tag}-linuxx86_64"
-            podman manifest push --all --digestfile "$digest_file" "$manifest" "docker://${manifest}"
-            digest="$(<"$digest_file")"
-            rm -f "$digest_file"
-            echo "${tag} ${digest}"
-
-            if [[ -z "$first_digest" ]]; then
-              first_digest="${digest##*@}"
-            fi
+          printf '%s' "$GHCR_TOKEN" | podman login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+          read -ra tags <<< "$TAGS"
+          first="${SUBJECT}:${tags[0]}"
+          podman manifest create "$first"
+          podman manifest add "$first" "docker://${SUBJECT}:${NATIVE_TAG}"
+          podman manifest push --all --digestfile "$RUNNER_TEMP/digest" "$first" "docker://$first"
+          digest="$(<"$RUNNER_TEMP/digest")"
+          # Registry-side copies, so every tag names the one attested digest.
+          for tag in "${tags[@]:1}"; do
+            skopeo copy --all --preserve-digests "docker://${SUBJECT}@${digest}" "docker://${SUBJECT}:${tag}"
           done
-
-          echo "digest=${first_digest}" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Attest image provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ steps.meta.outputs.subject }}
+          subject-name: ${{ needs.changes.outputs.repository }}/${{ matrix.image }}
           subject-digest: ${{ steps.publish.outputs.digest }}

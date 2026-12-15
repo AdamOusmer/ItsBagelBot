@@ -39,6 +39,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
           persist-credentials: false
 
       - name: Detect Go-relevant changes
@@ -94,71 +96,22 @@ jobs:
         with:
           persist-credentials: false
 
-      # setup-go's built-in cache is keyed on go.sum alone and only saves on a
-      # key miss, so the build cache froze at the last go.sum change and every
-      # run recompiled most of the tree under -race. The cache is managed by
-      # hand instead: every main push saves a fresh build cache per shard keyed
-      # by commit, and PRs restore the newest main cache through the prefix.
-      # The module cache is one shared entry keyed on go.sum.
+      # setup-go's built-in cache only saves when go.sum changes, so first-party
+      # packages recompiled on every run. These actions save per main commit.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Restore Go module cache
-        id: modcache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Go caches
+        id: caches
+        uses: ./.github/actions/go-cache-restore
         with:
-          path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-
-      - name: Restore Go build cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-${{ hashFiles('go.sum') }}-
-            go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-
-
-      # The saved build cache keeps only the entries this run used. Go refreshes
-      # an entry's mtime on use once it is over an hour old, so restored entries
-      # are aged two hours here and the save step drops whatever stayed older
-      # than the marker. Without this the cache only grew (4.5 GB per shard),
-      # restores took over two minutes and the 10 GB repository limit evicted
-      # whole shard caches, which then rebuilt cold.
-      - name: Age restored build cache
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.cache/go-build
-          find ~/.cache/go-build -mindepth 2 -type f -exec touch -m -d '2 hours ago' {} +
-          touch "$RUNNER_TEMP/go-cache-marker"
+          prefix: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-
 
       - name: Install dependencies
         run: go mod download
-
-      # Regenerate every service's Ent client. Discovered by searching for
-      # schema directories rather than globbing a fixed depth, so grouping
-      # services under app/<group>/ (app/db/users, app/twitch/...) needs no
-      # edit here. A glob was used before and it did not fail loudly when the
-      # services moved: an unmatched bash glob passes the pattern through
-      # verbatim, so ent received the literal "app/*/ent/schema" and failed
-      # with a confusing "directory not found" instead of finding nothing.
-      - name: Generate Ent clients
-        run: |
-          set -euo pipefail
-          for schema in $(find app -type d -path '*/ent/schema' | sort); do
-            echo "ent generate ./$schema"
-            # sql/upsert is required by the commands/modules batch flush
-            # (INSERT ... ON DUPLICATE KEY UPDATE); applied to every schema so
-            # generated clients stay uniform across services.
-            # sql/lock is required too: it emits the ForUpdate/ForShare query
-            # methods the repository layer calls on every service's ent
-            # client. Generating with only sql/upsert silently drops those
-            # methods and breaks the build.
-            go run -mod=mod entgo.io/ent/cmd/ent generate --feature sql/upsert,sql/lock "./$schema"
-          done
 
       # -race detects race conditions (good for a concurrent bot). No -v: a
       # failing test prints its name and output without it, and -v buried that
@@ -169,7 +122,7 @@ jobs:
       # from run to run, so its cache stays warm. With the restored cache,
       # packages whose sources, read files and env are unchanged report
       # "(cached)" instead of re-running. buildguard is the exception: it shells
-      # out to `go list -deps`, an input the test cache cannot see, so shard 1
+      # out to `go list -deps`, an input the test cache cannot see, so shard 2
       # forces it to run every time.
       #
       # pkg/bus runs its tests serially against one embedded cluster and took
@@ -192,42 +145,51 @@ jobs:
           bus_pid=$!
           go test -race "${pkgs[@]}"
           wait "$bus_pid"
-          if [[ "$SHARD" == "1" ]]; then
+          if [[ "$SHARD" == "2" ]]; then
             go test -race -count=1 "$guard"
           fi
 
-      - name: Trim Go build cache
-        if: github.event_name == 'push' && success()
+      # The generated clients are committed, and images and tests compile them as
+      # they are. This is the one place that proves they match their schemas.
+      # After the tests: -mod=mod adds the generator's own entries to go.sum.
+      #
+      # sql/upsert is required by the commands/modules batch flush (INSERT ...
+      # ON DUPLICATE KEY UPDATE), sql/lock by the repositories' ForUpdate and
+      # ForShare queries. One schema at a time: ent shares a scratch directory.
+      - name: Check committed Ent clients
+        if: matrix.shard == 3
         run: |
-          before=$(du -sh ~/.cache/go-build | cut -f1)
-          find ~/.cache/go-build -mindepth 2 -type f ! -newer "$RUNNER_TEMP/go-cache-marker" -delete
-          echo "Go build cache: $before before trim, $(du -sh ~/.cache/go-build | cut -f1) after"
+          set -euo pipefail
+          go build -mod=mod -o "$RUNNER_TEMP/ent" entgo.io/ent/cmd/ent
+          while read -r schema; do
+            "$RUNNER_TEMP/ent" generate --feature sql/upsert,sql/lock "./$schema"
+          done < <(find app -type d -path '*/ent/schema' | sort)
+          stale=$(git status --porcelain -- ':(glob)app/**/ent/**')
+          if [[ -n "$stale" ]]; then
+            echo "$stale"
+            echo "::error::Ent clients are stale; regenerate them with the command in the service's context.md and commit the result"
+            exit 1
+          fi
+
+      # One shared entry covering the root and console modules.
+      - name: Download console modules
+        if: github.event_name == 'push' && matrix.shard == 1 && steps.caches.outputs.modules-hit != 'true'
+        run: |
+          for module in console dashboard admin; do (cd "web/$module" && go mod download); done
 
       - name: Save Go module cache
-        if: github.event_name == 'push' && success() && matrix.shard == 1 && steps.modcache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && matrix.shard == 1 && steps.caches.outputs.modules-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
 
       - name: Save Go build cache
-        if: github.event_name == 'push' && success()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push'
+        uses: ./.github/actions/go-cache-save
         with:
-          path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-
-      # Each push saves ~1.3 GB across the shards; older entries pushed the repo past its 10 GB cache cap and evicted every other cache.
-      - name: Prune older Go build caches
-        if: github.event_name == 'push' && success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREFIX: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-
-        run: |
-          set -euo pipefail
-          gh cache list --repo "$GITHUB_REPOSITORY" --key "$PREFIX" --ref refs/heads/main \
-            --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
-            while read -r id; do gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
+          prefix: go-race-${{ runner.os }}-${{ env.GO_VERSION }}-s${{ matrix.shard }}-
+          token: ${{ github.token }}
 
   # The required check. It keeps the name the branch protection already knows
   # and turns the shards into one verdict: green when every shard passed or

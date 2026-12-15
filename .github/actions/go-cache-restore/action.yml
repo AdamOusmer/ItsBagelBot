@@ -1,0 +1,47 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+name: Restore Go test caches
+description: Restore the shared module cache and the newest main build cache for one Go test job.
+
+inputs:
+  prefix:
+    description: Build cache key prefix, unique to the job and ending in a dash
+    required: true
+
+outputs:
+  modules-hit:
+    description: Whether the module cache for the current go.sum files exists
+    value: ${{ steps.modules.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Go module cache
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+        restore-keys: go-mod-${{ runner.os }}-
+
+    - name: Restore Go build cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: ${{ inputs.prefix }}${{ github.sha }}
+        restore-keys: ${{ inputs.prefix }}
+
+    # Go refreshes an entry's mtime on use once it is over an hour old, so after
+    # ageing everything the save action can tell used entries from dead ones.
+    - name: Age restored build cache
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p ~/.cache/go-build
+        find ~/.cache/go-build -mindepth 2 -type f -exec touch -m -d '2 hours ago' {} +
+        touch "$RUNNER_TEMP/go-cache-marker"
+
+    - name: Give sources content-derived timestamps
+      shell: bash
+      run: python3 .github/scripts/stable_mtimes.py

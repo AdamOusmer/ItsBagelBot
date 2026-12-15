@@ -5,8 +5,7 @@
 *
 !go.mod
 !go.sum
-!internal/adminauth
-!internal/domain
+!internal
 !pkg
 !ui
 !locales
