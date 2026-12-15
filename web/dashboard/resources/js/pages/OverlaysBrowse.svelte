@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES, defaultSongsConfig, defaultPoweredConfig, type SongStyle } from '@bagel/kit/overlays';
@@ -158,16 +157,6 @@
           </div>
         </Card>
       {/each}
-      <Card as="section" flush>
-        <div class="art"><ChatPreview widget={{ kind: 'chatbox', settings: {} }} /></div>
-        <div class="caption">
-          <div class="copy">
-            <Heading as="h2" level={4}><bb-fit>{t('overlayEditor.kind.chatbox')}</bb-fit></Heading>
-            <div class="line bb-fit-box"><Text as="span" size="sm" tone="muted"><bb-fit mode="block">{t('overlayEditor.kindHint.chatbox')}</bb-fit></Text></div>
-          </div>
-          <Button variant="secondary" disabled={busy} onclick={() => run(() => add('chatbox'))}><bb-fit>{t('overlayEditor.ui.addWidget')}</bb-fit></Button>
-        </div>
-      </Card>
     </Grid>
   {:else}
     <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}

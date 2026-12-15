@@ -14,7 +14,7 @@ The dashboard is a Go server that renders Svelte 5 pages through Inertia. Its ha
 
 Routes are registered in `routes/web.go`, with one package per resource under `handlers/`. `middleware/guard.go` checks the account and delegation state, and limits a delegate to the sections they were granted. Module, command, counter and overlay actions validate inputs and call their data owners.
 
-The Overview greeting uses the Studio scene. Quick actions lead to the editors. Studio opens the Chatbox at `/overlays/widget`, the song queue at `/overlays/songqueue` and Powered by Bagel at `/overlays/powered`. The song queue and Powered by Bagel editors reuse a draft only when both the overlay ID and its revision match.
+The Overview greeting uses the Studio scene. Quick actions lead to the editors. Studio opens the song queue at `/overlays/songqueue` and Powered by Bagel at `/overlays/powered`. Both editors reuse a draft only when both the overlay ID and its revision match.
 
 ## State and dependencies
 

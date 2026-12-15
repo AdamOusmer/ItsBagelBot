@@ -45,7 +45,7 @@ func (set actionSet) handle(r *web.Request) *web.Response {
 }
 
 var (
-	rootActions = actionSet{"savewidget": saveWidget, "save": savePowered, "savesongs": saveSongs, "add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
+	rootActions = actionSet{"save": savePowered, "savesongs": saveSongs, "add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
 	hubActions  = actionSet{"add": addTemplate, "rotate": rotateLink, "delete": deleteOverlay}
 	poweredActs = actionSet{"save": savePowered, "rotate": rotateLink}
 	songsActs   = actionSet{"savesongs": saveSongs, "rotate": rotateLink}
@@ -64,8 +64,6 @@ func Register(r *routing.Router, _ *services.Services) {
 	alpha.Post(hubPath, hubActions.handle)
 	alpha.Get(poweredPath, showPowered)
 	alpha.Post(poweredPath, poweredActs.handle)
-	alpha.Get("/overlays/widget", showWidget)
-	alpha.Post("/overlays/widget", actionSet{"savewidget": saveWidget, "rotate": rotateLink}.handle)
 	alpha.Get(songsPath, showSongs)
 	alpha.Post(songsPath, songsActs.handle)
 }
@@ -229,17 +227,4 @@ func hasTemplate(r *web.Request, list []services.OverlayView, template overlays.
 		}
 	}
 	return false
-}
-
-func showWidget(r *web.Request) *web.Response {
-	cur := session.Current(r)
-	if !session.HasOwnerAccess(cur) {
-		return web.Redirect(hubPath)
-	}
-	id := wholeOrZero(r.URL.Query().Get("id"))
-	settings, err := services.From(r.Context()).SystemGet(r.Context(), cur, id)
-	if err != nil || settings.Widget == nil {
-		return web.Redirect(hubPath)
-	}
-	return inertia.Render("OverlaysWidget", inertia.Props{"settings": settings})
 }

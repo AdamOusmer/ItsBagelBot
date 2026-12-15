@@ -1,10 +1,4 @@
 {
-  "kind": {
-    "chatbox": "Caixa de chat"
-  },
-  "kindHint": {
-    "chatbox": "Mostra o chat ao vivo com emblemas e emotes."
-  },
   "field": {
     "family": "Fonte",
     "size": "Tamanho da fonte",
@@ -42,8 +36,7 @@
     "chatAgain": "Mais uma partida?",
     "chatWall": "Olha a parede da esquerda dessa vez",
     "chatMissed": "Pisquei e perdi tudo",
-    "textSettings": "Configurações de texto",
-    "addWidget": "Adicionar widget"
+    "textSettings": "Configurações de texto"
   },
   "page": {
     "discardConfirm": "Descartar",

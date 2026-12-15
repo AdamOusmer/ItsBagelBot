@@ -26,8 +26,7 @@ export function studioPreviewUrl(config: StudioConfig, origin: string, premium: 
 
 const editorPaths: Record<OverlayView['template'], string> = {
   powered: '/overlays/powered',
-  songqueue: '/overlays/songqueue',
-  chatbox: '/overlays/widget'
+  songqueue: '/overlays/songqueue'
 };
 
 export const studioPaths = Object.values(editorPaths);
