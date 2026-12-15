@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -83,7 +84,8 @@ func TestReporterGenerationOutlivesHandlerCutoff(t *testing.T) {
 }
 
 func TestDeferredExecutionRetainsDeliveryBeforeItsFirstGeneration(t *testing.T) {
-	b := newCompletionBroker(t, 100*time.Millisecond)
+	const ackWait = 500 * time.Millisecond
+	b := newCompletionBroker(t, ackWait)
 	release := make(chan struct{})
 	m := module.NewModule("deferred", module.KindCore)
 	m.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
@@ -92,14 +94,18 @@ func TestDeferredExecutionRetainsDeliveryBeforeItsFirstGeneration(t *testing.T) 
 	})
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: b.pub, Log: zap.NewNop(), Seq: NewSequencer()}, NewRegistry(zap.NewNop(), m.Build()), Config{})
 	t.Cleanup(p.Close)
+	finish := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(finish)
 	b.publish(t)
 	msg := b.receive(t)
 	require.NoError(t, p.Process(msg))
 	select {
 	case <-b.messages:
 		t.Fatal("deferred execution was redelivered")
-	case <-time.After(600 * time.Millisecond):
+	case <-time.After(6 * ackWait):
 	}
-	close(release)
+	assertPendingCompletion(t, msg)
+	require.True(t, bus.DeliveryAlive(msg.Context()))
+	finish()
 	awaitCompletion(t, msg, true)
 }
