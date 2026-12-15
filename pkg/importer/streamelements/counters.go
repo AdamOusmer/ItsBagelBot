@@ -15,6 +15,7 @@ import (
 
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/tmpl"
 )
 
 type CounterRow struct {
@@ -75,15 +76,39 @@ func (s CounterSource) Read(ctx context.Context) ([]CounterRow, error) {
 	return rows, s.fetch(ctx, rows)
 }
 
-func (s CounterSource) parse() ([]CounterRow, error) {
-	pattern := strings.ToLower(strings.TrimSpace(s.Pattern))
-	if pattern != "" && strings.Count(pattern, "{user}") != 1 {
-		return nil, errors.New("invalid counter pattern")
+func parseCounterPattern(raw string) (counterPattern, error) {
+	pattern := strings.ToLower(strings.TrimSpace(raw))
+	if pattern == "" {
+		return counterPattern{}, nil
 	}
-	prefix, suffix, custom := strings.Cut(pattern, "{user}")
-	p := counterPattern{prefix, suffix, custom}
+	var result counterPattern
+	offset := 0
+	for _, token := range tmpl.Lex(pattern) {
+		if token.Kind == tmpl.KindLiteral {
+			offset += len(token.Text)
+			continue
+		}
+		if token.Raw != "{user}" || result.custom {
+			return counterPattern{}, errors.New("invalid counter pattern")
+		}
+		result = counterPattern{prefix: pattern[:offset], suffix: pattern[offset+len(token.Raw):], custom: true}
+	}
+	if !result.custom {
+		return counterPattern{}, errors.New("invalid counter pattern")
+	}
+	return result, nil
+}
+
+func (s CounterSource) parse() ([]CounterRow, error) {
+	p, err := parseCounterPattern(s.Pattern)
+	if err != nil {
+		return nil, err
+	}
 	input := strings.TrimSpace(strings.TrimPrefix(s.Input, "\ufeff"))
-	if strings.HasPrefix(input, "[") || strings.HasPrefix(input, "{") {
+	if input == "" {
+		return []CounterRow{}, nil
+	}
+	if input[0] == '[' || input[0] == '{' {
 		return p.jsonCounters([]byte(input))
 	}
 	input = checkinRow.ReplaceAllString(input, "$1,$2")

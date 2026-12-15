@@ -67,3 +67,10 @@ func TestCounterNamesDoNotAssignGlobalTotalsToViewers(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []CounterRow{{"deaths", "", "17"}, {"checkin_Alice", "alice", "22"}, {"unknown", "", "8"}}, rows)
 }
+
+func TestCounterPatternRequiresOneViewer(t *testing.T) {
+	for _, pattern := range []string{"daily", "{user}-{user}", "{user:other}", "{user}-{other}"} {
+		_, err := (CounterSource{Input: "daily-alice,1", Pattern: pattern}).Read(t.Context())
+		require.Error(t, err, pattern)
+	}
+}
