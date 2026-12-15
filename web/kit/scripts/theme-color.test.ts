@@ -26,3 +26,8 @@ test('offline fallback matches the dashboard surface without external styles', a
   expect(offline).toContain(`name="theme-color" content="${charcoal}"`);
   expect(offline).toContain(`${charcoal};`);
 });
+
+test('server-rendered public pages use the shared browser color', async () => {
+  const head = await Bun.file(resolve(root, 'console/kit/head.go')).text();
+  expect(head).toContain(`Color: "${charcoal}"`);
+});
