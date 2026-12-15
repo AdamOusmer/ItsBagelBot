@@ -111,18 +111,13 @@ Generated Ent code is not the schema source.
   operation row with the payload hash; every chunk checks it under the account
   fence, and the last chunk marks it complete. Viewer receipts make retries of
   partially committed awards idempotent; errors leave delivery pending.
-- Loyalty watch-award consumers and watch-history pruning must not overlap
-  versions that write incomplete operations with older versions that treat every
-  operation row as complete. Stop and drain every old loyalty replica, including
-  in-flight watch-award handlers and pruning, before starting any new replica;
-  keep unpaid outbox deliveries pending for the new consumers. A rolling update
-  with old and new loyalty replicas active together is unsafe. The older code
-  can acknowledge a matching incomplete operation without paying its remaining
-  viewers and can prune its operation and viewer receipts. Hiding progress in a
-  separate table cannot fix the older closed-window path, which acknowledges
-  without checking for unpaid chunks. Before rollback, finish every incomplete
-  operation with the new version, then stop and drain every new replica before
-  starting any old replica.
+- Rolling updates require both versions to recognize incomplete watch awards
+  and preserve their viewer receipts during pruning. A pre-chunking consumer can
+  acknowledge an incomplete award before all viewers have been paid. When
+  crossing that format boundary, stop and drain all handlers and pruning before
+  starting the replacement version. Keep unpaid deliveries pending in the outbox.
+  Before rolling back across the boundary, finish every incomplete operation
+  with the chunk-aware version.
 - User change/delete events restore or retire account instances using source
   timestamps. Watchtime health and the grouped event lane are readiness checks.
 
