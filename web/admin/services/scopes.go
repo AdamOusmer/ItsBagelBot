@@ -13,8 +13,8 @@ import (
 )
 
 func (s *Services) WatchUsers() (<-chan struct{}, func()) {
-	return s.Fabric.WatchScopes(invalidate.ScopeStatus, invalidate.ScopeUserProjection, invalidate.ScopeLive,
-		invalidate.ScopeUser, invalidate.ScopeGrant, invalidate.ScopeRename)
+	return s.Fabric.WatchScopes(fabric.WatchSet{invalidate.ScopeStatus, invalidate.ScopeUserProjection, invalidate.ScopeLive,
+		invalidate.ScopeUser, invalidate.ScopeGrant, invalidate.ScopeRename})
 }
 
 func userKeys(id string, _ []string) []string {

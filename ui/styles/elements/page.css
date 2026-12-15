@@ -105,6 +105,7 @@
   }
 
   .bb-toolbar__grow {
+    display: var(--toolbar-spacer-display, block);
     flex: 1;
   }
 

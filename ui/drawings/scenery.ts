@@ -26,10 +26,14 @@ function dimension(value: number) {
     return value;
 }
 
-function layer({ art, x, y, width, height, rotate = 0, opacity = 1 }: Placement, index: number) {
+function aspectRatio(art: Drawing) {
     const box = art.viewBox.trim().split(/[\s,]+/).map(Number);
     if (box.length !== 4 || !box.every(Number.isFinite)) throw new RangeError('Invalid drawing viewBox');
-    const ratio = dimension(box[3]) / dimension(box[2]);
+    return dimension(box[3]) / dimension(box[2]);
+}
+
+function layer({ art, x, y, width, height, rotate = 0, opacity = 1 }: Placement, index: number) {
+    const ratio = aspectRatio(art);
     const h = dimension(height ?? width * ratio);
     if (![x, y, rotate, opacity].every(Number.isFinite)) throw new RangeError('Non-finite placement');
     if (opacity < 0 || opacity > 1) throw new RangeError('Opacity must be between zero and one');

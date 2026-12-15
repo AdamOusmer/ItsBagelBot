@@ -706,16 +706,16 @@
   }
 
   @container (max-width: 40rem) {
-    .directory-tools :global(.bb-toolbar__grow) { display: none; }
+    .directory-tools { --toolbar-spacer-display: none; }
 
     .searchbar,
     .directory-filters {
       flex: 1 0 100%;
     }
 
-    .directory-states :global(.bb-tabs--even) {
+    .directory-states {
       --tab-columns: repeat(3, minmax(0, 1fr));
-      grid-auto-flow: row;
+      --tab-flow: row;
     }
   }
 

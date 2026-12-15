@@ -167,14 +167,17 @@ func TestWatchScopesCoalescesAfterEviction(t *testing.T) {
 		invalidate.ScopeLive:   func(string, []string) []string { return nil },
 		invalidate.ScopeStatus: func(string, []string) []string { return []string{"users:"} },
 	})
-	changes, stop := f.WatchScopes(invalidate.ScopeLive, invalidate.ScopeStatus)
-	other, done := f.WatchScopes(invalidate.ScopeLive)
+	changes, stop := f.WatchScopes(fabric.WatchSet{invalidate.ScopeLive, invalidate.ScopeStatus})
+	other, done := f.WatchScopes(fabric.WatchSet{invalidate.ScopeLive})
 	defer done()
 	loaded(f, "users:stats")
 	loaded(f, "unrelated:1")
 	apply := func(scope string) { f.Apply(bus.InvalidationMessage{Scope: scope, BroadcasterID: "42"}) }
 	apply(invalidate.ScopeStatus)
-	if len(changes) != 1 || len(other) != 0 || !loaded(f, "users:stats") || loaded(f, "unrelated:1") {
+	if len(changes) != 1 || len(other) != 0 {
+		t.Fatal("wrong subscriber notified")
+	}
+	if !loaded(f, "users:stats") || loaded(f, "unrelated:1") {
 		t.Fatal("scope isolation or eviction failed")
 	}
 	apply(invalidate.ScopeLive)

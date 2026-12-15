@@ -14,21 +14,26 @@ function allowedPaint(value: string) {
     return /^(none|currentColor|url\(#[\w.-]+\)|\$\{[\w.]+\})$/.test(value);
 }
 
-function violations(source: string) {
+function attributeError(key: string, value: string) {
+    if (key === 'stroke-width') return /^\$\{pen\.\w+\}$/.test(value) ? null : 'use pen for line weights';
+    if (key.startsWith('stroke-line')) return value === 'round' ? null : 'use rounded ends and joins';
+    return allowedPaint(value) ? null : `unsupported ${key} ${value}`;
+}
+
+function lineErrors(line: string) {
     const errors: string[] = [];
-    for (const [index, line] of source.split('\n').entries()) {
-        const flag = (reason: string) => errors.push(`line ${index + 1}: ${reason}`);
-        if (/(?:^|[\s'"`(])#(?:[\da-f]{3,8})\b|\b(?:rgba?|hsla?|oklch)\(/i.test(line)) flag('use paint or a brand token');
-        for (const [, key, value] of line.matchAll(/\b(fill|stroke|stop-color|stroke-width|stroke-linecap|stroke-linejoin)\s*=\s*["']([^"']*)["']/g)) {
-            if (key === 'stroke-width') {
-                if (!/^\$\{pen\.\w+\}$/.test(value)) flag('use pen for line weights');
-            } else if (key.startsWith('stroke-line')) {
-                if (value !== 'round') flag('use rounded ends and joins');
-            } else if (!allowedPaint(value)) flag(`unsupported ${key} ${value}`);
-        }
-        if (/stroke-width=\{(?!pen\.)/.test(line)) flag('use pen for line weights');
+    if (/(?:^|[\s'"`(])#(?:[\da-f]{3,8})\b|\b(?:rgba?|hsla?|oklch)\(/i.test(line)) errors.push('use paint or a brand token');
+    for (const [, key, value] of line.matchAll(/\b(fill|stroke|stop-color|stroke-width|stroke-linecap|stroke-linejoin)\s*=\s*["']([^"']*)["']/g)) {
+        const error = attributeError(key, value);
+        if (error) errors.push(error);
     }
+    if (/stroke-width=\{(?!pen\.)/.test(line)) errors.push('use pen for line weights');
     return errors;
+}
+
+function violations(source: string) {
+    return source.split('\n').flatMap((line, index) =>
+        lineErrors(line).map(reason => `line ${index + 1}: ${reason}`));
 }
 
 test('the palette and line weights are valid', () => {

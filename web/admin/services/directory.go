@@ -181,6 +181,10 @@ func (s *Services) LoadUserDirectory(ctx context.Context, actorID string, q Dire
 		}
 		liveIDs = ids
 	}
+	return s.directoryForIDs(ctx, actorID, q, liveIDs)
+}
+
+func (s *Services) directoryForIDs(ctx context.Context, actorID string, q DirectoryQuery, liveIDs []uint64) UserDirectory {
 	directory, err := s.userOverview(ctx, actorID, q, liveIDs)
 	if err != nil {
 		return degradedDirectory()
@@ -199,16 +203,12 @@ func (s *Services) RefreshDirectory(ctx context.Context, actorID string, q Direc
 	ids, known := s.liveBroadcasterIDs(ctx)
 	if known {
 		group.Go(func() {
-			if total, err := s.userLiveTotal(ctx, actorID, ids); err == nil {
-				refresh.LiveCount = &total
-			}
+			refresh.LiveCount = s.userLiveTotal(ctx, actorID, ids)
 		})
 	}
 	directory := degradedDirectory()
 	if known || !q.Live {
-		if next, err := s.userOverview(ctx, actorID, q, ids); err == nil {
-			directory = next
-		}
+		directory = s.directoryForIDs(ctx, actorID, q, ids)
 	}
 	refresh.Directory = &directory
 	group.Wait()

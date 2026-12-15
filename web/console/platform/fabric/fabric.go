@@ -107,8 +107,10 @@ func (f *Fabric) OnApplied(handler func(Applied)) {
 	f.mu.Unlock()
 }
 
+type WatchSet []string
+
 // WatchScopes coalesces invalidations, including silent scopes, after cache eviction.
-func (f *Fabric) WatchScopes(scopes ...string) (<-chan struct{}, func()) {
+func (f *Fabric) WatchScopes(scopes WatchSet) (<-chan struct{}, func()) {
 	ch := make(chan struct{}, 1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
