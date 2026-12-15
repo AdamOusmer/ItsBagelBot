@@ -172,9 +172,10 @@
   }
 
   .bb-copy--well .bb-copy__hint {
-    color: var(--bb-muted);
+    flex: none;
+    color: var(--bb-white);
     font-family: var(--bb-font-body);
-    font-size: var(--bb-text-xs);
+    font-size: 14px;
     font-weight: 600;
     transition: color var(--bb-dur-base) var(--bb-ease-out-expo);
   }

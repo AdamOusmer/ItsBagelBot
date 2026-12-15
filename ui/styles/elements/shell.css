@@ -52,6 +52,21 @@
     display: contents;
   }
 
+  .bb-shell--immersive .bb-shell__stage { position: relative; }
+
+  .bb-shell--immersive .bb-topbar {
+    position: absolute;
+    inset-inline: 0;
+    margin-top: 0;
+  }
+
+  @media (max-width: 760px) {
+    .bb-shell--immersive .bb-topbar {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+  }
+
   .bb-shell--immersive .bb-shell__dock-slot {
     display: none;
   }

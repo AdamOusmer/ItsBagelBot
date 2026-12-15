@@ -4,7 +4,7 @@
 
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Topbar from '@bagel/ui/svelte/Topbar.svelte';
+  import { getStudioActions } from './links';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
@@ -32,6 +32,12 @@
   } = $props();
 
   const { t } = getI18n();
+  const actions = getStudioActions();
+  $effect(() => {
+    if (!page) return;
+    actions.current = toolbar;
+    return () => { actions.current = undefined; };
+  });
   const desktop = new MediaQuery('(min-width: 1280px)');
   let stylesOpen = $derived(desktop.current);
   let settingsOpen = $derived(desktop.current);
@@ -93,6 +99,10 @@
   </Button>
 {/snippet}
 
+{#snippet toolbar()}
+  <div class="tools">{@render topStart()}{@render topEnd()}</div>
+{/snippet}
+
 {#snippet leftPanel()}
   {@render gallery(() => stylesOpen = false)}
 {/snippet}
@@ -118,12 +128,6 @@
     style="--editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
     leftPanel={stylesOpen ? leftPanel : undefined} rightPanel={settingsOpen ? rightPanel : undefined}>
     <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>
-    <Topbar brand={{ title: 'ItsBagelBot', href: '/' }} showBrand={false} railed clock={false}
-      crumbs={[{ label: t('nav.overlays'), href: '/overlays/hub' }, { label: title }]} class="studio-topbar">
-      {#snippet actions()}
-        <div class="tools">{@render topStart()}{@render topEnd()}</div>
-      {/snippet}
-    </Topbar>
     {@render children(stylesOpen, comparing && editor.dirty)}
   </EditorStage>
 {:else}
@@ -158,7 +162,6 @@
     .tools, .draft { gap: 4px; }
   }
   @media (max-width: 760px) {
-    :global(.studio-topbar) { flex-wrap: wrap; gap: 6px; }
     .tools { flex: 1 1 100%; justify-content: space-between; min-inline-size: 0; }
     .draft { flex: 1; justify-content: end; min-inline-size: 0; }
     .draft > :global(*) { min-width: 0; padding-inline: 4px; }

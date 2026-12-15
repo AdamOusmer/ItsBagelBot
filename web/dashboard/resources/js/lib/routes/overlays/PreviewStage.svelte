@@ -18,16 +18,26 @@
   const { t } = getI18n();
 </script>
 
-<div class="stage-area" class:has-left={stylesOpen} class:embedded={!page}>
-  <div class={['stage-frame', backdrop, backdrop === 'dark' && 'bb-dot-canvas']} class:is-wide={wide}>
-    {@render children()}
-    {#if comparing}
-      <div class="compare-badge"><Badge shape="pill" tone="paid">{t('overlays.studio.saved')}</Badge></div>
-    {/if}
+<div class="canvas" class:embedded={!page}>
+  <div class={['backdrop', backdrop, backdrop === 'dark' && 'bb-dot-canvas']}></div>
+  <div class="stage-area" class:has-left={stylesOpen}>
+    <div class="stage-frame" class:is-wide={wide}>
+      {@render children()}
+      {#if comparing}
+        <div class="compare-badge"><Badge shape="pill" tone="paid">{t('overlays.studio.saved')}</Badge></div>
+      {/if}
+    </div>
   </div>
 </div>
 
 <style>
+  .canvas, .backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .canvas.embedded { position: relative; }
+  .embedded .stage-area { position: relative; inset: auto; }
   .stage-area {
     position: absolute;
     inset: 76px 392px 84px 24px;
@@ -45,20 +55,16 @@
     max-width: 1000px;
     max-height: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: var(--bb-radius-lg);
-    overflow: hidden;
-    box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), var(--bb-depth-3);
-    transition: background var(--bb-dur-base) var(--bb-ease-out-expo);
   }
   .stage-frame.is-wide {
     aspect-ratio: auto;
     height: 164px;
   }
-  .stage-frame.dark { background-color: var(--bb-bg-1); }
-  .stage-frame.bright {
+  .backdrop.dark { opacity: 0.48; }
+  .backdrop.bright {
     background: radial-gradient(ellipse 80% 70% at 20% 10%, var(--bb-paper), var(--bb-paper-cluster) 75%);
   }
-  .stage-frame.stream {
+  .backdrop.stream {
     background:
       radial-gradient(circle at 22% 28%, rgba(74, 114, 168, 0.62), transparent 50%),
       radial-gradient(circle at 78% 24%, rgba(216, 191, 145, 0.45), transparent 48%),
@@ -72,11 +78,10 @@
     transform: translateX(-50%);
     pointer-events: none;
   }
-  .stage-area.embedded { position: relative; inset: auto; }
   @media (max-width: 1279px) {
-    .stage-area:not(.embedded) { inset: 76px 16px 84px; }
+    .canvas:not(.embedded) .stage-area { inset: 76px 16px 84px; }
   }
   @media (max-width: 760px) {
-    .stage-area:not(.embedded) { inset: 134px 16px 148px; }
+    .canvas:not(.embedded) .stage-area { inset: 134px 16px 148px; }
   }
 </style>

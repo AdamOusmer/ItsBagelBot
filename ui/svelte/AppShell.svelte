@@ -95,7 +95,7 @@
     <Rail {brand} {groups} account={railAccount} bind:accountOpen={railAccountOpen} label={railLabel} collapsible={immersive} collapsed={immersive} />
   {/if}
   <div class="bb-shell__stage">
-    {#if !immersive}<Topbar
+    <Topbar
       {brand}
       {crumbs}
       {crumbLabel}
@@ -104,7 +104,7 @@
       context={topbarContext}
       actions={topActions}
       {account}
-    />{/if}
+    />
     <main class="bb-shell__main" id="main-content" tabindex="-1" bind:this={mainEl}>
       <div class="bb-shell__canvas">{@render children()}</div>
     </main>

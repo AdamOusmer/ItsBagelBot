@@ -9,6 +9,7 @@
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Well from '@bagel/ui/svelte/Well.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -85,7 +86,7 @@
   <div class="link">
     <Button block disabled={disabled || (!url && lockRotation)} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
       <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
-      <bb-fit>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</bb-fit>
+      <span>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</span>
     </Button>
     {#if url && !sourceHeight}
       <IconButton label={t('overlays.replace')} tooltip disabled={rotationDisabled} aria-haspopup="dialog" onclick={requestLink}>
@@ -108,14 +109,21 @@
       <Stack gap={3}>
         <Cluster justify="between">
           <Heading level={6} as="h3">{t('overlays.obsBrowser')}</Heading>
-          <Text size="xs" tone="muted" mono>1920 × {sourceHeight} px</Text>
+          <Text size="sm" tone="muted" mono>1920 × {sourceHeight} px</Text>
         </Cluster>
-        <Well container>
-          <Text size="xs" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
+        <Well style="padding: 10px 12px">
+          <Text size="sm" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
         </Well>
-        {@render controls()}
+        {#if url}
+          <CopySurface variant="well" text={url} aria-label={t('overlays.copyObs')} hint={t('overlays.copyObs')}
+            legacyFallback onCopy={ok => { if (!ok) { open = false; manual = true; } }}>
+            {new URL(url).origin}/…
+          </CopySurface>
+        {:else}
+          {@render controls()}
+        {/if}
         <Cluster justify="between">
-          <Text size="xs" tone="muted">{t(lockRotation ? 'overlays.obsLocked' : 'overlays.obsPrivate')}</Text>
+          <Text size="sm" tone="muted">{t(lockRotation ? 'overlays.obsLocked' : 'overlays.obsPrivate')}</Text>
           {#if url}
             <Button variant="ghost" size="sm" disabled={rotationDisabled} onclick={requestLink}>{t('overlays.replace')}</Button>
           {/if}

@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { createContext } from 'svelte';
+import { createContext, type Snippet } from 'svelte';
 import { poweredPreviewUrl, songsPreviewUrl, type PoweredConfig, type SongsConfig } from '@bagel/kit/overlays';
 import type { SvelteMap } from 'svelte/reactivity';
 
 export const [getOverlayLinks, setOverlayLinks] = createContext<() => SvelteMap<number, string> | null>();
+
+export const [getStudioActions, setStudioActions] = createContext<{ current?: Snippet }>();
 
 export type StudioConfig = PoweredConfig | SongsConfig;
 type OverlayDraft = { id: number; revision: number; config: StudioConfig };
