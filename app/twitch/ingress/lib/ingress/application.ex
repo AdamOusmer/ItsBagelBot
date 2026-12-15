@@ -49,6 +49,7 @@ defmodule Ingress.Application do
       {Cluster.Supervisor, [Config.cluster_topologies(), [name: Ingress.ClusterSupervisor]]},
       {Horde.Registry, [name: Ingress.Registry, keys: :unique, members: :auto]},
       {Horde.DynamicSupervisor, shard_supervisor_options()},
+      {Platform.Nats.SubscriptionRecovery, connections: [:gnat, :gnat_bus]},
       Platform.Nats.connection_child(:nats_connection, :gnat, Config.nats()),
       Platform.Nats.connection_child(:nats_bus_connection, :gnat_bus, Config.nats_bus()),
       # Never :gnat_bus here: it dials the hub, so leaf failback would recycle it forever as displaced.

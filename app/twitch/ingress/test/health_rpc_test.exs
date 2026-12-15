@@ -10,7 +10,7 @@ defmodule Ingress.HealthRpcTest do
     assert {:ok, %{"service" => "ingress", "ok" => false, "status" => "down", "checks" => checks}} =
              body |> IO.iodata_to_binary() |> Platform.Sift.decode()
 
-    assert Enum.map(checks, & &1["name"]) == ["nats_rpc", "nats_bus"]
+    assert Enum.map(checks, & &1["name"]) == ["nats_rpc", "nats_bus", "subscriptions"]
     refute Enum.any?(checks, & &1["ok"])
   end
 end

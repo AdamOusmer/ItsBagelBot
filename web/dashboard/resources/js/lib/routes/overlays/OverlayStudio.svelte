@@ -55,7 +55,7 @@
     <StyleGallery {close} onBrowse={page ? changeStyle : undefined} {config} {premium} {previewOrigin} onPick={editor.change} />
   {/snippet}
   {#snippet source()}
-    <SystemLink id={settings.id} sourceHeight={height} lockRotation={editor.dirty || editor.status === 'saving'} />
+    <SystemLink id={settings.id} sourceHeight={height} />
   {/snippet}
   {#snippet inspector()}
     {#if 'directions' in config}

@@ -29,8 +29,7 @@
 
 <StudioFrame {page} title={t(`overlayEditor.kind.${kind}`)} {editor}>
   {#snippet source()}
-    <SystemLink id={settings.id} sourceWidth={chatPreviewSize.width} sourceHeight={chatPreviewSize.height}
-      lockRotation={editor.dirty || editor.status === 'saving'} />
+    <SystemLink id={settings.id} sourceWidth={chatPreviewSize.width} sourceHeight={chatPreviewSize.height} />
   {/snippet}
   {#snippet inspector()}
     <ChatSettings settings={editor.config} update={editor.change} />

@@ -4,11 +4,11 @@
 import { createContext, type Snippet } from 'svelte';
 import { poweredPreviewUrl, songsPreviewUrl, type PoweredConfig, type SongsConfig } from '@bagel/kit/overlays';
 import type { OverlayView } from '#lib/wire/overlays';
-import type { SvelteMap } from 'svelte/reactivity';
+import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 export const [getOverlayLinks, setOverlayLinks] = createContext<() => SvelteMap<number, string> | null>();
 
-export const [getStudioActions, setStudioActions] = createContext<{ current?: Snippet }>();
+export const [getStudioActions, setStudioActions] = createContext<{ current?: Snippet; rotationLocks: SvelteSet<number> }>();
 
 export type StudioConfig = PoweredConfig | SongsConfig;
 type OverlayDraft = { id: number; revision: number; config: StudioConfig };

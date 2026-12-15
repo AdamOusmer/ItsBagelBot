@@ -328,14 +328,41 @@ func (s *Services) reconcileVisibility(ctx context.Context, userID string, lates
 		return RewardResult{Reward: &reward}, nil
 	}
 	reward.IsEnabled = target.IsEnabled
-	if !reflect.DeepEqual(reward, target) {
-		return conflict, nil
+	confirmed, err := s.confirmVisibility(ctx, userID, reward, target)
+	if err != nil || !confirmed {
+		return conflict, err
 	}
 	result, err := s.patchVisibility(ctx, userID, latest, reward)
 	if result.Conflict {
 		return conflict, nil
 	}
 	return RewardResult{Reward: &reward}, err
+}
+
+func (s *Services) confirmVisibility(ctx context.Context, userID string, latest, target Reward) (bool, error) {
+	if reflect.DeepEqual(latest, target) {
+		return true, nil
+	}
+	if target.IsEnabled && latest.Action != target.Action {
+		return false, nil
+	}
+	return s.remoteVisibilityMatches(ctx, userID, target)
+}
+
+func (s *Services) remoteVisibilityMatches(ctx context.Context, userID string, target Reward) (bool, error) {
+	reply, err := s.CallReward(ctx, rewardList, rewardRequest(userID, "", nil))
+	if err != nil {
+		return false, err
+	}
+	if failure, err := rewardRefusal(reply); failure != nil || err != nil {
+		return false, err
+	}
+	for _, remote := range reply.Rewards {
+		if remote.ID == target.ID {
+			return remote.IsEnabled == target.IsEnabled, nil
+		}
+	}
+	return false, nil
 }
 
 func (s *Services) patchVisibility(ctx context.Context, userID string, current RewardsView, target Reward) (ModulePatchResult, error) {

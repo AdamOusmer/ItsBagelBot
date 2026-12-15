@@ -22,18 +22,19 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
-  import { getOverlayLinks } from './links';
+  import { getOverlayLinks, getStudioActions } from './links';
 
-  let { id, disabled = false, sourceWidth = 1920, sourceHeight, lockRotation = false }: {
+  let { id, disabled = false, sourceWidth = 1920, sourceHeight }: {
     id: number;
     disabled?: boolean;
     sourceWidth?: number;
     sourceHeight?: number;
-    lockRotation?: boolean;
   } = $props();
 
   const { t } = getI18n();
   const links = getOverlayLinks();
+  const { rotationLocks } = getStudioActions();
+  const lockRotation = $derived(rotationLocks.has(id));
   const url = $derived(links()?.get(id));
   let anchor = $state<HTMLElement>();
   let open = $state(false);

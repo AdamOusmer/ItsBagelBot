@@ -4,12 +4,12 @@
 package overlays
 
 import (
-	"encoding/json"
 	"os"
 	"slices"
 	"testing"
 
 	"ItsBagelBot/internal/domain/overlays/feed"
+	"ItsBagelBot/pkg/codec"
 )
 
 func TestGatewayFeedContract(t *testing.T) {
@@ -20,13 +20,13 @@ func TestGatewayFeedContract(t *testing.T) {
 	var protocol struct {
 		Feed []feed.Frame `json:"feed"`
 	}
-	if err = json.Unmarshal(data, &protocol); err != nil {
+	if err = codec.Unmarshal(data, &protocol); err != nil {
 		t.Fatal(err)
 	}
-	want := []feed.Frame{"snapshot", feed.FrameStats, feed.FrameCredits, feed.FrameCreditsReplace, feed.FrameSubathon, feed.FrameControl, feed.FrameSongs}
+	want := []feed.Frame{feed.FrameSongs, "chat"}
 	slices.Sort(want)
 	slices.Sort(protocol.Feed)
 	if !slices.Equal(want, protocol.Feed) {
-		t.Fatalf("gateway feed %v, producers %v", protocol.Feed, want)
+		t.Fatalf("gateway feed %v, expected browser frames %v", protocol.Feed, want)
 	}
 }

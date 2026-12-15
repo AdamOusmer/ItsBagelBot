@@ -2,7 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { setOverlayLinks, setOverlayDraft, setStudioActions, studioPaths } from '#lib/routes/overlays/links';
   import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
@@ -87,7 +87,7 @@
   const overlayBoard = $derived(section === 'overlays' ? data.board : null);
   const links = $derived(overlayBoard === null ? null : new SvelteMap<number, string>());
   setOverlayLinks(() => links);
-  const studioActions = $state<Parameters<typeof setStudioActions>[0]>({});
+  const studioActions = $state<Parameters<typeof setStudioActions>[0]>({ rotationLocks: new SvelteSet<number>() });
   setStudioActions(studioActions);
   const draft = setOverlayDraft({});
   $effect(() => {

@@ -102,14 +102,15 @@ func TestParseRewardCore(t *testing.T) {
 	}
 }
 
-func TestRewardVisibilityRebasesOnlyAnUnchangedReward(t *testing.T) {
+func TestRewardVisibilityReconcilesConcurrentEdits(t *testing.T) {
 	for _, tc := range []struct {
-		name, latest string
-		status       int
+		name, latest, remote string
+		status               int
 	}{
-		{"unrelated edit", `{"id":"rw-1","isEnabled":true},{"id":"other","cost":777}`, 200},
-		{"target edited", `{"id":"rw-1","isEnabled":true,"cost":777}`, 409},
-		{"target removed", `{"id":"other","cost":777}`, 409},
+		{"unrelated edit", `{"id":"rw-1","isEnabled":true},{"id":"other","cost":777}`, `{}`, 200},
+		{"concurrent cost edit", `{"id":"rw-1","isEnabled":true,"cost":777}`, `{"rewards":[{"id":"rw-1","is_enabled":false}]}`, 200},
+		{"newer Twitch update", `{"id":"rw-1","isEnabled":true,"cost":777}`, `{"rewards":[{"id":"rw-1","is_enabled":true}]}`, 409},
+		{"target removed", `{"id":"other","cost":777}`, `{}`, 409},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
@@ -129,6 +130,7 @@ func TestRewardVisibilityRebasesOnlyAnUnchangedReward(t *testing.T) {
 				return `{}`
 			})
 			g.Answer(t, update, `{}`)
+			g.Answer(t, s.OutgressRPC+".channelpoints.list", tc.remote)
 			g.Answer(t, s.Projector+".modules.replace", `{}`)
 			g.Client.PostJSON("/channelpoints?/visibility", map[string]string{"id": "rw-1", "is_enabled": "false"}).AssertStatus(tc.status)
 			if len(g.Seen(update)) != 1 {

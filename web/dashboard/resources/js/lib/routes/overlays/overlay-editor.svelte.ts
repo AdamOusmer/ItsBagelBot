@@ -5,6 +5,7 @@ import { untrack } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { getI18n } from '@bagel/kit/i18n/context';
 import { Autosave } from '#lib/autosave.svelte';
+import { getStudioActions } from './links';
 import type { SystemSettings } from '#lib/wire/overlays';
 
 type Options<T> = {
@@ -35,12 +36,24 @@ export class OverlayEditor<T> {
       },
       text: { failed: () => t('overlays.saveFailed'), conflict: () => t('overlays.conflict') }
     });
+    this.#watchRotation();
     $effect(() => {
       const settings = options.settings();
       untrack(() => {
         const updated = !this.dirty && settings?.revision !== this.revision;
         if (settings?.id !== this.#id || updated) this.#reset();
       });
+    });
+  }
+
+  #watchRotation() {
+    const { rotationLocks } = getStudioActions();
+    $effect(() => {
+      const id = this.#options.settings()?.id;
+      const locked = this.dirty || this.status === 'saving';
+      if (id === undefined || !locked) return;
+      rotationLocks.add(id);
+      return () => { rotationLocks.delete(id); };
     });
   }
 
