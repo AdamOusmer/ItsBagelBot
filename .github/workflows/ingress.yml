@@ -111,6 +111,54 @@ jobs:
           curl -sf https://binaries.nats.dev/nats-io/nats-server/v2@v2.15.3 | PREFIX=. sh
           sudo mv nats-server /usr/local/bin/nats-server
 
+      - name: Run Tests
+        run: MIX_ENV=test mix test
+
+  boundaries:
+    name: Shared Elixir Boundaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      valkey:
+        image: valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      VALKEY_TEST_PORT: '6379'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Must match app/twitch/ingress/Containerfile exactly.
+      - name: Set up Elixir
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: '1.20'
+          otp-version: '28'
+
+      - name: Cache deps and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            pkg/elixir/*/deps
+            pkg/elixir/*/_build
+          key: elixir-boundaries-${{ runner.os }}-otp28-elixir1.20-${{ hashFiles('pkg/elixir/*/mix.lock') }}
+          restore-keys: elixir-boundaries-${{ runner.os }}-otp28-elixir1.20-
+
+      - name: Install nats-server
+        run: |
+          curl -sf https://binaries.nats.dev/nats-io/nats-server/v2@v2.15.3 | PREFIX=. sh
+          sudo mv nats-server /usr/local/bin/nats-server
+
       - name: Test shared service boundaries
         working-directory: pkg/elixir
         run: |
@@ -126,6 +174,3 @@ jobs:
           mix format --check-formatted
           MIX_ENV=test mix compile --warnings-as-errors
           MIX_ENV=test mix test
-
-      - name: Run Tests
-        run: MIX_ENV=test mix test

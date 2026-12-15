@@ -26,7 +26,8 @@ COPY app/twitch/ingress/config config
 RUN mix deps.compile || (sleep 30 && mix deps.compile) || (sleep 120 && mix deps.compile)
 
 COPY app/twitch/ingress/lib lib
-RUN mix compile && mix release
+# The builder's beam.smp carries 43 MB of debug sections; the symbol table stays.
+RUN mix compile && mix release && strip --strip-debug _build/prod/rel/ingress/erts-*/bin/beam.smp
 
 # Must match the builder's base distro: the release links against its glibc.
 FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

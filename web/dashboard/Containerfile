@@ -23,14 +23,7 @@ COPY go.mod go.sum ./
 COPY web/console/go.mod web/console/go.sum web/console/
 COPY web/dashboard/go.mod web/dashboard/go.sum web/dashboard/
 RUN cd web/dashboard && for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
-COPY internal/activity internal/activity
-COPY internal/adminauth internal/adminauth
-COPY internal/analytics internal/analytics
-COPY internal/chatvolume internal/chatvolume
-COPY internal/domain internal/domain
-COPY internal/projection internal/projection
-COPY internal/utils internal/utils
-COPY internal/watchtime internal/watchtime
+COPY internal internal
 COPY overlays overlays
 COPY brand/symbols.go brand/
 COPY brand/motion/gif/symbol/*-256.gif brand/motion/gif/symbol/

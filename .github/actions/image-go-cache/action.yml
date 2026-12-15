@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+name: Image Go cache
+description: Restore the module and build caches that image builds mount into their Go stage.
+
+inputs:
+  name:
+    description: Image or image group the build cache belongs to
+    required: true
+  go-version:
+    description: Go version the Containerfile builds with
+    required: true
+
+outputs:
+  key:
+    description: Key to save the build cache under
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: Whether that key already exists
+    value: ${{ steps.build.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # Keyed on dependencies, not on the commit: they are nearly all of the
+    # compile, and first-party packages rebuild in seconds on top of them.
+    - name: Compute cache key
+      id: key
+      shell: bash
+      env:
+        PREFIX: go-image-${{ inputs.name }}-${{ runner.os }}-${{ inputs.go-version }}-
+        SUMS: ${{ hashFiles('go.sum', 'web/*/go.sum') }}
+      run: |
+        mkdir -p ~/go/pkg/mod ~/.cache/go-build
+        echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
+        echo "key=$PREFIX$SUMS" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Go module cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+        restore-keys: go-mod-${{ runner.os }}-
+
+    - name: Restore Go build cache
+      id: build
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}

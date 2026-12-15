@@ -5,14 +5,7 @@
 *
 !go.mod
 !go.sum
-!internal/activity
-!internal/adminauth
-!internal/analytics
-!internal/chatvolume
-!internal/domain
-!internal/projection
-!internal/utils
-!internal/watchtime
+!internal
 !pkg
 !ui
 !locales

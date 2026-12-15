@@ -1,0 +1,68 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+# Every root-module Go service, one target each:
+#   podman build -f app/Containerfile --target users --build-arg SERVICES=./app/db/users -t users .
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
+
+COPY internal internal
+COPY pkg pkg
+COPY locales locales
+COPY app app
+ARG SERVICES="./app/db/admin ./app/db/commands ./app/db/loyalty ./app/db/modules ./app/db/notifications ./app/db/overlays ./app/db/transactions ./app/db/users ./app/gossip ./app/projector ./app/twitch/outgress ./app/twitch/sesame"
+RUN mkdir /out && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ $SERVICES
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS runtime
+USER nonroot
+
+FROM runtime AS admin
+COPY --from=build /out/admin /admin
+ENTRYPOINT ["/admin"]
+
+FROM runtime AS commands
+COPY --from=build /out/commands /commands
+ENTRYPOINT ["/commands"]
+
+FROM runtime AS loyalty
+COPY --from=build /out/loyalty /loyalty
+ENTRYPOINT ["/loyalty"]
+
+FROM runtime AS modules
+COPY --from=build /out/modules /modules
+ENTRYPOINT ["/modules"]
+
+FROM runtime AS notifications
+COPY --from=build /out/notifications /notifications
+ENTRYPOINT ["/notifications"]
+
+FROM runtime AS overlays
+COPY --from=build /out/overlays /overlays
+ENTRYPOINT ["/overlays"]
+
+FROM runtime AS transactions
+COPY --from=build /out/transactions /transactions
+ENTRYPOINT ["/transactions"]
+
+FROM runtime AS users
+COPY --from=build /out/users /users
+ENTRYPOINT ["/users"]
+
+FROM runtime AS gossip
+COPY --from=build /out/gossip /gossip
+ENTRYPOINT ["/gossip"]
+
+FROM runtime AS projector
+COPY --from=build /out/projector /projector
+ENTRYPOINT ["/projector"]
+
+FROM runtime AS outgress
+COPY --from=build /out/outgress /outgress
+ENTRYPOINT ["/outgress"]
+
+FROM runtime AS sesame
+COPY --from=build /out/sesame /sesame
+ENTRYPOINT ["/sesame"]

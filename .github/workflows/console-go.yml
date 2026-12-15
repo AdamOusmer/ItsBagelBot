@@ -16,6 +16,7 @@ on:
       - 'web/admin/**'
       - 'ui/**'
       - 'locales/**'
+      - '.github/actions/go-cache-*/**'
       - '.github/workflows/console-go.yml'
   push:
     branches: [ "main" ]
@@ -29,6 +30,7 @@ on:
       - 'web/admin/**'
       - 'ui/**'
       - 'locales/**'
+      - '.github/actions/go-cache-*/**'
       - '.github/workflows/console-go.yml'
 
 # Superseded PR runs are cancelled; main runs are grouped by commit and never are.
@@ -42,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -55,10 +58,12 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: web/${{ matrix.app }}/go.mod
-          cache-dependency-path: |
-            go.sum
-            web/console/go.sum
-            web/${{ matrix.app }}/go.sum
+          cache: false
+
+      - name: Restore Go caches
+        uses: ./.github/actions/go-cache-restore
+        with:
+          prefix: go-console-${{ matrix.app }}-${{ runner.os }}-
 
       - name: Check module dependencies
         working-directory: web/${{ matrix.app }}
@@ -76,3 +81,10 @@ jobs:
         if: matrix.app != 'console'
         working-directory: web/${{ matrix.app }}
         run: go test ItsBagelBot/web/console/...
+
+      - name: Save Go build cache
+        if: github.event_name == 'push'
+        uses: ./.github/actions/go-cache-save
+        with:
+          prefix: go-console-${{ matrix.app }}-${{ runner.os }}-
+          token: ${{ github.token }}

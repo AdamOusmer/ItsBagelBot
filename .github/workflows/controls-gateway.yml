@@ -36,10 +36,14 @@ concurrency:
 
 jobs:
   test:
-    name: Controls Gateway Unit Tests
+    name: Controls Gateway Unit Tests (${{ matrix.partition }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [ 1, 2, 3 ]
 
     defaults:
       run:
@@ -74,6 +78,7 @@ jobs:
         run: git diff --exit-code mix.lock
 
       - name: Check formatting
+        if: matrix.partition == 1
         run: mix format --check-formatted
 
       - name: Compile
@@ -86,13 +91,19 @@ jobs:
           sudo mv nats-server /usr/local/bin/nats-server
 
       - name: Set up Node
+        if: matrix.partition == 1
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
       - name: Run overlay page client tests
+        if: matrix.partition == 1
         working-directory: .
         run: node --test app/controls/gateway/test/js/client.test.js
 
+      # The suite is almost entirely synchronous socket tests, so it is split by
+      # file across runners rather than run wider on one.
       - name: Run Tests
-        run: MIX_ENV=test mix test
+        env:
+          MIX_TEST_PARTITION: ${{ matrix.partition }}
+        run: MIX_ENV=test mix test --partitions ${{ strategy.job-total }}
