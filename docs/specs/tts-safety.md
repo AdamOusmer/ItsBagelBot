@@ -151,8 +151,8 @@ recipe text ──┘      (deny reply, refund)                                 
     includes the viewer name.
   - A Gossip block returns the existing `Reason: "refused"` path with a local
     reason, so the worker drops the job without retrying.
-- **Gossip needs a new `COPY internal/moderation` line** in
-  `app/gossip/Containerfile`, per AGENTS.md.
+- Gossip's image needs no build change: `app/Containerfile` copies all of
+  `internal`.
 
 ### Policy tiers
 
