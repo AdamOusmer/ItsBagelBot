@@ -221,11 +221,23 @@
   .bb-rail.bb-rail--collapsed .bb-rail-item__label,
   .bb-rail.bb-rail--collapsed .bb-rail-item__count,
   .bb-rail.bb-rail--collapsed .bb-rail__label,
-  .bb-rail.bb-rail--collapsed .bb-rail__chev,
-  .bb-rail.bb-rail--collapsed .bb-rail__subs {
+  .bb-rail.bb-rail--collapsed .bb-rail__chev {
     opacity: 0;
     pointer-events: none;
     transition: opacity 140ms ease;
+  }
+
+  .bb-rail--collapsed .bb-rail__subs-inner {
+    margin: 2px 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bb-rail--collapsed .bb-rail__sub {
+    justify-content: center;
+    height: 36px;
+    padding: 0;
+    background: var(--bb-bg-1);
   }
 
   .bb-rail__toggle {

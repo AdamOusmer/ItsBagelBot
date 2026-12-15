@@ -134,7 +134,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **SkipLink** | `href*`: string<br>`label`: string | svelte + astro | stable | `styles/elements/skip-link.css` |
 | **SocialRail** | `items*`: readonly { label: string; href: string; icon: IconName }[]<br>`label*`: string<br>`size`: number | svelte + astro | stable | `styles/elements/nav.css` |
 | **Stepper** | `steps*`: readonly StepperStep[]<br>`current*`: number<br>`label*`: string<br>`orientation`: 'horizontal' \| 'vertical'<br>`maxStep`: number<br>`compact`: boolean<br>`onSelect`: (index: number) => void | svelte + astro<br>*Clickable steps (`onSelect`) are Svelte only; Astro renders the static rail.* | stable | `styles/elements/stepper.css` |
-| **Topbar** | `brand*`: UiBrand<br>`crumbs`: UiCrumb[]<br>`crumbLabel`: string<br>`clock`: boolean<br>`clockText`: string<br>`railed`: boolean<br>`context`: UiTopbarContext<br>`actions`: Snippet<br>`account`: Snippet | svelte + astro | stable | `styles/elements/shell.css` |
+| **Topbar** | `brand*`: UiBrand<br>`showBrand`: boolean<br>`crumbs`: UiCrumb[]<br>`crumbLabel`: string<br>`clock`: boolean<br>`clockText`: string<br>`railed`: boolean<br>`context`: UiTopbarContext<br>`actions`: Snippet<br>`account`: Snippet | svelte + astro | stable | `styles/elements/shell.css` |
 
 ## Data
 

@@ -84,6 +84,7 @@
 
   let expanded = $derived(groups.flatMap(group => group.items).find(item => item.current)?.href);
   const isOpen = (item: UiNavLink) => expanded !== undefined && expanded === item.href;
+  const showChildren = (item: UiNavLink) => isOpen(item) && (!folded || item.children?.every(child => child.icon));
   const toggle = (item: UiNavLink) => {
     expanded = isOpen(item) ? undefined : item.href;
   };
@@ -143,17 +144,19 @@
                 ></button
               ></div
             ><div
-              class={['bb-rail__subs', isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+              class={['bb-rail__subs', showChildren(item) ? 'is-open' : null].filter(Boolean).join(' ')}
               id="bb-rail-subs-{groupAt}-{itemAt}"
-              inert={!isOpen(item) || folded}
+              inert={!showChildren(item)}
               ><div class="bb-rail__subs-clip"
                 ><div class="bb-rail__subs-inner"
                   >{#each item.children as child (child.href)}<a
                       class="bb-rail__sub"
                       href={child.href}
-                      ><span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
+                      title={folded ? child.label : undefined}
+                      aria-label={folded ? child.label : undefined}
+                      >{#if folded && child.icon}<Icon name={child.icon} size={15} />{:else}<span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
                           class="bb-rail__sub-count">{child.count}</span
-                        >{/if}</a
+                        >{/if}{/if}</a
                     >{/each}</div
                 ></div
               ></div

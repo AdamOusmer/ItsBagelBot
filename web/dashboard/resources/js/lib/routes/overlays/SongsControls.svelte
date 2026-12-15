@@ -4,6 +4,9 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { HALO_BACKGROUND, SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
+  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
+  import OverlayPreview from './OverlayPreview.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import GradientStops from '@bagel/ui/svelte/GradientStops.svelte';
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
@@ -17,7 +20,8 @@
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
 
-  let { config, onChange }: {
+  let { config, onChange, previewOrigin }: {
+    previewOrigin: string;
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -61,6 +65,7 @@
   }
 
   const looks = $derived([
+    { label: t('overlays.songDefault') },
     { label: t('overlays.songCover'), background: { ...initial, kind: 'cover', stops: [], opacity: 92, fade: 72 } },
     { label: t('overlays.studio.midnight'), background: blend('#121826', '#1d3240', 135), progress_color: '#62A593' },
     { label: t('overlays.studio.warm'), background: blend('#26221b', '#4a3f2e', 125), progress_color: '#D8BF91' }
@@ -137,12 +142,12 @@
       {/snippet}
     </CardHead>
     <Grid min="44%" gap={2}>
-      <Button size="sm" block variant="secondary" onclick={resetStyle}>{t('overlays.songDefault')}</Button>
       {#each looks as { label, ...look } (label)}
-        <Button size="sm" block variant="secondary" onclick={() => {
-          index = 0;
-          onChange({ style: config.style, up_next: config.up_next, ...look });
-        }}><bb-fit>{label}</bb-fit></Button>
+        {@const preset = { style: config.style, up_next: config.up_next, ...look }}
+        <Card as="button" type="button" flush hover onclick={() => { index = 0; onChange(preset); }}>
+          <OverlayPreview config={preset} {previewOrigin} name={label} mode="still" />
+          <span class="look-label"><Text size="sm" as="span"><bb-fit>{label}</bb-fit></Text></span>
+        </Card>
       {/each}
     </Grid>
     <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
@@ -218,6 +223,7 @@
 </Stack>
 
 <style>
+  .look-label { display: grid; place-items: center; height: 30px; }
   .reset { inline-size: 45%; }
   .slot { min-inline-size: 0; }
   .expandable[inert] { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }

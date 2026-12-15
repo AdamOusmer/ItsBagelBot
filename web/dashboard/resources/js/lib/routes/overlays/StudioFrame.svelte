@@ -4,8 +4,8 @@
 
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Badge from '@bagel/ui/svelte/Badge.svelte';
+  import Topbar from '@bagel/ui/svelte/Topbar.svelte';
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import EditorStage from '@bagel/ui/svelte/EditorStage.svelte';
@@ -20,9 +20,8 @@
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
 
-  let { powered, styleName, gallery, inspector, source, editor, library, page, children }: {
+  let { powered, gallery, inspector, source, editor, library, page, children }: {
     powered: boolean;
-    styleName: string;
     gallery: Snippet<[() => void]>;
     inspector: Snippet;
     source: Snippet;
@@ -62,18 +61,7 @@
 <svelte:window onpointerup={() => comparing = false} onpointercancel={() => comparing = false} onblur={() => comparing = false} />
 
 {#snippet topStart()}
-  {#if page}
-    <ButtonLink variant="ghost" size="sm" href="/overlays/hub" aria-label={t('overlays.customBack')}>
-      <Icon name="arrowLeft" size={15} /><span class="wide">{t('nav.overlays')}</span>
-    </ButtonLink>
-    <span class="sep"></span>
-  {/if}
-  <div class="title">
-    <Icon name={powered ? 'overlay' : 'music'} size={16} />
-    <Heading level={6} as={page ? 'h1' : 'h2'}><bb-fit>{title}</bb-fit></Heading>
-    <span class="current"><Badge shape="pill" tone="free">{styleName}</Badge></span>
-  </div>
-  <Button variant="ghost" size="sm" pressed={stylesOpen} onclick={toggleStyles} aria-label={t('overlays.songCatalog')}>
+  <Button variant="secondary" size="sm" pressed={stylesOpen} onclick={toggleStyles} aria-label={t('overlays.songCatalog')}>
     <Icon name="modules" size={15} /><span class="wide">{t('overlays.styleInfo.styles')}</span>
   </Button>
   {#if !desktop.current}
@@ -126,13 +114,21 @@
 {/snippet}
 
 {#if page}
-  <EditorStage class="bb-editor-stage--compact-panels" stackBar
+  <EditorStage class="bb-editor-stage--compact-panels"
     style="--editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
-    {topStart} {topEnd} leftPanel={stylesOpen ? leftPanel : undefined} rightPanel={settingsOpen ? rightPanel : undefined}>
+    leftPanel={stylesOpen ? leftPanel : undefined} rightPanel={settingsOpen ? rightPanel : undefined}>
+    <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>
+    <Topbar brand={{ title: 'ItsBagelBot', href: '/' }} showBrand={false} railed clock={false}
+      crumbs={[{ label: t('nav.overlays'), href: '/overlays/hub' }, { label: title }]} class="studio-topbar">
+      {#snippet actions()}
+        <div class="tools">{@render topStart()}{@render topEnd()}</div>
+      {/snippet}
+    </Topbar>
     {@render children(stylesOpen, comparing && editor.dirty)}
   </EditorStage>
 {:else}
   <div class="embedded">
+    <Heading level={6} as="h2">{title}</Heading>
     <div class="row">{@render topStart()}{@render topEnd()}</div>
     {@render children(false, comparing && editor.dirty)}
     <div class="panels">
@@ -146,27 +142,29 @@
     tone="danger" onConfirm={discard.confirm} onCancel={discard.cancel} />
 
 <style>
-  .title, .draft, .row, .sheet-head { display: flex; align-items: center; gap: var(--bb-space-2); }
-  .title { white-space: nowrap; overflow: hidden; }
-  .current { flex: none; }
-  .title > :global(*) { min-width: 0; }
+  .tools, .draft, .row, .sheet-head { display: flex; align-items: center; gap: var(--bb-space-2); }
+  .tools { --field-mb: 0; }
   .sep { inline-size: 1px; block-size: 18px; background: var(--bb-border); }
   .draft[inert] { visibility: hidden; }
   .sheet-head { justify-content: space-between; }
   :global(.inspector-card) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  :global(.inspector-scroll) { flex: 1; min-height: 0; padding: 18px; }
+  :global(.inspector-scroll) { flex: 1; min-height: 0; padding: 18px; --field-mb: 0; }
   .embedded { display: grid; gap: var(--bb-space-4); margin-block: var(--bb-space-6); }
   .row { flex-wrap: wrap; }
   .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--bb-space-4); }
   .panels > :global(*) { max-height: 32rem; }
-  @media (max-width: 1160px) {
+  @media (max-width: 980px) {
     .wide, .sep { display: none; }
-    .draft { gap: 0; }
+    .tools, .draft { gap: 4px; }
   }
-  @media (max-width: 480px) {
-    .title { flex: 1; }
-    .current { display: none; }
-    .draft { max-width: 40vw; }
+  @media (max-width: 760px) {
+    :global(.studio-topbar) { flex-wrap: wrap; gap: 6px; }
+    .tools { flex: 1 1 100%; justify-content: space-between; min-inline-size: 0; }
+    .draft { flex: 1; justify-content: end; min-inline-size: 0; }
     .draft > :global(*) { min-width: 0; padding-inline: 4px; }
+  }
+  @media (max-width: 420px) {
+    .tools { flex-wrap: wrap; }
+    .draft { flex-basis: 40%; }
   }
 </style>

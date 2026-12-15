@@ -14,9 +14,10 @@
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SystemLink from '../SystemLink.svelte';
-  import { getOverlayLinks, studioPreviewUrl } from '../links';
+  import { getOverlayLinks } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
-  import { previewFrame } from '#lib/preview-frame';
+  import OverlayPreview from '../OverlayPreview.svelte';
+  import PreviewDialog from '../PreviewDialog.svelte';
 
   let { overlays, previewOrigin, premium = false }: {
     overlays: OverlayView[];
@@ -29,6 +30,7 @@
   const links = getOverlayLinks();
   let busyId = $state<number | null>(null);
   let error = $state('');
+  let preview = $state<OverlayView | null>(null);
   let deleteTarget = $state<OverlayView | null>(null);
   let deleteForm = $state<HTMLFormElement>();
 
@@ -74,10 +76,13 @@
       {@const config = overlay.songs ?? overlay.config}
       <li>
         <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
-          <div class="thumb" aria-hidden="true">
+          <div class="thumb">
             {#if config}
-              <iframe class="preview" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
-                referrerpolicy="no-referrer" use:previewFrame={studioPreviewUrl(config, previewOrigin, premium)}></iframe>
+              <OverlayPreview {config} {name} {previewOrigin} {premium} />
+              <div class="expand">
+                <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"
+                  onclick={() => preview = overlay}><Icon name="expand" size={16} /></IconButton>
+              </div>
             {:else}
               <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
             {/if}
@@ -114,6 +119,13 @@
     {/each}
   </ul>
 </section>
+
+{#if preview}
+  {@const config = preview.songs ?? preview.config}
+  {#if config}
+    <PreviewDialog bind:open={() => !!preview, value => { if (!value) preview = null; }} name={nameOf(preview)} {config} {previewOrigin} {premium} />
+  {/if}
+{/if}
 
 <form class="hidden-form" method="POST" action="?/delete" use:enhance={submit} bind:this={deleteForm}>
   <input type="hidden" name="id" value={deleteTarget?.id ?? ''} />
@@ -152,7 +164,7 @@
   }
   .cards > li { display: grid; min-inline-size: 0; }
   .list :global(.item) { display: grid; grid-template-rows: auto 1fr; block-size: 100%; }
-  .preview { position: absolute; inset: 0; width: 100%; height: 100%; color-scheme: light; border: 0; pointer-events: none; }
+  .expand { position: absolute; top: 8px; right: 8px; border-radius: var(--bb-radius-sm); background: var(--bb-bg-1); }
   .thumb {
     position: relative;
     display: grid;

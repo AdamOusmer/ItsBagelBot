@@ -441,7 +441,7 @@
 
   let advanceTimer;
 
-  function transport({ step, playing, empty }) {
+  function transport({ step, playing }) {
     window.clearTimeout(advanceTimer);
     if (started) elapsed += Date.now() - started;
     started = 0;
@@ -449,7 +449,6 @@
       demo.index = (demo.index + step + DEMO_TRACKS.length) % DEMO_TRACKS.length;
       elapsed = 0;
     }
-    if (empty) return template.feed('songs', { current: null, up_next: [], playing: false });
     if (playing) {
       started = Date.now();
       const track = DEMO_TRACKS[demo.index];

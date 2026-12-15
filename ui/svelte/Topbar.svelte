@@ -16,6 +16,7 @@
   const i18n = getUiI18n();
   type Own = {
     brand: UiBrand;
+    showBrand?: boolean;
     crumbs?: UiCrumb[];
     crumbLabel?: string;
     clock?: boolean;
@@ -29,6 +30,7 @@
 
   let {
     brand,
+    showBrand = true,
     crumbs = [],
     crumbLabel = i18n.t('nav.breadcrumb'),
     clock = true,
@@ -41,7 +43,7 @@
     ...rest
   }: Own & Omit<SvelteHTMLElements['header'], keyof Own> = $props();
 
-  const classes = $derived(topbarClasses({ context, className }));
+  const classes = $derived(topbarClasses({ showBrand, context, className }));
 
   let clockEl = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -54,7 +56,7 @@
   >{#if item.compactLabel}<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>{/if}{/snippet}
 
 <header class={classes} {...rest}
-  ><Brand
+  >{#if showBrand}<Brand
     title={brand.title}
     sub={brand.sub}
     href={brand.href}
@@ -63,7 +65,7 @@
     size="sm"
     logoShape={brand.logoShape}
     style="--bb-cursor: quiet"
-  />{#if crumbs.length}<nav
+  />{/if}{#if crumbs.length}<nav
       class="bb-topbar__crumb"
       aria-label={crumbLabel}
       ><ol

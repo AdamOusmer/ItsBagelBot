@@ -6,6 +6,10 @@
   import { invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { copyText } from '@bagel/ui/lib/clipboard';
+  import Badge from '@bagel/ui/svelte/Badge.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Well from '@bagel/ui/svelte/Well.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
@@ -70,6 +74,7 @@
       copied = false;
       confirm = false;
       await invalidateAll();
+      if (sourceHeight) open = true;
     } finally {
       busy = false;
     }
@@ -82,7 +87,7 @@
       <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
       <bb-fit>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</bb-fit>
     </Button>
-    {#if url}
+    {#if url && !sourceHeight}
       <IconButton label={t('overlays.replace')} tooltip disabled={rotationDisabled} aria-haspopup="dialog" onclick={requestLink}>
         <Icon name="link" size={16} />
       </IconButton>
@@ -91,15 +96,31 @@
 {/snippet}
 
 {#if sourceHeight}
-  <span bind:this={anchor}>
-    <Button size="sm" variant="secondary" aria-label={t('overlays.getObs')} aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
-      <Icon name="link" size={14} /> <span class="source-label">OBS</span><span class="dimensions">1920 × {sourceHeight}</span>
+  <span class="anchor" bind:this={anchor}>
+    <Button size="sm" variant="secondary" aria-label={t('overlays.obsSource')} aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
+      <Icon name="link" size={14} />
+      <span class="source-label">{t('overlays.obsSource')}</span>
+      <span class="dimensions"><Badge shape="pill">1920 × {sourceHeight}</Badge></span>
     </Button>
   </span>
-  <PickerPanel bind:open={open} {anchor} label={t('overlays.getObs')} placement="below" width={340}>
-    <div class="source">
-      <Text size="xs" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
-      {@render controls()}
+  <PickerPanel bind:open {anchor} label={t('overlays.obsBrowser')} placement="below" width={360} maxHeight={360}>
+    <div class="source nr-block">
+      <Stack gap={3}>
+        <Cluster justify="between">
+          <Heading level={6} as="h3">{t('overlays.obsBrowser')}</Heading>
+          <Text size="xs" tone="muted" mono>1920 × {sourceHeight} px</Text>
+        </Cluster>
+        <Well container>
+          <Text size="xs" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
+        </Well>
+        {@render controls()}
+        <Cluster justify="between">
+          <Text size="xs" tone="muted">{t(lockRotation ? 'overlays.obsLocked' : 'overlays.obsPrivate')}</Text>
+          {#if url}
+            <Button variant="ghost" size="sm" disabled={rotationDisabled} onclick={requestLink}>{t('overlays.replace')}</Button>
+          {/if}
+        </Cluster>
+      </Stack>
     </div>
   </PickerPanel>
 {:else}
@@ -122,9 +143,10 @@
   confirmLabel={t('overlays.replace')} cancelLabel={t('common.cancel')} tone="danger" {busy} onConfirm={replace} />
 
 <style>
-  @media (max-width: 375px) { .source-label { display: none; } }
+  .anchor { display: inline-flex; }
+  @media (max-width: 620px) { .source-label { display: none; } }
   @media (max-width: 980px) { .dimensions { display: none; } }
-  .source { display: grid; gap: var(--bb-space-3); padding: var(--bb-space-4); }
+  .source { padding: 6px; }
   .link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bb-space-2); min-inline-size: 0; }
   .link > :only-child { grid-column: 1 / -1; }
 </style>

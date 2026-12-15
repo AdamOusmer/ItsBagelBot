@@ -79,15 +79,17 @@
   bind:this={editorEl}
   {...rest}
 >
-  <header class="bb-editor-stage__bar" bind:this={barEl}>
-    {#if topStart}
-      <div class="bb-editor-stage__bar-start">{@render topStart()}</div>
-    {/if}
-    {#if topCenter}
-      <div class="bb-editor-stage__bar-center">{@render topCenter()}</div>
-    {/if}
-    <div class="bb-editor-stage__bar-end">{@render topEnd?.()}</div>
-  </header>
+  {#if topStart || topCenter || topEnd}
+    <header class="bb-editor-stage__bar" bind:this={barEl}>
+      {#if topStart}
+        <div class="bb-editor-stage__bar-start">{@render topStart()}</div>
+      {/if}
+      {#if topCenter}
+        <div class="bb-editor-stage__bar-center">{@render topCenter()}</div>
+      {/if}
+      <div class="bb-editor-stage__bar-end">{@render topEnd?.()}</div>
+    </header>
+  {/if}
 
   <div class="bb-editor-stage__body">
     {#if rail}

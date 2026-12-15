@@ -73,17 +73,17 @@
     }
   }
 
-  async function added(item: Added | null) {
+  async function added(item: Added | null, template: string) {
     if (!item?.id) return toast('danger', t('overlays.listFailed'));
     if (item.url) links()?.set(item.id, item.url);
-    await goto('/overlays/hub');
+    await goto('/overlays/' + template + '?id=' + item.id);
   }
 
   async function add(template: string, style?: StudioConfig['style']) {
     const body = new FormData();
     body.set('template', template);
     if (style) body.set('style', style);
-    await added(await postAction<Added>('add', body, '/overlays/browse'));
+    await added(await postAction<Added>('add', body, '/overlays/browse'), template);
   }
 
   async function choose(next: StudioConfig) {

@@ -26,11 +26,9 @@
     value, label: t(`overlays.studio.${value}`)
   })));
   let backdrop = $state('dark');
-  let safe = $state(false);
   let tier = $derived(premium);
   let replay = $state(0);
   let playing = $state(true);
-  let empty = $state(false);
   let loaded = $state('');
   let frame = $state<HTMLIFrameElement>();
   const initial = untrack(() => studioPreviewUrl(config, previewOrigin, premium));
@@ -41,8 +39,7 @@
   }
 
   function transport(step: number) {
-    if (step) empty = false;
-    send({ type: 'songs-transport', step, playing, empty });
+    send({ type: 'songs-transport', step, playing });
   }
 
   $effect(() => {
@@ -51,7 +48,7 @@
   });
 </script>
 
-<PreviewStage {page} {stylesOpen} {comparing} wide={config.style === 'stripwide'} {backdrop} {safe}>
+<PreviewStage {page} {stylesOpen} {comparing} wide={config.style === 'stripwide'} {backdrop}>
   {#key replay}
     <iframe bind:this={frame} class="frame" onload={() => loaded = url} title={label} src={url}
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
@@ -68,18 +65,15 @@
       <IconButton tooltip size="sm" disabled={!loaded} label={t('overlays.studio.previous')} onclick={() => transport(-1)}>
         <Icon name="arrowLeft" size={15} />
       </IconButton>
-      <IconButton tooltip size="sm" disabled={!loaded || empty} label={t(playing ? 'overlays.studio.pause' : 'overlays.studio.resume')}
+      <IconButton tooltip size="sm" disabled={!loaded} label={t(playing ? 'overlays.studio.pause' : 'overlays.studio.resume')}
         onclick={() => { playing = !playing; transport(0); }}>
         <Icon name={playing ? 'stop' : 'play'} size={14} />
       </IconButton>
       <IconButton tooltip size="sm" disabled={!loaded} label={t('overlays.studio.next')} onclick={() => transport(1)}>
         <Icon name="arrowLeft" size={15} style="transform: rotate(180deg)" />
       </IconButton>
-      <Button variant="ghost" size="sm" disabled={!loaded} pressed={empty}
-        onclick={() => { empty = !empty; transport(0); }}>{t('overlays.studio.empty')}</Button>
     {/if}
   </div>
-  <Button variant="secondary" size="sm" pressed={safe} onclick={() => safe = !safe}>{t('overlays.studio.safe')}</Button>
 </div>
 
 <style>
@@ -99,5 +93,5 @@
     box-shadow: var(--bb-depth-3);
   }
   .dock { gap: var(--bb-space-2); }
-  .transport { padding-inline: 8px; border-inline: 1px solid var(--bb-border); }
+  .transport { padding-inline: 8px; border-inline-start: 1px solid var(--bb-border); }
 </style>

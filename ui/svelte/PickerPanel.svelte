@@ -20,7 +20,7 @@
     anchor,
     label,
     id = $bindable(`bb-picker-${uid}`),
-    width = 300,
+    width: requestedWidth,
     maxHeight = 340,
     placement = 'beside',
     onClose,
@@ -111,6 +111,7 @@
   });
 
   function besideAnchor(r: DOMRect): DropdownPlacement {
+    const width = requestedWidth ?? 300;
     const left =
       r.right + GAP_PX + width <= window.innerWidth ? r.right + GAP_PX : Math.max(GAP_PX, r.left - GAP_PX - width);
     if (r.top + maxHeight <= window.innerHeight - GAP_PX) return { top: r.top, left, width, maxHeight };
@@ -122,7 +123,8 @@
     const panel = panelEl;
     const r = anchor.getBoundingClientRect();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    pos = placement === 'below' ? placeDropdown(r, viewport, maxHeight, (w) => naturalHeight(panel, w)) : besideAnchor(r);
+    const rect = { top: r.top, bottom: r.bottom, left: r.left, width: Math.max(r.width, requestedWidth ?? 0) };
+    pos = placement === 'below' ? placeDropdown(rect, viewport, maxHeight, (w) => naturalHeight(panel, w)) : besideAnchor(r);
   }
 
   const px = (value: number | undefined) => (value === undefined ? undefined : `${value}px`);

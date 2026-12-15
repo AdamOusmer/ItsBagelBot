@@ -7,6 +7,7 @@
     MAX_EVERY_MINUTES, MAX_SHOW_SECONDS, MIN_EVERY_MINUTES, MIN_SHOW_SECONDS, POWERED_ALIGNS, POWERED_DIRECTIONS,
     type PoweredConfig
   } from '@bagel/kit/overlays';
+  import Field from '@bagel/ui/svelte/Field.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
@@ -69,17 +70,11 @@
   </Heading>
   <div class="fields">
     {#each sliders as slider (slider.key)}
-      <div class="field">
-        <div class="field-head">
-          <label class="field-label bb-fit-box" for="powered-{slider.key}">
-            <Text as="span" size="sm"><bb-fit group="powered-timing">{slider.label}</bb-fit></Text>
-          </label>
-          <span class="field-value" aria-hidden="true"><Text as="span" size="sm" tone="muted">{slider.value}</Text></span>
-        </div>
+      <Field label={slider.label} tag={slider.value} for="powered-{slider.key}" fitCopy>
         <Slider id="powered-{slider.key}" name={slider.key} min={slider.min} max={slider.max} step={1} value={slider.draft}
-          aria-valuetext={slider.value} oninput={(next) => slide(slider.key, next)}
+          aria-label={slider.label} aria-valuetext={slider.value} oninput={(next) => slide(slider.key, next)}
           onchange={(next) => commit(slider.key, next)} />
-      </div>
+      </Field>
     {/each}
   </div>
   <Text size="xs" tone="muted">{t('overlays.studio.cadence', { count: Math.round(600 / every) / 10 })}</Text>
@@ -113,24 +108,5 @@
     align-content: space-evenly;
     gap: var(--bb-space-5);
     margin-block: var(--bb-space-4);
-  }
-  .field {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--bb-space-2);
-  }
-  .field-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--bb-space-3);
-  }
-  .field-label {
-    min-inline-size: 0;
-    white-space: nowrap;
-  }
-  .field-value {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 </style>

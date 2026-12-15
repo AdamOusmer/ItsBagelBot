@@ -50,7 +50,7 @@
   }
 </script>
 
-<StudioFrame {page} {powered} {editor} {library} styleName={t(`overlays.songStyleOption.${config.style ?? 'classic'}`)}>
+<StudioFrame {page} {powered} {editor} {library}>
   {#snippet gallery(close)}
     <StyleGallery {close} onBrowse={page ? changeStyle : undefined} {config} {premium} {previewOrigin} onPick={editor.change} />
   {/snippet}
@@ -61,7 +61,7 @@
     {#if 'directions' in config}
       <PoweredControls {config} onChange={editor.change} />
     {:else}
-      <SongsControls {config} onChange={editor.change} />
+      <SongsControls {previewOrigin} {config} onChange={editor.change} />
     {/if}
   {/snippet}
   {#snippet children(stylesOpen, comparing)}
