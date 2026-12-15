@@ -27,9 +27,12 @@ spec:
   replicas: 2
   revisionHistoryLimit: 3
   minReadySeconds: 10
-  # Old and new watch-award consumers must never run together; see app/db/loyalty/context.md.
+  # Drain before crossing the chunked watch-award format boundary in either direction.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: loyalty
@@ -58,6 +61,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: loyalty
@@ -65,6 +69,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
