@@ -35,7 +35,7 @@ const (
 )
 
 var artistSeparators = map[string]bool{
-	"and": true, "x": true, "vs": true,
+	"and": true, "et": true, "und": true, "x": true, "vs": true,
 }
 
 func creditWords(credits []string) []matchPhrase {
@@ -120,7 +120,18 @@ func (memo *creditMemo) match(query matchPhrase, credits []matchPhrase) artistMa
 	if best.exact() {
 		return best
 	}
-	return best.prefer(m.implicit(span))
+	return best.prefer(m.implicit(span.joinedCredits()))
+}
+
+func (span artistQuery) joinedCredits() artistQuery {
+	if !strings.Contains(span.text, " and ") {
+		return span
+	}
+	combined := slices.DeleteFunc(slices.Clone(span.words), artistSeparator)
+	if len(combined) < 2 {
+		return span
+	}
+	return newArtistQuery(combined)
 }
 
 func creditWordRoom(credits []matchPhrase) int {
@@ -191,10 +202,75 @@ func (m *artistMatch) addEdit(edit artistEdit, cost int) {
 
 func artistIdentity(query, credit matchPhrase) (int, bool) {
 	edits, ok := phraseIdentity(query, credit)
-	if !ok || !needsMononymCheck(creditPair{query, credit}, edits) {
+	if !ok {
+		return anchoredCorrection(query, credit)
+	}
+	if !needsMononymCheck(creditPair{query, credit}, edits) {
 		return edits, ok
 	}
 	return edits, plausibleMononym(query[0], credit[0])
+}
+
+func anchoredCorrection(query, credit matchPhrase) (int, bool) {
+	if len(query) != len(credit) || len(credit) < 2 {
+		return 0, false
+	}
+	for i, word := range query {
+		if word == credit[i] {
+			continue
+		}
+		pair := runePair{[]rune(word), []rune(credit[i])}
+		if !sameAnchors(query, credit, i) {
+			return 0, false
+		}
+		if pair.shortCorrection() {
+			return 1, true
+		}
+		return pair.longCorrection()
+	}
+	return 0, false
+}
+
+func sameAnchors(query, credit matchPhrase, skip int) bool {
+	anchor := false
+	for i, word := range query {
+		if i == skip {
+			continue
+		}
+		if word != credit[i] {
+			return false
+		}
+		anchor = anchor || distinctiveCredit(word)
+	}
+	return anchor
+}
+
+func (p runePair) longCorrection() (int, bool) {
+	if min(len(p.a), len(p.b)) < 5 || p.a[0] != p.b[0] {
+		return 0, false
+	}
+	if protectedWord(p.a) || protectedWord(p.b) {
+		return 0, false
+	}
+	edits := osaDistance(p.a, p.b, 2)
+	return edits, edits <= 2
+}
+
+func distinctiveCredit(word string) bool {
+	if artistStopwords[word] {
+		return false
+	}
+	return len([]rune(word)) >= 4 && !protectedWord([]rune(word))
+}
+
+func (p runePair) shortCorrection() bool {
+	if len(p.a) != 3 || len(p.b) != 3 {
+		return false
+	}
+	if protectedWord(p.a) || protectedWord(p.b) {
+		return false
+	}
+	return p.allowedStart() && osaDistance(p.a, p.b, 1) == 1
 }
 
 func (p runePair) plausibleSubstitution() bool {
@@ -382,4 +458,13 @@ func (m creditMatcher) costs(group matchPhrase) []int {
 		}
 	}
 	return cost
+}
+
+func creditSetKey(credits []matchPhrase) string {
+	names := make([]string, len(credits))
+	for i, credit := range credits {
+		names[i] = credit.compact()
+	}
+	slices.Sort(names)
+	return strings.Join(slices.Compact(names), "\x00")
 }

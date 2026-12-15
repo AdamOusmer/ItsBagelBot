@@ -13,19 +13,14 @@ type catalogTrack struct {
 	track       gossiprpc.SpotifyTrack
 	title       titleForms
 	credits     []matchPhrase
+	creditKey   string
 	artistNames []string
 	derivative  bool
 	arranged    bool
 	isrc        string
 	compilation int
-}
-
-func catalogWindow(tracks []gossiprpc.SpotifyTrack) []catalogTrack {
-	window := make([]catalogTrack, 0, len(tracks))
-	for _, track := range tracks {
-		window = append(window, readCatalogTrack(track))
-	}
-	return window
+	recommended bool
+	filters     []searchFields
 }
 
 func readCatalogTrack(track gossiprpc.SpotifyTrack) catalogTrack {
@@ -33,11 +28,13 @@ func readCatalogTrack(track gossiprpc.SpotifyTrack) catalogTrack {
 	names := slices.Clone(track.Artists)
 	credits := creditWords(names)
 	for _, feature := range title.features {
-		if !hasExactCredit(matchWords(feature), credits) {
+		words := matchWords(feature)
+		if !hasExactCredit(words, credits) {
+			credits = append(credits, words)
 			names = append(names, feature)
 		}
 	}
-	c := catalogTrack{track: track, title: title, artistNames: names, credits: creditWords(names)}
+	c := catalogTrack{track: track, title: title, artistNames: names, credits: credits, creditKey: creditSetKey(credits)}
 	c.readAlbum(matchWords(track.Album))
 	for _, credit := range c.credits {
 		c.readCredit(credit)
@@ -71,14 +68,24 @@ func (c *catalogTrack) readCredit(words matchPhrase) {
 func (c catalogTrack) score(fields searchFields, credits *creditMemo) matchScore {
 	title := c.title.match(fields.song)
 	if !title.matched {
-		return c.scoreUnasked(fields, credits)
+		score := c.scoreUnasked(fields, credits)
+		if score.quality == noMatch && hasExactCredit(fields.artist, c.credits) {
+			score.fields = fields
+			score.artist = artistMatch{level: artistFull}
+		}
+		return score
 	}
 	artist := credits.match(fields.artist, c.credits)
 	if len(fields.artist) > 0 && artist.level == artistNone {
-		return matchScore{}
+		score := c.approximateArtist(fields, title)
+		score.title, score.fields = title, fields
+		return score
 	}
 	score := matchScore{title: title, artist: artist, fields: fields}
 	score.quality = c.quality(score)
+	if score.title.version && c.title.roles&remastered != 0 {
+		score.preference = 1
+	}
 	return score
 }
 
@@ -88,7 +95,7 @@ func (c catalogTrack) quality(score matchScore) matchQuality {
 		return blockedRecording
 	case !c.hasRecordingEvidence(score):
 		return noMatch
-	case c.title.fallbackEdition() && !score.title.edition:
+	case c.title.unrequestedEdition(score):
 		return c.editionQuality(score)
 	case score.artist.level == artistPartial:
 		return partialMatch
@@ -97,6 +104,13 @@ func (c catalogTrack) quality(score matchScore) matchQuality {
 	default:
 		return exactMatch
 	}
+}
+
+func (t titleForms) unrequestedEdition(score matchScore) bool {
+	if !t.fallbackEdition() || score.title.edition {
+		return false
+	}
+	return !sameCompact(score.fields.song, t.full)
 }
 
 func (c catalogTrack) editionQuality(score matchScore) matchQuality {
@@ -113,33 +127,37 @@ func (c catalogTrack) hasRecordingEvidence(score matchScore) bool {
 	if score.title.alias {
 		return score.artist.exact()
 	}
-	return score.title.edits == 0 || score.title.version || score.artist.level != artistNone
+	if score.title.edits == 0 || score.title.version {
+		return true
+	}
+	return score.artist.level != artistNone || c.supportsTitle(score.fields.song)
 }
 
 func (c catalogTrack) scoreUnasked(fields searchFields, credits *creditMemo) matchScore {
 	if !c.title.blocked {
-		return matchScore{}
+		return c.relaxedMatch(fields, credits)
 	}
 	title := c.title.unaskedBase(fields.song)
 	if !title.matched {
-		return matchScore{}
+		return c.matchSubtitle(fields, credits)
 	}
 	artist := credits.match(fields.artist, c.credits)
 	if len(fields.artist) > 0 && artist.level == artistNone {
 		return matchScore{}
 	}
-	return matchScore{quality: c.unaskedQuality(fields.artist, artist), title: title, artist: artist, fields: fields}
+	quality := c.unaskedQuality(artist)
+	return matchScore{quality: quality, title: title, artist: artist, fields: fields, preference: c.performancePreference()}
 }
 
-func (c catalogTrack) unaskedQuality(query matchPhrase, artist artistMatch) matchQuality {
+func (c catalogTrack) unaskedQuality(artist artistMatch) matchQuality {
 	if c.derivative {
 		return blockedRecording
 	}
-	if c.title.hasPart() && len(c.title.recording) == 1 {
+	if c.title.hasPart() && c.distinctivePart() {
 		return c.fallbackQuality(artist)
 	}
-	if c.requestedRemixCredit(query, artist) {
-		return c.fallbackQuality(artist)
+	if c.acceptablePerformance(artist) || c.namedEdition(artist) {
+		return alternateMatch
 	}
 	return blockedRecording
 }
@@ -151,13 +169,6 @@ func (t titleForms) unaskedBase(song matchPhrase) titleResult {
 	return titleResult{}
 }
 
-func (c catalogTrack) requestedRemixCredit(query matchPhrase, artist artistMatch) bool {
-	if len(c.title.recording) != 1 || c.title.roles&guestRemix == 0 {
-		return false
-	}
-	return artist.exact() && c.hasRemixGuest(query)
-}
-
 func (c catalogTrack) fallbackQuality(artist artistMatch) matchQuality {
 	if artist.exact() || artist.level == artistNone {
 		return fallbackMatch
@@ -165,21 +176,19 @@ func (c catalogTrack) fallbackQuality(artist artistMatch) matchQuality {
 	return blockedRecording
 }
 
-func (c catalogTrack) hasRemixGuest(artist matchPhrase) bool {
-	if len(c.credits) < 2 || exactCredit(artist, c.credits[0]) == artistFull {
-		return false
-	}
-	for _, group := range artistGroups(artist) {
-		if hasExactCredit(group, c.credits[1:]) {
-			return true
-		}
-	}
-	return false
-}
-
 func (c catalogTrack) primaryCredit() matchPhrase {
 	if len(c.credits) == 0 {
 		return nil
 	}
 	return c.credits[0]
+}
+
+func (c catalogTrack) supports(fields searchFields) bool {
+	return slices.ContainsFunc(c.filters, func(filter searchFields) bool {
+		return sameCompact(filter.song, fields.song) && sameCompact(filter.artist, fields.artist)
+	})
+}
+
+func (c catalogTrack) distinctivePart() bool {
+	return len(c.title.recording) == 1 && c.supportsTitle(c.title.base)
 }

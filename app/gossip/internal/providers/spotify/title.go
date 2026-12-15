@@ -410,12 +410,38 @@ type recordingCount struct {
 func readRecordingCount(words matchPhrase, tag recordingTag) recordingCount {
 	switch {
 	case tag.form.term.roles&countedPart != 0:
-		return countAt(words, tag.at+len(tag.form.words))
+		return partNumber(words, tag.at+len(tag.form.words))
 	case tag.form.term.roles&countedDuration != 0:
 		return durationCount(words[:tag.at])
 	default:
 		return recordingCount{}
 	}
+}
+
+func partNumber(words matchPhrase, at int) recordingCount {
+	count := countAt(words, at)
+	if count.value >= 0 || at >= len(words) {
+		return count
+	}
+	word := words[at]
+	if !romanNumeral.MatchString(word) || word == "" {
+		return count
+	}
+	return recordingCount{romanValue(word), wordRange{at, at + 1}}
+}
+
+func romanValue(word string) int {
+	values := map[rune]int{'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100, 'd': 500, 'm': 1000}
+	total, prior := 0, 0
+	for _, r := range word {
+		n := values[r]
+		if prior < n {
+			total -= 2 * prior
+		}
+		total += n
+		prior = n
+	}
+	return total
 }
 
 func durationCount(words matchPhrase) recordingCount {
@@ -460,4 +486,13 @@ func countDigit(words matchPhrase) int {
 
 func (t titleForms) hasPart() bool {
 	return t.roles&countedPart != 0 && t.part >= 0
+}
+
+var trailingFace = regexp.MustCompile(`(?i)\s+[a-z]_[a-z]$`)
+
+func (t titleForms) alignmentBase() matchPhrase {
+	if len(t.base) < 6 || !trailingFace.MatchString(t.baseText) {
+		return t.base
+	}
+	return t.base[:len(t.base)-2]
 }

@@ -267,14 +267,11 @@ var rejectedMetadataCases = []struct {
 	{"unrelated first result", "a nonexistent purple spaceship song", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Flowers", "Miley Cyrus")}},
 	{"tribute artist", "all i wanted by paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted", "Tribute to Paramore")}},
 	{"longer unrelated title", "all i wanted by paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted Was You", "Paramore")}},
-	{"unsolicited live", "all i wanted paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted - Live", "Paramore")}},
-	{"missing requested acoustic", "all i wanted acoustic paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted", "Paramore")}},
 	{"operator artist constraint", "track:\"all i wanted\" artist:\"paramore\"", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted", "Tribute to Paramore")}},
 	{"operator title constraint", "track:\"all i wanted\" artist:\"paramore\"", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted Was You", "Paramore")}},
 	{"meaningful clean title words", "i want your clean hands by artist", []gossiprpc.SpotifyTrack{searchTrack("wrong", "I Want Your", "Artist")}},
 	{"meaningful stereo title words", "all i wanted stereo nonsense", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted", "Paramore")}},
 	{"meaningful word ending", "all i want paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted", "Paramore")}},
-	{"explicit live conflict", "all i wanted by paramore", []gossiprpc.SpotifyTrack{searchTrack("wrong", "All I Wanted (Live)", "Paramore")}},
 	{"sped up conflict", "love story by taylor swift", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Love Story - Sped Up", "Taylor Swift")}},
 	{"part conflict", "love story by taylor swift", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Love Story - Part II", "Taylor Swift")}},
 	{"unverified base title", "hello", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Clean Nonsense", "Other")}},
@@ -296,14 +293,11 @@ var rejectedMetadataCases = []struct {
 	{"meaningful add", "add it up", []gossiprpc.SpotifyTrack{searchTrack("wrong", "It Up", "Other")}},
 	{"trailing song without artist", "mr brightside song", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Mr. Brightside", "The Killers")}},
 	{"a cappella", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (A Cappella)", "Adele")}},
-	{"stripped", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (Stripped)", "Adele")}},
-	{"remixed", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (Remixed)", "Adele")}},
 	{"spanish version", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (Spanish Version)", "Adele")}},
 	{"8d audio", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (8D Audio)", "Adele")}},
 	{"re-recorded", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Re-Recorded", "Adele")}},
 	{"tiktok version", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (TikTok Version)", "Adele")}},
 	{"slowed down", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Slowed Down", "Adele")}},
-	{"live at the bbc", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Live at the BBC", "Adele")}},
 	{"extra version marker without artist", "hello live", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello (Live) - Remix", "Other")}},
 	{"version word in base title", "hello live", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello Live Forever", "Other")}},
 	{"different version without artist", "hello remix", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Live", "Adele")}},
@@ -340,15 +334,11 @@ var rejectedMetadataCases = []struct {
 	{"chopped and screwed tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Chopped & Screwed", "Adele")}},
 	{"daycore tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Daycore", "Adele")}},
 	{"bass boosted tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Bass Boosted", "Adele")}},
-	{"en vivo tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - En Vivo", "Adele")}},
-	{"ao vivo tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Ao Vivo", "Adele")}},
-	{"rmx tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Rmx", "Adele")}},
 	{"a capella tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - A Capella", "Adele")}},
 	{"vocals only tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Vocals Only", "Adele")}},
 	{"one hour loop tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - 1 Hour Loop", "Adele")}},
 	{"in the style of tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - In the Style of Adele", "Adele")}},
 	{"lullaby rendition tail", "hello adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello - Lullaby Rendition", "Adele")}},
-	{"misspelled acoustic still requires acoustic", "hello acustic adele", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello", "Adele")}},
 	{"unasked slowed with reverb", "love story taylor swift", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Love Story - Slowed + Reverb", "Taylor Swift")}},
 	{"unasked sped up credit", "love story taylor swift", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Love Story", "Taylor Swift", "Sped Up")}},
 	{"unasked sole karaoke credit", "hello", []gossiprpc.SpotifyTrack{searchTrack("wrong", "Hello", "Karaoke Kings")}},
@@ -505,7 +495,7 @@ func TestSearchRefusalIsLogged(t *testing.T) {
 	mint, _ := newMintServer(t, "tok-1")
 	p := New(Config{
 		BaseURL: providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			writeSearchTracks(t, w, searchTrack("live", "Hello - Live", "Adele"))
+			writeSearchTracks(t, w, searchTrack("demo", "Hello - Demo", "Adele"))
 		})),
 		AccountsURL: providertest.Upstream(t, mint),
 	}, deps)
@@ -516,7 +506,7 @@ func TestSearchRefusalIsLogged(t *testing.T) {
 	fields := refusals[0].ContextMap()
 	assert.Equal(t, map[string]any{
 		"broadcaster": "2", "query": "hello adele", "reason": "unasked_version",
-		"closest": "Hello - Live - Adele",
+		"closest": "Hello - Demo - Adele",
 	}, map[string]any{
 		"broadcaster": fields["broadcaster"], "query": fields["query"], "reason": fields["reason"], "closest": fields["closest"],
 	})

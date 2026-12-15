@@ -293,7 +293,7 @@ func TestSongRequest(t *testing.T) {
 		{name: "a provider error maps to the setup line", replies: map[string]any{"spotify.search": gossiprpc.SpotifySearchReply{Error: "no Spotify connection on file"}},
 			contains: []string{"song requests are not set up yet"}},
 		{name: "a transport error stays generic", gossipErr: errors.New("connection reset"), contains: []string{"music lookup is down"}},
-		{name: "no results is friendly", text: "!sr zzzz", noTracks: true, contains: []string{"no track found"}},
+		{name: "no results is friendly", text: "!sr zzzz", noTracks: true, contains: []string{"couldn’t find a close match on Spotify"}},
 		{name: "the played head reconciles before the position is chosen", text: "!sr human", queued: 1, current: "t1", contains: []string{"#1"},
 			store:   fakeSongQueue{up: []engine.SongEntry{entry("t1", "Played Already", "7", "bob")}},
 			replies: map[string]any{"spotify.nowplaying": playing(srTrack("t1", "Played Already", "Someone"))}},

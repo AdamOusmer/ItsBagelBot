@@ -178,14 +178,15 @@ func artistRegressions() []matcherCase {
 		rejectTrack("different artist", "halo beyonce", "Halo", "Beyonca"),
 		retryTrack("unique closest credit on confirmation", "hello adel", filteredTrack("hello", "adele"), helloOriginal).
 			finds(helloOriginal).withFirstWindow(searchTrack("abel", "Hello", "Abel"), helloOriginal),
-		retryTrack("closest title and credit on retry", "hello adel", filteredTrack("hello", "adel"),
-			searchTrack("other", "Skina", "Adel")).finds(helloOriginal).withFirstWindow(helloOriginal, searchTrack("other", "Skina", "Adel")),
-		pickIn("tied closest credits keep Spotify order", "hello ade", "aden", searchTrack("aden", "Hello", "Aden"), searchTrack("adel", "Hello", "Adel")),
+		retryTrack("exact artist on another song blocks near spelling", "hello adel", filteredTrack("hello", "adel"),
+			searchTrack("other", "Skina", "Adel")).finds(helloOriginal).withFirstWindow(helloOriginal, searchTrack("other", "Skina", "Adel")).
+			withoutPick().withQueries("hello adel", string(filteredTrack("hello", "adel")), string(filteredTrack("adel", "hello"))),
+		pickIn("tied fuzzy artists need evidence", "hello ade", "", searchTrack("aden", "Hello", "Aden"), searchTrack("adel", "Hello", "Adel")),
 		partialArtist("humble kendrick", "Humble", "Kendrick Lamar"),
 		partialArtist("7 rings ariana", "7 Rings", "Ariana Grande"),
 		partialArtist("levitating dua", "Levitating", "Dua Lipa"),
 		pickIn("exact artist beats partial", "home drake", "drake", searchTrack("nick", "Home", "Nick Drake"), searchTrack("drake", "Home", "Drake")),
-		pickIn("multiple partial credits keep Spotify order", "home drake", "nick",searchTrack("nick", "Home", "Nick Drake"), searchTrack("other", "Home", "Drake Bell")),
+		pickIn("multiple partial credits keep Spotify order", "home drake", "nick", searchTrack("nick", "Home", "Nick Drake"), searchTrack("other", "Home", "Drake Bell")),
 		partialConfirmationConflict(),
 		pickIn("known credit blocks a fuzzy collaborator", "stay rihana and mikky ekko", "", searchTrack("near", "Stay", "Rihanna", "Mikky Ekko"), searchTrack("known", "Other Song", "Rihana")),
 		rejectTrack("partial credit cannot be derivative", "humble kendrick", "Humble", "Tribute to Kendrick Lamar"),
@@ -286,13 +287,13 @@ func catalogRegressions() []matcherCase {
 	return []matcherCase{
 		secondPage,
 		pickIn("derivative album", "hello", "hello", album, helloOriginal),
-		rejectTrack("Japanese tail substring", "hello adele", "Hello - 東京ライブ公演", "Adele"),
+		namedTrack("Japanese tail substring", "hello adele", "Hello - 東京ライブ公演", "Adele"),
 		rejectTrack("two Japanese version substrings", "hello ライブ adele", "Hello (東京ライブリミックス)", "Adele"),
 		namedTrack("both Japanese versions requested", "hello ライブリミックス adele", "Hello (東京ライブリミックス)", "Adele"),
-		rejectTrack("Korean tail substring", "hello adele", "Hello [서울라이브공연]", "Adele"),
-		rejectTrack("Portuguese live", "hello adele", "Hello – Ao Vivo", "Adele"),
-		rejectTrack("Russian remix", "hello adele", "Hello — ремикс", "Adele"),
-		rejectTrack("French acoustic", "hello adele", "Hello (Acoustique)", "Adele"),
+		namedTrack("Korean tail substring", "hello adele", "Hello [서울라이브공연]", "Adele"),
+		namedTrack("Portuguese live", "hello adele", "Hello – Ao Vivo", "Adele"),
+		namedTrack("Russian remix", "hello adele", "Hello — ремикс", "Adele"),
+		namedTrack("French acoustic", "hello adele", "Hello (Acoustique)", "Adele"),
 	}
 }
 

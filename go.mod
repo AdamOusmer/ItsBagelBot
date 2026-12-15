@@ -7,6 +7,7 @@ require (
 	entgo.io/ent v0.14.6
 	github.com/Yiling-J/theine-go v0.6.2
 	github.com/abadojack/whatlanggo v1.0.1
+	github.com/anyascii/go v0.3.3
 	github.com/bradleyfalzon/ghinstallation/v2 v2.19.0
 	github.com/buger/jsonparser v1.6.1
 	github.com/bytedance/sonic v1.15.5

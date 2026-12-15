@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -280,9 +281,10 @@ func (p *api) fetchFailed(what, fallback string, err error) string {
 }
 
 type trackItem struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Artists []struct {
+	Playable *bool  `json:"is_playable"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Artists  []struct {
 		Name string `json:"name"`
 	} `json:"artists"`
 	Album struct {
@@ -362,6 +364,9 @@ func validCatalogID(id string) bool {
 }
 
 type searchResponse struct {
+	Best struct {
+		Items []trackItem `json:"items"`
+	} `json:"best_match"`
 	Tracks struct {
 		Items []trackItem `json:"items"`
 	} `json:"tracks"`
@@ -507,7 +512,7 @@ func (p *api) textFetch(tok accessToken, raw matchText, limit int) searchFetch {
 }
 
 func (p *api) runSearch(ctx context.Context, tok accessToken, c searchCandidate) ([]catalogTrack, error) {
-	q := url.Values{"q": {c.q}, "type": {"track"}, "limit": {strconv.Itoa(maxSearchLimit)}}
+	q := url.Values{"q": {c.q}, "best_match": {"true"}, "type": {"track"}, "limit": {strconv.Itoa(maxSearchLimit)}}
 	if c.offset > 0 {
 		q.Set("offset", strconv.Itoa(c.offset))
 	}
@@ -515,18 +520,41 @@ func (p *api) runSearch(ctx context.Context, tok accessToken, c searchCandidate)
 	if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: searchPath, Query: q}, &resp); err != nil {
 		return nil, err
 	}
-	tracks := make([]gossiprpc.SpotifyTrack, 0, len(resp.Tracks.Items))
-	for _, it := range resp.Tracks.Items {
-		tracks = append(tracks, *shapeTrack(it))
-	}
-	window := catalogWindow(tracks)
-	for i, it := range resp.Tracks.Items {
-		window[i].isrc = it.ExternalIDs.ISRC
-		if it.Album.Type == "compilation" {
-			window[i].compilation = 1
+	return resp.candidates(), nil
+}
+
+func (resp searchResponse) results() ([]trackItem, string) {
+	items := resp.Tracks.Items
+	best := ""
+	if len(resp.Best.Items) > 0 {
+		winner := resp.Best.Items[0]
+		best = winner.ID
+		if !slices.ContainsFunc(items, func(it trackItem) bool { return it.ID == best }) {
+			items = append(items, winner)
 		}
 	}
-	return window, nil
+	return items, best
+}
+
+func (resp searchResponse) candidates() []catalogTrack {
+	items, best := resp.results()
+	window := make([]catalogTrack, 0, len(items))
+	for _, it := range items {
+		if it.ID == "" {
+			continue
+		}
+		if it.Playable != nil && !*it.Playable {
+			continue
+		}
+		track := readCatalogTrack(*shapeTrack(it))
+		track.isrc = it.ExternalIDs.ISRC
+		track.recommended = best != "" && best == it.ID
+		if it.Album.Type == "compilation" {
+			track.compilation = 1
+		}
+		window = append(window, track)
+	}
+	return window
 }
 
 func (p *api) albumTracks(ctx context.Context, tok accessToken, id string, limit int) (gossiprpc.SpotifySearchReply, error) {
