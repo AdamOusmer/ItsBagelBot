@@ -12,9 +12,9 @@ import {
   delegateAllowedPaths,
   pathnameAllowed
 } from './nav';
-import { MODULE_CATALOG } from './types';
+import { catalogIndexable, MODULE_CATALOG } from './types';
 import { MODULE_CATEGORY_ORDER } from './module-index';
-import { dashboardNavItems as clientNavItems } from './nav-dashboard';
+import { dashboardDockItems, dashboardNavItems as clientNavItems } from './nav-dashboard';
 import { groupsWithLockedHints } from './nav-core';
 
 describe('nav registry', () => {
@@ -34,7 +34,16 @@ describe('nav registry', () => {
     expect(sectionForPath(path)).toBe(section);
   });
 
-  test('dock order and hrefs match the registry', () => {
+  test.each([
+    [false, [], ['/', '/commands', '/modules', '/billing', '/flows', '/songqueue', '/voice', '/overlays', '/settings']],
+    [true, ['commands', 'billing'], ['/commands', '/billing']],
+    [true, ['modules'], ['/modules', '/songqueue']]
+  ] as const)('mobile shortcuts respect access for %s %j', (isDelegate, sections, expected) => {
+    const links = clientNavItems({ isDelegate, sections, section: 'commands', moduleLinks: [] });
+    expect(dashboardDockItems(links).map(item => item.href)).toEqual([...expected]);
+  });
+
+  test('section order and hrefs match the registry', () => {
     expect(DASHBOARD_SECTIONS.map((def) => def.href)).toEqual([
       '/',
       '/commands',
@@ -62,10 +71,10 @@ describe('nav registry', () => {
       moduleLinks: [],
       t: (key) => `en:${key}`
     });
-    expect(items.filter((i) => i.count !== undefined).map((i) => [i.href, i.count])).toEqual([
-      ['/flows', 'en:nav.beta'],
-      ['/voice', 'en:nav.beta'],
-      ['/overlays', 'en:nav.beta']
+    expect(items.filter(i => i.badge).map(i => [i.href, i.badge?.label, i.badge?.logo?.alt])).toEqual([
+      ['/flows', 'en:nav.beta', 'en:billing.premiumOnly'],
+      ['/voice', 'en:nav.beta', 'en:billing.premiumOnly'],
+      ['/overlays', 'en:nav.beta', undefined]
     ]);
   });
 
@@ -122,7 +131,7 @@ describe('nav registry', () => {
       MODULE_CATEGORY_ORDER.map((name) => `/modules#cat-${name.toLowerCase()}`)
     );
     expect(links.map((l) => l.count).reduce((a, b) => Number(a) + Number(b), 0)).toBe(
-      MODULE_CATALOG.length
+      MODULE_CATALOG.filter(catalogIndexable).length
     );
     expect(links[0].label).toBe('en:modules.catModeration');
   });
@@ -131,6 +140,25 @@ describe('nav registry', () => {
     const overlayLinks = [{ href: '/overlays/hub', label: 'Your overlays' }, { href: '/overlays/browse', label: 'Browse' }];
     const items = clientNavItems({ isDelegate: false, sections: [], section: 'overlays', moduleLinks: [], overlayLinks });
     expect(items.find(item => item.href === '/overlays')?.children).toEqual(overlayLinks);
+  });
+
+  test('subsection selection respects category anchors and nested overlay paths', () => {
+    const category = moduleSectionLinks()[0].href;
+    const library = '/overlays/browse';
+    const overlayLinks = [{ href: library, label: 'Library' }];
+    for (const [location, expected] of [
+      [category, [category]],
+      ['/modules', []],
+      [library, [library]],
+      [library + '/spotify', [library]],
+      [library + '-other', []]
+    ] as const) {
+      const items = dashboardNavItems({
+        isDelegate: false, sections: [], section: sectionForPath(location), location, overlayLinks
+      });
+      const links = items.flatMap(item => item.children ?? []);
+      expect(links.filter(link => link.current).map(link => link.href)).toEqual(expected);
+    }
   });
 
   test('only the Modules row carries children by default', () => {

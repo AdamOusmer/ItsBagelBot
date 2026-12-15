@@ -1,0 +1,15 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+import { planScene } from '@bagel/ui/lib/plan-scene';
+
+interface Props { premium: boolean }
+const { premium } = Astro.props;
+---
+
+<svg class="scene" viewBox="0 0 240 148" fill="none" stroke-linecap="round" aria-hidden="true"
+    set:html={premium ? planScene.premium : planScene.free} />
+
+<style>
+    .scene { display: block; width: 100%; max-height: 148px; }
+</style>

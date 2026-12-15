@@ -4,8 +4,7 @@
   import { invalidateAll } from '$app/navigation';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { actionPayload, getI18n, type MessageKey } from '@bagel/kit';
@@ -48,10 +47,14 @@
   }
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('automations.eyebrow')} description={t('automations.editorDescription')}>
+<section class="screen active automations" aria-label={t('automations.eyebrow')}>
+  {#snippet run()}
+    <Button variant="secondary" busy={running} disabled={!runnable} onclick={runNow}>{t('automations.runNow')}</Button>
+  {/snippet}
+  <ModulePageHead id="automations" description={t('automations.editorDescription')}
+    back={{ href: '/automations', label: t('automations.backToList') }} trailing={automation ? run : undefined}>
     {creating ? t('automations.newAutomation') : (automation?.name ?? t('automations.titlePre'))}
-  </PageHead>
+  </ModulePageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('automations.degraded')}</AlertBanner>
@@ -60,15 +63,6 @@
   {:else if !data.enabled}
     <AlertBanner>{t('automations.moduleOff')} <TextLink variant="inline" href="/automations">{t('automations.enableOnList')}</TextLink></AlertBanner>
   {/if}
-
-  <PageToolbar>
-    {#snippet leading()}
-      <TextLink href="/automations">{t('automations.backToList')}</TextLink>
-    {/snippet}
-    {#snippet trailing()}
-      <Button variant="secondary" busy={running} disabled={!runnable} onclick={runNow}>{t('automations.runNow')}</Button>
-    {/snippet}
-  </PageToolbar>
 
   {#if !data.missing && !data.degraded}
     {#key data.id}
@@ -79,3 +73,7 @@
     {/if}
   {/if}
 </section>
+
+<style>
+  .automations { container-type: inline-size; }
+</style>

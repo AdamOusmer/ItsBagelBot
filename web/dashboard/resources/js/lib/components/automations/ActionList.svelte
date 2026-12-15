@@ -175,4 +175,12 @@
   .br-add { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 40px; }
   .al-add { display: grid; grid-template-columns: 260px auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 40px; }
   .al-add-type { min-width: 0; }
+  @container (max-width: 620px) {
+    .ar-head { grid-template-columns: 24px minmax(0, 1fr); row-gap: 8px; }
+    .ar-tools { grid-column: 1 / -1; width: auto; flex-wrap: wrap; }
+    .ar-note { grid-column: 1 / -1; grid-row: 3; white-space: normal; min-height: 0; }
+    .br-head { grid-template-columns: auto minmax(0, 1fr) 32px; }
+    .al-add, .br-add { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .nest { padding-left: 6px; }
+  }
 </style>

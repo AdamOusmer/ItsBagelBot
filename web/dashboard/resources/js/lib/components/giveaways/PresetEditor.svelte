@@ -6,7 +6,7 @@
   import { getI18n, GIVEAWAY_LIMITS as pins, giveawayRuleNumbers, giveawayRuleToggles } from '@bagel/kit';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -86,13 +86,13 @@
   };
 </script>
 
-<Card>
+<DeckList plain>
   <form class="editor" method="POST" action="?/savePresets" use:enhance={save}>
     <input type="hidden" name="expected_rev" value={expected} />
     <input type="hidden" name="is_enabled" value={enabled ? 'on' : 'off'} />
     <input type="hidden" name="presets" value={preview} />
     <input type="hidden" name="default_preset" value={defaultPreset} />
-    <CardHead title={t('giveaways.presets')} headingLevel={2}>
+    <CardHead variant="list" title={t('giveaways.presets')} headingLevel={2}>
       {#snippet actions()}
         <Button variant="secondary" size="sm" disabled={locked || busy || drafts.length >= pins.giveawayMaxPresets} onclick={add}>
           <bb-fit><span data-fit="">{t('giveaways.addPreset')}</span></bb-fit>
@@ -148,7 +148,7 @@
       <Button type="submit" {busy} disabled={!dirty || locked || stale || invalidDraft}><bb-fit><span data-fit="">{t('giveaways.savePresets')}</span></bb-fit></Button>
     </div>
   </form>
-</Card>
+</DeckList>
 
 <style>
   .editor { display: flex; flex-direction: column; gap: var(--bb-space-4); }

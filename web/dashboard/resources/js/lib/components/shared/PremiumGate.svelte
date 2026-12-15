@@ -3,9 +3,9 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit';
-  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
+  import PlanArt from '#lib/components/billing/PlanArt.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import LightField from '@bagel/ui/svelte/LightField.svelte';
+  import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
 
   const { t } = getI18n();
@@ -16,17 +16,19 @@
     body = t('billing.premiumGateBody'),
     cta = t('billing.premiumGateCta'),
     link = t('billing.premiumGateLink'),
+    preview,
     children
-  }:{ label?: string; title?: string; body?: string; cta?: string; link?: string; children?: Snippet } = $props();
+  }:{ label?: string; title?: string; body?: string; cta?: string; link?: string; preview?: Snippet; children?: Snippet } = $props();
 
 
   const titleWords = $derived(title.split(' '));
 </script>
 
 <section class="gate bb-canvas-fill bb-no-orbs" aria-labelledby="premium-gate-title">
-  <div class="field" aria-hidden="true"><LightField /></div>
-  <div class="bb-orb bb-orb--halo bb-orb--green orb orb--green" aria-hidden="true"><i class="bb-orb__pulse"></i></div>
-  <div class="bb-orb bb-orb--halo bb-orb--tan orb orb--tan" aria-hidden="true"><i class="bb-orb__pulse"></i></div>
+  <AuroraLake />
+  {#if preview}
+    {@render preview()}
+  {:else}
   <div class="inner">
     <div class="layout">
       <div class="copy">
@@ -44,10 +46,11 @@
         {#if children}<div class="extra rise" style="--i: 3">{@render children()}</div>{/if}
       </div>
       <div class="mascot" aria-hidden="true">
-        <Bolota name="oven_fresh" size={340} palette="tan" active follow />
+        <PlanArt scene="feature" />
       </div>
     </div>
   </div>
+  {/if}
 </section>
 
 <style>
@@ -60,18 +63,10 @@
     justify-content: center;
     min-width: 0;
     margin-top: calc(-1 * var(--gate-top));
-    height: 100dvh;
-    overflow: hidden;
+    min-height: 100dvh;
+    isolation: isolate;
     padding: calc(var(--gate-top) + 24px) clamp(16px, 4vw, 48px) 24px;
-    background-color: var(--bb-black);
   }
-  .field {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .orb--green { --bb-orb-opacity: 0.12; width: 520px; height: 520px; top: -140px; right: -80px; }
-  .orb--tan { --bb-orb-opacity: 0.05; width: 420px; height: 420px; bottom: -240px; left: -200px; --bb-orb-pulse-delay: 400ms; }
   .inner {
     position: relative;
     container-type: inline-size;
@@ -79,7 +74,7 @@
     min-width: 0;
   }
   .layout {
-    --mascot: clamp(150px, 28cqw, 320px);
+    --mascot: clamp(190px, 38cqw, 410px);
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--mascot);
     align-items: center;
@@ -94,20 +89,11 @@
   .mascot {
     position: relative;
     width: var(--mascot);
-    height: var(--mascot);
-    animation: mascot-in 1.1s 500ms var(--bb-ease-out-back) both;
-  }
-  .mascot :global(svg.bolota) {
-    position: absolute;
-    inset: -20%;
-    display: block;
-    width: 140%;
-    height: 140%;
-    overflow: visible;
+    aspect-ratio: 280 / 148;
   }
   @container (max-width: 560px) {
     .layout {
-      --mascot: 150px;
+      --mascot: min(220px, 70cqw);
       grid-template-columns: minmax(0, 1fr);
       row-gap: 40px;
     }
@@ -127,7 +113,7 @@
     overflow: hidden;
     padding-bottom: 0.08em;
     font-family: var(--bb-font-display);
-    font-size: clamp(38px, min(7.2cqw, 10vh), 84px);
+    font-size: clamp(38px, min(5.6cqw, 8vh), 64px);
     font-weight: 500;
     letter-spacing: var(--bb-tracking-display);
     line-height: 1.06;
@@ -166,10 +152,6 @@
   }
   @keyframes word-in {
     from { opacity: 0; transform: translateY(112%) rotate(3deg); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes mascot-in {
-    from { opacity: 0; transform: translateY(30%) scale(0.86); }
     to { opacity: 1; transform: none; }
   }
   @media (max-width: 760px) {

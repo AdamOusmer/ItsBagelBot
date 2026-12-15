@@ -382,6 +382,14 @@ describe('Dock grouping', () => {
     expect(await dock({ groups: [board, ops] })).toContain('bb-dock__group');
   });
 
+  test('an unlabeled rail group leaves the mobile destinations directly navigable', async () => {
+    const account = { items: [link('/billing', 'Billing'), link('/settings', 'Settings')] };
+    const html = await dock({ groups: [board, account], items: [...board.items, ...account.items] });
+    expect(html).toContain('<a class="bb-dock-item" href="/billing">');
+    expect(html).toContain('<a class="bb-dock-item" href="/commands">');
+    expect(html).not.toContain('bb-dock__group');
+  });
+
   test('the home route is hoisted out of whichever group holds it', async () => {
     const inner = '<div class="bb-dock__inner">';
     expect(await dock({ groups: [board, ops] })).toContain(`${inner}<a class="bb-dock-item" href="/">`);

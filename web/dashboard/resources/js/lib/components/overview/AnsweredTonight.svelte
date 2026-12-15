@@ -1,97 +1,55 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { usesCount } from '@bagel/kit/uses';
+  import type { CommandView } from '@bagel/kit/types';
   import type { AnsweredTonight } from '#lib/overview-live';
 
   const { t, locale } = getI18n();
+  let { answered, top }: { answered: AnsweredTonight; top: CommandView[] } = $props();
 
-  let { answered }: { answered: AnsweredTonight } = $props();
-
-  type Bar = { name: string; count: number; share: number; ramp: 1 | 2 | 3 };
-
-  const rankShade = (i: number): Bar['ramp'] => (i === 0 ? 1 : i < 3 ? 2 : 3);
-
-  const bars = $derived.by<Bar[]>(() => {
-    const rows = answered.commands;
-    if (!rows.length) return [];
-    const top = Math.max(...rows.map((r) => r.count), 1);
-    return rows.map((r, i) => ({
-      name: r.name,
-      count: r.count,
-      share: Math.max(4, Math.round((r.count / top) * 100)) / 100,
-      ramp: rankShade(i)
-    }));
-  });
+  let period = $state('total');
+  const choices = $derived([
+    { value: 'total', label: t('stats.allTime') },
+    { value: 'recent', label: t('overview.answeredTonight') }
+  ]);
+  const rows = $derived(period === 'recent' ? answered.commands :
+    top.map(c => ({ name: '!' + c.name, count: usesCount(c) })));
+  const peak = $derived(Math.max(1, ...rows.map(c => Number(c.count))));
 </script>
 
-<Card as="section" flush aria-labelledby="ov-ans-h">
+<section aria-labelledby="ov-ans-h">
   <div class="ov-ans__head">
-    <Heading level={6} as="h2" variant="title" id="ov-ans-h">{t('overview.answeredTonight')}</Heading>
-    <TextLink href="/commands" label={`${t('overview.answeredAll')} →`} />
+    <Heading level={6} as="h2" variant="title" id="ov-ans-h">{t('overview.topCommands')}</Heading>
+    <TextLink href="/commands" variant="quiet">{t('overview.allCommands')}</TextLink>
   </div>
-  <Divider flush />
-
-  {#if !answered.ok}
-    <div class="ov-ans__empty"><Text size="sm" tone="muted">{t('overview.answeredUnavailable')}</Text></div>
-  {:else if !bars.length}
-    <div class="ov-ans__empty">
-      <span aria-hidden="true"><Bolota name="mirafox" size={58} palette="pale" expression="attentive" active gate cycle={false} /></span>
-      <Text size="sm" tone="muted">{t('overview.answeredEmpty')}</Text>
-    </div>
+  <SegmentedControl options={choices} bind:value={period} label={t('overview.topCommands')} />
+  {#if period === 'recent' && !answered.ok}
+    <p class="ov-ans__note">{t('overview.answeredUnavailable')}</p>
+  {:else if !rows.length}
+    <p class="ov-ans__note">{period === 'recent' ? t('overview.answeredEmpty') : t('overview.issueNoCommands')}</p>
   {:else}
-    <ul class="ov-ans__list">
-      {#each bars as bar (bar.name)}
+    <ol class="ov-ans__list">
+      {#each rows as row (row.name)}
         <li class="ov-ans__row">
-          <div class="ov-ans__line">
-            <Text as="span" size="sm" mono>{bar.name}</Text>
-            <Text as="span" size="xs" mono tone="muted">{bar.count.toLocaleString(locale)}</Text>
-          </div>
-          <ProgressBar value={bar.share} tone="success" ramp={bar.ramp} label={bar.name} aria-hidden="true" />
+          <span class="ov-ans__name">{row.name}</span>
+          <ProgressBar label={row.name} tone="warning" value={Number(row.count) / peak} aria-hidden="true" />
+          <span class="ov-ans__count">{row.count.toLocaleString(locale)}</span>
         </li>
       {/each}
-    </ul>
+    </ol>
   {/if}
-</Card>
-
+</section>
 <style>
-  .ov-ans__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 16px 20px 12px;
-  }
-  .ov-ans__list {
-    list-style: none;
-    margin: 0;
-    padding: 16px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .ov-ans__row {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .ov-ans__line {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .ov-ans__empty {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 20px;
-  }
+  .ov-ans__head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 16px}
+  .ov-ans__list {display:grid;grid-template-columns:fit-content(38%) 1fr auto;padding:0;list-style:none;margin:14px 0 0;column-gap:16px}
+  .ov-ans__row {grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:42px}
+  .ov-ans__name {font: 500 14px/1.5 var(--bb-font-mono);overflow-wrap:anywhere}
+  .ov-ans__count {font: 500 15px/1.5 var(--bb-font-body);text-align:right;font-variant-numeric:tabular-nums}
+  .ov-ans__note {color:var(--bb-muted-light);font-size:14px}
 </style>

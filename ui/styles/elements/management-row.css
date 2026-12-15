@@ -6,8 +6,8 @@
 @layer bb.elements {
   .bb-row {
     --row-rule: var(--bb-border);
-    --row-selected: rgba(var(--bb-tan-rgb), 0.05);
-    --row-hover: rgba(var(--bb-tan-rgb), 0.045);
+    --row-selected: rgba(var(--bb-row-tint-rgb), 0.05);
+    --row-hover: rgba(var(--bb-row-tint-rgb), 0.045);
 
     display: flex;
     align-items: stretch;

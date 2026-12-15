@@ -156,6 +156,14 @@
     box-shadow: 0 16px 48px rgba(var(--bb-shadow-rgb), 0.65);
   }
 
+  .bb-editor-stage__panel--left[inert] { transform: translateX(calc(-100% - 16px)); }
+
+  @media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+    .bb-editor-stage--docked .bb-editor-stage__panel--left {
+      transition: transform var(--bb-dur-base) var(--bb-ease-out-expo);
+    }
+  }
+
   .bb-editor-stage--has-rail .bb-editor-stage__panel--left {
     left: 100px;
   }

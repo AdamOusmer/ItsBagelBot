@@ -7,8 +7,7 @@
   import { livePoll } from '@bagel/kit/live-poll';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
@@ -70,35 +69,33 @@
   });
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('loyalty.eyebrow')} description={t('loyalty.description')}>
+<section class="screen active loyalty" aria-label={t('loyalty.eyebrow')}>
+  <ModulePageHead id="loyalty" description={t('loyalty.description')}>
     {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
-  </PageHead>
-
-  <PageNotice visible={!!data.degraded}>{t('loyalty.degraded')}</PageNotice>
-
-  <PageToolbar>
-    {#snippet leading()}
+    {#snippet trailing()}
       <MasterToggle
         action="?/toggle"
         bind:enabled
         label={t('loyalty.botOn')}
         hint={t('loyalty.botOnHint')}
-        ariaLabel={t('loyalty.botOn')}
         failMessage={t('loyalty.toastToggleFailed')}
       />
     {/snippet}
-    {#snippet trailing()}
-      <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}</ButtonLink>
-    {/snippet}
-  </PageToolbar>
+  </ModulePageHead>
 
-  <SegmentedControl {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
+  <PageNotice visible={!!data.degraded} gap="var(--bb-space-4)">{t('loyalty.degraded')}</PageNotice>
+
+  <div class="sections">
+    <div class="tabs">
+      <SegmentedControl class="bb-tabs--plain" {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
+    </div>
+    <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}</ButtonLink>
+  </div>
   <div class="panels">
     <div id="loyalty-status" class="panel" class:inactive={tab !== 'status'} inert={tab !== 'status'}>
       <LoyaltyStatus freeze={data.freeze} health={raffle?.accrual_health} {enabled} />
       {#if loyaltyCommands.length}
-        <DeckList>
+        <DeckList plain>
           <ModuleCommandList
             moduleId="loyalty"
             commands={loyaltyCommands}
@@ -123,9 +120,12 @@
 </section>
 
 <style>
-  .panels { position: relative; isolation: isolate; margin-top: 16px; overflow: clip; }
+  .loyalty { container-type: inline-size; --section-gap: clamp(28px, 4cqw, 52px); }
+  .sections { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .tabs { width: min(100%, 30rem); }
+  .panels { position: relative; isolation: isolate; margin-top: var(--section-gap); }
   .panel { min-inline-size: 0; transition: opacity 160ms ease; }
-  .inactive { position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; }
+  .inactive { position: absolute; inset: 0; overflow: clip; opacity: 0; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .panel { transition: none; }

@@ -8,12 +8,13 @@ import '../styles/elements/deck-list.css';
 
 interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'class'> {
     as?: 'div' | 'ul' | 'ol' | 'section';
+    plain?: boolean;
     class?: string;
 }
 
-const { as = 'div', class: className = '', ...rest } = Astro.props;
+const { as = 'div', plain = false, class: className = '', ...rest } = Astro.props;
 const Tag = as;
-const classes = ['bb-card', 'bb-deck-list', className].filter(Boolean).join(' ');
+const classes = ['bb-card', 'bb-deck-list', plain && 'bb-deck-list--plain', className].filter(Boolean).join(' ');
 ---
 
 <Tag class={classes} {...rest}><slot /></Tag>

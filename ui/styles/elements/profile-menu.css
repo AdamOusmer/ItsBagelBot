@@ -15,6 +15,18 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: color var(--bb-dur-fast) ease, background var(--bb-dur-fast) ease;
   }
+  .bb-shell--split-rail .bb-profile-rail__help { gap: 6px; margin: 0 0 10px; }
+  .bb-shell--split-rail .bb-profile-rail__help-btn {
+    min-height: 34px;
+    padding-inline: 4px;
+    font-size: 12.5px;
+    color: var(--bb-white);
+    background: rgba(var(--bb-white-rgb), .065);
+    box-shadow: var(--bb-depth-1);
+  }
+  .bb-shell--split-rail .bb-profile-rail__help-btn:is(:hover, [aria-expanded="true"]) {
+    background: rgba(var(--bb-white-rgb), .12);
+  }
   .bb-profile-rail__help-btn:hover, .bb-profile-rail__help-btn.bb-profile-rail__open {
     color: var(--bb-white); background: rgba(var(--bb-tan-rgb), 0.1);
   }

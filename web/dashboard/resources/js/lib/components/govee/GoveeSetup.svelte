@@ -17,8 +17,12 @@
   import Spinner from '@bagel/ui/svelte/Spinner.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
+  import '@bagel/ui/styles/elements/setup-compact.css';
   import SetupNote from '@bagel/ui/svelte/SetupNote.svelte';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
+  import WelcomeScenery from '../welcome/WelcomeScenery.svelte';
+  import SetupIllustration from '../shared/SetupIllustration.svelte';
+  import LightArt from './LightArt.svelte';
   import SetupAskAi from '#lib/components/shared/SetupAskAi.svelte';
 
   type DeviceList = { devices: GoveeDevice[]; error?: string; code?: 'key_rejected' | 'unreachable' };
@@ -102,15 +106,18 @@
   stepLabel={t('onboarding.stepOf', { n: step + 1, total: railSteps.length })}
   onSelect={go}
   {hero}
-  style="--setup-stage-offset: 76px"
   orbs={false}
   class="bb-canvas-fill"
 >
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<TextLink variant="quiet" icon="arrowLeft" href="/modules" label={t('govee.back')} />{/snippet}
   {#snippet art()}
-    <Bolota {name} size={240} active follow cycle={false}
-      expression={done ? 'proud' : hover ? 'excited' : faces[step]}
-      sequence={done ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
+    {#if step === 0}
+      <SetupIllustration active={hover}><LightArt /></SetupIllustration>
+    {:else}
+      <Bolota {name} size={240} active cycle={false} expression={done ? 'proud' : faces[step]}
+        sequence={done ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
+    {/if}
   {/snippet}
   {#snippet aside()}
     {#if !done}<SetupAskAi feature="govee" step={railSteps[step].label} stepIndex={step} error={aiError} />{/if}
@@ -121,11 +128,12 @@
   {#snippet end()}<TextLink variant="quiet" href="/modules" label={`${t('goveeSetup.later')} ↗`} />{/snippet}
   {#key `${step}-${done}`}
     <SetupStep
+      class="bb-setup-step--compact"
       kicker={`${t('goveeSetup.eyebrow')} / ${String(step + 1).padStart(2, '0')}`}
       title={t(`goveeSetup.${titles[step]}`)}
       body={t(`goveeSetup.${bodies[step]}`)}
       {dir}
-      {hero}
+      hero={done}
       bind:heading
     >
       {#if step === 0}
@@ -161,7 +169,7 @@
               <Text size="sm" tone="muted">{t('govee.noLightsBody')}</Text>
             {:else}
               <Text size="sm" tone="muted">{t('goveeSetup.lightsFound', { n: lights.length })}</Text>
-              <ul>{#each lights.slice(0, 3) as d (d.device)}<li><Text size="sm" truncate>{d.name || d.sku}</Text></li>{/each}</ul>
+              <ul class="devices">{#each lights.slice(0, 3) as d (d.device)}<li><Text size="sm" truncate>{d.name || d.sku}</Text></li>{/each}</ul>
               {#if lights.length > 3}<Text size="sm" tone="muted">{t('goveeSetup.lightsMore', { n: lights.length - 3 })}</Text>{/if}
             {/if}
           {:catch}
@@ -189,7 +197,7 @@
   .block { display: grid; gap: 8px; }
   .path-arrow { color: var(--bb-muted); margin-inline: 10px; }
   form { --field-mb: 0; display: grid; gap: 14px; }
-  .lights-found { display: grid; gap: 8px; min-height: 96px; padding: 16px 18px; background: var(--bb-elev-1); border-radius: var(--bb-radius-md); box-shadow: var(--bb-depth-1); }
+  .lights-found { display: grid; gap: 8px; min-height: 96px; padding-block: 12px; border-block: 1px solid var(--bb-border); }
   .state { display: flex; align-items: center; gap: 10px; }
-  .lights-found ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .devices { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 </style>

@@ -6,14 +6,18 @@ import '../styles/elements/card.css';
 
 interface Props {
     title: string;
+    headingId?: string;
+    variant?: 'list';
+    count?: number;
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
-const { title, headingLevel = 3 } = Astro.props;
+const { title, headingLevel = 3, headingId, variant, count } = Astro.props;
 const HeadingTag = `h${headingLevel}`;
 ---
 
-<div class="bb-card-head">
-    <HeadingTag class="bb-card-head__title">{title}</HeadingTag>
+<div class:list={['bb-card-head', variant === 'list' && 'bb-card-head--list']}>
+    <HeadingTag class="bb-card-head__title" id={headingId}>{title}</HeadingTag>
+    {count !== undefined && <span class="bb-card-head__count">{count}</span>}
     <slot name="actions" />
 </div>

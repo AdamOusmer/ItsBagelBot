@@ -4,12 +4,13 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
@@ -179,36 +180,37 @@
   }
 </script>
 
-<section class="screen active" use:warmOnIntent={[loadTimerEditor]}>
-  <PageHead eyebrow={t('timers.eyebrow')} description={t('timers.description')}>
+<section class="screen active timers" aria-label={t('timers.eyebrow')} use:warmOnIntent={[loadTimerEditor]}>
+  <ModulePageHead id="timers" description={t('timers.description')}>
     {t('timers.titlePre')}<em>{t('timers.titleEm')}</em>
-  </PageHead>
-
-  {#if data.degraded}
-    <AlertBanner>{t('timers.degraded')}</AlertBanner>
-  {/if}
-
-  <PageToolbar>
-    {#snippet leading()}
+    {#snippet trailing()}
       <MasterToggle
         action="?/toggle"
         bind:enabled
         label={t('timers.botOn')}
         hint={t('timers.botOnHint')}
-        ariaLabel={t('timers.botOn')}
         failMessage={t('timers.toastToggleFailed')}
       />
     {/snippet}
-    {#snippet trailing()}
-      <Button variant="primary" onclick={openNew} disabled={creating}>
-        {t('timers.newTimer')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
+  </ModulePageHead>
 
-  <DeckLayout inspecting={inspector.isOpen}>
-    <DeckList>
+  {#if data.degraded}
+    <AlertBanner>{t('timers.degraded')}</AlertBanner>
+  {/if}
+
+  {#snippet newTimer()}
+    <Button variant="primary" onclick={openNew} disabled={creating}>
+      <Icon name="plus" size={16} />
+      <bb-fit>{t('timers.newTimer')}</bb-fit>
+    </Button>
+  {/snippet}
+
+  <DeckLayout easeOpen inspecting={inspector.isOpen}>
+    <DeckList plain>
       <div>
+        {#if rows.length}
+          <CardHead variant="list" headingLevel={2} title={t('modules.catalog.timers.label')} count={rows.length} actions={newTimer} />
+        {/if}
         {#each rows as tmr, i (tmr.id)}
           <TimerRow
             timer={tmr}
@@ -218,12 +220,11 @@
             onDelete={() => onDelete(tmr)}
             toggleSubmit={toggleSubmit(tmr)}
           />
-        {/each}
-        {#if rows.length === 0}
+        {:else}
           <EmptyState title={t('timers.emptyTitle')} body={t('timers.emptySub')}>
-            <Button variant="primary" onclick={openNew}>{t('timers.newTimer')}</Button>
+            {@render newTimer()}
           </EmptyState>
-        {/if}
+        {/each}
       </div>
     </DeckList>
 
@@ -232,6 +233,7 @@
         open
         title={creating ? t('timers.newTimer') : t('timers.editing')}
         controls="timer-editor"
+        style="--bb-chat-entry: none"
         closeLabel={t('common.cancel')}
         onClose={closeInspector}
       >
@@ -281,5 +283,6 @@
 />
 
 <style>
+  .timers { container-type: inline-size; }
   .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 </style>

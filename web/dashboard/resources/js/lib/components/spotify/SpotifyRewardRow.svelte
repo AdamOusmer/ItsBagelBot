@@ -29,6 +29,7 @@
 </script>
 
 <ManagementRow
+  label={expanded ? t('spotify.reward.closeEditor') : undefined}
   selected={expanded}
   {expanded}
   controls="spotify-editor"
@@ -56,7 +57,7 @@
   {/snippet}
   {#snippet actions()}
     {#if bound}
-      <RowDeleteButton label={t('spotify.reward.removeAria', { name: reward?.title || t('spotify.reward.thisReward') })} onclick={onDelete} />
+      <RowDeleteButton label={reward?.title ? t('spotify.reward.removeAria', { name: reward.title }) : t('spotify.delete.reward')} onclick={onDelete} />
     {/if}
   {/snippet}
 </ManagementRow>

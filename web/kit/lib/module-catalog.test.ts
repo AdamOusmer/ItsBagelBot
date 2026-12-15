@@ -11,6 +11,7 @@ const policyOf = (def: Def) => ({
   category: def.category,
   href: def.href,
   defaultEnabled: def.defaultEnabled,
+  indexable: catalogIndexable(def),
   toggleable: def.toggleable !== false,
   listed: !def.hidden,
   delegates: moduleDelegateSections(def),
@@ -27,9 +28,9 @@ interface PolicyRow {
 
 const POLICY_ROWS: PolicyRow[] = [
   {
-    name: 'stream management is a Channel tile on /commands with no master switch',
+    name: 'stream management lives in Commands without a separate tile',
     id: 'stream',
-    want: { href: '/commands', toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }
+    want: { href: '/commands', indexable: false, toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }
   },
   {
     name: 'stream management ships the Nightbot command set at lead_mod',

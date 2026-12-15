@@ -2,8 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/layout.css';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import {
@@ -25,13 +24,12 @@
 
   const { t } = getI18n();
 
-  const MONO_ADVANCE_PX = 7.8;
-
   let {
     commands,
     moduleId,
     headingId = 'module-cmds-h',
     sectionId = undefined as string | undefined,
+    separated = false,
     expanded = null as string | null,
     roleOf = undefined,
     onExpand = undefined,
@@ -45,6 +43,7 @@
     moduleId: string;
     headingId?: string;
     sectionId?: string;
+    separated?: boolean;
     expanded?: string | null;
     roleOf?: (command: ModuleCommandInfo) => Perm | undefined;
     onExpand?: (command: ModuleCommandInfo) => void;
@@ -63,7 +62,6 @@
   const disabledSet = $derived(parseDisabledTriggers(disabledTriggers));
   const commandGroups = $derived(groupRows(commands, (command) => commandGroup(def, command)));
   const interactive = $derived(!!onDisabledTriggersChange && allowed.size > 0);
-  const triggerColumn = $derived(`${Math.min(Math.max(...commands.map((c) => c.trigger.length), 8), 20) * MONO_ADVANCE_PX}px`);
 
   const headOff = $derived.by(() => {
     const off = new Map<string, boolean>();
@@ -92,14 +90,13 @@
 </script>
 
 {#if commands.length}
-  <div class="cmd-head" id={sectionId} tabindex="-1">
-    <Heading level={6} as="h2" variant="eyebrow" id={headingId}>{t('modules.commandsTitle')}</Heading>
-    <Text as="span" size="xs" tone="muted">{t(interactive ? 'modules.commandsToggleHint' : 'modules.commandsHint')}</Text>
+  <div class="cmd-head" class:separated id={sectionId} tabindex="-1">
+    <CardHead variant="list" headingLevel={2} {headingId} title={t('modules.commandsTitle')} count={commands.length} />
+    <Text size="sm" tone="muted">{t(interactive ? 'modules.commandsToggleHint' : 'modules.commandsHint')}</Text>
   </div>
-  <Divider flush />
   {#each commandGroups as group (group.label)}
     {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
-    <ul class="bb-list" aria-labelledby={group.label ? undefined : headingId} aria-label={group.label || undefined} style:--cmd-col={triggerColumn}>
+    <ul class="bb-list" aria-labelledby={group.label ? undefined : headingId} aria-label={group.label || undefined}>
       {#each group.rows as command (command.trigger)}
         {@const owned = triggerMap.get(command.trigger) ?? []}
         <li>
@@ -126,12 +123,9 @@
 
 <style>
   .cmd-head {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 12px 18px;
+    margin-bottom: 16px;
     scroll-margin-top: calc(58px + env(safe-area-inset-top, 0px) + 56px);
   }
+  .cmd-head.separated { margin-top: clamp(28px, 4vw, 52px); }
   .cmd-head:focus { outline: none; }
 </style>

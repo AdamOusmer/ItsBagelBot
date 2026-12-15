@@ -12,6 +12,8 @@ import Text from '@bagel/ui/astro/Text.astro';
 import PremiumLogo from '../../../../../brand/svg/micro/premium.svg';
 import { getLangFromUrl, useTranslations, defaultLang, dashLoginHref } from '../../i18n/ui';
 
+import PlanScene from './PlanScene.astro';
+
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const external = { target: '_blank', rel: 'noopener noreferrer' };
@@ -51,16 +53,21 @@ const tiers = [
 <Grid cols={2} class="tiers reveal" style="--i: 4">
     {tiers.map((tier) => (
         <Stack as="section" class={`tier tier--${tier.key}`} gap={0} aria-labelledby={tier.key}>
-            <Heading level={2} id={tier.key} class="tier__name">
-                <span class="tier__label"><bb-fit>{tier.name}</bb-fit></span>
-                {tier.key === 'premium' && <PremiumLogo width={32} height={32} aria-hidden="true" />}
-            </Heading>
-            <div class="tier__price">
-                <span class="tier__amount">{tier.price}</span>
-                <Text as="span" tone="muted-light" class="tier__suffix"><bb-fit>{tier.suffix}</bb-fit></Text>
+            <div class="plan-head">
+                <div class="summary">
+                    <Heading level={2} id={tier.key} class="tier__name">
+                        <span class="tier__label"><bb-fit>{tier.name}</bb-fit></span>
+                        {tier.key === 'premium' && <PremiumLogo width={32} height={32} aria-hidden="true" />}
+                    </Heading>
+                    <div class="tier__price">
+                        <span class="tier__amount">{tier.price}</span>
+                        <Text as="span" tone="muted-light" class="tier__suffix"><bb-fit>{tier.suffix}</bb-fit></Text>
+                    </div>
+                </div>
+                <PlanScene premium={tier.key === 'premium'} />
             </div>
             <Text class="tier__desc"><bb-fit mode="block">{tier.desc}</bb-fit></Text>
-            <ButtonLink class="tier__cta" href={tier.href} {...external}><bb-fit>{tier.cta}</bb-fit></ButtonLink>
+            <ButtonLink class="tier__cta" variant={tier.key === 'free' ? 'secondary' : 'primary'} href={tier.href} {...external}><bb-fit>{tier.cta}</bb-fit></ButtonLink>
             <Text class="oath" tone="muted-light" size="sm"><bb-fit>{tier.note}</bb-fit></Text>
             <Stack class="tier__benefits" gap={4}>
                 <Heading level={3} class="tier__lead"><bb-fit>{tier.lead}</bb-fit></Heading>
@@ -92,7 +99,16 @@ const tiers = [
         align-items: start;
     }
 
-    .tier { width: min(100%, 448px); }
+    .tier { min-width: 0; }
+    .plan-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 49%;
+        gap: 8px;
+        align-items: center;
+        margin-block: clamp(26px, 4svh, 48px) 20px;
+    }
+    .summary { min-width: 0; text-shadow: 0 2px 6px rgba(0,0,0,.65); }
+
 
     .tier__name {
         display: flex;
@@ -108,22 +124,21 @@ const tiers = [
     .tier--premium .tier__name { color: var(--bb-tier-paid); }
 
     .tier__price {
-        display: flex;
-        align-items: baseline;
-        gap: var(--bb-space-3);
-        margin-block: var(--bb-space-4);
+        display: grid;
+        gap: 4px;
+        margin-top: 8px;
     }
 
     .tier__amount {
-        font: 500 clamp(2.875rem, 4.5vw, 4rem)/1 var(--bb-font-display);
+        font: 500 clamp(2.5rem, 4.5vw, 3.5rem)/1 var(--bb-font-display);
         letter-spacing: var(--bb-tracking-display);
         color: var(--bb-paper);
     }
 
-    .tier__suffix { flex: 1; min-width: 0; }
+    .tier__suffix { min-width: 0; font-size: 14px; }
 
     .tier__desc {
-        font-size: clamp(1.125rem, 1.55vw, 1.3125rem);
+        font-size: clamp(1rem, 1.25vw, 1.125rem);
         line-height: 1.48;
         height: 3lh;
         letter-spacing: -0.01em;
@@ -175,7 +190,7 @@ const tiers = [
 
     @media (max-width: 640px) {
         .tier { width: 100%; }
-        .tier__price { margin-block: var(--bb-space-3); }
+        .plan-head { margin-block: 20px 14px; }
         .tier__cta { margin-top: var(--bb-space-4); }
         .tier--enterprise { grid-template-columns: minmax(0, 1fr); }
     }

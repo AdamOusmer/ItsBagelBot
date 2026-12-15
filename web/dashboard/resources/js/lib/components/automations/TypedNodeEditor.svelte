@@ -67,4 +67,8 @@
   .tn-head { display: grid; grid-template-columns: 280px minmax(0, 1fr) 32px; align-items: center; column-gap: 12px; min-height: 40px; }
   .tn-type { min-width: 0; }
   .tn-err { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  @container (max-width: 460px) {
+    .tn-head { grid-template-columns: minmax(0, 1fr) auto; }
+    .tn-err { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
+  }
 </style>

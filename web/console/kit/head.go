@@ -36,7 +36,7 @@ var PublicBase = head.Head{
 	Images: []head.Image{{
 		URL: siteDashboard + BrandPath + "/og-image.png", Alt: "ItsBagelBot Dashboard", Width: 1200, Height: 630,
 	}},
-	ThemeColors:   []head.ThemeColor{{Color: "#111113"}},
+	ThemeColors:   []head.ThemeColor{{Color: "#18181b"}},
 	TitleTemplate: "%s",
 	Manifest:      BrandPath + "/site.webmanifest",
 	Icons: []head.Icon{

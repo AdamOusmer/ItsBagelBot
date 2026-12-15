@@ -72,6 +72,7 @@ export const GENERATED_MODULES = {
     "category": "Channel",
     "defaultEnabled": true,
     "toggleable": false,
+    "section": true,
     "replies": [],
     "commands": [
       {

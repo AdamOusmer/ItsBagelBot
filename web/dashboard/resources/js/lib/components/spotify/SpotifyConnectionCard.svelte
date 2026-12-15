@@ -7,11 +7,10 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Code from '@bagel/ui/svelte/Code.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Tag from '@bagel/ui/svelte/Tag.svelte';
+  import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -72,43 +71,60 @@
   }
 </script>
 
-<Card>
-  <div class="head"><Heading level={6} as="h2">{t('spotify.connection.title')}</Heading></div>
-
-  <div class="line">
-    <span class="line-label"><Text as="span" size="sm" tone="muted">{t('spotify.connection.accountLabel')}</Text></span>
-    <Tag tone={needsReconnect ? 'danger' : 'live'} mark={needsReconnect ? 'hollow' : 'solid'}>
-      {needsReconnect ? t('spotify.connection.needsReconnectPill') : t('spotify.connection.connectedPill')}
-    </Tag>
-    <span class="line-actions">
+<section class="connection" aria-label={t('spotify.connection.title')}>
+  <div class="connection-row" role="group" aria-label={t('spotify.connection.accountLabel')}>
+    <div class="identity">
+      <Heading level={6} as="h2">{t('spotify.connection.title')}</Heading>
+      <span class="status" role="status" title={t('spotifySetup.premiumBody')} aria-describedby="spotify-premium-info">
+        <StatusDot tone={needsReconnect ? 'danger' : 'success'} flat />
+        <Text as="span" size="sm">{needsReconnect ? t('spotify.connection.needsReconnectPill') : t('spotify.connection.connectedPill')}</Text>
+      </span>
+    </div>
+    <div class="manage">
       {#if !handoffUrl && !needsReconnect}
-        <ButtonLink variant="secondary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
+        <ButtonLink variant="secondary" size="sm" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>
+          <bb-fit>{t('spotify.connection.reconnectSpotify')}</bb-fit>
+        </ButtonLink>
+      {:else}
+        <span aria-hidden="true"></span>
       {/if}
-      <Button type="button" onclick={onDisconnect} disabled={connect.busy} tone="danger">{t('spotify.connection.disconnect')}</Button>
-    </span>
+      <Button variant="ghost" size="sm" type="button" onclick={onDisconnect} disabled={connect.busy} tone="danger">
+        <bb-fit>{t('spotify.connection.disconnect')}</bb-fit>
+      </Button>
+    </div>
   </div>
 
   {#if handoffUrl}
-    <Text size="sm">{t('spotifySetup.handoffTitle')}</Text>
-    <CopySurface variant="well" wrap text={handoffUrl} hint={t('common.copy')} copiedLabel={t('common.copied')} />
+    <div class="handoff">
+      <Text size="sm">{t('spotifySetup.handoffTitle')}</Text>
+      <CopySurface variant="well" wrap text={handoffUrl} hint={t('common.copy')} copiedLabel={t('common.copied')} />
+    </div>
   {:else if needsReconnect}
-    <div class="alert-slot"><AlertBanner tone="warning">
+    <AlertBanner tone="warning">
       {t(grantRevoked ? 'spotify.connection.grantRevoked' : 'spotify.connection.scopeGap')}
       {#snippet actions()}
         <ButtonLink variant="primary" href="/spotify/connect" disabled={connect.busy} data-sveltekit-reload>{t('spotify.connection.reconnectSpotify')}</ButtonLink>
       {/snippet}
-    </AlertBanner></div>
+    </AlertBanner>
   {/if}
 
-  <div class="premium-note"><Text size="xs" tone="muted">{t('spotifySetup.premiumBody')}</Text></div>
+  <div class="connection-row" role="group" aria-label={t('spotify.app.label')}>
+    <div class="identity">
+      <Text as="span" size="sm" tone="muted">{t('spotify.app.label')}</Text>
+      <Text as="span" size="xs" tone="muted" mono class="nr-block">{app.clientId}</Text>
+    </div>
+    <div class="manage">
+      <Button variant="secondary" size="sm" type="button" onclick={startReplace} disabled={replacing}>
+        <bb-fit>{t('spotify.app.replace')}</bb-fit>
+      </Button>
+      <Button variant="ghost" size="sm" type="button" onclick={onRemoveApp} disabled={connect.busy} tone="danger">
+        <bb-fit>{t('spotify.app.remove')}</bb-fit>
+      </Button>
+    </div>
+  </div>
 
-  <div class="line">
-    <span class="line-label"><Text as="span" size="sm" tone="muted">{t('spotify.app.label')}</Text></span>
-    <Code class="nr-block">{app.clientId}</Code>
-    <span class="line-actions">
-      <Button variant="secondary" type="button" onclick={startReplace} disabled={replacing}>{t('spotify.app.replace')}</Button>
-      <Button type="button" onclick={onRemoveApp} disabled={connect.busy} tone="danger">{t('spotify.app.remove')}</Button>
-    </span>
+  <div id="spotify-premium-info" class:bb-sr-only={!replacing && !needsReconnect && !handoffUrl}>
+    <Text size="xs" tone="muted">{t('spotifySetup.premiumBody')}</Text>
   </div>
 
   {#if replacing}
@@ -136,13 +152,44 @@
   {:else if invalidClient}
     <AlertBanner tone="danger">{t('spotify.app.invalidKeys')}</AlertBanner>
   {/if}
-</Card>
+</section>
 
 <style>
-  .head { margin-bottom: 10px; }
-  .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 44px; }
-  .alert-slot, .premium-note, .premium-note + .line { margin-top: 8px; }
-  .line-label { min-width: 110px; }
-  .line-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
-  .replace { display: grid; gap: 12px; margin-top: 14px; }
+  .connection {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 20px;
+    border-block: 1px solid rgba(var(--bb-white-rgb), .1);
+  }
+  .connection-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 12px;
+    align-items: center;
+  }
+  .identity {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .status { display: inline-flex; gap: 8px; align-items: center; justify-self: start; }
+  .manage {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 8px;
+    --btn-justify: center;
+  }
+  .handoff { display: grid; gap: 8px; min-width: 0; }
+  .line-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .replace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; --field-mb: 0; }
+  @container (max-width: 760px) {
+    .connection-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .connection-row + .connection-row { margin-top: 10px; }
+    .identity { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .manage { max-width: 360px; }
+  }
 </style>

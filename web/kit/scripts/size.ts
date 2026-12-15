@@ -12,7 +12,7 @@ const ENTRIES: {
 }[] = [
   {
     name: "dashboard nav registry",
-    budget: 900,
+    budget: 1000,
     source: `import { sectionForPath, dashboardNavItems, dashboardNavGroups } from "../../lib/nav-dashboard";
              globalThis.x = [sectionForPath, dashboardNavItems, dashboardNavGroups];`,
   },

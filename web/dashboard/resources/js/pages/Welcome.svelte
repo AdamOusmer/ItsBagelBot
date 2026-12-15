@@ -28,6 +28,7 @@
   import { actionPayload } from '@bagel/kit';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
+  import WelcomeScenery from '#lib/components/welcome/WelcomeScenery.svelte';
   import Completion from '#lib/components/welcome/Completion.svelte';
   import ImportWizard from '#lib/components/welcome/ImportWizard.svelte';
   import LinkAccountStep from '#lib/components/welcome/LinkAccountStep.svelte';
@@ -281,10 +282,12 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
+<div class="welcome">
 {#if importActive}
   <ImportWizard onback={returnFromImport} onexit={exitTo} {locale} />
 {:else}
 <SetupStage label={tr('onboarding.title')} hero={current.id === 'hello'} {leaving} orbs={false}>
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={tr('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet progress()}
     <PhaseProgress
@@ -297,17 +300,19 @@
   {/snippet}
   {#snippet trail()}<LanguageSwitcher label={tr('lang.switchAria')} options={langOptions} onSelect={(code) => setLang(code as Locale)} />{/snippet}
   {#snippet art()}
-    <Bolota name={data.name} size={240} active follow cycle={false} expression={leaving ? 'proud' : face} sequence={leaving ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
+    <Bolota name={data.name} size={240} active follow={current.id === 'hello'} cycle={false} expression={leaving ? 'proud' : face} sequence={leaving ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
   {/snippet}
 
   {#key current.id}
     {#if current.id === 'hello'}
       <SetupStep class="nr-mask" kicker={tr('onboarding.title')} title={tr('onboarding.heroTitle', { name: data.name })} body={tr('onboarding.heroBody', { login: data.login })} {dir} {instant} bind:heading={headingEl}>
+        <div class="bb-setup-actions">
+          <Button variant="primary" onclick={next}>{tr('onboarding.heroCta')}</Button>
+        </div>
         <form class="switch" method="POST" action="/auth/logout">
           <Text as="span" size="sm" tone="muted">{tr('onboarding.notYourChannel')}</Text>
           <Button variant="ghost" size="sm" type="submit">{tr('onboarding.switchAccount')}</Button>
         </form>
-        <div class="bb-setup-actions"><Button onclick={next}>{tr('onboarding.heroCta')}</Button></div>
       </SetupStep>
     {:else if current.id === 'consent' && data.consent}
       <TermsStep {...data.consent} kicker={tr('onboarding.phaseBasics')} {locale} action="?/consent" onback={back} onaccepted={onConsentSaved} {dir} {instant} bind:heading={headingEl} />
@@ -388,6 +393,7 @@
   {#each completed as feature (feature)}<input type="hidden" name="feature" value={feature} />{/each}
 </form>
 {/if}
+</div>
 
 {#if replay}
   {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
@@ -398,10 +404,14 @@
 {#if veiled}<div class="veil" aria-hidden="true"></div>{/if}
 
 <style>
+  .welcome {
+    --bb-muted: var(--bb-muted-light);
+    --bb-row-tint-rgb: var(--bb-white-rgb);
+  }
   .switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
   .more { display: flex; justify-content: center; text-align: center; }
   .summary { display: grid; gap: 8px; margin: 0 auto; padding: 0; list-style: none; width: min(100%, 360px); }
-  .item { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; color: var(--bb-green-glow); }
+  .item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--bb-green-glow); }
   .item > :last-child { justify-self: end; }
   .item.later { color: var(--bb-muted); }
   .modrow { display: grid; justify-items: center; gap: 6px; }

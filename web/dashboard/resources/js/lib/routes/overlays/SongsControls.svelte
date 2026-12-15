@@ -30,14 +30,11 @@
 </script>
 
 <Stack gap={5}>
-  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
-  <Stack gap={2}>
-    <CardHead headingLevel={2} title={t('overlays.songCustomization')}>
+  <Stack gap={1}>
+    <CardHead variant="list" headingLevel={2} title={t('overlays.songCustomization')}>
       {#snippet actions()}
         <div class="slot reset" inert={!config.background && !config.progress_color}>
-          <Button size="sm" variant="secondary" block onclick={resetStyle}>
+          <Button size="sm" variant="ghost" block onclick={resetStyle}>
             <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
           </Button>
         </div>
@@ -46,6 +43,9 @@
     <BackgroundControls background={config.background} fallback={config.style === 'halo' ? HALO_BACKGROUND : undefined}
       allowCover onChange={value => setOverride('background', value)} />
   </Stack>
+  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+    hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+    onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
   <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
     onCheckedChange={(checked) => setOverride('progress_color', checked ? '#62A593' : undefined)}>
     {#snippet status()}

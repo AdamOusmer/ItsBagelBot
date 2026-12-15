@@ -3,6 +3,8 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { HTMLAttributes } from 'svelte/elements';
   import '../styles/elements/shell.css';
+  import Tag from './Tag.svelte';
+  import type { UiNavBadge } from '../lib/nav-types';
   import Icon from './Icon.svelte';
   import type { IconName } from '../lib/icons';
 
@@ -14,6 +16,7 @@
     locked?: boolean;
     lockedHint?: string;
     count?: string | number;
+    badge?: UiNavBadge;
     class?: string;
   };
 
@@ -25,6 +28,7 @@
     locked = false,
     lockedHint,
     count,
+    badge,
     class: className = '',
     ...rest
   }: Own & Omit<HTMLAttributes<HTMLElement>, keyof Own> = $props();
@@ -54,7 +58,7 @@
     {href}
     aria-current={current ? 'page' : undefined}
     {...rest}
-    >{#if icon}<Icon name={icon} />{/if}<span class="bb-rail-item__label">{label}</span>{#if count !== undefined}<span
+    >{#if icon}<Icon name={icon} />{/if}<span class="bb-rail-item__label">{label}</span>{#if badge}<span class="bb-rail-item__badge"><Tag bare class="bb-tag--beta" logo={badge.logo}>{badge.label}</Tag></span>{:else if count !== undefined}<span
         class="bb-rail-item__count">{count}</span
       >{/if}</a
   >

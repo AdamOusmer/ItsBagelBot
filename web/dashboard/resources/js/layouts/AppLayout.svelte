@@ -6,7 +6,7 @@
   import { setOverlayLinks, setOverlayDraft, setStudioActions, studioPaths } from '#lib/routes/overlays/links';
   import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { postAction } from '#lib/client-actions.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
   import { invalidateAll, afterNavigate } from '$app/navigation';
@@ -14,13 +14,13 @@
   import { consumeEcho } from '#lib/local-write';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
   import { buildConsoleContext, consoleAccountRole } from '@bagel/kit/topbar-context';
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import NotificationBell from '@bagel/kit/components/NotificationBell.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
+  import type { MessageKey } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { sectionForPath, dashboardNavItems, dashboardNavGroups } from '@bagel/kit/nav-dashboard';
+  import { sectionForPath, dashboardNavItems, dashboardNavGroups, dashboardDockItems } from '@bagel/kit/nav-dashboard';
   import { deferred } from '@bagel/kit/inertia';
   import type { AppLayoutData } from '#lib/wire/shell';
   let { children } = $props();
@@ -65,21 +65,17 @@
   const isDelegate = $derived(!!data.delegateOf);
   let reconnecting = $state(false);
 
-  const failToast = (message: string): SubmitFunction => () => async ({ result, update }) => {
-    if (result.type === 'failure' || result.type === 'error') toast('danger', message);
-    await update({ reset: false });
-  };
-
-  let markReadForm = $state<HTMLFormElement | null>(null);
-  let markReadId = $state<number | null>(null);
-  function markRead(id: number) {
-    markReadId = id;
-    queueMicrotask(() => markReadForm?.requestSubmit());
+  async function markRead(id: number) {
+    const body = new FormData();
+    body.set('id', String(id));
+    const result = await postAction('markRead', body, '/settings');
+    if (!result?.ok) return toast('danger', t('bell.markFailed'));
+    await invalidateAll();
   }
 
-  let peekForm = $state<HTMLFormElement | null>(null);
-  function peek() {
-    queueMicrotask(() => peekForm?.requestSubmit());
+  async function peek() {
+    const result = await postAction('markPeeked', new FormData(), '/settings');
+    if (!result?.ok) toast('danger', t('serverErrors.updateRetry'));
   }
 
   const path = $derived(page.url.pathname);
@@ -93,6 +89,7 @@
   $effect(() => {
     void overlayBoard;
     draft.current = undefined;
+    draft.createdId = undefined;
   });
   const studio = $derived(studioPaths.includes(path));
   const crumb = $derived(t(`nav.${section}`));
@@ -117,16 +114,21 @@
 
   const sections = $derived((data.sections ?? []) as string[]);
 
-  const navLabel = (key: string) => data.navLabels[key] ?? key;
+  const navLabel = (key: MessageKey) => data.navLabels[key] ?? t(key);
   const items = $derived(dashboardNavItems({
     isDelegate, sections, section, t: navLabel,
+    location: section === 'modules' ? path + page.url.hash : path,
     moduleLinks: data.moduleNav,
     overlayLinks: data.isAlpha ? [
       { href: '/overlays/hub', label: t('overlays.yours') },
       { href: '/overlays/browse', label: t('overlays.songBrowse') }
     ] : undefined
   }));
-  const groups = $derived(dashboardNavGroups(items, t));
+  const groups = $derived.by(() => {
+    const split = items.findIndex(item => item.href === '/billing' || item.href === '/settings');
+    if (split < 1) return dashboardNavGroups(items, t);
+    return [...dashboardNavGroups(items.slice(0, split), t), { items: items.slice(split) }];
+  });
   const sectionLabels = $derived(sections.map((key) => data.navLabels[`nav.${key}`] ?? key));
   const topbarContext = $derived(buildConsoleContext(t, {
     delegateLogin: data.delegateLogin,
@@ -152,8 +154,9 @@
   {accountRole}
   dashboards={data.authorizedDashboards ?? []}
   {groups}
-  mobileItems={items}
+  mobileItems={dashboardDockItems(items)}
   rail
+  splitRail
   immersive={studio}
   backHref={studio ? '/overlays/hub' : undefined}
   {topbarContext}
@@ -164,16 +167,15 @@
 >
   {#snippet topActions()}
     {#if studio}
-      {@render studioActions.current?.()}
+      <span class="studio-actions bb-no-orbs">{@render studioActions.current?.()}</span>
     {:else}
       <span class="live-chip" class:live-chip--on={reconnecting} role="status" aria-live="polite">
         <StatusDot tone="warning" flat />
         <VisuallyHidden>{reconnecting ? t('topbar.reconnecting') : ''}</VisuallyHidden>
       </span>
-      <span class="status-link">
+      <span class="status-link bb-no-orbs">
         <TextLink variant="quiet" href="https://status.itsbagelbot.com" external>
           {t('nav.status')}<VisuallyHidden> {t('common.opensInNewTab')}</VisuallyHidden>
-          <Icon name="arrowUpRight" size={11} strokeWidth={2} />
         </TextLink>
       </span>
       {#if !isDelegate}
@@ -181,6 +183,7 @@
           <span class="bell-slot" aria-hidden="true"></span>
         {:then bell}
           <NotificationBell
+            countOnly
             notifications={bell.notifications}
             unreadCount={bell.unreadCount}
             viewAllHref="/settings#notifications"
@@ -211,6 +214,17 @@
 {/if}
 
 <style>
+  :global(:root):has(.status-link, .studio-actions) {
+    --bb-page-title-rgb: var(--bb-white-rgb);
+    --bb-page-title-filter: none;
+    --bb-row-tint-rgb: var(--bb-white-rgb);
+    --bb-muted: var(--bb-muted-light);
+    --bb-depth-1: inset 0 1px 0 rgba(var(--bb-white-rgb),.045);
+    --bb-depth-2: inset 0 1px 0 rgba(var(--bb-white-rgb),.06),0 8px 16px -14px rgba(0,0,0,.32);
+    --bb-topbar-depth: var(--bb-raised-shadow);
+  }
+
+  .studio-actions { display: contents; }
   .bell-slot {
     width: 36px;
     height: 36px;
@@ -238,9 +252,3 @@
     .status-link { display: inline; }
   }
 </style>
-
-<form method="POST" action="/settings?/markRead" use:enhance={failToast(t('bell.markFailed'))} bind:this={markReadForm} hidden>
-  <input type="hidden" name="id" value={markReadId ?? ''} />
-</form>
-
-<form method="POST" action="/settings?/markPeeked" use:enhance={failToast(t('serverErrors.updateRetry'))} bind:this={peekForm} hidden></form>

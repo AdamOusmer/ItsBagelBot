@@ -1,19 +1,14 @@
 <script lang="ts">
-	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
-	// Proprietary. No license granted. See LICENSE.md.
-  import { untrack } from 'svelte';
-  import { page } from '$app/state';
-  import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
-  import { portal } from '@bagel/ui/lib/overlay-stack';
+  // Copyright (c) 2026 Adam Ousmer. All rights reserved.
+  // Proprietary. No license granted. See LICENSE.md.
+  import { getI18n } from '@bagel/kit';
+  import lake from '@bagel/kit/components/billing/lake.svg?url';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
   import Modal from '@bagel/ui/svelte/Modal.svelte';
   import Spinner from '@bagel/ui/svelte/Spinner.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import { getI18n } from '@bagel/kit';
-  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
-  import { confettiPieces, type ConfettiPiece } from './confetti';
+  import PlanArt from './PlanArt.svelte';
 
   let {
     open = $bindable(false),
@@ -30,264 +25,101 @@
   } = $props();
 
   const { t } = getI18n();
-
-  const label = $derived(
-    kind === 'gift'
-      ? t('billing.giftSent')
-      : isPaid
-        ? t('billing.premiumActivated')
-        : activationSlow
-          ? t('billing.paymentReceived')
-          : t('billing.paymentReceivedTitle')
-  );
-
-  let celebratedActivation = $state(false);
-  let confetti = $state<ConfettiPiece[]>([]);
-  let confettiOrigin = $state({ x: 0, y: 0 });
-
-  function burst() {
-    if (prefersReducedMotion()) return;
-    const badge = document.querySelector('.celebrate-badge')?.getBoundingClientRect();
-    confettiOrigin = {
-      x: badge ? badge.left + badge.width / 2 : window.innerWidth / 2,
-      y: badge ? badge.top + badge.height / 2 : window.innerHeight / 2
-    };
-    confetti = confettiPieces(window.innerWidth, window.innerHeight, confettiOrigin.y);
-    setTimeout(() => (confetti = []), 4600);
-  }
-
-  const SWIRL_MS = 1500;
-  const BURST_MS = 2400;
-  const BURST_SETTLED_MS = 2200;
-
-  let confettiPending = $state(false);
-  let seq = $state<'entrance' | 'burst' | null>(null);
-  let seqKey = $state(0);
-  let expr = $state<string | null>(null);
-  let choreo: ReturnType<typeof setTimeout>[] = [];
-
-  function clearChoreo() {
-    choreo.forEach(clearTimeout);
-    choreo = [];
-    confettiPending = false;
-  }
-
-  function play() {
-    clearChoreo();
-    expr = 'love';
-    if (prefersReducedMotion()) {
-      seq = null;
-      return;
-    }
-    seq = 'entrance';
-    seqKey += 1;
-    choreo.push(
-      setTimeout(() => {
-        seq = 'burst';
-        seqKey += 1;
-      }, SWIRL_MS)
-    );
-    confettiPending = true;
-    choreo.push(
-      setTimeout(() => {
-        confettiPending = false;
-        burst();
-      }, SWIRL_MS + BURST_SETTLED_MS)
-    );
-  }
-
-  function close() {
-    open = false;
-    clearChoreo();
-    seq = null;
-    expr = null;
-    confetti = [];
-  }
-
-  $effect(() => {
-    if (open) untrack(play);
-  });
-
-  const celebratingPremium = $derived(open && kind === 'premium');
-  const activationBurstDue = $derived(isPaid && !celebratedActivation && !confettiPending);
-
-  $effect(() => {
-    if (celebratingPremium && activationBurstDue) {
-      celebratedActivation = true;
-      burst();
-    }
+  const descriptionId = $props.id();
+  const gift = $derived(kind === 'gift');
+  const complete = $derived(gift || isPaid);
+  const status = $derived.by(() => {
+    if (gift) return { label: t('billing.giftSent'), body: t('billing.giftSentBody'), action: t('common.done') };
+    if (isPaid) return { label: t('billing.premiumActivated'), body: t('billing.premiumActivatedBody'), action: t('billing.explorePremium') };
+    if (activationSlow) return { label: t('billing.paymentReceived'), body: t('billing.paymentSlowBody'), action: t('common.gotIt') };
+    return { label: t('billing.paymentReceivedTitle'), body: t('billing.paymentReceivedBody'), action: t('common.gotIt') };
   });
 </script>
 
-<Modal {open} onClose={close} {label}>
-  <div class="celebrate">
-    <div class="celebrate-badge">
-      <MarkBadge size="lg" tone={kind === 'gift' ? 'success' : 'premium'}>
-        <Bolota
-          name={page.data.displayName ?? page.data.login ?? 'ItsBagelBot'}
-          size={58}
-          active={open}
-          cycle={false}
-          sequence={seq}
-          sequenceKey={seqKey}
-          sequenceFor={seq === 'entrance' ? SWIRL_MS : BURST_MS}
-          expression={expr}
-        />
-      </MarkBadge>
+<Modal bind:open label={status.label} describedBy={descriptionId}>
+  <div class="celebration" class:complete>
+    <div class="sky" aria-hidden="true">
+      <div class="aurora"></div>
+      <img class="lake" src={lake} alt="" />
+      <div class="shooting-star"></div>
     </div>
-
-    {#if kind === 'gift'}
-      <div class="celebrate-title"><Heading level={3}>{t('billing.giftSent')}</Heading></div>
-      <div class="celebrate-body">
-        <Text size="sm" tone="muted">
-          {#if recipient}
-            {t('billing.giftSentNamedPre')}<Text as="span" size="sm" tone="accent"><strong>@{recipient}</strong></Text>{t('billing.giftSentNamedPost')}
-          {:else}
-            {t('billing.giftSentBody')}
-          {/if}
-        </Text>
+    <div class="art" aria-hidden="true">
+      <PlanArt scene={kind} />
+    </div>
+    <div class="message" role="status" aria-atomic="true">
+      <div class="title">
+        {#if !complete && !activationSlow}<Spinner size="md" />{/if}
+        <Heading level={3}>{status.label}</Heading>
       </div>
-    {:else if isPaid}
-      <div class="celebrate-title"><Heading level={3}>{t('billing.premiumActivated')}</Heading></div>
-      <div class="celebrate-body"><Text size="sm" tone="muted">{t('billing.premiumActivatedBody')}</Text></div>
-    {:else if activationSlow}
-      <div class="celebrate-title"><Heading level={3}>{t('billing.paymentReceived')}</Heading></div>
-      <div class="celebrate-body"><Text size="sm" tone="muted">{t('billing.paymentSlowBody')}</Text></div>
-    {:else}
-      <div class="celebrate-title"><Heading level={3}>{t('billing.paymentReceivedTitle')}</Heading></div>
-      <div class="celebrate-body"><Text size="sm" tone="muted">{t('billing.paymentReceivedBody')}</Text></div>
-      <div class="celebrate-spinner"><Spinner size="md" /></div>
-    {/if}
-
-    <div class="bb-modal__actions celebrate-actions">
-      <Button variant="primary" onclick={close}>
-        {kind === 'gift' ? t('common.done') : isPaid ? t('billing.explorePremium') : t('common.gotIt')}
-      </Button>
+      <Text id={descriptionId} size="sm" tone="muted">
+        {#if gift && recipient}
+          {t('billing.giftSentNamedPre')}<Text as="span" size="sm" tone="accent"><strong>@{recipient}</strong></Text>{t('billing.giftSentNamedPost')}
+        {:else}
+          {status.body}
+        {/if}
+      </Text>
+    </div>
+    <div class="bb-modal__actions actions">
+      <Button variant="primary" onclick={() => (open = false)}>{status.action}</Button>
     </div>
   </div>
 </Modal>
 
-{#if confetti.length}
-  <div
-    class="confetti-layer"
-    aria-hidden="true"
-    style="--ox:{confettiOrigin.x}px; --oy:{confettiOrigin.y}px;"
-    use:portal
-  >
-    {#each confetti as p}
-      <span
-        class="confetti-piece"
-        style="--tx:{p.tx}px; --peak:{p.peak}px; --fall:{p.fall}px; --rot:{p.rot}deg; --delay:{p.delay}ms; --dur:{p.dur}ms; background:{p.color}; width:{p.w}px; height:{p.h}px;"
-      ></span>
-    {/each}
-  </div>
-{/if}
-
 <style>
-  .celebrate {
+  .celebration {
+    --art-limit: clamp(84px, 23svh, 130px);
     text-align: center;
-    padding: 4px 2px 0;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
-  .celebrate-badge {
-    display: flex;
-    justify-content: center;
-    margin: 0 auto 18px;
-    animation: pop 620ms var(--bb-ease-out-back) both;
-  }
-  .celebrate-title {
-    margin: 0 0 10px;
-    animation: rise 500ms var(--bb-ease-out-expo) both;
-    animation-delay: 80ms;
-  }
-  .celebrate-body {
-    margin: 0 auto;
-    max-width: 42ch;
-    animation: rise 500ms var(--bb-ease-out-expo) both;
-    animation-delay: 140ms;
-  }
-  .celebrate-spinner {
-    margin-top: 18px;
-  }
-  .celebrate-actions {
-    justify-content: center;
-    margin-top: 24px;
-  }
-
-  @keyframes pop {
-    0% {
-      transform: scale(0);
-      opacity: 0;
-    }
-    60% {
-      transform: scale(1.12);
-    }
-    100% {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(10px);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-
-  .confetti-layer {
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--bb-z-overlay) + 100);
-    pointer-events: none;
-    overflow: hidden;
-  }
-  .confetti-piece {
+  .sky {
     position: absolute;
-    top: var(--oy, 50%);
-    left: var(--ox, 50%);
-    border-radius: var(--bb-radius-xs);
-    opacity: 0;
-    animation: confetti var(--dur, 3000ms) linear var(--delay, 0ms) forwards;
+    inset: 0 0 auto;
+    height: calc(var(--art-limit) + 72px);
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(#101722, #1b353e);
+    mask-image: linear-gradient(black 36%, transparent 100%);
   }
-  @keyframes confetti {
-    0% {
-      transform: translate(-50%, -50%) rotate(0deg) scale(0.6);
-      opacity: 0;
-      animation-timing-function: cubic-bezier(0.12, 0.7, 0.35, 1);
-    }
-    6% {
-      opacity: 1;
-    }
-    42% {
-      transform: translate(calc(-50% + var(--tx) * 0.42), calc(-50% - var(--peak)))
-        rotate(calc(var(--rot) * 0.45)) scale(1);
-      animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.55);
-    }
-    88% {
-      opacity: 1;
-    }
-    100% {
-      transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--fall))) rotate(var(--rot))
-        scale(1);
-      opacity: 0;
-    }
+  .aurora {
+    position: absolute;
+    inset: -35% -20% 0;
+    background:
+      radial-gradient(ellipse 11% 66% at 37% 49%, #d8bf9161, transparent),
+      radial-gradient(ellipse 18% 78% at 56% 49%, #62a59382, transparent),
+      radial-gradient(ellipse 8% 60% at 73% 29%, #87c0ad52, transparent);
+    transform: skewX(-22deg);
   }
+  .lake { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art { position: relative; margin: 0 auto 16px; }
+  .message { position: relative; display: grid; gap: 10px; }
+  .title { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .actions { justify-content: center; margin-top: 24px; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .celebrate-badge,
-    .celebrate-title,
-    .celebrate-body,
-    .confetti-piece {
-      animation: none;
+  @media (prefers-reduced-motion: no-preference) {
+    .art { animation: arrive 650ms var(--bb-ease-out-expo) both; }
+    .complete .aurora { animation: glow 1600ms ease-in-out; }
+    .complete .shooting-star {
+      position: absolute;
+      top: 9%;
+      right: 9%;
+      width: 22%;
+      height: 2px;
+      background: linear-gradient(to right, var(--bb-tan-pale), transparent);
+      rotate: -24deg;
+      animation: shoot 900ms 180ms ease-out both;
     }
-    .celebrate-badge,
-    .celebrate-title,
-    .celebrate-body {
-      opacity: 1;
-      transform: none;
-    }
+  }
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(12px) scale(.92); }
+  }
+  @keyframes glow {
+    0% { opacity: .35; transform: skewX(-30deg) translateX(12%); }
+    50% { opacity: 1; transform: skewX(-20deg) translateX(-2%); }
+  }
+  @keyframes shoot {
+    0% { opacity: 0; transform: translateX(100%) scaleX(.1); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-130%) scaleX(1.25); }
   }
 </style>

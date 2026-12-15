@@ -4,6 +4,9 @@
   import type { SvelteHTMLElements } from 'svelte/elements';
   import { getUiI18n } from './i18n';
   import '../styles/elements/shell.css';
+  import Glide from './Glide.svelte';
+  import { mountGlide } from '../lib/glide';
+  import Tag from './Tag.svelte';
   import Icon from './Icon.svelte';
   import {
     dockGroups,
@@ -26,6 +29,7 @@
     homeHref?: string;
     fallbackIcon?: IconName;
     quick?: number;
+    glide?: boolean;
     class?: string;
   };
 
@@ -36,6 +40,7 @@
     homeHref = '/',
     fallbackIcon,
     quick,
+    glide = false,
     class: className = '',
     ...rest
   }: Own & Omit<SvelteHTMLElements['nav'], keyof Own> = $props();
@@ -45,7 +50,7 @@
   const grouped = $derived(isGrouped(groups));
   const home = $derived(grouped ? hoistHome(groups, homeHref) : null);
   const folded = $derived(grouped ? dockGroups(groups, homeHref) : []);
-  const flat = $derived(grouped ? [] : items);
+  const flat = $derived(grouped ? [] : items.length ? items : groups.flatMap(group => group.items));
   const cut = $derived(overflowStart(flat.length, quick));
   const overflow = $derived<UiNavGroup | null>(
     cut < flat.length ? { label: i18n.t('nav.menu'), items: flat.slice(cut) } : null,
@@ -57,6 +62,16 @@
   const uid = $props.id();
   const menuId = `${uid}-menu`;
   let navEl = $state<HTMLElement | null>(null);
+
+  let inner = $state<HTMLElement>();
+  $effect(() => {
+    if (!inner || !glide) return;
+    return mountGlide(inner, {
+      observe: inner,
+      selector: ':scope > .bb-dock-item[aria-current]:not(.bb-dock-item--fold), :scope > .bb-dock__group:has(> .is-active)',
+      watch: true,
+    });
+  });
 
   function closeToTrigger() {
     const trigger = navEl?.querySelector<HTMLElement>('.bb-dock__group > button[aria-expanded="true"]');
@@ -113,14 +128,14 @@
             aria-current={item.current ? 'page' : undefined}
             onclick={closeOnNav}
             >{#if item.icon}<Icon name={item.icon} />{/if}<span>{item.label}</span
-            >{#if item.count}<span class="bb-dock__pop-count">{item.count}</span>{/if}</a
+            >{#if item.badge}<Tag bare class="bb-tag--beta" logo={item.badge.logo}>{item.badge.label}</Tag>{:else if item.count}<span class="bb-dock__pop-count">{item.count}</span>{/if}</a
           >{/each}</div
       >{/if}</div
   >{/snippet}
 
 <nav bind:this={navEl} class={classes} aria-label={label} {...rest}
-  ><div class="bb-dock__inner"
-    >{#if home}{@render link(home, false)}{/if}{#each folded as group (group.label)}{#if group.items.length === 1}{@render link(
+  ><div class="bb-dock__inner" bind:this={inner}
+    >{#if glide}<Glide />{/if}{#if home}{@render link(home, false)}{/if}{#each folded as group (group.label)}{#if group.items.length === 1}{@render link(
           group.items[0],
           false,
         )}{:else}{@render groupSlot(group, groupIcon(group, fallbackIcon), false)}{/if}{/each}{#each flat as item, index (item.href)}{@render link(

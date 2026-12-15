@@ -95,7 +95,7 @@
 
 <SetupStep class="bb-setup-step--compact" kicker="Spotify" {title} {body} {dir} deferControls={screen === 'signin'}>
   {#if screen === 'app' || screen === 'keys'}
-    <Card flush>
+    {#snippet directions()}
       <ol class="sec steps">
         {#if screen === 'app'}
           <li class="step open">
@@ -118,7 +118,12 @@
           </Field>
         </form>
       {/if}
-    </Card>
+    {/snippet}
+    {#if onboarding}
+      <Card flush>{@render directions()}</Card>
+    {:else}
+      <div class="instructions">{@render directions()}</div>
+    {/if}
   {/if}
 
   {#if screen === 'app'}
@@ -180,6 +185,9 @@
 </SetupStep>
 
 <style>
+  .instructions { min-width: 0; text-align: start; }
+  .instructions .sec { padding-inline: 0; padding-block: 6px; border: 0; }
+  .instructions .n { background: transparent; color: var(--bb-tan-light); font-family: var(--bb-font-mono); }
   .sec { margin: 0; }
   .sec + .sec { border-top: 1px solid rgba(var(--bb-tan-rgb), 0.08); }
   .steps { display: grid; gap: 10px; padding: 18px 24px; list-style: none; }

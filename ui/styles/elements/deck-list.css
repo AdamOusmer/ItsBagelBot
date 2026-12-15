@@ -10,6 +10,24 @@
     list-style: none;
   }
 
+  .bb-deck-list--plain {
+    --card-bg: transparent;
+    --card-shadow: none;
+    --card-radius: 0;
+    --card-pad: 0;
+    --deck-divider: 1px solid rgba(var(--bb-white-rgb), .065);
+    border: 0;
+    overflow: visible;
+  }
+
+  .bb-deck-list--plain .bb-row {
+    border-top: var(--deck-divider);
+    border-bottom: 0;
+  }
+
+  .bb-deck-list--plain .bb-switch-row__text { gap: 5px; }
+  .bb-deck-list--plain .bb-switch-row__hint { font-size: var(--bb-text-sm); }
+
   .bb-deck-list .bb-row:last-child:not(.bb-deck-list :not(:last-child) .bb-row) {
     border-bottom: 0;
   }

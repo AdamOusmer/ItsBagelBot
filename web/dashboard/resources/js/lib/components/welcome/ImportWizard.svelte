@@ -10,6 +10,7 @@
   import Brand from '@bagel/ui/svelte/Brand.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
+  import WelcomeScenery from './WelcomeScenery.svelte';
   import Completion from '#lib/components/welcome/Completion.svelte';
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import ImportFailed from '#lib/import/ImportFailed.svelte';
@@ -377,9 +378,10 @@
   class="welcome-import"
   orbs={false}
 >
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet art()}
-    <Bolota name={page.data.name ?? 'ItsBagelBot'} size={240} active follow cycle={false} {expression} {sequence} {sequenceKey} sequenceFor={1000} sequenceHold={200} />
+    <Bolota name={page.data.name ?? 'ItsBagelBot'} size={240} active cycle={false} {expression} {sequence} {sequenceKey} sequenceFor={1000} sequenceHold={200} />
   {/snippet}
     <div class="flow">
   {#key step}
@@ -621,10 +623,8 @@
 
 <style>
   .category-head {
-    padding: 26px 30px;
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-1);
-    box-shadow: var(--bb-depth-1);
+    padding-block: clamp(8px, 2svh, 22px);
+    border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
   }
   .category-title { margin-bottom: 12px; }
   .category-actions {
@@ -721,7 +721,7 @@
     .actions { margin-top: 12px; }
     .hint { margin-bottom: 8px; }
     .done-seal { margin-bottom: 6px; }
-    .category-head { padding: 16px 18px; }
+    .category-head { padding-block: 8px; }
     .category-title { margin-bottom: 6px; }
     .category-actions {
       position: sticky;

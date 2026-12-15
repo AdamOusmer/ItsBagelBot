@@ -21,6 +21,12 @@
     color: var(--bb-tan); pointer-events: none;
   }
 
+  .bb-notifications__icon-btn .bb-notifications__badge--count {
+    top: -3px;
+    right: -5px;
+    color: var(--bb-white);
+  }
+
   @media (pointer: coarse) {
     .bb-notifications__icon-btn::after { content: ''; position: absolute; inset: -4px; }
   }

@@ -65,7 +65,9 @@ func ModuleSectionLinks(translate func(key string) string) []NavChild {
 	order := catalog.CategoryOrder()
 	counts := make(map[string]int, len(order))
 	for _, def := range catalog.Modules() {
-		counts[def.Category]++
+		if def.Indexable() {
+			counts[def.Category]++
+		}
 	}
 	links := make([]NavChild, 0, len(order))
 	for _, name := range order {

@@ -1,0 +1,63 @@
+<script lang="ts">
+  // Copyright (c) 2026 Adam Ousmer. All rights reserved.
+  // Proprietary. No license granted. See LICENSE.md.
+  import Bolota from '@bagel/ui/svelte/Bolota.svelte';
+  import { SITE_LOGO } from '@bagel/kit/site-links';
+  import { happy, proud } from '@luzir/bolota/expression';
+
+  let { music }: { music: boolean } = $props();
+  const levels = [4, 9, 16, 7, 24, 13, 33, 20, 12, 39, 29, 52, 27, 38, 19, 60, 46, 72, 26, 55, 30];
+</script>
+
+<div class="illustration" aria-hidden="true">
+  {#if music}
+    <svg class="trail" viewBox="0 0 520 180" fill="none" stroke="currentColor" stroke-linecap="round">
+      {#each levels as level, i}
+        <path d={`M${12 + i * 9} 94v${level / 2}v-${level} M${508 - i * 9} 94v${level * .36}v-${level * .72}`} stroke-width="3" opacity={.06 + i * .012}/>
+      {/each}
+    </svg>
+  {/if}
+  <svg class="art" viewBox="0 0 150 110" fill="none" stroke-linecap="round" aria-hidden="true">
+  <ellipse cx="74" cy="98" rx="62" ry="5" fill="#101013"/>
+  {#if music}
+    <circle cx="94" cy="61" r="37" fill="#263535" stroke="#5c8d80" stroke-width="2"/>
+    {#each [21,25,30,33] as r}
+      <circle cx="94" cy="61" {r} stroke="#45675f"/>
+    {/each}
+    <path d="M94 61 79 28q14-7 28-1zm0 0 28 23-15 10z" fill="#e1f5df" opacity=".13"/>
+    <circle cx="94" cy="61" r="14" fill="#e2c797"/>
+    <circle cx="94" cy="61" r="4" fill="#202125"/>
+    <path d="M30 31V13L48 8v18m87 14V23l10 5" stroke="#97d5bf" stroke-width="3"/>
+    <g fill="#97d5bf"><ellipse cx="25" cy="31" rx="6" ry="4"/><ellipse cx="43" cy="26" rx="6" ry="4"/><ellipse cx="130" cy="40" rx="6" ry="4"/></g>
+    <foreignObject x="-2" y="21" width="94" height="94" transform="rotate(-10 45 68)">
+      <div><Bolota name="vinyl" palette="green" size={94} staticExpression={happy} plate={false} cycle={false}/></div>
+    </foreignObject>
+  {:else}
+    <path d="M83 94 92 12" stroke="#d4b883" stroke-width="4"/>
+    <path d="M92 15q18-9 32 1l20 4-13 16 8 17q-13 0-23-6-10-6-28 0z" fill="#ecd6ac"/>
+    <image href={SITE_LOGO.standard} x="98" y="17" width="24" height="24"/>
+    <path d="M19 17q1 10 9 11-8 1-9 11-1-10-9-11 8-1 9-11m103 49q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9" fill="#ecd6ac"/>
+    <foreignObject x="3" y="14" width="101" height="101" transform="rotate(6 54 64)">
+      <div><Bolota name="pilot" palette="tan" size={101} staticExpression={proud} plate={false} cycle={false}/></div>
+    </foreignObject>
+  {/if}
+</svg>
+
+</div>
+
+<style>
+  .illustration {
+    grid-column: 1 / -1;
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: clamp(160px, 17cqw, 222px);
+  }
+  .art { width: clamp(144px, 15cqw, 184px); position: relative; }
+  .trail { color: var(--bb-green-glow); position: absolute; width: 100%; max-height: 100%; }
+  @container (max-width: 50rem) {
+    .illustration { width: clamp(76px, 21cqw, 142px); height: auto; flex: none; }
+    .art { width: 100%; }
+    .trail { display: none; }
+  }
+</style>

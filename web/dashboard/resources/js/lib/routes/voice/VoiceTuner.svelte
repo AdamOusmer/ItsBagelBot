@@ -84,6 +84,6 @@
   .orb-slot.sized .orb-fit { inline-size: var(--orb-size); }
   @media (max-width: 900px) {
     .orb-slot { container-type: normal; }
-    .orb-fit { inline-size: min(320px, 80vw); }
+    .orb-fit { inline-size: min(240px, 55vw); }
   }
 </style>

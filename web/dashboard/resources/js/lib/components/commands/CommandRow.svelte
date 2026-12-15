@@ -30,7 +30,6 @@
 
   let {
     command,
-    index = undefined as number | undefined,
     usesMax = 0n,
     status = 'idle' as SaveState,
     unsaved = false,
@@ -43,7 +42,6 @@
     toggleSubmit
   }: {
     command: CommandView;
-    index?: number;
     usesMax?: bigint;
     status?: SaveState;
     unsaved?: boolean;
@@ -59,7 +57,6 @@
   const c = $derived(command);
   const cd = $derived(c.cooldown && c.cooldown > 0 ? `${c.cooldown}s` : '-');
   const perViewer = $derived(c.user_cooldown && c.user_cooldown > 0 ? t('commandRow.perViewerCooldown', { n: c.user_cooldown }) : '');
-  const idx = $derived(index !== undefined ? String(index).padStart(2, '0') : '');
   const uses = $derived(usesCount(c));
   const aliasList = $derived(c.aliases ?? []);
   const aliasAll = $derived(aliasList.join(', '));
@@ -78,54 +75,56 @@
 
 <div class="row-wrap" class:flash-save={status === 'saved'} bind:this={rowEl}>
   <ManagementRow
-    accent
     stackActions
-    selected={expanded}
+    selected={selecting ? checked : expanded}
     {expanded}
     disabled={!c.is_active}
     onSelect={onExpand}
   >
     {#snippet primary()}
       <span class="prow bb-row-body" class:selecting>
-        <span class="idx">
-          {#if selecting}
+        {#if selecting}
+          <span class="idx">
             <span class="pick" class:on={checked} aria-hidden="true">{#if checked}<Icon name="check" size={11} />{/if}</span>
             <VisuallyHidden>{checked ? t('commandRow.selected') : t('commandRow.notSelected')}</VisuallyHidden>
-          {:else}<Text as="span" size="xs" mono tone="muted" aria-hidden="true">{idx}</Text>{/if}
-        </span>
-        <span class="cmd">
-          <span class="cmd-name">
-            <Text as="span" size="sm" mono tone="accent">!{c.name}</Text>
-            {#if c.allowed_user_id}
-              <span class="lock" role="img" aria-label={t('commandRow.lockedTo', { id: c.allowed_user_id })} title={t('commandRow.lockedTo', { id: c.allowed_user_id })}><Icon name="lock" size={11} /></span>
-            {/if}
-            {#if c.stream_online_only}
-              <span class="lock" role="img" aria-label={t('commandRow.liveOnly')} title={t('commandRow.liveOnly')}><Icon name="pulse" size={11} /></span>
-            {/if}
-            {#if perViewer}
-              <span class="lock" role="img" aria-label={perViewer} title={perViewer}><Icon name="clock" size={11} /></span>
-            {/if}
-            {#if c.builtin}
-              <span class="name-tag">
-                <Tag tone="bare" title={t('commandRow.builtinTitle')}>{t('commandRow.builtin')}</Tag>
-              </span>
-            {/if}
-            {#if unsaved}
-              <span class="name-tag">
-                <Tag tone="alpha" title={t('commandRow.unsavedTitle')}>{t('commandRow.unsaved')}</Tag>
+          </span>
+        {/if}
+        <span class="copy">
+          <span class="cmd">
+            <span class="cmd-name">
+              <Text as="span" size="sm" mono tone="accent">!{c.name}</Text>
+              {#if c.allowed_user_id}
+                <span class="lock" role="img" aria-label={t('commandRow.lockedTo', { id: c.allowed_user_id })} title={t('commandRow.lockedTo', { id: c.allowed_user_id })}><Icon name="lock" size={11} /></span>
+              {/if}
+              {#if c.stream_online_only}
+                <span class="lock" role="img" aria-label={t('commandRow.liveOnly')} title={t('commandRow.liveOnly')}><Icon name="pulse" size={11} /></span>
+              {/if}
+              {#if perViewer}
+                <span class="lock" role="img" aria-label={perViewer} title={perViewer}><Icon name="clock" size={11} /></span>
+              {/if}
+              {#if c.builtin}
+                <span class="name-tag">
+                  <Tag tone="bare" title={t('commandRow.builtinTitle')}>{t('commandRow.builtin')}</Tag>
+                </span>
+              {/if}
+              {#if unsaved}
+                <span class="name-tag">
+                  <Tag tone="alpha" title={t('commandRow.unsavedTitle')}>{t('commandRow.unsaved')}</Tag>
+                </span>
+              {/if}
+            </span>
+            <span class="state"><SaveStatus state={status} {...statusLabels} /></span>
+            {#if aliasList.length}
+              <span class="aliases" title={t('commandRow.also', { aliases: aliasAll })}>
+                {#each aliasList as a, i (a)}<span class="alias" class:extra={i >= ALIAS_VISIBLE}><Tag bare literal>{a}</Tag></span>{/each}
+                {#if aliasList.length > ALIAS_VISIBLE}
+                  <span class="alias more" role="img" aria-label={t('commandRow.moreAliases', { count: aliasList.length - ALIAS_VISIBLE, aliases: aliasList.slice(ALIAS_VISIBLE).join(', ') })}><Tag bare literal>+{aliasList.length - ALIAS_VISIBLE}</Tag></span>
+                {/if}
               </span>
             {/if}
           </span>
-          {#if aliasList.length}
-            <span class="aliases" title={t('commandRow.also', { aliases: aliasAll })}>
-              {#each aliasList as a, i (a)}<span class="alias" class:extra={i >= ALIAS_VISIBLE}><Tag bare literal>{a}</Tag></span>{/each}
-              {#if aliasList.length > ALIAS_VISIBLE}
-                <span class="alias more" role="img" aria-label={t('commandRow.moreAliases', { count: aliasList.length - ALIAS_VISIBLE, aliases: aliasList.slice(ALIAS_VISIBLE).join(', ') })}><Tag bare literal>+{aliasList.length - ALIAS_VISIBLE}</Tag></span>
-              {/if}
-            </span>
-          {/if}
+          <span class="resp"><Text as="span" size="sm" tone="muted">{c.response}</Text></span>
         </span>
-        <span class="resp"><Text as="span" size="sm" tone="muted">{c.response}</Text></span>
         <span class="m-perm"><PermBadge perm={(c.perm ?? 'everyone') as Perm} /></span>
         <span class="m-uses">
           <span class="u-line">
@@ -142,8 +141,12 @@
             />
           </span>
         </span>
-        <span class="m-cd"><Text as="span" size="xs" mono tone="muted">{cd}</Text></span>
-        <span class="state"><SaveStatus state={status} {...statusLabels} /></span>
+        <span class="m-cd" title={t('commandRow.cooldown')}>
+          {#if c.cooldown}
+            <Icon name="clock" size={13} />
+            <Text as="span" size="xs" tone="muted">{cd}</Text>
+          {/if}
+        </span>
       </span>
     {/snippet}
     {#snippet actions()}
@@ -165,8 +168,9 @@
 
 <style>
   .prow {
-    --row-cols: 22px 190px minmax(0, 1fr) 104px 92px 44px auto;
-    min-height: 26px;
+    --row-cols: minmax(0, 1fr) 120px 104px 72px;
+    min-height: 52px;
+    column-gap: clamp(16px, 3cqw, 38px);
   }
 
   .idx {
@@ -175,7 +179,8 @@
     justify-content: center;
     min-height: 18px;
   }
-  .idx:not(:has(.pick)) { opacity: 0.55; }
+  .prow.selecting { --row-cols: 22px minmax(0, 1fr) 120px 104px 72px; }
+  .copy { display: grid; min-width: 0; gap: 5px; }
 
   .pick {
     display: inline-flex;
@@ -218,7 +223,7 @@
 
   .u-track { display: block; }
 
-  .m-cd { text-align: right; font-variant-numeric: tabular-nums; }
+  .m-cd { display: inline-flex; align-items: center; justify-content: end; gap: 6px; color: var(--bb-muted); font-variant-numeric: tabular-nums; }
 
   .m-lbl {
     font-family: var(--bb-font-body);
@@ -226,47 +231,41 @@
     color: var(--bb-muted);
     white-space: nowrap;
   }
-  .state { min-width: 0; }
+  .state { flex: none; }
+  .state:empty { display: none; }
   .state-compact { display: none; min-width: 22px; justify-content: center; }
 
   .mini-spacer { width: 32px; height: 32px; flex: none; }
 
-  @container (max-width: 820px) {
-    .prow { grid-template-columns: 190px minmax(0, 1fr) 104px 92px auto; }
-    .prow.selecting { grid-template-columns: 22px 190px minmax(0, 1fr) 104px 92px auto; }
-    .idx, .m-cd { display: none; }
-    .selecting .idx { display: inline-flex; }
+  @container (max-width: 840px) {
+    .prow { --row-cols: minmax(0, 1fr) 100px 76px; }
+    .prow.selecting { --row-cols: 20px minmax(0, 1fr) 100px 76px; }
+    .m-cd { display: none; }
+    .state { display: none; }
+    .state-compact { display: inline-flex; }
   }
 
-  @container (max-width: 560px) {
+  @container (max-width: 640px) {
     .prow {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas:
-        'cmd cmd'
-        'resp resp'
-        'perm uses';
+      --row-cols: auto minmax(0, 1fr);
+      grid-template-areas: 'copy copy' 'perm uses';
       row-gap: 8px;
-      column-gap: 16px;
-      align-items: center;
+      column-gap: 14px;
     }
     .prow.selecting {
-      grid-template-columns: 22px auto minmax(0, 1fr);
-      grid-template-areas:
-        'idx cmd cmd'
-        '. resp resp'
-        '. perm uses';
+      --row-cols: 18px auto minmax(0, 1fr);
+      grid-template-areas: 'idx copy copy' '. perm uses';
     }
     .idx { grid-area: idx; }
-    .cmd { grid-area: cmd; flex-wrap: wrap; }
+    .copy { grid-area: copy; }
+    .cmd { flex-wrap: wrap; }
     .aliases { flex-wrap: wrap; overflow: visible; }
     .aliases .extra { display: inline-flex; }
     .aliases .more { display: none; }
-    .resp { grid-area: resp; -webkit-line-clamp: 2; line-clamp: 2; }
+    .resp { -webkit-line-clamp: 2; line-clamp: 2; }
     .m-perm { grid-area: perm; }
-    .m-uses { grid-area: uses; width: 130px; }
+    .m-uses { grid-area: uses; }
     .u-track { display: none; }
-    .state { display: none; }
-    .state-compact { display: inline-flex; }
   }
 
   @media (max-width: 760px), (pointer: coarse) {

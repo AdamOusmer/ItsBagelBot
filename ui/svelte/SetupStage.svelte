@@ -21,6 +21,7 @@
     leaving?: boolean;
     orbs?: boolean;
     class?: string;
+    backdrop?: Snippet;
     start?: Snippet;
     progress?: Snippet;
     trail?: Snippet;
@@ -45,6 +46,7 @@
     leaving = false,
     orbs = true,
     class: className = '',
+    backdrop,
     start,
     progress,
     trail,
@@ -73,7 +75,7 @@
 </script>
 
 <div class={classes} role="region" aria-label={label} {...rest}>
-  <div class="bb-setup-stage__backdrop" aria-hidden="true"><LightField /></div>
+  <div class="bb-setup-stage__backdrop" aria-hidden="true">{#if backdrop}{@render backdrop()}{:else}<LightField />{/if}</div>
   <header class="bb-setup-stage__top">
     <div class="bb-setup-stage__start">{@render start?.()}</div>
     {#if steps.length > 0}

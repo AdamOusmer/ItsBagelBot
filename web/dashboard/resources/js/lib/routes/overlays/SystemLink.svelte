@@ -24,8 +24,9 @@
   import { postAction } from '#lib/client-actions.svelte';
   import { getOverlayLinks, getStudioActions } from './links';
 
-  let { id, disabled = false, sourceWidth = 1920, sourceHeight }: {
+  let { id, compact = false, disabled = false, sourceWidth = 1920, sourceHeight }: {
     id: number;
+    compact?: boolean;
     disabled?: boolean;
     sourceWidth?: number;
     sourceHeight?: number;
@@ -86,12 +87,12 @@
 
 {#snippet controls()}
   <div class="link">
-    <Button block disabled={disabled || (!url && lockRotation)} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
+    <Button block={!compact} variant={compact ? 'secondary' : 'primary'} size={compact ? 'sm' : 'md'} disabled={disabled || (!url && lockRotation)} {busy} done={copied} onclick={copy} aria-live="polite" aria-haspopup={url ? undefined : 'dialog'}>
       <Icon name={copied ? 'check' : url ? 'copy' : 'link'} size={16} />
       <span>{t(copied ? 'common.copied' : url ? 'overlays.copyObs' : 'overlays.getObs')}</span>
     </Button>
     {#if url && !sourceHeight}
-      <IconButton label={t('overlays.replace')} tooltip disabled={rotationDisabled} aria-haspopup="dialog" onclick={requestLink}>
+      <IconButton size={compact ? 'sm' : 'md'} label={t('overlays.replace')} tooltip disabled={rotationDisabled} aria-haspopup="dialog" onclick={requestLink}>
         <Icon name="link" size={16} />
       </IconButton>
     {/if}

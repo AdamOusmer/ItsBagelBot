@@ -8,8 +8,9 @@
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { actionPayload, getI18n, MasterToggle, type ActionOk, type MessageKey } from '@bagel/kit';
   import type { Automation } from '@bagel/kit/automations';
@@ -84,17 +85,10 @@
   }
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('automations.eyebrow')} description={t('automations.description')}>
+<section class="screen active automations" aria-label={t('automations.eyebrow')}>
+  <ModulePageHead id="automations" beta description={t('automations.description')}>
     {t('automations.titlePre')}<em>{t('automations.titleEm')}</em>
-  </PageHead>
-
-  {#if data.degraded}
-    <AlertBanner>{t('automations.degraded')}</AlertBanner>
-  {/if}
-
-  <PageToolbar>
-    {#snippet leading()}
+    {#snippet trailing()}
       <MasterToggle
         action="?/toggle"
         bind:enabled
@@ -104,13 +98,24 @@
         failMessage={t('automations.toastToggleFailed')}
       />
     {/snippet}
-    {#snippet trailing()}
-      <Button variant="primary" disabled={!usable} onclick={() => goto('/automations/new')}>{t('automations.newAutomation')}</Button>
-    {/snippet}
-  </PageToolbar>
+  </ModulePageHead>
 
-  <DeckList>
+  {#if data.degraded}
+    <AlertBanner>{t('automations.degraded')}</AlertBanner>
+  {/if}
+
+  {#snippet create()}
+    <Button variant="primary" disabled={!usable} onclick={() => goto('/automations/new')}>
+      <Icon name="plus" size={16} />
+      <bb-fit>{t('automations.newAutomation')}</bb-fit>
+    </Button>
+  {/snippet}
+
+  <DeckList plain>
     <div>
+      {#if rows.length}
+        <CardHead variant="list" headingLevel={2} title={t('modules.catalog.automations.label')} count={rows.length} actions={create} />
+      {/if}
       {#each rows as item (item.id)}
         <AutomationRow
           automation={item}
@@ -122,7 +127,7 @@
       {/each}
       {#if rows.length === 0}
         <EmptyState title={t('automations.emptyTitle')} body={enabled ? t('automations.emptySub') : t('automations.emptyOff')}>
-          <Button variant="primary" disabled={!usable} onclick={() => goto('/automations/new')}>{t('automations.newAutomation')}</Button>
+          {@render create()}
         </EmptyState>
       {/if}
     </div>
@@ -139,3 +144,7 @@
   onConfirm={confirmDelete}
   tone="danger"
 />
+
+<style>
+  .automations { container-type: inline-size; }
+</style>

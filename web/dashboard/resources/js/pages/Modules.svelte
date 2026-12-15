@@ -13,7 +13,8 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
@@ -34,6 +35,7 @@
     type ModuleState
   } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
+  import CategoryArt from '#lib/components/modules/CategoryArt.svelte';
   import ModuleIndexRow from '#lib/components/modules/ModuleIndexRow.svelte';
   import type { ModulesPageData } from '#lib/wire/modules';
 
@@ -166,8 +168,15 @@
 
 <svelte:window onkeydown={onKey} />
 
-<section class="screen active mods">
-  <PageHead eyebrow={t('modules.eyebrow')}>{t('modules.titlePre')}<em>{t('modules.titleEm')}</em></PageHead>
+<section class="screen active mods" aria-label={t('modules.eyebrow')}>
+  <PageHead compact>
+    {t('modules.titlePre')}<em>{t('modules.titleEm')}</em>
+    {#snippet trailing()}
+      <Text as="span" size="sm" tone="muted" aria-live="polite">
+        {t('modules.resultCount', { shown: filtered.length, total: items.length })}
+      </Text>
+    {/snippet}
+  </PageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('modules.degraded')}</AlertBanner>
@@ -180,14 +189,12 @@
       {#if !searchQuery}<span class="mods__keys" aria-hidden="true"><Kbd>/</Kbd></span>{/if}
     </div>
     <SegmentedControl
+      even
+      class="bb-tabs--plain"
       options={statusOptions}
       label={t('modules.statusFilterLabel')}
       bind:value={() => statusFilter, (v) => (statusFilter = v === 'on' ? 'on' : 'all')}
     />
-  </div>
-
-  <div class="mods__help">
-    <span aria-live="polite">{t('modules.resultCount', { shown: filtered.length, total: items.length })}</span>
   </div>
 
   {#if groups.length === 0}
@@ -203,17 +210,18 @@
           tabindex="-1"
           aria-labelledby="family-{categoryAnchorId(group.name)}"
         >
-          <Card class="mods__lane">
-            <header class="mods__lane-head">
-              <h2 class="mods__lane-title" id="family-{categoryAnchorId(group.name)}">{catLabel(group.name)}</h2>
-              <span class="mods__lane-count">{groupActive(group.modules)} / {group.modules.length} {t('modules.statusOn')}</span>
-            </header>
-            <div class="mods__rows">
-              {#each group.modules as m (m.def.id)}
-                <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} {toggleSubmit} />
-              {/each}
-            </div>
-          </Card>
+          <header class="mods__lane-head">
+            <Heading as="h2" level={4} id="family-{categoryAnchorId(group.name)}">{catLabel(group.name)}</Heading>
+            <Text as="span" size="sm" tone="muted">
+              {groupActive(group.modules)} / {group.modules.length} {t('modules.statusOn')}
+            </Text>
+            <div class="mods__art"><CategoryArt category={group.name} /></div>
+          </header>
+          <div class="mods__rows">
+            {#each group.modules as m (m.def.id)}
+              <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} {toggleSubmit} />
+            {/each}
+          </div>
         </section>
       {/each}
     </div>
@@ -222,28 +230,24 @@
 
 <style>
   .mods {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-5);
+    container-type: inline-size;
     padding-bottom: var(--bb-space-section);
   }
 
   .mods__toolbar {
     position: sticky;
-    top: calc(var(--bb-topbar-height) + 4px);
+    top: var(--bb-topbar-height);
     z-index: 5;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px;
     align-items: center;
-    gap: var(--bb-space-3);
-    padding: var(--bb-space-2);
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-1);
-    box-shadow: var(--bb-depth-2);
+    gap: 16px;
+    padding-block: 12px;
+    background: rgba(var(--bb-black-rgb), .96);
   }
 
   .mods__find {
     position: relative;
-    flex: 1;
     min-width: 0;
   }
 
@@ -255,68 +259,61 @@
     pointer-events: none;
   }
 
-  .mods__help {
-    display: flex;
-    justify-content: flex-end;
-    font-size: var(--bb-text-sm);
-    color: var(--bb-muted);
-  }
-
   .mods__groups {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-5);
+    display: grid;
+    gap: clamp(22px, 2.2vw, 36px);
+    padding-top: 12px;
   }
 
   .mods__group {
-    scroll-margin-top: calc(var(--bb-topbar-height) + 84px);
+    display: grid;
+    grid-template-columns: minmax(162px, 17%) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+    border-top: 1px solid rgba(var(--bb-white-rgb), .12);
+    scroll-margin-top: calc(var(--bb-topbar-height) + 80px);
   }
 
   .mods__group:focus { outline: none; }
-
-  .mods :global(.mods__lane) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-3);
-    padding: var(--bb-space-5) var(--bb-space-5) var(--bb-space-3);
-  }
+  .mods__group:target .mods__lane-head { --bb-white: var(--bb-tan-pale); }
 
   .mods__lane-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--bb-space-3);
+    position: sticky;
+    top: calc(var(--bb-topbar-height) + 76px);
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
   }
 
-  .mods__lane-title {
-    margin: 0;
-    font-family: var(--bb-font-display);
-    font-size: 1.5rem;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    color: var(--bb-paper);
+  .mods__art { margin-top: 6px; }
+  .mods__rows { min-width: 0; display: grid; padding-block: 8px; }
+  @container (min-width: 1040px) {
+    .mods__rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  }
+  @container (max-width: 820px) {
+    .mods__art {
+      grid-area: 1/2/3/3;
+      margin: 0;
+      width: 148px;
+      height: 82px;
+      zoom: .66;
+    }
+    .mods__group { grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; }
+    .mods__lane-head {
+      position: static;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0 10px;
+      padding-block: 8px 12px;
+      border-bottom: 1px solid rgba(var(--bb-white-rgb), .12);
+    }
   }
 
-  .mods__group:target .mods__lane-title { color: var(--bb-tan-pale); }
-
-  .mods__lane-count {
-    flex: none;
-    font: var(--bb-text-xs)/1.6 var(--bb-font-mono);
-    color: var(--bb-muted);
-  }
-
-  .mods__rows {
-    display: flex;
-    flex-direction: column;
-    margin-inline: calc(var(--bb-space-3) * -1);
-  }
-
-  .mods__rows > :global(* + *) {
-    box-shadow: inset 0 1px 0 var(--bb-border);
-  }
-
-  @media (max-width: 760px) {
+  @container (max-width: 540px) {
+    .mods__toolbar { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 8px; }
     .mods__keys { display: none; }
-    .mods :global(.mods__lane) { padding-inline: var(--bb-space-4); }
+    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 112px); }
   }
 </style>

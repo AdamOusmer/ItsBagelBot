@@ -6,19 +6,17 @@ import { SITE } from '@bagel/kit/site-links';
 import DonateCard from '@bagel/ui/astro/DonateCard.astro';
 import Container from '@bagel/ui/astro/Container.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
-import LightField from '@bagel/ui/astro/LightField.astro';
+import { folds } from '@bagel/ui/lib/studio';
+import '@bagel/ui/styles/elements/studio-hero.css';
+import lake from '@bagel/kit/components/billing/lake.svg?url';
 import Text from '@bagel/ui/astro/Text.astro';
-import { curious, happy } from '@luzir/bolota/expression';
+import { happy } from '@luzir/bolota/expression';
 import BolotaSvg from '../BolotaSvg.astro';
 import Tiers from './Tiers.astro';
 import { staticBolota } from '../../lib/bolota';
 import { getLangFromUrl, useTranslations } from '../../i18n/ui';
 
 const t = useTranslations(getLangFromUrl(Astro.url));
-const friends = [
-    staticBolota('oven_fresh', 240, 'green', curious),
-    staticBolota('kiki_bakes', 146, 'tan', happy),
-];
 const donors = [
     staticBolota('oven_mitt', 64, 'pale', happy),
     staticBolota('glazed_val', 88, 'green', happy),
@@ -26,14 +24,23 @@ const donors = [
 ];
 ---
 
+<div class="horizon" aria-hidden="true">
+    <div class="lights bb-studio-hero bb-studio-hero--scenery">
+        <div class="aurora">
+            {folds.map(({ style, dust }) => (
+                <div class="fold" style={style}>
+                    <div class="veil"></div>
+                    {dust.map(position => <span class="dust" style={position}></span>)}
+                </div>
+            ))}
+        </div>
+    </div>
+    <img class="lake" src={lake} alt="" />
+</div>
 <Container class="pricing-stage">
     <header class="intro">
-        <LightField class="bb-light-field--bleed" warmth={0.45} />
         <Heading level={1} class="title reveal"><bb-fit>{t('pricing.eyebrow')}</bb-fit></Heading>
         <Text tone="muted-light" class="lede reveal" style="--i: 2"><bb-fit mode="block">{t('pricing.intro')}</bb-fit></Text>
-        <div class="friends reveal" style="--i: 3" aria-hidden="true">
-            {friends.map((face) => <BolotaSvg bolota={face} class="friend" follow />)}
-        </div>
     </header>
     <Tiers />
     <DonateCard
@@ -57,6 +64,7 @@ const donors = [
 
 <style>
     .pricing-stage {
+        position: relative;
         --container-pad: clamp(16px, 4vw, 24px);
         --container-max: calc(1080px + 2 * var(--container-pad));
     }
@@ -65,12 +73,13 @@ const donors = [
 
     .intro {
         position: relative;
-        padding: calc(var(--nav-offset) + clamp(64px, 8svh, 96px)) 0 clamp(72px, 9vw, 120px);
+        padding: calc(var(--nav-offset) + clamp(40px, 6svh, 72px)) 0 clamp(26px, 4svh, 56px);
+        border-bottom: 1px solid var(--bb-border);
     }
 
     .title {
         width: 60%;
-        font-size: clamp(2.75rem, 6.4vw, 4.75rem);
+        font-size: clamp(2.75rem, 5vw, 3.75rem);
         font-weight: 500;
         background: linear-gradient(180deg, var(--bb-white) 40%, rgba(var(--bb-tan-light-rgb), .55));
         background-clip: text;
@@ -78,42 +87,35 @@ const donors = [
     }
 
     .lede {
-        width: min(58%, 48ch);
+        width: min(80%, 68ch);
         height: 2lh;
-        margin-top: var(--bb-space-5);
+        margin-top: var(--bb-space-3);
         font-size: clamp(1rem, 1.3vw, 1.125rem);
         line-height: 1.6;
         text-wrap: balance;
     }
 
-    .friends {
+    .horizon {
         position: absolute;
-        bottom: clamp(64px, 8vw, 96px);
-        right: 1%;
-        width: min(33%, 330px);
-        display: flex;
-        align-items: flex-end;
+        inset: 0 0 auto;
+        height: clamp(450px, 65svh, 740px);
+        background: linear-gradient(#0e131c, #1b353e 72%, var(--bb-bg-0));
+        overflow: hidden;
         pointer-events: none;
+        mask-image: linear-gradient(black 54%, transparent);
     }
-
-    .friends::before {
+    .lights { position: absolute; inset: -8% 12% 8% 39%; }
+    .lake { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .horizon::after {
         content: '';
         position: absolute;
-        inset: 75% -5% 0;
-        background: radial-gradient(ellipse 45% 40%, rgba(var(--bb-green-glow-rgb), .22), transparent);
+        inset: 0;
+        background: linear-gradient(90deg, #101219ed, #11151d77 38%, transparent 72%), linear-gradient(0deg, var(--bb-bg-0), transparent 52%), radial-gradient(ellipse 23% 30% at 55% 65%, #101219b8, transparent);
     }
-
-    .friend { width: 72%; flex: none; rotate: -8deg; }
-    .friend ~ .friend { width: 46%; margin: 0 0 1% -18%; rotate: 10deg; }
-
-    @media (max-width: 950px) {
-        .lede { height: 3lh; }
-        .friends { bottom: 20%; }
-    }
-
-    @media (max-width: 640px) {
-        .intro { padding-block: calc(var(--nav-offset) + 48px) var(--bb-space-7); }
-        .friends { top: calc(var(--nav-offset) + 20px); bottom: auto; width: min(35%, 144px); }
-        .lede { width: 100%; }
+    @media (max-width: 760px) {
+        .intro { padding-block: calc(var(--nav-offset) + 42px) 24px; }
+        .lede { width: 100%; height: 3lh; }
+        .lake { width: 165%; left: -51%; }
+        .lights { inset: -8% 2% 15% 26%; }
     }
 </style>

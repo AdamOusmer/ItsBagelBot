@@ -3,7 +3,13 @@
 
 import type { IconName } from './icons';
 
+export interface UiNavBadge {
+  label: string;
+  logo?: { src: string; alt: string };
+}
+
 export interface UiNavLink {
+  badge?: UiNavBadge;
   href?: string;
   label: string;
   icon?: IconName;

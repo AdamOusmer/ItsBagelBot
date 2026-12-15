@@ -59,6 +59,5 @@
 </div>
 
 <style>
-  .timezone-picker { width: min(260px, 44vw); }
-  @media (max-width: 560px) { .timezone-picker { width: 100%; } }
+  .timezone-picker { width: var(--input-w); flex: none; }
 </style>

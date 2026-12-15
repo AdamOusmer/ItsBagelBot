@@ -6,6 +6,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { ErrorView } from '@bagel/kit';
+  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
   import { errorTarget } from '#lib/error-routes';
 
   $effect(() => {
@@ -14,4 +15,6 @@
   });
 </script>
 
-<ErrorView --error-scene-light="var(--bb-aurora-light)" --error-scene-orbs="none" appName="Dashboard" loginHref="/login" />
+<ErrorView appName="Dashboard" loginHref="/login">
+  {#snippet backdrop()}<DashboardAurora full />{/snippet}
+</ErrorView>

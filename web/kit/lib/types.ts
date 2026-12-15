@@ -118,12 +118,14 @@ export interface IngressCapacity {
 }
 
 export interface NavChild {
+  current?: boolean;
   href: string;
   label: string;
   count?: string | number;
 }
 
 export interface NavLink {
+  badge?: import('@bagel/ui/lib/nav-types').UiNavBadge;
   href: string;
   icon?: IconName;
   label: string;

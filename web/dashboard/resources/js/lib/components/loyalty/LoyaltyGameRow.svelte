@@ -9,6 +9,7 @@
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { DISABLED_TRIGGERS_KEY, getI18n, namespaceReplyTemplate, tModuleLabel, tModuleTagline, type ActionOk, type ModuleDef, type ModuleField, type ModuleReply } from '@bagel/kit';
   import { postAction } from '#lib/client-actions.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
@@ -110,37 +111,40 @@
     busy={activeSave === 'module'}
     onCheckedChange={(checked) => save('module', {}, checked)}
   />
-  <ModuleSettingsForm
-    {def} {config}
-    modStatus={statuses}
-    locked={disabled}
-    {saveSetting}
-  />
-  {#each def.replies as reply (reply.key)}
-    <ReplyRow
-      moduleId={def.id}
-      {reply}
-      message={config[reply.messageKey] ?? ''}
-      status={statuses[reply.key] ?? 'idle'}
-      expanded={selectedReply === reply}
-      enabled={reply.enableKey ? replyOn(reply) : undefined}
-      {disabled}
-      onExpand={() => openReply(reply)}
-      onToggle={() => reply.enableKey && save(reply.key, { [reply.enableKey]: replyOn(reply) ? 'off' : 'on' })}
+  <DeckList plain>
+    <ModuleSettingsForm
+      {def} {config}
+      modStatus={statuses}
+      locked={disabled}
+      {saveSetting}
     />
-    {#if selectedReply === reply}
-      <ReplyEditor moduleId={def.id} {reply} bind:message busy={activeSave === reply.key}
-        onCancel={() => (selectedReply = null)} onSave={() => saveReply(reply)} />
-    {/if}
-  {/each}
-  <ModuleCommandList
-    moduleId={def.id}
-    commands={def.commands ?? []}
-    headingId={`${def.id}-cmds-h`}
-    disabledTriggers={config[DISABLED_TRIGGERS_KEY] ?? ''}
-    locked={disabled}
-    status={statuses['triggers'] ?? 'idle'}
-    onDisabledTriggersChange={(next) => void save('triggers', { [DISABLED_TRIGGERS_KEY]: next })}
-    {replyOn}
-  />
+    {#each def.replies as reply (reply.key)}
+      <ReplyRow
+        moduleId={def.id}
+        {reply}
+        message={config[reply.messageKey] ?? ''}
+        status={statuses[reply.key] ?? 'idle'}
+        expanded={selectedReply === reply}
+        enabled={reply.enableKey ? replyOn(reply) : undefined}
+        {disabled}
+        onExpand={() => openReply(reply)}
+        onToggle={() => reply.enableKey && save(reply.key, { [reply.enableKey]: replyOn(reply) ? 'off' : 'on' })}
+      />
+      {#if selectedReply === reply}
+        <ReplyEditor moduleId={def.id} {reply} bind:message busy={activeSave === reply.key}
+          onCancel={() => (selectedReply = null)} onSave={() => saveReply(reply)} />
+      {/if}
+    {/each}
+    <ModuleCommandList
+      separated
+      moduleId={def.id}
+      commands={def.commands ?? []}
+      headingId={`${def.id}-cmds-h`}
+      disabledTriggers={config[DISABLED_TRIGGERS_KEY] ?? ''}
+      locked={disabled}
+      status={statuses['triggers'] ?? 'idle'}
+      onDisabledTriggersChange={(next) => void save('triggers', { [DISABLED_TRIGGERS_KEY]: next })}
+      {replyOn}
+    />
+  </DeckList>
 </Disclosure>

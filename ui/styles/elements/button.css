@@ -359,6 +359,11 @@
     box-shadow: var(--bb-depth-2);
   }
 
+  .bb-btn.bb-btn--secondary.bb-btn--danger-hover:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]) {
+    background: color-mix(in srgb, var(--bb-status-danger-bg) 70%, var(--bb-status-danger));
+    color: var(--bb-status-danger-fg);
+  }
+
   :is(.bb-btn--secondary, .bb-btn--icon, .bb-btn--primary, .bb-btn--twitch, .bb-btn--go-solid):focus-visible {
     border-color: transparent;
     box-shadow: 0 0 0 2px var(--bb-bg-0), 0 0 0 4px var(--bb-focus);

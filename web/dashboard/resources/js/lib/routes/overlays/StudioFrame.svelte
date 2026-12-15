@@ -25,10 +25,10 @@
     gallery?: Snippet<[() => void]>;
     inspector: Snippet;
     source: Snippet;
-    editor: { dirty: boolean; status: Exclude<SaveState, 'live'>; save: () => Promise<void>; cancel: () => void };
+    editor: { canSave: boolean; dirty: boolean; status: Exclude<SaveState, 'live'>; save: () => Promise<void>; cancel: () => void };
     library?: string;
     page?: boolean;
-    children: Snippet<[boolean, boolean]>;
+    children: Snippet<[boolean, boolean, Snippet?]>;
   } = $props();
 
   const { t } = getI18n();
@@ -42,6 +42,13 @@
   let stylesOpen = $derived(!!gallery && desktop.current);
   let settingsOpen = $derived(desktop.current);
   let comparing = $state(false);
+
+  let stylesButton = $state<HTMLButtonElement>();
+
+  function closeStyles() {
+    stylesOpen = false;
+    stylesButton?.focus({ preventScroll: true });
+  }
 
   function toggleStyles() {
     stylesOpen = !stylesOpen;
@@ -67,14 +74,15 @@
 
 {#snippet topStart()}
   {#if gallery}
-    <Button variant="secondary" size="sm" pressed={stylesOpen} onclick={toggleStyles} aria-label={t('overlays.songCatalog')}>
-      <Icon name="modules" size={15} /><span class="wide">{t('overlays.styleInfo.styles')}</span>
+    <Button {@attach node => { stylesButton = node as HTMLButtonElement; }} variant="secondary" size={desktop.current ? 'sm' : 'md'}
+      pressed={stylesOpen} onclick={toggleStyles} aria-label={t('overlays.songCatalog')}>
+      <Icon name="modules" size={16} /><bb-fit>{t('overlays.styleInfo.styles')}</bb-fit>
     </Button>
   {/if}
   {#if !desktop.current}
-    <IconButton size="sm" label={t('overlays.songCustomization')} aria-pressed={settingsOpen} onclick={toggleSettings}>
-      <Icon name="settings" />
-    </IconButton>
+    <Button variant="secondary" pressed={settingsOpen} onclick={toggleSettings}>
+      <Icon name="settings" size={16} /><bb-fit>{t('overlays.songCustomization')}</bb-fit>
+    </Button>
   {/if}
 {/snippet}
 
@@ -95,41 +103,53 @@
       <bb-fit>{t('common.cancel')}</bb-fit>
     </Button>
   </div>
-  <Button size="sm" disabled={!editor.dirty} busy={editor.status === 'saving'} onclick={() => editor.save()}>
+  <Button size="sm" disabled={!editor.canSave} busy={editor.status === 'saving'} onclick={() => editor.save()}>
     <bb-fit>{t('common.save')}</bb-fit>
   </Button>
 {/snippet}
 
 {#snippet toolbar()}
-  <div class="tools">{@render topStart()}{@render topEnd()}</div>
+  <div class="tools">
+    {#if desktop.current || !gallery}{@render topStart()}{/if}
+    {@render topEnd()}
+  </div>
 {/snippet}
 
 {#snippet leftPanel()}
-  {@render gallery?.(() => stylesOpen = false)}
+  {@render gallery?.(closeStyles)}
+{/snippet}
+
+{#snippet settings()}
+  <Scroller fill class="inspector-scroll" data-lenis-prevent>
+    <Stack gap={6}>
+      {#if !desktop.current}
+        <div class="sheet-head">
+          <Heading level={6} as="h2">{t('overlays.songCustomization')}</Heading>
+          <IconButton label={t('common.done')} onclick={toggleSettings}><Icon name="x" /></IconButton>
+        </div>
+      {/if}
+      {@render inspector()}
+    </Stack>
+  </Scroller>
 {/snippet}
 
 {#snippet rightPanel()}
-  <Card flush class="inspector-card">
-    <Scroller class="inspector-scroll" data-lenis-prevent>
-      <Stack gap={5}>
-        {#if !desktop.current}
-          <div class="sheet-head">
-            <Heading level={6} as="h2">{t('overlays.songCustomization')}</Heading>
-            <IconButton label={t('common.done')} onclick={toggleSettings}><Icon name="x" /></IconButton>
-          </div>
-        {/if}
-        {@render inspector()}
-      </Stack>
-    </Scroller>
-  </Card>
+  {#if page && desktop.current}
+    <aside class="settings" aria-label={t('overlays.songCustomization')}>
+      {@render settings()}
+    </aside>
+  {:else}
+    <Card flush class="inspector-card">{@render settings()}</Card>
+  {/if}
 {/snippet}
 
 {#if page}
-  <EditorStage class="bb-editor-stage--compact-panels"
-    style="--editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
-    leftPanel={gallery && stylesOpen ? leftPanel : undefined} rightPanel={settingsOpen ? rightPanel : undefined}>
+  <EditorStage class="bb-editor-stage--compact-panels bb-editor-stage--docked"
+    style="--stage-bar-h: 80px; --editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
+    leftPanel={gallery && (desktop.current || stylesOpen) ? leftPanel : undefined} leftPanelHidden={!stylesOpen}
+    rightPanel={settingsOpen ? rightPanel : undefined}>
     <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>
-    {@render children(stylesOpen, comparing && editor.dirty)}
+    {@render children(stylesOpen, comparing && editor.dirty, desktop.current ? undefined : topStart)}
   </EditorStage>
 {:else}
   <div class="embedded">
@@ -137,7 +157,7 @@
     <div class="row">{@render topStart()}{@render topEnd()}</div>
     {@render children(false, comparing && editor.dirty)}
     <div class="panels">
-      {#if gallery && stylesOpen}{@render leftPanel()}{/if}
+      {#if stylesOpen}{@render leftPanel()}{/if}
       {#if settingsOpen}{@render rightPanel()}{/if}
     </div>
   </div>
@@ -152,14 +172,16 @@
   .sep { inline-size: 1px; block-size: 18px; background: var(--bb-border); }
   .draft[inert] { visibility: hidden; }
   .sheet-head { justify-content: space-between; }
-  :global(.inspector-card) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .settings, :global(.inspector-card) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .settings { border-inline-start: 1px solid rgba(var(--bb-white-rgb), .08); }
+  .settings :global(.inspector-scroll) { padding: 16px 12px 24px 24px; }
   :global(.inspector-scroll) { flex: 1; min-height: 0; padding: 18px; --field-mb: 0; }
   .embedded { display: grid; gap: var(--bb-space-4); margin-block: var(--bb-space-6); }
   .row { flex-wrap: wrap; }
   .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--bb-space-4); }
   .panels > :global(*) { max-height: 32rem; }
   @media (max-width: 980px) {
-    .wide, .sep { display: none; }
+    .sep { display: none; }
     .tools, .draft { gap: 4px; }
   }
   @media (max-width: 760px) {

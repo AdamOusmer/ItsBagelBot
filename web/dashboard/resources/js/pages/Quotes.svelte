@@ -13,12 +13,12 @@
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -285,17 +285,10 @@
   }
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('quotes.eyebrow')} description={t('quotes.description')}>
+<section class="screen active quotes" aria-label={t('quotes.eyebrow')}>
+  <ModulePageHead id="quotes" description={t('quotes.description')}>
     {t('quotes.titlePre')}<em>{t('quotes.titleEm')}</em>
-  </PageHead>
-
-  {#if data.degraded}
-    <AlertBanner>{t('quotes.degraded')}</AlertBanner>
-  {/if}
-
-  <PageToolbar>
-    {#snippet leading()}
+    {#snippet trailing()}
       <MasterToggle
         action="?/toggle"
         bind:enabled
@@ -305,58 +298,33 @@
         failMessage={t('quotes.toastToggleFailed')}
       />
     {/snippet}
-    {#snippet trailing()}
-      <div class="toolbar-actions">
-        <div class="toolbar-search">
-          <SearchInput id="quotes-search" aria-label={t('quotes.searchLabel')} autocomplete="off"
-            placeholder={t('quotes.searchLabel')} clearLabel={t('quotes.searchClear')} bind:value={search} fill />
-        </div>
+  </ModulePageHead>
 
-        <Button variant="primary" onclick={openNew} disabled={creating}>
-          {t('quotes.newQuote')}
-        </Button>
+  {#if data.degraded}
+    <AlertBanner>{t('quotes.degraded')}</AlertBanner>
+  {/if}
+
+  <PageToolbar>
+    {#snippet leading()}
+      <div class="toolbar-search">
+        <SearchInput id="quotes-search" aria-label={t('quotes.searchLabel')} autocomplete="off"
+          placeholder={t('quotes.searchLabel')} clearLabel={t('quotes.searchClear')} bind:value={search} fill />
       </div>
     {/snippet}
+    {#snippet trailing()}
+      <Button variant="primary" onclick={openNew} disabled={creating}>
+        <Icon name="plus" size={16} />
+        <bb-fit>{t('quotes.newQuote')}</bb-fit>
+      </Button>
+    {/snippet}
   </PageToolbar>
-
-  <section class="block" aria-labelledby="quotes-perms-h">
-    <Heading level={6} as="h2" variant="title" id="quotes-perms-h">{t('quotes.permsTitle')}</Heading>
-    <Card>
-      <Text size="xs" tone="muted">{t('quotes.permsHint')}</Text>
-      <div class="perm-grid">
-        <form method="POST" action="?/perm" use:enhance={addPermSubmit} bind:this={addPermForm}>
-          <input type="hidden" name="kind" value="add" />
-          <Field label={t('quotes.permLabel')}>
-            <Select
-              fill
-              name="perm" value={addPerm} onchange={onAddPermChange} disabled={permPending !== null}
-              aria-busy={permPending === 'add'}
-              options={permOptions}
-            />
-          </Field>
-        </form>
-
-        <form method="POST" action="?/perm" use:enhance={editPermSubmit} bind:this={editPermForm}>
-          <input type="hidden" name="kind" value="edit" />
-          <Field label={t('quotes.permEditLabel')}>
-            <Select
-              fill
-              name="perm" value={editPerm} onchange={onEditPermChange} disabled={permPending !== null}
-              aria-busy={permPending === 'edit'}
-              options={permOptions}
-            />
-          </Field>
-        </form>
-      </div>
-    </Card>
-  </section>
 
   <p class="bb-sr-only" role="status" aria-live="polite">
     {searching ? t('quotes.resultsCount', { n: rows.length }) : ''}
   </p>
 
-  <DeckLayout inspecting={inspector.isOpen}>
-    <DeckList>
+  <DeckLayout easeOpen inspecting={inspector.isOpen}>
+    <DeckList plain>
       {#if rows.length}
         <ul class="bb-list" aria-label={t('quotes.listLabel')}>
           {#each rows as quote (quote.number)}
@@ -369,9 +337,7 @@
           {/each}
         </ul>
       {:else if quotes.length === 0}
-        <EmptyState title={t('quotes.emptyTitle')} body={t('quotes.emptySub')}>
-          <Button variant="primary" onclick={openNew}>{t('quotes.newQuote')}</Button>
-        </EmptyState>
+        <EmptyState title={t('quotes.emptyTitle')} body={t('quotes.emptySub')} />
       {:else}
         <EmptyState title={t('quotes.noneMatch')}>
           <Button variant="secondary" onclick={clearSearch}>{t('quotes.searchClear')}</Button>
@@ -420,9 +386,41 @@
     {/if}
   </DeckLayout>
 
+  <section class="permissions" aria-labelledby="quotes-perms-h">
+    <div class="perm-copy">
+      <Heading level={5} as="h2" id="quotes-perms-h">{t('quotes.permsTitle')}</Heading>
+      <Text size="sm" tone="muted">{t('quotes.permsHint')}</Text>
+    </div>
+    <div class="perm-grid">
+      <form method="POST" action="?/perm" use:enhance={addPermSubmit} bind:this={addPermForm}>
+        <input type="hidden" name="kind" value="add" />
+        <Field label={t('quotes.permLabel')}>
+          <Select
+            fill
+            name="perm" value={addPerm} onchange={onAddPermChange} disabled={permPending !== null}
+            aria-busy={permPending === 'add'}
+            options={permOptions}
+          />
+        </Field>
+      </form>
+
+      <form method="POST" action="?/perm" use:enhance={editPermSubmit} bind:this={editPermForm}>
+        <input type="hidden" name="kind" value="edit" />
+        <Field label={t('quotes.permEditLabel')}>
+          <Select
+            fill
+            name="perm" value={editPerm} onchange={onEditPermChange} disabled={permPending !== null}
+            aria-busy={permPending === 'edit'}
+            options={permOptions}
+          />
+        </Field>
+      </form>
+    </div>
+  </section>
+
   {#if quoteCommands.length}
     <div class="cmd-block">
-      <DeckList>
+      <DeckList plain>
         <ModuleCommandList
           moduleId="quotes"
           commands={quoteCommands}
@@ -464,25 +462,30 @@
 </form>
 
 <style>
-  .toolbar-actions { display: flex; align-items: center; gap: 12px; }
-
-  .block { display: grid; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
+  .quotes { container-type: inline-size; --section-gap: clamp(28px, 4vw, 52px); }
+  .permissions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    align-items: center;
+    gap: var(--section-gap);
+    margin-top: var(--section-gap);
+  }
+  .perm-copy { display: grid; gap: 8px; }
   .perm-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 280px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--bb-space-4);
-    margin-top: var(--bb-space-4);
+    align-items: end;
+    --field-mb: 0;
   }
-
-  .cmd-block { margin-top: var(--bb-space-5); }
-
-  .toolbar-search { width: 220px; --input-w: 100%; }
-
+  .cmd-block { margin-top: var(--section-gap); }
+  .toolbar-search { flex: 1 1 calc(100% - 220px); min-width: 0; }
   .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-
-  @media (max-width: 680px) {
-    .toolbar-actions { width: 100%; flex-wrap: wrap; }
-    .toolbar-search { width: 100%; order: 3; }
-    .perm-grid { grid-template-columns: 1fr; }
+  @container (max-width: 740px) {
+    .permissions { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  }
+  @container (max-width: 480px) {
+    .perm-grid { grid-template-columns: minmax(0, 1fr); }
+    .toolbar-search { flex-basis: 100%; }
   }
 </style>

@@ -19,6 +19,13 @@
         background: linear-gradient(180deg, rgba(0,0,0,.22) 70%, transparent), var(--bb-bg-0);
     }
 
+    .bb-studio-hero.bb-studio-hero--scenery {
+        background: none;
+        overflow: visible;
+        min-height: 0;
+        padding: 0;
+    }
+
     .bb-studio-hero .material {
         z-index: 1;
         container-type: inline-size;
@@ -125,7 +132,14 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
-        .bb-studio-hero .material { animation: bb-studio-arrive 700ms var(--bb-ease-out-expo) backwards; }
+        .bb-studio-hero.bb-studio-hero--scenery {
+        background: none;
+        overflow: visible;
+        min-height: 0;
+        padding: 0;
+    }
+
+    .bb-studio-hero .material { animation: bb-studio-arrive 700ms var(--bb-ease-out-expo) backwards; }
     }
 
     @keyframes bb-studio-arrive {
@@ -304,7 +318,14 @@
         .bb-studio-hero {
             padding: max(calc(var(--nav-offset) + 20px), 12svh) 24px max(5svh, env(safe-area-inset-bottom, 0px));
         }
-        .bb-studio-hero .material { max-width: 520px; }
+        .bb-studio-hero.bb-studio-hero--scenery {
+        background: none;
+        overflow: visible;
+        min-height: 0;
+        padding: 0;
+    }
+
+    .bb-studio-hero .material { max-width: 520px; }
         .bb-studio-hero .announcement { margin-bottom: 20px; font-size: 15px; }
         .bb-studio-hero .headline { font-size: 22px; margin-top: 18px; }
         .bb-studio-hero .summary { margin: 12px 0 22px; }

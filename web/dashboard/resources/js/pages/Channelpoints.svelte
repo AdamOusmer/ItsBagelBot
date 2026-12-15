@@ -5,14 +5,15 @@
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
@@ -209,10 +210,20 @@
   );
 </script>
 
-<section class="screen active" use:warmOnIntent={[loadRewardEditor]}>
-  <PageHead eyebrow={t('channelpoints.eyebrow')} description={t('channelpoints.description')}>
+<section class="screen active rewards" aria-label={t('channelpoints.eyebrow')} use:warmOnIntent={[loadRewardEditor]}>
+  <ModulePageHead id="channelpoints" description={t('channelpoints.description')}>
     {t('channelpoints.titlePre')}<em>{t('channelpoints.titleEm')}</em>
-  </PageHead>
+    {#snippet trailing()}
+      <MasterToggle
+        action="?/toggle"
+        bind:enabled
+        label={t('channelpoints.botOn')}
+        hint={t('channelpoints.botOnHint')}
+        ariaLabel={t('channelpoints.botOn')}
+        failMessage={t('channelpoints.toastToggleFailed')}
+      />
+    {/snippet}
+  </ModulePageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('channelpoints.degraded')}</AlertBanner>
@@ -227,28 +238,18 @@
     </AlertBanner>
   {/if}
 
-  <PageToolbar>
-    {#snippet leading()}
-      <MasterToggle
-        action="?/toggle"
-        bind:enabled
-        label={t('channelpoints.botOn')}
-        hint={t('channelpoints.botOnHint')}
-        ariaLabel={t('channelpoints.botOn')}
-        failMessage={t('channelpoints.toastToggleFailed')}
-      />
-    {/snippet}
-    {#snippet trailing()}
-      <Button variant="primary" onclick={openNew} disabled={creating}>
-        {t('channelpoints.newReward')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
+  {#snippet newReward()}
+    <Button variant="primary" onclick={openNew} disabled={creating}>
+      <Icon name="plus" size={16} />
+      <bb-fit>{t('channelpoints.newReward')}</bb-fit>
+    </Button>
+  {/snippet}
 
-  <DeckLayout inspecting={inspector.isOpen}>
-    <DeckList>
+  <DeckLayout easeOpen inspecting={inspector.isOpen}>
+    <DeckList plain>
       {#if rows.length}
-        <ul class="bb-list" aria-label={t('channelpoints.listLabel')}>
+        <CardHead variant="list" headingLevel={2} headingId="rewards-heading" title={t('channelpoints.listLabel')} count={rows.length} actions={newReward} />
+        <ul class="bb-list" aria-labelledby="rewards-heading">
           {#each rows as r, i (r.id)}
             <RewardRow
               reward={r}
@@ -263,7 +264,7 @@
         </ul>
       {:else}
         <EmptyState title={t('channelpoints.emptyTitle')} body={t('channelpoints.emptySub')}>
-          <Button variant="primary" onclick={openNew}>{t('channelpoints.newReward')}</Button>
+          {@render newReward()}
         </EmptyState>
       {/if}
     </DeckList>
@@ -273,6 +274,7 @@
         open
         title={creating ? t('channelpoints.newReward') : t('channelpoints.editing', { name: selected?.title ?? '' })}
         controls="reward-editor"
+        style="--bb-chat-entry: none"
         closeLabel={t('common.cancel')}
         onClose={closeEditor}
       >
@@ -341,5 +343,6 @@
 </form>
 
 <style>
+  .rewards { container-type: inline-size; }
   .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 </style>

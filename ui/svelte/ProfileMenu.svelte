@@ -259,7 +259,7 @@
 {:else}
   <div class={['bb-profile-rail__side-foot', className || null].filter(Boolean).join(' ')} bind:this={railRootEl} {...rest}>
     {#if hasHelp}
-      <div class="bb-profile-rail__help">
+      <div class="bb-profile-rail__help" inert={helpInAccount}>
         {#if help.length}
           <button
             class="bb-profile-rail__help-btn"

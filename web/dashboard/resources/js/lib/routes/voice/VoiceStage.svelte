@@ -35,6 +35,7 @@
     : t('voice.remaining', { time: duration(allowance.remaining_tokens) }));
 </script>
 
+<VoiceTuner {voice} {onVoice} />
 <div class="usage">
   <div class="usage-line">
     <Text as="span" size="sm"><bb-fit><span data-fit="">{usage}</span></bb-fit></Text>
@@ -43,10 +44,10 @@
   <ProgressBar inset gradient tone="warning" label={t('voice.usageTitle')} aria-valuetext={usage} value={fraction} />
   <Text as="span" size="xs" tone="muted"><bb-fit><span data-fit="">{footnote}</span></bb-fit></Text>
 </div>
-<VoiceTuner {voice} {onVoice} />
 
 <style>
   .usage {
+    padding-block: var(--bb-space-4);
     --progress-from: var(--bb-green-glow);
     display: grid;
     gap: var(--bb-space-2);

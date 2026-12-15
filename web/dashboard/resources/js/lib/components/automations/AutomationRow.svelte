@@ -68,7 +68,8 @@
   .trig { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; min-width: 0; }
   .run-slot { display: inline-flex; width: 104px; justify-content: flex-end; }
 
-  @media (max-width: 760px) {
+  @container (max-width: 760px) {
+    .run-slot { width: auto; }
     .prow { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   }
 </style>
