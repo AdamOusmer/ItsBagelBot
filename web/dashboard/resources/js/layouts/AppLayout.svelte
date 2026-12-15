@@ -113,8 +113,8 @@
     isDelegate, sections, section, t: navLabel,
     moduleLinks: data.moduleNav,
     overlayLinks: data.isAlpha ? [
-      { href: '/overlays/hub', icon: 'list', label: t('overlays.yours') },
-      { href: '/overlays/browse', icon: 'modules', label: t('overlays.songBrowse') }
+      { href: '/overlays/hub', label: t('overlays.yours') },
+      { href: '/overlays/browse', label: t('overlays.songBrowse') }
     ] : undefined
   }));
   const groups = $derived(dashboardNavGroups(items, t));
@@ -146,6 +146,7 @@
   mobileItems={items}
   rail
   immersive={studio}
+  backHref={studio ? '/overlays/hub' : undefined}
   {topbarContext}
   isPremium={data.isPremium}
   {isDelegate}

@@ -77,7 +77,7 @@
 </div>
 
 <style>
-  .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; color-scheme: light; pointer-events: none; }
+  .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; border-radius: inherit; color-scheme: light; pointer-events: none; }
   .dock, .transport { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--bb-space-1); }
   .floating {
     position: absolute;

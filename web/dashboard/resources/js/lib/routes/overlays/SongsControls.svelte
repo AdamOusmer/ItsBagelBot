@@ -4,15 +4,11 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { HALO_BACKGROUND, SONG_GRADIENTS, type SongStop, type SongBackground, type SongsConfig } from '@bagel/kit/overlays';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
-  import OverlayPreview from './OverlayPreview.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import GradientStops from '@bagel/ui/svelte/GradientStops.svelte';
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
@@ -20,8 +16,7 @@
   import Slider from '@bagel/ui/svelte/Slider.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
 
-  let { config, onChange, previewOrigin }: {
-    previewOrigin: string;
+  let { config, onChange }: {
     config: SongsConfig;
     onChange: (next: SongsConfig) => void;
   } = $props();
@@ -62,17 +57,6 @@
     if (color) next.progress_color = color;
     else delete next.progress_color;
     onChange(next);
-  }
-
-  const looks = $derived([
-    { label: t('overlays.songDefault') },
-    { label: t('overlays.songCover'), background: { ...initial, kind: 'cover', stops: [], opacity: 92, fade: 72 } },
-    { label: t('overlays.studio.midnight'), background: blend('#121826', '#1d3240', 135), progress_color: '#62A593' },
-    { label: t('overlays.studio.warm'), background: blend('#26221b', '#4a3f2e', 125), progress_color: '#D8BF91' }
-  ] satisfies (Pick<SongsConfig, 'background' | 'progress_color'> & { label: string })[]);
-
-  function blend(start: string, end: string, angle: number): SongBackground {
-    return { ...initial, kind: 'linear', opacity: 94, angle, stops: [{ color: start, position: 0 }, { color: end, position: 100 }] };
   }
 
   function resetStyle() {
@@ -131,8 +115,11 @@
 </script>
 
 <Stack gap={5}>
-  <Stack gap={3}>
-    <CardHead headingLevel={2} title={t('overlays.studio.looks')}>
+  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+  <Stack gap={2}>
+    <CardHead headingLevel={2} title={t('overlays.songBackground')}>
       {#snippet actions()}
         <div class="slot reset" inert={!config.background && !config.progress_color}>
           <Button size="sm" variant="secondary" block onclick={resetStyle}>
@@ -141,21 +128,6 @@
         </div>
       {/snippet}
     </CardHead>
-    <Grid min="44%" gap={2}>
-      {#each looks as { label, ...look } (label)}
-        {@const preset = { style: config.style, up_next: config.up_next, ...look }}
-        <Card as="button" type="button" flush hover onclick={() => { index = 0; onChange(preset); }}>
-          <OverlayPreview config={preset} {previewOrigin} name={label} mode="still" />
-          <span class="look-label"><Text size="sm" as="span"><bb-fit>{label}</bb-fit></Text></span>
-        </Card>
-      {/each}
-    </Grid>
-    <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-      hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-      onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
-  </Stack>
-  <Stack gap={2}>
-    <Heading level={6} as="h3">{t('overlays.songBackground')}</Heading>
     <SegmentedControl class="bb-tabs--plain" options={modes} value={mode} label={t('overlays.songBackground')} even onValueChange={setMode} />
   </Stack>
   <div class="slot expandable" inert={!background}>
@@ -223,7 +195,6 @@
 </Stack>
 
 <style>
-  .look-label { display: grid; place-items: center; height: 30px; }
   .reset { inline-size: 45%; }
   .slot { min-inline-size: 0; }
   .expandable[inert] { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }

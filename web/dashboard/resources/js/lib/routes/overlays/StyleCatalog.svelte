@@ -65,7 +65,7 @@
 </script>
 
 {#snippet newBadge()}
-  <Badge shape="pill" tone="success">{t('overlays.libraryNew')}</Badge>
+  <Badge tone="success">{t('overlays.libraryNew')}</Badge>
 {/snippet}
 
 {#if compact && items.length}

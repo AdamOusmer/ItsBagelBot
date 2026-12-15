@@ -101,19 +101,24 @@
     <Button size="sm" variant="secondary" aria-label={t('overlays.obsSource')} aria-expanded={open} aria-haspopup="dialog" onclick={() => open = !open}>
       <Icon name="link" size={14} />
       <span class="source-label">{t('overlays.obsSource')}</span>
-      <span class="dimensions"><Badge shape="pill">1920 × {sourceHeight}</Badge></span>
+      <span class="dimensions"><Badge>1920 × {sourceHeight}</Badge></span>
     </Button>
   </span>
   <PickerPanel bind:open {anchor} label={t('overlays.obsBrowser')} placement="below" width={360} maxHeight={360}>
     <div class="source nr-block">
       <Stack gap={3}>
-        <Cluster justify="between">
-          <Heading level={6} as="h3">{t('overlays.obsBrowser')}</Heading>
-          <Text size="sm" tone="muted" mono>1920 × {sourceHeight} px</Text>
-        </Cluster>
-        <Well style="padding: 10px 12px">
-          <Text size="sm" tone="muted">{t('overlays.obsHint', { height: String(sourceHeight) })}</Text>
-        </Well>
+        <Heading level={6} as="h3">{t('overlays.obsBrowser')}</Heading>
+        <Stack gap={2}>
+          <Text size="sm" tone="muted">{t('overlays.obsSize')}</Text>
+          <Cluster nowrap align="stretch" as="dl" style="margin: 0">
+            {#each [[t('overlays.obsWidth'), 1920], [t('overlays.obsHeight'), sourceHeight]] as [label, value] (label)}
+              <Well style="flex: 1; padding: 10px 12px">
+                <Text as="dt" size="sm" tone="muted">{label}</Text>
+                <Text as="dd" mono style="margin: 0">{value} px</Text>
+              </Well>
+            {/each}
+          </Cluster>
+        </Stack>
         {#if url}
           <CopySurface variant="well" text={url} aria-label={t('overlays.copyObs')} hint={t('overlays.copyObs')}
             legacyFallback onCopy={ok => { if (!ok) { open = false; manual = true; } }}>

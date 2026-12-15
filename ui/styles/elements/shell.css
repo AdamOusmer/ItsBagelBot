@@ -242,19 +242,6 @@
     transition: opacity 140ms ease;
   }
 
-  .bb-rail--collapsed .bb-rail__subs-inner {
-    margin: 2px 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .bb-rail--collapsed .bb-rail__sub {
-    justify-content: center;
-    height: 36px;
-    padding: 0;
-    background: var(--bb-bg-1);
-  }
-
   .bb-rail__toggle {
     border: 0;
     background: none;
@@ -552,6 +539,13 @@
     text-decoration: none;
     white-space: nowrap;
     transition: color var(--bb-dur-fast) ease;
+  }
+
+  .bb-topbar__crumb li:only-child a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bb-space-2);
+    min-height: 32px;
   }
 
   .bb-topbar__crumb a:hover {

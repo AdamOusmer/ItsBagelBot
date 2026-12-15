@@ -84,7 +84,6 @@
 
   let expanded = $derived(groups.flatMap(group => group.items).find(item => item.current)?.href);
   const isOpen = (item: UiNavLink) => expanded !== undefined && expanded === item.href;
-  const showChildren = (item: UiNavLink) => isOpen(item) && (!folded || item.children?.every(child => child.icon));
   const toggle = (item: UiNavLink) => {
     expanded = isOpen(item) ? undefined : item.href;
   };
@@ -135,7 +134,8 @@
               /><button
                 class="bb-rail__chev"
                 type="button"
-                aria-expanded={isOpen(item)}
+                disabled={folded}
+                aria-expanded={!folded && isOpen(item)}
                 aria-label={item.label}
                 aria-controls="bb-rail-subs-{groupAt}-{itemAt}"
                 onclick={() => toggle(item)}
@@ -144,19 +144,17 @@
                 ></button
               ></div
             ><div
-              class={['bb-rail__subs', showChildren(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+              class={['bb-rail__subs', !folded && isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
               id="bb-rail-subs-{groupAt}-{itemAt}"
-              inert={!showChildren(item)}
+              inert={!isOpen(item) || folded}
               ><div class="bb-rail__subs-clip"
                 ><div class="bb-rail__subs-inner"
                   >{#each item.children as child (child.href)}<a
                       class="bb-rail__sub"
                       href={child.href}
-                      title={folded ? child.label : undefined}
-                      aria-label={folded ? child.label : undefined}
-                      >{#if folded && child.icon}<Icon name={child.icon} size={15} />{:else}<span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
+                      ><span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
                           class="bb-rail__sub-count">{child.count}</span
-                        >{/if}{/if}</a
+                        >{/if}</a
                     >{/each}</div
                 ></div
               ></div

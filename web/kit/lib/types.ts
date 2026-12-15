@@ -118,7 +118,6 @@ export interface IngressCapacity {
 }
 
 export interface NavChild {
-  icon?: IconName;
   href: string;
   label: string;
   count?: string | number;

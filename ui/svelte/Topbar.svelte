@@ -4,6 +4,7 @@
   import type { SvelteHTMLElements } from 'svelte/elements';
   import '../styles/elements/shell.css';
   import { getUiI18n } from './i18n';
+  import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
   import Bolota from './Bolota.svelte';
   import Button from './Button.svelte';
@@ -71,7 +72,7 @@
       ><ol
         >{#each crumbs as crumb, i (crumb.label)}<li
             class={i === crumbs.length - 1 ? 'is-current' : undefined}
-            >{#if crumb.href}<a href={crumb.href}>{crumb.label}</a>{:else}<span
+            >{#if crumb.href}<a href={crumb.href}>{#if crumbs.length === 1}<Icon name="arrowLeft" size={16} />{/if}{crumb.label}</a>{:else}<span
                 aria-current="page">{crumb.label}</span
               >{/if}</li
           >{/each}</ol

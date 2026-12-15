@@ -97,6 +97,7 @@
   <div class="bb-shell__stage">
     <Topbar
       {brand}
+      showBrand={!immersive}
       {crumbs}
       {crumbLabel}
       {clock}

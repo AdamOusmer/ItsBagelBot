@@ -5,7 +5,7 @@
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import '@bagel/ui/styles/elements/dot-canvas.css';
-  import Badge from '@bagel/ui/svelte/Badge.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
 
   let { page, stylesOpen, wide, comparing, backdrop, children }: {
     page: boolean;
@@ -18,26 +18,19 @@
   const { t } = getI18n();
 </script>
 
-<div class="canvas" class:embedded={!page}>
-  <div class={['backdrop', backdrop, backdrop === 'dark' && 'bb-dot-canvas']}></div>
-  <div class="stage-area" class:has-left={stylesOpen}>
-    <div class="stage-frame" class:is-wide={wide}>
-      {@render children()}
+<div class="stage-area" class:has-left={stylesOpen} class:embedded={!page}>
+  <div class={['stage-frame', backdrop, backdrop === 'dark' && 'bb-dot-canvas']} class:is-wide={wide}>
+    {@render children()}
+    <div class="compare-label" role="status">
       {#if comparing}
-        <div class="compare-badge"><Badge shape="pill" tone="paid">{t('overlays.studio.saved')}</Badge></div>
+        <Icon name="clock" size={18} />
+        {t('overlays.studio.saved')}
       {/if}
     </div>
   </div>
 </div>
 
 <style>
-  .canvas, .backdrop {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .canvas.embedded { position: relative; }
-  .embedded .stage-area { position: relative; inset: auto; }
   .stage-area {
     position: absolute;
     inset: 76px 392px 84px 24px;
@@ -55,33 +48,49 @@
     max-width: 1000px;
     max-height: 100%;
     aspect-ratio: 16 / 9;
+    border-radius: var(--bb-radius-lg);
+    margin-block: 36px;
+    box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), var(--bb-depth-3);
+    transition: background var(--bb-dur-base) var(--bb-ease-out-expo);
+  }
+  .stage-area:not(.embedded) { container-type: size; }
+  .stage-area:not(.embedded) .stage-frame:not(.is-wide) {
+    max-width: min(1000px, (100cqh - 72px) * 16 / 9);
   }
   .stage-frame.is-wide {
     aspect-ratio: auto;
     height: 164px;
   }
-  .backdrop.dark { opacity: 0.48; }
-  .backdrop.bright {
+  .stage-frame.dark { background-color: var(--bb-bg-1); }
+  .stage-frame.bright {
     background: radial-gradient(ellipse 80% 70% at 20% 10%, var(--bb-paper), var(--bb-paper-cluster) 75%);
   }
-  .backdrop.stream {
+  .stage-frame.stream {
     background:
       radial-gradient(circle at 22% 28%, rgba(74, 114, 168, 0.62), transparent 50%),
       radial-gradient(circle at 78% 24%, rgba(216, 191, 145, 0.45), transparent 48%),
       radial-gradient(circle at 58% 82%, rgba(47, 115, 95, 0.62), transparent 54%),
       linear-gradient(145deg, #1b2233 0%, #241e2e 50%, #192624 100%);
   }
-  .compare-badge {
+  .compare-label {
     position: absolute;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
+    bottom: calc(100% + 12px);
+    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bb-space-2);
+    color: var(--bb-tan-light);
+    font-size: var(--bb-text-md);
+    font-weight: 600;
+    line-height: 24px;
     pointer-events: none;
   }
+  .stage-area.embedded { position: relative; inset: auto; }
   @media (max-width: 1279px) {
-    .canvas:not(.embedded) .stage-area { inset: 76px 16px 84px; }
+    .stage-area:not(.embedded) { inset: 76px 16px 84px; }
   }
   @media (max-width: 760px) {
-    .canvas:not(.embedded) .stage-area { inset: 134px 16px 148px; }
+    .stage-area:not(.embedded) { inset: 134px 16px 148px; }
   }
 </style>

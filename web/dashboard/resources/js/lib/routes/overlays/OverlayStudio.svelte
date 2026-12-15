@@ -61,7 +61,7 @@
     {#if 'directions' in config}
       <PoweredControls {config} onChange={editor.change} />
     {:else}
-      <SongsControls {previewOrigin} {config} onChange={editor.change} />
+      <SongsControls {config} onChange={editor.change} />
     {/if}
   {/snippet}
   {#snippet children(stylesOpen, comparing)}
