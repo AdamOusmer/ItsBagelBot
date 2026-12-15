@@ -5,8 +5,10 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
+  import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SaveStatus from '@bagel/ui/svelte/SaveStatus.svelte';
@@ -170,55 +172,57 @@
 </script>
 
   <section class="block" aria-labelledby="loy-rates-h">
-    <Heading level={6} as="h2" variant="title" id="loy-rates-h">{t('loyalty.ratesTitle')}</Heading>
-    <Card>
+    <CardHead variant="list" headingLevel={2} headingId="loy-rates-h" title={t('loyalty.ratesTitle')} />
+    <DeckList plain>
       <div class="hint"><Text size="xs" tone="muted">{t('loyalty.ratesHint')}</Text></div>
 
       <form method="POST" action="?/save" use:enhance={saveSubmit} class="rates" novalidate bind:this={formEl}>
         <input type="hidden" name="config" value={payload} />
 
-        <Field label={t('loyalty.fieldName')} tag={t('common.optional')}>
-          <Input placeholder={t('loyalty.fieldNamePh')} maxlength={32} bind:value={config.pointsName} />
-        </Field>
+        <Grid min="21rem" gap={5}>
+          <Field label={t('loyalty.fieldName')} tag={t('common.optional')}>
+            <Input fill placeholder={t('loyalty.fieldNamePh')} maxlength={32} bind:value={config.pointsName} />
+          </Field>
 
-        {#each rateFields as rf (rf.key)}
-          {@const err = rateError(rf.key)}
-          <div class="rate">
-            <Field
-              label={rf.label}
-              tag={t('loyalty.defaultTag', { n: numberFmt.format(rf.dflt) })}
-              error={err}
-              errorId="rate-err-{rf.key}"
-            >
-              <span class="rate-input">
-                <span class="num">
-                  <Input
-                    fill
-                    type="number"
-                    inputmode="numeric"
-                    min={1}
-                    max={RATE_MAX}
-                    step={1}
-                    disabled={!rates[rf.key].on}
-                    invalid={!!err}
-                    aria-invalid={err ? 'true' : undefined}
-                    aria-describedby={err ? `rate-err-${rf.key}` : undefined}
-                    bind:value={rates[rf.key].amount}
-                    onblur={() => (rates[rf.key].touched = true)}
-                  />
+          {#each rateFields as rf (rf.key)}
+            {@const err = rateError(rf.key)}
+            <div class="rate">
+              <Field
+                label={rf.label}
+                tag={t('loyalty.defaultTag', { n: numberFmt.format(rf.dflt) })}
+                error={err}
+                errorId="rate-err-{rf.key}"
+              >
+                <span class="rate-input">
+                  <span class="num">
+                    <Input
+                      fill
+                      type="number"
+                      inputmode="numeric"
+                      min={1}
+                      max={RATE_MAX}
+                      step={1}
+                      disabled={!rates[rf.key].on}
+                      invalid={!!err}
+                      aria-invalid={err ? 'true' : undefined}
+                      aria-describedby={err ? `rate-err-${rf.key}` : undefined}
+                      bind:value={rates[rf.key].amount}
+                      onblur={() => (rates[rf.key].touched = true)}
+                    />
+                  </span>
+                  <Text as="span" size="sm" tone="muted">{rf.unit}</Text>
                 </span>
-                <Text as="span" size="sm" tone="muted">{rf.unit}</Text>
+              </Field>
+              <span class="rate-switch">
+                <Switch
+                  label={t('loyalty.rateToggleAria', { name: rf.label })}
+                  checked={rates[rf.key].on}
+                  onCheckedChange={(v) => (rates[rf.key].on = v)}
+                />
               </span>
-            </Field>
-            <span class="rate-switch">
-              <Switch
-                label={t('loyalty.rateToggleAria', { name: rf.label })}
-                checked={rates[rf.key].on}
-                onCheckedChange={(v) => (rates[rf.key].on = v)}
-              />
-            </span>
-          </div>
-        {/each}
+            </div>
+          {/each}
+        </Grid>
 
         <div class="perm">
           <SwitchRow
@@ -244,7 +248,7 @@
           />
         </div>
 
-        <div class="tiers">
+        <Grid min="16rem" gap={5}>
           {#each tierFields as tf (tf.key)}
             {@const err = tierError(tf.key)}
             <Field
@@ -274,7 +278,7 @@
               </span>
             </Field>
           {/each}
-        </div>
+        </Grid>
 
         <div class="perm-title"><Heading level={6} as="h3">{t('loyalty.permissionsTitle')}</Heading></div>
         <div class="hint"><Text size="xs" tone="muted">{t('loyalty.permissionsHint')}</Text></div>
@@ -297,20 +301,20 @@
           <Button variant="primary" type="submit" busy={busy}>{t('loyalty.save')}</Button>
         </div>
       </form>
-    </Card>
+    </DeckList>
   </section>
 
 <style>
-  .block { display: grid; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
-  .hint { margin-bottom: var(--bb-space-4); }
-  .perm-title { margin: var(--bb-space-4) 0 var(--bb-space-2); }
+  .block { min-width: 0; margin-bottom: var(--section-gap); }
+  .hint { margin-bottom: var(--bb-space-3); }
+  .perm-title { margin-top: var(--bb-space-4); padding-top: var(--section-gap); border-top: 1px solid rgba(var(--bb-white-rgb), .1); }
   .perm { padding: var(--bb-space-2) 0; }
 
   .rate { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
   .rate-switch { padding-top: 26px; min-height: 44px; display: inline-flex; align-items: flex-start; }
   .rate-input { display: flex; align-items: center; gap: var(--bb-space-2); }
   .num { width: 100%; max-width: 160px; }
-  .tiers { display: grid; gap: 12px; padding: var(--bb-space-3) 0 var(--bb-space-2); }
+  .rates { --field-mb: 0; display: grid; gap: 16px; min-width: 0; }
 
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 4px; }
 </style>

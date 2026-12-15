@@ -45,7 +45,7 @@ const classes = ['bb-dock', className || null].filter(Boolean).join(' ');
 const grouped = isGrouped(groups);
 const home = grouped ? hoistHome(groups, homeHref) : null;
 const folded = grouped ? dockGroups(groups, homeHref) : [];
-const flat = grouped ? [] : items;
+const flat = grouped ? [] : items.length ? items : groups.flatMap(group => group.items);
 const cut = overflowStart(flat.length, quick);
 const overflow: UiNavGroup | null = cut < flat.length ? { label: t('nav.menu'), items: flat.slice(cut) } : null;
 ---

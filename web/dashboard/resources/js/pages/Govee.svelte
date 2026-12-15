@@ -5,9 +5,9 @@
   import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import { deferred } from '@bagel/kit/inertia';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
@@ -38,6 +38,7 @@
     type ActionOk
   } from '@bagel/kit';
   import { createInspector } from '@bagel/ui/svelte/inspector';
+  import LightArt from '#lib/components/govee/LightArt.svelte';
   import GoveeLightRow from '#lib/components/govee/GoveeLightRow.svelte';
   import GoveeSetup from '#lib/components/govee/GoveeSetup.svelte';
   import {
@@ -341,10 +342,20 @@
 {#if showSetup}
   <GoveeSetup name={data.displayName} devices={deferred(data.devices)} onFinish={() => (setupOpen = false)} />
 {:else}
-<section class="screen active" use:warmOnIntent={[loadGoveeRewardEditor]}>
-  <PageHead eyebrow={t('govee.eyebrow')} description={t('govee.description')}>
+<section class="screen active govee" aria-label={t('govee.eyebrow')} use:warmOnIntent={[loadGoveeRewardEditor]}>
+  <ModulePageHead id="govee" description={t('govee.description')}>
     {t('govee.titlePre')} <em>{t('govee.titleEm')}</em>
-  </PageHead>
+    {#snippet trailing()}
+      <MasterToggle
+        action="?/toggle"
+        bind:enabled
+        label={t('govee.masterLabel')}
+        hint={enabled ? t('govee.masterHintOn') : t('govee.masterHintOff')}
+        ariaLabel={t('govee.masterAria')}
+        failMessage={t('govee.masterFail')}
+      />
+    {/snippet}
+  </ModulePageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('govee.degraded')}</AlertBanner>
@@ -359,54 +370,14 @@
     </AlertBanner>
   {/if}
 
-  <PageToolbar>
-    {#snippet leading()}
-      <MasterToggle
-        action="?/toggle"
-        bind:enabled
-        label={t('govee.masterLabel')}
-        hint={enabled ? t('govee.masterHintOn') : t('govee.masterHintOff')}
-        ariaLabel={t('govee.masterAria')}
-        failMessage={t('govee.masterFail')}
-      />
-    {/snippet}
-  </PageToolbar>
-
-  <Card>
-    <div class="key-card">
-      <Heading level={6} as="h2">{linked ? t('govee.keyCardTitle') : t('govee.keyTitle')}</Heading>
-      {#if keyPresent}
-        <div class="row">
-          <Tag tone="live" mark="solid">{t('govee.keyOnFile')}</Tag>
-          <Button type="button" onclick={() => (keyRemovePending = true)} tone="danger">{t('govee.keyRemove')}</Button>
-        </div>
-      {:else if keyUnknown}
-        <div class="row" role="status">
-          <Text size="sm" tone="muted">{t('govee.keyStatusUnknown')}</Text>
-          <Button variant="secondary" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.devicesRetry')}</Button>
-        </div>
-      {:else}
-        <Text size="sm" tone="muted">
-          {t('govee.keyHelpPre')} <strong class="key-path">{t('govee.keyPath')}</strong>. {t('govee.keyHelpPost')}
-        </Text>
-        <form method="POST" action="?/saveKey" use:enhance={saveKeySubmit} class="row key-form">
-          <span class="key-input">
-            <Input fill type="password" name="key" placeholder={t('govee.keyPlaceholder')} aria-label={t('govee.keyFieldLabel')} autocomplete="off" required />
-          </span>
-          <Button variant="primary" type="submit" busy={keySaving}>{t('govee.keySave')}</Button>
-        </form>
-      {/if}
-    </div>
-  </Card>
-
   {#if linked}
     <div class="lights">
-      <DeckLayout inspecting={inspector.isOpen} width="440px">
-        <div class="deck-lead">
-          <Heading level={6} as="h2">{t('govee.lightsTitle')}</Heading>
-        </div>
-
-        <DeckList>
+      <DeckLayout easeOpen inspecting={inspector.isOpen} width="440px">
+        <DeckList plain class="device-list">
+          <div class="lights-head">
+            <Heading level={5} as="h2">{t('govee.lightsTitle')}</Heading>
+            <Button variant="ghost" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>
+          </div>
           {#await deferred(data.devices)}
             <div class="state" role="status"><Spinner /><Text as="span" size="sm" tone="muted">{t('govee.loadingLights')}</Text></div>
           {:then dr}
@@ -414,15 +385,13 @@
             {#if dr.error}
               {@render devicesError(dr.code)}
             {:else if (dr.devices ?? []).length === 0}
-              <EmptyState title={t('govee.noDevices')} body={t('govee.noDevicesBody')}>
-                <Button variant="secondary" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>
-              </EmptyState>
+              <EmptyState title={t('govee.noDevices')} body={t('govee.noDevicesBody')} />
             {:else if lights.length === 0}
-              <EmptyState title={t('govee.noLights')} body={t('govee.noLightsBody')}>
-                <Button variant="secondary" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>
-              </EmptyState>
+              <EmptyState title={t('govee.noLights')} body={t('govee.noLightsBody')} />
             {:else}
-              <div>
+              <div class="fixtures">
+                <div class="art"><LightArt /></div>
+                <div class="devices">
                 {#each lights as d (d.device)}
                   <GoveeLightRow
                     name={d.name || d.device}
@@ -433,6 +402,7 @@
                     onDelete={() => deleteLight(d)}
                   />
                 {/each}
+                </div>
               </div>
             {/if}
             {@render savedLinks(lights)}
@@ -499,6 +469,34 @@
       </DeckLayout>
     </div>
   {/if}
+
+  <section class="key" aria-labelledby="govee-key">
+    {#if keyPresent}
+      <div class="row">
+        <Heading level={6} as="h2" id="govee-key">{t('govee.keyCardTitle')}</Heading>
+        <Tag bare tone="live" mark="solid">{t('govee.keyOnFile')}</Tag>
+        <div class="key-remove">
+          <Button variant="ghost" type="button" onclick={() => (keyRemovePending = true)} tone="danger">{t('govee.keyRemove')}</Button>
+        </div>
+      </div>
+    {:else if keyUnknown}
+      <div class="row" role="status">
+        <Text id="govee-key" size="sm" tone="muted">{t('govee.keyStatusUnknown')}</Text>
+        <Button variant="secondary" type="button" busy={refreshing} onclick={refreshLights}>{t('govee.devicesRetry')}</Button>
+      </div>
+    {:else}
+      <Heading level={6} as="h2" id="govee-key">{t('govee.keyTitle')}</Heading>
+      <Text size="sm" tone="muted">
+        {t('govee.keyHelpPre')} <strong class="key-path">{t('govee.keyPath')}</strong>. {t('govee.keyHelpPost')}
+      </Text>
+      <form method="POST" action="?/saveKey" use:enhance={saveKeySubmit} class="row key-form">
+        <span class="key-input">
+          <Input fill type="password" name="key" placeholder={t('govee.keyPlaceholder')} aria-label={t('govee.keyFieldLabel')} autocomplete="off" required />
+        </span>
+        <Button variant="primary" type="submit" busy={keySaving}>{t('govee.keySave')}</Button>
+      </form>
+    {/if}
+  </section>
 </section>
 {/if}
 
@@ -542,21 +540,34 @@
 <form method="POST" action="?/clearKey" use:enhance={clearKeySubmit} bind:this={keyRemoveForm} hidden></form>
 
 <style>
-  .key-card { display: grid; gap: 6px; }
+  .govee { container-type: inline-size; --section-gap: clamp(32px, 4vw, 64px); }
+  .key, .groups {
+    margin-top: var(--section-gap);
+    padding-top: var(--section-gap);
+    border-top: 1px solid rgba(var(--bb-white-rgb), .12);
+  }
+  .key { display: grid; gap: 8px; }
+  .key-remove { margin-inline-start: auto; }
   .key-path { color: var(--bb-tan-light); font-weight: 600; }
 
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .key-form { margin-top: 8px; }
-  .key-input { min-width: 13rem; flex: 1; max-width: 26rem; }
+  .key-input { min-width: min(100%, 13rem); flex: 1; max-width: 26rem; }
 
-  .lights { margin-top: 16px; }
-  .deck-lead { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+  .lights { padding-top: 12px; }
+  .lights :global(.device-list) { container-type: inline-size; }
+  .lights-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .fixtures { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: var(--section-gap); }
+  .devices { min-width: 0; }
+  .art { justify-self: center; }
+  @container (max-width: 900px) {
+    .fixtures { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .art { zoom: .68; }
+  }
+  .groups-lead { margin-bottom: 16px; }
 
-  .groups-lead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 16px; }
-  .groups-title { display: grid; gap: 4px; min-width: 0; flex: 1; }
-
-  .state { display: flex; align-items: center; gap: 10px; padding: 16px; }
-  .err-block { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 16px; }
+  .state { display: flex; align-items: center; gap: 10px; padding-block: 16px; }
+  .err-block { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-block: 16px; }
 
   .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 </style>

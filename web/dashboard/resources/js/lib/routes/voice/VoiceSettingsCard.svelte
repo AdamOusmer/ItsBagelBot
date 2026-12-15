@@ -4,7 +4,7 @@
 
   import { getI18n } from '@bagel/kit/i18n/context';
   import { MAX_CLIP_SECONDS, MIN_CLIP_SECONDS, VOICE_CHARS_PER_SECOND } from '@bagel/kit/voice-plan';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -36,9 +36,9 @@
   }
 </script>
 
-<Card as="section" flush aria-labelledby="voice-settings">
+<Section class="voice-section" size="flush" aria-labelledby="voice-settings">
   <div class="section-head">
-    <Heading level={6} as="h2" variant="eyebrow" id="voice-settings">
+    <Heading level={5} as="h2" id="voice-settings">
       <bb-fit><span data-fit="">{t('voice.settingsTitle')}</span></bb-fit>
     </Heading>
     <span class="autosave"><Text as="span" size="xs" tone="muted">{t('modules.autoSaveNote')}</Text></span>
@@ -66,23 +66,23 @@
         onkeydown={blurOnEnter} />
     </div>
   {/each}
-</Card>
+</Section>
 
 <style>
   .section-head {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 18px;
+    padding-bottom: var(--bb-space-3);
   }
   .autosave { margin-left: auto; }
   .tr-text { display: flex; flex-direction: column; gap: 3px; margin-right: auto; min-width: 0; }
   .setting-row {
-    --input-w: min(260px, 44vw);
+    --input-w: 8rem;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 14px 18px;
+    padding-block: var(--bb-space-4);
   }
   .setting-row.toggle { display: block; }
   @media (max-width: 560px) {

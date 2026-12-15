@@ -4,15 +4,11 @@
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
-  import Scroller from '@bagel/ui/svelte/Scroller.svelte';
+  import FlowIcon from '#lib/components/flow/FlowIcon.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
-  import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -51,10 +47,8 @@
   import SpotifyRewardRow from '#lib/components/spotify/SpotifyRewardRow.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import { createTriggerToggle } from '#lib/client-actions.svelte';
-  import { warmOnIntent } from '#lib/warm-on-intent';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
-  const loadSpotifyRewardEditor = () => import('#lib/components/spotify/SpotifyRewardEditor.svelte');
+  import SpotifyRewardEditor from '#lib/components/spotify/SpotifyRewardEditor.svelte';
   import {
     spotifyDraftFor,
     spotifyErrors,
@@ -260,6 +254,7 @@
   }
 
   const feedback = $derived(spotifyFeedback(data.errorSlug, data.connectWarning, t));
+  const repair = $derived(grantRevoked || scopeGap.length > 0 || feedback.invalidClient);
 
   let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
   let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
@@ -399,7 +394,6 @@
   function doClose() {
     validationAttempted = false;
     inspector.reset();
-    draft = null;
   }
   const discard = createDiscardGuard(() => inspector.dirty, doClose);
 
@@ -468,10 +462,23 @@
   };
 </script>
 
+{#snippet master()}
+  <div class="master">
+    <MasterToggle
+      action="?/toggle"
+      bind:enabled
+      label={t('spotify.masterLabel')}
+      hint={enabled ? t('spotify.masterHintOn') : t('spotify.masterHintOff')}
+      ariaLabel={t('spotify.masterAria')}
+      failMessage={t('spotify.masterFail')}
+    />
+  </div>
+{/snippet}
+
 {#snippet head()}
-  <PageHead eyebrow={t('spotify.eyebrow')} description={t('spotify.description')}>
+  <ModulePageHead id="songqueue" trailing={connected && !data.degraded && !data.grantUnknown ? master : undefined} description={connected ? undefined : t('spotify.description')}>
     {t('spotify.titlePre')} <em>{t('spotify.titleEm')}</em>
-  </PageHead>
+  </ModulePageHead>
 {/snippet}
 
 {#snippet spotifyScopeWarning(inEditor: boolean)}
@@ -495,7 +502,8 @@
       disabled={opts.disabled}
       onCheckedChange={opts.onchange}
       label={opts.label}
-      hint={opts.desc}
+      hint={!opts.checked || opts.disabled ? opts.desc : undefined}
+      title={opts.desc}
       hintId={opts.descId}
     />
   </div>
@@ -528,7 +536,7 @@
     }}
   />
 {:else}
-<section class="screen active" use:warmOnIntent={[loadSpotifyRewardEditor]}>
+<section class="screen active requests">
   {@render head()}
 
   {#if feedback.error && !feedback.invalidClient}
@@ -557,20 +565,7 @@
 
   {@render spotifyScopeWarning(false)}
 
-  <PageToolbar>
-    {#snippet leading()}
-      <MasterToggle
-        action="?/toggle"
-        bind:enabled
-        label={t('spotify.masterLabel')}
-        hint={enabled ? t('spotify.masterHintOn') : t('spotify.masterHintOff')}
-        ariaLabel={t('spotify.masterAria')}
-        failMessage={t('spotify.masterFail')}
-      />
-    {/snippet}
-  </PageToolbar>
-
-  <div class="setup">
+  {#snippet connection()}
     <SpotifyConnectionCard
       bind:this={connectionCard}
       invalidClient={feedback.invalidClient}
@@ -582,7 +577,9 @@
       onRemoveApp={() => (connectionAction = 'clearApp')}
       onDisconnect={() => (connectionAction = 'disconnect')}
     />
+  {/snippet}
 
+  <div class="setup">
     <SpotifyQueueCard
       {queue}
       updatedAt={queueAt}
@@ -595,10 +592,14 @@
       onEnableSr={enableSr}
     />
 
-    <div class="paths" class:inspecting={inspector.isOpen}>
-      <Card>
+    {#if repair}
+      {@render connection()}
+    {/if}
+
+    <div class="paths">
+      <section class="request-path settings-row">
         <div class="path-head">
-          <Heading level={6} as="h2">{t('spotify.sr.title')}</Heading>
+          <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="commands" size={20} />{t('spotify.sr.title')}</span></Heading>
           <Text size="sm" tone="muted">{t('spotify.sr.help')}</Text>
         </div>
         <form method="POST" action="?/sr" use:enhance={srSubmit} bind:this={srForm}>
@@ -630,107 +631,60 @@
           </div>
         </form>
 
-        <form method="POST" action="?/quotas" use:enhance={quotasSubmit}>
-          <div class="path-head quota-head">
-            <Heading level={6} as="h3">{t('spotify.quota.title')}</Heading>
-            <Text size="sm" tone="muted">{t('spotify.quota.help')}</Text>
-          </div>
-          <div class="quota-grid">
-            {#each SPOTIFY_QUOTA_TIERS as tier (tier)}
-              <Field label={t(QUOTA_LABEL_KEYS[tier])}>
-                <Input
-                  fill
-                  name={`quota_${tier}`}
-                  type="number"
-                  min={1}
-                  step={1}
-                  placeholder={t('spotify.quota.unlimited')}
-                  bind:value={quotaDraft[tier]}
-                />
-              </Field>
-            {/each}
-          </div>
-          <div class="quota-grid depth-grid">
-            <Field label={t('spotify.quota.queueLength')} hint={t('spotify.quota.queueLengthHint')}>
-              <Input
-                fill
-                name="max_depth"
-                type="number"
-                min={1}
-                step={1}
-                placeholder={t('spotify.quota.unlimited')}
-                bind:value={depthDraft}
-              />
-            </Field>
-          </div>
-          <Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button>
+      </section>
+
+      <section class="request-path settings-row">
+        <div class="path-head">
+          <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="gem" size={20} />{t('spotify.redeem.title')}</span></Heading>
+          <Text size="sm" tone="muted">{t('spotify.redeem.help')}</Text>
+        </div>
+        <form method="POST" action="?/redeemToggle" use:enhance={redeemToggleSubmit} bind:this={redeemForm}>
+          {@render enableRow({
+            label: t('spotify.redeem.enableLabel'),
+            desc: redeem.enabled ? t('spotify.redeem.enableOn') : t('spotify.redeem.enableOff'),
+            descId: 'spotify-redeem-desc',
+            checked: redeem.enabled,
+            onchange: (on) => { redeem.enabled = on; redeemToggled(); }
+          })}
+          {@render enableRow({
+            label: t('spotify.liveOnlyLabel'),
+            desc: !redeem.enabled
+              ? t('spotify.redeem.liveOnlyDisabled')
+              : redeem.allowOffline ? t('spotify.redeem.liveOnlyOff') : t('spotify.redeem.liveOnlyOn'),
+            descId: 'spotify-redeem-live-desc',
+            checked: !redeem.allowOffline,
+            disabled: !redeem.enabled,
+            onchange: (liveOnly) => { redeem.allowOffline = !liveOnly; redeemToggled(); }
+          })}
         </form>
-      </Card>
+        <div class="reward-slot">
+          <SpotifyRewardRow
+            {redeem}
+            expanded={inspector.isOpen}
+            onExpand={openReward}
+            onDelete={() => (deletePending = true)}
+          />
+        </div>
+      </section>
 
-      <DeckLayout inspecting={inspector.isOpen} width="440px">
-        <Card>
-          <div class="path-head">
-            <Heading level={6} as="h2">{t('spotify.redeem.title')}</Heading>
-            <Text size="sm" tone="muted">{t('spotify.redeem.help')}</Text>
-          </div>
-          <form method="POST" action="?/redeemToggle" use:enhance={redeemToggleSubmit} bind:this={redeemForm}>
-            {@render enableRow({
-              label: t('spotify.redeem.enableLabel'),
-              desc: redeem.enabled ? t('spotify.redeem.enableOn') : t('spotify.redeem.enableOff'),
-              descId: 'spotify-redeem-desc',
-              checked: redeem.enabled,
-              onchange: (on) => { redeem.enabled = on; redeemToggled(); }
-            })}
-            {@render enableRow({
-              label: t('spotify.liveOnlyLabel'),
-              desc: !redeem.enabled
-                ? t('spotify.redeem.liveOnlyDisabled')
-                : redeem.allowOffline ? t('spotify.redeem.liveOnlyOff') : t('spotify.redeem.liveOnlyOn'),
-              descId: 'spotify-redeem-live-desc',
-              checked: !redeem.allowOffline,
-              disabled: !redeem.enabled,
-              onchange: (liveOnly) => { redeem.allowOffline = !liveOnly; redeemToggled(); }
-            })}
-          </form>
-          <Divider flush />
-          <div class="reward-slot">
-            <SpotifyRewardRow
-              {redeem}
-              expanded={inspector.isOpen}
-              onExpand={openReward}
-              onDelete={() => (deletePending = true)}
-            />
-          </div>
-        </Card>
-
-        {#if inspector.isOpen && draft}
-          <InspectorSurface
-            open
-            title={redeem.reward?.title || t('spotify.reward.thisReward')}
-            controls="spotify-editor"
-            closeLabel={t('spotify.reward.closeEditor')}
-            onClose={closeInspector}
-          >
+      <div
+        id="spotify-editor"
+        class="bb-collapse reward-collapse"
+        class:is-open={inspector.isOpen}
+        inert={!inspector.isOpen}
+      >
+        <div>
+          {#if draft}
             <form
+              class="reward-form"
               method="POST"
               action="?/saveReward"
               novalidate
               use:enhance={saveSubmit}
-              class="inspector-form"
               bind:this={formEl}
             >
-              <Scroller fill padding="16px" smooth>
-                {@render spotifyScopeWarning(true)}
-                {#await loadSpotifyRewardEditor() then { default: SpotifyRewardEditor }}
-                  <SpotifyRewardEditor
-                    bind:draft
-                    canDelete={!isNew}
-                    {busy}
-                    attempted={validationAttempted}
-                    onRequestDelete={() => (deletePending = true)}
-                  />
-                {/await}
-              </Scroller>
+              {@render spotifyScopeWarning(true)}
+              <SpotifyRewardEditor bind:draft attempted={validationAttempted} />
               <EditorFooter
                 status={inspector.status}
                 dirty={inspector.dirty}
@@ -744,18 +698,59 @@
                 onCancel={closeInspector}
               />
             </form>
-          </InspectorSurface>
-        {/if}
-      </DeckLayout>
+          {/if}
+        </div>
+      </div>
     </div>
+
+    <form method="POST" action="?/quotas" class="quotas settings-row" use:enhance={quotasSubmit}>
+      <div class="path-head">
+        <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="lanes" size={20} />{t('spotify.quota.title')}</span></Heading>
+        <Text size="sm" tone="muted">{t('spotify.quota.help')}</Text>
+      </div>
+      <div class="quota-grid">
+        {#each SPOTIFY_QUOTA_TIERS as tier (tier)}
+          <Field label={t(QUOTA_LABEL_KEYS[tier])}>
+            <Input
+              fill
+              name={`quota_${tier}`}
+              type="number"
+              min={1}
+              step={1}
+              placeholder={t('spotify.quota.unlimited')}
+              bind:value={quotaDraft[tier]}
+            />
+          </Field>
+        {/each}
+      </div>
+      <div class="queue-limit">
+        <Field label={t('spotify.quota.queueLength')}>
+          <Input
+            fill
+            name="max_depth"
+            aria-describedby="queue-limit-hint"
+            type="number"
+            min={1}
+            step={1}
+            placeholder={t('spotify.quota.unlimited')}
+            bind:value={depthDraft}
+          />
+        </Field>
+        <div class="limit-hint" id="queue-limit-hint">
+          <Text size="sm" tone="muted">{t('spotify.quota.queueLengthHint')}</Text>
+        </div>
+        <div class="limit-save"><Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button></div>
+      </div>
+    </form>
   </div>
 
   {#if songCommands.length}
     <div class="cmd-block">
-      <DeckList>
+      <DeckList plain>
         <ModuleCommandList
           moduleId="songqueue"
           commands={songCommands}
+          sectionId="song-commands"
           headingId="spotify-cmds-h"
           disabledTriggers={triggers.value}
           status={triggers.status}
@@ -763,6 +758,9 @@
         />
       </DeckList>
     </div>
+  {/if}
+  {#if !repair}
+    <div class="account-settings">{@render connection()}</div>
   {/if}
 </section>
 {/if}
@@ -807,43 +805,52 @@
 <form method="POST" action="?/deleteReward" use:enhance={deleteSubmit} bind:this={deleteForm} hidden></form>
 
 <style>
-  .quota-head {
-    margin-top: 18px;
+  .requests {
+    container-type: inline-size;
+    --song-gap: clamp(32px, 4vw, 64px);
+    --song-rule: 1px solid rgba(var(--bb-white-rgb), .12);
   }
-  .quota-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  .depth-grid {
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  }
-
-  .setup { display: grid; gap: 16px; }
-
-  .path-head { display: grid; gap: 6px; margin: 0 0 14px; }
-
-  .enable-row { margin-bottom: 14px; }
-
+  .master { width: min(100cqw, 390px); }
+  .setup { padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--song-gap); }
+  .path-head { display: grid; gap: 8px; margin-bottom: 24px; }
+  .path-title { display: inline-flex; align-items: center; gap: 12px; }
+  .enable-row { margin-bottom: 20px; }
   .paths {
+    border-top: var(--song-rule);
+    padding-top: var(--song-gap);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+  }
+  .request-path + .request-path { margin-top: var(--song-gap); }
+  .settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: var(--song-gap);
     align-items: start;
   }
-  .reward-slot {
-    margin: 0 -4px;
-    padding-top: 4px;
-  }
-  @media (min-width: 1080px) {
-    .paths { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .paths.inspecting { grid-template-columns: minmax(0, 1fr); }
-  }
-
+  .settings-row .path-head { grid-row: 1 / span 3; }
+  .reward-collapse { grid-column: 1 / -1; }
+  .reward-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 24px; min-height: 0; }
+  .reward-slot { padding-top: 4px; }
   .perm-hint { padding-block: 8px 14px; }
-
-  .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-
-  .cmd-block { margin-top: 32px; }
+  .cmd-block, .quotas { border-top: var(--song-rule); padding-top: var(--song-gap); }
+  .cmd-block, .account-settings { margin-top: var(--song-gap); }
+  .quotas { --field-mb: 0; }
+  .quota-grid, .queue-limit {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    align-items: end;
+  }
+  .queue-limit { margin-top: 24px; }
+  .limit-save { justify-self: end; }
+  .limit-hint { grid-column: span 2; justify-self: start; display: flex; align-items: center; min-height: 40px; }
+  @container (max-width: 900px) {
+    .settings-row { grid-template-columns: minmax(0, 1fr); }
+    .settings-row .path-head { grid-row: auto; }
+  }
+  @container (max-width: 700px) {
+    .quota-grid, .queue-limit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .limit-hint { grid-row: 2; min-height: 0; }
+  }
 </style>

@@ -270,4 +270,9 @@
   .add-type { min-width: 0; }
   .notice-wrap { --bb-collapse-gap: 20px; }
   .notice { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+  @container (max-width: 680px) {
+    .basics, .add-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .basics-on { padding-top: 0; }
+    .sec-title, .notice { flex-wrap: wrap; }
+  }
 </style>

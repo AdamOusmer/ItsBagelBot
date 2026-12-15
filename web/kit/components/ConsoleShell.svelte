@@ -16,13 +16,13 @@
   const { t } = getI18n();
   let {
     brandTitle = 'ItsBagelBot', brandSub, crumbRoot, crumb, backHref,
-    accountName, accountRole, dashboards = [], groups, mobileItems, rail = false,
+    accountName, accountRole, dashboards = [], groups, mobileItems, rail = false, splitRail = false,
     offset = false, stacked = false, isPremium = false, topbarContext, immersive, banner, topActions, children,
     isDelegate = false, delegateExitHref = '', delegateExitLabel = ''
   }: {
     brandTitle?: string; brandSub: string; crumbRoot: string; crumb: string; backHref?: string;
     accountName: string; accountRole: string; dashboards?: DashboardLink[];
-    groups: NavGroupDef[]; mobileItems: NavLink[]; rail?: boolean;
+    groups: NavGroupDef[]; mobileItems: NavLink[]; rail?: boolean; splitRail?: boolean;
     offset?: boolean; stacked?: boolean; isPremium?: boolean; topbarContext?: UiTopbarContext; immersive?: boolean; banner?: Snippet; topActions?: Snippet; children: Snippet;
     isDelegate?: boolean; delegateExitHref?: string; delegateExitLabel?: string;
   } = $props();
@@ -55,6 +55,7 @@
   dockItems={mobileItems}
   dockQuick={4}
   {rail}
+  {splitRail}
   {offset}
   {stacked}
   skipLabel={t('common.skipToContent')}

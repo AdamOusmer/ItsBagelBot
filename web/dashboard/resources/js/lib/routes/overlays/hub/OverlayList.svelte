@@ -5,14 +5,14 @@
   import ChatPreview from '@bagel/kit/components/chatbox/ChatPreview.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Badge from '@bagel/ui/svelte/Badge.svelte';
+  import hills from '../../../../pages/hills.svg';
+  import lake from '@bagel/kit/components/billing/lake.svg?url';
+  import WidgetArt from '#lib/components/WidgetArt.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
-  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SystemLink from '../SystemLink.svelte';
   import { editorUrl, getOverlayLinks } from '../links';
@@ -68,57 +68,47 @@
 </script>
 
 <section class="list" aria-label={t('overlays.yours')}>
-  <Heading level={5} as="h2"><bb-fit><span data-fit="">{t('overlays.yours')}</span></bb-fit></Heading>
-  <div class="feedback bb-fit-box" class:visible={!!error} role="status">
-    <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{error}</bb-fit></Text>
-  </div>
-  <ul class="cards">
+  <ul class="gallery">
     {#each ordered as overlay (overlay.id)}
       {@const name = nameOf(overlay)}
       {@const config = overlay.songs ?? overlay.config}
-      <li>
-        <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
-          <div class="thumb" aria-hidden={overlay.widget ? 'true' : undefined}>
-            {#if overlay.widget}
-              <ChatPreview widget={overlay.widget} />
-            {:else if config}
-              <OverlayPreview {config} {name} {previewOrigin} {premium} />
-              <div class="expand">
-                <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"
-                  onclick={() => preview = overlay}><Icon name="expand" size={16} /></IconButton>
-              </div>
-            {:else}
-              <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
-            {/if}
-          </div>
-          <div class="body">
-            <div class="name">
-              <Heading level={6} as="h3" id="overlay-{overlay.id}">
-                <bb-fit><span data-fit="">{name}</span></bb-fit>
-              </Heading>
-              <Badge tone="free">{t('overlays.kind.system')}</Badge>
+      {@const editor = editorUrl(overlay.template, overlay.id)}
+      <li class="item" aria-busy={busyId === overlay.id}>
+        <div class="thumb" aria-hidden={overlay.widget ? 'true' : undefined} class:music={overlay.template === 'songqueue'}>
+          <img class="landscape" src={overlay.template === 'songqueue' ? hills : lake} alt="" />
+          {#if overlay.widget}
+            <ChatPreview widget={overlay.widget} />
+          {:else if config}
+            <OverlayPreview mode="landscape" {config} {name} {previewOrigin} {premium} />
+            <div class="expand">
+              <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"
+                onclick={() => preview = overlay}><Icon name="expand" size={16} /></IconButton>
             </div>
-            <SystemLink id={overlay.id} disabled={busy} />
-            <div class="item-actions">
-              <IconButton label={t('common.delete')} tone="danger" tooltip disabled={busy} onclick={() => deleteTarget = overlay}>
-                <Icon name="trash" size={16} />
-              </IconButton>
-              <div class="edit">
-                <ButtonLink variant="secondary" href={editorUrl(overlay.template, overlay.id)} aria-label={t('overlays.editNamed', { name })}>
-                  <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
-                </ButtonLink>
-              </div>
-            </div>
+          {:else}
+            <Icon name="overlay" size={32} />
+          {/if}
+        </div>
+        <div class="caption">
+          <div class="name">
+            <Heading level={5} as="h2"><bb-fit><span data-fit="">{name}</span></bb-fit></Heading>
           </div>
-        </Card>
+          <div class="actions">
+            <SystemLink compact id={overlay.id} disabled={busy} />
+            <ButtonLink size="sm" variant="secondary" href={editor} aria-label={t('overlays.editNamed', { name })}>
+              {t('overlays.edit')}
+            </ButtonLink>
+            <IconButton size="sm" label={t('common.delete')} tone="danger" tooltip disabled={busy} onclick={() => deleteTarget = overlay}>
+              <Icon name="trash" size={16} />
+            </IconButton>
+          </div>
+        </div>
       </li>
     {:else}
-      <li>
-        <Card as="a" href="/overlays/browse" dashed hover class="tile-card">
-          <IconTile size="lg"><Icon name="plus" size={20} /></IconTile>
-          <span class="tile-title"><bb-fit><span data-fit="">{t('overlays.emptyTitle')}</span></bb-fit></span>
-          <span class="tile-body bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.emptyBody')}</bb-fit></Text></span>
-        </Card>
+      <li class="empty">
+        <WidgetArt music />
+        <Heading level={5} as="h2">{t('overlays.emptyTitle')}</Heading>
+        <Text tone="muted" size="sm">{t('overlays.emptyBody')}</Text>
+        <ButtonLink href="/overlays/browse" variant="secondary">{t('overlays.songBrowse')}</ButtonLink>
       </li>
     {/each}
   </ul>
@@ -144,70 +134,43 @@
   tone="danger"
   busy={busy}
   onConfirm={() => deleteForm?.requestSubmit()}
-  onCancel={() => (deleteTarget = null)}
-/>
+  onCancel={() => { deleteTarget = null; error = ''; }}
+>
+  {#if error}<Text as="div" size="sm" tone="danger" role="alert">{error}</Text>{/if}
+</ConfirmDialog>
 
 <style>
-  .list { display: grid; gap: var(--bb-space-3); margin-block-end: var(--bb-space-5); }
-  .action-label { line-height: 1.4; }
-  .feedback {
-    block-size: 1.25rem;
-    min-inline-size: 0;
-    align-content: center;
-    white-space: nowrap;
-    opacity: 0;
-  }
-  .feedback.visible { opacity: 1; }
-  .cards {
+  .gallery {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-    gap: var(--bb-space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bb-space-7) clamp(20px, 2.5vw, 36px);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .cards > li { display: grid; min-inline-size: 0; }
-  .list :global(.item) { display: grid; grid-template-rows: auto 1fr; block-size: 100%; }
-  .expand { position: absolute; top: 8px; right: 8px; border-radius: var(--bb-radius-sm); background: var(--bb-bg-1); }
+  .item { min-width: 0; container: overlay-item / inline-size; }
   .thumb {
     position: relative;
     display: grid;
     place-items: center;
+    overflow: hidden;
     aspect-ratio: 16 / 9;
-    background: linear-gradient(150deg, var(--bb-elev-2), var(--bb-bg-1));
-    color: var(--bb-white);
+    border-radius: var(--bb-radius-md);
+    background: radial-gradient(ellipse at 65% 52%, #538579, transparent 65%), linear-gradient(155deg, #101923, #28445a);
   }
-  .thumb-icon { display: grid; opacity: 0.55; }
-  .body { display: grid; grid-template-rows: auto 2.75rem auto; gap: var(--bb-space-3); padding: var(--bb-space-4); }
-  .name { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); min-inline-size: 0; }
-  .item-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); }
-  .edit { min-inline-size: 5.5rem; }
-  .list :global(.tile-card) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--bb-space-2);
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: 12rem;
-    padding: var(--bb-space-4);
-    color: inherit;
-    font: inherit;
-    text-align: center;
-    cursor: pointer;
-  }
-  .list :global(.tile-card:disabled) { cursor: default; }
-  .tile-title { display: block; inline-size: 100%; min-inline-size: 0; font-weight: 700; line-height: 1.4; }
-  .tile-body { display: block; inline-size: 100%; min-inline-size: 0; block-size: 2.5em; line-height: 1.25; }
+  .thumb.music { background: linear-gradient(165deg, #181b28, #34414a 55%, #26242a); }
+  .landscape { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .82; }
+  .expand { position: absolute; top: 8px; right: 8px; }
+  .caption, .actions { display: flex; align-items: center; gap: var(--bb-space-2); }
+  .caption { padding-top: var(--bb-space-4); justify-content: space-between; gap: var(--bb-space-3); }
+  .name { min-width: 0; flex: 1; }
+  .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: var(--bb-space-4); text-align: center; }
   .hidden-form { display: none; }
-  @media (prefers-reduced-motion: no-preference) {
-    .feedback { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
+  @container overlay-item (width < 32rem) {
+    .caption { flex-direction: column; align-items: stretch; }
+    .actions { flex-wrap: wrap; }
   }
-  @media (max-width: 1100px) {
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 640px) {
-    .cards { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 970px) {
+    .gallery { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

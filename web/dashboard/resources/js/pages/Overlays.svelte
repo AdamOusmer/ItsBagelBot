@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
+  import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import WidgetStudio from '#lib/routes/overlays/WidgetStudio.svelte';
   import OverlayStudio from '#lib/routes/overlays/OverlayStudio.svelte';
@@ -21,7 +21,7 @@
   <PageHead>
     <span class="page-title">
       <bb-fit class="page-title-copy"><span data-fit="">{t('nav.overlays')}</span></bb-fit>
-      <Chip as="span" pressed>{t('modules.betaChip')}</Chip>
+      <BetaLabel />
     </span>
   </PageHead>
   {#if data.readOnly}

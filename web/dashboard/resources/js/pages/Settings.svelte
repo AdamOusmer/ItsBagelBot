@@ -14,11 +14,11 @@
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Code from '@bagel/ui/svelte/Code.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import Select from '@bagel/ui/svelte/Select.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
@@ -168,17 +168,27 @@
   const pickerOptions = (checkedFor: (sec: string) => boolean) =>
     grantable.map((sec) => ({ value: sec, label: sectionLabel(sec), checked: checkedFor(sec) }));
 
-  const navItems = $derived([
+  const sections = $derived([
     { href: '#account', label: t('settings.account') },
+    { href: '#preferences', label: t('settings.preferences') },
     { href: '#access', label: t('settings.sharedAccess') },
     { href: '#devices', label: t('settings.devices') },
     { href: '#notifications', label: t('settings.notifications') },
-    { href: '#preferences', label: t('settings.preferences') },
     { href: '#public-pages', label: t('settings.publicPages') },
     { href: '#api-keys', label: t('fetches.keysTitle') },
     { href: '#import', label: t('settings.importNav') },
     { href: '#danger-zone', label: t('settings.dangerZone') }
   ]);
+
+  let fragment = $state(typeof location === 'undefined' ? '' : location.hash);
+  const active = $derived(sections.find(item => item.href === fragment)?.href ?? (notice ? '#access' : '#account'));
+  const navItems = $derived(sections.map(item => ({ ...item, current: item.href === active })));
+  const choices = $derived(sections.map(({ href, label }) => ({ value: href, label })));
+
+  function syncSection() {
+    fragment = location.hash;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   // svelte-ignore state_referenced_locally
   let fetchKeys = $state<FetchKeyView[]>(data.fetchKeys ?? []);
@@ -364,31 +374,26 @@
   </form>
 {/snippet}
 
-<section class="screen active">
-  <PageHead eyebrow={t('settings.eyebrow')} description={t('settings.description')}>{t('settings.titlePre')}<em>{t('settings.titleEm')}</em></PageHead>
+<svelte:window onhashchange={syncSection} />
+<section class="screen active settings" aria-label={t('settings.eyebrow')}>
+  <PageHead compact description={t('settings.description')}>{t('settings.titlePre')}<em>{t('settings.titleEm')}</em></PageHead>
   {#if notice}<AlertBanner tone="warning" role="status">{notice}</AlertBanner>{/if}
 
   <div class="layout">
     <aside class="rail" data-lenis-prevent>
-      <SectionNav label={t('settings.navSections')} items={navItems} />
-      <div class="board">
-        <Card flush>
-          <div class="board-body">
-            <Eyebrow>{t('settings.boardState')}</Eyebrow>
-            <span class="board-row"><StatusDot tone={twitchConnected === true ? 'success' : 'neutral'} /><Text as="span" size="xs" tone="muted">{t(boardTwitchKey)}</Text></span>
-            <span class="board-row" class:is-unknown={!givenKnown} aria-hidden={!givenKnown}><StatusDot tone="warning" /><Text as="span" size="xs" tone="muted">{t('settings.boardAccess', { n: inUse.length })}</Text></span>
-            <span class="board-row" class:is-unknown={!receivedKnown} aria-hidden={!receivedKnown}><StatusDot tone="neutral" /><Text as="span" size="xs" tone="muted">{t('settings.boardShared', { n: received.length })}</Text></span>
-          </div>
-        </Card>
+      <div class="wide-nav">
+        <SectionNav orientation="vertical" class="bb-tabs--plain" label={t('settings.navSections')} items={navItems} />
+      </div>
+      <div class="compact-nav">
+        <Select label={t('settings.navSections')} options={choices} value={active} fill
+          onchange={event => location.hash = event.currentTarget.value} />
       </div>
     </aside>
 
     <div class="stack">
-  <section id="account" class="settings-section" tabindex="-1" aria-labelledby="h-account">
-  <Card>
-    <div class="sec-title"><Heading level={6} as="h2" id="h-account">{t('settings.account')}</Heading></div>
+  <section id="account" hidden={active !== '#account'} class="settings-section" tabindex="-1" aria-labelledby="h-account">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-account">{t('settings.account')}</Heading></div>
     <div class="hint"><Text size="sm" tone="muted">{t('settings.accountHint')}</Text></div>
-    <Card style="--card-pad: 16px">
     <div class="identity">
       <span class="identity-face"><Bolota name={data.login ?? ''} size={44} active /></span>
       <div class="identity-main">
@@ -404,15 +409,18 @@
       </div>
       <ButtonLink href="/auth/login?reauth=1" variant="ghost">{t('common.reconnect')}</ButtonLink>
     </div>
-    </Card>
-  </Card>
+      <div class="board">
+        <Eyebrow>{t('settings.boardState')}</Eyebrow>
+        <span class="board-row"><StatusDot tone={twitchConnected === true ? 'success' : 'neutral'} /><Text as="span" size="xs" tone="muted">{t(boardTwitchKey)}</Text></span>
+        <span class="board-row" class:is-unknown={!givenKnown} aria-hidden={!givenKnown}><StatusDot tone="warning" /><Text as="span" size="xs" tone="muted">{t('settings.boardAccess', { n: inUse.length })}</Text></span>
+        <span class="board-row" class:is-unknown={!receivedKnown} aria-hidden={!receivedKnown}><StatusDot tone="neutral" /><Text as="span" size="xs" tone="muted">{t('settings.boardShared', { n: received.length })}</Text></span>
+      </div>
   </section>
 
-  <section id="access" class="settings-section" tabindex="-1" aria-labelledby="h-access">
-  <Card>
+  <section id="access" hidden={active !== '#access'} class="settings-section" tabindex="-1" aria-labelledby="h-access">
     <div class="sec-head">
       <div class="sec-intro">
-        <Heading level={6} as="h2" id="h-access">{t('settings.sharedAccess')}</Heading>
+        <Heading level={5} as="h2" id="h-access">{t('settings.sharedAccess')}</Heading>
         <Text size="sm" tone="muted">{t('settings.sharedAccessHint')}</Text>
       </div>
       <Button variant="primary" aria-expanded={creating} onclick={() => (creating = !creating)}>
@@ -421,7 +429,7 @@
     </div>
 
     {#if creating}
-      <Card dashed style="--card-pad: 16px; margin-top: 18px">
+      <Card dashed style="--card-pad: 20px">
       <form
         method="POST"
         action="?/create"
@@ -464,8 +472,7 @@
       <div class="group-label"><Eyebrow>{t('settings.inUseCount', { n: inUse.length })}</Eyebrow></div>
       <ul class="grants">
         {#each inUse as g (g.token)}
-          <Card as="li" style="--card-pad: 14px 16px">
-          <div class="grant">
+          <li class="grant">
             <span class="face"><Bolota name={g.delegate_login} size={30} /></span>
             <div class="grant-main">
               <Text as="span" size="sm"><b>{g.delegate_login}</b></Text>
@@ -476,8 +483,7 @@
               <Button size="sm" onclick={() => (revokeTarget = g)} tone="danger">{t('common.revoke')}</Button>
             </div>
             {#if editingToken === g.token}{@render editSections(g)}{/if}
-          </div>
-          </Card>
+          </li>
         {/each}
       </ul>
     {/if}
@@ -487,8 +493,7 @@
       <div class="hint"><Text size="sm" tone="muted">{t('settings.inviteLinksHint')}</Text></div>
       <ul class="grants">
         {#each pending as g (g.token)}
-          <Card as="li" style="--card-pad: 14px 16px">
-          <div class="grant pending">
+          <li class="grant pending">
             <Tag tone="alpha" mark="dash">{t('settings.stageWaiting')}</Tag>
             <div class="grant-link"><Code>{linkFor(g.token)}</Code></div>
             <div class="actions">
@@ -505,13 +510,11 @@
             </div>
             <div class="grant-sections">{@render sectionChips(g.sections)}</div>
             {#if editingToken === g.token}{@render editSections(g)}{/if}
-          </div>
-          </Card>
+          </li>
         {/each}
       </ul>
     {/if}
 
-    <Divider />
     <div class="sub-block">
       <div class="group-label"><Eyebrow>{t('settings.sharedWithYou')}</Eyebrow></div>
       {#if !receivedKnown}
@@ -521,8 +524,7 @@
       {:else}
         <ul class="grants">
           {#each received as r (r.owner_user_id)}
-            <Card as="li" style="--card-pad: 14px 16px">
-            <div class="grant">
+            <li class="grant">
               <span class="face"><Bolota name={r.owner_login} size={30} /></span>
               <div class="grant-main">
                 <Text as="span" size="sm"><b>{r.owner_login}</b></Text>
@@ -538,18 +540,15 @@
                   tone="danger"
                 >{t('common.leave')}</Button>
               </div>
-            </div>
-            </Card>
+            </li>
           {/each}
         </ul>
       {/if}
     </div>
-  </Card>
   </section>
 
-  <section id="devices" class="settings-section" tabindex="-1" aria-labelledby="h-devices">
-  <Card>
-    <div class="sec-title"><Heading level={6} as="h2" id="h-devices">{t('settings.devices')}</Heading></div>
+  <section id="devices" hidden={active !== '#devices'} class="settings-section" tabindex="-1" aria-labelledby="h-devices">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-devices">{t('settings.devices')}</Heading></div>
     <div class="hint"><Text size="sm" tone="muted">{t('settings.devicesHint')}</Text></div>
 
     {#if devicesDegraded}
@@ -559,8 +558,7 @@
     {:else}
       <ul class="grants">
         {#each deviceGrants as g (g.grantId)}
-          <Card as="li" style="--card-pad: 14px 16px">
-          <div class="grant device-grant">
+          <li class="grant device-grant">
             <div class="grant-main">
               <Text as="span" size="sm"><b>{g.deviceName || t('settings.deviceUnnamed')}</b></Text>
               <div class="grant-sections">
@@ -576,12 +574,10 @@
             <div class="actions">
               <Button size="sm" onclick={() => (revokeDeviceTarget = g)} tone="danger">{t('common.revoke')}</Button>
             </div>
-          </div>
-          </Card>
+          </li>
         {/each}
       </ul>
 
-      <Divider />
       <div class="row">
         <div class="row-text">
           <Text as="span" size="sm"><b>{t('settings.revokeAllDevices')}</b></Text>
@@ -590,13 +586,11 @@
         <Button onclick={() => (revokeAllDevicesOpen = true)} tone="danger">{t('settings.revokeAllDevices')}</Button>
       </div>
     {/if}
-  </Card>
   </section>
 
-  <section id="notifications" class="settings-section" tabindex="-1" aria-labelledby="h-notifications">
-  <Card>
+  <section id="notifications" hidden={active !== '#notifications'} class="settings-section" tabindex="-1" aria-labelledby="h-notifications">
     <div class="sec-head">
-      <Heading level={6} as="h2" id="h-notifications">{t('settings.notifications')}</Heading>
+      <Heading level={5} as="h2" id="h-notifications">{t('settings.notifications')}</Heading>
       {#if unreadIds.length > 0}
         <form method="POST" action="?/markAllRead" use:enhance>
           <input type="hidden" name="ids" value={unreadIds.join(',')} />
@@ -609,10 +603,12 @@
     {:else}
       <ul class="notif-list">
         {#each shownNotifications as n (n.id)}
-          <Card as="li" raised={!n.read} style="--card-pad: 12px 14px"><div class="notif-item">
+          <li class="notif-item">
             <Tag tone={LEVEL_TONE[n.level] ?? 'quiet'}>{levelLabel(n.level)}</Tag>
             <div class="notif-text">
-              <Text as="span" size="sm"><b>{n.title}</b></Text>
+              <Text as="span" size="sm">
+                {#if n.read}{n.title}{:else}<strong>{n.title}</strong>{/if}
+              </Text>
               <Text size="sm" tone="muted">{n.body}</Text>
               <Text as="span" size="xs" tone="muted">{stampFormat.format(new Date(n.created_at))}</Text>
             </div>
@@ -622,7 +618,7 @@
                 <Button type="submit" variant="ghost" size="sm">{t('common.read')}</Button>
               </form>
             {/if}
-          </div></Card>
+          </li>
         {/each}
       </ul>
       {#if hiddenNotificationCount > 0}
@@ -633,23 +629,21 @@
         </div>
       {/if}
     {/if}
-  </Card>
   </section>
 
-  <section id="preferences" class="settings-section" tabindex="-1" aria-labelledby="h-preferences">
-  <Card>
-    <div class="sec-title"><Heading level={6} as="h2" id="h-preferences">{t('settings.preferences')}</Heading></div>
+  <section id="preferences" hidden={active !== '#preferences'} class="settings-section" tabindex="-1" aria-labelledby="h-preferences">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-preferences">{t('settings.preferences')}</Heading></div>
     <div class="row">
       <div class="row-text">
-        <Text as="span" size="sm" id="lang-label">{t('settings.language')}</Text>
+        <Text as="span" size="sm" id="lang-label"><b>{t('settings.language')}</b></Text>
         <Text size="sm" tone="muted">{t('settings.languageHint')}</Text>
       </div>
       <LangSwitch selected={savedLocale} />
     </div>
     {#if data.emailPreferences}
-      <div class="row">
+      <div class="row row-toggle">
         <div class="row-text">
-          <Text as="span" size="sm">{t('marketing.email')}</Text>
+          <Text as="span" size="sm"><b>{t('marketing.email')}</b></Text>
           <Text size="sm" tone="muted" id="marketing-status">{t(`marketing.${marketingStatus}`)}</Text>
           <Text size="sm" tone="muted" id="marketing-disclosure">
             {t('marketing.optIn', { contact: SITE.supportEmail })}
@@ -678,16 +672,14 @@
         </div>
       </div>
     {/if}
-  </Card>
   </section>
 
-  <section id="public-pages" class="settings-section" tabindex="-1" aria-labelledby="h-public-pages">
-  <Card>
-    <div class="sec-title"><Heading level={6} as="h2" id="h-public-pages">{t('settings.publicPages')}</Heading></div>
+  <section id="public-pages" hidden={active !== '#public-pages'} class="settings-section" tabindex="-1" aria-labelledby="h-public-pages">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-public-pages">{t('settings.publicPages')}</Heading></div>
     {#each pageRows as row (row.key)}
-      <div class="row">
+      <div class="row row-toggle">
         <div class="row-text">
-          <Text as="span" size="sm" id="{row.key}-page-label">{t(PAGE_LABEL[row.key])}</Text>
+          <Text as="span" size="sm" id="{row.key}-page-label"><b>{t(PAGE_LABEL[row.key])}</b></Text>
           <Text size="sm" tone="muted" id="{row.key}-page-hint">{t(PAGE_HINT[row.key], { url: row.url })}</Text>
           {#if row.delayed}
             <Text size="sm" tone="muted">{t(PAGE_DELAYED[row.key])}</Text>
@@ -699,12 +691,10 @@
         </form>
       </div>
     {/each}
-  </Card>
   </section>
 
-  <section id="api-keys" class="settings-section" tabindex="-1" aria-labelledby="h-api-keys">
-  <Card>
-    <div class="sec-title"><Heading level={6} as="h2" id="h-api-keys">{t('fetches.keysTitle')}</Heading></div>
+  <section id="api-keys" hidden={active !== '#api-keys'} class="settings-section" tabindex="-1" aria-labelledby="h-api-keys">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-api-keys">{t('fetches.keysTitle')}</Heading></div>
     <div class="hint"><Text size="sm" tone="muted">{t('settings.keysHint')}</Text></div>
     <FetchKeyManager
       keys={fetchKeys}
@@ -713,24 +703,20 @@
       onSetKey={handleSetKey}
       onDeleteKey={handleDeleteKey}
     />
-  </Card>
   </section>
 
-  <section id="import" class="settings-section" tabindex="-1" aria-labelledby="h-import">
-  <Card>
+  <section id="import" hidden={active !== '#import'} class="settings-section" tabindex="-1" aria-labelledby="h-import">
     <div class="sec-head">
       <div class="sec-intro">
-        <Heading level={6} as="h2" id="h-import">{t('settings.importSetup')}</Heading>
+        <Heading level={5} as="h2" id="h-import">{t('settings.importSetup')}</Heading>
         <Text size="sm" tone="muted">{t('settings.importSetupHint')}</Text>
       </div>
       <ButtonLink href="/settings/import" variant="secondary">{t('settings.importSetupCta')}</ButtonLink>
     </div>
-  </Card>
   </section>
 
-  <section id="danger-zone" class="settings-section danger-section" tabindex="-1" aria-labelledby="h-danger">
-  <Card tone="danger">
-    <div class="sec-title"><Heading level={6} as="h2" id="h-danger">{t('settings.dangerZone')}</Heading></div>
+  <section id="danger-zone" hidden={active !== '#danger-zone'} class="settings-section danger-section" tabindex="-1" aria-labelledby="h-danger">
+    <div class="sec-title"><Heading level={5} as="h2" id="h-danger">{t('settings.dangerZone')}</Heading></div>
     <div class="hint"><Text size="sm" tone="muted">{t('settings.dangerZoneHint')}</Text></div>
     <div class="row">
       <div class="row-text">
@@ -746,7 +732,6 @@
       </div>
       <Button onclick={() => (deleteOpen = true)} tone="danger">{t('settings.deleteAccount')}</Button>
     </div>
-  </Card>
   </section>
     </div>
   </div>
@@ -890,18 +875,27 @@
 {/if}
 
 <style>
+  .settings { container: settings / inline-size; }
   .settings-section {
+    min-width: 0;
     --btn-min-h: 44px;
     scroll-margin-top: calc(80px + env(safe-area-inset-top, 0px));
   }
+  .settings-section[hidden], .compact-nav { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-section:not([hidden]) { animation: show-section var(--bb-dur-base) var(--bb-ease-out-expo); }
+  }
+  @keyframes show-section { from { opacity: 0; transform: translateY(4px); } }
   .settings-section:focus { outline: none; }
 
   .layout {
     display: grid;
-    gap: 16px 40px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px clamp(32px, 5cqw, 56px);
+    --settings-line: color-mix(in srgb, currentColor 10%, transparent);
     --bb-tabs-sticky-top: calc(var(--bb-topbar-height) + 68px);
   }
-  @media (min-width: 761px) {
+  @container settings (min-width: 50rem) {
     .layout { grid-template-columns: 12rem minmax(0, 1fr); align-items: start; }
     .rail {
       position: sticky;
@@ -914,23 +908,26 @@
     }
   }
   .rail { display: grid; align-content: start; gap: 24px; min-width: 0; }
-  .board { display: none; }
-  @media (min-width: 761px) {
-    .board { display: block; }
-  }
-  .board-body {
+  .board {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 16px;
+    flex-flow: row wrap;
+    gap: 12px 20px;
+    align-items: center;
+    padding-block: 20px;
+    border-top: 1px solid var(--settings-line);
+  }
+  @container settings (width < 50rem) {
+    .wide-nav { display: none; }
+    .compact-nav { display: block; min-width: 0; }
   }
   .board-row { display: flex; align-items: center; gap: 8px; transition: opacity var(--bb-dur-fast) ease; }
   .board-row.is-unknown { opacity: 0; }
 
-  .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .stack { container: settings-list / inline-size; display: flex; flex-direction: column; gap: 56px; min-width: 0; max-width: 60rem; }
 
-  .sec-title { margin-bottom: 6px; }
-  .hint { margin: 0 0 12px; }
+  .sec-title { margin-bottom: 4px; }
+  .sec-title + .row { margin-top: 12px; }
+  .hint { margin: 0 0 16px; max-width: 65ch; }
 
   .sec-head {
     display: flex;
@@ -940,41 +937,47 @@
     flex-wrap: wrap;
   }
   .sec-head:not(:last-child) { margin-bottom: 16px; }
-  .sec-intro { display: grid; gap: 4px; }
+  .sec-intro { display: grid; gap: 4px; flex: 1 1 18rem; min-width: 0; max-width: 65ch; }
 
   .group-label { margin: 24px 0 8px; }
+  .sub-block { margin-top: 40px; }
   .sub-block .group-label { margin-top: 0; }
 
   .identity {
     display: flex;
     align-items: center;
     gap: 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--settings-line);
   }
   .identity-face { flex: none; display: flex; }
-  .identity-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .identity-main { overflow-wrap: anywhere; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .identity-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 12px 0 0;
+    padding: 16px 0;
+    border-top: 1px solid var(--settings-line);
   }
-  .row-text { display: grid; gap: 4px; }
   .replay-control { display: flex; align-items: center; gap: 8px; }
+  .row-text { display: grid; gap: 4px; flex: 1; min-width: 0; max-width: 65ch; overflow-wrap: anywhere; }
   .create-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 
-  .grants { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .grants, .notif-list { list-style: none; margin: 0; padding: 0; }
   .grant {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--settings-line);
   }
   .grant.device-grant { grid-template-columns: minmax(0, 1fr) auto; }
 
   .face { flex: none; display: flex; }
-  .grant-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .grant-main { overflow-wrap: anywhere; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .grant-link {
     min-width: 0;
     overflow: hidden;
@@ -990,19 +993,25 @@
 
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-  .notif-list { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
   .notif-item {
-    display: flex; align-items: flex-start; gap: 12px;
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--settings-line);
   }
-  .notif-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+
+  .notif-text { overflow-wrap: anywhere; flex: 1; min-width: 0; display: grid; gap: 4px; }
   .notif-more { margin-top: 12px; }
 
-  .danger-section { margin-top: 32px; }
+  .danger-section { margin-top: 16px; }
 
-  @media (max-width: 760px) {
+  @container settings (max-width: 47rem) {
+    .stack { gap: 40px; }
+  }
+  @container settings-list (max-width: 40rem) {
     .row, .identity { flex-direction: column; align-items: stretch; }
+    .row.row-toggle { flex-direction: row; align-items: flex-start; }
     .sec-head { --btn-w: 100%; --btn-justify: center; }
-    .grant { grid-template-columns: minmax(0, 1fr); }
+    .grant, .grant.device-grant { grid-template-columns: minmax(0, 1fr); }
     .grant .actions { --btn-w: 100%; --btn-justify: center; }
     .grant-link { white-space: normal; word-break: break-all; }
     .notif-item { flex-wrap: wrap; }

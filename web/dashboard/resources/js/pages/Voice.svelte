@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
   import { untrack } from 'svelte';
   import { type SubmitFunction } from '$app/forms';
   import { beforeNavigate, invalidateAll } from '$app/navigation';
@@ -125,7 +126,6 @@
 
   let side = $state<HTMLElement>();
   let sideTop = $state(0);
-  let sideBottom = $state(0);
 
   $effect(() => {
     if (!side) return;
@@ -134,8 +134,6 @@
       element.style.position = 'static';
       sideTop = element.getBoundingClientRect().top + scrollY;
       element.style.position = '';
-      const split = element.parentElement?.getBoundingClientRect();
-      sideBottom = split ? document.documentElement.scrollHeight - (split.bottom + scrollY) : 0;
     };
     measure();
     addEventListener('resize', measure);
@@ -190,6 +188,7 @@
   <PageHead>
     <span class="page-title">
       <bb-fit class="page-title-copy"><span data-fit="">{t('nav.voice')}</span></bb-fit>
+      <BetaLabel premium />
     </span>
   </PageHead>
 {/snippet}
@@ -198,12 +197,12 @@
   <VoiceLocked />
 {:else if ready && allowance}
   <section class="screen active split">
-    <aside class="split-side" bind:this={side} style="--side-top: {sideTop}px; --side-bottom: {sideBottom}px">
+    <aside class="split-side" bind:this={side} style="--side-top: {sideTop}px">
       {@render title()}
       <VoiceStage {allowance} voice={values.voice} onVoice={selectVoice} />
     </aside>
     <div class="split-main">
-      <PageNotice tone="warning" visible={paused}>{pausedCopy}</PageNotice>
+      <PageNotice tone="warning" visible={paused} gap="var(--bb-space-4)">{pausedCopy}</PageNotice>
       {#if allowance.limit_tokens > 0 && overlay}
         <VoiceOverlayCard configured={!!overlayUrl || overlay.configured} url={overlayUrl}
           error={overlayError} busy={pending === 'rotateOverlay'} disabled={pending !== null} submit={submitOverlay}
@@ -260,19 +259,30 @@
   .status-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; gap: var(--bb-space-3); }
   .status-tag { justify-self: end; min-inline-size: 0; max-inline-size: 100%; }
   .status-copy { block-size: 2.75rem; min-inline-size: 0; align-content: center; }
-  .split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: var(--bb-space-7); align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(260px, 32%) minmax(0, 1fr); gap: clamp(40px, 6vw, 112px); align-items: start; }
   .split-side {
     position: sticky;
     top: var(--side-top);
-    block-size: calc(100dvh - var(--side-top) - var(--side-bottom));
+    block-size: calc(100dvh - var(--side-top) - var(--bb-dock-clearance));
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(140px, 1fr) auto auto;
+    max-block-size: 820px;
+    min-block-size: 0;
     gap: var(--bb-space-4);
     min-inline-size: 0;
-    overflow: hidden;
+    overflow: auto;
   }
-  .split-main { display: grid; gap: var(--bb-space-4); min-inline-size: 0; }  @media (max-width: 900px) {
+  .split-main { display: grid; min-inline-size: 0; padding-top: var(--bb-space-2); }
+  .split-main > :global(.voice-section + .voice-section) {
+    border-top: 1px solid var(--bb-border);
+    margin-top: var(--bb-space-6);
+    padding-top: var(--bb-space-6);
+  }
+  @media (min-width: 901px) and (max-height: 780px) {
+    .split-side { --wheel-rows: 3; gap: var(--bb-space-2); grid-template-rows: auto minmax(100px, 1fr) auto auto; }
+  }
+  @media (max-width: 900px) {
     .split { grid-template-columns: minmax(0, 1fr); }
-    .split-side { position: static; block-size: auto; grid-template-rows: none; overflow: visible; }
+    .split-side { position: static; block-size: auto; min-block-size: 0; max-block-size: none; grid-template-rows: none; overflow: visible; }
   }
 </style>

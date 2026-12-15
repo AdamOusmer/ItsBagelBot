@@ -3,6 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
 
@@ -63,12 +64,16 @@
     <ul class="ov-attention__list">
       {#each issues as issue (issue.id)}
         <li>
+          {#if issue.id === 'pending-invites'}
+            <TextLink href={issue.href} variant="inline">{issue.cta} ({pendingShares})</TextLink>
+          {:else}
           <AlertBanner tone="warning" flush role="note" stack>
             {issue.text}
             {#snippet actions()}
               <ButtonLink href={issue.href} variant="secondary" data-sveltekit-reload={issue.reload ? '' : undefined}>{issue.cta}</ButtonLink>
             {/snippet}
           </AlertBanner>
+          {/if}
         </li>
       {/each}
     </ul>

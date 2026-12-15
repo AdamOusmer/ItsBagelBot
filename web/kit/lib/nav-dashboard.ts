@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { SITE_LOGO } from './site-logo';
 import type { IconName } from '@bagel/ui/lib/icons';
 import type { NavChild, NavGroupDef, NavLink } from './types';
 import type { MessageKey } from './i18n/keys';
-import { navGroups, navItems, resolveSection, type SectionDef } from './nav-core';
+import { identity, navGroups, navItems, resolveSection, type SectionDef } from './nav-core';
 
 export const GRANTABLE_SECTIONS = ['commands', 'modules', 'channelpoints', 'billing'] as const;
 export type GrantSection = (typeof GRANTABLE_SECTIONS)[number];
@@ -31,7 +32,7 @@ export interface DashboardSectionDef extends SectionDef {
   /** Visible when any of these existing delegation grants opens the page. */
   grantsAny?: readonly GrantSection[];
   offline?: boolean;
-  beta?: boolean;
+  beta?: 'open' | 'premium';
 }
 
 export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
@@ -58,7 +59,7 @@ export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
     href: '/flows',
     match: ['/flows'],
     ownerOnly: true,
-    beta: true
+    beta: 'premium'
   },
   {
     id: 'modules',
@@ -82,7 +83,7 @@ export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
     icon: 'waveform',
     href: '/voice',
     match: ['/voice'],
-    beta: true,
+    beta: 'premium',
     ownerOnly: true
   },
   {
@@ -91,7 +92,7 @@ export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
     icon: 'overlay',
     href: '/overlays',
     match: ['/overlays'],
-    beta: true,
+    beta: 'open',
     ownerOnly: true
   },
   {
@@ -121,41 +122,51 @@ type NavOpts = {
   sections: readonly string[];
   section: SectionId;
   t?: (key: MessageKey) => string;
+  location?: string;
   moduleLinks: readonly NavChild[];
   overlayLinks?: readonly NavChild[];
 };
 
-function grantedTo(def: DashboardSectionDef, sections: readonly string[]): boolean {
-  if (def.grantsAny) return def.grantsAny.some((grant) => sections.includes(grant));
-  return !def.grant || sections.includes(def.grant);
-}
-
 function sectionVisible(def: DashboardSectionDef, opts: NavOpts): boolean {
   if (def.offline) return false;
   if (!opts.isDelegate) return true;
-  return !def.ownerOnly && grantedTo(def, opts.sections);
+  if (def.ownerOnly) return false;
+  if (def.grantsAny) return def.grantsAny.some(grant => opts.sections.includes(grant));
+  return !def.grant || opts.sections.includes(def.grant);
 }
 
 export function dashboardNavItems(opts: NavOpts): NavLink[] {
-  const { section } = opts;
-  const betaHrefs = new Set(DASHBOARD_SECTIONS.filter((def) => def.beta).map((def) => def.href));
-  const betaLabel = opts.t ? opts.t('nav.beta') : 'nav.beta';
-  const links = navItems({
+  const { section, location } = opts;
+  const children: Partial<Record<SectionId, readonly NavChild[]>> = {
+    modules: opts.moduleLinks,
+    overlays: opts.overlayLinks
+  };
+  const t = opts.t ?? identity;
+  return navItems({
+    badge: ({ beta }) => {
+      if (!beta) return;
+      const logo = beta === 'premium' ? { src: SITE_LOGO.premium, alt: t('billing.premiumOnly') } : undefined;
+      return { label: t('nav.beta'), logo };
+    },
     sections: DASHBOARD_SECTIONS,
     visible: (def) => sectionVisible(def, opts),
     current: (def) => section === def.id,
-    children: (def) => {
-      if (def.id === 'modules') return [...opts.moduleLinks];
-      if (def.id === 'overlays') return opts.overlayLinks?.slice();
-    },
-    t: opts.t
+    children: ({ id }) => children[id]?.map(link =>
+      location === link.href || location?.startsWith(link.href + '/') ? { ...link, current: true } : link
+    ),
+    t
   });
-  return links.map((link) => (betaHrefs.has(link.href) ? { ...link, count: betaLabel } : link));
+}
+
+const shortcuts = new Set(['/', '/commands', '/modules', '/billing']);
+
+export function dashboardDockItems(items: readonly NavLink[]): NavLink[] {
+  return [...items].sort((a, b) => Number(shortcuts.has(b.href)) - Number(shortcuts.has(a.href)));
 }
 
 export function dashboardNavGroups(
   items: readonly NavLink[],
-  t?: (key: MessageKey) => string
+  t: (key: MessageKey) => string = identity
 ): NavGroupDef[] {
-  return navGroups(t ? t('nav.manage') : 'nav.manage', items);
+  return navGroups(t('nav.manage'), items);
 }

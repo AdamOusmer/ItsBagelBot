@@ -30,6 +30,7 @@
     unit?: string;
     label: string;
     height?: number;
+    bars?: boolean;
     uid?: string;
     class?: string;
   };
@@ -42,6 +43,7 @@
     unit = '',
     label,
     height = 178,
+    bars = false,
     uid,
     class: className = '',
     ...rest
@@ -107,30 +109,40 @@
     aria-hidden="true"
     focusable="false"
   >
-    <defs>
-      <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--bb-green-glow)" stop-opacity="0.3" />
-        <stop offset="100%" stop-color="var(--bb-green-glow)" stop-opacity="0.02" />
-      </linearGradient>
-    </defs>
-    <line x1="0" y1="44" x2={AREA_W} y2="44" class="bb-area__grid" />
-    <line x1="0" y1="94" x2={AREA_W} y2="94" class="bb-area__grid" />
-    <line
-      x1="0"
-      y1={AREA_PLOT_BOTTOM}
-      x2={AREA_W}
-      y2={AREA_PLOT_BOTTOM}
-      class="bb-area__grid bb-area__grid--base"
-    />
-    <path d={geo.fill} fill="url(#{gradientId})" />
-    <path d={geo.line} class="bb-area__line" />
-    <g class="bb-area__ticks">
-      {#each geo.marks as tx (tx)}
-        <line x1={tx} y1={AREA_TICK_TOP} x2={tx} y2={AREA_TICK_BOTTOM} />
+    {#if bars && interactive}
+      {@const step = AREA_W / (values.length - 1)}
+      {@const scale = (AREA_PLOT_BOTTOM - AREA_PLOT_TOP) / Math.max(1, ...values)}
+      {#each values as value, i}
+        {@const h = Math.max(4, value * scale)}
+        <rect x={i * step - step * 0.32} y={AREA_PLOT_BOTTOM - h} width={step * 0.64} height={h}
+          rx={step * 0.32} fill={index === i ? 'var(--bb-white)' : 'var(--bb-tan)'} opacity={value || index === i ? 1 : 0.22} />
       {/each}
-    </g>
+    {:else}
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--bb-green-glow)" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="var(--bb-green-glow)" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <line x1="0" y1="44" x2={AREA_W} y2="44" class="bb-area__grid" />
+      <line x1="0" y1="94" x2={AREA_W} y2="94" class="bb-area__grid" />
+      <line
+        x1="0"
+        y1={AREA_PLOT_BOTTOM}
+        x2={AREA_W}
+        y2={AREA_PLOT_BOTTOM}
+        class="bb-area__grid bb-area__grid--base"
+      />
+      <path d={geo.fill} fill="url(#{gradientId})" />
+      <path d={geo.line} class="bb-area__line" />
+      <g class="bb-area__ticks">
+        {#each geo.marks as tx (tx)}
+          <line x1={tx} y1={AREA_TICK_TOP} x2={tx} y2={AREA_TICK_BOTTOM} />
+        {/each}
+      </g>
+    {/if}
   </svg>
-  {#if last}
+  {#if last && !bars}
     <span class="bb-area__dot" style="left: {percent(last.x)}; top: {percent(last.y)}"></span>
   {/if}
   {#if spot}

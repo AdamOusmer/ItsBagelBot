@@ -7,8 +7,8 @@
   import Label from '@bagel/ui/svelte/Label.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import type { IconName } from '@bagel/ui/lib/icons';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { clockFace, type ActivityFeed, type ActivityKind } from '#lib/overview-live';
 
@@ -25,15 +25,9 @@
     queue: 'overview.kindQueue'
   };
 
-  type KindTone = 'success' | 'warning' | 'info' | 'neutral';
-
-  const KIND_TONE: Record<ActivityKind, KindTone> = {
-    command: 'success',
-    timer: 'warning',
-    reward: 'warning',
-    loyalty: 'neutral',
-    event: 'info',
-    queue: 'neutral'
+  const symbols: Record<ActivityKind, IconName> = {
+    command: 'commands', timer: 'clock', reward: 'start',
+    loyalty: 'coins', event: 'users', queue: 'music'
   };
 
   const footer = $derived.by(() => {
@@ -54,12 +48,11 @@
     {#if feed.ok && feed.rows.length}
       {#if stale}
         <Tag tone="quiet" mark="hollow">{t('overview.feedReconnecting')}</Tag>
-      {:else}
-        <Tag tone="incoming" mark="plus" sweep>{t('overview.feedLive')}</Tag>
+
       {/if}
     {/if}
   </div>
-  <Divider flush />
+
 
   {#if !feed.ok}
     <div class="ov-log__empty"><Text size="sm" tone="muted">{t('overview.feedUnavailable')}</Text></div>
@@ -72,16 +65,16 @@
     <ul class="ov-log__list" class:ov-log__list--stale={stale}>
       {#each feed.rows as row (row.id)}
         <li class="ov-log__row">
-          <span class="ov-log__time"><Text as="span" size="xs" mono tone="muted">{clockFace(row.at, locale)}</Text></span>
-          <span class="ov-log__kind"><Tag tone={KIND_TONE[row.kind]} bare>{t(KIND_LABEL[row.kind])}</Tag></span>
-          <span class="ov-log__text"><Text as="span" size="sm" truncate>{row.text}</Text></span>
-          <span class="ov-log__meta"><Text as="span" size="xs" mono tone="muted">{row.meta}</Text></span>
+          <span class="ov-log__kind" role="img" aria-label={t(KIND_LABEL[row.kind])} title={t(KIND_LABEL[row.kind])}>
+            <Icon name={symbols[row.kind]} size={17} />
+          </span>
+          <span class="ov-log__text" title={row.meta}>{row.text}</span>
+          <span class="ov-log__time">{clockFace(row.at, locale)}</span>
         </li>
       {/each}
     </ul>
     <div class="ov-log__foot">
-      <Label mono as="span">{footer}</Label>
-      <TextLink href="/commands" label={`${t('overview.fullLog')} →`} />
+      <Label as="span">{footer}</Label>
     </div>
   {/if}
 </Card>
@@ -92,9 +85,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 16px 20px 12px;
+    padding: 12px 0 16px;
   }
   .ov-log__list {
+    max-height: 280px;
+    overflow:auto;
+    scrollbar-width:thin;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -104,56 +100,38 @@
     opacity: 0.55;
   }
   .ov-log__row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 20px;
-    animation: ov-feed-in var(--bb-dur-base) var(--bb-ease-out-expo) both;
-  }
-  .ov-log__time {
-    flex: none;
-    width: 4.75rem;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    padding:10px 0;
+    min-height:56px;
   }
   .ov-log__kind {
-    flex: none;
-    display: flex;
-    justify-content: center;
-    min-width: 78px;
+    flex:none;
+    display:grid;
+    place-items:center;
+    width:34px;
+    height:34px;
+    border-radius:var(--bb-radius-pill);
+    color:var(--bb-tan-light);
+    background:rgba(var(--bb-tan-rgb),.085);
   }
   .ov-log__text {
-    flex: 1;
-    min-width: 0;
+    flex:1;
+    font: 450 14px/1.45 var(--bb-font-body);
+    overflow-wrap:anywhere;
   }
-  .ov-log__meta {
-    flex: none;
+  .ov-log__time {
+    flex:none;
+    color:var(--bb-muted);
+    font: 400 13px/1.4 var(--bb-font-body);
+    font-variant-numeric:tabular-nums;
+    margin-right:8px;
   }
-  .ov-log__foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 20px;
-  }
-  .ov-log__empty {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 20px;
-  }
-
-  @media (max-width: 640px) {
-    .ov-log__meta {
-      display: none;
-    }
-    .ov-log__kind {
-      min-width: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ov-log__row {
-      animation: none;
-    }
+  .ov-log__foot {padding:14px 0}
+  .ov-log__empty {padding:16px 0}
+  @media(max-width:600px){
+    .ov-log__row {gap:10px}
+    .ov-log__time {margin-right:0}
   }
 </style>

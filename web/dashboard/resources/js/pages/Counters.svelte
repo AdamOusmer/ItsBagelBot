@@ -6,7 +6,7 @@
   import { goto, invalidateAll } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -511,35 +511,51 @@
   <FieldError id="counter-rename-err" message={sub.renameError} />
 {/snippet}
 
-<section class="screen active">
-  <PageHead eyebrow={t('counters.eyebrow')} description={t('counters.description')}>
+<section class="screen active" aria-label={t('counters.eyebrow')}>
+  <ModulePageHead id="counters" description={t('counters.description')}>
     {t('counters.titlePre')}<em>{t('counters.titleEm')}</em>
-  </PageHead>
+    {#snippet trailing()}
+      <Button variant="primary" onclick={openNew} disabled={expanded === NEW}>
+        <Icon name="plus" size={16} />
+        <bb-fit>{t('counters.create')}</bb-fit>
+      </Button>
+    {/snippet}
+  </ModulePageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('counters.degraded')}</AlertBanner>
   {/if}
 
-  <PageToolbar>
-    {#snippet leading()}
-      <SegmentedControl
-        options={scopeOptions}
-        bind:value={scopeLabelPicked}
-        label={t('counters.filterAria')}
-      />
-    {/snippet}
-    {#snippet trailing()}
-      <div class="toolbar-search">
-        <SearchInput fill placeholder={t('counters.searchPlaceholder')} bind:value={search} debounceMs={200} />
-      </div>
-      <Button variant="primary" onclick={openNew} disabled={expanded === NEW}>
-        {t('counters.create')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
+  {#if items.length}
+    <div class="filters">
+      <PageToolbar class="counter-tools">
+        {#snippet leading()}
+          <div class="toolbar-search">
+            <SearchInput
+              fill
+              placeholder={t('counters.searchPlaceholder')}
+              aria-label={t('counters.searchPlaceholder')}
+              bind:value={search}
+              debounceMs={200}
+            />
+          </div>
+        {/snippet}
+        {#snippet trailing()}
+          <div class="scopes">
+            <SegmentedControl
+              class="bb-tabs--plain"
+              options={scopeOptions}
+              bind:value={scopeLabelPicked}
+              label={t('counters.filterAria')}
+            />
+          </div>
+        {/snippet}
+      </PageToolbar>
+    </div>
+  {/if}
 
-  <DeckLayout inspecting={expanded !== null}>
-    <DeckList>
+  <DeckLayout easeOpen inspecting={expanded !== null}>
+    <DeckList plain>
       {#if rows.length}
         <div role="list" aria-label={t('counters.listTitle')}>
           {#each rows as c, i (c.name)}
@@ -553,9 +569,7 @@
           {/each}
         </div>
       {:else if items.length === 0}
-        <EmptyState title={t('counters.emptyTitle')} body={t('counters.emptySub')}>
-          <Button variant="primary" onclick={openNew}>{t('counters.create')}</Button>
-        </EmptyState>
+        <EmptyState title={t('counters.emptyTitle')} body={t('counters.emptySub')} />
       {:else}
         <EmptyState title={t('counters.noneMatch')}>
           <Button variant="secondary" onclick={clearFilters}>{t('counters.clearFilters')}</Button>
@@ -902,7 +916,9 @@
 </form>
 
 <style>
-  .toolbar-search { width: 220px; max-width: 100%; }
+  .filters { container-type: inline-size; --page-toolbar-after: 24px; }
+  .toolbar-search { flex: 1 1 100%; min-width: 0; }
+  .scopes { flex: 0 0 auto; max-width: 66%; min-width: 0; }
 
   .rename-row { display: flex; align-items: center; gap: 8px; }
 
@@ -913,7 +929,6 @@
     justify-content: flex-end;
     gap: var(--bb-space-2);
     padding: var(--bb-space-3) var(--bb-space-4);
-    background: var(--bb-bg-1);
     flex: none;
   }
 
@@ -957,7 +972,8 @@
   .add-foot { display: flex; align-items: flex-end; gap: var(--bb-space-2); }
   .add-val { flex: none; width: 96px; --field-mb: 0; }
 
-  @media (max-width: 760px) {
-    .toolbar-search { width: 100%; }
+  @container (max-width: 780px) {
+    .filters :global(.counter-tools) { flex-wrap: wrap; }
+    .scopes { max-width: 100%; }
   }
 </style>

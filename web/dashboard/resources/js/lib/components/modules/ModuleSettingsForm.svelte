@@ -4,7 +4,6 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SaveStatus, { type SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -52,7 +51,6 @@
 
 {#each (def.settings ?? []).filter((s) => !s.hidden) as field (field.key)}
   {@const needs = requiredDef(field)}
-  <Divider flush />
   {#if field.type === 'toggle'}
     <div class="setting-row toggle">
       <SwitchRow
@@ -73,7 +71,7 @@
     <div class="setting-row">
       <label class="tr-text" for={fieldId(field)}>
         <Text as="span" size="sm">{fieldCopy(field, 'label')}</Text>
-        {#if fieldCopy(field, 'help')}<Text as="span" size="xs" tone="muted">{fieldCopy(field, 'help')}</Text>{/if}
+        {#if fieldCopy(field, 'help')}<Text as="span" size="sm" tone="muted">{fieldCopy(field, 'help')}</Text>{/if}
       </label>
       <SaveStatus state={modStatus[`setting:${field.key}`] ?? 'idle'} />
       <TimezonePicker id={fieldId(field)} value={config[field.key] ?? ''} zones={tzZones} disabled={locked} onPick={(tz) => saveSetting(field, tz)} />
@@ -92,7 +90,7 @@
     <div class="setting-row {field.type === 'textarea' ? 'stacked' : ''}">
       <label class="tr-text" for={fieldId(field)}>
         <Text as="span" size="sm">{fieldCopy(field, 'label')}</Text>
-        {#if fieldCopy(field, 'help')}<Text as="span" size="xs" tone="muted">{fieldCopy(field, 'help')}</Text>{/if}
+        {#if fieldCopy(field, 'help')}<Text as="span" size="sm" tone="muted">{fieldCopy(field, 'help')}</Text>{/if}
       </label>
       <SaveStatus state={modStatus[`setting:${field.key}`] ?? 'idle'} />
       {#if field.type === 'select'}
@@ -130,7 +128,6 @@
     </div>
   {/if}
   {#if needs}
-    <Divider flush />
     <div class="disabled-note">
       <AlertBanner tone="warning" stack>
         {t('modules.settingNeeds', { module: tModuleLabel(t, needs) })}
@@ -143,27 +140,28 @@
 {/each}
 
 <style>
-  .tr-text { display: flex; flex-direction: column; gap: 4px; margin-right: auto; min-width: 0; }
+  .tr-text { display: flex; flex-direction: column; gap: 5px; margin-right: auto; min-width: 0; }
 
   .disabled-note {
     padding: 12px 16px 16px;
   }
 
   .setting-row {
-    --input-w: min(260px, 44vw);
+    --input-w: min(320px, 46%);
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 16px;
+    padding: 16px 14px;
+    border-top: var(--deck-divider);
+    min-height: 76px;
   }
-  .setting-picker { width: min(260px, 44vw); }
+  .setting-picker { width: var(--input-w); flex: none; }
 
-  .setting-row.toggle { display: block; }
+  .setting-row.toggle { display: grid; grid-template-columns: minmax(0, 1fr); }
   .setting-row.stacked { flex-direction: column; align-items: stretch; }
   .setting-row.stacked .tr-text { margin-right: 0; }
   @media (max-width: 560px) {
-    .setting-row { --input-w: 100%; flex-wrap: wrap; }
-    .setting-picker { width: 100%; }
+    .setting-row { --input-w: 100%; flex-wrap: wrap; padding-inline: 4px; }
   }
 
   .tz-suggest {

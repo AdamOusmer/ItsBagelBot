@@ -5,8 +5,7 @@
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
@@ -20,24 +19,23 @@
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { DISABLED_TRIGGERS_KEY, getI18n, groupRows, moduleDef, tModuleLabel, tModuleDescription, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, groupRows, moduleDef, tModuleLabel, tModuleDescription, tModuleTagline, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
   import ReplyRow from '#lib/components/modules/ReplyRow.svelte';
   import RowGroupHead from '#lib/components/modules/RowGroupHead.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
+  import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
   import PremiumMark from '#lib/components/shared/PremiumMark.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import ModuleCommandEditor, { commandLevel } from '#lib/components/modules/ModuleCommandEditor.svelte';
   import TriggerRuleEditor from '#lib/components/modules/TriggerRuleEditor.svelte';
   import { MATCH_KEY, TriggerRules } from '#lib/components/modules/trigger-rules.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import type { ModuleEditorPageData } from '#lib/wire/modules';
 
   let data: ModuleEditorPageData = $props();
@@ -46,6 +44,7 @@
   const canUpgrade = $derived(!data.delegateOf || (data.sections ?? []).includes('billing'));
   const def = $derived(data.def);
   const modLabel = $derived(tModuleLabel(t, def));
+  const modTagline = $derived(tModuleTagline(t, def));
   const modDescription = $derived(tModuleDescription(t, def));
   const hasReplies = $derived(def.replies.length > 0);
   const parentDef = $derived(def.parent ? moduleDef(def.parent) : undefined);
@@ -371,14 +370,14 @@
   const showReplyFilter = $derived(!isTriggers && def.replies.length > 6);
   const visibleReplies = $derived.by(() => {
     const q = replyQuery.trim().toLowerCase();
-    const all = def.replies.map((reply, i) => ({ reply, i }));
+    const all = def.replies;
     if (!q || !showReplyFilter) return all;
-    return all.filter(({ reply }) =>
+    return all.filter((reply) =>
       `${tModuleReplyPart(t, def.id, reply, 'label')}\n${config[reply.messageKey] ?? ''}`.toLowerCase().includes(q)
     );
   });
 
-  const replyGroups = $derived(groupRows(visibleReplies, ({ reply }) => reply.group));
+  const replyGroups = $derived(groupRows(visibleReplies, (reply) => reply.group));
 
   const hasSettings = $derived((def.settings ?? []).some((s) => !s.hidden));
   const hasCommands = $derived((def.commands?.length ?? 0) > 0);
@@ -391,30 +390,45 @@
 
 </script>
 
-<section class="screen active">
-  <nav class="crumbs" aria-label={t('modules.breadcrumbLabel')}>
-    <ol>
-      <li><TextLink variant="quiet" touch icon="arrowLeft" href="/modules" label={t('modules.allModules')} /></li>
-      <li class="crumb-sep" aria-hidden="true"><Text as="span" size="sm" tone="muted">/</Text></li>
-      <li><Text as="span" size="sm" tone="accent" aria-current="page">{modLabel}</Text></li>
-    </ol>
-  </nav>
+<section class="screen active module-detail" class:locked>
+  {#if locked}<AuroraLake />{/if}
+  <ModulePageHead id={def.id} beta={def.beta} title={modDescription} description={modTagline || modDescription} trailing={def.parent ? undefined : moduleControl}>
+    {modLabel}
+  </ModulePageHead>
 
-  <PageHead eyebrow={t('modules.detailEyebrow')} description={modDescription} clip>{modLabel}</PageHead>
+  {#snippet moduleControl()}
+    <div class="master-row" role="group" aria-label={t('modules.moduleStatus')}>
+      {#if locked}
+        {#if !def.beta}<PremiumMark />{/if}
+      {:else if modStatus.module && modStatus.module !== 'idle'}
+        <SaveStatus state={modStatus.module} />
+      {:else}
+        <Tag bare tone={enabled ? 'live' : 'quiet'} mark={enabled ? 'solid' : 'hollow'}>
+          {enabled ? t('modules.statusOn') : t('modules.statusOff')}
+        </Tag>
+      {/if}
+      <Switch
+        checked={!locked && enabled}
+        disabled={locked}
+        label={t('modules.toggleAria', { label: modLabel })}
+        title={t('modules.enabledHelp')}
+        busy={modStatus.module === 'saving'}
+        onCheckedChange={toggleModule}
+      />
+    </div>
+  {/snippet}
 
   {#if data.degraded}
     <AlertBanner>{t('modules.degraded')}</AlertBanner>
   {/if}
 
-  {#if data.locked}
-    <AlertBanner tone="warning">
-      {t('modules.betaLockedBody')}{#if !canUpgrade} {t('modules.betaAskOwner', { login: data.delegateLogin ?? '' })}{/if}
-      {#snippet actions()}
-        {#if canUpgrade}
-          <ButtonLink href="/billing" variant="ghost">{t('modules.betaUpgrade')}</ButtonLink>
-        {/if}
-      {/snippet}
-    </AlertBanner>
+  {#if locked}
+    <div class="locked-plan">
+      <p class="locked-copy">{t('modules.betaLockedBody')}{#if !canUpgrade} {t('modules.betaAskOwner', { login: data.delegateLogin ?? '' })}{/if}</p>
+      {#if canUpgrade}
+        <ButtonLink href="/billing" variant="primary">{t('modules.betaUpgrade')}</ButtonLink>
+      {/if}
+    </div>
   {/if}
 
   {#if parentDef}
@@ -426,79 +440,50 @@
     </AlertBanner>
   {/if}
 
+  {#if !def.parent && !enabled && !locked}
+    <AlertBanner tone="warning" role="status" strong>
+      {t('modules.offBanner')}
+      {#snippet actions()}<Button onclick={toggleModule}>{t('modules.turnOn')}</Button>{/snippet}
+    </AlertBanner>
+  {/if}
+
   {#if navItems.length > 1}
-    <SectionNav label={t('modules.sectionNav')} items={navItems} />
+    <SectionNav class="bb-tabs--plain" label={t('modules.sectionNav')} items={navItems} />
   {/if}
 
-  {#if !def.parent}
-  <div class="settings-card">
-    <Card flush>
-      <div class="master-row">
-        <div class="tr-text">
-          <Heading level={6} as="h2">{t('modules.moduleStatus')}</Heading>
-          <Text as="span" size="xs" tone="muted">{t('modules.enabledHelp')}</Text>
-        </div>
-        {#if data.locked}
-          <PremiumMark />
-          <Switch checked={false} disabled label={t('modules.toggleAria', { label: modLabel })} />
-        {:else}
-          <Tag tone={enabled ? 'live' : 'quiet'} mark={enabled ? 'solid' : 'hollow'}>
-            {enabled ? t('modules.statusOn') : t('modules.statusOff')}
-          </Tag>
-          <SaveStatus state={modStatus['module'] ?? 'idle'} />
-          <Switch
-            checked={enabled}
-            label={t('modules.toggleAria', { label: modLabel })}
-            busy={modStatus['module'] === 'saving'}
-            onCheckedChange={toggleModule}
-          />
-        {/if}
-      </div>
-      {#if !enabled}
-        <Divider flush />
-        <div class="disabled-note">
-          <AlertBanner tone="warning" role="status" flush strong>
-            {t('modules.offBanner')}
-            {#snippet actions()}{#if !data.locked}<Button onclick={toggleModule}>{t('modules.turnOn')}</Button>{/if}{/snippet}
-          </AlertBanner>
-        </div>
-      {/if}
-    </Card>
-  </div>
-  {/if}
-
-  {#if (def.settings ?? []).length}
-    <div id="mod-settings" class="settings-card anchor" tabindex="-1">
-      <Card flush>
-        <div class="section-head">
-          <Heading level={6} as="h2" variant="eyebrow">{t('modules.settingsTitle')}</Heading>
-          {#if locked}
-            <span class="lock-hint"><PremiumMark /></span>
-          {:else}
-            <span class="autosave"><Text as="span" size="xs" tone="muted">{t('modules.autoSaveNote')}</Text></span>
-          {/if}
-        </div>
+  {#if hasSettings}
+    <div id="mod-settings" class="settings anchor" tabindex="-1">
+      <DeckList plain>
+        <CardHead variant="list" headingLevel={2} title={t('modules.settingsTitle')}>
+          {#snippet actions()}
+            {#if locked}
+              <PremiumMark />
+            {:else}
+              <Text as="span" size="sm" tone="muted">{t('modules.autoSaveNote')}</Text>
+            {/if}
+          {/snippet}
+        </CardHead>
         <ModuleSettingsForm
           {def} {config} {modStatus} {saveSetting} {locked}
           requiresOff={data.requiresOff} {browserZone} {tzZones}
         />
-      </Card>
+      </DeckList>
     </div>
   {/if}
 
   {#if hasDeck}
-    <DeckLayout inspecting={editing && hasInspector}>
-      <DeckList>
+    <DeckLayout easeOpen inspecting={editing && hasInspector}>
+      <DeckList plain>
         {#if isTriggers}
-          <div class="section-head rules-head anchor" id="mod-replies" tabindex="-1">
-            <div class="rh-text">
-              <Heading level={6} as="h2" variant="eyebrow">{t('modules.triggerRulesTitle')}</Heading>
-              <Text as="span" size="xs" tone="muted">{t('modules.triggerRulesHint')}</Text>
-            </div>
-            {#if locked}<span class="lock-hint"><PremiumMark /></span>{/if}
-            <Button variant="ghost" onclick={() => rulesCtl.add()} disabled={locked}>{t('modules.addTrigger')}</Button>
+          <div class="anchor" id="mod-replies" tabindex="-1">
+            <CardHead variant="list" headingLevel={2} title={t('modules.triggerRulesTitle')} count={ruleRows.length}>
+              {#snippet actions()}
+                {#if locked}<PremiumMark />{/if}
+                <Button variant="secondary" onclick={() => rulesCtl.add()} disabled={locked}>{t('modules.addTrigger')}</Button>
+              {/snippet}
+            </CardHead>
+            <div class="rule-hint"><Text size="sm" tone="muted">{t('modules.triggerRulesHint')}</Text></div>
           </div>
-          <Divider flush />
           {#if ruleRows.length}
             <ul class="list" aria-label={t('modules.triggerRulesTitle')}>
               {#each ruleRows as reply, i (reply.key)}
@@ -507,7 +492,6 @@
                     moduleId={def.id}
                     {reply}
                     message={rulesCtl.rules[i].response}
-                    index={i + 1}
                     status={modStatus[reply.key] ?? 'idle'}
                     expanded={expanded === reply.key}
                     enabled={rulesCtl.rules[i].enabled}
@@ -522,26 +506,27 @@
             <EmptyState title={t('modules.noTriggersTitle')} body={t('modules.noTriggersBody')} />
           {/if}
         {:else if hasReplies}
-          <div class="section-head rules-head anchor" id="mod-replies" tabindex="-1">
-            <div class="rh-text"><Heading level={6} as="h2" variant="eyebrow">{t('modules.repliesLabel')}</Heading></div>
-            {#if locked}<span class="lock-hint"><PremiumMark /></span>{/if}
-            {#if showReplyFilter}
-              <div class="reply-filter">
-                <SearchInput bind:value={replyQuery} placeholder={t('modules.replyFilterPh')} aria-label={t('modules.replyFilterLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" fill />
-              </div>
-            {/if}
+          <div class="anchor" id="mod-replies" tabindex="-1">
+            <CardHead variant="list" headingLevel={2} title={t('modules.repliesLabel')} count={visibleReplies.length}>
+              {#snippet actions()}
+                {#if locked}<PremiumMark />{/if}
+                {#if showReplyFilter}
+                  <div class="reply-filter">
+                    <SearchInput bind:value={replyQuery} placeholder={t('modules.replyFilterPh')} aria-label={t('modules.replyFilterLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" fill />
+                  </div>
+                {/if}
+              {/snippet}
+            </CardHead>
           </div>
-          <Divider flush />
           {#each replyGroups as group (group.label)}
             {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
             <ul class="list" aria-label={group.label || t('modules.repliesLabel')}>
-              {#each group.rows as { reply, i } (reply.key)}
+              {#each group.rows as reply (reply.key)}
                 <li>
                   <ReplyRow
                     moduleId={def.id}
                     {reply}
                     message={config[reply.messageKey] ?? ''}
-                    index={i + 1}
                     status={modStatus[reply.key] ?? 'idle'}
                     expanded={expanded === reply.key}
                     enabled={reply.enableKey ? replyOn(reply) : undefined}
@@ -560,6 +545,7 @@
 
         <ModuleCommandList
           sectionId="mod-commands"
+          separated={isTriggers || hasReplies}
           moduleId={def.id}
           commands={def.commands ?? []}
           expanded={expandedCommand}
@@ -578,6 +564,7 @@
           open
           title={inspectorTitle}
           controls="module-editor"
+          style="--bb-chat-entry: none"
           closeLabel={t('modules.closeEditor')}
           onClose={closeInspector}
         >
@@ -644,36 +631,34 @@
 />
 
 <style>
-  .crumbs { margin-bottom: 8px; }
-  .crumbs ol {
+  .module-detail.locked { --lake-height: 390px; position: relative; isolation: isolate; }
+  .locked-plan { display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-4); padding-block: var(--bb-space-5) var(--bb-space-7); }
+  .locked-copy { flex: 1 1 28rem; margin: 0; color: var(--bb-white); line-height: 1.55; }
+
+  .master-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    justify-content: flex-end;
+    gap: 14px;
+    min-width: 152px;
+    min-height: 44px;
   }
-  .crumb-sep { opacity: 0.5; }
-
-  .settings-card { margin-bottom: 16px; }
-  .master-row { display: flex; align-items: center; gap: 12px; padding: 16px; }
-  .tr-text { display: flex; flex-direction: column; gap: 4px; margin-right: auto; min-width: 0; }
-
-  .section-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-  }
-
+  .settings { margin-bottom: clamp(28px, 4vw, 52px); }
+  .rule-hint { margin-bottom: 16px; }
   .list { list-style: none; margin: 0; padding: 0; }
-
   .anchor { scroll-margin-top: calc(58px + env(safe-area-inset-top, 0px) + 56px); }
   .anchor:focus { outline: none; }
-  .lock-hint { flex: none; }
-  .autosave { margin-left: auto; }
-  .reply-filter { width: min(260px, 44vw); flex: none; }
-  .reply-none { padding: 16px; }
-  .rh-text { display: flex; flex-direction: column; gap: 4px; margin-right: auto; min-width: 0; }
+  .reply-filter { width: min(280px, 100%); }
+  .reply-none { padding: 24px 0; }
+  @media (max-width: 600px) {
+    .master-row { flex-direction: row-reverse; }
+    .reply-filter { width: 100%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .module-detail { animation: enter-settings var(--bb-dur-base) var(--bb-ease-out-expo); }
+  }
+  @keyframes enter-settings {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
 </style>

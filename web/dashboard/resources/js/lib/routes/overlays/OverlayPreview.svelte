@@ -10,7 +10,7 @@
     previewOrigin: string;
     premium?: boolean;
     name: string;
-    mode?: 'tile' | 'still' | 'live';
+    mode?: 'tile' | 'landscape' | 'still' | 'live';
   } = $props();
 
   const url = $derived(studioPreviewUrl(config, previewOrigin, premium));
@@ -47,5 +47,7 @@
     border-radius: var(--bb-radius-md);
   }
   .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; color-scheme: light; }
+  .landscape { position: absolute; inset: 0; max-block-size: none; background: transparent; }
+  .tile { border-radius: var(--bb-radius-md); }
   .still { border-radius: var(--bb-radius-xs); }
 </style>

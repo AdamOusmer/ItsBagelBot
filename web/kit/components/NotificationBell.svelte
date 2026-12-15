@@ -24,6 +24,7 @@
   let {
     notifications,
     unreadCount = 0,
+    countOnly = false,
     viewAllHref,
     onMarkRead,
     onOpen,
@@ -37,6 +38,7 @@
   }: {
     notifications: BellNotification[];
     unreadCount?: number;
+    countOnly?: boolean;
     viewAllHref: string;
     onOpen?: () => void;
     emptyLabel: string;
@@ -110,7 +112,7 @@
     onclick={toggle}
   >
     <Icon name="bell" size={16} />
-    {#if showBadge}<Badge tone="bare" mark="solid" class="bb-notifications__badge">{unreadCount > 9 ? '9+' : unreadCount}</Badge>{/if}
+    {#if showBadge}<Badge tone="bare" mark={countOnly ? undefined : 'solid'} class={countOnly ? 'bb-notifications__badge bb-notifications__badge--count' : 'bb-notifications__badge'}>{unreadCount > 9 ? '9+' : unreadCount}</Badge>{/if}
   </button>
 
   {#if open}

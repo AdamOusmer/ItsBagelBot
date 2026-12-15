@@ -1,23 +1,19 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { SITE_LOGO } from '@bagel/kit/site-links';
+  import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
+  import PlanArt from '#lib/components/billing/PlanArt.svelte';
+  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import HaloPanel from '@bagel/ui/svelte/HaloPanel.svelte';
-  import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
-  import Modal from '@bagel/ui/svelte/Modal.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import FieldError from '@bagel/ui/svelte/FieldError.svelte';
-  import AuroraBg from '@bagel/ui/svelte/AuroraBg.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
-  import LightField from '@bagel/ui/svelte/LightField.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -29,12 +25,13 @@
   import { fmtDateTime } from '@bagel/kit/format';
   import { page } from '$app/state';
   import { invalidateAll, replaceState } from '$app/navigation';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { BillingState, PrizeAward } from '#lib/wire/billing';
   import { PREMIUM_MONTHLY_CAD } from '#lib/premium-price';
 
   let data = $props();
   const form = $derived(page.form);
+  const planError = $derived(form?.gift ? undefined : form?.error);
 
   const i18n = getI18n();
   const { t } = i18n;
@@ -78,13 +75,13 @@
     t('billing.freeFeat3')
   ]);
   const premiumFeatures = $derived([
-    t('billing.premiumFeat1'),
-    t('billing.premiumFeat2'),
-    t('billing.premiumFeat3'),
-    t('billing.premiumFeat4'),
-    t('billing.premiumFeat5'),
-    t('billing.premiumFeat6')
-  ]);
+    { icon: 'check', label: t('billing.premiumFeat1') },
+    { icon: 'lanes', label: t('billing.premiumFeat2') },
+    { icon: 'bolt', label: t('billing.premiumFeat3') },
+    { icon: 'users', label: t('billing.premiumFeat4') },
+    { icon: 'start', label: t('billing.premiumFeat5') },
+    { icon: 'waveform', label: t('billing.premiumFeat6') }
+  ] as const);
 
   let launching = $state<'monthly' | 'once' | null>(null);
   let subscribeForm = $state<HTMLFormElement | null>(null);
@@ -95,7 +92,8 @@
   let cancelling = $state(false);
   let cancelForm = $state<HTMLFormElement | null>(null);
 
-  let giftModalOpen = $state(false);
+  let giftOpen = $state(false);
+  const returnLabel = $derived(isPaid ? t('nav.billing') : t('billing.comparePlans'));
   let giftLaunching = $state(false);
   let giftRecipient = $state('');
   let giftMessage = $state('');
@@ -112,7 +110,6 @@
   let pendingAutostart = $state(false);
 
   const INTENT_KEY = 'bagel_checkout_intent';
-
 
   function stashIntent(kind: 'premium' | 'gift', recipient = '') {
     try {
@@ -140,12 +137,15 @@
     replaceState(url, {});
   }
 
-  function openGift() {
-    giftModalOpen = true;
+  async function openGift() {
+    giftOpen = true;
+    await tick();
+    document.getElementById('gift-recipient')?.focus();
   }
   function closeGift() {
     if (giftLaunching) return;
-    giftModalOpen = false;
+    giftOpen = false;
+    document.getElementById('gift-button')?.focus();
   }
   function onSubscribeSubmit(plan: 'monthly' | 'once') {
     launching = plan;
@@ -234,13 +234,8 @@
     celebrateOpen = true;
     stripCheckoutParam();
 
-    if (celebrateKind === 'gift') {
-      toast('success', t('billing.toastGiftSent'));
-      return;
-    }
-
-    toast('success', t('billing.toastPaymentReceived'));
-    return isPaid ? undefined : watchActivation();
+    if (celebrateKind === 'gift' || isPaid) return;
+    return watchActivation();
   });
 
   const fmtDate = (iso?: string | null) =>
@@ -266,267 +261,332 @@
     cancelDialogOpen = false;
     if (next.error) toast('danger', String(next.error));
     if (next.gift) {
-      giftModalOpen = true;
+      void openGift();
       if ('recipient' in next) giftRecipient = String(next.recipient);
       if ('message' in next) giftMessage = String(next.message);
     }
   });
 </script>
 
-<AuroraBg />
-<div class="starfield" aria-hidden="true"><LightField warmth={0.7} /></div>
-
-<section class="screen active">
-  <header class="hero">
-    <div class="hero-text">
-      <span class="hero-eyebrow"><span class="beacon" aria-hidden="true"></span>{t('billing.eyebrow')}</span>
-      <h1 class="hero-title"><span class="hero-word">{isPaid ? t('billing.managePre') : t('billing.choosePre')}</span><span class="hero-word">{t('billing.planEm')}</span></h1>
-      <p class="hero-lede">{isPaid ? t('billing.descManage') : t('billing.descChoose')}</p>
+<section class="screen active billing bb-canvas-fill" class:vip={isVip} aria-label={t('billing.eyebrow')}>
+  <AuroraLake />
+  <div class="billing-horizon">
+    <div class="billing-copy">
+      <PageHead compact>
+        <bb-fit class="plan-heading">{isPaid ? t('billing.managePre') : t('billing.choosePre')}{t('billing.planEm')}</bb-fit>
+      </PageHead>
+      <p class="intro">{isPaid ? t('billing.descManage') : t('billing.descChoose')}</p>
     </div>
-    <div class="gift-trail">
-      <Button variant="secondary" onclick={openGift}>{t('billing.giftLink')}</Button>
-    </div>
-  </header>
+    <Button
+      id="gift-button"
+      variant="secondary"
+      aria-expanded={giftOpen}
+      aria-controls="gift-details"
+      title={giftOpen ? returnLabel : t('billing.giftCtaHint')}
+      disabled={giftLaunching}
+      onclick={giftOpen ? closeGift : openGift}
+    >
+      {#if giftOpen}<Icon name="arrowLeft" size={16} />{/if}
+      <span class="gift-long"><bb-fit>{giftOpen ? returnLabel : t('billing.giftLink')}</bb-fit></span>
+      <span class="gift-short"><bb-fit>{giftOpen ? t('error.goBack') : t('billing.giftPremium')}</bb-fit></span>
+    </Button>
+  </div>
 
-  {#if !statusKnown}
-    <AlertBanner>
-      {t('billing.degraded')}
-      {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
-      {/snippet}
-    </AlertBanner>
-  {:else if activationStalled}
-    <AlertBanner tone="warning">
-      {t('billing.paymentSlowBody')}
-      {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
-      {/snippet}
-    </AlertBanner>
-  {/if}
-  {#if data.prizeDegraded}
-    <AlertBanner>
-      {t('billing.prizeUnavailable')}
-      {#snippet actions()}
-        <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
-      {/snippet}
-    </AlertBanner>
-  {/if}
-
-  {#if prizes.length}
-    <div class="prize">
-      <Card as="section" tone="accent" aria-labelledby="prize-title">
-        <div class="prize-card-head">
-          <div class="prize-cell"><Eyebrow>{t('billing.prizeTitle')}</Eyebrow><Heading level={5} as="h2" id="prize-title">{t('billing.prizeTimeline')}</Heading></div>
-          <span class="prize-mark" aria-hidden="true">✦</span>
-        </div>
-        <Table label={t('billing.prizeTimeline')} compact minWidth="520px">
-          <tbody>
-            {#each prizes as prize (prize.id)}
-              <tr>
-                <th scope="row">
-                  <div class="prize-cell"><strong>{t('billing.prizeMonths', { n: prize.prizeMonths })}</strong><Text as="span" size="xs" tone="muted">{prizeCopy(prize)}</Text></div>
-                </th>
-                <td>
-                  <div class="prize-cell">
-                    {#if prize.confirmedStart || prize.plannedStart}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedStart ?? prize.plannedStart)}</Text>{/if}
-                    {#if prize.confirmedEnd || prize.plannedEnd}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedEnd ?? prize.plannedEnd)}</Text>{/if}
-                    {#if prize.billingState === 'pending' || prize.billingState === 'uncertain'}<Text as="small" size="xs" tone="warning">{t('billing.prizeBillingPending')}</Text>{/if}
-                  </div>
-                </td>
-                <td>{#if prize.emailState === 'missing_contact'}<Text as="small" size="xs" tone="warning">{t('billing.prizeEmailMissing')}</Text>{/if}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </Table>
-      </Card>
-    </div>
-  {/if}
-
-  {#if !isPaid}
-
-    <h2 class="bb-sr-only">{t('billing.comparePlans')}</h2>
-    <div class="plans">
-      <div class="plan plan--free">
-        <Card class="plan-card">
-          <div class="plan-head">
-            <h3 class="plan-name">{t('billing.free')}</h3>
-            <span class="plan-current" class:is-unknown={!statusKnown} role="status" aria-hidden={!statusKnown}><span class="beacon" aria-hidden="true"></span>{awaitingActivation || activationStalled ? t('billing.activating') : t('billing.onThisPlan')}</span>
+  <div class="billing-body">
+    <div class="bb-collapse" class:is-open={giftOpen} id="gift-details" inert={!giftOpen}>
+      <div>
+        <section class="gift" aria-labelledby="gift-heading">
+          <div class="gift-copy">
+            <div class="gift-art"><PlanArt scene="gift" /></div>
+            <Heading level={5} as="h2" id="gift-heading">{t('billing.giftPremium')}</Heading>
+            <div class="gift-intro">{t('billing.giftModalBody')}</div>
           </div>
-          <p class="plan-price"><span class="plan-amt">{freeMoney}</span><span class="plan-suffix">{t('billing.perMonth')}</span></p>
-          <p class="plan-desc">{t('billing.freeDesc')}</p>
-          <span class="plan-rule" aria-hidden="true"></span>
-          <ul class="plan-feats">
-            {#each freeFeatures as feature}
-              <li class="plan-feat"><Icon name="check" size={14} class="plan-check" />{feature}</li>
-            {/each}
-          </ul>
-          <span class="plan-actions"></span>
-        </Card>
-      </div>
+          <form method="POST" action="?/gift&board={page.data.board}" onsubmit={onGiftSubmit} class="gift-form">
+            <Field label={t('billing.twitchUsername')}>
+              <Input
+                fill
+                id="gift-recipient"
+                name="recipient"
 
-      <div class="plan plan--premium">
-        <Card class="plan-card" tone="accent" raised>
-          <div class="plan-head">
-            <h3 class="plan-name">{t('billing.premium')}</h3>
-            <Text as="span" size="xs" tone="muted">{t('billing.priorityLane')}</Text>
-          </div>
-          <p class="plan-price"><span class="plan-amt">{money}</span><span class="plan-suffix">{t('billing.perMonth')}</span></p>
-          <p class="plan-desc">{t('billing.premiumDesc')}</p>
-          <span class="plan-rule" aria-hidden="true"></span>
-          <ul class="plan-feats">
-            {#each premiumFeatures as feature}
-              <li class="plan-feat"><Icon name="check" size={14} class="plan-check" />{feature}</li>
-            {/each}
-          </ul>
-          <div class="plan-actions">
-          <div class="plan-buttons">
-            <form method="POST" action="?/subscribe&board={page.data.board}" bind:this={subscribeForm} onsubmit={() => onSubscribeSubmit('monthly')}>
-              <input type="hidden" name="plan" value="monthly" />
+                placeholder={t('billing.usernamePlaceholder')}
+                autocomplete="off"
+                spellcheck="false"
+                maxlength={26}
+                bind:value={giftRecipient}
+                readonly={giftLaunching}
+              />
+            </Field>
+            <Field
+              label={t('billing.messageLabel')}
+              tag={t('billing.optional')}
+              error={giftMessageHasLink ? t('billing.giftNoteLink') : undefined}
+              errorId="gift-msg-error"
+            >
+              <Textarea
+                fill
+                name="message"
+
+                placeholder={t('billing.messagePlaceholder')}
+                maxlength={280}
+                rows={3}
+                invalid={giftMessageHasLink}
+                bind:value={giftMessage}
+                aria-describedby="gift-msg-counter{giftMessageHasLink ? ' gift-msg-error' : ''}"
+                readonly={giftLaunching}
+              />
+              <span class="counter">
+                <Text as="span" size="xs" tone={giftMessage.length >= 280 ? 'accent' : 'muted'} mono id="gift-msg-counter">{giftMessage.length}/280</Text>
+              </span>
+            </Field>
+            {#if form?.gift && form?.error}
+              <FieldError message={String(form.error)} />
+            {/if}
+            {#if giftNeedsRecipient && !giftLaunching}
+              <Text size="xs" tone="muted" id="gift-need-recipient">{t('billing.giftNeedRecipient')}</Text>
+            {/if}
+            <div class="gift-actions">
+              <Button variant="ghost" onclick={closeGift} disabled={giftLaunching}>{t('common.cancel')}</Button>
               <Button
                 type="submit"
                 variant="primary"
-                block
-                busy={launching === 'monthly'}
-                disabled={launching === 'once' || subscribeLocked}
-                aria-describedby="premium-fine"
+                busy={giftLaunching}
+                disabled={giftNeedsRecipient || giftMessageHasLink}
+                aria-describedby={giftNeedsRecipient ? 'gift-need-recipient' : undefined}
               >
-                {t('billing.subscribeMonthly')}
+                {t('billing.giftPremium')}
               </Button>
-            </form>
-            <form method="POST" action="?/subscribe&board={page.data.board}" onsubmit={() => onSubscribeSubmit('once')}>
-              <input type="hidden" name="plan" value="once" />
-              <Button
-                type="submit"
-                variant="secondary"
-                block
-                busy={launching === 'once'}
-                disabled={launching === 'monthly' || subscribeLocked}
-                aria-describedby="premium-fine"
-              >
-                {t('billing.buyOneMonth')}
-              </Button>
-            </form>
-          </div>
-          <div class="launch-note bb-collapse" role="status" class:is-open={launching !== null}>
-            <div><Text size="sm" tone="accent">{launching ? t('billing.takingToCheckout') : ''}</Text></div>
-          </div>
-          <p class="plan-fine" id="premium-fine">{t('billing.premiumFine')} &middot; {t('billing.tebexNote')}</p>
-          </div>
-        </Card>
+            </div>
+          </form>
+        </section>
       </div>
     </div>
 
-    <p class="oath"><Icon name="check" size={14} class="oath-check" />{t('billing.oath')}</p>
+    <div hidden={giftOpen}>
+      {#if !statusKnown}
+        <AlertBanner>
+          {t('billing.degraded')}
+          {#snippet actions()}
+            <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+          {/snippet}
+        </AlertBanner>
+      {:else if activationStalled}
+        <AlertBanner tone="warning">
+          {t('billing.paymentSlowBody')}
+          {#snippet actions()}
+            <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+          {/snippet}
+        </AlertBanner>
+      {/if}
+      {#if data.prizeDegraded}
+        <AlertBanner>
+          {t('billing.prizeUnavailable')}
+          {#snippet actions()}
+            <Button variant="secondary" busy={refreshing} onclick={refreshStatus}>{t('billing.refreshStatus')}</Button>
+          {/snippet}
+        </AlertBanner>
+      {/if}
 
-    {#if form?.error && !form?.gift}
-      <div class="form-error"><FieldError message={String(form.error)} /></div>
-    {/if}
-  {:else}
-    {#if paymentFailed}
-      <AlertBanner tone="warning">
-        {t('billing.paymentFailed')}
-        {#snippet actions()}
-          <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
-            <Button type="submit" variant="primary" busy={managing}>{t('billing.updatePayment')}</Button>
-          </form>
-        {/snippet}
-      </AlertBanner>
-    {/if}
-    <div class="premium-halo">
-    <HaloPanel as="section" aria-label={statusLabel}>
-    <div class="premium-dashboard-hero">
-      <div class="premium-hero-content">
-        <MarkBadge src={SITE_LOGO.premium} size="lg" tone="premium" />
-        <div class="premium-hero-text" role="status">
-          <Eyebrow>{t('billing.currentPlan')}</Eyebrow>
-          <h2 class="premium-title">{statusLabel}</h2>
+      {#if prizes.length}
+        <section class="prize" aria-labelledby="prize-title">
+          <div class="prize-card-head">
+            <div class="prize-cell"><Eyebrow>{t('billing.prizeTitle')}</Eyebrow><Heading level={5} as="h2" id="prize-title">{t('billing.prizeTimeline')}</Heading></div>
+            <span class="prize-mark" aria-hidden="true"><Icon name="start" size={22} /></span>
+          </div>
+          <Table label={t('billing.prizeTimeline')} compact minWidth="520px">
+            <tbody>
+              {#each prizes as prize (prize.id)}
+                <tr>
+                  <th scope="row">
+                    <div class="prize-cell"><strong>{t('billing.prizeMonths', { n: prize.prizeMonths })}</strong><Text as="span" size="xs" tone="muted">{prizeCopy(prize)}</Text></div>
+                  </th>
+                  <td>
+                    <div class="prize-cell">
+                      {#if prize.confirmedStart || prize.plannedStart}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedStart ?? prize.plannedStart)}</Text>{/if}
+                      {#if prize.confirmedEnd || prize.plannedEnd}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedEnd ?? prize.plannedEnd)}</Text>{/if}
+                      {#if prize.billingState === 'pending' || prize.billingState === 'uncertain'}<Text as="small" size="xs" tone="warning">{t('billing.prizeBillingPending')}</Text>{/if}
+                    </div>
+                  </td>
+                  <td>{#if prize.emailState === 'missing_contact'}<Text as="small" size="xs" tone="warning">{t('billing.prizeEmailMissing')}</Text>{/if}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </Table>
+        </section>
+      {/if}
 
-          {#if tebexPaid}
-            <p class="plan-price premium-price">
-              <span class="plan-amt">{money}</span>
-              <Text as="span" size="sm" tone="muted">{t('billing.perMonth')}</Text>
-              {#if cancelPending && paidUntil}
-                <Tag tone="alpha">{t('billing.endsOn', { date: fmtDate(paidUntil) })}</Tag>
-              {/if}
-            </p>
-          {/if}
+      {#if !isPaid}
 
-          {#if isVip}
-            <p class="premium-hint">{t('billing.vipHint')}</p>
-          {:else if staffGrant}
-            <p class="premium-hint">
-              {t('billing.staffGrantHint', { until: paidUntil ? t('billing.activeUntil', { date: fmtDate(paidUntil) }) : '' })}
-            </p>
-          {:else if tebexPaid}
-            <p class="premium-hint">
-              {t('billing.tebexHint', {
-                state: account?.cancelPending ? t('billing.cancelScheduled') : t('billing.activeThroughTebex'),
-                until: paidUntil ? t('billing.untilDate', { date: fmtDate(paidUntil) }) : ''
-              })}
-            </p>
-          {:else}
-            <p class="premium-hint">{t('billing.premiumActive', { until: paidUntil ? t('billing.untilDate', { date: fmtDate(paidUntil) }) : '' })}</p>
-          {/if}
+        <h2 class="bb-sr-only">{t('billing.comparePlans')}</h2>
+        <div class="plans">
+          <section class="plan plan--free">
+            <div class="plan-head">
+              <div class="plan-summary">
+                <h3 class="plan-name">{t('billing.free')}</h3>
+                <p class="plan-price">
+                  <span class="plan-amt">{freeMoney}</span>
+                  <span class="plan-suffix">{t('billing.priceForever')}</span>
+                </p>
+                <span class="plan-current" role="status" aria-hidden={!statusKnown}>{awaitingActivation || activationStalled ? t('billing.activating') : t('billing.onThisPlan')}</span>
+              </div>
+              <PlanArt scene="free" />
+            </div>
+            <div class="plan-desc"><Text size="sm" tone="muted">{t('billing.freeDesc')}</Text></div>
+            <ul class="benefits">
+              {#each freeFeatures as feature}
+                <li class="benefit"><Icon name="check" size={16} style="color:var(--bb-tier-free)" />{feature}</li>
+              {/each}
+            </ul>
+          </section>
+
+          <section class="plan plan--premium">
+            <div class="plan-head">
+              <div class="plan-summary">
+                <h3 class="plan-name">{t('billing.premium')}</h3>
+                <p class="plan-price">
+                  <span class="plan-amt">{money}</span>
+                  <span class="plan-suffix">{t('billing.perMonth')}</span>
+                </p>
+                <Text as="span" size="sm" tone="muted">{t('billing.priorityLane')}</Text>
+              </div>
+              <PlanArt scene="premium" />
+            </div>
+            <div class="plan-desc"><Text size="sm" tone="muted">{t('billing.premiumDesc')}</Text></div>
+            {@render perks()}
+            <div class="plan-actions">
+              <div class="plan-buttons">
+                <form method="POST" action="?/subscribe&board={page.data.board}" bind:this={subscribeForm} onsubmit={() => onSubscribeSubmit('monthly')}>
+                  <input type="hidden" name="plan" value="monthly" />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    block
+                    busy={launching === 'monthly'}
+                    disabled={launching === 'once' || subscribeLocked}
+                    aria-describedby="premium-fine"
+                  >
+                    <bb-fit>{t('billing.subscribeMonthly')}</bb-fit>
+                  </Button>
+                </form>
+                <form method="POST" action="?/subscribe&board={page.data.board}" onsubmit={() => onSubscribeSubmit('once')}>
+                  <input type="hidden" name="plan" value="once" />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    block
+                    busy={launching === 'once'}
+                    disabled={launching === 'monthly' || subscribeLocked}
+                    aria-describedby="premium-fine"
+                  >
+                    <bb-fit>{t('billing.buyOneMonth')}</bb-fit>
+                  </Button>
+                </form>
+              </div>
+              <div class="launch-note bb-collapse" role="status" class:is-open={launching !== null}>
+                <div><Text size="sm" tone="accent">{launching ? t('billing.takingToCheckout') : ''}</Text></div>
+              </div>
+              <p class="plan-fine" id="premium-fine">{t('billing.premiumFine')} &middot; {t('billing.tebexNote')}</p>
+            </div>
+          </section>
         </div>
-      </div>
 
-      <div class="premium-hero-actions">
-        {#if canManage}
-          <div class="premium-actions-row">
-            <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
-              <Button type="submit" variant="primary" busy={managing} aria-describedby="manage-note">
-                {t('billing.manageSubscription')}
-              </Button>
-            </form>
-            {#if cancelPending}
-              <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (resuming = true)}>
-                <Button type="submit" variant="secondary" busy={resuming} aria-describedby="manage-note">
-                  {t('billing.resumeSubscription')}
-                </Button>
+        <p class="oath"><Icon name="lock" size={16} />{t('billing.oath')}</p>
+
+        {#if planError}
+          <div class="form-error"><FieldError message={String(planError)} /></div>
+        {/if}
+      {:else}
+        {#if paymentFailed}
+          <AlertBanner tone="warning">
+            {t('billing.paymentFailed')}
+            {#snippet actions()}
+              <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
+                <Button type="submit" variant="primary" busy={managing}>{t('billing.updatePayment')}</Button>
               </form>
+            {/snippet}
+          </AlertBanner>
+        {/if}
+        <section class="membership" aria-label={statusLabel}>
+          <div class="member-art">
+            <PlanArt scene={isVip ? 'vip' : 'premium'} />
+          </div>
+          <div class="premium-hero-text" role="status">
+            <Eyebrow style="color:var(--bb-muted)">{t('billing.currentPlan')}</Eyebrow>
+            <h2 class="premium-title">{statusLabel}</h2>
+
+            {#if tebexPaid}
+              <p class="plan-price premium-price">
+                <span class="plan-amt">{money}</span>
+                <Text as="span" size="sm" tone="muted">{t('billing.perMonth')}</Text>
+                {#if cancelPending && paidUntil}
+                  <Tag tone="alpha">{t('billing.endsOn', { date: fmtDate(paidUntil) })}</Tag>
+                {/if}
+              </p>
+            {/if}
+
+            {#if isVip}
+              <p class="premium-hint">{t('billing.vipHint')}</p>
+            {:else if staffGrant}
+              <p class="premium-hint">
+                {t('billing.staffGrantHint', { until: paidUntil ? t('billing.activeUntil', { date: fmtDate(paidUntil) }) : '' })}
+              </p>
+            {:else if tebexPaid}
+              <p class="premium-hint">
+                {t('billing.tebexHint', {
+                  state: cancelPending ? t('billing.cancelScheduled') : t('billing.activeThroughTebex'),
+                  until: paidUntil ? t('billing.untilDate', { date: fmtDate(paidUntil) }) : ''
+                })}
+              </p>
             {:else}
-              <Button onclick={openCancel} tone="danger">
-                {t('billing.cancelSubscription')}
-              </Button>
+              <p class="premium-hint">{t('billing.premiumActive', { until: paidUntil ? t('billing.untilDate', { date: fmtDate(paidUntil) }) : '' })}</p>
             {/if}
           </div>
-          <p class="premium-tiny-hint" id="manage-note">{t('billing.manageTiny')}</p>
-          <p class="premium-tiny-hint">{t('billing.receiptsEmailed')}</p>
-        {/if}
-        {#if form?.error && !form?.gift}
-          <div class="form-error"><FieldError message={String(form.error)} /></div>
-        {/if}
-      </div>
-    </div>
-    </HaloPanel>
-    </div>
+          {#if canManage || planError}
+            <div class="premium-hero-actions">
+              {#if canManage}
+                <div class="premium-actions-row">
+                  <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
+                    <Button type="submit" variant="primary" busy={managing} aria-describedby="manage-note">
+                      <bb-fit>{t('billing.manageSubscription')}</bb-fit>
+                    </Button>
+                  </form>
+                  {#if cancelPending}
+                    <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (resuming = true)}>
+                      <Button type="submit" variant="secondary" busy={resuming} aria-describedby="manage-note">
+                        <bb-fit>{t('billing.resumeSubscription')}</bb-fit>
+                      </Button>
+                    </form>
+                  {:else}
+                    <Button variant="ghost" onclick={openCancel} tone="danger">
+                      <bb-fit>{t('billing.cancelSubscription')}</bb-fit>
+                    </Button>
+                  {/if}
+                </div>
+                <p class="premium-tiny-hint" id="manage-note">{t('billing.manageTiny')}</p>
+                <p class="premium-tiny-hint">{t('billing.receiptsEmailed')}</p>
+              {/if}
+              {#if planError}
+                <div class="form-error"><FieldError message={String(planError)} /></div>
+              {/if}
+            </div>
+          {/if}
+        </section>
 
-    <section class="premium-includes">
-      <div class="includes-h"><Heading level={6} as="h3" variant="label">{t('billing.premiumIncludes')}</Heading></div>
-      <ul class="plan-feats plan-feats--flow">
-        {#each premiumFeatures as feature}
-          <Text as="li" size="sm" tone="soft">{feature}</Text>
-        {/each}
-      </ul>
-    </section>
-
-    <div class="gift-card">
-      <Card>
-        <div class="gift-cta">
-          <div class="gift-copy">
-            <Heading level={6} as="h2" variant="title">{t('billing.giftPremium')}</Heading>
-            <Text size="sm" tone="muted">
-              {t('billing.giftCtaHint')}
-            </Text>
-          </div>
-          <Button variant="secondary" onclick={openGift}>
-            {t('billing.giftPremium')}
-          </Button>
-        </div>
-      </Card>
+        <section class="premium-includes">
+          <Heading level={5} as="h2">{t('billing.premiumIncludes')}</Heading>
+          {@render perks()}
+        </section>
+      {/if}
     </div>
-  {/if}
+  </div>
 </section>
+
+{#snippet perks()}
+  <ul class="benefits" aria-label={t('billing.premiumIncludes')}>
+    {#each premiumFeatures as feature}
+      <li class="benefit"><Icon name={feature.icon} size={17} style="color:var(--tier)" />{feature.label}</li>
+    {/each}
+  </ul>
+{/snippet}
 
 <ConfirmDialog
   open={cancelDialogOpen}
@@ -543,63 +603,6 @@
 />
 <form method="POST" action="?/cancel&board={page.data.board}" bind:this={cancelForm} hidden></form>
 
-<Modal open={giftModalOpen} title={t('billing.giftPremium')} onClose={closeGift}>
-  <p class="bb-modal__body">
-    {t('billing.giftModalBody')}
-  </p>
-  <form method="POST" action="?/gift&board={page.data.board}" onsubmit={onGiftSubmit} class="gift-form">
-    <Field label={t('billing.twitchUsername')}>
-      <Input
-        name="recipient"
-        placeholder={t('billing.usernamePlaceholder')}
-        autocomplete="off"
-        spellcheck="false"
-        maxlength={26}
-        bind:value={giftRecipient}
-        readonly={giftLaunching}
-      />
-    </Field>
-    <Field
-      label={t('billing.messageLabel')}
-      tag={t('billing.optional')}
-      error={giftMessageHasLink ? t('billing.giftNoteLink') : undefined}
-      errorId="gift-msg-error"
-    >
-      <Textarea
-        name="message"
-        placeholder={t('billing.messagePlaceholder')}
-        maxlength={280}
-        rows={3}
-        invalid={giftMessageHasLink}
-        bind:value={giftMessage}
-        aria-describedby="gift-msg-counter{giftMessageHasLink ? ' gift-msg-error' : ''}"
-        readonly={giftLaunching}
-      />
-      <span class="counter">
-        <Text as="span" size="xs" tone={giftMessage.length >= 280 ? 'accent' : 'muted'} mono id="gift-msg-counter">{giftMessage.length}/280</Text>
-      </span>
-    </Field>
-    {#if form?.gift && form?.error}
-      <FieldError message={String(form.error)} />
-    {/if}
-    {#if giftNeedsRecipient && !giftLaunching}
-      <Text size="xs" tone="muted" id="gift-need-recipient">{t('billing.giftNeedRecipient')}</Text>
-    {/if}
-    <div class="bb-modal__actions">
-      <Button variant="ghost" onclick={closeGift} disabled={giftLaunching}>{t('common.cancel')}</Button>
-      <Button
-        type="submit"
-        variant="primary"
-        busy={giftLaunching}
-        disabled={giftNeedsRecipient || giftMessageHasLink}
-        aria-describedby={giftNeedsRecipient ? 'gift-need-recipient' : undefined}
-      >
-        {t('billing.giftPremium')}
-      </Button>
-    </div>
-  </form>
-</Modal>
-
 <CelebrationModal
   bind:open={celebrateOpen}
   kind={celebrateKind}
@@ -609,362 +612,270 @@
 />
 
 <style>
-  .starfield {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-  }
-  .screen {
-    --label-mono-size: var(--bb-text-xs);
-    --h-label-size: var(--bb-text-xs);
-    --badge-pill-size: var(--bb-text-xs);
-
+  .billing {
+    --tier: var(--bb-tier-paid);
+    --rule: 1px solid rgba(var(--bb-white-rgb), .14);
+    --space: clamp(18px, 3.2svh, 44px);
     position: relative;
-    z-index: 1;
-  }
-
-  .prize { margin: 16px 0 24px; }
-  .prize-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:16px; }
-  .prize-cell { display:flex; flex-direction:column; gap:4px; }
-  .prize-mark { color:var(--bb-tan-pale); font-size:24px; }
-
-  .hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--bb-space-5);
-    padding-top: var(--bb-space-4);
-    margin-bottom: var(--bb-space-6);
-  }
-  .hero-text {
+    isolation: isolate;
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    max-width: var(--shell-canvas-max);
+    margin-inline: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--bb-space-3);
+    justify-content: center;
+    padding: 16px var(--gutter) clamp(16px, 4svh, 60px);
+    overflow-wrap: anywhere;
   }
-  .hero-eyebrow {
-    display: inline-flex;
+  .billing-horizon {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 242px;
     align-items: center;
-    gap: var(--bb-space-2);
-    font-size: var(--bb-text-md);
-    font-weight: 700;
-    color: var(--bb-green-glow);
+    gap: 16px;
+    --btn-w: 100%;
+    --d: .4;
+    --bb-muted: #e1e7ea;
+    padding-block: var(--space);
   }
-  .beacon {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    corner-shape: round;
-    background: var(--bb-green-glow);
+  .intro { color: var(--bb-muted); font-size: 14px; margin: 0; }
+  .gift-short { display: none; }
+  .billing-copy { min-width: 0; }
+  .plan-heading { color: var(--bb-white); }
+  .gift-long, .gift-short { min-width: 0; max-width: 100%; }
+  .billing-body {
+    container-type: inline-size;
+    --bb-muted: #d0d1d6;
+    --bb-tier-free: #95d3bf;
   }
-  .hero-title {
-    margin: 0;
-    font-family: var(--bb-font-display);
-    font-size: clamp(2.25rem, 4.4vw, 3.5rem);
-    font-weight: 500;
-    letter-spacing: var(--bb-tracking-display);
-    line-height: 1.06;
+  .billing-copy, .plan-summary, .premium-hero-text {
+    text-shadow: 0 2px 6px rgba(0,0,0,.65);
   }
-  .hero-lede {
-    margin: 0;
-    color: var(--bb-muted-light);
-    font-size: var(--bb-text-md);
-  }
+  .billing.vip { --tier: var(--bb-tier-vip); }
 
-  .plans {
+  .gift, .plans {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(7, auto);
-    column-gap: var(--bb-space-5);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: var(--space);
+    padding-block: var(--space);
+    border-top: var(--rule);
   }
-  .plan {
+  .gift-copy, .gift-form {
     display: grid;
-    grid-row: span 7;
-    grid-template-rows: subgrid;
+    align-content: start;
     min-width: 0;
+    gap: 14px;
+    --field-mb: 0;
   }
-  .plan :global(.plan-card) {
-    grid-row: 1 / span 7;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: subgrid;
-    row-gap: var(--bb-space-4);
-    padding: var(--bb-space-6);
-  }
-  .plan-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--bb-space-3);
-  }
-  .plan-name {
-    margin: 0;
-    font-size: var(--bb-text-md);
-    font-weight: 600;
-  }
-  .plan--free .plan-name {
-    color: var(--bb-tier-free);
-  }
-  .plan--premium .plan-name {
-    color: var(--bb-tier-paid);
-  }
-  .plan-current {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--bb-space-2);
-    font-size: var(--bb-text-xs);
-    color: var(--bb-green-glow);
-    transition: opacity var(--bb-dur-fast) ease;
-  }
-  .plan-current.is-unknown {
-    opacity: 0;
-  }
-  .plan-price {
+  .gift-art { width: min(76%, 250px); }
+  .gift-intro { color: var(--bb-muted); font-size: 14px; line-height: 1.5; }
+  .counter { align-self: end; }
+  .gift-actions, .premium-actions-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--bb-space-2);
+    align-items: center;
+    gap: 12px;
+  }
+  .gift-actions { justify-content: flex-end; }
+
+  .prize { padding-block: 24px; border-top: var(--rule); }
+  .prize-card-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .prize-cell { display: flex; flex-direction: column; gap: 4px; }
+  .prize-mark { color: var(--bb-tier-paid); }
+
+  .plans { row-gap: clamp(10px, 1.8svh, 20px); column-gap: 5cqw; }
+  .plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-items: start;
+    min-width: 0;
+  }
+  .plan--free { --tier: var(--bb-tier-free); }
+  .plan-name, .plan-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
     margin: 0;
   }
-  .plan-amt {
-    font-family: var(--bb-font-display);
-    font-size: clamp(2.5rem, 4vw, 3.25rem);
-    font-weight: 500;
-    letter-spacing: var(--bb-tracking-tight);
-    line-height: 1;
-    color: var(--bb-paper);
-    font-variant-numeric: tabular-nums;
+  .plan-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(54%, 290px);
+    align-items: center;
+    align-self: stretch;
+    gap: 8px;
   }
-  .plan-suffix {
+  .plan-summary { display: grid; gap: 10px; align-content: start; }
+  .plan-summary .plan-price { display: grid; gap: 4px; }
+  .plan-name {
+    color: var(--tier);
+    font: 500 24px/1.15 var(--bb-font-display);
+    letter-spacing: var(--bb-tracking-tight);
+  }
+  .plan-price { align-items: baseline; }
+  .plan-amt, .premium-title {
+    font: 500 clamp(40px, 5cqw, 56px)/1.05 var(--bb-font-display);
+    letter-spacing: var(--bb-tracking-display);
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
+  .plan-current, .plan-suffix {
     font-size: var(--bb-text-sm);
     color: var(--bb-muted);
   }
-  .plan-desc {
-    margin: 0;
-    font-size: var(--bb-text-sm);
-    line-height: 1.55;
-    color: var(--bb-muted-light);
-  }
-  .plan-rule {
-    align-self: center;
-    height: 1px;
-    background: var(--bb-border);
-  }
-  .plan-feats {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-3);
-    margin: 0;
+  .plan-current[aria-hidden="true"] { visibility: hidden; }
+  .plan-current { color: var(--tier); font-weight: 600; }
+  .benefits {
+    display: grid;
+    gap: clamp(7px, 1.55svh, 18px);
     padding: 0;
+    margin: 0;
+    list-style: none;
   }
-  .plan-feat {
+  .benefit {
     display: flex;
-    gap: var(--bb-space-2);
-    font-size: var(--bb-text-sm);
-    color: var(--bb-paper);
-  }
-  .plan-feats :global(.plan-check) {
-    flex: none;
-    margin-top: 3px;
-    color: var(--bb-green-glow);
-  }
-  .plan--premium .plan-feats :global(.plan-check) {
-    color: var(--bb-tan-light);
-  }
-  .plan-actions {
-    align-self: end;
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-2);
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    line-height: 1.45;
   }
   .plan-buttons {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: var(--bb-space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
-  .launch-note {
-    --bb-collapse-gap: var(--bb-space-2);
-  }
-  .plan-fine {
+  .launch-note { padding-top: 12px; }
+  .plan-fine, .premium-tiny-hint {
     margin: 0;
-    font-size: var(--bb-text-xs);
     color: var(--bb-muted);
+    font-size: 13px;
+    line-height: 1.45;
   }
-
   .oath {
     display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: var(--bb-space-2);
-    margin: var(--bb-space-6) 0 0;
-    font-size: var(--bb-text-sm);
-    color: var(--bb-muted);
-  }
-  .oath :global(.oath-check) {
-    flex: none;
-    margin-top: 3px;
-    color: var(--bb-green-glow);
-  }
-
-  .gift-trail { --btn-min-h: 44px; }
-
-  .premium-halo { margin-top: 24px; }
-  .premium-dashboard-hero {
-    padding: 32px;
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-  }
-  @media (min-width: 720px) {
-    .premium-dashboard-hero {
-      flex-direction: row;
-      align-items: flex-start;
-      justify-content: space-between;
-    }
-  }
-
-  .premium-hero-content {
-    display: flex;
-    align-items: flex-start;
-    gap: 24px;
-  }
-
-  .premium-hero-text {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .premium-title {
-    font-family: var(--bb-font-display);
-    font-weight: 500;
-    font-size: 28px;
-    letter-spacing: var(--bb-tracking-display);
-    color: var(--bb-white);
-    margin: 0;
-  }
-  .premium-price {
-    gap: 3px 8px;
-    margin: 0;
-  }
-  .premium-price .plan-amt {
-    font-size: 1.6rem;
-    margin-right: 4px;
-  }
-  .premium-hint {
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--bb-muted-light);
-    max-width: 46ch;
-    margin: 0;
-  }
-
-  .premium-hero-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  @media (min-width: 720px) {
-    .premium-hero-actions {
-      align-items: flex-end;
-    }
-  }
-
-  .premium-actions-row {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-  }
-
-  .premium-tiny-hint {
-    font-size: var(--bb-text-xs);
-    color: var(--bb-muted);
+    gap: 10px;
+    padding-top: 14px;
     margin: 0;
-    max-width: 40ch;
+    color: var(--bb-muted);
+    font-size: var(--bb-text-sm);
+    border-top: var(--rule);
   }
-  @media (min-width: 720px) {
-    .premium-tiny-hint {
-      text-align: right;
-    }
-  }
+  .form-error { margin-top: 12px; }
 
-  .premium-includes {
-    margin-top: 24px;
+  .membership {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px var(--space);
+    border-block: var(--rule);
+    padding-block: var(--space);
   }
-  .includes-h {
-    margin: 0 0 4px;
+  .member-art { grid-area: 1 / 2; width: clamp(200px, 35cqw, 368px); }
+  .premium-hero-text { display: grid; gap: 12px; }
+  .premium-title { color: var(--tier); }
+  .premium-price .plan-amt { font-size: 22px; }
+  .premium-hint { margin: 0; color: var(--bb-muted); line-height: 1.55; max-width: 65ch; }
+  .premium-hero-actions { grid-column: 1/-1; display: grid; gap: 4px; }
+  .premium-actions-row { margin-bottom: 10px; }
+  .premium-includes { padding-top: var(--space); }
+  .premium-includes .benefits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px var(--space);
+    margin-top: 30px;
   }
-  .plan-feats--flow {
-    border-top: none;
-    padding-top: 8px;
+  @media (max-height: 820px) {
+    .billing { --space: 16px; padding-block: 8px 16px; }
+    .plan-summary { gap: 5px; }
+    .plan-amt { font-size: 38px; }
+    .plan-head { grid-template-columns: minmax(0,1fr) min(44%, 230px); }
+    .benefits { gap: 9px; }
+    .benefit { font-size: 14px; }
+    .plan-fine { font-size: 12px; }
+    .plans { row-gap: 12px; }
+    .premium-includes .benefits { gap: 12px 22px; margin-top: 16px; }
   }
-  @media (min-width: 620px) {
-    .plan-feats--flow {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px 24px;
-    }
-  }
-
-  .gift-card {
-    margin-top: 16px;
-  }
-  .gift-cta {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .gift-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 52ch;
-  }
-
-  .form-error {
-    text-align: center;
-    margin-top: 16px;
-  }
-
-  .gift-form {
-    --field-mb: 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .counter {
-    align-self: flex-end;
-  }
-
   @media (max-width: 760px) {
-    .gift-cta {
-      --btn-w: 100%;
-      --btn-justify: center;
-
-      flex-direction: column;
-    }
-    .hero {
-      flex-direction: column;
-      align-items: flex-start;
-    }
+    .billing { padding-bottom: calc(100px + env(safe-area-inset-bottom,0px)); }
   }
-  @media (max-width: 860px) {
-    .plans {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: var(--bb-space-5);
-    }
-    .plan {
-      grid-row: auto;
-      grid-template-rows: none;
-    }
-    .plan :global(.plan-card) {
-      grid-row: auto;
-      grid-template-rows: none;
-    }
-  }</style>
+  @container (max-width: 780px) {
+    .intro, .plan-desc { display: none; }
+    .billing-horizon { --d: 0; grid-template-columns: minmax(0,1fr) min(33cqw, 164px); gap: 8px; --btn-size: 13px; }
+    .gift-long { display: none; }
+    .gift-short { display: block; }
+    .gift { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .gift-copy { grid-template-columns: 1fr auto; gap: 6px; }
+    .gift-art { grid-area: 1/2/3; width: min(30cqw, 150px); }
+    .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
+    .plan { display: contents; }
+    .plan-head { --art-limit: min(11svh, 120px); grid-row: 1; display: flex; flex-direction: column-reverse; justify-content: start; align-items: start; }
+    .benefits { align-content: start; gap: 9px; }
+    .benefit { align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.35; }
+    .plan-actions { grid-column: 1/-1; }
+    .plan-name { font-size: 21px; }
+    .plan-amt { font-size: 32px; }
+    .plan-summary { gap: 4px; }
+    .plan-suffix, .plan-current, .oath { font-size: 12px; }
+    .premium-includes .benefits { gap: 14px; margin-top: 14px; }
+    .membership { column-gap: 10px; }
+    .member-art { width: 34cqw; grid-row: 1/3; }
+    .premium-hero-text { display: contents; }
+    .premium-hint, .premium-price { grid-column: 1/-1; }
+    .premium-title { font-size: 32px; }
+    .premium-hint { font-size: 14px; }
+  }
+  @container (max-width: 540px) {
+    .billing-horizon { padding-block: 8px; }
+    .plan-fine { font-size: 12px; }
+    .benefits { gap: 7px; }
+    .plan-summary { gap: 3px; }
+    .launch-note { padding-top: 6px; }
+    .plan-head { gap: 4px; }
+    .plans { padding-block: 12px; gap: 12px; }
+    .plan-fine, .premium-tiny-hint { line-height: 1.35; }
+    .oath { display: none; }
+    .membership { gap: 12px; padding-block: 14px; }
+    .premium-includes { padding-top: 14px; }
+    .gift { padding-block: 12px; }
+    .premium-actions-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; --btn-w: 100%; margin-bottom: 4px; }
+    .premium-tiny-hint { font-size: 11px; }
+    .gift-actions { gap: 4px; }
+  }
+  @media (max-width: 760px) and (max-height: 760px) {
+    .billing { padding-top: 2px; padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+    .billing-horizon { padding-block: 4px; }
+    .plan-head { --art-limit: 7.5svh; }
+    .plans { padding-block: 6px; gap: 8px 12px; }
+    .plan-amt { font-size: 24px; }
+    .plan-name { font-size: 17px; }
+    .benefits, .premium-includes .benefits { gap: 4px 10px; }
+    .benefit { font-size: 12px; line-height: 1.2; gap: 4px; }
+    .plans .benefits { grid-column: 1/-1; gap: 5px; }
+    .plan--free .benefits { display: none; }
+    .plans .benefit { font-size: 13px; line-height: 1.3; gap: 8px; }
+    .plans .benefits::before { content: attr(aria-label); font-size: 14px; font-weight: 600; color: var(--tier); padding-bottom: 2px; }
+    .plans .plan-head { --art-limit: 8svh; }
+    .plan-fine, .premium-tiny-hint { font-size: 11px; line-height: 1.25; }
+    .membership { gap: 6px; padding-block: 6px; }
+    .premium-includes { padding-top: 6px; }
+    .premium-includes .benefits { margin-top: 6px; }
+    .premium-hint { font-size: 12px; line-height: 1.3; }
+    .premium-title { font-size: 24px; }
+    .premium-price .plan-amt { font-size: 16px; }
+    .premium-hero-actions { gap: 2px; }
+    .gift, .gift-form { gap: 6px; padding-block: 4px; }
+    .gift-art { width: 74px; grid-row: 1; }
+    .gift-copy { grid-template-columns: minmax(0, 1fr) 74px; }
+    .gift-intro { grid-column: 1/-1; font-size: 12px; line-height: 1.3; }
+  }
+  @media (max-width: 355px) and (max-height: 700px) {
+    .plans .benefit { font-size: 12px; gap: 6px; }
+    .plans .benefits { gap: 3px; }
+    .plan-head { gap: 2px; }
+    .plans .plan-head { --art-limit: 6.5svh; }
+    .plan-summary { gap: 1px; }
+  }
+</style>

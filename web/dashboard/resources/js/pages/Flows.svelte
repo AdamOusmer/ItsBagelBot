@@ -7,7 +7,7 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
+  import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
@@ -118,10 +118,9 @@
 
 <svelte:head><title>{data.navLabels['nav.flows']} · ItsBagelBot</title></svelte:head>
 
-{#snippet betaChip()}<Chip as="span" pressed>{t('modules.betaChip')}</Chip>{/snippet}
 
 {#if data.locked}
-  <PremiumGate />
+  <PremiumGate label={data.navLabels['nav.flows']} />
 {:else if showIntro}
   <FlowsIntro name={data.navLabels['nav.flows']} ondismiss={() => (introDismissed = true)} />
 {:else}
@@ -130,7 +129,7 @@
     eyebrow={t('flows.page.eyebrow', { name: data.navLabels['nav.flows'] })}
     description={t('flows.page.description')}
   >
-    <span class="title">{data.navLabels['nav.flows']} {@render betaChip()}</span>
+    <span class="title">{data.navLabels['nav.flows']} <BetaLabel premium /></span>
     {#snippet trailing()}
       <FlowShareTools flows={data.flows.map(({ ref, name }) => ({ ref, name }))} onImported={() => void invalidateAll()} />
       <ButtonLink variant="primary" href="/flows/new"><Icon name="plus" size={16} /> {t('flows.page.new')}</ButtonLink>

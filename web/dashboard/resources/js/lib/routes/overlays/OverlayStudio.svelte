@@ -64,8 +64,8 @@
       <SongsControls {config} onChange={editor.change} />
     {/if}
   {/snippet}
-  {#snippet children(stylesOpen, comparing)}
-    <StudioPreview config={comparing ? editor.saved : config} {page} {stylesOpen} {premium} {previewOrigin} {comparing}
+  {#snippet children(stylesOpen, comparing, tools)}
+    <StudioPreview {tools} config={comparing ? editor.saved : config} {page} {stylesOpen} {premium} {previewOrigin} {comparing}
       label={t(powered ? 'overlays.previewFrame' : 'overlays.songsPreviewFrame')} />
   {/snippet}
 </StudioFrame>

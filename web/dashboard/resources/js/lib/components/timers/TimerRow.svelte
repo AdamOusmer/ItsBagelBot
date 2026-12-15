@@ -62,9 +62,7 @@
           <span class="bb-sr-only">{t('timers.fieldInterval')} </span>
           <span class="bb-row-body__val">{schedule}</span>
         </span>
-        <Tag class="m-state" tone={r.enabled ? 'live' : 'quiet'} mark={r.enabled ? 'solid' : 'hollow'}>
-          {r.enabled ? t('timers.active') : t('timers.hiddenTag')}
-        </Tag>
+        {#if !r.enabled}<span class="bb-sr-only">{t('timers.hiddenTag')}</span>{/if}
         {#if r.minChatLines > 0}
           <Tag class="m-pill" tone="bare">{t('timers.pillMinLines', { n: r.minChatLines, m: r.chatWindowMinutes })}</Tag>
         {/if}
@@ -98,5 +96,5 @@
 
   .meta { flex-wrap: wrap; gap: 8px 12px; }
 
-  .meta :global(.m-state), .meta :global(.m-pill) { flex: none; }
+  .meta :global(.m-pill) { flex: none; }
 </style>

@@ -64,7 +64,7 @@
     .bb-input {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: var(--input-gap, 9px);
         padding: 10px 14px;
         background: rgba(var(--bb-shadow-rgb), 0.35);
         border: 1px solid transparent;

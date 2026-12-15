@@ -6,11 +6,10 @@
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
   import { DISABLED_TRIGGERS_KEY, getI18n, MOD, moduleDef, type ModuleField } from '@bagel/kit';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Pager from '@bagel/ui/svelte/Pager.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -129,62 +128,62 @@
 
 <svelte:head><title>{t('nav.giveaways')}</title></svelte:head>
 
-<div class="pageContent">
-  <PageHead><bb-fit><span data-fit="">{t('nav.giveaways')}</span></bb-fit></PageHead>
-
-  <PageNotice tone="warning" visible={!!notice} gap="var(--bb-space-5)">{notice}</PageNotice>
-
-  <Card>
-    <div class="section">
-      <CardHead title={t('giveaways.new')} headingLevel={2} />
-      <StartForm config={data.config} enabled={data.enabled} {blocked} busy={busy || !!setting} {submit} />
-    </div>
-  </Card>
-
-  {#each live.rounds as round (round.id)}
-    <LivePanel {round} {now} busy={busy || !!setting || live.degraded} {submit} />
-  {/each}
-
-  <PresetEditor config={data.config} revision={data.revision} enabled={data.enabled} {busy} locked={data.degraded || !!setting} {submit} />
-
-  <Card flush>
-    <div class="settingsHead">
-      <CardHead title={t('giveaways.settings')} headingLevel={2} />
+<section class="screen active">
+  <ModulePageHead id={MOD.giveaway}>
+    {t('nav.giveaways')}
+    {#snippet trailing()}
       <SwitchRow control="end" fitCopy label={t('giveaways.enabled')} checked={data.enabled}
         disabled={data.degraded || busy || !!setting} busy={setting === 'toggle'} onCheckedChange={(checked) => save('toggle', {}, checked)} />
-    </div>
-    <ModuleSettingsForm {def} config={data.config.fields} modStatus={statuses} locked={data.degraded || busy || !!setting} {saveSetting} />
-  </Card>
+    {/snippet}
+  </ModulePageHead>
 
-  <DeckList>
-    <ModuleCommandList
-      moduleId={MOD.giveaway}
-      commands={def.commands ?? []}
-      headingId="giveaway-cmds-h"
-      disabledTriggers={data.disabledTriggers}
-      locked={data.degraded || busy || !!setting}
-      status={statuses['saveTriggers'] ?? 'idle'}
-      onDisabledTriggersChange={(next) => void save('saveTriggers', { [DISABLED_TRIGGERS_KEY]: next })}
-    />
-  </DeckList>
+  <div class="pageContent">
 
-  <section id="giveaway-history" aria-label={t('giveaways.history')}>
-    <PastWinners winners={data.history.winners} degraded={data.history.degraded} busy={busy || !!setting} {submit}>
-      {#snippet pager()}
-        {#if data.history.page > 1 || data.history.more}
-          <Pager fixed fit label={t('giveaways.historyPage', { page: data.history.page })}
-            hasPrev={data.history.page > 1} hasNext={data.history.more}
-            prevHref={`?winners=${data.history.page - 1}#giveaway-history`}
-            nextHref={`?winners=${data.history.page + 1}#giveaway-history`} />
-        {/if}
-      {/snippet}
-    </PastWinners>
-  </section>
-</div>
+    <PageNotice tone="warning" visible={!!notice} gap="var(--bb-space-5)">{notice}</PageNotice>
+
+    {#each live.rounds as round (round.id)}
+      <LivePanel {round} {now} busy={busy || !!setting || live.degraded} {submit} />
+    {/each}
+
+    <DeckList plain as="section">
+      <CardHead variant="list" title={t('giveaways.new')} headingLevel={2} />
+      <StartForm config={data.config} enabled={data.enabled} {blocked} busy={busy || !!setting} {submit} />
+    </DeckList>
+
+    <PresetEditor config={data.config} revision={data.revision} enabled={data.enabled} {busy} locked={data.degraded || !!setting} {submit} />
+
+    <DeckList plain as="section">
+      <CardHead variant="list" title={t('giveaways.settings')} headingLevel={2} />
+      <ModuleSettingsForm {def} config={data.config.fields} modStatus={statuses} locked={data.degraded || busy || !!setting} {saveSetting} />
+    </DeckList>
+
+    <DeckList plain>
+      <ModuleCommandList
+        moduleId={MOD.giveaway}
+        commands={def.commands ?? []}
+        headingId="giveaway-cmds-h"
+        disabledTriggers={data.disabledTriggers}
+        locked={data.degraded || busy || !!setting}
+        status={statuses['saveTriggers'] ?? 'idle'}
+        onDisabledTriggersChange={(next) => void save('saveTriggers', { [DISABLED_TRIGGERS_KEY]: next })}
+      />
+    </DeckList>
+
+    <section id="giveaway-history" aria-label={t('giveaways.history')}>
+      <PastWinners winners={data.history.winners} degraded={data.history.degraded} busy={busy || !!setting} {submit}>
+        {#snippet pager()}
+          {#if data.history.page > 1 || data.history.more}
+            <Pager fixed fit label={t('giveaways.historyPage', { page: data.history.page })}
+              hasPrev={data.history.page > 1} hasNext={data.history.more}
+              prevHref={`?winners=${data.history.page - 1}#giveaway-history`}
+              nextHref={`?winners=${data.history.page + 1}#giveaway-history`} />
+          {/if}
+        {/snippet}
+      </PastWinners>
+    </section>
+  </div>
+</section>
 
 <style>
-  .pageContent { display: flex; flex-direction: column; min-width: 0; gap: var(--bb-space-5); }
-  .section, .settingsHead { grid-template-columns: minmax(0, 1fr); }
-  .section, .settingsHead { display: grid; gap: var(--bb-space-3); min-width: 0; }
-  .settingsHead { padding: var(--bb-space-4) var(--bb-space-5); }
+  .pageContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 4vw, 52px); }
 </style>

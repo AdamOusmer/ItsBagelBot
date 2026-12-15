@@ -4,6 +4,7 @@
 import { untrack } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { getI18n } from '@bagel/kit/i18n/context';
+import { getOverlayDraft } from './links';
 import { Autosave } from '#lib/autosave.svelte';
 import { getStudioActions } from './links';
 import type { SystemSettings } from '#lib/wire/overlays';
@@ -20,6 +21,7 @@ export class OverlayEditor<T> {
   #config = $state.raw<T>() as T;
   #id?: number;
   #writer: Autosave;
+  #draft = getOverlayDraft();
   #options: Options<T>;
 
   constructor(options: Options<T>) {
@@ -71,6 +73,10 @@ export class OverlayEditor<T> {
     const { fields } = this.#options;
     return JSON.stringify(fields(this.#config)) !== JSON.stringify(fields(this.#saved));
   }
+  get canSave() {
+    const id = this.#options.settings()?.id;
+    return this.dirty || (id !== undefined && id === this.#draft.createdId);
+  }
   get status() {
     const state = this.#writer.status.overlay ?? 'idle';
     if (state === 'live') return 'idle';
@@ -81,9 +87,11 @@ export class OverlayEditor<T> {
   cancel = () => { if (this.status !== 'saving') this.#config = this.#saved; };
 
   async save() {
-    if (!this.dirty || this.status === 'saving') return;
+    if (!this.canSave || this.status === 'saving') return;
     const snapshot = this.#config;
     const result = await this.#writer.save('overlay', { ...this.#options.fields(snapshot), id: String(this.#id ?? 0) });
-    if (result === 'saved') this.#saved = snapshot;
+    if (result !== 'saved') return;
+    this.#saved = snapshot;
+    if (this.#draft.createdId === this.#id) this.#draft.createdId = undefined;
   }
 }

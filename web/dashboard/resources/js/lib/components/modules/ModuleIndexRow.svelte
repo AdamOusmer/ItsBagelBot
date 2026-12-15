@@ -2,12 +2,15 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import ModuleIcon from './ModuleIcon.svelte';
+  import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import SaveStatus from '@bagel/ui/svelte/SaveStatus.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
-  import PremiumMark from '#lib/components/shared/PremiumMark.svelte';
+  import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
-  import { getI18n, moduleHref, tModuleLabel, type ModuleState } from '@bagel/kit';
+  import { getI18n, moduleHref, tModuleLabel, tModuleTagline, type ModuleState } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
 
   const { t } = getI18n();
@@ -23,127 +26,87 @@
   } = $props();
 
   const def = $derived(module.def);
+  const name = $derived(tModuleLabel(t, def));
+  const tagline = $derived(tModuleTagline(t, def));
   const href = $derived(moduleHref(def));
   const toggleable = $derived(def.toggleable !== false);
   const beta = $derived(def.beta === true);
   const locked = $derived(module.locked === true);
 </script>
 
-<article class="mrow" class:mrow--on={module.enabled}>
-  <a class="mrow__main" {href} aria-label="{t('modules.openSettings')}: {tModuleLabel(t, def)}">
-    <span class="mrow__label">
-      <span class="mrow__name">{tModuleLabel(t, def)}</span>
-      {#if beta}<span class="mrow__beta"><Tag tone="alpha">{t('modules.betaChip')}</Tag></span>{/if}
+<ManagementRow as="article" {href} label="{t('modules.openSettings')}: {name}">
+  {#snippet primary()}
+    <span class="mrow__content">
+      <span class="mrow__icon" class:inactive={!module.enabled}><ModuleIcon id={def.id} /></span>
+      <span class="mrow__main">
+        <span class="mrow__label">
+          <span class="mrow__name">{name}</span>
+          {#if beta}<BetaLabel premium />{/if}
+        </span>
+        {#if tagline}
+          <Text as="span" size="sm" tone="muted">{tagline}</Text>
+        {/if}
+      </span>
     </span>
-    <span class="mrow__go" aria-hidden="true">
-      <Icon name="chevron" size={14} class="mrow__chev" />
-    </span>
-  </a>
-  <span class="mrow__side">
-    <SaveStatus state={status} compact />
+  {/snippet}
+  {#snippet actions()}
     {#if locked}
-      <a class="mrow__lock" href="/billing" aria-label={t('modules.betaPremium')}><PremiumMark size={32} /></a>
-      <Switch checked={false} disabled label={t('modules.enableAria', { label: tModuleLabel(t, def) })} />
+      <TextLink variant="quiet" href="/billing" label={t('modules.betaUpgrade')} aria-label={t('modules.betaPremium')} />
     {:else if toggleable}
+      <span class="mrow__status"><SaveStatus state={status} compact /></span>
       <form method="POST" action="?/toggle" use:enhance={toggleSubmit}>
         <input type="hidden" name="name" value={def.id} />
         <input type="hidden" name="is_enabled" value={module.enabled ? '' : 'on'} />
         <Switch
           type="submit"
           checked={module.enabled}
-          label={module.enabled ? t('modules.disableAria', { label: tModuleLabel(t, def) }) : t('modules.enableAria', { label: tModuleLabel(t, def) })}
+          label={module.enabled ? t('modules.disableAria', { label: name }) : t('modules.enableAria', { label: name })}
           busy={status === 'saving'}
         />
       </form>
     {:else}
       <Tag tone="pre" class="bb-fit-box"><bb-fit>{t('modules.alwaysOn')}</bb-fit></Tag>
     {/if}
-  </span>
-</article>
+  {/snippet}
+</ManagementRow>
 
 <style>
-  .mrow {
+  .mrow__content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 8.5rem;
-    align-items: center;
-    gap: var(--bb-space-4);
-    min-height: 56px;
-    padding: 0 var(--bb-space-3) 0 0;
-    border-radius: var(--bb-radius-sm);
-    transition: background var(--bb-dur-fast) ease, box-shadow var(--bb-dur-fast) ease;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
   }
-
-  .mrow:hover {
-    background: var(--bb-elev-2);
-    box-shadow: var(--bb-depth-1);
-  }
-
+  .mrow__icon { display: flex; color: var(--bb-tan-light); padding-top: 2px; }
+  .mrow__icon.inactive { color: var(--bb-muted); }
   .mrow__main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--bb-space-4);
-    align-self: stretch;
-    min-width: 0;
-    padding: var(--bb-space-2) 0 var(--bb-space-2) var(--bb-space-3);
-    border-radius: var(--bb-radius-sm);
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .mrow__main:focus-visible {
-    outline: 2px solid var(--bb-focus);
-    outline-offset: 2px;
+    align-content: start;
+    min-height: 52px;
+    gap: 4px;
+    overflow-wrap: anywhere;
   }
 
   .mrow__label {
     display: flex;
     align-items: center;
-    gap: var(--bb-space-2);
-    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .mrow__name {
-    overflow: hidden;
-    font-weight: 500;
-    color: var(--bb-tier-inactive);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mrow--on .mrow__name { color: var(--bb-tier-free); }
-
-  .mrow__beta { display: inline-flex; }
-
-  .mrow__go {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--bb-space-1);
-    font-size: var(--bb-text-sm);
-    color: var(--bb-muted);
+    font: 600 15px/1.4 var(--bb-font-body);
     transition: color var(--bb-dur-fast) ease;
   }
 
-  .mrow__go :global(.mrow__chev) {
-    flex: none;
-    transform: rotate(-90deg);
-  }
+  .mrow__main:hover .mrow__name { color: var(--bb-tan-light); }
+  .mrow__status { display: grid; place-items: center; width: 12px; }
 
-  .mrow:hover .mrow__go {
-    color: var(--bb-tan-light);
-  }
-
-  .mrow__lock { display: inline-flex; border-radius: var(--bb-radius-pill); corner-shape: round; }
-  .mrow__side {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--bb-space-3);
-  }
-
-  @media (max-width: 760px) {
-    .mrow { grid-template-columns: minmax(0, 1fr) auto; }
-    .mrow__main { grid-template-columns: minmax(0, 1fr) auto; }
+  @media (max-width: 600px) {
+    .mrow__content { gap: 8px; }
+    .mrow__label { gap: 5px; }
+    .mrow__name { flex-shrink: 0; max-width: 100%; }
+    .mrow__status { width: 0; }
+    .mrow__main { min-height: 44px; }
   }
 </style>

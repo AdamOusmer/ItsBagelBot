@@ -5,10 +5,10 @@
   import { invalidateAll } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -62,8 +62,8 @@
 </script>
 
   <section class="block" aria-labelledby="loy-top-h">
-    <Heading level={6} as="h2" variant="title" id="loy-top-h">{t('loyalty.topTitle')}</Heading>
-    <Card>
+    <CardHead variant="list" headingLevel={2} headingId="loy-top-h" title={t('loyalty.topTitle')} />
+    <DeckList plain>
       {#if top.length === 0}
         <EmptyState title={t('loyalty.topEmpty')}>
           <Button variant="ghost" onclick={onEarning}>{t('loyalty.topEmptyCta')}</Button>
@@ -98,12 +98,12 @@
           </tbody>
         </Table>
       {/if}
-    </Card>
+    </DeckList>
   </section>
 
   <section class="block" aria-labelledby="loy-reset-h">
-    <Heading level={6} as="h2" variant="title" id="loy-reset-h">{t('loyalty.resetTitle')}</Heading>
-    <Card>
+    <CardHead variant="list" headingLevel={2} headingId="loy-reset-h" title={t('loyalty.resetTitle')} />
+    <DeckList plain>
       <div class="hint"><Text size="xs" tone="muted">{t('loyalty.resetHint', { name: pointsLabel })}</Text></div>
       <div class="actions">
         <Button variant="secondary" tone="danger" type="button" onclick={() => (resetOpen = true)}>
@@ -113,7 +113,7 @@
       <form method="POST" action="?/reset" use:enhance={resetSubmit} bind:this={resetFormEl} hidden>
         <input type="hidden" name="confirm" value="reset" />
       </form>
-    </Card>
+    </DeckList>
   </section>
 
 <ConfirmDialog
@@ -127,7 +127,8 @@
 />
 
 <style>
-  .block { display: grid; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
+  .block { min-width: 0; margin-bottom: var(--section-gap); }
+  .block + .block { padding-top: var(--section-gap); border-top: 1px solid rgba(var(--bb-white-rgb), .1); }
   .hint { margin-bottom: var(--bb-space-4); }
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 4px; }
   .freeze-copy { display: grid; block-size: 2.5em; }

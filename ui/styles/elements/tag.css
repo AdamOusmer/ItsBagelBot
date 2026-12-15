@@ -22,6 +22,17 @@
         overflow: hidden;
     }
 
+    .bb-tag__logo { flex: none; object-fit: contain; width: 1.55em; height: 1.55em; }
+    .bb-tag.bb-tag--beta {
+        gap: 5px;
+        padding: 0;
+        letter-spacing: .075em;
+        font-size: var(--beta-size, 13px);
+        line-height: 1.5;
+        color: var(--bb-muted);
+    }
+    .bb-tag--beta:has(.bb-tag__logo) { color: var(--bb-tan-light); }
+
     .bb-tag--live     { color: var(--bb-green-glow); border-bottom-color: rgba(var(--bb-green-glow-rgb), 0.30); }
     .bb-tag--alpha    { color: var(--bb-tan-pale);   border-bottom-style: dashed; border-bottom-color: rgba(var(--bb-tan-pale-rgb), 0.40); }
     .bb-tag--pre      { color: var(--bb-tan-light);  border-bottom-color: transparent;

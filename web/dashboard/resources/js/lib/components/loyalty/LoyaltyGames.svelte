@@ -2,8 +2,8 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import '@bagel/ui/styles/elements/collapse.css';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n, moduleDef } from '@bagel/kit';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
@@ -19,11 +19,11 @@
 </script>
 
 <section class="block" aria-labelledby="loy-games-h">
-  <Heading level={6} as="h2" variant="title" id="loy-games-h">{t('loyalty.gamesTitle')}</Heading>
+  <CardHead variant="list" headingLevel={2} headingId="loy-games-h" title={t('loyalty.gamesTitle')} />
   <PageNotice visible={unpaid.length > 0} tone="warning" role="status" gap="var(--bb-space-3)">
     {t('loyalty.raffleUnpaid', { viewers: unpaid.map((name) => '@' + name).join(', ') })}
   </PageNotice>
-  <Card>
+  <DeckList plain>
     <div class="bb-collapse" class:is-open={!enabled} inert={enabled} aria-hidden={enabled}>
       <div><div class="hint"><Text size="xs" tone="muted">{t('loyalty.gamesNeedsOn')}</Text></div></div>
     </div>
@@ -35,11 +35,11 @@
         {/if}
       {/each}
     </div>
-  </Card>
+  </DeckList>
 </section>
 
 <style>
   .games { display: grid; gap: 8px; }
-  .block { display: flex; flex-direction: column; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
+  .block { min-width: 0; margin-bottom: var(--section-gap); }
   .hint { padding-block-end: var(--bb-space-4); }
 </style>

@@ -8,6 +8,7 @@
   import RailItem from './RailItem.svelte';
   import Glide from './Glide.svelte';
   import Icon from './Icon.svelte';
+  import IconButton from './IconButton.svelte';
   import ProfileMenu from './ProfileMenu.svelte';
   import Bolota from './Bolota.svelte';
   import { mountGlide } from '../lib/glide';
@@ -76,7 +77,7 @@
     accountOpen = false;
     const href = link.getAttribute('href');
     if (!href) return;
-    if (link.hasAttribute('aria-current')) expanded = href;
+    if (link.matches('.bb-rail-item[aria-current]')) expanded = href;
     if (!onnavigate) return;
     event.preventDefault();
     onnavigate(href);
@@ -93,9 +94,13 @@
 
   $effect(() => {
     if (!railEl) return;
-    void groups;
-    void expanded;
-    return mountGlide(railEl, { observe: navEl, selector: '.bb-rail-item.is-active' });
+    const glide = mountGlide(railEl, { observe: navEl, selector: '.bb-rail__nav [aria-current]', watch: true });
+    const resize = new ResizeObserver(glide.measure);
+    navEl?.querySelectorAll('.bb-rail__group').forEach(group => resize.observe(group));
+    return () => {
+      resize.disconnect();
+      glide();
+    };
   });
 </script>
 
@@ -114,10 +119,19 @@
     logoShape={brand.logoShape}
   /><Glide /><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div bind:this={navEl} class="bb-rail__nav" onclick={handleNav}
-    >{#each groups as group, groupAt (group.label ?? '')}{#if group.label}<div
-          class="bb-rail__label">{group.label}</div
-        >{/if}<div class="bb-rail__group"
-        >{#each group.items as item, itemAt (item.href)}{#if item.children && item.children.length}<div
+    >{#each groups as group, groupAt (group.label ?? '')}{#if collapsible && groupAt === 0}
+        <div class="bb-rail__heading">
+          <div class="bb-rail__label">{group.label ?? ''}</div>
+          <IconButton size="sm" class="bb-rail__toggle" label={toggleLabel} title={toggleLabel}
+            aria-expanded={!folded} onclick={() => (collapsed = !collapsed)}>
+            <Icon name="sidebar" size={16} />
+          </IconButton>
+        </div>
+      {:else if group.label}<div class="bb-rail__label">{group.label}</div>{/if}<div class="bb-rail__group"
+        >{#each group.items as item, itemAt (item.href)}{#if item.children && item.children.length}
+          {@const open = !folded && isOpen(item)}
+          {@const selected = open && item.current ? item.children.find(child => child.current) : undefined}
+          <div
             class="bb-rail__branch"
             ><div
               class="bb-rail__row"
@@ -125,16 +139,16 @@
                 href={item.href}
                 icon={item.icon}
                 label={item.label}
-                current={item.current}
+                current={item.current && !selected}
                 locked={item.locked}
                 lockedHint={item.lockedHint}
-                count={item.count}
+                count={item.count} badge={item.badge}
                 title={folded ? item.label : undefined}
               /><button
                 class="bb-rail__chev"
                 type="button"
                 disabled={folded}
-                aria-expanded={!folded && isOpen(item)}
+                aria-expanded={open}
                 aria-label={item.label}
                 aria-controls="bb-rail-subs-{groupAt}-{itemAt}"
                 onclick={() => toggle(item)}
@@ -143,14 +157,15 @@
                 ></button
               ></div
             ><div
-              class={['bb-rail__subs', !folded && isOpen(item) ? 'is-open' : null].filter(Boolean).join(' ')}
+              class={['bb-rail__subs', open ? 'is-open' : null].filter(Boolean).join(' ')}
               id="bb-rail-subs-{groupAt}-{itemAt}"
-              inert={!isOpen(item) || folded}
+              inert={!open}
               ><div class="bb-rail__subs-clip"
                 ><div class="bb-rail__subs-inner"
                   >{#each item.children as child (child.href)}<a
                       class="bb-rail__sub"
                       href={child.href}
+                      aria-current={selected === child ? 'page' : undefined}
                       ><span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
                           class="bb-rail__sub-count">{child.count}</span
                         >{/if}</a
@@ -165,7 +180,7 @@
               current={item.current}
               locked={item.locked}
               lockedHint={item.lockedHint}
-              count={item.count}
+              count={item.count} badge={item.badge}
               title={folded ? item.label : undefined}
             />{/if}{/each}</div
       >{/each}</div
@@ -187,13 +202,5 @@
       menuLabel={account.menuLabel}
       helpInAccount={folded}
       >{#snippet avatar(a)}<Bolota name={a.name} size={a.size} active={a.active} gate={a.item} plate={false} />{/snippet}</ProfileMenu
-    >{:else if footer}{@render footer()}{/if}{#if collapsible}<button
-      type="button"
-      class="bb-rail-item bb-rail__toggle"
-      aria-expanded={!folded}
-      aria-label={toggleLabel}
-      title={folded ? toggleLabel : undefined}
-      onclick={() => (collapsed = !collapsed)}
-      ><Icon name="sidebar" /><span class="bb-rail-item__label">{i18n.t('nav.railCollapse')}</span></button
-    >{/if}</aside
+    >{:else if footer}{@render footer()}{/if}</aside
 >

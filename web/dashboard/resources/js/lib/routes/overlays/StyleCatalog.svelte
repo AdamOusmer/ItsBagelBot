@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { tick } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES, defaultPoweredConfig, defaultSongsConfig } from '@bagel/kit/overlays';
   import PickerOption from '@bagel/ui/svelte/PickerOption.svelte';
@@ -109,7 +110,6 @@
             {#if item.fresh}<span class="flag">{@render newBadge()}</span>{/if}
             <span class="zoom"><Icon name="expand" size={14} /></span>
             <span class="caption">
-              <Heading variant="label" level={6} as="span">{family}</Heading>
               <span class="name bb-fit-box"><Heading level={5} as="span"><bb-fit>{item.name}</bb-fit></Heading></span>
             </span>
           </Card>
@@ -177,12 +177,12 @@
     align-content: center;
     gap: var(--bb-space-1);
     block-size: var(--foot-height);
-    padding-inline: var(--bb-space-5) calc(var(--action-width) + var(--bb-space-4) + var(--bb-space-3));
+    padding-inline: 4px calc(var(--action-width) + var(--bb-space-4) + var(--bb-space-3));
   }
   .name { display: block; min-inline-size: 0; white-space: nowrap; }
   .action {
     position: absolute;
-    inset-inline-end: var(--bb-space-4);
+    inset-inline-end: 4px;
     inset-block-end: calc((var(--foot-height) - 2rem) / 2);
     inline-size: var(--action-width);
   }

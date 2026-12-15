@@ -2,7 +2,6 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { namespaceReplySamples, getI18n } from '@bagel/kit';
-  import Button from '@bagel/ui/svelte/Button.svelte';
   import Code from '@bagel/ui/svelte/Code.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import RewardCoreFields from '#lib/components/channelpoints/RewardCoreFields.svelte';
@@ -10,16 +9,10 @@
 
   let {
     draft = $bindable<SpotifyRewardDraft>(),
-    canDelete,
-    busy = false,
-    attempted = false,
-    onRequestDelete
+    attempted = false
   }: {
     draft: SpotifyRewardDraft;
-    canDelete: boolean;
-    busy?: boolean;
     attempted?: boolean;
-    onRequestDelete: () => void;
   } = $props();
 
   const { t } = getI18n();
@@ -44,6 +37,7 @@
   </Text>
 
   <RewardCoreFields
+    split
     bind:draft
     {errors}
     idPrefix="spotify"
@@ -66,16 +60,8 @@
     {replySamples}
     previewTag={t('spotify.reward.previewTag')}
   />
-
-  {#if canDelete}
-    <div class="del-row">
-      <Button type="button" onclick={onRequestDelete} disabled={busy} tone="danger">{t('spotify.delete.reward')}</Button>
-    </div>
-  {/if}
 </div>
 
 <style>
-  .editor { --field-mb: 0; padding: 4px 2px 2px; display: grid; gap: 14px; }
-
-  .del-row { display: flex; }
+  .editor { --field-mb: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 </style>

@@ -12,7 +12,7 @@ export const [getStudioActions, setStudioActions] = createContext<{ current?: Sn
 
 export type StudioConfig = PoweredConfig | SongsConfig;
 type OverlayDraft = { id: number; revision: number; config: StudioConfig };
-export const [getOverlayDraft, setOverlayDraft] = createContext<{ current?: OverlayDraft }>();
+export const [getOverlayDraft, setOverlayDraft] = createContext<{ current?: OverlayDraft; createdId?: number }>();
 
 export function matchingDraft(draft: OverlayDraft | undefined, target: { id: number; revision: number }) {
   if (draft?.id === target.id && draft.revision === target.revision) return draft.config;

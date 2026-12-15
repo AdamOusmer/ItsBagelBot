@@ -14,7 +14,7 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
   import { spotifyFeedback } from '#lib/components/spotify/spotify-setup';
-  import PageHero from '@bagel/ui/svelte/PageHero.svelte';
+  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
@@ -24,7 +24,8 @@
   import type { OverlayView } from '#lib/wire/overlays';
   import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
-  import { previewFrame } from '#lib/preview-frame';
+  import WidgetArt from '#lib/components/WidgetArt.svelte';
+  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
@@ -42,14 +43,12 @@
   let search = $state('');
   const connected = $derived(!!spotify?.connected && !spotify.needsReconnect);
   const categories = $derived([
-    { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', url: '', line: t('overlays.subtitle') },
-    { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length,
-      url: studioPreviewUrl({ ...defaultSongsConfig(), style: 'pulse', up_next: false }, previewOrigin, isPremium) },
-    { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length,
-      url: studioPreviewUrl(defaultPoweredConfig(), previewOrigin, isPremium) }
+    { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', line: t('overlays.subtitle') },
+    { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length },
+    { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length }
   ]);
   const active = $derived(categories.find(c => c.id === category)!);
-  const title = $derived(target ? t('overlays.changeStyle') : active.label);
+  const title = $derived(t(target ? 'overlays.changeStyle' : 'overlays.songBrowse'));
   const tabs = $derived(categories.map(c => ({ href: c.href, label: c.label, count: c.count, current: c.id === category })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category !== 'widgets');
@@ -77,6 +76,7 @@
 
   async function added(item: Added | null, template: OverlayView['template']) {
     if (!item?.id) return toast('danger', t('overlays.listFailed'));
+    draft.createdId = item.id;
     if (item.url) links()?.set(item.id, item.url);
     await goto(editorUrl(template, item.id));
   }
@@ -108,10 +108,17 @@
       ...spotifyFeedback(spotify.errorSlug, spotify.connectWarning, t) }} />
 {:else}
 {#key category}
-<section class="screen active">
-  <div class="intro">
-    <PageHero class={searchable ? 'library-hero roomy' : 'library-hero'} eyebrow={t('overlays.songBrowse')} {title} description={active.line} />
-  </div>
+<section class="screen active library">
+  <DashboardAurora />
+  <PageHead compact {title} description={active.line}>
+    {#snippet trailing()}
+      {#if target}
+        <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { replace: true })}>{t('common.cancel')}</Button>
+      {:else}
+        <ButtonLink variant="secondary" href="/overlays/hub"><Icon name="arrowLeft" size={14} /><bb-fit>{t('overlays.yours')}</bb-fit></ButtonLink>
+      {/if}
+    {/snippet}
+  </PageHead>
   <div class="dock">
     <div class="bar">
       <div class="lead">
@@ -122,7 +129,7 @@
           </div>
         {:else}
           <div class="tabs">
-            <SectionNav data-lenis-prevent={undefined} label={t('overlays.songBrowse')} items={tabs} orientation="horizontal" />
+            <SectionNav class="bb-tabs--plain" label={t('overlays.songBrowse')} items={tabs} orientation="horizontal" />
           </div>
           <div class="picker">
             <Select fill label={t('overlays.songBrowse')} options={choices} value={active.href}
@@ -130,32 +137,24 @@
           </div>
         {/if}
       </div>
-      <div class="tools">
-        <div class="find" class:off={!searchable} inert={!searchable}>
+      {#if searchable}
+        <div class="find">
           <SearchInput fill bind:value={search} placeholder={t('overlays.librarySearch')} aria-label={t('overlays.librarySearch')} />
         </div>
-        {#if target}
-          <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { replace: true })}>{t('common.cancel')}</Button>
-        {:else}
-          <ButtonLink variant="secondary" href="/overlays/hub"><Icon name="arrowLeft" size={14} /><bb-fit>{t('overlays.yours')}</bb-fit></ButtonLink>
-        {/if}
-      </div>
+      {/if}
     </div>
   </div>
   {#if category === 'widgets'}
-    <Grid min="24rem" gap={5}>
+    <Grid min="24.25rem" gap={6}>
       {#each categories.slice(1) as c}
-        <Card as="a" href={c.href} hover flush>
-          <div class="art" class:warm={c.id === 'support'}>
-            <iframe class="sample" title={c.label} aria-hidden="true" tabindex="-1" use:previewFrame={c.url}
-              sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
-          </div>
+        <Card as="a" href={c.href} flush style="--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0">
           <div class="caption">
+            <WidgetArt music={c.id === 'spotify'} />
             <div class="copy">
-              <Heading as="h2" level={4}><bb-fit>{c.label}</bb-fit></Heading>
-              <div class="line bb-fit-box"><Text as="span" size="sm" tone="muted"><bb-fit mode="block">{c.line}</bb-fit></Text></div>
+              <Heading as="h2" level={5}><bb-fit>{c.label}</bb-fit></Heading>
+              <Text size="sm" tone="muted">{c.line}</Text>
             </div>
-            <Button as="span" variant="secondary" aria-hidden="true"><span class="forward"><Icon name="chevron" /></span></Button>
+            <span class="forward"><Icon name="chevron" size={18} /></span>
           </div>
         </Card>
       {/each}
@@ -179,61 +178,35 @@
 {/if}
 
 <style>
-  .intro { margin-block-end: var(--bb-space-4); }
-  .intro :global(.library-hero) {
-    --page-hero-title-lines: 1;
-    --page-hero-title-lines-phone: 1;
-    --page-hero-title-size: clamp(2rem, 4.2vw, 3.25rem);
-    --page-hero-desc-lines: 1;
-    --page-hero-desc-lines-phone: 2;
-    min-height: 0;
-    padding: 1.75rem 1rem 1.5rem;
-    border-radius: var(--bb-radius-lg);
-  }
-  .intro :global(.library-hero.roomy) {
-    --page-hero-desc-lines: 2;
-    --page-hero-desc-lines-phone: 3;
-  }
-  .dock { container-type: inline-size; margin-block-end: var(--bb-space-5); }
-  .bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--bb-space-3) var(--bb-space-5);
-  }
+  :global(#main-content:has(.library)) { container-type: inline-size; }
+  .library { --bb-muted: #cbd3d7; isolation: isolate; position: relative; padding-top: clamp(24px, 4cqw, 62px); }
+  .dock { container-type: inline-size; margin-block: clamp(36px, 5cqw, 80px) 24px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .lead { flex: 1; }
   .picker { display: none; }
-  .lead, .tools, .copy, .find { min-inline-size: 0; }
-  .current, .tools, .caption { display: flex; align-items: center; }
-  .current, .tools { gap: var(--bb-space-3); }
-  .current { align-items: baseline; }
-  .find { inline-size: 15rem; }
-  .find.off { opacity: 0; visibility: hidden; }
-  .caption { justify-content: space-between; gap: var(--bb-space-4); padding: var(--bb-space-5); }
-  .copy { display: grid; gap: var(--bb-space-1); flex: 1 1 0; }
-  .line { block-size: 3em; font-size: var(--bb-text-sm); line-height: 1.5; }
-  .forward { display: flex; rotate: -90deg; }
-  .art {
-    position: relative;
-    block-size: clamp(14rem, 24vw, 22rem);
-    overflow: hidden;
-    background: radial-gradient(ellipse at 50% 120%, var(--bb-glow-green), transparent 85%), var(--bb-bg-0);
+  .lead, .copy, .find { min-inline-size: 0; }
+  .current { display: flex; align-items: baseline; gap: 12px; }
+  .find { inline-size: 16rem; }
+  .caption {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 8px 24px;
+    border-top: 1px solid rgba(var(--bb-white-rgb), .12);
   }
-  .warm { background: radial-gradient(ellipse at 50% 120%, var(--bb-glow-tan), transparent 85%), var(--bb-bg-0); }
-  .sample { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; pointer-events: none; color-scheme: light; }
-  @container (max-width: 60rem) {
-    .bar { grid-template-columns: minmax(0, 1fr); }
-    .tools { justify-content: flex-end; }
-    .find { flex: 1 1 0; inline-size: auto; }
-    .find.off { display: none; }
+
+  .copy { display: grid; gap: 8px; flex: 1; }
+  .forward { display: flex; rotate: -90deg; padding: 5px; color: var(--bb-muted); }
+  @container (max-width: 50rem) {
+    .caption { display: flex; gap: clamp(10px, 3cqw, 24px); padding-inline: 0; }
+  }
+  @container (max-width: 48rem) {
+    .bar { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .find { inline-size: 100%; }
   }
   @container (max-width: 34rem) {
     .tabs { display: none; }
     .picker { display: block; }
-    .bar:has(.picker) { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--bb-space-2); }
-    .bar:has(.picker) .tools { display: contents; }
-    .bar:has(.picker) .find { grid-row: 2; grid-column: 1 / -1; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .find { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
   }
 </style>

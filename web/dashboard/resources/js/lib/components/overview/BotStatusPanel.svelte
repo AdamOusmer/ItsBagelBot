@@ -6,10 +6,8 @@
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import RetryButton from './RetryButton.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
   import Mark from '@bagel/ui/svelte/Mark.svelte';
   import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
@@ -95,43 +93,42 @@
 
 {#if loading}
   <div class="ov-status-wrap">
-    <Card as="section" sheen aria-busy="true" aria-label={t('overview.statusHeading')}>
+    <Card as="section" aria-busy="true" aria-label={t('overview.statusHeading')}>
       <div class="ov-strip">
         <VisuallyHidden>{checkingText}</VisuallyHidden>
         <span aria-hidden="true"><Skeleton variant="text" width="18ch" /></span>
         <div class="ov-strip__spacer"></div>
         <span class="ov-strip__ghost" aria-hidden="true">
-          <Chip as="span">
-            <Icon name="bolt" />
+          <Button variant="secondary" as="span">
+            <Icon name="bolt" size={14} />
             {t('overview.restart')}
-          </Chip>
-          <Chip as="span">
-            <Icon name="power" />
+          </Button>
+          <Button variant="secondary" as="span">
+            <Icon name="power" size={14} />
             {t('overview.disconnect')}
-          </Chip>
+          </Button>
         </span>
       </div>
     </Card>
   </div>
 {:else if strip}
   <div class="ov-status-wrap">
-    <Card as="section" sheen aria-label={t('overview.statusHeading')}>
+    <Card as="section" aria-label={t('overview.statusHeading')}>
       <div class="ov-strip">
         <span class="strip-dot"><Mark variant={live ? 'solid' : 'hollow'} size="7px" /></span>
         <Heading level={6} as="span" variant="title">{title}</Heading>
-        {#if planLabel}<Label mono as="span">{planLabel}</Label>{/if}
         <div class="ov-strip__spacer"></div>
         {#if isDelegate}
           <p class="ov-status__note">{t('overview.statusDelegateDetail')}</p>
         {:else if ui?.canManage}
-          <Chip disabled={busy} onclick={() => onRestart?.()}>
-            <Icon name="bolt" />
+          <Button variant="secondary" disabled={busy} onclick={() => onRestart?.()}>
+            <Icon name="bolt" size={14} />
             {t('overview.restart')}
-          </Chip>
-          <Chip class="ov-strip__off" disabled={busy} onclick={() => onDisconnect?.()}>
-            <Icon name="power" />
+          </Button>
+          <Button variant="secondary" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>
+            <Icon name="power" size={14} />
             {t('overview.disconnect')}
-          </Chip>
+          </Button>
         {/if}
       </div>
     </Card>
@@ -173,12 +170,12 @@
                 disabled={busy}
                 onclick={() => onRestart?.()}
               >{kind === 'degraded' ? t('common.reconnect') : t('overview.restart')}</Button>
-              <Button variant="secondary" type="button" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
+              <Button variant="secondary" type="button" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
             {:else if ui.verifyRepair}
               <form method="POST" action="?/retry" use:enhance={enableSubmit}>
                 <Button variant="primary" type="submit" busy={busy}>{kind === 'bot_banned' ? t('overview.lifecycle.verifyUnban') : t('overview.lifecycle.retryConnection')}</Button>
               </form>
-              <Button variant="secondary" type="button" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
+              <Button variant="secondary" type="button" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
             {:else if ui.showEnable}
               <form method="POST" action={ui.retainedBan ? "?/enableAndVerify" : "?/enable"} use:enhance={enableSubmit}>
                 <Button variant="primary" type="submit" busy={busy}>{ui.retainedBan ? t('overview.lifecycle.enableAndVerify') : t('overview.enable')}</Button>
@@ -207,14 +204,27 @@
     align-items: center;
   }
 
+  .ov-status-wrap:has(.ov-strip) {
+    border-bottom: 1px solid rgba(var(--bb-white-rgb),.1);
+    margin-bottom: 0;
+    --card-pad: clamp(30px, 3vw, 48px) 0 clamp(24px, 2vw, 32px);
+  }
   .ov-strip {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
   }
+  @media(max-width:560px) {
+    .ov-strip {row-gap:9px;column-gap:9px}
+    .ov-strip .ov-strip__spacer {flex:0 0 100%;height:0}
+    .ov-status-wrap:has(.ov-strip) {--card-pad: 26px 0 22px}
+  }
   .strip-dot {
-    display: contents;
+    display: grid;
+    place-items: center;
+    flex: 0 0 11px;
+    height: 11px;
     color: var(--bb-status-success);
   }
   .ov-strip__ghost {
@@ -224,10 +234,6 @@
   .ov-strip__spacer {
     flex: 1 1 auto;
     min-width: 8px;
-  }
-  .ov-strip :global(.ov-strip__off:hover:not(:disabled)) {
-    color: var(--bb-status-danger-fg);
-    background: rgba(var(--bb-status-danger-rgb), 0.12);
   }
 
   .ov-status__body {

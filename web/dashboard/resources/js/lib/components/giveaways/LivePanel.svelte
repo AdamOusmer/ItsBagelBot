@@ -5,7 +5,7 @@
   import { getI18n, GIVEAWAY_LIMITS as pins } from '@bagel/kit';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import StatTile from '@bagel/ui/svelte/StatTile.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
@@ -25,9 +25,9 @@
   const columns = ['slotNumber', 'winner', 'state', 'claimLeft', 'replaced', 'actions'] as const;
 </script>
 
-<Card>
+<DeckList plain>
   <div class="stack">
-    <CardHead title={round.prize} headingLevel={2}>
+    <CardHead variant="list" title={round.prize} headingLevel={2}>
       {#snippet actions()}<Tag tone={open ? 'live' : 'quiet'}><bb-fit><span data-fit="">{t(`giveaways.phase.${round.phase}`)}</span></bb-fit></Tag>{/snippet}
     </CardHead>
     {#if round.requirements.length}
@@ -69,7 +69,7 @@
       </Table>
     {/if}
   </div>
-</Card>
+</DeckList>
 
 <style>
   .stack { display: flex; flex-direction: column; gap: var(--bb-space-3); min-width: 0; }

@@ -10,9 +10,9 @@
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
-  import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Kbd from '@bagel/ui/svelte/Kbd.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -60,8 +60,10 @@
   import type { Starter } from '#lib/components/commands/starters';
   import { loadDraft, draftSavePlan, rebaseDraft, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
-  const loadCommandEditor = () => import('#lib/components/commands/CommandEditor.svelte');
-  const loadBuiltinInspector = () => import('#lib/components/commands/BuiltinInspector.svelte');
+  const loadInspectors = () => Promise.all([
+    import('#lib/components/commands/CommandEditor.svelte'),
+    import('#lib/components/commands/BuiltinInspector.svelte')
+  ]);
   const loadChatPreview = () => import('#lib/components/commands/ChatPreview.svelte');
 
   let data = $props();
@@ -384,6 +386,12 @@
   onMount(() => {
     discardLegacyDrafts();
     const url = new URL(window.location.href);
+    if (url.hash === '#' + NEW_BUTTON_ID) {
+      openNew();
+      url.hash = '';
+      setTimeout(() => replaceState(url, {}), 0);
+      return;
+    }
     if (url.searchParams.get('compose') !== '1') return;
     stageComposeLink(parseComposeLink(url.searchParams));
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
@@ -882,97 +890,89 @@
   }
 </script>
 
-<section class="screen active" use:warmOnIntent={[loadCommandEditor, loadBuiltinInspector, loadChatPreview]}>
-  <PageHead eyebrow={t('commands.eyebrow')} description={t('commands.description')}>
+<section class="screen active" aria-label={t('commands.eyebrow')} use:warmOnIntent={[loadInspectors, loadChatPreview]}>
+  <PageHead compact description={items.length ? undefined : t('commands.description')}>
     {t('commands.titlePre')}<em>{t('commands.titleEm')}</em>
     {#snippet trailing()}
-      <div class="deck-stat-block">
-      <Divider flush />
-      <dl class="deck-stats">
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statActive')}</Label></dt>
-          <dd><span class="big">{model.activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
-        </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statFires')}</Label></dt>
-          <dd><span class="big">{formatCounterValue(model.fires.toString())}</span></dd>
-        </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statBusiest')}</Label></dt>
-          <dd><Text as="span" mono tone="accent">{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</Text></dd>
-        </div>
-      </dl>
-      <Divider flush />
+      <div class="deck-actions">
+        <Button variant="secondary" aria-pressed={selecting} onclick={toggleSelecting}>
+          <bb-fit>{selecting ? t('commands.selectDone') : t('commands.selectMode')}</bb-fit>
+        </Button>
+        <Button variant="primary" id={NEW_BUTTON_ID} onclick={openNew} disabled={expanded === NEW}>
+          <Icon name="plus" size={16} />
+          <bb-fit>{t('commands.newCommand')}</bb-fit>
+        </Button>
       </div>
-      {#if data.publicPage}
-        <div class="public-page"><PublicPageChip on={data.publicPage.on} url={data.publicPage.url} /></div>
-      {/if}
     {/snippet}
   </PageHead>
+
+  <div class="deck-overview">
+    <dl class="deck-stats">
+      <div class="ds-cell">
+        <dt><Label as="span">{t('commands.statActive')}</Label></dt>
+        <dd class="ds-value">{model.activeCount}<Text as="span" size="sm" tone="muted">/{items.length}</Text></dd>
+      </div>
+      <div class="ds-cell">
+        <dt><Label as="span">{t('commands.statFires')}</Label></dt>
+        <dd class="ds-value">{formatCounterValue(model.fires.toString())}</dd>
+      </div>
+      <div class="ds-cell">
+        <dt><Label as="span">{t('commands.statBusiest')}</Label></dt>
+        <dd class="ds-value ds-command" title={model.busiest ? '!' + model.busiest.name : undefined}>
+          {model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}
+        </dd>
+      </div>
+    </dl>
+    {#if data.publicPage}
+      <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
+    {/if}
+  </div>
 
   {#if data.degraded}
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
   {/if}
 
   <div class="tb-wrap">
-  <PageToolbar class="cmd-toolbar">
-    {#snippet leading()}
-      <div class="tb-lead">
-        <div class="tb-tabs">
-          <SegmentedControl options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
+    <PageToolbar class="cmd-toolbar">
+      {#snippet leading()}
+        <div class="toolbar-search">
+          <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
+            aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
         </div>
-        <div class="tb-select">
+      {/snippet}
+      {#snippet trailing()}
+        <div class="toolbar-filters">
           <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
-        </div>
-        <div class="tb-select">
           <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
         </div>
-      </div>
-    {/snippet}
-    {#snippet trailing()}
+      {/snippet}
+    </PageToolbar>
+    <div class="toolbar-states">
+      <SegmentedControl even class="bb-tabs--plain" options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
       <span class="keys" aria-hidden="true"><Kbd>/</Kbd> {t('commands.keysSearch')} <Kbd>N</Kbd> {t('commands.keysNew')} <Kbd>Esc</Kbd> {t('commands.keysClear')}</span>
-      <div class="toolbar-search">
-        <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
-          aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
-      </div>
-      <Button variant="secondary" aria-pressed={selecting} onclick={toggleSelecting}>
-        {selecting ? t('commands.selectDone') : t('commands.selectMode')}
-      </Button>
-      <Button variant="primary" id={NEW_BUTTON_ID} onclick={openNew} disabled={expanded === NEW}>
-        {t('commands.newCommand')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
+    </div>
   </div>
 
-  <DeckLayout inspecting={!!editorDraft}>
+  <DeckLayout easeOpen inspecting={!!editorDraft}>
     <div class="main-col">
-      <DeckList>
+      <DeckList plain>
         <div class="list" use:rovingList={rovingHandlers}>
           {#if showStarters}
             <div class="group">
-              <div class="group-head">
-                <Eyebrow>{t('commands.groupYours')}</Eyebrow>
-                <span class="g-rule" aria-hidden="true"></span>
-                <Label mono as="span">{t('commands.groupYoursNote')}</Label>
-              </div>
+              <CardHead variant="list" headingLevel={2} title={t('commands.groupYours')}>
+                {#snippet actions()}<Label as="span">{t('commands.groupYoursNote')}</Label>{/snippet}
+              </CardHead>
               <StarterCommands onNew={openNew} onPick={openStarter} />
             </div>
           {/if}
           {#each groups as g (g.key)}
             <div class="group">
-              <div class="group-head">
-                <Eyebrow>{g.label}</Eyebrow>
-                <Text as="span" size="xs" mono tone="muted">{g.rows.length}</Text>
-                <span class="g-rule" aria-hidden="true"></span>
-                <Label mono as="span">{g.note}</Label>
-              </div>
-              {#each g.rows as c, i (c.name)}
+              <CardHead variant="list" headingLevel={2} title={g.label} count={g.rows.length}>
+                {#snippet actions()}<Label as="span">{g.note}</Label>{/snippet}
+              </CardHead>
+              {#each g.rows as c (c.name)}
                 <CommandRow
                   command={c}
-                  index={i + 1}
                   {usesMax}
                   status={rowStatus[c.name] ?? 'idle'}
                   unsaved={draftedRows.has(c.name) && expanded !== c.name}
@@ -1026,28 +1026,27 @@
             ? t('commands.editing', { name: editorDraft.originalName })
             : t('commands.newCommand')}
         controls="command-editor"
+        style="--bb-chat-entry: none"
         closeLabel={t('commands.closeEditor')}
         onClose={closeEditor}
       >
-        {#if editorDraft.builtin && selectedCmd}
-          {@const def = builtinDef(selectedCmd.name)}
-          {#if def}
-            <Scroller fill padding="16px" smooth>
-              {#await loadBuiltinInspector() then { default: BuiltinInspector }}
-                <BuiltinInspector
-                  command={selectedCmd}
-                  {def}
-                  toggleSubmit={toggleSubmit(selectedCmd)}
-                  replySubmit={replySubmit(selectedCmd)}
-                  accessSubmit={accessSubmit(selectedCmd)}
-                  {busy}
-                />
-              {/await}
-            </Scroller>
-          {/if}
-        {:else}
+        {#await loadInspectors() then [{ default: CommandEditor }, { default: BuiltinInspector }]}
           {#key expanded + '#' + editorGen}
-            {#await loadCommandEditor() then { default: CommandEditor }}
+            {#if editorDraft.builtin && selectedCmd}
+              {@const def = builtinDef(selectedCmd.name)}
+              {#if def}
+                <Scroller fill padding="16px" smooth>
+                  <BuiltinInspector
+                    command={selectedCmd}
+                    {def}
+                    toggleSubmit={toggleSubmit(selectedCmd)}
+                    replySubmit={replySubmit(selectedCmd)}
+                    accessSubmit={accessSubmit(selectedCmd)}
+                    {busy}
+                  />
+                </Scroller>
+              {/if}
+            {:else}
               <CommandEditor
                 bind:draft={editorDraft}
                 board={data.board}
@@ -1065,9 +1064,9 @@
                 customNames={model.customNames}
                 onOpenExisting={openExisting}
               />
-            {/await}
+            {/if}
           {/key}
-        {/if}
+        {/await}
       </InspectorSurface>
     {/if}
   </DeckLayout>
@@ -1132,32 +1131,52 @@
     margin-bottom: 4px;
   }
 
+  .deck-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    width: min(280px, 100vw - 2 * var(--gutter));
+    --btn-pad: 0 12px;
+  }
+  .deck-overview {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 32px;
+    padding-block: 8px 28px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
+  }
   .deck-stats {
     display: flex;
-    gap: 24px;
+    gap: clamp(24px, 4vw, 64px);
+    min-width: 0;
     margin: 0;
-    padding: 16px 0;
   }
-  .ds-cell { white-space: nowrap; }
-  .deck-stats dt { margin-bottom: 8px; }
-  .deck-stats dd { margin: 0; display: flex; align-items: baseline; gap: 4px; }
-  .deck-stats .big {
-    font-family: var(--bb-font-display);
-    font-weight: 500;
-    font-size: 26px;
-    line-height: 1;
-    letter-spacing: -0.01em;
+  .ds-cell { display: grid; min-width: 0; gap: 6px; }
+  .ds-value {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin: 0;
     color: var(--bb-white);
+    font: 500 24px/1.2 var(--bb-font-display);
     font-variant-numeric: tabular-nums;
+  }
+  .ds-command {
+    display: block;
+    align-self: center;
+    max-width: 18ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--bb-tan-light);
+    font: 500 16px/1.4 var(--bb-font-mono);
   }
 
   .list { container-type: inline-size; }
   .main-col { min-width: 0; }
-
-  .tb-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .tb-tabs { display: contents; }
-  .tb-select { width: 168px; }
-  .public-page { margin-top: 10px; }
 
   .create-hint {
     --btn-w: 100%;
@@ -1167,43 +1186,53 @@
   .create-hint-body { padding-block-start: 16px; }
   .ch-name { font-family: var(--bb-font-mono); }
 
-  .group + .group { margin-top: 24px; }
-  .group-head {
-    display: flex;
+  .group + .group { margin-top: 40px; }
+
+  .tb-wrap {
+    container-type: inline-size;
+    --page-toolbar-after: 16px;
+    --page-toolbar-gap: 8px;
+    margin-bottom: 24px;
+  }
+  .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
+  .toolbar-search { flex: 1 1 calc(100% - 384px); min-width: 0; }
+  .toolbar-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: 12px;
-    padding: 0 16px 8px;
+    flex: 0 0 360px;
+    min-width: 0;
   }
-  .g-rule { flex: 1; height: 1px; background: var(--bb-border); }
-
-  .toolbar-search { width: 220px; flex-shrink: 0; }
-
+  .toolbar-states {
+    display: grid;
+    grid-template-columns: minmax(0, 490px);
+    --tab-columns: .72fr 1fr 1.2fr 1.1fr 1.08fr;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+  }
   .keys {
     display: none;
-    font-family: var(--bb-font-body);
-    font-weight: 500;
-    font-size: var(--bb-text-xs);
+    font: 500 var(--bb-text-xs)/1.4 var(--bb-font-body);
     color: var(--bb-muted);
     align-items: center;
     gap: 6px;
     white-space: nowrap;
   }
   @media (hover: hover) and (pointer: fine) and (min-width: 1440px) {
+    .toolbar-states { grid-template-columns: minmax(0, 490px) auto; }
     .keys { display: inline-flex; }
   }
-
-  .tb-wrap { container-type: inline-size; }
-  .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-
   @media (max-width: 760px) {
-    .deck-stats { gap: 16px; }
-    .deck-stats .big { font-size: 20px; }
+    .deck-overview { gap: 10px; padding-block: 0 16px; margin-bottom: 20px; }
+    .deck-stats { width: 100%; gap: 16px; justify-content: space-between; }
+    .ds-value { font-size: 20px; }
+    .ds-command { font-size: 14px; }
   }
-
-  @container (max-width: 760px) {
-    .tb-lead { flex: 1 1 100%; min-width: 0; }
-    .tb-tabs { display: block; flex: 1 1 100%; min-width: 0; }
-    .tb-select { flex: 1 1 0; width: auto; min-width: 0; }
-    .toolbar-search { width: 100%; order: 3; }
+  @container (max-width: 720px) {
+    .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
+    .toolbar-search { flex: 1 0 100%; }
+    .toolbar-filters { flex: 1 0 100%; gap: 8px; }
   }
 </style>

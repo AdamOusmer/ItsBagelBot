@@ -371,6 +371,14 @@ describe('CardHead', () => {
   });
 
   contract({
+    name: 'list heading with a count',
+    svelte: SvelteCardHead,
+    astro: AstroCardHead,
+    props: { variant: 'list', count: 0, headingLevel: 2 },
+    html: '<div class="bb-card-head bb-card-head--list"><h2 class="bb-card-head__title">Recent</h2><span class="bb-card-head__count">0</span></div>',
+  });
+
+  contract({
     name: 'with an action link on the contract class',
     svelte: SvelteCardHead,
     astro: AstroCardHead,
@@ -635,6 +643,13 @@ const REMAINING: {
     astro: AstroDeckList,
     props: {},
     html: '<div class="bb-card bb-deck-list"></div>',
+  },
+  {
+    name: 'DeckList: plain',
+    svelte: SvelteDeckList,
+    astro: AstroDeckList,
+    props: { plain: true },
+    html: '<div class="bb-card bb-deck-list bb-deck-list--plain"></div>',
   },
   {
     name: 'DeckList: as section',

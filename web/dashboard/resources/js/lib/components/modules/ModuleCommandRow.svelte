@@ -6,7 +6,7 @@
   import SaveStatus, { type SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import { getI18n, tModuleCommandSummary, tPermBadge, type ModuleCommandInfo, type Perm } from '@bagel/kit';
+  import { getI18n, PermBadge, tModuleCommandSummary, type ModuleCommandInfo, type Perm } from '@bagel/kit';
 
   const { t } = getI18n();
 
@@ -49,7 +49,7 @@
   const headToggle = $derived(showChips && !onExpand);
   const toggles = $derived(showChips ? triggers.slice(headToggle ? 1 : 0) : []);
   const staticAliases = $derived(showChips ? [] : (command.aliases ?? []));
-  const permLabel = $derived(role ? tPermBadge(t, role) : fallbackPerm(command.perm));
+  const permLabel = $derived(fallbackPerm(command.perm));
 
   function fallbackPerm(perm: ModuleCommandInfo['perm']): string {
     if (perm === 'mod') return t('modules.permMods');
@@ -110,42 +110,41 @@
   >
     {#snippet primary()}
       <span class="crow">
-        <span class="trig">
-          {#if headToggle}
-            {@render triggerChip(triggers[0])}
-          {:else}
-            <Text as="span" size="sm" mono>{command.trigger}</Text>
-          {/if}
+        <span class="copy">
+          <span class="trig">
+            {#if headToggle}
+              {@render triggerChip(triggers[0])}
+            {:else}
+              <Text as="span" size="sm" mono tone="accent">{command.trigger}</Text>
+            {/if}
+          </span>
+          <Text as="span" size="sm" tone="muted">{tModuleCommandSummary(t, moduleId, command)}</Text>
         </span>
-        <span class="sum"><Text as="span" size="sm" tone="muted-light">{tModuleCommandSummary(t, moduleId, command)}</Text></span>
-        <Text as="span" size="xs" tone="muted">{permLabel}</Text>
+        {#if role}
+          <PermBadge perm={role} />
+        {:else if permLabel}
+          <Text as="span" size="xs" tone="muted">{permLabel}</Text>
+        {/if}
       </span>
     {/snippet}
   </ManagementRow>
 </div>
 
 <style>
-  .row-wrap {
-    --row-below-indent: calc(var(--cmd-col, 112px) + 30px);
-    display: block;
-  }
-
+  .row-wrap { container-type: inline-size; }
   .crow {
     display: grid;
-    grid-template-columns: var(--cmd-col, 112px) minmax(0, 1fr) auto;
-    align-items: baseline;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 52px;
+    align-items: center;
     gap: 16px;
   }
-
+  .copy { display: grid; min-width: 0; gap: 5px; overflow-wrap: anywhere; }
   .trig {
     --chip-inline-size: var(--bb-text-sm);
-    --chip-inline-color: var(--bb-white);
     --chip-inline-rule: transparent;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
-
-  .sum { min-width: 0; }
 
   .also {
     display: flex;
@@ -154,9 +153,7 @@
     gap: 4px 12px;
   }
 
-  @media (max-width: 760px) {
-    .row-wrap { --row-below-indent: 14px; }
-    .crow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
-    .sum { grid-column: 1 / -1; grid-row: 2; }
+  @container (max-width: 480px) {
+    .crow { grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; }
   }
 </style>

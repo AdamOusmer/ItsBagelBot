@@ -8,19 +8,21 @@
 
   type Own = {
     as?: T;
+    plain?: boolean;
     class?: string;
     children?: Snippet;
   };
 
   let {
     as = 'div' as T,
+    plain = false,
     class: className = '',
     children,
     ...rest
   }: Own & Omit<SvelteHTMLElements[T], keyof Own> = $props();
 
   const classes = $derived(
-    ['bb-card', 'bb-deck-list', className || null].filter(Boolean).join(' '),
+    ['bb-card', 'bb-deck-list', plain ? 'bb-deck-list--plain' : null, className || null].filter(Boolean).join(' '),
   );
 </script>
 

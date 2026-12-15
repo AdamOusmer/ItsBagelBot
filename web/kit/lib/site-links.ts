@@ -21,10 +21,7 @@ export const SITE = {
   kofi: 'https://ko-fi.com/Q8P121QNHK',
 } as const;
 
-export const SITE_LOGO = {
-  standard: '/brand/v2/logo.png',
-  premium: '/brand/v2/premium-logo.png',
-} as const;
+export { SITE_LOGO } from './site-logo';
 
 export interface SiteLinkDef {
   path?: string;

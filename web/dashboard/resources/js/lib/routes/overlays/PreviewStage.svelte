@@ -34,14 +34,14 @@
 <style>
   .stage-area {
     position: absolute;
-    inset: 76px 392px 84px 24px;
+    inset: 76px calc(var(--editor-panel-right) + 32px) 84px 24px;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo);
   }
   .stage-area.has-left {
-    inset-inline-start: 300px;
+    inset-inline-start: calc(var(--editor-panel-left) + 24px);
   }
   .stage-frame {
     position: relative;
@@ -94,4 +94,5 @@
   @media (max-width: 760px) {
     .stage-area:not(.embedded) { inset: 134px 16px 148px; }
   }
+  @media (prefers-reduced-motion: reduce) { .stage-area, .stage-frame { transition: none; } }
 </style>

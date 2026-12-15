@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 310" preserveAspectRatio="none" fill="none">
+    <defs>
+      <radialGradient id="horizon">
+        <stop stop-color="#97d3be" stop-opacity=".62"/>
+        <stop offset="1" stop-color="#427c97" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="lake-water" x2="0" y2="1">
+        <stop stop-color="#3f7579"/>
+        <stop offset="1" stop-color="#18181b"/>
+      </linearGradient>
+      <path id="fir" d="M0 0 -8 25 -4 24 -14 45 -8 43 -19 65 -12 63 -23 86 -2 83 -2 93 2 93 2 83 23 86 12 63 19 65 8 43 14 45 8 43 4 24 8 25Z"/>
+    </defs>
+    <ellipse cx="701" cy="214" rx="533" ry="165" fill="url(#horizon)"/>
+    <path d="M0 0h.01M556 152h.01M461 166h.01M916 42h.01M720 138h.01M1074 96h.01M777 95h.01M1030 135h.01M632 37h.01M784 159h.01M285 143h.01M336 168h.01M937 55h.01M887 162h.01M186 131h.01M35 141h.01M434 13h.01M182 105h.01M480 59h.01" stroke="#f6efe1" stroke-width="0.90" stroke-linecap="round" opacity=".62"/>
+    <path d="M288 20h.01M135 149h.01M532 140h.01M278 172h.01M574 66h.01M219 1h.01M414 156h.01M1159 173h.01M52 52h.01M696 151h.01M689 112h.01M31 114h.01M1124 157h.01M365 62h.01M156 8h.01M497 174h.01M187 23h.01M427 92h.01M16 23h.01" stroke="#f6efe1" stroke-width="1.23" stroke-linecap="round" opacity=".62"/>
+    <path d="M658 66h.01M997 172h.01M685 140h.01M923 149h.01M510 20h.01M647 111h.01M133 64h.01M169 58h.01M755 93h.01M690 169h.01M1175 107h.01M1009 86h.01M192 106h.01M1126 167h.01M208 90h.01M1041 54h.01M22 59h.01M754 105h.01M835 13h.01" stroke="#f6efe1" stroke-width="1.57" stroke-linecap="round" opacity=".62"/>
+    <path d="M1110 138h.01M740 42h.01M920 166h.01M449 152h.01M528 0h.01M1157 68h.01M1135 177h.01M462 148h.01M339 160h.01M766 34h.01M542 128h.01M868 84h.01M543 81h.01M768 119h.01M342 19h.01M466 139h.01M1140 121h.01M1163 144h.01M535 29h.01" stroke="#f6efe1" stroke-width="1.90" stroke-linecap="round" opacity=".62"/>
+    <path d="M443 57h.01M565 117h.01M36 39h.01M57 2h.01M628 6h.01M548 51h.01M1018 137h.01M837 85h.01M5 74h.01M924 104h.01M1192 175h.01M809 108h.01M976 82h.01M492 97h.01M558 153h.01M1174 71h.01M1139 30h.01M453 30h.01" stroke="#f6efe1" stroke-width="2.23" stroke-linecap="round" opacity=".62"/>
+    <path d="M1059 2h.01M472 39h.01M435 117h.01M948 57h.01M810 38h.01M21 60h.01M983 123h.01M93 48h.01M954 14h.01M1164 21h.01M723 69h.01M832 158h.01M290 109h.01M298 101h.01M856 134h.01M763 29h.01M19 144h.01M1026 121h.01" stroke="#f6efe1" stroke-width="2.57" stroke-linecap="round" opacity=".62"/>
+    <path d="M0 237 320 178 353 182 436 140 474 166 486 163 544 195 620 172 669 203 707 189 728 196 799 157 826 164 881 135 920 165 954 151 1127 225 1200 192V310H0Z" fill="#345159"/>
+    <path d="m436 140 38 26 12-3 58 32-45-15-19-10-6 7-23-19 2 9zm445-5-39 37 18-9 14-13 4 7 10-6 32 14Z" fill="#769497" opacity=".65"/>
+    <path d="M0 165 217 130 319 189 370 171 456 197 517 188 612 217 651 210 714 231 830 188 894 183 984 144 1081 180 1200 150V295H0Z" fill="#223b43"/>
+    <path d="M0 162Q368 163 636 231L0 241ZM1200 160Q1033 169 763 230L1200 242Z" fill="#172c32"/>
+    <path d="M0 230h1200v80H0z" fill="url(#lake-water)"/>
+    <path d="M669.0 231.0h84" stroke="#a5ead3" opacity="0.360"/>
+    <path d="M703.5 234.5h49" stroke="#a5ead3" opacity="0.335"/>
+    <path d="M690.0 238.0h68" stroke="#a5ead3" opacity="0.310"/>
+    <path d="M664.0 241.5h112" stroke="#a5ead3" opacity="0.285"/>
+    <path d="M687.0 245.0h58" stroke="#a5ead3" opacity="0.260"/>
+    <path d="M692.5 248.5h39" stroke="#a5ead3" opacity="0.235"/>
+    <path d="M688.5 252.0h81" stroke="#a5ead3" opacity="0.210"/>
+    <path d="M707.5 255.5h35" stroke="#a5ead3" opacity="0.185"/>
+    <path d="M689.0 259.0h64" stroke="#a5ead3" opacity="0.160"/>
+    <path d="M695.0 262.5h44" stroke="#a5ead3" opacity="0.135"/>
+    <path d="M702.0 266.0h22" stroke="#a5ead3" opacity="0.110"/>
+    <path d="M712.0 269.5h36" stroke="#a5ead3" opacity="0.085"/>
+    <path d="M0 120Q239 176 484 221L653 242 552 246 667 253 0 302ZM1200 174Q1003 194 797 242L876 245 748 265 1200 295Z" fill="#152126"/>
+    <use href="#fir" transform="translate(0 114.1) scale(0.140)" fill="#131d21"/>
+    <use href="#fir" transform="translate(97 115.6) scale(0.478)" fill="#131d21"/>
+    <use href="#fir" transform="translate(194 122.2) scale(0.702)" fill="#131d21"/>
+    <use href="#fir" transform="translate(291 182.0) scale(0.250)" fill="#131d21"/>
+    <use href="#fir" transform="translate(388 187.9) scale(0.378)" fill="#131d21"/>
+    <use href="#fir" transform="translate(485 224.5) scale(0.093)" fill="#131d21"/>
+    <use href="#fir" transform="translate(582 229.7) scale(0.125)" fill="#131d21"/>
+    <use href="#fir" transform="translate(679 243.3) scale(0.006)" fill="#131d21"/>
+    <use href="#fir" transform="translate(776 237.9) scale(0.058)" fill="#131d21"/>
+    <use href="#fir" transform="translate(873 217.3) scale(0.236)" fill="#131d21"/>
+    <use href="#fir" transform="translate(970 213.1) scale(0.170)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1067 175.4) scale(0.444)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1164 176.4) scale(0.211)" fill="#131d21"/>
+    <use href="#fir" transform="translate(60 87.7) scale(0.677)" fill="#131d21"/>
+    <use href="#fir" transform="translate(157 159.6) scale(0.153)" fill="#131d21"/>
+    <use href="#fir" transform="translate(254 162.4) scale(0.391)" fill="#131d21"/>
+    <use href="#fir" transform="translate(351 170.3) scale(0.516)" fill="#131d21"/>
+    <use href="#fir" transform="translate(448 213.2) scale(0.176)" fill="#131d21"/>
+    <use href="#fir" transform="translate(545 220.5) scale(0.205)" fill="#131d21"/>
+    <use href="#fir" transform="translate(642 240.3) scale(0.032)" fill="#131d21"/>
+    <use href="#fir" transform="translate(739 240.7) scale(0.036)" fill="#131d21"/>
+    <use href="#fir" transform="translate(836 236.5) scale(0.042)" fill="#131d21"/>
+    <use href="#fir" transform="translate(933 214.3) scale(0.206)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1030 178.0) scale(0.484)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1127 176.1) scale(0.305)" fill="#131d21"/>
+    <use href="#fir" transform="translate(23 57.4) scale(0.896)" fill="#131d21"/>
+    <use href="#fir" transform="translate(120 135.7) scale(0.318)" fill="#131d21"/>
+    <use href="#fir" transform="translate(217 140.5) scale(0.552)" fill="#131d21"/>
+    <use href="#fir" transform="translate(314 195.6) scale(0.141)" fill="#131d21"/>
+    <use href="#fir" transform="translate(411 199.7) scale(0.279)" fill="#131d21"/>
+    <use href="#fir" transform="translate(508 208.9) scale(0.304)" fill="#131d21"/>
+    <use href="#fir" transform="translate(605 235.0) scale(0.077)" fill="#131d21"/>
+    <use href="#fir" transform="translate(702 243.5) scale(0.005)" fill="#131d21"/>
+    <use href="#fir" transform="translate(799 237.3) scale(0.054)" fill="#131d21"/>
+    <use href="#fir" transform="translate(896 216.6) scale(0.222)" fill="#131d21"/>
+    <use href="#fir" transform="translate(993 214.7) scale(0.115)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1090 176.9) scale(0.379)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1187 180.3) scale(0.105)" fill="#131d21"/>
+    <use href="#fir" transform="translate(83 109.5) scale(0.502)" fill="#131d21"/>
+    <use href="#fir" transform="translate(180 116.3) scale(0.732)" fill="#131d21"/>
+    <use href="#fir" transform="translate(277 177.7) scale(0.267)" fill="#131d21"/>
+    <use href="#fir" transform="translate(374 183.8) scale(0.402)" fill="#131d21"/>
+    <use href="#fir" transform="translate(471 222.1) scale(0.104)" fill="#131d21"/>
+    <use href="#fir" transform="translate(568 227.4) scale(0.142)" fill="#131d21"/>
+    <use href="#fir" transform="translate(665 242.7) scale(0.011)" fill="#131d21"/>
+    <use href="#fir" transform="translate(762 239.2) scale(0.047)" fill="#131d21"/>
+    <use href="#fir" transform="translate(859 219.8) scale(0.219)" fill="#131d21"/>
+    <use href="#fir" transform="translate(956 215.1) scale(0.166)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1053 178.6) scale(0.434)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1150 179.2) scale(0.214)" fill="#131d21"/>
+    <use href="#fir" transform="translate(46 80.9) scale(0.705)" fill="#131d21"/>
+    <use href="#fir" transform="translate(143 154.6) scale(0.169)" fill="#131d21"/>
+    <use href="#fir" transform="translate(240 157.5) scale(0.413)" fill="#131d21"/>
+    <use href="#fir" transform="translate(337 165.6) scale(0.544)" fill="#131d21"/>
+    <use href="#fir" transform="translate(434 210.2) scale(0.192)" fill="#131d21"/>
+    <use href="#fir" transform="translate(531 217.5) scale(0.226)" fill="#131d21"/>
+    <use href="#fir" transform="translate(628 239.1) scale(0.041)" fill="#131d21"/>
+    <use href="#fir" transform="translate(725 242.1) scale(0.021)" fill="#131d21"/>
+    <use href="#fir" transform="translate(822 237.5) scale(0.039)" fill="#131d21"/>
+    <use href="#fir" transform="translate(919 216.5) scale(0.197)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1016 181.4) scale(0.469)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1113 179.0) scale(0.303)" fill="#131d21"/>
+    <use href="#fir" transform="translate(9 50.1) scale(0.928)" fill="#131d21"/>
+    <use href="#fir" transform="translate(106 130.1) scale(0.338)" fill="#131d21"/>
+    <use href="#fir" transform="translate(203 135.0) scale(0.578)" fill="#131d21"/>
+    <use href="#fir" transform="translate(300 191.8) scale(0.154)" fill="#131d21"/>
+    <use href="#fir" transform="translate(397 196.0) scale(0.299)" fill="#131d21"/>
+    <use href="#fir" transform="translate(494 229.8) scale(0.042)" fill="#131d21"/>
+    <use href="#fir" transform="translate(591 233.2) scale(0.090)" fill="#131d21"/>
+    <use href="#fir" transform="translate(688 241.8) scale(0.025)" fill="#131d21"/>
+    <use href="#fir" transform="translate(785 238.5) scale(0.048)" fill="#131d21"/>
+    <use href="#fir" transform="translate(882 218.9) scale(0.209)" fill="#131d21"/>
+    <use href="#fir" transform="translate(979 216.6) scale(0.115)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1076 179.9) scale(0.373)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1173 182.9) scale(0.112)" fill="#131d21"/>
+    <use href="#fir" transform="translate(69 103.2) scale(0.526)" fill="#131d21"/>
+    <use href="#fir" transform="translate(166 110.1) scale(0.763)" fill="#131d21"/>
+    <use href="#fir" transform="translate(263 173.3) scale(0.285)" fill="#131d21"/>
+    <use href="#fir" transform="translate(360 179.5) scale(0.426)" fill="#131d21"/>
+    <use href="#fir" transform="translate(457 219.6) scale(0.115)" fill="#131d21"/>
+    <use href="#fir" transform="translate(554 225.0) scale(0.159)" fill="#131d21"/>
+    <use href="#fir" transform="translate(651 242.0) scale(0.015)" fill="#131d21"/>
+    <use href="#fir" transform="translate(748 240.5) scale(0.036)" fill="#131d21"/>
+    <use href="#fir" transform="translate(845 222.3) scale(0.202)" fill="#131d21"/>
+    <use href="#fir" transform="translate(942 217.1) scale(0.161)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1039 181.8) scale(0.423)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1136 181.9) scale(0.216)" fill="#131d21"/>
+    <use href="#fir" transform="translate(32 74.1) scale(0.734)" fill="#131d21"/>
+    <use href="#fir" transform="translate(129 149.5) scale(0.184)" fill="#131d21"/>
+    <use href="#fir" transform="translate(226 152.5) scale(0.435)" fill="#131d21"/>
+    <use href="#fir" transform="translate(323 160.7) scale(0.572)" fill="#131d21"/>
+    <use href="#fir" transform="translate(420 207.0) scale(0.207)" fill="#131d21"/>
+    <use href="#fir" transform="translate(517 214.5) scale(0.248)" fill="#131d21"/>
+    <use href="#fir" transform="translate(614 237.8) scale(0.050)" fill="#131d21"/>
+    <use href="#fir" transform="translate(711 243.5) scale(0.006)" fill="#131d21"/>
+    <use href="#fir" transform="translate(808 238.4) scale(0.037)" fill="#131d21"/>
+    <use href="#fir" transform="translate(905 218.6) scale(0.188)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1002 184.7) scale(0.454)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1099 181.9) scale(0.301)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1196 130.9) scale(0.662)" fill="#131d21"/>
+    <use href="#fir" transform="translate(92 124.3) scale(0.358)" fill="#131d21"/>
+    <use href="#fir" transform="translate(189 129.3) scale(0.605)" fill="#131d21"/>
+    <use href="#fir" transform="translate(286 187.9) scale(0.168)" fill="#131d21"/>
+    <use href="#fir" transform="translate(383 192.2) scale(0.319)" fill="#131d21"/>
+    <use href="#fir" transform="translate(480 227.7) scale(0.049)" fill="#131d21"/>
+    <use href="#fir" transform="translate(577 231.2) scale(0.104)" fill="#131d21"/>
+    <use href="#fir" transform="translate(674 240.0) scale(0.045)" fill="#131d21"/>
+    <use href="#fir" transform="translate(771 239.6) scale(0.041)" fill="#131d21"/>
+    <use href="#fir" transform="translate(868 221.1) scale(0.196)" fill="#131d21"/>
+    <use href="#fir" transform="translate(965 218.4) scale(0.114)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1062 182.9) scale(0.366)" fill="#131d21"/>
+    <use href="#fir" transform="translate(1159 185.4) scale(0.117)" fill="#131d21"/>
+    <use href="#fir" transform="translate(55 96.9) scale(0.551)" fill="#131d21"/>
+    <use href="#fir" transform="translate(152 103.9) scale(0.794)" fill="#131d21"/>
+    <use href="#fir" transform="translate(249 168.8) scale(0.303)" fill="#131d21"/>
+    <use href="#fir" transform="translate(346 175.1) scale(0.450)" fill="#131d21"/>
+    <use href="#fir" transform="translate(443 216.9) scale(0.127)" fill="#131d21"/>
+    <use href="#fir" transform="translate(540 222.4) scale(0.177)" fill="#131d21"/>
+    <use href="#fir" transform="translate(637 241.1) scale(0.021)" fill="#131d21"/>
+    <path d="M0 142Q371 214 680 279L845 259 971 223 1200 171V310H0Z" fill="#131d21"/>
+  </svg>

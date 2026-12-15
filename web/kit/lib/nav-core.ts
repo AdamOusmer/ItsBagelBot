@@ -43,17 +43,20 @@ export function navItems<D extends SectionDef>(opts: {
   sections: readonly D[];
   visible: (def: D) => boolean;
   current: (def: D) => boolean;
+  badge?: (def: D) => NavLink['badge'];
   children?: (def: D) => NavChild[] | undefined;
   t?: (key: MessageKey) => string;
 }): NavLink[] {
   const t = opts.t ?? identity;
   return opts.sections.filter(opts.visible).map((def) => {
+    const badge = opts.badge?.(def);
     const children = opts.children?.(def);
     return {
       href: def.href,
       icon: def.icon,
       label: t(def.labelKey),
       current: opts.current(def),
+      ...(badge ? { badge } : {}),
       ...(children ? { children } : {})
     };
   });

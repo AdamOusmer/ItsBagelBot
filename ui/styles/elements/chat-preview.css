@@ -131,7 +131,7 @@
   }
 
   .bb-chat__reply {
-    animation: bb-chat-in var(--bb-dur-base) var(--bb-ease-out-expo) both;
+    animation: var(--bb-chat-entry, bb-chat-in var(--bb-dur-base) var(--bb-ease-out-expo) both);
     animation-delay: var(--reply-delay, 0ms);
   }
   @keyframes bb-chat-in {
@@ -159,7 +159,7 @@
   .bb-chat__shoutout {
     box-sizing: border-box;
     border-radius: var(--bb-radius-sm);
-    animation: bb-chat-in var(--bb-dur-base) var(--bb-ease-out-expo) both;
+    animation: var(--bb-chat-entry, bb-chat-in var(--bb-dur-base) var(--bb-ease-out-expo) both);
     animation-delay: var(--reply-delay, 0ms);
   }
   .bb-chat__announce,

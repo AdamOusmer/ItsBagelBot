@@ -7,11 +7,26 @@
   import AmbientSky from './AmbientSky.svelte';
   import Bolota from './Bolota.svelte';
   import FooterSky from './FooterSky.svelte';
+
+  let { castOnly = false, auroraOnly = false }: { castOnly?: boolean; auroraOnly?: boolean } = $props();
 </script>
 
-<div class="header-sky"><AmbientSky position="contained" stillStars {warmth} /></div>
-<div class="studio-sky" aria-hidden="true"><FooterSky /></div>
-<div class="starfield portrait" aria-hidden="true">
+{#snippet mascots()}
+  {#each cast as actor (actor.name)}
+    <Bolota
+      name={actor.name}
+      size={actor.size}
+      palette={actor.tone}
+      expression={actor.pose}
+      staticExpression={actor.expression}
+      class="mascot {actor.pose}"
+      viewBox="0 0 100 100"
+      {...(castOnly ? {} : interaction)}
+    />
+  {/each}
+{/snippet}
+
+{#snippet lights()}
   <div class="aurora">
     {#each folds as fold (fold.style)}
       <div class="fold" style={fold.style}>
@@ -22,16 +37,21 @@
       </div>
     {/each}
   </div>
-  {#each cast as actor (actor.name)}
-    <Bolota
-      name={actor.name}
-      size={actor.size}
-      palette={actor.tone}
-      expression={actor.pose}
-      staticExpression={actor.expression}
-      class="mascot {actor.pose}"
-      viewBox="0 0 100 100"
-      {...interaction}
-    />
-  {/each}
-</div>
+{/snippet}
+
+{#if auroraOnly}
+  <div class="bb-studio-hero" style="display:contents" aria-hidden="true">
+    {@render lights()}
+  </div>
+{:else if castOnly}
+  <div class="bb-studio-hero" style="display:contents">
+    <div class="paused">{@render mascots()}</div>
+  </div>
+{:else}
+  <div class="header-sky"><AmbientSky position="contained" stillStars {warmth} /></div>
+  <div class="studio-sky" aria-hidden="true"><FooterSky /></div>
+  <div class="starfield portrait" aria-hidden="true">
+    {@render lights()}
+    {@render mascots()}
+  </div>
+{/if}

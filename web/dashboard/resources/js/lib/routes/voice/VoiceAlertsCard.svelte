@@ -6,7 +6,7 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { alertVoiceKeys, VOICE_ALERT_KINDS, type VoiceAlertKind } from '@bagel/kit/voice-plan';
   import type { SelectOption } from '@bagel/ui/lib/select';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -32,9 +32,9 @@
     : t('voice.subMessageOnly');
 </script>
 
-<Card as="section" flush aria-labelledby="voice-alerts">
+<Section class="voice-section" size="flush" aria-labelledby="voice-alerts">
   <div class="section-head">
-    <Heading level={6} as="h2" variant="eyebrow" id="voice-alerts">
+    <Heading level={5} as="h2" id="voice-alerts">
       <bb-fit><span data-fit="">{t('voice.alertsTitle')}</span></bb-fit>
     </Heading>
     <Text as="p" size="xs" tone="muted">{t('voice.alertsHint')}</Text>
@@ -72,18 +72,19 @@
       </li>
     {/each}
   </ul>
-</Card>
+</Section>
 
 <style>
-  .section-head { display: flex; flex-direction: column; gap: var(--bb-space-1); padding: 12px 18px; }
+  .section-head { display: flex; flex-direction: column; gap: var(--bb-space-1); padding-bottom: var(--bb-space-3); }
   .list { list-style: none; margin: 0; padding: 0; }
-  .alert-row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+  .alert-row { display: flex; align-items: center; gap: 12px; padding-block: var(--bb-space-4); }
   .alert-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-right: auto; }
   .pickers {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--bb-space-3);
-    padding: 0 18px 16px;
+    padding-bottom: var(--bb-space-5);
   }
   @media (max-width: 600px) {
     .pickers { grid-template-columns: minmax(0, 1fr); }

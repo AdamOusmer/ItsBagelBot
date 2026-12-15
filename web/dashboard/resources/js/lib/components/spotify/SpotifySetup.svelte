@@ -4,6 +4,9 @@
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
+  import WelcomeScenery from '../welcome/WelcomeScenery.svelte';
+  import SetupIllustration from '../shared/SetupIllustration.svelte';
+  import RecordArt from './RecordArt.svelte';
   import PhaseProgress from '@bagel/ui/svelte/PhaseProgress.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
@@ -43,6 +46,7 @@
 </script>
 
 <SetupStage label={t('spotify.connection.connectTitle')} orbs={false} class="bb-canvas-fill">
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<TextLink variant="quiet" icon="arrowLeft" href={back} label={overlay ? 'Spotify' : t('spotify.back')} />{/snippet}
   {#snippet progress()}
     <PhaseProgress
@@ -53,7 +57,11 @@
     />
   {/snippet}
   {#snippet art()}
-    <Bolota {name} size={240} active follow cycle={false} expression={face} sequence="entrance" sequenceKey={index} sequenceFor={1100} sequenceHold={240} />
+    {#if screen === 'app' && !setup.error}
+      <SetupIllustration><RecordArt /></SetupIllustration>
+    {:else}
+      <Bolota {name} size={240} active cycle={false} expression={face} sequence="entrance" sequenceKey={index} sequenceFor={1100} sequenceHold={240} />
+    {/if}
   {/snippet}
   {#snippet aside()}
     {#if screen !== 'done'}<SetupAskAi feature="spotify" step={steps[index].label} stepIndex={index} error={setup.error} redirectUri={setup.redirectUri} />{/if}

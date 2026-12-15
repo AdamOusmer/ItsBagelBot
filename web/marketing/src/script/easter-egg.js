@@ -3,9 +3,6 @@
 
 let typedText = "";
 const targetWord = "bagel";
-let isBagelMode = false;
-let lastSeedTime = 0;
-
 document.addEventListener("keydown", (e) => {
     if (e.key.length !== 1) return;
 
@@ -16,30 +13,15 @@ document.addEventListener("keydown", (e) => {
     }
 
     if (typedText === targetWord) {
-        triggerBagelMode();
+        rainBagels();
     }
 });
 
 document.addEventListener("astro:before-preparation", cleanupBagelMode);
 
 function cleanupBagelMode() {
-    isBagelMode = false;
-
-    document.body.classList.remove("bagel-cursor");
-
-    document.removeEventListener("mousemove", spawnSesameSeed);
-
-    document.querySelectorAll(".sesame-seed, .bagel-drop").forEach((el) => el.remove());
-}
-
-function triggerBagelMode() {
-    isBagelMode = true;
-
-    document.body.classList.add("bagel-cursor");
-
-    rainBagels();
-
-    document.addEventListener("mousemove", spawnSesameSeed);
+    typedText = "";
+    document.querySelectorAll(".bagel-drop").forEach((el) => el.remove());
 }
 
 function rainBagels() {
@@ -65,27 +47,4 @@ function rainBagels() {
             }, duration * 1000);
         }, i * 100);
     }
-}
-
-function spawnSesameSeed(e) {
-    if (!isBagelMode) return;
-
-    const now = Date.now();
-    if (now - lastSeedTime < 50) return;
-    lastSeedTime = now;
-
-    const seed = document.createElement("div");
-    seed.classList.add("sesame-seed");
-
-    seed.style.left = e.clientX + "px";
-    seed.style.top = e.clientY + "px";
-
-    const rot = Math.random() * 360;
-    seed.style.setProperty("--rot", `${rot}deg`);
-
-    document.body.appendChild(seed);
-
-    setTimeout(() => {
-        seed.remove();
-    }, 1000);
 }

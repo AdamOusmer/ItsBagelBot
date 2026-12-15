@@ -44,6 +44,7 @@
     --bb-green-glow-rgb: 98, 165, 147;
     --bb-mint-glow-rgb: 205, 229, 220;
     --bb-tan-rgb: 216, 191, 145;
+    --bb-row-tint-rgb: var(--bb-tan-rgb);
     --bb-tan-light-rgb: 234, 219, 189;
     --bb-muted-rgb: 161, 161, 170;
     --bb-tan-pale-rgb: 246, 239, 225;
