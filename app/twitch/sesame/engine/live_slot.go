@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
@@ -15,7 +16,7 @@ import (
 )
 
 func liveSlot(broadcasterID uint64) pkg_valkey.VersionedSlot {
-	return pkg_valkey.VersionedSlot{Key: liveKey(broadcasterID), VerKey: livekey.VerKey(broadcasterID)}
+	return livekey.Slot(strconv.FormatUint(broadcasterID, 10))
 }
 
 func clearLiveKey(ctx context.Context, client valkey.Client, broadcasterID uint64, version int64) (bool, error) {

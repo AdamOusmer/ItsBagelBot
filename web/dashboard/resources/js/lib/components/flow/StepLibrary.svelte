@@ -116,7 +116,7 @@
       <IconButton label={t('flows.board.closeLibrary')} size="sm" onclick={onClose}><Icon name="x" size={14} /></IconButton>
     </div>
     <div class="segments" class:faded={searching} inert={searching}>
-      <SegmentedControl class="bb-tabs--even" options={segments} value={kind} onValueChange={chooseKind} label={t('flows.board.stepTools')} />
+      <SegmentedControl even wrap options={segments} value={kind} onValueChange={chooseKind} label={t('flows.board.stepTools')} />
     </div>
     <p class="header-line bb-fit-box" class:faded={searching} aria-hidden={searching}><bb-fit>{t(KIND_COPY[kind].hint)}</bb-fit></p>
     <p class="header-line placement bb-fit-box" class:faded={!selectedLabel} aria-hidden={!selectedLabel}>

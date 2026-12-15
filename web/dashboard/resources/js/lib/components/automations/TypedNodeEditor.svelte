@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="tn">
+<Stack gap={2}>
   <div class="tn-head">
     <div class="tn-type">
       <Select fill label={t('automations.fieldType')} {options} invalid={!!typeCode} value={node.type} onchange={(e) => changeType(e.currentTarget.value)} />
@@ -60,10 +61,9 @@
   {#if def && node.params}
     <TypeFields {def} bind:params={node.params} {path} {issues} {surface} {onFieldChange} />
   {/if}
-</div>
+</Stack>
 
 <style>
-  .tn { display: flex; flex-direction: column; gap: 8px; }
   .tn-head { display: grid; grid-template-columns: 280px minmax(0, 1fr) 32px; align-items: center; column-gap: 12px; min-height: 40px; }
   .tn-type { min-width: 0; }
   .tn-err { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

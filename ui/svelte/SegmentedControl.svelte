@@ -14,7 +14,9 @@
     value: string;
     label?: string;
     even?: boolean;
+    wrap?: boolean;
     onValueChange?: (value: string) => void;
+    plain?: boolean;
     class?: string;
   };
 
@@ -22,7 +24,7 @@
     options,
     value = $bindable(''),
     label = i18n.t('choice.filter'),
-    even = false,
+    even = false, wrap = false, plain = false,
     onValueChange,
     onkeydown: callerKeydown,
     class: className = '',
@@ -33,7 +35,7 @@
 
   const items = $derived(options.map((opt) => (typeof opt === 'string' ? { value: opt, label: opt } : opt)));
   const tabStop = $derived(items.some((opt) => opt.value === value) ? value : items[0]?.value);
-  const classes = $derived(['bb-tabs', even ? 'bb-tabs--even' : 'bb-tabs--wrap', className].filter(Boolean).join(' '));
+  const classes = $derived(['bb-tabs', (!even || wrap) && 'bb-tabs--wrap', even && 'bb-tabs--even', plain && 'bb-tabs--plain', className].filter(Boolean).join(' '));
 
   let tabsEl = $state<HTMLElement | null>(null);
   $effect(() => {

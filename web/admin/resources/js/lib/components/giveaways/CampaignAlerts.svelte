@@ -3,7 +3,6 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
@@ -21,50 +20,36 @@
   });
 </script>
 
-<Card as="section">
-  <Stack gap={3}>
-    <CardHead title={t('admin.giveaways.alerts')} headingLevel={2} />
-    <div class="alert-window">
-      {#await alerts}
-        <div role="status" aria-busy="true" aria-label={t('common.loading')}><SkeletonStack rows={2} height="5rem" /></div>
-      {:then rows}
-        {#if !rows}
-          <AlertBanner tone="danger" flush>{t('admin.giveaways.alertsUnavailable')}</AlertBanner>
-        {:else if rows.length === 0}
-          <EmptyState title={t('admin.giveaways.noAlerts')} />
-        {:else}
-            <Stack as="ul" gap={3} class="giveaway-alert-list">
-              {#each rows as alert (alert.id)}
-                <li class="alert-row">
-                  <AlertBanner tone={alert.urgent ? 'danger' : 'warning'} role="note" flush>{alert.reason}</AlertBanner>
-                  <FactList>
-                    <Fact term={t('admin.giveaways.award')} fit><Text as="span" size="xs" mono>{alert.awardId}</Text></Fact>
-                    <Fact term={t('admin.giveaways.nextCharge')} fit>{giveawayDate(alert.upcomingChargeAt, formatter, t)}</Fact>
-                    <Fact term={t('admin.giveaways.pendingSince')} fit>{giveawayDate(alert.pendingSince, formatter, t)}</Fact>
-                  </FactList>
-                </li>
-              {/each}
+<Stack as="section" gap={3}>
+  <CardHead variant="list" title={t('admin.giveaways.alerts')} headingLevel={2} />
+  <div class="alert-window">
+    {#await alerts}
+      <div role="status" aria-busy="true" aria-label={t('common.loading')}><SkeletonStack rows={2} height="5rem" /></div>
+    {:then rows}
+      {#if !rows}
+        <AlertBanner tone="danger" flush>{t('admin.giveaways.alertsUnavailable')}</AlertBanner>
+      {:else if rows.length === 0}
+        <EmptyState title={t('admin.giveaways.noAlerts')} />
+      {:else}
+        <Stack as="ul" gap={3} class="bb-list">
+          {#each rows as alert (alert.id)}
+            <Stack as="li" gap={2} style="min-inline-size: 0">
+              <AlertBanner tone={alert.urgent ? 'danger' : 'warning'} role="note" flush>{alert.reason}</AlertBanner>
+              <FactList>
+                <Fact term={t('admin.giveaways.award')} fit><Text as="span" size="xs" mono>{alert.awardId}</Text></Fact>
+                <Fact term={t('admin.giveaways.nextCharge')} fit>{giveawayDate(alert.upcomingChargeAt, formatter, t)}</Fact>
+                <Fact term={t('admin.giveaways.pendingSince')} fit>{giveawayDate(alert.pendingSince, formatter, t)}</Fact>
+              </FactList>
             </Stack>
-        {/if}
-      {/await}
-    </div>
-  </Stack>
-</Card>
+          {/each}
+        </Stack>
+      {/if}
+    {/await}
+  </div>
+</Stack>
 
 <style>
   .alert-window {
     min-block-size: 11rem;
-  }
-
-  :global(.giveaway-alert-list) {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
-
-  .alert-row {
-    display: grid;
-    gap: var(--bb-space-2);
-    min-inline-size: 0;
   }
 </style>

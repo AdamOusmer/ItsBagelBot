@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { untrack } from 'svelte';
@@ -85,12 +86,12 @@
 
   <PageNotice visible={!!data.degraded} gap="var(--bb-space-4)">{t('loyalty.degraded')}</PageNotice>
 
-  <div class="sections">
+  <Cluster gap={2} justify="between">
     <div class="tabs">
-      <SegmentedControl class="bb-tabs--plain" {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
+      <SegmentedControl plain {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
     </div>
     <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}</ButtonLink>
-  </div>
+  </Cluster>
   <div class="panels">
     <div id="loyalty-status" class="panel" class:inactive={tab !== 'status'} inert={tab !== 'status'}>
       <LoyaltyStatus freeze={data.freeze} health={raffle?.accrual_health} {enabled} />
@@ -121,7 +122,6 @@
 
 <style>
   .loyalty { container-type: inline-size; --section-gap: clamp(28px, 4cqw, 52px); }
-  .sections { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .tabs { width: min(100%, 30rem); }
   .panels { position: relative; isolation: isolate; margin-top: var(--section-gap); }
   .panel { min-inline-size: 0; transition: opacity 160ms ease; }

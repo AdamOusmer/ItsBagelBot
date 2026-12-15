@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import '@bagel/kit/styles/ui-console.css';
   import { onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -306,9 +307,9 @@
   {#key current.id}
     {#if current.id === 'hello'}
       <SetupStep class="nr-mask" kicker={tr('onboarding.title')} title={tr('onboarding.heroTitle', { name: data.name })} body={tr('onboarding.heroBody', { login: data.login })} {dir} {instant} bind:heading={headingEl}>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="primary" onclick={next}>{tr('onboarding.heroCta')}</Button>
-        </div>
+        </SetupActions>
         <form class="switch" method="POST" action="/auth/logout">
           <Text as="span" size="sm" tone="muted">{tr('onboarding.notYourChannel')}</Text>
           <Button variant="ghost" size="sm" type="submit">{tr('onboarding.switchAccount')}</Button>
@@ -327,23 +328,23 @@
             {#if option.value === 'start-new'}<Tag tone="success" contain class="bb-fit-box"><bb-fit>{tr('onboarding.recommended')}</bb-fit></Tag>{/if}
           {/snippet}
         </RadioGroup>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="ghost" onclick={back}>{tr('onboarding.back')}</Button>
           {#if setup === 'import'}
             <Button onclick={startImport}>{tr('onboarding.choiceImportCta')}</Button>
           {:else}
             <Button onclick={next}>{tr('spotifySetup.continue')}</Button>
           {/if}
-        </div>
+        </SetupActions>
       </SetupStep>
     {:else if current.id === 'features'}
       <SetupStep kicker={tr('onboarding.phaseFeatures')} title={tr('onboarding.featuresTitle')} body={tr('onboarding.featuresBody')} {dir} {instant} bind:heading={headingEl}>
         <RadioGroup variant="cards" tone="go" multiple cols={narrow.current ? 1 : 3} terse={terse.current} name="features" label={tr('onboarding.featuresTitle')} value="" bind:values={picked} options={featureOptions} />
         <div class="more"><Text size="sm" tone="muted">{tr('onboarding.featuresMore')}</Text></div>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="ghost" onclick={back}>{tr('onboarding.back')}</Button>
           <Button onclick={next}>{picked.length ? tr('onboarding.setUpCount', { n: picked.length }) : tr('onboarding.skipForNow')}</Button>
-        </div>
+        </SetupActions>
       </SetupStep>
     {:else if isLinkFeature(linkFeature)}
       <LinkAccountStep feature={linkFeature} {dir} {locale} onback={back} onlinked={() => finishFeature(linkFeature)} onskip={() => skipFeature(linkFeature)} />
@@ -374,10 +375,10 @@
           <Text as="span" size="xs" tone="muted">{tr('onboarding.modHint')}</Text>
           <CopySurface variant="well" text={MOD_COMMAND} hint={tr('common.copy')} copiedLabel={tr('common.copied')} legacyFallback />
         </div>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="ghost" onclick={back} disabled={leaving}>{tr('onboarding.back')}</Button>
           <Button tone="success" onclick={finish} busy={leaving}>{tr('onboarding.finishCta')}</Button>
-        </div>
+        </SetupActions>
         {#snippet status()}{#if saveError}<AlertBanner tone="danger" flush>{saveError}</AlertBanner>{/if}{/snippet}
       </SetupStep>
     {/if}

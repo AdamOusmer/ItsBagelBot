@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { actionFetch } from '@bagel/kit/inertia';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
@@ -338,14 +339,14 @@
       {/if}
     </Field>
 
-    <div class="sample-row">
+    <Cluster gap={3}>
       <Button variant="secondary" busy={fetching} onclick={fetchSample}>
         {fetching ? t('fetches.builderFetching') : t('fetches.builderFetch')}
       </Button>
       {#if !form.showPaste && form.sample === ''}
         <Button variant="ghost" size="sm" onclick={() => (form.showPaste = true)}>{t('fetches.builderPasteInstead')}</Button>
       {/if}
-    </div>
+    </Cluster>
 
     {#if form.notice}<Text as="small" size="xs" tone="accent" role="status">{form.notice}</Text>{/if}
     <FieldError message={form.err} />
@@ -392,7 +393,6 @@
 
   .build { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; --field-gap: 4px; --field-mb: 0; }
 
-  .sample-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
   .chosen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 

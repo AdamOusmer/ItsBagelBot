@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { enhance } from '$app/forms';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import { SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
@@ -15,7 +16,6 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
-  import '@bagel/ui/styles/elements/setup-compact.css';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import CrossfadeLine from '../shared/CrossfadeLine.svelte';
 
@@ -93,7 +93,7 @@
   </CopySurface>
 {/snippet}
 
-<SetupStep class="bb-setup-step--compact" kicker="Spotify" {title} {body} {dir} deferControls={screen === 'signin'}>
+<SetupStep compact kicker="Spotify" {title} {body} {dir} deferControls={screen === 'signin'}>
   {#if screen === 'app' || screen === 'keys'}
     {#snippet directions()}
       <ol class="sec steps">
@@ -142,7 +142,7 @@
     <div class="solo"><CopySurface variant="well" text={SAMPLE} hint={t('common.copy')} copiedLabel={t('common.copied')} /></div>
   {/if}
 
-  <div class="bb-setup-actions">
+  <SetupActions>
     {#if index === 0}
       <Button variant="ghost" onclick={onskip}>{t(onboarding ? 'spotifySetup.later' : 'spotifySetup.notNow')}</Button>
     {:else if screen !== 'done'}
@@ -167,7 +167,7 @@
     {:else}
       <ButtonLink href="/songqueue" data-sveltekit-reload>{t('spotifySetup.settingsCta')}</ButtonLink>
     {/if}
-  </div>
+  </SetupActions>
 
   {#snippet status()}
     {#if statusText || screen === 'keys'}

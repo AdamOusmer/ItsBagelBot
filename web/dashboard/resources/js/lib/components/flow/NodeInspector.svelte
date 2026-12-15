@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { tick } from 'svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -8,7 +9,6 @@
   import Icon from './FlowIcon.svelte';
   import UiIcon from '@bagel/ui/svelte/Icon.svelte';
   import '@bagel/ui/styles/elements/field-sheet.css';
-  import '@bagel/ui/styles/elements/collapse.css';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -511,9 +511,9 @@
                   aria-activedescendant={completion?.key === field.key ? `${uid}-suggestion-${activeSuggestion}` : undefined}
                 />
                 {#if targetInput}
-                  <div class="bb-collapse target-error" class:is-open={Boolean(shown)} aria-hidden={!shown} inert={!shown}>
+                  <Collapse open={Boolean(shown)} gap="var(--bb-space-1)">
                     <div><small class="bb-field__error" id="{uid}-{field.key}-error" role="alert"><HeldText text={shown} /></small></div>
-                  </div>
+                  </Collapse>
                 {/if}
               </Field>
             {:else if field.type === 'template'}
@@ -571,31 +571,31 @@
               {/key}
             {/if}
             {#if node.type === 'reply.var' && field.key === 'name'}
-              <div class="bb-collapse" class:is-open={Boolean(variableToken)} aria-hidden={!variableToken} inert={!variableToken}>
+              <Collapse open={Boolean(variableToken)}>
                 <div><VarCard token={variableToken ?? '\u00a0'} title={variableToken} /></div>
-              </div>
+              </Collapse>
             {/if}
             </fieldset>
           {/each}
         </div>
       {/if}
 
-      <div class="bb-collapse" class:is-open={roleOpen} aria-hidden={!roleOpen} inert={!roleOpen}>
+      <Collapse open={roleOpen}>
         <div>
           <div class="role-note">
             <p class="note" role="status"><HeldText text={roleNote} /></p>
-            <div class="bb-collapse" class:is-open={checkAction} aria-hidden={!checkAction} inert={!checkAction}>
+            <Collapse open={checkAction}>
               <div>
                 <Button variant="ghost" onclick={changeCheck}><bb-fit>{t(removeCheck ? 'flows.step.condition.role.remove' : 'flows.step.requirement.addCheck')}</bb-fit></Button>
               </div>
-            </div>
+            </Collapse>
           </div>
         </div>
-      </div>
+      </Collapse>
       {#if hasCheckNote(node) || node.type === 'cond.pattern'}
-        <div class="bb-collapse" class:is-open={Boolean(passingNote)} aria-hidden={!passingNote} inert={!passingNote}>
+        <Collapse open={Boolean(passingNote)}>
           <div><p class="note" role="status"><HeldText text={passingNote} /></p></div>
-        </div>
+        </Collapse>
       {/if}
 
       <FlowRehearsal steps={spec.kind === 'condition' ? [] : rehearsal.steps} focusId={node.id} {summary} />
@@ -757,7 +757,6 @@
     padding: var(--bb-space-5) var(--panel-pad);
   }
   .field { --bb-collapse-gap: 0px; }
-  .target-error { --bb-collapse-gap: var(--bb-space-1); }
   .scroll > :global(*) {
     flex: none;
   }

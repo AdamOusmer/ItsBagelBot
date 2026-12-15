@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
 	import '@bagel/ui/styles/elements/typography.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import '@bagel/ui/styles/elements/row-body.css';
@@ -59,10 +60,10 @@
       </span>
       <span class="bb-row-body__meta meta">
         <span class="m-sched">
-          <span class="bb-sr-only">{t('timers.fieldInterval')} </span>
+          <VisuallyHidden>{t('timers.fieldInterval')} </VisuallyHidden>
           <span class="bb-row-body__val">{schedule}</span>
         </span>
-        {#if !r.enabled}<span class="bb-sr-only">{t('timers.hiddenTag')}</span>{/if}
+        {#if !r.enabled}<VisuallyHidden>{t('timers.hiddenTag')}</VisuallyHidden>{/if}
         {#if r.minChatLines > 0}
           <Tag class="m-pill" tone="bare">{t('timers.pillMinLines', { n: r.minChatLines, m: r.chatWindowMinutes })}</Tag>
         {/if}

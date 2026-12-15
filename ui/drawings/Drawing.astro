@@ -1,0 +1,16 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import { scopedSvg, type Drawing } from './drawing';
+
+interface Props {
+    art: Drawing;
+    class?: string;
+}
+
+const { art, class: klass, ...rest } = Astro.props;
+---
+
+<svg {...rest} class={klass} viewBox={art.viewBox} fill="none" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true" set:html={scopedSvg(art, crypto.randomUUID())} />

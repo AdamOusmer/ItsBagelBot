@@ -1,15 +1,14 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
@@ -117,19 +116,16 @@
   {/if}
 {/snippet}
 
-<Stack gap={3}>
-  <FilterTabs options={filters} bind:value={filter} label={t('admin.deploys.filterLabel')} countWidth="5ch" />
-  <Cluster justify="end">
+<Stack gap={3} as="section" aria-labelledby="run-history-title">
+  <Cluster justify="between" gap={3}>
+    <Heading level={4} as="h2" id="run-history-title">{t('admin.deploys.history')}</Heading>
     <div class="run-action">
       <ButtonLink block tone="success" disabled={pending} href={active ? `/deploys/${encodeURIComponent(active.id)}` : '/deploys/new'}>
         <span class="control-copy"><bb-fit><span data-fit>{t(active ? 'admin.deploys.openRun' : 'admin.deploys.start.cta')}</span></bb-fit></span>
       </ButtonLink>
     </div>
   </Cluster>
-</Stack>
-
-<Card>
-  <CardHead title={t('admin.deploys.history')} headingLevel={2} />
+  <FilterTabs options={filters} bind:value={filter} label={t('admin.deploys.filterLabel')} countWidth="5ch" />
   <div class="history">
     <Scroller fill aria-busy={pending} role="region" aria-label={t('admin.deploys.history')} tabindex={0}>
       {#if loaded?.runsError}
@@ -143,7 +139,7 @@
       {/if}
     </Scroller>
   </div>
-</Card>
+</Stack>
 
 <style>
   .run-action {
@@ -158,7 +154,7 @@
 
   .history {
     display: flex;
-    block-size: 14rem;
+    block-size: clamp(14rem, 32vh, 22rem);
     container-type: inline-size;
     overflow-wrap: anywhere;
   }

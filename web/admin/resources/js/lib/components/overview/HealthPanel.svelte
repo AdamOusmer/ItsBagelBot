@@ -2,7 +2,8 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 	import '@bagel/ui/styles/elements/feed.css';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -23,10 +24,10 @@
   );
 </script>
 
-<Card as="section" class="overview-health-panel">
+<Section size="flush">
   <CardHead title={t('admin.overview.healthTitle')} headingLevel={2} />
 
-  <p class="summary">
+  <Cluster as="p" gap={2} nowrap style="margin: 0 0 var(--bb-space-3)">
     <StatusDot {tone} />
     <Text as="span" size="sm">
       {ok ? t('admin.overview.healthSummary', {
@@ -34,14 +35,14 @@
         total: String(probes.length)
       }) : t('admin.overview.kpi.unavailable')}
     </Text>
-  </p>
+  </Cluster>
 
   {#if probes.length}
       <div class="bb-node-list bb-stagger">
         {#each probes as p (p.id)}
           <div class="bb-node-list__row">
-            <StatusDot tone={statusTone(p.ok ? 'online' : 'degraded')} />
-            <span class="bb-node-list__name">{p.label}</span>
+            <StatusDot flat tone={statusTone(p.ok ? 'online' : 'degraded')} />
+            <span class="bb-node-list__name service">{p.label}</span>
             <span class="bb-node-list__trail">
               {p.ok
                 ? t('admin.overview.healthMs', { ms: String(p.ms) })
@@ -53,18 +54,8 @@
   {:else}
     <EmptyState title={t('admin.overview.healthEmpty')} />
   {/if}
-</Card>
+</Section>
 
 <style>
-  :global(.overview-health-panel) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .summary {
-    display: flex;
-    align-items: center;
-    gap: var(--bb-space-2);
-    margin: 0 0 10px;
-  }
+  .service { min-inline-size: 0; overflow-wrap: anywhere; }
 </style>

@@ -3,7 +3,8 @@
   // Proprietary. No license granted. See LICENSE.md.
   import '@bagel/ui/styles/elements/feed.css';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import { statusTone } from '@bagel/kit/status-tone';
@@ -22,10 +23,10 @@
   }
 </script>
 
-<Card as="section" class="overview-audit-panel">
-  <CardHead title={t('admin.overview.auditTitle')} headingLevel={2}>
+<Section size="flush">
+  <CardHead title={t('admin.overview.auditTitle')} headingLevel={2} variant="list">
     {#snippet actions()}
-      <a class="bb-card-head__more" href="/audit">{t('admin.overview.auditAll')}</a>
+      <TextLink variant="arrow" href="/audit">{t('admin.overview.auditAll')}</TextLink>
     {/snippet}
   </CardHead>
 
@@ -54,14 +55,9 @@
   {:else}
     <EmptyState title={t('admin.overview.auditEmpty')} />
   {/if}
-</Card>
+</Section>
 
 <style>
-  :global(.overview-audit-panel) {
-    display: flex;
-    flex-direction: column;
-    min-block-size: 0;
-  }
   .audit-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

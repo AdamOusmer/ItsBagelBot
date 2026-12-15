@@ -8,7 +8,6 @@ import (
 
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/utils"
-	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
@@ -85,7 +84,7 @@ func (v *Store) SetLifecycle(ctx context.Context, id uint64, update LifecyclePro
 	if err != nil {
 		return err
 	}
-	keys := []string{cache.UserKey(settingsKeyPrefix, id), watchtime.AdmissionKey(id)}
 	args := []string{strconv.FormatInt(update.AccountCreatedAt, 10), strconv.FormatInt(update.StateRevision, 10), string(body), utils.BoolField(update.State.AllowsRuntime()), utils.BoolField(update.State.AllowsBackground())}
+	keys, args := userGate(id, args)
 	return pkg_valkey.RunHashRevisionGateRuntime(ctx, v.primary, keys, args).Error()
 }

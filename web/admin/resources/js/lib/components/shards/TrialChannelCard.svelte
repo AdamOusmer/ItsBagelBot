@@ -6,7 +6,6 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { RATE_AVG_SECONDS, RATE_NOW_SECONDS } from '@bagel/kit/rates';
   import type { StatusTone } from '@bagel/kit/status-tone';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
@@ -44,7 +43,7 @@
   }
 </script>
 
-<Card as="article" dashed aria-label={name} style="--card-border: var(--bb-rule); --card-shadow: none; block-size: var(--trial-channel-height)">
+<article aria-label={name} class="entry">
   <Stack gap={1}>
     <div class="channel-heading">
       <Heading level={6} as="h5" title={name}><bb-fit><span data-fit>{name}</span></bb-fit></Heading>
@@ -88,9 +87,16 @@
       {/if}
     </div>
   </Stack>
-</Card>
+</article>
 
 <style>
+  .entry {
+    min-inline-size: 0;
+    min-block-size: var(--trial-channel-height);
+    border-block-start: 1px solid var(--bb-rule);
+    padding-block-start: var(--bb-space-4);
+  }
+
   .channel-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(43%, 10rem);

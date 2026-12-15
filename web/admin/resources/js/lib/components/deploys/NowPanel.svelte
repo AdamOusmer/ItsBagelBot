@@ -1,8 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -28,38 +28,37 @@
 </script>
 
 {#if current}
-  <Card as="section" aria-label={heading}>
-    <CardHead title={heading} headingLevel={3} />
-    <Stack gap={3}>
-      <ProgressBar value={shipped} size="sm" segments={queue} current={at} label={heading} />
+  <Divider flush />
+  <Stack gap={3} as="section" aria-label={heading}>
+    <Heading level={5} as="h3">{heading}</Heading>
+    <ProgressBar value={shipped} size="sm" segments={queue} current={at} label={heading} />
 
-      <Text size="sm" truncate title={current.label}>{current.label}</Text>
-      <ProgressBar
-        value={current.state === 'succeeded' ? 1 : (ratio(current.progress) ?? null)}
-        tone={stageTone(current.state)}
-        label={current.label}
-        size="sm"
-      />
-      <Cluster justify="between" nowrap>
-        <div class="job-count bb-fit-box">
-          <Text as="span" size="xs" tone="muted" mono>
-            <bb-fit><span data-fit>{t('admin.deploys.run.jobs', {
-              done: number.format(current.progress.done),
-              total: number.format(current.progress.total)
-            })}</span></bb-fit>
-          </Text>
-        </div>
-        <div class="job-link bb-fit-box" class:unavailable={!current.url} inert={!current.url}>
-          <TextLink href={current.url ?? ''} variant="inline" external>
-            <bb-fit><span data-fit>{t('admin.deploys.run.openJob')}</span></bb-fit>
-          </TextLink>
-        </div>
-      </Cluster>
-      {#if current.detail}
-        <div class="job-name"><Text size="xs" tone="muted">{current.detail}</Text></div>
-      {/if}
-    </Stack>
-  </Card>
+    <Text size="sm" truncate title={current.label}>{current.label}</Text>
+    <ProgressBar
+      value={current.state === 'succeeded' ? 1 : (ratio(current.progress) ?? null)}
+      tone={stageTone(current.state)}
+      label={current.label}
+      size="sm"
+    />
+    <Cluster justify="between" nowrap>
+      <div class="job-count bb-fit-box">
+        <Text as="span" size="xs" tone="muted" mono>
+          <bb-fit><span data-fit>{t('admin.deploys.run.jobs', {
+            done: number.format(current.progress.done),
+            total: number.format(current.progress.total)
+          })}</span></bb-fit>
+        </Text>
+      </div>
+      <div class="job-link bb-fit-box" class:unavailable={!current.url} inert={!current.url}>
+        <TextLink href={current.url ?? ''} variant="inline" external>
+          <bb-fit><span data-fit>{t('admin.deploys.run.openJob')}</span></bb-fit>
+        </TextLink>
+      </div>
+    </Cluster>
+    {#if current.detail}
+      <div class="job-name"><Text size="xs" tone="muted">{current.detail}</Text></div>
+    {/if}
+  </Stack>
 {/if}
 
 <style>

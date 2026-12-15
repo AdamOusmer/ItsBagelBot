@@ -1,6 +1,9 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Code from '@bagel/ui/svelte/Code.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -10,7 +13,6 @@
   import RadioGroup from '@bagel/ui/svelte/RadioGroup.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import { namespaceReplySamples, getI18n, type ChannelPointReward, type CounterScope } from '@bagel/kit';
   import ResponseEditor from '#lib/components/commands/ResponseEditor.svelte';
   import ChatPreview from '#lib/components/commands/ChatPreview.svelte';
@@ -131,7 +133,7 @@
     </Checkbox>
   </div>
 
-  <div class="bb-collapse" class:is-open={replyOn} aria-hidden={!replyOn} inert={!replyOn}>
+  <Collapse open={replyOn}>
     <div>
       <Field label={t('channelpoints.fieldMessage')}>
         <ResponseEditor bind:value={draft.message} surface="reward:channelpoints" placeholder={DEFAULT_MESSAGE} />
@@ -144,7 +146,7 @@
         {samples}
       />
     </div>
-  </div>
+  </Collapse>
 
   <div class="check speak">
     <Checkbox bind:checked={() => speakOn, (on: boolean) => (draft.action = on ? 'speak' : 'none')} disabled={speakLocked}>
@@ -153,7 +155,7 @@
     <span class="speak-lock"><PremiumMark size={32} /></span>
   </div>
 
-  <div class="bb-collapse" class:is-open={speakOn} aria-hidden={!speakOn} inert={!speakOn}>
+  <Collapse open={speakOn}>
     <div>
       <div class="speak-body">
         <Text as="p" size="xs" tone="muted">{t('channelpoints.speakHint')}</Text>
@@ -161,7 +163,7 @@
         <Checkbox bind:checked={draft.prefixName}>{t('channelpoints.speakPrefix')}</Checkbox>
       </div>
     </div>
-  </div>
+  </Collapse>
 
   <Field label={t('channelpoints.queueTitle')} hint={t('channelpoints.queueHint')}>
     <Select
@@ -172,14 +174,14 @@
   </Field>
 
   <Card style="--card-pad: 16px; margin-bottom: 16px">
-  <section class="hooks">
+  <Stack as="section" gap={2}>
     <header class="hooks-head">
       <Text as="span" size="sm" tone="muted">{t('channelpoints.loyaltyTitle')}</Text>
     </header>
 
     <div class="hook">
       <Checkbox bind:checked={counterOn}>{t('rewardCounter.enable')}</Checkbox>
-      <div class="bb-collapse" class:is-open={counterOn} aria-hidden={!counterOn} inert={!counterOn}>
+      <Collapse open={counterOn}>
         <div>
           <div class="hook-body">
             <Field
@@ -206,17 +208,17 @@
             <Code block wrap>{t('rewardCounter.tokenNote')}</Code>
           </div>
         </div>
-      </div>
+      </Collapse>
     </div>
 
     <div class="hook">
       <Checkbox bind:checked={pointsOn}>{t('rewardCounter.pointsEnable')}</Checkbox>
-      <div class="bb-collapse" class:is-open={pointsOn} aria-hidden={!pointsOn} inert={!pointsOn}>
+      <Collapse open={pointsOn}>
         <div>
           <div class="hook-body">
             <div class="points-field">
               <Field label={t('rewardCounter.pointsLabel')} hint={t('rewardCounter.pointsHint')} error={pointsError} errorId="reward-points-err">
-                <span class="points-input">
+                <Cluster as="span" gap={2} nowrap>
                   <span class="plus">+</span>
                   <span class="points-num"><Input
                       type="number"
@@ -226,23 +228,23 @@
                       aria-describedby={pointsError ? 'reward-points-err' : undefined}
                       bind:value={draft.points}
                     /></span>
-                </span>
+                </Cluster>
               </Field>
             </div>
           </div>
         </div>
-      </div>
+      </Collapse>
     </div>
 
-    <div class="bb-collapse gate" class:is-open={gateOn} aria-hidden={!gateOn} inert={!gateOn}>
+    <Collapse open={gateOn} gap="8px">
       <div>
         <div class="hook live-gate">
           <Checkbox bind:checked={draft.liveOnly}>{t('rewardCounter.liveOnly')}</Checkbox>
           <span class="live-hint"><Text as="small" size="xs" tone="muted">{t('rewardCounter.liveOnlyHint')}</Text></span>
         </div>
       </div>
-    </div>
-  </section>
+    </Collapse>
+  </Stack>
   </Card>
 
   <Card style="--card-pad: 16px; margin-bottom: 16px">
@@ -264,13 +266,13 @@
         />
       </span>
     </div>
-    <div class="bb-collapse" class:is-open={perStreamNoteOn} aria-hidden={!perStreamNoteOn} inert={!perStreamNoteOn}>
+    <Collapse open={perStreamNoteOn}>
       <div>
         <div class="limit-note" role={perStreamError ? 'alert' : undefined}>
           <Text as="small" size="xs" tone={perStreamError ? 'danger' : 'muted'}>{perStreamError ?? t('channelpoints.limitPerStreamHint')}</Text>
         </div>
       </div>
-    </div>
+    </Collapse>
     </div>
 
     <div class="limit-group">
@@ -288,13 +290,13 @@
         />
       </span>
     </div>
-    <div class="bb-collapse" class:is-open={!!perUserError} aria-hidden={!perUserError} inert={!perUserError}>
+    <Collapse open={!!perUserError}>
       <div>
         <div class="limit-note" role={perUserError ? 'alert' : undefined}>
           <Text as="small" size="xs" tone="danger"><HeldText text={perUserError} /></Text>
         </div>
       </div>
-    </div>
+    </Collapse>
     </div>
 
     <div class="limit-group">
@@ -312,13 +314,13 @@
         />
       </span>
     </div>
-    <div class="bb-collapse" class:is-open={!!cooldownError} aria-hidden={!cooldownError} inert={!cooldownError}>
+    <Collapse open={!!cooldownError}>
       <div>
         <div class="limit-note" role={cooldownError ? 'alert' : undefined}>
           <Text as="small" size="xs" tone="danger"><HeldText text={cooldownError} /></Text>
         </div>
       </div>
-    </div>
+    </Collapse>
     </div>
   </div>
   </Card>
@@ -340,11 +342,6 @@
   .speak-lock { display: inline-flex; margin-left: auto; }
   .speak-body { display: flex; flex-direction: column; gap: 12px; margin: 0 0 14px 26px; --field-mb: 0; }
 
-  .hooks {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
   .hooks-head {
     display: flex;
     align-items: center;
@@ -362,12 +359,10 @@
   }
   .hook-body { --field-mb: 0; }
 
-  .gate { --bb-collapse-gap: 8px; }
   .live-gate { gap: 4px; padding-block-start: 16px; }
   .live-hint { margin: 2px 0 0 26px; }
 
   .points-field { max-width: 220px; }
-  .points-input { display: flex; align-items: center; gap: 8px; }
   .plus {
     font-family: var(--bb-font-display);
     font-size: var(--bb-text-md);

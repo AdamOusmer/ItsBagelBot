@@ -382,7 +382,7 @@
   <div class="layout">
     <aside class="rail" data-lenis-prevent>
       <div class="wide-nav">
-        <SectionNav orientation="vertical" class="bb-tabs--plain" label={t('settings.navSections')} items={navItems} />
+        <SectionNav orientation="vertical" plain label={t('settings.navSections')} items={navItems} />
       </div>
       <div class="compact-nav">
         <Select label={t('settings.navSections')} options={choices} value={active} fill

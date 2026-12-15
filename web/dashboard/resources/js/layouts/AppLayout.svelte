@@ -10,7 +10,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
   import { invalidateAll, afterNavigate } from '$app/navigation';
-  import { visibleEventSource } from '#lib/visible-stream';
+  import { visibleEventSource } from '@bagel/kit/visible-stream';
   import { consumeEcho } from '#lib/local-write';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
   import { buildConsoleContext, consoleAccountRole } from '@bagel/kit/topbar-context';
@@ -214,16 +214,6 @@
 {/if}
 
 <style>
-  :global(:root):has(.status-link, .studio-actions) {
-    --bb-page-title-rgb: var(--bb-white-rgb);
-    --bb-page-title-filter: none;
-    --bb-row-tint-rgb: var(--bb-white-rgb);
-    --bb-muted: var(--bb-muted-light);
-    --bb-depth-1: inset 0 1px 0 rgba(var(--bb-white-rgb),.045);
-    --bb-depth-2: inset 0 1px 0 rgba(var(--bb-white-rgb),.06),0 8px 16px -14px rgba(0,0,0,.32);
-    --bb-topbar-depth: var(--bb-raised-shadow);
-  }
-
   .studio-actions { display: contents; }
   .bell-slot {
     width: 36px;

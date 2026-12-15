@@ -12,6 +12,11 @@ import (
 	"ItsBagelBot/web/console/platform/fabric"
 )
 
+func (s *Services) WatchUsers() (<-chan struct{}, func()) {
+	return s.Fabric.WatchScopes(invalidate.ScopeStatus, invalidate.ScopeUserProjection, invalidate.ScopeLive,
+		invalidate.ScopeUser, invalidate.ScopeGrant, invalidate.ScopeRename)
+}
+
 func userKeys(id string, _ []string) []string {
 	return []string{"users:", "user:" + id, "token:" + id, "auth:" + id}
 }
@@ -30,21 +35,22 @@ func fixed(prefixes ...string) fabric.ScopeFunc {
 
 func adminScopes() fabric.Scopes {
 	table := fabric.Scopes{
-		invalidate.ScopeStatus:        userKeys,
-		invalidate.ScopeGrant:         userKeys,
-		invalidate.ScopeRename:        renamedUserKeys,
-		invalidate.ScopeStaff:         fixed("staff:", "auth:"),
-		invalidate.ScopeAudit:         fixed("audit:"),
-		invalidate.ScopeNotifications: fixed("notifications:"),
-		invalidate.ScopeUser:          userKeys,
-		"*":                           userKeys,
+		invalidate.ScopeUserProjection: userKeys,
+		invalidate.ScopeStatus:         userKeys,
+		invalidate.ScopeGrant:          userKeys,
+		invalidate.ScopeRename:         renamedUserKeys,
+		invalidate.ScopeStaff:          fixed("staff:", "auth:"),
+		invalidate.ScopeAudit:          fixed("audit:"),
+		invalidate.ScopeNotifications:  fixed("notifications:"),
+		invalidate.ScopeUser:           userKeys,
+		"*":                            userKeys,
 	}
 	for _, name := range []string{
 		invalidate.ScopeCommands, invalidate.ScopeModules, invalidate.ScopeDelegation, invalidate.ScopeLocale,
 		invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage,
 		invalidate.ScopeLive, invalidate.ScopeTokenWarm, invalidate.ScopeSpotify, invalidate.ScopeOutgress,
 		invalidate.ScopeOutgressPause, invalidate.ScopeAutomations, invalidate.ScopeLoyalty, invalidate.ScopeLoyaltyCounters,
-		invalidate.ScopeUserProjection, invalidate.ScopeFetches, invalidate.ScopeOverlays,
+		invalidate.ScopeFetches, invalidate.ScopeOverlays,
 	} {
 		table[name] = fixed()
 	}

@@ -7,7 +7,6 @@
   import { RATE_AVG_SECONDS, RATE_NOW_SECONDS } from '@bagel/kit/rates';
   import type { StatusTone } from '@bagel/kit/status-tone';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -47,7 +46,7 @@
     : t(loading ? 'admin.shards.trialLoading' : 'admin.shards.throughputUnavailable'));
 </script>
 
-<Card as="section" dashed aria-label={t('admin.shards.trialConnections')} aria-busy={loading} style="--card-border: var(--bb-rule)">
+<section aria-label={t('admin.shards.trialConnections')} aria-busy={loading}>
   <CardHead title={t('admin.shards.trialConnections')} headingLevel={3}>
     {#snippet actions()}
       <div class="trial-status" role="status">
@@ -150,7 +149,7 @@
       </ul>
     {/if}
   </Stack>
-</Card>
+</section>
 
 <style>
   .trial-status {
@@ -162,9 +161,8 @@
     display: grid;
     gap: var(--bb-space-1);
     min-inline-size: 0;
-    padding: var(--bb-space-3) var(--bb-space-4);
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-2);
+    padding-block: var(--bb-space-3);
+    border-block: 1px solid var(--bb-rule);
   }
 
   .conduit-summary {
@@ -218,7 +216,7 @@
   }
 
   .channel-list {
-    --trial-channel-height: calc(13rem + 2 * var(--card-pad));
+    --trial-channel-height: calc(13rem + 2 * var(--bb-space-4));
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: var(--bb-space-3);

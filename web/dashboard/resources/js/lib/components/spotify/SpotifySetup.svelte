@@ -5,8 +5,8 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
   import WelcomeScenery from '../welcome/WelcomeScenery.svelte';
-  import SetupIllustration from '../shared/SetupIllustration.svelte';
-  import RecordArt from './RecordArt.svelte';
+  import SetupIllustration from '@bagel/ui/drawings/SetupIllustration.svelte';
+  import RecordArt from '@bagel/ui/drawings/RecordArt.svelte';
   import PhaseProgress from '@bagel/ui/svelte/PhaseProgress.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';

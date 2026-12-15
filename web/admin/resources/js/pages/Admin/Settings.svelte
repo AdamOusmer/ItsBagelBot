@@ -1,13 +1,15 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { csrfHeaders } from '@bagel/kit/inertia';
   import { ensureCatalog, isLocale, localeName, LOCALES, type Locale } from '@bagel/kit/i18n';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { localeFlag } from '@bagel/kit/site-links';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import LanguageSwitcher from '@bagel/ui/svelte/LanguageSwitcher.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -60,27 +62,30 @@
 </script>
 
 <section class="screen active">
-  <PageHead title={t('admin.settings.title')} />
+  <PageHead compact title={t('admin.settings.title')} />
 
   <div class="preferences">
-    <Card>
+    <section aria-labelledby="language-title">
       <div class="setting-row language-row">
-        <Stack gap={1} style="justify-self: stretch">
-          <Text size="sm"><bb-fit><span data-fit>{t('admin.settings.language')}</span></bb-fit></Text>
+        <IconTile size="lg" tone="success"><Icon name="settings" size={20} /></IconTile>
+        <Stack gap={1} style="min-inline-size: 0">
+          <Heading id="language-title" level={5} as="h2"><bb-fit>{t('admin.settings.language')}</bb-fit></Heading>
           <Text size="sm" tone="muted"><bb-fit><span data-fit>{t('admin.settings.languageHint')}</span></bb-fit></Text>
         </Stack>
-        <LanguageSwitcher
-          action="/lang"
-          name="to"
-          fields={{ next }}
-          {options}
-          label={t('admin.settings.language')}
-          variant="field"
-          aria-busy={pending}
-          onsubmit={saveLanguage}
-        />
+        <div class="language-choice">
+          <LanguageSwitcher
+            action="/lang"
+            name="to"
+            fields={{ next }}
+            {options}
+            label={t('admin.settings.language')}
+            variant="field"
+            aria-busy={pending}
+            onsubmit={saveLanguage}
+          />
+        </div>
       </div>
-    </Card>
+    </section>
   </div>
 </section>
 
@@ -91,16 +96,21 @@
 
   .setting-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--bb-space-3);
+    gap: var(--bb-space-4);
     min-block-size: var(--btn-min-h);
   }
 
   @media (max-width: 600px) {
     .language-row {
-      grid-template-columns: minmax(0, 1fr);
-      justify-items: start;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--bb-space-3);
+    }
+
+    .language-choice {
+      grid-column: 2;
+      justify-self: start;
     }
   }
 </style>

@@ -30,6 +30,7 @@
 </script>
 
 <ManagementRow
+  accent
   {selected}
   expanded={selected}
   {controls}
@@ -38,7 +39,7 @@
   {meta}
 >
   {#snippet leading()}
-    <Bolota name={user.username} size={28} gate active={selected} />
+    <Bolota name={user.username} size={34} gate active={selected} />
   {/snippet}
   {#snippet marks()}
     <span class="marks">
@@ -49,7 +50,7 @@
     </span>
   {/snippet}
   {#snippet actions()}
-    <ChannelLink login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
+    <ChannelLink compact login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
   {/snippet}
 </ManagementRow>
 
@@ -58,9 +59,11 @@
 {/snippet}
 
 {#snippet badge(tone: UserState | 'neutral', label: string)}
-  <StatePill {tone}>
-    <span class="badge-label" class:code={tone === 'neutral'}><bb-fit><span data-fit>{label}</span></bb-fit></span>
-  </StatePill>
+  <span class:aux-mark={tone === 'neutral'}>
+    <StatePill {tone}>
+      <span class="badge-label" class:code={tone === 'neutral'}><bb-fit><span data-fit>{label}</span></bb-fit></span>
+    </StatePill>
+  </span>
 {/snippet}
 
 <style>
@@ -81,9 +84,16 @@
     inline-size: 2.5rem;
   }
 
-  @media (max-width: 560px) {
+  @container (max-width: 40rem) {
     .marks {
-      display: none;
+      display: grid;
+      gap: 2px;
     }
+
+    .aux-mark { display: none; }
+  }
+
+  @container (max-width: 20rem) {
+    .marks { display: none; }
   }
 </style>

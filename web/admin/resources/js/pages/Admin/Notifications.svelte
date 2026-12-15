@@ -1,10 +1,11 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -176,29 +177,32 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.notifications.description')}>
+  <PageHead compact description={t('admin.notifications.description')}>
     {t('admin.notifications.titlePre')}<em>{t('admin.notifications.titleEm')}</em>
   </PageHead>
 
   <Stack gap={3}>
-    <FilterTabs
-      id="notification-filters"
-      label={t('admin.notifications.filterLabel')}
-      options={audienceOptions}
-      countWidth="3ch"
-      value={audience}
-      onValueChange={setAudience}
-    />
-    {#if canSend}
-      <Cluster justify="end" gap={2}>
-        <Button style="inline-size: 7.5rem" onclick={openCompose} disabled={busy} aria-expanded={drafting}
+    <Cluster gap={3}>
+      <div class="filters">
+        <FilterTabs
+          id="notification-filters"
+          label={t('admin.notifications.filterLabel')}
+          options={audienceOptions}
+          countWidth="3ch"
+          value={audience}
+          onValueChange={setAudience}
+        />
+      </div>
+      {#if canSend}
+        <Button style="inline-size: 9rem; max-inline-size: 100%" onclick={openCompose} disabled={busy} aria-expanded={drafting}
           aria-controls={drafting ? surfaceId : undefined}>
+          <Icon name="plus" size={16} />
           <bb-fit>{t('admin.notifications.compose')}</bb-fit>
         </Button>
-      </Cluster>
-    {/if}
+      {/if}
+    </Cluster>
 
-    <DeckLayout inspecting={!!draft || !!selected} width="380px">
+    <DeckLayout easeOpen inspecting={!!draft || !!selected} width="380px">
       <NotificationHistory
         {history}
         {rows}
@@ -263,3 +267,7 @@
   onConfirm={discard.confirm}
   onCancel={discard.cancel}
 />
+
+<style>
+  .filters { flex: 1 1 24rem; min-inline-size: 0; }
+</style>

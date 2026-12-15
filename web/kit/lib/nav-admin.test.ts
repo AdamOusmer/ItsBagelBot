@@ -64,6 +64,20 @@ describe('admin nav registry', () => {
     expect(links(role).map((item) => item.label)).toEqual(labels);
   });
 
+  test('settings sits in the lower rail group for every role', () => {
+    for (const role of ROLES) {
+      const [main, lower] = adminNavGroups({ role, section: 'overview' });
+      expect(main.label).toBe('nav.manage');
+      expect(lower.items.map((item) => item.href)).toEqual(['/settings']);
+    }
+  });
+
+  test('an expanded branch highlights only the current child, including detail pages', () => {
+    const items = links('owner', adminSectionForPath('/deploys/123'));
+    const children = items.flatMap((item) => item.children ?? []);
+    expect(children.filter((child) => child.current).map((child) => child.href)).toEqual(['/deploys']);
+  });
+
   test('owners reach every section exactly once', () => {
     expect(hrefs('owner').toSorted()).toEqual(ADMIN_SECTIONS.map((def) => def.href).toSorted());
   });

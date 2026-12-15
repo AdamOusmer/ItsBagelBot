@@ -1,9 +1,10 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { plottable, type LineSeriesSpec } from '@bagel/ui/lib/line-series';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -30,9 +31,10 @@
   }
 </script>
 
-<Card as="section" aria-labelledby="throughput-title">
+<section aria-labelledby="throughput-title">
   <div class="chart-frame">
     <header class="chart-head">
+      <IconTile tone="success"><Icon name="activity" size={18} /></IconTile>
       <Heading level={5} as="h2" id="throughput-title"><bb-fit><span data-fit>{t('admin.shards.throughputHistory')}</span></bb-fit></Heading>
       <div class="chart-window">
         <Text size="xs" mono tone="muted"><bb-fit><span data-fit>{t('admin.shards.throughputWindow')}</span></bb-fit></Text>
@@ -83,7 +85,7 @@
       {/if}
     </Disclosure>
   </div>
-</Card>
+</section>
 
 <style>
   .chart-frame {
@@ -93,9 +95,9 @@
 
   .chart-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(38%, 10rem);
+    grid-template-columns: auto minmax(0, 1fr) min(33%, 10rem);
     gap: var(--bb-space-3);
-    align-items: baseline;
+    align-items: center;
   }
 
   .chart-window {
@@ -108,6 +110,7 @@
   }
 
   .plot-slot {
+    margin-block: var(--bb-space-3);
     min-block-size: 21.5rem;
   }
 
@@ -125,11 +128,12 @@
 
   @container (max-width: 400px) {
     .chart-head {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--bb-space-1);
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--bb-space-1) var(--bb-space-2);
     }
 
     .chart-window {
+      grid-column: 2;
       text-align: start;
     }
   }

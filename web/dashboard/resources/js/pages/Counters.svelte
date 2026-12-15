@@ -1,6 +1,9 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { goto, invalidateAll } from '$app/navigation';
@@ -490,7 +493,7 @@
 {/snippet}
 
 {#snippet renameBlock()}
-  <div class="rename-row">
+  <Cluster gap={2} nowrap>
     <Input
       fill
       name="new_name"
@@ -507,7 +510,7 @@
     <Button variant="ghost" busy={renaming} onclick={() => renameForm?.requestSubmit()}>
       {t('counters.rename')}
     </Button>
-  </div>
+  </Cluster>
   <FieldError id="counter-rename-err" message={sub.renameError} />
 {/snippet}
 
@@ -543,7 +546,7 @@
         {#snippet trailing()}
           <div class="scopes">
             <SegmentedControl
-              class="bb-tabs--plain"
+              plain
               options={scopeOptions}
               bind:value={scopeLabelPicked}
               label={t('counters.filterAria')}
@@ -616,10 +619,10 @@
                   options={COUNTER_SCOPES.map((s) => ({ value: s, label: scopeLabel[s] }))}
                 />
               </Field>
-              <div class="hints">
+              <Stack gap={2}>
                 <Text size="xs" tone="muted">{t('counters.scopeHint')}</Text>
                 <Text size="xs" tone="muted">{t('counters.scopeLocked')}</Text>
-              </div>
+              </Stack>
             </Scroller>
             {@render footer(t('counters.create'))}
           </form>
@@ -760,13 +763,13 @@
                   <Text size="xs" tone="muted">{t('counters.entriesEmpty')}</Text>
                 {:else}
                   <Table label={t('counters.entriesTitle', { name: selected.name })}>
-                    <caption class="bb-sr-only">{t('counters.entriesTitle', { name: selected.name })}</caption>
+                    <VisuallyHidden as="caption">{t('counters.entriesTitle', { name: selected.name })}</VisuallyHidden>
                     <thead>
                       <tr>
                         {#if showViewer}<th scope="col">{t('counters.colViewer')}</th>{/if}
                         {#if showSource}<th scope="col">{t('counters.colSource')}</th>{/if}
                         <th scope="col" class="r val-col">{t('counters.colValue')}</th>
-                        <th scope="col" class="act-col"><span class="bb-sr-only">{t('counters.colActions')}</span></th>
+                        <th scope="col" class="act-col"><VisuallyHidden>{t('counters.colActions')}</VisuallyHidden></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -920,7 +923,6 @@
   .toolbar-search { flex: 1 1 100%; min-width: 0; }
   .scopes { flex: 0 0 auto; max-width: 66%; min-width: 0; }
 
-  .rename-row { display: flex; align-items: center; gap: 8px; }
 
   .ins-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
   .ins-foot {
@@ -945,7 +947,6 @@
 
   .big-num { display: block; max-width: 160px; --input-fs: var(--bb-text-md); }
 
-  .hints { display: flex; flex-direction: column; gap: 8px; }
 
   .val-col { width: 128px; }
   .act-col { width: 32px; padding-left: 4px; padding-right: 0; text-align: right; }

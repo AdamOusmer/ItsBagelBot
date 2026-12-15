@@ -1,7 +1,6 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
@@ -35,11 +34,9 @@
 </script>
 
 {#if prs.length === 0}
-  <Card flush>
-    <EmptyState title={t('admin.deploys.prsEmpty')} />
-  </Card>
+  <EmptyState title={t('admin.deploys.prsEmpty')} />
 {:else}
-  <DeckList as="ul" aria-label={t('admin.deploys.prs')}>
+  <DeckList plain as="ul" aria-label={t('admin.deploys.prs')}>
     {#each prs as pr (pr.number)}
       <ManagementRow as="li" selectable={false} stackActions>
         {#snippet primary()}

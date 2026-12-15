@@ -14,7 +14,7 @@
 </svelte:head>
 
 {#key data.locale}
-  <RootShell locale={data.locale}>
+  <RootShell locale={data.locale} orbs={false}>
     {@render children()}
   </RootShell>
 {/key}

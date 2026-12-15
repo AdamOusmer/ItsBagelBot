@@ -6,7 +6,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { ErrorView } from '@bagel/kit';
-  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
+  import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import { errorTarget } from '#lib/error-routes';
 
   $effect(() => {

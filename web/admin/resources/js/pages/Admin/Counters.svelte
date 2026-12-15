@@ -1,6 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -25,7 +27,6 @@
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import { toast } from '@bagel/ui/svelte/toast';
-  import StatePill from '#lib/components/StatePill.svelte';
   import CounterEditor from '#lib/components/counters/CounterEditor.svelte';
   import {
     NEW_COUNTER, COUNTERS_DATA, blankCounter, counterComplete, counterName, type CounterDraft
@@ -172,7 +173,7 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.counters.description')}>
+  <PageHead compact description={t('admin.counters.description')}>
     {t('admin.counters.titlePre')}<em>{t('admin.counters.titleEm')}</em>
   </PageHead>
 
@@ -199,6 +200,7 @@
             aria-expanded={creating && inspectorVisible}
             aria-controls={creating && inspectorVisible ? 'counter-inspector' : undefined}
           >
+            <Icon name="plus" size={16} />
             <bb-fit><span data-fit>{t('admin.counters.add')}</span></bb-fit>
           </Button>
         {/snippet}
@@ -211,8 +213,8 @@
     {/snippet}
   </PageToolbar>
 
-  <DeckLayout inspecting={inspector.isOpen} width="min(380px, 49%)">
-    <DeckList as="section" style="min-block-size: 10.5rem" aria-label={t('admin.counters.listLabel')} aria-busy={!bundle}>
+  <DeckLayout easeOpen inspecting={inspector.isOpen} width="min(380px, 49%)">
+    <DeckList plain as="section" style="min-block-size: 10.5rem" aria-label={t('admin.counters.listLabel')} aria-busy={!bundle}>
       <div class="list-count">
         <div class="count-slot">
           <Text as="div" size="xs" tone="muted" mono role="status">
@@ -259,8 +261,11 @@
               title={counter.name}
               meta={t('admin.counters.rowMeta', { scope: counter.scope })}
             >
+              {#snippet leading()}
+                <IconTile size="sm" picked={active}><Icon name="activity" size={16} /></IconTile>
+              {/snippet}
               {#snippet marks()}
-                <StatePill tone="neutral">{formatCounterValue(counter.value, locale)}</StatePill>
+                <Text as="span" size="sm" mono tone="accent">{formatCounterValue(counter.value, locale)}</Text>
               {/snippet}
             </ManagementRow>
           {/each}
@@ -334,7 +339,7 @@
     display: grid;
     align-items: center;
     min-block-size: 2rem;
-    padding-inline: var(--bb-space-4);
+    padding-block-end: var(--bb-space-2);
   }
 
   .count-slot {

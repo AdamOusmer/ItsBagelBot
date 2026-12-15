@@ -13,6 +13,7 @@ var versionFoldApplyScript = valkey_go.NewLuaScript(`local cur = tonumber(redis.
 if cur and cur > tonumber(ARGV[2]) then return -1 end
 local was = redis.call('HGET', KEYS[1], 'live')
 if ARGV[1]=='1' then
+ if redis.call('HGET',KEYS[1],'active')=='0' then return -1 end
  if was~='1' or redis.call('HEXISTS',KEYS[1],'stream_baseline_pending_ver')==1 then redis.call('HSET',KEYS[1],'stream_baseline_pending_ver',ARGV[2]) end
 else redis.call('HDEL',KEYS[1],'stream_baseline_pending_ver') end
 redis.call('HSET', KEYS[1], 'live', ARGV[1], 'live_ver', ARGV[2])

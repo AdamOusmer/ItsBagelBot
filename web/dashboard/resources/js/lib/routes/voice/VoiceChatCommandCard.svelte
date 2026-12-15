@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { getI18n, PERMS, tPerm } from '@bagel/kit';
   import { MAX_SPEECH_RUNES } from '@bagel/kit/voice-plan';
   import Section from '@bagel/ui/svelte/Section.svelte';
@@ -60,7 +60,7 @@
     <span class="autosave"><Text as="span" size="xs" tone="muted">{t('modules.autoSaveNote')}</Text></span>
   </div>
   {@render toggleRow(master)}
-  <div class="bb-collapse" class:is-open={on} aria-hidden={!on} inert={!on}>
+  <Collapse open={on}>
   <div class="command-fields">
   {#each toggles as toggle (toggle.key)}
     {@render toggleRow(toggle)}
@@ -89,7 +89,7 @@
     <VoiceOverrideFields style={values.style} voice={values.voice} onChange={(key, value) => onChange(key, value)} />
   </div>
   </div>
-  </div>
+  </Collapse>
 </Section>
 
 <style>

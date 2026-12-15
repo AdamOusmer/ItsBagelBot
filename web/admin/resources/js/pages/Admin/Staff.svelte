@@ -2,6 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import { getAbortSignal, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -244,7 +245,7 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.staff.description')}>
+  <PageHead compact description={t('admin.staff.description')}>
     {t('admin.staff.titlePre')}<em>{t('admin.staff.titleEm')}</em>
   </PageHead>
 
@@ -256,8 +257,9 @@
     onAdd={openNew}
   />
 
-  <DeckLayout {inspecting} width="380px">
-    <DeckList>
+  <DeckLayout easeOpen {inspecting} width="380px">
+    <DeckList plain>
+      <CardHead variant="list" headingLevel={2} title={t('admin.staff.listLabel')} count={counts ? rows.length : undefined} />
       <div id="staff-roster" class="staff-roster" aria-busy={!roster}>
         {#if !roster}
           <div class="roster-loading" role="status" aria-label={t('common.loading')}>
@@ -273,7 +275,7 @@
             </AlertBanner>
           </div>
         {:else if rows.length}
-          <ul class="roster-list" aria-label={t('admin.staff.listLabel')}>
+          <ul class="bb-list" aria-label={t('admin.staff.listLabel')}>
             {#each rows as member (member.id)}
               {@const selectedMember = inspector.selectedId === String(member.id)}
               <StaffRow
@@ -366,12 +368,6 @@
 
   .roster-loading {
     padding-block: 5px;
-  }
-
-  .roster-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
 
   .roster-error {

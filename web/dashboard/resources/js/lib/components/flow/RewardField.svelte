@@ -1,9 +1,9 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { invalidate } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -132,14 +132,14 @@
       <Select fill id="{id}-{source}-after" options={afterOptions} value={settledByStep ? 'leave' : draft.onRedeem} disabled={settledByStep}
         onchange={(event) => (draft.onRedeem = event.currentTarget.value)} />
     </div>
-    <div class="bb-collapse after-settled" class:is-open={settledByStep} aria-hidden={!settledByStep} inert={!settledByStep}>
+    <Collapse open={settledByStep} gap="var(--field-gap, 6px)">
       <div><small class="after-note">{t('flows.reward.afterSettledByStep')}</small></div>
-    </div>
+    </Collapse>
     <small class="after-note">{t('flows.reward.afterRefundSkipped')}</small>
   </Field>
 {/snippet}
 
-<SegmentedControl class="bb-tabs--even bb-tabs--plain" options={modeOptions} value={mode} onValueChange={chooseMode} label={t('flows.reward.modeLabel')} />
+<SegmentedControl even wrap plain options={modeOptions} value={mode} onValueChange={chooseMode} label={t('flows.reward.modeLabel')} />
 
 <div class="stack">
   <div class="pane" class:hidden={mode !== 'existing'} inert={mode !== 'existing'}>
@@ -197,9 +197,6 @@
   .after-note {
     display: block;
     min-inline-size: 0;
-  }
-  .after-settled {
-    --bb-collapse-gap: var(--field-gap, 6px);
   }
   .faded {
     opacity: 0.45;

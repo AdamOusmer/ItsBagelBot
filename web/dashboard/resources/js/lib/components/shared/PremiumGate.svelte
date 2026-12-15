@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit';
-  import PlanArt from '#lib/components/billing/PlanArt.svelte';
+  import PlanArt from '@bagel/ui/drawings/PlanArt.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';

@@ -3,8 +3,9 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { goto, invalidate } from '$app/navigation';
   import { page } from '$app/state';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ScenicHeading from '#lib/components/ScenicHeading.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -109,44 +110,41 @@
 <section class="screen active">
   <Stack gap={6}>
     <div>
-      <PageHead compact description={t('admin.analytics.description')}>
+      <ScenicHeading scene="alpine" description={t('admin.analytics.description')}>
         {t('admin.analytics.titlePre')}<em>{t('admin.analytics.titleEm')}</em>
-      </PageHead>
-      <PageToolbar>
-        {#snippet leading()}
-          <div class="window-picker">
-            <Select
-              fill
-              id="analytics-window"
-              aria-label={t('admin.analytics.windowLabel')}
-              options={windowOptions}
-              value={String(data.days)}
-              onchange={(event) => pick(event.currentTarget.value)}
-            />
-          </div>
-        {/snippet}
-        {#snippet trailing()}
-          <div class="period" aria-live="polite">
-            <Text as="p" size="sm" tone="muted">
-              <bb-fit><span data-fit>{t('admin.analytics.period', period)}</span></bb-fit>
-            </Text>
-          </div>
-        {/snippet}
-      </PageToolbar>
-      <Text as="p" size="sm" tone="muted">{t('admin.analytics.exactNote')}</Text>
-    </div>
-    <div class="section-links">
-      <SectionNav label={t('admin.analytics.nav.label')} items={navItems} orientation="horizontal" />
-    </div>
-    <div class="section-picker">
-      <Select
-        label={t('admin.analytics.nav.label')}
-        placeholder={t('admin.analytics.jumpToSection')}
-        options={sectionOptions}
-        value={page.url.hash.slice(1)}
-        onchange={(event) => void jump(event.currentTarget.value)}
-        fill
-      />
+      </ScenicHeading>
+      <Cluster justify="between" gap={3}>
+        <div class="window-picker">
+          <Select
+            fill
+            id="analytics-window"
+            aria-label={t('admin.analytics.windowLabel')}
+            options={windowOptions}
+            value={String(data.days)}
+            onchange={(event) => pick(event.currentTarget.value)}
+          />
+        </div>
+        <div class="period" aria-live="polite">
+          <Icon name="clock" />
+          <Text as="p" size="sm" mono>
+            <bb-fit><span data-fit>{t('admin.analytics.period', period)}</span></bb-fit>
+          </Text>
+        </div>
+      </Cluster>
+      <div class="section-links">
+        <SectionNav plain label={t('admin.analytics.nav.label')} items={navItems} orientation="horizontal" />
+      </div>
+      <div class="section-picker">
+        <Select
+          label={t('admin.analytics.nav.label')}
+          placeholder={t('admin.analytics.jumpToSection')}
+          options={sectionOptions}
+          value={page.url.hash.slice(1)}
+          onchange={(event) => void jump(event.currentTarget.value)}
+          fill
+        />
+      </div>
+      <Text as="p" size="xs" tone="muted">{t('admin.analytics.exactNote')}</Text>
     </div>
     <AnalyticsOverview metrics={view?.kpis} degraded={active?.degraded} empty={view?.empty} />
     <AnalyticsGrowth growth={view?.growth} />
@@ -173,8 +171,15 @@
     inline-size: min(100%, 20rem);
     min-block-size: 1.5rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--bb-space-2);
+    color: var(--bb-tan-light);
     align-items: center;
+  }
+  .section-picker, .section-links {
+    margin-block: var(--bb-space-3);
+    padding-block-start: var(--bb-space-3);
+    border-block-start: 1px solid var(--bb-border);
   }
   .section-picker { display: none; }
   @media (max-width: 760px) {

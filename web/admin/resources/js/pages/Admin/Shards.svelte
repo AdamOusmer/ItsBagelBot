@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -100,10 +101,12 @@
     if (fleetOrder.current(ticket)) points = history.record(next, trial);
   }
 
+  const canViewTrials = $derived(data.canViewTrials);
+  const fleetRead = $derived(deferred(data.fleet));
+  const trialsRead = $derived(deferred(data.trials));
   $effect(() => {
-    const { canViewTrials } = data;
-    const fleet = deferred(data.fleet);
-    const initialTrials = deferred(data.trials);
+    const fleet = fleetRead;
+    const initialTrials = trialsRead;
     const controller = new AbortController();
     const { signal } = controller;
     const ticket = fleetOrder.start();
@@ -208,30 +211,32 @@
       {#if data.canViewTrials}
         <FilterTabs options={views} bind:value={view} label={t('admin.shards.topologyTitle')} countWidth="5ch" />
       {/if}
-      <Cluster justify="between" gap={3}>
-        <div class="fleet-status">
-          {#if fleetLoading}
-            <div aria-hidden="true"><Skeleton variant="pill" width="min(16rem, 100%)" /></div>
-          {:else if !snapshot}
-            <AlertBanner flush role="status">{t('admin.shards.degraded')}</AlertBanner>
-          {:else}
-            <div class="conduit-status">
-              <StatusDot tone={conduit.tone} flat />
-              <Text as="span" size="xs" tone="muted" mono>
-                <bb-fit><span data-fit>{t('admin.shards.conduit', { state: t(conduit.label) })}</span></bb-fit>
-              </Text>
-              <span class="live-state" role="status">
-                <Tag tone={stale || inventoryUnavailable ? 'warning' : 'success'} contain title={fleetStatus}>
-                  <bb-fit><span data-fit>{fleetStatus}</span></bb-fit>
-                </Tag>
-              </span>
-            </div>
+      <div style="container-type: inline-size">
+        <Cluster justify="between" gap={3}>
+          <div class="fleet-status">
+            {#if fleetLoading}
+              <div aria-hidden="true"><Skeleton variant="pill" width="min(16rem, 100%)" /></div>
+            {:else if !snapshot}
+              <AlertBanner flush role="status">{t('admin.shards.degraded')}</AlertBanner>
+            {:else}
+              <div class="conduit-status">
+                <StatusDot tone={conduit.tone} flat />
+                <Text as="span" size="xs" tone="muted" mono>
+                  <bb-fit><span data-fit>{t('admin.shards.conduit', { state: t(conduit.label) })}</span></bb-fit>
+                </Text>
+                <span class="live-state" role="status">
+                  <Tag tone={stale || inventoryUnavailable ? 'warning' : 'success'} bare contain title={fleetStatus}>
+                    <bb-fit><span data-fit>{fleetStatus}</span></bb-fit>
+                  </Tag>
+                </span>
+              </div>
+            {/if}
+          </div>
+          {#if canScale}
+            <ShardControls {snapshot} {minShards} {maxShards} {changing} {stale} {beginChange} {finishChange} />
           {/if}
-        </div>
-        {#if canScale}
-          <ShardControls {snapshot} {minShards} {maxShards} {changing} {stale} {beginChange} {finishChange} />
-        {/if}
-      </Cluster>
+        </Cluster>
+      </div>
     </Stack>
 
     <Grid cols={3} gap={3} aria-busy={fleetLoading} class="shard-metrics">
@@ -241,19 +246,25 @@
         {/each}
       {:else}
         <div class="metric-slot">
-          <StatTile static flat fitCopy label={t('admin.shards.tileShards')}
+          <StatTile inline static flat fitCopy label={t('admin.shards.tileShards')}
             value={showFleetMetrics ? `${countLabel(connected)}/${countLabel(reported)}` : '–'}
-            delta={showFleetMetrics ? t('admin.shards.tileShardsDelta', { nodes: countLabel(snapshot?.nodes.length ?? 0) }) : undefined} />
+            delta={showFleetMetrics ? t('admin.shards.tileShardsDelta', { nodes: countLabel(snapshot?.nodes.length ?? 0) }) : undefined}>
+            {#snippet trailing()}<Icon name="server" size={16} />{/snippet}
+          </StatTile>
         </div>
         <div class="metric-slot">
-          <StatTile static flat fitCopy label={t('admin.shards.tileThroughput')}
-            value={showFleetMetrics ? rateLabel(fleetRate) : '–'} unit={showFleetMetrics ? t('admin.shards.eps') : undefined}
-            delta={showFleetMetrics ? t('admin.shards.tileThroughputDeltaBurst', { now: rateLabel(burstRate), pct: pctLabel(utilization) }) : undefined} />
+          <StatTile inline static flat fitCopy label={t('admin.shards.tileThroughput')}
+            tone={showFleetMetrics ? 'accent' : undefined} value={showFleetMetrics ? rateLabel(fleetRate) : '–'} unit={showFleetMetrics ? t('admin.shards.eps') : undefined}
+            delta={showFleetMetrics ? t('admin.shards.tileThroughputDeltaBurst', { now: rateLabel(burstRate), pct: pctLabel(utilization) }) : undefined}>
+            {#snippet trailing()}<Icon name="pulse" size={16} />{/snippet}
+          </StatTile>
         </div>
         <div class="metric-slot">
-          <StatTile static flat fitCopy text label={t('admin.shards.tileAutoscale')}
+          <StatTile inline static flat fitCopy text label={t('admin.shards.tileAutoscale')}
             value={snapshot ? t(snapshot.autoscale ? 'admin.shards.on' : 'admin.shards.off') : '–'}
-            delta={snapshot ? t('admin.shards.tileAutoscaleDelta', { min: countLabel(minShards), max: countLabel(maxShards) }) : undefined} />
+            delta={snapshot ? t('admin.shards.tileAutoscaleDelta', { min: countLabel(minShards), max: countLabel(maxShards) }) : undefined}>
+            {#snippet trailing()}<Icon name="settings" size={16} />{/snippet}
+          </StatTile>
         </div>
       {/if}
     </Grid>
@@ -295,11 +306,11 @@
   .metric-slot {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    block-size: 9rem;
+    min-block-size: 6rem;
     min-inline-size: 0;
   }
 
-  @container (max-width: 39rem) {
+  @container (max-width: 48rem) {
     .fleet-content > :global(.shard-metrics) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -307,5 +318,11 @@
     .metric-slot:last-child {
       grid-column: 1 / -1;
     }
+  }
+  @container (max-width: 26rem) {
+    .fleet-content > :global(.shard-metrics) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .metric-slot { min-block-size: 5.5rem; }
   }
 </style>

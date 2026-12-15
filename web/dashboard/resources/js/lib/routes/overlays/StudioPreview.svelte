@@ -59,7 +59,7 @@
   {#if tools}
     <div class="editor-tools">{@render tools()}</div>
   {/if}
-  <SegmentedControl class="bb-tabs--plain" {options} value={backdrop} label={t('overlays.songBackground')}
+  <SegmentedControl plain {options} value={backdrop} label={t('overlays.songBackground')}
     onValueChange={value => backdrop = value} />
   <div class="transport">
     {#if powered}

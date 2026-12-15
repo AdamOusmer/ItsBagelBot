@@ -1,7 +1,12 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import { page } from '$app/state';
+  import { navigating, page } from '$app/state';
+  import { page as inertia, router } from '@inertiajs/svelte';
+  import { livePoll, type PollReason } from '@bagel/kit/live-poll';
+  import { onMount } from 'svelte';
+  import { UserUpdates } from '#lib/user-updates';
+  import { adminRefresh, userRefresh } from '#lib/admin-refresh';
   import { afterNavigate } from '$app/navigation';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
   import NotificationBell from '@bagel/kit/components/NotificationBell.svelte';
@@ -50,7 +55,11 @@
     if (request === liveRequest) liveSnapshot = { request, count };
   }
 
+  const updates = new UserUpdates();
+  onMount(() => updates.listen());
+
   provideLiveCount({
+    updates,
     get value() {
       return liveCount;
     },
@@ -67,15 +76,63 @@
   const groups = $derived(adminNavGroups({ role, section, t, liveCount }));
   const mobileItems = $derived(adminNavItems({ role, section, t, liveCount }));
 
-  afterNavigate(({ type }) => {
+  const component = $derived(inertia.component);
+  const route = $derived(path + page.url.search);
+
+  $effect(() => {
+    const current = component;
+    const url = route;
+    const interval = current === 'Admin/Overview' || current === 'Admin/Deploys/Index' ? 10_000 : 15_000;
+    let nextPage = Date.now() + interval;
+    let nextSlow = Date.now() + 60_000;
+    let cancel: (() => void) | undefined;
+
+    function refresh(_elapsed: number, reason: PollReason) {
+      if (document.hidden || navigating.to || route !== url) {
+        nextPage = Date.now() + interval;
+        return Promise.resolve(false);
+      }
+      const pageDue = reason !== 'signal' || Date.now() >= nextPage;
+      const slow = pageDue && Date.now() >= nextSlow;
+      const only = pageDue ? adminRefresh(current, slow, updates.connected && reason === 'timer') : userRefresh(current);
+      if (pageDue) nextPage = Date.now() + interval;
+      return new Promise<boolean>((resolve) => {
+        router.reload({
+          only,
+          preserveErrors: true,
+          showProgress: false,
+          onCancelToken: (token) => { cancel = () => token.cancel(); },
+          onNetworkError: () => false,
+          onHttpException: () => false,
+          onSuccess: () => { if (slow) nextSlow = Date.now() + 60_000; },
+          onFinish: () => { cancel = undefined; resolve(false); }
+        });
+      });
+    }
+
+    const stop = livePoll(refresh, {
+      refreshOn: current === 'Admin/Users' ? undefined : updates,
+      firstDelayMs: interval, delayMs: () => Math.max(1000, nextPage - Date.now()), timeoutMs: Infinity,
+      hiddenDelayMs: 60_000, refreshOnVisible: true
+    });
+    return () => { stop(); cancel?.(); };
+  });
+
+  let lastPath: string | undefined;
+  afterNavigate(({ type, to }) => {
+    const previous = lastPath;
+    lastPath = to?.url.pathname;
     document.title = `${crumb} · ItsBagelBot Admin`;
     if (type === 'enter') return;
-    const id = page.url.hash.slice(1);
+    const id = to?.url.hash.slice(1);
+    // Filtering and paging must leave the active input and scroll position alone.
+    if (!id && previous === lastPath) return;
     requestAnimationFrame(() => {
       const target = id ? document.getElementById(id) : null;
       target?.focus();
       if (target && document.activeElement === target) return;
-      document.querySelector<HTMLElement>('#main-content h1')?.focus();
+      const main = document.getElementById('main-content');
+      (main?.querySelector<HTMLElement>('h1') ?? main)?.focus({ preventScroll: true });
     });
   });
 
@@ -88,23 +145,6 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-{#snippet notificationBell(notifications: NotificationWire[], emptyLabel: string)}
-  <NotificationBell
-    {notifications}
-    viewAllHref="/notifications"
-    title={t('bell.title')}
-    viewAllLabel={t('bell.viewAll')}
-    {emptyLabel}
-    unreadLabel={(count) => t('bell.unread', { count })}
-    levelLabels={{
-      info: t('bell.levelInfo'),
-      success: t('bell.levelSuccess'),
-      warning: t('bell.levelWarning'),
-      critical: t('bell.levelCritical')
-    }}
-  />
-{/snippet}
-
 <ConsoleShell
   brandSub={t('admin.title')}
   crumbRoot={t('admin.title')}
@@ -114,15 +154,31 @@
   {groups}
   {mobileItems}
   rail
+  splitRail
 >
   {#snippet topActions()}
-    {#await deferred<NotificationWire[]>(data.recentNotifications)}
-      {@render notificationBell([], t('common.loading'))}
-    {:then list}
-      {@render notificationBell(list, t('bell.empty'))}
-    {/await}
+    <NotificationBell
+      notifications={data.recentNotifications ?? []}
+      viewAllHref="/notifications"
+      title={t('bell.title')}
+      viewAllLabel={t('bell.viewAll')}
+      emptyLabel={data.recentNotifications ? t('bell.empty') : t('common.loading')}
+      unreadLabel={(count) => t('bell.unread', { count })}
+      levelLabels={{
+        info: t('bell.levelInfo'),
+        success: t('bell.levelSuccess'),
+        warning: t('bell.levelWarning'),
+        critical: t('bell.levelCritical')
+      }}
+    />
   {/snippet}
   {@render children()}
 </ConsoleShell>
 
 <ToastHost />
+
+<style>
+  :global(#main-content) {
+    container-type: inline-size;
+  }
+</style>

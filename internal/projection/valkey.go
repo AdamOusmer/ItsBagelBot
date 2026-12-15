@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/lifecycle"
+	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
@@ -69,6 +70,12 @@ type UserWriteResult struct {
 	NeedsHydration bool
 }
 
+func userGate(id uint64, args []string) ([]string, []string) {
+	slot := livekey.Slot(strconv.FormatUint(id, 10))
+	keys := []string{slot.ActiveHash, watchtime.AdmissionKey(id), slot.Key, slot.VerKey}
+	return keys, append(args, livekey.Value(livekey.VersionNow()), strconv.FormatInt(int64(livekey.VerTTL/time.Second), 10))
+}
+
 func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) (UserWriteResult, error) {
 
 	defer segment(ctx, "HSET")()
@@ -82,13 +89,12 @@ func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserPr
 		}
 	}
 
-	key := cache.UserKey(settingsKeyPrefix, userID)
-
 	args, err := u.writeArgs(ttl)
 	if err != nil {
 		return UserWriteResult{}, err
 	}
-	result, err := pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).AsIntSlice()
+	keys, args := userGate(userID, args)
+	result, err := pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, keys, args).AsIntSlice()
 	if err != nil || len(result) == 0 {
 		return UserWriteResult{}, err
 	}

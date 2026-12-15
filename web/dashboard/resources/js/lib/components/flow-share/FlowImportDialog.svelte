@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { untrack } from 'svelte';
   import { getI18n, type MessageKey } from '@bagel/kit';
   import { MAX_FLOW_FILE_BYTES } from '@bagel/kit/automations/limits';
@@ -234,9 +235,9 @@
         {#if busy}<Spinner /> <span>{t('automations.share.importChecking')}</span>{/if}
         {#each problem as text, i (i)}<Text as="p" tone="danger">{text}</Text>{/each}
       </div>
-      <div class="foot">
+      <Cluster gap={2} justify="end">
         <Button variant="ghost" disabled={busy} onclick={close}>{t('common.cancel')}</Button>
-      </div>
+      </Cluster>
     {:else if stage === 'preview'}
       <p class="copy">{t('automations.share.importCount', { ready: ready.length, setup: needSetup, blocked })}</p>
       <p class="copy">{t('automations.share.importSlots', { n: slots })}</p>
@@ -256,10 +257,10 @@
         {/each}
       </ul>
       {#each problem as text, i (i)}<Text as="p" tone="danger">{text}</Text>{/each}
-      <div class="foot">
+      <Cluster gap={2} justify="end">
         <Button variant="ghost" disabled={busy} onclick={reset}>{t('automations.share.importBack')}</Button>
         <Button {busy} disabled={selected.size === 0} onclick={commit}>{t('automations.share.importCta', { n: selected.size })}</Button>
-      </div>
+      </Cluster>
     {:else}
       <p class="copy">{t('automations.share.importDoneCount', { created, failed: results.filter((result) => result.status === 'failed' || result.status === 'invalid' || result.status === 'conflict' || result.status === 'over_limit').length })}</p>
       <ul class="list">
@@ -271,9 +272,9 @@
           </li>
         {/each}
       </ul>
-      <div class="foot">
+      <Cluster gap={2} justify="end">
         <Button onclick={close}>{t('automations.share.importClose')}</Button>
-      </div>
+      </Cluster>
     {/if}
   </div>
 </Modal>
@@ -339,12 +340,5 @@
   }
   .heading {
     font-weight: 600;
-  }
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

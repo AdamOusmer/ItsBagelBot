@@ -41,3 +41,17 @@ func TestDeferredPropsLoadOnPartialReload(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminRefreshReadsCurrentLiveCountWithoutLoadingOtherPanels(t *testing.T) {
+	g := admintests.NewRig(t, adminauth.Owner, nil)
+	g.Answer(t, liveList, `{"ids":[10,20]}`)
+	g.Answer(t, userList, `{"total":1}`)
+	page := g.Client.Get("/").AssertInertia("Admin/Overview").AssertDeferred("liveCount")
+	for i := 1; i <= 2; i++ {
+		page.ReloadOnly("liveCount")
+		if got := len(g.Seen(liveList)); got != i {
+			t.Fatalf("live reads=%d want %d", got, i)
+		}
+	}
+	assertUnsent(t, g, userEnrollment)
+}

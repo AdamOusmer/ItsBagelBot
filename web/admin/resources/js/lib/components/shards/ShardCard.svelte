@@ -3,7 +3,6 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { Shard } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -36,7 +35,7 @@
   const target = $derived(t('admin.shards.targetLoad', { pct: String(targetUtilization) }));
 </script>
 
-<Card as="article" aria-labelledby={headingId} style="block-size: var(--socket-height)">
+<article aria-labelledby={headingId} class="entry">
   <Stack gap={2}>
     <header class="socket-heading">
       <Heading level={6} as="h5" id={headingId}>
@@ -46,7 +45,7 @@
         <Cluster gap={2} justify="end" nowrap>
           <StatusDot tone={badge.tone} flat />
           <div class="state-copy">
-            <Text as="div" size="xs" tone="muted" title={stateLabel}>
+            <Text as="div" size="xs" tone={badge.tone === 'neutral' ? 'muted' : badge.tone} title={stateLabel}>
               <bb-fit><span data-fit>{stateLabel}</span></bb-fit>
             </Text>
           </div>
@@ -74,9 +73,16 @@
       </Text>
     </div>
   </Stack>
-</Card>
+</article>
 
 <style>
+  .entry {
+    min-inline-size: 0;
+    min-block-size: var(--socket-height);
+    border-block-start: 1px solid var(--bb-rule);
+    padding-block-start: var(--bb-space-4);
+  }
+
   .socket-heading,
   .limits {
     display: grid;

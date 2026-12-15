@@ -12,6 +12,7 @@ interface Props extends Omit<HTMLAttributes<'nav'>, 'label' | 'items' | 'orienta
     orientation?: 'auto' | 'horizontal' | 'vertical';
     variant?: 'tabs' | 'toc';
     index?: boolean;
+    plain?: boolean;
     class?: string;
 }
 
@@ -27,10 +28,11 @@ const {
     orientation = 'auto',
     variant = 'tabs',
     index = false,
+    plain = false,
     class: className = '',
     ...rest
 } = Astro.props;
-const classes = ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], className]
+const classes = ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], plain && 'bb-tabs--plain', className]
     .filter(Boolean)
     .join(' ');
 const ordinal = (position: number) => String(position + 1).padStart(2, '0');

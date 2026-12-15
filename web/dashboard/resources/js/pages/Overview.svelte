@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import { enhance, type ActionResult } from '$app/forms';
   import { onMount } from 'svelte';
-  import { visibleEventSource } from '#lib/visible-stream';
+  import { visibleEventSource } from '@bagel/kit/visible-stream';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import FieldError from '@bagel/ui/svelte/FieldError.svelte';
@@ -20,8 +21,7 @@
   import BotStatusPanel from '#lib/components/overview/BotStatusPanel.svelte';
   import NeedsAttention from '#lib/components/overview/NeedsAttention.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import hills from './hills.svg';
-  import StudioScene from '@bagel/ui/svelte/StudioScene.svelte';
+  import DashboardSunset from '@bagel/ui/drawings/DashboardSunset.svelte';
   import LinkedSummary from '#lib/components/overview/LinkedSummary.svelte';
   import SetupProgress from '#lib/components/overview/SetupProgress.svelte';
   import StreamSection from '#lib/components/overview/StreamSection.svelte';
@@ -243,10 +243,7 @@
 
 <section class="screen active overview-study">
   <div class="sunset">
-    <div class="landscape" aria-hidden="true">
-      <img class="hills" src={hills} alt="" />
-      <div class="trio"><StudioScene castOnly /></div>
-    </div>
+    <DashboardSunset />
     <div class="welcome">
       <PageHead compact>{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
       <ButtonLink variant="primary" href="/commands#commands-new">{t('overview.quickNewCommand')}</ButtonLink>
@@ -291,7 +288,7 @@
 
   {#await Promise.all([deferred(data.stream), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
-      <span class="bb-sr-only">{t('overview.loadingStream')}</span>
+      <VisuallyHidden>{t('overview.loadingStream')}</VisuallyHidden>
       <SkeletonStack rows={1} height="178px" />
     </section>
   {:then [meta, counters, volume, cd, c, md]}
@@ -356,7 +353,7 @@
 
   {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
-      <span class="bb-sr-only">{t('overview.loadingCommands')}</span>
+      <VisuallyHidden>{t('overview.loadingCommands')}</VisuallyHidden>
       <SkeletonStack rows={3} height="52px" />
     </section>
   {:then [cd, c, md, meta]}
@@ -401,50 +398,8 @@
     gap:10px;
     width:58%;
   }
-  .landscape {
-    position:absolute;
-    top:calc(-84px - var(--gutter) - env(safe-area-inset-top,0px));
-    bottom:0;
-    left:50%;
-    transform:translateX(-50%);
-    width:100cqw;
-    pointer-events:none;
-    z-index:-1;
-    overflow:hidden;
-    background:linear-gradient(167deg,#303034 0%,#574b40 50%,#252326 85%);
-    mask-image:linear-gradient(black 75%,transparent 99%);
-  }
-  .landscape::after {
-    content:"";
-    position:absolute;
-    inset:0;
-    background:linear-gradient(90deg,#111113b8,transparent 55%),linear-gradient(#11111355,transparent 38%,transparent 65%,rgba(var(--bb-black-rgb), .9));
-  }
-  .hills {
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    --sun-size:clamp(32px,3.1vw,54px);
-    background:radial-gradient(circle at 56% 56%,#fff3ce var(--sun-size),transparent calc(var(--sun-size) + 1px));
-  }
-  .trio {
-    position:absolute;
-    z-index:1;
-    width:clamp(208px, 25cqw, 320px);
-    aspect-ratio:5/4;
-    left:calc(50% + min(27%, 330px));
-    top:53%;
-    translate:-50% -50%;
-    filter:drop-shadow(0 10px 10px #11111355);
-  }
   @media(max-width:760px){
     .welcome {min-height:196px;width:100%;justify-content:flex-start;padding-top:8px}
-    .trio {width:clamp(160px, 46cqw, 225px);left:76%;top:55%}
-    .hills {--sun-size:24px;width:154%;left:-24%;background-position:0 32px;background-repeat:no-repeat}
-  }
-  @media(max-width:420px){
-    .trio {left:75%;top:56%}
   }
   .ov-loading {
     margin-bottom: var(--row-gap);

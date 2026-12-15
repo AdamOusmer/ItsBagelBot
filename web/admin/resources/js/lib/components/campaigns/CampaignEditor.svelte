@@ -8,7 +8,6 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -17,6 +16,7 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
@@ -81,58 +81,56 @@
   </Cluster>
 {/snippet}
 
-<PageHead>
+<PageHead compact>
   <em>{campaign.name}</em>
 </PageHead>
 
 <PageToolbar leading={back} />
 
-<Stack gap={4}>
+<Stack gap={5}>
   <div class="operation-notice" aria-live="polite">
     {#if notice}
       <AlertBanner tone={notice.failed ? 'danger' : 'success'} role="note" flush>{notice.text}</AlertBanner>
     {/if}
   </div>
 
-  <Grid min="25rem" gap={4}>
-    <Card as="section">
-      <Stack gap={3}>
-        <CardHead title={t('admin.campaigns.contentTitle')} headingLevel={2} />
-        <form method="POST" action="?/save" use:enhance={submit} aria-busy={busy === 'save'} style="--field-mb: 0">
-          <input type="hidden" name="content" value={serialized} />
-          <Stack gap={3}>
-            <Field label={t('admin.campaigns.fieldName')} fit>
-              <Input name="name" bind:value={name} required maxlength={CAMPAIGN_NAME_MAX} readonly={!editable} />
-            </Field>
-            <SegmentedControl options={localeOptions} bind:value={locale} label={t('admin.campaigns.language')} />
-            <Field label={t('admin.campaigns.fieldSubject')} fit>
-              <Input bind:value={content[locale].subject} maxlength={CAMPAIGN_SUBJECT_MAX} readonly={!editable} />
-            </Field>
-            <Field label={t('admin.campaigns.fieldHtml')} fit>
-              <Textarea bind:value={content[locale].html} rows={12} maxlength={CAMPAIGN_BODY_MAX} mono readonly={!editable} />
-            </Field>
-            <Field label={t('admin.campaigns.fieldText')} fit>
-              <Textarea bind:value={content[locale].text} rows={6} maxlength={CAMPAIGN_BODY_MAX} mono readonly={!editable} />
-            </Field>
-            <div class="save-action">
-              <Button type="submit" block busy={busy === 'save'} disabled={!editable || !dirty || Boolean(busy)}>
-                <bb-fit><span data-fit>{t('admin.campaigns.save')}</span></bb-fit>
-              </Button>
-            </div>
-          </Stack>
-        </form>
-      </Stack>
-    </Card>
+  <Grid min="25rem" gap={6}>
+    <section>
+      <CardHead variant="list" title={t('admin.campaigns.contentTitle')} headingLevel={2} />
+      <form method="POST" action="?/save" use:enhance={submit} aria-busy={busy === 'save'} style="--field-mb: 0">
+        <input type="hidden" name="content" value={serialized} />
+        <Stack gap={3}>
+          <Field label={t('admin.campaigns.fieldName')} fit>
+            <Input fill name="name" bind:value={name} required maxlength={CAMPAIGN_NAME_MAX} readonly={!editable} />
+          </Field>
+          <SegmentedControl plain options={localeOptions} bind:value={locale} label={t('admin.campaigns.language')} />
+          <Field label={t('admin.campaigns.fieldSubject')} fit>
+            <Input fill bind:value={content[locale].subject} maxlength={CAMPAIGN_SUBJECT_MAX} readonly={!editable} />
+          </Field>
+          <Field label={t('admin.campaigns.fieldHtml')} fit>
+            <Textarea fill bind:value={content[locale].html} rows={12} maxlength={CAMPAIGN_BODY_MAX} mono readonly={!editable} />
+          </Field>
+          <Field label={t('admin.campaigns.fieldText')} fit>
+            <Textarea fill bind:value={content[locale].text} rows={6} maxlength={CAMPAIGN_BODY_MAX} mono readonly={!editable} />
+          </Field>
+          <div class="save-action">
+            <Button type="submit" block busy={busy === 'save'} disabled={!editable || !dirty || Boolean(busy)}>
+              <bb-fit><span data-fit>{t('admin.campaigns.save')}</span></bb-fit>
+            </Button>
+          </div>
+        </Stack>
+      </form>
+    </section>
 
-    <Card as="section">
-      <Stack gap={3}>
-        <CardHead title={t('admin.campaigns.previewTitle')} headingLevel={2} />
-        <iframe class="preview" title={t('admin.campaigns.previewFrame')} sandbox="" referrerpolicy="no-referrer" srcdoc={content[locale].html}></iframe>
-      </Stack>
-    </Card>
+    <section>
+      <CardHead variant="list" title={t('admin.campaigns.previewTitle')} headingLevel={2} />
+      <iframe class="preview" title={t('admin.campaigns.previewFrame')} sandbox="" referrerpolicy="no-referrer" srcdoc={content[locale].html}></iframe>
+    </section>
   </Grid>
 
+  <Divider flush />
   <CampaignControls {campaign} {dirty} {canApprove} {busy} {submit} />
+  <Divider flush />
   <CampaignStats {campaign} {audience} />
 </Stack>
 
@@ -142,17 +140,17 @@
     inline-size: 6.5rem;
   }
 
-  .operation-notice {
-    min-block-size: 3rem;
-  }
+  .operation-notice:empty { position: absolute; }
 
   .save-action {
-    max-inline-size: 15rem;
+    margin-inline-start: auto;
+    inline-size: min(100%, 15rem);
   }
 
   .preview {
     inline-size: 100%;
-    block-size: 30rem;
+    display: block;
+    block-size: max(26rem, calc(100% - 2.5rem));
     border: 1px solid var(--bb-border);
     border-radius: var(--bb-radius-sm);
     color-scheme: light;

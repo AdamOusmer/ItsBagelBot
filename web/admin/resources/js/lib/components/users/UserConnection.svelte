@@ -1,6 +1,7 @@
 <script module lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { statusTone, type StatusTone } from '@bagel/kit/status-tone';
 
   const TOKEN = {
@@ -24,7 +25,6 @@
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import '@bagel/ui/styles/elements/collapse.css';
   import type { AdminUserWire, ChannelSubState, SubVerification } from '#lib/wire/users';
 
   let { user, tokenStatus, subState, ago, children }: {
@@ -101,7 +101,7 @@
     {@render status(token.tone, t(token.label))}
     <div class="gapped">
       {@render status(subTone, subLabel)}
-      <div class="bb-collapse" class:is-open={Boolean(checkedLabel)} aria-hidden={!checkedLabel} inert={!checkedLabel}>
+      <Collapse open={Boolean(checkedLabel)}>
         <div>
           <div class="status-copy">
             <Text as="div" size="xs" tone="muted">
@@ -109,7 +109,7 @@
             </Text>
           </div>
         </div>
-      </div>
+      </Collapse>
     </div>
   </Stack>
 
@@ -117,13 +117,13 @@
     <FactList>
       <Fact term={t('admin.users.liveCheck')}>{check}</Fact>
     </FactList>
-    <div class="bb-collapse" class:is-open={Boolean(diagnostic)} aria-hidden={!diagnostic} inert={!diagnostic}>
+    <Collapse open={Boolean(diagnostic)}>
       <div>
         <div class="diagnostic">
           <AlertBanner tone="danger" flush>{shownDiagnostic}</AlertBanner>
         </div>
       </div>
-    </div>
+    </Collapse>
   </div>
   {@render children?.()}
 </Stack>

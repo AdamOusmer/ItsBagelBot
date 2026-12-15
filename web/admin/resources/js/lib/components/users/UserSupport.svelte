@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import type { Snippet } from 'svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -8,7 +9,6 @@
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import '@bagel/ui/styles/elements/collapse.css';
   import { copyFlash } from '@bagel/ui/lib/clipboard';
 
   let { viewAsUrl, showLink, children }: {
@@ -38,7 +38,7 @@
   <Heading level={3} variant="label">{t(showLink ? 'admin.users.viewAsTitle' : 'admin.users.actionsTitle')}</Heading>
   {@render children()}
   {#if showLink}
-    <div class="bb-collapse" style="--bb-collapse-gap: var(--bb-space-2)" class:is-open={!notMinted} aria-hidden={notMinted} inert={notMinted}>
+    <Collapse open={!notMinted} gap="var(--bb-space-2)">
       <div>
         <div class="reveal">
           <div class="link">
@@ -56,7 +56,7 @@
           <Text id={noteId} size="xs" tone="muted">{t('admin.users.viewAsNote')}</Text>
         </div>
       </div>
-    </div>
+    </Collapse>
     <span class="bb-sr-only" role="status">{copied ? t('common.copied') : ''}</span>
   {/if}
 </Stack>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { applyAction, enhance, type SubmitFunction } from '$app/forms';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -60,10 +61,10 @@
         </Button>
       </div>
     {:else}
-      <div class="bb-setup-actions">
+      <SetupActions>
         <Button variant="ghost" type="submit" name="answer" value="no" disabled={busy}>{t(COPY[topic].decline)}</Button>
         <Button type="submit" name="answer" value="yes" {busy}>{t(COPY[topic].accept)}</Button>
-      </div>
+      </SetupActions>
     {/if}
   </form>
   {#snippet status()}{#if error}<AlertBanner tone="danger" flush>{error}</AlertBanner>{/if}{/snippet}

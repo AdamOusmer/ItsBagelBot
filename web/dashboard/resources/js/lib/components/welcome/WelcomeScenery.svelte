@@ -1,8 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import DashboardAurora from '#lib/components/DashboardAurora.svelte';
-  import hills from '../../../pages/hills.svg';
+  import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
+  import hills from '@bagel/ui/assets/hills.svg';
 </script>
 
 <div class="sky" aria-hidden="true">

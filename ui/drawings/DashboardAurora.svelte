@@ -1,7 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import StudioScene from '@bagel/ui/svelte/StudioScene.svelte';
+  import StudioScene from '../svelte/StudioScene.svelte';
 
   const stars = Array.from({ length: 118 }, (_, i) => ({
     x: (i * 277 + 59) % 1200, y: (i * i * 17 + i * 3 + 29) % 515, r: .55 + (i % 4) * .3

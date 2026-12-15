@@ -235,7 +235,7 @@
     {#if draft.edit && normName(draft.name) !== draft.originalName}
       <Text as="span" size="xs" tone="muted">{t('commandEditor.renameHint')}</Text>
     {/if}
-    <SegmentedControl even class="bb-tabs--plain" options={sections} bind:value={section} onValueChange={easeSection} label={t('commands.inspector')} />
+    <SegmentedControl even plain options={sections} bind:value={section} onValueChange={easeSection} label={t('commands.inspector')} />
   </div>
 
   <Scroller fill padding="18px 20px 24px" smooth>

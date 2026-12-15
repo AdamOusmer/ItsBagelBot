@@ -86,29 +86,31 @@
   })) ?? null);
 </script>
 
-<Scroller fill padding="18px" smooth>
+<Scroller fill padding="var(--bb-space-4)" smooth>
   <Stack gap={5} style="max-inline-size: 37rem; margin-inline: auto">
-    <div class="identity">
-      <Bolota name={user.username} size={44} active gate />
-      <div class="identity-name">
-        <Heading level={2} variant="title" title={user.username}>
-          <bb-fit><span data-fit>{user.username}</span></bb-fit>
-        </Heading>
-      </div>
-      <div class="state">
-        <StatePill tone={state}>
-          <span class="state-label"><bb-fit><span data-fit>{t(USER_BADGE_LABEL[state])}</span></bb-fit></span>
-        </StatePill>
-      </div>
-      <ChannelLink login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
-      <div class="identity-meta">
-        <Text size="xs" tone="muted">
-          <bb-fit><span data-fit>{t('admin.users.identityMeta', {
-            id: String(user.id),
-            joined: date(user.created_at),
-            updated: ago(user.updated_at)
-          })}</span></bb-fit>
-        </Text>
+    <div style="container-type: inline-size">
+      <div class="identity">
+        <Bolota name={user.username} size={44} active gate />
+        <div class="identity-name">
+          <Heading level={2} variant="title" title={user.username}>
+            <bb-fit><span data-fit>{user.username}</span></bb-fit>
+          </Heading>
+        </div>
+        <div class="state">
+          <StatePill tone={state}>
+            <span class="state-label"><bb-fit><span data-fit>{t(USER_BADGE_LABEL[state])}</span></bb-fit></span>
+          </StatePill>
+        </div>
+        <ChannelLink login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
+        <div class="identity-meta">
+          <Text size="xs" tone="muted">
+            <bb-fit><span data-fit>{t('admin.users.identityMeta', {
+              id: String(user.id),
+              joined: date(user.created_at),
+              updated: ago(user.updated_at)
+            })}</span></bb-fit>
+          </Text>
+        </div>
       </div>
     </div>
 
@@ -184,6 +186,7 @@
 
 <style>
   .identity {
+    padding: var(--bb-space-3);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) 5.5rem auto;
     gap: var(--bb-space-2);
@@ -210,7 +213,7 @@
     text-align: center;
   }
 
-  @media (max-width: 380px) {
+  @container (max-width: 20rem) {
     .identity {
       grid-template-columns: auto minmax(0, 1fr) auto;
     }

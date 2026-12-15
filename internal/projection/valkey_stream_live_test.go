@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/lifecycle"
 	livekey "ItsBagelBot/internal/domain/live"
+	"ItsBagelBot/internal/watchtime"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/assert"
@@ -40,7 +42,7 @@ func newStreamLiveFixture(t *testing.T) streamLiveFixture {
 	require.NoError(t, err)
 	f := streamLiveFixture{t: t, ctx: context.Background(), store: NewStore(client), client: client, user: uint64(time.Now().UnixNano())}
 	t.Cleanup(func() {
-		client.Do(f.ctx, client.B().Del().Key(f.settingsKey(), livekey.Key(f.user), livekey.VerKey(f.user)).Build())
+		client.Do(f.ctx, client.B().Del().Key(f.settingsKey(), watchtime.AdmissionKey(f.user), livekey.Key(f.user), livekey.VerKey(f.user)).Build())
 		client.Close()
 	})
 	return f
@@ -170,4 +172,43 @@ func TestStreamBaselinePendingCannotOverwriteNewerOfflineFact(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, pending)
 	require.False(t, f.fold(true, 1000).Applied)
+}
+
+func TestInactiveUserRetiresLiveState(t *testing.T) {
+	for _, source := range []string{"user", "lifecycle"} {
+		t.Run(source, func(t *testing.T) {
+			f := newStreamLiveFixture(t)
+			active := UserProjection{Status: "free", IsActive: true, AccountCreatedAt: 101, StateRevision: 1}
+			require.NoError(t, f.store.SetUser(f.ctx, f.user, active))
+			slot := livekey.Slot(strconv.FormatUint(f.user, 10))
+			confirm := func(version int64) bool {
+				ok, err := slot.Set(f.ctx, f.client, pkg_valkey.SlotWrite{Version: version, TTL: time.Hour, VerTTL: livekey.VerTTL})
+				require.NoError(t, err)
+				return ok
+			}
+			require.True(t, confirm(100))
+			require.True(t, f.fold(true, 100).Applied)
+			disable := func() {
+				if source == "lifecycle" {
+					require.NoError(t, f.store.SetLifecycle(f.ctx, f.user, LifecycleProjection{State: lifecycle.State{Version: 1, RuntimeState: lifecycle.Disabled}, AccountCreatedAt: 101, StateRevision: 2}))
+					return
+				}
+				require.NoError(t, f.store.SetUser(f.ctx, f.user, UserProjection{Status: "free", AccountCreatedAt: 101, StateRevision: 2}))
+			}
+			disable()
+			value, version, err := slot.Read(f.ctx, f.client)
+			require.NoError(t, err)
+			require.Empty(t, value)
+			require.Greater(t, version, int64(100))
+			require.Equal(t, StreamLive{Known: true, Version: version}, f.read())
+			require.False(t, confirm(version+1))
+			require.False(t, f.fold(true, version+1).Applied)
+			active.StateRevision = 3
+			require.NoError(t, f.store.SetUser(f.ctx, f.user, active))
+			require.False(t, confirm(100))
+			require.True(t, confirm(version+2))
+			disable()
+			require.True(t, f.read().Live)
+		})
+	}
 }

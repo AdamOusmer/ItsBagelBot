@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import '@bagel/kit/styles/ui-console.css';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -63,7 +64,7 @@
         <Button type="submit" {busy}>{t('emailPrefs.unsubscribe')}</Button>
       </form>
     {:else}
-      <div class="bb-setup-actions"><ButtonLink href="/settings">{t('emailPrefs.settings')}</ButtonLink></div>
+      <SetupActions><ButtonLink href="/settings">{t('emailPrefs.settings')}</ButtonLink></SetupActions>
     {/if}
     <div class="status" role="status">{status}</div>
   </SetupStep>

@@ -1,8 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
@@ -21,13 +20,13 @@
   const title = $derived(t(`admin.analytics.card.${id}`));
 </script>
 
-<Card as="section" aria-label={title} aria-busy={loading}>
-  <Stack gap={3}>
+<section aria-label={title} aria-busy={loading} class="entry">
+  <Stack gap={4}>
     <Stack gap={1}>
-      <CardHead {title} />
+      <Heading level={3} variant="card">{title}</Heading>
       <Text as="p" size="sm" tone="muted">{t(`admin.analytics.hint.${id}`)}</Text>
-      {@render summary?.()}
     </Stack>
+    {@render summary?.()}
     <div class="panel-body" style:--panel-height={height}>
       {#if loading}
         <div aria-hidden="true"><Skeleton variant="block" height={height} /></div>
@@ -45,13 +44,20 @@
       </div>
     {/if}
   </Stack>
-</Card>
+</section>
 
 <style>
+  .entry {
+    min-inline-size: 0;
+    border-block-start: 1px solid var(--bb-rule);
+    padding-block-start: var(--bb-space-4);
+  }
+
   .panel-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-block-size: var(--panel-height);
+    font-variant-numeric: tabular-nums;
     min-inline-size: 0;
     align-content: start;
   }

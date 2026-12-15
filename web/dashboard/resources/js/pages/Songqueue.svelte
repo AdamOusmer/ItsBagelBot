@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
@@ -626,9 +627,9 @@
               onchange={srChanged}
             />
           </Field>
-          <div class="bb-collapse" class:is-open={!sr.enabled} aria-hidden={sr.enabled} inert={sr.enabled}>
+          <Collapse open={!sr.enabled}>
             <div><div class="perm-hint"><Text size="xs" tone="muted">{t('spotify.sr.permOffHint')}</Text></div></div>
-          </div>
+          </Collapse>
         </form>
 
       </section>

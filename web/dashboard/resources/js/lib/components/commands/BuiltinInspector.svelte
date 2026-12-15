@@ -92,7 +92,7 @@
     /></span>
     {#if def.premium}<span class="premium"><PremiumMark /></span>{/if}
   </form>
-  <SegmentedControl even class="bb-tabs--plain" options={sections} bind:value={section} label={t('commands.inspector')} />
+  <SegmentedControl even plain options={sections} bind:value={section} label={t('commands.inspector')} />
   <div hidden={section !== 'response'}>
     {#if def.editable && replySubmit}
       <form class="reply-form" method="POST" action="?/saveBuiltinReply" use:enhance={saveReply}>

@@ -1,6 +1,10 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
+  import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -8,9 +12,6 @@
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
   import { applyStreamed } from '#lib/streamed-load';
@@ -40,42 +41,34 @@
   $effect(() => applyStreamed(history, (value) => { result = value; }));
 </script>
 
-<Stack gap={3}>
-  <FilterTabs
-    options={filterOptions}
-    bind:value={() => filter, (value) => (filter = value as CampaignFilter)}
-    label={t('admin.giveaways.state')}
-    disabled={filtersDisabled}
-    countWidth="3ch"
-  />
-  <PageToolbar>
-    {#snippet trailing()}
-      <ButtonLink href="#giveaway-draft" variant="secondary" block style="--btn-w: min(100%, 12rem)">
-        <bb-fit><span data-fit>{t('admin.giveaways.create')}</span></bb-fit>
-      </ButtonLink>
-    {/snippet}
-  </PageToolbar>
-</Stack>
-
-<DeckList>
-  <div class="history-head">
-    <CardHead title={t('admin.giveaways.history')} headingLevel={2} />
+<Cluster gap={3}>
+  <div class="filters">
+    <FilterTabs
+      options={filterOptions}
+      bind:value={() => filter, (value) => (filter = value as CampaignFilter)}
+      label={t('admin.giveaways.state')}
+      disabled={filtersDisabled}
+      countWidth="3ch"
+    />
   </div>
+  <ButtonLink href="#giveaway-draft" style="inline-size: min(100%, 13rem)">
+    <Icon name="plus" size={16} />
+    <bb-fit><span data-fit>{t('admin.giveaways.create')}</span></bb-fit>
+  </ButtonLink>
+</Cluster>
+
+<DeckList plain as="section">
+  <CardHead variant="list" headingLevel={2} title={t('admin.giveaways.history')} count={result && !result.degraded ? visible.length : undefined} />
   <div class="history-body" aria-busy={!result}>
     {#if !result}
-      {#each [0, 1, 2, 3] as row (row)}
-        <div class="history-placeholder" aria-hidden="true">
-          <Skeleton width="36%" lines={2} />
-          <Skeleton variant="pill" width="4.5rem" />
-        </div>
-      {/each}
+      <SkeletonStack rows={4} height="3.25rem" />
     {:else if result.degraded}
       <div class="history-error"><AlertBanner tone="danger" flush>{t('admin.giveaways.degraded')}</AlertBanner></div>
     {:else if visible.length === 0}
       <EmptyState title={t(giveaways.length ? 'admin.giveaways.noMatches' : 'admin.giveaways.empty')} />
     {:else}
       {#key filter}
-        <ul class="campaigns">
+        <ul class="bb-list">
           {#each visible as giveaway (giveaway.id)}
             <ManagementRow
               as="li"
@@ -83,6 +76,9 @@
               title={giveaway.title}
               meta={`${giveawayPrize(giveaway, number, t)} · ${giveawayDate(giveaway.createdAt, formatter, t)}`}
             >
+              {#snippet leading()}
+                <IconTile size="sm"><Icon name="coins" size={16} /></IconTile>
+              {/snippet}
               {#snippet marks()}
                 <span class="campaign-status">
                   <Badge shape="status" tone={CAMPAIGN_STATUS[giveaway.status].tone}><bb-fit><span data-fit>{t(CAMPAIGN_STATUS[giveaway.status].label)}</span></bb-fit></Badge>
@@ -97,33 +93,14 @@
 </DeckList>
 
 <style>
-  .history-head {
-    padding: var(--bb-space-3) var(--bb-space-4);
-    border-block-end: 1px solid var(--bb-border);
-  }
+  .filters { flex: 1 1 30rem; min-inline-size: 0; }
 
   .history-body {
-    min-block-size: 14.75rem;
-  }
-
-  .history-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--bb-space-3);
-    block-size: 3.6875rem;
-    padding-inline: var(--bb-space-4);
-    border-block-end: 1px solid var(--bb-border);
+    min-block-size: 16rem;
   }
 
   .history-error {
     padding: var(--bb-space-3) var(--bb-space-4);
-  }
-
-  .campaigns {
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
 
   .campaign-status {

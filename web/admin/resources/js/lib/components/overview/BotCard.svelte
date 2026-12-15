@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import Input from '@bagel/ui/svelte/Input.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
@@ -26,7 +26,7 @@
   const copy = () => copyFlash(botLink, (on) => (copied = on));
 </script>
 
-<Card as="section">
+<Section size="flush">
   <CardHead title={t('admin.overview.botTitle')} headingLevel={2} />
 
   <div class="row">
@@ -65,7 +65,7 @@
       </Button>
     </Cluster>
   </div>
-</Card>
+</Section>
 
 <style>
   .row {

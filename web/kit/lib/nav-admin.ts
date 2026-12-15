@@ -132,8 +132,8 @@ function branchSections(id: AdminGroupId): AdminSectionDef[] {
   return ADMIN_SECTIONS.filter((def) => def.group === id && !STANDALONE.has(def.id));
 }
 
-function asChild({ href, label, count }: NavLink): NavChild {
-  return count === undefined ? { href, label } : { href, label, count };
+function asChild({ href, label, count, current }: NavLink): NavChild {
+  return { href, label, ...(count !== undefined ? { count } : {}), ...(current ? { current } : {}) };
 }
 
 function adminBranch(opts: AdminNavOptions, id: AdminGroupId): NavLink[] {
@@ -157,5 +157,9 @@ function standaloneLinks(opts: AdminNavOptions, id: AdminSectionId): NavLink[] {
 
 export function adminNavGroups(opts: AdminNavOptions): NavGroupDef[] {
   const branches = ADMIN_GROUP_ORDER.flatMap((id) => adminBranch(opts, id));
-  return [{ items: [...standaloneLinks(opts, 'overview'), ...branches, ...standaloneLinks(opts, 'settings')] }];
+  const label = opts.t ?? identity;
+  return [
+    { label: label('nav.manage'), items: [...standaloneLinks(opts, 'overview'), ...branches] },
+    { items: standaloneLinks(opts, 'settings') }
+  ];
 }

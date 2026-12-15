@@ -30,7 +30,7 @@
 </script>
 
 {#snippet unknownTile(label: string)}
-  <StatTile static text fitCopy label={t(label)} value={t('admin.deploys.unknown')} />
+  <StatTile inline static text fitCopy flat label={t(label)} value={t('admin.deploys.unknown')} />
 {/snippet}
 
 {#snippet planAlert(message: string)}
@@ -44,10 +44,10 @@
     <Skeleton variant="block" height="100%" />
   {:then { plan }}
     {#if plan?.active_run_id}
-      <StatTile static text fitCopy label={t('admin.deploys.statusCluster')} value={t('admin.deploys.rolling')} />
+      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')} value={t('admin.deploys.rolling')} />
     {:else if plan}
-      <StatTile static text fitCopy flat label={t('admin.deploys.statusCluster')}
-        value={t(plan.in_sync ? 'admin.deploys.inSync' : 'admin.deploys.drifted')}
+      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')}
+        tone={plan.in_sync ? 'success' : 'accent'} value={t(plan.in_sync ? 'admin.deploys.inSync' : 'admin.deploys.drifted')}
         delta={t(plan.in_sync ? 'admin.deploys.syncedDelta' : 'admin.deploys.behindDelta')} />
     {:else}
       {@render unknownTile('admin.deploys.statusCluster')}
@@ -65,7 +65,7 @@
       {#if planError}
         {@render planAlert(t('admin.deploys.planError', { error: planError }))}
       {:else}
-        <StatTile static text fitCopy label={t('admin.deploys.statusLive')}
+        <StatTile inline static text fitCopy flat tone={plan?.live_version ? 'accent' : undefined} label={t('admin.deploys.statusLive')}
           value={plan?.live_version ?? t('admin.deploys.unknown')} delta={shortSha(plan?.live_sha)} />
       {/if}
     {:catch}
@@ -78,7 +78,7 @@
       <Skeleton variant="block" height="100%" />
     {:then { active }}
       {#if active}
-        <StatTile static text fitCopy flat label={t('admin.deploys.statusCluster')}
+        <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')}
           value={t('admin.deploys.rolling')} delta={t(STAGE_KEY[currentStageId(active)])} />
       {:else}
         {@render clusterPlan()}
@@ -93,7 +93,7 @@
       <Skeleton variant="block" height="100%" />
     {:then result}
       {@const last = result.runs.find((run) => run.id !== result.active?.id)}
-      <StatTile static text fitCopy flat label={t('admin.deploys.statusLastRun')}
+      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusLastRun')}
         value={last ? runName(last) || t(KIND_KEY[last.kind]) : t(result.runsError ? 'admin.deploys.unknown' : 'admin.deploys.none')}
         delta={last ? lastDelta(last) : ''}>
         {#snippet trailing()}
@@ -113,7 +113,7 @@
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     min-inline-size: 0;
-    min-block-size: 8.25rem;
+    min-block-size: 6rem;
   }
   .tile-alert {
     min-block-size: 0;

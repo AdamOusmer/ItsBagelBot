@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Well from '@bagel/ui/svelte/Well.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
@@ -23,8 +24,8 @@
 </script>
 
 <div class="detail">
-  <Scroller fill padding="18px" smooth>
-    <Stack gap={4}>
+  <Scroller fill padding="var(--bb-space-4)" smooth>
+    <Stack gap={5}>
       <Cluster gap={3} nowrap>
         <Bolota name={entry.actor_login} size={40} active />
         <div>
@@ -50,14 +51,14 @@
       {#if entry.detail}
         <section class="block">
           <Heading level={3} variant="label">{t('admin.audit.factDetail')}</Heading>
-          <div class="payload"><Text size="xs" mono tone="muted">{entry.detail}</Text></div>
+          <Well style="padding: var(--bb-space-3); overflow-wrap: anywhere; white-space: pre-wrap"><Text size="xs" mono tone="muted">{entry.detail}</Text></Well>
         </section>
       {/if}
 
       {#if !entry.ok && entry.error}
         <section class="block">
           <Heading level={3} variant="label">{t('admin.audit.factError')}</Heading>
-          <div class="payload"><Text size="xs" mono tone="danger">{entry.error}</Text></div>
+          <Well style="padding: var(--bb-space-3); overflow-wrap: anywhere; white-space: pre-wrap"><Text size="xs" mono tone="danger">{entry.error}</Text></Well>
         </section>
       {/if}
     </Stack>
@@ -76,8 +77,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--bb-space-2);
-  }
-  .payload {
-    overflow-wrap: anywhere;
   }
 </style>

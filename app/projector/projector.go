@@ -116,7 +116,11 @@ func (p *Projector) applyUserChanged(ctx context.Context, dto data.UserChangedDT
 	if result.NeedsHydration && p.hydrator != nil {
 		p.hydrator.EnsureAsync(ctx, dto.UserID, hydration.Seed{})
 	}
-	return errors.Join(p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, result.PendingOverlay))
+	var liveErr error
+	if !dto.IsActive {
+		liveErr = p.invalidations.Publish(invalidate.ScopeLive, dto.UserID)
+	}
+	return errors.Join(liveErr, p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, result.PendingOverlay))
 }
 
 func (p *Projector) invalidateOverlays(ctx context.Context, dto data.UserChangedDTO, pending int64) error {

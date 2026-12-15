@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { actionPayload, moduleDef, type ActionOk } from '@bagel/kit';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -91,7 +92,7 @@
   <div class="how" class:hidden={!ladders} inert={!ladders}>
     <Button variant="ghost" size="sm" onclick={() => (more = !more)}>{t(more ? 'onboarding.backToAccount' : 'onboarding.moreOptions')}</Button>
   </div>
-  <div class="bb-setup-actions">
+  <SetupActions>
     <Button variant="ghost" onclick={onback} disabled={saving}>{t('onboarding.back')}</Button>
     <Button variant="secondary" onclick={onskip} disabled={saving}>{t('onboarding.skipForNow')}</Button>
     {#if linked}
@@ -99,7 +100,7 @@
     {:else}
       <Button busy={saving} onclick={() => form?.requestSubmit()} disabled={!account.trim()}>{t('onboarding.linkCta')}</Button>
     {/if}
-  </div>
+  </SetupActions>
   {#snippet status()}
     {#if error}<AlertBanner tone="danger" flush>{error}</AlertBanner>{/if}
   {/snippet}

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import EditorFooter from '@bagel/ui/svelte/EditorFooter.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
@@ -14,7 +15,6 @@
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import type { InspectorStatus } from '@bagel/ui/lib/inspector-machine';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import '@bagel/ui/styles/elements/collapse.css';
   import {
     LEVEL_LABEL,
     LEVELS,
@@ -55,7 +55,7 @@
         <Stack gap={2}>
           <Label as="span">{t('admin.notifications.audienceLabel')}</Label>
           <SegmentedControl
-            even
+            even plain
             options={scopeOptions}
             label={t('admin.notifications.audienceLabel')}
             value={draft.scope}
@@ -65,7 +65,7 @@
         </Stack>
 
         <div class="recipients">
-          <div class="bb-collapse" class:is-open={direct} inert={!direct} aria-hidden={!direct}>
+          <Collapse open={direct}>
             <div>
               <div class="recipient-options">
                 <Field fit label={t('admin.notifications.fieldUserId')}>
@@ -92,12 +92,12 @@
                 </Field>
               </div>
             </div>
-          </div>
-          <div class="bb-collapse" class:is-open={!direct} aria-hidden={direct}>
+          </Collapse>
+          <Collapse open={!direct} inert={false}>
             <div>
               <Text size="sm" tone="muted"><bb-fit mode="block">{t('admin.notifications.broadcastHint')}</bb-fit></Text>
             </div>
-          </div>
+          </Collapse>
         </div>
 
         <Field fit label={t('admin.notifications.fieldTitle')}>
@@ -184,7 +184,7 @@
 
   .recipient-options {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     gap: var(--bb-space-3);
   }
 

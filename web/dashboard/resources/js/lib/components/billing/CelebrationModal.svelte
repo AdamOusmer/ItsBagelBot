@@ -8,7 +8,7 @@
   import Modal from '@bagel/ui/svelte/Modal.svelte';
   import Spinner from '@bagel/ui/svelte/Spinner.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import PlanArt from './PlanArt.svelte';
+  import PlanArt from '@bagel/ui/drawings/PlanArt.svelte';
 
   let {
     open = $bindable(false),

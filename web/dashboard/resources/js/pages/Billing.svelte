@@ -1,8 +1,10 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
-  import PlanArt from '#lib/components/billing/PlanArt.svelte';
+  import PlanArt from '@bagel/ui/drawings/PlanArt.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Table from '@bagel/ui/svelte/Table.svelte';
@@ -389,7 +391,7 @@
       {#if prizes.length}
         <section class="prize" aria-labelledby="prize-title">
           <div class="prize-card-head">
-            <div class="prize-cell"><Eyebrow>{t('billing.prizeTitle')}</Eyebrow><Heading level={5} as="h2" id="prize-title">{t('billing.prizeTimeline')}</Heading></div>
+            <Stack gap={1}><Eyebrow>{t('billing.prizeTitle')}</Eyebrow><Heading level={5} as="h2" id="prize-title">{t('billing.prizeTimeline')}</Heading></Stack>
             <span class="prize-mark" aria-hidden="true"><Icon name="start" size={22} /></span>
           </div>
           <Table label={t('billing.prizeTimeline')} compact minWidth="520px">
@@ -397,14 +399,14 @@
               {#each prizes as prize (prize.id)}
                 <tr>
                   <th scope="row">
-                    <div class="prize-cell"><strong>{t('billing.prizeMonths', { n: prize.prizeMonths })}</strong><Text as="span" size="xs" tone="muted">{prizeCopy(prize)}</Text></div>
+                    <Stack gap={1}><strong>{t('billing.prizeMonths', { n: prize.prizeMonths })}</strong><Text as="span" size="xs" tone="muted">{prizeCopy(prize)}</Text></Stack>
                   </th>
                   <td>
-                    <div class="prize-cell">
+                    <Stack gap={1}>
                       {#if prize.confirmedStart || prize.plannedStart}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedStart ?? prize.plannedStart)}</Text>{/if}
                       {#if prize.confirmedEnd || prize.plannedEnd}<Text as="span" size="xs" tone="pale">{prizeDate(prize.confirmedEnd ?? prize.plannedEnd)}</Text>{/if}
                       {#if prize.billingState === 'pending' || prize.billingState === 'uncertain'}<Text as="small" size="xs" tone="warning">{t('billing.prizeBillingPending')}</Text>{/if}
-                    </div>
+                    </Stack>
                   </td>
                   <td>{#if prize.emailState === 'missing_contact'}<Text as="small" size="xs" tone="warning">{t('billing.prizeEmailMissing')}</Text>{/if}</td>
                 </tr>
@@ -416,7 +418,7 @@
 
       {#if !isPaid}
 
-        <h2 class="bb-sr-only">{t('billing.comparePlans')}</h2>
+        <VisuallyHidden as="h2">{t('billing.comparePlans')}</VisuallyHidden>
         <div class="plans">
           <section class="plan plan--free">
             <div class="plan-head">
@@ -681,7 +683,6 @@
 
   .prize { padding-block: 24px; border-top: var(--rule); }
   .prize-card-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-  .prize-cell { display: flex; flex-direction: column; gap: 4px; }
   .prize-mark { color: var(--bb-tier-paid); }
 
   .plans { row-gap: clamp(10px, 1.8svh, 20px); column-gap: 5cqw; }

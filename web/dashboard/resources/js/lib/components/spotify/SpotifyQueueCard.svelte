@@ -3,7 +3,7 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
-  import RecordArt from './RecordArt.svelte';
+  import RecordArt from '@bagel/ui/drawings/RecordArt.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';

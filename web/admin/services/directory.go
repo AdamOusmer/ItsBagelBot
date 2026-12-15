@@ -196,13 +196,21 @@ type DirectoryRefresh struct {
 func (s *Services) RefreshDirectory(ctx context.Context, actorID string, q DirectoryQuery) DirectoryRefresh {
 	var refresh DirectoryRefresh
 	var group sync.WaitGroup
-	if q.Live {
+	ids, known := s.liveBroadcasterIDs(ctx)
+	if known {
 		group.Go(func() {
-			directory := s.LoadUserDirectory(ctx, actorID, q)
-			refresh.Directory = &directory
+			if total, err := s.userLiveTotal(ctx, actorID, ids); err == nil {
+				refresh.LiveCount = &total
+			}
 		})
 	}
-	group.Go(func() { refresh.LiveCount = s.LiveUserCount(ctx, actorID) })
+	directory := degradedDirectory()
+	if known || !q.Live {
+		if next, err := s.userOverview(ctx, actorID, q, ids); err == nil {
+			directory = next
+		}
+	}
+	refresh.Directory = &directory
 	group.Wait()
 	return refresh
 }

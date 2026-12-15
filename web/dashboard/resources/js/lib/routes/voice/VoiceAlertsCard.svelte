@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { alertVoiceKeys, VOICE_ALERT_KINDS, type VoiceAlertKind } from '@bagel/kit/voice-plan';
   import type { SelectOption } from '@bagel/ui/lib/select';
@@ -55,7 +55,7 @@
           <Switch checked={on} label={t('modules.toggleAria', { label })}
             onCheckedChange={(checked) => onChange(keys.enabled, String(checked))} />
         </div>
-        <div class="bb-collapse" class:is-open={on} aria-hidden={!on} inert={!on}>
+        <Collapse open={on}>
           <div>
             <div class="pickers">
               <Field label={t('voice.styleLabel')} fitCopy>
@@ -68,7 +68,7 @@
               </Field>
             </div>
           </div>
-        </div>
+        </Collapse>
       </li>
     {/each}
   </ul>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
 	import '@bagel/ui/styles/elements/typography.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import '@bagel/ui/styles/elements/row-body.css';
@@ -66,7 +67,7 @@
         {/if}
       </span>
       <span class="bb-row-body__meta meta">
-        <span class="bb-row-body__val bb-row-body__val--xs"><span class="bb-sr-only">{t('channelpoints.fieldCost')}: </span>{r.cost.toLocaleString()}</span>
+        <span class="bb-row-body__val bb-row-body__val--xs"><VisuallyHidden>{t('channelpoints.fieldCost')}: </VisuallyHidden>{r.cost.toLocaleString()}</span>
         <Tag tone={r.isEnabled ? 'live' : 'quiet'} mark={r.isEnabled ? 'solid' : 'hollow'}>
           {r.isEnabled ? t('channelpoints.stateVisible') : t('channelpoints.stateHidden')}
         </Tag>

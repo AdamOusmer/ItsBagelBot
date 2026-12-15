@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { invalidate } from '$app/navigation';
   import { page } from '$app/state';
   import { actionPayload, getI18n } from '@bagel/kit';
@@ -112,14 +113,14 @@
 
 {#if field.type === 'target'}
   <Field fit {label} {error} errorId="{id}-error">
-    <SegmentedControl {id} {label} {options} class="bb-tabs--even bb-tabs--plain" value={targetMode(node.config)}
+    <SegmentedControl {id} {label} {options} even wrap plain value={targetMode(node.config)}
       aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
       onValueChange={(next) => (node.config.who = next)} />
   </Field>
 {:else}
 <div class="choice-field bb-field-span">
 <Field fit {label} {tag} {error} errorId="{id}-error" for={id}>
-  <div class="choice-content">
+  <Stack gap={2}>
   {#if list === null}
     <Text size="sm" tone="muted">{t('flows.choose.light')}</Text>
     <Select {id} options={value ? [{ value, label: savedName || value }] : []} {value} disabled placeholder={chooseText(field.source)} />
@@ -132,7 +133,7 @@
       <Select {id} {options} {value} disabled={!options.length} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} placeholder={chooseText(field.source)} onchange={(e) => choose(options, e.currentTarget.value)} />
     {/await}
   {/if}
-  </div>
+  </Stack>
 </Field>
 {#if list !== null}
   {#await list then loaded}
@@ -157,7 +158,6 @@
 
 <style>
   .choice-field { min-height: 114px; }
-  .choice-content { display: flex; flex-direction: column; gap: 8px; }
   .row, .loading {
     display: flex;
     align-items: center;

@@ -66,6 +66,7 @@ type Fabric struct {
 	renames  []func(userID string, logins []string)
 	freezes  []func(userID string)
 	observed []func(Applied)
+	signals  map[string]map[chan struct{}]struct{}
 }
 
 func New(capacity int, invalidationPrefix string, client *rpc.Client, scopes Scopes) *Fabric {
@@ -106,6 +107,33 @@ func (f *Fabric) OnApplied(handler func(Applied)) {
 	f.mu.Unlock()
 }
 
+// WatchScopes coalesces invalidations, including silent scopes, after cache eviction.
+func (f *Fabric) WatchScopes(scopes ...string) (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.signals == nil {
+		f.signals = make(map[string]map[chan struct{}]struct{})
+	}
+	scopes = slices.Clone(scopes)
+	for _, scope := range scopes {
+		if f.signals[scope] == nil {
+			f.signals[scope] = make(map[chan struct{}]struct{})
+		}
+		f.signals[scope][ch] = struct{}{}
+	}
+	return ch, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, scope := range scopes {
+			delete(f.signals[scope], ch)
+			if len(f.signals[scope]) == 0 {
+				delete(f.signals, scope)
+			}
+		}
+	}
+}
+
 func parseKeys(raw []string) []string {
 	var keys []string
 	for _, key := range raw {
@@ -135,6 +163,12 @@ func (f *Fabric) Apply(msg bus.InvalidationMessage) {
 
 func (f *Fabric) announce(event Applied) {
 	f.mu.Lock()
+	for ch := range f.signals[event.Scope] {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
 	renames, freezes, observed := slices.Clone(f.renames), slices.Clone(f.freezes), slices.Clone(f.observed)
 	f.mu.Unlock()
 	notifyRenamed(renames, event)

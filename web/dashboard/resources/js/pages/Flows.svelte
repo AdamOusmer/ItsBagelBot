@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit';
   import type { RunRecord } from '@bagel/kit/automations';
@@ -136,10 +137,10 @@
     {/snippet}
   </PageHead>
 
-  <div class="tools">
+  <Cluster gap={3} justify="between">
     <div class="search"><SearchInput bind:value={query} placeholder={t('flows.page.search')} fill /></div>
     <Button variant="ghost" aria-expanded={runsOpen} onclick={openRuns}>{t('flows.recipe.runsTitle')}</Button>
-  </div>
+  </Cluster>
 
   {#if runsOpen}
     <RunsPanel {runs} busy={runsBusy} showNames title={t('flows.recipe.runsTitle')} empty={t('flows.recipe.runsEmpty')} onRefresh={() => void loadRuns()} />
@@ -200,13 +201,6 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-  }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     gap: 12px;
   }
   .search {
