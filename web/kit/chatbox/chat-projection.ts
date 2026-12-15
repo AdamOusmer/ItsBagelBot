@@ -2,7 +2,10 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { ChatFact, ChatMessageFact, FeedEvent, Identity, Part } from './feed';
-export function instant(at: string): number {
+
+type EventMillis = number;
+
+export function instant(at: ChatFact['at']): EventMillis {
   return Date.parse(String(at).replace(/(\.\d{3})\d+/, '$1'));
 }
 
@@ -15,7 +18,7 @@ const frozen = <T>(value: T): T => Object.freeze(value) as T;
 
 export const chatReset: ChatChange = frozen({ added: frozen([]), removed: true, reset: true });
 
-type Entry = { readonly line: ChatLine; readonly ms: number };
+type Entry = { readonly line: ChatLine; readonly ms: EventMillis };
 type State = {
   readonly entries: readonly Entry[];
   readonly deleted: ReadonlyMap<string, number>;
@@ -23,7 +26,7 @@ type State = {
   readonly cleared: number;
   readonly floor: number;
   readonly latest: number;
-  readonly seq: number;
+  readonly seq: FeedEvent['seq'];
 };
 type Markers = Pick<State, 'deleted' | 'users' | 'cleared'>;
 type Keyed = { id: string; user?: { id?: string } };
@@ -42,7 +45,9 @@ const shapes: Record<ChatFact['kind'], (fact: Fields) => boolean> = {
 
 const stamped = (fact: Fields): boolean => typeof fact.at === 'string' && Number.isFinite(instant(fact.at));
 const shaped = (fact: Fields): boolean =>
-  Object.hasOwn(shapes, String(fact.kind)) && shapes[fact.kind as ChatFact['kind']](fact);
+  typeof fact.kind === 'string' && matchesShape(fact.kind, fact);
+const matchesShape = (kind: string, fact: Fields): boolean =>
+  Object.hasOwn(shapes, kind) && shapes[kind as ChatFact['kind']](fact);
 
 function isFact(value: unknown): value is ChatFact {
   if (!isRecord(value) || value.v !== 1) return false;
@@ -63,24 +68,24 @@ function messageOf(value: unknown): FeedEvent['message'] {
   return frozen({ text: textOf(value.text), parts });
 }
 
-function lineOf(fact: ChatMessageFact, seq: number): ChatLine {
+function lineOf(fact: ChatMessageFact, seq: FeedEvent['seq']): ChatLine {
   const { id, at, user, badges, message } = fact;
   const kept = Array.isArray(badges) ? frozen(badges.filter(isText)) : undefined;
   return frozen<FeedEvent>({ id, kind: 'chat', at, user: identityOf(user), badges: kept, message: messageOf(message), seq });
 }
 
-function hiddenBy(markers: Markers, item: Keyed, ms: number): boolean {
+function hiddenBy(markers: Markers, item: Keyed, ms: EventMillis): boolean {
   const user = markers.users.get(item.user?.id ?? '') ?? -Infinity;
   return markers.deleted.has(item.id) || ms <= Math.max(markers.cleared, user);
 }
 
-const fresh = (marker: ReadonlyMap<string, number>, horizon: number): ReadonlyMap<string, number> =>
+const fresh = (marker: ReadonlyMap<string, number>, horizon: EventMillis): ReadonlyMap<string, number> =>
   new Map([...marker].filter(([, ms]) => ms >= horizon));
 
 const byTime = (a: Entry, b: Entry): number => a.ms - b.ms || a.line.seq - b.line.seq;
 
-type Handler = (draft: Draft, fact: ChatFact, ms: number) => void;
-const handlers: { [K in ChatFact['kind']]: (draft: Draft, fact: Extract<ChatFact, { kind: K }>, ms: number) => void } = {
+type Handler = (draft: Draft, fact: ChatFact, ms: EventMillis) => void;
+const handlers: { [K in ChatFact['kind']]: (draft: Draft, fact: Extract<ChatFact, { kind: K }>, ms: EventMillis) => void } = {
   chat: (draft, fact, ms) => draft.add(fact, ms),
   message_deleted: (draft, fact, ms) => draft.mark(draft.deleted, fact.id, ms),
   user_cleared: (draft, fact, ms) => draft.mark(draft.users, fact.user.id, ms),
@@ -95,7 +100,7 @@ class Draft {
   cleared: number;
   floor: number;
   latest: number;
-  seq: number;
+  seq: FeedEvent['seq'];
   removed = false;
   readonly #start: number;
   #ordered = true;
@@ -118,7 +123,7 @@ class Draft {
     (handlers[fact.kind] as Handler)(this, fact, ms);
   }
 
-  add(fact: ChatMessageFact, ms: number): void {
+  add(fact: ChatMessageFact, ms: EventMillis): void {
     if (this.#rejects(fact, ms)) return;
     this.seq += 1;
     this.ids.add(fact.id);
@@ -126,12 +131,12 @@ class Draft {
     this.entries.push({ line: lineOf(fact, this.seq), ms });
   }
 
-  mark(marker: Map<string, number>, key: string, ms: number): void {
+  mark(marker: Map<string, number>, key: string, ms: EventMillis): void {
     marker.set(key, Math.max(marker.get(key) ?? -Infinity, ms));
     this.#sweep();
   }
 
-  clear(ms: number): void {
+  clear(ms: EventMillis): void {
     this.cleared = Math.max(this.cleared, ms);
     this.#sweep();
   }
@@ -155,7 +160,7 @@ class Draft {
     return { state, change: frozen({ added, removed: this.removed, reset: false }) };
   }
 
-  #rejects(fact: ChatMessageFact, ms: number): boolean {
+  #rejects(fact: ChatMessageFact, ms: EventMillis): boolean {
     if (this.ids.has(fact.id)) return true;
     if (ms <= this.floor) return true;
     return ms < this.latest - LATE_WINDOW_MS || hiddenBy(this, fact, ms);

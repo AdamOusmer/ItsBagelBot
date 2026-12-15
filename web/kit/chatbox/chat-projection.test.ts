@@ -7,12 +7,14 @@ import type { ChatBatch, FeedEvent } from './feed';
 import { ModerationDelay } from './moderation-delay';
 import { ChatFeed } from './chat-projection';
 
+type OffsetSeconds = number;
+
 const START = Date.parse('2026-01-01T12:00:00Z');
 const LATE_SECONDS = LATE_WINDOW_MS / 1000;
-const at = (seconds: number): string => new Date(START + seconds * 1000).toISOString();
-const fact = (seconds: number) => ({ v: 1, channel: '123', event_id: `evt-${seconds}`, at: at(seconds) });
+const at = (seconds: OffsetSeconds): string => new Date(START + seconds * 1000).toISOString();
+const fact = (seconds: OffsetSeconds) => ({ v: 1, channel: '123', event_id: `evt-${seconds}`, at: at(seconds) });
 
-const say = (n: number, seconds: number, user = 456) => ({
+const say = (n: FeedEvent['seq'], seconds: OffsetSeconds, user = 456) => ({
   ...fact(seconds),
   kind: 'chat',
   id: `m${n}`,
@@ -26,15 +28,15 @@ const say = (n: number, seconds: number, user = 456) => ({
     ]
   }
 });
-const deleted = (n: number, seconds: number) => ({ ...fact(seconds), kind: 'message_deleted', id: `m${n}` });
-const userCleared = (user: number, seconds: number) => ({
+const deleted = (n: FeedEvent['seq'], seconds: OffsetSeconds) => ({ ...fact(seconds), kind: 'message_deleted', id: `m${n}` });
+const userCleared = (user: number, seconds: OffsetSeconds) => ({
   ...fact(seconds),
   kind: 'user_cleared',
   user: { id: String(user) }
 });
-const chatCleared = (seconds: number) => ({ ...fact(seconds), kind: 'chat_cleared' });
+const chatCleared = (seconds: OffsetSeconds) => ({ ...fact(seconds), kind: 'chat_cleared' });
 
-const held = (n: number, seconds: number, user = 456): FeedEvent => ({
+const held = (n: FeedEvent['seq'], seconds: OffsetSeconds, user = 456): FeedEvent => ({
   id: `m${n}`,
   kind: 'chat',
   at: at(seconds),
@@ -67,6 +69,8 @@ const lineCases: [string, unknown[], string[]][] = [
       { ...say(3, 1), id: 3 },
       { ...say(4, 1), user: {} },
       { ...say(5, 1), kind: 'automod' },
+      { ...say(7, 1), kind: ['chat'] },
+      { ...say(8, 1), kind: { toString: null } },
       { ...deleted(6, 1), id: '' },
       say(6, 1)
     ],

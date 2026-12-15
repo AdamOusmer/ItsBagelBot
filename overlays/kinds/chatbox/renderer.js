@@ -170,7 +170,8 @@
     chat_cleared: () => true
   };
   var stamped = (fact) => typeof fact.at === "string" && Number.isFinite(instant(fact.at));
-  var shaped = (fact) => Object.hasOwn(shapes, String(fact.kind)) && shapes[fact.kind](fact);
+  var shaped = (fact) => typeof fact.kind === "string" && matchesShape(fact.kind, fact);
+  var matchesShape = (kind, fact) => Object.hasOwn(shapes, kind) && shapes[kind](fact);
   function isFact(value) {
     if (!isRecord(value) || value.v !== 1)
       return false;
