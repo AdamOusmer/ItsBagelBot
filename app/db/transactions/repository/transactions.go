@@ -108,6 +108,15 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 	})
 }
 
+func (r *Transactions) HasBillingHistory(ctx context.Context, userID uint64) (bool, error) {
+	return db.WithQuery(ctx, func(ctx context.Context) (bool, error) {
+		return r.client.TebexWebhookEvents.Query().Where(
+			tebexwebhookevents.UserIDEQ(userID),
+			tebexwebhookevents.StatusEQ(tebexwebhookevents.StatusProcessed),
+		).Exist(ctx)
+	})
+}
+
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {
 
 	switch status {

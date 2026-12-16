@@ -231,6 +231,7 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.overlays.powered.save", "web/dashboard/src/lib/server/services/overlays.ts"},
 		{"rpc.overlays.powered.rotate", "web/dashboard/src/lib/server/services/overlays.ts"},
 		{"rpc.transactions.basket_create", "web/dashboard SUB.transactions"},
+		{"rpc.transactions.trial_offer", "web/dashboard/services/billing.go"},
 	},
 	"admin_rpc": {
 		{"rpc.admin.giveaways.create", "web/admin/src/lib/server/giveaways.ts"},

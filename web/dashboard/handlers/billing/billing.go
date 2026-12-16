@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"go.uber.org/zap"
 
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -25,6 +26,7 @@ var (
 	createBasket = (*services.Services).CheckoutBasketCreate
 	billingLinks = (*services.Services).BillingLinks
 	readPrizes   = (*services.Services).GiveawayPrizes
+	readTrial    = (*services.Services).TrialDays
 )
 
 var freeBilling = services.BillingState{Status: "free"}
@@ -65,6 +67,24 @@ func loadBoard(ctx context.Context, svc *services.Services, userID string) board
 	return loaded
 }
 
+type page struct {
+	board
+	trialDays int
+}
+
+func loadPage(ctx context.Context, svc *services.Services, userID string) page {
+	var loaded page
+	var trialErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { loaded.board = loadBoard(ctx, svc, userID) })
+	wg.Go(func() { loaded.trialDays, trialErr = readTrial(svc, ctx, userID) })
+	wg.Wait()
+	if trialErr != nil {
+		svc.Log.Warn("trial offer read failed", zap.Error(trialErr))
+	}
+	return loaded
+}
+
 func countUpsellClick(r *web.Request, current *session.Session) {
 	if current.DelegateOf != "" || r.URL.Query().Get("from") != "overview" {
 		return
@@ -82,14 +102,15 @@ func show(r *web.Request) *web.Response {
 		return refused
 	}
 	countUpsellClick(r, current)
-	data := sync.OnceValue(func() board { return loadBoard(r.Context(), svc, current.EffectiveID()) })
+	data := sync.OnceValue(func() page { return loadPage(r.Context(), svc, current.EffectiveID()) })
 	return inertia.Render("Billing", inertia.Props{
-		"account":       lazyprop.Pick(data, func(b board) *services.BillingState { return b.account }),
+		"account":       lazyprop.Pick(data, func(p page) *services.BillingState { return p.account }),
 		"links":         billingLinks(svc),
-		"degraded":      lazyprop.Pick(data, func(b board) bool { return b.account == nil }),
+		"degraded":      lazyprop.Pick(data, func(p page) bool { return p.account == nil }),
 		"autostart":     r.URL.Query().Get("subscribe") == "1",
-		"prizes":        lazyprop.Pick(data, func(b board) []services.PrizeAward { return b.prizes }),
-		"prizeDegraded": lazyprop.Pick(data, func(b board) bool { return b.prizeDegraded }),
+		"prizes":        lazyprop.Pick(data, func(p page) []services.PrizeAward { return p.prizes }),
+		"prizeDegraded": lazyprop.Pick(data, func(p page) bool { return p.prizeDegraded }),
+		"trialDays":     lazyprop.Pick(data, func(p page) int { return p.trialDays }),
 	})
 }
 

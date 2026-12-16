@@ -184,7 +184,7 @@ func (s *Server) tebexWebhook(w http.ResponseWriter, r *http.Request) {
 		s.processBillingEvent(ctx, w, work)
 		return
 	}
-	if strings.HasPrefix(event.Type, "recurring-payment.trial") {
+	if strings.HasPrefix(event.Type, trialEventPrefix) {
 		s.trialLifecycle(ctx, w, event)
 		return
 	}

@@ -147,6 +147,25 @@ func TestCreateBasketCarriesAttributionAndAuthentication(t *testing.T) {
 	}
 }
 
+func TestCreateBasketReadsEveryCheckoutLinkShape(t *testing.T) {
+	for _, links := range []string{
+		`"https://pay.example/b1"`,
+		`[{"rel":"self","href":"https://pay.example/self"},{"rel":"checkout","href":"https://pay.example/b1"}]`,
+		`[{"name":"Checkout","url":"https://pay.example/b1"},{"checkout":"https://pay.example/later"}]`,
+		`[{"checkout":"https://pay.example/b1"}]`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"data":{"ident":"b1","links":` + links + `}}`))
+		}))
+		t.Cleanup(srv.Close)
+		client, err := New(clientConfig(srv))
+		require.NoError(t, err)
+		basket, err := client.CreateBasket(t.Context(), BasketSpec{UserID: 1})
+		require.NoError(t, err)
+		require.Equal(t, "https://pay.example/b1", basket.CheckoutURL, links)
+	}
+}
+
 func TestCreateBasketRequiresBeneficiaryBeforeProviderCall(t *testing.T) {
 	srv, seen := basketServer(t, false)
 	client, err := New(clientConfig(srv))
