@@ -2259,6 +2259,7 @@ export type KnownMessageKey =
   | 'billing.tebexHint'
   | 'billing.tebexNote'
   | 'billing.toastCheckoutCancelled'
+  | 'billing.trialBadge'
   | 'billing.trialFine'
   | 'billing.twitchUsername'
   | 'billing.untilDate'
