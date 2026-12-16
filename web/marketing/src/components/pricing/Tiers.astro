@@ -3,6 +3,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { SITE, dashboardHref } from '@bagel/kit/site-links';
+import Badge from '@bagel/ui/astro/Badge.astro';
 import ButtonLink from '@bagel/ui/astro/ButtonLink.astro';
 import Grid from '@bagel/ui/astro/Grid.astro';
 import Heading from '@bagel/ui/astro/Heading.astro';
@@ -45,7 +46,8 @@ const tiers = [
         ],
         cta: t('pricingTiers.getPremium'),
         href: dashboardHref('/billing?subscribe=1', lang === defaultLang ? '' : `?lang=${lang}`),
-        note: t('pricingTiers.tebexNote'),
+        badge: t('pricingTiers.trialBadge'),
+        note: `${t('pricingTiers.trialNote')} ${t('pricingTiers.tebexNote')}`,
     },
 ];
 ---
@@ -62,6 +64,7 @@ const tiers = [
                     <div class="tier__price">
                         <span class="tier__amount">{tier.price}</span>
                         <Text as="span" tone="muted-light" class="tier__suffix"><bb-fit>{tier.suffix}</bb-fit></Text>
+                        {tier.badge && <span class="tier__badge"><Badge shape="pill" tone="paid"><bb-fit>{tier.badge}</bb-fit></Badge></span>}
                     </div>
                 </div>
                 <PlanScene premium={tier.key === 'premium'} />
@@ -125,7 +128,8 @@ const tiers = [
 
     .tier__price {
         display: grid;
-        gap: 4px;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px 12px;
         margin-top: 8px;
     }
 
@@ -135,7 +139,8 @@ const tiers = [
         color: var(--bb-paper);
     }
 
-    .tier__suffix { min-width: 0; font-size: 14px; }
+    .tier__suffix { grid-area: 2 / 1 / auto / -1; min-width: 0; font-size: 14px; }
+    .tier__badge { grid-area: 1 / 2; display: flex; align-self: center; min-width: 0; text-shadow: none; }
 
     .tier__desc {
         font-size: clamp(1rem, 1.25vw, 1.125rem);
