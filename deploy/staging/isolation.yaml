@@ -56,7 +56,6 @@ metadata:
   namespace: staging
 spec:
   hard:
-    pods: "1"
     services: "0"
     persistentvolumeclaims: "0"
     count/ingresses.networking.k8s.io: "0"
@@ -65,9 +64,9 @@ spec:
     count/daemonsets.apps: "0"
     count/jobs.batch: "0"
     count/cronjobs.batch: "0"
-    requests.cpu: 100m
-    limits.cpu: "5"
-    requests.memory: 128Mi
-    limits.memory: 1Gi
+    requests.cpu: 400m
+    limits.cpu: "11"
+    requests.memory: 512Mi
+    limits.memory: 4Gi
     requests.ephemeral-storage: 128Mi
     limits.ephemeral-storage: 1Gi
