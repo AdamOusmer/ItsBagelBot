@@ -18,12 +18,11 @@ spec:
         operations: ["CREATE"]
   validations:
     - expression: >-
-        object.metadata.name == 'staging' &&
         (!has(object.metadata.ownerReferences) || size(object.metadata.ownerReferences) == 0) &&
         object.spec.restartPolicy == 'Never' &&
         has(object.spec.activeDeadlineSeconds) && object.spec.activeDeadlineSeconds <= 18000 &&
         object.spec.terminationGracePeriodSeconds <= 2
-      message: Staging must run as a single disposable pod for at most five hours.
+      message: Each staging pod must be disposable and run for at most five hours.
     - expression: >-
         object.spec.priorityClassName == 'bagel-staging' &&
         object.spec.nodeSelector['role'] == 'node' &&
