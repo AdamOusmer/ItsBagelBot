@@ -60,7 +60,8 @@ func setContentSecurityPolicy(r *web.Request, res *web.Response) {
 	if cfg.AppEnv == localEnv {
 		return
 	}
-	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src 'self'", "form-action 'self'"))
+	// Browsers apply form-action to redirects, so dropping Tebex blocks every checkout.
+	harden.SetContentSecurityPolicy(res, harden.ContentSecurityPolicy("frame-src 'self'", "form-action 'self' https://*.tebex.io"))
 }
 
 func annotateScripts(body []byte) []byte {
