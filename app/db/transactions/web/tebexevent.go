@@ -13,8 +13,11 @@ import (
 
 	"ItsBagelBot/app/db/transactions/tebex"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
+	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	"ItsBagelBot/pkg/codec"
 )
+
+const trialEventPrefix = "recurring-payment.trial"
 
 type tebexEvent struct {
 	ID      string           `json:"id"`
@@ -155,12 +158,21 @@ func (s *Server) recordableFromRecurring(eventType string, subject codec.RawMess
 		return payment, err
 	}
 	payment.RecurringReference = cmp.Or(recurring.Reference, payment.RecurringReference)
-	if expiresAt, ok := parseTebexTime(recurring.NextPaymentAt); ok {
-		payment.ExpiresAt = &expiresAt
-	} else if recurring.LastPayment != nil {
-		payment.ExpiresAt = cmp.Or(recurring.LastPayment.expiry(), payment.ExpiresAt)
-	}
+	payment.ExpiresAt = recurring.expiry(eventType, source)
 	return payment, nil
+}
+
+func (r recurringSubject) expiry(eventType string, source *paymentSubject) *time.Time {
+	if next, ok := parseTebexTime(r.NextPaymentAt); ok {
+		return &next
+	}
+	if strings.HasPrefix(eventType, trialEventPrefix) {
+		return source.trialExpiry()
+	}
+	if r.LastPayment != nil {
+		return cmp.Or(r.LastPayment.expiry(), source.expiry())
+	}
+	return source.expiry()
 }
 
 func (r recurringSubject) paymentSources(eventType string) (*paymentSubject, *paymentSubject) {
@@ -204,6 +216,15 @@ func (p *paymentSubject) expiry() *time.Time {
 	}
 	expires := created.AddDate(0, 1, 0)
 	return &expires
+}
+
+func (p *paymentSubject) trialExpiry() *time.Time {
+	created, ok := parseTebexTime(p.CreatedAt)
+	if !ok {
+		return nil
+	}
+	ends := created.AddDate(0, 0, transactionsrpc.TrialDays)
+	return &ends
 }
 
 func latestProductExpiry(products []productLine) *time.Time {

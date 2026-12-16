@@ -221,6 +221,13 @@ func recurringWebhookCases() []webhookCase {
 			wantEvents:  processedEvent("tbx-trial"),
 		},
 		{
+			name:        "an undated trial cancellation keeps access for 14 days from the start",
+			body:        webhookEvent("recurring-payment.trial.cancelled", `{"reference":"tbx-r-trial","next_payment_at":null,"initial_payment":{"transaction_id":"tbx-trial","created_at":"2026-07-01T00:00:00Z",`+subjectCustom+`}}`),
+			wantStatus:  http.StatusNoContent,
+			wantChanges: []appliedChange{{Action: billingrpc.ActionCancelRequested, UserID: 1001, Expires: "2026-07-15", Reference: "tbx-r-trial"}},
+			wantEvents:  processedEvent("tbx-trial"),
+		},
+		{
 			name:        "marks a cancelled trial as cancel pending",
 			body:        webhookEvent("recurring-payment.trial.cancelled", `{"reference":"tbx-r-trial","next_payment_at":"2026-07-16T00:00:00+00:00","initial_payment":{"transaction_id":"tbx-trial",`+subjectCustom+`}}`),
 			wantStatus:  http.StatusNoContent,

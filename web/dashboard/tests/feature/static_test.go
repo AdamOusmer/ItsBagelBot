@@ -35,7 +35,7 @@ func TestSingleSegmentPathsStillReachTheLeaderboard(t *testing.T) {
 
 func TestHTMLCarriesTheDashboardContentSecurityPolicy(t *testing.T) {
 	got := tests.New(t).Get("/login").AssertOK().Header.Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'self'", "frame-src 'self'", "form-action 'self'", "frame-ancestors 'none'"} {
+	for _, want := range []string{"default-src 'self'", "frame-src 'self'", "form-action 'self' https://*.tebex.io", "frame-ancestors 'none'"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("Content-Security-Policy %q lacks %q", got, want)
 		}

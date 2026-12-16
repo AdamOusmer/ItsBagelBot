@@ -56,6 +56,11 @@ func init() {
 	createBasket = demoBasket
 	billingLinks = demoLinks
 	readPrizes = demoPrizes
+	readTrial = demoTrial
+}
+
+func demoTrial(*services.Services, context.Context, string) (int, error) {
+	return transactionsrpc.TrialDays, nil
 }
 
 func demoState(*services.Services, context.Context, string) (services.BillingState, error) {
