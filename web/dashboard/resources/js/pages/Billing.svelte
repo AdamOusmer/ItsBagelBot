@@ -9,7 +9,6 @@
   import '@bagel/ui/styles/elements/collapse.css';
   import Table from '@bagel/ui/svelte/Table.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
@@ -446,14 +445,15 @@
             <div class="plan-head">
               <div class="plan-summary">
                 <h3 class="plan-name">{t('billing.premium')}</h3>
-                <p class="plan-price" class:plan-price--trial={trialDays > 0}>
+                <p class="plan-price">
                   <span class="plan-amt">{money}</span>
                   <span class="plan-suffix">{t('billing.perMonth')}</span>
-                  {#if trialDays}
-                    <span class="plan-trial"><Badge shape="pill" tone="paid"><bb-fit>{t('billing.trialBadge', { days: trialDays })}</bb-fit></Badge></span>
-                  {/if}
                 </p>
-                <div class="plan-lane"><Text as="span" size="sm" tone="muted">{t('billing.priorityLane')}</Text></div>
+                {#if trialDays}
+                  <span class="plan-current"><bb-fit>{t('billing.trialBadge', { days: trialDays })}</bb-fit></span>
+                {:else}
+                  <Text as="span" size="sm" tone="muted">{t('billing.priorityLane')}</Text>
+                {/if}
               </div>
               <PlanArt scene="premium" />
             </div>
@@ -716,10 +716,6 @@
   }
   .plan-summary { display: grid; gap: 10px; align-content: start; }
   .plan-summary .plan-price { display: grid; gap: 4px; }
-  .plan-summary .plan-price--trial { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
-  .plan-price--trial .plan-suffix { grid-area: 2/1/auto/-1; }
-  .plan-lane { display: grid; }
-  .plan-trial { grid-area: 1/2; display: flex; align-self: center; min-width: 0; text-shadow: none; }
   .plan-name {
     color: var(--tier);
     font: 500 24px/1.15 var(--bb-font-display);
@@ -829,8 +825,6 @@
     .plan-amt { font-size: 32px; }
     .plan-summary { gap: 4px; }
     .plan-suffix, .plan-current, .oath { font-size: 12px; }
-    .plan-trial { grid-area: 3/1/auto/-1; }
-    .plan-price--trial + .plan-lane { display: none; }
     .premium-includes .benefits { gap: 14px; margin-top: 14px; }
     .membership { column-gap: 10px; }
     .member-art { width: 34cqw; grid-row: 1/3; }
