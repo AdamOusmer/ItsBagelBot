@@ -6,6 +6,7 @@ package overlays_test
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -16,48 +17,44 @@ import (
 )
 
 const (
-	alphaState   = `{"status":"paid","active":true,"alpha":true}`
+	paidState    = `{"status":"paid","active":true}`
 	freeState    = `{"status":"free","active":true}`
 	viewReply    = `{"id":5,"kind":"system","template":"powered","name":"P","revision":2,"url":"https://o.example/p"}`
 	poweredBody  = `{"id":"5","every_minutes":"30","show_seconds":"10","directions":"top","align":"center","expected_rev":"1"}`
 	refusalReply = `{"error":"%s","code":"%s"}`
 )
 
-func alphaRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
+func paidRig(t *testing.T, edit func(*session.Session)) *tests.Rig {
 	t.Helper()
 	g := tests.NewRig(t, edit)
-	g.AnswerState(t, alphaState)
+	g.AnswerState(t, paidState)
 	return g
 }
 
 func subject(g *tests.Rig, verb string) string { return g.Svc.Config.Subjects.Overlays + "." + verb }
 
-func TestAlphaOnlyRoutesAreNotFoundForOtherAccounts(t *testing.T) {
-	paths := []string{"/overlays/browse", "/overlays/browse/spotify", "/overlays/browse/support", "/overlays/hub", "/overlays/powered", "/overlays/songqueue"}
-	for _, path := range paths {
-		t.Run(path, func(t *testing.T) {
+func TestEveryAccountGetsTheOverlayHub(t *testing.T) {
+	pages := []struct{ path, component string }{
+		{"/overlays/hub", "OverlaysHub"},
+		{"/overlays/browse", "OverlaysBrowse"},
+		{"/overlays/browse/support", "OverlaysBrowse"},
+	}
+	for _, page := range pages {
+		t.Run(page.path, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
 			g.AnswerState(t, freeState)
-			version := g.Client.WithHeader("X-Inertia", "true").Get("/not-found").Header.Get("X-Inertia-Version")
-			g.Client.Get(path).AssertRedirect("/not-found")
-			g.Client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get(path).AssertNotFound()
+			g.Client.Get(page.path).AssertOK().AssertInertia(page.component)
 		})
 	}
-	g := tests.NewRig(t, nil)
-	g.AnswerState(t, freeState)
-	g.Client.PostJSON("/overlays/hub?/add", map[string]string{}).AssertNotFound()
 }
 
-func TestRootRedirectFollowsAccountAlphaAndDelegateScope(t *testing.T) {
-	alpha := alphaRig(t, nil)
-	alpha.Client.Get("/overlays").AssertRedirect("/overlays/hub")
-
+func TestRootRedirectsToTheHubWithinDelegateScope(t *testing.T) {
 	free := tests.NewRig(t, nil)
 	free.AnswerState(t, freeState)
-	free.Client.Get("/overlays").AssertOK().AssertInertia("Overlays")
+	free.Client.Get("/overlays").AssertRedirect("/overlays/hub")
 
 	del := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
-	del.AnswerState(t, alphaState)
+	del.AnswerState(t, paidState)
 	del.Client.Get("/overlays").AssertRedirect("/delegate/exit")
 }
 
@@ -73,7 +70,7 @@ func TestOverlayLinkActions(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			g := alphaRig(t, nil)
+			g := paidRig(t, nil)
 			g.Answer(t, subject(g, "overlay.get"), viewReply)
 			g.Answer(t, subject(g, c.verb), c.reply)
 			res := g.Client.PostJSON(c.path, map[string]string{"id": "5", "template": "songqueue"}).AssertStatus(c.status).AssertHeader("Cache-Control", "no-store")
@@ -89,18 +86,18 @@ func TestOverlayActionsRefuseDelegates(t *testing.T) {
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
-			g.AnswerState(t, alphaState)
+			g.AnswerState(t, paidState)
 			g.Client.PostJSON(path, map[string]string{}).AssertRedirect("/delegate/exit")
 		})
 	}
 }
 
 func TestDeleteOverlay(t *testing.T) {
-	g := alphaRig(t, nil)
+	g := paidRig(t, nil)
 	g.Answer(t, subject(g, "overlay.get"), viewReply)
 	g.Answer(t, subject(g, "overlay.delete"), `{}`)
 	g.Client.PostJSON("/overlays/hub?/delete", map[string]string{"id": "5"}).AssertOK().AssertExactJSON(map[string]any{"deleted": true})
-	failing := alphaRig(t, nil)
+	failing := paidRig(t, nil)
 	failing.Answer(t, subject(failing, "overlay.get"), viewReply)
 	failing.Answer(t, subject(failing, "overlay.delete"), fmt.Sprintf(refusalReply, "down", "unavailable"))
 	failing.Client.PostJSON("/overlays/hub?/delete", map[string]string{"id": "5"}).AssertServiceUnavailable()
@@ -128,7 +125,7 @@ func TestPoweredSave(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			g := alphaRig(t, nil)
+			g := paidRig(t, nil)
 			if c.reply != "" {
 				g.Answer(t, subject(g, "overlay.save"), c.reply)
 			}
@@ -164,7 +161,7 @@ func TestSongsSave(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			g := alphaRig(t, nil)
+			g := paidRig(t, nil)
 			if c.reply != "" {
 				g.Answer(t, subject(g, "overlay.save"), c.reply)
 			}
@@ -181,7 +178,7 @@ func TestSongsSave(t *testing.T) {
 }
 
 func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
-	g := alphaRig(t, nil)
+	g := paidRig(t, nil)
 	save := subject(g, "overlay.save")
 	g.Answer(t, save, `{"id":6,"kind":"system","template":"songqueue","revision":2}`)
 	g.Client.PostJSON("/overlays/songqueue?/savesongs", map[string]string{
@@ -207,7 +204,7 @@ func TestSongsSaveForwardsTransparentGradient(t *testing.T) {
 func TestAddTemplateRefusesUnknownTemplates(t *testing.T) {
 	for _, template := range []string{"", "custom", "Powered", "emotewall", "eventlist", "chatbox"} {
 		t.Run(template, func(t *testing.T) {
-			g := alphaRig(t, nil)
+			g := paidRig(t, nil)
 			g.Client.PostJSON("/overlays/hub?/add", map[string]string{"template": template}).AssertStatus(400)
 			if got := len(g.Seen(subject(g, "overlay.add_template"))); got != 0 {
 				t.Errorf("service calls = %d, want 0", got)
@@ -222,7 +219,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 		{"powered", "ink", "fluid"},
 	} {
 		t.Run(tc.template, func(t *testing.T) {
-			g := alphaRig(t, nil)
+			g := paidRig(t, nil)
 			add := subject(g, "overlay.add_template")
 			g.Answer(t, add, fmt.Sprintf(`{"id":7,"kind":"system","template":"%s","revision":1}`, tc.template))
 			g.Client.Get("/overlays/browse").AssertOK().AssertInertia("OverlaysBrowse")
@@ -246,7 +243,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 }
 
 func TestMissingCopyNeverFallsBackToAnotherSongOverlay(t *testing.T) {
-	g := alphaRig(t, nil)
+	g := paidRig(t, nil)
 	g.Answer(t, subject(g, "overlay.list"), `{"overlays":[{"id":6,"kind":"system","template":"songqueue","revision":1}]}`)
 	for _, route := range []string{"/overlays/browse?id=7", "/overlays/songqueue?id=bad"} {
 		g.Client.Get(route).AssertRedirect("/overlays/hub")
@@ -254,23 +251,23 @@ func TestMissingCopyNeverFallsBackToAnotherSongOverlay(t *testing.T) {
 }
 
 func TestCustomOverlayEndpointsRemoved(t *testing.T) {
-	g := alphaRig(t, nil)
+	g := paidRig(t, nil)
 	for _, path := range []string{"/overlays/custom", "/overlays/assets", "/overlays/imports", "/overlays/feed"} {
 		g.Client.PostJSON(path, map[string]string{}).AssertNotFound()
 	}
 }
 
 func TestChatboxEditorRemoved(t *testing.T) {
-	g := alphaRig(t, nil)
+	g := paidRig(t, nil)
 	g.Client.Get("/overlays/widget?id=9").AssertRedirect("/not-found")
 	g.Client.PostJSON("/overlays/widget?/savewidget", map[string]string{"id": "9"}).AssertNotFound()
 	g.Client.PostJSON("/overlays/browse?/add", map[string]string{"template": "chatbox"}).AssertStatus(400)
 }
 
-func TestLegacyChatboxSaveRemoved(t *testing.T) {
+func TestLegacyRootActionsRemoved(t *testing.T) {
 	g := tests.NewRig(t, nil)
 	g.AnswerState(t, freeState)
-	g.Client.PostJSON("/overlays?/savewidget", map[string]string{"id": "9"}).AssertNotFound()
+	g.Client.PostJSON("/overlays?/savewidget", map[string]string{"id": "9"}).AssertStatus(http.StatusMethodNotAllowed)
 	if len(g.Seen(subject(g, "overlay.save"))) != 0 {
 		t.Fatal("unexpected save of hidden chatbox")
 	}
@@ -278,7 +275,7 @@ func TestLegacyChatboxSaveRemoved(t *testing.T) {
 
 func TestDashboardCannotChangeHiddenLinks(t *testing.T) {
 	for _, reply := range []string{`{"id":9,"kind":"custom"}`, `{"id":9,"kind":"system","template":"chatbox"}`} {
-		g := alphaRig(t, nil)
+		g := paidRig(t, nil)
 		g.Answer(t, subject(g, "overlay.get"), reply)
 		for _, action := range []string{"rotate", "delete"} {
 			g.Client.PostJSON("/overlays/hub?/"+action, map[string]string{"id": "9"}).AssertServiceUnavailable()

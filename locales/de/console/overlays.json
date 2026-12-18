@@ -79,9 +79,6 @@
   "invalidShow": "Wähle {showMin} bis {showMax} Sekunden.",
   "invalidFrom": "Wähle einen Rand.",
   "invalidAlign": "Wähle eine Position am Rand.",
-  "listTitle": "Deine Overlays",
-  "addPowered": "Powered by Bagel hinzufügen",
-  "addSongs": "Songwünsche hinzufügen",
   "songsTitle": "Songwünsche",
   "songsPreviewFrame": "Vorschau der Songwünsche",
   "addToLibrary": "Hinzufügen",
@@ -155,12 +152,8 @@
   },
   "edit": "Bearbeiten",
   "editNamed": "{name} bearbeiten",
-  "listEmpty": "Noch keine Overlays. Füge eines hinzu, um einen Link für OBS zu erhalten.",
   "listFailed": "Deine Overlays konnten nicht aktualisiert werden. Versuche es erneut.",
   "deleteTitle": "{name} löschen?",
   "deleteBody": "Der Link der Browserquelle funktioniert sofort nicht mehr.",
-  "customBack": "Zurück zu den Overlays",
-  "kind": {
-    "system": "Enthalten"
-  }
+  "customBack": "Zurück zu den Overlays"
 }
