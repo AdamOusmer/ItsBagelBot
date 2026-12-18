@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       initContainers:
         - name: warp
-          image: ghcr.io/adamousmer/itsbagelbot/warp:v1.1.0@sha256:a43e5e49c9d7c1dbab95ad9fe6b7f6a219fdf4a63e08a54d1deaeb5b805e1a28
+          image: ghcr.io/adamousmer/itsbagelbot/warp:main-1797373824-3e4c1beae633@sha256:082cfdec64339087911795b39218ad331ae58eaee38142e55b020110e1accb6d
           imagePullPolicy: IfNotPresent
           restartPolicy: Always
           env:
@@ -174,7 +174,7 @@ spec:
               memory: 512Mi
       containers:
         - name: gossip
-          image: ghcr.io/adamousmer/itsbagelbot/gossip:v1.1.0@sha256:b180ed71d8eb3c45ef3f8998543a7ff13f48102c66319258e61c11cb438ad4cd
+          image: ghcr.io/adamousmer/itsbagelbot/gossip:main-1797574679-89f5c1bfe276@sha256:81a6d1db706575b12a6b324d7149bab46f337381e86ef337d0a8aa1993a5f7ab
           imagePullPolicy: IfNotPresent
           env:
             - name: GEMINI_TTS_TEMPERATURE
