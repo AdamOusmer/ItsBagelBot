@@ -79,9 +79,6 @@
   "invalidShow": "Choose from {showMin} to {showMax} seconds.",
   "invalidFrom": "Pick an edge.",
   "invalidAlign": "Choose a position on the edge.",
-  "listTitle": "Your overlays",
-  "addPowered": "Add Powered by Bagel",
-  "addSongs": "Add Song requests",
   "songsTitle": "Song requests",
   "songsPreviewFrame": "Song requests preview",
   "addToLibrary": "Add to overlays",
@@ -155,12 +152,8 @@
   },
   "edit": "Edit",
   "editNamed": "Edit {name}",
-  "listEmpty": "No overlays yet. Add one to get a link for OBS.",
   "listFailed": "Could not update your overlays. Try again.",
   "deleteTitle": "Delete {name}?",
   "deleteBody": "Its browser source link stops working at once.",
-  "customBack": "Back to overlays",
-  "kind": {
-    "system": "Included"
-  }
+  "customBack": "Back to overlays"
 }

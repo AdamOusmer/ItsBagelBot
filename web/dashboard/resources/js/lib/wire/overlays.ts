@@ -21,15 +21,6 @@ export type SystemSettings = {
   revision: number;
 };
 
-export type OverlaysPageData = {
-  readOnly: boolean;
-  previewOrigin: string;
-  overlays: OverlayView[] | null;
-  powered?: SystemSettings | null;
-  songs?: SystemSettings | null;
-  isPremium?: boolean;
-};
-
 export type OverlaysHubPageData = {
   isPremium?: boolean;
   previewOrigin: string;

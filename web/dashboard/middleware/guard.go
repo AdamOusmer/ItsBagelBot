@@ -169,12 +169,3 @@ func DelegateScope() web.Middleware {
 		return next(r)
 	})
 }
-
-func RequireAlpha() web.Middleware {
-	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		if !gate.BroadcasterAlpha(r.Context(), services.From(r.Context()), session.Current(r)) {
-			return web.Abort(http.StatusNotFound)
-		}
-		return next(r)
-	})
-}

@@ -57,11 +57,6 @@ func AccountPremium(ctx context.Context, svc *services.Services, userID string) 
 	return err == nil && IsPremium(state)
 }
 
-func AccountAlpha(ctx context.Context, svc *services.Services, userID string) bool {
-	state, err := svc.AccountState(ctx, userID)
-	return err == nil && state.Alpha
-}
-
 func BroadcasterPremium(ctx context.Context, svc *services.Services, s *session.Session) bool {
 	return s != nil && AccountPremium(ctx, svc, s.EffectiveID())
 }
@@ -71,10 +66,6 @@ func BoardPremium(ctx context.Context, svc *services.Services, s *session.Sessio
 		return IsPremium(own)
 	}
 	return BroadcasterPremium(ctx, svc, s)
-}
-
-func BroadcasterAlpha(ctx context.Context, svc *services.Services, s *session.Session) bool {
-	return s != nil && AccountAlpha(ctx, svc, s.EffectiveID())
 }
 
 func ModuleLocked(ctx context.Context, svc *services.Services, s *session.Session, def catalog.ModuleDef) bool {

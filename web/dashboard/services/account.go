@@ -26,7 +26,6 @@ type AccountState struct {
 	Active          bool          `json:"active"`
 	Status          AccountStatus `json:"status"`
 	Onboarded       bool          `json:"onboarded"`
-	Alpha           bool          `json:"alpha"`
 	TermsVersion    string        `json:"termsVersion"`
 	MarketingStatus string        `json:"marketingStatus"`
 	CreatorCode     *string       `json:"creatorCode"`
@@ -42,7 +41,6 @@ type StateReply struct {
 	Active          bool    `json:"active"`
 	Status          string  `json:"status"`
 	Onboarded       bool    `json:"onboarded"`
-	Alpha           bool    `json:"alpha"`
 	TermsVersion    string  `json:"terms_version"`
 	MarketingStatus string  `json:"marketing_status"`
 	CreatorCode     *string `json:"creator_code"`
@@ -50,10 +48,10 @@ type StateReply struct {
 	MarketingReachable bool  `json:"marketing_reachable"`
 	SessionReplay      *bool `json:"session_replay"`
 
-	Username     *string `json:"username"`
-	DisplayName  *string `json:"display_name"`
-	Lifecycle    any     `json:"lifecycle"`
-	Locale       any     `json:"locale"`
+	Username    *string `json:"username"`
+	DisplayName *string `json:"display_name"`
+	Lifecycle   any     `json:"lifecycle"`
+	Locale      any     `json:"locale"`
 
 	CommandsPageHidden    bool `json:"commands_page_hidden"`
 	LeaderboardPageHidden bool `json:"leaderboard_page_hidden"`
@@ -108,7 +106,7 @@ func (r StateReply) Account() AccountState {
 		marketing = "none"
 	}
 	return AccountState{
-		Active: r.Active, Status: normalizeStatus(r.Status), Onboarded: r.Onboarded, Alpha: r.Alpha,
+		Active: r.Active, Status: normalizeStatus(r.Status), Onboarded: r.Onboarded,
 		TermsVersion: r.TermsVersion, MarketingStatus: marketing, CreatorCode: code,
 		Username: trimmed(r.Username), DisplayName: trimmed(r.DisplayName), Lifecycle: r.Lifecycle,
 		MarketingReachable: r.MarketingReachable, SessionReplay: r.SessionReplay,

@@ -152,7 +152,6 @@ func shareAppProps(r *web.Request, svc *services.Services, s *session.Session, a
 		"board":       s.EffectiveID(),
 		"delegateOf":  nilIfEmpty(s.DelegateOf),
 		"isPremium":   gate.IsPremium(account),
-		"isAlpha":     account.Alpha,
 		"onboarded":   account.Onboarded,
 		"replay":      gate.SessionReplay(svc, account, s),
 		"bell":        layoutprop.Kept(r, inertia.Defer(func(ctx context.Context) (services.NotificationsView, error) { return bell(ctx, svc, s) })),
