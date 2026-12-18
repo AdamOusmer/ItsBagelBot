@@ -276,14 +276,16 @@ func TestExchangeTradesTheAuthorizationCodeForARefreshToken(t *testing.T) {
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, ""},
 		{"treats consent reuse as success without a new token", fakeKeys{key: "rt-1"}, func(t testing.TB) http.Handler { return newExchangeServer(t, "") }, providertest.Respond(http.StatusOK, `{}`), exchange,
 			gossiprpc.SpotifyExchangeReply{}, ""},
-		{"warns when the account is not registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("User not registered in the Developer Dashboard"), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "not_registered"}, ""},
-		{"warns when Spotify reports the user may not be registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Check settings on developer.spotify.com/dashboard, the user may not be registered."), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "not_registered"}, ""},
-		{"does not warn when the forbidden response has no message", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403(""), exchange,
+		{"connects a Premium account", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusOK, `{"product":"premium"}`), exchange,
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, ""},
-		{"warns when the app owner needs Premium", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Forbidden"), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "owner_premium"}, ""},
+		{"refuses a free account", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusOK, `{"product":"free"}`), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodePremium},
+		{"refuses an account that is not registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("User not registered in the Developer Dashboard"), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeNotRegistered},
+		{"refuses on Spotify's plain-text unregistered answer", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusForbidden, "Check settings on developer.spotify.com/dashboard, the user may not be registered."), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeNotRegistered},
+		{"refuses when the app owner needs Premium", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Forbidden"), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeOwnerPremium},
 		{"rejected app credentials", fakeKeys{}, func(testing.TB) http.Handler {
 			return providertest.Respond(400, `{"error":"invalid_client","error_description":"Invalid client secret"}`)
 		}, nil, exchange,
@@ -312,7 +314,6 @@ func TestExchangeTradesTheAuthorizationCodeForARefreshToken(t *testing.T) {
 			reply := providertest.Call[gossiprpc.SpotifyExchangeReply](t, p, "exchange", tc.req)
 
 			assert.Equal(t, tc.want.RefreshToken, reply.RefreshToken)
-			assert.Equal(t, tc.want.Warning, reply.Warning)
 			assert.Contains(t, reply.Error, tc.wantErr)
 		})
 	}

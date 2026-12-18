@@ -13,24 +13,24 @@ import (
 func TestSpotifyFeedback(t *testing.T) {
 	const redirect = "https://dashboard.example/spotify/callback"
 	for _, tc := range []struct {
-		query, uri, failure, warning string
+		query, uri, failure string
 	}{
-		{"e=invalid_client", redirect, "invalid_client", ""},
-		{"e=oauth", redirect, "oauth", ""},
-		{"e=declined", "", "declined", ""},
-		{"w=not_registered", redirect, "", "not_registered"},
-		{"w=owner_premium", redirect, "", "owner_premium"},
-		{"e=untrusted&w=untrusted", redirect, "", ""},
-		{"", "", "unconfigured", ""},
+		{"e=invalid_client", redirect, "invalid_client"},
+		{"e=oauth", redirect, "oauth"},
+		{"e=declined", "", "declined"},
+		{"e=premium", redirect, "premium"},
+		{"e=not_registered", redirect, "not_registered"},
+		{"e=owner_premium", redirect, "owner_premium"},
+		{"e=untrusted", redirect, ""},
+		{"", "", "unconfigured"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			query, err := url.ParseQuery(tc.query)
 			if err != nil {
 				t.Fatal(err)
 			}
-			failure, warning := oauth.SpotifyFeedback(query, tc.uri)
-			if failure != tc.failure || warning != tc.warning {
-				t.Errorf("got (%q, %q), want (%q, %q)", failure, warning, tc.failure, tc.warning)
+			if failure := oauth.SpotifyFeedback(query, tc.uri); failure != tc.failure {
+				t.Errorf("got %q, want %q", failure, tc.failure)
 			}
 		})
 	}

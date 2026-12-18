@@ -10,17 +10,17 @@ import (
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 )
 
-var spotifyErrors = []string{"state", "oauth", "notoken", "noapp", "unconfigured", "store", "declined", gossiprpc.SpotifyCodeInvalidClient}
+var spotifyErrors = []string{
+	"state", "oauth", "notoken", "noapp", "unconfigured", "store", "declined",
+	gossiprpc.SpotifyCodeInvalidClient, gossiprpc.SpotifyCodePremium, gossiprpc.SpotifyCodeOwnerPremium, gossiprpc.SpotifyCodeNotRegistered,
+}
 
-func SpotifyFeedback(query url.Values, redirectURI string) (failure, warning string) {
+func SpotifyFeedback(query url.Values, redirectURI string) string {
 	if slug := query.Get("e"); slices.Contains(spotifyErrors, slug) {
-		failure = slug
-	} else if redirectURI == "" {
-		failure = "unconfigured"
+		return slug
 	}
-	switch slug := query.Get("w"); slug {
-	case "owner_premium", "not_registered":
-		warning = slug
+	if redirectURI == "" {
+		return "unconfigured"
 	}
-	return failure, warning
+	return ""
 }

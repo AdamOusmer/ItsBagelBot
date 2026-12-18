@@ -6981,6 +6981,7 @@ export type KnownMessageKey =
   | 'spotify.discardTitle'
   | 'spotify.errors.connectNotRegistered'
   | 'spotify.errors.connectOwnerPremium'
+  | 'spotify.errors.connectPremium'
   | 'spotify.errors.cooldown'
   | 'spotify.errors.cost'
   | 'spotify.errors.declined'

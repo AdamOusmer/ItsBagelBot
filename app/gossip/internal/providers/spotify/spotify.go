@@ -689,7 +689,7 @@ func (p *api) readQueue(ctx context.Context, tok accessToken, progress bool) gos
 func (p *api) queueFailed(what string, err error) gossiprpc.SpotifyQueueReply {
 	reply := gossiprpc.SpotifyQueueReply{Error: p.fetchFailed(what, "could not reach Spotify", err)}
 	var ue *core.UpstreamError
-	if errors.As(err, &ue) && ue.Status == http.StatusTooManyRequests {
+	if errors.As(err, &ue) {
 		reply.RetryAfterMS = ue.RetryAfter.Milliseconds()
 	}
 	return reply
@@ -780,33 +780,47 @@ func (p *api) exchange(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyExchangeReply{Error: exchangeError(err)}
 	}
 
-	warning := p.accountWarning(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster})
-
-	return gossiprpc.SpotifyExchangeReply{RefreshToken: tok.RefreshToken, Scopes: splitScopes(tok.Scope), Warning: warning}
+	p.clearDenials(ctx, broadcaster)
+	if refusal := p.accountRefusal(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster}); refusal != "" {
+		return gossiprpc.SpotifyExchangeReply{Error: refusal}
+	}
+	return gossiprpc.SpotifyExchangeReply{RefreshToken: tok.RefreshToken, Scopes: splitScopes(tok.Scope)}
 }
 
-func (p *api) accountWarning(ctx context.Context, tok accessToken) string {
+type meResponse struct {
+	Product string `json:"product"`
+}
+
+func (p *api) accountRefusal(ctx context.Context, tok accessToken) string {
 	checkCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
-	w := connectWarning(p.do(checkCtx, tok, core.Request{Method: http.MethodGet, Path: mePath}, nil))
-	if w != "" {
-		p.log.Info("spotify connect warning", zap.String("broadcaster", tok.broadcaster), zap.String("warning", w))
+	var me meResponse
+	refusal := connectRefusal(me.Product, p.do(checkCtx, tok, core.Request{Method: http.MethodGet, Path: mePath}, &me))
+	if refusal != "" {
+		p.log.Info("spotify connect refused", zap.String("broadcaster", tok.broadcaster), zap.String("refusal", refusal))
 	}
-	return w
+	return refusal
 }
 
-func connectWarning(err error) string {
+func connectRefusal(product string, err error) string {
 	var ue *core.UpstreamError
-	if !errors.As(err, &ue) || ue.Status != http.StatusForbidden {
-		return ""
+	switch {
+	case errors.As(err, &ue) && ue.Status == http.StatusForbidden:
+		return forbiddenRefusal(ue.Message)
+	case err == nil && freePlan(product):
+		return gossiprpc.SpotifyCodePremium
 	}
-	if ue.Message == "" {
-		return ""
+	return ""
+}
+
+func freePlan(product string) bool { return product != "" && product != "premium" }
+
+// Spotify answers an account missing from a development-mode app's users with a plain-text 403, which parses to an empty message.
+func forbiddenRefusal(message string) string {
+	if message == "" || strings.Contains(strings.ToLower(message), "registered") {
+		return gossiprpc.SpotifyCodeNotRegistered
 	}
-	if strings.Contains(strings.ToLower(ue.Message), "registered") {
-		return "not_registered"
-	}
-	return "owner_premium"
+	return gossiprpc.SpotifyCodeOwnerPremium
 }
 
 func splitScopes(raw string) []string {
