@@ -74,8 +74,8 @@ jobs:
       - name: Set up Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          elixir-version: '1.20'
-          otp-version: '28'
+          elixir-version: '1.20.5'
+          otp-version: '29.2'
 
       - name: Cache deps and build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -83,8 +83,8 @@ jobs:
           path: |
             app/twitch/ingress/deps
             app/twitch/ingress/_build
-          key: ingress-${{ runner.os }}-otp28-elixir1.20-${{ hashFiles('app/twitch/ingress/mix.lock') }}
-          restore-keys: ingress-${{ runner.os }}-otp28-elixir1.20-
+          key: ingress-${{ runner.os }}-otp29.2-elixir1.20.5-${{ hashFiles('app/twitch/ingress/mix.lock') }}
+          restore-keys: ingress-${{ runner.os }}-otp29.2-elixir1.20.5-
 
       - name: Fetch dependencies
         run: mix deps.get
@@ -142,8 +142,8 @@ jobs:
       - name: Set up Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          elixir-version: '1.20'
-          otp-version: '28'
+          elixir-version: '1.20.5'
+          otp-version: '29.2'
 
       - name: Cache deps and build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -151,8 +151,8 @@ jobs:
           path: |
             pkg/elixir/*/deps
             pkg/elixir/*/_build
-          key: elixir-boundaries-${{ runner.os }}-otp28-elixir1.20-${{ hashFiles('pkg/elixir/*/mix.lock') }}
-          restore-keys: elixir-boundaries-${{ runner.os }}-otp28-elixir1.20-
+          key: elixir-boundaries-${{ runner.os }}-otp29.2-elixir1.20.5-${{ hashFiles('pkg/elixir/*/mix.lock') }}
+          restore-keys: elixir-boundaries-${{ runner.os }}-otp29.2-elixir1.20.5-
 
       - name: Install nats-server
         run: |

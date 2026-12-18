@@ -168,11 +168,11 @@ defmodule Ingress.Nats.Publisher.WireTest do
       end
     end
 
-    test "a wire call touches only the shard context it is handed", %{wire: wire} do
+    test "a singleton publishes without a sender pool or registered shard", %{wire: wire} do
       refute Process.whereis(Ingress.Nats.Publisher.process_name(:wire_seam))
 
       admit(wire, 1)
-      assert Single.send_cohort([entry(1)], wire) == :ok
+      assert Single.send_cohort([entry(1)], %{wire | senders: []}) == :ok
       assert_receive {:pub, @subject, _json, _opts}, 500
       assert :ets.info(wire.table, :size) == 1
     end
