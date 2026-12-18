@@ -16,7 +16,6 @@ export const routeIds = {
   Channelpoints: '/(app)/channelpoints',
   Songqueue: '/(app)/songqueue',
   Voice: '/(app)/voice',
-  Overlays: '/(app)/overlays',
   OverlaysBrowse: ['/(app)/overlays/browse', '/(app)/overlays/browse/spotify', '/(app)/overlays/browse/support'],
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',

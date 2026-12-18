@@ -79,9 +79,6 @@
   "invalidShow": "Выберите от {showMin} до {showMax} секунд.",
   "invalidFrom": "Выберите край.",
   "invalidAlign": "Выберите положение на краю.",
-  "listTitle": "Ваши оверлеи",
-  "addPowered": "Добавить Powered by Bagel",
-  "addSongs": "Добавить заказы песен",
   "songsTitle": "Заказы песен",
   "songsPreviewFrame": "Предпросмотр заказов песен",
   "addToLibrary": "Добавить",
@@ -155,12 +152,8 @@
   },
   "edit": "Изменить",
   "editNamed": "Изменить {name}",
-  "listEmpty": "Оверлеев пока нет. Добавьте один, чтобы получить ссылку для OBS.",
   "listFailed": "Не удалось обновить оверлеи. Попробуйте снова.",
   "deleteTitle": "Удалить «{name}»?",
   "deleteBody": "Ссылка источника «Браузер» перестанет работать сразу.",
-  "customBack": "Назад к оверлеям",
-  "kind": {
-    "system": "Входит в план"
-  }
+  "customBack": "Назад к оверлеям"
 }

@@ -32,7 +32,6 @@ export type AppLayoutData = {
   bell?: BellPeek;
   authorizedDashboards: { href: string; name: string }[];
   isPremium: boolean;
-  isAlpha: boolean;
   onboarded: boolean;
   moduleFlags: Record<string, boolean>;
   replay?: ReplayConfig | null;

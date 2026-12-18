@@ -119,10 +119,10 @@
     isDelegate, sections, section, t: navLabel,
     location: section === 'modules' ? path + page.url.hash : path,
     moduleLinks: data.moduleNav,
-    overlayLinks: data.isAlpha ? [
+    overlayLinks: [
       { href: '/overlays/hub', label: t('overlays.yours') },
       { href: '/overlays/browse', label: t('overlays.songBrowse') }
-    ] : undefined
+    ]
   }));
   const groups = $derived.by(() => {
     const split = items.findIndex(item => item.href === '/billing' || item.href === '/settings');
