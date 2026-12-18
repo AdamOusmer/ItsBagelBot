@@ -327,7 +327,6 @@ type SpotifyExchangeReply struct {
 	AppAccepted  bool     `json:"app_accepted,omitempty"`
 	RefreshToken string   `json:"refresh_token,omitempty"`
 	Scopes       []string `json:"scopes,omitempty"`
-	Warning      string   `json:"warning,omitempty"`
 	Error        string   `json:"error,omitempty"`
 }
 
@@ -342,6 +341,8 @@ const (
 	SpotifyCodePremium       = "premium"
 	SpotifyCodeScope         = "scope"
 	SpotifyCodeReauth        = "reauth"
+	SpotifyCodeOwnerPremium  = "owner_premium"
+	SpotifyCodeNotRegistered = "not_registered"
 )
 
 type McsrSessionReply struct {

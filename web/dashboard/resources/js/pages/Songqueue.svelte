@@ -254,7 +254,7 @@
     };
   }
 
-  const feedback = $derived(spotifyFeedback(data.errorSlug, data.connectWarning, t));
+  const feedback = $derived(spotifyFeedback(data.errorSlug, t));
   const repair = $derived(grantRevoked || scopeGap.length > 0 || feedback.invalidClient);
 
   let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
@@ -540,19 +540,15 @@
 <section class="screen active requests">
   {@render head()}
 
-  {#if feedback.error && !feedback.invalidClient}
-    <AlertBanner tone="warning">{feedback.error}</AlertBanner>
-  {/if}
-
-  {#if data.connectWarning === 'owner_premium'}
-    <AlertBanner tone="warning">{t('spotify.errors.connectOwnerPremium')}</AlertBanner>
-  {:else if data.connectWarning === 'not_registered'}
+  {#if data.errorSlug === 'not_registered'}
     <AlertBanner tone="warning">
-      {t('spotify.errors.connectNotRegistered')}
+      {feedback.error}
       {#snippet actions()}
         <ButtonLink variant="primary" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">{t('spotifySetup.developer')} ↗</ButtonLink>
       {/snippet}
     </AlertBanner>
+  {:else if feedback.error && !feedback.invalidClient}
+    <AlertBanner tone="warning">{feedback.error}</AlertBanner>
   {/if}
 
   {#if missingScope}

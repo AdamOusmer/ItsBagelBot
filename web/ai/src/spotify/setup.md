@@ -145,8 +145,9 @@ Common problems at this step:
 - No new token: see [No new sign-in token](errors.md#no-token).
 - No app saved yet: see [Add your Spotify app first](errors.md#no-app).
 - Token not stored: see [Token not stored](errors.md#store).
-- Warning that the app owner needs Premium: see [Warning after connecting: app owner needs Premium](errors.md#connect-owner-premium).
-- Warning that the account is not on the allowed users: see [Warning after connecting: account not on the allowed users](errors.md#connect-not-registered).
+- The account is on the free plan: see [Account needs Premium](errors.md#connect-premium).
+- The app owner needs Premium: see [App owner needs Premium](errors.md#connect-owner-premium).
+- The account is not on the allowed users: see [Account not on the allowed users](errors.md#connect-not-registered).
 - Setup unavailable: see [Setup unavailable](errors.md#unconfigured).
 - Spotify says the user is not registered, or the account lacks Premium: see [Spotify screen: user not registered](errors.md#spotify-user-not-registered) and [Premium required](errors.md#premium-required).
 

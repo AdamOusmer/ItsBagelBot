@@ -178,8 +178,6 @@
           <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: connect.busy, content: keysChecking }]} />
         {/if}
       </div>
-    {:else if screen === 'done' && setup.warning}
-      <AlertBanner tone="warning" flush>{setup.warning}</AlertBanner>
     {/if}
   {/snippet}
 </SetupStep>

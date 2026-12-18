@@ -58,6 +58,43 @@ func TestSpotifyLockoutHoldsEveryEndpointForTheChannel(t *testing.T) {
 	}
 }
 
+func TestRepeatedRefusalsHoldTheChannel(t *testing.T) {
+	var log pathLog
+	p := newPlayerProvider(t, log.wrap(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, "Check settings on developer.spotify.com/dashboard, the user may not be registered.")
+	}))
+
+	var replies []gossiprpc.SpotifyQueueReply
+	for range denialStrikes + 2 {
+		replies = append(replies, providertest.Call[gossiprpc.SpotifyQueueReply](t, p, "playerqueue", gossiprpc.Request{ChannelID: "2"}))
+	}
+
+	assert.Len(t, log.seen(), denialStrikes, "calls stop reaching Spotify once the strikes run out")
+	assert.Zero(t, replies[denialStrikes-2].RetryAfterMS)
+	for _, held := range replies[denialStrikes:] {
+		assert.InDelta(t, denialHoldFirst.Milliseconds(), held.RetryAfterMS, float64(5*time.Second.Milliseconds()))
+		assert.Equal(t, "Spotify playback not permitted right now", held.Error)
+	}
+}
+
+func TestASuccessClearsRefusalStrikes(t *testing.T) {
+	var log pathLog
+	p := newPlayerProvider(t, log.wrap(func(w http.ResponseWriter, r *http.Request) {
+		if len(log.seen())%denialStrikes == 0 {
+			_, _ = io.WriteString(w, `{"queue":[]}`)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+
+	for range 2 * denialStrikes {
+		providertest.Call[gossiprpc.SpotifyQueueReply](t, p, "playerqueue", gossiprpc.Request{ChannelID: "2"})
+	}
+
+	assert.Len(t, log.seen(), 2*denialStrikes)
+}
+
 func TestPlayerQueueSkipsTheQueueWhileTheKnownTrackPlays(t *testing.T) {
 	for _, tc := range []struct {
 		name      string

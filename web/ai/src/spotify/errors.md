@@ -126,12 +126,24 @@ Meaning: Spotify accepted the connection, but the token could not be saved.
 
 Tell the user to wait a moment and select "{{console:spotify.connection.connectCta}}" again.
 
+<a id="connect-premium"></a>
+### Account needs Premium
+
+Message: "{{console:spotify.errors.connectPremium}}"
+
+Meaning: the Spotify account that signed in is on the free plan. Song requests need Premium, so the dashboard did not connect it.
+
+Tell the user:
+
+1. In Spotify, upgrade the account they connect with to Premium. Spotify's own screens decide the exact steps, so ask the user to follow what Spotify shows.
+2. Go back to the "{{console:nav.songqueue}}" page and connect again.
+
 <a id="connect-owner-premium"></a>
-### Warning after connecting: app owner needs Premium
+### App owner needs Premium
 
 Message: "{{console:spotify.errors.connectOwnerPremium}}"
 
-Meaning: the connection worked, but Spotify refused to share this account. In development mode, the account that owns the Spotify app needs Premium. This is a warning, not a failed connection.
+Meaning: Spotify refused to share this account, so the dashboard did not connect it. In development mode, the account that owns the Spotify app needs Premium.
 
 Tell the user:
 
@@ -140,11 +152,11 @@ Tell the user:
 3. Go back to the "{{console:nav.songqueue}}" page and connect again.
 
 <a id="connect-not-registered"></a>
-### Warning after connecting: account not on the allowed users
+### Account not on the allowed users
 
 Message: "{{console:spotify.errors.connectNotRegistered}}"
 
-Meaning: the connection worked, but this Spotify account is not on the app's list of allowed users. This is a warning, not a failed connection.
+Meaning: this Spotify account is not on the app's list of allowed users, so the dashboard did not connect it.
 
 Tell the user:
 

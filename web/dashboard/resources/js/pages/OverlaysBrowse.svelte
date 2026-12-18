@@ -33,7 +33,7 @@
     selectedStyle?: SongStyle;
     displayName?: string;
     spotify?: { connected: boolean; needsReconnect: boolean; app: { present: boolean; clientId: string };
-      redirectUri: string; errorSlug: string; connectWarning: string };
+      redirectUri: string; errorSlug: string };
     target: SystemSettings | null;
     previewOrigin: string;
     isPremium: boolean;
@@ -105,7 +105,7 @@
   {@const style = selectedStyle}
   <SpotifySetup name={displayName} {connected} overlay={{ style, busy, finish: () => run(() => add('songqueue', style)) }}
     setup={{ app: spotify.app, redirectUri: spotify.redirectUri, handoffUrl: '',
-      ...spotifyFeedback(spotify.errorSlug, spotify.connectWarning, t) }} />
+      ...spotifyFeedback(spotify.errorSlug, t) }} />
 {:else}
 {#key category}
 <section class="screen active library">

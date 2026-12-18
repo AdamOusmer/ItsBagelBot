@@ -74,7 +74,7 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	}
 	grant, app := store.Grant(ctx), store.App(ctx)
 	redirectURI := svc.Config.SpotifyRedirectURI
-	errorSlug, warning := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
+	errorSlug := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
 	scopeGap := []string{}
 	if grant.Connected {
 		scopeGap = missingScopes(svc.Config.SpotifyScopes, grant.Scopes)
@@ -89,7 +89,6 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props["redirectUri"] = redirectURI
 	props["justConnected"] = r.URL.Query().Get("connected") == "1"
 	props["errorSlug"] = errorSlug
-	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	return props, nil
 }
@@ -119,7 +118,6 @@ func viewProps(view View) inertia.Props {
 }
 
 func blankProps(r *web.Request) inertia.Props {
-	_, warning := oauth.SpotifyFeedback(r.URL.Query(), "")
 	props := viewProps(blankView())
 	props["queue"] = QueueView{Up: []QueueRow{}}
 	props["connected"] = false
@@ -130,7 +128,6 @@ func blankProps(r *web.Request) inertia.Props {
 	props["redirectUri"] = ""
 	props["justConnected"] = false
 	props["errorSlug"] = ""
-	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	props["degraded"] = true
 	return props

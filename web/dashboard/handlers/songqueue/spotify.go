@@ -31,6 +31,7 @@ const (
 	spotifyAuthorize    = "https://accounts.spotify.com/authorize?"
 	songqueuePath       = "/songqueue"
 	welcomePath         = "/welcome"
+	accountScope        = "user-read-private"
 )
 
 type connectSlug string
@@ -96,7 +97,7 @@ func authorizeURL(cfg services.Config, clientID, state string) string {
 		{"client_id", clientID},
 		{"redirect_uri", cfg.SpotifyRedirectURI},
 		{"state", state},
-		{"scope", strings.Join(cfg.SpotifyScopes, " ")},
+		{"scope", strings.Join(append(slices.Clone(cfg.SpotifyScopes), accountScope), " ")},
 		{"show_dialog", "true"},
 	}
 	parts := make([]string, 0, len(pairs))
@@ -137,17 +138,23 @@ func tokenPresent(r *web.Request, svc *services.Services, userID string) (bool, 
 type spotifyGrant struct {
 	refreshToken string
 	scopes       []string
-	warning      string
+}
+
+var exchangeRefusals = []string{
+	gossiprpc.SpotifyCodeInvalidClient,
+	gossiprpc.SpotifyCodePremium,
+	gossiprpc.SpotifyCodeOwnerPremium,
+	gossiprpc.SpotifyCodeNotRegistered,
 }
 
 func exchangeCode(r *web.Request, svc *services.Services, userID, code string) (spotifyGrant, error) {
 	reply, err := svc.SpotifyExchange(r.Context(), gossiprpc.Request{ChannelID: userID, Code: code})
 	if err == nil && reply.Error == "" {
-		return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes, warning: reply.Warning}, nil
+		return spotifyGrant{refreshToken: reply.RefreshToken, scopes: reply.Scopes}, nil
 	}
-	if err == nil && reply.Error == gossiprpc.SpotifyCodeInvalidClient {
-		svc.Log.Warn("spotify code exchange rejected invalid client")
-		return spotifyGrant{}, connectFailure{gossiprpc.SpotifyCodeInvalidClient}
+	if err == nil && slices.Contains(exchangeRefusals, reply.Error) {
+		svc.Log.Warn("spotify code exchange refused", zap.String("refusal", reply.Error))
+		return spotifyGrant{}, connectFailure{connectSlug(reply.Error)}
 	}
 	svc.Log.Warn("spotify code exchange failed", zap.Error(err))
 	return spotifyGrant{}, connectFailure{"oauth"}
@@ -173,34 +180,27 @@ func storeGrant(r *web.Request, svc *services.Services, userID string, grant spo
 	return nil
 }
 
-func finishConnect(r *web.Request, svc *services.Services, current *session.Session, back connectDestination) (string, error) {
+func finishConnect(r *web.Request, svc *services.Services, current *session.Session, back connectDestination) error {
 	userID := current.EffectiveID()
 	alreadyConnected, err := tokenPresent(r, svc, userID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	grant, err := exchangeCode(r, svc, userID, r.URL.Query().Get("code"))
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := storeGrant(r, svc, userID, grant); err != nil {
-		return "", err
+		return err
 	}
 	if !alreadyConnected {
 		_, err = NewStore(svc, userID).configureOnConnect(r.Context(), !strings.HasPrefix(string(back), SpotifyLibraryPath))
 	}
 	if err != nil {
-		return "", err
+		return err
 	}
 	svc.AuditImpersonation(r.Context(), current, "spotify:connect", "")
-	return grant.warning, nil
-}
-
-func connectedPath(back connectDestination, warning string) string {
-	if warning == "" {
-		return feedbackURL(back, "connected=1")
-	}
-	return feedbackURL(back, "connected=1&w=") + url.QueryEscape(warning)
+	return nil
 }
 
 func failedConnect(svc *services.Services, err error, back connectDestination) *web.Response {
@@ -240,9 +240,8 @@ func callbackResult(r *web.Request, current *session.Session, back connectDestin
 		return failTo("state", back)
 	}
 	svc := services.From(r.Context())
-	warning, err := finishConnect(r, svc, current, back)
-	if err != nil {
+	if err := finishConnect(r, svc, current, back); err != nil {
 		return failedConnect(svc, err, back)
 	}
-	return web.Redirect(connectedPath(back, warning))
+	return web.Redirect(feedbackURL(back, "connected=1"))
 }

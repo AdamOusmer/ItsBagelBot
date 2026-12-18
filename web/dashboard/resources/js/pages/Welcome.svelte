@@ -99,7 +99,7 @@
     app: data.spotify.app,
     redirectUri: data.spotify.redirectUri,
     handoffUrl: '',
-    ...spotifyFeedback(data.spotify.errorSlug, data.spotify.connectWarning, tr)
+    ...spotifyFeedback(data.spotify.errorSlug, tr)
   });
 
   function go(id: string) {
