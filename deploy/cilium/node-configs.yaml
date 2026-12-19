@@ -12,7 +12,7 @@ spec:
   defaults:
     devices: eth0 eth1 tailscale0
     direct-routing-device: eth1
-    mtu: "9000"
+    mtu: "1500"
 ---
 # cp1 sits on 10.0.0.0/24 and reaches the workers' 10.10.0.x InternalIPs only through a gateway,
 # so auto-direct-node-routes aborts datapath init there. Pod CIDRs ride Tailscale routes (table 52).
