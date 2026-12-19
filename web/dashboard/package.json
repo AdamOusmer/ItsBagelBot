@@ -37,7 +37,7 @@
     "svelte-check": "4.7.6",
     "terser": "5.51.4",
     "typescript": "6.0.3",
-    "vite": "8.3.4"
+    "vite": "8.3.7"
   },
   "overrides": {
     "css-what": "8.1.0"
