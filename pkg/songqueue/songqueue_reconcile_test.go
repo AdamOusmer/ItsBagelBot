@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-package engine
+package songqueue
 
 import (
 	"testing"
@@ -110,4 +110,53 @@ func TestReconcileSongQueueIdlePlayerKeepsEntriesWithoutEnqueueTime(t *testing.T
 	doc := songQueueDoc{Up: []SongEntry{{TrackID: "legacy"}}}
 	assert.False(t, reconcileSongQueue(&doc, PlayerQueueIDs{}, time.Now()))
 	assert.Len(t, doc.Up, 1)
+}
+
+func TestSongQueueSubmittedRetention(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name    string
+		player  PlayerQueueIDs
+		unknown bool
+		keep    bool
+	}{
+		{"full window", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, false, true},
+		{"verified and idle", PlayerQueueIDs{}, false, false},
+		{"unknown and idle", PlayerQueueIDs{}, true, true},
+		{"stale response", PlayerQueueIDs{CurrentID: "one", ObservedAt: now.Add(-time.Hour).UnixNano()}, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sent := now.Add(-10 * time.Minute)
+			doc := songQueueDoc{Up: []SongEntry{{TrackID: "one", SentAt: sent.UnixMilli(), CompletedAt: sent.UnixNano(), Unverified: tc.unknown}}}
+			if tc.player.ObservedAt == 0 {
+				tc.player.ObservedAt = now.UnixNano()
+			}
+			reconcileSongQueue(&doc, tc.player, now)
+			require.Nil(t, doc.Current)
+			require.Equal(t, tc.keep, len(doc.Up) > 0)
+		})
+	}
+}
+
+func TestUnverifiedNeedsFreshEvidence(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name     string
+		current  string
+		upcoming []string
+		age      time.Duration
+		retain   bool
+	}{
+		{"full window", "other", make([]string, 20), 0, true},
+		{"no player", "", nil, 0, true},
+		{"delayed reply", "other", nil, 15 * time.Second, true},
+		{"fresh absence", "other", nil, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := songQueueDoc{Up: []SongEntry{{TrackID: "pending", Unverified: true, SentAt: now.Add(-35 * time.Second).UnixMilli(), Reward: &SongReward{RedemptionID: "tx"}}}}
+			reconcileSongQueue(&doc, PlayerQueueIDs{CurrentID: tc.current, UpcomingIDs: tc.upcoming, ObservedAt: now.Add(-tc.age).UnixNano()}, now)
+			require.Equal(t, tc.retain, len(doc.Up) == 1)
+			require.Equal(t, !tc.retain, len(doc.Settlements) == 1)
+		})
+	}
 }

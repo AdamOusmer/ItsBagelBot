@@ -54,7 +54,7 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "$JS.API.STREAM.CREATE.OVERLAYS_PREMIUM"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.premium.tts.42"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.state.42"},
-			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.presence.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.premium.tts.42"},
 			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.session.42"},
@@ -84,7 +84,7 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{"BUS", "overlays_bus"}, "dlq.data.users.deleted"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.standard.custom.42"},
-			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.presence.42"},
 		} {
 			assert.NoError(t, server.publishOutcome(t, probe.role, probe.subject, 50*time.Millisecond), "%s should publish %s", probe.role.role, probe.subject)
@@ -187,5 +187,18 @@ func TestLiveChatSubjectsCrossOnlyTheirDeclaredAccounts(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "fact", string(msg.Data))
 		})
+	}
+}
+
+func TestSongRPCPermissions(t *testing.T) {
+	server := newLiveACLServer(t, committedACL(t))
+	for _, probe := range []crossAccountProbe{
+		{roleEndpoint{"WORKER_RPC", "worker_rpc"}, roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, "rpc.internal.sesame.song"},
+		{roleEndpoint{"WORKER_RPC", "worker_rpc"}, roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, "rpc.internal.sesame.song.node.n1"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"WORKER_RPC", "worker_rpc"}, "rpc.gossip.spotify.requests"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"DASHBOARD_RPC", "dashboard_rpc"}, "rpc.gossip.spotify.next"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"DASHBOARD_RPC", "dashboard_rpc"}, "rpc.gossip.spotify.unqueue"},
+	} {
+		server.assertCrossAccountRequest(t, probe)
 	}
 }

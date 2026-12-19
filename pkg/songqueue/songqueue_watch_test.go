@@ -1,20 +1,22 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-package engine_test
+package songqueue_test
 
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine"
-	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	"ItsBagelBot/internal/domain/overlays/feed"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-	"ItsBagelBot/internal/projection"
+
 	"ItsBagelBot/internal/valkeytest"
+	"ItsBagelBot/pkg/songqueue"
+	"ItsBagelBot/pkg/songqueue/songwatch"
+	"ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,23 +27,27 @@ type playerScript struct {
 	requests []gossiprpc.Request
 }
 
-func (p *playerScript) Call(_ context.Context, route engine.GossipRoute, req gossiprpc.Request, out any) error {
-	if route.Endpoint != "playerqueue" {
-		return errors.New("unexpected route " + route.Endpoint)
-	}
+func (p *playerScript) ReadQueue(_ context.Context, req gossiprpc.Request) (gossiprpc.SpotifyQueueReply, error) {
 	p.requests = append(p.requests, req)
-	*out.(*gossiprpc.SpotifyQueueReply) = p.replies[len(p.requests)-1]
-	return nil
+	return p.replies[len(p.requests)-1], nil
+}
+
+func (p *playerScript) Submit(context.Context, gossiprpc.Request) (gossiprpc.SpotifyPlayerReply, error) {
+	return gossiprpc.SpotifyPlayerReply{}, errors.New("unexpected write")
 }
 
 type syncedSongs struct {
-	engine.SongQueueStore
-	requests engine.SongQueueSnapshot
-	synced   []engine.PlayerQueueIDs
+	*songqueue.ValkeySongQueueStore
+	requests songqueue.SongQueueSnapshot
+	synced   []songqueue.PlayerQueueIDs
 }
 
-func (s *syncedSongs) SyncQueue(_ context.Context, _ uint64, ids engine.PlayerQueueIDs, _ int) (engine.SongQueueSnapshot, error) {
+func (s *syncedSongs) SyncQueue(_ context.Context, _ uint64, ids songqueue.PlayerQueueIDs, _ int) (songqueue.SongQueueSnapshot, error) {
 	s.synced = append(s.synced, ids)
+	return s.requests, nil
+}
+
+func (s *syncedSongs) Snapshot(context.Context, uint64, int) (songqueue.SongQueueSnapshot, error) {
 	return s.requests, nil
 }
 
@@ -66,16 +72,16 @@ type observerRig struct {
 
 var observedAt = time.UnixMilli(1_765_400_000_000)
 
-func observe(t *testing.T, requests engine.SongQueueSnapshot, replies ...gossiprpc.SpotifyQueueReply) observerRig {
+func observe(t *testing.T, requests songqueue.SongQueueSnapshot, replies ...gossiprpc.SpotifyQueueReply) observerRig {
 	t.Helper()
 	rig := observerRig{player: &playerScript{replies: replies}, songs: &syncedSongs{requests: requests}, pages: &shownPages{}}
-	observer := &engine.SpotifyQueueObserver{
-		Proj: &requestSettings{view: projection.ModuleView{IsEnabled: true}}, Gossip: rig.player, Songs: rig.songs, Pages: rig.pages,
+	observer := &songqueue.SpotifyQueueObserver{
+		Policy: (&requestSettings{enabled: true, chat: true}).policy, Gossip: rig.player, Songs: rig.songs, Pages: rig.pages,
 		Valkey: valkeytest.Client(t), Now: func() time.Time { return observedAt },
 	}
 	channel := uint64(time.Now().UnixNano())
 	for range replies {
-		obs, err := observer.Observe(context.Background(), channel)
+		obs, err := observer.Observe(context.Background(), channel, true)
 		look := observed{obs: obs}
 		if err != nil {
 			look.err = err.Error()
@@ -102,7 +108,7 @@ func TestSpotifyQueueObserverReadsThePlayer(t *testing.T) {
 		{"reports a failed read", gossiprpc.SpotifyQueueReply{Error: "could not reach Spotify"}, observed{err: "could not reach Spotify"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := observe(t, engine.SongQueueSnapshot{}, tc.reply)
+			rig := observe(t, songqueue.SongQueueSnapshot{}, tc.reply)
 
 			assert.Equal(t, []observed{tc.want}, rig.looks)
 			assert.Len(t, rig.pages.frames, tc.shown)
@@ -117,9 +123,9 @@ func TestSpotifyQueueObserverShowsTheRequesters(t *testing.T) {
 		UpNext:  []gossiprpc.SpotifyTrack{{ID: "t2", Name: "Low Tide Radio"}, {ID: "t3", Name: "Gold Leaf Drift"}},
 		Playing: true, ProgressMS: 58_000, DurationMS: 222_000,
 	}
-	requests := engine.SongQueueSnapshot{
-		Current: &engine.SongEntry{TrackID: "t1", RequesterName: "pixelmonk"},
-		UpNext:  []engine.SongEntry{{TrackID: "t3", RequesterName: "lunawave"}},
+	requests := songqueue.SongQueueSnapshot{
+		Current: &songqueue.SongEntry{TrackID: "t1", RequesterName: "pixelmonk"},
+		Sent:    1, UpNext: []songqueue.SongEntry{{TrackID: "t3", RequesterName: "lunawave"}},
 	}
 
 	rig := observe(t, requests, reply)
@@ -137,7 +143,7 @@ func TestSpotifyQueueObserverKeepsTheQueueWhileTheTrackPlays(t *testing.T) {
 	first := gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "t1"}, UpNext: []gossiprpc.SpotifyTrack{{ID: "t2"}}, Playing: true}
 	same := gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "t1"}, Unchanged: true, ProgressMS: 9_000}
 
-	rig := observe(t, engine.SongQueueSnapshot{}, first, same)
+	rig := observe(t, songqueue.SongQueueSnapshot{}, first, same)
 
 	type looks struct {
 		named  []string
@@ -161,12 +167,12 @@ func TestSpotifyQueueObserverKeepsTheQueueWhileTheTrackPlays(t *testing.T) {
 }
 
 type requestSettings struct {
-	projection.Reader
-	view projection.ModuleView
+	offline       bool
+	enabled, chat bool
 }
 
-func (s *requestSettings) Module(context.Context, uint64, string) (projection.ModuleView, bool, error) {
-	return s.view, true, nil
+func (s *requestSettings) policy(context.Context, uint64, bool) (songqueue.ChannelReply, error) {
+	return songqueue.ChannelReply{ChatRequests: s.chat, Enabled: s.enabled, Live: !s.offline}, nil
 }
 
 func TestSpotifyQueueObserverPlaybackIndependentOfRequests(t *testing.T) {
@@ -177,15 +183,70 @@ func TestSpotifyQueueObserverPlaybackIndependentOfRequests(t *testing.T) {
 		{Unchanged: true, Playing: true, ProgressMS: 1000},
 		{Unchanged: true, Playing: true, ProgressMS: 2000},
 	}}
-	observer := engine.SpotifyQueueObserver{Proj: settings, Gossip: player, Pages: pages, Valkey: valkeytest.Client(t), Now: time.Now}
+	observer := songqueue.SpotifyQueueObserver{Policy: settings.policy, Gossip: player, Pages: pages, Valkey: valkeytest.Client(t), Now: time.Now}
 	channel := uint64(time.Now().UnixNano())
-	for i, view := range []projection.ModuleView{{}, {IsEnabled: true}, {IsEnabled: true, Configs: []byte(`{"sr":{"enabled":false}}`)}} {
-		settings.view = view
-		_, err := observer.Observe(context.Background(), channel)
+	for i, setting := range []requestSettings{{}, {enabled: true, chat: true}, {enabled: true}} {
+		*settings = setting
+		_, err := observer.Observe(context.Background(), channel, true)
 		require.NoError(t, err)
 		frame := pages.frames[i]
 		assert.Equal(t, "track", frame.Current.ID)
 		assert.Equal(t, int64(i*1000), frame.ProgressMS)
 		assert.Equal(t, i == 1, frame.RequestsEnabled)
+	}
+}
+
+func TestRequestWatchWithoutOverlay(t *testing.T) {
+	ctx := t.Context()
+	client := valkeytest.Real(t)
+	channel := uint64(time.Now().UnixNano())
+	id := strconv.FormatUint(channel, 10)
+	store := songqueue.NewValkeySongQueueStore(client, time.Hour, nil)
+	track := gossiprpc.SpotifyTrack{ID: "request"}
+	other := gossiprpc.SpotifyTrack{ID: "playlist"}
+	player := &playerScript{replies: []gossiprpc.SpotifyQueueReply{
+		{Current: &other, UpNext: []gossiprpc.SpotifyTrack{track}, Playing: true, DurationMS: 180000, ProgressMS: 10000},
+		{RetryAfterMS: 90000, Error: "hold"},
+		{Error: "unavailable"},
+		{Current: &track, Playing: true, DurationMS: 60000},
+		{Current: &other},
+	}}
+	observer := songqueue.SpotifyQueueObserver{Songs: store, Gossip: player}
+	_, err := store.Add(ctx, channel, songqueue.SongEntry{TrackID: track.ID, RequestID: "one"}, songqueue.SongQueueLimits{})
+	require.NoError(t, err)
+	doc := valkey.SongQueueDocument(id)
+	doc.TTL = time.Hour
+	err = doc.Update(ctx, client, func(raw string) (string, error) { return `{"up":[{"tid":"request","request_id":"one"}]}`, nil })
+	require.NoError(t, err)
+	for _, step := range []struct {
+		name    string
+		want    songwatch.Observation
+		failure bool
+		current bool
+		waiting int
+	}{
+		{"waiting", songwatch.Observation{Remaining: 170 * time.Second}, false, false, 1},
+		{"rate limited", songwatch.Observation{Hold: 90 * time.Second}, false, false, 1},
+		{"failed", songwatch.Observation{}, true, false, 1},
+		{"playing", songwatch.Observation{Remaining: time.Minute}, false, true, 0},
+		{"completed", songwatch.Observation{Drained: true}, false, false, 0},
+		{"idle", songwatch.Observation{Drained: true}, false, false, 0},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			obs, err := observer.Observe(ctx, channel, false)
+			require.Equal(t, step.failure, err != nil)
+			assert.Equal(t, step.want, obs)
+			doc, err := valkey.ReadSongQueueDoc(ctx, client, id)
+			require.NoError(t, err)
+			assert.Equal(t, step.current, doc.Current != nil)
+			assert.Len(t, doc.Up, step.waiting)
+		})
+	}
+	raw, err := valkey.SongQueueDocument(id).Read(ctx, client)
+	require.NoError(t, err)
+	assert.Empty(t, raw)
+	assert.Len(t, player.requests, 5)
+	for _, req := range player.requests {
+		assert.Equal(t, gossiprpc.Request{ChannelID: id, Progress: true}, req)
 	}
 }

@@ -177,6 +177,8 @@ spec:
           image: ghcr.io/adamousmer/itsbagelbot/gossip:main-1797574679-89f5c1bfe276@sha256:81a6d1db706575b12a6b324d7149bab46f337381e86ef337d0a8aa1993a5f7ab
           imagePullPolicy: IfNotPresent
           env:
+            - name: SONG_QUEUE_BRIDGE
+              value: "true"
             - name: GEMINI_TTS_TEMPERATURE
               value: "1.5"
             - name: GEMINI_TTS_MODEL

@@ -11,18 +11,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	"ItsBagelBot/internal/domain/overlays"
 	"ItsBagelBot/internal/domain/overlays/feed"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/songqueue/songwatch"
 
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 )
 
-const songPagesQueue = "sesame-songs"
+const songPagesQueue = "gossip-songs"
 
 var errSongPagesDown = errors.New("song overlay bus unavailable")
 
@@ -67,8 +67,8 @@ func (p *songPages) track(ctx context.Context, channel uint64, notice overlaysrp
 	return p.watch.Open(ctx, channel, notice.Session)
 }
 
-func (w wireCtx) connectSongPages(pages *songPages) {
-	for delay := voiceRetryBase; w.ctx.Err() == nil; delay = min(2*delay, voiceRetryMax/2) {
+func (w jobsWiring) connectSongPages(pages *songPages) {
+	for delay := jobsRetryBase; w.ctx.Err() == nil; delay = min(2*delay, jobsRetryMax/2) {
 		err := w.runSongPages(pages)
 		if w.ctx.Err() != nil {
 			return
@@ -83,14 +83,14 @@ func (w wireCtx) connectSongPages(pages *songPages) {
 	}
 }
 
-func (w wireCtx) runSongPages(pages *songPages) error {
-	nc, err := bus.ConnectOverlays(w.cfg.NATSURL)
+func (w jobsWiring) runSongPages(pages *songPages) error {
+	nc, err := bus.ConnectGossipJobs(w.hubURL)
 	if err != nil {
 		return err
 	}
 	defer nc.Close()
 	presence, err := bus.QueueSubscribeCore(w.ctx, bus.CoreQueue{
-		Connect: bus.ConnectOverlays, URL: w.cfg.NATSURL, Subject: overlaysrpc.PresenceSubjects, Queue: songPagesQueue,
+		Connect: bus.ConnectGossipJobs, URL: w.hubURL, Subject: overlaysrpc.PresenceSubjects, Queue: songPagesQueue,
 	}, pages.presence)
 	if err != nil {
 		return err

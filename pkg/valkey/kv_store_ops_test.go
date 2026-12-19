@@ -53,6 +53,11 @@ func TestCASDocumentSwapSteps(t *testing.T) {
 		require.NoError(t, err, step.name)
 		require.Equal(t, step.want, swapped, step.name)
 	}
+	for _, expected := range []string{"1", "3"} {
+		deleted, err := doc.DeleteIfUnchanged(ctx, client, expected)
+		require.NoError(t, err)
+		require.Equal(t, expected == "3", deleted)
+	}
 }
 
 func TestIncrementExisting(t *testing.T) {
@@ -102,4 +107,29 @@ func TestOwnerLockAcquireOrRenewAndReleaseHeld(t *testing.T) {
 	released, err = a.ReleaseHeld(ctx)
 	require.NoError(t, err)
 	require.True(t, released)
+}
+
+func TestDueReservationPreservesConcurrentWake(t *testing.T) {
+	ctx := t.Context()
+	client := valkeytest.Real(t)
+	index := DueIndex{Key: "test:due:" + testUniqueKey(t)}
+	entry := DueEntry{Member: "job", After: time.Minute}
+	notice := DueNotice{Member: entry.Member, Channel: index.Key}
+	defer index.Remove(ctx, client, entry.Member)
+	for _, delay := range []time.Duration{0, time.Hour} {
+		require.NoError(t, index.LapseNow(ctx, client, notice))
+		job, ok, err := index.Reserve(ctx, client, entry)
+		require.NoError(t, err)
+		require.True(t, ok)
+
+		_, again, err := index.Reserve(ctx, client, entry)
+		require.NoError(t, err)
+		require.False(t, again)
+
+		require.NoError(t, index.LapseNow(ctx, client, notice))
+		require.NoError(t, job.Finish(ctx, client, delay))
+		due, _, err := index.Lapsed(ctx, client, 1)
+		require.NoError(t, err)
+		require.Equal(t, []string{entry.Member}, due)
+	}
 }

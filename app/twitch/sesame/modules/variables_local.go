@@ -225,7 +225,7 @@ func (qc songQueueCmd) nowPlayingVariables(ctx context.Context, players *cache.K
 	if track := player.track; track != nil {
 		return songVariableValues(track.Name, track.Artists, track.URL, qc.requesterOf(ctx, player)), nil
 	}
-	snap, err := qc.snapshot(ctx, player, 0)
+	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 0)
 	if err != nil {
 		return nil, err
 	}

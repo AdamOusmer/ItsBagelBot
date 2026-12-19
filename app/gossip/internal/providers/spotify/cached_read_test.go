@@ -6,6 +6,7 @@ package spotify
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -24,7 +25,7 @@ type checkedConnection struct {
 }
 
 func (s *checkedConnection) Get(ctx context.Context, key string) ([]byte, bool, error) {
-	if key == core.Key(providerName, "token", "2") {
+	if strings.HasPrefix(key, core.Key(providerName, "token", "2:")) {
 		s.tokenReads.Add(1)
 	}
 	return s.Store.Get(ctx, key)

@@ -52,15 +52,25 @@ func NewGossipRPC(nc *nats.Conn, prefix string) *GossipRPC {
 func (g *GossipRPC) SetAnalytics(rec *analytics.Recorder) { g.analytics = rec }
 
 func (g *GossipRPC) Call(ctx context.Context, route GossipRoute, req gossiprpc.Request, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, gossipRPCTimeout)
+	timeout := gossipRPCTimeout
+	if route.Provider == "spotify" && route.Endpoint == "next" {
+		timeout = 17 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	err := bus.RequestInto(ctx, g.nc, bus.RPCRequest{Subject: gossiprpc.Subject(g.prefix, route.Provider, route.Endpoint), Body: req}, out)
+	err := bus.RequestInto(ctx, g.nc, bus.RPCRequest{Subject: gossiprpc.Subject(g.prefix, route.Provider, route.Endpoint), Body: req, DecodeErrorReply: route.Provider == "spotify" && (route.Endpoint == "playerqueue" || route.Endpoint == "next")}, out)
 	g.analytics.Count(catalog.ProviderCalls, route.Provider, providerFetchStatus(out, err))
 	return err
 }
 
 func providerFetchStatus(out any, err error) string {
 	if err != nil {
+		return "error"
+	}
+	if reply, ok := out.(*gossiprpc.SpotifyPlayerReply); ok && reply.Error != "" {
+		return "error"
+	}
+	if reply, ok := out.(*gossiprpc.SpotifyQueueReply); ok && reply.Error != "" {
 		return "error"
 	}
 	if reply, ok := out.(*gossiprpc.CustomFetchReply); ok {

@@ -42,7 +42,7 @@ type songQueueFailureCase struct {
 
 var songQueueFailureCases = []songQueueFailureCase{
 	{"search", "!sr Human", "no Spotify connection on file", "@Cardistry song requests are not set up yet."},
-	{"queue", "!sr Human", "no active Spotify device, start playing something first", "@Cardistry Spotify is not playing on any device right now."},
+	{"playerqueue", "!sr Human", "no active Spotify device, start playing something first", "@Cardistry Spotify is not playing on any device right now."},
 	{"next", "!skip", "Spotify Premium is required for queue control", "@Cardistry song requests need Spotify Premium on this channel."},
 	{"nowplaying", "!song", "your Spotify connection needs to be set up again", "@Cardistry song requests are paused until the streamer reconnects Spotify."},
 }
@@ -63,6 +63,7 @@ func songQueueFailureReplyLogged(t *testing.T, tc songQueueFailureCase, run song
 	pending := []engine.SongEntry{{TrackID: "t0", Title: "Existing request", RequesterID: "7"}}
 	store := &fakeSongQueue{up: append([]engine.SongEntry(nil), pending...)}
 	deps := songDeps(store, run.gossip)
+
 	deps.Log = run.log
 	m := SongQueue(deps)
 	c := chatCtx("42", "Cardistry", "moderator")
@@ -74,8 +75,9 @@ func songQueueFailureReplyLogged(t *testing.T, tc songQueueFailureCase, run song
 }
 
 func songQueueFailureGossip(tc songQueueFailureCase, failure error) songQueueErrorGossip {
+	g := failureBase(tc)
 	return songQueueErrorGossip{
-		fakeGossip: srSearchGossip(srTrack("t1", "Human", "The Killers")),
+		fakeGossip: g,
 		endpoint:   tc.endpoint,
 		err:        failure,
 	}
@@ -109,7 +111,7 @@ func TestSongQueueTransportErrorsStayGeneric(t *testing.T) {
 func checkSongQueueSensitiveError(t *testing.T, tc songQueueFailureCase, sensitive string) {
 	t.Helper()
 	failure := bus.RPCReplyError{Subject: "rpc.gossip.spotify." + tc.endpoint, Message: sensitive}
-	base := srSearchGossip(srTrack("t1", "Human", "The Killers"))
+	base := failureBase(tc)
 	base.replies["spotify."+tc.endpoint] = map[string]string{"error": sensitive}
 	for _, g := range []engine.GossipCaller{songQueueFailureGossip(tc, failure), base} {
 		text := songQueueFailureReply(t, tc, g)
@@ -140,7 +142,7 @@ func TestSongQueueHiddenSpotifyFailuresAreLogged(t *testing.T) {
 	for _, tc := range songQueueFailureCases {
 		t.Run(tc.endpoint, func(t *testing.T) {
 			failure := bus.RPCReplyError{Subject: "rpc.gossip.spotify." + tc.endpoint, Message: sensitive}
-			base := srSearchGossip(srTrack("t1", "Human", "The Killers"))
+			base := failureBase(tc)
 			base.replies["spotify."+tc.endpoint] = map[string]string{"error": sensitive}
 			for _, g := range []engine.GossipCaller{songQueueFailureGossip(tc, failure), base} {
 				core, logs := observer.New(zap.WarnLevel)
@@ -203,4 +205,15 @@ func TestSongRequestWithoutMatchLogsTheQuery(t *testing.T) {
 	misses := logs.FilterMessage("songqueue: no song matched").FilterField(zap.String("query", "love story taylor swift")).All()
 	require.Len(t, misses, 1)
 	assert.Equal(t, uint64(100), misses[0].ContextMap()["broadcaster_id"])
+}
+
+func failureBase(tc songQueueFailureCase) *fakeGossip {
+	g := srSearchGossip(srTrack("t1", "Human", "The Killers"))
+	if tc.endpoint == "next" {
+		g.replies["spotify.playerqueue"] = gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "external"}, DurationMS: 180000}
+	}
+	if tc.endpoint == "nowplaying" {
+		delete(g.replies, "spotify.playerqueue")
+	}
+	return g
 }

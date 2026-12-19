@@ -158,3 +158,16 @@ func serviceSubjects(spec natsacl.AccountSpec) []string {
 	}
 	return slices.DeleteFunc(subjects, func(s string) bool { return s == "" })
 }
+
+func TestDashboardSongQueueIsolation(t *testing.T) {
+	catalog := loadRPCCatalog(t)
+	dashboard := catalog.byUser["dashboard_rpc"]
+	for _, suffix := range []string{"", ".node.n1"} {
+		_, allowed := dashboard.importCovering("rpc.gossip.spotify.unqueue" + suffix)
+		assert.True(t, allowed)
+		for _, private := range []string{"rpc.gossip.spotify.requests", "rpc.internal.sesame.song"} {
+			_, imported := dashboard.importCovering(private + suffix)
+			assert.False(t, imported, private+suffix)
+		}
+	}
+}

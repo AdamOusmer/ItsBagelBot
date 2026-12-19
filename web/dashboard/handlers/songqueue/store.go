@@ -20,6 +20,7 @@ import (
 const playbackScope = "user-modify-playback-state"
 
 type Backend interface {
+	RemoveSongRequests(ctx context.Context, selection gossiprpc.SpotifyUnqueueRequest) (int, error)
 	ListModules(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	ListModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error)

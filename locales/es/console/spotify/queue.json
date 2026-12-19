@@ -17,5 +17,18 @@
   "skipFailed": "No se pudo saltar la canción. Vuelve a intentarlo en un momento.",
   "skipNoDevice": "No hay ningún dispositivo de Spotify activo. Empieza a reproducir algo primero.",
   "skipPremium": "Para saltar canciones hace falta Spotify Premium.",
-  "skipReauth": "Spotify ya no acepta esta conexión. Reconecta e inténtalo de nuevo."
+  "skipReauth": "Spotify ya no acepta esta conexión. Reconecta e inténtalo de nuevo.",
+  "select": "Seleccionar {position}. {title}",
+  "removeSelected": "Quitar selección ({count})",
+  "clearAll": "Borrar todo",
+  "removeTitle": "¿Quitar solicitudes ({count})?",
+  "removeBody": "Se cancelarán las solicitudes en espera. Las solicitudes sin confirmar solo se quitarán de Bagel y aún podrían sonar en Spotify.",
+  "remove": "Quitar",
+  "removed": "Cola de Bagel actualizada.",
+  "removeFailed": "No se pudieron quitar las solicitudes. Inténtalo de nuevo.",
+  "waiting": "En espera en Bagel",
+  "checking": "Consultando Spotify",
+  "review": "Sin confirmar, revisa Spotify",
+  "sent": "Enviada a Spotify",
+  "changed": "La cola ha cambiado. Revisa las solicitudes restantes."
 }

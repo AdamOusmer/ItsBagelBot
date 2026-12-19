@@ -225,6 +225,7 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.gossip.spotify.exchange", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.spotify.playerqueue", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.spotify.next", "web/dashboard SUB.gossip"},
+		{"rpc.gossip.spotify.unqueue", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.custom.fetch", "web/dashboard SUB.gossip"},
 		{"rpc.notifications.list", "web/dashboard SUB.notifications"},
 		{"rpc.overlays.powered.get", "web/dashboard/src/lib/server/services/overlays.ts"},

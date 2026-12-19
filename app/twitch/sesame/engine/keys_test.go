@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"ItsBagelBot/pkg/valkey"
 	"testing"
 
 	"ItsBagelBot/internal/domain/event/data"
@@ -17,7 +18,7 @@ func TestKeyLiterals(t *testing.T) {
 		"queue_line":      (&ValkeyQueueStore{}).queue(id).Line,
 		"loyalty_tick":    loyaltyTickKey(id),
 		"recent":          recentChannelKey(channelID(id)),
-		"songqueue_doc":   string(songQueueDocKey(id)),
+		"songqueue_doc":   valkey.SongQueueDocument("12345").Key,
 		"emoteplay":       emoteplayKey(id),
 		"personality":     personalityKey("fact", id),
 		"counter_channel": counterRef{id, "hydrate"}.channelKey(),
@@ -35,7 +36,7 @@ func TestKeyLiterals(t *testing.T) {
 		"queue_line":      "queue:line:12345",
 		"loyalty_tick":    "loyaltick:12345",
 		"recent":          "am:recent:12345",
-		"songqueue_doc":   "songqueue:doc:12345",
+		"songqueue_doc":   "songqueue:v2:doc:12345",
 		"emoteplay":       "emoteplay:v1:12345",
 		"personality":     "personality:fact:12345",
 		"counter_channel": "loyal:cnt:c:12345:hydrate",

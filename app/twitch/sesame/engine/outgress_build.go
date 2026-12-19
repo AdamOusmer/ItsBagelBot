@@ -287,10 +287,7 @@ func (c AnnouncementConfig) post(ctx context.Context, broadcasterID uint64, line
 		return nil
 	}
 
-	subject := c.OutgressStandardSubject
-	if u, err := c.Proj.User(ctx, broadcasterID); err == nil && u.Premium() {
-		subject = c.OutgressPremiumSubject
-	}
+	subject := c.subject(ctx, broadcasterID)
 	body, err := buildOutgress(ctx, c.Runtime, &module.Output{Type: outgress.TypeChat, BroadcasterID: strconv.FormatUint(broadcasterID, 10), Text: line.text})
 	if err != nil {
 		log.Warn("announcement: failed to build outgress message", module.BIDField(broadcasterID), zap.Error(err))
@@ -309,4 +306,12 @@ func (c AnnouncementConfig) publish(ctx context.Context, publication bus.Publica
 	}
 	publication.ID = uuid.NewString()
 	return bus.PublishConfirmed(ctx, c.Pub, publication)
+}
+
+func (c AnnouncementConfig) subject(ctx context.Context, broadcasterID uint64) string {
+	subject := c.OutgressStandardSubject
+	if u, err := c.Proj.User(ctx, broadcasterID); err == nil && u.Premium() {
+		subject = c.OutgressPremiumSubject
+	}
+	return subject
 }

@@ -202,6 +202,8 @@ func assertActivations(t *testing.T, keys *natsacl.Keys) {
 			"WORKER_RPC rpc.voice.test.node.*",
 		},
 		"GOSSIP_RPC": {
+			"WORKER_RPC rpc.internal.sesame.song",
+			"WORKER_RPC rpc.internal.sesame.song.node.*",
 			"USERS_RPC rpc.internal.users.voice.record",
 			"USERS_RPC rpc.internal.users.voice.record.node.*",
 		},

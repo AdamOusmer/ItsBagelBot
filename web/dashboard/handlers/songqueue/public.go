@@ -94,6 +94,7 @@ func songRowOf(entry pkgvalkey.SongQueueEntry, now int64) SongRow {
 }
 
 func PublicSongQueue(doc pkgvalkey.SongQueueDoc, open bool, now int64) SongSnapshot {
+	doc.Up = doc.Upcoming()
 	snapshot := SongSnapshot{Open: open, Up: []SongRow{}, Total: len(doc.Up), At: now}
 	if doc.Current != nil {
 		row := songRowOf(*doc.Current, now)

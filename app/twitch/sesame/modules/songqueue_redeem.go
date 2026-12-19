@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/songqueue"
 
 	"go.uber.org/zap"
 )
@@ -26,13 +27,14 @@ func songqueueRedemption(d engine.Deps, log *zap.Logger, warn *cache.Keyed[strin
 			return nil
 		}
 		r := songqueueRedeemRun{qc: qc, cfg: cfg, ev: ev, emit: emit}
+		if defaultFulfillStatus(cfg.OnRedeem) == outgress.RedemptionFulfilled {
+			r.qc.reward = &engine.SongReward{RewardID: ev.Reward.ID, RedemptionID: ev.ID}
+		}
 		if !cfg.Enabled {
-			r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.off"))
-			return nil
+			return r.beforeAdmissionRefund(ctx, i18n.T(r.qc.c.Locale, "songqueue.refund.off"))
 		}
 		if !qc.livePermits(ctx, cfg.AllowOffline) {
-			r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.offline"))
-			return nil
+			return r.beforeAdmissionRefund(ctx, i18n.T(r.qc.c.Locale, "songqueue.refund.offline"))
 		}
 		return r.apply(ctx)
 	}
@@ -89,8 +91,7 @@ type songqueueRedeemRun struct {
 func (r songqueueRedeemRun) apply(ctx context.Context) error {
 	query := strings.TrimSpace(r.ev.UserInput)
 	if query == "" {
-		r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.empty"))
-		return nil
+		return r.beforeAdmissionRefund(ctx, i18n.T(r.qc.c.Locale, "songqueue.refund.empty"))
 	}
 	r.qc.c.Env.ChatterUserID = r.ev.UserID
 	r.qc.c.Env.ChatterUserLogin = r.ev.UserLogin
@@ -98,26 +99,19 @@ func (r songqueueRedeemRun) apply(ctx context.Context) error {
 
 	track, failure := r.qc.resolveTrack(ctx, query)
 	if failure != "" {
-		r.refund(failure + " " + i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
-		return nil
+		return r.beforeAdmissionRefund(ctx, failure+" "+i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
 	}
-	pos, err := r.qc.addRequest(ctx, *track)
+	status := defaultFulfillStatus(r.cfg.OnRedeem)
+	r.qc.allowOffline = r.cfg.AllowOffline
+	pos, failure, err := r.qc.addRequest(ctx, *track)
+	if errors.Is(err, songqueue.ErrAdmissionUnknown) {
+		return err
+	}
 	if err != nil {
-		switch {
-		case errors.Is(err, engine.ErrSongQuotaReached):
-			r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.quota"))
-		case errors.Is(err, engine.ErrSongQueueFull):
-			r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.full"))
-		default:
-			r.qc.log.Warn("songqueue: redeem add failed", r.qc.c.BID(), zap.Error(err))
-			r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.failed"))
-		}
+		r.reject(err)
 		return nil
 	}
-	if failure := r.qc.pushToPlayer(ctx, track.ID); failure != "" {
-		if _, _, rbErr := r.qc.store.RetractOwn(ctx, r.qc.c.BroadcasterID, r.ev.UserID); rbErr != nil {
-			r.qc.log.Warn("songqueue: redeem rollback after player refusal failed", r.qc.c.BID(), zap.Error(rbErr))
-		}
+	if failure != "" {
 		r.refund(failure + " " + i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
 		return nil
 	}
@@ -128,7 +122,20 @@ func (r songqueueRedeemRun) apply(ctx context.Context) error {
 		track:  track.Name,
 		pos:    pos,
 	}))
-	emitRedemptionStatus(r.emit, r.ev, defaultFulfillStatus(r.cfg.OnRedeem))
+	if status != outgress.RedemptionFulfilled {
+		emitRedemptionStatus(r.emit, r.ev, status)
+	}
+	return nil
+}
+
+func (r songqueueRedeemRun) beforeAdmissionRefund(ctx context.Context, reason string) error {
+	if r.qc.reward != nil {
+		pos, err := r.qc.store.ResolveAdmission(ctx, songqueue.AdmissionKey{Channel: r.qc.c.BroadcasterID, RequestID: r.qc.requestID()})
+		if err != nil || pos > 0 {
+			return err
+		}
+	}
+	r.refund(reason)
 	return nil
 }
 
@@ -176,4 +183,16 @@ func renderSongqueueRedeemReply(p songqueueRedeemReplyParams) string {
 		"input", sanitizeRewardInput(p.event.UserInput),
 		"pos", strconv.Itoa(p.pos),
 	).WithLocale(module.Locale(p.locale)).WithNamespace("songqueue").ExpandString(text)
+}
+
+func (r songqueueRedeemRun) reject(err error) {
+	switch {
+	case errors.Is(err, engine.ErrSongQuotaReached):
+		r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.quota"))
+	case errors.Is(err, engine.ErrSongQueueFull):
+		r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.full"))
+	default:
+		r.qc.log.Warn("songqueue: redeem add failed", r.qc.c.BID(), zap.Error(err))
+		r.refund(i18n.T(r.qc.c.Locale, "songqueue.refund.failed"))
+	}
 }

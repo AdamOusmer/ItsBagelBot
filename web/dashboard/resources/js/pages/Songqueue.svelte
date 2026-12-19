@@ -149,7 +149,7 @@
     mod: 'spotify.quota.mod'
   };
 
-  type SongQueueActionOk = ActionOk & { missingScope?: boolean; missingSpotifyScope?: boolean };
+  type SongQueueActionOk = ActionOk & { code?: string; missingScope?: boolean; missingSpotifyScope?: boolean };
   let missingScope = $state(false);
   let missingSpotifyScope = $state(false);
 
@@ -170,17 +170,23 @@
     failed(payload, fallback);
   }
 
+  let queueRevision = 0;
   let queueBusy = false;
+  let refreshPending = false;
   let queueRefreshing = $state(false);
   async function refreshQueue(manual: boolean) {
-    if (queueBusy) return;
+    if (queueBusy) {
+      refreshPending = true;
+      return;
+    }
+    const revision = queueRevision;
     queueBusy = true;
     queueRefreshing = manual;
     try {
       const res = await fetch('/songqueue/queue', { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as { queue: QueueView | null };
-      if (body.queue) {
+      if (body.queue && revision === queueRevision) {
         queue = body.queue;
         queueAt = Date.now();
       }
@@ -189,10 +195,47 @@
     } finally {
       queueBusy = false;
       queueRefreshing = false;
+      if (refreshPending) {
+        refreshPending = false;
+        void refreshQueue(false);
+      }
     }
   }
 
+  let removal = $state<string[]>([]);
+  let removing = $state(false);
+  let removeForm = $state<HTMLFormElement | null>(null);
+  const removeSubmit: SubmitFunction = ({ cancel }) => {
+    if (removing || !removal.length) {
+      cancel();
+      return;
+    }
+    removing = true;
+    return ({ result }) => {
+      removing = false;
+      const payload = actionPayload<SongQueueActionOk>(result);
+      if (!isOk(result, payload)) {
+        if (payload?.code === 'queue_changed') {
+          removal = [];
+          toast('danger', t('spotify.queue.changed'));
+          queueRevision++;
+          void refreshQueue(false);
+          return;
+        }
+        reportFailure(payload, t('spotify.queue.removeFailed'));
+        return;
+      }
+      queueRevision++;
+      const removed = new Set(removal);
+      if (queue) queue.up = queue.up.filter((row) => !removed.has(row.requestId));
+      removal = [];
+      toast('success', t('spotify.queue.removed'));
+      void refreshQueue(false);
+    };
+  };
+
   const SKIP_ERROR_KEYS: Record<string, string> = {
+    queue_changed: 'spotify.queue.changed',
     no_device: 'spotify.queue.skipNoDevice',
     premium: 'spotify.queue.skipPremium',
     reauth: 'spotify.queue.skipReauth'
@@ -210,11 +253,15 @@
     skipping = true;
     return async ({ result }) => {
       skipping = false;
-      const payload = actionPayload<SongQueueActionOk & { code?: string }>(result);
+      const payload = actionPayload<SongQueueActionOk>(result);
       if (isOk(result, payload)) {
         toast('success', t('spotify.queue.skipped'));
         setTimeout(() => void refreshQueue(false), SKIP_REFRESH_MS);
         return;
+      }
+      if (payload?.code === 'queue_changed') {
+        queueRevision++;
+        void refreshQueue(false);
       }
       const key = payload?.code ? SKIP_ERROR_KEYS[payload.code] : undefined;
       if (key) toast('danger', t(key));
@@ -586,6 +633,7 @@
       redeemEnabled={redeem.enabled}
       onRefresh={() => refreshQueue(true)}
       onSkip={() => skipForm?.requestSubmit()}
+      onRemove={(requests) => (removal = [...requests])}
       onEnableSr={enableSr}
     />
 
@@ -785,6 +833,19 @@
   onConfirm={() => connectionForm?.requestSubmit()}
   tone="danger"
 />
+<ConfirmDialog
+  open={removal.length > 0}
+  title={t('spotify.queue.removeTitle', { count: removal.length })}
+  body={t('spotify.queue.removeBody')}
+  confirmLabel={t('spotify.queue.remove')}
+  busy={removing}
+  onCancel={() => (removal = [])}
+  onConfirm={() => removeForm?.requestSubmit()}
+  tone="danger"
+/>
+<form method="POST" action="?/unqueue" use:enhance={removeSubmit} bind:this={removeForm} hidden>
+  <input type="hidden" name="requests" value={JSON.stringify(removal)} />
+</form>
 <form method="POST" action="?/skip" use:enhance={skipSubmit} bind:this={skipForm} hidden></form>
 <form method="POST" action={connectionAction === 'clearApp' ? '?/clearApp' : '?/disconnect'} use:enhance={connectionSubmit} bind:this={connectionForm} hidden></form>
 

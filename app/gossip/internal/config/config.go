@@ -67,6 +67,7 @@ type Config struct {
 	SpotifyBaseURL          string
 	SpotifyAccountsURL      string
 	SpotifyRateLimit        float64
+	SongQueueBridge         bool
 	SpotifyKeySubjectPrefix string
 
 	ClashRoyaleBaseURL   string
@@ -158,6 +159,7 @@ func Load() (*Config, error) {
 
 		SpotifyBaseURL:          env.Get("SPOTIFY_BASE_URL", "https://api.spotify.com"),
 		SpotifyAccountsURL:      env.Get("SPOTIFY_ACCOUNTS_URL", "https://accounts.spotify.com"),
+		SongQueueBridge:         env.GetBool("SONG_QUEUE_BRIDGE", true),
 		SpotifyRateLimit:        env.GetFloat("SPOTIFY_RATE_LIMIT", 30.0),
 		SpotifyKeySubjectPrefix: conf.SpotifyKeyPrefix.Get(),
 

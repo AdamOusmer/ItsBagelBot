@@ -211,7 +211,7 @@ func seedSongQueue(ctx context.Context, client valkey_go.Client) error {
 			doc.Current = &entry
 			continue
 		}
-		doc.Up = append(doc.Up, entry)
+		doc.Waiting = append(doc.Waiting, entry)
 	}
 	raw, err := codec.Marshal(doc)
 	if err != nil {

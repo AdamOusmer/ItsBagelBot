@@ -6,6 +6,7 @@
 package devruntime
 
 import (
+	"context"
 	"log"
 	"net"
 	"strings"
@@ -21,7 +22,9 @@ import (
 	lsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/logger"
+	"ItsBagelBot/pkg/songqueue"
 	uitemplates "ItsBagelBot/ui/templates"
 
 	"ItsBagelBot/web/console/kit"
@@ -49,7 +52,20 @@ func Build(env *config.Env, app *laravel.App) *services.Services {
 	} else {
 		client = unreachableValkey()
 	}
-	built, err := services.Assemble(app, cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(newRuntime(cfg)), Valkey: client, Catalog: catalog})
+	rt := newRuntime(cfg)
+	store := songqueue.NewValkeySongQueueStore(client, time.Hour, nil)
+	rt.routes[cfg.Subjects.Gossip+"."+gossiprpc.SpotifyUnqueue] = func(body object) any {
+		req := gossiprpc.SpotifyUnqueueRequest{ChannelID: text(body, "channel_id")}
+		ids, _ := body["request_ids"].([]any)
+		for _, id := range ids {
+			value, _ := id.(string)
+			req.IDs = append(req.IDs, value)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		return store.Unqueue(ctx, req)
+	}
+	built, err := services.Assemble(app, cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(rt), Valkey: client, Catalog: catalog})
 	if err != nil {
 		log.Fatalf("dev runtime: services: %T", err)
 	}

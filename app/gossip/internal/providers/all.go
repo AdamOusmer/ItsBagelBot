@@ -144,6 +144,7 @@ func appendSpotify(out []provider.Provider, cfg *config.Config, d provider.Deps,
 	return gated(out, log, d.SpotifyKeys == nil,
 		"spotify provider disabled: no credential resolver (modules spotify RPC unwired)",
 		spotify.New, spotify.Config{
+			Bridge:      cfg.SongQueueBridge,
 			BaseURL:     cfg.SpotifyBaseURL,
 			AccountsURL: cfg.SpotifyAccountsURL,
 			RateLimit:   cfg.SpotifyRateLimit,

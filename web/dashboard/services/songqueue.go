@@ -5,12 +5,14 @@ package services
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
+
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/console/platform/resilience"
@@ -39,21 +41,40 @@ func (s *Services) SpotifyAppStatus(ctx context.Context, userID twitchID) (spoti
 	return rpc.Request[spotifyrpc.AppStatusReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".app.status", Body: spotifyrpc.AppStatusRequest{UserID: userID}, Timeout: spotifyKeyTimeout})
 }
 
+func (s *Services) changeSpotify(ctx context.Context, id string, call rpc.Call) (spotifyrpc.RefreshTokenMutateReply, error) {
+	var reply spotifyrpc.RefreshTokenMutateReply
+	refused := errors.New("Spotify change refused")
+	err := pkgvalkey.ChangeSongConnection(ctx, pkgvalkey.Primary(s.Valkey), id, func(ctx context.Context) error {
+		var err error
+		reply, err = rpc.Reply[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, call)
+		if err == nil && reply.Error != "" {
+			return refused
+		}
+		return err
+	})
+	if errors.Is(err, refused) {
+		return reply, nil
+	}
+	return reply, err
+}
+
 func (s *Services) SpotifyAppSet(ctx context.Context, request spotifyrpc.AppSetRequest) (spotifyrpc.RefreshTokenMutateReply, error) {
-	return rpc.Reply[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".app.set", Body: request, Timeout: spotifyWriteTimeout})
+	return s.changeSpotify(ctx, request.UserID, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".app.set", Body: request, Timeout: spotifyWriteTimeout})
 }
 
 func (s *Services) SpotifyAppClear(ctx context.Context, userID twitchID) (spotifyrpc.RefreshTokenMutateReply, error) {
-	return rpc.Reply[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".app.clear", Body: spotifyrpc.AppClearRequest{UserID: userID}, Timeout: spotifyWriteTimeout})
+	return s.changeSpotify(ctx, string(userID), rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".app.clear", Body: spotifyrpc.AppClearRequest{UserID: userID}, Timeout: spotifyWriteTimeout})
 }
 
 func (s *Services) SpotifyClear(ctx context.Context, userID twitchID) (spotifyrpc.RefreshTokenMutateReply, error) {
-	return rpc.Reply[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".clear", Body: spotifyrpc.RefreshTokenClearRequest{UserID: userID}, Timeout: spotifyKeyTimeout})
+	return s.changeSpotify(ctx, string(userID), rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".clear", Body: spotifyrpc.RefreshTokenClearRequest{UserID: userID}, Timeout: spotifyKeyTimeout})
 }
 
 func (s *Services) SpotifySetToken(ctx context.Context, request spotifyrpc.RefreshTokenSetRequest) error {
-	_, err := rpc.Request[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".set", Body: request, Timeout: spotifyWriteTimeout})
-	return err
+	return pkgvalkey.ChangeSongConnection(ctx, pkgvalkey.Primary(s.Valkey), request.UserID, func(ctx context.Context) error {
+		_, err := rpc.Request[spotifyrpc.RefreshTokenMutateReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.SpotifyKey + ".set", Body: request, Timeout: spotifyWriteTimeout})
+		return err
+	})
 }
 
 func (s *Services) SpotifyExchange(ctx context.Context, request gossiprpc.Request) (gossiprpc.SpotifyExchangeReply, error) {
@@ -73,7 +94,7 @@ func (s *Services) SpotifyPlayerQueue(ctx context.Context, userID string) *gossi
 }
 
 func (s *Services) SpotifyNext(ctx context.Context, userID string) (gossiprpc.SpotifyPlayerReply, error) {
-	return rpc.Reply[gossiprpc.SpotifyPlayerReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.next", Body: gossiprpc.Request{ChannelID: userID}, Timeout: spotifyPlayerTimeout})
+	return rpc.Reply[gossiprpc.SpotifyPlayerReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.next", Body: gossiprpc.Request{ChannelID: userID}, Timeout: 17 * time.Second})
 }
 
 func (s *Services) SongqueueRewardCall(ctx context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error) {
@@ -83,6 +104,11 @@ func (s *Services) SongqueueRewardCall(ctx context.Context, verb string, request
 func (s *Services) SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error {
 	body := map[string]any{"type": outgress.TypeEventSub, "broadcaster_id": broadcasterID, "payload": map[string]string{"mode": outgress.ModeEnsureOptional}}
 	return s.RPC.PublishJSON(ctx, s.Config.Subjects.Outgress, body, false)
+}
+
+func (s *Services) RemoveSongRequests(ctx context.Context, req gossiprpc.SpotifyUnqueueRequest) (int, error) {
+	reply, err := rpc.Request[gossiprpc.SpotifyUnqueueReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + "." + gossiprpc.SpotifyUnqueue, Body: req, Timeout: spotifyKeyTimeout})
+	return reply.Removed, err
 }
 
 func (s *Services) SongqueueDoc(ctx context.Context, userID string) pkgvalkey.SongQueueDoc {
@@ -95,7 +121,7 @@ func (s *Services) SongqueueDoc(ctx context.Context, userID string) pkgvalkey.So
 
 func (s *Services) PublicSongQueueDoc(ctx context.Context, userID string) (pkgvalkey.SongQueueDoc, error) {
 	return resilience.Do(ctx, publicSongQueueBreaker, valkeyGuardTimeout, func(ctx context.Context) (pkgvalkey.SongQueueDoc, error) {
-		return pkgvalkey.ReadSongQueueDoc(ctx, s.Valkey, userID)
+		return pkgvalkey.ReadSongQueueDoc(ctx, pkgvalkey.Primary(s.Valkey), userID)
 	})
 }
 
