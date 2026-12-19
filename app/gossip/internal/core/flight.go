@@ -14,9 +14,9 @@ import (
 
 var errSharedFetchPanic = errors.New("gossip shared fetch panicked")
 
-func (c *Cache) load(ctx context.Context, fetch func(context.Context) (any, error)) (any, error) {
+func (c *Cache) load(ctx context.Context, fetch func(context.Context) (any, error)) (any, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	result := c.sf.DoChan(flightKey(ctx), func() (value any, err error) {
 		defer func() {
@@ -35,13 +35,13 @@ func (c *Cache) load(ctx context.Context, fetch func(context.Context) (any, erro
 	})
 	select {
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, false, ctx.Err()
 	case out := <-result:
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		RecordFetchError(ctx, out.Err)
-		return out.Val, out.Err
+		return out.Val, out.Shared, out.Err
 	}
 }
 
@@ -76,7 +76,7 @@ func (f cacheFlight[T, F]) resolve(ctx context.Context) (T, error) {
 		RecordFetchError(ctx, err)
 		return zero, err
 	}
-	result, err := f.cache.load(ctx, f.fill)
+	result, _, err := f.cache.load(ctx, f.fill)
 	if err != nil {
 		RecordFetchError(ctx, err)
 		return zero, err
@@ -141,7 +141,12 @@ func (f cacheFlight[T, F]) refresh(parent context.Context) {
 			return
 		}
 		RecordCacheOutcome(ctx, "refresh")
-		_, err = f.cache.load(ctx, f.refetch)
+		_, _, err = f.cache.load(ctx, f.refetch)
 		RecordCacheError(ctx, "refresh", err)
 	}()
+}
+
+func (c *Cache) Share(ctx context.Context, key string, fetch func(context.Context) (any, error)) (any, bool, error) {
+	ctx = context.WithValue(ctx, cacheGenerationKey{}, c.snapshot(ctx, key))
+	return c.load(ctx, fetch)
 }

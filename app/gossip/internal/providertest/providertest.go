@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -206,3 +207,24 @@ func (s *Sequence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Sequence) Hits() int { return int(s.hits.Load()) }
+
+func (s *MemStore) ExtendCooldown(_ context.Context, key string, wait time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	until := time.Now().Add(wait).UnixMilli()
+	previous, _ := strconv.ParseInt(string(s.m[key]), 10, 64)
+	if previous < until {
+		s.m[key] = []byte(strconv.FormatInt(until, 10))
+		s.ttls[key] = wait
+	}
+	return nil
+}
+
+func (s *MemStore) Increment(_ context.Context, key string, ttl time.Duration) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, _ := strconv.ParseInt(string(s.m[key]), 10, 64)
+	s.m[key] = []byte(strconv.FormatInt(n+1, 10))
+	s.ttls[key] = ttl
+	return n + 1, nil
+}

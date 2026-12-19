@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/gossip/internal/core"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/ratelimit"
+	"ItsBagelBot/pkg/songqueue"
 
 	"go.uber.org/zap"
 )
@@ -45,6 +46,7 @@ type DefSource interface {
 }
 
 type Deps struct {
+	Songs       *songqueue.SpotifyQueueObserver
 	Cache       *core.Cache
 	Limiter     *ratelimit.Limiter
 	Log         *zap.Logger

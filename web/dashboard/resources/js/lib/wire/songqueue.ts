@@ -8,6 +8,8 @@ export interface QueueProgress {
 }
 
 export interface QueueRow {
+  requestId: string;
+  delivery: 'waiting' | 'checking' | 'sent' | 'review' | '';
   tid: string;
   title: string;
   artists: string;

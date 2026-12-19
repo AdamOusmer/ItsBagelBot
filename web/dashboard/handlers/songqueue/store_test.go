@@ -90,6 +90,10 @@ func (f *fakeBackend) SpotifyClear(context.Context, string) (spotifyrpc.RefreshT
 	return spotifyrpc.RefreshTokenMutateReply{}, nil
 }
 
+func (f *fakeBackend) RemoveSongRequests(context.Context, gossiprpc.SpotifyUnqueueRequest) (int, error) {
+	return 0, errors.New("unexpected request removal")
+}
+
 func (f *fakeBackend) SpotifyNext(context.Context, string) (gossiprpc.SpotifyPlayerReply, error) {
 	return f.player, nil
 }

@@ -4,13 +4,11 @@
 package modules
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -23,139 +21,11 @@ import (
 	"go.uber.org/zap"
 )
 
-type fakeSongQueue struct {
-	current *engine.SongEntry
-	up      []engine.SongEntry
-}
-
-func (f *fakeSongQueue) Add(_ context.Context, _ uint64, e engine.SongEntry, limits engine.SongQueueLimits) (int, error) {
-	if err := limits.Check(engine.SongQueueSnapshot{Current: f.current, UpNext: f.up}, e.RequesterID); err != nil {
-		return 0, err
-	}
-	e.EnqueuedAt = time.Now().UnixMilli()
-	f.up = append(f.up, e)
-	return len(f.up), nil
-}
-
-func (f *fakeSongQueue) RetractOwn(_ context.Context, _ uint64, requesterID string) (engine.SongEntry, bool, error) {
-	for i := len(f.up) - 1; i >= 0; i-- {
-		if f.up[i].RequesterID == requesterID {
-			out := f.up[i]
-			out.Position = i + 1
-			f.up = append(f.up[:i], f.up[i+1:]...)
-			return out, true, nil
-		}
-	}
-	return engine.SongEntry{}, false, nil
-}
-
-func (f *fakeSongQueue) RemoveAt(_ context.Context, _ uint64, position int) (engine.SongEntry, bool, error) {
-	if position < 1 || position > len(f.up) {
-		return engine.SongEntry{}, false, nil
-	}
-	i := position - 1
-	out := f.up[i]
-	out.Position = i + 1
-	f.up = append(f.up[:i], f.up[i+1:]...)
-	return out, true, nil
-}
-
-func (f *fakeSongQueue) SyncPlaying(_ context.Context, _ uint64, trackID string) (bool, error) {
-	if trackID == "" {
-		return false, nil
-	}
-	if f.current != nil && f.current.TrackID == trackID {
-		return false, nil
-	}
-	for i := range f.up {
-		if f.up[i].TrackID == trackID {
-			entry := f.up[i]
-			f.current = &entry
-			f.up = f.up[i+1:]
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func (f *fakeSongQueue) SyncQueue(ctx context.Context, id uint64, player engine.PlayerQueueIDs, depth int) (engine.SongQueueSnapshot, error) {
-	f.syncQueueCurrent(ctx, id, player.CurrentID)
-	if len(player.UpcomingIDs) > 0 {
-		f.dropSkippedBefore(player.UpcomingIDs[0])
-	}
-	return f.Snapshot(ctx, id, depth)
-}
-
-func (f *fakeSongQueue) syncQueueCurrent(ctx context.Context, id uint64, currentID string) bool {
-	if currentID == "" {
-		return f.clearCurrent()
-	}
-	changed, _ := f.SyncPlaying(ctx, id, currentID)
-	if changed {
-		return true
-	}
-	if f.current != nil && f.current.TrackID != currentID {
-		return f.clearCurrent()
-	}
-	return false
-}
-
-func (f *fakeSongQueue) clearCurrent() bool {
-	if f.current == nil {
-		return false
-	}
-	f.current = nil
-	return true
-}
-
-func (f *fakeSongQueue) dropSkippedBefore(firstID string) bool {
-	for i, entry := range f.up {
-		if entry.TrackID != firstID {
-			continue
-		}
-		if i == 0 {
-			return false
-		}
-		f.up = f.up[i:]
-		return true
-	}
-	return false
-}
-
-func (f *fakeSongQueue) Advance(_ context.Context, _ uint64) (*engine.SongEntry, *engine.SongEntry, error) {
-	if len(f.up) == 0 {
-		out := f.current
-		f.current = nil
-		return out, nil, nil
-	}
-	head := f.up[0]
-	prev := f.current
-	f.current = &head
-	f.up = f.up[1:]
-	return prev, &head, nil
-}
-
-func (f *fakeSongQueue) Clear(_ context.Context, _ uint64) error {
-	f.current = nil
-	f.up = nil
-	return nil
-}
-
-func (f *fakeSongQueue) Snapshot(_ context.Context, _ uint64, upNext int) (engine.SongQueueSnapshot, error) {
-	snap := engine.SongQueueSnapshot{Current: f.current}
-	n := upNext
-	if n < 0 || n > len(f.up) {
-		n = len(f.up)
-	}
-	snap.UpNext = make([]engine.SongEntry, n)
-	copy(snap.UpNext, f.up[:n])
-	for i := range snap.UpNext {
-		snap.UpNext[i].Position = i + 1
-	}
-	return snap, nil
-}
-
 func songDeps(store engine.SongQueueStore, g engine.GossipCaller) engine.Deps {
+	if f, ok := store.(*fakeSongQueue); ok && g != nil {
+		g = queueGossip{GossipCaller: g, store: f}
+		store = queueClient{SongQueueStore: f, g: g}
+	}
 	return engine.Deps{SongQueue: store, Gossip: g, Log: zap.NewNop()}
 }
 
@@ -165,9 +35,10 @@ func srTrack(id, name, artist string) gossiprpc.SpotifyTrack {
 
 func srSearchGossip(tracks ...gossiprpc.SpotifyTrack) *fakeGossip {
 	return &fakeGossip{replies: map[string]any{
-		"spotify.search": gossiprpc.SpotifySearchReply{Tracks: tracks, ResolvedAs: "text"},
-		"spotify.queue":  gossiprpc.SpotifyPlayerReply{},
-		"spotify.next":   gossiprpc.SpotifyPlayerReply{},
+		"spotify.playerqueue": gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "background"}},
+		"spotify.search":      gossiprpc.SpotifySearchReply{Tracks: tracks, ResolvedAs: "text"},
+		"spotify.nowplaying":  playing(srTrack("background", "Playing", "Artist")),
+		"spotify.next":        gossiprpc.SpotifyPlayerReply{},
 	}}
 }
 
@@ -195,21 +66,22 @@ func TestSongRequestAddsResolvedTrack(t *testing.T) {
 	store := &fakeSongQueue{}
 	out := runChat(t, SongQueue(songDeps(store, g)), chatCtx("42", "alice"), "!sr brightside by the killers")
 	require.Len(t, g.calls, 2)
-	search, push := g.calls[0], g.calls[1]
+	search, check := g.calls[0], g.calls[1]
 	assert.Equal(t, "spotify", search.provider)
 	assert.Equal(t, "search", search.endpoint)
 	assert.Equal(t, "100", search.req.ChannelID, "the broadcaster id scopes gossip's per-channel credential")
 	assert.Equal(t, "brightside by the killers", search.req.Query)
 	assert.Equal(t, 1, search.req.Limit)
-	assert.Equal(t, "queue", push.endpoint)
-	assert.Equal(t, "t1", push.req.TrackID)
-	assert.Equal(t, "100", push.req.ChannelID)
+	assert.Equal(t, "playerqueue", check.endpoint)
+	assert.Equal(t, "100", check.req.ChannelID)
 	require.Len(t, store.up, 1)
 	got := store.up[0]
 	assert.NotZero(t, got.EnqueuedAt)
 	got.EnqueuedAt = 0
+	assert.NotEmpty(t, got.RequestID)
+	got.RequestID = ""
 	assert.Equal(t, engine.SongEntry{
-		TrackID: "t1", Title: "Mr. Brightside", Artists: []string{"The Killers"}, DurationMS: 222000,
+		OnlineOnly: true, TrackID: "t1", Title: "Mr. Brightside", Artists: []string{"The Killers"}, DurationMS: 222000,
 		RequesterID: "42", RequesterName: "alice",
 	}, got, "retract authorization keys on the twitch user id")
 	text := chatText(t, out)
@@ -273,17 +145,17 @@ func TestSongRequest(t *testing.T) {
 		{name: "subs are capped by the sub quota", config: `{"quotas":{"everyone":1,"sub":2}}`, badges: []string{"subscriber"}, repeat: 3, queued: 2, contains: []string{"limit (2"}},
 		{name: "a missing mod quota means unlimited", config: `{"quotas":{"everyone":1}}`, badges: []string{"moderator"}, repeat: 3, queued: 3},
 		{name: "the broadcaster is never capped", config: `{"quotas":{"everyone":1,"mod":1}}`, chatter: "100", badges: []string{"broadcaster"}, repeat: 3, queued: 3},
-		{name: "a player refusal rolls the add back and says why", queued: 0,
-			replies:  map[string]any{"spotify.queue": gossiprpc.SpotifyPlayerReply{Error: "no active Spotify device, start playing something first"}},
+		{name: "a player refusal prevents admission and says why", queued: 0,
+			replies:  map[string]any{"spotify.playerqueue": gossiprpc.SpotifyQueueReply{Error: "no active Spotify device, start playing something first"}},
 			contains: []string{"Spotify is not playing on any device"}},
-		{name: "a player transport failure rolls the add back without claiming a position", drop: "spotify.queue", queued: 0, excludes: []string{"#1"}},
+		{name: "a player transport failure prevents admission", drop: "spotify.playerqueue", queued: 0, excludes: []string{"#1"}},
 		{name: "a provider error maps to the setup line", replies: map[string]any{"spotify.search": gossiprpc.SpotifySearchReply{Error: "no Spotify connection on file"}},
 			contains: []string{"song requests are not set up yet"}},
 		{name: "a transport error stays generic", gossipErr: errors.New("connection reset"), contains: []string{"music lookup is down"}},
 		{name: "no results is friendly", text: "!sr zzzz", noTracks: true, contains: []string{"couldn’t find a close match on Spotify"}},
 		{name: "the played head reconciles before the position is chosen", text: "!sr human", queued: 1, current: "t1", contains: []string{"#1"},
 			store:   fakeSongQueue{up: []engine.SongEntry{entry("t1", "Played Already", "7", "bob")}},
-			replies: map[string]any{"spotify.nowplaying": playing(srTrack("t1", "Played Already", "Someone"))}},
+			replies: map[string]any{"spotify.playerqueue": gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "t1"}}}},
 		{name: "an unwired store keeps the module inert", noStore: true, silent: true},
 		{name: "an unwired gossip keeps the module inert", noGossip: true, silent: true},
 		{name: "a disabled path says it is off", config: `{"sr":{"enabled":false,"perm":"everyone"}}`, live: liveOnline, noCall: true, contains: []string{"turned off"}},

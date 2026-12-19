@@ -331,12 +331,17 @@ type SpotifyExchangeReply struct {
 }
 
 type SpotifyPlayerReply struct {
-	Error string `json:"error,omitempty"`
-	Code  string `json:"code,omitempty"`
+	PreviousID   string `json:"previous_id,omitempty"`
+	RetryAfterMS int64  `json:"retry_after_ms,omitempty"`
+	Error        string `json:"error,omitempty"`
+	Code         string `json:"code,omitempty"`
 }
 
 const (
 	SpotifyCodeInvalidClient = "invalid_client"
+	SpotifyCodeNotSent       = "spotify_not_sent"
+	SpotifyCodeWriteRefused  = "spotify_write_refused"
+	SpotifyCodeThrottled     = "spotify_throttled"
 	SpotifyCodeNoDevice      = "no_device"
 	SpotifyCodePremium       = "premium"
 	SpotifyCodeScope         = "scope"

@@ -50,6 +50,9 @@ func main() {
 	deps := buildDeps(gossipWiring{cfg: cfg, nc: nc, vc: valkeyClient, invalidations: h, log: log})
 	watchSpotify(core.Ctx, deps, h)
 
+	jobs := jobsWiring{ctx: core.Ctx, hubURL: core.NATSURL, cfg: cfg, rpc: nc, store: valkeyClient, log: log}
+	pages := jobs.prepareSongs(&deps)
+	jobs.deps = deps
 	active := providers.All(cfg, deps)
 	if len(active) == 0 {
 		log.Warn("no providers configured; gossip will answer nothing")
@@ -58,13 +61,15 @@ func main() {
 	svcboot.FatalIf(log, engine.Serve(wiring, cfg.SubjectPrefix, active),
 		"failed to subscribe provider endpoints")
 
+	svcboot.FatalIf(log, jobs.startSongs(wiring, pages), "failed to register song requests")
+
 	svcboot.ServeHealth(svcboot.Health{
 		Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: cfg.ListenAddr,
 	}, warpCheck())
 
 	logReady(active, cfg, log)
 
-	stopJobs := startJobs(jobsWiring{ctx: core.Ctx, hubURL: core.NATSURL, cfg: cfg, deps: deps, rpc: nc, store: valkeyClient, log: log})
+	stopJobs := startJobs(jobs)
 	core.Await()
 	stopJobs()
 }

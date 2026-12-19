@@ -75,3 +75,29 @@ go test ./app/gossip/internal/providers/custom
 ```
 
 For changes shared with bot variables, also test the relevant Sesame module/engine packages. For WARP routing changes, inspect [the sidecar guide](../warp/context.md) and [deployment](../../deploy/k8s/gossip.yaml).
+
+## Song requests
+
+Gossip owns Spotify queue observation and writes. The request handler in
+[songs.go](songs.go) serves Sesame commands. Dashboard removals use the separate
+`spotify.unqueue` subject. It accepts a channel and a selection of request
+IDs. If any selected item has moved into playback or delivery, the entire
+selection stays unchanged. The dashboard cannot invoke Sesame’s command
+subject. Sesame sends Gossip the module, chat and live decisions. The
+module configuration stays in Sesame.
+
+Concurrent admissions and dashboard reads share one playback observation
+per channel per instance. Each caller receives its own copy. Gossip checks
+each viewer’s quota when committing their request. Both clients use the guarded
+`spotify.next` endpoint. Only the observer can submit a track. It holds
+the first request for up to ten seconds, shortens that wait near the end of
+a track and expedites a chat or dashboard skip. A desktop skip is detected
+by the next playback observation. An uncertain submission stays blocked until
+verified, dismissed or expired.
+
+[Song pages](song_pages.go) receive overlay presence and publish frames.
+The [watch](../../pkg/songqueue/songwatch/watch.go) combines page leases and
+request work per channel. Valkey notifications wake the scheduler. A shared
+due index recovers missed notifications. The last page closing leaves active
+requests scheduled. Pending redemption decisions remain until Sesame confirms
+publication to Twitch outgress.

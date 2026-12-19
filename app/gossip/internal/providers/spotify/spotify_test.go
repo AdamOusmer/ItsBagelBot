@@ -328,7 +328,7 @@ func spotify403(message string) http.HandlerFunc {
 
 func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 	queue := gossiprpc.Request{ChannelID: "2", TrackID: "3n3Ppam7vgaVa1iaRUc9Lp"}
-	providertest.RunCases(t, newPlayerProvider, "queue", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
+	providertest.RunCases(t, writeHarness, "queue", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
 		{Name: "TestQueueSendsURIAsQueryParam", Req: queue,
 			Upstream: func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, http.MethodPost, r.Method)
@@ -341,6 +341,9 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 		{Name: "TestQueueSucceedsOn200WithBody", Req: queue,
 			Upstream: providertest.Respond(http.StatusOK, `{}`),
 			Want:     gossiprpc.SpotifyPlayerReply{}},
+		{Name: "TestQueueThrottled", Req: queue,
+			Upstream: providertest.Respond(http.StatusTooManyRequests, `{"error":{"status":429,"message":"Too many requests"}}`),
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify is rate limiting requests right now, try again in a moment", Code: gossiprpc.SpotifyCodeThrottled, RetryAfterMS: 30000}},
 		{Name: "TestQueueMapsNoActiveDevice", Req: queue,
 			Upstream: providertest.Respond(http.StatusNotFound, `{"error":{"status":404,"message":"NO_ACTIVE_DEVICE"}}`),
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "no active Spotify device, start playing something first", Code: gossiprpc.SpotifyCodeNoDevice}},
@@ -349,7 +352,7 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "the Spotify connection is missing playback control, reconnect it on the dashboard", Code: gossiprpc.SpotifyCodeScope}},
 		{Name: "TestQueueDoesNotMapUnrecognized403ToReconnect", Req: queue,
 			Upstream: spotify403("User not registered in the Developer Dashboard"),
-			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now"}},
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now", Code: gossiprpc.SpotifyCodeWriteRefused}},
 		{Name: "TestQueueMissingTrack", Req: gossiprpc.Request{ChannelID: "2"},
 			Upstream: providertest.Forbid(t),
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "missing track"}},
@@ -359,7 +362,7 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 func TestNextRepliesMapSpotifyResponses(t *testing.T) {
 	next := gossiprpc.Request{ChannelID: "2"}
 	refusal := func(status int, body string) http.HandlerFunc { return providertest.Respond(status, body) }
-	providertest.RunCases(t, newPlayerProvider, "next", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
+	providertest.RunCases(t, writeHarness, "next", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
 		{Name: "TestNextSkipsWithNoBody", Req: next,
 			Upstream: func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, http.MethodPost, r.Method)
@@ -382,7 +385,7 @@ func TestNextRepliesMapSpotifyResponses(t *testing.T) {
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "your Spotify connection needs to be set up again", Code: gossiprpc.SpotifyCodeReauth}},
 		{Name: "TestNextRefusalCarriesCode: unrecognized", Req: next,
 			Upstream: refusal(http.StatusForbidden, `{"error":{"status":403,"message":"nope"}}`),
-			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now"}},
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now", Code: gossiprpc.SpotifyCodeWriteRefused}},
 	})
 }
 
@@ -492,4 +495,15 @@ func TestRefreshTokenCustody(t *testing.T) {
 			}
 		})
 	}
+}
+
+func writeHarness(t testing.TB, upstream http.Handler) provider.Provider {
+	mint, _ := newMintServer(t, "tok-1")
+	deps := providertest.Deps(providertest.NewMemStore())
+	deps.SpotifyKeys = fakeKeys{key: "rt-1"}
+	b := provider.NewProvider(providerName, deps).Trusted()
+	p := newAPI(Config{BaseURL: providertest.Upstream(t, upstream), AccountsURL: providertest.Upstream(t, mint)}, deps, b)
+	b.Endpoint("queue").Timeout(nowplayingTimeout).Handle(func(ctx context.Context, req gossiprpc.Request) any { return p.queueTrack(ctx, req) })
+	b.Endpoint("next").Timeout(nowplayingTimeout).Handle(func(ctx context.Context, req gossiprpc.Request) any { return p.next(ctx, req) })
+	return b.Build()
 }

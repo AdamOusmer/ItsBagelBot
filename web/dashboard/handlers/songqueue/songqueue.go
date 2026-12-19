@@ -17,7 +17,7 @@ import (
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/catalog"
-	pkgvalkey "ItsBagelBot/pkg/valkey"
+	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/oauth"
@@ -53,13 +53,10 @@ func RegisterEdge(r *routing.Router, _ *services.Services) {
 	r.Get("/sr/{user}/data", SongRequestData)
 }
 
-func docEmpty(doc pkgvalkey.SongQueueDoc) bool {
-	return doc.Current == nil && len(doc.Up) == 0
-}
-
 func queueView(ctx context.Context, svc *services.Services, userID string, connected bool) QueueView {
 	doc := svc.SongqueueDoc(ctx, userID)
-	if !connected || docEmpty(doc) {
+	pendingOnly := doc.Current == nil && len(doc.Up) == 0
+	if !connected || pendingOnly {
 		return ShapeQueue(doc, nil, time.Now().UnixMilli())
 	}
 	return ShapeQueue(doc, svc.SpotifyPlayerQueue(ctx, userID), time.Now().UnixMilli())
@@ -164,6 +161,7 @@ func queue(r *web.Request) *web.Response {
 }
 
 type actionForm struct {
+	Requests         string `json:"requests"`
 	ClientID         string `json:"client_id"`
 	ClientSecret     string `json:"client_secret"`
 	IsEnabled        string `json:"is_enabled"`
@@ -340,6 +338,18 @@ func runSkip(ctx context.Context, store Store, _ actionForm) (outcome, error) {
 	return settle(result, ""), err
 }
 
+func runUnqueue(ctx context.Context, store Store, form actionForm) (outcome, error) {
+	selected := gossiprpc.SpotifyUnqueueRequest{ChannelID: store.userID}
+	if err := codec.Unmarshal([]byte(form.Requests), &selected.IDs); err != nil || !selected.ValidSelection() {
+		return settle(Result{Code: "invalid_selection"}, ""), nil
+	}
+	count, err := store.backend.RemoveSongRequests(ctx, selected)
+	if err == nil && count != len(selected.IDs) {
+		return settle(Result{Code: "queue_changed"}, ""), nil
+	}
+	return outcome{detail: strconv.Itoa(count)}, err
+}
+
 func runTriggers(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	result, err := store.SaveDisabledTriggers(ctx, form.DisabledTriggers)
 	detail := form.DisabledTriggers
@@ -360,6 +370,7 @@ var operations = map[string]operation{
 	"deleteReward": {"reward_delete", runDeleteReward},
 	"disconnect":   {"disconnect", runDisconnect},
 	"skip":         {"skip", runSkip},
+	"unqueue":      {"unqueue", runUnqueue},
 	"triggers":     {"triggers", runTriggers},
 }
 

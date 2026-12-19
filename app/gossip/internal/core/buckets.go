@@ -27,10 +27,6 @@ func pacedBucket(limit, windowSeconds, maxBurst float64) (burst, refillPerSecond
 	return burst, refillPerSecond
 }
 
-func strictBucket(limit, windowSeconds float64) (burst, refillPerSecond float64) {
-	return pacedBucket(limit, windowSeconds, math.Floor(limit/2))
-}
-
 func NewBuckets(key string, capacity, windowSeconds float64) Buckets {
 	return NewPacedBuckets(key, capacity, windowSeconds, math.Floor(capacity/2))
 }
@@ -83,4 +79,15 @@ func enforceOrdered(ctx context.Context, limiter *ratelimit.Limiter, pair [2]rat
 	return &UpstreamError{
 		Status: http.StatusTooManyRequests, Message: message, LocalDeny: true, RetryAfter: retryAfter,
 	}
+}
+
+func (b Buckets) EnforceWithReserve(ctx context.Context, limiter *ratelimit.Limiter, reserve int) error {
+	if limiter == nil {
+		return nil
+	}
+	ok, retry, err := limiter.AllowWithReserve(ctx, b.general.ForKey(b.key), reserve)
+	if err != nil || ok {
+		return err
+	}
+	return &UpstreamError{Status: http.StatusTooManyRequests, Message: "rate limit exceeded", LocalDeny: true, RetryAfter: retry}
 }

@@ -61,6 +61,7 @@ type Config struct {
 	LeaderboardBaseURL      string
 	QueueBaseURL            string
 	GossipRPCPrefix         string
+	CheckSongRollout        bool
 	LoyaltyRPCPrefix        string
 	OutgressRPCPrefix       string
 }
@@ -118,7 +119,8 @@ func Load() *Config {
 		LeaderboardBaseURL: strings.TrimRight(env.Get("SESAME_LEADERBOARD_BASE_URL", "https://leaderboard.itsbagelbot.com"), "/"),
 		QueueBaseURL:       strings.TrimRight(env.Get("SESAME_QUEUE_BASE_URL", "https://queue.itsbagelbot.com"), "/"),
 
-		GossipRPCPrefix: conf.GossipPrefix.Get(),
+		CheckSongRollout: env.GetBool("CHECK_SONG_ROLLOUT", false),
+		GossipRPCPrefix:  conf.GossipPrefix.Get(),
 
 		LoyaltyRPCPrefix: conf.LoyaltyPrefix.Get(),
 

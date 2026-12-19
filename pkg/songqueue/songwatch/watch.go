@@ -19,35 +19,42 @@ import (
 )
 
 const (
-	dueKey      = "songwatch:due"
-	wakeChannel = "songwatch:wake"
+	dueKey      = valkey.SongWatchDue
+	wakeChannel = valkey.SongWatchWake
 	leasePrefix = "songwatch:lease:"
 	pagesPrefix = "songwatch:pages:"
 
 	pageTTL    = 90 * time.Second
+	idleDelay  = time.Minute
 	pollEvery  = 10 * time.Second
 	endSlack   = time.Second
 	errorDelay = 30 * time.Second
 	maxJitter  = time.Second
 
 	sweepPoll = 5 * time.Second
-	leaseTTL  = 15 * time.Second
+	leaseTTL  = 30 * time.Second
 	dueBatch  = 100
 )
 
 type Observation struct {
 	Hold      time.Duration
 	Remaining time.Duration
+	Drained   bool
+	HandoffIn time.Duration
 }
 
-type Observer func(ctx context.Context, channel uint64) (Observation, error)
+type Observer func(ctx context.Context, channel uint64, overlay bool) (Observation, error)
 
 type Watch struct {
-	client  valkey_go.Client
-	due     valkey.DueIndex
-	observe Observer
-	jitter  func() time.Duration
-	log     *zap.Logger
+	MigrateLegacy bool
+	jobs          sync.WaitGroup
+	running       sync.Map
+	wake          chan struct{}
+	client        valkey_go.Client
+	due           valkey.DueIndex
+	observe       Observer
+	jitter        func() time.Duration
+	log           *zap.Logger
 }
 
 func New(client valkey_go.Client, observe Observer, log *zap.Logger) *Watch {
@@ -55,6 +62,7 @@ func New(client valkey_go.Client, observe Observer, log *zap.Logger) *Watch {
 		log = zap.NewNop()
 	}
 	return &Watch{
+		wake:    make(chan struct{}, 1),
 		client:  valkey.Primary(client),
 		due:     valkey.DueIndex{Key: dueKey},
 		observe: observe,
@@ -93,38 +101,72 @@ func (w *Watch) watched(ctx context.Context, channel uint64) (bool, error) {
 	return next >= 0, err
 }
 
-func nextLook(obs Observation, err error) time.Duration {
+func nextLook(obs Observation, err error, overlay bool) time.Duration {
 	switch {
-	case err != nil:
-		return errorDelay
 	case obs.Hold > 0:
 		return obs.Hold
-	case endsBeforeNextPoll(obs.Remaining):
-		return obs.Remaining + endSlack
+	case err != nil && obs.HandoffIn <= 0:
+		return errorDelay
+	case obs.Drained:
+		return 0
+	case obs.HandoffIn > 0:
+		return handoffDelay(obs.HandoffIn, overlay)
+	}
+	return playbackDelay(obs.Remaining, overlay)
+}
+
+func playbackDelay(remaining time.Duration, overlay bool) time.Duration {
+	switch {
+	case !overlay && remaining <= 0:
+		return idleDelay
+	case !overlay, remaining > 0 && remaining < pollEvery:
+		return remaining + endSlack
 	}
 	return pollEvery
 }
 
-func endsBeforeNextPoll(remaining time.Duration) bool {
-	return remaining > 0 && remaining < pollEvery
+func handoffDelay(delay time.Duration, overlay bool) time.Duration {
+	if overlay {
+		return min(delay, pollEvery)
+	}
+	return delay
 }
 
 func (w *Watch) Run(ctx context.Context) {
-	wake := make(chan struct{}, 1)
-	go w.listen(ctx, wake)
+	defer w.jobs.Wait()
+	go w.listen(ctx, wakeChannel, w.notify)
+	pending := w.MigrateLegacy
 	for ctx.Err() == nil {
-		pause(ctx, wake, w.sweep(ctx))
+		if pending {
+			pending = w.migrate(ctx)
+		}
+		pause(ctx, w.wake, w.sweep(ctx))
 	}
 }
 
-func (w *Watch) listen(ctx context.Context, wake chan<- struct{}) {
+func (w *Watch) migrate(ctx context.Context) bool {
+	if err := valkey.MigrateSongWatches(ctx, w.client, dueBatch); err != nil {
+		w.log.Warn("songwatch migration failed", zap.Error(err))
+		return true
+	}
+	return false
+}
+
+func (w *Watch) notify() {
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (w *Watch) listen(ctx context.Context, subject string, notify func()) {
 	for ctx.Err() == nil {
-		err := valkey.OnPublish(ctx, w.client, wakeChannel, func() {
-			select {
-			case wake <- struct{}{}:
-			default:
+		sub := valkey_go.WithOnSubscriptionHook(ctx, func(event valkey_go.PubSubSubscription) {
+			if event.Kind == "subscribe" {
+				notify()
 			}
 		})
+		err := valkey.OnPublish(sub, w.client, subject, notify)
 		if ctx.Err() != nil {
 			return
 		}
@@ -149,18 +191,37 @@ func (w *Watch) sweep(ctx context.Context) time.Duration {
 		w.log.Warn("songwatch sweep failed", zap.Error(err))
 		return sweepPoll
 	}
-	var looks sync.WaitGroup
-	for _, member := range members {
-		looks.Go(func() { w.logFailure(ctx, member, w.look(ctx, member)) })
+	var drain func()
+	if len(members) == dueBatch {
+		drain = sync.OnceFunc(w.notify)
 	}
-	looks.Wait()
+	for _, member := range members {
+		w.start(ctx, member, drain)
+	}
 	if next >= 0 {
 		return min(next+time.Millisecond, sweepPoll)
 	}
 	return sweepPoll
 }
 
-func (w *Watch) look(ctx context.Context, member string) error {
+func (w *Watch) start(ctx context.Context, member string, drain func()) {
+	if w.running.CompareAndSwap(member, false, true) {
+		return
+	}
+	if _, busy := w.running.LoadOrStore(member, false); busy {
+		return
+	}
+	w.jobs.Go(func() {
+		err := w.look(ctx, member, drain)
+		again, _ := w.running.LoadAndDelete(member)
+		if again == true {
+			w.notify()
+		}
+		w.logFailure(ctx, member, err)
+	})
+}
+
+func (w *Watch) look(ctx context.Context, member string, drain func()) error {
 	work, cancel := context.WithTimeout(ctx, leaseTTL-time.Second)
 	defer cancel()
 	lock := valkey.NewOwnerLock(w.client, leasePrefix+member, uuid.NewString())
@@ -168,31 +229,42 @@ func (w *Watch) look(ctx context.Context, member string) error {
 	if err != nil || !owned {
 		return err
 	}
-	err = w.step(work, member)
+	err = w.step(work, member, drain)
 	release, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer stop()
 	return errors.Join(err, lock.Release(release))
 }
 
-func (w *Watch) step(ctx context.Context, member string) error {
+func (w *Watch) step(ctx context.Context, member string, drain func()) error {
 	channel, err := strconv.ParseUint(member, 10, 64)
 	if err != nil {
 		return errors.Join(err, w.due.Remove(ctx, w.client, member))
 	}
-	watched, err := w.watched(ctx, channel)
-	if err != nil {
-		return errors.Join(err, w.lookAgain(ctx, member, errorDelay))
+	job, due, err := w.due.Reserve(ctx, w.client, valkey.DueEntry{Member: member, After: leaseTTL})
+	if err != nil || !due {
+		return err
 	}
-	if !watched {
-		return w.due.Remove(ctx, w.client, member)
+	if drain != nil {
+		drain()
 	}
-	obs, lookErr := w.observe(ctx, channel)
-	return errors.Join(lookErr, w.lookAgain(ctx, member, nextLook(obs, lookErr)))
+	after, err := w.runJob(ctx, channel)
+	if after > 0 {
+		after += w.jitter()
+	}
+	finishErr := job.Finish(ctx, w.client, after)
+	if after > 0 && after < sweepPoll {
+		w.notify()
+	}
+	return errors.Join(err, finishErr)
 }
 
-func (w *Watch) lookAgain(ctx context.Context, member string, after time.Duration) error {
-	_, err := w.due.Renew(ctx, w.client, valkey.DueEntry{Member: member, After: after + w.jitter()})
-	return err
+func (w *Watch) runJob(ctx context.Context, channel uint64) (time.Duration, error) {
+	overlay, err := w.watched(ctx, channel)
+	if err != nil {
+		return errorDelay, err
+	}
+	obs, err := w.observe(ctx, channel, overlay)
+	return nextLook(obs, err, overlay), err
 }
 
 func (w *Watch) logFailure(ctx context.Context, member string, err error) {

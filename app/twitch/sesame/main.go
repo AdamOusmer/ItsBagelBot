@@ -117,6 +117,7 @@ func main() {
 
 	prepareHotPath(w)
 	svcboot.FatalIf(log, registerAutomationRPC(w, pipe, core.NR), "failed to subscribe automation rpc")
+	svcboot.FatalIf(log, registerSongRPC(w, deps, core.NR), "song channel RPC failed")
 	svcboot.FatalIf(log, registerVoiceTestRPC(w, deps, core.NR), "failed to subscribe voice test rpc")
 	svcboot.FatalIf(log, registerGiveawayRPC(w, deps, loyalty, core.NR), "failed to subscribe giveaway rpc")
 

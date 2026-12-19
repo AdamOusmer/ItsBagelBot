@@ -671,12 +671,10 @@ accounts:
                         - $JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs
-                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
                         - overlays.session.presence.reply.*
-                        - overlays.presence.*
             gossip_jobs_bus:
                 publish:
                     allow:
@@ -693,9 +691,11 @@ accounts:
                         - $JS.API.STREAM.INFO.OBJ_OVERLAYS_MEDIA
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
                         - $JS.API.DIRECT.GET.OBJ_OVERLAYS_MEDIA.$O.OVERLAYS_MEDIA.M.*
+                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.presence.*
             overlays_feed_bus:
                 publish:
                     allow:
@@ -768,6 +768,10 @@ accounts:
               from: GOSSIP_RPC
             - service: rpc.gossip.spotify.next.node.*
               from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.unqueue
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.unqueue.node.*
+              from: GOSSIP_RPC
             - service: rpc.gossip.custom.fetch
               from: GOSSIP_RPC
             - service: rpc.gossip.custom.fetch.node.*
@@ -836,6 +840,10 @@ accounts:
             - service: rpc.health.gossip.node.*
             - service: rpc.gossip.>
         imports:
+            - service: rpc.internal.sesame.song
+              from: WORKER_RPC
+            - service: rpc.internal.sesame.song.node.*
+              from: WORKER_RPC
             - service: rpc.internal.govee.key.>
               from: MODULES_RPC
             - service: rpc.internal.spotify.key.>
@@ -1240,6 +1248,10 @@ accounts:
             users_rpc: {}
     WORKER_RPC:
         exports:
+            - service: rpc.internal.sesame.song
+              accounts: [GOSSIP_RPC]
+            - service: rpc.internal.sesame.song.node.*
+              accounts: [GOSSIP_RPC]
             - service: rpc.health.sesame
             - service: rpc.health.sesame.node.*
             - service: rpc.automations.run

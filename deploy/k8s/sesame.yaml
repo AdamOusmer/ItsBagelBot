@@ -89,6 +89,8 @@ spec:
           image: ghcr.io/adamousmer/itsbagelbot/sesame:main-1797375134-51d6612463a3@sha256:6a0d8b2f906b41e24ce7f062cd053dae7151875433e31565efd8b05c8b839707
           imagePullPolicy: IfNotPresent
           env:
+            - name: CHECK_SONG_ROLLOUT
+              value: "true"
             - name: NATS_HOST
               value: nats
             - name: NATS_URL

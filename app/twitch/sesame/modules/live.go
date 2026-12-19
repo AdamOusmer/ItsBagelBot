@@ -50,6 +50,7 @@ func liveOnlineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			if !applied {
 				return nil
 			}
+			wakeSongWatch(wctx, d, id, log)
 			feedErr := publishSession(wctx, d, id, session)
 			wakeErr := wakeDraw(wctx, d.Draw, id)
 			if err := d.Greet.ResetGreets(wctx, id); err != nil {
@@ -92,6 +93,7 @@ func liveOfflineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			if !applied {
 				return nil
 			}
+			wakeSongWatch(wctx, d, id, log)
 			feedErr := publishSession(wctx, d, id, session)
 			if d.Timers != nil {
 				d.Timers.DisarmAll(wctx, id)
