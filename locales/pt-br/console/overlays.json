@@ -121,6 +121,7 @@
   "songGradient": "Gradiente",
   "songCover": "Cores da capa",
   "songProgressColor": "Cor da barra de progresso",
+  "songColors": "Cores",
   "songColor": "Cor",
   "songType": "Tipo",
   "songGradientKind": {
@@ -135,6 +136,7 @@
   "songFade": "Suavidade",
   "songOpacity": "Opacidade",
   "songAngle": "Direção",
+  "songPlayer": "Reprodutor",
   "songUpNext": "A seguir",
   "songUpNextHint": "Mostra os próximos pedidos de música.",
   "invalidSongStyle": "Escolha um estilo.",

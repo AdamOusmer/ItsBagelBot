@@ -6,9 +6,6 @@
   --bb-tab-selected: var(--bb-white);
   --bb-range-fill: linear-gradient(90deg, var(--bb-green-glow), #a3bba0 54%, var(--bb-tan) 92%, var(--bb-tan-light));
   --bb-range-thumb: var(--bb-primary-fill);
-}
-
-:root:not(:has(.dashboard-shell--studio)) {
   --bb-radius-sm: 12px;
   --bb-radius-md: 20px;
   --bb-radius-lg: 24px;

@@ -121,6 +121,7 @@
   "songGradient": "Verlauf",
   "songCover": "Coverfarben",
   "songProgressColor": "Farbe der Fortschrittsleiste",
+  "songColors": "Farben",
   "songColor": "Farbe",
   "songType": "Typ",
   "songGradientKind": {
@@ -135,6 +136,7 @@
   "songFade": "Übergang",
   "songOpacity": "Deckkraft",
   "songAngle": "Richtung",
+  "songPlayer": "Player",
   "songUpNext": "Als Nächstes",
   "songUpNextHint": "Zeige die nächsten Musikwünsche.",
   "invalidSongStyle": "Wähle einen Stil.",

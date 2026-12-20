@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte';
   import Input from './Input.svelte';
   import '../styles/elements/swatch.css';
+  import '../styles/elements/fit.css';
   import PickerPanel from './PickerPanel.svelte';
   import { getUiI18n } from './i18n';
   import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../lib/color';
@@ -15,6 +16,7 @@
   type Own = {
     value?: string;
     compact?: boolean;
+    row?: boolean;
     anchor?: HTMLElement;
     open?: boolean;
     swatches?: readonly string[];
@@ -30,7 +32,7 @@
 
   const i18n = getUiI18n();
   let {
-    value = $bindable('#000000'), swatches = [], compact = false, anchor, open = $bindable(false), label, id, name, form,
+    value = $bindable('#000000'), swatches = [], compact = false, row = false, anchor, open = $bindable(false), label, id, name, form,
     disabled = false, invalid = false, class: className = '', onValueChange, ...rest
   }: Own & Omit<HTMLButtonAttributes, keyof Own> = $props();
 
@@ -144,14 +146,17 @@
     <Icon name="chevron" size={14} />
   </Button>
 {:else if !anchor}
-<button bind:this={btnEl} id={controlId} type="button" class={classes} {disabled}
-  aria-label={label} aria-labelledby={label ? undefined : labelledBy}
+<button bind:this={btnEl} id={controlId} type="button" class={classes} class:bb-color--row={row} {disabled}
+  aria-label={row ? undefined : label} aria-labelledby={label ? undefined : labelledBy}
   style:--cp-color={hex}
   {...rest}
   onclick={() => (open = !open)}>
+  {#if row}<span class="bb-color__label"><bb-fit>{label ?? i18n.t('color.label')}</bb-fit></span>{/if}
   <span class="bb-color__dot" aria-hidden="true"></span>
   <span class="bb-color__hex" id="{controlId}-value">{hex.toUpperCase()}</span>
-  <svg class="bb-color__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+  {#if !row}
+    <svg class="bb-color__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+  {/if}
 </button>
 {/if}
 

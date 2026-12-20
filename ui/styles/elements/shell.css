@@ -52,13 +52,18 @@
     display: contents;
   }
 
-  .bb-shell--immersive .bb-shell__stage { position: relative; }
-
-  .bb-shell--immersive .bb-topbar {
-    position: absolute;
-    inset-inline: 0;
-    margin-top: 0;
+  .bb-shell--immersive {
+    height: 100dvh;
+    min-height: 0;
   }
+
+  .bb-shell--immersive .bb-shell__stage,
+  .bb-shell--immersive .bb-shell__main,
+  .bb-shell--immersive .bb-shell__canvas {
+    min-height: 0;
+  }
+
+  .bb-shell--immersive .bb-topbar { flex: none; }
 
   @media (max-width: 760px) {
     .bb-shell--immersive .bb-topbar {
@@ -167,10 +172,6 @@
     --rail-bg: color-mix(in srgb, var(--bb-inset-bg) 60%, var(--bb-black));
   }
 
-  .bb-shell--split-rail.bb-shell--immersive {
-    --rail-corner: 0px;
-  }
-
   .bb-shell--split-rail .bb-rail {
     --rail-width: clamp(216px, 16vw, 232px);
     --rail-chevron-width: 32px;
@@ -189,8 +190,8 @@
       z-index: 1;
     }
 
-    .bb-shell--split-rail:not(.bb-shell--immersive) .bb-shell__stage::before,
-    .bb-shell--split-rail:not(.bb-shell--immersive) .bb-shell__stage::after {
+    .bb-shell--split-rail .bb-shell__stage::before,
+    .bb-shell--split-rail .bb-shell__stage::after {
       content: "";
       position: sticky;
       z-index: 2;

@@ -121,6 +121,7 @@
   "songGradient": "Градиент",
   "songCover": "Цвета обложки",
   "songProgressColor": "Цвет шкалы прогресса",
+  "songColors": "Цвета",
   "songColor": "Цвет",
   "songType": "Тип",
   "songGradientKind": {
@@ -135,6 +136,7 @@
   "songFade": "Растушёвка",
   "songOpacity": "Непрозрачность",
   "songAngle": "Направление",
+  "songPlayer": "Плеер",
   "songUpNext": "Далее",
   "songUpNextHint": "Показывать следующие заявки на песни.",
   "invalidSongStyle": "Выберите стиль.",

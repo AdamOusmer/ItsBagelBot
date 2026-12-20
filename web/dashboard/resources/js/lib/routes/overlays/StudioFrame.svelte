@@ -28,7 +28,7 @@
     editor: { canSave: boolean; dirty: boolean; status: Exclude<SaveState, 'live'>; save: () => Promise<void>; cancel: () => void };
     library?: string;
     page?: boolean;
-    children: Snippet<[boolean, boolean, Snippet?]>;
+    children: Snippet<[boolean, Snippet?]>;
   } = $props();
 
   const { t } = getI18n();
@@ -145,17 +145,19 @@
 
 {#if page}
   <EditorStage class="bb-editor-stage--compact-panels bb-editor-stage--docked"
-    style="--stage-bar-h: max(80px, calc(var(--bb-topbar-height) + 12px)); --editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
+    style="--stage-bar-h: 0px; --editor-panel-left: 268px; --editor-panel-right: 360px;"
     leftPanel={gallery && (desktop.current || stylesOpen) ? leftPanel : undefined} leftPanelHidden={!stylesOpen}
     rightPanel={settingsOpen ? rightPanel : undefined}>
     <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>
-    {@render children(stylesOpen, comparing && editor.dirty, desktop.current ? undefined : topStart)}
+    <div class="workspace" class:has-left={stylesOpen}>
+      {@render children(comparing && editor.dirty, desktop.current ? undefined : topStart)}
+    </div>
   </EditorStage>
 {:else}
   <div class="embedded">
     <Heading level={6} as="h2">{title}</Heading>
     <div class="row">{@render topStart()}{@render topEnd()}</div>
-    {@render children(false, comparing && editor.dirty)}
+    {@render children(comparing && editor.dirty)}
     <div class="panels">
       {#if stylesOpen}{@render leftPanel()}{/if}
       {#if settingsOpen}{@render rightPanel()}{/if}
@@ -167,14 +169,32 @@
     tone="danger" onConfirm={discard.confirm} onCancel={discard.cancel} />
 
 <style>
+  .workspace {
+    position: absolute;
+    inset: var(--bb-space-4) var(--bb-space-4) max(var(--bb-space-4), env(safe-area-inset-bottom));
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  @media (max-height: 520px) {
+    .workspace { grid-template-rows: minmax(180px, 1fr) auto; overflow: auto; }
+  }
+  @media (min-width: 1280px) {
+    .workspace {
+      --panel-clearance: calc(2 * var(--bb-space-4));
+      inset-inline-end: calc(var(--editor-panel-right) + var(--panel-clearance));
+    }
+    .workspace.has-left { inset-inline-start: calc(var(--editor-panel-left) + var(--panel-clearance)); }
+  }
+  @media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+    .workspace { transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo); }
+  }
   .tools, .draft, .row, .sheet-head { display: flex; align-items: center; gap: var(--bb-space-2); }
   .tools { --field-mb: 0; }
   .sep { inline-size: 1px; block-size: 18px; background: var(--bb-border); }
   .draft[inert] { visibility: hidden; }
   .sheet-head { justify-content: space-between; }
   .settings, :global(.inspector-card) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .settings { border-inline-start: 1px solid rgba(var(--bb-white-rgb), .08); }
-  .settings :global(.inspector-scroll) { padding: 16px 12px 24px 24px; }
+  .settings :global(.inspector-scroll) { padding: var(--bb-space-4) var(--bb-space-3) var(--bb-space-5) var(--bb-space-4); }
   :global(.inspector-scroll) { flex: 1; min-height: 0; padding: 18px; --field-mb: 0; }
   .embedded { display: grid; gap: var(--bb-space-4); margin-block: var(--bb-space-6); }
   .row { flex-wrap: wrap; }

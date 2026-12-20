@@ -11,10 +11,9 @@
   import { studioPreviewUrl, type StudioConfig } from './links';
   import PreviewStage from './PreviewStage.svelte';
 
-  let { tools, page, stylesOpen, config, previewOrigin, premium, comparing, label }: {
+  let { tools, page, config, previewOrigin, premium, comparing, label }: {
     tools?: Snippet;
     page: boolean;
-    stylesOpen: boolean;
     config: StudioConfig;
     previewOrigin: string;
     premium: boolean;
@@ -49,13 +48,13 @@
   });
 </script>
 
-<PreviewStage {page} {stylesOpen} {comparing} wide={config.style === 'stripwide'} {backdrop}>
+<PreviewStage {page} {comparing} wide={config.style === 'stripwide'} {backdrop}>
   {#key replay}
     <iframe bind:this={frame} class="frame" onload={() => loaded = url} title={label} src={url}
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
   {/key}
 </PreviewStage>
-<div class="dock" class:floating={page} class:has-left={stylesOpen}>
+<div class="dock" class:floating={page}>
   {#if tools}
     <div class="editor-tools">{@render tools()}</div>
   {/if}
@@ -84,17 +83,13 @@
   .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; border-radius: inherit; color-scheme: light; pointer-events: none; }
   .dock, .transport { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--bb-space-1); }
   .floating {
-    position: absolute;
-    left: 50%;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    z-index: 6;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    padding: 6px;
+    justify-self: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--bb-space-2);
     border-radius: var(--bb-radius-md);
     background: var(--bb-bg-1);
-    box-shadow: var(--bb-depth-3);
+    box-shadow: var(--bb-depth-1);
   }
   .editor-tools {
     display: grid;
@@ -105,26 +100,9 @@
     --btn-w: 100%;
   }
   @media (max-width: 760px) {
-    .floating { width: min(100% - 24px, 480px); padding: 8px; }
+    .floating { width: min(100%, 480px); }
     .editor-tools { width: 100%; }
   }
-  @media (max-width: 530px) {
-    .transport { padding-inline: 0; border: none; }
-  }
-  @media (min-width: 1280px) {
-    .floating {
-      inset-inline: 24px calc(var(--editor-panel-right) + 32px);
-      margin-inline: auto;
-      max-width: none;
-      width: auto;
-      transform: none;
-      box-shadow: none;
-      background: transparent;
-      transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo);
-    }
-    .floating.has-left { inset-inline-start: calc(var(--editor-panel-left) + 24px); }
-  }
   .dock { gap: var(--bb-space-2); }
-  @media (min-width: 531px) { .transport { padding-inline: 8px; border-inline-start: 1px solid var(--bb-border); } }
-  @media (prefers-reduced-motion: reduce) { .floating { transition: none; } }
+  @media (min-width: 531px) { .transport { padding-inline: var(--bb-space-2); } }
 </style>
