@@ -25,11 +25,17 @@ defmodule ControlsGateway.WsHandlerTest do
     assert WsClient.connect(port, bearer(token)) == {:error, {:http_status, 401}}
   end
 
-  test "accepts a valid token and echoes ping as pong", %{http_port: port, private_key: priv} do
+  test "a valid connection echoes pong without consuming another socket's data", %{
+    http_port: port,
+    private_key: priv
+  } do
+    sibling = {:tcp, make_ref(), "pending"}
+    send(self(), sibling)
     {:ok, client} = connect_device(port, priv, @device_id)
     client = WsClient.send_text(client, ~s({"t":"ping"}))
     assert {:ok, [{:text, body}], _client} = WsClient.recv_frames(client)
     assert Jason.decode!(body) == %{"t" => "pong"}
+    assert_received ^sibling
   end
 
   test "closes with 4000 shortly after the token expires", %{http_port: port, private_key: priv} do
