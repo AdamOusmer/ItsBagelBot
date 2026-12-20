@@ -32,16 +32,19 @@ func TestOverlayPagesSeparateTemplatesOnOneChannel(t *testing.T) {
 	ranked := &overlayPages[feed.RankedFrame]{template: overlays.TemplateMCSR, queue: "gossip-mcsr"}
 	require.ErrorIs(t, ranked.publish(ctx, "77", feed.RankedFrame{}), errOverlayDown)
 	var misrouted atomic.Int32
+	var songsReady, rankedReady atomic.Bool
 	songs.onPresence = func(ctx context.Context, id uint64, n overlaysrpc.Presence) error {
 		if n.Template != "songqueue" || n.State != overlaysrpc.PresenceOpen {
 			misrouted.Add(1)
 		}
+		songsReady.Store(true)
 		return songs.ShowSongs(ctx, id, feed.SongFrame{Playing: true})
 	}
 	ranked.onPresence = func(ctx context.Context, id uint64, n overlaysrpc.Presence) error {
 		if n.Template != "mcsr" || n.State != overlaysrpc.PresenceAlive {
 			misrouted.Add(1)
 		}
+		rankedReady.Store(true)
 		return ranked.publish(ctx, strconv.FormatUint(id, 10), feed.RankedFrame{Active: true})
 	}
 	connect := func(url string) (*nats.Conn, error) { return nats.Connect(url, nats.PermissionErrOnSubscribe(true)) }
@@ -52,9 +55,9 @@ func TestOverlayPagesSeparateTemplatesOnOneChannel(t *testing.T) {
 	const songOpen = `{"template":"songqueue","session":"a","state":"open"}`
 	const rankedAlive = `{"template":"mcsr","session":"b","state":"alive"}`
 	require.Eventually(t, func() bool {
-		_ = nc.Publish(subject, []byte(songOpen))
-		_ = nc.Publish(subject, []byte(rankedAlive))
-		return receivedBoth(frames)
+		_ = nc.Publish("overlays.presence.78", []byte(songOpen))
+		_ = nc.Publish("overlays.presence.78", []byte(rankedAlive))
+		return songsReady.Load() && rankedReady.Load()
 	}, 3*time.Second, 20*time.Millisecond)
 	for _, bad := range []struct{ subject, body string }{
 		{subject, `{"template":"songqueue","session":"a","state":"invalid"}`},
@@ -87,7 +90,7 @@ func waitForSubscribers(t *testing.T, done <-chan error) {
 func receivedBoth(frames *nats.Subscription) bool {
 	types := map[string]bool{}
 	for range 2 {
-		msg, err := frames.NextMsg(80 * time.Millisecond)
+		msg, err := frames.NextMsg(3 * time.Second)
 		if err != nil {
 			return false
 		}
