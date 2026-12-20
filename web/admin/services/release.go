@@ -28,9 +28,6 @@ const (
 	imageWorkflow       = "publish-images.yml"
 	mainBranch          = "main"
 	defaultRunListLimit = 30
-	findDispatchedTries = 10
-	findDispatchedPage  = 10
-	dispatchBackdate    = 5 * time.Second
 )
 
 const (
@@ -64,6 +61,7 @@ var rpcStatuses = map[rpc.Code]int{
 var (
 	buildJobName    = regexp.MustCompile(`^Build (.+?)( Intel x86_64)?$`)
 	manifestJobName = regexp.MustCompile(`^Publish manifest (.+)$`)
+	sourceSHA       = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
 func DeployStatus(err error) int {
@@ -98,13 +96,18 @@ type workflowRunList struct {
 	WorkflowRuns []workflowRun `json:"workflow_runs"`
 }
 
+type workflowStep struct {
+	Name string `json:"name"`
+}
+
 type workflowJob struct {
-	Name        string     `json:"name"`
-	Status      string     `json:"status"`
-	Conclusion  string     `json:"conclusion"`
-	StartedAt   *time.Time `json:"started_at"`
-	CompletedAt *time.Time `json:"completed_at"`
-	HTMLURL     string     `json:"html_url"`
+	Name        string         `json:"name"`
+	Status      string         `json:"status"`
+	Conclusion  string         `json:"conclusion"`
+	StartedAt   *time.Time     `json:"started_at"`
+	CompletedAt *time.Time     `json:"completed_at"`
+	HTMLURL     string         `json:"html_url"`
+	Steps       []workflowStep `json:"steps"`
 }
 
 type workflowJobList struct {
@@ -165,11 +168,16 @@ type runTitle struct {
 	kind    deploy.RunKind
 	version string
 	login   string
+	target  string
 }
 
 func parseTitle(title string) runTitle {
 	head, login, _ := strings.Cut(title, " by ")
+	login, target, _ := strings.Cut(login, " @")
 	parsed := runTitle{kind: deploy.KindRelease, login: login}
+	if sourceSHA.MatchString(target) {
+		parsed.target = target
+	}
 	fields := strings.Fields(head)
 	if len(fields) > 0 && len(deploy.StagesFor(deploy.RunKind(fields[0]))) > 0 {
 		parsed.kind = deploy.RunKind(fields[0])
@@ -260,13 +268,16 @@ func stageOf(id deploy.StageID, job *workflowJob, runDone bool) deploy.Stage {
 	return stage
 }
 
-func summaryOf(run workflowRun) deployRunSummary {
+func (app ReleaseApp) summaryOf(run workflowRun) deployRunSummary {
 	title := parseTitle(run.DisplayTitle)
+	if !app.separateWorkflows() {
+		title.target = run.HeadSHA
+	}
 	return deployRunSummary{
 		ID:        strconv.FormatInt(run.ID, 10),
 		Kind:      title.kind,
 		Version:   title.version,
-		TargetSHA: run.HeadSHA,
+		TargetSHA: title.target,
 		State:     runStateOf(run),
 		Actor:     deploy.Actor{Login: title.login},
 		CreatedAt: run.CreatedAt,
@@ -293,12 +304,15 @@ func firstFailure(stages []deploy.Stage) *deploy.Failure {
 	return nil
 }
 
-func runOf(run workflowRun, jobs []workflowJob) *DeployRun {
-	summary := summaryOf(run)
+func (app ReleaseApp) runOf(run workflowRun, jobs []workflowJob) *DeployRun {
+	summary := app.summaryOf(run)
 	done := !isActive(run)
 	byName := make(map[string]*workflowJob, len(jobs))
 	for i := range jobs {
 		byName[jobs[i].Name] = &jobs[i]
+	}
+	if app.separateWorkflows() {
+		summary.TargetSHA = cmp.Or(buildSource(byName[string(deploy.StageBuild)]), summary.TargetSHA)
 	}
 	stages := []deploy.Stage{}
 	for _, id := range deploy.StagesFor(summary.Kind) {
@@ -320,7 +334,7 @@ func runOf(run workflowRun, jobs []workflowJob) *DeployRun {
 }
 
 func (s *Services) workflowRuns(ctx context.Context, perPage int) ([]workflowRun, error) {
-	list, err := githubJSON[workflowRunList](ctx, s.Config.Release, "/actions/workflows/"+releaseWorkflow+"/runs?per_page="+strconv.Itoa(perPage))
+	list, err := githubJSON[workflowRunList](ctx, s.Config.Release.workflows(), "/actions/workflows/"+releaseWorkflow+"/runs?per_page="+strconv.Itoa(perPage))
 	return list.WorkflowRuns, err
 }
 
@@ -329,7 +343,7 @@ func runPath(runID string) string { return "/actions/runs/" + url.PathEscape(run
 func (s *Services) DeployRun(ctx context.Context, runID string) (*DeployRun, error) {
 	var head workflowRun
 	var jobs workflowJobList
-	app := s.Config.Release
+	app := s.Config.Release.workflows()
 	err := task.Run(ctx,
 		githubInto(app, &head, runPath(runID)),
 		githubInto(app, &jobs, runPath(runID)+"/jobs?per_page=50"),
@@ -337,14 +351,26 @@ func (s *Services) DeployRun(ctx context.Context, runID string) (*DeployRun, err
 	if err != nil {
 		return nil, err
 	}
-	run := runOf(head, jobs.Jobs)
-	return run, s.addBuildItems(ctx, run, head)
+	run := s.Config.Release.runOf(head, jobs.Jobs)
+	return run, s.addBuildItems(ctx, run)
 }
 
-func imageRunFilter(run *DeployRun, head workflowRun) string {
+func buildSource(job *workflowJob) string {
+	if job == nil {
+		return ""
+	}
+	for _, step := range job.Steps {
+		if sha, ok := strings.CutPrefix(step.Name, "source "); ok && sourceSHA.MatchString(sha) {
+			return sha
+		}
+	}
+	return ""
+}
+
+func imageRunFilter(run *DeployRun) string {
 	switch {
-	case run.Kind == deploy.KindBump:
-		return "branch=" + mainBranch + "&head_sha=" + head.HeadSHA
+	case run.Kind == deploy.KindBump && run.TargetSHA != "":
+		return "branch=" + mainBranch + "&head_sha=" + run.TargetSHA
 	case run.Version != "":
 		return "branch=" + url.QueryEscape(run.Version)
 	}
@@ -424,9 +450,9 @@ func startedBuild(run *DeployRun) *deploy.Stage {
 	return nil
 }
 
-func (s *Services) addBuildItems(ctx context.Context, run *DeployRun, head workflowRun) error {
+func (s *Services) addBuildItems(ctx context.Context, run *DeployRun) error {
 	stage := startedBuild(run)
-	filter := imageRunFilter(run, head)
+	filter := imageRunFilter(run)
 	if stage == nil || filter == "" {
 		return nil
 	}
@@ -452,7 +478,7 @@ func (s *Services) listDeployRuns(ctx context.Context) ([]deployRunSummary, stri
 	}
 	summaries := make([]deployRunSummary, len(runs))
 	for i, run := range runs {
-		summaries[i] = summaryOf(run)
+		summaries[i] = s.Config.Release.summaryOf(run)
 	}
 	return summaries, activeRunID(runs), nil
 }
@@ -492,10 +518,6 @@ func failedRuns(err error) DeployRunsResult {
 	return DeployRunsResult{Runs: []deployRunSummary{}, RunsError: &message}
 }
 
-func dispatchTitle(req DeployStart, login string) string {
-	return string(req.Kind) + " " + cmp.Or(string(req.Version), string(req.RollbackTo)) + " by " + login
-}
-
 func joinInts(values []int) string {
 	parts := make([]string, len(values))
 	for i, value := range values {
@@ -525,42 +547,23 @@ func dispatchInputs(req DeployStart, login string) (map[string]string, error) {
 	}, nil
 }
 
-func (s *Services) findDispatched(ctx context.Context, title string, since time.Time) (workflowRun, error) {
-	for range findDispatchedTries {
-		runs, err := s.workflowRuns(ctx, findDispatchedPage)
-		if err != nil {
-			return workflowRun{}, err
-		}
-		i := slices.IndexFunc(runs, func(run workflowRun) bool {
-			return run.DisplayTitle == title && !run.CreatedAt.Before(since)
-		})
-		if i >= 0 {
-			return runs[i], nil
-		}
-		select {
-		case <-ctx.Done():
-			return workflowRun{}, ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
-	return workflowRun{}, statusErrorf(http.StatusGatewayTimeout, "the release workflow was dispatched but its run has not appeared yet")
-}
-
 func (s *Services) StartDeploy(ctx context.Context, req DeployStart) (*DeployRun, error) {
 	login := cmp.Or(req.ActorLogin, req.ActorID)
-	since := time.Now().Add(-dispatchBackdate)
 	inputs, err := dispatchInputs(req, login)
 	if err != nil {
 		return nil, err
 	}
-	body := map[string]any{"ref": mainBranch, "inputs": inputs}
+	body := map[string]any{"ref": mainBranch, "inputs": inputs, "return_run_details": true}
 	call := githubCall{Method: http.MethodPost, Path: "/actions/workflows/" + releaseWorkflow + "/dispatches", Body: body}
-	if _, err := githubSend(ctx, s.Config.Release, call); err != nil {
-		return nil, err
-	}
-	dispatched, err := s.findDispatched(ctx, dispatchTitle(req, login), since)
+	res, err := githubSend(ctx, s.Config.Release.workflows(), call)
 	if err != nil {
 		return nil, err
+	}
+	dispatched, err := res.JSON[struct {
+		ID int64 `json:"workflow_run_id"`
+	}]()
+	if err != nil || dispatched.ID <= 0 {
+		return nil, statusErrorf(http.StatusBadGateway, "release dispatch returned no run ID")
 	}
 	return s.DeployRun(ctx, strconv.FormatInt(dispatched.ID, 10))
 }
@@ -571,7 +574,7 @@ func (s *Services) DeployRunVerb(ctx context.Context, verb RunVerb, runID string
 		return nil, statusErrorf(http.StatusConflict, "approve the production environment on the GitHub run page")
 	}
 	call := githubCall{Method: http.MethodPost, Path: runPath(runID) + "/" + suffix}
-	if _, err := githubSend(ctx, s.Config.Release, call); err != nil {
+	if _, err := githubSend(ctx, s.Config.Release.workflows(), call); err != nil {
 		return nil, err
 	}
 	return s.DeployRun(ctx, runID)

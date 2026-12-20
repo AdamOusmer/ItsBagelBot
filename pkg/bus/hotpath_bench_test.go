@@ -21,30 +21,6 @@ func BenchmarkStreamForTopic(b *testing.B) {
 	}
 }
 
-func BenchmarkGateAcquireReleaseSerial(b *testing.B) {
-	pool := newRoutinePool([]int{25}, 64)
-	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
-		if !pool.acquire(0) {
-			b.Fatal("acquire failed")
-		}
-		pool.release(0)
-	}
-}
-
-func BenchmarkGateAcquireReleaseContended(b *testing.B) {
-	pool := newRoutinePool([]int{25}, 64)
-	b.ReportAllocs()
-	b.RunParallel(func(pb *testing.PB) {
-		for pb.Next() {
-			if !pool.acquire(0) {
-				b.Fatal("acquire failed")
-			}
-			pool.release(0)
-		}
-	})
-}
-
 func BenchmarkPublishMessageHeaderBuild(b *testing.B) {
 	cmd := publishCommand{
 		ctx:     context.Background(),

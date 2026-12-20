@@ -258,7 +258,7 @@ func (s *Services) readPlanSources(ctx context.Context) (planSources, error) {
 		githubInto(app, &src.tags, "/git/matching-refs/tags/v"),
 		githubInto(app, &src.releases, "/releases?per_page=10"),
 		githubInto(app, &src.pulls, "/pulls?state=open&per_page="+strconv.Itoa(planPRs)),
-		githubInto(app, &src.runs, "/actions/workflows/"+releaseWorkflow+"/runs?per_page=10"),
+		githubInto(app.workflows(), &src.runs, "/actions/workflows/"+releaseWorkflow+"/runs?per_page=10"),
 	)
 	return src, err
 }

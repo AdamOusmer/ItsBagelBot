@@ -40,29 +40,12 @@ defmodule Ingress.ShardDistribution do
 
   @doc false
   def rebalance_candidate(placements, nodes, owner_node) do
-    nodes = Enum.sort(nodes)
     counts = Enum.frequencies_by(placements, fn {_shard_id, owner} -> owner_node.(owner) end)
 
     if balanced?(nodes, counts) do
       nil
     else
-      placements
-      |> Enum.map(fn {shard_id, owner} ->
-        source = owner_node.(owner)
-        target = target_node(shard_id, nodes)
-        {shard_id, owner, target, Map.get(counts, source, 0), Map.get(counts, target, 0)}
-      end)
-      |> Enum.filter(fn {_shard_id, _owner, target, source_load, target_load} ->
-        target != nil and source_load > target_load
-      end)
-      |> Enum.sort_by(fn {shard_id, _owner, _target, source_load, target_load} ->
-        {target_load, -source_load, shard_id}
-      end)
-      |> List.first()
-      |> case do
-        nil -> nil
-        {shard_id, owner, target, _source_load, _target_load} -> {shard_id, owner, target}
-      end
+      Ingress.ShardDistribution.Rebalance.candidate(placements, nodes, owner_node, counts)
     end
   end
 

@@ -7,6 +7,7 @@ FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c25
 
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY pkg/policy/go.mod pkg/policy/go.mod
 RUN for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
 
 COPY internal internal
@@ -14,7 +15,14 @@ COPY pkg pkg
 COPY locales locales
 COPY app app
 ARG SERVICES="./app/db/admin ./app/db/commands ./app/db/loyalty ./app/db/modules ./app/db/notifications ./app/db/overlays ./app/db/transactions ./app/db/users ./app/gossip ./app/projector ./app/twitch/outgress ./app/twitch/sesame"
-RUN mkdir /out && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ $SERVICES
+ARG POLICY=reference
+RUN set -eu; \
+    case "$POLICY" in \
+      reference) ;; \
+      core) go work init . /policy && test "$(go list -m -f '{{.Dir}}' bagel.local/policy)" = /policy || exit 1 ;; \
+      *) exit 1 ;; \
+    esac; \
+    mkdir /out && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ $SERVICES
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS runtime
 USER nonroot

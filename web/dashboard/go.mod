@@ -20,6 +20,7 @@ require (
 )
 
 require (
+	bagel.local/policy v0.0.0 // indirect
 	github.com/Yiling-J/theine-go v0.6.2 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.8.0-default-no-op // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
@@ -79,3 +80,5 @@ replace (
 	ItsBagelBot => ../..
 	ItsBagelBot/web/console => ../console
 )
+
+replace bagel.local/policy => ../../pkg/policy

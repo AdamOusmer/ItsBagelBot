@@ -57,7 +57,7 @@ type BotApp struct {
 }
 
 type ReleaseApp struct {
-	AppID, InstallationID, PrivateKey, Owner, Repo string
+	AppID, InstallationID, PrivateKey, Owner, Repo, WorkflowRepo string
 }
 
 type DBAdmin struct {
@@ -137,6 +137,7 @@ func LoadConfig(env *config.Env) Config {
 			PrivateKey:     strings.ReplaceAll(env.String("RELEASE_GITHUB_APP_PRIVATE_KEY", ""), `\n`, "\n"),
 			Owner:          pick(env, "RELEASE_GITHUB_OWNER", "AdamOusmer"),
 			Repo:           pick(env, "RELEASE_GITHUB_REPO", "ItsBagelBot"),
+			WorkflowRepo:   pick(env, "RELEASE_WORKFLOW_REPO", ""),
 		},
 		DBAdmin:                 loadDBAdmin(env),
 		DopplerToken:            dopplerTokens(env),

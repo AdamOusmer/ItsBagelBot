@@ -18,6 +18,7 @@ require (
 )
 
 require (
+	bagel.local/policy v0.0.0 // indirect
 	entgo.io/ent v0.14.6 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Yiling-J/theine-go v0.6.2 // indirect
@@ -82,3 +83,5 @@ replace (
 	ItsBagelBot => ../..
 	ItsBagelBot/web/console => ../console
 )
+
+replace bagel.local/policy => ../../pkg/policy
