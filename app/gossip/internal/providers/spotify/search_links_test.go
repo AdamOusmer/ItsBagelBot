@@ -119,8 +119,8 @@ func TestSearchRoutesEachInputShapeToItsLookup(t *testing.T) {
 		wantRoute string
 		wantError string
 	}{
-		{"plain text searches the catalog", "mr brightside", "/v1/search", ""},
-		{"a foreign host is searched as text", "https://youtube.com/watch?v=abc", "/v1/search", ""},
+		{"plain text searches the catalog", "The Killers - Mr. Brightside", "/v1/search", ""},
+		{"a foreign host follows text policy", "https://youtube.com/watch?v=abc - Song", "/v1/search", ""},
 		{"a track url with tracking parameters is an exact lookup", "https://open.spotify.com/track/" + id + "?si=abc123&utm=x", "/v1/tracks/" + id, ""},
 		{"a regional deep link keeps the id case", "https://open.spotify.com/intl-de/track/AbC0123456789012345678", "/v1/tracks/AbC0123456789012345678", ""},
 		{"a uri keeps the base62 case", "spotify:track:" + id, "/v1/tracks/" + id, ""},

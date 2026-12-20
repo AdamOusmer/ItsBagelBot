@@ -61,7 +61,7 @@ defmodule Ingress.TrialConduit do
     sample = Policy.summarize_sample(target, per_socket)
 
     {target, ticks, _action} =
-      Policy.evaluate(sample, target, ticks, socket_floor(rows), @max_sockets)
+      Policy.evaluate(sample, target, ticks, {socket_floor(rows), @max_sockets})
 
     {target, ticks}
   end

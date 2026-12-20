@@ -218,12 +218,12 @@ defmodule ControlsGateway.Chat.Fanout do
 
   defp accept(state, {channel, tier}, body) do
     if Fact.valid?(body, channel, tier) do
-      frame = IO.iodata_to_binary([@frame_open, body, @frame_close])
+      frame = [@frame_open, body, @frame_close]
       now = now_ms()
       Metrics.count("Chat/Items")
 
       update_in(state.channels[channel].watchers, fn watchers ->
-        Map.new(watchers, fn {pid, viewer} -> {pid, Viewer.offer(viewer, frame, now)} end)
+        Viewer.broadcast(watchers, frame, now)
       end)
     else
       Metrics.count("Chat/Invalid")

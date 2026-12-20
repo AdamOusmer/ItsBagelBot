@@ -115,7 +115,7 @@ func TestSearchMintsTokenAndParses(t *testing.T) {
 	})
 	p := newTestProvider(t, fakeKeys{key: "rt-1"}, api, mint)
 
-	reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "mr brightside"})
+	reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"})
 
 	assert.Equal(t, "Bearer tok-1", gotAuth, "the minted access token must ride the data call")
 	require.Len(t, reply.Tracks, 1)
@@ -130,7 +130,7 @@ func TestTokenReusedAcrossCalls(t *testing.T) {
 	p := newTestProvider(t, fakeKeys{key: "rt-1"}, providertest.Respond(http.StatusOK, `{"tracks":{"items":[`+brightsideBody+`]}}`), mint)
 
 	for range 2 {
-		reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "mr brightside"})
+		reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"})
 		require.Empty(t, reply.Error)
 	}
 
@@ -152,7 +152,7 @@ func TestRequestsFailBeforeReachingSpotify(t *testing.T) {
 		{"a broadcaster with no Spotify app set up", "nowplaying", fakeKeys{key: "rt-1", noApp: true}, nil,
 			gossiprpc.Request{ChannelID: "2"}, "no Spotify app set up"},
 		{"a dead refresh token", "search", fakeKeys{key: "rt-dead"}, &deadGrant,
-			gossiprpc.Request{ChannelID: "2", Query: "x"}, "set up again"},
+			gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"}, "set up again"},
 		{"a track id that is not a catalog id", "track", fakeKeys{key: "rt-1"}, nil,
 			gossiprpc.Request{ChannelID: "2", TrackID: "../../accounts"}, "invalid track id"},
 		{"an artist id that is not a catalog id", "artist", fakeKeys{key: "rt-1"}, nil,
@@ -430,7 +430,7 @@ func TestSearchUpstreamErrorsAndCache(t *testing.T) {
 			failure := providertest.Reply{Status: tt.status, Body: `{}`}
 			upstream := providertest.NewSequence(t, failure, failure)
 			p := newPlayerProvider(t, upstream)
-			req := gossiprpc.Request{ChannelID: "2", Query: "hello"}
+			req := gossiprpc.Request{ChannelID: "2", Query: "Artist - hello"}
 			for range 2 {
 				reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", req)
 				assert.Equal(t, tt.want.message, reply.Error)
@@ -445,12 +445,12 @@ func TestSearchReportsExhaustedLocalBudget(t *testing.T) {
 	deps.SpotifyKeys = fakeKeys{key: "rt-1"}
 	deps.Limiter = ratelimit.New(valkeytest.Spawn(t))
 	mint, _ := newMintServer(t, "tok-1")
-	upstream := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[]}}`})
+	upstream := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[` + brightsideBody + `]}}`})
 	p := New(Config{
 		BaseURL: providertest.Upstream(t, upstream), AccountsURL: providertest.Upstream(t, mint), RateLimit: 1,
 	}, deps)
-	first := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "first"})
-	next := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "second"})
+	first := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "The Killers - Mr. Brightside"})
+	next := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "The Killers - Human"})
 	assert.Equal(t, []string{"", "Spotify is busy right now, try again in a few seconds"}, []string{first.Error, next.Error})
 	assert.Equal(t, 1, upstream.Hits())
 }
@@ -483,10 +483,10 @@ func TestRefreshTokenCustody(t *testing.T) {
 				tc.custody.fakeKeys = fakeKeys{key: "old-token"}
 				keys = tc.custody
 			}
-			api := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[]}}`})
+			api := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[` + brightsideBody + `]}}`})
 			p := newTestProvider(t, keys, api, providertest.NewSequence(t, tc.mint))
 
-			_ = providertest.Endpoint(t, p, "search")(context.Background(), gossiprpc.Request{ChannelID: "42", Query: "x"})
+			_ = providertest.Endpoint(t, p, "search")(context.Background(), gossiprpc.Request{ChannelID: "42", Query: "The Killers - Mr. Brightside"})
 
 			assert.Equal(t, tc.wantAPIHits, api.Hits())
 			if tc.custody != nil {

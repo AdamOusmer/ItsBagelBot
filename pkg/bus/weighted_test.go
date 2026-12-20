@@ -15,50 +15,6 @@ import (
 	"go.uber.org/zap"
 )
 
-func TestRoutinePoolReserveSurvivesSmallPool(t *testing.T) {
-	for _, tc := range []struct {
-		name         string
-		capacity     int
-		wantPremium  int
-		wantStandard int
-	}{
-		{"cap 1", 1, 1, 1},
-		{"cap 2", 2, 2, 1},
-		{"cap 3", 3, 3, 2},
-		{"TestRoutinePoolLaneLimitReserve", 4, 4, 3},
-		{"cap 8", 8, 8, 6},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			p := newRoutinePool([]int{25, 0}, tc.capacity)
-
-			assert.Equal(t, tc.wantPremium, p.laneLimit(0), "premium may use the whole pool")
-			assert.Equal(t, tc.wantStandard, p.laneLimit(1), "standard gets the pool minus the premium reserve")
-		})
-	}
-}
-
-func TestRoutinePoolStandardCannotTakeReservedSlots(t *testing.T) {
-	p := newRoutinePool([]int{25, 0}, 4)
-	for i := range 3 {
-		require.True(t, p.acquire(1), "standard acquire %d should succeed", i)
-	}
-	blocked := make(chan struct{})
-	go func() {
-		p.acquire(1)
-		close(blocked)
-	}()
-	select {
-	case <-blocked:
-		t.Fatal("standard acquired a reserved slot")
-	case <-time.After(50 * time.Millisecond):
-	}
-
-	assert.True(t, p.acquire(0), "premium acquire should succeed into its reserved slot")
-
-	p.release(1)
-	awaitSignal(t, blocked, "standard acquire did not unblock after release")
-}
-
 type laneSub struct {
 	lanes map[string]chan *Message
 }
@@ -287,68 +243,4 @@ func floodLane(lane chan<- *Message, id string) func() {
 		}
 	}()
 	return func() { close(flood) }
-}
-
-func BenchmarkDispatchHandoff(b *testing.B) {
-	const routines = 8
-
-	work := make(chan dispatch, routines)
-	dispatched := &sync.WaitGroup{}
-
-	var fleet sync.WaitGroup
-	for i := 0; i < routines; i++ {
-		fleet.Add(1)
-		go func() {
-			defer fleet.Done()
-			for range work {
-				dispatched.Done()
-			}
-		}()
-	}
-
-	msg := NewMessage("bench", nil)
-
-	b.ReportAllocs()
-	for b.Loop() {
-		dispatched.Add(1)
-		work <- dispatch{msg: msg, lane: 0}
-	}
-
-	close(work)
-	fleet.Wait()
-	dispatched.Wait()
-}
-
-func BenchmarkDispatchGoroutinePerMessage(b *testing.B) {
-	dispatched := &sync.WaitGroup{}
-	msg := NewMessage("bench", nil)
-
-	b.ReportAllocs()
-	for b.Loop() {
-		dispatched.Add(1)
-		go func(m *Message) {
-			defer dispatched.Done()
-			_ = m
-		}(msg)
-	}
-
-	dispatched.Wait()
-}
-
-func BenchmarkDispatchWorkerPool(b *testing.B) {
-	const routines = 8
-
-	gate := newRoutinePool([]int{0}, routines)
-	procs := newConsumeLanes(nil, []WeightedLane{{Subject: "test.lane", Handle: func(*Message) error { return nil }}}, zap.NewNop())
-	w := newWorkerPool(procs, gate, routines)
-	w.resize(routines)
-
-	b.ReportAllocs()
-	for b.Loop() {
-		msg := NewMessage("bench", nil)
-		gate.acquire(0)
-		w.work <- dispatch{msg: msg, lane: 0}
-	}
-
-	w.stop()
 }

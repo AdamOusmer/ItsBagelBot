@@ -12,6 +12,7 @@ on:
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/nats/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'pkg/elixir/new_relic/**'
       - 'pkg/elixir/valkey/**'
@@ -26,6 +27,7 @@ on:
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/nats/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'pkg/elixir/new_relic/**'
       - 'pkg/elixir/valkey/**'
@@ -104,7 +106,7 @@ jobs:
         run: mix format --check-formatted
 
       - name: Compile
-        run: MIX_ENV=test mix compile --warnings-as-errors
+        run: MIX_ENV="test" mix compile --warnings-as-errors
 
       - name: Install nats-server
         run: |
@@ -112,7 +114,7 @@ jobs:
           sudo mv nats-server /usr/local/bin/nats-server
 
       - name: Run Tests
-        run: MIX_ENV=test mix test
+        run: MIX_ENV="test" mix test
 
   boundaries:
     name: Shared Elixir Boundaries
@@ -163,7 +165,7 @@ jobs:
         working-directory: pkg/elixir
         run: |
           for package in cache nats startup new_relic websocket boundary sift valkey; do
-            (cd "$package" && mix deps.get && git diff --exit-code -- mix.lock && mix format --check-formatted && MIX_ENV=test mix compile --warnings-as-errors && if [ -d test ]; then MIX_ENV=test mix test; fi) || exit 1
+            (cd "$package" && mix deps.get && git diff --exit-code -- mix.lock && mix format --check-formatted && MIX_ENV="test" mix compile --warnings-as-errors && if [ -d test ]; then MIX_ENV="test" mix test; fi) || exit 1
           done
 
       - name: Test shared Cowboy boundary
@@ -172,5 +174,5 @@ jobs:
           mix deps.get
           git diff --exit-code -- mix.lock ../websocket/mix.lock
           mix format --check-formatted
-          MIX_ENV=test mix compile --warnings-as-errors
-          MIX_ENV=test mix test
+          MIX_ENV="test" mix compile --warnings-as-errors
+          MIX_ENV="test" mix test

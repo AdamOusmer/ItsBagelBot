@@ -32,15 +32,15 @@ It obtains broadcaster status through RPC, never by reading MySQL.
 | --- | --- |
 | Boot/cluster/service ownership | [application.ex](lib/ingress/application.ex), [bootstrapper.ex](lib/ingress/bootstrapper.ex), [singleton.ex](lib/ingress/singleton.ex) |
 | Socket watchdog, reconnect, handoff | [shard_session.ex](lib/ingress/shard_session.ex), [shared WebSocket client](../../../pkg/elixir/websocket/lib/platform/web_socket/client.ex), [drain.ex](lib/ingress/drain.ex) |
-| Conduit reconciliation and placement | [conduit_manager.ex](lib/ingress/conduit_manager.ex), [shard_distribution.ex](lib/ingress/shard_distribution.ex) |
+| Conduit reconciliation and placement | [conduit_manager.ex](lib/ingress/conduit_manager.ex), [shard_distribution.ex](lib/ingress/shard_distribution.ex), [rebalance.ex](policy/lib/rebalance.ex) |
 | Event shape and priority | [pipeline.ex](lib/ingress/pipeline.ex): `handle_event/2`, `route/2`, `decide/3`, `emote_spans/1` |
-| Duplicate chat handling | [squash.ex](lib/ingress/squash.ex), [squash/pool.ex](lib/ingress/squash/pool.ex) |
+| Duplicate chat handling | [squash.ex](lib/ingress/squash.ex), [squash/pool.ex](lib/ingress/squash/pool.ex), [window.ex](policy/lib/window.ex) |
 | Bounded delivery and broker verdicts | [dispatcher.ex](lib/ingress/dispatcher.ex), [scaler.ex](lib/ingress/dispatcher/scaler.ex), [nats.ex](lib/ingress/nats.ex), [publisher.ex](lib/ingress/nats/publisher.ex), [wire.ex](lib/ingress/nats/publisher/wire.ex) |
 | Status lookup/invalidation | [broadcaster_cache.ex](lib/ingress/broadcaster_cache.ex) |
 | Trials and registration eviction | [trial_receiver.ex](lib/ingress/trial_receiver.ex), [trials.ex](lib/ingress/trials.ex), [trial_user_changed.ex](lib/ingress/trial_user_changed.ex) |
 | Trial handoff to external moderation | [trial_admission.ex](lib/ingress/trial_admission.ex), [automod_trial_lane.ex](lib/ingress/automod_trial_lane.ex) |
 | Chat copies for the Chatbox overlay | [chat_fork.ex](lib/ingress/chat_fork.ex), [chat_fork/publisher.ex](lib/ingress/chat_fork/publisher.ex), [chat_presence.ex](lib/ingress/chat_presence.ex) |
-| Capacity and scaling | [capacity.ex](lib/ingress/capacity.ex), [shard_scaler.ex](lib/ingress/shard_scaler.ex), [shard_scaler/policy.ex](lib/ingress/shard_scaler/policy.ex) |
+| Capacity and scaling | [capacity.ex](lib/ingress/capacity.ex), [shard_scaler.ex](lib/ingress/shard_scaler.ex), [shard_scaler_policy.ex](policy/lib/shard_scaler_policy.ex) |
 | Effective configuration | [runtime.exs](config/runtime.exs), [config.ex](lib/ingress/config.ex), `lib/ingress/config/` |
 | HTTP/RPC health and telemetry | [status_plug.ex](lib/ingress/status_plug.ex), [health.ex](lib/ingress/health.ex), [metrics.ex](lib/ingress/metrics.ex), [trace.ex](lib/ingress/trace.ex) |
 

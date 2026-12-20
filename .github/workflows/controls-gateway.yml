@@ -14,6 +14,7 @@ on:
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'overlays/**'
       - '.github/workflows/controls-gateway.yml'
@@ -25,6 +26,7 @@ on:
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'overlays/**'
       - '.github/workflows/controls-gateway.yml'
@@ -82,7 +84,7 @@ jobs:
         run: mix format --check-formatted
 
       - name: Compile
-        run: MIX_ENV=test mix compile --warnings-as-errors
+        run: MIX_ENV="test" mix compile --warnings-as-errors
 
       # Integration tests open real sockets against a real local nats-server.
       - name: Install nats-server
@@ -106,4 +108,4 @@ jobs:
       - name: Run Tests
         env:
           MIX_TEST_PARTITION: ${{ matrix.partition }}
-        run: MIX_ENV=test mix test --partitions ${{ strategy.job-total }}
+        run: MIX_ENV="test" mix test --partitions ${{ strategy.job-total }}
