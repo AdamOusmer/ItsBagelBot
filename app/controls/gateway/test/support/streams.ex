@@ -5,11 +5,14 @@ defmodule ControlsGateway.TestSupport.Streams do
   @moduledoc "Provisions the overlay streams, consumers and media bucket on the test hub."
 
   alias ControlsGateway.Overlays.Tiers
+  alias ControlsGateway.TestSupport.Await
   alias Gnat.Jetstream.API.{Consumer, Object, Stream}
 
   @ttl_ns 300_000_000_000
 
   def provision(ack_wait_ns) do
+    Await.eventually(fn -> match?({:ok, _}, Stream.list(:gnat_jetstream)) end)
+
     for tier <- Tiers.all() do
       stream = Tiers.stream(tier)
 
