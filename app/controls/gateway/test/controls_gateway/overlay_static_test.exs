@@ -6,7 +6,7 @@ defmodule ControlsGateway.OverlayStaticTest do
 
   alias ControlsGateway.TestSupport.HttpClient
 
-  test "the browser source only loads the three system kinds", %{http_port: port} do
+  test "the browser source only loads the supported system kinds", %{http_port: port} do
     assert %{status: 200, body: body} = HttpClient.request(port, "GET", "/o")
 
     kinds =
@@ -15,7 +15,7 @@ defmodule ControlsGateway.OverlayStaticTest do
       |> Enum.uniq()
       |> Enum.sort()
 
-    assert kinds == ~w(chatbox powered songs)
+    assert kinds == ~w(chatbox mcsr powered songs)
     refute body =~ "overlay-runtime"
 
     for path <- ["/o/runtime/runtime.js", "/sandbox/widget-1"] do

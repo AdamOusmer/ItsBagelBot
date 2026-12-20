@@ -402,3 +402,32 @@ func TestGatewayDeliversUsageToOverlayFeed(t *testing.T) {
 		t.Fatal("overlay feed did not receive gateway usage")
 	}
 }
+
+func TestGossipOverlayPresenceAndState(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	token, seed := newRoleUser(t, s.ring, controlsGatewayAccount, "gossip_jobs_bus")
+	t.Setenv("GOSSIP_JOBS_BUS_JWT", token)
+	t.Setenv("GOSSIP_JOBS_BUS_NKEY_SEED", seed)
+	t.Setenv("NATS_HUB_URL", s.url)
+	gateway := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	frames, err := gateway.SubscribeSync(overlaysrpc.StateSubject("77"))
+	require.NoError(t, err)
+	require.NoError(t, gateway.Flush())
+	publisher, err := bus.ConnectGossipJobs(s.url)
+	require.NoError(t, err)
+	defer publisher.Close()
+	queue := bus.CoreQueue{Connect: bus.ConnectGossipJobs, URL: s.url, Subject: overlaysrpc.PresenceSubjects, Queue: "gossip-mcsr"}
+	sub, err := bus.QueueSubscribeCore(t.Context(), queue, func(subject string, notice overlaysrpc.Presence) {
+		id, _ := overlaysrpc.PresenceUserID(subject)
+		if notice.Template == "mcsr" {
+			_ = bus.PublishCore(t.Context(), publisher, overlaysrpc.StateSubject(id), []byte(`{"type":"mcsr","data":{"active":false}}`))
+		}
+	})
+	require.NoError(t, err)
+	defer sub.Close()
+	require.Eventually(t, sub.Ready, 4*time.Second, 10*time.Millisecond)
+	require.NoError(t, gateway.Publish("overlays.presence.77", []byte(`{"template":"mcsr","session":"test","state":"open"}`)))
+	msg, err := frames.NextMsg(2 * time.Second)
+	require.NoError(t, err)
+	assert.Contains(t, string(msg.Data), `"type":"mcsr"`)
+}

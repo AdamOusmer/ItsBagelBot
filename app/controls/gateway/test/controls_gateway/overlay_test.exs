@@ -140,6 +140,30 @@ defmodule ControlsGateway.OverlayTest do
     for token <- [@unknown, @broken, @token], do: refute(log =~ token)
   end
 
+  @tag overlay: %{template: "mcsr", document: %{"kind" => "system", "template" => "mcsr"}}
+  test "ranked pages receive only their channel's ranked state without polling documents", %{
+    http_port: port
+  } do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.presence.7")
+    live = events(port, [link_header()])
+    assert presence_notice("open")["template"] == "mcsr"
+
+    for {channel, type} <- [{7, "songs"}, {8, "mcsr"}, {7, "mcsr"}] do
+      :ok =
+        Gnat.pub(
+          :gnat_jetstream,
+          "overlays.state.#{channel}",
+          Jason.encode!(%{type: type, data: %{elo: 1600 + channel}})
+        )
+    end
+
+    live = HttpClient.await(live, &String.contains?(&1.body, "event: mcsr\ndata: {\"elo\":1607}"))
+    refute live.body =~ "event: songs"
+    refute live.body =~ "1608}"
+    HttpClient.close(live)
+    assert presence_notice("closed")["template"] == "mcsr"
+  end
+
   test "a system overlay is allowed for a free account", %{http_port: port} do
     assert %{status: 200, headers: headers, body: body} =
              HttpClient.request(port, "GET", "/o/doc", headers: [link_header()])

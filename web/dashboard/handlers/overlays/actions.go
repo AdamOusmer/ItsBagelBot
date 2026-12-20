@@ -133,6 +133,9 @@ func addTemplate(r *web.Request) *web.Response {
 }
 
 func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
+	if req.Instance && req.Template == string(overlays.TemplateMCSR) {
+		return overlays.ValidMCSRLayout(string(req.Style))
+	}
 	if req.Instance && req.Template == string(overlays.TemplateSongs) {
 		return slices.Contains(overlaysrpc.SongStyles, req.Style)
 	}
@@ -257,4 +260,19 @@ var savePowered = saveSystem("overlays:powered_save", func(r *web.Request) (serv
 var saveSongs = saveSystem("overlays:songs_save", func(r *web.Request) (services.SystemSave, error) {
 	form, _ := r.Bind[songsForm]()
 	return form.save()
+})
+
+type mcsrForm struct {
+	ID          string `json:"id"`
+	ExpectedRev string `json:"expected_rev"`
+	Settings    string `json:"settings"`
+}
+
+var saveMCSR = saveSystem("overlays:mcsr_save", func(r *web.Request) (services.SystemSave, error) {
+	form, _ := r.Bind[mcsrForm]()
+	widget := &overlaysrpc.WidgetConfig{Kind: string(overlays.TemplateMCSR)}
+	if err := codec.Unmarshal([]byte(form.Settings), &widget.Settings); err != nil {
+		return services.SystemSave{}, err
+	}
+	return services.SystemSave{ID: wholeOrZero(form.ID), Revision: wholeOrZero(form.ExpectedRev), Widget: widget}, nil
 })

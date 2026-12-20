@@ -17,6 +17,7 @@ import (
 )
 
 type OverlayView struct {
+	Widget   *overlaysrpc.WidgetConfig  `json:"widget,omitempty"`
 	Config   *overlaysrpc.PoweredConfig `json:"config,omitempty"`
 	Songs    *overlaysrpc.SongsConfig   `json:"songs,omitempty"`
 	ID       uint64                     `json:"id"`
@@ -28,6 +29,7 @@ type OverlayView struct {
 }
 
 type SystemSettings struct {
+	Widget   *overlaysrpc.WidgetConfig `json:"widget,omitempty"`
 	ID       uint64                    `json:"id"`
 	Config   overlaysrpc.PoweredConfig `json:"config"`
 	Songs    overlaysrpc.SongsConfig   `json:"songs"`
@@ -35,6 +37,7 @@ type SystemSettings struct {
 }
 
 type SystemSave struct {
+	Widget   *overlaysrpc.WidgetConfig `json:"widget,omitempty"`
 	ID       uint64
 	Config   overlaysrpc.PoweredConfig
 	Songs    overlaysrpc.SongsConfig
@@ -61,7 +64,7 @@ func displaySongs(songs *overlaysrpc.SongsConfig) *overlaysrpc.SongsConfig {
 }
 
 func SupportsOverlayTemplate(template overlays.Template) bool {
-	return template == overlays.TemplatePowered || template == overlays.TemplateSongs
+	return slices.Contains([]overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs, overlays.TemplateMCSR}, template)
 }
 
 func dashboardOverlay(wire overlaysrpc.OverlayView) bool {
@@ -69,10 +72,11 @@ func dashboardOverlay(wire overlaysrpc.OverlayView) bool {
 }
 
 func overlayViewOf(wire overlaysrpc.OverlayView) OverlayView {
-	return OverlayView{Config: wire.Config, Songs: displaySongs(wire.Songs), ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
+	return OverlayView{Widget: wire.Widget, Config: wire.Config, Songs: displaySongs(wire.Songs), ID: wire.ID, Kind: wire.Kind, Template: wire.Template, Name: wire.Name, Revision: wire.Revision, URL: wire.URL}
 }
 
 type systemDocument struct {
+	Widget *overlaysrpc.WidgetConfig  `json:"widget"`
 	Config *overlaysrpc.PoweredConfig `json:"config"`
 	Songs  *overlaysrpc.SongsConfig   `json:"songs"`
 }
@@ -83,6 +87,7 @@ func systemSettingsOf(wire overlaysrpc.OverlayView) SystemSettings {
 	if len(wire.Document) == 0 || codec.Unmarshal(wire.Document, &document) != nil {
 		return settings
 	}
+	settings.Widget = document.Widget
 	if document.Config != nil {
 		settings.Config = *document.Config
 	}
@@ -144,7 +149,7 @@ func (s *Services) SystemGet(ctx context.Context, cur *session.Session, id uint6
 }
 
 func (s *Services) SystemSave(ctx context.Context, cur *session.Session, save SystemSave) (SystemSettings, error) {
-	request := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlayRef(cur, save.ID), Config: save.Config, Songs: save.Songs, Revision: save.Revision}
+	request := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlayRef(cur, save.ID), Widget: save.Widget, Config: save.Config, Songs: save.Songs, Revision: save.Revision}
 	wire, err := s.overlayWrite(ctx, "overlay.save", request)
 	return systemSettingsOf(wire), err
 }

@@ -14,10 +14,12 @@ import (
 
 	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
+	"ItsBagelBot/internal/domain/overlays/feed"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/ratelimit"
 
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
@@ -47,11 +49,14 @@ const providerName = "mcsr"
 const rateWindowSeconds = 600.0
 
 type api struct {
-	http    *core.HTTPClient
-	cache   *core.Cache
-	log     *zap.Logger
-	limiter *ratelimit.Limiter
-	buckets core.Buckets
+	watch         *Watch
+	http          *core.HTTPClient
+	cache         *core.Cache
+	log           *zap.Logger
+	limiter       *ratelimit.Limiter
+	buckets       core.Buckets
+	overlayBudget core.Buckets
+	spacing       time.Duration
 }
 
 func New(cfg Config, d provider.Deps) provider.Provider {
@@ -65,7 +70,7 @@ func New(cfg Config, d provider.Deps) provider.Provider {
 	b.Endpoint("versus").Timeout(handlerTimeout).Handle(p.versus)
 	b.Endpoint("leaderboard").Timeout(handlerTimeout).Handle(p.leaderboard)
 	b.Endpoint("weekly_race").Timeout(handlerTimeout).Handle(p.weeklyRace)
-	return b.Build()
+	return &Ranked{Provider: b.Build(), api: p}
 }
 
 func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
@@ -80,12 +85,16 @@ func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
 	if cfg.RateLimit <= 0 {
 		cfg.RateLimit = 500
 	}
+	const pollShare = 0.8
+	budget := max(1, cfg.RateLimit/3)
 	return &api{
-		http:    b.Client(base, headers, httpTimeout),
-		cache:   d.Cache,
-		log:     d.Logger(),
-		limiter: d.Limiter,
-		buckets: core.NewBuckets("ratelimit:gossip:mcsr", cfg.RateLimit, rateWindowSeconds),
+		overlayBudget: core.NewPacedBuckets("ratelimit:gossip:mcsr:overlays", budget, rateWindowSeconds, 4),
+		spacing:       time.Duration(rateWindowSeconds * float64(time.Second) / (budget * pollShare)),
+		http:          b.Client(base, headers, httpTimeout),
+		cache:         d.Cache,
+		log:           d.Logger(),
+		limiter:       d.Limiter,
+		buckets:       core.NewBuckets("ratelimit:gossip:mcsr", cfg.RateLimit, rateWindowSeconds),
 	}
 }
 
@@ -106,6 +115,8 @@ type userResponse struct {
 }
 
 type snapshot struct {
+	Stream   string `json:"stream,omitempty"`
+	Premium  bool   `json:"premium,omitempty"`
 	Account  string `json:"account"`
 	Nickname string `json:"nickname"`
 	Elo      int    `json:"elo"`
@@ -222,19 +233,24 @@ func (p *api) sessionStart(ctx context.Context, req gossiprpc.Request) any {
 		log.Warn("mcsr snapshot fetch failed", zap.String("account", account), zap.Error(err))
 		return gossiprpc.McsrSnapshotReply{Error: "stats lookup failed"}
 	}
-	if err := p.writeSnapshot(ctx, req.ChannelID, account, user); err != nil {
+	if err := p.writeSnapshot(ctx, req, user, uuid.NewString()); err != nil {
 		log.Warn("mcsr snapshot write failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 		return gossiprpc.McsrSnapshotReply{Error: "snapshot store failed"}
 	}
 	core.StoreCached(ctx, p.cache, core.StoreRequest[gossiprpc.McsrUserReply]{
 		Key: userKey(req), TTL: userTTL, NegativeTTL: negativeTTL, Value: user,
 	})
+	if err := p.watch.session(ctx, req.ChannelID, feed.RankedFrame{Active: true, Elo: user.Elo}); err != nil {
+		log.Warn("ranked session scheduling failed", zap.Error(err))
+		return gossiprpc.McsrSnapshotReply{Error: "session schedule failed"}
+	}
 	return gossiprpc.McsrSnapshotReply{Nickname: user.Nickname, Elo: user.Elo}
 }
 
-func (p *api) writeSnapshot(ctx context.Context, channelID, account string, user gossiprpc.McsrUserReply) error {
-	return p.cache.SetJSON(ctx, snapshotKey(channelID), snapshot{
-		Account:  strings.ToLower(account),
+func (p *api) writeSnapshot(ctx context.Context, req gossiprpc.Request, user gossiprpc.McsrUserReply, stream string) error {
+	return p.cache.SetJSON(ctx, snapshotKey(req.ChannelID), snapshot{
+		Stream: stream, Premium: req.IsPremium,
+		Account:  strings.ToLower(strings.TrimSpace(req.Account)),
 		Nickname: user.Nickname,
 		Elo:      user.Elo,
 		Wins:     user.Wins,
@@ -250,6 +266,9 @@ func (p *api) sessionEnd(ctx context.Context, req gossiprpc.Request) any {
 	}
 	if err := p.cache.DelJSON(ctx, snapshotKey(req.ChannelID)); err != nil {
 		return gossiprpc.McsrSnapshotReply{Error: "snapshot delete failed"}
+	}
+	if err := p.watch.session(ctx, req.ChannelID, feed.RankedFrame{}); err != nil {
+		return gossiprpc.McsrSnapshotReply{Error: "session stop failed"}
 	}
 	return gossiprpc.McsrSnapshotReply{}
 }
@@ -306,7 +325,7 @@ func (p *api) sessionSnapshot(ctx context.Context, req sessionRequest) (snap sna
 }
 
 func (p *api) startSession(ctx context.Context, req sessionRequest, user gossiprpc.McsrUserReply) gossiprpc.McsrSessionReply {
-	if err := p.writeSnapshot(ctx, req.ChannelID, req.Account, user); err != nil {
+	if err := p.writeSnapshot(ctx, req.Request, user, ""); err != nil {
 		req.log.Warn("mcsr snapshot write failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 	}
 	return gossiprpc.McsrSessionReply{
@@ -339,6 +358,7 @@ type matchPlayer struct {
 }
 
 type matchChange struct {
+	Before *int   `json:"eloRate"`
 	UUID   string `json:"uuid"`
 	Change *int   `json:"change"`
 }
@@ -349,6 +369,7 @@ type matchResultRef struct {
 }
 
 type matchInfo struct {
+	ID          int64          `json:"id"`
 	Date        int64          `json:"date"`
 	SeedType    *string        `json:"seedType"`
 	BastionType *string        `json:"bastionType"`

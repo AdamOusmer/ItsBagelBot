@@ -44,7 +44,7 @@ defmodule ControlsGateway.Overlay.Nats do
   end
 
   defp supported?(%{"kind" => "system", "template" => template})
-       when template in ["powered", "songqueue"], do: true
+       when template in ["powered", "songqueue", "mcsr"], do: true
 
   defp supported?(document), do: ControlsGateway.Chat.wanted?(document)
 

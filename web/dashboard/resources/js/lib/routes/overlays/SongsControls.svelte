@@ -5,9 +5,8 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { HALO_BACKGROUND, overlaySwatches as swatches, type SongsConfig } from '@bagel/kit/overlays';
   import BackgroundControls from '@bagel/kit/components/BackgroundControls.svelte';
-  import Button from '@bagel/ui/svelte/Button.svelte';
+  import CustomizationHead from './CustomizationHead.svelte';
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -33,15 +32,7 @@
 
 <Stack gap={4}>
   <Stack gap={3}>
-    <CardHead variant="list" headingLevel={2} title={t('overlays.songCustomization')}>
-      {#snippet actions()}
-        <div class="slot reset" inert={!config.background && !config.progress_color}>
-          <Button size="sm" variant="ghost" block onclick={resetStyle}>
-            <bb-fit><span data-fit="">{t('overlays.songReset')}</span></bb-fit>
-          </Button>
-        </div>
-      {/snippet}
-    </CardHead>
+    <CustomizationHead changed={!!config.background || !!config.progress_color} onReset={resetStyle} />
     <BackgroundControls background={config.background} fallback={config.style === 'halo' ? HALO_BACKGROUND : undefined}
       allowCover onChange={value => setOverride('background', value)} />
   </Stack>
@@ -66,7 +57,6 @@
 </Stack>
 
 <style>
-  .reset { inline-size: 45%; }
   .slot { min-inline-size: 0; }
   .slot[inert] { opacity: 0; visibility: hidden; }
   @media (prefers-reduced-motion: no-preference) {

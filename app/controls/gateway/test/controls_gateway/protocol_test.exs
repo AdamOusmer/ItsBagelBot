@@ -34,17 +34,22 @@ defmodule ControlsGateway.ProtocolTest do
 
   test "state subjects cannot inject session or delivery frames" do
     for name <- @contract["feed"] -- ["chat"] do
-      assert {:ok, frame} = Protocol.state(Jason.encode!(%{type: name, data: %{}}))
+      assert {:ok, frame} =
+               Protocol.state(
+                 Jason.encode!(%{type: name, data: %{}}),
+                 if(name == "songs", do: "songqueue", else: name)
+               )
+
       assert {^name, %{}} = decode(frame)
     end
 
     for name <-
           @contract["session"] ++
             @contract["support"] ++ @contract["delivery"] ++ ["snapshot", "chat", "unknown"] do
-      assert :error = Protocol.state(Jason.encode!(%{type: name, data: %{}}))
+      assert :error = Protocol.state(Jason.encode!(%{type: name, data: %{}}), "songqueue")
     end
 
-    assert :error = Protocol.state(~s({"type":"stats","data":false}))
+    assert :error = Protocol.state(~s({"type":"stats","data":false}), "songqueue")
   end
 
   defp decode(frame) do

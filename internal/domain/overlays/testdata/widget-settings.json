@@ -666,6 +666,84 @@
         }
       ]
     },
+    "mcsr": {
+      "fields": [
+        {
+          "key": "layout",
+          "type": "select",
+          "options": [
+            "detailed",
+            "compact",
+            "minimal"
+          ]
+        },
+        {
+          "key": "font",
+          "type": "select",
+          "options": [
+            "minecraft",
+            "modern"
+          ]
+        },
+        {
+          "key": "tint",
+          "type": "boolean"
+        },
+        {
+          "key": "background",
+          "type": "object",
+          "fields": [
+            {
+              "key": "kind",
+              "type": "select",
+              "options": [
+                "solid",
+                "linear",
+                "radial",
+                "conic",
+                "random"
+              ]
+            },
+            {
+              "key": "opacity",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "angle",
+              "type": "number",
+              "max": 360
+            },
+            {
+              "key": "seed",
+              "type": "number",
+              "max": 4294967295
+            },
+            {
+              "key": "fade",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "stops",
+              "type": "array",
+              "limit": 101,
+              "fields": [
+                {
+                  "key": "color",
+                  "type": "color"
+                },
+                {
+                  "key": "position",
+                  "type": "number",
+                  "max": 100
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "chatbox": {
       "fields": [
         {

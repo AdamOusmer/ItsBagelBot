@@ -4,17 +4,18 @@
 
   import { untrack, type Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import Select from '@bagel/ui/svelte/Select.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
-  import { studioPreviewUrl, type StudioConfig } from './links';
+  import { studioPreviewUrl, type PreviewConfig } from './links';
   import PreviewStage from './PreviewStage.svelte';
 
   let { tools, page, config, previewOrigin, premium, comparing, label }: {
     tools?: Snippet;
     page: boolean;
-    config: StudioConfig;
+    config: PreviewConfig;
     previewOrigin: string;
     premium: boolean;
     comparing: boolean;
@@ -31,6 +32,8 @@
   let playing = $state(true);
   let loaded = $state('');
   let frame = $state<HTMLIFrameElement>();
+  const ranks = ['Coal', 'Iron', 'Gold', 'Emerald', 'Diamond', 'Netherite'].map(label => ({ label, value: label }));
+  let rank = $state('Diamond');
   const initial = untrack(() => studioPreviewUrl(config, previewOrigin, premium));
   const powered = $derived('directions' in config);
   const url = $derived(powered ? studioPreviewUrl(config, previewOrigin, tier) : initial + '&controls=1');
@@ -44,11 +47,12 @@
 
   $effect(() => {
     if (powered || loaded !== url) return;
-    send({ type: 'songs-config', songs: $state.snapshot(config) });
+    if ('kind' in config) send({ type: 'mcsr-config', settings: $state.snapshot(config.settings) });
+    else send({ type: 'songs-config', songs: $state.snapshot(config) });
   });
 </script>
 
-<PreviewStage {page} {comparing} wide={config.style === 'stripwide'} {backdrop}>
+<PreviewStage {page} {comparing} wide={'style' in config && config.style === 'stripwide'} ratio={'kind' in config ? 640 / 300 : 16 / 9} {backdrop}>
   {#key replay}
     <iframe bind:this={frame} class="frame" onload={() => loaded = url} title={label} src={url}
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
@@ -61,7 +65,17 @@
   <SegmentedControl plain {options} value={backdrop} label={t('overlays.songBackground')}
     onValueChange={value => backdrop = value} />
   <div class="transport">
-    {#if powered}
+    {#if 'kind' in config}
+      <Select label={t('overlays.mcsr.rank')} options={ranks} value={rank} disabled={!loaded} onchange={event => {
+        rank = event.currentTarget.value;
+        if ('kind' in config) send({ type: 'mcsr-config', rank, settings: $state.snapshot(config.settings) });
+      }} />
+      {#each ['win', 'loss'] as result}
+        <Button variant="secondary" size="sm" disabled={!loaded} onclick={() => {
+          if ('kind' in config) send({ type: 'mcsr-config', result, settings: $state.snapshot(config.settings) });
+        }}><bb-fit>{t('overlays.mcsr.' + result)}</bb-fit></Button>
+      {/each}
+    {:else if powered}
       <Button variant="ghost" size="sm" onclick={() => replay++}><Icon name="play" size={14} />{t('overlays.studio.replay')}</Button>
       <Button variant="ghost" size="sm" pressed={tier} onclick={() => tier = !tier}>{t('overlays.studio.premium')}</Button>
     {:else}

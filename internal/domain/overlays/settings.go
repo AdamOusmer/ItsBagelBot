@@ -106,6 +106,10 @@ func init() {
 	}
 }
 
+func ValidMCSRLayout(layout string) bool {
+	return validateSettings(WidgetKind(TemplateMCSR), map[string]any{"layout": layout}, "widget.settings") == nil
+}
+
 func validateSettings(kind WidgetKind, settings map[string]any, path Path) error {
 	return checkFields(widgetSettings[kind], settings, path)
 }

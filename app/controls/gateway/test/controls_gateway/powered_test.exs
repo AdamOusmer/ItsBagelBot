@@ -9,10 +9,12 @@ defmodule ControlsGateway.PoweredTest do
   @overlays Path.expand("../../../../../overlays", __DIR__)
   @symbols Path.expand("../../../../../brand/motion/gif/symbol", __DIR__)
   @types %{
+    ".LICENSE" => "text/plain; charset=utf-8",
     ".css" => "text/css; charset=utf-8",
     ".js" => "text/javascript; charset=utf-8",
     ".gif" => "image/gif",
     ".webp" => "image/webp",
+    ".ttf" => "font/ttf",
     ".woff2" => "font/woff2",
     ".svg" => "image/svg+xml"
   }

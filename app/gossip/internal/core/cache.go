@@ -264,3 +264,19 @@ func (c *Cache) ExtendCooldown(ctx context.Context, key string, wait time.Durati
 	stripe.generation.Add(1)
 	return c.store.ExtendCooldown(ctx, key, wait)
 }
+
+type RefreshPolicy struct {
+	Key         string
+	TTL         time.Duration
+	NegativeTTL time.Duration
+	MaxAge      time.Duration
+	Admit       func(context.Context) error
+}
+
+func CachedWithin[T any](ctx context.Context, c *Cache, policy RefreshPolicy, fetch func(context.Context) (T, error)) (T, error) {
+	f := envelopeFlight[T]{ttl: policy.TTL, negativeTTL: policy.NegativeTTL, fetch: fetch}
+	return cacheFlight[T, envelopeFlight[T]]{
+		cache: c, key: policy.Key, admit: policy.Admit, source: f,
+		minFresh: time.Now().Add(policy.TTL - policy.MaxAge).UnixMilli(),
+	}.resolve(ctx)
+}

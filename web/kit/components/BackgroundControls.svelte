@@ -18,11 +18,12 @@
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Slider from '@bagel/ui/svelte/Slider.svelte';
 
-  let { background, fallback, allowCover = false, onChange }: {
+  let { background, fallback, allowCover = false, rank, onChange }: {
     background?: OverlayBackground;
     fallback?: OverlayBackground;
     allowCover?: boolean;
-    onChange: (next?: OverlayBackground) => void;
+    rank?: boolean;
+    onChange: (next?: OverlayBackground, rank?: boolean) => void;
   } = $props();
 
   const id = $props.id();
@@ -31,15 +32,16 @@
     { value: 'default', label: t('overlays.songDefault') },
     { value: 'solid', label: t('overlays.songSolid') },
     { value: 'gradient', label: t('overlays.songGradient') },
-    ...(allowCover ? [{ value: 'cover', label: t('overlays.songCover') }] : [])
+    ...(allowCover ? [{ value: 'cover', label: t('overlays.songCover') }] : []),
+    ...(rank !== undefined ? [{ value: 'rank', label: t('overlays.mcsr.rank') }] : [])
   ]);
   const initial: OverlayBackground = { kind: 'solid', stops: [{ color: swatches[0], position: 0 }], angle: 135, opacity: 100, seed: 0, fade: 70 };
-  const active = $derived(background ?? fallback);
+  const active = $derived(rank ? undefined : background ?? fallback);
   const bg = $derived(active ?? initial);
   const cover = $derived(bg.kind === 'cover');
   const gradient = $derived(bg.kind !== 'solid' && !cover);
   const random = $derived(bg.kind === 'random' || cover);
-  const mode = $derived(!background ? 'default' : cover ? 'cover' : gradient ? 'gradient' : 'solid');
+  const mode = $derived(rank ? 'rank' : !background ? 'default' : cover ? 'cover' : gradient ? 'gradient' : 'solid');
   const kinds = $derived(GRADIENTS.map(value => ({ value, label: t(`overlays.songGradientKind.${value}`) })));
   let index = $state(0);
   $effect(() => { if (!background) index = 0; });
@@ -59,6 +61,7 @@
 
   function setMode(next: string) {
     if (mode === next) return;
+    if (next === 'rank') return onChange(undefined, true);
     if (next === 'default') {
       index = 0;
       return onChange();

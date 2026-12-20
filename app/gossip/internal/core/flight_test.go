@@ -175,3 +175,30 @@ func TestSharedFetchPanicReturnsAFailureAndAllowsRetry(t *testing.T) {
 		})
 	}
 }
+
+func TestCachedWithinSharesChatEntryAndHonorsTheShorterFreshnessWindow(t *testing.T) {
+	ctx := t.Context()
+	store := providertest.NewMemStore()
+	cache := core.NewCache(store)
+	policy := core.RefreshPolicy{Key: "player", TTL: 6 * time.Minute, MaxAge: time.Minute}
+	reads := 0
+	get := func(context.Context) (string, error) {
+		reads++
+		return "new", nil
+	}
+	initial := core.StoreRequest[string]{Key: policy.Key, TTL: policy.TTL, Value: "chat"}
+	core.StoreCached(ctx, cache, initial)
+	got, err := core.CachedWithin(ctx, cache, policy, get)
+	require.NoError(t, err)
+	assert.Equal(t, "chat", got)
+	assert.Zero(t, reads)
+	initial.TTL -= 2 * time.Minute
+	core.StoreCached(ctx, cache, initial)
+	got, err = core.CachedWithin(ctx, cache, policy, get)
+	require.NoError(t, err)
+	assert.Equal(t, "new", got)
+	chat, err := core.Cached(ctx, cache, policy.Key, policy.TTL, time.Minute, nil, get)
+	require.NoError(t, err)
+	assert.Equal(t, "new", chat)
+	assert.Equal(t, 1, reads)
+}
