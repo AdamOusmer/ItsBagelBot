@@ -12,6 +12,7 @@ defmodule ControlsGateway.PendingTest do
 
   @ack "$JS.ACK.OVERLAYS_STANDARD.overlays-standard.1.2.3.4.5"
   @other "$JS.ACK.OVERLAYS_STANDARD.overlays-standard.1.3.4.5.6"
+  @sync "test.pending.sync"
 
   setup do
     put_env(:overlay_cookie_key, :crypto.strong_rand_bytes(32))
@@ -43,8 +44,13 @@ defmodule ControlsGateway.PendingTest do
     :ok = Pending.track(ctx.pending, @other)
     assert Gnat.active_subscriptions(ctx.remote) == {:ok, before + 1}
 
+    {:ok, sync_sid} = Gnat.sub(ctx.remote, self(), @sync)
+    sync(ctx.remote, sync_sid, "subscribed")
+
     assert post(:ack, 7).status == 204
     assert_receive {:msg, %{topic: @ack, body: "+ACK"}}, 1_000
+    sync(:gnat_jetstream, sync_sid, "settled")
+    :ok = Gnat.unsub(ctx.remote, sync_sid)
     close(ctx)
     assert_receive {:msg, %{topic: @other, body: "-NAK"}}, 1_000
     refute_receive {:msg, %{topic: @ack, body: "-NAK"}}
@@ -80,6 +86,11 @@ defmodule ControlsGateway.PendingTest do
       :ack -> Acks.ack(conn, %{user_id: user_id}, %{})
       :progress -> Acks.progress(conn, %{user_id: user_id}, %{})
     end
+  end
+
+  defp sync(conn, sid, marker) do
+    :ok = Gnat.pub(conn, @sync, marker)
+    assert_receive {:msg, %{sid: ^sid, body: ^marker}}, 1_000
   end
 
   defp close(ctx) do
