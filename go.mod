@@ -4,9 +4,9 @@ go 1.27.5
 
 require (
 	ariga.io/atlas v1.3.0
+	bagel.local/policy v0.0.0
 	entgo.io/ent v0.14.6
 	github.com/Yiling-J/theine-go v0.6.2
-	github.com/anyascii/go v0.3.3
 	github.com/bradleyfalzon/ghinstallation/v2 v2.19.0
 	github.com/buger/jsonparser v1.6.1
 	github.com/bytedance/sonic v1.15.5
@@ -87,3 +87,5 @@ require (
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 )
+
+replace bagel.local/policy => ./pkg/policy

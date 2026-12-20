@@ -13,7 +13,7 @@ on:
       - '**/Containerfile.ignore'
       - '.containerignore'
       - '.github/actions/image-go-cache/**'
-      - '.github/scripts/*select_images.py'
+      - 'cmd/images/**'
       - '.github/workflows/publish-images.yml'
   push:
     branches: [ "main" ]
@@ -33,15 +33,10 @@ on:
           - modules
           - notifications
           - overlays
-          - outgress
           - projector
           - transactions
           - users
-          - sesame
-          - gossip
           - warp
-          - twitch-ingress
-          - controls-gateway
           - console-dashboard
           - console-admin
 
@@ -75,6 +70,10 @@ jobs:
       repository: ${{ steps.tags.outputs.repository }}
       tags: ${{ steps.tags.outputs.tags }}
     steps:
+      - name: Require main for manual publication
+        if: github.event_name == 'workflow_dispatch'
+        run: test "$GITHUB_REF" = refs/heads/main
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,8 +81,28 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      - name: Verify release commit is on main
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Restore Go module cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'pkg/policy/go.sum', 'web/*/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
+
+      - name: Build image selector
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/select-images" ./cmd/images
+
       - name: Test image selection
-        run: python3 .github/scripts/test_select_images.py
+        run: go test ./cmd/images
 
       - name: List changed paths
         id: diff
@@ -99,29 +118,14 @@ jobs:
             # Three dots: commits main gained since the branch point are not this PR's changes.
             # Only recipe files select images here, whatever else the PR touches.
             git diff --no-renames --name-only "$PR_BASE...$PR_HEAD" -- \
-              ':(glob)**/Containerfile' ':(glob)**/Containerfile.ignore' .containerignore .github > "$changed"
+              ':(glob)**/Containerfile' ':(glob)**/Containerfile.ignore' .containerignore .github \
+              cmd/images > "$changed"
           elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" > "$changed"
           else
             exit 0
           fi
           echo "file=$changed" >> "$GITHUB_OUTPUT"
-          echo "needs-go=$(python3 .github/scripts/select_images.py --changed "$changed" --needs-go)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Go
-        if: steps.diff.outputs.needs-go == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false
-
-      - name: Restore Go module cache
-        if: steps.diff.outputs.needs-go == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
-          restore-keys: go-mod-${{ runner.os }}-
 
       - name: Plan image builds
         id: plan
@@ -131,12 +135,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$CHANGED" ]]; then
-            python3 .github/scripts/select_images.py --changed "$CHANGED" >> "$GITHUB_OUTPUT"
+            "$RUNNER_TEMP/select-images" --changed "$CHANGED" >> "$GITHUB_OUTPUT"
           else
-            python3 .github/scripts/select_images.py --image "$REQUESTED" >> "$GITHUB_OUTPUT"
+            "$RUNNER_TEMP/select-images" --image "$REQUESTED" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Compute tags
+      - name: Protected images ${{ steps.plan.outputs.protected }}
         id: tags
         run: |
           set -euo pipefail
@@ -150,7 +154,7 @@ jobs:
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
   # Every selected root-module service in one compile: they share almost all of
-  # their packages, so one job per service rebuilt the same tree twelve times.
+  # their packages, so one job per service rebuilt the same tree repeatedly.
   go-images:
     name: Build go-services Intel x86_64
     needs: changes

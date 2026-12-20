@@ -2,5 +2,5 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 [
-  inputs: ["{mix,.formatter}.exs", "{config,lib,test}/**/*.{ex,exs}"]
+  inputs: ["{mix,.formatter}.exs", "{config,lib,policy,test}/**/*.{ex,exs}"]
 ]

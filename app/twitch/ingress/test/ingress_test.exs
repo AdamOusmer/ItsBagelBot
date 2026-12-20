@@ -573,27 +573,13 @@ defmodule Ingress.SquashTest do
     assert Squash.observe(base("bbb"), sender("1")) == :first
   end
 
-  test "unique production chat retains only its compact squash generation" do
-    start_squash(window_ms: 10_000, sweep_ms: 10_000)
-
-    event = %{
-      "broadcaster_user_id" => "77",
-      "broadcaster_user_login" => "channel",
-      "chatter_user_id" => "1",
-      "chatter_user_login" => "sender-only-marker",
-      "badges" => [%{"set_id" => "marker"}]
-    }
-
+  test "a single chat line never produces a duplicate publication" do
+    start_squash(window_ms: 5, sweep_ms: 10)
+    event = %{"broadcaster_user_id" => "77", "chatter_user_id" => "1"}
     meta = %{msg_id: "sender-message", ts: 0}
 
     assert Squash.observe_chat(:standard, event, "unique", meta) == :first
-
-    assert [{{"77", nil, nil, "unique"}, expires_at, generation}] =
-             :ets.tab2list(Ingress.Squash.Keys)
-
-    assert is_integer(expires_at)
-    assert is_reference(generation)
-    assert :sys.get_state(Squash).cohorts == %{}
+    refute_receive {:published, _, _}, 50
   end
 
   test "production chat allocates and emits sender details only for duplicates" do
@@ -684,7 +670,7 @@ defmodule Ingress.SquashTest do
     assert Enum.map(cohort.senders, & &1.chatter_user_id) == ["2"]
   end
 
-  test "observe fails open to :first when the table is absent" do
+  test "observe fails open to :first when the worker is absent" do
     assert Squash.observe(base("x"), sender("1")) == :first
   end
 

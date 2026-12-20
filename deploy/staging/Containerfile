@@ -5,6 +5,7 @@ FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c25
 
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY pkg/policy/go.mod pkg/policy/go.mod
 RUN go mod download
 
 COPY internal/activity internal/activity
@@ -27,7 +28,14 @@ COPY app/projector app/projector
 COPY app/twitch/sesame app/twitch/sesame
 COPY cmd/staging-bus cmd/staging-bus
 
-RUN mkdir /out && CGO_ENABLED=1 go build -tags staging -mod=readonly -trimpath -ldflags="-s -w" -o /out/ \
+ARG POLICY=reference
+RUN set -eu; \
+    case "$POLICY" in \
+      reference) ;; \
+      core) go work init . /policy && test "$(go list -m -f '{{.Dir}}' bagel.local/policy)" = /policy || exit 1 ;; \
+      *) exit 1 ;; \
+    esac; \
+    mkdir /out && CGO_ENABLED=1 go build -tags staging -mod=readonly -trimpath -ldflags="-s -w" -o /out/ \
     ./app/db/commands ./app/db/modules ./app/db/loyalty ./app/db/users \
     ./app/projector ./app/twitch/sesame ./cmd/staging-bus
 

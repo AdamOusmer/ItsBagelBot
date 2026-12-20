@@ -62,7 +62,7 @@ data: {"event_id","kind","handle","expires_at","data":{...}}
 `data` is the event (TTS: `clip_key`, `event_id`, `kind`, `duration_ms`, `expires_at`,
 optional `trace_id`), `handle` the signed ack handle, and `expires_at` the event's own
 `expires_at` when it has one, else the offer's. Without a reply the loop sends `-NAK` (a missing responder, NATS 503, naks at once instead of waiting out the 2 second offer timeout) with a
-delay of 0.25, 1, 2, 5, then 10 seconds by delivery count; an invalid message gets
+delay based on the [retry policy](policy/lib/retry.ex) and delivery count. An invalid message gets
 `+TERM`. The gateway only binds to streams and consumers by name.
 
 The handle is `base64url(ack subject).base64url(HMAC-SHA256(cookie key,
@@ -254,7 +254,7 @@ open desktop and TTS SSE connections.
 | Browser page and token exchange | [page.ex](lib/controls_gateway/tts/page.ex), [http.ex](lib/controls_gateway/tts/http.ex) |
 | Session and caches | [session.ex](lib/controls_gateway/tts/session.ex), [caches.ex](lib/controls_gateway/caches.ex) |
 | Event streams (TTS and visual) | [stream.ex](lib/controls_gateway/overlays/stream.ex), [events_handler.ex](lib/controls_gateway/events_handler.ex) |
-| Chatbox fanout and presence lease | [chat.ex](lib/controls_gateway/chat.ex), [chat/fanout.ex](lib/controls_gateway/chat/fanout.ex), [chat/fact.ex](lib/controls_gateway/chat/fact.ex), [chat/viewer.ex](lib/controls_gateway/chat/viewer.ex) |
+| Chatbox fanout and presence lease | [chat.ex](lib/controls_gateway/chat.ex), [chat/fanout.ex](lib/controls_gateway/chat/fanout.ex), [chat/fact.ex](lib/controls_gateway/chat/fact.ex), [viewer.ex](policy/lib/viewer.ex) |
 | Clip downloads | [clips.ex](lib/controls_gateway/tts/clips.ex) |
 | Queue pull loops and acks | [overlays.ex](lib/controls_gateway/overlays.ex), [delivery.ex](lib/controls_gateway/overlays/delivery.ex), [acks.ex](lib/controls_gateway/overlays/acks.ex), [handle.ex](lib/controls_gateway/overlays/handle.ex) |
 | Projector TTS RPC | [tts/nats.ex](lib/controls_gateway/tts/nats.ex) |

@@ -37,7 +37,6 @@ Each service owns its schema. Its repository, RPC handlers, and `ent/schema` are
 | Gossip (Go) | External API providers, typed replies, HTTP egress, caches, upstream budgets, and just-in-time credential resolution. | [app/gossip](app/gossip/context.md) |
 | Projector (Go) | Shared Valkey read models, owner-event folds, hydration, status/live/dashboard reads, live counters and leaderboard seeding. | [app/projector](app/projector/context.md) |
 | WARP sidecar image | Vendor client image used by Gossip's untrusted HTTP route; bootstrap lives in the deployment. | [app/warp](app/warp/context.md) |
-| Release (Go) | Release train CLI (merge, changelog, tag, build, digests, pin PR, promote) run one stage per job by `.github/workflows/release.yml`. No local guide. | [app/release](app/release) |
 | Flux | Source and kustomize controllers syncing the `deploy` branch tier by tier. No local guide. | [deploy/flux](deploy/flux) |
 | Plain | Unfinished Go scaffold; not a wired chat engine. | [app/plain](app/plain/context.md) |
 | YouTube ingress directory | Documentation placeholder with no tracked application implementation. | [app/yt-ingress](app/yt-ingress/context.md) |
@@ -93,6 +92,7 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 | [pkg/svcboot/](pkg/svcboot/) / [pkg/svcboot/databoot/](pkg/svcboot/databoot/) | Shared Go lifecycle and database-service boot. |
 | [pkg/db/](pkg/db/) / [pkg/valkey/](pkg/valkey/) | Infrastructure connectors, pool/health behavior, and primary/replica routing. |
 | [pkg/tmpl/](pkg/tmpl/) / [pkg/tzname/](pkg/tzname/) | Template expansion and Local Time place/timezone lookup. |
+| [pkg/policy/](pkg/policy/) | Reference ranking and weighted-lane policy packages. |
 | [deploy/k8s/](deploy/k8s/) / [deploy/messaging/](deploy/messaging/) | Deployment wiring, service ACLs, subjects, credentials, and NATS topology. |
 | [.github/workflows/](.github/workflows/) | Actual CI commands and generation steps. |
 | [web/docs/src/content/docs/adr/](web/docs/src/content/docs/adr/) | Recorded architectural decisions; check current code before treating a proposal as implemented. |

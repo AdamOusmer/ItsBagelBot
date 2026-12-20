@@ -14,6 +14,10 @@ type (
 	Digest    string
 )
 
+func ProtectedImages() []string {
+	return []string{"controls-gateway", "gossip", "outgress", "sesame", "twitch-ingress"}
+}
+
 type RunKind string
 
 const (
