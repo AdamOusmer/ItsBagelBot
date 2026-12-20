@@ -1,0 +1,24 @@
+{
+  "tag": "release",
+  "version": "v1.2.0",
+  "date": "2026-12-20",
+  "title": {
+    "en": "Take control of your song queue",
+    "fr": "Gardez la main sur les demandes de chansons"
+  },
+  "highlights": {
+    "en": [
+      "Remove selected song requests from the dashboard or clear all pending requests at once. Tracks already sent to Spotify stay in the player.",
+      "Find the Up next toggle and progress bar color together under Player in Studio.",
+      "Alpha accounts can show MCSR Ranked stats on stream and rotate through several bastions.",
+      "Eligible accounts can try Premium free for 14 days. The monthly subscription renews automatically unless you cancel."
+    ],
+    "fr": [
+      "Retirez les demandes de chansons de votre choix depuis le tableau de bord ou effacez toutes les demandes en attente. Les titres déjà envoyés à Spotify restent dans le lecteur.",
+      "Retrouvez l’option À suivre et la couleur de la barre de progression dans la section Lecteur du Studio.",
+      "Les comptes Alpha peuvent afficher leurs statistiques MCSR Ranked en stream et faire défiler plusieurs bastions.",
+      "Les comptes admissibles peuvent essayer Premium gratuitement pendant 14 jours. L’abonnement mensuel se renouvelle automatiquement, sauf en cas de résiliation."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.2.0"
+}
