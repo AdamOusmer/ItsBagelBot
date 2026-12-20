@@ -161,7 +161,8 @@
 
   let searchInput = $state<HTMLInputElement | undefined>(undefined);
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && document.activeElement === searchInput && searchQuery) {
+    const searching = document.activeElement === searchInput && searchQuery;
+    if (e.key === 'Escape' && searching) {
       e.preventDefault();
       searchQuery = '';
       return;

@@ -602,8 +602,10 @@
     if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
       const saved = payload.command;
-      if (saved?.command_id && saved.command_id === editorDraft?.command_id && editorDraft.revision === before.revision) {
-        editorDraft.revision = saved.revision;
+      const draft = editorDraft;
+      const editingSaved = saved?.command_id && saved.command_id === draft?.command_id;
+      if (editingSaved && draft.revision === before.revision) {
+        draft.revision = saved.revision;
       }
       applyResult(payload);
       setStatus(name, 'saved');
