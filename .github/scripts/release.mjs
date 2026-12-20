@@ -3,14 +3,16 @@
 
 import { deepStrictEqual } from 'node:assert';
 import { sign } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const env = process.env;
 const target = env.RELEASE_WORKFLOW_REPO;
-const workflow = 'release.yml';
-const state = join(env.RUNNER_TEMP, 'release-run-id');
+const command = process.argv[2];
+const publishing = command === 'publish' || command === 'publish-cancel';
+const workflow = publishing ? 'publish-images.yml' : 'release.yml';
+const state = join(env.RUNNER_TEMP, publishing ? 'publish-images-run-id' : 'release-run-id');
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 async function request(path, token, data) {
@@ -48,16 +50,33 @@ function runNumber(value) {
   return String(value);
 }
 
-async function dispatch() {
+function imageInputs() {
+  const sha = env.GITHUB_SHA ?? '';
+  const images = (env.PROTECTED_IMAGES ?? '').split(',');
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Invalid source SHA');
+  if (!images.every(validImage)) throw new Error('Invalid image list');
+  return { source_sha: sha, images: JSON.stringify(images) };
+}
+
+function validImage(name) {
+  if (name === 'none') return false;
+  return /^[a-z0-9][a-z0-9-]*$/.test(name);
+}
+
+function releaseInputs() {
   const { inputs } = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
   inputs.actor ||= env.GITHUB_ACTOR;
   inputs.parent_run = env.GITHUB_RUN_ID + ':' + env.GITHUB_SHA;
-  const body = { ref: 'main', inputs, return_run_details: true };
-  const result = await actions('workflows/' + workflow + '/dispatches', body);
-  writeFileSync(state, runNumber(result.workflow_run_id), { flag: 'wx' });
+  return inputs;
 }
 
-async function release(id) {
+async function dispatch(inputs) {
+  const body = { ref: 'main', inputs, return_run_details: true };
+  const result = await actions('workflows/' + workflow + '/dispatches', body);
+  writeFileSync(state, runNumber(result?.workflow_run_id), { flag: 'wx' });
+}
+
+async function readRun(id) {
   const run = await actions('runs/' + id);
   deepStrictEqual(
     [run.id, run.path, run.event, run.head_branch],
@@ -73,24 +92,33 @@ function failed(run) {
 
 async function monitor(id, run) {
   let previous = 0;
-  if (env.GITHUB_RUN_ATTEMPT !== '1' && failed(run)) {
+  const retry = !publishing && env.GITHUB_RUN_ATTEMPT !== '1';
+  if (retry && failed(run)) {
     previous = run.run_attempt;
     await actions('runs/' + id + '/rerun-failed-jobs', {});
   }
   while (run.status !== 'completed' || run.run_attempt <= previous) {
     await wait(15000);
-    run = await release(id);
+    run = await readRun(id);
   }
-  if (failed(run)) throw new Error('The release did not succeed');
+  if (failed(run)) throw new Error(workflow + ' did not succeed');
 }
 
-async function main(command) {
-  if (!/^[a-z0-9][a-z0-9_.-]*$/i.test(target ?? '')) throw new Error('Missing release repository');
-  if (command === 'dispatch') return dispatch();
+async function follow(cancel) {
+  if (cancel && !existsSync(state)) return;
   const id = runNumber(Number(readFileSync(state, 'utf8')));
-  const run = await release(id);
-  if (command === 'watch') return monitor(id, run);
-  if (command === 'cancel' && run.status !== 'completed') await actions('runs/' + id + '/cancel', {});
+  const run = await readRun(id);
+  if (!cancel) return monitor(id, run);
+  if (run.status !== 'completed') await actions('runs/' + id + '/cancel', {});
 }
 
-await main(process.argv[2]);
+async function main() {
+  if (!/^[a-z0-9][a-z0-9_.-]*$/i.test(target ?? '')) throw new Error('Missing release repository');
+  if (command === 'dispatch') return dispatch(releaseInputs());
+  if (command === 'publish') return dispatch(imageInputs()).then(() => follow(false));
+  if (command === 'watch') return follow(false);
+  if (['cancel', 'publish-cancel'].includes(command)) return follow(true);
+  throw new Error('Unknown command');
+}
+
+await main();

@@ -328,6 +328,7 @@ func (app ReleaseApp) runOf(run workflowRun, jobs, protected []workflowJob) *Dep
 		stage := stageOf(id, byName[string(id)], done)
 		if id == deploy.StageBuild {
 			includeProtected(&stage, protected)
+			stage.Items = reusedImages(byName[string(id)])
 		}
 		stages = append(stages, stage)
 	}
@@ -454,12 +455,37 @@ func latestCompletion(end *time.Time, jobs []workflowJob) *time.Time {
 }
 
 func buildSource(job *workflowJob) string {
+	sha := buildOutput(job, "source ")
+	if sourceSHA.MatchString(sha) {
+		return sha
+	}
+	return ""
+}
+
+func reusedImages(job *workflowJob) []deploy.Item {
+	if job == nil || job.Conclusion != "success" {
+		return nil
+	}
+	names := strings.Split(buildOutput(job, "reused "), ",")
+	var items []deploy.Item
+	for _, name := range deploy.ProtectedImages() {
+		if slices.Contains(names, name) {
+			items = append(items, deploy.Item{
+				Key: name, Label: name, State: deploy.StateSucceeded, URL: job.HTMLURL,
+				Progress: deploy.Progress{Done: 1, Total: 1},
+			})
+		}
+	}
+	return items
+}
+
+func buildOutput(job *workflowJob, prefix string) string {
 	if job == nil {
 		return ""
 	}
 	for _, step := range job.Steps {
-		if sha, ok := strings.CutPrefix(step.Name, "source "); ok && sourceSHA.MatchString(sha) {
-			return sha
+		if value, ok := strings.CutPrefix(step.Name, prefix); ok {
+			return value
 		}
 	}
 	return ""
@@ -476,6 +502,9 @@ func imageRunFilter(run *DeployRun) string {
 }
 
 func imageOf(job workflowJob) string {
+	if job.Conclusion == "skipped" {
+		return ""
+	}
 	if match := manifestJobName.FindStringSubmatch(job.Name); match != nil {
 		return match[1]
 	}
@@ -562,7 +591,10 @@ func (s *Services) addBuildItems(ctx context.Context, run *DeployRun, protected 
 		return err
 	}
 	run.Seq += int64(completedJobs(jobs))
-	stage.Items = imageItems(append(jobs, protected...))
+	stage.Items = append(stage.Items, imageItems(append(jobs, protected...))...)
+	if len(stage.Items) == 0 {
+		return nil
+	}
 	stage.Progress = deploy.Progress{Total: len(stage.Items)}
 	for _, item := range stage.Items {
 		if item.State == deploy.StateSucceeded {

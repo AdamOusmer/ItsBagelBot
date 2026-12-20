@@ -13,6 +13,7 @@ on:
       - '**/Containerfile.ignore'
       - '.containerignore'
       - '.github/actions/image-go-cache/**'
+      - '.github/scripts/release*.mjs'
       - 'cmd/images/**'
       - '.github/workflows/publish-images.yml'
   push:
@@ -67,6 +68,7 @@ jobs:
       go-images: ${{ steps.plan.outputs.go-images }}
       standalone: ${{ steps.plan.outputs.standalone }}
       images: ${{ steps.plan.outputs.images }}
+      protected: ${{ steps.plan.outputs.protected }}
       repository: ${{ steps.tags.outputs.repository }}
       tags: ${{ steps.tags.outputs.tags }}
     steps:
@@ -100,6 +102,9 @@ jobs:
 
       - name: Build image selector
         run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/select-images" ./cmd/images
+
+      - name: Test workflow dispatch
+        run: node --test .github/scripts/release.test.mjs
 
       - name: Test image selection
         run: go test ./cmd/images
@@ -355,3 +360,33 @@ jobs:
         with:
           subject-name: ${{ needs.changes.outputs.repository }}/${{ matrix.image }}
           subject-digest: ${{ steps.publish.outputs.digest }}
+
+  protected:
+    name: Publish protected images
+    needs: changes
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.protected != '' && needs.changes.outputs.protected != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Publish protected images
+        env: &publisher
+          PROTECTED_IMAGES: ${{ needs.changes.outputs.protected }}
+          RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          RELEASE_APP_INSTALLATION_ID: ${{ secrets.RELEASE_APP_INSTALLATION_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          RELEASE_WORKFLOW_REPO: ${{ secrets.RELEASE_WORKFLOW_REPO }}
+        run: node .github/scripts/release.mjs publish
+      - name: Cancel protected images
+        if: cancelled() && steps.checkout.outcome == 'success'
+        env: *publisher
+        run: node .github/scripts/release.mjs publish-cancel
