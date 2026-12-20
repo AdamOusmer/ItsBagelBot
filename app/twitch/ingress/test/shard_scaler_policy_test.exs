@@ -8,19 +8,19 @@ defmodule Ingress.ShardScaler.PolicyTest do
 
   test "sustained load increases the target within the operator limit" do
     sample = Policy.summarize_sample(1, [{0, {:ok, Policy.budget_per_window() + 1}}])
-    {1, ticks, :hold} = Policy.evaluate(sample, 1, Policy.reset_ticks(), 1, 2)
-    assert {2, %{high: 0, low: 0}, :up} = Policy.evaluate(sample, 1, ticks, 1, 2)
-    assert {1, _, :hold} = Policy.evaluate(sample, 1, ticks, 1, 1)
+    {1, ticks, :hold} = Policy.evaluate(sample, 1, Policy.reset_ticks(), {1, 2})
+    assert {2, %{high: 0, low: 0}, :up} = Policy.evaluate(sample, 1, ticks, {1, 2})
+    assert {1, _, :hold} = Policy.evaluate(sample, 1, ticks, {1, 1})
   end
 
   test "incomplete readings cancel a pending reduction" do
     quiet = Policy.summarize_sample(2, [{0, {:ok, 0}}, {1, {:ok, 0}}])
     partial = Policy.summarize_sample(2, [{0, {:ok, 0}}, {1, :error}])
-    {2, ticks, :hold} = Policy.evaluate(quiet, 2, Policy.reset_ticks(), 1, 2)
-    {2, ticks, :hold} = Policy.evaluate(quiet, 2, ticks, 1, 2)
-    assert {2, %{high: 0, low: 0}, :hold} = Policy.evaluate(partial, 2, ticks, 1, 2)
-    assert {1, _, :down} = Policy.evaluate(quiet, 2, ticks, 1, 2)
-    assert {2, _, :hold} = Policy.evaluate(quiet, 2, ticks, 2, 2)
+    {2, ticks, :hold} = Policy.evaluate(quiet, 2, Policy.reset_ticks(), {1, 2})
+    {2, ticks, :hold} = Policy.evaluate(quiet, 2, ticks, {1, 2})
+    assert {2, %{high: 0, low: 0}, :hold} = Policy.evaluate(partial, 2, ticks, {1, 2})
+    assert {1, _, :down} = Policy.evaluate(quiet, 2, ticks, {1, 2})
+    assert {2, _, :hold} = Policy.evaluate(quiet, 2, ticks, {2, 2})
   end
 
   test "an overloaded shard is identified only when other shards report" do
@@ -69,7 +69,7 @@ defmodule Ingress.ShardScaler.PolicyTest do
                }
 
         assert {2, %{low: 0, high: 0}, :hold} =
-                 Policy.evaluate(sample, 2, %{low: 2, high: 0}, 1, 3)
+                 Policy.evaluate(sample, 2, %{low: 2, high: 0}, {1, 3})
       end
     end
   end

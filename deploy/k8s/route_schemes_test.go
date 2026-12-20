@@ -114,172 +114,172 @@ func TestRouteSchemes(t *testing.T) {
 	assert.Empty(t, report.failures)
 }
 
-func TestRouteSchemesContract(t *testing.T) {
-	tests := []struct {
-		name           string
-		missingRoot    bool
-		files          map[string]string
-		wantErr        bool
-		wantSeen       bool
-		wantParseCount int
-		wantExempted   []string
-		wantFailures   []string
-	}{
-		{name: "missing root fails", missingRoot: true, wantErr: true},
-		{name: "empty directory fails", files: map[string]string{}, wantSeen: false},
-		{
-			name: "non-manifest yaml only fails as missing",
-			files: map[string]string{
-				"comments.yml": "# comment only\n",
-				"values.yaml":  "replicaCount: 2\n",
-				"list.yaml":    "- one\n- two\n",
-				"null.yaml":    "---\nnull\n",
-			},
-			wantSeen: false,
+var routeCases = []struct {
+	name           string
+	missingRoot    bool
+	files          map[string]string
+	wantErr        bool
+	wantSeen       bool
+	wantParseCount int
+	wantExempted   []string
+	wantFailures   []string
+}{
+	{name: "missing root fails", missingRoot: true, wantErr: true},
+	{name: "empty directory fails", files: map[string]string{}, wantSeen: false},
+	{
+		name: "non-manifest yaml only fails as missing",
+		files: map[string]string{
+			"comments.yml": "# comment only\n",
+			"values.yaml":  "replicaCount: 2\n",
+			"list.yaml":    "- one\n- two\n",
+			"null.yaml":    "---\nnull\n",
 		},
-		{
-			name: "nested yml and yaml multi-doc pass",
-			files: map[string]string{
-				"sub/a.yml": "---\nnull\n---\n- ignored\n" +
-					"---\n{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: ok-route, namespace: app},\n" +
-					"  spec: {routes: [{services: [{name: svc, port: 443, scheme: https}, {name: api@internal, kind: TraefikService}]}]}}\n",
-				"sub/b.yaml": "{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: ok-ingress, namespace: app,\n" +
-					"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {ingressClassName: traefik}}\n",
-			},
-			wantSeen: true,
+		wantSeen: false,
+	},
+	{
+		name: "nested yml and yaml multi-doc pass",
+		files: map[string]string{
+			"sub/a.yml": "---\nnull\n---\n- ignored\n" +
+				"---\n{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: ok-route, namespace: app},\n" +
+				"  spec: {routes: [{services: [{name: svc, port: 443, scheme: https}, {name: api@internal, kind: TraefikService}]}]}}\n",
+			"sub/b.yaml": "{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: ok-ingress, namespace: app,\n" +
+				"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {ingressClassName: traefik}}\n",
 		},
-		{
-			name: "parse error in yml fails closed",
-			files: map[string]string{
-				"good.yaml": "{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n",
-				"bad.yml":   "apiVersion: v1\nkind: ConfigMap\n---\nspec: [unclosed\n",
-			},
-			wantSeen:       true,
-			wantParseCount: 1,
+		wantSeen: true,
+	},
+	{
+		name: "parse error in yml fails closed",
+		files: map[string]string{
+			"good.yaml": "{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n",
+			"bad.yml":   "apiVersion: v1\nkind: ConfigMap\n---\nspec: [unclosed\n",
 		},
-		{
-			name: "wrong field type on route fails closed",
-			files: map[string]string{
-				"bad.yaml": `{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: bad-spec, namespace: app}, spec: "not-a-map"}` + "\n",
-			},
-			wantSeen:       true,
-			wantParseCount: 1,
+		wantSeen:       true,
+		wantParseCount: 1,
+	},
+	{
+		name: "wrong field type on route fails closed",
+		files: map[string]string{
+			"bad.yaml": `{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: bad-spec, namespace: app}, spec: "not-a-map"}` + "\n",
 		},
-		{
-			name: "ingressroute checks every multi-doc service and scheme",
-			files: map[string]string{
-				"routes.yaml": "{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: ok-route, namespace: app},\n" +
-					"  spec: {routes: [{services: [{name: good, port: 443, scheme: https}, {name: delegated, kind: TraefikService}, null]}]}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, spec: {routes: [{services: [\n" +
-					"  {name: omitted, port: web}, {name: plain, port: 80, scheme: http},\n" +
-					"  {name: h2c-svc, port: 8080, scheme: h2c}, {name: upper, port: 443, scheme: HTTPS}]}]}}\n",
-			},
-			wantSeen: true,
-			wantFailures: []string{
-				`IngressRoute <no-namespace>/<unnamed> -> service "omitted" port web scheme="http"`,
-				`IngressRoute <no-namespace>/<unnamed> -> service "plain" port 80 scheme="http"`,
-				`IngressRoute <no-namespace>/<unnamed> -> service "h2c-svc" port 8080 scheme="h2c"`,
-				`IngressRoute <no-namespace>/<unnamed> -> service "upper" port 443 scheme="HTTPS"`,
-			},
+		wantSeen:       true,
+		wantParseCount: 1,
+	},
+	{
+		name: "ingressroute checks every multi-doc service and scheme",
+		files: map[string]string{
+			"routes.yaml": "{apiVersion: v1, kind: ConfigMap, metadata: {name: cfg}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: ok-route, namespace: app},\n" +
+				"  spec: {routes: [{services: [{name: good, port: 443, scheme: https}, {name: delegated, kind: TraefikService}, null]}]}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, spec: {routes: [{services: [\n" +
+				"  {name: omitted, port: web}, {name: plain, port: 80, scheme: http},\n" +
+				"  {name: h2c-svc, port: 8080, scheme: h2c}, {name: upper, port: 443, scheme: HTTPS}]}]}}\n",
 		},
-		{
-			name: "single exact exception applies only to matching ingressroute",
-			files: map[string]string{
-				"routes.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
-					"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}, {name: other-svc, port: 80}]}]}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: other-ns},\n" +
-					"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}]}]}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: other-route, namespace: flux-system},\n" +
-					"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}]}]}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
-					"  spec: {weighted: {services: [{name: webhook-receiver, port: 80}]}}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: webhook-receiver, namespace: flux-system}, spec: {}}\n",
-			},
-			wantSeen: true,
-			wantExempted: []string{
-				`flux-system/webhook-receiver -> "webhook-receiver": notification-controller`,
-			},
-			wantFailures: []string{
-				`IngressRoute flux-system/webhook-receiver -> service "other-svc" port 80 scheme="http"`,
-				`IngressRoute other-ns/webhook-receiver -> service "webhook-receiver" port 80 scheme="http"`,
-				`IngressRoute flux-system/other-route -> service "webhook-receiver" port 80 scheme="http"`,
-				`TraefikService flux-system/webhook-receiver -> service "webhook-receiver" port 80 scheme="http"`,
-				`Ingress flux-system/webhook-receiver (class=traefik(default)) missing`,
-			},
+		wantSeen: true,
+		wantFailures: []string{
+			`IngressRoute <no-namespace>/<unnamed> -> service "omitted" port web scheme="http"`,
+			`IngressRoute <no-namespace>/<unnamed> -> service "plain" port 80 scheme="http"`,
+			`IngressRoute <no-namespace>/<unnamed> -> service "h2c-svc" port 8080 scheme="h2c"`,
+			`IngressRoute <no-namespace>/<unnamed> -> service "upper" port 443 scheme="HTTPS"`,
 		},
-		{
-			name: "exempted route with https passes without exemption",
-			files: map[string]string{
-				"route.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
-					"  spec: {routes: [{services: [{name: webhook-receiver, port: 443, scheme: https}]}]}}\n",
-			},
-			wantSeen: true,
+	},
+	{
+		name: "single exact exception applies only to matching ingressroute",
+		files: map[string]string{
+			"routes.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
+				"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}, {name: other-svc, port: 80}]}]}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: other-ns},\n" +
+				"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}]}]}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: other-route, namespace: flux-system},\n" +
+				"  spec: {routes: [{services: [{name: webhook-receiver, port: 80}]}]}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
+				"  spec: {weighted: {services: [{name: webhook-receiver, port: 80}]}}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: webhook-receiver, namespace: flux-system}, spec: {}}\n",
 		},
-		{
-			name: "traefikservice weighted and mirroring variants",
-			files: map[string]string{
-				"services.yaml": "{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: weighted-svc, namespace: app},\n" +
-					"  spec: {weighted: {services: [{name: good, port: 443, scheme: https}, {name: nested, kind: TraefikService},\n" +
-					"    {name: omitted, port: 80}, {name: plain, port: 80, scheme: http}]}}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-svc, namespace: app},\n" +
-					"  spec: {mirroring: {name: primary, port: 80, mirrors: [{name: good-mirror, port: 443, scheme: https},\n" +
-					"    {name: ref-mirror, kind: TraefikService}, {name: bad-mirror, port: 80, scheme: http}]}}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-ref-ok, namespace: app},\n" +
-					"  spec: {mirroring: {name: upstream-ts, kind: TraefikService, mirrors: [{name: ok-mirror, port: 443, scheme: https}]}}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-empty, namespace: app}, spec: {mirroring: {}}}\n",
-			},
-			wantSeen: true,
-			wantFailures: []string{
-				`TraefikService app/weighted-svc -> service "omitted" port 80 scheme="http"`,
-				`TraefikService app/weighted-svc -> service "plain" port 80 scheme="http"`,
-				`TraefikService app/mirror-svc -> service "primary" port 80 scheme="http"`,
-				`TraefikService app/mirror-svc -> service "bad-mirror" port 80 scheme="http"`,
-				`TraefikService app/mirror-empty -> service "" port <nil> scheme="http"`,
-			},
+		wantSeen: true,
+		wantExempted: []string{
+			`flux-system/webhook-receiver -> "webhook-receiver": notification-controller`,
 		},
-		{
-			name: "forbidden passthrough stream routes fail closed",
-			files: map[string]string{
-				"stream.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRouteTCP, metadata: {name: tcp-passthrough, namespace: app},\n" +
-					"  spec: {tls: {passthrough: true}, routes: [{match: 'HostSNI(`example.com`)', services: [{name: backend, port: 443}]}]}}\n" +
-					"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRouteUDP, metadata: {name: udp-route, namespace: app},\n" +
-					"  spec: {routes: [{services: [{name: backend, port: 5353}]}]}}\n",
-			},
-			wantSeen: true,
-			wantFailures: []string{
-				`IngressRouteTCP app/tcp-passthrough is not modeled by this checker`,
-				`IngressRouteUDP app/udp-route is not modeled by this checker`,
-			},
+		wantFailures: []string{
+			`IngressRoute flux-system/webhook-receiver -> service "other-svc" port 80 scheme="http"`,
+			`IngressRoute other-ns/webhook-receiver -> service "webhook-receiver" port 80 scheme="http"`,
+			`IngressRoute flux-system/other-route -> service "webhook-receiver" port 80 scheme="http"`,
+			`TraefikService flux-system/webhook-receiver -> service "webhook-receiver" port 80 scheme="http"`,
+			`Ingress flux-system/webhook-receiver (class=traefik(default)) missing`,
 		},
-		{
-			name: "ingress class and annotation variants",
-			files: map[string]string{
-				"ingress.yaml": "{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: default-missing, namespace: app}, spec: {}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: empty-http, namespace: app,\n" +
-					"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: http}}, spec: {ingressClassName: \"\"}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: traefik-upper, namespace: app,\n" +
-					"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: HTTPS}}, spec: {ingressClassName: traefik}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: traefik-ok, namespace: app,\n" +
-					"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {ingressClassName: traefik}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: default-ok, namespace: app,\n" +
-					"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: tailscale-skip, namespace: app},\n" +
-					"  spec: {ingressClassName: tailscale}}\n" +
-					"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: nginx-skip, namespace: app},\n" +
-					"  spec: {ingressClassName: nginx}}\n",
-			},
-			wantSeen: true,
-			wantFailures: []string{
-				`Ingress app/default-missing (class=traefik(default)) missing`,
-				`Ingress app/empty-http (class=traefik(default)) missing`,
-				`Ingress app/traefik-upper (class=traefik) missing`,
-			},
+	},
+	{
+		name: "exempted route with https passes without exemption",
+		files: map[string]string{
+			"route.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRoute, metadata: {name: webhook-receiver, namespace: flux-system},\n" +
+				"  spec: {routes: [{services: [{name: webhook-receiver, port: 443, scheme: https}]}]}}\n",
 		},
-	}
+		wantSeen: true,
+	},
+	{
+		name: "traefikservice weighted and mirroring variants",
+		files: map[string]string{
+			"services.yaml": "{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: weighted-svc, namespace: app},\n" +
+				"  spec: {weighted: {services: [{name: good, port: 443, scheme: https}, {name: nested, kind: TraefikService},\n" +
+				"    {name: omitted, port: 80}, {name: plain, port: 80, scheme: http}]}}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-svc, namespace: app},\n" +
+				"  spec: {mirroring: {name: primary, port: 80, mirrors: [{name: good-mirror, port: 443, scheme: https},\n" +
+				"    {name: ref-mirror, kind: TraefikService}, {name: bad-mirror, port: 80, scheme: http}]}}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-ref-ok, namespace: app},\n" +
+				"  spec: {mirroring: {name: upstream-ts, kind: TraefikService, mirrors: [{name: ok-mirror, port: 443, scheme: https}]}}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: TraefikService, metadata: {name: mirror-empty, namespace: app}, spec: {mirroring: {}}}\n",
+		},
+		wantSeen: true,
+		wantFailures: []string{
+			`TraefikService app/weighted-svc -> service "omitted" port 80 scheme="http"`,
+			`TraefikService app/weighted-svc -> service "plain" port 80 scheme="http"`,
+			`TraefikService app/mirror-svc -> service "primary" port 80 scheme="http"`,
+			`TraefikService app/mirror-svc -> service "bad-mirror" port 80 scheme="http"`,
+			`TraefikService app/mirror-empty -> service "" port <nil> scheme="http"`,
+		},
+	},
+	{
+		name: "forbidden passthrough stream routes fail closed",
+		files: map[string]string{
+			"stream.yaml": "{apiVersion: traefik.io/v1alpha1, kind: IngressRouteTCP, metadata: {name: tcp-passthrough, namespace: app},\n" +
+				"  spec: {tls: {passthrough: true}, routes: [{match: 'HostSNI(`example.com`)', services: [{name: backend, port: 443}]}]}}\n" +
+				"---\n{apiVersion: traefik.io/v1alpha1, kind: IngressRouteUDP, metadata: {name: udp-route, namespace: app},\n" +
+				"  spec: {routes: [{services: [{name: backend, port: 5353}]}]}}\n",
+		},
+		wantSeen: true,
+		wantFailures: []string{
+			`IngressRouteTCP app/tcp-passthrough is not modeled by this checker`,
+			`IngressRouteUDP app/udp-route is not modeled by this checker`,
+		},
+	},
+	{
+		name: "ingress class and annotation variants",
+		files: map[string]string{
+			"ingress.yaml": "{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: default-missing, namespace: app}, spec: {}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: empty-http, namespace: app,\n" +
+				"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: http}}, spec: {ingressClassName: \"\"}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: traefik-upper, namespace: app,\n" +
+				"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: HTTPS}}, spec: {ingressClassName: traefik}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: traefik-ok, namespace: app,\n" +
+				"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {ingressClassName: traefik}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: default-ok, namespace: app,\n" +
+				"  annotations: {traefik.ingress.kubernetes.io/service.serversscheme: https}}, spec: {}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: tailscale-skip, namespace: app},\n" +
+				"  spec: {ingressClassName: tailscale}}\n" +
+				"---\n{apiVersion: networking.k8s.io/v1, kind: Ingress, metadata: {name: nginx-skip, namespace: app},\n" +
+				"  spec: {ingressClassName: nginx}}\n",
+		},
+		wantSeen: true,
+		wantFailures: []string{
+			`Ingress app/default-missing (class=traefik(default)) missing`,
+			`Ingress app/empty-http (class=traefik(default)) missing`,
+			`Ingress app/traefik-upper (class=traefik) missing`,
+		},
+	},
+}
 
-	for _, tc := range tests {
+func TestRouteSchemesContract(t *testing.T) {
+	for _, tc := range routeCases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			if tc.missingRoot {
@@ -355,7 +355,10 @@ func checkRouteFile(path string, report *routeReport) {
 }
 
 func checkRouteNode(path string, node *yaml.Node, report *routeReport) {
-	if node.Kind != yaml.DocumentNode || len(node.Content) == 0 || node.Content[0].Kind != yaml.MappingNode {
+	if node.Kind != yaml.DocumentNode || len(node.Content) == 0 {
+		return
+	}
+	if node.Content[0].Kind != yaml.MappingNode {
 		return
 	}
 	var header routeHeader
@@ -424,7 +427,10 @@ func checkRouteServices(path string, doc routeDoc, services []*routeService, rep
 }
 
 func checkRouteService(path string, doc routeDoc, svc *routeService, report *routeReport) {
-	if svc == nil || svc.Kind == routeKindTraefikService || svc.Scheme == "https" {
+	if svc == nil || svc.Kind == routeKindTraefikService {
+		return
+	}
+	if svc.Scheme == "https" {
 		return
 	}
 	if doc.Kind == routeKindIngressRoute {

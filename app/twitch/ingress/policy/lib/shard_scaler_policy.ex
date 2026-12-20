@@ -38,7 +38,7 @@ defmodule Ingress.ShardScaler.Policy do
 
   def reset_ticks, do: %{low: 0, high: 0}
 
-  def evaluate(sample, current, ticks, minimum, maximum) do
+  def evaluate(sample, current, ticks, {minimum, maximum}) do
     ceiling = max(minimum, autoscale_max_shards(maximum))
     budget = budget_per_window()
 

@@ -17,10 +17,15 @@ import (
 	"strconv"
 	"strings"
 
+	"ItsBagelBot/internal/domain/rpc/deploy"
 	"ItsBagelBot/pkg/codec"
 )
 
 const goListFormat = "{{if .Module}}{{$d := .Dir}}{{$d}}/\n{{range .GoFiles}}{{$d}}/{{.}}\n{{end}}{{range .CgoFiles}}{{$d}}/{{.}}\n{{end}}{{range .EmbedFiles}}{{$d}}/{{.}}\n{{end}}{{end}}"
+
+type imageList []string
+type fileSet map[string]struct{}
+type filenames []string
 
 type goService struct{ name, pkg, description string }
 
@@ -39,7 +44,9 @@ type rule struct {
 
 type probeTarget struct{ name, moduleDir, pkg string }
 
-type sourceProbe func(probeTarget) (map[string]struct{}, error)
+type selection struct{ changed, image string }
+
+type sourceProbe func(probeTarget) (fileSet, error)
 
 // Protected services must never enter the public build or signing matrices.
 var goServices = []goService{
@@ -68,7 +75,7 @@ var standalone = []standaloneImage{
 var (
 	consoles        = []string{"console-dashboard", "console-admin"}
 	elixir          = []string{"twitch-ingress", "controls-gateway"}
-	protectedImages = []string{"outgress", "sesame", "gossip", "twitch-ingress", "controls-gateway"}
+	protectedImages = deploy.ProtectedImages()
 	neverShipped    = regexp.MustCompile(`(_test\.go|(^|/)(context|README)\.md)$`)
 	sharedLocale    = regexp.MustCompile(`^locales/(embed\.go|manifest\.json|[^/]+/chat/)`)
 	goNames         []string
@@ -101,6 +108,12 @@ func init() {
 	}
 }
 
+func (r rule) matches(filename string) bool {
+	return slices.ContainsFunc(r.patterns, func(pattern string) bool {
+		return matchRule(pattern, filename)
+	})
+}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr, goSources); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -111,25 +124,31 @@ func main() {
 func run(args []string, stdout, stderr io.Writer, probe sourceProbe) error {
 	fs := flag.NewFlagSet("select-images", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	changed := fs.String("changed", "", "file listing one changed path per line")
-	image := fs.String("image", "", "all or a single image name")
+	var request selection
+	fs.StringVar(&request.changed, "changed", "", "file listing one changed path per line")
+	fs.StringVar(&request.image, "image", "", "all or a single image name")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if fs.NArg() > 0 || (*changed != "") == (*image != "") {
+	if fs.NArg() > 0 || (request.changed != "") == (request.image != "") {
 		return errors.New("specify exactly one of --changed or --image")
 	}
-	selected, err := resolveSelection(*changed, *image, probe)
+	selected, err := request.resolve(probe)
 	if err != nil {
 		return err
 	}
 	return emitPlan(selected, stdout, stderr)
 }
 
-func resolveSelection(changed, image string, probe sourceProbe) ([]string, error) {
-	if changed != "" {
-		return selectFromFile(changed, probe)
+func (s selection) resolve(probe sourceProbe) (imageList, error) {
+	if s.changed != "" {
+		data, err := os.ReadFile(s.changed)
+		if err != nil {
+			return nil, err
+		}
+		return selectImages(splitLines(data), probe)
 	}
+	image := s.image
 	if image == "all" {
 		return allImageNames, nil
 	}
@@ -142,17 +161,9 @@ func resolveSelection(changed, image string, probe sourceProbe) ([]string, error
 	return nil, fmt.Errorf("unknown image %q", image)
 }
 
-func selectFromFile(filePath string, probe sourceProbe) ([]string, error) {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return nil, err
-	}
-	return selectImages(splitLines(string(data)), probe)
-}
-
-func selectImages(paths []string, probe sourceProbe) ([]string, error) {
+func selectImages(paths filenames, probe sourceProbe) (imageList, error) {
 	chosen := map[string]struct{}{}
-	var shared []string
+	var shared filenames
 	for _, p := range paths {
 		if neverShipped.MatchString(p) {
 			continue
@@ -190,14 +201,11 @@ func imagesFor(p string) []string {
 			return []string{svc.name}
 		}
 	}
-	for _, r := range rules {
-		for _, pattern := range r.patterns {
-			if matchRule(pattern, p) {
-				return r.images
-			}
-		}
+	i := slices.IndexFunc(rules, func(r rule) bool { return r.matches(p) })
+	if i < 0 {
+		return nil
 	}
-	return nil
+	return rules[i].images
 }
 
 func matchRule(pattern, name string) bool {
@@ -233,24 +241,29 @@ func isSharedGo(p string) bool {
 	return sharedLocale.MatchString(p)
 }
 
-func importers(paths []string, probe sourceProbe) ([]string, error) {
-	if len(paths) == 0 {
-		return nil, nil
-	}
-	keys := make(map[string]struct{}, len(paths)*2)
+func (paths filenames) sourceKeys() fileSet {
+	keys := make(fileSet, len(paths)*2)
 	for _, p := range paths {
 		keys[p] = struct{}{}
 		if strings.HasSuffix(p, ".go") {
 			keys[path.Dir(p)+"/"] = struct{}{}
 		}
 	}
+	return keys
+}
+
+func importers(paths filenames, probe sourceProbe) (imageList, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	keys := paths.sourceKeys()
 	var found []string
 	for _, target := range goTargets() {
 		sources, err := probe(target)
 		if err != nil {
 			return nil, err
 		}
-		if hasAny(sources, keys) {
+		if sources.overlaps(keys) {
 			found = append(found, target.name)
 		}
 	}
@@ -270,7 +283,7 @@ func goTargets() []probeTarget {
 	return targets
 }
 
-func hasAny(sources, keys map[string]struct{}) bool {
+func (sources fileSet) overlaps(keys fileSet) bool {
 	for key := range keys {
 		if _, ok := sources[key]; ok {
 			return true
@@ -279,7 +292,7 @@ func hasAny(sources, keys map[string]struct{}) bool {
 	return false
 }
 
-func goSources(target probeTarget) (map[string]struct{}, error) {
+func goSources(target probeTarget) (fileSet, error) {
 	cgo := "0"
 	if target.moduleDir == "web/dashboard" {
 		cgo = "1"
@@ -296,12 +309,12 @@ func goSources(target probeTarget) (map[string]struct{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseSourceLines(string(out), wd), nil
+	return parseSourceLines(out, wd), nil
 }
 
-func parseSourceLines(out, wd string) map[string]struct{} {
+func parseSourceLines(out []byte, wd string) fileSet {
 	root := strings.TrimSuffix(filepath.ToSlash(wd), "/") + "/"
-	sources := map[string]struct{}{}
+	sources := fileSet{}
 	for _, line := range splitLines(out) {
 		if norm := filepath.ToSlash(line); strings.HasPrefix(norm, root) {
 			sources[strings.TrimPrefix(norm, root)] = struct{}{}
@@ -310,7 +323,7 @@ func parseSourceLines(out, wd string) map[string]struct{} {
 	return sources
 }
 
-func splitProtected(selected []string) ([]string, []string) {
+func (selected imageList) split() (imageList, imageList) {
 	public := make([]string, 0, len(selected))
 	protected := make([]string, 0)
 	for _, name := range selected {
@@ -323,7 +336,7 @@ func splitProtected(selected []string) ([]string, []string) {
 	return public, protected
 }
 
-func publicMatrices(public []string) ([]string, []string, []standaloneImage) {
+func (public imageList) goInputs() ([]string, []string) {
 	var goPkgs, goLines []string
 	for _, svc := range goServices {
 		if slices.Contains(public, svc.name) {
@@ -331,18 +344,19 @@ func publicMatrices(public []string) ([]string, []string, []standaloneImage) {
 			goLines = append(goLines, svc.name+"\t"+svc.description)
 		}
 	}
-	st := make([]standaloneImage, 0)
-	for _, img := range standalone {
-		if slices.Contains(public, img.Image) {
-			st = append(st, img)
-		}
-	}
-	return goPkgs, goLines, st
+	return goPkgs, goLines
 }
 
-func emitPlan(selected []string, stdout, stderr io.Writer) error {
-	public, protected := splitProtected(selected)
-	goPkgs, goLines, st := publicMatrices(public)
+func (public imageList) standaloneBuilds() []standaloneImage {
+	return slices.DeleteFunc(slices.Clone(standalone), func(img standaloneImage) bool {
+		return !slices.Contains(public, img.Image)
+	})
+}
+
+func emitPlan(selected imageList, stdout, stderr io.Writer) error {
+	public, protected := selected.split()
+	goPkgs, goLines := public.goInputs()
+	st := public.standaloneBuilds()
 	stJSON, err := codec.Marshal(st)
 	if err != nil {
 		return err
@@ -351,8 +365,8 @@ func emitPlan(selected []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stderr, "Selected images: %s\n", joinOrNone(public, ", "))
-	fmt.Fprintf(stderr, "Protected images: %s\n", joinOrNone(protected, ", "))
+	fmt.Fprintf(stderr, "Selected images: %s\n", public.join(", "))
+	fmt.Fprintf(stderr, "Protected images: %s\n", protected.join(", "))
 	outputs := [][2]string{
 		{"has-changes", strconv.FormatBool(len(public) > 0)},
 		{"has-go", strconv.FormatBool(len(goPkgs) > 0)},
@@ -361,7 +375,7 @@ func emitPlan(selected []string, stdout, stderr io.Writer) error {
 		{"go-images", strings.Join(goLines, "\n")},
 		{"standalone", string(stJSON)},
 		{"images", string(imgJSON)},
-		{"protected", joinOrNone(protected, ",")},
+		{"protected", protected.join(",")},
 	}
 	for _, kv := range outputs {
 		if _, err := fmt.Fprintf(stdout, "%s<<PLAN_EOF\n%s\nPLAN_EOF\n", kv[0], kv[1]); err != nil {
@@ -371,16 +385,16 @@ func emitPlan(selected []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func joinOrNone(items []string, sep string) string {
+func (items imageList) join(sep string) string {
 	if len(items) == 0 {
 		return "none"
 	}
 	return strings.Join(items, sep)
 }
 
-func splitLines(raw string) []string {
+func splitLines(raw []byte) []string {
 	var out []string
-	for _, line := range strings.Split(raw, "\n") {
+	for _, line := range strings.Split(string(raw), "\n") {
 		if line = strings.TrimSuffix(line, "\r"); line != "" {
 			out = append(out, line)
 		}

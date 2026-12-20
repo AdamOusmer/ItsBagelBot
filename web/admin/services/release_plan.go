@@ -205,11 +205,24 @@ func anyCheck(string) bool { return true }
 
 func isCodeScene(name string) bool { return name == codeSceneName }
 
+func appWorkload(filename string) string {
+	switch {
+	case strings.HasPrefix(filename, "app/controls/gateway/"):
+		return "controls-gateway"
+	case strings.HasPrefix(filename, "app/twitch/ingress/"):
+		return "twitch-ingress"
+	}
+	if match := serviceDir.FindStringSubmatch(filename); match != nil {
+		return match[1]
+	}
+	return ""
+}
+
 func changedServices(compare githubCompare) []string {
 	found := map[string]bool{}
 	for _, file := range compare.Files {
-		if match := serviceDir.FindStringSubmatch(file.Filename); match != nil {
-			found[match[1]] = true
+		if workload := appWorkload(file.Filename); workload != "" {
+			found[workload] = true
 		}
 		shared := strings.HasPrefix(file.Filename, "web/console/")
 		if shared || strings.HasPrefix(file.Filename, "web/dashboard/") {

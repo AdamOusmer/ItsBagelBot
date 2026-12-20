@@ -16,8 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/task"
-
 	"ItsBagelBot/internal/domain/rpc/deploy"
 
 	"ItsBagelBot/web/console/platform/rpc"
@@ -84,12 +82,22 @@ func cleanedStatus(status int) int {
 
 type workflowRun struct {
 	ID           int64     `json:"id"`
+	Path         string    `json:"path"`
+	Event        string    `json:"event"`
+	HeadBranch   string    `json:"head_branch"`
 	DisplayTitle string    `json:"display_title"`
 	Status       string    `json:"status"`
 	Conclusion   string    `json:"conclusion"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 	HeadSHA      string    `json:"head_sha"`
+}
+
+func (run workflowRun) isRelease() bool {
+	if run.ID <= 0 || run.Path != ".github/workflows/"+releaseWorkflow {
+		return false
+	}
+	return run.Event == "workflow_dispatch" && run.HeadBranch == mainBranch
 }
 
 type workflowRunList struct {
@@ -304,7 +312,7 @@ func firstFailure(stages []deploy.Stage) *deploy.Failure {
 	return nil
 }
 
-func (app ReleaseApp) runOf(run workflowRun, jobs []workflowJob) *DeployRun {
+func (app ReleaseApp) runOf(run workflowRun, jobs, protected []workflowJob) *DeployRun {
 	summary := app.summaryOf(run)
 	done := !isActive(run)
 	byName := make(map[string]*workflowJob, len(jobs))
@@ -316,7 +324,11 @@ func (app ReleaseApp) runOf(run workflowRun, jobs []workflowJob) *DeployRun {
 	}
 	stages := []deploy.Stage{}
 	for _, id := range deploy.StagesFor(summary.Kind) {
-		stages = append(stages, stageOf(id, byName[string(id)], done))
+		stage := stageOf(id, byName[string(id)], done)
+		if id == deploy.StageBuild {
+			includeProtected(&stage, protected)
+		}
+		stages = append(stages, stage)
 	}
 	return &DeployRun{
 		ID:        summary.ID,
@@ -334,25 +346,92 @@ func (app ReleaseApp) runOf(run workflowRun, jobs []workflowJob) *DeployRun {
 }
 
 func (s *Services) workflowRuns(ctx context.Context, perPage int) ([]workflowRun, error) {
-	list, err := githubJSON[workflowRunList](ctx, s.Config.Release.workflows(), "/actions/workflows/"+releaseWorkflow+"/runs?per_page="+strconv.Itoa(perPage))
-	return list.WorkflowRuns, err
+	path := "/actions/workflows/" + releaseWorkflow + "/runs?event=workflow_dispatch&branch=" + mainBranch + "&per_page=" + strconv.Itoa(perPage)
+	list, err := githubJSON[workflowRunList](ctx, s.Config.Release.workflows(), path)
+	return slices.DeleteFunc(list.WorkflowRuns, func(run workflowRun) bool { return !run.isRelease() }), err
 }
 
-func runPath(runID string) string { return "/actions/runs/" + url.PathEscape(runID) }
+func runPath(id int64) string { return "/actions/runs/" + strconv.FormatInt(id, 10) }
+
+func parseRunID(raw string) (int64, bool) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, strconv.FormatInt(id, 10) == raw
+}
+
+func (app ReleaseApp) releaseRun(ctx context.Context, runID string) (workflowRun, error) {
+	id, ok := parseRunID(runID)
+	if !ok {
+		return workflowRun{}, statusErrorf(http.StatusBadRequest, "invalid release run ID")
+	}
+	run, err := githubJSON[workflowRun](ctx, app, runPath(id))
+	if err != nil {
+		return workflowRun{}, err
+	}
+	if run.ID != id || !run.isRelease() {
+		return workflowRun{}, statusErrorf(http.StatusNotFound, "release run not found")
+	}
+	return run, nil
+}
 
 func (s *Services) DeployRun(ctx context.Context, runID string) (*DeployRun, error) {
-	var head workflowRun
-	var jobs workflowJobList
 	app := s.Config.Release.workflows()
-	err := task.Run(ctx,
-		githubInto(app, &head, runPath(runID)),
-		githubInto(app, &jobs, runPath(runID)+"/jobs?per_page=50"),
-	)
+	head, err := app.releaseRun(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	run := s.Config.Release.runOf(head, jobs.Jobs)
-	return run, s.addBuildItems(ctx, run)
+	jobs, err := githubJSON[workflowJobList](ctx, app, runPath(head.ID)+"/jobs?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	protected := protectedJobs(jobs.Jobs)
+	run := s.Config.Release.runOf(head, jobs.Jobs, protected)
+	return run, s.addBuildItems(ctx, run, protected)
+}
+
+func protectedJobs(jobs []workflowJob) []workflowJob {
+	var nested []workflowJob
+	for _, job := range jobs {
+		name, ok := strings.CutPrefix(job.Name, "protected / ")
+		if !ok || job.Conclusion == "skipped" {
+			continue
+		}
+		job.Name = name
+		nested = append(nested, job)
+	}
+	return nested
+}
+
+func includeProtected(stage *deploy.Stage, jobs []workflowJob) {
+	if len(jobs) == 0 || stage.State == deploy.StateFailed {
+		return
+	}
+	stage.State = groupState(jobs)
+	switch stage.State {
+	case deploy.StateFailed:
+		i := slices.IndexFunc(jobs, func(job workflowJob) bool { return jobStateOf(&job, false) == deploy.StateFailed })
+		job := &jobs[i]
+		stage.Failure, stage.EndedAt = failureOf(stage.ID, job), job.CompletedAt
+		stage.Links = append(stage.Links, deploy.Link{Label: job.Name, URL: job.HTMLURL})
+	case deploy.StateRunning, deploy.StatePending:
+		stage.State, stage.EndedAt = deploy.StateRunning, nil
+	default:
+		stage.EndedAt = latestCompletion(stage.EndedAt, jobs)
+	}
+}
+
+func latestCompletion(end *time.Time, jobs []workflowJob) *time.Time {
+	for _, job := range jobs {
+		if job.CompletedAt == nil {
+			continue
+		}
+		if end == nil || job.CompletedAt.After(*end) {
+			end = job.CompletedAt
+		}
+	}
+	return end
 }
 
 func buildSource(job *workflowJob) string {
@@ -395,6 +474,8 @@ func groupState(jobs []workflowJob) deploy.StageState {
 	switch {
 	case slices.Contains(states, deploy.StateFailed):
 		return deploy.StateFailed
+	case slices.Contains(states, deploy.StateCancelled) && completedJobs(jobs) == len(jobs):
+		return deploy.StateCancelled
 	case !slices.ContainsFunc(states, func(s deploy.StageState) bool { return s != deploy.StateSucceeded }):
 		return deploy.StateSucceeded
 	case slices.ContainsFunc(states, func(s deploy.StageState) bool { return s != deploy.StatePending }):
@@ -431,12 +512,15 @@ func imageItems(jobs []workflowJob) []deploy.Item {
 }
 
 func (s *Services) buildJobs(ctx context.Context, filter string) ([]workflowJob, error) {
+	if filter == "" {
+		return nil, nil
+	}
 	app := s.Config.Release
 	runs, err := githubJSON[workflowRunList](ctx, app, "/actions/workflows/"+imageWorkflow+"/runs?event=push&per_page=1&"+filter)
 	if err != nil || len(runs.WorkflowRuns) == 0 {
 		return nil, err
 	}
-	jobs, err := githubJSON[workflowJobList](ctx, app, runPath(strconv.FormatInt(runs.WorkflowRuns[0].ID, 10))+"/jobs?per_page=100")
+	jobs, err := githubJSON[workflowJobList](ctx, app, runPath(runs.WorkflowRuns[0].ID)+"/jobs?per_page=100")
 	return jobs.Jobs, err
 }
 
@@ -450,20 +534,19 @@ func startedBuild(run *DeployRun) *deploy.Stage {
 	return nil
 }
 
-func (s *Services) addBuildItems(ctx context.Context, run *DeployRun) error {
+func (s *Services) addBuildItems(ctx context.Context, run *DeployRun, protected []workflowJob) error {
 	stage := startedBuild(run)
-	filter := imageRunFilter(run)
-	if stage == nil || filter == "" {
+	if stage == nil {
 		return nil
 	}
-	jobs, err := s.buildJobs(ctx, filter)
+	jobs, err := s.buildJobs(ctx, imageRunFilter(run))
 	if err != nil {
 		return err
 	}
-	stage.Items = imageItems(jobs)
+	run.Seq += int64(completedJobs(jobs))
+	stage.Items = imageItems(append(jobs, protected...))
 	stage.Progress = deploy.Progress{Total: len(stage.Items)}
 	for _, item := range stage.Items {
-		run.Seq += int64(item.Progress.Done)
 		if item.State == deploy.StateSucceeded {
 			stage.Progress.Done++
 		}
@@ -484,8 +567,10 @@ func (s *Services) listDeployRuns(ctx context.Context) ([]deployRunSummary, stri
 }
 
 func activeRunID(runs []workflowRun) string {
-	if i := slices.IndexFunc(runs, isActive); i >= 0 {
-		return strconv.FormatInt(runs[i].ID, 10)
+	for _, run := range runs {
+		if run.isRelease() && isActive(run) {
+			return strconv.FormatInt(run.ID, 10)
+		}
 	}
 	return ""
 }
@@ -573,8 +658,13 @@ func (s *Services) DeployRunVerb(ctx context.Context, verb RunVerb, runID string
 	if !known {
 		return nil, statusErrorf(http.StatusConflict, "approve the production environment on the GitHub run page")
 	}
-	call := githubCall{Method: http.MethodPost, Path: runPath(runID) + "/" + suffix}
-	if _, err := githubSend(ctx, s.Config.Release.workflows(), call); err != nil {
+	app := s.Config.Release.workflows()
+	run, err := app.releaseRun(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	call := githubCall{Method: http.MethodPost, Path: runPath(run.ID) + "/" + suffix}
+	if _, err := githubSend(ctx, app, call); err != nil {
 		return nil, err
 	}
 	return s.DeployRun(ctx, runID)

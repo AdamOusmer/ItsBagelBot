@@ -189,7 +189,7 @@ func (s *supervisor[T]) startUnit() error {
 	var readers sync.WaitGroup
 	for i, messages := range channels {
 		lane := s.lanes[i]
-		readers.Go(func() { readLane(ctx, unit, i, messages, lane.Process, lane.Nack) })
+		readers.Go(func() { lane.read(ctx, unit, i, messages) })
 	}
 	s.draining.Go(func() {
 		readers.Wait()
@@ -203,45 +203,38 @@ func (s *supervisor[T]) startUnit() error {
 	return nil
 }
 
-func readLane[T any](ctx context.Context, unit *consumerUnit, index int, messages <-chan T, process func(T), nack func(T)) {
+func (lane Lane[T]) take(pool *routinePool, index int, msg T) bool {
+	if pool.acquire(index) {
+		return true
+	}
+	if lane.Nack != nil {
+		lane.Nack(msg)
+	}
+	return false
+}
+
+func (lane Lane[T]) read(ctx context.Context, unit *consumerUnit, index int, messages <-chan T) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case msg, ok := <-messages:
-			if !ok {
-				return
-			}
-			if !unit.pool.acquire(index) {
-				if nack != nil {
-					nack(msg)
-				}
+			if !ok || !lane.take(unit.pool, index, msg) {
 				return
 			}
 			unit.handlers.Go(func() {
 				defer unit.pool.release(index)
-				process(msg)
+				lane.Process(msg)
 			})
 		}
 	}
 }
 
 func (p ScalePolicy) normalized() ScalePolicy {
-	if p.MinRoutines < 1 {
-		p.MinRoutines = 1
-	}
-	if p.MaxRoutines < p.MinRoutines {
-		p.MaxRoutines = p.MinRoutines
-	}
-	if p.MaxConsumers < 1 {
-		p.MaxConsumers = 1
-	}
-	if p.MinConsumers < 1 {
-		p.MinConsumers = 1
-	}
-	if p.MaxConsumers < p.MinConsumers {
-		p.MaxConsumers = p.MinConsumers
-	}
+	p.MinRoutines = max(1, p.MinRoutines)
+	p.MaxRoutines = max(p.MinRoutines, p.MaxRoutines)
+	p.MinConsumers = max(1, p.MinConsumers)
+	p.MaxConsumers = max(p.MinConsumers, p.MaxConsumers)
 	if p.ScaleUpAfter <= 0 {
 		p.ScaleUpAfter = 5 * time.Second
 	}

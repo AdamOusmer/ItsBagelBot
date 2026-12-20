@@ -5,6 +5,7 @@ package ranking
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 
@@ -60,6 +61,12 @@ func Search(ctx context.Context, req Request) (Result, error) {
 	result := Result{ResolvedAs: "text"}
 	if CacheKey(req.Query) == "" {
 		return result, nil
+	}
+	if req.Lookup == nil {
+		return result, errors.New("ranking: nil lookup")
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
 	}
 	page, err := req.Lookup(ctx, url.Values{"q": {req.Query}, "type": {"track"}, "limit": {"10"}})
 	if err != nil {

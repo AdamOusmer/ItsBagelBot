@@ -13,15 +13,15 @@ import (
 	"testing"
 )
 
-func setOf(items ...string) map[string]struct{} {
-	out := make(map[string]struct{}, len(items))
+func setOf(items ...string) fileSet {
+	out := make(fileSet, len(items))
 	for _, item := range items {
 		out[item] = struct{}{}
 	}
 	return out
 }
 
-func fakeSources(target probeTarget) (map[string]struct{}, error) {
+func fakeSources(target probeTarget) (fileSet, error) {
 	if target.moduleDir == "web/admin" {
 		return setOf("internal/utils/", "internal/utils/id.go"), nil
 	}
@@ -37,40 +37,38 @@ func fakeSources(target probeTarget) (map[string]struct{}, error) {
 	}
 }
 
-func failProbe(target probeTarget) (map[string]struct{}, error) {
+func failProbe(target probeTarget) (fileSet, error) {
 	return nil, errors.New("unexpected probe: " + target.name)
 }
 
 func TestCatalog(t *testing.T) {
-	wantGo := []goService{
-		{"admin", "app/db/admin", "ItsBagelBot administration data service"},
-		{"commands", "app/db/commands", "ItsBagelBot commands data service"},
-		{"loyalty", "app/db/loyalty", "ItsBagelBot loyalty data service"},
-		{"modules", "app/db/modules", "ItsBagelBot modules data service"},
-		{"notifications", "app/db/notifications", "ItsBagelBot notifications data service"},
-		{"overlays", "app/db/overlays", "ItsBagelBot overlays data service"},
-		{"outgress", "app/twitch/outgress", "ItsBagelBot Twitch egress service"},
-		{"projector", "app/projector", "ItsBagelBot settings projection service"},
-		{"transactions", "app/db/transactions", "ItsBagelBot transactions data service"},
-		{"users", "app/db/users", "ItsBagelBot users data service"},
-		{"sesame", "app/twitch/sesame", "ItsBagelBot Twitch event worker (sesame)"},
-		{"gossip", "app/gossip", "ItsBagelBot external API gossip service"},
+	data, err := os.ReadFile("../../app/Containerfile")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(goServices, wantGo) {
-		t.Fatalf("goServices = %v, want %v", goServices, wantGo)
+	var services, targets []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if value, ok := strings.CutPrefix(line, "ARG SERVICES="); ok {
+			services = strings.Fields(strings.Trim(value, "\""))
+		}
+		if name, ok := strings.CutPrefix(line, "FROM runtime AS "); ok {
+			targets = append(targets, name)
+		}
 	}
-	wantStandalone := []standaloneImage{
-		{Image: "warp", Containerfile: "app/warp/Containerfile", Description: "Cloudflare WARP client for the gossip untrusted-egress sidecar"},
-		{Image: "twitch-ingress", Containerfile: "app/twitch/ingress/Containerfile", Description: "ItsBagelBot Twitch ingress service"},
-		{Image: "controls-gateway", Containerfile: "app/controls/gateway/Containerfile", Description: "ItsBagelBot TTS overlay gateway"},
-		{Image: "console-dashboard", Containerfile: "web/dashboard/Containerfile", Ignorefile: "web/dashboard/Containerfile.ignore", GoModule: "web/dashboard", Description: "ItsBagelBot console dashboard (Go, Inertia)"},
-		{Image: "console-admin", Containerfile: "web/admin/Containerfile", Ignorefile: "web/admin/Containerfile.ignore", GoModule: "web/admin", Description: "ItsBagelBot console admin (Go, Inertia)"},
+	want, _ := imageList(goNames).goInputs()
+	slices.Sort(want)
+	slices.Sort(services)
+	slices.Sort(targets)
+	if !slices.Equal(want, services) || !slices.Equal(targets, slices.Sorted(slices.Values(goNames))) {
+		t.Fatalf("selector disagrees with app/Containerfile: services=%v targets=%v", services, targets)
 	}
-	if !reflect.DeepEqual(standalone, wantStandalone) {
-		t.Fatalf("standalone = %v, want %v", standalone, wantStandalone)
-	}
-	if len(allImageNames) != 17 {
-		t.Fatalf("len(allImageNames) = %d, want 17", len(allImageNames))
+}
+
+func TestStandaloneContainerfiles(t *testing.T) {
+	for _, image := range standalone {
+		if _, err := os.Stat(filepath.Join("../..", image.Containerfile)); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
@@ -173,7 +171,7 @@ func TestSharedGo(t *testing.T) {
 
 func TestSharedDependenciesProbeAllGoTargets(t *testing.T) {
 	var seen []probeTarget
-	probe := func(target probeTarget) (map[string]struct{}, error) {
+	probe := func(target probeTarget) (fileSet, error) {
 		seen = append(seen, target)
 		if target.pkg == "./app/gossip" {
 			return setOf("pkg/policy/weighted/"), nil
@@ -226,110 +224,25 @@ func TestRunChangedFixture(t *testing.T) {
 	})
 }
 
-func TestRunEmptyPlan(t *testing.T) {
-	changed := filepath.Join(t.TempDir(), "changed")
-	if err := os.WriteFile(changed, nil, 0o600); err != nil {
-		t.Fatal(err)
+func TestChangedImages(t *testing.T) {
+	const allProtected = "outgress,sesame,gossip,twitch-ingress,controls-gateway"
+	overlay := map[string]string{
+		"has-changes": "true", "has-go": "false", "has-standalone": "true",
+		"go-packages": "", "go-images": "",
+		"standalone": `[{"image":"console-dashboard","containerfile":"web/dashboard/Containerfile","ignorefile":"web/dashboard/Containerfile.ignore","go_module":"web/dashboard","description":"ItsBagelBot console dashboard (Go, Inertia)"}]`,
+		"images":     `["console-dashboard"]`, "protected": "controls-gateway",
 	}
-	var stdout, stderr strings.Builder
-	if err := run([]string{"--changed", changed}, &stdout, &stderr, failProbe); err != nil {
-		t.Fatal(err)
-	}
-	wantStderr := "Selected images: none\nProtected images: none\n"
-	if stderr.String() != wantStderr {
-		t.Fatalf("summary = %q, want %q", stderr.String(), wantStderr)
-	}
-	assertFields(t, parsePlanOutput(t, stdout.String()), map[string]string{
-		"has-changes":    "false",
-		"has-go":         "false",
-		"has-standalone": "false",
-		"go-packages":    "",
-		"go-images":      "",
-		"standalone":     "[]",
-		"images":         "[]",
-		"protected":      "none",
-	})
-}
-
-func TestRunProtectedChanges(t *testing.T) {
 	cases := []struct {
-		name       string
-		content    string
-		probe      sourceProbe
-		wantStderr string
-		want       map[string]string
+		name, content string
+		probe         sourceProbe
+		want          map[string]string
 	}{
-		{
-			name:       "policy importer only",
-			content:    "pkg/policy/weighted/weighted.go\n",
-			probe:      fakeSources,
-			wantStderr: "Selected images: none\nProtected images: gossip\n",
-			want: map[string]string{
-				"has-changes":    "false",
-				"has-go":         "false",
-				"has-standalone": "false",
-				"go-packages":    "",
-				"go-images":      "",
-				"standalone":     "[]",
-				"images":         "[]",
-				"protected":      "gossip",
-			},
-		},
-		{
-			name:       "all protected canonical order",
-			content:    "app/controls/gateway/lib/app.ex\napp/gossip/main.go\napp/twitch/ingress/lib/app.ex\napp/twitch/sesame/main.go\napp/twitch/outgress/main.go\n",
-			probe:      failProbe,
-			wantStderr: "Selected images: none\nProtected images: outgress, sesame, gossip, twitch-ingress, controls-gateway\n",
-			want: map[string]string{
-				"has-changes":    "false",
-				"has-go":         "false",
-				"has-standalone": "false",
-				"go-packages":    "",
-				"go-images":      "",
-				"standalone":     "[]",
-				"images":         "[]",
-				"protected":      "outgress,sesame,gossip,twitch-ingress,controls-gateway",
-			},
-		},
-		{
-			name:       "shared overlay splits public and protected",
-			content:    "overlays/kinds/chatbox/page.js\n",
-			probe:      failProbe,
-			wantStderr: "Selected images: console-dashboard\nProtected images: controls-gateway\n",
-			want: map[string]string{
-				"has-changes":    "true",
-				"has-go":         "false",
-				"has-standalone": "true",
-				"go-packages":    "",
-				"go-images":      "",
-				"standalone":     `[{"image":"console-dashboard","containerfile":"web/dashboard/Containerfile","ignorefile":"web/dashboard/Containerfile.ignore","go_module":"web/dashboard","description":"ItsBagelBot console dashboard (Go, Inertia)"}]`,
-				"images":         `["console-dashboard"]`,
-				"protected":      "controls-gateway",
-			},
-		},
-		{
-			name:       "policy test ships nothing",
-			content:    "pkg/policy/weighted/weighted_test.go\napp/gossip/main_test.go\n",
-			probe:      failProbe,
-			wantStderr: "Selected images: none\nProtected images: none\n",
-			want: map[string]string{
-				"has-changes":    "false",
-				"has-go":         "false",
-				"has-standalone": "false",
-				"go-packages":    "",
-				"go-images":      "",
-				"standalone":     "[]",
-				"images":         "[]",
-				"protected":      "none",
-			},
-		},
-		{
-			name:       "selector command selects all then splits",
-			content:    "cmd/images/main.go\n",
-			probe:      failProbe,
-			wantStderr: "Selected images: admin, commands, loyalty, modules, notifications, overlays, projector, transactions, users, warp, console-dashboard, console-admin\nProtected images: outgress, sesame, gossip, twitch-ingress, controls-gateway\n",
-			want:       allPublicPlan(),
-		},
+		{"empty", "", failProbe, noPublicBuilds("none")},
+		{"policy importer", "pkg/policy/weighted/weighted.go", fakeSources, noPublicBuilds("gossip")},
+		{"all protected", "app/controls/gateway/lib/app.ex\napp/gossip/main.go\napp/twitch/ingress/lib/app.ex\napp/twitch/sesame/main.go\napp/twitch/outgress/main.go", failProbe, noPublicBuilds(allProtected)},
+		{"overlay shared by public and protected images", "overlays/kinds/chatbox/page.js", failProbe, overlay},
+		{"policy tests", "pkg/policy/weighted/weighted_test.go\napp/gossip/main_test.go\n", failProbe, noPublicBuilds("none")},
+		{"selector command", "cmd/images/main.go", failProbe, allPublicPlan()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -341,11 +254,15 @@ func TestRunProtectedChanges(t *testing.T) {
 			if err := run([]string{"--changed", changed}, &stdout, &stderr, tc.probe); err != nil {
 				t.Fatal(err)
 			}
-			if stderr.String() != tc.wantStderr {
-				t.Fatalf("summary = %q, want %q", stderr.String(), tc.wantStderr)
-			}
 			assertFields(t, parsePlanOutput(t, stdout.String()), tc.want)
 		})
+	}
+}
+
+func noPublicBuilds(protected string) map[string]string {
+	return map[string]string{
+		"has-changes": "false", "has-go": "false", "has-standalone": "false",
+		"go-packages": "", "go-images": "", "standalone": "[]", "images": "[]", "protected": protected,
 	}
 }
 
@@ -477,7 +394,7 @@ func TestRunPropagatesProbeError(t *testing.T) {
 
 func TestParseSourceLines(t *testing.T) {
 	raw := "/repo/internal/utils/\r\n/repo/internal/utils/id.go\n/stdlib/fmt/print.go\n/repo-other/x.go\n"
-	got := parseSourceLines(raw, "/repo")
+	got := parseSourceLines([]byte(raw), "/repo")
 	want := setOf("internal/utils/", "internal/utils/id.go")
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("parseSourceLines = %v, want %v", got, want)

@@ -10,7 +10,7 @@ Ce dépôt contient le contrat de release partagé, les manifestes de déploieme
 
 ## Contrat et étapes
 
-`internal/domain/rpc/deploy` définit les types de run (`release`, `hotfix`, `bump`, `rollback` et `reapply`), les états d’étape, les sorties et les échecs. `StagesFor` associe chaque type à une liste ordonnée d’étapes.
+`internal/domain/rpc/deploy` définit les types de run (`release`, `hotfix`, `bump`, `rollback` et `reapply`), les états d’étape et les échecs. `StagesFor` associe chaque type à une liste ordonnée d’étapes.
 
 ```mermaid
 flowchart LR

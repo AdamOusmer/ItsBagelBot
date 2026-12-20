@@ -18,6 +18,7 @@ COPY pkg/elixir/cache /src/pkg/elixir/cache
 RUN mix deps.get --only prod
 
 COPY app/controls/gateway/config config
+ENV MIX_BUILD_PATH=/build
 RUN mix deps.compile
 
 COPY brand/motion/gif/symbol/*-256.gif /src/brand/motion/gif/symbol/

@@ -159,8 +159,7 @@ defmodule Ingress.ShardScaler do
         sample,
         current_target,
         state.ticks,
-        min_s,
-        TwitchConfig.max_shards()
+        {min_s, TwitchConfig.max_shards()}
       )
 
     case action do

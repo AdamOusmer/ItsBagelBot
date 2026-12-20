@@ -65,3 +65,19 @@ func TestLookupFailure(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestLookupPrerequisites(t *testing.T) {
+	req := ranking.Request{Query: "Artist - Song", Limit: 1}
+	if _, err := ranking.Search(t.Context(), req); err == nil {
+		t.Fatal("missing lookup succeeded")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	req.Lookup = func(context.Context, url.Values) (ranking.Page, error) {
+		t.Fatal("queried a cancelled request")
+		return ranking.Page{}, nil
+	}
+	if _, err := ranking.Search(ctx, req); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup returned %v", err)
+	}
+}

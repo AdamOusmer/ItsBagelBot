@@ -10,7 +10,7 @@ This repository holds the shared release contract, deployment manifests, and ima
 
 ## Contract and stages
 
-`internal/domain/rpc/deploy` defines the run kinds (`release`, `hotfix`, `bump`, `rollback`, and `reapply`), stage states, outputs, and failures. `StagesFor` maps each kind to an ordered list of stages.
+`internal/domain/rpc/deploy` defines the run kinds (`release`, `hotfix`, `bump`, `rollback`, and `reapply`), stage states and failures. `StagesFor` maps each kind to an ordered list of stages.
 
 ```mermaid
 flowchart LR

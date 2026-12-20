@@ -23,6 +23,7 @@ COPY pkg/elixir/websocket /src/pkg/elixir/websocket
 RUN mix deps.get --only prod
 
 COPY app/twitch/ingress/config config
+ENV MIX_BUILD_PATH=/build
 # GitHub release downloads (Torque's NIF) return 504s for minutes at a time.
 RUN mix deps.compile || (sleep 30 && mix deps.compile) || (sleep 120 && mix deps.compile)
 
