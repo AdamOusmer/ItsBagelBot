@@ -6,8 +6,8 @@
   import { happy, proud } from '@luzir/bolota/expression';
 
   let { music, ranked = false, logo }: { music: boolean; ranked?: boolean; logo?: string } = $props();
-  function loadBastion() {
-    const module = new URL('/powered/kinds/mcsr/bastion.js', location.origin).href;
+  function loadBastion(node: HTMLElement) {
+    const module = new URL('/powered/kinds/mcsr/bastion.js', node.baseURI).href;
     void import(/* @vite-ignore */ module);
   }
   const levels = [4, 9, 16, 7, 24, 13, 33, 20, 12, 39, 29, 52, 27, 38, 19, 60, 46, 72, 26, 55, 30];
