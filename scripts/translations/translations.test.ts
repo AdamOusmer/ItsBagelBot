@@ -500,7 +500,7 @@ describe('ui library surface', () => {
   test('status lists ui files', () => {
     const { root } = uiFixture();
     unlinkSync(join(root, 'ui/locales/fr/status.json'));
-    const { result, output } = captureLog(() => status(root, 'fr'));
+    const { result, output } = captureLog(() => status({ root, code: 'fr' }));
     expect(result, output).toBe(0);
     expectIncludesAll(output, ['ui: 0/2 keys translated', '  ui/locales/fr/status.json: 2 missing (new file)']);
   });
@@ -576,7 +576,7 @@ describe('status', () => {
     const { root, write } = fixture();
     unlinkSync(join(root, 'locales/fr/console/admin/users.json'));
     write('locales/fr/console/lang.json', { name: 'Français' });
-    const summary = captureLog(() => status(root, 'fr'));
+    const summary = captureLog(() => status({ root, code: 'fr' }));
     expect(summary.result, summary.output).toBe(0);
     expectIncludesAll(summary.output, [
       'chat: 3/3 keys translated',
@@ -585,17 +585,17 @@ describe('status', () => {
       '  locales/fr/console/lang.json: 1 missing\n',
     ]);
     expect(summary.output).not.toContain('lang.label');
-    const detailed = captureLog(() => status(root, 'fr', true));
+    const detailed = captureLog(() => status({ root, code: 'fr', showKeys: true }));
     expect(detailed.output).toContain('  locales/fr/console/lang.json: 1 missing\n    lang.label\n');
   });
 
   test('reports problems and unknown codes', () => {
     const { root, write } = fixture();
     write('locales/fr/website/hero.json', '{');
-    const { result, output } = captureLog(() => status(root, 'fr'));
+    const { result, output } = captureLog(() => status({ root, code: 'fr' }));
     expect(result).toBe(1);
     expect(output).toContain('ERROR locales/fr/website/hero.json:');
-    expect(() => status(root, 'de')).toThrow(/not registered/);
+    expect(() => status({ root, code: 'de' })).toThrow(/not registered/);
   });
 });
 

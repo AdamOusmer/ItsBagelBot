@@ -21,7 +21,7 @@ import {
 import { contentCoverage } from './coverage.ts';
 import { directoryStatus, errorMessage, lstatIfExists, readDirSorted, readTextNoFollow } from './io.ts';
 
-export type CoverageFn = (root: string, codes: string[], strict: string[], showMissing: boolean) => string[];
+type CoverageFn = typeof contentCoverage;
 
 export interface CheckConfig {
   root: string;
@@ -37,7 +37,7 @@ type EntryRule = { match: (spec: LayoutSpec, entry: Dirent) => boolean; kind: En
 type LayoutScan = { symlinked: boolean; valid: string[]; locales: string[]; errors: string[] };
 type LocaleScope = { root: string; name: string; list: string[]; set: Set<string> };
 type SurfaceRun = { run: CheckRun; surface: string; english: Catalog };
-type StatusRequest = { root: string; code: string; showKeys: boolean };
+type StatusRequest = { root: string; code: string; showKeys?: boolean };
 
 type CheckRun = {
   root: string; codes: string[]; codeSet: Set<string>; targets: string[]; surfaces: string[];
@@ -203,8 +203,8 @@ export function check(config: CheckConfig): number {
   return 0;
 }
 
-function surfaceStatus(req: StatusRequest, surface: string): string[] {
-  const english = readCatalog(req.root, 'en', surface);
+function surfaceStatus(req: StatusRequest, english: Catalog): string[] {
+  const { surface } = english;
   const target = req.code === 'en' ? english : readCatalog(req.root, req.code, surface);
   const result = compare(english, target);
   const missing = missingByFile(english, result.matched);
@@ -219,10 +219,10 @@ function surfaceStatus(req: StatusRequest, surface: string): string[] {
   return [...target.errors, ...result.errors];
 }
 
-export function status(root: string, code: string, showKeys = false): number {
+export function status(req: StatusRequest): number {
+  const { root, code } = req;
   if (!localeCodes(root).includes(code)) throw new Error(`${code} is not registered in ${MANIFEST}`);
-  const req: StatusRequest = { root, code, showKeys };
-  const problems = englishSurfaces(root).flatMap((surface) => surfaceStatus(req, surface));
+  const problems = englishSurfaces(root).flatMap((surface) => surfaceStatus(req, readCatalog(root, 'en', surface)));
   for (const problem of problems) console.log(`ERROR ${problem}`);
   return problems.length > 0 ? 1 : 0;
 }

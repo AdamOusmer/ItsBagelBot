@@ -117,7 +117,7 @@ export function runCli(argv: string[], root = ROOT): number {
       });
     }
     if (command.kind === 'status') {
-      return status(root, command.locale, command.showKeys);
+      return status({ root, code: command.locale, showKeys: command.showKeys });
     }
     scaffold(root, command.locale, command.name, command.ogLocale);
     return 0;

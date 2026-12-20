@@ -56,15 +56,19 @@ function entryLeaves(name: string, value: JsonValue): LeafMap {
   throw new Error(`${name}: expected a string, string array, or object`);
 }
 
+function addEntry(leaves: Map<string, LeafValue>, name: string, value: JsonValue): void {
+  for (const [path, leaf] of Object.entries(entryLeaves(name, value))) {
+    if (leaves.has(path)) throw new Error(`${name}: ambiguous dotted key`);
+    leaves.set(path, leaf);
+  }
+}
+
 export function flatten(tree: unknown, prefix = ''): LeafMap {
   if (!isPlainObject(tree)) throw new Error(`${prefix || 'catalog'}: expected a JSON object`);
   const leaves = new Map<string, LeafValue>();
   for (const [key, value] of Object.entries(tree)) {
     const name = prefix ? `${prefix}.${key}` : key;
-    for (const [path, leaf] of Object.entries(entryLeaves(name, value))) {
-      if (leaves.has(path)) throw new Error(`${name}: ambiguous dotted key`);
-      leaves.set(path, leaf);
-    }
+    addEntry(leaves, name, value);
   }
   return Object.fromEntries(leaves);
 }
