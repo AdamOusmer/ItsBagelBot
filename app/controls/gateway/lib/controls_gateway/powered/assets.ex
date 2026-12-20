@@ -9,6 +9,7 @@ defmodule ControlsGateway.Powered.Assets do
   @symbols Path.expand("../../../../../../brand/motion/gif/symbol", __DIR__)
   @motion Enum.map(["standard-256.gif", "premium-256.gif"], &Path.join(@symbols, &1))
   @types %{
+    ".LICENSE" => "text/plain; charset=utf-8",
     ".css" => "text/css; charset=utf-8",
     ".js" => "text/javascript; charset=utf-8",
     ".gif" => "image/gif",

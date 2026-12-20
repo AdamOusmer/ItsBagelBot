@@ -1,17 +1,4 @@
 {
-  "mcsr": {
-    "description": "Activa MCSR y vincula tu cuenta para mostrar estadísticas en directo. La vista previa usa partidas de ejemplo.",
-    "detailedInfo": "Gráfico Elo y partidas recientes",
-    "compactInfo": "Rango y resultados en una barra",
-    "minimalInfo": "Texto con fondo opcional",
-    "detailed": "Detallado",
-    "compact": "Compacto",
-    "minimal": "Mínimo",
-    "font": "Fuente",
-    "win": "Simular victoria",
-    "loss": "Simular derrota",
-    "rank": "Rango"
-  },
   "styleInfo": {
     "styles": "Estilos",
     "cards": "Tarjetas",
