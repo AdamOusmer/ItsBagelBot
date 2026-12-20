@@ -35,168 +35,44 @@ on:
         description: Admin console login that started the run
         type: string
 
-# One train at a time; a queued run waits instead of racing the deploy branch.
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 permissions:
   contents: read
-  packages: read
-
-env:
-  GO_VERSION: '1.27.5'
-  APP_ENV: production
-  GITHUB_APP_ID: ${{ secrets.RELEASE_APP_ID }}
-  GITHUB_APP_INSTALLATION_ID: ${{ secrets.RELEASE_APP_INSTALLATION_ID }}
-  GITHUB_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-  GHCR_USERNAME: ${{ github.actor }}
-  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  KIND: ${{ inputs.kind }}
-  VERSION: ${{ inputs.version }}
-  ROLLBACK_TO: ${{ inputs.rollback_to }}
-  TARGET_SHA: ${{ inputs.target_sha }}
-  PRS: ${{ inputs.prs }}
-  SERVICES: ${{ inputs.services }}
-  CHANGELOG: ${{ inputs.changelog }}
-  ACTOR: ${{ inputs.actor || github.actor }}
 
 jobs:
-  cli:
-    name: cli
-    runs-on: ubuntu-22.04
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Reuse release CLI
-        id: built
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          sparse-checkout: .github/scripts
+      - name: Restore release ID
+        if: github.run_attempt != '1'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          path: release
-          key: release-cli-${{ env.GO_VERSION }}-${{ hashFiles('go.mod', 'go.sum', 'app/release/**', 'internal/**', 'pkg/**') }}
-      - name: Set up Go
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+          name: release-run-id
+          path: ${{ runner.temp }}
+      - name: Start release
+        if: github.run_attempt == '1'
+        env: &release
+          RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          RELEASE_APP_INSTALLATION_ID: ${{ secrets.RELEASE_APP_INSTALLATION_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          RELEASE_WORKFLOW_REPO: ${{ secrets.RELEASE_WORKFLOW_REPO }}
+        run: node .github/scripts/release.mjs dispatch
+      - name: Save release ID
+        if: github.run_attempt == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false
-      - name: Restore Go module cache
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
-          restore-keys: go-mod-${{ runner.os }}-
-      - name: Build release CLI
-        if: steps.built.outputs.cache-hit != 'true'
-        run: CGO_ENABLED=0 go build -trimpath -o release ./app/release
-      - name: Share release CLI
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-cli
-          path: release
+          name: release-run-id
+          path: ${{ runner.temp }}/release-run-id
           if-no-files-found: error
           retention-days: 14
-
-  preflight:
-    name: preflight
-    needs: cli
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: preflight}
-
-  merge_prs:
-    name: merge_prs
-    needs: preflight
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix","bump"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: merge_prs}
-
-  changelog:
-    name: changelog
-    needs: merge_prs
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: changelog}
-
-  tag:
-    name: tag
-    needs: changelog
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: tag}
-
-  release:
-    name: release
-    needs: tag
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: release}
-
-  build:
-    name: build
-    needs: release
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix","bump"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: build}
-
-  digests:
-    name: digests
-    needs: build
-    if: ${{ !failure() && !cancelled() && contains(fromJSON('["release","hotfix","bump"]'), inputs.kind) }}
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: digests}
-
-  pin_pr:
-    name: pin_pr
-    needs: digests
-    if: ${{ !failure() && !cancelled() && inputs.kind != 'reapply' }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: pin_pr}
-
-  promote:
-    name: promote
-    needs: pin_pr
-    if: ${{ !failure() && !cancelled() }}
-    runs-on: ubuntu-22.04
-    environment: production
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, sparse-checkout: .github/actions}
-      - uses: ./.github/actions/release-stage
-        with: {stage: promote}
+      - name: Follow release
+        env: *release
+        run: node .github/scripts/release.mjs watch
+      - name: Cancel release
+        if: cancelled()
+        env: *release
+        run: node .github/scripts/release.mjs cancel
