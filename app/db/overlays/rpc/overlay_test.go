@@ -143,3 +143,27 @@ func TestOwnerOverlayLookupFollowsTheCurrentLink(t *testing.T) {
 		})
 	}
 }
+
+func TestRankedAlphaRevocation(t *testing.T) {
+	nc, access := serveLapsing(t)
+	user := overlaysrpc.OverlayUserRequest{UserID: "1001"}
+	add := overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: user, Template: "mcsr", Style: "bastion", Instance: true}
+	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject, add)
+	require.Equal(t, domainrpc.CodeOK, added.Code, added.Error)
+	ref := overlaysrpc.OverlayRefRequest{OverlayUserRequest: user, ID: added.ID}
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: ref, Revision: added.Revision, Widget: &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"layout": "compact"}}}
+	access.now(t)
+	for _, tc := range []struct {
+		subject string
+		req     any
+	}{
+		{overlaysrpc.OverlayAddTemplateSubject, add}, {overlaysrpc.OverlayRotateSubject, ref}, {overlaysrpc.OverlaySaveSubject, save},
+	} {
+		reply := request[overlaysrpc.OverlayView](t, nc, tc.subject, tc.req)
+		assert.Equal(t, domainrpc.CodeForbidden, reply.Code, tc.subject)
+	}
+	list := request[overlaysrpc.OverlayListReply](t, nc, overlaysrpc.OverlayListSubject, user)
+	assert.Empty(t, list.Overlays)
+	view := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayGetSubject, ref)
+	assert.Empty(t, view.Document)
+}

@@ -4,6 +4,11 @@
 (function (page) {
   const root = document.getElementById("mcsr");
   const card = root.querySelector("article");
+  const model = card.querySelector("bb-bastion");
+  const bastions = new Map([
+    ["bastion", "bridge"], ["treasure", "treasure"],
+    ["housing", "housing"], ["stables", "stables"],
+  ]);
   const ranks = [
     [0, "Coal"],
     [600, "Iron"],
@@ -248,7 +253,12 @@
     root.classList.toggle("clear", transparent || bg.opacity === 0);
   }
   function style(config, rank) {
-    card.className = config.layout;
+    const scene = config.layout === "bastion" && Array.isArray(config.bastions)
+      ? config.bastions.join(",") || "bridge"
+      : bastions.get(config.layout);
+    card.className = scene ? "bastion" : config.layout;
+    if (scene && model.getAttribute("scene") !== scene) model.setAttribute("scene", scene);
+    if (!scene) model.removeAttribute("scene");
     root.classList.toggle("pixel", config.font === "minecraft");
     background(config, rank);
   }
@@ -322,6 +332,7 @@
     }
   }
   function preview() {
+    model.toggleAttribute("still", page.params.get("catalog") === "1");
     let settings = JSON.parse(page.params.get("settings") || "{}");
     const sample = {
       elo: 1847,
@@ -355,7 +366,10 @@
   page.register("mcsr", {
     previewKey: "mcsr",
     preview,
-    visible: fit,
+    visible(shown) {
+      model.toggleAttribute("paused", !shown);
+      if (shown) fit();
+    },
     start(body) {
       settings = body.document.widget.settings;
       if (current) render(settings, current);

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/overlays"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -66,4 +67,24 @@ func keysOf(m map[string]any) []string {
 		keys = append(keys, key)
 	}
 	return keys
+}
+
+func TestBastionRotation(t *testing.T) {
+	for _, tc := range []struct {
+		names []any
+		want  overlays.Code
+	}{
+		{[]any{"bridge"}, ""},
+		{[]any{"stables", "treasure", "housing", "bridge"}, ""},
+		{[]any{}, overlays.CodeInvalidSetting},
+		{[]any{"housing", "housing"}, overlays.CodeInvalidSetting},
+		{[]any{"bridge", "compact"}, overlays.CodeInvalidSetting},
+		{[]any{false}, overlays.CodeInvalidSetting},
+	} {
+		doc := overlays.Document{
+			Version: overlays.Version, Kind: overlays.KindSystem, ID: "overlay-1", Name: "Ranked", Template: overlays.TemplateMCSR,
+			Widget: &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"layout": "bastion", "bastions": tc.names}},
+		}
+		assert.Equal(t, tc.want, codeOf(overlays.Validate(doc)), "%v", tc.names)
+	}
 }

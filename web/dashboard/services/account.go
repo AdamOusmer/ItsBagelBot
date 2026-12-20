@@ -38,6 +38,7 @@ type AccountState struct {
 }
 
 type StateReply struct {
+	Alpha           bool    `json:"alpha"`
 	Active          bool    `json:"active"`
 	Status          string  `json:"status"`
 	Onboarded       bool    `json:"onboarded"`

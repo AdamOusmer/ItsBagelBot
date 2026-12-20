@@ -674,7 +674,19 @@
           "options": [
             "detailed",
             "compact",
-            "minimal"
+            "minimal",
+            "bastion"
+          ]
+        },
+        {
+          "key": "bastions",
+          "type": "list",
+          "limit": 4,
+          "options": [
+            "bridge",
+            "treasure",
+            "housing",
+            "stables"
           ]
         },
         {

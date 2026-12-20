@@ -1,4 +1,6 @@
 {
+  "bastion": "Bastion",
+  "bastionInfo": "Show one bastion or cycle through several",
   "description": "Enable MCSR and link your account to show ranked stats during your stream. The preview uses sample matches.",
   "detailedInfo": "Elo graph and recent matches",
   "compactInfo": "Rank and session record in one bar",
@@ -9,5 +11,10 @@
   "font": "Font",
   "win": "Simulate win",
   "loss": "Simulate loss",
-  "rank": "Rank"
+  "rank": "Rank",
+  "treasure": "Treasure",
+  "housing": "Housing",
+  "stables": "Stables",
+  "bridge": "Bridge",
+  "rotationHint": "Select several to switch every 20 seconds in the order you choose."
 }

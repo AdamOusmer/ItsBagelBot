@@ -1,4 +1,6 @@
 {
+  "bastion": "Bastion",
+  "bastionInfo": "Affichez un bastion ou alternez entre plusieurs",
   "description": "Active MCSR et lie ton compte pour afficher tes statistiques en direct. L’aperçu utilise des matchs fictifs.",
   "detailedInfo": "Courbe Elo et matchs récents",
   "compactInfo": "Rang et bilan sur une barre",
@@ -9,5 +11,10 @@
   "font": "Police",
   "win": "Simuler une victoire",
   "loss": "Simuler une défaite",
-  "rank": "Rang"
+  "rank": "Rang",
+  "treasure": "Trésor",
+  "housing": "Habitations",
+  "stables": "Écuries",
+  "bridge": "Pont",
+  "rotationHint": "Sélectionnez plusieurs bastions pour alterner toutes les 20 secondes dans l’ordre choisi."
 }
