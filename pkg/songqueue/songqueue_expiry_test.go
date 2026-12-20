@@ -4,6 +4,7 @@
 package songqueue_test
 
 import (
+	"context"
 	"strconv"
 	"testing"
 	"time"
@@ -127,4 +128,22 @@ func TestSubmissionExpiryDuringPlayerOutage(t *testing.T) {
 			require.Equal(t, tc.drained, obs.Drained)
 		})
 	}
+}
+
+func TestSubmissionExpiryBeforePolicyLookup(t *testing.T) {
+	stale := time.Now().Add(-2 * time.Hour).UnixMilli()
+	r := storeSubmissions(t, valkey.SongQueueDoc{
+		Up:      []songqueue.SongEntry{{TrackID: "stale", EnqueuedAt: stale}},
+		Waiting: []songqueue.SongEntry{{TrackID: "waiting", OnlineOnly: true, EnqueuedAt: stale}},
+	}, false)
+	r.observer.Policy = func(context.Context, uint64, bool) (songqueue.ChannelReply, error) {
+		return songqueue.ChannelReply{}, context.DeadlineExceeded
+	}
+	ctx := t.Context()
+	_, err := r.observer.Observe(ctx, r.channel, false)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	snap, err := r.store.Snapshot(ctx, r.channel, -1)
+	require.NoError(t, err)
+	require.Len(t, snap.UpNext, 1)
+	require.Equal(t, "waiting", snap.UpNext[0].TrackID)
 }

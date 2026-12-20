@@ -36,12 +36,15 @@ func (o *SpotifyQueueObserver) activeRequests(ctx context.Context, channel uint6
 	if err != nil {
 		return q, err
 	}
-	active := policy.Enabled && policy.Live
-	if active && !q.expired() {
+	if policy.Enabled && policy.Live {
 		return q, nil
 	}
-	if err = o.Songs.expireSongs(ctx, channel, policy.Live, policy.Enabled); err != nil {
-		return q, err
+	return o.pruneQueue(ctx, channel, policy)
+}
+
+func (o *SpotifyQueueObserver) pruneQueue(ctx context.Context, channel uint64, policy ChannelReply) (SongQueueSnapshot, error) {
+	if err := o.Songs.expireSongs(ctx, channel, policy.Live, policy.Enabled); err != nil {
+		return SongQueueSnapshot{}, err
 	}
 	return o.Songs.Snapshot(ctx, channel, 1)
 }
