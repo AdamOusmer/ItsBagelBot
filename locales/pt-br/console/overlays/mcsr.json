@@ -1,4 +1,6 @@
 {
+  "bastion": "Bastião",
+  "bastionInfo": "Mostre um bastião ou alterne entre vários",
   "description": "Ative o MCSR e vincule sua conta para exibir estatísticas na live. A prévia usa partidas de exemplo.",
   "detailedInfo": "Gráfico Elo e partidas recentes",
   "compactInfo": "Rank e resultados em uma barra",
@@ -9,5 +11,10 @@
   "font": "Fonte",
   "win": "Simular vitória",
   "loss": "Simular derrota",
-  "rank": "Classificação"
+  "rank": "Classificação",
+  "treasure": "Tesouro",
+  "housing": "Moradias",
+  "stables": "Estábulos",
+  "bridge": "Ponte",
+  "rotationHint": "Selecione vários para alternar a cada 20 segundos na ordem escolhida."
 }

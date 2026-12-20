@@ -195,7 +195,26 @@ func mediaListSetting(s Setting, value any, path Path) error {
 }
 
 func listSetting(s Setting, value any, path Path) error {
+	if len(s.Options) > 0 {
+		return selectionList(s, value, path)
+	}
 	return eachItem(value, maxPlainList, func(item any, at Path) error { return textSetting(maxSettingItem)(s, item, at) }, path)
+}
+
+func selectionList(s Setting, value any, path Path) error {
+	items, ok := itemsOf(value, s.Limit)
+	if !ok || len(items) == 0 {
+		return invalidSetting(path)
+	}
+	for i, item := range items {
+		if err := selectSetting(s, item, path.Index(i)); err != nil {
+			return err
+		}
+		if slices.Contains(items[:i], item) {
+			return invalidSetting(path.Index(i))
+		}
+	}
+	return nil
 }
 
 func datetimeSetting(_ Setting, value any, path Path) error {

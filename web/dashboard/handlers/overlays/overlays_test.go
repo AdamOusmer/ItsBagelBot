@@ -38,7 +38,6 @@ func TestEveryAccountGetsTheOverlayHub(t *testing.T) {
 		{"/overlays/hub", "OverlaysHub"},
 		{"/overlays/browse", "OverlaysBrowse"},
 		{"/overlays/browse/support", "OverlaysBrowse"},
-		{"/overlays/browse/mcsr", "OverlaysBrowse"},
 	}
 	for _, page := range pages {
 		t.Run(page.path, func(t *testing.T) {
@@ -47,6 +46,18 @@ func TestEveryAccountGetsTheOverlayHub(t *testing.T) {
 			g.Client.Get(page.path).AssertOK().AssertInertia(page.component)
 		})
 	}
+}
+
+func TestRankedLibraryRequiresAlpha(t *testing.T) {
+	const path = "/overlays/browse/mcsr"
+	for _, state := range []string{freeState, paidState} {
+		g := tests.NewRig(t, nil)
+		g.AnswerState(t, state)
+		g.Client.Get(path).AssertRedirect("/overlays/hub")
+	}
+	g := tests.NewRig(t, nil)
+	g.AnswerState(t, `{"status":"free","active":true,"alpha":true}`)
+	g.Client.Get(path).AssertOK().AssertInertia("OverlaysBrowse")
 }
 
 func TestRootRedirectsToTheHubWithinDelegateScope(t *testing.T) {
@@ -219,6 +230,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 		{"songqueue", "fluid", "ink"},
 		{"powered", "ink", "fluid"},
 		{"mcsr", "detailed", ""}, {"mcsr", "compact", "ink"}, {"mcsr", "minimal", "fluid"},
+		{"mcsr", "bastion", "treasure"},
 	} {
 		t.Run(tc.template, func(t *testing.T) {
 			g := paidRig(t, nil)
@@ -292,12 +304,12 @@ func TestMCSRWidgetSave(t *testing.T) {
 	g := paidRig(t, nil)
 	save := subject(g, "overlay.save")
 	g.Answer(t, save, `{"id":8,"kind":"system","template":"mcsr","revision":4}`)
-	g.Client.PostJSON("/overlays/mcsr?/save", map[string]string{"id": "8", "expected_rev": "3", "settings": `{"font":"modern","layout":"compact","tint":true}`}).AssertOK()
+	g.Client.PostJSON("/overlays/mcsr?/save", map[string]string{"id": "8", "expected_rev": "3", "settings": `{"font":"modern","layout":"bastion","bastions":["housing","bridge"],"tint":true}`}).AssertOK()
 	var body overlaysrpc.OverlaySaveRequest
 	if err := json.Unmarshal([]byte(g.Seen(save)[0]), &body); err != nil {
 		t.Fatal(err)
 	}
-	want := &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"font": "modern", "layout": "compact", "tint": true}}
+	want := &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"font": "modern", "layout": "bastion", "bastions": []any{"housing", "bridge"}, "tint": true}}
 	if !reflect.DeepEqual(body.Widget, want) || body.Revision != 3 {
 		t.Fatalf("unexpected save: %+v", body)
 	}

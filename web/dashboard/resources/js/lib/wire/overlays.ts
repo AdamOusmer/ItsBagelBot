@@ -3,14 +3,18 @@
 
 import type { PoweredConfig, SongsConfig, SongBackground as OverlayBackground } from '@bagel/kit/overlays';
 
+export type Bastion = 'bridge' | 'treasure' | 'housing' | 'stables';
+
 export type McsrSettings = {
-  layout: 'detailed' | 'compact' | 'minimal';
+  layout: 'detailed' | 'compact' | 'minimal' | 'bastion';
+  bastions?: Bastion[];
   font: 'minecraft' | 'modern';
   background?: OverlayBackground;
   tint: boolean;
 };
 
-type McsrWidget = { kind: 'mcsr'; settings: Partial<McsrSettings> };
+export type SavedMcsrSettings = Omit<Partial<McsrSettings>, 'layout'> & { layout?: McsrSettings['layout'] | Bastion };
+type McsrWidget = { kind: 'mcsr'; settings: SavedMcsrSettings };
 
 export type OverlayView = {
   widget?: McsrWidget;

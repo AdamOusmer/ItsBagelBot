@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"ItsBagelBot/app/db/overlays/assets"
 	"ItsBagelBot/app/db/overlays/repository"
@@ -30,7 +31,7 @@ func SubscribeOverlays(w Wiring) error {
 }
 
 func (w Wiring) overlayList(ctx context.Context, _ overlaysrpc.OverlayUserRequest, id uint64) (overlaysrpc.OverlayListReply, error) {
-	list, err := w.Repo.ListOverlays(ctx, id)
+	list, err := w.visibleOverlays(ctx, id)
 	if err != nil {
 		return overlaysrpc.OverlayListReply{Refusal: refusal(err)}, nil
 	}
@@ -56,6 +57,9 @@ func (w Wiring) overlayAdd(ctx context.Context, req overlaysrpc.OverlayAddTempla
 		overlay, token, err := w.addStarter(ctx, req.Template, id)
 		return overlayReply(overlay, token, err), nil
 	}
+	if err := w.authorizeSystem(ctx, id, req.Template); err != nil {
+		return overlayReply(overlaysrpc.Overlay{}, "", err), nil
+	}
 	overlay, token, err := w.Repo.AddTemplate(ctx, id, req)
 	return overlayReply(overlay, token, err), nil
 }
@@ -69,15 +73,38 @@ func (w Wiring) addStarter(ctx context.Context, key string, id uint64) (overlays
 
 func (w Wiring) overlayGet(ctx context.Context, req overlaysrpc.OverlayRefRequest, id uint64) (overlaysrpc.OverlayView, error) {
 	overlay, err := w.Repo.GetOverlay(ctx, id, req.ID)
-	if err == nil && isCustom(overlay) {
-		overlay.Document, err = w.customDocument(ctx, id, overlay.Document)
+	if err == nil && alphaOnly(overlay) {
+		overlay.Document, err = w.alphaDocument(ctx, id, overlay.Document)
 	}
 	return overlayReply(overlay, "", err), nil
 }
 
-func isCustom(overlay overlaysrpc.Overlay) bool { return overlay.Kind == string(overlays.KindCustom) }
+func (w Wiring) visibleOverlays(ctx context.Context, id uint64) ([]overlaysrpc.Overlay, error) {
+	list, err := w.Repo.ListOverlays(ctx, id)
+	if err != nil || !slices.ContainsFunc(list, ranked) {
+		return list, err
+	}
+	err = w.Assets.RequireAlpha(ctx, id)
+	if errors.Is(err, assets.ErrAlphaRequired) {
+		return slices.DeleteFunc(list, ranked), nil
+	}
+	return list, err
+}
 
-func (w Wiring) customDocument(ctx context.Context, id uint64, document codec.RawMessage) (codec.RawMessage, error) {
+func ranked(overlay overlaysrpc.Overlay) bool {
+	return overlay.Template == string(overlays.TemplateMCSR)
+}
+func (w Wiring) authorizeSystem(ctx context.Context, id uint64, template string) error {
+	if overlays.Allowed(overlays.KindSystem, overlays.Template(template), false) {
+		return nil
+	}
+	return w.Assets.RequireAlpha(ctx, id)
+}
+func alphaOnly(overlay overlaysrpc.Overlay) bool {
+	return !overlays.Allowed(overlays.Kind(overlay.Kind), overlays.Template(overlay.Template), false)
+}
+
+func (w Wiring) alphaDocument(ctx context.Context, id uint64, document codec.RawMessage) (codec.RawMessage, error) {
 	err := w.Assets.RequireAlpha(ctx, id)
 	if errors.Is(err, assets.ErrAlphaRequired) {
 		return nil, nil
@@ -93,6 +120,11 @@ func (w Wiring) overlaySave(ctx context.Context, req overlaysrpc.OverlaySaveRequ
 	if len(req.Document) > 0 {
 		overlay, err := w.saveCustom(ctx, req, id)
 		return overlayReply(overlay, "", err), nil
+	}
+	if req.Widget != nil {
+		if err := w.authorizeSystem(ctx, id, req.Widget.Kind); err != nil {
+			return overlayReply(overlaysrpc.Overlay{}, "", err), nil
+		}
 	}
 	overlay, err := w.Repo.SaveOverlay(ctx, id, req)
 	return overlayReply(overlay, "", err), nil
@@ -122,17 +154,17 @@ func (w Wiring) createCustom(ctx context.Context, raw codec.RawMessage, id uint6
 }
 
 func (w Wiring) overlayRotate(ctx context.Context, req overlaysrpc.OverlayRefRequest, id uint64) (overlaysrpc.OverlayView, error) {
-	if err := w.requireAlphaForCustom(ctx, id, req.ID); err != nil {
+	if err := w.authorizeRotation(ctx, id, req.ID); err != nil {
 		return overlayReply(overlaysrpc.Overlay{}, "", err), nil
 	}
 	overlay, token, err := w.Repo.RotateOverlay(ctx, id, req.ID)
 	return overlayReply(overlay, token, err), nil
 }
 
-func (w Wiring) requireAlphaForCustom(ctx context.Context, id, overlayID uint64) error {
+func (w Wiring) authorizeRotation(ctx context.Context, id, overlayID uint64) error {
 	overlay, err := w.Repo.GetOverlay(ctx, id, overlayID)
-	if err != nil || !isCustom(overlay) {
-		return nil
+	if err != nil || !alphaOnly(overlay) {
+		return err
 	}
 	return w.Assets.RequireAlpha(ctx, id)
 }

@@ -128,18 +128,32 @@ func browseTarget(r *web.Request, cur *session.Session, props inertia.Props) *se
 	return systemOf(r, cur, listOf(r, cur), template)
 }
 
+func browseCategory(path string, alpha bool) string {
+	switch path {
+	case browsePath + "/support":
+		return "support"
+	case browsePath + "/mcsr":
+		if !alpha {
+			return ""
+		}
+		return "mcsr"
+	default:
+		return "widgets"
+	}
+}
+
 func showBrowse(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if !session.HasOwnerAccess(cur) {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"category": "widgets", "previewOrigin": middleware.RequestOrigin(r), "target": nil}
-	switch r.URL.Path {
-	case browsePath + "/support":
-		props["category"] = "support"
-	case browsePath + "/mcsr":
-		props["category"] = "mcsr"
+	state, err := services.From(r.Context()).StateReply(r.Context(), cur.EffectiveID())
+	alpha := err == nil && state.Alpha
+	category := browseCategory(r.URL.Path, alpha)
+	if category == "" {
+		return web.Redirect(hubPath)
 	}
+	props := inertia.Props{"category": category, "mcsrAlpha": alpha, "previewOrigin": middleware.RequestOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
 		target := browseTarget(r, cur, props)
 		if target == nil {
