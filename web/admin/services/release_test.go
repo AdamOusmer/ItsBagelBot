@@ -323,13 +323,18 @@ func TestDeployAggregatesProtectedJobs(t *testing.T) {
 func TestDeployGroupsProtectedImagesAlongsidePublicBuilds(t *testing.T) {
 	rig := newReleaseRig(t, "automation")
 	rig.reply("GET "+actionsRepo+"/runs/8", releaseFixture(8))
-	rig.reply("GET "+actionsRepo+"/runs/8/jobs", workflowJobList{Jobs: []workflowJob{
+	jobs := []workflowJob{
 		{Name: "build", Status: "completed", Conclusion: "success"},
 		{Name: "protected / prepare", Status: "completed", Conclusion: "success"},
 		{Name: "protected / Build gossip Intel x86_64", Status: "completed", Conclusion: "success", HTMLURL: "https://example.test/gossip"},
 		{Name: "protected / Publish manifest gossip", Status: "in_progress"},
 		{Name: "protected / Build other", Status: "completed", Conclusion: "skipped"},
-	}})
+	}
+	rig.HandleFunc("GET "+actionsRepo+"/runs/8/jobs", func(w http.ResponseWriter, req *http.Request) {
+		pages := map[string][]workflowJob{"1": jobs[:3], "2": jobs[3:]}
+		page := pages[req.URL.Query().Get("page")]
+		assert.NoError(t, json.MarshalWrite(w, workflowJobList{TotalCount: len(jobs), Jobs: page}))
+	})
 	rig.publishRun("main", requestedSHA, workflowJob{Name: "Build users", Status: "completed", Conclusion: "success"})
 	got, err := rig.DeployRun(rig.client.Context(), "8")
 	require.NoError(t, err)
@@ -340,4 +345,12 @@ func TestDeployGroupsProtectedImagesAlongsidePublicBuilds(t *testing.T) {
 		{Key: "users", Label: "users", State: deploy.StateSucceeded, Progress: deploy.Progress{Done: 1, Total: 1}},
 		{Key: "gossip", Label: "gossip", State: deploy.StateRunning, Progress: deploy.Progress{Done: 1, Total: 2}, URL: "https://example.test/gossip"},
 	}, stage.Items)
+}
+
+func TestDeployRunRejectsIncompleteJobList(t *testing.T) {
+	rig := newReleaseRig(t, "automation")
+	rig.reply("GET "+actionsRepo+"/runs/8", releaseFixture(8))
+	rig.reply("GET "+actionsRepo+"/runs/8/jobs", workflowJobList{TotalCount: 4})
+	_, err := rig.DeployRun(rig.client.Context(), "8")
+	require.ErrorContains(t, err, "incomplete job list")
 }

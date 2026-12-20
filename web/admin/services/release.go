@@ -119,7 +119,8 @@ type workflowJob struct {
 }
 
 type workflowJobList struct {
-	Jobs []workflowJob `json:"jobs"`
+	TotalCount int           `json:"total_count"`
+	Jobs       []workflowJob `json:"jobs"`
 }
 
 type DeployRun struct {
@@ -376,18 +377,36 @@ func (app ReleaseApp) releaseRun(ctx context.Context, runID string) (workflowRun
 	return run, nil
 }
 
+func (app ReleaseApp) runJobs(ctx context.Context, id int64) ([]workflowJob, error) {
+	path := runPath(id) + "/jobs?per_page=100&page="
+	var jobs []workflowJob
+	for page := 1; ; page++ {
+		result, err := githubJSON[workflowJobList](ctx, app, path+strconv.Itoa(page))
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, result.Jobs...)
+		if len(jobs) >= result.TotalCount {
+			return jobs, nil
+		}
+		if len(result.Jobs) == 0 {
+			return nil, statusErrorf(http.StatusBadGateway, "incomplete job list for run %d", id)
+		}
+	}
+}
+
 func (s *Services) DeployRun(ctx context.Context, runID string) (*DeployRun, error) {
 	app := s.Config.Release.workflows()
 	head, err := app.releaseRun(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	jobs, err := githubJSON[workflowJobList](ctx, app, runPath(head.ID)+"/jobs?per_page=100")
+	jobs, err := app.runJobs(ctx, head.ID)
 	if err != nil {
 		return nil, err
 	}
-	protected := protectedJobs(jobs.Jobs)
-	run := s.Config.Release.runOf(head, jobs.Jobs, protected)
+	protected := protectedJobs(jobs)
+	run := s.Config.Release.runOf(head, jobs, protected)
 	return run, s.addBuildItems(ctx, run, protected)
 }
 
@@ -520,8 +539,7 @@ func (s *Services) buildJobs(ctx context.Context, filter string) ([]workflowJob,
 	if err != nil || len(runs.WorkflowRuns) == 0 {
 		return nil, err
 	}
-	jobs, err := githubJSON[workflowJobList](ctx, app, runPath(runs.WorkflowRuns[0].ID)+"/jobs?per_page=100")
-	return jobs.Jobs, err
+	return app.runJobs(ctx, runs.WorkflowRuns[0].ID)
 }
 
 func startedBuild(run *DeployRun) *deploy.Stage {
