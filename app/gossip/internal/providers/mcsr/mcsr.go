@@ -14,6 +14,7 @@ import (
 
 	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
+	"ItsBagelBot/internal/domain/overlays/feed"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/monitor"
 	"ItsBagelBot/pkg/ratelimit"
@@ -239,7 +240,7 @@ func (p *api) sessionStart(ctx context.Context, req gossiprpc.Request) any {
 	core.StoreCached(ctx, p.cache, core.StoreRequest[gossiprpc.McsrUserReply]{
 		Key: userKey(req), TTL: userTTL, NegativeTTL: negativeTTL, Value: user,
 	})
-	if err := p.watch.start(ctx, req.ChannelID, user.Elo); err != nil {
+	if err := p.watch.session(ctx, req.ChannelID, feed.RankedFrame{Active: true, Elo: user.Elo}); err != nil {
 		log.Warn("ranked session scheduling failed", zap.Error(err))
 		return gossiprpc.McsrSnapshotReply{Error: "session schedule failed"}
 	}
@@ -266,7 +267,7 @@ func (p *api) sessionEnd(ctx context.Context, req gossiprpc.Request) any {
 	if err := p.cache.DelJSON(ctx, snapshotKey(req.ChannelID)); err != nil {
 		return gossiprpc.McsrSnapshotReply{Error: "snapshot delete failed"}
 	}
-	if err := p.watch.stop(ctx, req.ChannelID); err != nil {
+	if err := p.watch.session(ctx, req.ChannelID, feed.RankedFrame{}); err != nil {
 		return gossiprpc.McsrSnapshotReply{Error: "session stop failed"}
 	}
 	return gossiprpc.McsrSnapshotReply{}

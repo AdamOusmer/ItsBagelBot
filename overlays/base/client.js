@@ -330,8 +330,6 @@ var createOverlayClient = (function () {
         case 'revision': return this.env.onRevision(event.data);
         case 'reconnect': return this.beginHandoff(event.data.after_ms);
         case 'chat':
-          if (source === this.source) this.env.onFeed(event);
-          return;
         case 'mcsr':
         case 'songs': return this.env.onFeed(event);
       }

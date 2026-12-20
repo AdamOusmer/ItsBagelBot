@@ -38,13 +38,18 @@ func (p *api) recentMatches(ctx context.Context, req gossiprpc.Request, after in
 	})
 }
 
+func rankedPlayer(account string, players []matchPlayer) (matchPlayer, bool) {
+	self, _, ok := matchSelf(account, players)
+	return self, ok && matchPlayerIs(account, self)
+}
+
 func addMatches(s *feed.RankedFrame, matches []matchInfo, snap snapshot) {
 	for _, m := range matches {
 		if m.Date < snap.AtUnix || m.Decayed {
 			continue
 		}
-		self, _, ok := matchSelf(snap.Account, m.Players)
-		if !ok || !matchPlayerIs(snap.Account, self) {
+		self, ok := rankedPlayer(snap.Account, m.Players)
+		if !ok {
 			continue
 		}
 		outcome := matchResult(m, self.UUID)
@@ -60,7 +65,10 @@ func addMatches(s *feed.RankedFrame, matches []matchInfo, snap snapshot) {
 }
 
 func bestTime(best, ms int64) int64 {
-	if ms > 0 && (best == 0 || ms < best) {
+	if ms <= 0 {
+		return best
+	}
+	if best == 0 || ms < best {
 		return ms
 	}
 	return best
@@ -91,6 +99,10 @@ func (p *api) observe(ctx context.Context, snap snapshot, previous observation) 
 	if err != nil {
 		return previous, err
 	}
+	return p.reconcile(ctx, snap, previous, user)
+}
+
+func (p *api) reconcile(ctx context.Context, snap snapshot, previous observation, user gossiprpc.McsrUserReply) (observation, error) {
 	stats := sessionDelta(user, snap)
 	now := time.Now().Unix()
 	next := observation{RankedFrame: feed.RankedFrame{Active: true, Elo: user.Elo, EloChange: stats.EloChange, Wins: stats.Wins, Loses: stats.Loses, Played: stats.Played}, Checked: now, QuietSince: previous.QuietSince}
@@ -148,8 +160,8 @@ func (o *observation) apply(account string, matches []matchInfo) bool {
 		if m.ID <= o.Cursor {
 			continue
 		}
-		self, _, ok := matchSelf(account, m.Players)
-		if !ok || !matchPlayerIs(account, self) {
+		self, ok := rankedPlayer(account, m.Players)
+		if !ok {
 			return false
 		}
 		if m.Decayed || !o.score(m, self.UUID) {

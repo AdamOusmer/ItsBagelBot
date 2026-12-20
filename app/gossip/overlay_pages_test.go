@@ -68,6 +68,12 @@ func TestOverlayPagesSeparateTemplatesOnOneChannel(t *testing.T) {
 	require.True(t, receivedBoth(frames))
 	require.Zero(t, misrouted.Load())
 	cancel()
+	waitForSubscribers(t, done)
+	require.ErrorIs(t, ranked.publish(ctx, "77", feed.RankedFrame{}), errOverlayDown)
+}
+
+func waitForSubscribers(t *testing.T, done <-chan error) {
+	t.Helper()
 	for range 2 {
 		select {
 		case err := <-done:
@@ -76,7 +82,6 @@ func TestOverlayPagesSeparateTemplatesOnOneChannel(t *testing.T) {
 			t.Fatal("overlay subscriber did not stop")
 		}
 	}
-	require.ErrorIs(t, ranked.publish(ctx, "77", feed.RankedFrame{}), errOverlayDown)
 }
 
 func receivedBoth(frames *nats.Subscription) bool {

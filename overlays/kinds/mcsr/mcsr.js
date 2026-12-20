@@ -229,8 +229,11 @@
       span.style.transform = "scale(" + ratio + ")";
     }
   }
+  function hasBackground(config) {
+    return !config.tint && config.background?.stops?.length;
+  }
   function background(config, rank) {
-    const custom = !config.tint && config.background?.stops?.length;
+    const custom = hasBackground(config);
     const bg = custom ? config.background : base;
     const paint = window.overlayPaint.gradientPaint(bg);
     const tint = "#" + items[rank][0].split(" ")[2] + "88";
@@ -276,20 +279,27 @@
           String(Math.floor(ms / 1000) % 60).padStart(2, "0")
       : "--:--";
   }
-  function render(settings, stats) {
-    const { elo, elo_change: change, wins, loses, played } = stats;
-    const rank = ranks.findLast(([min]) => elo >= min)?.[1];
-    style({ ...defaults, ...settings }, rank || "Coal");
-    card.querySelector(".badge").innerHTML = rank ? sprite(items[rank]) : "";
-    card.querySelector(".best span").textContent = clock(stats.best_ms);
+  function scoreValues({ elo, elo_change: change, wins, loses, played }, rank) {
     const rate = played ? Math.round((100 * wins) / played) + "%" : "0%";
-    const values = [
+    return [
       rank ? elo.toLocaleString("en-US") : "?",
       (change >= 0 ? "+" : "") + change,
       wins + "W",
       loses + "L",
       rate,
     ];
+  }
+  function pulse(delta) {
+    if (root.hidden || page.reduced()) return;
+    delta.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 360 });
+  }
+  function render(settings, stats) {
+    const { elo, elo_change: change } = stats;
+    const rank = ranks.findLast(([min]) => elo >= min)?.[1];
+    style({ ...defaults, ...settings }, rank || "Coal");
+    card.querySelector(".badge").innerHTML = rank ? sprite(items[rank]) : "";
+    card.querySelector(".best span").textContent = clock(stats.best_ms);
+    const values = scoreValues(stats, rank);
     const delta = card.querySelector(".change");
     delta.classList.toggle("loss", change < 0);
     const changed = delta.textContent !== values[1];
@@ -297,10 +307,19 @@
       .querySelectorAll(".num span")
       .forEach((span, i) => (span.textContent = values[i]));
     history(stats.recent || []);
-    if (changed && !root.hidden && !page.reduced())
-      delta.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 360 });
+    if (changed) pulse(delta);
     root.hidden = false;
     fit();
+  }
+  function sampleResult(sample, recent, result) {
+    if (result === "win" || result === "loss") {
+      const change = result === "win" ? 20 : -11;
+      sample[result === "win" ? "wins" : "loses"]++;
+      sample.played++;
+      sample.elo += change;
+      sample.elo_change += change;
+      recent.push({ outcome: result, change });
+    }
   }
   function preview() {
     let settings = JSON.parse(page.params.get("settings") || "{}");
@@ -325,15 +344,7 @@
       settings = event.data.settings;
       const rank = ranks.find(([_, name]) => name === event.data.rank);
       if (rank) sample.elo = rank[0] + 125;
-      const result = event.data.result;
-      if (result === "win" || result === "loss") {
-        const change = result === "win" ? 20 : -11;
-        sample[result === "win" ? "wins" : "loses"]++;
-        sample.played++;
-        sample.elo += change;
-        sample.elo_change += change;
-        recent.push({ outcome: result, change });
-      }
+      sampleResult(sample, recent, event.data.result);
       show();
     });
     show();

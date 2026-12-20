@@ -70,14 +70,18 @@ func (w *Watch) replay(ctx context.Context, id, state string, heartbeat bool) er
 			return err
 		}
 	}
-	if state != "live" {
-		var frame feed.RankedFrame
-		_, err := w.cache.GetJSON(ctx, core.Key(providerName, "frame", state), &frame)
-		if err != nil {
-			return err
-		}
-		return w.send(ctx, id, frame)
+	if state == "live" {
+		return w.replayLive(ctx, id)
 	}
+	var frame feed.RankedFrame
+	_, err := w.cache.GetJSON(ctx, core.Key(providerName, "frame", state), &frame)
+	if err != nil {
+		return err
+	}
+	return w.send(ctx, id, frame)
+}
+
+func (w *Watch) replayLive(ctx context.Context, id string) error {
 	var snap snapshot
 	if _, err := w.cache.GetJSON(ctx, snapshotKey(id), &snap); err != nil {
 		return err
@@ -92,32 +96,21 @@ func (w *Watch) replay(ctx context.Context, id, state string, heartbeat bool) er
 	return w.send(ctx, id, frame.RankedFrame)
 }
 
-func (w *Watch) start(ctx context.Context, id string, elo int) error {
+func (w *Watch) session(ctx context.Context, id string, frame feed.RankedFrame) error {
 	if w == nil {
 		return nil
 	}
-	if err := w.due.Stream(ctx, w.client, valkey.DueEntry{Member: id, After: snapshotTTL}); err != nil {
+	entry := valkey.DueEntry{Member: id}
+	if frame.Active {
+		entry.After = snapshotTTL
+	}
+	if err := w.due.Stream(ctx, w.client, entry); err != nil {
 		return err
 	}
-	w.announce(ctx, id, feed.RankedFrame{Active: true, Elo: elo})
-	return nil
-}
-
-func (w *Watch) stop(ctx context.Context, id string) error {
-	if w == nil {
-		return nil
-	}
-	if err := w.due.Stream(ctx, w.client, valkey.DueEntry{Member: id}); err != nil {
-		return err
-	}
-	w.announce(ctx, id, feed.RankedFrame{})
-	return nil
-}
-
-func (w *Watch) announce(ctx context.Context, id string, frame feed.RankedFrame) {
 	if err := w.send(ctx, id, frame); err != nil {
 		w.log.Warn("ranked session frame unavailable", zap.String("channel", id), zap.Error(err))
 	}
+	return nil
 }
 
 func (w *Watch) last(ctx context.Context, snap snapshot) (observation, error) {
@@ -157,29 +150,33 @@ func (w *Watch) preview(ctx context.Context, id string) error {
 	if err != nil || !strings.HasPrefix(state, "preview:") {
 		return err
 	}
+	account, err := w.previewAccount(ctx, id)
+	if err != nil || account == "" {
+		return err
+	}
+	return w.previewUser(ctx, id, state, strings.ToLower(account))
+}
+
+func (w *Watch) previewAccount(ctx context.Context, id string) (string, error) {
 	channel, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
-		return err
+		return "", err
 	}
 	mod, ok, err := projection.NewStore(w.client).GetModule(ctx, channel, providerName)
 	if err != nil || !ok {
-		return err
+		return "", err
 	}
 	if !mod.IsEnabled || len(mod.Configs) == 0 {
-		return nil
+		return "", nil
 	}
 	var cfg struct {
 		Account string `json:"account"`
 		UUID    string `json:"accountUuid"`
 	}
 	if err := codec.Unmarshal(mod.Configs, &cfg); err != nil {
-		return err
+		return "", err
 	}
-	account := cmp.Or(strings.TrimSpace(cfg.UUID), strings.TrimSpace(cfg.Account))
-	if account == "" {
-		return nil
-	}
-	return w.previewUser(ctx, id, state, strings.ToLower(account))
+	return cmp.Or(strings.TrimSpace(cfg.UUID), strings.TrimSpace(cfg.Account)), nil
 }
 
 func (w *Watch) previewUser(ctx context.Context, id, state, account string) error {

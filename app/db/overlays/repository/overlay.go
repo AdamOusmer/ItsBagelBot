@@ -165,11 +165,14 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	if req.Style == "" {
 		return settings, nil
 	}
-	if req.Instance && req.Template == string(overlays.TemplateMCSR) {
+	if !req.Instance {
+		return systemSettings{}, ErrInvalidConfig
+	}
+	if req.Template == string(overlays.TemplateMCSR) {
 		settings.Widget.Settings["layout"] = string(req.Style)
 		return settings, nil
 	}
-	if !req.Instance || settings.Widget != nil {
+	if settings.Widget != nil {
 		return systemSettings{}, ErrInvalidConfig
 	}
 	if settings.Config != nil {

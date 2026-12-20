@@ -24,11 +24,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRankedWatch(t *testing.T) {
-	client := valkeytest.Real(t)
-	store := core.NewValkeyStore(client)
-	var profiles, history atomic.Int32
-	url := providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func nextRankedFrame(t *testing.T, frames <-chan feed.RankedFrame) feed.RankedFrame {
+	t.Helper()
+	select {
+	case frame := <-frames:
+		return frame
+	case <-time.After(8 * time.Second):
+		t.Fatal("missing ranked frame")
+		return feed.RankedFrame{}
+	}
+}
+
+func rankedServer(t *testing.T, profiles, history *atomic.Int32) string {
+	t.Helper()
+	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/users/feinberg/matches":
 			history.Add(1)
@@ -41,6 +50,13 @@ func TestRankedWatch(t *testing.T) {
 			w.WriteHeader(404)
 		}
 	}))
+}
+
+func TestRankedWatch(t *testing.T) {
+	client := valkeytest.Real(t)
+	store := core.NewValkeyStore(client)
+	var profiles, history atomic.Int32
+	url := rankedServer(t, &profiles, &history)
 	d := providertest.Deps(store)
 	d.Limiter = ratelimit.New(client)
 	p := mcsr.New(mcsr.Config{BaseURL: url}, d).(*mcsr.Ranked)
@@ -67,10 +83,10 @@ func TestRankedWatch(t *testing.T) {
 	require.NoError(t, err)
 	require.Negative(t, delay)
 	notice(first, "a", overlaysrpc.PresenceOpen)
-	require.False(t, (<-frames).Active)
+	require.False(t, nextRankedFrame(t, frames).Active)
 	start := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_start", req)
 	require.Empty(t, start.Error)
-	require.Equal(t, start.Elo, (<-frames).Elo)
+	require.Equal(t, start.Elo, nextRankedFrame(t, frames).Elo)
 	notice(first, "a", overlaysrpc.PresenceClosed)
 	_, delay, err = index.Lapsed(ctx, client, 1)
 	require.NoError(t, err)
@@ -80,18 +96,14 @@ func TestRankedWatch(t *testing.T) {
 	require.NoError(t, d.Cache.DelJSON(ctx, core.Key("mcsr", "user", "feinberg")))
 	go first.Run(ctx)
 	go second.Run(ctx)
-	select {
-	case f := <-frames:
-		require.Equal(t, 17, f.EloChange)
-		require.Equal(t, int64(754000), f.Best)
-		require.Len(t, f.Recent, 1)
-	case <-time.After(4 * time.Second):
-		t.Fatal("missing watched frame")
-	}
+	f := nextRankedFrame(t, frames)
+	require.Equal(t, 17, f.EloChange)
+	require.Equal(t, int64(754000), f.Best)
+	require.Len(t, f.Recent, 1)
 	user := providertest.Call[gossiprpc.McsrUserReply](t, p, "user", req)
 	for _, state := range []overlaysrpc.PresenceState{overlaysrpc.PresenceOpen, overlaysrpc.PresenceAlive} {
 		notice(second, "b", state)
-		require.Equal(t, user.Elo, (<-frames).Elo)
+		require.Equal(t, user.Elo, nextRankedFrame(t, frames).Elo)
 	}
 	notice(second, "b", overlaysrpc.PresenceClosed)
 	_, delay, err = index.Lapsed(ctx, client, 1)
@@ -101,11 +113,34 @@ func TestRankedWatch(t *testing.T) {
 	require.EqualValues(t, 1, history.Load())
 
 	_ = providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", req)
-	require.False(t, (<-frames).Active)
+	require.False(t, nextRankedFrame(t, frames).Active)
 	notice(second, "b", overlaysrpc.PresenceAlive)
 	_, delay, err = index.Lapsed(ctx, client, 1)
 	require.NoError(t, err)
 	require.Negative(t, delay)
+}
+
+func backoffServer(t *testing.T, hits *atomic.Int32, entered, release chan struct{}) string {
+	t.Helper()
+	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch hits.Add(1) {
+		case 1:
+			w.Header().Set("Retry-After", "120")
+			w.WriteHeader(http.StatusTooManyRequests)
+		case 2:
+			close(entered)
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			case <-t.Context().Done():
+				return
+			}
+			_, _ = w.Write([]byte(userBody(1650, 40, 20, 61)))
+		default:
+			t.Errorf("unexpected additional poll")
+		}
+	}))
 }
 
 func TestRankedWatchBackoffAndStreamEnd(t *testing.T) {
@@ -117,25 +152,7 @@ func TestRankedWatchBackoffAndStreamEnd(t *testing.T) {
 	var hits atomic.Int32
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	url := providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch hits.Add(1) {
-		case 1:
-			w.Header().Set("Retry-After", "120")
-			w.WriteHeader(http.StatusTooManyRequests)
-		case 2:
-			close(entered)
-			select {
-			case <-release:
-			case <-r.Context().Done():
-				return
-			case <-ctx.Done():
-				return
-			}
-			_, _ = w.Write([]byte(userBody(1650, 40, 20, 61)))
-		default:
-			t.Errorf("unexpected additional poll")
-		}
-	}))
+	url := backoffServer(t, &hits, entered, release)
 	p := mcsr.New(mcsr.Config{BaseURL: url, RateLimit: 3000}, d).(*mcsr.Ranked)
 	var sends atomic.Int32
 	watch := p.BindWatch(client, func(context.Context, string, feed.RankedFrame) error { sends.Add(1); return nil })
@@ -169,14 +186,9 @@ func TestRankedWatchBackoffAndStreamEnd(t *testing.T) {
 	require.EqualValues(t, 2, sends.Load(), "only the two offline frames should be published")
 }
 
-func TestRankedWatchCursor(t *testing.T) {
-	client := valkeytest.Real(t)
-	store := core.NewValkeyStore(client)
-	d := providertest.Deps(store)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var calls atomic.Int32
-	upstream := providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func cursorServer(t *testing.T, calls *atomic.Int32) string {
+	t.Helper()
+	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		if r.URL.Path != "/users/runner/matches" || r.URL.Query().Get("excludedecay") != "true" {
 			t.Errorf("unexpected query %v", r.URL)
@@ -195,6 +207,16 @@ func TestRankedWatchCursor(t *testing.T) {
 			t.Errorf("unexpected cursor %v", r.URL)
 		}
 	}))
+}
+
+func TestRankedWatchCursor(t *testing.T) {
+	client := valkeytest.Real(t)
+	store := core.NewValkeyStore(client)
+	d := providertest.Deps(store)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var calls atomic.Int32
+	upstream := cursorServer(t, &calls)
 	p := mcsr.New(mcsr.Config{BaseURL: upstream, RateLimit: 300000}, d).(*mcsr.Ranked)
 	frames := make(chan feed.RankedFrame, 8)
 	w := p.BindWatch(client, func(_ context.Context, _ string, f feed.RankedFrame) error { frames <- f; return nil })
@@ -210,15 +232,11 @@ func TestRankedWatchCursor(t *testing.T) {
 		index := valkey.DueIndex{Key: "mcsrwatch:due"}
 		_, err := (valkey.WatchedDue{DueIndex: index}).Track(ctx, client, valkey.PageLease{Channel: tc.id, Session: "one", Lifetime: time.Minute})
 		require.NoError(t, err)
-		select {
-		case f := <-frames:
-			if tc.cursor == 100 {
-				require.Equal(t, feed.RankedFrame{Active: true, Elo: 1507, EloChange: 7, Played: 2, Wins: 1, Loses: 1, Best: 630000, Recent: []feed.RankedResult{{Outcome: "loss", Change: -10}, {Outcome: "win", Change: 17}}}, f)
-			} else {
-				require.Equal(t, 1500, f.Elo)
-			}
-		case <-time.After(8 * time.Second):
-			t.Fatal("missing cursor update")
+		f := nextRankedFrame(t, frames)
+		if tc.cursor == 100 {
+			require.Equal(t, feed.RankedFrame{Active: true, Elo: 1507, EloChange: 7, Played: 2, Wins: 1, Loses: 1, Best: 630000, Recent: []feed.RankedResult{{Outcome: "loss", Change: -10}, {Outcome: "win", Change: 17}}}, f)
+		} else {
+			require.Equal(t, 1500, f.Elo)
 		}
 		var state struct {
 			Cursor int `json:"cursor"`
