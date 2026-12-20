@@ -178,7 +178,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: SONG_QUEUE_BRIDGE
-              value: "true"
+              value: "false"
             - name: GEMINI_TTS_TEMPERATURE
               value: "1.5"
             - name: GEMINI_TTS_MODEL
