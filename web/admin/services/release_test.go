@@ -354,3 +354,35 @@ func TestDeployRunRejectsIncompleteJobList(t *testing.T) {
 	_, err := rig.DeployRun(rig.client.Context(), "8")
 	require.ErrorContains(t, err, "incomplete job list")
 }
+
+func TestDeployReusedImagesFromVerifiedBuild(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		reused string
+		want   []string
+	}{
+		{"protected only", "reused sesame,controls-gateway", []string{"controls-gateway", "sesame"}},
+		{"unknown and duplicate entries", "reused gossip,users,gossip", []string{"gossip"}},
+		{"no image jobs", "source " + requestedSHA, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newReleaseRig(t, "automation")
+			rig.reply("GET "+actionsRepo+"/runs/8", releaseFixture(8))
+			rig.reply("GET "+actionsRepo+"/runs/8/jobs", workflowJobList{Jobs: []workflowJob{
+				{Name: "build", Status: "completed", Conclusion: "success", Steps: []workflowStep{{Name: tc.reused}}},
+				{Name: "protected / prepare", Status: "completed", Conclusion: "skipped"},
+			}})
+			rig.publishRun("main", requestedSHA, workflowJob{Name: "Build go-services Intel x86_64", Status: "completed", Conclusion: "skipped"})
+			run, err := rig.DeployRun(rig.client.Context(), "8")
+			require.NoError(t, err)
+			stage := buildStage(t, run)
+			var names []string
+			for _, item := range stage.Items {
+				names = append(names, item.Key)
+			}
+			assert.Equal(t, tc.want, names)
+			count := max(1, len(tc.want))
+			assert.Equal(t, deploy.Progress{Done: count, Total: count}, stage.Progress)
+		})
+	}
+}
