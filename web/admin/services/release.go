@@ -508,7 +508,7 @@ func imageOf(job workflowJob) string {
 	if match := manifestJobName.FindStringSubmatch(job.Name); match != nil {
 		return match[1]
 	}
-	if match := buildJobName.FindStringSubmatch(job.Name); match != nil {
+	if match := buildJobName.FindStringSubmatch(job.Name); match != nil && match[1] != "go-services" {
 		return match[1]
 	}
 	return ""

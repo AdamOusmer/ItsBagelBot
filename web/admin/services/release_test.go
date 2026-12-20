@@ -335,14 +335,19 @@ func TestDeployGroupsProtectedImagesAlongsidePublicBuilds(t *testing.T) {
 		page := pages[req.URL.Query().Get("page")]
 		assert.NoError(t, json.MarshalWrite(w, workflowJobList{TotalCount: len(jobs), Jobs: page}))
 	})
-	rig.publishRun("main", requestedSHA, workflowJob{Name: "Build users", Status: "completed", Conclusion: "success"})
+	rig.publishRun("main", requestedSHA,
+		workflowJob{Name: "Build go-services Intel x86_64", Status: "completed", Conclusion: "success"},
+		workflowJob{Name: "Publish manifest users", Status: "completed", Conclusion: "success"},
+		workflowJob{Name: "Build console-dashboard Intel x86_64", Status: "completed", Conclusion: "success"},
+		workflowJob{Name: "Publish manifest console-dashboard", Status: "completed", Conclusion: "success"},
+	)
 	got, err := rig.DeployRun(rig.client.Context(), "8")
 	require.NoError(t, err)
 	stage := buildStage(t, got)
-	assert.Equal(t, deploy.Progress{Done: 1, Total: 2}, stage.Progress)
-	require.Len(t, stage.Items, 2)
+	assert.Equal(t, deploy.Progress{Done: 2, Total: 3}, stage.Progress)
 	assert.Equal(t, []deploy.Item{
 		{Key: "users", Label: "users", State: deploy.StateSucceeded, Progress: deploy.Progress{Done: 1, Total: 1}},
+		{Key: "console-dashboard", Label: "console-dashboard", State: deploy.StateSucceeded, Progress: deploy.Progress{Done: 2, Total: 2}},
 		{Key: "gossip", Label: "gossip", State: deploy.StateRunning, Progress: deploy.Progress{Done: 1, Total: 2}, URL: "https://example.test/gossip"},
 	}, stage.Items)
 }
