@@ -5,5 +5,5 @@
   "support": ["support"],
   "commands": ["test", "refresh", "bypass"],
   "delivery": ["alert"],
-  "feed": ["songs", "chat"]
+  "feed": ["songs", "mcsr", "chat"]
 }

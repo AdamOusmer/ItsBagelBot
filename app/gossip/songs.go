@@ -41,7 +41,7 @@ func (w jobsWiring) prepareSongs(d *provider.Deps) *songPages {
 		return nil
 	}
 	log := w.log.Named("songwatch")
-	pages := &songPages{log: log}
+	pages := newSongPages()
 	channels := songChannels{w.rpc}
 	store := songqueue.NewValkeySongQueueStore(w.store, 48*time.Hour, log)
 	store.MigrateLegacy = !w.cfg.SongQueueBridge
@@ -62,6 +62,6 @@ func (w jobsWiring) startSongs(wiring bus.RPCWiring, pages *songPages) error {
 		return err
 	}
 	go pages.watch.Run(w.ctx)
-	go w.connectSongPages(pages)
+	go pages.connect(w)
 	return nil
 }

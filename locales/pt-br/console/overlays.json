@@ -1,4 +1,17 @@
 {
+  "mcsr": {
+    "description": "Ative o MCSR e vincule sua conta para exibir estatísticas na live. A prévia usa partidas de exemplo.",
+    "detailedInfo": "Gráfico Elo e partidas recentes",
+    "compactInfo": "Rank e resultados em uma barra",
+    "minimalInfo": "Texto com fundo opcional",
+    "detailed": "Detalhado",
+    "compact": "Compacto",
+    "minimal": "Mínimo",
+    "font": "Fonte",
+    "win": "Simular vitória",
+    "loss": "Simular derrota",
+    "rank": "Classificação"
+  },
   "styleInfo": {
     "styles": "Estilos",
     "cards": "Cartões",

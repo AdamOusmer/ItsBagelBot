@@ -18,12 +18,13 @@ type UsageKind string
 const (
 	UsagePowered UsageKind = "powered"
 	UsageSongs   UsageKind = "songqueue"
+	UsageMCSR    UsageKind = "mcsr"
 	UsageChatbox UsageKind = "chatbox"
 	UsageCustom  UsageKind = "custom"
 	UsageTTS     UsageKind = "tts"
 )
 
-var UsageKinds = []UsageKind{UsagePowered, UsageSongs, UsageChatbox, UsageCustom, UsageTTS}
+var UsageKinds = []UsageKind{UsagePowered, UsageSongs, UsageMCSR, UsageChatbox, UsageCustom, UsageTTS}
 
 type UsageVariant string
 

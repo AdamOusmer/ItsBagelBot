@@ -57,6 +57,7 @@ func main() {
 	if len(active) == 0 {
 		log.Warn("no providers configured; gossip will answer nothing")
 	}
+	jobs.startRanked(active)
 	wiring := bus.RPCWiring{NC: nc, App: core.NR, Queue: queueGroup, Log: log}
 	svcboot.FatalIf(log, engine.Serve(wiring, cfg.SubjectPrefix, active),
 		"failed to subscribe provider endpoints")

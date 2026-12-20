@@ -4,7 +4,7 @@
 /** @typedef {{protocol?: number, heartbeat_ms?: number, now?: number, key?: string, revision?: number, page_version?: string}} OverlayReady */
 /** @typedef {{event_id: string, kind: string, handle: string, expires_at: string, data: Record<string, unknown>}} OverlayAlert */
 /** @typedef {{current?: object|null, up_next?: object[]|null, playing?: boolean, at?: number, requests_enabled?: boolean, progress_ms?: number}} OverlaySongs */
-/** @typedef {{type: 'songs', data: OverlaySongs}|{type: 'chat', data: {items: object[]}}} StreamFeed */
+/** @typedef {{type: 'songs', data: OverlaySongs}|{type: 'mcsr', data: Record<string, unknown>}|{type: 'chat', data: {items: object[]}}} StreamFeed */
 /** @typedef {StreamFeed|{type: 'chat_reset', data: Record<string, never>}} FeedEvent */
 /** @typedef {{type: 'ready', data: OverlayReady}|{type: 'heartbeat'|'revision', data: number}|{type: 'reconnect', data: {after_ms: number}}|{type: 'alert', data: OverlayAlert}|{type: 'support', data: {command: 'test'|'refresh'|'bypass'}}|StreamFeed} OverlayEvent */
 var OverlayProtocol = (function () {
@@ -97,6 +97,10 @@ var OverlayProtocol = (function () {
     ['reconnect', (v) => record(v) && interval(v.after_ms)],
     ['alert', alert],
     ['songs', songs],
+    ['mcsr', (v) => record(v) && (v.active === false || (v.active === true && Number.isSafeInteger(v.elo) &&
+      Number.isSafeInteger(v.elo_change) && natural(v.wins) && natural(v.loses) && natural(v.played) &&
+      natural(v.best_ms) && (v.recent === null || (Array.isArray(v.recent) && v.recent.every(match =>
+        record(match) && text(match.outcome) && Number.isSafeInteger(match.change))))))],
     ['chat', (v) => record(v) && rows(v.items)]
   ]);
 

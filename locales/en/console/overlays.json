@@ -1,4 +1,17 @@
 {
+  "mcsr": {
+    "description": "Enable MCSR and link your account to show ranked stats during your stream. The preview uses sample matches.",
+    "detailedInfo": "Elo graph and recent matches",
+    "compactInfo": "Rank and session record in one bar",
+    "minimalInfo": "Text with an optional background",
+    "detailed": "Detailed",
+    "compact": "Compact",
+    "minimal": "Minimal",
+    "font": "Font",
+    "win": "Simulate win",
+    "loss": "Simulate loss",
+    "rank": "Rank"
+  },
   "styleInfo": {
     "styles": "Styles",
     "cards": "Cards",

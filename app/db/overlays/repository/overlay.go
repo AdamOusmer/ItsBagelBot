@@ -54,6 +54,7 @@ func widgetTemplate(kind overlays.WidgetKind, name string) systemTemplate {
 }
 
 var systemTemplates = map[overlays.Template]systemTemplate{
+	overlays.TemplateMCSR:    widgetTemplate(overlays.WidgetKind(overlays.TemplateMCSR), "MCSR Ranked"),
 	overlays.TemplateChatbox: widgetTemplate(overlays.WidgetChatbox, "Chatbox"),
 	overlays.TemplatePowered: {
 		name:     "Powered by Bagel",
@@ -162,6 +163,10 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	}
 	settings := system.defaults()
 	if req.Style == "" {
+		return settings, nil
+	}
+	if req.Instance && req.Template == string(overlays.TemplateMCSR) {
+		settings.Widget.Settings["layout"] = string(req.Style)
 		return settings, nil
 	}
 	if !req.Instance || settings.Widget != nil {

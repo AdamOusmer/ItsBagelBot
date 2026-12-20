@@ -26,6 +26,7 @@ const (
 	browsePath   = "/overlays/browse"
 	hubPath      = "/overlays/hub"
 	poweredPath  = "/overlays/powered"
+	mcsrPath     = "/overlays/mcsr"
 	songsPath    = "/overlays/songqueue"
 	listErrorKey = "listError"
 	errorKey     = "error"
@@ -53,10 +54,13 @@ func Register(r *routing.Router, _ *services.Services) {
 	r.Get(browsePath, showBrowse)
 	r.Get(songqueue.SpotifyLibraryPath, showBrowse)
 	r.Get(browsePath+"/support", showBrowse)
+	r.Get(browsePath+"/mcsr", showBrowse)
 	r.Post(browsePath, actionSet{"add": addTemplate}.handle)
 	r.Post(hubPath, hubActions.handle)
 	r.Get(poweredPath, showPowered)
 	r.Post(poweredPath, poweredActs.handle)
+	r.Get(mcsrPath, mcsrPage.show)
+	r.Post(mcsrPath, actionSet{"save": saveMCSR, "rotate": rotateLink}.handle)
 	r.Get(songsPath, showSongs)
 	r.Post(songsPath, songsActs.handle)
 }
@@ -113,10 +117,13 @@ func spotifyLibrary(r *web.Request, cur *session.Session, props inertia.Props) {
 
 func browseTarget(r *web.Request, cur *session.Session, props inertia.Props) *services.SystemSettings {
 	template := overlays.TemplateSongs
-	props["category"] = "spotify"
-	if r.URL.Path == browsePath+"/support" {
+	switch props["category"] {
+	case "mcsr":
+		template = overlays.TemplateMCSR
+	case "support":
 		template = overlays.TemplatePowered
-		props["category"] = "support"
+	default:
+		props["category"] = "spotify"
 	}
 	return systemOf(r, cur, listOf(r, cur), template)
 }
@@ -127,6 +134,12 @@ func showBrowse(r *web.Request) *web.Response {
 		return web.Redirect(hubPath)
 	}
 	props := inertia.Props{"category": "widgets", "previewOrigin": middleware.RequestOrigin(r), "target": nil}
+	switch r.URL.Path {
+	case browsePath + "/support":
+		props["category"] = "support"
+	case browsePath + "/mcsr":
+		props["category"] = "mcsr"
+	}
 	if r.URL.Query().Has("id") {
 		target := browseTarget(r, cur, props)
 		if target == nil {
@@ -135,8 +148,6 @@ func showBrowse(r *web.Request) *web.Response {
 		props["target"] = target
 	} else if r.URL.Path == songqueue.SpotifyLibraryPath {
 		spotifyLibrary(r, cur, props)
-	} else if r.URL.Path == browsePath+"/support" {
-		props["category"] = "support"
 	}
 	return inertia.Render("OverlaysBrowse", props)
 }
@@ -164,6 +175,7 @@ type systemPage struct {
 
 var (
 	poweredPage = systemPage{"OverlaysPowered", "powered", poweredPath, overlays.TemplatePowered}
+	mcsrPage    = systemPage{"OverlaysMcsr", "mcsr", mcsrPath, overlays.TemplateMCSR}
 	songsPage   = systemPage{"OverlaysSongqueue", "songs", songsPath, overlays.TemplateSongs}
 )
 

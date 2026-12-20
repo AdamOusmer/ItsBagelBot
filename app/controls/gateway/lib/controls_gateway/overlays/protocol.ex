@@ -72,11 +72,13 @@ defmodule ControlsGateway.Overlays.Protocol do
     end
   end
 
-  @spec state(binary()) :: {:ok, iodata()} | :error
-  def state(body) do
+  @spec state(binary(), String.t()) :: {:ok, iodata()} | :other | :error
+  def state(body, template) do
+    expected = if template == "songqueue", do: "songs", else: template
+
     case Jason.decode(body) do
       {:ok, %{"type" => type, "data" => %{} = data}} when type in @state_frames ->
-        {:ok, frame(type, data)}
+        if type == expected, do: {:ok, frame(type, data)}, else: :other
 
       _ ->
         :error

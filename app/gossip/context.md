@@ -49,6 +49,40 @@ text limit come from `internal/domain/voiceplan`. Synthesis shapes text before a
 4. Modules supplies per-broadcaster Govee/Spotify credentials by internal RPC. Commands supplies fetch keys; projected Commands definitions supply custom fetch metadata. Gossip does not own their authoring or persistence.
 5. Errors use the reply's conventional `error` field. A missing provider registration leaves its subjects unanswered; do not interpret that as an empty success response.
 
+## Overlay delivery
+
+[Overlay pages](overlay_pages.go) validate gateway presence, reconnect to the
+jobs bus and publish typed frames. [Spotify](song_pages.go) and
+[MCSR](ranked.go) use separate queue groups so a Spotify worker cannot consume a
+ranked notice on behalf of an MCSR worker. Each watch owns its cache and refresh
+schedule. The gateway filters frames by template before forwarding them over SSE.
+
+## Ranked overlays
+
+[Gateway presence](overlay_pages.go) registers the first open page in Valkey and schedules
+an initial observation. Before stream start the [worker](internal/providers/mcsr/watch.go)
+uses the projected MCSR module account to show current Elo. The last close or loss
+of all page heartbeats for 90 seconds ends this preview.
+
+Sesame supplies the linked account and Twitch stream lifecycle through the existing
+MCSR session endpoints. Stream start promotes an existing preview to a live watch.
+A page opened during a stream can also start a watch. Once live, it survives every
+page closing until stream end clears the schedule. Late heartbeats cannot start a
+new preview. Valkey coordinates observations across Gossip replicas and stores
+frames for SSE replay. Only Gossip contacts the upstream API.
+
+Until the first session result the watch shares chat profiles up to a minute old.
+When the played count increases it loads up to 12 ranked games, excluding decay.
+Gossip stores the newest match ID with the frame and requests only newer results
+on subsequent checks. It applies them oldest first, checking the pre-match Elo.
+A full page or an inconsistent score triggers a profile rebuild on the next poll.
+The watch reconciles with the profile every 30 minutes. After 15 minutes without
+a result it checks every five minutes until another result arrives.
+A third of the configured provider budget bounds overlay traffic, with 80% of that
+share used to pace checks. The provider's existing limits still apply.
+Consumers receive a compact frame on `overlays.state.<user_id>` and the gateway
+forwards it only to authorized MCSR sources.
+
 ## Editing rules and pitfalls
 
 - Add a provider package plus registration in `providers.All`; keep `main.go` focused on infrastructure. Add shared contracts and caller wiring when introducing new verbs.

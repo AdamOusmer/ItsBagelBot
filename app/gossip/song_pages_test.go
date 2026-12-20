@@ -28,5 +28,5 @@ func TestShowSongsPublishesWithoutPresenceSubscription(t *testing.T) {
 	require.Contains(t, string(msg.Data), `"playing":true`)
 
 	nc.Close()
-	require.ErrorIs(t, pages.ShowSongs(t.Context(), 7, frame), errSongPagesDown)
+	require.ErrorIs(t, pages.ShowSongs(t.Context(), 7, frame), errOverlayDown)
 }

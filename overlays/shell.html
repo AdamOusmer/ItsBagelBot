@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="/powered/kinds/chatbox/styles/boxed.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/chatbox/styles/bubbles.css?v=__OVERLAY_VERSION__">
   <link rel="stylesheet" href="/powered/kinds/chatbox/styles/studio.css?v=__OVERLAY_VERSION__">
+  <link rel="stylesheet" href="/powered/kinds/mcsr/mcsr.css?v=__OVERLAY_VERSION__">
 </head>
 <body>
   <div class="canvas">
@@ -102,6 +103,19 @@
     </div>
     <div id="songs" aria-hidden="true"></div>
   </div>
+  <div id="mcsr" hidden><article>
+<div class="row name">MCSR RANKED<span>SESSION</span></div>
+<div class="rating">
+<svg class="badge" width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img"></svg>
+<div class="num elo"><span></span></div><small>ELO</small><div class="change"><div class="num"><span></span></div></div>
+<svg class="graph" width="78" height="42" viewBox="0 0 86 42"><polyline fill="none" stroke="#84efbf" stroke-width="3" stroke-linejoin="round"/></svg></div>
+<div class="stats">
+<div class="stat" title="Wins"><svg class="icon sword" viewBox="0 0 16 16" shape-rendering="crispEdges"></svg><div class="num"><span></span></div></div>
+<div class="stat" title="Losses"><svg class="icon skull" viewBox="0 0 16 16" shape-rendering="crispEdges"></svg><div class="num"><span></span></div></div>
+<div class="stat" title="Win rate"><svg class="icon target" viewBox="0 0 16 16" shape-rendering="crispEdges"></svg><div class="num"><span></span></div></div>
+<div class="stat best" title="Best recent win"><svg class="icon timer" viewBox="0 0 16 16" shape-rendering="crispEdges"></svg><span></span></div>
+</div>
+<div class="history"></div></article></div>
   <div id="chatbox" aria-hidden="true"></div>
   <div class="notice" id="notice" role="status"></div>
   <script src="/powered/base/protocol.js?v=__OVERLAY_VERSION__"></script>
@@ -135,6 +149,7 @@
   <script src="/powered/kinds/songs/styles/ticker.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/chatbox/renderer.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/kinds/chatbox/chatbox.js?v=__OVERLAY_VERSION__"></script>
+  <script src="/powered/kinds/mcsr/mcsr.js?v=__OVERLAY_VERSION__"></script>
   <script src="/powered/base/boot.js?v=__OVERLAY_VERSION__"></script>
 </body>
 </html>

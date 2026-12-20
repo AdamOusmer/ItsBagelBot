@@ -1,4 +1,17 @@
 {
+  "mcsr": {
+    "description": "Active MCSR et lie ton compte pour afficher tes statistiques en direct. L’aperçu utilise des matchs fictifs.",
+    "detailedInfo": "Courbe Elo et matchs récents",
+    "compactInfo": "Rang et bilan sur une barre",
+    "minimalInfo": "Texte avec fond facultatif",
+    "detailed": "Détaillée",
+    "compact": "Compacte",
+    "minimal": "Minimale",
+    "font": "Police",
+    "win": "Simuler une victoire",
+    "loss": "Simuler une défaite",
+    "rank": "Rang"
+  },
   "styleInfo": {
     "styles": "Styles",
     "cards": "Cartes",

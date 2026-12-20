@@ -38,6 +38,7 @@ func TestEveryAccountGetsTheOverlayHub(t *testing.T) {
 		{"/overlays/hub", "OverlaysHub"},
 		{"/overlays/browse", "OverlaysBrowse"},
 		{"/overlays/browse/support", "OverlaysBrowse"},
+		{"/overlays/browse/mcsr", "OverlaysBrowse"},
 	}
 	for _, page := range pages {
 		t.Run(page.path, func(t *testing.T) {
@@ -82,7 +83,7 @@ func TestOverlayLinkActions(t *testing.T) {
 }
 
 func TestOverlayActionsRefuseDelegates(t *testing.T) {
-	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs"}
+	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs", "/overlays/mcsr?/save"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
@@ -217,6 +218,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 	for _, tc := range []struct{ template, style, invalid string }{
 		{"songqueue", "fluid", "ink"},
 		{"powered", "ink", "fluid"},
+		{"mcsr", "detailed", ""}, {"mcsr", "compact", "ink"}, {"mcsr", "minimal", "fluid"},
 	} {
 		t.Run(tc.template, func(t *testing.T) {
 			g := paidRig(t, nil)
@@ -283,5 +285,20 @@ func TestDashboardCannotChangeHiddenLinks(t *testing.T) {
 				t.Fatalf("unexpected %s of hidden overlay", action)
 			}
 		}
+	}
+}
+
+func TestMCSRWidgetSave(t *testing.T) {
+	g := paidRig(t, nil)
+	save := subject(g, "overlay.save")
+	g.Answer(t, save, `{"id":8,"kind":"system","template":"mcsr","revision":4}`)
+	g.Client.PostJSON("/overlays/mcsr?/save", map[string]string{"id": "8", "expected_rev": "3", "settings": `{"font":"modern","layout":"compact","tint":true}`}).AssertOK()
+	var body overlaysrpc.OverlaySaveRequest
+	if err := json.Unmarshal([]byte(g.Seen(save)[0]), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"font": "modern", "layout": "compact", "tint": true}}
+	if !reflect.DeepEqual(body.Widget, want) || body.Revision != 3 {
+		t.Fatalf("unexpected save: %+v", body)
 	}
 }

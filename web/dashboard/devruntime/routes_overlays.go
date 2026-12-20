@@ -36,6 +36,7 @@ func seedSystems() []*systemOverlay {
 	return []*systemOverlay{
 		{id: 1, template: "powered", name: "Powered by Bagel", slug: "powered", field: "config", revision: 1,
 			value: object{"every_minutes": 15, "show_seconds": 8, "directions": []string{"right"}, "align": "end"}},
+		{id: 3, template: "mcsr", name: "MCSR Ranked", slug: "mcsr", field: "widget", revision: 1, value: object{"kind": "mcsr", "settings": object{}}},
 		{id: 2, template: "songqueue", name: "Song requests", slug: "songs", field: "songs", revision: 1,
 			value: object{"style": "glass", "up_next": true}},
 	}
@@ -92,7 +93,10 @@ func (rt *runtime) createSystem(body object) any {
 		}
 		fresh.id = rt.nextOverlayID()
 		fresh.slug = fmt.Sprintf("%s-%d", template, fresh.id)
-		if style := text(body, "style"); style != "" {
+		style := text(body, "style")
+		if template == "mcsr" && style != "" {
+			fresh.value["settings"] = object{"layout": style}
+		} else if style != "" {
 			fresh.value["style"] = style
 		}
 		rt.systems = append(rt.systems, fresh)

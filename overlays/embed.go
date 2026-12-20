@@ -26,6 +26,7 @@ var contentTypes = map[string]string{
 	".gif":   "image/gif",
 	".js":    "text/javascript; charset=utf-8",
 	".svg":   "image/svg+xml",
+	".ttf":   "font/ttf",
 	".woff2": "font/woff2",
 }
 

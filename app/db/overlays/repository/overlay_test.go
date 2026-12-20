@@ -224,14 +224,43 @@ func TestPoweredStyleOnExistingLink(t *testing.T) {
 	require.ErrorIs(t, err, repository.ErrInvalidConfig)
 }
 
+func TestRankedLayoutsHaveIndependentSources(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	sources := map[string]string{}
+	for _, style := range []string{"detailed", "compact", "minimal"} {
+		req := overlaysrpc.OverlayAddTemplateRequest{Template: "mcsr", Instance: true, Style: overlaysrpc.SongStyle(style)}
+		_, token, err := repo.AddTemplate(ctx, userID, req)
+		require.NoError(t, err)
+		sources[token] = style
+	}
+	require.Len(t, sources, 3)
+	for token, style := range sources {
+		found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(token))
+		require.NoError(t, err)
+		doc, err := overlays.Parse(found.Document)
+		require.NoError(t, err)
+		assert.Equal(t, style, doc.Widget.Settings["layout"])
+	}
+}
+
 func TestLiveWidgetLinkKeepsItsKindAndRevision(t *testing.T) {
-	const kind = "chatbox"
+	for _, kind := range []string{"chatbox", "mcsr"} {
+		t.Run(kind, func(t *testing.T) { checkWidgetLink(t, kind) })
+	}
+}
+
+func checkWidgetLink(t *testing.T, kind string) {
+	settings := map[string]any{"moderationDelay": float64(5)}
+	if kind == "mcsr" {
+		settings = map[string]any{"layout": "minimal", "tint": true}
+	}
 	_, repo := setup(t)
 	ctx := t.Context()
 	created, token, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: kind, Instance: true})
 	require.NoError(t, err)
 	req := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision,
-		Widget: &overlaysrpc.WidgetConfig{Kind: kind, Settings: map[string]any{"moderationDelay": float64(5)}}}
+		Widget: &overlaysrpc.WidgetConfig{Kind: kind, Settings: settings}}
 	_, err = repo.SaveOverlay(ctx, userID, req)
 	require.NoError(t, err)
 	_, err = repo.SaveOverlay(ctx, userID, req)

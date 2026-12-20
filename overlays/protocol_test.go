@@ -23,7 +23,7 @@ func TestGatewayFeedContract(t *testing.T) {
 	if err = codec.Unmarshal(data, &protocol); err != nil {
 		t.Fatal(err)
 	}
-	want := []feed.Frame{feed.FrameSongs, "chat"}
+	want := []feed.Frame{feed.FrameSongs, feed.FrameRanked, "chat"}
 	slices.Sort(want)
 	slices.Sort(protocol.Feed)
 	if !slices.Equal(want, protocol.Feed) {

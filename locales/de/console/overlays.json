@@ -1,4 +1,17 @@
 {
+  "mcsr": {
+    "description": "Aktiviere MCSR und verknüpfe dein Konto für Ranglistenwerte im Stream. Die Vorschau zeigt Beispielspiele.",
+    "detailedInfo": "Elo-Kurve und letzte Spiele",
+    "compactInfo": "Rang und Bilanz in einer Leiste",
+    "minimalInfo": "Text mit optionalem Hintergrund",
+    "detailed": "Detailliert",
+    "compact": "Kompakt",
+    "minimal": "Minimal",
+    "font": "Schriftart",
+    "win": "Sieg simulieren",
+    "loss": "Niederlage simulieren",
+    "rank": "Rang"
+  },
   "styleInfo": {
     "styles": "Stile",
     "cards": "Karten",

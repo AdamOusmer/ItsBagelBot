@@ -332,6 +332,7 @@ var createOverlayClient = (function () {
         case 'chat':
           if (source === this.source) this.env.onFeed(event);
           return;
+        case 'mcsr':
         case 'songs': return this.env.onFeed(event);
       }
     }

@@ -51,11 +51,12 @@ type cacheSource[T any] interface {
 }
 
 type cacheFlight[T any, F cacheSource[T]] struct {
-	cache   *Cache
-	key     string
-	admit   func(context.Context) error
-	source  F
-	recheck bool
+	cache    *Cache
+	key      string
+	admit    func(context.Context) error
+	source   F
+	recheck  bool
+	minFresh int64
 }
 
 func (f cacheFlight[T, F]) resolve(ctx context.Context) (T, error) {
@@ -101,6 +102,9 @@ func (f *cacheFlight[T, F]) read(ctx context.Context) (envelope[T], bool) {
 	entry, ok := f.source.decode(b)
 	if !ok {
 		RecordCacheError(ctx, "delete", f.cache.store.Del(ctx, f.key))
+	}
+	if entry.negative == nil && entry.fresh < f.minFresh {
+		return envelope[T]{}, false
 	}
 	return entry, ok
 }

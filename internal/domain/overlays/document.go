@@ -20,6 +20,7 @@ const (
 type Template string
 
 const (
+	TemplateMCSR    Template = "mcsr"
 	TemplateChatbox Template = Template(WidgetChatbox)
 	TemplatePowered Template = "powered"
 	TemplateSongs   Template = "songqueue"

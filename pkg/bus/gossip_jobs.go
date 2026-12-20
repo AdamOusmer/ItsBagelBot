@@ -53,7 +53,8 @@ func ConnectGossipJobs(url string) (*nats.Conn, error) {
 	if identity.jwt == "" || identity.nkeySeed == "" {
 		return nil, errors.New("bus: missing Gossip jobs credentials")
 	}
-	return nats.Connect(busURL(endpoint(url)), baseOptions(identity)...)
+	opts := append(baseOptions(identity), nats.PermissionErrOnSubscribe(true))
+	return nats.Connect(busURL(endpoint(url)), opts...)
 }
 
 func OpenGossipJobs(ctx context.Context, nc *nats.Conn, replicas int) (*GossipJobs, error) {

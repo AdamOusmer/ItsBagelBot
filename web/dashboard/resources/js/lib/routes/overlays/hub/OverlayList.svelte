@@ -37,6 +37,9 @@
   const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
   function nameOf(overlay: OverlayView) {
+    if (overlay.widget?.kind === 'mcsr') {
+      return 'MCSR Ranked · ' + t('overlays.mcsr.' + (overlay.widget.settings.layout ?? 'detailed')) + ' #' + overlay.id;
+    }
     const style = overlay.songs?.style ?? overlay.config?.style;
     if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
@@ -69,7 +72,7 @@
   <ul class="gallery">
     {#each ordered as overlay (overlay.id)}
       {@const name = nameOf(overlay)}
-      {@const config = overlay.songs ?? overlay.config}
+      {@const config = overlay.widget ?? overlay.songs ?? overlay.config}
       {@const editor = editorUrl(overlay.template, overlay.id)}
       <li class="item" aria-busy={busyId === overlay.id}>
         <div class="thumb" class:music={overlay.template === 'songqueue'}>
@@ -89,7 +92,7 @@
             <Heading level={5} as="h2"><bb-fit><span data-fit="">{name}</span></bb-fit></Heading>
           </div>
           <div class="actions">
-            <SystemLink compact id={overlay.id} disabled={busy} />
+            <SystemLink compact id={overlay.id} disabled={busy} sourceWidth={overlay.widget ? 640 : 1920} sourceHeight={overlay.widget ? 300 : undefined} />
             <ButtonLink size="sm" variant="secondary" href={editor} aria-label={t('overlays.editNamed', { name })}>
               {t('overlays.edit')}
             </ButtonLink>
@@ -111,7 +114,7 @@
 </section>
 
 {#if preview}
-  {@const config = preview.songs ?? preview.config}
+  {@const config = preview.widget ?? preview.songs ?? preview.config}
   {#if config}
     <PreviewDialog bind:open={() => !!preview, value => { if (!value) preview = null; }} name={nameOf(preview)} {config} {previewOrigin} {premium} />
   {/if}

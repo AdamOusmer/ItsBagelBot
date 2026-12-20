@@ -3,10 +3,10 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { previewFrame } from '#lib/preview-frame';
-  import { studioPreviewUrl, type StudioConfig } from './links';
+  import { studioPreviewUrl, type PreviewConfig } from './links';
 
   let { config, previewOrigin, premium = false, name, mode = 'tile' }: {
-    config: StudioConfig;
+    config: PreviewConfig;
     previewOrigin: string;
     premium?: boolean;
     name: string;

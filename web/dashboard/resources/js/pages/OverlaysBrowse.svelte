@@ -21,7 +21,8 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
-  import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
+  import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, type StudioConfig } from '#lib/routes/overlays/links';
+  import { layouts, mcsrConfig } from '#lib/routes/overlays/mcsr';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import WidgetArt from '@bagel/ui/drawings/WidgetArt.svelte';
@@ -29,7 +30,7 @@
   import type { SystemSettings } from '#lib/wire/overlays';
 
   let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
-    category: 'widgets' | 'spotify' | 'support';
+    category: 'widgets' | 'spotify' | 'mcsr' | 'support';
     selectedStyle?: SongStyle;
     displayName?: string;
     spotify?: { connected: boolean; needsReconnect: boolean; app: { present: boolean; clientId: string };
@@ -45,6 +46,7 @@
   const categories = $derived([
     { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', line: t('overlays.subtitle') },
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length },
+    { id: 'mcsr', label: 'MCSR Ranked', href: '/overlays/browse/mcsr', line: t('overlays.mcsr.description'), count: layouts.length },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length }
   ]);
   const active = $derived(categories.find(c => c.id === category)!);
@@ -54,10 +56,14 @@
   })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category !== 'widgets');
-  const editor = $derived(target ? editorUrl(category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
+  const editor = $derived(target ? editorUrl(category === 'mcsr' ? 'mcsr' : category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
   const links = getOverlayLinks();
   const draft = getOverlayDraft();
   const current = $derived.by(() => {
+    if (category === 'mcsr') {
+      const pending = target && matchingDraft(draft.current, target);
+      return pending ?? mcsrConfig(target?.widget?.settings);
+    }
     const support = category === 'support';
     if (!target) return support ? defaultPoweredConfig() : defaultSongsConfig();
     return matchingDraft(draft.current, target) ?? (support ? target.config : target.songs);
@@ -92,6 +98,7 @@
 
   async function choose(next: StudioConfig) {
     if (!target) {
+      if ('kind' in next) return add(next.kind, next.style);
       if ('directions' in next) return add('powered', next.style);
       if (!connected) return goto('/overlays/browse/spotify?style=' + next.style);
       return add('songqueue', next.style);
@@ -124,7 +131,7 @@
         {#if target}
           <div class="current">
             <Heading variant="label" level={6} as="span">{t('overlays.songStyle')}</Heading>
-            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${current.style ?? 'classic'}`)}</bb-fit></Heading>
+            <Heading level={6} as="span"><bb-fit>{'kind' in current ? t('overlays.mcsr.' + current.style) : t(`overlays.songStyleOption.${current.style ?? 'classic'}`)}</bb-fit></Heading>
           </div>
         {:else}
           <div class="tabs">
@@ -148,7 +155,7 @@
       {#each categories.slice(1) as c}
         <Card as="a" href={c.href} flush style="--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0">
           <div class="caption">
-            <WidgetArt logo={SITE_LOGO.standard} music={c.id === 'spotify'} />
+            <WidgetArt logo={SITE_LOGO.standard} music={c.id === 'spotify'} ranked={c.id === 'mcsr'} />
             <div class="copy">
               <Heading as="h2" level={5}><bb-fit>{c.label}</bb-fit></Heading>
               <Text size="sm" tone="muted">{c.line}</Text>

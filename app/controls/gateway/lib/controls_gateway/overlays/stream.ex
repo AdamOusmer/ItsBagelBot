@@ -117,7 +117,7 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp subscribe_offers(_state, _link), do: {:ok, %{offer_sid: nil, state_sid: nil}}
 
-  defp subscribe_state(state, user_id, @songs),
+  defp subscribe_state(state, user_id, template) when template in [@songs, "mcsr"],
     do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id))
 
   defp subscribe_state(_state, _user_id, _accepts), do: {:ok, nil}
@@ -420,11 +420,14 @@ defmodule ControlsGateway.Overlays.Stream do
   end
 
   defp forward_state(body, req, state) do
-    case Protocol.state(body) do
+    case Protocol.state(body, state.accepts) do
       {:ok, frame} ->
         :ok = :cowboy_req.stream_body(frame, :nofin, req)
 
-      _ ->
+      :other ->
+        :ok
+
+      :error ->
         Logger.warning("Overlay state invalid")
     end
 

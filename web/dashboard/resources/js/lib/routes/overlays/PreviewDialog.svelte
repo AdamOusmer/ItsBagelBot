@@ -9,13 +9,13 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { Snippet } from 'svelte';
-  import type { StudioConfig } from './links';
+  import type { PreviewConfig } from './links';
   import OverlayPreview from './OverlayPreview.svelte';
 
   let { open = $bindable(false), name, config, previewOrigin, premium, children, badge }: {
     open: boolean;
     name: string;
-    config: StudioConfig;
+    config: PreviewConfig;
     previewOrigin: string;
     premium: boolean;
     children?: Snippet;

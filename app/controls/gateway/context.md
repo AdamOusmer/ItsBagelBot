@@ -155,10 +155,11 @@ closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses
-before reopening. It registers with the shared drain like TTS events. Powered and song streams
-subscribe to `overlays.session.<user_id>.<template>` for offers. Song streams also
-subscribe to `overlays.state.<user_id>` and forward only `songs` frames.
-Both kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
+before reopening. It registers with the shared drain like TTS events. Powered, song and MCSR streams
+subscribe to `overlays.session.<user_id>.<template>` for offers. Song and MCSR streams also
+subscribe to `overlays.state.<user_id>`. Each stream forwards only its own
+frame type, `songs` or `mcsr`. Gossip owns the MCSR data and refresh schedule.
+All three kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
 Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
@@ -184,8 +185,8 @@ subjects at once (`Ack/NakOnClose`). `overlays.standard.powered.<user_id>` shows
 account's open sources.
 
 `GET /o` and `GET /powered` serve `overlays/shell.html`, read at compile time. The
-shell is the manifest: it links the base, each kind (`powered`, `songs`) and each
-style file of both kinds in order, and the gateway serves those files byte for byte under
+shell is the manifest: it links the base, each kind and each
+style file in order, and the gateway serves those files byte for byte under
 `/powered/<path>`. The shell has no inline `<style>` or `<script>`, so the CSP allows
 `script-src 'self'` and `style-src 'self'`, plus `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. `overlays/embed_test.go` pins
@@ -194,7 +195,7 @@ the manifest against the files and each kind's style list against `SongStyles` a
 previews. Each kind registers once with the base registry, and each style file registers
 into its kind's style registry; the page selects a template by `document.template` for system
 overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare`, `ink` or `echo`,
-default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
+default `classic`), `mcsr` with its ranked session layout, and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use

@@ -13,6 +13,7 @@ defmodule ControlsGateway.Powered.Assets do
     ".js" => "text/javascript; charset=utf-8",
     ".gif" => "image/gif",
     ".webp" => "image/webp",
+    ".ttf" => "font/ttf",
     ".woff2" => "font/woff2",
     ".svg" => "image/svg+xml"
   }
