@@ -235,6 +235,7 @@ func (s *ValkeySongQueueStore) Add(ctx context.Context, broadcasterID uint64, en
 	var position int
 	err := s.mutate(ctx, broadcasterID, nil, func(d *songQueueDoc) error {
 		d.ChangingUntil = 0
+		expireSubmissions(d, entry.RequestID)
 		snapshot, err := s.admissionView(ctx, broadcasterID, d)
 		if err != nil {
 			return err
@@ -422,7 +423,7 @@ func needsSongWake(before, after songQueueDoc) bool {
 	}
 	released := len(before.Up) > 0 && len(after.Up) == 0
 	if released {
-		return len(after.Waiting) <= len(before.Waiting)
+		return len(after.Waiting) <= len(before.Waiting) || after.Waiting[0].RequestID != before.Up[0].RequestID
 	}
 	return len(before.Waiting) == 0
 }
