@@ -54,7 +54,28 @@ func (q SongQueueSnapshot) expired() bool {
 }
 
 func expiredSubmission(e SongEntry) bool {
-	return e.Unverified && expiredRequest(e.SentAt)
+	at := e.SentAt
+	if at == 0 {
+		at = e.EnqueuedAt
+	}
+	now := time.Now().UnixMilli()
+	if at <= 0 || now-at < time.Hour.Milliseconds() {
+		return false
+	}
+	return !e.InFlight || e.NeedsReview(now)
+}
+
+func expireSubmissions(d *songQueueDoc, replay string) {
+	d.Up = slices.DeleteFunc(d.Up, func(entry SongEntry) bool {
+		if replay != "" && entry.RequestID == replay {
+			return false
+		}
+		if !expiredSubmission(entry) {
+			return false
+		}
+		d.Settle(&entry, false)
+		return true
+	})
 }
 
 func expiredRequest(at int64) bool {
@@ -63,10 +84,7 @@ func expiredRequest(at int64) bool {
 
 func (s *ValkeySongQueueStore) expireSongs(ctx context.Context, channel uint64, live, enabled bool) error {
 	return s.mutate(ctx, channel, nil, func(d *songQueueDoc) error {
-		if len(d.Up) > 0 && expiredSubmission(d.Up[0]) {
-			d.Settle(&d.Up[0], false)
-			d.Up = d.Up[1:]
-		}
+		expireSubmissions(d, "")
 		d.Waiting = slices.DeleteFunc(d.Waiting, func(entry SongEntry) bool {
 			offline := entry.OnlineOnly && !live
 			if enabled && keepRequest(entry, offline) {
