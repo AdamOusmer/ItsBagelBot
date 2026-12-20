@@ -113,8 +113,8 @@ const socials = [
             <div class="item">
                 <Heading level={2} class="label"><Icon name={item.icon} size={14} /><span class="label__text"><bb-fit>{t(`contact.${item.key}Label`)}</bb-fit></span></Heading>
                 <p class="item__text"><bb-fit mode="block">{t(`contact.${item.key}Text`)}</bb-fit></p>
-                <TextLink variant="arrow" href={item.href} external={item.external}>
-                    <bb-fit>{t(`contact.${item.key}Cta`)}</bb-fit>
+                <TextLink class="resource-link" variant="arrow" href={item.href} external={item.external}>
+                    <span class="label__text"><bb-fit>{t(`contact.${item.key}Cta`)}</bb-fit></span>
                 </TextLink>
             </div>
         ))}
@@ -122,8 +122,8 @@ const socials = [
             <ClientProps value={stateText} />
             <Heading level={2} class="label"><span class="beacon" aria-hidden="true"></span><span class="label__text"><bb-fit>{t('contact.statusLabel')}</bb-fit></span></Heading>
             <p class="item__text" aria-live="polite"><bb-fit class="contact-status-text" mode="block">{t('contact.statusUnknown')}</bb-fit></p>
-            <TextLink variant="arrow" href={SITE.status} external>
-                <bb-fit>{t('contact.statusCta')}</bb-fit>
+            <TextLink class="resource-link" variant="arrow" href={SITE.status} external>
+                <span class="label__text"><bb-fit>{t('contact.statusCta')}</bb-fit></span>
             </TextLink>
         </div>
     </div>
@@ -356,6 +356,12 @@ const socials = [
         align-items: flex-start;
         gap: var(--bb-space-3);
         min-width: 0;
+    }
+
+    .resource-link {
+        width: min(100%, 176px);
+        justify-content: space-between;
+        min-height: 32px;
     }
 
     .item__text {

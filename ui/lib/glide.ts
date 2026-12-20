@@ -24,12 +24,11 @@ export function mountGlide(
   const measure = () => {
     if (!glide) return;
     const active = container.querySelector<HTMLElement>(selector);
-    if (!active) {
-      glide.classList.remove('is-shown');
-      return;
-    }
+    const shown = glide.classList.contains('is-shown');
+    if (!active && shown) glide.classList.remove('is-shown');
+    if (!active) return;
     const { offsetTop, offsetLeft, offsetWidth, offsetHeight } = active;
-    if (!glide.classList.contains('is-shown')) glide.classList.add('is-shown');
+    if (!shown) glide.classList.add('is-shown');
     glide.style.setProperty('--glide-top', `${offsetTop}px`);
     glide.style.setProperty('--glide-left', `${offsetLeft}px`);
     glide.style.setProperty('--glide-w', `${offsetWidth}px`);
