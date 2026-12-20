@@ -6,6 +6,8 @@ defmodule ControlsGateway.TestSupport.WsClient do
   Minimal blocking WebSocket client over Mint.WebSocket, for exercising the
   gateway's real socket behavior from tests. Test-only: never shipped.
   """
+  require Mint.HTTP
+
   defstruct [:conn, :ref, :websocket, :status, :headers]
 
   @spec connect(:inet.port_number(), [{String.t(), String.t()}], String.t()) ::
@@ -19,7 +21,8 @@ defmodule ControlsGateway.TestSupport.WsClient do
 
   defp await_upgrade(client) do
     receive do
-      message -> stream_upgrade(client, message)
+      message when Mint.HTTP.is_connection_message(client.conn, message) ->
+        stream_upgrade(client, message)
     after
       2_000 -> {:error, :timeout}
     end
@@ -29,8 +32,6 @@ defmodule ControlsGateway.TestSupport.WsClient do
     case Mint.WebSocket.stream(client.conn, message) do
       {:ok, conn, responses} -> process_upgrade(%{client | conn: conn}, responses)
       {:error, _conn, reason, _responses} -> {:error, reason}
-      # A stray message for a sibling client sharing this test process' mailbox.
-      :unknown -> await_upgrade(client)
     end
   end
 
@@ -88,7 +89,8 @@ defmodule ControlsGateway.TestSupport.WsClient do
           {:ok, [term()], struct()} | {:error, term(), struct()}
   def recv_frames(client, timeout \\ 2_000) do
     receive do
-      message -> handle_recv(client, message, timeout)
+      message when Mint.HTTP.is_connection_message(client.conn, message) ->
+        handle_recv(client, message, timeout)
     after
       timeout -> {:error, :timeout, client}
     end
@@ -102,10 +104,6 @@ defmodule ControlsGateway.TestSupport.WsClient do
 
       {:error, conn, reason, _responses} ->
         {:error, reason, %{client | conn: conn}}
-
-      # A stray message for a sibling client sharing this test process' mailbox.
-      :unknown ->
-        recv_frames(client, timeout)
     end
   end
 
