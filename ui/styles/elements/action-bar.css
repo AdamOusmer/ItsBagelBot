@@ -13,8 +13,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 14px;
-    padding: 10px 14px;
-    border-radius: var(--bb-radius-md);
+    padding: var(--bb-action-inset);
+    border-radius: var(--bb-bar-radius);
     background: var(--bb-elev-2);
     box-shadow: var(--bb-depth-3);
   }

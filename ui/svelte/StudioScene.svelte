@@ -8,7 +8,7 @@
   import Bolota from './Bolota.svelte';
   import FooterSky from './FooterSky.svelte';
 
-  let { castOnly = false, auroraOnly = false }: { castOnly?: boolean; auroraOnly?: boolean } = $props();
+  let { castOnly = false, auroraOnly = false, still = false }: { castOnly?: boolean; auroraOnly?: boolean; still?: boolean } = $props();
 </script>
 
 {#snippet mascots()}
@@ -28,7 +28,7 @@
 
 {#snippet lights()}
   <div class="aurora">
-    {#each folds as fold (fold.style)}
+    {#each still ? [] : folds as fold (fold.style)}
       <div class="fold" style={fold.style}>
         <div class="veil"></div>
         {#each fold.dust as position (position)}

@@ -133,7 +133,6 @@
   "replyFilterNone": "Нет подходящих ответов.",
   "statusFilterLabel": "Фильтр по состоянию",
   "filterAll": "Все",
-  "filterOn": "Включённые",
   "lockedHint": "Только Premium. Улучшите тариф для изменения.",
   "voiceEvent": {
     "tts": "TTS",

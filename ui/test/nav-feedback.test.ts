@@ -567,6 +567,17 @@ describe('ProfileMenu', () => {
     expect(html).not.toContain('bb-profile-rail__logout');
   });
 
+  test('compact support opens the help links and feedback from one named trigger', () => {
+    const html = svelteHtml(SvelteProfileMenu, {
+      ...base, variant: 'rail', compactHelp: true, helpOpen: true, helpLabel: 'Support',
+      help: [{ href: 'mailto:help@example.test', label: 'Contact' }],
+      feedback: { href: '/feedback', label: 'Bug or idea' },
+    });
+    expect(html).toContain('aria-label="Support" title="Support" aria-expanded="true"');
+    expect(html).toContain(icon('headset', 18));
+    expect(html.split('role="menu"')[1]).toContain('href="/feedback" role="menuitem"');
+  });
+
   test('rail account menu opens on click and keeps the logout behind it', () => {
     const html = svelteHtml(SvelteProfileMenu, {
       ...base,

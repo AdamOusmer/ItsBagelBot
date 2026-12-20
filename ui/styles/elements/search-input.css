@@ -4,7 +4,16 @@
 @layer bb.tokens, bb.base, bb.elements, bb.app;
 
 @layer bb.elements {
-    .bb-search { position: relative; box-shadow: var(--bb-depth-0); }
+    .bb-input.bb-search {
+        position: relative;
+        box-sizing: border-box;
+        min-height: var(--bb-control-height);
+        padding-block: 0;
+    }
+
+    @media (pointer: coarse) {
+        .bb-input.bb-search { min-height: 44px; }
+    }
 
     .bb-search.bb-search--tall { box-sizing: border-box; height: 44px; padding-block: 0; }
 
@@ -17,8 +26,9 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 22px;
-        height: 22px;
+        width: 30px;
+        height: 30px;
+        margin-inline-end: -4px;
         flex: none;
         border: none;
         background: transparent;
@@ -29,6 +39,6 @@
 
     .bb-search__clear svg { width: 12px; height: 12px; stroke-linecap: round; stroke-linejoin: round; }
 
-    .bb-search__clear:hover { color: var(--bb-white); }
+    .bb-search__clear:hover { color: var(--bb-white); background: var(--bb-option-fill); }
     .bb-search__clear[hidden] { display: none; }
 }

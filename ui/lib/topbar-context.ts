@@ -8,13 +8,14 @@ export function topbarClasses(options: {
   context?: UiTopbarContext;
   className?: string;
 }): string {
-  const { showBrand = true, context, className = '' } = options;
+  const { showBrand = true, context, className } = options;
   return [
     'bb-topbar',
     !showBrand && 'bb-topbar--brandless',
     context && 'bb-topbar--ctx',
+    (context?.sharedLabel || context?.actingLabel) && 'bb-topbar--session',
     context && `bb-topbar--ctx-${context.tone}`,
-    className || null,
+    className,
   ]
     .filter(Boolean)
     .join(' ');

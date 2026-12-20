@@ -6,5 +6,8 @@
   "viewingPost": " (администратор {admin})",
   "leaveShared": "Выйти из общего",
   "endView": "Завершить просмотр",
-  "exit": "Выйти"
+  "exit": "Выйти",
+  "sharedAccess": "Общий доступ",
+  "actingAs": "От имени {login}",
+  "signedIn": "Вход как {login}"
 }

@@ -25,6 +25,10 @@
     border-bottom: 0;
   }
 
+  .bb-deck-list--plain .bb-row:first-child {
+    border-top: var(--deck-first-divider, var(--deck-divider));
+  }
+
   .bb-deck-list--plain .bb-switch-row__text { gap: 5px; }
   .bb-deck-list--plain .bb-switch-row__hint { font-size: var(--bb-text-sm); }
 

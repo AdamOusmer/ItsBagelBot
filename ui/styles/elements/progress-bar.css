@@ -14,7 +14,7 @@
     overflow: hidden;
     border-radius: var(--bb-radius-pill);
     corner-shape: round;
-    background: var(--bb-border);
+    background: var(--bb-meter-track);
   }
 
   .bb-progress--sm {
@@ -81,11 +81,11 @@
   }
 
   .bb-progress--gradient .bb-progress__fill {
-    background: linear-gradient(
+    background: var(--progress-gradient, linear-gradient(
       90deg,
       var(--progress-from, color-mix(in srgb, var(--progress-fill) 50%, transparent)),
       var(--progress-fill)
-    );
+    ));
   }
 
   .bb-progress--indeterminate .bb-progress__fill {
@@ -117,7 +117,7 @@
 
   .bb-progress__seg {
     border-radius: inherit;
-    background: var(--bb-border);
+    background: var(--bb-meter-track);
     transition: background var(--bb-dur-base) var(--bb-ease-out-expo);
   }
 

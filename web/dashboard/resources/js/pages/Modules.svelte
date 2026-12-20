@@ -13,9 +13,12 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
+  import ListToolbar from '#lib/components/shared/ListToolbar.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
+  import Select from '@bagel/ui/svelte/Select.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -23,6 +26,7 @@
     getI18n,
     filterModuleIndex,
     groupModulesByCategory,
+    parseStatusFilter,
     readModuleIndexQuery,
     writeModuleIndexQuery,
     MODULE_CATEGORY_I18N,
@@ -56,18 +60,23 @@
     [...new Set(items.map((m) => m.def.category))]
   );
 
+  let category = $state(initial.category);
+  const categories = $derived([
+    { value: '', label: t('modules.allModules'), triggerLabel: t('modules.categories') },
+    ...groupModulesByCategory(items).map(group => ({ value: group.name, label: catLabel(group.name) }))
+  ]);
   let searchQuery = $state(initial.q);
-  let statusFilter = $state<'all' | 'on'>(initial.status === 'on' ? 'on' : 'all');
+  let statusFilter = $state(initial.status);
   const statusOptions = $derived([
     { value: 'all', label: t('modules.filterAll') },
-    { value: 'on', label: t('modules.filterOn') }
+    { value: 'on', label: t('modules.stateEnabled') },
+    { value: 'off', label: t('modules.stateDisabled') }
   ]);
-  const seededOn = $derived(new Set((data.modules ?? []).filter((m) => m.enabled).map((m) => m.id)));
 
   const filtered = $derived(
-    filterModuleIndex(items, { q: searchQuery, category: '', status: 'all' }, (def) =>
+    filterModuleIndex(items, { q: searchQuery, category, status: statusFilter }, (def) =>
       [tModuleLabel(t, def), tModuleTagline(t, def), tModuleDescription(t, def)].join('\n')
-    ).filter((m) => statusFilter === 'all' || seededOn.has(m.def.id))
+    )
   );
   const groups = $derived(groupModulesByCategory(filtered));
 
@@ -76,9 +85,8 @@
     return keys ? t(keys.label) : name;
   }
 
-  const groupActive = (modules: ModuleState[]): number => modules.filter((m) => m.enabled).length;
-
   function clearSearch() {
+    category = '';
     searchQuery = '';
     statusFilter = 'all';
   }
@@ -90,7 +98,7 @@
   $effect(() => {
     if (!urlReady) return;
     const url = new URL(page.url.href);
-    writeModuleIndexQuery(url, { q: searchQuery, category: '', status: statusFilter });
+    writeModuleIndexQuery(url, { q: searchQuery, category, status: statusFilter });
     const next = url.pathname + url.search;
     if (next !== page.url.pathname + page.url.search) replaceState(url, {});
   });
@@ -153,7 +161,8 @@
 
   let searchInput = $state<HTMLInputElement | undefined>(undefined);
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && document.activeElement === searchInput && searchQuery) {
+    const searching = document.activeElement === searchInput && searchQuery;
+    if (e.key === 'Escape' && searching) {
       e.preventDefault();
       searchQuery = '';
       return;
@@ -172,9 +181,11 @@
   <PageHead compact>
     {t('modules.titlePre')}<em>{t('modules.titleEm')}</em>
     {#snippet trailing()}
-      <Text as="span" size="sm" tone="muted" aria-live="polite">
-        {t('modules.resultCount', { shown: filtered.length, total: items.length })}
-      </Text>
+      <span class="mods__count" class:filtered={!!category || !!searchQuery || statusFilter !== 'all'}>
+        <Text as="span" size="sm" tone="muted" aria-live="polite">
+          {t('modules.resultCount', { shown: filtered.length, total: items.length })}
+        </Text>
+      </span>
     {/snippet}
   </PageHead>
 
@@ -183,18 +194,20 @@
   {/if}
 
   <div class="mods__toolbar">
-    <div class="mods__find">
-      <SearchInput id="module-search" bind:value={searchQuery} bind:element={searchInput} placeholder={t('modules.searchPlaceholder')}
-        aria-label={t('modules.searchLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" enterkeyhint="search" fill />
-      {#if !searchQuery}<span class="mods__keys" aria-hidden="true"><Kbd>/</Kbd></span>{/if}
-    </div>
-    <SegmentedControl
-      even
-      plain
-      options={statusOptions}
-      label={t('modules.statusFilterLabel')}
-      bind:value={() => statusFilter, (v) => (statusFilter = v === 'on' ? 'on' : 'all')}
-    />
+    <ListToolbar>
+      {#snippet searchField()}
+        <div class="mods__find">
+          <SearchInput id="module-search" bind:value={searchQuery} bind:element={searchInput} placeholder={t('modules.searchPlaceholder')}
+            aria-label={t('modules.searchLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" enterkeyhint="search" fill />
+          {#if !searchQuery}<span class="mods__keys" aria-hidden="true"><Kbd>/</Kbd></span>{/if}
+        </div>
+      {/snippet}
+      {#snippet filters()}
+        <Select fill label={t('modules.categoriesAria')} options={categories} bind:value={category} />
+        <SegmentedControl even plain options={statusOptions} label={t('modules.statusFilterLabel')}
+          bind:value={() => statusFilter, (v) => (statusFilter = parseStatusFilter(v))} />
+      {/snippet}
+    </ListToolbar>
   </div>
 
   {#if groups.length === 0}
@@ -202,7 +215,7 @@
       <Button variant="ghost" onclick={clearSearch}>{t('modules.searchClear')}</Button>
     </EmptyState>
   {:else}
-    <div class="mods__groups">
+    <DeckList plain>
       {#each groups as group (group.name)}
         <section
           class="mods__group"
@@ -210,12 +223,10 @@
           tabindex="-1"
           aria-labelledby="family-{categoryAnchorId(group.name)}"
         >
-          <header class="mods__lane-head">
-            <Heading as="h2" level={4} id="family-{categoryAnchorId(group.name)}">{catLabel(group.name)}</Heading>
-            <Text as="span" size="sm" tone="muted">
-              {groupActive(group.modules)} / {group.modules.length} {t('modules.statusOn')}
-            </Text>
-            <div class="mods__art"><CategoryArt category={group.name} /></div>
+          <header class="mods__category">
+            <CardHead variant="list" headingLevel={2} headingId="family-{categoryAnchorId(group.name)}"
+              title={catLabel(group.name)} count={group.modules.length} />
+            <div class="mods__art" aria-hidden="true"><CategoryArt category={group.name} /></div>
           </header>
           <div class="mods__rows">
             {#each group.modules as m (m.def.id)}
@@ -224,7 +235,7 @@
           </div>
         </section>
       {/each}
-    </div>
+    </DeckList>
   {/if}
 </section>
 
@@ -234,15 +245,19 @@
     padding-bottom: var(--bb-space-section);
   }
 
+  .mods__count {
+    opacity: 0;
+    font-variant-numeric: tabular-nums;
+    transition: opacity var(--bb-dur-fast) ease;
+  }
+  .mods__count.filtered { opacity: 1; }
+
   .mods__toolbar {
+    --list-filter-columns: minmax(0, 2fr) minmax(0, 3fr);
+    --tab-columns: .65fr 1fr 1.1fr;
     position: sticky;
     top: var(--bb-topbar-height);
     z-index: 5;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 210px;
-    align-items: center;
-    gap: 16px;
-    padding-block: 12px;
     background: rgba(var(--bb-black-rgb), .96);
   }
 
@@ -259,61 +274,79 @@
     pointer-events: none;
   }
 
-  .mods__groups {
-    display: grid;
-    gap: clamp(22px, 2.2vw, 36px);
-    padding-top: 12px;
-  }
-
   .mods__group {
-    display: grid;
-    grid-template-columns: minmax(162px, 17%) minmax(0, 1fr);
-    align-items: start;
-    gap: 24px;
-    border-top: 1px solid rgba(var(--bb-white-rgb), .12);
-    scroll-margin-top: calc(var(--bb-topbar-height) + 80px);
+    --card-heading-size: var(--bb-text-lg);
+    --bb-control-on: #50766c;
+    --bb-control-on-hover: #5a8176;
+    scroll-margin-top: calc(var(--bb-topbar-height) + 76px);
   }
-
+  .mods__group + .mods__group { margin-top: var(--bb-space-8); }
   .mods__group:focus { outline: none; }
-  .mods__group:target .mods__lane-head { --bb-white: var(--bb-tan-pale); }
-
-  .mods__lane-head {
-    position: sticky;
-    top: calc(var(--bb-topbar-height) + 76px);
-    display: grid;
-    gap: 4px;
-    padding-block: 16px;
-    overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
+  .mods__art {
+    width: fit-content;
+    zoom: 1.25;
+    position: relative;
+    isolation: isolate;
+  }
+  .mods__art::before {
+    content: "";
+    position: absolute;
+    inset: -12% -6%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(35% 45% at 35% 55%, rgba(var(--bb-green-glow-rgb), .1), transparent 100%),
+      radial-gradient(32% 45% at 68% 45%, rgba(var(--bb-tan-rgb), .08), transparent 100%);
   }
 
-  .mods__art { margin-top: 6px; }
-  .mods__rows { min-width: 0; display: grid; padding-block: 8px; }
-  @container (min-width: 1040px) {
-    .mods__rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
-  }
-  @container (max-width: 820px) {
-    .mods__art {
-      grid-area: 1/2/3/3;
-      margin: 0;
-      width: 148px;
-      height: 82px;
-      zoom: .66;
+  @container (min-width: 721px) {
+    .mods__group {
+      display: grid;
+      grid-template-columns: max(190px, 20%) minmax(0, 1fr);
+      --deck-first-divider: 0;
+      background: linear-gradient(90deg, rgba(var(--bb-white-rgb), .14), rgba(var(--bb-white-rgb), .08) 62%, transparent)
+        left top / 100% 1px no-repeat;
+      align-items: start;
+      gap: var(--bb-space-5);
     }
-    .mods__group { grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; }
-    .mods__lane-head {
-      position: static;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 0 10px;
-      padding-block: 8px 12px;
-      border-bottom: 1px solid rgba(var(--bb-white-rgb), .12);
+
+    .mods__category {
+      position: sticky;
+      top: calc(var(--bb-topbar-height) + 76px);
+      padding-top: var(--bb-space-4);
+      overflow-wrap: anywhere;
     }
   }
 
-  @container (max-width: 540px) {
-    .mods__toolbar { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+  @container (max-width: 720px) {
     .mods__keys { display: none; }
-    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 112px); }
+    .mods__group + .mods__group { margin-top: var(--bb-space-7); }
+    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 124px); }
+    .mods__category {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--bb-space-2);
+      margin-bottom: var(--bb-space-3);
+      overflow-wrap: anywhere;
+    }
+    .mods__art { zoom: 1; }
   }
+
+  @container (max-width: 340px) {
+    .mods__art { zoom: .85; }
+  }
+
+  @container (max-width: 400px) {
+    .mods__toolbar { --list-filter-columns: minmax(0, 1fr); }
+    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 172px); }
+    .mods__count {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
 </style>

@@ -2,10 +2,19 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { expect, test } from 'bun:test';
+import { DASHBOARD_SECTIONS } from '../lib/nav-dashboard';
 import { routeIds } from '../../dashboard/resources/js/routes';
 import { componentForPath, defineRoutes, groupOf, isPagePath, paramsOf, routeIdOf } from '../inertia/routes';
 
 defineRoutes(routeIds);
+
+test.each(DASHBOARD_SECTIONS.map(section => section.href))(
+  'dashboard navigation keeps %s inside the app shell',
+  (href) => {
+    const component = componentForPath(href);
+    expect(component && groupOf(component)).toBe('(app)');
+  }
+);
 
 test.each(['/overlays/browse', '/overlays/browse/spotify', '/overlays/browse/support'])(
   'the Library intercepts and preloads %s in the dashboard shell',

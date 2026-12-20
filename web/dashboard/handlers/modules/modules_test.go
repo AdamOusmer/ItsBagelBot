@@ -39,6 +39,12 @@ func TestPatchRefusesABrokenPartial(t *testing.T) {
 	}
 }
 
+func TestRecipesOwnAutomations(t *testing.T) {
+	g := newRig(t)
+	g.Client.Get("/modules/automations").AssertRedirect("/flows")
+	g.Client.PostJSON("/modules?/toggle", map[string]any{"name": catalog.ModAutomations, "is_enabled": "on"}).AssertStatus(400)
+}
+
 func TestUnknownModuleWritesAreRefused(t *testing.T) {
 	for _, id := range []string{"not-a-module", "automod"} {
 		t.Run(id, func(t *testing.T) {

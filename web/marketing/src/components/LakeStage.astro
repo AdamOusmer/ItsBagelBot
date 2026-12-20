@@ -1,0 +1,111 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+
+import Container from '@bagel/ui/astro/Container.astro';
+import Heading from '@bagel/ui/astro/Heading.astro';
+import { folds } from '@bagel/ui/lib/studio';
+import '@bagel/ui/styles/elements/studio-hero.css';
+import lake from '@bagel/kit/components/billing/lake.svg?url';
+import Text from '@bagel/ui/astro/Text.astro';
+
+interface Props {
+    class: string;
+    title: string;
+    description: string;
+}
+
+const { class: className, title, description } = Astro.props;
+---
+
+<div class="horizon" aria-hidden="true">
+    <div class="lights bb-studio-hero bb-studio-hero--scenery">
+        <div class="aurora">
+            {folds.map(({ style, dust }) => (
+                <div class="fold" style={style}>
+                    <div class="veil"></div>
+                    {dust.map(position => <span class="dust" style={position}></span>)}
+                </div>
+            ))}
+        </div>
+    </div>
+    <img class="lake" src={lake} alt="" />
+</div>
+<Container class={`lake-stage ${className}`}>
+    <header class="intro" class:list={{ illustrated: Astro.slots.has('art') }}>
+        <Heading level={1} class="title reveal"><bb-fit>{title}</bb-fit></Heading>
+        <Text tone="muted-light" class="lede reveal" style="--i: 2"><bb-fit mode="block">{description}</bb-fit></Text>
+        <slot name="art" />
+    </header>
+    <slot />
+</Container>
+
+<style>
+    .lake-stage {
+        position: relative;
+        --container-pad: clamp(16px, 4vw, 24px);
+        --container-max: calc(1080px + 2 * var(--container-pad));
+    }
+
+    .intro {
+        position: relative;
+        padding: calc(var(--nav-offset) + clamp(40px, 6svh, 72px)) 0 clamp(26px, 4svh, 56px);
+        border-bottom: 1px solid var(--bb-border);
+    }
+
+    .illustrated { padding-top: calc(var(--nav-offset) + clamp(64px, 8svh, 92px)); }
+    .illustrated .lede { width: min(73%, 68ch); }
+
+    .title {
+        width: 60%;
+        font-size: clamp(2.75rem, 5vw, 3.75rem);
+        font-weight: 500;
+        background: linear-gradient(180deg, var(--bb-white) 40%, rgba(var(--bb-tan-light-rgb), .55));
+        background-clip: text;
+        color: transparent;
+    }
+
+    .lede {
+        width: min(80%, 68ch);
+        height: 2lh;
+        margin-top: var(--bb-space-3);
+        font-size: clamp(1rem, 1.3vw, 1.125rem);
+        line-height: 1.6;
+        text-wrap: balance;
+    }
+
+    .horizon {
+        position: absolute;
+        inset: 0 0 auto;
+        height: clamp(450px, 65svh, 740px);
+        background: linear-gradient(#0e131c, #1b353e 72%, var(--bb-bg-0));
+        overflow: hidden;
+        pointer-events: none;
+        mask-image: linear-gradient(black 54%, transparent);
+    }
+    .lights { position: absolute; inset: -8% 12% 8% 39%; }
+    .lake { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .horizon::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, #101219ed, #11151d77 38%, transparent 72%), linear-gradient(0deg, var(--bb-bg-0), transparent 52%), radial-gradient(ellipse 23% 30% at 55% 65%, #101219b8, transparent);
+    }
+    @media (max-width: 760px) {
+        .intro { padding-block: calc(var(--nav-offset) + 42px) 24px; }
+        .illustrated {
+            padding-top: calc(var(--nav-offset) + 52px);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 76px;
+            column-gap: var(--bb-space-3);
+            align-items: center;
+        }
+        .illustrated .title {
+            width: 100%;
+            font-size: clamp(1.75rem, 8.5vw, 2.75rem);
+        }
+        .lede, .illustrated .lede { grid-column: 1 / -1; width: 100%; height: 3lh; }
+        .lake { width: 165%; left: -51%; }
+        .lights { inset: -8% 2% 15% 26%; }
+    }
+</style>

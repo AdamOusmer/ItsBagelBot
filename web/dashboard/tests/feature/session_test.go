@@ -226,6 +226,18 @@ func TestDelegateAcceptAndEnterExit(t *testing.T) {
 	g.Client.WithHeader("X-Inertia", "true").Get("/modules").AssertStatus(http.StatusConflict)
 }
 
+func TestLeavingSharedDashboardPreservesViewAs(t *testing.T) {
+	g := tests.NewViewAsRig(t, func(s *session.Session) {
+		s.DelegateOf, s.DelegateLogin = "123", "owner"
+		s.Sections = []string{"commands"}
+	})
+	g.AnswerState(t, `{"status":"paid","active":true}`)
+	g.Answer(t, g.Svc.Config.Subjects.Dashboard+".voice_get", `{"reason":"no_plan"}`)
+	g.Client.Get("/delegate/exit").AssertRedirect("/")
+	page := g.Client.Get("/voice").AssertOK().AssertInertia("Voice")
+	page.AssertProp("board", g.UID).AssertProp("delegateOf", nil).AssertProp("impersonatorLogin", "staff")
+}
+
 func TestDelegateAcceptPropagatesRPCError(t *testing.T) {
 	client, conn := tests.NewWithNATS(t)
 	_ = conn

@@ -66,7 +66,7 @@ export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
     labelKey: 'nav.modules',
     icon: 'modules',
     href: '/modules',
-    match: ['/modules', '/counters', '/quotes', '/govee', '/channelpoints', '/timers', '/automations', '/loyalty', '/giveaways'],
+    match: ['/modules', '/counters', '/quotes', '/govee', '/channelpoints', '/timers', '/loyalty', '/giveaways'],
     grant: 'modules'
   },
   {
@@ -90,7 +90,7 @@ export const DASHBOARD_SECTIONS: readonly DashboardSectionDef[] = [
     id: 'overlays',
     labelKey: 'nav.overlays',
     icon: 'overlay',
-    href: '/overlays',
+    href: '/overlays/hub',
     match: ['/overlays'],
     beta: 'open',
     ownerOnly: true

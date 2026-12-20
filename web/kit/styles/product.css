@@ -1,0 +1,42 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+:root {
+  --bb-tab-marker: none;
+  --bb-tab-selected: var(--bb-white);
+  --bb-range-fill: linear-gradient(90deg, var(--bb-green-glow), #a3bba0 54%, var(--bb-tan) 92%, var(--bb-tan-light));
+  --bb-range-thumb: var(--bb-primary-fill);
+}
+
+:root:not(:has(.dashboard-shell--studio)) {
+  --bb-radius-sm: 12px;
+  --bb-radius-md: 20px;
+  --bb-radius-lg: 24px;
+  --bb-control-compact: 8px;
+  --bb-control-height: 40px;
+  --bb-control-surface: #313136;
+  --bb-control-off: #707078;
+  --bb-control-on: #427969;
+  --bb-check-mark: var(--bb-white);
+  --bb-check-radius: var(--bb-radius-xs);
+  --bb-tab-focus: #8c8c95;
+  --bb-control-thumb: #efefed;
+  --bb-option-fill: #2b2b30;
+  --bb-switch-pad: 3px;
+  --bb-control-off-hover: #75757b;
+  --bb-control-on-hover: #4c8373;
+  --bb-range-thickness: 8px;
+  --bb-range-reach: 8px;
+  --bb-range-hit: 44px;
+  --bb-range-track: #71717a;
+  --bb-meter-track: #38383e;
+  --bb-bar-radius: var(--bb-radius-lg);
+  --bb-action-inset: var(--bb-space-3);
+  --bb-primary-fill: #e5e5e7;
+  --bb-primary-hover: var(--bb-white);
+  --bb-corner-shape: round;
+  --bb-topbar-depth:
+    inset 0 1px 0 rgba(var(--bb-white-rgb), .04),
+    0 2px 5px -2px rgba(var(--bb-shadow-rgb), .22),
+    0 12px 28px -12px rgba(var(--bb-shadow-rgb), .32);
+}

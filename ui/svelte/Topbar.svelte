@@ -5,6 +5,7 @@
   import '../styles/elements/shell.css';
   import { getUiI18n } from './i18n';
   import Icon from './Icon.svelte';
+  import Popover from './Popover.svelte';
   import Brand from './Brand.svelte';
   import Bolota from './Bolota.svelte';
   import Button from './Button.svelte';
@@ -46,6 +47,22 @@
 
   const classes = $derived(topbarClasses({ showBrand, context, className }));
 
+  const session = $derived(context?.sharedLabel || context?.actingLabel ? context : undefined);
+
+  function syncSessionHeight(node: HTMLElement) {
+    const stage = node.closest<HTMLElement>('.bb-shell__stage');
+    if (!stage) return;
+    const resize = new ResizeObserver(() => {
+      const inset = parseFloat(getComputedStyle(node).top) || 0;
+      stage.style.setProperty('--bb-topbar-height', (node.offsetHeight + inset) + 'px');
+    });
+    resize.observe(node);
+    return () => {
+      resize.disconnect();
+      stage.style.removeProperty('--bb-topbar-height');
+    };
+  }
+
   let clockEl = $state<HTMLElement | null>(null);
   $effect(() => {
     if (!clockEl || !clock) return;
@@ -53,11 +70,40 @@
   });
 </script>
 
-{#snippet actionLabel(item: UiContextAction)}<span class="bb-topbar-ctx__label">{item.label}</span
-  >{#if item.compactLabel}<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>{/if}{/snippet}
+{#snippet actionLabel(item: UiContextAction)}<span class="bb-topbar-ctx__label">{#if session}<bb-fit><span data-fit="">{item.label}</span></bb-fit>{:else}{item.label}{/if}</span
+  >{#if item.compactLabel && !session}<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>{/if}{/snippet}
 
-<header class={classes} {...rest}
-  >{#if showBrand}<Brand
+{#snippet identity(view: UiTopbarContext)}
+  {@const title = (view.subjectPre ?? '') + (view.subject ?? '') + (view.subjectPost ?? '')}
+  <div class="bb-topbar-ctx" role="status" aria-label={view.statusText}>
+    <Popover label={title + ' · ' + view.statusText} {title}>
+      {#snippet pill()}
+        <span class="bb-topbar-ctx__avatar" aria-hidden="true">
+          <Bolota name={view.subject ?? ''} size={34} cycle={false} />
+        </span>
+        <span class="bb-topbar-ctx__text">
+          <strong><bb-fit><span data-fit="">{title}</span></bb-fit></strong>
+          <span class="bb-topbar-ctx__roles">
+            {#if view.sharedLabel}
+              <span class="bb-topbar-ctx__shared"><Icon name="users" size={15} />{view.sharedLabel}</span>
+            {/if}
+            {#if view.actingLabel}
+              <span class="bb-topbar-ctx__acting"><Icon name="moderation" size={15} /><span><bb-fit><span data-fit="">{view.actingLabel}</span></bb-fit></span></span>
+            {/if}
+          </span>
+        </span>
+        <span class="bb-topbar-ctx__caret"><Icon name="chevron" size={14} /></span>
+      {/snippet}
+      {#if view.signedInLabel}<div class="bb-topbar-ctx__actor">{view.signedInLabel}</div>{/if}
+      <div class="bb-topbar-ctx__detail">{view.statusText}</div>
+    </Popover>
+  </div>
+{/snippet}
+
+<header class={classes} {...rest} {@attach session ? syncSessionHeight : undefined}
+  >{#if session}
+    {#key session.statusText}{@render identity(session)}{/key}
+  {:else if showBrand}<Brand
     title={brand.title}
     sub={brand.sub}
     href={brand.href}
@@ -76,7 +122,7 @@
               >{/if}</li
           >{/each}</ol
       ></nav
-    >{/if}<div class="bb-topbar__grow"></div>{#if context}<div class="bb-topbar-ctx" role="status" aria-label={context.statusText} title={context.scopesTitle}
+    >{/if}<div class="bb-topbar__grow"></div>{#if context}{#if !session}<div class="bb-topbar-ctx" role="status" aria-label={context.statusText} title={context.scopesTitle}
       >{#if context.subject}<span class="bb-topbar-ctx__avatar" aria-hidden="true"
           ><Bolota name={context.subject} size={28} plate={false} /></span
         ><span class="bb-topbar-ctx__text"
@@ -85,7 +131,7 @@
           >{#if context.subjectPost}<span class="bb-topbar-ctx__affix">{context.subjectPost}</span
             >{/if}</span
         >{/if}</div
-    >{#if context.actions.length}<div
+    >{/if}{#if context.actions.length}<div
       class="bb-topbar-ctx__actions"
       >{#each context.actions as item (item.label)}{#if item.formAction}<form
             method="POST"

@@ -22,9 +22,18 @@
   }
 
   .bb-notifications__icon-btn .bb-notifications__badge--count {
-    top: -3px;
-    right: -5px;
-    color: var(--bb-white);
+    top: -1px;
+    right: -2px;
+    min-width: 15px;
+    height: 15px;
+    box-sizing: border-box;
+    padding: 0 3px;
+    justify-content: center;
+    border-radius: var(--bb-radius-pill);
+    background: var(--bb-tan-light);
+    color: var(--bb-ink);
+    font: 700 10px/1 var(--bb-font-body);
+    letter-spacing: normal;
   }
 
   @media (pointer: coarse) {

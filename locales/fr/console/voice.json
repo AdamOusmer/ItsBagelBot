@@ -1,4 +1,13 @@
 {
+  "sections": {
+    "setup": "Réglages",
+    "alerts": "Alertes",
+    "chat": "Chat",
+    "safety": "Sécurité",
+    "limits": "Limites des alertes",
+    "chatLimits": "Délais et longueur des messages",
+    "style": "Voix et style"
+  },
   "usageTitle": "Utilisation mensuelle",
   "usage": "{used} sur {limit}",
   "settingsTitle": "Réglages de la voix",
@@ -10,8 +19,6 @@
   "planPremium": "Premium",
   "planGiveaway": "Premium gagné",
   "planAdmin": "Accès offert par l’équipe",
-  "enable": "Utiliser une voix Premium pour les alertes",
-  "fallback": "Les alertes utilisent la voix locale gratuite si cette option est désactivée ou si vos minutes sont épuisées.",
   "choose": "Voix par défaut",
   "lockedTitle": "TTS cloud",
   "lockedTag": "Réservé à Premium",
@@ -39,7 +46,7 @@
   "testNoOverlay": "Aucun overlay OBS n'est connecté. Ajoutez le lien comme source navigateur dans OBS, puis réessayez.",
   "testNoMinutes": "Il ne vous reste plus de minutes de voix Premium.",
   "testRateLimited": "Attendez 10 secondes entre deux alertes de test.",
-  "testDisabled": "La voix Premium est désactivée ou indisponible.",
+  "testDisabled": "La voix Premium est indisponible.",
   "testFailed": "Impossible d’envoyer l’alerte de test. Réessayez.",
   "liveOnly": "Seulement en direct",
   "minBits": "Minimum de bits",

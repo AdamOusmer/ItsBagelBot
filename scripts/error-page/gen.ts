@@ -66,7 +66,8 @@ function fontFaces(): string {
 }
 
 function tokens(): string {
-  return ui('styles/brand.css').replace(/^@import .*$/m, '');
+  const semantic = ui('styles/semantic.css').replace(/^.*url\(.*$/gm, '');
+  return ui('styles/brand.css').replace('@import "./semantic.css";', semantic);
 }
 
 type BrandColor = 'bb-green-glow' | 'bb-ink';

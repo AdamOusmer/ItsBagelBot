@@ -13,7 +13,7 @@ import (
 const (
 	okAllowance = `{"plan":"premium","period":"2026-11","limit_tokens":90000,"used_tokens":20025,"remaining_tokens":69975,"reason":"ok"}`
 	noPlan      = `{"plan":"free","period":"2026-11","reason":"no_plan"}`
-	ttsView     = `{"settings":{"voice":"Puck","enabled":true,"max_seconds":45},"configured":true,"revision":6}`
+	ttsView     = `{"settings":{"voice":"Puck","max_seconds":45},"configured":true,"revision":6}`
 	down        = `{"error":"down","code":"internal"}`
 )
 
@@ -83,7 +83,7 @@ func TestVoiceTestAlertResults(t *testing.T) {
 		{"no link", `{"status":"no_link"}`, 409, map[string]any{"testAlertError": "Create an OBS link before sending a test alert."}},
 		{"no minutes", `{"status":"no_minutes"}`, 409, map[string]any{"testAlertError": "You have no Premium voice minutes left."}},
 		{"rate limited", `{"status":"rate_limited"}`, 429, map[string]any{"testAlertError": "Wait 10 seconds between test alerts."}},
-		{"disabled", `{"status":"disabled"}`, 403, map[string]any{"testAlertError": "Premium voice is unavailable or turned off."}},
+		{"disabled", `{"status":"disabled"}`, 403, map[string]any{"testAlertError": "Premium voice is unavailable."}},
 		{"no overlay", `{"status":"no_overlay"}`, 409, map[string]any{"testAlertError": "No OBS overlay is connected. Add the link as a browser source in OBS, then try again."}},
 		{"unknown status", `{"status":"odd"}`, 503, map[string]any{"testAlertError": "Could not send the test alert. Try again."}},
 		{"service failure", down, 503, map[string]any{"testAlertError": "Could not send the test alert. Try again."}},
@@ -149,9 +149,9 @@ func TestVoiceSaveRefusals(t *testing.T) {
 		message   string
 	}{
 		{"empty body", okAllowance, map[string]string{}, 400, ""},
-		{"bad voice", okAllowance, map[string]string{"voice": "kore", "enabled": "true", "max_seconds": "60", "expected_rev": "1"}, 400, ""},
-		{"no plan", noPlan, map[string]string{"voice": "Kore", "enabled": "true", "max_seconds": "60", "expected_rev": "1"}, 403, "Premium voice settings are unavailable for this account."},
-		{"allowance failure", down, map[string]string{"voice": "Kore", "enabled": "true", "max_seconds": "60", "expected_rev": "1"}, 503, "Could not save voice settings. Try again."},
+		{"bad voice", okAllowance, map[string]string{"voice": "kore", "max_seconds": "60", "expected_rev": "1"}, 400, ""},
+		{"no plan", noPlan, map[string]string{"voice": "Kore", "max_seconds": "60", "expected_rev": "1"}, 403, "Premium voice settings are unavailable for this account."},
+		{"allowance failure", down, map[string]string{"voice": "Kore", "max_seconds": "60", "expected_rev": "1"}, 503, "Could not save voice settings. Try again."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

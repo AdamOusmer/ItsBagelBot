@@ -2,6 +2,7 @@
    Proprietary. No license granted. See LICENSE.md. */
 
 @import '@bagel/kit/styles/tokens.css';
+@import '@bagel/kit/styles/product.css';
 @import '@bagel/kit/styles/console.css';
 @import '@bagel/ui/styles/elements/glide.css';
 @import '@bagel/ui/styles/elements/collapse.css';

@@ -219,7 +219,7 @@
 
     @media (prefers-reduced-motion: no-preference) {
         @supports (mask-composite: intersect) {
-            .bb-studio-hero .aurora { background: none; }
+            .bb-studio-hero .aurora:has(.fold) { background: none; }
 
             .bb-studio-hero .fold {
                 position: absolute;

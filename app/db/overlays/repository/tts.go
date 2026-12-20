@@ -38,7 +38,7 @@ func (r *Overlays) createTts(ctx context.Context, initial overlaysrpc.TtsOverlay
 		initial.CreatedAt = time.Now().UnixMicro()
 	}
 	row, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.TtsOverlay, error) {
-		create := r.client.TtsOverlay.Create().SetUserID(initial.UserID).SetEnabled(initial.Settings.Enabled).
+		create := r.client.TtsOverlay.Create().SetUserID(initial.UserID).
 			SetVoice(initial.Settings.Voice).SetMaxSeconds(initial.Settings.MaxSeconds).
 			SetGeneration(initial.Generation).SetRevision(initial.Revision)
 		if initial.Configured() {
@@ -101,7 +101,7 @@ func (r *Overlays) writeTts(ctx context.Context, next overlaysrpc.TtsOverlay, re
 	n, err := db.WithQuery(ctx, func(ctx context.Context) (int, error) {
 		update := r.client.TtsOverlay.Update().Where(ttsoverlay.UserID(next.UserID),
 			ttsoverlay.CreatedAtEQ(time.UnixMicro(next.CreatedAt).UTC()), ttsoverlay.Revision(next.Revision)).
-			SetEnabled(next.Settings.Enabled).SetVoice(next.Settings.Voice).SetMaxSeconds(next.Settings.MaxSeconds).
+			SetVoice(next.Settings.Voice).SetMaxSeconds(next.Settings.MaxSeconds).
 			SetGeneration(next.Generation).SetRevision(next.Revision + 1)
 		if next.Configured() {
 			update.SetTokenHash(string(next.TokenHash))
@@ -142,7 +142,7 @@ func (r *Overlays) findTts(ctx context.Context, where ...predicate.TtsOverlay) (
 
 func ttsOf(row *ent.TtsOverlay) overlaysrpc.TtsOverlay {
 	view := overlaysrpc.TtsOverlay{
-		UserID: row.UserID, Settings: overlaysrpc.TtsSettings{Enabled: row.Enabled, Voice: row.Voice, MaxSeconds: row.MaxSeconds},
+		UserID: row.UserID, Settings: overlaysrpc.TtsSettings{Voice: row.Voice, MaxSeconds: row.MaxSeconds},
 		Generation: row.Generation, Revision: row.Revision, CreatedAt: row.CreatedAt.UnixMicro(),
 	}
 	if row.TokenHash != nil {

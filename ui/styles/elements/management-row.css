@@ -49,6 +49,11 @@
     font: inherit;
     cursor: pointer;
     user-select: none;
+    transition: background-color var(--bb-dur-fast) ease;
+  }
+
+  .bb-row__primary[href]:is(:hover, :focus-visible) {
+    --row-link-reveal: 1;
   }
 
   .bb-row__primary:hover {

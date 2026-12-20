@@ -30,6 +30,22 @@
   .bb-profile-rail__help-btn:hover, .bb-profile-rail__help-btn.bb-profile-rail__open {
     color: var(--bb-white); background: rgba(var(--bb-tan-rgb), 0.1);
   }
+  .bb-profile-rail__help.bb-profile-rail__help--compact {
+    justify-content: center;
+    margin: 0 0 4px;
+  }
+  .bb-profile-rail__help--compact .bb-profile-rail__help-btn {
+    flex: 0 0 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--bb-muted-light);
+    background: none;
+    box-shadow: none;
+  }
+  .bb-profile-rail__help--compact .bb-profile-rail__help-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    color: var(--bb-white);
+    background: rgba(var(--bb-white-rgb), .08);
+  }
   .bb-profile-rail__account { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
   .bb-profile-rail__account--btn {
     width: 100%; text-align: left;
@@ -127,12 +143,10 @@
   }
   .bb-rail.bb-rail--collapsible .bb-profile-rail__who { flex: none; }
   .bb-rail.bb-rail--collapsible .bb-profile-rail__who,
-  .bb-rail.bb-rail--collapsible .bb-profile-rail__chev,
-  .bb-rail.bb-rail--collapsible .bb-profile-rail__help { transition: opacity 180ms ease 90ms; }
+  .bb-rail.bb-rail--collapsible .bb-profile-rail__chev { transition: opacity 180ms ease 90ms; }
 
   .bb-rail.bb-rail--collapsed .bb-profile-rail__who,
-  .bb-rail.bb-rail--collapsed .bb-profile-rail__chev,
-  .bb-rail.bb-rail--collapsed .bb-profile-rail__help {
+  .bb-rail.bb-rail--collapsed .bb-profile-rail__chev {
     opacity: 0; pointer-events: none; transition: opacity 140ms ease;
   }
   .bb-rail.bb-rail--collapsed .bb-profile-rail__foot-menu { right: auto; width: 240px; }
@@ -142,8 +156,7 @@
     .bb-profile-rail__chev svg { transition: none; }
     .bb-rail.bb-rail--collapsible .bb-profile-rail__account,
     .bb-rail.bb-rail--collapsible .bb-profile-rail__who,
-    .bb-rail.bb-rail--collapsible .bb-profile-rail__chev,
-    .bb-rail.bb-rail--collapsible .bb-profile-rail__help { transition: none; }
+    .bb-rail.bb-rail--collapsible .bb-profile-rail__chev { transition: none; }
   }
 
   .bb-profile-topbar__operator {

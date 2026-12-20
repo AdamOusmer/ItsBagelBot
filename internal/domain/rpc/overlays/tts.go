@@ -31,13 +31,12 @@ const (
 )
 
 type TtsSettings struct {
-	Enabled    bool   `json:"enabled"`
 	Voice      string `json:"voice"`
 	MaxSeconds int    `json:"max_seconds"`
 }
 
 func DefaultTtsSettings() TtsSettings {
-	return TtsSettings{Enabled: true, MaxSeconds: voiceplan.MaxClipSeconds}
+	return TtsSettings{MaxSeconds: voiceplan.MaxClipSeconds}
 }
 
 func (s TtsSettings) Validate() error {

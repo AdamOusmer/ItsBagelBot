@@ -8,7 +8,11 @@
   "masterAria": "Ativar ou desativar pedidos de músicas",
   "masterFail": "Não foi possível salvar a opção.",
   "masterHintOff": "Os pedidos estão pausados. Nenhuma forma adiciona músicas à fila até você ativar o módulo.",
-  "masterHintOn": "!sr e a recompensa estão ativos. Os pedidos entram na fila durante sua transmissão.",
+  "masterHintOn": "Em Pedidos, escolha como o público pode adicionar músicas.",
+  "sections": {
+    "requests": "Pedidos",
+    "limits": "Limites"
+  },
   "masterLabel": "Ativar pedidos de músicas",
   "saveChanges": "Salvar alterações",
   "saving": "Salvando…",

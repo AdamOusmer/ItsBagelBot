@@ -1,4 +1,13 @@
 {
+  "sections": {
+    "setup": "Setup",
+    "alerts": "Alerts",
+    "chat": "Chat",
+    "safety": "Safety",
+    "limits": "Alert limits",
+    "chatLimits": "Cooldowns and message length",
+    "style": "Voice and style"
+  },
   "usageTitle": "Monthly usage",
   "usage": "{used} of {limit}",
   "settingsTitle": "Voice settings",
@@ -10,8 +19,6 @@
   "planPremium": "Premium",
   "planGiveaway": "Giveaway Premium",
   "planAdmin": "Admin grant",
-  "enable": "Use premium voice for alerts",
-  "fallback": "Alerts use the free local voice when this is off or your minutes run out.",
   "choose": "Default voice",
   "lockedTitle": "Cloud TTS",
   "lockedTag": "Premium only",
@@ -39,7 +46,7 @@
   "testNoOverlay": "No OBS overlay is connected. Add the link as a browser source in OBS, then try again.",
   "testNoMinutes": "You have no Premium voice minutes left.",
   "testRateLimited": "Wait 10 seconds between test alerts.",
-  "testDisabled": "Premium voice is unavailable or turned off.",
+  "testDisabled": "Premium voice is unavailable.",
   "testFailed": "Could not send the test alert. Try again.",
   "liveOnly": "Only while live",
   "minBits": "Minimum bits",

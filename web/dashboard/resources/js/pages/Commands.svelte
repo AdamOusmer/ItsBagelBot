@@ -19,7 +19,7 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ListToolbar from '#lib/components/shared/ListToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -602,8 +602,10 @@
     if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
       const saved = payload.command;
-      if (saved?.command_id && saved.command_id === editorDraft?.command_id && editorDraft.revision === before.revision) {
-        editorDraft.revision = saved.revision;
+      const draft = editorDraft;
+      const editingSaved = saved?.command_id && saved.command_id === draft?.command_id;
+      if (editingSaved && draft.revision === before.revision) {
+        draft.revision = saved.revision;
       }
       applyResult(payload);
       setStatus(name, 'saved');
@@ -932,26 +934,20 @@
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
   {/if}
 
-  <div class="tb-wrap">
-    <PageToolbar class="cmd-toolbar">
-      {#snippet leading()}
-        <div class="toolbar-search">
-          <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
-            aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
-        </div>
-      {/snippet}
-      {#snippet trailing()}
-        <div class="toolbar-filters">
-          <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
-          <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
-        </div>
-      {/snippet}
-    </PageToolbar>
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
+        aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
+    {/snippet}
+    {#snippet filters()}
+      <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
+      <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
+    {/snippet}
     <div class="toolbar-states">
       <SegmentedControl even plain options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
       <span class="keys" aria-hidden="true"><Kbd>/</Kbd> {t('commands.keysSearch')} <Kbd>N</Kbd> {t('commands.keysNew')} <Kbd>Esc</Kbd> {t('commands.keysClear')}</span>
     </div>
-  </div>
+  </ListToolbar>
 
   <DeckLayout easeOpen inspecting={!!editorDraft}>
     <div class="main-col">
@@ -1144,8 +1140,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 16px 32px;
-    padding-block: 8px 28px;
-    margin-bottom: 28px;
+    padding-block: var(--bb-space-2) var(--bb-space-4);
+    margin-bottom: var(--bb-space-4);
     border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
   }
   .deck-stats {
@@ -1188,22 +1184,6 @@
 
   .group + .group { margin-top: 40px; }
 
-  .tb-wrap {
-    container-type: inline-size;
-    --page-toolbar-after: 16px;
-    --page-toolbar-gap: 8px;
-    margin-bottom: 24px;
-  }
-  .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-  .toolbar-search { flex: 1 1 calc(100% - 384px); min-width: 0; }
-  .toolbar-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: 12px;
-    flex: 0 0 360px;
-    min-width: 0;
-  }
   .toolbar-states {
     display: grid;
     grid-template-columns: minmax(0, 490px);
@@ -1225,14 +1205,9 @@
     .keys { display: inline-flex; }
   }
   @media (max-width: 760px) {
-    .deck-overview { gap: 10px; padding-block: 0 16px; margin-bottom: 20px; }
+    .deck-overview { gap: 10px; padding-block-start: 0; }
     .deck-stats { width: 100%; gap: 16px; justify-content: space-between; }
     .ds-value { font-size: 20px; }
     .ds-command { font-size: 14px; }
-  }
-  @container (max-width: 720px) {
-    .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-    .toolbar-search { flex: 1 0 100%; }
-    .toolbar-filters { flex: 1 0 100%; gap: 8px; }
   }
 </style>

@@ -14,6 +14,7 @@
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
+  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -40,6 +41,14 @@
   const allowance = $derived(data.readOnly ? null : data.allowance);
   const overlay = $derived(data.readOnly ? null : data.overlay);
   const safety = $derived(data.readOnly ? null : data.safety);
+  const sections = $derived([
+    { value: 'setup', label: t('voice.sections.setup') },
+    { value: 'alerts', label: t('voice.sections.alerts') },
+    ...(data.command ? [{ value: 'chat', label: t('voice.sections.chat') }] : []),
+    ...(safety ? [{ value: 'safety', label: t('voice.sections.safety') }] : [])
+  ]);
+  let selected = $state('setup');
+  const section = $derived(data.alerts && sections.some(item => item.value === selected) ? selected : 'setup');
   const pausedUntil = $derived(safety?.pausedUntil ?? 0);
   const paused = $derived(pausedUntil > Date.now());
   const pausedTimes = utcDateTime(getI18n().locale);
@@ -48,7 +57,6 @@
   function loadedValues(): Record<string, string> & { voice: CloudVoice } {
     return {
       ...data.alerts?.config,
-      enabled: String(overlay?.settings.enabled ?? false),
       voice: overlay?.settings.voice || DEFAULT_VOICE,
       max_seconds: String(overlay?.settings.max_seconds ?? MAX_CLIP_SECONDS)
     };
@@ -198,28 +206,47 @@
 {:else if ready && allowance}
   <section class="screen active split">
     <aside class="split-side" bind:this={side} style="--side-top: {sideTop}px">
-      {@render title()}
-      <VoiceStage {allowance} voice={values.voice} onVoice={selectVoice} />
+      <div class="voice-title">{@render title()}</div>
+      <div class="voice-stage" class:away={section !== 'setup'}>
+        <VoiceStage {allowance} voice={values.voice} onVoice={selectVoice} />
+      </div>
     </aside>
     <div class="split-main">
-      <PageNotice tone="warning" visible={paused} gap="var(--bb-space-4)">{pausedCopy}</PageNotice>
-      {#if allowance.limit_tokens > 0 && overlay}
-        <VoiceOverlayCard configured={!!overlayUrl || overlay.configured} url={overlayUrl}
-          error={overlayError} busy={pending === 'rotateOverlay'} disabled={pending !== null} submit={submitOverlay}
-          testBusy={pending === 'testAlert'} {submitTestAlert} />
-      {/if}
+      <div class="voice-nav">
+        <PageNotice tone="warning" visible={paused} gap="var(--bb-space-4)">{pausedCopy}</PageNotice>
+        {#if data.alerts}
+          <SegmentedControl even plain options={sections} label={t('nav.voice')} value={section}
+            onValueChange={(value) => (selected = value)} />
+        {/if}
+      </div>
+      <div hidden={section !== 'setup'}>
+        {#if data.alerts}
+          <VoiceSettingsCard {values} status={autosave.status} onChange={change} />
+        {/if}
+        {#if allowance.limit_tokens > 0 && overlay}
+          <VoiceOverlayCard configured={!!overlayUrl || overlay.configured} url={overlayUrl}
+            error={overlayError} busy={pending === 'rotateOverlay'} disabled={pending !== null} submit={submitOverlay}
+            testBusy={pending === 'testAlert'} {submitTestAlert} />
+        {/if}
+        {#if !data.alerts}
+          <PageNotice tone="warning">{t('voice.unavailable')}</PageNotice>
+        {/if}
+      </div>
       {#if data.alerts}
-        <VoiceSettingsCard {values} status={autosave.status} onChange={change} />
-        <VoiceAlertsCard {values} options={overrides} statusOf={alertStatus} onChange={change} />
+        <div hidden={section !== 'alerts'}>
+          <VoiceAlertsCard {values} options={overrides} status={autosave.status} statusOf={alertStatus} onChange={change} />
+          <VoiceChannelPointsCard />
+        </div>
         {#if data.command}
-          <VoiceChatCommandCard values={commandValues} status={commandSave.status} onChange={changeCommand} />
+          <div hidden={section !== 'chat'}>
+            <VoiceChatCommandCard values={commandValues} status={commandSave.status} onChange={changeCommand} />
+          </div>
         {/if}
         {#if safety}
-          <VoiceBlocksCard manual={safety.manual} error={form?.blockError} />
+          <div hidden={section !== 'safety'}>
+            <VoiceBlocksCard manual={safety.manual} error={form?.blockError} />
+          </div>
         {/if}
-        <VoiceChannelPointsCard />
-      {:else}
-        <PageNotice tone="warning">{t('voice.unavailable')}</PageNotice>
       {/if}
     </div>
   </section>
@@ -273,7 +300,9 @@
     overflow: auto;
   }
   .split-main { display: grid; min-inline-size: 0; padding-top: var(--bb-space-2); }
-  .split-main > :global(.voice-section + .voice-section) {
+  .voice-stage { display: contents; }
+  .voice-nav { min-width: 0; margin-bottom: var(--bb-space-5); }
+  .split-main :global(.voice-section + .voice-section) {
     border-top: 1px solid var(--bb-border);
     margin-top: var(--bb-space-6);
     padding-top: var(--bb-space-6);
@@ -282,7 +311,10 @@
     .split-side { --wheel-rows: 3; gap: var(--bb-space-2); grid-template-rows: auto minmax(100px, 1fr) auto auto; }
   }
   @media (max-width: 900px) {
-    .split { grid-template-columns: minmax(0, 1fr); }
-    .split-side { position: static; block-size: auto; min-block-size: 0; max-block-size: none; grid-template-rows: none; overflow: visible; }
+    .split { grid-template-columns: minmax(0, 1fr); gap: var(--bb-space-4); }
+    .split-side, .split-main { display: contents; }
+    .voice-title { order: -2; }
+    .voice-nav { order: -1; margin-bottom: 0; }
+    .voice-stage.away { display: none; }
   }
 </style>

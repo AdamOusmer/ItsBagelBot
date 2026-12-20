@@ -6,7 +6,7 @@
 
   const symbols: Record<string, FlowIconName> = {
     cmd: 'commands', automod: 'moderation',
-    timers: 'timer', automations: 'branch', triggers: 'bolt', time: 'clock',
+    timers: 'timer', triggers: 'bolt', time: 'clock',
     emoteplay: 'start', personality: 'heart', quotes: 'messageSquare',
     channelpoints: 'gem', stream: 'radio', shoutout: 'send', alerts: 'bell',
     loyalty: 'coins', counters: 'hash', gamble: 'dice', duel: 'swords', raffle: 'ticket',

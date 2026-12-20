@@ -64,9 +64,12 @@ describe('module index matching', () => {
 describe('module index filters', () => {
   const items = [state('timers', true), state('songqueue', false), state('fortnite', true)];
 
-  test('status on keeps only enabled rows', () => {
-    const shown = filterModuleIndex(items, query({ status: 'on' })).map((m) => m.def.id);
-    expect(shown).toEqual(['timers', 'fortnite']);
+  test.each([
+    ['all', ['timers', 'songqueue', 'fortnite']],
+    ['on', ['timers', 'fortnite']],
+    ['off', ['songqueue']]
+  ] as const)('status %s keeps matching rows in catalog order', (status, expected) => {
+    expect(filterModuleIndex(items, query({ status })).map((m) => m.def.id)).toEqual(expected);
   });
 
   test('drops nested children so they cannot be armed from the directory', () => {

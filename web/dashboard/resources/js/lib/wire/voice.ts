@@ -4,7 +4,6 @@
 import type { CloudVoice, MONTHLY_VOICE_MINUTES } from '@bagel/kit/voice-plan';
 
 export type VoiceSettings = {
-  enabled: boolean;
   voice: CloudVoice | '';
   max_seconds: number;
 };

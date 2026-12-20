@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { HTMLAttributes } from 'svelte/elements';
   import '../styles/elements/shell.css';
-  import Tag from './Tag.svelte';
+  import VisuallyHidden from './VisuallyHidden.svelte';
   import type { UiNavBadge } from '../lib/nav-types';
   import Icon from './Icon.svelte';
   import type { IconName } from '../lib/icons';
@@ -58,7 +58,12 @@
     {href}
     aria-current={current ? 'page' : undefined}
     {...rest}
-    >{#if icon}<Icon name={icon} />{/if}<span class="bb-rail-item__label">{label}</span>{#if badge}<span class="bb-rail-item__badge"><Tag bare class="bb-tag--beta" logo={badge.logo}>{badge.label}</Tag></span>{:else if count !== undefined}<span
+    >{#if icon}<Icon name={icon} />{/if}<span class="bb-rail-item__label">{label}</span>{#if badge}
+      <VisuallyHidden>{badge.label}</VisuallyHidden>
+      {#if badge.logo}
+        <img class="bb-rail-item__badge" src={badge.logo.src} alt={badge.logo.alt} title={badge.logo.alt} width="16" height="16" />
+      {/if}
+    {:else if count !== undefined}<span
         class="bb-rail-item__count">{count}</span
       >{/if}</a
   >

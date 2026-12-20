@@ -181,10 +181,10 @@ func TestChildrenAndBetaModuleAt(t *testing.T) {
 		children = append(children, def.ID)
 	}
 	assert.ElementsMatch(t, []string{"gamble", "duel", "raffle"}, children)
-	def, ok := catalog.BetaModuleAt("/automations/anything")
-	if ok {
-		assert.True(t, def.Beta)
-	}
+	def, ok := catalog.BetaModuleAt("/flows/new")
+	assert.True(t, ok)
+	assert.Equal(t, catalog.ModAutomations, def.ID)
+	assert.False(t, def.Indexable())
 	_, ok = catalog.BetaModuleAt("/no-such-page")
 	assert.False(t, ok)
 }

@@ -6,6 +6,7 @@
   import { getI18n, PERMS, tPerm } from '@bagel/kit';
   import { MAX_SPEECH_RUNES } from '@bagel/kit/voice-plan';
   import Section from '@bagel/ui/svelte/Section.svelte';
+  import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -74,20 +75,24 @@
         onchange={(event) => onChange('permission', event.currentTarget.value)} />
     </div>
   </div>
-  {#each numberFields as field (field.key)}
-    <Divider flush />
-    <div class="setting-row">
-      <label class="tr-text" for="voice-chat-{field.key}"><Text as="span" size="sm">{field.label}</Text></label>
-      <SaveStatus state={stateOf(field.key)} />
-      <Input id="voice-chat-{field.key}" type="number" min={field.min} max={field.max} step={1} required value={values[field.key]}
-        onchange={(event: Event & { currentTarget: HTMLInputElement }) => onChange(field.key, event.currentTarget.value)}
-        onkeydown={blurOnEnter} />
-    </div>
-  {/each}
   <Divider flush />
-  <div class="setting-row overrides">
-    <VoiceOverrideFields style={values.style} voice={values.voice} onChange={(key, value) => onChange(key, value)} />
-  </div>
+  <Disclosure size="sm" summary={t('voice.sections.chatLimits')}>
+    {#each numberFields as field (field.key)}
+      <Divider flush />
+      <div class="setting-row">
+        <label class="tr-text" for="voice-chat-{field.key}"><Text as="span" size="sm">{field.label}</Text></label>
+        <SaveStatus state={stateOf(field.key)} />
+        <Input id="voice-chat-{field.key}" type="number" min={field.min} max={field.max} step={1} required value={values[field.key]}
+          onchange={(event: Event & { currentTarget: HTMLInputElement }) => onChange(field.key, event.currentTarget.value)}
+          onkeydown={blurOnEnter} />
+      </div>
+    {/each}
+  </Disclosure>
+  <Disclosure size="sm" summary={t('voice.sections.style')}>
+    <div class="setting-row overrides">
+      <VoiceOverrideFields style={values.style} voice={values.voice} onChange={(key, value) => onChange(key, value)} />
+    </div>
+  </Disclosure>
   </div>
   </Collapse>
 </Section>

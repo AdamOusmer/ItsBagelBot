@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import type { MessageKey } from '@bagel/kit';
 import { createContext, type Snippet } from 'svelte';
 import { poweredPreviewUrl, songsPreviewUrl, type PoweredConfig, type SongsConfig } from '@bagel/kit/overlays';
 import type { OverlayView } from '#lib/wire/overlays';
@@ -22,6 +23,13 @@ export function studioPreviewUrl(config: StudioConfig, origin: string, premium: 
   return 'directions' in config
     ? poweredPreviewUrl(config, premium, origin)
     : songsPreviewUrl(config, origin) + '&studio=1';
+}
+
+export function overlayDestinations(t: (key: MessageKey) => string) {
+  return [
+    { href: '/overlays/hub', label: t('overlays.yours') },
+    { href: '/overlays/browse', label: t('overlays.songBrowse') }
+  ];
 }
 
 const editorPaths: Record<OverlayView['template'], string> = {

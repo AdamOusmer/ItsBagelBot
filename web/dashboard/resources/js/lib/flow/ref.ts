@@ -9,8 +9,8 @@ export type FlowRef =
 
 export const NEW_FLOW_ID = 'new';
 
-export function legacyEditorHref(ref: FlowRef): string {
-  if (ref.layer === 'automation') return `/automations/${encodeURIComponent(ref.id)}`;
+export function legacyEditorHref(ref: FlowRef): string | undefined {
+  if (ref.layer === 'automation') return undefined;
   if (ref.layer === 'command') return '/commands';
   return '/modules/alerts';
 }

@@ -94,8 +94,10 @@
 
   $effect(() => {
     if (!railEl) return;
-    const glide = mountGlide(railEl, { observe: navEl, selector: '.bb-rail__nav [aria-current]', watch: true });
+    const selector = '.bb-rail__nav .is-pending, .bb-rail__nav:not(:has(.is-pending)) [aria-current]';
+    const glide = mountGlide(railEl, { selector, watch: true });
     const resize = new ResizeObserver(glide.measure);
+    if (navEl) resize.observe(navEl);
     navEl?.querySelectorAll('.bb-rail__group').forEach(group => resize.observe(group));
     return () => {
       resize.disconnect();
@@ -139,6 +141,7 @@
                 href={item.href}
                 icon={item.icon}
                 label={item.label}
+                class={item.pending && !open ? 'is-pending' : undefined}
                 current={item.current && !selected}
                 locked={item.locked}
                 lockedHint={item.lockedHint}
@@ -164,6 +167,7 @@
                 ><div class="bb-rail__subs-inner"
                   >{#each item.children as child (child.href)}<a
                       class="bb-rail__sub"
+                      class:is-pending={open && child.pending}
                       href={child.href}
                       aria-current={selected === child ? 'page' : undefined}
                       ><span class="bb-rail__sub-label">{child.label}</span>{#if child.count !== undefined}<span
@@ -177,6 +181,7 @@
               href={item.href}
               icon={item.icon}
               label={item.label}
+              class={item.pending ? 'is-pending' : undefined}
               current={item.current}
               locked={item.locked}
               lockedHint={item.lockedHint}
@@ -200,7 +205,7 @@
       logoutAction={account.logoutAction}
       onLogout={account.onLogout}
       menuLabel={account.menuLabel}
-      helpInAccount={folded}
+      compactHelp={folded}
       >{#snippet avatar(a)}<Bolota name={a.name} size={a.size} active={a.active} gate={a.item} plate={false} />{/snippet}</ProfileMenu
     >{:else if footer}{@render footer()}{/if}</aside
 >
