@@ -52,7 +52,7 @@
   });
 </script>
 
-<PreviewStage {page} {comparing} wide={'style' in config && config.style === 'stripwide'} ratio={'kind' in config ? 640 / 300 : 16 / 9} {backdrop}>
+<PreviewStage {page} {comparing} wide={'style' in config && config.style === 'stripwide'} {backdrop}>
   {#key replay}
     <iframe bind:this={frame} class="frame" onload={() => loaded = url} title={label} src={url}
       referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>

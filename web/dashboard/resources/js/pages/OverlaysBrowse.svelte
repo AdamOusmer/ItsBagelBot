@@ -29,7 +29,7 @@
   import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
-  let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
+  let { target, previewOrigin, isPremium, mcsrAlpha, category, spotify, selectedStyle, displayName = '' }: {
     category: 'widgets' | 'spotify' | 'mcsr' | 'support';
     selectedStyle?: SongStyle;
     displayName?: string;
@@ -38,6 +38,7 @@
     target: SystemSettings | null;
     previewOrigin: string;
     isPremium: boolean;
+    mcsrAlpha: boolean;
   } = $props();
   const { t } = getI18n();
   let busy = $state(false);
@@ -48,7 +49,7 @@
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length },
     { id: 'mcsr', label: 'MCSR Ranked', href: '/overlays/browse/mcsr', line: t('overlays.mcsr.description'), count: layouts.length },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length }
-  ]);
+  ].filter(item => item.id !== 'mcsr' || mcsrAlpha));
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(t(target ? 'overlays.changeStyle' : 'overlays.songBrowse'));
   const tabs = $derived(categories.map(({ href, label, count, id }) => ({

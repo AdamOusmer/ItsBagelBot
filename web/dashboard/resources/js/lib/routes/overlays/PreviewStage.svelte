@@ -7,10 +7,9 @@
   import '@bagel/ui/styles/elements/dot-canvas.css';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
 
-  let { page, wide, comparing, backdrop, ratio = 16 / 9, children }: {
+  let { page, wide, comparing, backdrop, children }: {
     page: boolean;
     wide: boolean;
-    ratio?: number;
     comparing: boolean;
     backdrop: string;
     children: Snippet;
@@ -19,7 +18,7 @@
 </script>
 
 <div class="stage-area" class:embedded={!page}>
-  <div class={['stage-frame', backdrop, backdrop === 'dark' && 'bb-dot-canvas']} class:is-wide={wide} style:--preview-ratio={ratio}>
+  <div class={['stage-frame', backdrop, backdrop === 'dark' && 'bb-dot-canvas']} class:is-wide={wide}>
     {@render children()}
     <div class="compare-label" role="status">
       {#if comparing}
@@ -37,6 +36,7 @@
     justify-content: center;
   }
   .stage-frame {
+    --preview-ratio: 16 / 9;
     position: relative;
     width: 100%;
     max-width: 1000px;

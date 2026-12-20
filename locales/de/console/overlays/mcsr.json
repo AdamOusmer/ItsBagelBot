@@ -1,4 +1,6 @@
 {
+  "bastion": "Bastion",
+  "bastionInfo": "Eine Bastion anzeigen oder mehrere abwechseln",
   "description": "Aktiviere MCSR und verknüpfe dein Konto für Ranglistenwerte im Stream. Die Vorschau zeigt Beispielspiele.",
   "detailedInfo": "Elo-Kurve und letzte Spiele",
   "compactInfo": "Rang und Bilanz in einer Leiste",
@@ -9,5 +11,10 @@
   "font": "Schriftart",
   "win": "Sieg simulieren",
   "loss": "Niederlage simulieren",
-  "rank": "Rang"
+  "rank": "Rang",
+  "treasure": "Schatzkammer",
+  "housing": "Wohnhäuser",
+  "stables": "Ställe",
+  "bridge": "Brücke",
+  "rotationHint": "Wähle mehrere Bastionen aus. Sie wechseln alle 20 Sekunden in der gewählten Reihenfolge."
 }

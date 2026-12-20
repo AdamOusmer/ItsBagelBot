@@ -212,6 +212,13 @@ func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysr
 	return created, token, r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: created})
 }
 
+func matchesWidget(template string, widget *overlaysrpc.WidgetConfig) bool {
+	if widget == nil {
+		return template != string(overlays.TemplateMCSR)
+	}
+	return widget.Kind == template
+}
+
 func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysrpc.OverlaySaveRequest) (overlaysrpc.Overlay, error) {
 	current, err := r.GetOverlay(ctx, userID, req.ID)
 	if err != nil {
@@ -221,11 +228,11 @@ func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysr
 	if !known {
 		return current, ErrNotConfigurable
 	}
+	if !matchesWidget(current.Template, req.Widget) {
+		return current, ErrInvalidConfig
+	}
 	if current.Revision != req.Revision {
 		return current, ErrRevisionConflict
-	}
-	if req.Widget != nil && req.Widget.Kind != current.Template {
-		return current, ErrInvalidConfig
 	}
 	next := current
 	next.Document, err = systemDocument(overlays.Template(current.Template), system.saved(req), current.Revision+1)

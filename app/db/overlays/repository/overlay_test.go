@@ -228,13 +228,14 @@ func TestRankedLayoutsHaveIndependentSources(t *testing.T) {
 	_, repo := setup(t)
 	ctx := t.Context()
 	sources := map[string]string{}
-	for _, style := range []string{"detailed", "compact", "minimal"} {
+	layouts := []string{"detailed", "compact", "minimal", "bastion"}
+	for _, style := range layouts {
 		req := overlaysrpc.OverlayAddTemplateRequest{Template: "mcsr", Instance: true, Style: overlaysrpc.SongStyle(style)}
 		_, token, err := repo.AddTemplate(ctx, userID, req)
 		require.NoError(t, err)
 		sources[token] = style
 	}
-	require.Len(t, sources, 3)
+	require.Len(t, sources, len(layouts))
 	for token, style := range sources {
 		found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(token))
 		require.NoError(t, err)

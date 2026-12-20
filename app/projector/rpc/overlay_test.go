@@ -108,19 +108,24 @@ func TestOverlayResolveAllowsByKindAndAlpha(t *testing.T) {
 
 func TestOverlayResolveStopsWhenAlphaIsRevoked(t *testing.T) {
 	custom := testOverlay(7, 47, "custom", "custom-revoked")
-	o := newOverlayFixture(t, custom)
-	ctx := t.Context()
-	require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true, Alpha: true}))
-	granted := o.resolve(t, custom.TokenHash)
+	ranked := testOverlay(8, 47, "system", "ranked-revoked")
+	ranked.Template = "mcsr"
+	ranked.Document = []byte(`{"version":2,"kind":"system","template":"mcsr"}`)
+	for _, item := range []overlaysrpc.Overlay{custom, ranked} {
+		o := newOverlayFixture(t, item)
+		ctx := t.Context()
+		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true, Alpha: true}))
+		granted := o.resolve(t, item.TokenHash)
 
-	require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true}))
-	require.NoError(t, o.f.hub.Publish(invalidate.ScopeUserProjection, 47))
-	revoked := o.resolve(t, custom.TokenHash)
+		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true}))
+		require.NoError(t, o.f.hub.Publish(invalidate.ScopeUserProjection, 47))
+		revoked := o.resolve(t, item.TokenHash)
 
-	assert.True(t, granted.Allowed)
-	assert.NotEmpty(t, granted.Document)
-	assert.False(t, revoked.Allowed)
-	assert.Empty(t, revoked.Document)
+		assert.True(t, granted.Allowed)
+		assert.NotEmpty(t, granted.Document)
+		assert.False(t, revoked.Allowed)
+		assert.Empty(t, revoked.Document)
+	}
 }
 
 func TestOverlayResolveReadsProjectionThenOwner(t *testing.T) {

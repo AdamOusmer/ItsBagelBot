@@ -1,4 +1,6 @@
 {
+  "bastion": "Bastión",
+  "bastionInfo": "Muestra un bastión o alterna entre varios",
   "description": "Activa MCSR y vincula tu cuenta para mostrar estadísticas en directo. La vista previa usa partidas de ejemplo.",
   "detailedInfo": "Gráfico Elo y partidas recientes",
   "compactInfo": "Rango y resultados en una barra",
@@ -9,5 +11,10 @@
   "font": "Fuente",
   "win": "Simular victoria",
   "loss": "Simular derrota",
-  "rank": "Rango"
+  "rank": "Rango",
+  "treasure": "Tesoro",
+  "housing": "Viviendas",
+  "stables": "Establos",
+  "bridge": "Puente",
+  "rotationHint": "Selecciona varios para alternar cada 20 segundos en el orden elegido."
 }

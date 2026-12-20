@@ -145,7 +145,7 @@
     height: 60px;
     grid-template-columns: 228px 250px;
   }
-  article:not(.detailed) :is(.name, .history, .graph, .best) {
+  article:is(.compact, .minimal) :is(.name, .history, .graph, .best) {
     display: none;
   }
   article:not(.detailed) .rating {
@@ -169,6 +169,66 @@
   }
   article:not(.detailed) .elo {
     font-size: 31px;
+  }
+  .bastion {
+    width: 528px;
+    height: 244px;
+    padding: 50px 230px 50px 20px;
+  }
+  article.bastion::before {
+    inset-block: 32px;
+  }
+  bb-bastion {
+    display: none;
+  }
+  .bastion bb-bastion {
+    display: block;
+    position: absolute;
+    inset: 10px 6px auto auto;
+    width: 224px;
+    height: 224px;
+    pointer-events: none;
+    contain: strict;
+  }
+  bb-bastion canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .bastion .name {
+    color: #ffda89;
+  }
+  .bastion .name span {
+    color: #fffb;
+  }
+  .bastion :is(.graph, .best) {
+    display: none;
+  }
+  article.bastion .rating {
+    height: 60px;
+    grid-template-columns: 40px 104px 40px 94px;
+  }
+  article.bastion .badge {
+    width: 40px;
+    height: 40px;
+  }
+  article.bastion .change {
+    justify-self: end;
+  }
+  article.bastion .stats {
+    grid-template-columns: 84px 90px 104px;
+    height: 40px;
+    border-top: 1px solid #ffffff26;
+  }
+  .bastion .history {
+    margin-top: 6px;
+    gap: 4px;
+    height: 22px;
+  }
+  .bastion .tile {
+    height: 22px;
+    border-radius: 4px;
+    font-size: 12px;
   }
   .minimal .icon {
     display: none;
