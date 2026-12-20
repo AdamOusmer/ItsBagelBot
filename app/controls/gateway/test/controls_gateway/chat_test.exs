@@ -270,11 +270,13 @@ defmodule ControlsGateway.ChatTest do
   test "chat resumes on the next stream after the NATS connection drops", %{http_port: port} do
     live = events(port)
     %{"boot" => boot, "rev" => rev} = lease(["7"])
-    lost = chat_fact("lost")
-    publish("chat.standard.7", lost)
+    before = chat_fact("before-disconnect")
+    publish("chat.standard.7", before)
+    live = HttpClient.await(live, &String.contains?(&1.body, frame([before])))
     Process.exit(Platform.Nats.connection_pid(:gnat_jetstream), :kill)
     live = HttpClient.await(live, & &1.done)
-    assert frames(live) == []
+    assert live.body =~ "event: reconnect\n"
+    assert items(live) == decoded([before])
 
     eventually(&Fanout.attached?/0)
     {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "chat.presence.*")
@@ -284,7 +286,7 @@ defmodule ControlsGateway.ChatTest do
     fact = chat_fact("after-reconnect")
     publish("chat.standard.7", fact)
     next = HttpClient.await(next, &String.contains?(&1.body, frame([fact])))
-    assert length(frames(next)) == 1
+    assert items(next) == decoded([fact])
     HttpClient.close(next)
   end
 
