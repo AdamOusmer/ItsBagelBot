@@ -78,7 +78,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func userToggleable(def catalog.ModuleDef, found bool) bool {
-	return found && def.Toggleable() && def.Parent == ""
+	return found && def.Toggleable() && def.Indexable()
 }
 
 func Action(r *web.Request) *web.Response {

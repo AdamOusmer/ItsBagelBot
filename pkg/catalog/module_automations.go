@@ -11,7 +11,8 @@ var automationsModule = ModuleDef{
 	Description:      "Build your own chains: pick a trigger, add conditions, and line up actions the bot runs for you.",
 	Category:         "Chat",
 	DefaultEnabled:   false,
-	Href:             "/automations",
+	Section:          true,
+	Href:             "/flows",
 	DelegateSections: []string{"modules"},
 	Replies:          []Reply{},
 }

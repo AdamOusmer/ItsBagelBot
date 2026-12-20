@@ -28,7 +28,7 @@
     <Heading level={6} as="h2" variant="title" id="ov-ans-h">{t('overview.topCommands')}</Heading>
     <TextLink href="/commands" variant="quiet">{t('overview.allCommands')}</TextLink>
   </div>
-  <SegmentedControl options={choices} bind:value={period} label={t('overview.topCommands')} />
+  <SegmentedControl plain options={choices} bind:value={period} label={t('overview.topCommands')} />
   {#if period === 'recent' && !answered.ok}
     <p class="ov-ans__note">{t('overview.answeredUnavailable')}</p>
   {:else if !rows.length}

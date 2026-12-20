@@ -28,6 +28,11 @@ interface PolicyRow {
 
 const POLICY_ROWS: PolicyRow[] = [
   {
+    name: 'Recipes owns automations without a separate module row',
+    id: 'automations',
+    want: { href: '/flows', indexable: false, defaultEnabled: false }
+  },
+  {
     name: 'stream management lives in Commands without a separate tile',
     id: 'stream',
     want: { href: '/commands', indexable: false, toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }

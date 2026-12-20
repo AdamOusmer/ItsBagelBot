@@ -21,7 +21,7 @@
   "allowance.b1.rows.3.0": "VIP",
   "setup.heading": "Настройте голосовые оповещения",
   "setup.b0.items.0.title": "Откройте «Голос Premium» в панели управления",
-  "setup.b0.items.0.html": "<p>Войдите как владелец канала и откройте раздел <a href=\"https://dashboard.itsbagelbot.com/voice?lang=ru\">«Голос Premium»</a>. Включите <b>Озвучивать оповещения голосом Premium</b> и сохраните настройки.</p>",
+  "setup.b0.items.0.html": "<p>Войдите как владелец канала и откройте раздел <a href=\"https://dashboard.itsbagelbot.com/voice?lang=ru\">«Голос Premium»</a>. Выберите голос по умолчанию.</p>",
   "setup.b0.items.1.title": "Создайте ссылку для OBS",
   "setup.b0.items.1.html": "<p>В разделе <b>Источник «Браузер» в OBS</b> нажмите <b>Создать ссылку</b> и скопируйте URL целиком, включая часть после <code>#</code>. Панель покажет ссылку только один раз.</p>",
   "setup.b0.items.2.title": "Добавьте источник «Браузер» в OBS",

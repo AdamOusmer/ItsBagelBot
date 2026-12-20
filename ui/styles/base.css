@@ -7,7 +7,7 @@
     *,
     *::before,
     *::after {
-        corner-shape: squircle;
+        corner-shape: var(--bb-corner-shape);
     }
 
     h1, h2, h3, h4, h5, h6 {

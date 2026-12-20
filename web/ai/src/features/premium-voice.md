@@ -41,7 +41,7 @@ Assistants answering Premium voice questions or helping channel owners configure
 
 ## Set up and test
 
-1. Sign in as the channel owner, open [{{console:nav.voice}}](https://dashboard.itsbagelbot.com/voice), enable **{{console:voice.enable}}**, and save.
+1. Sign in as the channel owner, open [{{console:nav.voice}}](https://dashboard.itsbagelbot.com/voice), and choose a default voice.
 2. In **{{console:voice.overlayTitle}}**, choose **{{console:voice.overlayCreate}}** and copy the full link, including the part after `#`. The dashboard shows the link once.
 3. In OBS, add a Browser Source to the scene, paste the link into **URL**, and use a small size such as 320 × 80. Tick **Control audio via OBS**.
 4. Choose the default voice and decide whether Cheers and resubscription messages speak. Pick their styles, set the minimum Bits for Cheers, and save.

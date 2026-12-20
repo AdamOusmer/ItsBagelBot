@@ -14,7 +14,7 @@
     display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box;
     padding: 8px 12px; text-align: left; cursor: pointer;
     font-family: var(--bb-font-body); color: var(--bb-white);
-    min-height: 36px;
+    min-height: var(--bb-control-height);
   }
   .bb-select__trigger[hidden] { display: none; }
   .bb-select__trigger:hover, .bb-select__trigger[aria-expanded='true'], .bb-select__trigger:focus-visible {
@@ -24,31 +24,73 @@
   .bb-select__trigger.is-placeholder { color: var(--bb-muted); }
   .bb-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bb-select__trigger .bb-select__chevron {
-    flex: none; width: 14px; height: 14px; fill: none;
+    flex: none; width: 16px; height: 16px; fill: none;
     stroke: var(--bb-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   }
+  .bb-select__trigger[aria-expanded='true'] .bb-select__chevron {
+    transform: rotate(180deg);
+    stroke: var(--bb-muted-soft);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bb-select__chevron { transition: transform var(--bb-dur-fast) ease; }
+  }
+  .bb-picker-panel--dropdown:has(.bb-select__list) {
+    padding: 6px;
+    border: 0;
+    border-radius: calc(var(--bb-control-compact) + 6px);
+    box-shadow: inset 0 1px 0 rgba(var(--bb-white-rgb), .055), 0 10px 26px -8px rgba(var(--bb-shadow-rgb), .48);
+  }
+  .bb-picker-panel--sheet:has(.bb-select__list) .bb-picker-panel__grabber {
+    background: rgba(var(--bb-white-rgb), .2);
+  }
   .bb-select__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; outline: none; }
-  .bb-select__option { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: var(--bb-radius-sm); cursor: pointer; }
-  .bb-select__option.active { background: var(--bb-glass-fill-2); }
-  .bb-select__option[aria-selected='true'] .bb-select__label { color: var(--bb-green-glow); }
+  .bb-select__option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 38px;
+    padding: 6px 30px 6px 8px;
+    gap: 2px;
+    overflow-wrap: anywhere;
+    border-radius: var(--bb-control-compact);
+    cursor: pointer;
+  }
+  .bb-picker-panel--sheet .bb-select__option { min-height: 44px; }
+  .bb-select__option.active { background: rgba(var(--bb-white-rgb), .075); }
+  .bb-select__option[aria-selected='true'] .bb-select__label { color: var(--bb-white); font-weight: 600; }
+  .bb-select__option[aria-selected='true']::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: 6px;
+    height: 11px;
+    border: solid var(--bb-tan-light);
+    border-width: 0 1.75px 1.75px 0;
+    transform: translateY(-62%) rotate(45deg);
+  }
+  @media (forced-colors: active) {
+    .bb-select__option.active { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
   .bb-select__option[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
-  .bb-select__label { font-family: var(--bb-font-body); font-size: 13px; color: var(--bb-white); }
-  .bb-select__description { font-family: var(--bb-font-mono); font-size: 10.5px; color: var(--bb-muted); }
+  .bb-select__label { font-family: var(--bb-font-body); font-size: 13.5px; color: var(--bb-muted-soft); }
+  .bb-select__description { font-family: var(--bb-font-body); font-size: 12px; color: var(--bb-muted); }
   .bb-select__group { padding: 8px 10px 3px; font-family: var(--bb-font-body); font-size: 11px; color: var(--bb-muted); }
   .bb-select__empty { margin: 0; padding: 6px 2px; font-family: var(--bb-font-body); font-size: 12px; font-style: italic; color: var(--bb-muted); }
   @media (pointer: coarse) { .bb-select__trigger, .bb-select__option { min-height: 44px; } }
 
   .bb-select__trigger.bb-select__trigger {
-    background: var(--bb-elev-2);
+    background: color-mix(in srgb, var(--bb-control-surface) 66%, var(--bb-black));
     box-shadow: var(--bb-depth-1);
   }
   .bb-select__trigger.bb-select__trigger:is(:hover, [aria-expanded='true']) {
     border-color: transparent;
     background: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 7%);
-    box-shadow: var(--bb-depth-2);
+    box-shadow: var(--bb-depth-1);
   }
   .bb-select__trigger.bb-select__trigger:focus-visible {
     border-color: transparent;
-    box-shadow: 0 0 0 2px var(--bb-bg-0), 0 0 0 4px var(--bb-focus);
+    box-shadow: inset 0 0 0 2px var(--bb-tab-focus);
   }
 }

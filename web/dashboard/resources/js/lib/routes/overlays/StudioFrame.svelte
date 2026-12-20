@@ -145,7 +145,7 @@
 
 {#if page}
   <EditorStage class="bb-editor-stage--compact-panels bb-editor-stage--docked"
-    style="--stage-bar-h: 80px; --editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
+    style="--stage-bar-h: max(80px, calc(var(--bb-topbar-height) + 12px)); --editor-panel-left: 268px; --editor-panel-right: 360px;" height="100dvh" topInset="0px"
     leftPanel={gallery && (desktop.current || stylesOpen) ? leftPanel : undefined} leftPanelHidden={!stylesOpen}
     rightPanel={settingsOpen ? rightPanel : undefined}>
     <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>

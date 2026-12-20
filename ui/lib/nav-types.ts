@@ -14,6 +14,7 @@ export interface UiNavLink {
   label: string;
   icon?: IconName;
   current?: boolean;
+  pending?: boolean;
   locked?: boolean;
   lockedHint?: string;
   count?: string | number;
@@ -66,6 +67,9 @@ export interface UiTopbarContext {
   subject?: string;
   subjectPost?: string;
   scopesTitle?: string;
+  sharedLabel?: string;
+  actingLabel?: string;
+  signedInLabel?: string;
   actions: UiContextAction[];
 }
 

@@ -8,7 +8,7 @@
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import Mark from '@bagel/ui/svelte/Mark.svelte';
+  import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
@@ -47,7 +47,6 @@
 
   const kind = $derived(ui?.kind ?? 'online');
   const tone = $derived(statusTone(kind));
-  const live = $derived(kind === 'online');
 
   const strip = $derived(kind === 'online');
 
@@ -115,7 +114,7 @@
   <div class="ov-status-wrap">
     <Card as="section" aria-label={t('overview.statusHeading')}>
       <div class="ov-strip">
-        <span class="strip-dot"><Mark variant={live ? 'solid' : 'hollow'} size="7px" /></span>
+        <StatusDot {tone} flat />
         <Heading level={6} as="span" variant="title">{title}</Heading>
         <div class="ov-strip__spacer"></div>
         {#if isDelegate}
@@ -145,7 +144,7 @@
           </div>
 
           <p class="ov-status__state tone-{tone}">
-            <span class="dot"><Mark variant={live ? 'solid' : 'hollow'} size="8px" /></span>
+            <StatusDot {tone} flat />
             <span class="state-text">{title}</span>
           </p>
           {#if detail}<p class="ov-status__detail">{detail}</p>{/if}
@@ -220,13 +219,6 @@
     .ov-strip .ov-strip__spacer {flex:0 0 100%;height:0}
     .ov-status-wrap:has(.ov-strip) {--card-pad: 26px 0 22px}
   }
-  .strip-dot {
-    display: grid;
-    place-items: center;
-    flex: 0 0 11px;
-    height: 11px;
-    color: var(--bb-status-success);
-  }
   .ov-strip__ghost {
     display: contents;
     visibility: hidden;
@@ -254,23 +246,7 @@
     line-height: 1.1;
     color: var(--bb-white);
   }
-  .dot {
-    display: contents;
-    color: var(--bb-muted);
-  }
-  .tone-success .dot {
-    color: var(--bb-status-success);
-  }
-  .tone-error .dot {
-    color: var(--bb-status-danger);
-  }
-  .tone-warning .dot {
-    color: var(--bb-status-warning);
-  }
-  .tone-success .state-text {
-    color: var(--bb-white);
-  }
-  .tone-error .state-text {
+  .tone-danger .state-text {
     color: var(--bb-status-danger-fg);
   }
   .tone-warning .state-text {

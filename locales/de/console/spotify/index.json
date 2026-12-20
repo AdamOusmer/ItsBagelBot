@@ -8,7 +8,11 @@
   "masterAria": "Musikwünsche umschalten",
   "masterFail": "Der Schalterzustand konnte nicht gespeichert werden.",
   "masterHintOff": "Wünsche sind pausiert. Keiner der Wege reiht Songs ein, bis du das Modul aktivierst.",
-  "masterHintOn": "!sr und die Belohnung sind aktiv. Wünsche werden während deines Streams eingereiht.",
+  "masterHintOn": "Unter Wünsche legst du fest, wie Zuschauer Songs hinzufügen können.",
+  "sections": {
+    "requests": "Wünsche",
+    "limits": "Limits"
+  },
   "masterLabel": "Musikwünsche aktivieren",
   "saveChanges": "Änderungen speichern",
   "saving": "Wird gespeichert…",

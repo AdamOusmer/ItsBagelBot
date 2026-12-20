@@ -43,7 +43,6 @@ function maxSecondsError(value: string) {
 
 const accountValidators = {
   voice: (value) => isVoice(value) ? null : 'voice.invalidVoice',
-  enabled: validators.enabled,
   max_seconds: maxSecondsError
 } satisfies Record<string, FieldValidator>;
 
@@ -68,9 +67,8 @@ function firstError(values: Record<string, string>, validatorFor: (key: string) 
 }
 
 function accountSettings(values: Record<string, string>) {
-  const settings: { voice?: (typeof CLOUD_VOICES)[number]; enabled?: boolean; max_seconds?: number } = {};
+  const settings: { voice?: (typeof CLOUD_VOICES)[number]; max_seconds?: number } = {};
   if (isVoice(values.voice)) settings.voice = values.voice;
-  if ('enabled' in values) settings.enabled = values.enabled === 'true';
   if ('max_seconds' in values) settings.max_seconds = Number(values.max_seconds);
   return settings;
 }

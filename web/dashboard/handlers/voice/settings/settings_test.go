@@ -30,7 +30,7 @@ func merged(base, extra settings.Fields) settings.Fields {
 }
 
 func TestParseVoiceRefusals(t *testing.T) {
-	account := settings.Fields{"voice": "Kore", "enabled": "true", "max_seconds": "120", "expected_rev": "9"}
+	account := settings.Fields{"voice": "Kore", "max_seconds": "120", "expected_rev": "9"}
 	cases := []struct {
 		name   string
 		fields settings.Fields
@@ -43,7 +43,7 @@ func TestParseVoiceRefusals(t *testing.T) {
 		{"negative revision", merged(account, settings.Fields{"expected_rev": "-1"}), settings.InvalidInput},
 		{"wrong voice casing", merged(account, settings.Fields{"voice": "kore"}), "voice.invalidVoice"},
 		{"missing voice", merged(account, settings.Fields{"voice": ""}), "voice.invalidVoice"},
-		{"invalid switch", merged(account, settings.Fields{"enabled": "yes"}), settings.InvalidInput},
+		{"retired account switch", settings.Fields{"enabled": "false"}, settings.InvalidInput},
 		{"below the minimum", merged(account, settings.Fields{"max_seconds": "4"}), "voice.invalidMaxLength"},
 		{"above the maximum", merged(account, settings.Fields{"max_seconds": "121"}), "voice.invalidMaxLength"},
 		{"fractional seconds", merged(account, settings.Fields{"max_seconds": "5.5"}), "voice.invalidMaxLength"},
@@ -77,7 +77,6 @@ func TestParseVoiceAccepts(t *testing.T) {
 		accountSet bool
 	}{
 		{"voice only, no revision", settings.Fields{"voice": "Charon"}, 0, false, true},
-		{"switch with revision", settings.Fields{"enabled": "false", "expected_rev": "9"}, 0, true, true},
 		{"limit with revision", settings.Fields{"max_seconds": "60", "expected_rev": "7"}, 0, true, true},
 		{"only sent alert keys", settings.Fields{"ttsMinBits": "100", "cheerTtsStyle": "calm", "expected_rev": "9"}, 2, true, false},
 		{"alerts and settings", settings.Fields{"ttsLiveOnly": "true", "voice": "Zephyr", "expected_rev": "9"}, 1, true, true},
@@ -93,15 +92,10 @@ func TestParseVoiceAccepts(t *testing.T) {
 }
 
 func TestAccountPatchKeepsTheRestOfTheSettings(t *testing.T) {
-	save, _ := settings.ParseVoice(settings.Fields{"enabled": "false", "expected_rev": "9"})
-	stored := overlaysrpc.TtsSettings{Enabled: true, Voice: "Puck", MaxSeconds: 45}
-	got := save.Account.Apply(stored)
-	want := overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 45}
-	if got.Voice != want.Voice || got.MaxSeconds != want.MaxSeconds {
+	save, _ := settings.ParseVoice(settings.Fields{"max_seconds": "60", "expected_rev": "9"})
+	stored := overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 45}
+	if got := save.Account.Apply(stored); got != (overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 60}) {
 		t.Errorf("got %+v", got)
-	}
-	if got.Enabled {
-		t.Errorf("enabled stayed on: %+v", got)
 	}
 }
 

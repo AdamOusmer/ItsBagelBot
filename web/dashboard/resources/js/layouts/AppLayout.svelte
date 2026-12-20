@@ -3,9 +3,9 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/kit/styles/ui-console.css';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-  import { setOverlayLinks, setOverlayDraft, setStudioActions, studioPaths } from '#lib/routes/overlays/links';
+  import { overlayDestinations, setOverlayLinks, setOverlayDraft, setStudioActions, studioPaths } from '#lib/routes/overlays/links';
   import { router } from '@inertiajs/svelte';
-  import { page } from '$app/state';
+  import { navigating, page } from '$app/state';
   import { postAction } from '#lib/client-actions.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
@@ -118,12 +118,13 @@
   const items = $derived(dashboardNavItems({
     isDelegate, sections, section, t: navLabel,
     location: section === 'modules' ? path + page.url.hash : path,
-    moduleLinks: data.moduleNav,
-    overlayLinks: [
-      { href: '/overlays/hub', label: t('overlays.yours') },
-      { href: '/overlays/browse', label: t('overlays.songBrowse') }
-    ]
-  }));
+    moduleLinks: [],
+    overlayLinks: overlayDestinations(t)
+  }).map(item => ({
+    ...item,
+    pending: item.href === navigating.to?.url.pathname,
+    children: item.children?.map(child => ({ ...child, pending: child.href === navigating.to?.url.pathname }))
+  })));
   const groups = $derived.by(() => {
     const split = items.findIndex(item => item.href === '/billing' || item.href === '/settings');
     if (split < 1) return dashboardNavGroups(items, t);
@@ -131,9 +132,9 @@
   });
   const sectionLabels = $derived(sections.map((key) => data.navLabels[`nav.${key}`] ?? key));
   const topbarContext = $derived(buildConsoleContext(t, {
-    delegateLogin: data.delegateLogin,
+    delegateLogin: data.delegateLogin || data.delegateOf || undefined,
     sectionLabels,
-    login: data.login,
+    login: data.login || data.displayName,
     impersonatorLogin: data.impersonatorLogin
   }));
   const accountRole = $derived(consoleAccountRole(t, {
@@ -147,6 +148,7 @@
 </svelte:head>
 
 <ConsoleShell
+  class={studio ? 'dashboard-shell dashboard-shell--studio' : 'dashboard-shell'}
   brandSub={t('common.console')}
   crumbRoot="ItsBagelBot"
   {crumb}
@@ -167,13 +169,13 @@
 >
   {#snippet topActions()}
     {#if studio}
-      <span class="studio-actions bb-no-orbs">{@render studioActions.current?.()}</span>
+      <span class="studio-actions bb-no-orbs" class:in-session={!!topbarContext}>{@render studioActions.current?.()}</span>
     {:else}
       <span class="live-chip" class:live-chip--on={reconnecting} role="status" aria-live="polite">
         <StatusDot tone="warning" flat />
         <VisuallyHidden>{reconnecting ? t('topbar.reconnecting') : ''}</VisuallyHidden>
       </span>
-      <span class="status-link bb-no-orbs">
+      <span class="status-link bb-no-orbs" class:in-session={!!topbarContext}>
         <TextLink variant="quiet" href="https://status.itsbagelbot.com" external>
           {t('nav.status')}<VisuallyHidden> {t('common.opensInNewTab')}</VisuallyHidden>
         </TextLink>
@@ -215,6 +217,15 @@
 
 <style>
   .studio-actions { display: contents; }
+  .studio-actions.in-session {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  @media (max-width: 1279px) {
+    .studio-actions.in-session { flex: 1 0 100%; order: 3; }
+  }
   .bell-slot {
     width: 36px;
     height: 36px;
@@ -239,6 +250,9 @@
     white-space: nowrap;
   }
   @media (min-width: 761px) {
-    .status-link { display: inline; }
+    .status-link:not(.in-session) { display: inline; }
+  }
+  @media (min-width: 1280px) {
+    .status-link.in-session { display: inline; }
   }
 </style>

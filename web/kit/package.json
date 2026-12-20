@@ -46,6 +46,7 @@
     "./i18n/static": "./lib/i18n/static.ts",
     "./i18n/flat": "./lib/i18n/flat.ts",
     "./i18n/fs": "./lib/i18n/tree-fs.ts",
+    "./styles/product.css": "./styles/product.css",
     "./styles/tokens.css": "./styles/tokens.css",
     "./styles/console.css": "./styles/console.css",
     "./styles/ui-console.css": "./styles/ui-console.css",

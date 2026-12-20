@@ -25,7 +25,7 @@ func TestTtsDefaultsAndSave(t *testing.T) {
 		revision uint64
 		wantErr  error
 	}{
-		{"valid", overlaysrpc.TtsSettings{Enabled: false, Voice: "Puck", MaxSeconds: 45}, 1, nil},
+		{"valid", overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 45}, 1, nil},
 		{"stale", overlaysrpc.DefaultTtsSettings(), 9, repository.ErrRevisionConflict},
 		{"invalid length", overlaysrpc.TtsSettings{MaxSeconds: 4}, 1, repository.ErrInvalidConfig},
 		{"invalid voice", overlaysrpc.TtsSettings{Voice: "puck", MaxSeconds: 5}, 1, repository.ErrInvalidConfig},

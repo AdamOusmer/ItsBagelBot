@@ -133,7 +133,6 @@
   "replyFilterNone": "No replies match.",
   "statusFilterLabel": "Filter by status",
   "filterAll": "All",
-  "filterOn": "On",
   "lockedHint": "Premium only. Upgrade to change this.",
   "voiceEvent": {
     "tts": "TTS",

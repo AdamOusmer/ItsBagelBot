@@ -163,32 +163,14 @@ func TestRewardFailureBodyCarriesTheStatus(t *testing.T) {
 	}
 }
 
-func TestRevisionFieldReadsLikeJavascriptNumber(t *testing.T) {
-	cases := []struct{ raw, want string }{
-		{"", ""},
-		{"7", `"expected_revision":7`},
-		{" 7 ", `"expected_revision":7`},
-		{" ", `"expected_revision":0`},
-		{"0x10", `"expected_revision":16`},
-		{"1e1", `"expected_revision":10`},
-		{"1.5", ""},
-		{"abc", ""},
-		{"Infinity", ""},
-		{"9007199254740993", ""},
-	}
-	for _, c := range cases {
-		t.Run("revision "+c.raw, func(t *testing.T) {
-			g := premiumRig(t)
-			subject := g.Svc.Config.Subjects.Modules + ".automation.set_enabled"
-			g.Answer(t, subject, `{}`)
-			g.Client.PostJSON("/automations?/setEnabled", map[string]string{"id": "a", "revision": c.raw})
-			seen := g.Seen(subject)
-			if len(seen) != 1 {
-				t.Fatalf("seen = %v, want 1 request", seen)
-			}
-			if strings.Contains(seen[0], "expected_revision") != (c.want != "") || !strings.Contains(seen[0], c.want) {
-				t.Fatalf("request %v lacks %q", seen, c.want)
-			}
+func TestOldAutomationLinksOpenRecipes(t *testing.T) {
+	for _, c := range []struct{ from, to string }{
+		{"/automations", "/flows"},
+		{"/automations/new", "/flows/new"},
+		{"/automations/saved-123", "/flows/a-saved-123"},
+	} {
+		t.Run(c.from, func(t *testing.T) {
+			premiumRig(t).Client.Get(c.from).AssertRedirect(c.to)
 		})
 	}
 }

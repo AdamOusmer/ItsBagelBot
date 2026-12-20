@@ -39,6 +39,7 @@
   import { SONGQUEUE_MODULE } from '@bagel/kit/catalog/songqueue';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import Input from '@bagel/ui/svelte/Input.svelte';
+  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import type { QueueView } from '#lib/wire/songqueue';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
@@ -271,7 +272,7 @@
 
   onMount(() => {
     const poll = setInterval(() => {
-      if (!document.hidden) void refreshQueue(false);
+      if (!document.hidden && section === 'queue') void refreshQueue(false);
     }, QUEUE_POLL_MS);
     return () => clearInterval(poll);
   });
@@ -303,6 +304,21 @@
 
   const feedback = $derived(spotifyFeedback(data.errorSlug, t));
   const repair = $derived(grantRevoked || scopeGap.length > 0 || feedback.invalidClient);
+
+  let selectedSection = $state<string | null>(null);
+  const section = $derived(selectedSection ?? (repair ? 'connection' : 'queue'));
+  const sections = $derived([
+    { value: 'queue', label: t('spotify.queue.title') },
+    { value: 'requests', label: t('spotify.sections.requests') },
+    { value: 'limits', label: t('spotify.sections.limits') },
+    ...(songCommands.length ? [{ value: 'commands', label: t('nav.commands') }] : []),
+    { value: 'connection', label: t('spotify.connection.title') }
+  ]);
+
+  function selectSection(value: string) {
+    selectedSection = value;
+    if (value === 'queue' && Date.now() - queueAt >= QUEUE_POLL_MS) void refreshQueue(false);
+  }
 
   let connectionCard = $state<ReturnType<typeof SpotifyConnectionCard>>();
   let connectionAction = $state<'disconnect' | 'clearApp' | null>(null);
@@ -609,40 +625,40 @@
 
   {@render spotifyScopeWarning(false)}
 
-  {#snippet connection()}
-    <SpotifyConnectionCard
-      bind:this={connectionCard}
-      invalidClient={feedback.invalidClient}
-      {app}
-      {scopeGap}
-      {grantRevoked}
-      redirectUri={data.redirectUri ?? ''}
-      handoffUrl={data.handoffUrl ?? ''}
-      onRemoveApp={() => (connectionAction = 'clearApp')}
-      onDisconnect={() => (connectionAction = 'disconnect')}
-    />
-  {/snippet}
-
   <div class="setup">
-    <SpotifyQueueCard
-      {queue}
-      updatedAt={queueAt}
-      refreshing={queueRefreshing}
-      {skipping}
-      srEnabled={sr.enabled}
-      redeemEnabled={redeem.enabled}
-      onRefresh={() => refreshQueue(true)}
-      onSkip={() => skipForm?.requestSubmit()}
-      onRemove={(requests) => (removal = [...requests])}
-      onEnableSr={enableSr}
-    />
+    <div class="song-nav">
+      <SegmentedControl even plain label={t('nav.songqueue')} options={sections} value={section} onValueChange={selectSection} />
+    </div>
+    <div class="song-picker">
+      <Select fill label={t('nav.songqueue')} options={sections} bind:value={() => section, selectSection} />
+    </div>
 
-    {#if repair}
-      {@render connection()}
+    {#if repair && section !== 'connection'}
+      <AlertBanner tone="warning">
+        {t('spotify.connection.needsReconnectPill')}
+        {#snippet actions()}
+          <Button variant="secondary" onclick={() => selectSection('connection')}>{t('spotify.connection.title')}</Button>
+        {/snippet}
+      </AlertBanner>
     {/if}
 
-    <div class="paths">
-      <section class="request-path settings-row">
+    {#if section === 'queue'}
+      <SpotifyQueueCard
+        {queue}
+        updatedAt={queueAt}
+        refreshing={queueRefreshing}
+        {skipping}
+        srEnabled={sr.enabled}
+        redeemEnabled={redeem.enabled}
+        onRefresh={() => refreshQueue(true)}
+        onSkip={() => skipForm?.requestSubmit()}
+        onRemove={(requests) => (removal = [...requests])}
+        onEnableSr={enableSr}
+      />
+    {/if}
+
+    <div hidden={section !== 'requests'}>
+      <section class="settings-row">
         <div class="path-head">
           <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="commands" size={20} />{t('spotify.sr.title')}</span></Heading>
           <Text size="sm" tone="muted">{t('spotify.sr.help')}</Text>
@@ -678,7 +694,7 @@
 
       </section>
 
-      <section class="request-path settings-row">
+      <section class="settings-row">
         <div class="path-head">
           <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="gem" size={20} />{t('spotify.redeem.title')}</span></Heading>
           <Text size="sm" tone="muted">{t('spotify.redeem.help')}</Text>
@@ -748,65 +764,87 @@
       </div>
     </div>
 
-    <form method="POST" action="?/quotas" class="quotas settings-row" use:enhance={quotasSubmit}>
-      <div class="path-head">
-        <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="lanes" size={20} />{t('spotify.quota.title')}</span></Heading>
-        <Text size="sm" tone="muted">{t('spotify.quota.help')}</Text>
-      </div>
-      <div class="quota-grid">
-        {#each SPOTIFY_QUOTA_TIERS as tier (tier)}
-          <Field label={t(QUOTA_LABEL_KEYS[tier])}>
+    <div hidden={section !== 'limits'}>
+      <form method="POST" action="?/quotas" class="quotas" use:enhance={quotasSubmit}>
+        <section class="settings-row">
+          <div class="path-head">
+            <Heading level={5} as="h2"><span class="path-title"><FlowIcon name="lanes" size={20} />{t('spotify.quota.title')}</span></Heading>
+            <Text size="sm" tone="muted">{t('spotify.quota.help')}</Text>
+          </div>
+          <div class="quota-grid">
+            {#each SPOTIFY_QUOTA_TIERS as tier (tier)}
+              <Field label={t(QUOTA_LABEL_KEYS[tier])}>
+                <Input
+                  fill
+                  name={`quota_${tier}`}
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder={t('spotify.quota.unlimited')}
+                  bind:value={quotaDraft[tier]}
+                />
+              </Field>
+            {/each}
+          </div>
+        </section>
+        <section class="settings-row">
+          <div class="path-head">
+            <Heading level={5} as="h2">{t('spotify.quota.queueLength')}</Heading>
+            <div id="queue-limit-hint">
+              <Text size="sm" tone="muted">{t('spotify.quota.queueLengthHint')}</Text>
+            </div>
+          </div>
+          <div class="quota-grid">
             <Input
               fill
-              name={`quota_${tier}`}
+              name="max_depth"
+              aria-label={t('spotify.quota.queueLength')}
+              aria-describedby="queue-limit-hint"
               type="number"
               min={1}
               step={1}
               placeholder={t('spotify.quota.unlimited')}
-              bind:value={quotaDraft[tier]}
+              bind:value={depthDraft}
             />
-          </Field>
-        {/each}
-      </div>
-      <div class="queue-limit">
-        <Field label={t('spotify.quota.queueLength')}>
-          <Input
-            fill
-            name="max_depth"
-            aria-describedby="queue-limit-hint"
-            type="number"
-            min={1}
-            step={1}
-            placeholder={t('spotify.quota.unlimited')}
-            bind:value={depthDraft}
-          />
-        </Field>
-        <div class="limit-hint" id="queue-limit-hint">
-          <Text size="sm" tone="muted">{t('spotify.quota.queueLengthHint')}</Text>
+          </div>
+        </section>
+        <div class="limit-save">
+          {#if quotaDirty}<Text size="sm" tone="muted">{t('spotify.unsavedChanges')}</Text>{/if}
+          <Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button>
         </div>
-        <div class="limit-save"><Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button></div>
-      </div>
-    </form>
-  </div>
-
-  {#if songCommands.length}
-    <div class="cmd-block">
-      <DeckList plain>
-        <ModuleCommandList
-          moduleId="songqueue"
-          commands={songCommands}
-          sectionId="song-commands"
-          headingId="spotify-cmds-h"
-          disabledTriggers={triggers.value}
-          status={triggers.status}
-          onDisabledTriggersChange={triggers.save}
-        />
-      </DeckList>
+      </form>
     </div>
-  {/if}
-  {#if !repair}
-    <div class="account-settings">{@render connection()}</div>
-  {/if}
+
+    {#if songCommands.length}
+      <div hidden={section !== 'commands'}>
+        <DeckList plain>
+          <ModuleCommandList
+            moduleId="songqueue"
+            commands={songCommands}
+            sectionId="song-commands"
+            headingId="spotify-cmds-h"
+            disabledTriggers={triggers.value}
+            status={triggers.status}
+            onDisabledTriggersChange={triggers.save}
+          />
+        </DeckList>
+      </div>
+    {/if}
+
+    <div hidden={section !== 'connection'}>
+      <SpotifyConnectionCard
+        bind:this={connectionCard}
+        invalidClient={feedback.invalidClient}
+        {app}
+        {scopeGap}
+        {grantRevoked}
+        redirectUri={data.redirectUri ?? ''}
+        handoffUrl={data.handoffUrl ?? ''}
+        onRemoveApp={() => (connectionAction = 'clearApp')}
+        onDisconnect={() => (connectionAction = 'disconnect')}
+      />
+    </div>
+  </div>
 </section>
 {/if}
 
@@ -869,17 +907,16 @@
     --song-rule: 1px solid rgba(var(--bb-white-rgb), .12);
   }
   .master { width: min(100cqw, 390px); }
-  .setup { padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--song-gap); }
+  .setup { padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .path-head { display: grid; gap: 8px; margin-bottom: 24px; }
   .path-title { display: inline-flex; align-items: center; gap: 12px; }
   .enable-row { margin-bottom: 20px; }
-  .paths {
+  .song-picker { display: none; }
+  .settings-row + .settings-row {
+    margin-top: 28px;
+    padding-top: 28px;
     border-top: var(--song-rule);
-    padding-top: var(--song-gap);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
   }
-  .request-path + .request-path { margin-top: var(--song-gap); }
   .settings-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -891,24 +928,21 @@
   .reward-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 24px; min-height: 0; }
   .reward-slot { padding-top: 4px; }
   .perm-hint { padding-block: 8px 14px; }
-  .cmd-block, .quotas { border-top: var(--song-rule); padding-top: var(--song-gap); }
-  .cmd-block, .account-settings { margin-top: var(--song-gap); }
   .quotas { --field-mb: 0; }
-  .quota-grid, .queue-limit {
+  .quota-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     align-items: end;
   }
-  .queue-limit { margin-top: 24px; }
-  .limit-save { justify-self: end; }
-  .limit-hint { grid-column: span 2; justify-self: start; display: flex; align-items: center; min-height: 40px; }
+  .limit-save { display: flex; align-items: center; justify-content: end; gap: 16px; margin-top: 24px; }
   @container (max-width: 900px) {
     .settings-row { grid-template-columns: minmax(0, 1fr); }
     .settings-row .path-head { grid-row: auto; }
   }
   @container (max-width: 700px) {
-    .quota-grid, .queue-limit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .limit-hint { grid-row: 2; min-height: 0; }
+    .quota-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .song-nav { display: none; }
+    .song-picker { display: block; }
   }
 </style>

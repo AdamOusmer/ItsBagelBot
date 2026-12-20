@@ -4,8 +4,6 @@
 export const routeIds = {
   Overview: '/(app)',
   Commands: '/(app)/commands',
-  Automations: '/(app)/automations',
-  AutomationEditor: '/(app)/automations/[id]',
   Flows: '/(app)/flows',
   FlowEditor: '/(app)/flows/[id]',
   Counters: '/(app)/counters',

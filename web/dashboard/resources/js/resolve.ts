@@ -17,7 +17,11 @@ const pages: Record<string, PageModule> = import.meta.env.DEV
   ? import.meta.glob<ResolvedComponent>('./pages/**/*.svelte')
   : import.meta.glob<ResolvedComponent>(['./pages/**/*.svelte', '!./pages/BillingDemoCheckout.svelte']);
 
-function defaultLayout(name: string): Layout[] {
+async function defaultLayout(name: string): Promise<Layout[]> {
+  if (name === 'OverlaysHub' || name === 'OverlaysBrowse') {
+    const { default: OverlaysLayout } = await import('./layouts/OverlaysLayout.svelte');
+    return [RootLayout, AppLayout, OverlaysLayout];
+  }
   return groupOf(name) === '(app)' ? [RootLayout, AppLayout] : [RootLayout];
 }
 
@@ -31,5 +35,5 @@ export async function resolvePage(name: string, page?: Page) {
   const load = pages[`./pages/${name}.svelte`];
   if (!load) throw new Error(`Unknown Inertia page: ${name}`);
   const module = await load();
-  return { default: plainProps(module.default), layout: module.layout ?? defaultLayout(name) };
+  return { default: plainProps(module.default), layout: module.layout ?? await defaultLayout(name) };
 }

@@ -8,7 +8,11 @@
   "masterAria": "Activer ou désactiver les demandes de musiques",
   "masterFail": "Impossible d'enregistrer l'interrupteur.",
   "masterHintOff": "Les demandes sont en pause. Aucun chemin n'alimente la file tant que le module est désactivé.",
-  "masterHintOn": "!sr et la récompense sont actifs. Les demandes s'enchaînent pendant votre stream.",
+  "masterHintOn": "Dans Demandes, choisis comment ton public peut ajouter des titres.",
+  "sections": {
+    "requests": "Demandes",
+    "limits": "Limites"
+  },
   "masterLabel": "Activer les demandes de musiques",
   "saveChanges": "Enregistrer les modifications",
   "saving": "Enregistrement…",

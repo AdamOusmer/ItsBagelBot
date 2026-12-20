@@ -213,9 +213,10 @@ export const GENERATED_MODULES = {
     "description": "Build your own chains: pick a trigger, add conditions, and line up actions the bot runs for you.",
     "category": "Chat",
     "defaultEnabled": false,
+    "section": true,
     "beta": true,
     "replies": [],
-    "href": "/automations",
+    "href": "/flows",
     "delegateSections": [
       "modules"
     ]

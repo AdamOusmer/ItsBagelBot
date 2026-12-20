@@ -2,11 +2,11 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { navigating } from '$app/state';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES, defaultSongsConfig, defaultPoweredConfig, type SongStyle } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -49,7 +49,9 @@
   ]);
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(t(target ? 'overlays.changeStyle' : 'overlays.songBrowse'));
-  const tabs = $derived(categories.map(c => ({ href: c.href, label: c.label, count: c.count, current: c.id === category })));
+  const tabs = $derived(categories.map(({ href, label, count, id }) => ({
+    href, label, count, current: id === category, pending: href === navigating.to?.url.pathname
+  })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category !== 'widgets');
   const editor = $derived(target ? editorUrl(category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
@@ -107,18 +109,15 @@
     setup={{ app: spotify.app, redirectUri: spotify.redirectUri, handoffUrl: '',
       ...spotifyFeedback(spotify.errorSlug, t) }} />
 {:else}
-{#key category}
-<section class="screen active library">
-  <DashboardAurora />
-  <PageHead compact {title} description={active.line}>
-    {#snippet trailing()}
-      {#if target}
+<div class="library" class:change-style={!!target}>
+  {#if target}
+    <DashboardAurora />
+    <PageHead compact {title} description={active.line}>
+      {#snippet trailing()}
         <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { replace: true })}>{t('common.cancel')}</Button>
-      {:else}
-        <ButtonLink variant="secondary" href="/overlays/hub"><Icon name="arrowLeft" size={14} /><bb-fit>{t('overlays.yours')}</bb-fit></ButtonLink>
-      {/if}
-    {/snippet}
-  </PageHead>
+      {/snippet}
+    </PageHead>
+  {/if}
   <div class="dock">
     <div class="bar">
       <div class="lead">
@@ -160,17 +159,19 @@
       {/each}
     </Grid>
   {:else}
-    <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
-      premium={isPremium} onPick={(next) => run(() => choose(next))} />
+    {#key category}
+      <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
+        premium={isPremium} onPick={(next) => run(() => choose(next))} />
+    {/key}
   {/if}
-</section>
-{/key}
+</div>
 {/if}
 
 <style>
-  :global(#main-content:has(.library)) { container-type: inline-size; }
-  .library { --bb-muted: #cbd3d7; isolation: isolate; position: relative; padding-top: clamp(24px, 4cqw, 62px); }
-  .dock { container-type: inline-size; margin-block: clamp(36px, 5cqw, 80px) 24px; }
+  :global(#main-content:has(.change-style)) { container-type: inline-size; }
+  .change-style { --bb-muted: #cbd3d7; isolation: isolate; position: relative; padding-top: clamp(24px, 4cqw, 62px); }
+  .dock { container-type: inline-size; margin-bottom: 24px; }
+  .change-style .dock { margin-top: clamp(36px, 5cqw, 80px); }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .lead { flex: 1; }
   .picker { display: none; }

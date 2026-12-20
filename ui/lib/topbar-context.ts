@@ -13,6 +13,7 @@ export function topbarClasses(options: {
     'bb-topbar',
     !showBrand && 'bb-topbar--brandless',
     context && 'bb-topbar--ctx',
+    (context?.sharedLabel || context?.actingLabel) && 'bb-topbar--session',
     context && `bb-topbar--ctx-${context.tone}`,
     className || null,
   ]

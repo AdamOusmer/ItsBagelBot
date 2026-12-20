@@ -133,7 +133,6 @@
   "replyFilterNone": "Ninguna respuesta coincide.",
   "statusFilterLabel": "Filtrar por estado",
   "filterAll": "Todos",
-  "filterOn": "Activados",
   "lockedHint": "Solo Premium. Mejora tu plan para cambiar esto.",
   "voiceEvent": {
     "tts": "TTS",

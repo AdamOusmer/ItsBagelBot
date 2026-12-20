@@ -21,7 +21,7 @@
   "allowance.b1.rows.3.0": "VIP",
   "setup.heading": "Configura las alertas de voz",
   "setup.b0.items.0.title": "Abre Voz Premium en el panel",
-  "setup.b0.items.0.html": "<p>Inicia sesión como propietario del canal y abre <a href=\"https://dashboard.itsbagelbot.com/voice?lang=es\">Voz Premium</a>. Activa <b>Usar voz Premium para las alertas</b> y guarda los cambios.</p>",
+  "setup.b0.items.0.html": "<p>Inicia sesión como propietario del canal y abre <a href=\"https://dashboard.itsbagelbot.com/voice?lang=es\">Voz Premium</a>. Elige una voz predeterminada.</p>",
   "setup.b0.items.1.title": "Crea tu enlace para OBS",
   "setup.b0.items.1.html": "<p>En <b>Fuente de navegador de OBS</b>, elige <b>Crear enlace</b> y copia la URL completa, incluida la parte que va después de <code>#</code>. El panel solo la muestra una vez.</p>",
   "setup.b0.items.2.title": "Añade una fuente de navegador en OBS",

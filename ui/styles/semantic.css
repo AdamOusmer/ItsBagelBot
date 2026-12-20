@@ -6,6 +6,34 @@
 @layer bb.tokens {
 
 :root {
+    --bb-action-inset: 10px 14px;
+    --bb-primary-fill: var(--bb-white);
+    --bb-primary-hover: var(--bb-gray-1-dark);
+    --bb-tab-marker: "";
+    --bb-tab-selected: var(--bb-white);
+    --bb-range-fill: var(--bb-control-on);
+    --bb-range-thumb: var(--bb-control-thumb);
+    --bb-bar-radius: var(--bb-radius-md);
+    --bb-check-mark: rgb(var(--bb-white-pure-rgb));
+    --bb-check-radius: 5px;
+    --bb-tab-focus: var(--bb-muted);
+    --bb-control-compact: var(--bb-radius-sm);
+    --bb-control-height: 36px;
+    --bb-control-off: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 12%);
+    --bb-control-off-hover: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 18%);
+    --bb-control-on: var(--bb-green-glow);
+    --bb-control-on-hover: color-mix(in srgb, var(--bb-green-glow) 88%, var(--bb-mint));
+    --bb-control-surface: var(--bb-elev-2);
+    --bb-control-thumb: linear-gradient(180deg, rgb(var(--bb-white-pure-rgb)), var(--bb-gray-1-dark));
+    --bb-corner-shape: squircle;
+    --bb-meter-track: var(--bb-border);
+    --bb-option-fill: rgba(var(--bb-white-pure-rgb), .06);
+    --bb-range-hit: 0px;
+    --bb-range-reach: 9px;
+    --bb-range-thickness: 12px;
+    --bb-range-track: var(--bb-inset-bg);
+    --bb-switch-pad: 2px;
+
     --bb-bg-0: var(--bb-black);
     --bb-bg-1: var(--bb-card-bg);
     --bb-aurora-light: url('../assets/bolota-aurora.avif');
