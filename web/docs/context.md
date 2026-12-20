@@ -85,7 +85,7 @@ From `web/docs`: `bun run dev`, `bun run check:content`, `bun run check:diagrams
 The diagram check renders every Mermaid block in Chromium; install it with `bunx playwright install chromium`.
 From `web`: `bun test docs` covers Markdown policy, page-to-space mapping and catalog keys; build validates collection/rendering changes.
 From `web/docs`: `bun run adr:new "Decision title"` invokes [bin/adr](bin/adr),
-using Python 3, `.adr/template.md` and `.adr-dir`. Add the French record with the same number and filename.
+using Bun, `.adr/template.md` and `.adr-dir`. Add the French record with the same number and filename.
 When shared UI changed, also use its focused tests/build consumers instead of assuming a docs build
 checks every adapter contract. Verify diagram/navigation layout visually after relevant changes.
 
