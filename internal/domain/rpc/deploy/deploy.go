@@ -6,8 +6,12 @@ package deploy
 import "time"
 
 type (
-	SHA     string
-	Version string
+	RunID     string
+	SHA       string
+	Version   string
+	ImageName string
+	Tag       string
+	Digest    string
 )
 
 func ProtectedImages() []string {
@@ -129,6 +133,28 @@ type Stage struct {
 	Attempts  int        `json:"attempts,omitempty"`
 }
 
+type ImagePin struct {
+	Tag    Tag    `json:"tag"`
+	Digest Digest `json:"digest"`
+}
+
+type Outputs struct {
+	MergedPRs       []int  `json:"merged_prs,omitempty"`
+	ChangelogPR     int    `json:"changelog_pr,omitempty"`
+	ChangelogSHA    SHA    `json:"changelog_sha,omitempty"`
+	TagSHA          SHA    `json:"tag_sha,omitempty"`
+	ReleaseURL      string `json:"release_url,omitempty"`
+	BuildRunID      int64  `json:"build_run_id,omitempty"`
+	BuildRunURL     string `json:"build_run_url,omitempty"`
+	BuildRunAttempt int    `json:"build_run_attempt,omitempty"`
+
+	Digests  map[ImageName]ImagePin `json:"digests,omitempty"`
+	Services []string               `json:"services,omitempty"`
+
+	PinPR  int `json:"pin_pr,omitempty"`
+	PinSHA SHA `json:"pin_sha,omitempty"`
+}
+
 type Actor struct {
 	ID    string `json:"id"`
 	Login string `json:"login"`
@@ -138,6 +164,29 @@ type ChangelogEntry struct {
 	Title      map[string]string   `json:"title"`
 	Highlights map[string][]string `json:"highlights"`
 	Date       string              `json:"date,omitempty"`
+}
+
+type Run struct {
+	ID        RunID   `json:"id"`
+	Kind      RunKind `json:"kind"`
+	Version   Version `json:"version,omitempty"`
+	TargetSHA SHA     `json:"target_sha,omitempty"`
+	PRs       []int   `json:"prs,omitempty"`
+
+	Changelog  *ChangelogEntry `json:"changelog,omitempty"`
+	RollbackTo Version         `json:"rollback_to,omitempty"`
+	Services   []string        `json:"services,omitempty"`
+
+	Actor   Actor    `json:"actor"`
+	State   RunState `json:"state"`
+	Stages  []Stage  `json:"stages"`
+	Outputs Outputs  `json:"outputs"`
+	Failure *Failure `json:"failure,omitempty"`
+
+	CancelRequested bool `json:"cancel_requested,omitempty"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type CheckState string
@@ -180,3 +229,23 @@ type StartRequest struct {
 	RollbackTo Version         `json:"rollback_to,omitempty"`
 	Services   []string        `json:"services,omitempty"`
 }
+
+func (r *Run) CurrentStage() StageID {
+	for _, s := range r.Stages {
+		if !s.State.finished() {
+			return s.ID
+		}
+	}
+	return ""
+}
+
+func (r *Run) Stage(id StageID) *Stage {
+	for i := range r.Stages {
+		if r.Stages[i].ID == id {
+			return &r.Stages[i]
+		}
+	}
+	return nil
+}
+
+func (s StageState) finished() bool { return s == StateSucceeded || s == StateSkipped }

@@ -27,3 +27,14 @@ func TestStagesForReturnsCopy(t *testing.T) {
 		t.Error("caller mutated the shared table")
 	}
 }
+
+func TestCurrentStageSkipsFinished(t *testing.T) {
+	run := Run{Stages: []Stage{
+		{ID: StagePreflight, State: StateSucceeded},
+		{ID: StageMergePRs, State: StateSkipped},
+		{ID: StageBuild, State: StateFailed},
+	}}
+	if got := run.CurrentStage(); got != StageBuild {
+		t.Errorf("current stage %q, want %q", got, StageBuild)
+	}
+}
