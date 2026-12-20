@@ -39,6 +39,13 @@ describe('ColorPicker', () => {
     expect(html).toContain('--cp-color: #62a593');
   });
 
+  test('row trigger names the color and current value without a dropdown arrow', () => {
+    const html = svelteHtml(ColorPicker, { row: true, value: '#18181b', label: 'Color' });
+    expect(html).toContain('<bb-fit>Color</bb-fit>');
+    expect(html).toContain('>#18181B</span>');
+    expect(html).not.toContain('bb-color__chevron');
+  });
+
   test('compact trigger uses the shared button and swatch', () => {
     const html = svelteHtml(ColorPicker, { compact: true, value: '#62A593', label: 'Color' });
     expect(html).toContain('bb-btn--secondary');

@@ -121,6 +121,7 @@
   "songGradient": "Dégradé",
   "songCover": "Couleurs de pochette",
   "songProgressColor": "Couleur de la barre de progression",
+  "songColors": "Couleurs",
   "songColor": "Couleur",
   "songType": "Type",
   "songGradientKind": {
@@ -135,6 +136,7 @@
   "songFade": "Fondu",
   "songOpacity": "Opacité",
   "songAngle": "Direction",
+  "songPlayer": "Lecteur",
   "songUpNext": "À suivre",
   "songUpNextHint": "Affiche les prochaines demandes.",
   "invalidSongStyle": "Choisissez un style.",

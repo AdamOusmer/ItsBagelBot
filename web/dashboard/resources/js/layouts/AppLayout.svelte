@@ -148,7 +148,6 @@
 </svelte:head>
 
 <ConsoleShell
-  class={studio ? 'dashboard-shell dashboard-shell--studio' : 'dashboard-shell'}
   brandSub={t('common.console')}
   crumbRoot="ItsBagelBot"
   {crumb}

@@ -9,7 +9,10 @@
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import IconButton from '@bagel/ui/svelte/IconButton.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -114,12 +117,36 @@
     </Field>
   {:else}
     <Stack gap={0} hideWhenInert="collapse" inert={cover}>
-      <Field label={t('overlays.songColor')} for="{id}-color" fit>
-        <ColorPicker compact {swatches} label={t('overlays.songColor')} id="{id}-color" value={bg.stops[0]?.color ?? swatches[0]} disabled={!active || cover}
-          onValueChange={(color) => editStop(0, { color })} />
-      </Field>
+      <ColorPicker row {swatches} label={t('overlays.songColor')} id="{id}-color"
+        value={bg.stops[0]?.color ?? swatches[0]} disabled={!active || cover}
+        onValueChange={(color) => editStop(0, { color })} />
     </Stack>
   {/if}
+  <Stack gap={1} hideWhenInert="collapse" inert={!gradient}>
+    <Cluster justify="between" nowrap>
+      <Text as="span" size="sm" tone="muted">{t('overlays.songColors')}</Text>
+      <Cluster gap={1} nowrap>
+        <Stack gap={0} hideWhenInert="reserve" inert={!random}>
+          <Button size="sm" variant="ghost" onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
+            {t('overlays.songShuffle')}
+          </Button>
+        </Stack>
+        <IconButton size="sm" title={t('overlays.songRemove')} label={t('overlays.songRemove')} disabled={bg.stops.length <= 2} onclick={removeStop}>
+          <Icon name="minus" />
+        </IconButton>
+        <IconButton size="sm" title={t('overlays.songAdd')} label={t('overlays.songAdd')} disabled={gap < 0} onclick={() => addStop()}>
+          <Icon name="plus" />
+        </IconButton>
+      </Cluster>
+    </Cluster>
+    <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
+      onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
+      onRemove={removeStop} onEdit={(anchor) => { stopAnchor = anchor; stopOpen = !stopOpen; }} />
+    {#if gradient && stopAnchor}
+      <ColorPicker anchor={stopAnchor} bind:open={stopOpen} {swatches} label={t('overlays.songColor')}
+        value={bg.stops[selected]!.color} onValueChange={(color) => editStop(selected, { color })} />
+    {/if}
+  </Stack>
   {#each sliders as slider (slider.key)}
     <Stack gap={0} hideWhenInert="collapse" inert={!slider.visible}>
       <Field label={slider.label} tag={bg[slider.key] + slider.unit} fitCopy>
@@ -128,30 +155,4 @@
       </Field>
     </Stack>
   {/each}
-  <Stack gap={3} hideWhenInert="collapse" inert={!gradient}>
-    <GradientStops stops={bg.stops} {selected} label={t('overlays.songColor')} addLabel={t('overlays.songAdd')}
-      onSelect={(i) => index = i} onMove={(i, position) => editStop(i, { position })} onAdd={addStop}
-      onRemove={removeStop} onEdit={(anchor) => { stopAnchor = anchor; stopOpen = !stopOpen; }} />
-    {#if gradient && stopAnchor}
-      <ColorPicker anchor={stopAnchor} bind:open={stopOpen} {swatches} label={t('overlays.songColor')}
-        value={bg.stops[selected]!.color} onValueChange={(color) => editStop(selected, { color })} />
-    {/if}
-    <Grid min="28%" gap={2}>
-      <Stack gap={0} hideWhenInert="reserve" inert={gap < 0}>
-        <Button size="sm" variant="secondary" block onclick={() => addStop()}>
-          <bb-fit><span data-fit="">{t('overlays.songAdd')}</span></bb-fit>
-        </Button>
-      </Stack>
-      <Stack gap={0} hideWhenInert="reserve" inert={bg.stops.length <= 2}>
-        <Button size="sm" variant="secondary" block onclick={removeStop}>
-          <bb-fit><span data-fit="">{t('overlays.songRemove')}</span></bb-fit>
-        </Button>
-      </Stack>
-      <Stack gap={0} hideWhenInert="reserve" inert={!random}>
-        <Button size="sm" variant="secondary" block onclick={() => paint({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! })}>
-          <bb-fit><span data-fit="">{t('overlays.songShuffle')}</span></bb-fit>
-        </Button>
-      </Stack>
-    </Grid>
-  </Stack>
 </Stack>

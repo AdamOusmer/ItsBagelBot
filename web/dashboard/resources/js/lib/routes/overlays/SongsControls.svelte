@@ -8,6 +8,8 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ColorPicker from '@bagel/ui/svelte/ColorPicker.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
 
@@ -29,8 +31,8 @@
   }
 </script>
 
-<Stack gap={5}>
-  <Stack gap={1}>
+<Stack gap={4}>
+  <Stack gap={3}>
     <CardHead variant="list" headingLevel={2} title={t('overlays.songCustomization')}>
       {#snippet actions()}
         <div class="slot reset" inert={!config.background && !config.progress_color}>
@@ -43,18 +45,24 @@
     <BackgroundControls background={config.background} fallback={config.style === 'halo' ? HALO_BACKGROUND : undefined}
       allowCover onChange={value => setOverride('background', value)} />
   </Stack>
-  <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
-    hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
-    onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
-  <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
-    onCheckedChange={(checked) => setOverride('progress_color', checked ? '#62A593' : undefined)}>
-    {#snippet status()}
-      <div class="slot" inert={!config.progress_color}>
-        <ColorPicker compact {swatches} id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
-          value={config.progress_color ?? '#62A593'} onValueChange={value => setOverride('progress_color', value)} />
-      </div>
-    {/snippet}
-  </SwitchRow>
+  <Divider flush />
+  <Stack as="section" gap={3}>
+    <Heading level={6} as="h3">{t('overlays.songPlayer')}</Heading>
+    <Stack gap={1}>
+      <SwitchRow control="end" checked={config.up_next} label={t('overlays.songUpNext')}
+        hint={t('overlays.songUpNextHint')} hintId="songs-up-next-hint" fitCopy
+        onCheckedChange={(checked) => onChange({ ...config, up_next: checked })} />
+      <SwitchRow control="end" checked={!!config.progress_color} label={t('overlays.songProgressColor')} fitCopy
+        onCheckedChange={(checked) => setOverride('progress_color', checked ? '#62A593' : undefined)}>
+        {#snippet status()}
+          <div class="slot" inert={!config.progress_color}>
+            <ColorPicker compact {swatches} id="song-progress" label={t('overlays.songProgressColor')} disabled={!config.progress_color}
+              value={config.progress_color ?? '#62A593'} onValueChange={value => setOverride('progress_color', value)} />
+          </div>
+        {/snippet}
+      </SwitchRow>
+    </Stack>
+  </Stack>
 </Stack>
 
 <style>

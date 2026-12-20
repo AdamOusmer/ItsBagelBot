@@ -7,9 +7,8 @@
   import '@bagel/ui/styles/elements/dot-canvas.css';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
 
-  let { page, stylesOpen, wide, comparing, backdrop, ratio = 16 / 9, children }: {
+  let { page, wide, comparing, backdrop, ratio = 16 / 9, children }: {
     page: boolean;
-    stylesOpen: boolean;
     wide: boolean;
     ratio?: number;
     comparing: boolean;
@@ -19,7 +18,7 @@
   const { t } = getI18n();
 </script>
 
-<div class="stage-area" class:has-left={stylesOpen} class:embedded={!page}>
+<div class="stage-area" class:embedded={!page}>
   <div class={['stage-frame', backdrop, backdrop === 'dark' && 'bb-dot-canvas']} class:is-wide={wide} style:--preview-ratio={ratio}>
     {@render children()}
     <div class="compare-label" role="status">
@@ -33,15 +32,9 @@
 
 <style>
   .stage-area {
-    position: absolute;
-    inset: 76px calc(var(--editor-panel-right) + 32px) 84px 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo);
-  }
-  .stage-area.has-left {
-    inset-inline-start: calc(var(--editor-panel-left) + 24px);
   }
   .stage-frame {
     position: relative;
@@ -49,9 +42,9 @@
     max-width: 1000px;
     max-height: 100%;
     aspect-ratio: var(--preview-ratio);
-    border-radius: var(--bb-radius-lg);
+    border-radius: var(--bb-bar-radius);
     margin-block: 36px;
-    box-shadow: inset 0 0 0 1px rgba(var(--bb-white-rgb), 0.08), var(--bb-depth-3);
+    box-shadow: var(--bb-depth-2);
     transition: background var(--bb-dur-base) var(--bb-ease-out-expo);
   }
   .stage-area:not(.embedded) { container-type: size; }
@@ -87,12 +80,5 @@
     line-height: 24px;
     pointer-events: none;
   }
-  .stage-area.embedded { position: relative; inset: auto; }
-  @media (max-width: 1279px) {
-    .stage-area:not(.embedded) { inset: 76px 16px 84px; }
-  }
-  @media (max-width: 760px) {
-    .stage-area:not(.embedded) { inset: 134px 16px 148px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .stage-area, .stage-frame { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .stage-frame { transition: none; } }
 </style>
