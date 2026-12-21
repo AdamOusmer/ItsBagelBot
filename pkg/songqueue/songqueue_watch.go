@@ -148,8 +148,13 @@ func (o *SpotifyQueueObserver) pendingQueue(ctx context.Context, channel uint64)
 	if err = o.settle(ctx, channel, queue); err != nil {
 		return SongQueueSnapshot{}, err
 	}
-	pending := queue.WaitingSince > 0 || queue.expired()
-	if pending && o.Policy != nil {
+	if queue.expired() {
+		queue, err = o.pruneQueue(ctx, channel, ChannelReply{Enabled: true, Live: true})
+		if err != nil {
+			return SongQueueSnapshot{}, err
+		}
+	}
+	if queue.WaitingSince > 0 && o.Policy != nil {
 		queue, err = o.activeRequests(ctx, channel, queue)
 	}
 	return queue, err
