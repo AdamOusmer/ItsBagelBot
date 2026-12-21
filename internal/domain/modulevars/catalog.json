@@ -565,24 +565,6 @@
     ]
   },
   {
-    "id": "codm",
-    "groups": [
-      {
-        "name": "profile",
-        "fields": [
-          "player",
-          "level",
-          "rank",
-          "rankclass",
-          "rating",
-          "country",
-          "shortid"
-        ],
-        "message_key": "profileMessage"
-      }
-    ]
-  },
-  {
     "id": "clashroyale",
     "groups": [
       {

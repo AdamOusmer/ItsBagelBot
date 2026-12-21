@@ -87,40 +87,6 @@ const POLICY_ROWS: PolicyRow[] = [
       ]
     }
   },
-  {
-    name: 'CODM is a generic Stats profile module with the shared account settings',
-    id: 'codm',
-    want: {
-      label: 'CODM Profile',
-      category: 'Stats',
-      defaultEnabled: false,
-      replies: [
-        {
-          key: 'profile',
-          label: '!codm',
-          command: 'codm',
-          event: '!codm [UID/exact nickname]',
-          enableKey: 'profileEnabled',
-          messageKey: 'profileMessage',
-          defaultMessage: '{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}',
-          previewArgs: 'iFerg',
-          tokens: [
-            { name: 'codm:player', sample: 'iFerg' },
-            { name: 'codm:level', sample: '414' },
-            { name: 'codm:rank', sample: 'Master I' },
-            { name: 'codm:rankclass', sample: '21' },
-            { name: 'codm:rating', sample: '4590' },
-            { name: 'codm:country', sample: 'US' },
-            { name: 'codm:shortid', sample: 'IFERG' }
-          ]
-        }
-      ],
-      settings: [
-        { key: 'account', help: 'Default profile for the command. If blank, enter a CODM UID or exact nickname after !codm.' },
-        { key: 'linkedOnly' }
-      ]
-    }
-  },
   { name: 'govee shares Gear with Song Requests', id: 'govee', want: { category: 'Gear' } },
   {
     name: 'songqueue shares Gear and is a bespoke href module listing !sr, !remove, !skip, !clear, !srlist and !current',

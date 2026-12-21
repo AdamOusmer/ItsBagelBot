@@ -123,12 +123,12 @@ describe('catalog i18n overlay', () => {
     }
   });
 
-  test('French overlay changes CODM copy without losing the command names', () => {
-    const def = moduleDef('codm')!;
-    expect(tModuleLabel(tFr, def)).toBe('Profil CODM');
-    expect(tModuleTagline(tFr, def)).toContain('Call of Duty: Mobile');
-    expect(tModuleFieldPart(tFr, def.id, def.settings![0], 'label')).toBe('Compte CODM lié');
-    expect(tModuleReplyPart(tFr, def.id, def.replies[0], 'event')).toBe('!codm [UID/pseudo exact]');
+  test('French overlay changes Clash Royale copy without losing the command names', () => {
+    const def = moduleDef('clashroyale')!;
+    expect(tModuleLabel(tFr, def)).toBe('Stats Clash Royale');
+    expect(tModuleTagline(tFr, def)).toContain('Clash Royale');
+    expect(tModuleFieldPart(tFr, def.id, def.settings![0], 'label')).toBe('Tag joueur lié');
+    expect(tModuleReplyPart(tFr, def.id, def.replies[1], 'event')).toBe('!cr decks');
   });
 
   test('French queue previews use the localized default without changing the stored override', () => {
@@ -153,8 +153,8 @@ describe('catalog i18n overlay', () => {
   });
 
   test('catalogKey builds the overlay path the locales actually ship', () => {
-    expect(lookup(en, catalogKey('codm', 'settings', 'account', 'placeholder'))).toBe(
-      'CODM UID or exact nickname'
+    expect(lookup(en, catalogKey('clashroyale', 'settings', 'account', 'placeholder'))).toBe(
+      '#P2LQ0GR'
     );
   });
 

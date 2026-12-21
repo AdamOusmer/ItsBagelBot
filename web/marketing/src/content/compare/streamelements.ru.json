@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Вы хотите, чтобы запросы из чата управляли вашей реальной очередью Spotify, и у вас есть Spotify Premium.",
-    "Вы хотите встроенные проверки для Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale или CODM.",
+    "Вы хотите встроенные проверки для Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked или Clash Royale.",
     "Вы хотите действия за баллы канала Twitch для заказа песен из Spotify или управления совместимыми лампами Govee.",
     "Вы хотите проверить импортированные команды, таймеры и триггеры по ключевым словам перед сохранением."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Игровая статистика",
-      "us": "Встроенные модули охватывают Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale и CODM, используя нужный идентификатор игрока.",
+      "us": "Встроенные модули охватывают Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked и Clash Royale, используя нужный идентификатор игрока.",
       "them": "Справочник переменных перечисляет встроенные запросы для League of Legends, Teamfight Tactics и PUBG. Customapi может обращаться к внешнему сервису за данными других игр.",
       "source": "https://docs.streamelements.com/chatbot/variables"
     },

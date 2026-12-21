@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
-    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
+    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, o Clash Royale y quieres consultas de juego integradas.",
     "Quieres recompensas de puntos de canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
     "Quieres revisar los comandos de tu página pública de comandos antes de guardarlos."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Estadísticas de juego",
-      "us": "Los módulos integrados cubren Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale y CODM. Por ejemplo, vincula tu cuenta con «Iniciar sesión con Riot» y usa !val.",
+      "us": "Los módulos integrados cubren Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, y Clash Royale. Por ejemplo, vincula tu cuenta con «Iniciar sesión con Riot» y usa !val.",
       "them": "Las variables de Valorant muestran rango, RR, posición en la clasificación y victorias o derrotas de la sesión. Primero conecta y autoriza tu cuenta de Riot en el panel; algunos datos pueden tener hasta 30 minutos de antigüedad.",
       "source": "https://docs.fossabot.com/variables/valorant/"
     },

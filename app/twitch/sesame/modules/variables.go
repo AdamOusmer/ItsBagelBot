@@ -38,8 +38,6 @@ func moduleVariableReaders(d engine.Deps, name string) map[string]variableRead {
 		return clashVariableReaders(d)
 	case "fortnite":
 		return fortniteVariableReaders(d)
-	case "codm":
-		return codmVariableReaders(d)
 	case "mcsr":
 		return mcsrVariableReaders(d)
 	case "urchin":

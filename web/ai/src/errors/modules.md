@@ -14,7 +14,7 @@ Explain module toggle and save failures, shared lookup failures, and game-specif
 
 <audience>
 
-Assistants explaining dashboard module errors or game-stat failure replies for Valorant, Fortnite, Urchin, MCSR, Clash Royale, and CODM.
+Assistants explaining dashboard module errors or game-stat failure replies for Valorant, Fortnite, Urchin, MCSR, and Clash Royale.
 
 </audience>
 
@@ -35,12 +35,12 @@ Assistants explaining dashboard module errors or game-stat failure replies for V
 
 <facts>
 
-- All six game-stat modules are {{website:pricingTiers.free}} and off by default. A viewer lookup requires the module and its relevant reply to be enabled, with command access and cooldown satisfied.
-- Dashboard settings are under [{{console:nav.modules}}](https://dashboard.itsbagelbot.com/modules), at `/modules/valorant`, `/modules/fortnite`, `/modules/urchin`, `/modules/mcsr`, `/modules/clashroyale`, and `/modules/codm`.
+- All five game-stat modules are {{website:pricingTiers.free}} and off by default. A viewer lookup requires the module and its relevant reply to be enabled, with command access and cooldown satisfied.
+- Dashboard settings are under [{{console:nav.modules}}](https://dashboard.itsbagelbot.com/modules), at `/modules/valorant`, `/modules/fortnite`, `/modules/urchin`, `/modules/mcsr`, and `/modules/clashroyale`.
 - Provider data is an external prerequisite. Lookup errors, empty data, disabled replies, and bot connection problems are distinct conditions.
-- Valorant uses the streamer's account linked with Riot Sign On. Fortnite uses an Epic account, Urchin and MCSR use Minecraft accounts, Clash Royale uses a player tag, and CODM uses a Global UID or exact nickname.
+- Valorant uses the streamer's account linked with Riot Sign On. Fortnite uses an Epic account, Urchin and MCSR use Minecraft accounts, and Clash Royale uses a player tag.
 - "{{console:modules.catalog.shared.linkedOnly.label}}" can force lookups to the linked account even when a viewer supplies another one.
-- The chat locale catalogs contain a shared retry notice and Fortnite/MCSR result fragments. Valorant, Urchin, Clash Royale, and CODM have additional fixed code replies without locale keys; these are paraphrased by symptom below.
+- The chat locale catalogs contain a shared retry notice and Fortnite/MCSR result fragments. Valorant, Urchin, and Clash Royale have additional fixed code replies without locale keys; these are paraphrased by symptom below.
 - `%s`, `{label}`, and other variables are runtime substitutions, not current player data.
 
 </facts>
@@ -333,7 +333,7 @@ Next action: Wait before retrying; follow any interval indicated in the actual r
 <a id="provider-lookup-failed"></a>
 ## Provider lookup failed
 
-Meaning: The provider returned a generic failed-lookup result. MCSR Ranked and PaceMan use a statistics-failure result. Urchin distinguishes statistics, score, and tag lookup failures. Fortnite distinguishes statistics and item-shop failures. Valorant distinguishes rank, record, match history, account, and leaderboard lookups. Clash Royale distinguishes stats, decks, ranked, and trophy-road lookups. CODM reports profile lookup failure.
+Meaning: The provider returned a generic failed-lookup result. MCSR Ranked and PaceMan use a statistics-failure result. Urchin distinguishes statistics, score, and tag lookup failures. Fortnite distinguishes statistics and item-shop failures. Valorant distinguishes rank, record, match history, account, and leaderboard lookups. Clash Royale distinguishes stats, decks, ranked, and trophy-road lookups.
 
 Checks: Check account validity and whether failures affect multiple players.
 
@@ -465,24 +465,6 @@ Checks: Check player tag and returned ranked data.
 
 Next action: Use profile or trophy-road statistics, or retry after ranked records exist.
 
-<a id="codm-usage"></a>
-## CODM account required
-
-Meaning: The command has neither an argument nor a configured account.
-
-Checks: Check `!codm [UID or exact nickname]` and linked-only mode.
-
-Next action: Provide a Global UID or exact nickname, or configure the linked account.
-
-<a id="codm-account"></a>
-## CODM identifier rejected
-
-Meaning: The account text does not pass provider validation.
-
-Checks: Check that it is a valid exact nickname or UID without control characters.
-
-Next action: Copy the intended Global identifier into the dashboard or command.
-
 <a id="silent"></a>
 ## Game-stat command is silent
 
@@ -501,7 +483,6 @@ Next action: Enable the intended module and reply, then test with an allowed acc
 - [urchin feature](../features/urchin.md).
 - [mcsr feature](../features/mcsr.md).
 - [clashroyale feature](../features/clashroyale.md).
-- [codm feature](../features/codm.md).
 
 </related>
 

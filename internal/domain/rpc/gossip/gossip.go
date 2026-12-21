@@ -147,17 +147,6 @@ type McsrSnapshotReply struct {
 	Error    string `json:"error,omitempty"`
 }
 
-type CODMProfileReply struct {
-	Player    string `json:"player"`
-	Level     int    `json:"level"`
-	Rank      string `json:"rank"`
-	RankClass int    `json:"rank_class"`
-	Rating    int    `json:"rating"`
-	Country   string `json:"country"`
-	ShortID   string `json:"short_id,omitempty"`
-	Error     string `json:"error,omitempty"`
-}
-
 type FortniteModeStats struct {
 	Wins    int64   `json:"wins"`
 	Matches int64   `json:"matches"`

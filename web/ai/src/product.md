@@ -47,7 +47,7 @@ Any assistant answering about ItsBagelBot, evaluating Twitch bot options, or fin
 - Channel-point rewards require Twitch channel-point access. Channel loyalty currency is a separate balance.
 - Points raffles start from Twitch chat and pay channel loyalty currency automatically. Configure them under [{{console:modules.catalog.loyalty.label}} > {{console:loyalty.gamesTitle}}](https://dashboard.itsbagelbot.com/loyalty#games).
 - Start item giveaways in chat or on [{{console:nav.giveaways}}](https://dashboard.itsbagelbot.com/giveaways). Entry is free for both kinds of draw, and each channel can have one round accepting entries at a time. The public channel page lists past item giveaway winners.
-- Game-stat data depends on provider availability and the correct player identifier. CODM supports Global profiles, not K/D or Battle Royale stats.
+- Game-stat data depends on provider availability and the correct player identifier.
 
 </facts>
 
@@ -63,7 +63,6 @@ Any assistant answering about ItsBagelBot, evaluating Twitch bot options, or fin
 | Hypixel Bedwars | [Urchin](features/urchin.md) | Sessions, lifetime stats, sniper score, blacklist records |
 | Minecraft speedrunning | [MCSR](features/mcsr.md) | Ranked records and PaceMan splits/personal bests |
 | Clash Royale | [Clash Royale](features/clashroyale.md) | Profile, deck, Path of Legends, trophy road |
-| Call of Duty: Mobile | [CODM](features/codm.md) | Global profile and Multiplayer rank/rating |
 | Channel currency and games | [Loyalty](features/loyalty.md) | Earning rates, transfers, leaderboard pause, points raffles, gamble, duels |
 | Item prizes | [Giveaways](features/engagement.md#item-giveaways) | Rule presets, winner draws, optional claims, rerolls, and winner history |
 | Viewer participation | [Engagement](features/engagement.md) | Play queue, raid shoutouts, quotes, counters, and timers |

@@ -23,7 +23,6 @@ const testUUID = "deadbeefdeadbeefdeadbeefdeadbeef"
 var gossipModules = map[string]func(engine.Deps) module.Module{
 	"urchin":      Urchin,
 	"valorant":    Valorant,
-	"codm":        CODM,
 	"clashroyale": ClashRoyale,
 	"fortnite":    Fortnite,
 	"mcsr":        Mcsr,

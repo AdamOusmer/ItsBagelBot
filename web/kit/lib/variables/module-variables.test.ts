@@ -32,7 +32,7 @@ describe('module custom command variables', () => {
 
   test('enable requirements include condition-only module references', () => {
     expect(requiredModuleVariables('{if:valorant:rr:ranked:unavailable}').map((module) => module.head)).toEqual(['valorant']);
-    expect(requiredModuleVariables('{if:valorant:rank:tier=Gold 2:yes:no} {codm:level}').map((module) => module.head)).toEqual(['codm', 'valorant']);
+    expect(requiredModuleVariables('{if:valorant:rank:tier=Gold 2:yes:no} {fortnite:wins}').map((module) => module.head)).toEqual(['fortnite', 'valorant']);
     expect(requiredModuleVariables('{time} {if:user:yes:no}')).toHaveLength(0);
     expect(requiredModuleVariables('{valorant:tier} {valorant:rr}')).toHaveLength(1);
   });

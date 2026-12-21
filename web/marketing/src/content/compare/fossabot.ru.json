@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Вы хотите, чтобы зрители добавляли треки в вашу реальную очередь Spotify, и у вас есть Spotify Premium.",
-    "Вы стримите Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale или CODM и хотите встроенные проверки статистики игр.",
+    "Вы стримите Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, или Clash Royale и хотите встроенные проверки статистики игр.",
     "Вы хотите награды за баллы канала Twitch для запросов Spotify или совместимого управления освещением Govee.",
     "Вы хотите проверить команды с публичной страницы команд перед сохранением."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Игровая статистика",
-      "us": "Встроенные модули охватывают Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale и CODM. Например, привяжите аккаунт через «Войти через Riot» и используйте !val.",
+      "us": "Встроенные модули охватывают Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, и Clash Royale. Например, привяжите аккаунт через «Войти через Riot» и используйте !val.",
       "them": "Переменные Valorant показывают ранг, RR, место в таблице лидеров и победы или поражения за сессию. Сначала подключите и авторизуйте аккаунт Riot в панели. Некоторые данные могут обновляться с задержкой до 30 минут.",
       "source": "https://docs.fossabot.com/variables/valorant/"
     },

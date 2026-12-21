@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Du willst, dass Chat-Anfragen deine echte Spotify-Warteschlange steuern, und du hast Spotify Premium.",
-    "Du willst eingebaute Abfragen für Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM.",
+    "Du willst eingebaute Abfragen für Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked oder Clash Royale.",
     "Du willst Twitch-Kanalpunkte-Aktionen für Spotify-Anfragen oder kompatible Govee-Lampen.",
     "Du willst importierte Befehle, Timer und Schlüsselworttrigger prüfen, bevor du sie speicherst."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Spielstatistiken",
-      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale und CODM ab, jeweils mit der passenden Spieler-ID.",
+      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked und Clash Royale ab, jeweils mit der passenden Spieler-ID.",
       "them": "Die Variablenreferenz nennt eingebaute Abfragen für League of Legends, Teamfight Tactics und PUBG. Über Customapi kann ein externer Dienst für andere Spieldaten aufgerufen werden.",
       "source": "https://docs.streamelements.com/chatbot/variables"
     },

@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, oder Clash Royale und willst eingebaute Abfragen für Spielstatistiken.",
     "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
     "Du willst importierte Befehle und Timer prüfen, bevor du sie speicherst."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Spielstatistiken",
-      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale und CODM ab. Verknüpfe zum Beispiel dein Riot-Konto über „Bei Riot anmelden“ und nutze !val.",
+      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, und Clash Royale ab. Verknüpfe zum Beispiel dein Riot-Konto über „Bei Riot anmelden“ und nutze !val.",
       "them": "Eingebaute Rang-Variablen decken League of Legends und Teamfight Tactics ab. Referenz für TFT: https://docs.nightbot.tv/variables/teamfighttactics.",
       "source": "https://docs.nightbot.tv/variables/leagueoflegends"
     },
