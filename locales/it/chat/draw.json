@@ -1,0 +1,21 @@
+{
+  "claim.late": "@{draw:user} il tempo per riscattare è scaduto.",
+  "claim.ok": "@{draw:user} il tuo premio è confermato!",
+  "empty": "Nessuno ha partecipato all'estrazione.",
+  "join.closed": "L'estrazione è chiusa.",
+  "no_show": "Tempo scaduto per il riscatto del premio: {draw:targets}.",
+  "remind": "Circa {draw:mins} min rimasti per partecipare. {draw:count} iscritti finora. Scrivi !join.",
+  "status.no_show": "Tempo per riscattare scaduto: {draw:targets}.",
+  "status.none": "Non ci sono ancora vincitori disponibili.",
+  "status.paying": "Pagamento in corso: {draw:targets}.",
+  "status.unpaid": "Impossibile pagare: {draw:targets}.",
+  "status.winners": "Vincitori: {draw:targets}.",
+  "unfilled": "Non ci sono più partecipanti idonei per l'estrazione.",
+  "unpaid": "Alcuni premi non possono essere pagati.",
+  "verifying": "Verifica dei vincitori in corso. Risultati in arrivo.",
+  "winners": "Vittoria per: {draw:targets}!",
+  "winners.claim": "Vittoria per: {draw:targets}! Scrivi !claim per riscattare il premio.",
+  "winners.raffle": "{draw:targets} hanno vinto {draw:amount} {draw:points} ciascuno!",
+  "open.busy_giveaway": "C'è già un giveaway aperto. Estrai o annullalo prima.",
+  "join.free": "La partecipazione è gratuita."
+}

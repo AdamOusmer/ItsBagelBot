@@ -1,0 +1,5 @@
+{
+  "name": "Ripeti una frase",
+  "hint": "ripete una frase n volte (fino a 20, una riga di chat)",
+  "desc": "Ripete la tua frase, separata da spazio. Fino a 20 volte, e deve stare in una sola riga di chat."
+}

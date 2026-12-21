@@ -1,0 +1,12 @@
+{
+  "viewer": "Visualizzatore diagrammi",
+  "controls": "Controlli diagramma",
+  "zoomOut": "Riduci zoom",
+  "reset": "Reimposta vista",
+  "zoomIn": "Aumenta zoom",
+  "close": "Chiudi (Esc)",
+  "hint": "trascina per spostare · scorri per zoomare · esc per chiudere",
+  "open": "Apri diagramma a schermo intero",
+  "fullscreen": "Apri a schermo intero",
+  "expand": "Espandi"
+}

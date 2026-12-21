@@ -1,0 +1,7 @@
+{
+  "release": "Crea il tag di una nuova versione, compila ogni immagine, fissala e aggiorna ogni servizio.",
+  "hotfix": "Sposta il tag attuale a un commit successivo, ricompila, rifissa e aggiorna.",
+  "bump": "Fissa le immagini appena compilate su main. Si aggiornano solo i servizi con immagine modificata.",
+  "rollback": "Fissa le immagini di una release precedente e aggiorna. Nessuna compilazione.",
+  "reapply": "Distribuisci i pin già presenti su main. Nessuna compilazione, nessuna PR."
+}

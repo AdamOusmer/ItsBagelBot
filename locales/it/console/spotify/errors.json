@@ -1,0 +1,15 @@
+{
+  "connectPremium": "Le richieste brani richiedono Spotify Premium, e questo account Spotify ha il piano gratuito, quindi non l'abbiamo collegato. Passa a Premium su Spotify, poi collegalo di nuovo.",
+  "connectOwnerPremium": "Spotify ha rifiutato questo account, quindi non l'abbiamo collegato. In modalità sviluppo, l'account proprietario della tua app Spotify deve avere Premium. Passa a Premium su Spotify, poi collegalo di nuovo.",
+  "connectNotRegistered": "Spotify ha rifiutato questo account, quindi non l'abbiamo collegato. Nella Spotify Developer Dashboard, aggiungi questo account agli utenti della tua app, poi collegalo di nuovo.",
+  "declined": "Hai chiuso la schermata dei permessi Spotify prima di approvare. Collegati di nuovo e approva i permessi per completare.",
+  "noApp": "Aggiungi la tua app Spotify prima di collegare il tuo account.",
+  "noToken": "Spotify non ha inviato un nuovo token di accesso. Apri spotify.com/account/apps, rimuovi l'accesso per la tua app, poi scegli Collega Spotify e accetta di nuovo.",
+  "oauth": "L'accesso a Spotify non è riuscito. Riprova. Se continua a succedere, controlla il Redirect URI nella tua app Spotify.",
+  "state": "Il link di accesso è scaduto o è già stato usato. Avvia di nuovo la connessione.",
+  "store": "Impossibile salvare il token. Riprova tra un momento.",
+  "titleRequired": "Dai un titolo alla ricompensa.",
+  "unconfigured": "La configurazione Spotify non è disponibile dal nostro lato al momento. Riprova più tardi. Se dura più di un giorno, scrivi a support@itsbagelbot.com.",
+  "cost": "Inserisci un numero intero di punti, almeno 1.",
+  "cooldown": "Inserisci un cooldown tra 0 secondi e 7 giorni."
+}

@@ -1,0 +1,21 @@
+{
+  "enable": "Tieni un contatore",
+  "nameLabel": "Nome contatore",
+  "nameHint": "Scrivi un nuovo nome per crearlo qui, oppure un contatore esistente per sommarci.",
+  "errNameRequired": "Inserisci un nome per il contatore oppure disattiva Tieni un contatore.",
+  "scopeLabel": "Cosa incrementa ogni riscatto",
+  "scopeViewerReward": "Per spettatore, per ricompensa",
+  "scopeViewerRewardDesc": "Ogni spettatore ha il proprio conteggio per questa ricompensa. Ideale per la maggior parte delle ricompense.",
+  "scopeReward": "Per ricompensa, tutti gli spettatori",
+  "scopeRewardDesc": "Tutti contribuiscono a un unico totale condiviso per questa ricompensa. Ideale per obiettivi della community.",
+  "scopeViewer": "Per spettatore",
+  "scopeViewerDesc": "Ogni spettatore ha un solo conteggio, condiviso tra tutte le ricompense che usano questo contatore.",
+  "scopeChannel": "Tutto il canale",
+  "scopeChannelDesc": "Un unico totale progressivo per tutto il canale.",
+  "tokenNote": "Usa {counter} nella risposta in chat per mostrare il nuovo totale.",
+  "pointsEnable": "Assegna punti fedeltà",
+  "pointsLabel": "Punti per riscatto",
+  "pointsHint": "Usa {points} nella risposta in chat per mostrare l'importo.",
+  "liveOnly": "Solo mentre sono in live",
+  "liveOnlyHint": "I riscatti offline rispondono comunque in chat, ma non contano e non assegnano punti."
+}

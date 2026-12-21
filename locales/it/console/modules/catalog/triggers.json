@@ -1,0 +1,5 @@
+{
+  "label": "Parole trigger",
+  "tagline": "Rispondi in automatico quando una parola compare in chat, senza bisogno di \"!\".",
+  "description": "Fornisci al bot una lista di parole o frasi e il messaggio da inviare quando ne vede una nella chat normale, senza prefisso comando. Ogni regola abbina una frase a una risposta: scegli come corrisponde (parola intera, contiene, messaggio esatto o inizia con; di default parola intera, così \"ciao\" non si attiva dentro \"ciaone\"), scrivi la risposta e attiva o disattiva singole regole senza eliminarle. Le risposte supportano {user}, {random} e {choice:a,b,c}. Vince la prima regola corrispondente, quindi un messaggio riceve al massimo una risposta."
+}

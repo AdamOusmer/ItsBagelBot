@@ -1,0 +1,5 @@
+{
+  "name": "Titolo del brano",
+  "hint": "solo il titolo del brano, la prima metà di {song}",
+  "desc": "Solo il titolo del brano, la prima metà di {song}. Se non suona nulla, restituisce vuoto. Richiede il modulo Richieste brani."
+}

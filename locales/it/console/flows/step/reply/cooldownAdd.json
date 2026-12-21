@@ -1,0 +1,18 @@
+{
+  "label": "Aggiungi tempo a un cooldown",
+  "summary": "Estendi un timer con nome mentre è attivo",
+  "line": "Aggiungi {seconds} a {name}",
+  "field": {
+    "name": {
+      "label": "Timer"
+    },
+    "seconds": {
+      "label": "Aggiungi",
+      "range": "Usa da 1 secondo a {days} giorni."
+    },
+    "per": {
+      "label": "Ogni",
+      "hint": "Solo per trigger cheer e sub regalati. Lascia vuoto per aggiungere il tempo una sola volta."
+    }
+  }
+}

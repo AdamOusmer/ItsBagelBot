@@ -1,0 +1,41 @@
+{
+  "label": "Imposta modalità chat",
+  "summary": "Cambia chi può scrivere e con quale frequenza",
+  "line": {
+    "on": "{mode} attiva",
+    "off": "{mode} disattivata",
+    "slow": "{mode} attiva, {wait}"
+  },
+  "field": {
+    "mode": {
+      "label": "Modalità chat",
+      "option": {
+        "emote_only": "Solo emote",
+        "followers": "Solo follower",
+        "slow": "Modalità lenta",
+        "subscribers": "Solo abbonati",
+        "unique": "Messaggi unici",
+        "chat_delay": "Ritardo chat"
+      }
+    },
+    "on": {
+      "label": "Attiva"
+    },
+    "wait": {
+      "label": "Tempo tra i messaggi",
+      "range": "Usa da 3 a 120 secondi."
+    },
+    "followAge": {
+      "label": "Tempo minimo da follower",
+      "unit": "minuti"
+    },
+    "delay": {
+      "label": "Ritardo",
+      "option": {
+        "2": "2 secondi",
+        "4": "4 secondi",
+        "6": "6 secondi"
+      }
+    }
+  }
+}

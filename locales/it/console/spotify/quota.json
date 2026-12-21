@@ -1,0 +1,14 @@
+{
+  "everyone": "Tutti",
+  "sub": "Abbonati",
+  "vip": "VIP",
+  "mod": "Moderatori",
+  "help": "Quanti brani può avere in attesa in coda un singolo spettatore. Lascia vuoto un livello per nessun limite. Tu non hai mai limiti.",
+  "save": "Salva limiti",
+  "saveFailed": "Impossibile salvare i limiti.",
+  "saved": "Limiti salvati.",
+  "title": "Limiti per spettatore",
+  "unlimited": "Nessun limite",
+  "queueLength": "Intera coda",
+  "queueLengthHint": "Numero massimo di brani in attesa contemporaneamente. Lascia vuoto per nessun limite."
+}

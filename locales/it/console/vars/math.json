@@ -1,0 +1,5 @@
+{
+  "name": "Aritmetica",
+  "hint": "calcola una breve espressione: + - * / e parentesi",
+  "desc": "Calcola una breve espressione. Numeri interi, + - * / e parentesi; nient'altro."
+}

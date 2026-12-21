@@ -1,0 +1,7 @@
+{
+  "approve": "Approva",
+  "resume": "Riprendi",
+  "retry": "Riprova fase",
+  "cancel": "Annulla esecuzione",
+  "rollback": "Ripristina {version}"
+}

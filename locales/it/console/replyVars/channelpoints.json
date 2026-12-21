@@ -1,0 +1,39 @@
+{
+  "reply": {
+    "user": {
+      "name": "Chi riscatta",
+      "hint": "Chi ha riscattato la ricompensa",
+      "desc": "Chi ha riscattato la ricompensa."
+    },
+    "input": {
+      "name": "Input spettatore",
+      "hint": "input dello spettatore",
+      "desc": "Il testo scritto con il riscatto (quando la ricompensa lo richiede)."
+    },
+    "reward": {
+      "name": "Titolo ricompensa",
+      "hint": "Il nome della ricompensa riscattata",
+      "desc": "Il nome della ricompensa riscattata."
+    },
+    "cost": {
+      "name": "Costo in punti",
+      "hint": "Quanto costa la ricompensa",
+      "desc": "Quanto costa la ricompensa."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Il nome del tuo canale",
+      "desc": "Il nome del tuo canale."
+    },
+    "counter": {
+      "name": "Contatore collegato",
+      "hint": "Il nuovo valore del contatore collegato",
+      "desc": "Il nuovo valore del contatore collegato, quando la ricompensa ne ha uno. Imposta l'ambito comando per avere un totale condiviso tra tutti i riscatti di questa ricompensa."
+    },
+    "points": {
+      "name": "Punti fedeltà",
+      "hint": "Punti fedeltà assegnati dalla ricompensa (se positivi)",
+      "desc": "Punti fedeltà assegnati dalla ricompensa (se positivi)."
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "daily": {
+    "player": {
+      "name": "Giocatore",
+      "hint": "Il giocatore Minecraft risolto",
+      "desc": "Il giocatore Minecraft risolto."
+    },
+    "wins": {
+      "name": "Vittorie",
+      "hint": "Vittorie nel periodo",
+      "desc": "Vittorie nel periodo."
+    },
+    "losses": {
+      "name": "Sconfitte",
+      "hint": "Sconfitte nel periodo",
+      "desc": "Sconfitte nel periodo."
+    },
+    "finals": {
+      "name": "Uccisioni finali",
+      "hint": "Uccisioni finali nel periodo",
+      "desc": "Uccisioni finali nel periodo."
+    },
+    "finaldeaths": {
+      "name": "Morti finali",
+      "hint": "Morti finali nel periodo",
+      "desc": "Morti finali nel periodo."
+    },
+    "beds": {
+      "name": "Letti distrutti",
+      "hint": "Letti distrutti nel periodo",
+      "desc": "Letti distrutti nel periodo."
+    },
+    "games": {
+      "name": "Partite",
+      "hint": "Partite giocate nel periodo",
+      "desc": "Partite giocate nel periodo."
+    },
+    "levels": {
+      "name": "Livelli guadagnati",
+      "hint": "Livelli stella guadagnati",
+      "desc": "Livelli stella guadagnati."
+    },
+    "fkdr": {
+      "name": "FKDR",
+      "hint": "Uccisioni finali diviso morti finali",
+      "desc": "Uccisioni finali diviso morti finali."
+    }
+  },
+  "stats": {
+    "player": {
+      "name": "Giocatore",
+      "hint": "Il giocatore Minecraft risolto",
+      "desc": "Il giocatore Minecraft risolto."
+    },
+    "stars": {
+      "name": "Stelle",
+      "hint": "Livello stella Bedwars",
+      "desc": "Livello stella Bedwars."
+    },
+    "wins": {
+      "name": "Vittorie",
+      "hint": "Vittorie totali",
+      "desc": "Vittorie totali."
+    },
+    "losses": {
+      "name": "Sconfitte",
+      "hint": "Sconfitte totali",
+      "desc": "Sconfitte totali."
+    },
+    "finals": {
+      "name": "Uccisioni finali",
+      "hint": "Uccisioni finali totali",
+      "desc": "Uccisioni finali totali."
+    },
+    "finaldeaths": {
+      "name": "Morti finali",
+      "hint": "Morti finali totali",
+      "desc": "Morti finali totali."
+    },
+    "beds": {
+      "name": "Letti distrutti",
+      "hint": "Letti distrutti totali",
+      "desc": "Letti distrutti totali."
+    },
+    "fkdr": {
+      "name": "FKDR",
+      "hint": "Rapporto K/D finale totale",
+      "desc": "Rapporto K/D finale totale."
+    },
+    "wlr": {
+      "name": "Rapporto V/S",
+      "hint": "Rapporto vittorie/sconfitte totale",
+      "desc": "Rapporto vittorie/sconfitte totale."
+    }
+  },
+  "sniper": {
+    "player": {
+      "name": "Giocatore",
+      "hint": "Il giocatore risolto",
+      "desc": "Il giocatore risolto."
+    },
+    "score": {
+      "name": "Punteggio sniper",
+      "hint": "Il punteggio overlay attuale",
+      "desc": "Il punteggio overlay attuale."
+    },
+    "mode": {
+      "name": "Modalità",
+      "hint": "La modalità avviso attuale",
+      "desc": "La modalità avviso attuale."
+    },
+    "tagcount": {
+      "name": "Numero tag",
+      "hint": "Tag blacklist attivi",
+      "desc": "Tag blacklist attivi."
+    }
+  },
+  "tags": {
+    "player": {
+      "name": "Giocatore",
+      "hint": "Il giocatore risolto",
+      "desc": "Il giocatore risolto."
+    },
+    "tags": {
+      "name": "Tag",
+      "hint": "L'elenco tag formattato",
+      "desc": "L'elenco tag formattato."
+    },
+    "tagcount": {
+      "name": "Numero tag",
+      "hint": "Quanti tag sono attivi",
+      "desc": "Quanti tag sono attivi."
+    }
+  }
+}

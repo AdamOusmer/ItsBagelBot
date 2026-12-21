@@ -1,0 +1,25 @@
+{
+  "label": "Punti spettatore",
+  "summary": "Controlla il saldo punti dello spettatore che attiva la ricetta",
+  "field": {
+    "op": {
+      "label": "È"
+    },
+    "value": {
+      "label": "Punti",
+      "unit": "punti"
+    }
+  },
+  "out": {
+    "yes": "Sì",
+    "no": "No"
+  },
+  "line": {
+    "eq": "Lo spettatore ha esattamente {value} punti",
+    "ne": "I punti dello spettatore sono diversi da {value}",
+    "gt": "Lo spettatore ha più di {value} punti",
+    "gte": "Lo spettatore ha almeno {value} punti",
+    "lt": "Lo spettatore ha meno di {value} punti",
+    "lte": "Lo spettatore ha al massimo {value} punti"
+  }
+}

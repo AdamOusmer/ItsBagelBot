@@ -114,7 +114,7 @@ func TestSongRedeemRefundMentionsViewerOnce(t *testing.T) {
 		"no match":         func() engine.GossipCaller { return srSearchGossip() },
 		"provider reason":  failing("search", bus.RPCReplyError{Message: "no Spotify connection on file"}),
 	}
-	for _, locale := range []string{"en", "fr", "es", "de", "pt-br", "ru"} {
+	for _, locale := range []string{"en", "fr", "es", "de", "it", "pt-br", "ru"} {
 		for name, gossip := range gossips {
 			t.Run(locale+"/"+name, func(t *testing.T) {
 				c := songRedeemCtx(config, "brightside")

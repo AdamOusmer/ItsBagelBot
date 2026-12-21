@@ -1,0 +1,43 @@
+{
+  "boardChanged": "Il canale attivo è cambiato in un'altra scheda. Copia le tue modifiche prima di ricaricare.",
+  "loading": "Caricamento…",
+  "skipToContent": "Vai al contenuto",
+  "breadcrumb": "Percorso",
+  "appName": "ItsBagelBot",
+  "console": "Console",
+  "cancel": "Annulla",
+  "save": "Salva",
+  "delete": "Elimina",
+  "open": "Apri",
+  "leave": "Esci",
+  "copy": "Copia",
+  "copied": "Copiato",
+  "syncedToChat": "Sincronizzato con la chat",
+  "revoke": "Revoca",
+  "read": "Letta",
+  "generate": "Genera link",
+  "reconnect": "Riconnetti",
+  "done": "Fatto",
+  "gotIt": "Ho capito",
+  "retry": "Riprova",
+  "optional": "(facoltativo)",
+  "selectTitle": "Seleziona un'opzione",
+  "searchOptions": "Cerca opzioni…",
+  "searchClear": "Cancella ricerca",
+  "selectNoMatch": "Nessuna opzione corrisponde alla ricerca.",
+  "unit": {
+    "label": "Unità",
+    "seconds": "secondi",
+    "minutes": "minuti",
+    "hours": "ore",
+    "days": "giorni"
+  },
+  "duration": {
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{n} h"
+  },
+  "newVersion": "Nuova versione disponibile",
+  "reload": "Ricarica",
+  "opensInNewTab": "(si apre in una nuova scheda)"
+}

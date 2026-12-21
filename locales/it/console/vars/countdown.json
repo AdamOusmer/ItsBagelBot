@@ -1,0 +1,5 @@
+{
+  "name": "Tempo fino a una data",
+  "hint": "quanto manca a quella data (YYYY-MM-DD, o un timestamp completo)",
+  "desc": "Quanto manca a quella data. Scrivila come YYYY-MM-DD o come timestamp completo. Resta vuoto una volta passata la data."
+}

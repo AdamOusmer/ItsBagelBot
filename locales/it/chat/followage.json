@@ -1,0 +1,6 @@
+{
+  "broadcaster": "@%s è il broadcaster.",
+  "followed": "@%s segue il canale da %s.",
+  "not_following": "@%s non segue questo canale.",
+  "unavailable": "Il followage non è disponibile al momento."
+}

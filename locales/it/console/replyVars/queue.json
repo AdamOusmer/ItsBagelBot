@@ -1,0 +1,41 @@
+{
+  "join": {
+    "user": {
+      "name": "Chi entra",
+      "hint": "Chi è entrato in coda",
+      "desc": "Chi è entrato in coda."
+    },
+    "pos": {
+      "name": "Posizione in coda",
+      "hint": "La sua posizione in fila",
+      "desc": "La sua posizione in fila."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Il nome del tuo canale",
+      "desc": "Il nome del tuo canale."
+    }
+  },
+  "next": {
+    "target": {
+      "name": "Prossimo giocatore",
+      "hint": "Chi tocca dopo",
+      "desc": "Chi tocca dopo."
+    },
+    "count": {
+      "name": "Ancora in attesa",
+      "hint": "Quante persone restano in fila",
+      "desc": "Quante persone restano in fila."
+    },
+    "user": {
+      "name": "Chi chiama",
+      "hint": "Il mod che ha chiamato il prossimo giocatore",
+      "desc": "Il mod che ha eseguito !queue next."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Il nome del tuo canale",
+      "desc": "Il nome del tuo canale."
+    }
+  }
+}

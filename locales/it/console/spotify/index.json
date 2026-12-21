@@ -1,0 +1,27 @@
+{
+  "back": "Tutti i moduli",
+  "bothNote": "Entrambi i percorsi condividono una sola lista dei brani successivi. Ciascuno può restare attivo mentre l'altro è spento.",
+  "degraded": "Impossibile raggiungere il backend. Riprova tra un momento.",
+  "description": "Registra la tua app Spotify, collega il tuo account e lascia che gli spettatori mettano brani in coda dalla chat o tramite una ricompensa punti canale. Ciascun percorso può restare attivo mentre l'altro è spento.",
+  "eyebrow": "Richieste brani",
+  "liveOnlyLabel": "Solo in diretta",
+  "masterAria": "Attiva o disattiva richieste brani",
+  "masterFail": "Impossibile salvare l'interruttore.",
+  "masterHintOff": "Le richieste sono in pausa. Nessun percorso mette brani in coda finché non attivi il modulo.",
+  "masterHintOn": "Scegli come gli spettatori possono aggiungere brani in Richieste.",
+  "sections": {
+    "requests": "Richieste",
+    "limits": "Limiti"
+  },
+  "masterLabel": "Attiva richieste brani",
+  "saveChanges": "Salva modifiche",
+  "saving": "Salvataggio…",
+  "titleEm": "brani",
+  "titlePre": "Richieste",
+  "unsavedChanges": "Modifiche non salvate",
+  "saved": "Salvato",
+  "discardTitle": "Scartare le modifiche?",
+  "discardBody": "Hai modifiche non salvate per questa ricompensa. Scartarle?",
+  "discard": "Scarta",
+  "keepEditing": "Continua a modificare"
+}

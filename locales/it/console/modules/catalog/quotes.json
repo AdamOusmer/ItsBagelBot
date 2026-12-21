@@ -1,0 +1,13 @@
+{
+  "label": "Citazioni",
+  "tagline": "Salva le frasi migliori dette in stream e riproducile in chat.",
+  "description": "Tieni un libro delle citazioni del canale. Qualcuno salva una frase con !addquote testo (o !quote \"testo\") e il bot le assegna un numero e la data di salvataggio. Chiunque ne riproduce una con !quote per una casuale, !quote 12 per un numero specifico o !quote parola per una citazione casuale che la contiene. Il bot risponde \"Citazione #12: testo (2026-07-11)\". Scegli qui sotto chi può salvare e chi può modificare (!quote edit 12 testo corretto); entrambi partono dai moderatori. I mod eliminano un errore con !quote remove 12; i numeri non vengono mai riutilizzati, quindi un vecchio numero punta sempre alla stessa citazione. Le risposte sono testi di sistema fissi (localizzati nella lingua della tua console).",
+  "commands": {
+    "quote": "Pubblica una citazione salvata casuale.",
+    "quote_number": "Pubblica esattamente quella citazione.",
+    "quote_word": "Pubblica una citazione casuale che contiene quella parola.",
+    "addquote_text": "Salva una nuova citazione (anche !quote \"testo\"; chi può salvare si imposta sopra); la data resta salvata.",
+    "quote_edit_number_text": "Riscrivi una citazione salvata (chi può modificare si imposta sopra); numero e data restano.",
+    "quote_remove_number": "Elimina una citazione; il suo numero non viene più riusato."
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "start": "Guide",
+  "platform": "Architettura",
+  "records": "Decisioni",
+  "groupEvents": "Percorso eventi",
+  "groupData": "Proprietari dei dati",
+  "groupWeb": "App web",
+  "startLead": "Completa un'attività di sviluppo, indaga su un errore o verifica una modifica.",
+  "servicesLead": "Chi riceve gli eventi, prende decisioni, gestisce i dati ed esegue le azioni.",
+  "platformLead": "Comprendi i confini tra servizi, i flussi di stato, la coerenza e gli invarianti di rilascio.",
+  "referenceLead": "Consulta i contratti dei servizi, la configurazione, i pacchetti condivisi e le convenzioni della documentazione.",
+  "recordsLead": "Leggi contesto, decisione e conseguenze di ogni scelta architetturale.",
+  "groupRuntime": "Integrazioni esterne",
+  "groupDevelopment": "Sviluppo",
+  "groupValidation": "Diagnostica e validazione"
+}

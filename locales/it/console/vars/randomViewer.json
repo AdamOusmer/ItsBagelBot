@@ -1,0 +1,5 @@
+{
+  "name": "Uno spettatore casuale",
+  "hint": "qualcuno in chat ora, scelto a caso (mai tu, mai il bot)",
+  "desc": "Il nome di una persona che Twitch indica come presente in chat ora, scelto a caso, non necessariamente qualcuno che ha scritto. Mai tu e mai il bot. Due nella stessa risposta sono due estrazioni separate. Subito dopo il riavvio del bot, prima che carichi i presenti in chat, sceglie qualcuno che ha scritto di recente."
+}

@@ -1,0 +1,12 @@
+{
+  "label": "Gestione stream",
+  "tagline": "Imposta titolo, categoria e tag live, avvia pubblicità e inserisci indicatori dalla chat.",
+  "description": "I moderatori principali modificano lo stream live dalla chat come su Nightbot e StreamElements: !title / !settitle, !game / !setgame, !tags, !commercial / !ad e !marker. Ogni comando può essere attivato o disattivato in questa pagina. Di default sono attivi. Richiede un nuovo consenso Twitch per channel:manage:broadcast e channel:edit:commercial se ti sei registrato prima che quei permessi esistessero.",
+  "commands": {
+    "title": "Mostra o imposta il titolo dello stream.",
+    "game": "Mostra o imposta la categoria dello stream.",
+    "tags": "Mostra o imposta i tag dello stream.",
+    "commercial": "Avvia una pausa pubblicitaria (solo in live).",
+    "marker": "Inserisci un indicatore dello stream (solo in live)."
+  }
+}

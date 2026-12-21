@@ -1,0 +1,5 @@
+{
+  "name": "Codifica URL per il testo",
+  "hint": "codifica per URL il testo dopo i due punti",
+  "desc": "Codifica il tuo testo per la parte query di un URL. Sostituisci le parole."
+}

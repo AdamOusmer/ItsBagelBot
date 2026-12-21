@@ -1,0 +1,82 @@
+{
+  "209f337ab203": {
+    "title": "Stato del bot nella dashboard",
+    "summary": "Controlla se il bot è connesso, perché qualcosa non ha funzionato e prova alert, ricompense e richieste musicali con un clic."
+  },
+  "e4683946cf01": {
+    "title": "Configurazione prima live",
+    "summary": "Fai rispondere il bot in chat già durante la tua prima live, con i comandi giusti già attivi."
+  },
+  "686861f96b01": {
+    "title": "Supporto chat condivisa",
+    "summary": "Comandi, punti e moderazione funzionano correttamente quando condividi la chat con altri streamer."
+  },
+  "b43662db4096": {
+    "title": "Importazione, esportazione e backup",
+    "summary": "Porta i punti dal tuo vecchio bot ed esporta o ripristina l'intera configurazione quando vuoi."
+  },
+  "8eddf0c4db2d": {
+    "title": "Scudo anti hate raid",
+    "summary": "Un solo interruttore per bloccare la chat durante un hate raid e uno per ripristinare tutto."
+  },
+  "e9caa97aa4a1": {
+    "title": "Shoutout, compleanni e pioggia di punti",
+    "summary": "Coda di shoutout, messaggi di compleanno, pioggia di punti e risultati dei sondaggi nascosti fino alla chiusura."
+  },
+  "af3c50f5329f": {
+    "title": "Dashboard tradotta al completo",
+    "summary": "Ogni pagina della dashboard tradotta interamente in francese, russo, spagnolo, tedesco e portoghese."
+  },
+  "76f8f84a616c": {
+    "title": "Alert e overlay in OBS",
+    "summary": "Alert per follow, sub, raid e ricompense in live tramite una sola sorgente browser OBS, senza app extra."
+  },
+  "a401a63332af": {
+    "title": "Cronologia moderazione e note sugli spettatori",
+    "summary": "Cerca ogni azione di moderazione con autore e motivo, e tieni note private sugli spettatori."
+  },
+  "4d6b80a99056": {
+    "title": "Negozio ricompense per gli spettatori",
+    "summary": "Gli spettatori spendono i punti per suoni, messaggi in chat e altre ricompense che configuri tu."
+  },
+  "142291a73c3c": {
+    "title": "Pronostici migliorati",
+    "summary": "Avvia più pronostici a punti insieme, limita le puntate e annulla un risultato sbagliato."
+  },
+  "21179d46208b": {
+    "title": "Supporto YouTube",
+    "summary": "Usa lo stesso bot, comandi e alert su YouTube quando fai multistream."
+  },
+  "1e9b628b6d08": {
+    "title": "Ricette pronte all'uso",
+    "summary": "Parti da Ricette pronte per sondaggi, pronostici, pause BRB e altro, poi personalizzale."
+  },
+  "496117e1999f": {
+    "title": "Regole di partecipazione ai giveaway",
+    "summary": "Decidi chi può partecipare a un giveaway: follower, sub, tempo di visione o punti, con ingressi bonus."
+  },
+  "8916f5441490": {
+    "title": "Riepiloghi delle live",
+    "summary": "Un riepilogo salvato dopo ogni live: nuovi follower, migliori chatter, brani riprodotti e ricompense riscattate."
+  },
+  "03d345d90793": {
+    "title": "Supporto Kick",
+    "summary": "Usa lo stesso bot su Kick, dopo YouTube."
+  },
+  "dc30a876c560": {
+    "title": "Traduzione della chat in tempo reale",
+    "summary": "Traduzione opzionale dei messaggi in chat per parlare con spettatori in qualsiasi lingua."
+  },
+  "172af6d6bec0": {
+    "title": "Controllo OBS con Bagel Bridge",
+    "summary": "Permetti alle Ricette di cambiare scene e sorgenti OBS tramite l'app desktop ItsBagelBot."
+  },
+  "d74d64c50f7f": {
+    "title": "Alert evasione ban",
+    "summary": "Segnala i chatter che Twitch indica come probabili evasori di ban per farli controllare ai tuoi mod."
+  },
+  "3181a7822b6c": {
+    "title": "Suggerimenti per i raid",
+    "summary": "Suggerimenti opzionali di piccoli streamer di ItsBagelBot da raidare a fine live."
+  }
+}

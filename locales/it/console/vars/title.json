@@ -1,0 +1,5 @@
+{
+  "name": "Titolo della live",
+  "hint": "il titolo attuale della tua live, o {title:someone} per un altro canale (interruttore !title)",
+  "desc": "Il titolo attuale della live, lo stesso mostrato da !title. Funziona anche offline. {title:someone} restituisce quello di un altro canale. Segue l'interruttore !title."
+}

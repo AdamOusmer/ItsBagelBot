@@ -1,0 +1,7 @@
+{
+  "label": "Elimina messaggio",
+  "summary": "Rimuovi il messaggio che ha avviato questa ricetta",
+  "line": "Elimina il messaggio trigger",
+  "note": "Funziona solo sui trigger comando chat",
+  "keywords": "elimina rimuovi chat trigger messaggio"
+}

@@ -1,0 +1,52 @@
+{
+  "label": "Coda di gioco",
+  "tagline": "Lascia che gli spettatori si mettano in fila per giocare con te, in ordine di arrivo.",
+  "description": "Gli spettatori scrivono !join per mettersi in fila e !list per vedere chi viene dopo (i primi 10). Tu (e i tuoi mod) gestite la fila dalla chat: !queue open e !queue close aprono o fermano le iscrizioni, !queue next chiama il prossimo giocatore, !queue remove <user> toglie qualcuno e !queue clear la svuota. Gli spettatori possono uscire quando vogliono con !leave. Attiva il modulo per abilitare i comandi; la fila resta salvata alla chiusura così puoi giocare con tutti quelli già in attesa.",
+  "replies": {
+    "join": {
+      "label": "Conferma ingresso",
+      "tagline": "Quando uno spettatore entra in coda.",
+      "defaultMessage": "@{user} sei entrato in coda alla posizione #{pos}."
+    },
+    "already": {
+      "label": "Già in coda",
+      "tagline": "Quando uno spettatore già in fila scrive di nuovo !join.",
+      "defaultMessage": "@{user} sei già in coda alla posizione #{pos}."
+    },
+    "leave": {
+      "label": "Conferma uscita",
+      "tagline": "Quando uno spettatore esce dalla coda.",
+      "defaultMessage": "@{user} hai lasciato la coda."
+    },
+    "next": {
+      "label": "Prossimo giocatore",
+      "tagline": "Quando chiami il prossimo giocatore.",
+      "event": "!queue next",
+      "defaultMessage": "@{target} tocca a te! ({count} ancora in attesa)"
+    },
+    "opened": {
+      "label": "Coda aperta",
+      "tagline": "Annunciata quando apri la coda.",
+      "event": "!queue open",
+      "defaultMessage": "La coda è aperta! Scrivi !join per metterti in fila."
+    },
+    "closed": {
+      "label": "Coda chiusa",
+      "tagline": "Annunciata quando chiudi la coda.",
+      "event": "!queue close",
+      "defaultMessage": "La coda è ora chiusa a nuovi ingressi."
+    }
+  },
+  "commands": {
+    "join": "Mettiti in fila per giocare (anche !queue join).",
+    "leave": "Esci dalla fila (anche !queue leave).",
+    "list": "Mostra i prossimi 10 giocatori in attesa (anche !queue list).",
+    "queue": "Mostra se la coda è aperta e quanti sono in attesa.",
+    "queue_open": "Inizia ad accettare ingressi.",
+    "queue_close": "Smetti di accettare ingressi; la fila resta salvata.",
+    "queue_next": "Chiama il prossimo giocatore e annuncialo.",
+    "queue_remove_user": "Togli qualcuno dalla fila.",
+    "queue_clear": "Svuota la fila.",
+    "queue_full": "Link alla pagina pubblica con l'intera fila."
+  }
+}

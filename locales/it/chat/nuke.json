@@ -1,0 +1,7 @@
+{
+  "usage": "Uso: !nuke <frase> [secondi]. Esamina gli ultimi 10 min di chat per i messaggi che contengono la frase",
+  "none": "Nessun messaggio recente corrisponde. Nessuna azione eseguita.",
+  "actioned": "🚯 {count} utenti messi in timeout di {seconds}s",
+  "shielded": ", limite superato, Modalità scudo attivata",
+  "capped": ", tetto raggiunto, altri {count} lasciati alla Modalità scudo"
+}

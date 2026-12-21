@@ -1,0 +1,6 @@
+{
+  "title": "Impostazioni",
+  "language": "Lingua",
+  "languageHint": "Scegli la lingua per il pannello admin.",
+  "languageSaveError": "Impossibile cambiare la lingua."
+}

@@ -1,0 +1,20 @@
+{
+  "label": "Rispondi alla richiesta di unban",
+  "summary": "Approva o rifiuta un ricorso",
+  "line": {
+    "approve": "Approva la richiesta di unban",
+    "deny": "Rifiuta la richiesta di unban"
+  },
+  "field": {
+    "status": {
+      "label": "Risposta",
+      "option": {
+        "approve": "Approva",
+        "deny": "Rifiuta"
+      }
+    },
+    "resolution": {
+      "label": "Messaggio allo spettatore (facoltativo)"
+    }
+  }
+}

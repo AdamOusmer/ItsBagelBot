@@ -1,0 +1,17 @@
+{
+  "eyebrow": "Il lavoro silenzioso",
+  "title": "Ciò che gestisce mentre sei in live.",
+  "goveeTitle": "Le tue luci, controllate dalla chat.",
+  "cmdTitle": "Saluta i tuoi habitué per nome.",
+  "songTitle": "Richieste musicali Spotify, gestite dalla chat.",
+  "upNext": "in coda",
+  "queueTitle": "La chat si mette in coda per giocare.",
+  "winTitle": "Ogni iscrizione ha le stesse probabilità.",
+  "songBody": "Gli spettatori scrivono !sr e il titolo di un brano in chat. ItsBagelBot aggiunge la traccia alla tua coda Spotify.",
+  "songLink": "Scopri le richieste musicali",
+  "overlayTitle": "Overlay Spotify per OBS",
+  "overlayBody": "Mostra cosa sta suonando e chi lo ha richiesto. Scegli uno stile per vedere come appare la coda in live.",
+  "overlayGlass": "Glass",
+  "overlayStrip": "Strip",
+  "overlayDeck": "Deck"
+}

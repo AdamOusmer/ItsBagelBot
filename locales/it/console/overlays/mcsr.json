@@ -1,0 +1,20 @@
+{
+  "bastion": "Bastion",
+  "bastionInfo": "Mostra un singolo bastion o cicla tra più opzioni",
+  "description": "Attiva MCSR e collega il tuo account per mostrare le statistiche classificate durante la live. L'anteprima usa partite di esempio.",
+  "detailedInfo": "Grafico Elo e partite recenti",
+  "compactInfo": "Grado e record sessione in una barra",
+  "minimalInfo": "Testo con sfondo facoltativo",
+  "detailed": "Dettagliato",
+  "compact": "Compatto",
+  "minimal": "Minimale",
+  "font": "Carattere",
+  "win": "Simula vittoria",
+  "loss": "Simula sconfitta",
+  "rank": "Grado",
+  "treasure": "Treasure",
+  "housing": "Housing",
+  "stables": "Stables",
+  "bridge": "Bridge",
+  "rotationHint": "Selezionane più di uno per passare da uno all'altro ogni 20 secondi nell'ordine scelto."
+}

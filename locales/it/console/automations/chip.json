@@ -1,0 +1,31 @@
+{
+  "user": "Lo spettatore che l'ha attivata",
+  "args": "Tutto ciò che è scritto dopo il comando",
+  "arg": "Un argomento con nome: sostituisci la chiave",
+  "event": {
+    "user": "Nome visualizzato dello spettatore",
+    "login": "Nome login dello spettatore",
+    "user_id": "ID utente Twitch",
+    "tier": "Livello abbonamento",
+    "is_gift": "Se l'abbonamento è un regalo",
+    "months": "Mesi totali di abbonamento",
+    "streak": "Serie attuale in mesi",
+    "message": "Testo del messaggio",
+    "amount": "Numero di bit o regali",
+    "total": "Totale regalato finora",
+    "anonymous": "Se è stato anonimo",
+    "viewers": "Spettatori nel raid",
+    "seconds": "Durata pubblicità in secondi",
+    "automatic": "Se la pausa era automatica",
+    "reward": "Titolo ricompensa",
+    "reward_id": "ID ricompensa",
+    "cost": "Costo ricompensa",
+    "input": "Testo inserito dallo spettatore",
+    "title": "Titolo dello stream",
+    "category": "Nome categoria",
+    "category_id": "ID categoria",
+    "type": "Tipo di stream",
+    "id": "ID richiesta di sbanno",
+    "text": "Testo della richiesta di sbanno"
+  }
+}

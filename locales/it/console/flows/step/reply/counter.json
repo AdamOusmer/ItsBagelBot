@@ -1,0 +1,28 @@
+{
+  "label": "Cambia contatore",
+  "summary": "Aggiungi, sottrai o imposta un contatore con nome",
+  "field": {
+    "counter": {
+      "label": "Contatore"
+    },
+    "change": {
+      "label": "Modifica",
+      "option": {
+        "add": "Aggiungi",
+        "set": "Imposta"
+      }
+    },
+    "amount": {
+      "label": "Quantità",
+      "hint": "Usa un numero negativo per sottrarre"
+    },
+    "value": {
+      "label": "Valore"
+    }
+  },
+  "line": {
+    "add": "Aggiungi {amount} a {counter}",
+    "take": "Togli {amount} da {counter}",
+    "set": "Imposta {counter} a {value}"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "label": "Richieste musicali",
+  "tagline": "!sr e una ricompensa punti canale che aggiungono brani da Spotify in coda.",
+  "description": "Registra la tua app Spotify e collega il tuo account una volta, poi lascia che gli spettatori aggiungano musica in due modi: il comando chat !sr (con il livello di permessi che scegli, da tutti fino a solo te) e una ricompensa punti canale il cui testo è la ricerca: un nome, \"artista - brano\" o un link Spotify incollato. Il bot annuncia cosa è in riproduzione, risolve link e titoli su Spotify e tiene un brano per spettatore in coda. !current legge direttamente il tuo player Spotify, così risponde anche per brani non richiesti. I moderatori gestiscono la coda con !sr next, remove e clear.",
+  "commands": {
+    "sr": "Mostra il brano in riproduzione, o aggiungi una traccia per nome, \"artista - brano\" o link Spotify.",
+    "remove": "Togli la tua richiesta dalla coda, o rimuovi una posizione come mod.",
+    "skip": "Segna la traccia attuale come riprodotta e passa alla successiva.",
+    "clear": "Svuota la coda.",
+    "srlist": "Mostra i prossimi cinque brani in coda.",
+    "current": "Dice cosa sta riproducendo il tuo Spotify in questo momento."
+  },
+  "replies": {
+    "redeem": {
+      "label": "Risposta riscatto",
+      "tagline": "Ciò che il bot pubblica quando viene riscattata la ricompensa coda.",
+      "event": "al riscatto",
+      "defaultMessage": "@{user} ha aggiunto {track} in coda, posizione #{pos}."
+    }
+  }
+}

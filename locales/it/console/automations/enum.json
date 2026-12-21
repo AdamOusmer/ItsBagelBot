@@ -1,0 +1,120 @@
+{
+  "who": {
+    "viewer": "Lo spettatore",
+    "mention": "Chi @menziona",
+    "user": "Uno spettatore specifico",
+    "login": "Login dello spettatore"
+  },
+  "match": {
+    "start": "Inizia con",
+    "exact": "Esatto",
+    "anywhere": "Ovunque nel messaggio",
+    "regex": "Espressione regolare"
+  },
+  "sources": {
+    "chat": "Chat",
+    "sub_message": "Messaggi sub"
+  },
+  "color": {
+    "none": "Predefinito",
+    "primary": "Primario",
+    "blue": "Blu",
+    "green": "Verde",
+    "orange": "Arancione",
+    "purple": "Viola"
+  },
+  "level": {
+    "everyone": "Tutti",
+    "sub": "Abbonati",
+    "vip": "VIP",
+    "mod": "Moderatori",
+    "lead_mod": "Moderatori principali",
+    "broadcaster": "Broadcaster"
+  },
+  "state": {
+    "live": "Live",
+    "offline": "Offline"
+  },
+  "op": {
+    "starts": "inizia con",
+    "not_exists": "non è impostato",
+    "contains": "contiene",
+    "eq": "uguale a",
+    "ne": "diverso da",
+    "gt": "maggiore di",
+    "gte": "almeno",
+    "lt": "minore di",
+    "lte": "al massimo",
+    "exists": "è impostato",
+    "upper": "Converti in maiuscolo",
+    "lower": "Converti in minuscolo",
+    "trim": "Rimuovi spazi",
+    "length": "Conta caratteri",
+    "replace": "Sostituisci",
+    "substring": "Estrai una parte",
+    "split_pick": "Dividi e scegli uno",
+    "url_encode": "Rendi sicuro per un link",
+    "count": "Conta elementi"
+  },
+  "scope": {
+    "channel": "Il canale",
+    "viewer": "Questo spettatore"
+  },
+  "position": {
+    "top": "In alto",
+    "center": "Centro",
+    "bottom": "In basso"
+  },
+  "status": {
+    "fulfill": "Completa",
+    "cancel": "Annulla e rimborsa",
+    "terminate": "Termina votazione",
+    "archive": "Archivia",
+    "lock": "Blocca votazione",
+    "resolve": "Scegli un vincitore",
+    "approve": "Approva",
+    "deny": "Rifiuta"
+  },
+  "mode": {
+    "color": "Colore",
+    "scene": "Scena",
+    "emote_only": "Solo emote",
+    "followers": "Solo follower",
+    "slow": "Modalità lenta",
+    "subscribers": "Solo abbonati",
+    "unique": "Messaggi unici",
+    "chat_delay": "Ritardo chat",
+    "white": "Bianco",
+    "on": "Attivo",
+    "off": "Disattivo"
+  },
+  "kind": {
+    "text": "Testo",
+    "image": "Immagine",
+    "video": "Video",
+    "channel": {
+      "follow": "Nuovo follower",
+      "subscribe": "Nuovo abbonamento",
+      "subscription": {
+        "message": "Messaggio di riabbonamento",
+        "gift": "Abbonamenti regalati"
+      },
+      "cheer": "Cheer",
+      "raid": "Raid in arrivo",
+      "update": "Cambio titolo o categoria",
+      "ad_break": {
+        "begin": "Inizio pausa pubblicitaria"
+      },
+      "channel_points_custom_reward_redemption": {
+        "add": "Ricompensa riscattata"
+      },
+      "unban_request": {
+        "create": "Richiesta di sbanno"
+      }
+    },
+    "stream": {
+      "online": "Lo stream va live",
+      "offline": "Lo stream termina"
+    }
+  }
+}

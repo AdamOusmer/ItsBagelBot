@@ -3,7 +3,7 @@
 
 import type { CampaignContent, CampaignStatus, CampaignWire } from './wire/campaigns';
 
-export const CAMPAIGN_LOCALES = ['en', 'fr', 'es', 'pt-br', 'ru', 'de'] as const;
+export const CAMPAIGN_LOCALES = ['en', 'fr', 'es', 'pt-br', 'ru', 'de', 'it'] as const;
 
 export type CampaignLocale = (typeof CAMPAIGN_LOCALES)[number];
 

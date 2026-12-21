@@ -1,0 +1,23 @@
+{
+  "label": "Termina una previsione",
+  "summary": "Blocca le puntate, rimborsa i punti o scegli un vincitore",
+  "line": {
+    "lock": "Blocca puntate",
+    "cancel": "Annulla e rimborsa",
+    "resolve": "Vincitore: {outcome}"
+  },
+  "field": {
+    "status": {
+      "label": "Azione",
+      "option": {
+        "lock": "Blocca puntate",
+        "cancel": "Annulla e rimborsa",
+        "resolve": "Scegli un vincitore"
+      }
+    },
+    "outcome": {
+      "label": "Esito vincente",
+      "hint": "Un numero o il nome dell'esito"
+    }
+  }
+}

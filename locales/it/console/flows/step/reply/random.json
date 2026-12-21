@@ -1,0 +1,38 @@
+{
+  "label": "Scegli un percorso casuale",
+  "summary": "Scegli un percorso in base alle probabilità impostate",
+  "keywords": "dado probabilità casuale pesato",
+  "path": "Percorso {path}",
+  "pathPercent": "{label} ({percent}%)",
+  "field": {
+    "paths": {
+      "label": "Percorsi",
+      "option": {
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5"
+      }
+    },
+    "weight1": {
+      "label": "Probabilità percorso 1",
+      "unit": "parti"
+    },
+    "weight2": {
+      "label": "Probabilità percorso 2",
+      "unit": "parti"
+    },
+    "weight3": {
+      "label": "Probabilità percorso 3",
+      "unit": "parti"
+    },
+    "weight4": {
+      "label": "Probabilità percorso 4",
+      "unit": "parti"
+    },
+    "weight5": {
+      "label": "Probabilità percorso 5",
+      "unit": "parti"
+    }
+  }
+}

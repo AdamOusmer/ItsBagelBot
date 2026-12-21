@@ -1,0 +1,6 @@
+{
+  "label": "Rispondi allo spettatore",
+  "summary": "Menziona lo spettatore in una risposta in chat",
+  "keywords": "rispondi thread risposta menzione messaggio",
+  "field": { "text": { "label": "Messaggio" } }
+}

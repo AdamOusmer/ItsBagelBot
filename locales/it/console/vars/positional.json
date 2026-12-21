@@ -1,0 +1,8 @@
+{
+  "name": "Numero parola",
+  "hint": "la parola 1 scritta dopo il comando; {2} è la successiva, fino a {30}; {2:4} prende un intervallo",
+  "desc": "La parola 1 scritta dopo il comando. {2} è la successiva, e così via fino a {30}. Vuoto se quella parola non è stata scritta. {2:} prende da quella parola fino alla fine come unica stringa; cambia il numero per iniziare altrove, {1:} è tutto. {2:4} prende le parole da 2 a 4 allo stesso modo, e {:2} parte dalla parola 1 (le prime due parole). Un limite finale oltre l'ultima parola si ferma all'ultima; un limite finale prima di quello iniziale, come {4:2}, resta invariato.",
+  "restHint": "dalla parola 2 fino alla fine, come unica stringa",
+  "leadingHint": "le prime 2 parole, come unica stringa",
+  "boundedHint": "le parole da 2 a 4, come unica stringa"
+}

@@ -1,0 +1,8 @@
+{
+  "label": "Scegli un colore",
+  "plane": "Saturazione e luminosità",
+  "planeValue": "Saturazione {saturation}, luminosità {brightness}",
+  "hue": "Tonalità",
+  "hex": "Colore esadecimale",
+  "swatch": "Usa {hex}"
+}

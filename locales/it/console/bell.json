@@ -1,0 +1,12 @@
+{
+  "title": "Notifiche",
+  "viewAll": "Vedi tutte →",
+  "empty": "Ancora nulla.",
+  "read": "Letta",
+  "markFailed": "Impossibile segnare come letta.",
+  "unread": "Non lette: {count}",
+  "levelInfo": "Info",
+  "levelSuccess": "Successo",
+  "levelWarning": "Avviso",
+  "levelCritical": "Critica"
+}

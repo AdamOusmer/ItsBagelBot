@@ -1,0 +1,27 @@
+{
+  "label": "Avvia conto alla rovescia",
+  "summary": "Avvia o riavvia un conto alla rovescia con nome",
+  "line": "Avvia {name} per {seconds}",
+  "field": {
+    "name": {
+      "label": "Nome",
+      "placeholder": "subathon"
+    },
+    "seconds": {
+      "label": "Durata",
+      "range": "Usa da 1 secondo a {days} giorni."
+    },
+    "leftCommand": {
+      "label": "Comando tempo rimasto",
+      "placeholder": "!timeleft"
+    },
+    "leftReply": {
+      "label": "Risposta tempo rimasto",
+      "placeholder": "Mancano {countdown:left}"
+    },
+    "readyReply": {
+      "label": "Risposta quando è finito",
+      "placeholder": "Il conto alla rovescia è terminato!"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "label": "Imposta luci",
+  "summary": "Colore, scena, bianco, accensione o spegnimento sulle luci Govee",
+  "field": {
+    "device": {
+      "label": "Luce"
+    },
+    "mode": {
+      "label": "Imposta",
+      "option": {
+        "color": "Colore",
+        "scene": "Scena",
+        "white": "Bianco",
+        "on": "Accese",
+        "off": "Spente"
+      }
+    },
+    "color": {
+      "label": "Colore"
+    },
+    "scene": {
+      "label": "Scena",
+      "hint": "Viene riprodotta dall'elenco scene della prima luce."
+    },
+    "liveOnly": {
+      "label": "Solo mentre sei in diretta"
+    },
+    "kelvin": {
+      "label": "Temperatura"
+    },
+    "brightness": {
+      "label": "Luminosità",
+      "placeholder": "Mantieni",
+      "unit": "%"
+    },
+    "holdS": {
+      "label": "Torna come prima dopo",
+      "hint": "Le luci tornano allo stato precedente. Le scene tornano al loro ultimo colore.",
+      "range": "Usa da 0 a {max} secondi."
+    }
+  },
+  "noColors": "Questa luce non supporta i colori",
+  "noWarmth": "Questa luce non supporta la temperatura del bianco",
+  "noLights": "Nessuna luce Govee controllabile trovata.",
+  "noLightsBody": "Aggiungi una luce al tuo account Govee nell'app Govee."
+}

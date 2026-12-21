@@ -1,0 +1,9 @@
+{
+  "label": "Personalità del bot",
+  "tagline": "La voce propria del bot: reagisce a complimenti, carezze, insulti e bagel offerti.",
+  "description": "Il bot reagisce alla chat da solo: ringrazia per i complimenti, ignora gli insulti, apprezza le carezze, conta i bagel ricevuti, lancia monete, mantiene un umore per lo stream e tira fuori una curiosità sui bagel quando qualcuno lo @-menziona. Gli spettatori possono controllare il proprio grado con !bagels e la classifica con !bagelboard. È integrato, nulla da configurare. Spegnilo per tenere il bot solo sui comandi.",
+  "commands": {
+    "bagels": "Mostra quanti bagel hai dato al bot e il tuo grado.",
+    "bagelboard": "Mostra la classifica dei bagel del canale."
+  }
+}

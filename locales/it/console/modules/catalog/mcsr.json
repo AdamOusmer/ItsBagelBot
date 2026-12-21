@@ -1,0 +1,69 @@
+{
+  "label": "MCSR Ranked",
+  "tagline": "Elo classificato e statistiche di sessione per stream per gli speedrunner MCSR.",
+  "description": "Comandi per gli spettatori alimentati dall'API MCSR Ranked: !elo mostra la valutazione attuale e il record stagionale; !session mostra elo e vittorie/sconfitte dall'inizio dello stream, salvando un'istantanea quando vai live. !elo può indicare qualsiasi giocatore (es. \"!elo Feinberg\"); !session segue sempre il tuo account collegato. !lastmatch mostra la partita più recente; !record confronta gli scontri diretti tra due giocatori; !lb mostra i primi 5 della classifica elo, phase-point o record; !race mostra il leader della gara settimanale e il tuo tempo. !elo, !lastmatch, !record e !lb accettano \"season:11\" alla fine per vedere una stagione passata. !pace, !nethers e !lastfort recuperano gli split live da PaceMan.gg per lo stesso account collegato. !pb mostra il record stagionale MCSR Ranked, per il tuo account o un giocatore indicato; daily/weekly/monthly/alltime usano PaceMan e possono essere seguiti da un nome giocatore. PaceMan traccia solo i runner che usano la mod PaceMan.",
+  "settings": {
+    "account": {
+      "label": "Account Minecraft collegato",
+      "help": "Giocatore predefinito per ogni comando. Lascia vuoto per usare il tuo nome utente Twitch. Il bot salva l'UUID dell'account quando Mojang lo consente, così i comandi Ranked continuano a funzionare dopo un cambio nome. PaceMan usa ancora il nome utente.",
+      "placeholder": "Il tuo nome utente Minecraft"
+    }
+  },
+  "replies": {
+    "elo": {
+      "tagline": "Elo attuale, grado e record stagionale.",
+      "defaultMessage": "{player}: {elo} elo · grado #{rank} · {wins}V {losses}S questa stagione"
+    },
+    "session": {
+      "tagline": "Elo e record dall'inizio dello stream.",
+      "defaultMessage": "{player} in questa live: {elochange} elo ({elo} ora) · {wins}V {losses}S {draws}P in {matches} partite"
+    },
+    "pace": {
+      "tagline": "Medie split per la sessione attuale, da PaceMan.gg.",
+      "defaultMessage": "{player} questa sessione: {nethers} nether (media {nether}) · bastion {bastion} · fortress {fortress} · fp {firstportal} · {nph} nph"
+    },
+    "nethers": {
+      "tagline": "Conteggio e ritmo degli ingressi nel Nether per la sessione attuale, da PaceMan.gg.",
+      "defaultMessage": "{player}: {nethers} nether questa sessione (media {nether}) · {nph} nph"
+    },
+    "lastfort": {
+      "tagline": "Split della run più recente che ha raggiunto una fortezza o un bastione, da PaceMan.gg.",
+      "defaultMessage": "{player} ultimo fort: nether {nether} · bastion {bastion} · fortress {fortress} · fp {firstportal} · sh {stronghold} · {ago} fa"
+    },
+    "lastmatch": {
+      "tagline": "La partita più recente: avversario, risultato, seed e variazione elo.",
+      "defaultMessage": "{player} vs {opponent}: {result} · {time} · {seed} {structure} · {elochange} elo · {ago} fa"
+    },
+    "record": {
+      "tagline": "Vittorie negli scontri diretti tra due giocatori.",
+      "event": "!record <player> [player2]",
+      "defaultMessage": "{playera} {winsa} - {winsb} {playerb} · {played} giocate"
+    },
+    "lb": {
+      "tagline": "Primi 5 della classifica elo, phase-point o record.",
+      "event": "!lb [phase [predicted]|record] [country:xx]",
+      "defaultMessage": "{board}: {list}"
+    },
+    "race": {
+      "tagline": "Il leader della gara di questa settimana e il tempo del giocatore.",
+      "defaultMessage": "#1 {leader} ({leadertime}) · {player}: {time} (#{rank})"
+    },
+    "pb": {
+      "tagline": "Miglior tempo personale: record stagionale MCSR Ranked o PaceMan giornaliero/settimanale/mensile/di sempre.",
+      "event": "!pb [ranked|daily|weekly|monthly|alltime] [player]",
+      "defaultMessage": "{player}: {time} ({window} PB)"
+    }
+  },
+  "commands": {
+    "elo": "Mostra elo, grado e record stagionale MCSR Ranked.",
+    "session": "Mostra elo e record MCSR Ranked dall'inizio dello stream.",
+    "lastmatch": "Mostra la partita MCSR Ranked più recente.",
+    "record": "Confronta gli scontri diretti MCSR Ranked.",
+    "lb": "Mostra i primi 5 della classifica MCSR Ranked.",
+    "race": "Mostra il leader della gara settimanale e il tuo tempo.",
+    "pb": "Mostra il miglior tempo personale MCSR Ranked o PaceMan.",
+    "pace": "Mostra le medie split di sessione PaceMan.",
+    "nethers": "Mostra conteggio e ritmo nether della sessione PaceMan.",
+    "lastfort": "Mostra gli split PaceMan dell'ultima run che ha raggiunto una struttura."
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Numero di follower",
+  "hint": "il tuo numero attuale di follower",
+  "desc": "Il tuo numero attuale di follower, direttamente da Twitch. Non accetta parametri; conta sempre il tuo canale."
+}

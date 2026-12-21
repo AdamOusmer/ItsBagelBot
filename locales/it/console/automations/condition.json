@@ -1,0 +1,15 @@
+{
+  "follow": "Segue il tuo canale",
+  "account_age": "Età dell'account",
+  "perm": "Ruolo spettatore",
+  "users": "Spettatori specifici",
+  "live": "Stato dello stream",
+  "cooldown": "Cooldown",
+  "chance": "Probabilità casuale",
+  "counter": "Valore contatore",
+  "points": "Punti spettatore",
+  "arg_regex": "Gli argomenti corrispondono a un pattern",
+  "category": "Categoria dello stream",
+  "compare": "Confronta due valori",
+  "var": "Valore variabile"
+}

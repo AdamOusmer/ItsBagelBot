@@ -1,0 +1,19 @@
+{
+  "eyebrow": "Roadmap",
+  "title": "Cosa c'è nel forno.",
+  "desc": "Cosa stiamo costruendo ora, cosa arriva dopo e cosa abbiamo appena pubblicato. I piani cambiano mentre impariamo, quindi qui non ci sono date.",
+  "metaTitle": "Roadmap di ItsBagelBot | Prossime funzioni del bot Twitch",
+  "metaDesc": "Scopri cosa sta costruendo ora ItsBagelBot, cosa arriverà presto e cosa è appena uscito, dai controlli di stato agli alert OBS e al supporto YouTube.",
+  "now": "Ora",
+  "nowHint": "In sviluppo",
+  "next": "Prossimamente",
+  "nextHint": "Subito dopo",
+  "later": "Più avanti",
+  "laterHint": "In lista",
+  "shipped": "Rilasciato",
+  "shippedHint": "Fatto negli ultimi 90 giorni",
+  "emptyColumn": "Nulla qui al momento.",
+  "requestTitle": "Manca qualcosa?",
+  "requestDesc": "Raccontaci di cosa ha bisogno la tua live. Le richieste guidano le priorità.",
+  "requestCta": "Invia una richiesta"
+}

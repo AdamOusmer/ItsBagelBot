@@ -1,0 +1,51 @@
+{
+  "time": {
+    "time": {
+      "name": "Ora locale",
+      "hint": "L'orologio",
+      "desc": "L'orologio, nel fuso orario e formato configurati."
+    },
+    "date": {
+      "name": "Data locale",
+      "hint": "La data di oggi nel tuo fuso orario",
+      "desc": "La data di oggi nel tuo fuso orario."
+    },
+    "timezone": {
+      "name": "Fuso orario",
+      "hint": "Il nome del fuso orario configurato",
+      "desc": "Il nome del fuso orario configurato."
+    },
+    "user": {
+      "name": "Chi chiede",
+      "hint": "Chi ha chiesto l'ora",
+      "desc": "Chi ha chiesto l'ora."
+    }
+  },
+  "lookup": {
+    "time": {
+      "name": "Ora locale",
+      "hint": "L'orologio nel posto cercato",
+      "desc": "L'orologio nel posto chiesto dallo spettatore."
+    },
+    "date": {
+      "name": "Data locale",
+      "hint": "La data di oggi nel posto cercato",
+      "desc": "La data di oggi nel posto chiesto dallo spettatore."
+    },
+    "place": {
+      "name": "Luogo",
+      "hint": "Il luogo chiesto dallo spettatore",
+      "desc": "Il nome normalizzato del luogo risolto dalla ricerca."
+    },
+    "timezone": {
+      "name": "Fuso orario",
+      "hint": "Il nome del fuso orario del luogo cercato",
+      "desc": "Il nome o offset del fuso orario nel luogo cercato."
+    },
+    "user": {
+      "name": "Chi chiede",
+      "hint": "Chi ha chiesto l'ora",
+      "desc": "Chi ha chiesto l'ora."
+    }
+  }
+}

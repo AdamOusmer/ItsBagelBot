@@ -1,0 +1,5 @@
+{
+  "name": "Tempo di visione",
+  "hint": "da quanto tempo ha guardato, nello stesso formato di !uptime (Fedeltà)",
+  "desc": "Per quanto tempo ha guardato mentre il timer fedeltà era attivo. {watchtime:MikanMeerkat} chiede di qualcun altro. Richiede il modulo Punti fedeltà."
+}

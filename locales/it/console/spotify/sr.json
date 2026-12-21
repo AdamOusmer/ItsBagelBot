@@ -1,0 +1,13 @@
+{
+  "enableLabel": "Consenti !sr",
+  "enableOff": "!sr è spento: il comando risponde ma nulla va in coda.",
+  "enableOn": "!sr è attivo: la chat può mettere brani in coda subito.",
+  "help": "Gli spettatori scrivono !sr seguito da un titolo, \"artista - brano\" o un link Spotify.",
+  "liveOnlyOff": "Gli spettatori possono richiedere brani anche quando sei offline.",
+  "liveOnlyOn": "Gli spettatori possono richiedere brani solo mentre sei in diretta.",
+  "permLabel": "Chi può mettere in coda",
+  "saveFailed": "Impossibile salvare le impostazioni del comando.",
+  "saved": "Impostazioni del comando salvate.",
+  "title": "Comando chat (!sr)",
+  "permOffHint": "Attiva !sr per scegliere chi può mettere in coda."
+}

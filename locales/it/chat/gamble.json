@@ -1,0 +1,14 @@
+{
+  "broke": "@{gamble:user} hai solo {gamble:balance} {gamble:points}.",
+  "cool": "@{gamble:user} calma, riprova tra {gamble:secs}s.",
+  "err": "@{gamble:user} qualcosa è andato storto, riprova.",
+  "lose": "@{gamble:user} ha giocato {gamble:amount} e perso {gamble:amount} {gamble:points}. Ne restano {gamble:balance}. Me li prendo io, grazie.",
+  "lose.all": "@{gamble:user} è andato all-in e ha perso tutto. Di nuovo alle briciole.",
+  "range": "@{gamble:user} quella puntata è troppo alta.",
+  "max": "@{gamble:user} la puntata massima è {gamble:max} {gamble:points}.",
+  "min": "@{gamble:user} la puntata minima è {gamble:min} {gamble:points}.",
+  "usage": "@{gamble:user} prova !gamble <importo|half|all>",
+  "unknown": "@{gamble:user} non ti ho ancora visto qui. Resta un po' per guadagnare {gamble:points}.",
+  "win": "@{gamble:user} ha giocato {gamble:amount} e vinto {gamble:amount} {gamble:points}! Ora hai {gamble:balance}.",
+  "win.all": "@{gamble:user} è andato all-in e ha vinto {gamble:amount} {gamble:points}! Ora hai {gamble:balance}."
+}

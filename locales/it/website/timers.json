@@ -1,0 +1,92 @@
+{
+  "howEyebrow": "Come funziona",
+  "listEyebrow": "Buono a sapersi",
+  "faqEyebrow": "FAQ",
+  "faqTitle": "Domande di configurazione.",
+  "updated": "Aggiornato il 14 ottobre 2026",
+  "tblEyebrow": "Configurazione",
+  "colAction": "Cosa configuri",
+  "colDetail": "Valore iniziale del timer",
+  "colOutcome": "Cosa vede la chat",
+  "ctaPrimary": "Accedi con Twitch",
+  "metaTitle": "Bot per timer su Twitch | ItsBagelBot",
+  "metaDesc": "Programma promemoria nella chat di Twitch con i timer di ItsBagelBot. Imposta messaggio, intervallo, soglia di attività, comportamento offline, limite invii e scadenza.",
+  "eyebrow": "Timer",
+  "title": "Metti in calendario i promemoria ricorrenti.",
+  "lead": "Usa ItsBagelBot come bot timer per Twitch per link social, annunci e promemoria. Ogni timer ha il proprio messaggio e intervallo. Soglie di attività, impostazioni offline e condizioni di arresto ti lasciano decidere quando inviare quel messaggio in chat.",
+  "howTitle": "Programma un messaggio per il tuo canale.",
+  "step1Title": "Attiva Timers",
+  "step1Desc": "Collega il canale, apri Timers e attiva il modulo. Aggiungi un timer con il messaggio che vuoi far inviare al bot.",
+  "step2Title": "Scegli l'intervallo",
+  "step2Desc": "Un nuovo timer parte da dieci minuti. Imposta l'intervallo e l'attività minima recente in chat richiesta prima di pubblicare.",
+  "step3Title": "Imposta quando si ferma",
+  "step3Desc": "Lascia il timer solo in live o consenti l'invio offline. Aggiungi un limite massimo per live o una data di scadenza per i promemoria temporanei.",
+  "tblTitle": "Impostazioni del timer e cosa vede la chat.",
+  "tblNote": "Queste righe derivano dalla definizione del timer, non da comandi chat. Il modulo parte disattivato. Un nuovo timer è attivo, ma richiede un messaggio e il modulo attivo prima di poter pubblicare.",
+  "listTitle": "Una pianificazione che rispetta l'attività della chat.",
+  "item1Name": "Un intervallo per messaggio",
+  "item1Desc": "Ogni timer mantiene il proprio intervallo. Usa timer separati per i messaggi con cadenze diverse.",
+  "item2Name": "Attendi l'attività della chat",
+  "item2Desc": "Un timer può richiedere un numero minimo di righe in chat in una finestra mobile. Se la soglia non è raggiunta, il bot salta l'invio e ricontrolla all'intervallo successivo.",
+  "item3Name": "Solo in live di default",
+  "item3Desc": "I nuovi timer hanno l'invio offline disattivato. Attivalo per un messaggio che vuoi consentire mentre il canale è offline.",
+  "item4Name": "Ferma un promemoria temporaneo",
+  "item4Desc": "Un limite invii limita le ripetizioni per live. Una data di scadenza ferma il timer dopo l'orario scelto.",
+  "limitsNote": "Il sistema impone un intervallo minimo di trenta secondi. Un limite invii pari a zero indica ripetizioni illimitate; una scadenza vuota lascia il timer senza fine programmata.",
+  "prereq1": "Collega ItsBagelBot al tuo canale Twitch e attiva Timers.",
+  "prereq2": "Salva un messaggio su un timer attivo. Controlla la sua soglia di attività e l'impostazione live o offline.",
+  "faqQ1": "Come creo un timer per la chat di Twitch?",
+  "faqA1": "Attiva Timers nella dashboard, aggiungi un messaggio e scegli un intervallo. Attiva il singolo timer e salvalo. Il bot ripete il messaggio quando le condizioni del timer sono soddisfatte.",
+  "faqQ2": "Perché il mio timer ha saltato un messaggio?",
+  "faqA2": "Controlla che il modulo e il timer siano attivi, che il canale sia in live se è solo in live e che la chat recente abbia raggiunto la soglia di attività. Anche un limite invii o la scadenza possono fermarlo.",
+  "faqQ3": "Quali sono i valori predefiniti di un nuovo timer?",
+  "faqA3": "L'intervallo è 600 secondi. Il timer parte attivo con messaggio vuoto, soglia di quindici righe in dieci minuti, invio offline disattivo, limite invii illimitato e nessuna data di scadenza.",
+  "faqQ4": "I timer possono inviare messaggi mentre sono offline?",
+  "faqA4": "Sì, se attivi l'invio offline per quel timer. I nuovi timer sono solo in live. Le soglie di attività restano valide anche quando l'invio offline è consentito.",
+  "faqQ5": "Posso fermare un timer dopo qualche invio?",
+  "faqA5": "Sì. Imposta un numero massimo di invii per live oppure scegli una data di scadenza. Puoi anche disattivare il singolo timer.",
+  "ctaTitle": "Programma i promemoria che servono alla tua chat.",
+  "ctaGuide": "Leggi la guida ai comandi",
+  "fields": {
+    "message": {
+      "label": "Messaggio",
+      "value": "Vuoto",
+      "outcome": "Il messaggio salvato viene inviato quando scatta il timer."
+    },
+    "intervalSeconds": {
+      "label": "Intervallo",
+      "value": "{value} secondi",
+      "outcome": "Il promemoria si ripete secondo il proprio intervallo quando le altre condizioni sono soddisfatte."
+    },
+    "enabled": {
+      "label": "Timer attivo",
+      "value": "Attivo",
+      "outcome": "Un timer attivo può inviare messaggi. Disattivarlo interrompe i suoi messaggi programmati."
+    },
+    "minChatLines": {
+      "label": "Righe minime in chat",
+      "value": "{value} righe",
+      "outcome": "Il bot attende questa quantità di attività recente in chat prima di pubblicare."
+    },
+    "chatWindowMinutes": {
+      "label": "Finestra di attività",
+      "value": "{value} minuti",
+      "outcome": "Solo le righe di chat all'interno di questa finestra mobile contano per la soglia di attività."
+    },
+    "allowOffline": {
+      "label": "Consenti offline",
+      "value": "Disattivo",
+      "outcome": "Il messaggio è solo in live a meno che tu non consenta a questo timer di pubblicare offline."
+    },
+    "maxFiresPerStream": {
+      "label": "Invii massimi per live",
+      "value": "{value}, illimitato",
+      "outcome": "Un limite positivo ferma le ripetizioni quando il timer raggiunge il tetto per live."
+    },
+    "endsAt": {
+      "label": "Scadenza",
+      "value": "Nessuna",
+      "outcome": "Il promemoria si ferma dopo la data di scadenza configurata."
+    }
+  }
+}

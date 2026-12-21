@@ -1,0 +1,33 @@
+{
+  "label": "Ora locale",
+  "tagline": "Gli spettatori chiedono che ore sono da te con !time.",
+  "description": "Gli spettatori scrivono !time e il bot risponde con la tua ora locale attuale. Possono anche chiedere di un altro posto: !time Tokyo, !time EST, !time UTC+2. Scegli il tuo fuso orario qui sotto. La pagina suggerisce quello segnalato dal browser, calcolato solo sul tuo dispositivo (nulla viene letto o salvato finché non salvi). Scegli un orologio 12 o 24 ore e personalizza entrambe le risposte.",
+  "settings": {
+    "timezone": {
+      "label": "Fuso orario",
+      "help": "Nome fuso orario IANA usato per mostrare {time} e {date}. Il suggerimento arriva dal tuo browser e non viene salvato finché non salvi.",
+      "placeholder": "Europe/Rome"
+    },
+    "format": {
+      "label": "Formato orologio",
+      "placeholder": "24",
+      "options": {
+        "12": "12 ore (2:30 PM)",
+        "24": "24 ore (14:30)"
+      }
+    }
+  },
+  "replies": {
+    "time": {
+      "tagline": "La tua ora locale attuale.",
+      "defaultMessage": "Al momento sono le {time} per lo streamer."
+    },
+    "lookup": {
+      "tagline": "Ora in un altro posto.",
+      "defaultMessage": "Al momento sono le {time} a {place}."
+    }
+  },
+  "commands": {
+    "time": "Mostra l'ora locale attuale del canale o cerca un altro posto."
+  }
+}

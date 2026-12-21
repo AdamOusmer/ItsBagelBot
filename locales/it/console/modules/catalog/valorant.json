@@ -1,0 +1,79 @@
+{
+  "label": "Statistiche Valorant",
+  "tagline": "Gradi Valorant, cronologia partite, classifiche e rotazione negozio giornaliera in chat.",
+  "description": "Un comando, sei viste: !val mostra la posizione competitiva di un giocatore (livello, RR, variazione RR ultima partita, picco); !val record conta le partite classificate e vittorie dell'account; !val matches elenca le partite classificate recenti con agente e K/D/A; !val account mostra a chi corrisponde un Riot ID e il livello account; !val lb stampa la top 10 di qualsiasi classifica regionale, PC o console; !val shop mostra la rotazione skin globale di oggi con prezzi VP e conto alla rovescia. Funzionano anche le forme unite !valrank, !valrecord, !valmatches, !valaccount, !vallb e !valshop. Collega il tuo Riot ID qui sotto (\"Nome#Tag\"). Gli spettatori possono anche indicare qualsiasi giocatore, es. \"!val Frosty#EUW1\", e aggiungere una regione o ladder nella riga per quella ricerca (\"!val eu Frosty#EUW1\", \"!val lb console ap\"). Lascia la regione vuota e il bot la rileva dall'account.",
+  "connection": {
+    "title": "Account Riot",
+    "prompt": "Accedi per condividere le tue statistiche Valorant in chat.",
+    "linked": "Collegato come {account} ({shard})",
+    "signIn": "Accedi con Riot",
+    "unlink": "Scollega",
+    "unconfigured": "L'accesso con Riot non è al momento disponibile.",
+    "declined": "L'accesso con Riot è stato rifiutato.",
+    "state": "L'accesso con Riot è scaduto. Ricomincia.",
+    "oauth": "Accesso con Riot non riuscito. Riprova.",
+    "store": "Impossibile aggiornare o leggere la connessione Riot. Riprova.",
+    "unlinkFailed": "Impossibile scollegare il tuo account Riot. Riprova."
+  },
+  "settings": {
+    "account": {
+      "label": "Riot ID collegato",
+      "help": "Giocatore predefinito per ogni comando, come \"Nome#Tag\". Valorant non ha ricerca per solo nome, quindi il #tag è obbligatorio.",
+      "placeholder": "Frosty#EUW1"
+    },
+    "region": {
+      "label": "Regione",
+      "help": "na, eu, ap, kr, br o latam. Lascia vuoto e il bot rileva la regione dall'account stesso.",
+      "placeholder": "eu"
+    },
+    "platform": {
+      "label": "Ladder",
+      "help": "Gradi e classifiche sono separati per piattaforma; vuoto significa PC.",
+      "placeholder": "pc",
+      "options": {
+        "pc": "PC",
+        "console": "Console"
+      }
+    }
+  },
+  "replies": {
+    "rank": {
+      "tagline": "Posizione competitiva: !val, !val rank o !valrank.",
+      "defaultMessage": "{player} · {tier} · {rr} RR ({lastchange}) · picco {peaktier}"
+    },
+    "record": {
+      "tagline": "Partite classificate e vittorie dell'account (anche !valrecord).",
+      "event": "!val record",
+      "defaultMessage": "{player} · {games} partite classificate · {wins} vittorie ({winrate}%)"
+    },
+    "matches": {
+      "tagline": "Partite classificate recenti (anche !valmatches).",
+      "event": "!val matches",
+      "defaultMessage": "Ultime {count} di {player}: {matches}"
+    },
+    "account": {
+      "tagline": "A chi corrisponde un ID, con livello account (anche !valaccount).",
+      "event": "!val account",
+      "defaultMessage": "{player} · livello account {level}"
+    },
+    "board": {
+      "tagline": "Top 10 regionale, PC o console (anche !vallb).",
+      "event": "!val lb",
+      "defaultMessage": "{board}: {entries}"
+    },
+    "shop": {
+      "tagline": "Rotazione skin globale di oggi con conto alla rovescia (anche !valshop).",
+      "event": "!val shop",
+      "defaultMessage": "Rotazione giornaliera ({count}): {items} · reset tra {reset}"
+    }
+  },
+  "commands": {
+    "val": "Cerca la posizione competitiva Valorant o un sottocomando.",
+    "valrank": "Cerca grado competitivo Valorant e RR.",
+    "valrecord": "Mostra partite classificate Valorant e percentuale di vittorie.",
+    "valmatches": "Mostra le partite classificate Valorant recenti.",
+    "valaccount": "Mostra dettagli e livello dell'account Riot.",
+    "vallb": "Mostra la classifica regionale top 10 di Valorant.",
+    "valshop": "Mostra la rotazione giornaliera skin di Valorant di oggi."
+  }
+}
