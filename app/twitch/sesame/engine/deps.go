@@ -180,7 +180,6 @@ type CounterAssignment struct {
 	BroadcasterID uint64
 	Name          string
 	ViewerID      uint64
-	ViewerLogin   string
 	Command       string
 	Value         int64
 	RequireTarget bool

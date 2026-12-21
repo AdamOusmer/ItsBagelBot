@@ -349,7 +349,6 @@ func newPipeline(deps engine.Deps, registry *engine.Registry, cfg *config.Config
 		CountUses:         true,
 		ShieldEnabled:     cfg.ShieldEnabled,
 		AutoRefundChannel: cfg.AutoRefundChannel,
-		CheckinChannelID:  cfg.CheckinChannelID,
 	})
 }
 

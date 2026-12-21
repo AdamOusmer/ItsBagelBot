@@ -30,7 +30,6 @@ type Config struct {
 	ShieldEnabled bool
 
 	AutoRefundChannel string
-	CheckinChannelID  string
 }
 
 type Pipeline struct {
@@ -75,7 +74,6 @@ type Pipeline struct {
 
 	special           *SpecialSet
 	autoRefundChannel string
-	checkinChannelID  string
 
 	observers []*observerLane
 
@@ -131,7 +129,6 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		nuke:              d.Nuke,
 		special:           d.Special,
 		autoRefundChannel: cfg.AutoRefundChannel,
-		checkinChannelID:  cfg.CheckinChannelID,
 		chatLineCounter:   d.ChatLines,
 		automations:       withAutomationDefaults(d.Automations),
 		analytics:         d.Analytics,
@@ -429,9 +426,7 @@ func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map
 	if emission.err != nil {
 		return decisionOf(mctx)
 	}
-	if p.dispatchChat(ctx, mctx, emission.intent, emit) {
-		return "checkin_sync"
-	}
+	p.dispatchChat(ctx, mctx, emission.intent, emit)
 	if emission.err == nil {
 		p.runHandlers(ctx, views, emission, emit)
 	}
@@ -445,20 +440,16 @@ func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map
 	return decisionOf(mctx)
 }
 
-func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) bool {
+func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) {
 	if mctx.Env.Type != chatType || len(mctx.Env.Senders) != 0 {
-		return false
-	}
-	if p.syncCheckin(ctx, mctx, intent.plan.views) {
-		return true
+		return
 	}
 	if intent.name == "" {
-		return false
+		return
 	}
 	stage := startStage(ctx, stageDispatch)
 	p.dispatch(ctx, mctx, intent, emit)
 	endStageForError(stage, mctx.Failure, "error")
-	return false
 }
 
 func (p *Pipeline) isOwnChat(env *lane.Envelope, isChat bool) bool {
