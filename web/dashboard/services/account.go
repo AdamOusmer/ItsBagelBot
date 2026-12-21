@@ -23,6 +23,7 @@ import (
 type AccountStatus string
 
 type AccountState struct {
+	Locale          string        `json:"-"`
 	Active          bool          `json:"active"`
 	Status          AccountStatus `json:"status"`
 	Onboarded       bool          `json:"onboarded"`
@@ -106,7 +107,9 @@ func (r StateReply) Account() AccountState {
 	if marketing == "" {
 		marketing = "none"
 	}
+	locale, _ := r.Locale.(string)
 	return AccountState{
+		Locale: locale,
 		Active: r.Active, Status: normalizeStatus(r.Status), Onboarded: r.Onboarded,
 		TermsVersion: r.TermsVersion, MarketingStatus: marketing, CreatorCode: code,
 		Username: trimmed(r.Username), DisplayName: trimmed(r.DisplayName), Lifecycle: r.Lifecycle,

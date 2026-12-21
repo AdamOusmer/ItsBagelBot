@@ -19,10 +19,20 @@ import (
 )
 
 func RequestLocale(r *web.Request) kit.Locale {
-	if current := session.Current(r); current != nil && current.Impersonating() {
+	current := session.Current(r)
+	if current != nil && current.Impersonating() {
 		return kit.DefaultLocale
 	}
 	chosen := r.URL.Query().Get("lang")
+	if kit.IsLocale(chosen) {
+		return kit.Locale(chosen)
+	}
+	if current != nil {
+		account, err := requestAccountState(r.Context(), current.UserID)
+		if err == nil && kit.IsLocale(account.Locale) {
+			return kit.Locale(account.Locale)
+		}
+	}
 	if chosen == "" {
 		chosen = r.CookieValue(kit.LocaleCookie)
 	}
