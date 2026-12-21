@@ -32,3 +32,29 @@ func TestPagesRenderTheRequestLocale(t *testing.T) {
 		})
 	}
 }
+
+func TestSignedInDashboardLocale(t *testing.T) {
+	for _, tc := range []struct {
+		name, saved, query, want string
+		viewAs                   bool
+	}{
+		{"saved preference beats stale cookie", "it", "", "it", false},
+		{"explicit query", "it", "?lang=fr", "fr", false},
+		{"invalid query", "it", "?lang=xx", "it", false},
+		{"missing preference", "", "", "en", false},
+		{"staff view", "it", "?lang=fr", "en", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newRig := tests.NewRig
+			if tc.viewAs {
+				newRig = tests.NewViewAsRig
+			}
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"paid","active":true,"locale":"`+tc.saved+`"}`)
+			g.Answer(t, g.Svc.Config.Subjects.Dashboard+".voice_get", `{"reason":"no_plan"}`)
+			res := g.Client.WithCookie("locale", "en").WithHeader("Accept-Language", "es").Get("/voice" + tc.query).AssertOK()
+			res.AssertSee(`<html lang="` + tc.want + `">`)
+			res.AssertInertia("Voice").AssertProp("locale", tc.want)
+		})
+	}
+}

@@ -145,21 +145,20 @@ func priorLogin(ctx context.Context, svc *services.Services, userID string) prio
 	return prior{unknown: true}
 }
 
-func seedCookies(r *web.Request, svc *services.Services, userID string) []*http.Cookie {
-	var seeded []*http.Cookie
+func seedCookies(r *web.Request, svc *services.Services, userID string, signup bool) []*http.Cookie {
 	ctx := r.Context()
-	if saved, err := svc.UserLocale(ctx, userID); err == nil {
-		device := r.CookieValue(kit.LocaleCookie)
-		switch {
-		case kit.IsLocale(device) && device != saved:
-			if err := svc.SetLocale(ctx, userID, device); err != nil {
-				svc.Log.Error("callback: sync pre-login locale failed", zap.Error(err))
-			}
-		case kit.IsLocale(saved):
-			seeded = append(seeded, cookie.New(kit.LocaleCookie, saved, cookies.Year))
+	device := r.CookieValue(kit.LocaleCookie)
+	if signup && kit.IsLocale(device) {
+		if err := svc.SetLocale(ctx, userID, device); err != nil {
+			svc.Log.Error("callback: sync pre-login locale failed", zap.Error(err))
 		}
+		return nil
 	}
-	return seeded
+	saved, err := svc.UserLocale(ctx, userID)
+	if err != nil || !kit.IsLocale(saved) {
+		return nil
+	}
+	return []*http.Cookie{cookie.New(kit.LocaleCookie, saved, cookies.Year)}
 }
 
 type loginResult struct {
@@ -248,7 +247,7 @@ func completeLogin(r *web.Request, svc *services.Services, code, nonce string) (
 		return loginResult{}, failure
 	}
 	forget := cookie.Forget(cookies.PendingDelegation)
-	seeded := seedCookies(r, svc, in.id.userID)
+	seeded := seedCookies(r, svc, in.id.userID, signup)
 	landing, delegated, failure := acceptPending(r, svc, in.id)
 	if failure != "" {
 		return loginResult{cookies: append(seeded, forget)}, failure
