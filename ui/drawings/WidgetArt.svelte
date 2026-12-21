@@ -6,18 +6,12 @@
   import { happy, proud } from '@luzir/bolota/expression';
 
   let { music, ranked = false, logo }: { music: boolean; ranked?: boolean; logo?: string } = $props();
-  function loadBastion(node: HTMLElement) {
-    const module = new URL('/powered/kinds/mcsr/bastion.js', node.baseURI).href;
-    void import(/* @vite-ignore */ module);
-  }
   const levels = [4, 9, 16, 7, 24, 13, 33, 20, 12, 39, 29, 52, 27, 38, 19, 60, 46, 72, 26, 55, 30];
 </script>
 
 <div class="illustration" aria-hidden="true">
   {#if ranked}
-    <bb-bastion class="capture" scene="bridge" use:loadBastion>
-      <canvas class="bastion" width="224" height="224"></canvas>
-    </bb-bastion>
+    <img class="capture" src={new URL('./chalice.webp', import.meta.url).href} width="1080" height="600" alt="" />
   {:else}
     {#if music}
       <svg class="trail" viewBox="0 0 520 180" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -64,20 +58,19 @@
   }
   .capture {
     display: block;
-    height: 100%;
-    aspect-ratio: 1;
-    position: absolute;
-  }
-  .bastion {
-    display: block;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
     height: auto;
+    position: absolute;
+    border-radius: var(--bb-radius-md);
+    mask-image: linear-gradient(black 82%, transparent);
   }
   .art { width: clamp(144px, 15cqw, 184px); position: relative; }
   .trail { color: var(--bb-green-glow); position: absolute; width: 100%; max-height: 100%; }
   @container (max-width: 50rem) {
     .illustration { width: clamp(76px, 21cqw, 142px); height: auto; flex: none; }
-    .capture { position: static; width: 100%; height: auto; }
+    .capture { position: static; width: 100%; border-radius: var(--bb-radius-sm); }
     .art { width: 100%; }
     .trail { display: none; }
   }
