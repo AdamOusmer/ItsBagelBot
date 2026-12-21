@@ -1,0 +1,18 @@
+{
+  "commercial.ok": "@{commercial:user} ha avviato una pubblicità di {commercial:length}s.",
+  "commercial.usage": "Uso: !commercial [30|60|90|120|150|180]",
+  "game.current": "Il gioco attuale è: {game:game}",
+  "game.not_found": "@{game:user} gioco non trovato: {game:game}",
+  "game.updated": "@{game:user} ha aggiornato il gioco a: {game:game}",
+  "game.usage": "Uso: !setgame <gioco>",
+  "marker.ok": "@{marker:user} ha aggiunto un marcatore alla live.",
+  "tags.current": "Tag attuali: {tags:tags}",
+  "tags.none": "Nessun tag impostato.",
+  "tags.updated": "@{tags:user} ha aggiornato i tag a: {tags:tags}",
+  "tags.usage": "Uso: !tags <tag1, tag2, …> (max 10, 25 caratteri ciascuno)",
+  "title.current": "Il titolo attuale è: {title:title}",
+  "title.too_long": "@{title:user} quel titolo è troppo lungo (max 140 caratteri).",
+  "title.updated": "@{title:user} ha aggiornato il titolo a: {title:title}",
+  "title.usage": "Uso: !settitle <titolo>",
+  "unavailable": "Impossibile aggiornare la live al momento."
+}

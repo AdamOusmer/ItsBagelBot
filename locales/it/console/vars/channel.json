@@ -1,0 +1,5 @@
+{
+  "name": "Nome del canale",
+  "hint": "il canale in cui viene eseguito il comando",
+  "desc": "Il nome visualizzato del tuo canale."
+}

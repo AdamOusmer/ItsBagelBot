@@ -1,0 +1,21 @@
+{
+  "title": "Collega l'app desktop",
+  "eyebrow": "Accesso dispositivo",
+  "asAccount": "Accesso come {name}.",
+  "deviceLabel": "Dispositivo",
+  "deviceUnnamed": "Dispositivo senza nome",
+  "platformLabel": "Piattaforma",
+  "platformMacos": "macOS",
+  "platformWindows": "Windows",
+  "platformLinux": "Linux",
+  "reportedByApp": "Il nome del dispositivo e la piattaforma sono segnalati dall'app e non sono verificati.",
+  "accessGranted": "Approvando, permetti a questa app di agire per conto del tuo account dal tuo computer.",
+  "onlyIfYouStarted": "Approva solo se hai appena avviato tu questo accesso dall'app desktop.",
+  "approve": "Approva",
+  "cancel": "Annulla",
+  "refusalImpersonator": "Questa è una sessione di visualizzazione dello staff e non può approvare un'app desktop. Accedi con il tuo account per continuare.",
+  "refusalDelegate": "Questa sessione ha accesso delegato a un altro account e non può approvare un'app desktop. Accedi con il tuo account per continuare.",
+  "approvedRedirecting": "Approvato. Ritorno all'app…",
+  "cancelledRedirecting": "Annullato. Ritorno all'app…",
+  "closeWindow": "Se non succede nulla entro pochi secondi, puoi chiudere questa finestra."
+}

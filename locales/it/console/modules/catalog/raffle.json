@@ -1,0 +1,75 @@
+{
+  "label": "Raffle",
+  "tagline": "Estrazioni casuali a tempo a cui la chat partecipa con !join.",
+  "description": "Avvia una lotteria a punti con iscrizioni tramite !join ed estrazione a tempo. La fedeltà deve essere attiva per iniziare. I vincitori dividono il premio in parti uguali, arrotondato per difetto a punti interi.",
+  "settings": {
+    "prizePoints": {
+      "label": "Premio in punti",
+      "help": "Punti totali divisi equamente tra i vincitori quando non viene indicato un importo.",
+      "placeholder": "1000"
+    },
+    "durationSeconds": {
+      "label": "Durata raffle",
+      "help": "Secondi in cui la raffle resta aperta quando il comando non li indica. Minimo 5.",
+      "placeholder": "60"
+    },
+    "remindEnabled": {
+      "label": "Promemoria tempo rimasto",
+      "help": "Pubblica il promemoria del tempo rimanente mentre la raffle è attiva."
+    },
+    "bareRaffle": {
+      "label": "Modalità predefinita !raffle",
+      "help": "Scegli cosa avvia !raffle quando lo usi senza sottocomando.",
+      "options": {
+        "single": "Vincitore singolo",
+        "split": "Montepremi diviso"
+      }
+    },
+    "midCountEnabled": {
+      "label": "Conteggio iscritti a metà tempo",
+      "help": "Pubblica il numero di iscritti e il tempo rimasto a metà della raffle."
+    }
+  },
+  "replies": {
+    "joined": {
+      "label": "Conferma iscrizione",
+      "tagline": "Quando uno spettatore entra nella raffle.",
+      "defaultMessage": "@{user} sei dentro! {count} iscritti finora. Buona fortuna!"
+    },
+    "already": {
+      "label": "Già iscritto",
+      "tagline": "Quando uno spettatore già iscritto scrive di nuovo !join.",
+      "defaultMessage": "@{user} sei già iscritto a questa raffle ({count} iscritti)."
+    },
+    "noRaffle": {
+      "label": "Nessuna raffle attiva",
+      "tagline": "Quando qualcuno prova a partecipare senza raffle aperta.",
+      "defaultMessage": "@{user} nessuna raffle attiva al momento."
+    },
+    "opened": {
+      "label": "Raffle aperta",
+      "tagline": "Quando inizia una raffle e si aprono le iscrizioni.",
+      "event": "!raffle",
+      "defaultMessage": "La raffle è LIVE! 1 vincitore vince {raffle:amount} {raffle:points}. Scrivi !join ({raffle:time})."
+    },
+    "won": {
+      "label": "Vincitori annunciati",
+      "tagline": "Quando un'estrazione nomina i vincitori (manuale o a tempo).",
+      "event": "!raffle draw",
+      "defaultMessage": "{raffle:targets} ha vinto {raffle:amount} {raffle:points}!"
+    }
+  },
+  "commands": {
+    "join": "Partecipa alla raffle attiva (anche !raffle join).",
+    "winner": "Mostra i vincitori e lo stato del pagamento mentre la raffle si conclude.",
+    "raffle_status": "Mostra se c'è una raffle attiva, gli iscritti e il tempo rimasto (anche solo !raffle).",
+    "raffle_amount_seconds": "Avvia una raffle nella modalità configurata. Usa !sraffle per un solo vincitore. Gli importi accettano k e m.",
+    "raffle_draw_winners": "Chiudi ora e annuncia i vincitori dopo il pagamento. Puoi inserire un numero o auto.",
+    "raffle_close": "Come draw con il numero di vincitori configurato.",
+    "raffle_cancel": "Annulla senza estrarre.",
+    "cancelraffle": "Come !raffle cancel.",
+    "mraffle_amount_seconds_winners": "Avvia una raffle per 3 vincitori di default. Inserisci un numero o usa auto per un vincitore ogni 10 iscritti, arrotondato per eccesso.",
+    "enter": "Partecipa alla raffle attiva con un trigger alternativo.",
+    "sraffle_amount_seconds": "Avvia una raffle con vincitore singolo."
+  }
+}

@@ -119,7 +119,7 @@ func TestLoginNoticesAndCallToActionFollowTheQuery(t *testing.T) {
 	}
 }
 
-var publicLocales = []string{"de", "en", "es", "fr", "pt-br", "ru"}
+var publicLocales = []string{"de", "en", "es", "fr", "it", "pt-br", "ru"}
 
 func TestPublicPagesRenderInEveryLocale(t *testing.T) {
 	rawKeys := []string{"login.cta", "login.title1", "public.nav.cta", "public.footer.note", "stats.pageHeadline", "public.pager.label", "lang.switchAria"}

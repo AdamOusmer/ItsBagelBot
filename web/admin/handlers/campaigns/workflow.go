@@ -20,7 +20,7 @@ const (
 	bodyMax    = 200 << 10
 )
 
-var contentLocales = []string{"en", "fr", "es", "pt-br", "ru", "de"}
+var contentLocales = []string{"en", "fr", "es", "pt-br", "ru", "de", "it"}
 
 var contentLimits = map[string]int{"subject": subjectMax, "html": bodyMax, "text": bodyMax}
 

@@ -1,0 +1,14 @@
+{
+  "language": "Lingua",
+  "skip": "Vai al contenuto",
+  "breadcrumb": "Percorso",
+  "main": "Navigazione principale",
+  "railCollapse": "Comprimi barra laterale",
+  "railExpand": "Espandi barra laterale",
+  "menuOpen": "Apri menu",
+  "menuClose": "Chiudi menu",
+  "menu": "Menu",
+  "previous": "Precedente",
+  "next": "Successivo",
+  "pagination": "Paginazione"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Tutto ciò che viene scritto dopo",
+  "hint": "tutto ciò che viene scritto dopo il comando",
+  "desc": "Tutto il testo dopo il comando, come un'unica stringa."
+}

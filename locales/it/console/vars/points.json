@@ -1,0 +1,5 @@
+{
+  "name": "Saldo punti",
+  "hint": "il saldo punti, o {points:login} per qualcun altro (Fedeltà)",
+  "desc": "Quanto ha guadagnato lo spettatore. {points:MikanMeerkat} mostra qualcun altro, purché il canale lo abbia visto scrivere. Sola lettura: non assegna mai punti. Richiede il modulo Punti fedeltà."
+}

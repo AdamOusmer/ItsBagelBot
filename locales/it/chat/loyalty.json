@@ -1,0 +1,22 @@
+{
+  "counter.err": "@{loyalty:user} non ha funzionato, riprova.",
+  "leaderboard": "Top {loyalty:name}: {loyalty:list}",
+  "leaderboard.empty": "Ancora nessuna classifica. Resta durante la live per guadagnare {loyalty:name}!",
+  "leaderboard.link": "Top {loyalty:name}: {loyalty:list} | Classifica completa: {loyalty:url}",
+  "leaderboard.usage": "Uso: !leaderboard [1-10]",
+  "points": "@{loyalty:user} hai {loyalty:points} {loyalty:name} e {loyalty:hours} ore di visione.",
+  "watchtime": "@{loyalty:user} hai guardato per {loyalty:duration}.",
+  "points.adjusted": "@{loyalty:target} ora ha {loyalty:points} {loyalty:name}.",
+  "points.disabled": "@{loyalty:user} questa azione è disattivata in questo canale.",
+  "points.gave": "@{loyalty:user} hai dato {loyalty:amount} {loyalty:name} a @{loyalty:target}. Ora hai {loyalty:points}.",
+  "points.user.unknown": "@{loyalty:user} utente Twitch {loyalty:target} non trovato.",
+  "points.give.usage": "Uso: !points give @user <importo>",
+  "points.insufficient": "@{loyalty:user} hai solo {loyalty:points} {loyalty:name}.",
+  "points.self": "@{loyalty:user} non puoi dare {loyalty:name} a te stesso.",
+  "points.unknown": "@{loyalty:user} non ho ancora visto {loyalty:target} in questo canale.",
+  "points.usage": "Uso: !points; oppure !points <set|add|remove> @user <importo>; oppure !points give @user <importo>",
+  "freeze.started": "Classifica in pausa per {loyalty:minutes} min. Punti e tempo di visione continuano a contare.",
+  "freeze.usage": "Uso: !freeze [1-30]",
+  "unfreeze.done": "Classifica ripresa. I punteggi sono di nuovo live.",
+  "unfreeze.none": "@{loyalty:user} la classifica non è in pausa."
+}

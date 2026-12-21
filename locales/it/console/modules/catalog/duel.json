@@ -1,0 +1,59 @@
+{
+  "label": "Duelli",
+  "tagline": "Duelli a punti tra spettatori: montepremi tutti contro tutti e sfide 1v1.",
+  "description": "Due modi per duellare a punti. Duello a montepremi: qualcuno scrive !duel <puntata> e tutti hanno il tempo della finestra per aggiungere la propria puntata; allo scadere il bot estrae un vincitore pesato per puntata che prende l'intero montepremi. Oppure una sfida: !duel @utente <puntata> nomina un avversario che deve scrivere !duel accept prima della chiusura della finestra; puntate uguali, lancio della moneta equo, il vincitore prende tutto. Rifiuti, annullamenti e assenze rimborsano sempre ogni punto trattenuto e ogni movimento passa attraverso la spesa protetta del servizio fedeltà, così nessuno può scommettere ciò che non ha. Si attiva dalla pagina Fedeltà; usa lo stesso nome valuta e resta spento mentre fedeltà è spenta.",
+  "settings": {
+    "minStake": {
+      "label": "Puntata minima",
+      "placeholder": "1"
+    },
+    "maxStake": {
+      "label": "Puntata massima",
+      "placeholder": "1000"
+    },
+    "potSeconds": {
+      "label": "Finestra piatto (secondi)",
+      "help": "Per quanto tempo un duello a piatto accetta puntate.",
+      "placeholder": "60"
+    },
+    "challengeSeconds": {
+      "label": "Finestra accettazione (secondi)",
+      "help": "Quanto tempo ha lo sfidato per accettare.",
+      "placeholder": "120"
+    }
+  },
+  "replies": {
+    "opened": {
+      "label": "Duello a piatto aperto",
+      "tagline": "Quando inizia un duello a piatto e si aprono le puntate.",
+      "event": "!duel 100",
+      "defaultMessage": "Il duello a piatto è LIVE! @{user} ha messo {stake} {points}. Scrivi !duel <importo> per unirti. Estrazione tra {secs}s!"
+    },
+    "joined": {
+      "label": "Conferma partecipazione",
+      "tagline": "Quando uno spettatore aggiunge la propria puntata al piatto.",
+      "event": "!duel 250",
+      "defaultMessage": "@{user} sei dentro con {stake}! {count} nel duello, {pot} {points} nel piatto."
+    },
+    "challenge": {
+      "label": "Sfida inviata",
+      "tagline": "Quando uno spettatore ne sfida un altro a pari puntata.",
+      "event": "!duel @SnackPackPanda 500",
+      "defaultMessage": "@{user} sfida @{target} per {stake} {points}! @{target}, scrivi !duel accept entro {secs}s. Chi vince prende {pot}!"
+    },
+    "won": {
+      "label": "Riga risultato",
+      "tagline": "Quando una sfida viene accettata e conclusa.",
+      "event": "!duel accept",
+      "defaultMessage": "Le lame cadono: @{winner} batte @{loser} e prende {pot} {points}!"
+    }
+  },
+  "commands": {
+    "duel": "Mostra cosa è attivo: un piatto (partecipanti, montepremi, secondi) o una sfida in attesa.",
+    "duel_stake": "Apri un duello a piatto o unisciti a uno già attivo.",
+    "duel_user_stake": "Sfida qualcuno a pari puntata; chi vince prende tutto.",
+    "duel_accept": "Lo sfidato pareggia la puntata e risolve subito il duello.",
+    "duel_decline": "Solo lo spettatore sfidato può rifiutare; chi ha aperto viene rimborsato.",
+    "duel_cancel": "Annulla il duello attivo con rimborso completo (chi ha aperto o un mod)."
+  }
+}

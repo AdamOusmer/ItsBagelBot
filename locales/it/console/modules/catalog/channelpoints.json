@@ -1,0 +1,13 @@
+{
+  "label": "Punti canale",
+  "tagline": "Trasforma i riscatti punti canale in azioni del bot.",
+  "description": "Crea le ricompense personalizzate che gli spettatori riscattano con i punti canale (create sotto il bot su Twitch, con stile nativo) e collegale a un'azione del bot, come inviare un messaggio in chat. Scegli se ogni riscatto viene completato, rimborsato o lasciato a un mod. Gestisci le ricompense in questa pagina.",
+  "replies": {
+    "reply": {
+      "label": "Risposta chat ricompensa",
+      "tagline": "Ciò che il bot pubblica quando viene riscattata una ricompensa collegata.",
+      "event": "al riscatto",
+      "defaultMessage": "{user} ha riscattato {reward}!"
+    }
+  }
+}

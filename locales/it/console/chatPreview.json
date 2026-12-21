@@ -1,0 +1,14 @@
+{
+  "rehearsal": "Prova chat",
+  "ariaPreview": "Anteprima chat",
+  "ariaTyping": "Il bot sta scrivendo",
+  "runsVerb": "Questa risposta esegue il comando Twitch {verb}",
+  "announcement": "Annuncio",
+  "addMessageAfter": "…aggiungi un messaggio dopo {verb}",
+  "shoutsOut": "Menzione",
+  "nameChannel": "…indica un canale dopo /shoutout",
+  "pinnedForStream": "Fissato fino alla fine dello stream",
+  "addActionAfterMe": "…aggiungi un'azione dopo /me",
+  "nothingToSay": "…il bot non ha ancora nulla da dire",
+  "unknownVar": "Variabile sconosciuta"
+}

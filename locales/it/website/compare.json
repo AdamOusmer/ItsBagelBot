@@ -1,0 +1,23 @@
+{
+  "eyebrow": "Confronto",
+  "vsTitle": "ItsBagelBot vs {name}",
+  "reviewed": "Verificato il {date}",
+  "suitsUs": "ItsBagelBot fa per te se",
+  "tableEyebrow": "Fianco a fianco",
+  "tableTitle": "Funzione per funzione",
+  "colFeature": "Funzione",
+  "colSource": "Fonte",
+  "sourceLink": "Fonte",
+  "migrateEyebrow": "Passaggio",
+  "faqEyebrow": "FAQ",
+  "faqTitle": "Domande sul passaggio",
+  "sourcesTitle": "Fonti",
+  "crumbHome": "Home",
+  "otherVs": "Confronta con {name}",
+  "hubMetaTitle": "ItsBagelBot vs altri bot per la chat di Twitch",
+  "hubMetaDesc": "Confronta funzioni di chat Twitch, richieste musicali e prezzi, poi scopri quali impostazioni puoi importare in ItsBagelBot.",
+  "hubTitle": "ItsBagelBot a confronto",
+  "hubLead": "Ogni pagina confronta un bot funzione per funzione, cita la fonte per ogni riga e mostra come trasferire i tuoi comandi.",
+  "allComparisons": "Tutti i confronti",
+  "guidesPrompt": "Arrivi da un altro bot? Guarda come si confronta ItsBagelBot."
+}

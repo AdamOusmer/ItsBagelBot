@@ -1,0 +1,13 @@
+{
+  "field": {
+    "reply": {
+      "label": "Risposta",
+      "option": {
+        "off": "Disattivata",
+        "mention": "Menziona lo spettatore",
+        "thread": "Rispondi nel thread"
+      },
+      "hint": "Rispondi nel thread richiede un trigger di chat."
+    }
+  }
+}

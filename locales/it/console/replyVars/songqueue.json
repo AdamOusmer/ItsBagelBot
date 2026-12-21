@@ -1,0 +1,24 @@
+{
+  "redeem": {
+    "user": {
+      "name": "Chi riscatta",
+      "hint": "Chi ha riscattato la ricompensa",
+      "desc": "Chi ha riscattato la ricompensa."
+    },
+    "track": {
+      "name": "Titolo brano",
+      "hint": "Il titolo della traccia in coda",
+      "desc": "Il titolo della traccia in coda."
+    },
+    "input": {
+      "name": "Input spettatore",
+      "hint": "Il testo del brano scritto dallo spettatore",
+      "desc": "Il nome del brano, \"artista - brano\" o il link scritto dallo spettatore con il riscatto."
+    },
+    "pos": {
+      "name": "Posizione in coda",
+      "hint": "La posizione del brano in coda",
+      "desc": "La posizione del brano in coda."
+    }
+  }
+}

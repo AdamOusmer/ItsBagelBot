@@ -1,0 +1,11 @@
+{
+  "preflight": "Preflight",
+  "merge_prs": "Unisci PR",
+  "changelog": "Changelog",
+  "tag": "Tag",
+  "release": "Release GitHub",
+  "build": "Compila immagini",
+  "digests": "Controlla digest",
+  "pin_pr": "PR di pin",
+  "promote": "Promuovi"
+}

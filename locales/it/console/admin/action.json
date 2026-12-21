@@ -1,0 +1,14 @@
+{
+  "forbidden": "non consentito",
+  "numericUserIdRequired": "ID utente numerico obbligatorio",
+  "loginRequired": "login obbligatorio",
+  "invalidRole": "ruolo non valido",
+  "cannotRemoveMember": "impossibile rimuovere questo membro",
+  "userIdRequired": "user_id obbligatorio",
+  "queryRequired": "ricerca obbligatoria",
+  "queryTooLong": "ricerca troppo lunga",
+  "idRequired": "id obbligatorio",
+  "cannotGrantRole": "impossibile assegnare {role}",
+  "countPositive": "il conteggio deve essere un numero intero positivo",
+  "laneFailed": "{verb} non riuscito: {error}"
+}

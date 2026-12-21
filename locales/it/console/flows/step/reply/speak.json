@@ -1,0 +1,17 @@
+{
+  "label": "Leggi ad alta voce",
+  "summary": "Leggi il testo tramite la sorgente vocale",
+  "keywords": "parla tts voce leggi ad alta voce audio obs",
+  "line": "Leggi: {text}",
+  "field": {
+    "text": {
+      "label": "Testo da leggere"
+    },
+    "style": {
+      "label": "Stile"
+    },
+    "voice": {
+      "label": "Voce"
+    }
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "donation": {
+    "donation": "Donazione",
+    "subscription": "Abbonamento",
+    "commission": "Commissione",
+    "shop_order": "Ordine shop"
+  },
+  "size": {
+    "v0_9": "Da 0 a 9 spettatori",
+    "v10_49": "Da 10 a 49 spettatori",
+    "v50_199": "Da 50 a 199 spettatori",
+    "v200_999": "Da 200 a 999 spettatori",
+    "v1kp": "1.000 o più spettatori"
+  },
+  "lifecycle": {
+    "signup": "Iscrizione",
+    "onboarded": "Configurazione completata",
+    "bot_enabled": "Bot attivato",
+    "bot_disabled": "Bot disattivato",
+    "revoked": "Accesso revocato",
+    "chat_banned": "Bannato dalla chat",
+    "dormant": "Divenuto dormiente",
+    "account_deleted": "Account eliminato",
+    "access_restored": "Accesso ripristinato",
+    "unbanned": "Sbannato",
+    "woke": "Riattivato dalla dormienza"
+  },
+  "billing": {
+    "activate": "Piano attivato",
+    "cancel_requested": "Annullamento richiesto",
+    "cancel_aborted": "Annullamento revocato",
+    "revoke": "Piano revocato",
+    "payment_failed": "Pagamento non riuscito",
+    "expired": "Piano scaduto"
+  },
+  "tier": {
+    "free": "Gratuito",
+    "paid": "A pagamento",
+    "vip": "VIP"
+  },
+  "source": {
+    "tebex": "Acquisto negozio",
+    "admin": "Assegnazione admin",
+    "giveaway": "Giveaway",
+    "vip": "Assegnazione VIP"
+  },
+  "preset": {
+    "start-new": "Inizia da zero",
+    "integrate": "Integra",
+    "quiet": "Silenzioso",
+    "import": "Importa",
+    "songs": "Brani"
+  },
+  "link": {
+    "spotify": "Spotify",
+    "govee": "Govee",
+    "fetch_key": "Chiave di recupero"
+  },
+  "page": {
+    "commands": "Comandi",
+    "leaderboard": "Classifica",
+    "songqueue": "Coda brani"
+  },
+  "perm": {
+    "everyone": "Tutti",
+    "sub": "Abbonati",
+    "vip": "VIP",
+    "mod": "Moderatori",
+    "lead_mod": "Moderatori capo",
+    "broadcaster": "Broadcaster"
+  },
+  "flag": {
+    "online_only": "Solo online",
+    "aliased": "Ha alias",
+    "cooldown": "Ha un cooldown",
+    "counter": "Ha un contatore"
+  },
+  "trigger": {
+    "command": "Comando",
+    "event": "Evento",
+    "timer": "Timer",
+    "reward": "Ricompensa",
+    "manual": "Manuale",
+    "countdown": "Conto alla rovescia"
+  },
+  "age": {
+    "d0": "Stesso giorno",
+    "d1": "1 giorno",
+    "d2_6": "Da 2 a 6 giorni",
+    "d7_13": "Da 7 a 13 giorni",
+    "d14_29": "Da 14 a 29 giorni",
+    "d30p": "30 giorni o più"
+  },
+  "block": {
+    "perm": "Permesso",
+    "offline": "Offline",
+    "cooldown": "Cooldown"
+  },
+  "song": {
+    "queued": "In coda",
+    "off": "Disabilitato",
+    "perm": "Permesso negato",
+    "offline": "Offline",
+    "not_found": "Non trovato",
+    "queue_full": "Coda piena",
+    "player_refused": "Lettore rifiutato"
+  },
+  "send": {
+    "chat": "Chat",
+    "helix": "Helix"
+  },
+  "drop": {
+    "auth": "Autorizzazione",
+    "rejected": "Rifiutato",
+    "exhausted": "Tentativi esauriti",
+    "chat_dropped": "Chat scartata"
+  },
+  "plan": {
+    "monthly": "Mensile",
+    "single": "Una tantum",
+    "gift": "Regalo"
+  },
+  "onboard": {
+    "viewed": "Configurazione vista",
+    "consent_missing": "Consenso mancante",
+    "save_failed": "Salvataggio non riuscito"
+  },
+  "section": {
+    "overview": "Panoramica",
+    "commands": "Comandi",
+    "flows": "Flussi",
+    "automations": "Automazioni",
+    "modules": "Moduli",
+    "timers": "Timer",
+    "loyalty": "Fedeltà",
+    "counters": "Contatori",
+    "quotes": "Citazioni",
+    "songqueue": "Coda brani",
+    "channelpoints": "Punti canale",
+    "govee": "Govee",
+    "voice": "Voce Premium",
+    "overlays": "Overlay",
+    "billing": "Fatturazione",
+    "settings": "Impostazioni",
+    "access": "Accesso"
+  },
+  "overlaySection": {
+    "system": "Integrato",
+    "custom": "Personalizzato",
+    "tts": "Sintesi vocale"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Richieste brani",
+    "custom": "Personalizzato",
+    "tts": "Sintesi vocale"
+  }
+}

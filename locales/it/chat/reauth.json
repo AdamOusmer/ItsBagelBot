@@ -1,0 +1,4 @@
+{
+  "revoked.body": "Twitch ha revocato l'autorizzazione del bot per il tuo canale (succede dopo un cambio password o se l'app è stata scollegata). Le risposte in chat e gli alert sono in pausa. Accedi a {dashboard_url} e ricollega il tuo account Twitch per riattivare il bot.",
+  "revoked.title": "Il bot ha perso l'accesso al tuo canale"
+}

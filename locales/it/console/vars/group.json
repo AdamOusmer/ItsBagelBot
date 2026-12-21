@@ -1,0 +1,17 @@
+{
+  "who": {
+    "label": "Chi"
+  },
+  "typed": {
+    "label": "Cosa ha scritto"
+  },
+  "stream": {
+    "label": "La tua live"
+  },
+  "fun": {
+    "label": "Divertimento"
+  },
+  "data": {
+    "label": "I tuoi dati"
+  }
+}

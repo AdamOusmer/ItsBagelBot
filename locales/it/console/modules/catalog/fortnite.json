@@ -1,0 +1,50 @@
+{
+  "label": "Statistiche Fortnite",
+  "tagline": "Statistiche Fortnite BR e negozio oggetti giornaliero in chat.",
+  "description": "Un comando, quattro viste: !fn mostra vittorie, partite, eliminazioni, K/D e percentuale di vittorie di sempre con dettaglio solo/duo/squadra; !fn season mostra lo stesso per la stagione attuale (il bot segue automaticamente il cambio di stagione); !fn session mostra vittorie, eliminazioni e K/D dall'inizio dello stream, salvando un'istantanea quando vai live; !fn store elenca cosa c'è nel negozio oggetti di oggi. Funzionano anche le forme unite !fnstats, !fnseason, !fnsession e !fnstore. Collega il tuo nome visualizzato Epic qui sotto. Gli spettatori possono anche indicare qualsiasi giocatore, es. \"!fn Ninja\"; !fn session segue sempre il tuo account collegato. La ricerca per nome PlayStation e Xbox non è ancora supportata.",
+  "settings": {
+    "account": {
+      "label": "Nome account collegato",
+      "help": "Giocatore predefinito per i comandi statistiche. Lascia vuoto per usare il tuo nome utente Twitch.",
+      "placeholder": "Il tuo nome visualizzato Epic"
+    },
+    "accountType": {
+      "label": "Piattaforma account",
+      "help": "Al momento si risolvono solo i nomi visualizzati Epic; le ricerche PlayStation e Xbox arriveranno più avanti. Per console: usa il tuo nome visualizzato Epic.",
+      "placeholder": "epic",
+      "options": {
+        "epic": "Epic Games",
+        "psn": "PlayStation (in arrivo)",
+        "xbl": "Xbox Live (in arrivo)"
+      }
+    }
+  },
+  "replies": {
+    "stats": {
+      "tagline": "Statistiche Battle Royale di sempre: !fn, !fn stats o !fnstats.",
+      "defaultMessage": "{player} di sempre: {wins} vittorie in {matches} partite · {winrate}% WR · {kills} eliminazioni · {kd} K/D · solo {solowins}V / duo {duowins}V / squad {squadwins}V"
+    },
+    "season": {
+      "tagline": "Statistiche stagione attuale (anche !fnseason); il cambio stagione è tracciato in automatico.",
+      "event": "!fn season",
+      "defaultMessage": "{player} questa stagione: {wins} vittorie in {matches} partite · {winrate}% WR · {kills} eliminazioni · {kd} K/D · solo {solowins}V / duo {duowins}V / squad {squadwins}V"
+    },
+    "session": {
+      "tagline": "Vittorie, eliminazioni e K/D dall'inizio dello stream (anche !fnsession).",
+      "event": "!fn session",
+      "defaultMessage": "{player} in questa live: {wins} vittorie in {matches} partite · {winrate}% WR · {kills} eliminazioni · {kd} K/D"
+    },
+    "store": {
+      "tagline": "Rotazione del negozio oggetti di oggi (anche !fnstore).",
+      "event": "!fn store",
+      "defaultMessage": "Negozio oggetti {date}: {items}"
+    }
+  },
+  "commands": {
+    "fn": "Cerca statistiche Fortnite Battle Royale o un sottocomando.",
+    "fnstats": "Cerca le statistiche Fortnite Battle Royale di sempre.",
+    "fnseason": "Cerca le statistiche Fortnite della stagione attuale.",
+    "fnsession": "Mostra le statistiche Fortnite dall'inizio dello stream.",
+    "fnstore": "Mostra il negozio oggetti di Fortnite di oggi."
+  }
+}

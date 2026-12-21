@@ -1,0 +1,21 @@
+{
+  "songqueue": "Richieste musicali",
+  "lockedBroadcaster": "Solo streamer",
+  "ariaMain": "Navigazione principale",
+  "manage": "Gestisci",
+  "overview": "Panoramica",
+  "commands": "Comandi",
+  "flows": "Ricette",
+  "beta": "Beta",
+  "modules": "Moduli",
+  "counters": "Contatori",
+  "channelpoints": "Punti canale",
+  "timers": "Timer",
+  "voice": "TTS",
+  "overlays": "Overlay",
+  "billing": "Fatturazione",
+  "stats": "Statistiche",
+  "status": "Stato",
+  "settings": "Impostazioni",
+  "giveaways": "Giveaway"
+}

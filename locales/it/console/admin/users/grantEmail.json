@@ -1,0 +1,6 @@
+{
+  "notify": "Invia un'email all'utente riguardo al suo Premium",
+  "sent": "email inviata",
+  "noAddress": "nessuna email di contatto registrata, nulla inviato",
+  "failed": "impossibile inviare l'email"
+}

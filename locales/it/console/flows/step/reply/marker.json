@@ -1,0 +1,13 @@
+{
+  "label": "Inserisci un marcatore",
+  "summary": "Segna questo momento nel VOD",
+  "line": "Marcatore: {description}",
+  "field": {
+    "description": {
+      "label": "Descrizione"
+    },
+    "confirm": {
+      "label": "Conferma in chat"
+    }
+  }
+}

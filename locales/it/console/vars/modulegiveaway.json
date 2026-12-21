@@ -1,0 +1,5 @@
+{
+  "name": "Giveaway",
+  "hint": "Richiede il modulo Giveaway.",
+  "desc": "Leggi il premio, il numero di partecipanti o i secondi rimasti del giveaway attuale in un comando personalizzato. Usa |fallback per mostrare del testo quando nessun giveaway è aperto."
+}

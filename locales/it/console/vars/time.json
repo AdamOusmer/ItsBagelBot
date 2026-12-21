@@ -1,0 +1,6 @@
+{
+  "name": "La tua ora locale",
+  "hint": "la tua ora locale, nel formato scelto (modulo Ora locale); {time:Paris} per qualsiasi altro posto, senza modulo",
+  "desc": "L'ora da te, sul fuso orario e nel formato impostati nel modulo Ora locale. Richiede quel modulo, con un fuso orario salvato. {time:Paris} cerca invece un altro luogo (una città, un paese, un'abbreviazione come EST o un offset UTC) e funziona anche senza il modulo: usa solo il formato orario che hai scelto, se ne hai impostato uno. Un luogo non riconosciuto restituisce vuoto.",
+  "placeHint": "l'ora in un luogo a tua scelta, senza modulo"
+}

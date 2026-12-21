@@ -1,0 +1,29 @@
+{
+  "label": "Leggi da un indirizzo web",
+  "summary": "Recupera un valore tramite https",
+  "field": {
+    "url": {
+      "label": "Indirizzo",
+      "placeholder": "https://example.com/data"
+    },
+    "jsonPath": {
+      "label": "Percorso JSON",
+      "placeholder": "data.items.0.name",
+      "hint": "Punti tra le chiavi; funzionano anche le parentesi quadre."
+    },
+    "saveAs": {
+      "label": "Salva come",
+      "placeholder": "risposta"
+    }
+  },
+  "out": {
+    "ok": "Riuscito",
+    "failure": "Fallito"
+  },
+  "tryIt": {
+    "label": "Prova",
+    "fixedAddress": "Prova funziona solo con un indirizzo fisso.",
+    "loading": "Recupero di un esempio…",
+    "error": "Impossibile recuperare un esempio JSON. Controlla l'indirizzo e riprova."
+  }
+}

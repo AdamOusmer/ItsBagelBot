@@ -1,0 +1,7 @@
+{
+  "refund.offline": "@{govee:user} le luci cambiano solo mentre la live è attiva, i tuoi punti sono stati rimborsati.",
+  "refund.colour": "@{govee:user} quel colore non è stato riconosciuto, i tuoi punti sono stati rimborsati. Prova un nome come blue o un codice esadecimale come #00ccff.",
+  "refund.setup": "@{govee:user} le luci non sono ancora configurate, i tuoi punti sono stati rimborsati.",
+  "refund.busy": "@{govee:user} le luci cambiano troppo spesso, i tuoi punti sono stati rimborsati. Riprova tra un attimo.",
+  "refund.unreachable": "@{govee:user} impossibile raggiungere le luci, i tuoi punti sono stati rimborsati."
+}

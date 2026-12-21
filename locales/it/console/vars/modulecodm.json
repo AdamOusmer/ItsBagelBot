@@ -1,0 +1,5 @@
+{
+  "name": "Profilo CODM",
+  "hint": "Richiede il modulo Profilo CODM attivo.",
+  "desc": "Usa {codm:variable} in un comando personalizzato per leggere i valori pubblici di questo modulo. Richiede il modulo Profilo CODM attivo. Aggiungere una variabile non attiva il modulo. I moduli disattivati lasciano la variabile visibile in chat. I valori disponibili solo negli eventi sono vuoti quando il comando non ha un evento corrispondente; usa |fallback per i valori vuoti. L'anteprima usa dati di esempio e non conferma che il modulo sia attivo."
+}

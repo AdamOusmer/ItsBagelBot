@@ -1,0 +1,243 @@
+{
+  "chat": {
+    "label": "Invia messaggio",
+    "summary": "Pubblica un messaggio in chat",
+    "field": {
+      "message": {
+        "label": "Messaggio",
+        "placeholder": "Grazie {user}!"
+      }
+    }
+  },
+  "wait": {
+    "label": "Attendi",
+    "summary": "Fai una pausa prima del passaggio successivo",
+    "field": {
+      "seconds": {
+        "label": "Attendi per",
+        "unit": "secondi, max {max}",
+        "hint": "Tutte le attese in una singola esecuzione possono sommare al massimo 60 secondi."
+      }
+    }
+  },
+  "loop": {
+    "label": "Ripeti passaggi",
+    "summary": "Esegui un percorso fino a 100 volte",
+    "field": {
+      "times": {
+        "label": "Quante volte",
+        "placeholder": "3",
+        "hint": "Da 1 a 100. Funziona anche una variabile, come {args}."
+      }
+    },
+    "out": {
+      "body": "Ogni volta",
+      "done": "Al termine"
+    }
+  },
+  "varDelete": {
+    "label": "Elimina una variabile",
+    "summary": "Dimentica un valore",
+    "field": {
+      "scope": {
+        "label": "Salvata per",
+        "option": {
+          "channel": "Il canale",
+          "viewer": "Questo spettatore"
+        }
+      },
+      "name": {
+        "label": "Nome",
+        "placeholder": "morti"
+      }
+    }
+  },
+  "math": {
+    "label": "Fai un calcolo",
+    "summary": "Calcola un numero",
+    "field": {
+      "expression": {
+        "label": "Espressione",
+        "placeholder": "random(1, 6) * 10",
+        "hint": "Usa + - * / % ^ e round, floor, ceil, abs, min, max, random(a, b)."
+      },
+      "saveAs": {
+        "label": "Salva come",
+        "placeholder": "totale"
+      }
+    }
+  },
+  "pollEnd": {
+    "label": "Termina un sondaggio",
+    "summary": "Ferma il voto o archivia i risultati",
+    "line": {
+      "terminate": "Termina sondaggio e mostra i risultati",
+      "archive": "Termina sondaggio e nascondi i risultati"
+    },
+    "field": {
+      "status": {
+        "label": "Azione",
+        "option": {
+          "terminate": "Termina e mostra risultati",
+          "archive": "Termina e nascondi risultati"
+        }
+      }
+    }
+  },
+  "prediction": {
+    "label": "Avvia una previsione",
+    "summary": "Lascia che gli spettatori puntino punti su un esito",
+    "line": "Previsione: {title}",
+    "field": {
+      "title": {
+        "label": "Titolo"
+      },
+      "outcomes": {
+        "label": "Esiti (uno per riga)"
+      },
+      "seconds": {
+        "label": "Durata (secondi)"
+      }
+    }
+  },
+  "raidStart": {
+    "label": "Avvia un raid",
+    "summary": "Invia i tuoi spettatori a un altro canale",
+    "line": "Raid su {target}",
+    "field": {
+      "target": {
+        "label": "Canale da raidare",
+        "placeholder": "nome canale"
+      }
+    }
+  },
+  "raidCancel": {
+    "label": "Annulla un raid",
+    "summary": "Ferma il raid prima che gli spettatori lascino il canale"
+  },
+  "mod": {
+    "label": "Ruolo moderatore",
+    "summary": "Aggiungi o rimuovi un moderatore",
+    "line": {
+      "add": "Rendi {who} moderatore",
+      "remove": "Rimuovi {who} dai moderatori"
+    },
+    "field": {
+      "change": {
+        "label": "Modifica",
+        "option": {
+          "add": "Aggiungi",
+          "remove": "Rimuovi"
+        }
+      }
+    }
+  },
+  "vip": {
+    "label": "Ruolo VIP",
+    "summary": "Aggiungi o rimuovi un VIP",
+    "line": {
+      "add": "Rendi {who} VIP",
+      "remove": "Rimuovi {who} dai VIP"
+    },
+    "field": {
+      "change": {
+        "label": "Modifica",
+        "option": {
+          "add": "Aggiungi",
+          "remove": "Rimuovi"
+        }
+      }
+    }
+  },
+  "clearChat": {
+    "label": "Pulisci chat",
+    "summary": "Rimuovi tutti i messaggi dalla chat",
+    "line": "Pulisci tutta la chat"
+  },
+  "adSnooze": {
+    "label": "Posticipa la prossima pubblicità",
+    "summary": "Rimanda la prossima pausa pubblicitaria"
+  },
+  "whisper": {
+    "label": "Invia un sussurro",
+    "summary": "Invia un messaggio privato a uno spettatore",
+    "line": "Sussurra a {target}: {text}",
+    "field": {
+      "target": {
+        "label": "Login canale o spettatore"
+      },
+      "text": {
+        "label": "Messaggio",
+        "hint": "Inviato dall'account del bot."
+      }
+    }
+  },
+  "stop": {
+    "label": "Fermati qui",
+    "summary": "Termina l'esecuzione qui",
+    "keywords": "fine esci interrompi",
+    "line": "Termina l'esecuzione qui",
+    "note": "Nei percorsi paralleli termina solo quel percorso."
+  },
+  "run": {
+    "label": "Esegui un'altra ricetta",
+    "summary": "Avvia un'altra ricetta in questo canale",
+    "keywords": "chiama trigger catena",
+    "line": "Esegui {name}",
+    "note": "Una ricetta può richiamare al massimo 2 livelli di profondità.",
+    "field": {
+      "automationId": {
+        "label": "Ricetta",
+        "hint": "I suoi controlli si applicano comunque. Parte con i valori di questa ricetta; le sue modifiche restano al suo interno."
+      }
+    }
+  },
+  "redemption": {
+    "label": "Completa riscatto",
+    "summary": "Completa un riscatto ricompensa o rimborsa i punti",
+    "field": {
+      "result": {
+        "label": "Risultato"
+      }
+    },
+    "line": {
+      "fulfill": "Segna come completata",
+      "cancel": "Rimborsa i punti"
+    }
+  },
+  "pointsSpend": {
+    "label": "Spendi punti",
+    "summary": "Scala i punti se lo spettatore ne ha abbastanza",
+    "line": "Spendi {amount}",
+    "field": {
+      "amount": {
+        "label": "Quantità",
+        "unit": "punti"
+      }
+    },
+    "out": {
+      "enough": "Abbastanza",
+      "notEnough": "Non abbastanza"
+    }
+  },
+  "countdownStop": {
+    "label": "Ferma conto alla rovescia",
+    "summary": "Termina in anticipo un conto alla rovescia in corso",
+    "line": "Ferma {name}",
+    "field": {
+      "name": {
+        "label": "Conto alla rovescia"
+      }
+    }
+  },
+  "cooldownReset": {
+    "label": "Reimposta cooldown",
+    "summary": "Azzera un cooldown con nome",
+    "line": "Reimposta {name}",
+    "field": {
+      "name": {
+        "label": "Cooldown"
+      }
+    }
+  }
+}

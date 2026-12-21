@@ -1,0 +1,18 @@
+{
+  "lockedTo": "Limitato all'utente {id}",
+  "liveOnly": "Attivo solo in diretta",
+  "perViewerCooldown": "Ogni spettatore attende {n}s tra un utilizzo e l'altro",
+  "unsaved": "Non salvato",
+  "unsavedTitle": "Hai modifiche non salvate per questo comando",
+  "also": "Anche: {aliases}",
+  "cooldown": "Cooldown",
+  "uses": "Utilizzi",
+  "toggleAria": "Attiva o disattiva !{name}",
+  "deleteAria": "Elimina !{name}",
+  "builtin": "Integrato",
+  "builtinTitle": "Comando integrato: solo attivazione/disattivazione, nessuna risposta modificabile",
+  "failed": "Errore",
+  "moreAliases": "Altri {count} nomi alternativi: {aliases}",
+  "selected": "Selezionato",
+  "notSelected": "Non selezionato"
+}

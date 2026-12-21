@@ -1,0 +1,46 @@
+{
+  "field": {
+    "family": "Carattere",
+    "size": "Dimensione carattere",
+    "weight": "Peso carattere",
+    "color": "Colore testo",
+    "stroke": "Spessore bordo",
+    "strokeColor": "Colore bordo",
+    "shadow": "Sfocatura ombra",
+    "shadowColor": "Colore ombra",
+    "theme": "Tema",
+    "align": "Allineamento",
+    "spacing": "Spaziatura messaggi (px)",
+    "nativeColors": "Usa i colori nome di Twitch",
+    "nameColor": "Colore nome",
+    "badges": "Mostra badge ruolo",
+    "emotes": "Mostra emote",
+    "moderationDelay": "Ritardo moderazione (s)",
+    "lines": "Righe visibili",
+    "fade": "Dissolvi dopo (s, 0 resta)",
+    "direction": "Direzione",
+    "hideCommands": "Nascondi comandi",
+    "hideUsers": "ID utente nascosti (ID utente Twitch, uno per riga)"
+  },
+  "option": {
+    "clean": "Pulito",
+    "bubbles": "Bolle",
+    "boxed": "Riquadrato",
+    "studio": "Studio",
+    "left": "Sinistra",
+    "right": "Destra",
+    "newest_first": "Più recenti in alto",
+    "newest_last": "Più recenti in basso"
+  },
+  "ui": {
+    "chatAgain": "Un altro giro?",
+    "chatWall": "Stavolta guarda il muro a sinistra",
+    "chatMissed": "Ho battuto ciglio e me lo sono perso",
+    "textSettings": "Impostazioni testo"
+  },
+  "page": {
+    "discardConfirm": "Scarta",
+    "discardKeep": "Continua a modificare",
+    "discardTitle": "Scartare le modifiche?"
+  }
+}

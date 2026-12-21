@@ -1,0 +1,42 @@
+{
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore risolto",
+    "desc": "Il giocatore risolto."
+  },
+  "elo": {
+    "name": "Elo",
+    "hint": "Valutazione attuale",
+    "desc": "Valutazione attuale."
+  },
+  "rank": {
+    "name": "Grado",
+    "hint": "Posizione in classifica",
+    "desc": "Posizione in classifica."
+  },
+  "wins": {
+    "name": "Vittorie",
+    "hint": "Vittorie stagionali",
+    "desc": "Vittorie stagionali."
+  },
+  "losses": {
+    "name": "Sconfitte",
+    "hint": "Sconfitte stagionali",
+    "desc": "Sconfitte stagionali."
+  },
+  "draws": {
+    "name": "Pareggi",
+    "hint": "Partite stagionali finite senza vincitore",
+    "desc": "Partite stagionali finite senza vincitore."
+  },
+  "matches": {
+    "name": "Partite",
+    "hint": "Partite stagionali",
+    "desc": "Partite stagionali."
+  },
+  "country": {
+    "name": "Paese",
+    "hint": "Codice paese",
+    "desc": "Codice paese."
+  }
+}

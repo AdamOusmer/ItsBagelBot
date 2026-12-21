@@ -1,0 +1,27 @@
+{
+  "leader": {
+    "name": "Leader",
+    "hint": "Il #1 di questa settimana",
+    "desc": "Il #1 di questa settimana."
+  },
+  "leadertime": {
+    "name": "Tempo leader",
+    "hint": "Il tempo del leader",
+    "desc": "Il tempo del leader."
+  },
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore risolto",
+    "desc": "Il giocatore risolto."
+  },
+  "time": {
+    "name": "Tempo",
+    "hint": "Il tempo del giocatore questa settimana",
+    "desc": "Il tempo del giocatore questa settimana, se disponibile."
+  },
+  "rank": {
+    "name": "Grado",
+    "hint": "Il piazzamento del giocatore questa settimana",
+    "desc": "Il piazzamento del giocatore questa settimana."
+  }
+}

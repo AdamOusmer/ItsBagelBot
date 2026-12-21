@@ -1,0 +1,5 @@
+{
+  "name": "In riproduzione",
+  "hint": "il brano in riproduzione ora, o {song.title} / {song.artist} (Richieste brani)",
+  "desc": "Il brano in riproduzione su Spotify in questo momento. {song.title} e {song.artist} danno le due metà separatamente. Se non suona nulla, restituisce vuoto. Richiede il modulo Richieste brani."
+}

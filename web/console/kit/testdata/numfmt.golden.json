@@ -1438,5 +1438,245 @@
   "value": "",
   "unit": "",
   "want": "1 000"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "0",
+  "value": "0",
+  "unit": "",
+  "want": "0"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "7",
+  "value": "7",
+  "unit": "",
+  "want": "7"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "999",
+  "value": "999",
+  "unit": "",
+  "want": "999"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1000",
+  "value": "1",
+  "unit": "K",
+  "want": "1000"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1234",
+  "value": "1,23",
+  "unit": "K",
+  "want": "1234"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "9999",
+  "value": "10",
+  "unit": "K",
+  "want": "9999"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "12345",
+  "value": "12,35",
+  "unit": "K",
+  "want": "12.345"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "99999",
+  "value": "100",
+  "unit": "K",
+  "want": "99.999"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "999999",
+  "value": "1",
+  "unit": "Mln",
+  "want": "999.999"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1000000",
+  "value": "1",
+  "unit": "Mln",
+  "want": "1.000.000"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1234567",
+  "value": "1,23",
+  "unit": "Mln",
+  "want": "1.234.567"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1500000",
+  "value": "1,5",
+  "unit": "Mln",
+  "want": "1.500.000"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "999999999",
+  "value": "1",
+  "unit": "Mld",
+  "want": "999.999.999"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "1234567890",
+  "value": "1,23",
+  "unit": "Mld",
+  "want": "1.234.567.890"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "123456789012345",
+  "value": "123,46",
+  "unit": "Bln",
+  "want": "123.456.789.012.345"
+ },
+ {
+  "locale": "it",
+  "kind": "count",
+  "input": "9007199254740993",
+  "value": "9007,2",
+  "unit": "Bln",
+  "want": "9.007.199.254.740.993"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "0",
+  "value": "",
+  "unit": "",
+  "want": "0,0"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "0.04",
+  "value": "",
+  "unit": "",
+  "want": "0,0"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "0.05",
+  "value": "",
+  "unit": "",
+  "want": "0,1"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "1.25",
+  "value": "",
+  "unit": "",
+  "want": "1,3"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "12.34",
+  "value": "",
+  "unit": "",
+  "want": "12,3"
+ },
+ {
+  "locale": "it",
+  "kind": "rate",
+  "input": "1234.56",
+  "value": "",
+  "unit": "",
+  "want": "1234,6"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "0",
+  "value": "",
+  "unit": "",
+  "want": "0"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "1800",
+  "value": "",
+  "unit": "",
+  "want": "0,5"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "3600",
+  "value": "",
+  "unit": "",
+  "want": "1"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "9000",
+  "value": "",
+  "unit": "",
+  "want": "2,5"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "35999",
+  "value": "",
+  "unit": "",
+  "want": "10"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "36000",
+  "value": "",
+  "unit": "",
+  "want": "10"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "90000",
+  "value": "",
+  "unit": "",
+  "want": "25"
+ },
+ {
+  "locale": "it",
+  "kind": "hours",
+  "input": "3600000",
+  "value": "",
+  "unit": "",
+  "want": "1000"
  }
 ]

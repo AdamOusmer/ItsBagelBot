@@ -1,0 +1,5 @@
+{
+  "name": "Persona nominata",
+  "hint": "primo argomento, es. un utente menzionato",
+  "desc": "La prima parola scritta dopo il comando (\"@\" rimosso); lo spettatore stesso se vuoto. Funziona anche {target}."
+}

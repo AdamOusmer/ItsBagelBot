@@ -1,0 +1,6 @@
+{
+  "name": "Casuale 1-100",
+  "hint": "un numero casuale da 1 a 100, o {random:min-max}",
+  "desc": "Un numero intero da 1 a 100, sempre nuovo. {random:1-6} sceglie il tuo intervallo, estremi inclusi. Aggiungi un separatore con {random:1-1000000:,}.",
+  "rangeHint": "un numero casuale nel tuo intervallo"
+}

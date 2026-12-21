@@ -1,0 +1,9 @@
+{
+  "label": "Annuncio",
+  "summary": "Pubblica un messaggio evidenziato in chat",
+  "keywords": "annuncio annuncia trasmissione messaggio colore",
+  "field": {
+    "text": { "label": "Messaggio" },
+    "color": { "label": "Colore", "option": { "primary": "Colore canale", "blue": "Blu", "green": "Verde", "orange": "Arancione", "purple": "Viola" } }
+  }
+}

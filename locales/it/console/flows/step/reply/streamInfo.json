@@ -1,0 +1,33 @@
+{
+  "label": "Modifica info live",
+  "summary": "Cambia titolo, categoria, tag o contenuti brandizzati",
+  "line": {
+    "title": "Titolo: {title}",
+    "game": "Categoria: {game}",
+    "tags": "Tag: {tags}",
+    "brandedOn": "Contenuti brandizzati attivi",
+    "brandedOff": "Contenuti brandizzati disattivi",
+    "more": "{line} +{count} altri"
+  },
+  "field": {
+    "title": {
+      "label": "Titolo"
+    },
+    "game": {
+      "label": "Categoria",
+      "hint": "Cerca prima per nome esatto"
+    },
+    "tags": {
+      "label": "Tag",
+      "hint": "Separati da virgola, fino a 10 tag"
+    },
+    "branded": {
+      "label": "Contenuti brandizzati",
+      "option": {
+        "keep": "Lascia com'è",
+        "on": "Attivi",
+        "off": "Disattivi"
+      }
+    }
+  }
+}

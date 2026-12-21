@@ -1,0 +1,6 @@
+{
+  "name": "Contatore",
+  "hint": "mostra il valore attuale di un contatore; {count:…} fa la stessa lettura (Fedeltà)",
+  "desc": "Mostra il valore attuale di un contatore senza modificarlo. Per incrementarlo, attiva \"Incrementa un contatore\" sul comando stesso; questo legge solo il valore prodotto da quell'opzione. {counter:target:name} legge il contatore dello spettatore menzionato invece di quello del canale. Richiede il modulo Punti fedeltà.",
+  "targetHint": "il contatore dello spettatore menzionato, non quello del canale"
+}

@@ -1,0 +1,22 @@
+{
+  "cleared": "La coda è stata svuotata.",
+  "closed": "La coda è ora chiusa a nuovi ingressi.",
+  "err.usage": "Uso: !queue <open|close|next|list|full|remove|clear>; oppure !join / !leave / !list",
+  "full": "Vedi tutta la coda: {queue:url}",
+  "join.already": "@{queue:user} sei già in coda alla posizione #{queue:pos}.",
+  "join.closed": "@{queue:user} la coda è chiusa al momento.",
+  "join.ok": "@{queue:user} sei entrato in coda alla posizione #{queue:pos}.",
+  "leave.not_in": "@{queue:user} non sei in coda.",
+  "leave.ok": "@{queue:user} sei uscito dalla coda.",
+  "list": "Prossimi: {queue:list}",
+  "list.empty": "La coda è vuota.",
+  "list.more": "Prossimi: {queue:list} (+{queue:count} altri)",
+  "next": "@{queue:target} tocca a te! ({queue:count} ancora in attesa)",
+  "next.empty": "La coda è vuota.",
+  "opened": "La coda è aperta! Scrivi !join per metterti in fila.",
+  "remove.not_found": "@{queue:target} non era in coda.",
+  "remove.ok": "@{queue:target} è stato rimosso dalla coda.",
+  "remove.usage": "Uso: !queue remove <utente>",
+  "status.closed": "La coda è chiusa. {queue:count} ancora in attesa di giocare.",
+  "status.open": "La coda è aperta con {queue:count} in attesa. Scrivi !join per metterti in fila."
+}

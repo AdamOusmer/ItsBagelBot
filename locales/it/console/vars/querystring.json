@@ -1,0 +1,5 @@
+{
+  "name": "Argomenti codificati URL",
+  "hint": "tutto ciò che viene scritto dopo il comando, codificato URL per una sorgente dati",
+  "desc": "Tutto ciò che viene scritto dopo il comando, codificato per essere inserito nell'URL di una sorgente dati."
+}

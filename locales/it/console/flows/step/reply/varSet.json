@@ -1,0 +1,21 @@
+{
+  "label": "Imposta una variabile",
+  "summary": "Conserva un valore per dopo",
+  "field": {
+    "scope": {
+      "label": "Salvata per",
+      "option": {
+        "channel": "Il canale",
+        "viewer": "Questo spettatore"
+      }
+    },
+    "name": {
+      "label": "Nome",
+      "placeholder": "morti"
+    },
+    "value": {
+      "label": "Valore",
+      "placeholder": "{user}"
+    }
+  }
+}

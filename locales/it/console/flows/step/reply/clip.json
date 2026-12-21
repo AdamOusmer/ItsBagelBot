@@ -1,0 +1,21 @@
+{
+  "label": "Crea una clip",
+  "summary": "Crea una clip degli ultimi istanti della live",
+  "line": "Clip: {title}",
+  "field": {
+    "title": {
+      "label": "Titolo"
+    },
+    "seconds": {
+      "label": "Durata",
+      "unit": "secondi"
+    },
+    "reply": {
+      "label": "Messaggio in chat",
+      "hint": "{clip:url} è il link della nuova clip"
+    },
+    "confirm": {
+      "label": "Conferma in chat"
+    }
+  }
+}

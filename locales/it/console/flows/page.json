@@ -1,0 +1,16 @@
+{
+  "eyebrow": "Lavagna · {name}",
+  "description": "Scegli cosa succede in live, poi imposta cosa fa il tuo bot subito dopo.",
+  "new": "Nuova",
+  "search": "Cerca per nome o trigger",
+  "stepOne": "1 passaggio",
+  "stepMany": "{count} passaggi",
+  "turnOff": "Disattiva {name}",
+  "turnOn": "Attiva {name}",
+  "emptyTitle": "Nessun risultato",
+  "emptyBody": "Prova con un altro nome o trigger.",
+  "noneTitle": "Ancora niente qui",
+  "noneBody": "Comandi e moduli restano nelle proprie pagine. Scegli Nuova per creare la prima.",
+  "untitled": "Senza titolo",
+  "save": "Salva"
+}

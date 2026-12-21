@@ -1,0 +1,16 @@
+{
+  "everyone": "Tutti",
+  "sub": "Abbonati",
+  "vip": "VIP",
+  "mod": "Moderatori",
+  "lead_mod": "Moderatori principali",
+  "broadcaster": "Streamer",
+  "badge": {
+    "everyone": "Tutti",
+    "sub": "Sub",
+    "vip": "VIP",
+    "mod": "Mod",
+    "lead_mod": "Mod princ.",
+    "broadcaster": "Streamer"
+  }
+}

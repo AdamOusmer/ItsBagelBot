@@ -1,0 +1,15 @@
+{
+  "titlePre": "Utilizzo e ",
+  "titleEm": "crescita",
+  "description": "Attività del bot, configurazione, uso delle funzionalità e piani a pagamento.",
+  "exactNote": "I totali coprono tutti i canali.",
+  "windowLabel": "Finestra temporale",
+  "daily": "Giornaliero",
+  "window": "{days} giorni",
+  "period": "Finestra: da {start} a {end} (UTC).",
+  "degraded": "Le analisi non sono disponibili al momento.",
+  "empty": "Nessuna analisi per questo periodo.",
+  "noRows": "Nessun dato per questa finestra.",
+  "jumpToSection": "Vai alla sezione",
+  "donationsUnavailable": "I dati sulle donazioni non sono disponibili al momento."
+}

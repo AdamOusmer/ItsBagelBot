@@ -1,0 +1,12 @@
+{
+  "added": "@{quotes:user} citazione #{quotes:num} aggiunta.",
+  "edit.usage": "Uso: !quote edit <numero> <nuovo testo>",
+  "edited": "Citazione #{quotes:num} aggiornata.",
+  "err.usage": "Uso: !quote; !quote <numero>; !quote <parola>; !addquote <testo>; !quote edit <numero> <testo>; !quote remove <numero>",
+  "none": "Ancora nessuna citazione salvata. Aggiungine una con !addquote <testo>.",
+  "not_found": "La citazione #{quotes:num} non esiste.",
+  "remove.usage": "Uso: !quote remove <numero>",
+  "removed": "Citazione #{quotes:num} rimossa.",
+  "search.none": "Nessuna citazione trovata per \"{quotes:term}\".",
+  "show": "Citazione #{quotes:num}: {quotes:text} ({quotes:date})"
+}

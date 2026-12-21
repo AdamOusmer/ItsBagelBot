@@ -1,0 +1,25 @@
+{
+  "label": "Profilo CODM",
+  "tagline": "Ricerca profili Call of Duty: Mobile Global in chat.",
+  "description": "Cerca un profilo CODM Global per UID o nickname esatto con !codm, !codmprofile o !codmrank. Il profilo di sola lettura include livello, grado e valutazione Multigiocatore, paese e ID breve. Supporta l'edizione CODM Global e non include KD, cronologia partite o statistiche Battle Royale.",
+  "settings": {
+    "account": {
+      "label": "Account CODM collegato",
+      "help": "Profilo predefinito per il comando. Se vuoto, inserisci un UID CODM o un nickname esatto dopo !codm.",
+      "placeholder": "UID CODM o nickname esatto"
+    },
+    "linkedOnly": {
+      "help": "Quando è attivo, ogni ricerca usa il tuo account CODM collegato e ignora i nomi scritti dagli spettatori. Collega prima un UID CODM o un nickname esatto."
+    }
+  },
+  "replies": {
+    "profile": {
+      "tagline": "Profilo CODM Global: !codm, !codmprofile o !codmrank.",
+      "event": "!codm [UID/nickname esatto]",
+      "defaultMessage": "{player} · livello {level} · MP {rank} · {rating} punti · {country}"
+    }
+  },
+  "commands": {
+    "codm": "Cerca un profilo CODM Global."
+  }
+}

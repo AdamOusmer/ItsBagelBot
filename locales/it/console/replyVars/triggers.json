@@ -1,0 +1,7 @@
+{
+  "user": {
+    "name": "Utente in chat",
+    "hint": "La persona il cui messaggio ha attivato la regola",
+    "desc": "La persona il cui messaggio ha attivato la regola."
+  }
+}

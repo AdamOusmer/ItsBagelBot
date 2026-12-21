@@ -166,7 +166,7 @@ func TestInteractiveActiveToggleIsCommittedBeforeReadback(t *testing.T) {
 }
 
 func TestInteractiveLanguageSaveCommitsBeforeRead(t *testing.T) {
-	for _, locale := range []string{"en", "fr", "es", "pt-br", "de", "ru"} {
+	for _, locale := range []string{"en", "fr", "es", "pt-br", "de", "it", "ru"} {
 		t.Run(locale, func(t *testing.T) {
 			client, pub, repo := setup(t)
 			ctx := context.Background()

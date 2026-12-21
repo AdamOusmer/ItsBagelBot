@@ -1,0 +1,21 @@
+{
+  "label": "Avvia pubblicità",
+  "summary": "Inizia subito una pausa pubblicitaria",
+  "line": "Avvia pubblicità per {seconds}",
+  "field": {
+    "seconds": {
+      "label": "Durata",
+      "option": {
+        "30": "30 secondi",
+        "60": "1 minuto",
+        "90": "1 minuto e 30 secondi",
+        "120": "2 minuti",
+        "150": "2 minuti e 30 secondi",
+        "180": "3 minuti"
+      }
+    },
+    "confirm": {
+      "label": "Conferma in chat"
+    }
+  }
+}

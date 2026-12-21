@@ -1,0 +1,5 @@
+{
+  "name": "Elenco emote",
+  "hint": "tutti i codici emote globali di un provider ({emotes:7tv}, {emotes:bttv} o {emotes:ffz}), separati da spazio",
+  "desc": "I codici emote globali di un provider (7TV, BetterTTV o FrankerFaceZ), separati da spazi. Sono quelle disponibili su ogni canale, non quelle aggiunte al tuo; una lista lunga viene troncata per stare in una riga di chat."
+}

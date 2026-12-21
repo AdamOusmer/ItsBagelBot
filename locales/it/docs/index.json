@@ -1,0 +1,21 @@
+{
+  "brand": "Documentazione",
+  "studio": "Un progetto Luzir Studio",
+  "title": "Documentazione di ItsBagelBot",
+  "description": "Guide, architettura e riferimenti per il compagno Twitch tutto in uno.",
+  "guides": "Guide",
+  "architecture": "Architettura",
+  "infrastructure": "Infrastruttura",
+  "data": "Dati e stato",
+  "services": "Servizi",
+  "qa": "Report QA",
+  "adr": "Decisioni architetturali",
+  "reference": "Riferimenti",
+  "product": "Prodotto",
+  "mainSite": "Sito principale",
+  "pricing": "Prezzi",
+  "dashboard": "Dashboard",
+  "community": "Community",
+  "privacy": "Privacy",
+  "terms": "Termini"
+}

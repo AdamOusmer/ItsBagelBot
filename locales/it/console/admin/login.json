@@ -1,0 +1,13 @@
+{
+  "botCta": "Autorizza account bot",
+  "sub": "Console Admin",
+  "lede": "Accedi con un account Twitch presente nella allowlist dello staff.",
+  "cta": "Accedi con Twitch",
+  "errDenied": "Questo account Twitch non è nella allowlist dello staff.",
+  "errState": "Questo accesso è scaduto o non valido. Riprova.",
+  "errOauth": "Twitch ha rifiutato l'accesso. Riprova.",
+  "errScope": "Twitch non ha concesso il permesso richiesto. Accedi di nuovo e approvalo.",
+  "terms": "Termini",
+  "privacy": "Informativa sulla privacy",
+  "consent": "Accetto i {terms} e l'{privacy}"
+}

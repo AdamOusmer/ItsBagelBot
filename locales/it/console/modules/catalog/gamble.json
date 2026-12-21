@@ -1,0 +1,43 @@
+{
+  "label": "Scommessa",
+  "tagline": "Lascia che gli spettatori scommettano i punti con un lancio usando !gamble.",
+  "description": "Dai un gioco ai tuoi punti fedeltà: gli spettatori scrivono !gamble <importo> (o half/all del loro saldo) e il bot lancia da 1 a 100. Rientrare nella probabilità di vincita restituisce la puntata più un importo pari; altrimenti la perde. Imposta probabilità, limiti di puntata e cooldown per spettatore qui sotto, e personalizza i messaggi di vittoria/sconfitta. Ogni pagamento e addebito sposta veri punti fedeltà sullo stesso registro di !points. Si attiva dalla pagina Fedeltà. Non può funzionare mentre la valuta è spenta e usa lo stesso nome valuta.",
+  "settings": {
+    "winPercent": {
+      "label": "Probabilità di vincita %",
+      "help": "Un lancio uguale o inferiore a questo numero vince. 50 è equo; consentito 1-99.",
+      "placeholder": "50"
+    },
+    "minBet": {
+      "label": "Puntata minima",
+      "placeholder": "1"
+    },
+    "maxBet": {
+      "label": "Puntata massima",
+      "placeholder": "1000"
+    },
+    "cooldownSeconds": {
+      "label": "Cooldown (secondi)",
+      "help": "Per spettatore. Uno spettatore che scommette non blocca mai un altro.",
+      "placeholder": "10"
+    }
+  },
+  "replies": {
+    "won": {
+      "label": "Riga vittoria",
+      "tagline": "Quando un lancio rientra nella probabilità di vincita.",
+      "event": "!gamble 100",
+      "defaultMessage": "@{user} ha scommesso {amount} e ha vinto {amount} {points}! Ora hai {balance}."
+    },
+    "lost": {
+      "label": "Riga sconfitta",
+      "tagline": "Quando un lancio manca la probabilità di vincita.",
+      "event": "!gamble 100",
+      "defaultMessage": "@{user} ha scommesso {amount} e ha perso {amount} {points}. Restano {balance}. Li prendo io, grazie."
+    }
+  },
+  "commands": {
+    "gamble_amount": "Scommetti quella quantità di punti su un lancio.",
+    "gamble_half_all": "Scommetti metà o l'intero saldo."
+  }
+}

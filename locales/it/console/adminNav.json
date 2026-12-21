@@ -1,0 +1,21 @@
+{
+  "operate": "Operazioni",
+  "accounts": "Account",
+  "access": "Accessi",
+  "overview": "Panoramica",
+  "analytics": "Utilizzo",
+  "shards": "Shard",
+  "lanes": "Corsie",
+  "events": "Feed ingress",
+  "users": "Utenti",
+  "notifications": "Notifiche",
+  "giveaways": "Giveaway",
+  "campaigns": "Campagne",
+  "staff": "Staff",
+  "audit": "Audit",
+  "secrets": "Segreti",
+  "counters": "Contatori bot",
+  "trials": "Canali di prova",
+  "deploys": "Deploy",
+  "settings": "Impostazioni"
+}

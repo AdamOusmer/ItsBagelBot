@@ -1,0 +1,42 @@
+{
+  "label": "Cambia una variabile",
+  "summary": "Salva, aggiorna o cancella un valore",
+  "keywords": "memorizza salva ricorda contatore imposta aggiungi elimina dimentica",
+  "scopeWarning": "Questo trigger non ha uno spettatore. Scegli Il canale per modificare una variabile qui.",
+  "line": {
+    "set": "Imposta {name} a {value}",
+    "add": "Aggiungi {amount} a {name}",
+    "subtract": "Sottrai {amount} da {name}",
+    "forget": "Dimentica {name}"
+  },
+  "field": {
+    "do": {
+      "label": "Azione",
+      "option": {
+        "set": "Imposta a",
+        "add": "Aggiungi",
+        "subtract": "Sottrai",
+        "forget": "Dimentica"
+      }
+    },
+    "scope": {
+      "label": "Salvata per",
+      "option": {
+        "channel": "Il canale",
+        "viewer": "Questo spettatore"
+      }
+    },
+    "name": {
+      "label": "Nome",
+      "placeholder": "morti",
+      "hint": "Una sola parola minuscola. Lettere e cifre."
+    },
+    "value": {
+      "label": "Valore",
+      "placeholder": "{user}"
+    },
+    "amount": {
+      "label": "Quantità"
+    }
+  }
+}

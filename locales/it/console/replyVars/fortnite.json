@@ -1,0 +1,101 @@
+{
+  "stats": {
+    "player": {
+      "name": "Giocatore",
+      "hint": "L'account collegato",
+      "desc": "L'account collegato."
+    },
+    "window": {
+      "name": "Periodo",
+      "hint": "Quale periodo: di sempre o stagione",
+      "desc": "Quale periodo di statistiche: di sempre o stagione."
+    },
+    "wins": {
+      "name": "Vittorie",
+      "hint": "Vittorie totali",
+      "desc": "Vittorie totali."
+    },
+    "matches": {
+      "name": "Partite",
+      "hint": "Partite giocate",
+      "desc": "Partite giocate."
+    },
+    "kills": {
+      "name": "Eliminazioni",
+      "hint": "Eliminazioni totali",
+      "desc": "Eliminazioni totali."
+    },
+    "kd": {
+      "name": "K/D",
+      "hint": "Rapporto eliminazioni/morti",
+      "desc": "Rapporto eliminazioni/morti."
+    },
+    "winrate": {
+      "name": "% vittorie",
+      "hint": "Vittorie ogni cento partite",
+      "desc": "Vittorie ogni cento partite."
+    },
+    "solowins": {
+      "name": "Vittorie Solo",
+      "hint": "Vittorie in solo",
+      "desc": "Vittorie in solo."
+    },
+    "solomatches": {
+      "name": "Partite Solo",
+      "hint": "Partite giocate in solo",
+      "desc": "Partite giocate in solo."
+    },
+    "solokd": {
+      "name": "K/D Solo",
+      "hint": "Rapporto eliminazioni/morti in solo",
+      "desc": "Rapporto eliminazioni/morti in solo."
+    },
+    "duowins": {
+      "name": "Vittorie Duo",
+      "hint": "Vittorie in duo",
+      "desc": "Vittorie in duo."
+    },
+    "duomatches": {
+      "name": "Partite Duo",
+      "hint": "Partite giocate in duo",
+      "desc": "Partite giocate in duo."
+    },
+    "duokd": {
+      "name": "K/D Duo",
+      "hint": "Rapporto eliminazioni/morti in duo",
+      "desc": "Rapporto eliminazioni/morti in duo."
+    },
+    "squadwins": {
+      "name": "Vittorie Squad",
+      "hint": "Vittorie in squadra",
+      "desc": "Vittorie in squadra."
+    },
+    "squadmatches": {
+      "name": "Partite Squad",
+      "hint": "Partite giocate in squadra",
+      "desc": "Partite giocate in squadra."
+    },
+    "squadkd": {
+      "name": "K/D Squad",
+      "hint": "Rapporto eliminazioni/morti in squadra",
+      "desc": "Rapporto eliminazioni/morti in squadra."
+    }
+  },
+  "store": {
+    "date": {
+      "name": "Data negozio",
+      "hint": "La data del negozio di oggi",
+      "desc": "La data del negozio di oggi."
+    },
+    "count": {
+      "name": "Numero oggetti",
+      "hint": "Quanti oggetti ci sono nel negozio",
+      "desc": "Quanti oggetti ci sono nel negozio."
+    },
+    "items": {
+      "name": "Lista oggetti",
+      "hint": "Gli oggetti in evidenza",
+      "desc": "Gli oggetti in evidenza."
+    }
+  }
+}

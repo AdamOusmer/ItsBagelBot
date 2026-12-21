@@ -58,6 +58,12 @@ var footerCopies = map[string]footerCopy{
 		preferences: "E-Mail-Einstellungen",
 		questions:   "Fragen? Schreib an",
 	},
+	"it": {
+		reason:      "Ricevi questo messaggio perché hai scelto di ricevere novità da ItsBagelBot.",
+		unsubscribe: "Annulla iscrizione",
+		preferences: "Preferenze email",
+		questions:   "Domande? Scrivi a",
+	},
 }
 
 func footerFor(locale string) footerCopy {

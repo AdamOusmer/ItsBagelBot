@@ -1,0 +1,15 @@
+{
+  "added": "@{user} il comando {command} è stato aggiunto",
+  "disabled": "@{user} il comando {command} è ora disattivato",
+  "enabled": "@{user} il comando {command} è ora attivo",
+  "err.exists": "@{user} il comando {command} esiste già, usa !cmd edit",
+  "err.missing_resp": "@{user} inserisci una risposta per il comando",
+  "err.not_found": "@{user} il comando {command} non è stato trovato, usa !cmd add",
+  "err.perm_usage": "Uso: !cmd perm <nome> <everyone|sub|vip|mod|lead_mod|broadcaster>",
+  "err.usage": "Uso: !cmd <add|edit|remove|enable|disable> <nome> [risposta]",
+  "link": "@{user} sfoglia i comandi di {channel} qui: {url}",
+  "page_off": "@{user} l'elenco comandi di {channel} non è pubblico.",
+  "modified": "@{user} il comando {command} è stato modificato",
+  "perm_set": "@{user}, permessi aggiornati per {command}: {role}.",
+  "removed": "@{user} il comando {command} è stato rimosso"
+}

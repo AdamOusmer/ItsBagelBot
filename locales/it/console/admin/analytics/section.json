@@ -1,0 +1,50 @@
+{
+  "community": {
+    "title": "Community",
+    "question": "Come vengono usati timer, giochi, punti e ricompense?"
+  },
+  "overview": {
+    "title": "Panoramica",
+    "question": "Quanto è impegnato il bot e sta crescendo?"
+  },
+  "growth": {
+    "title": "Crescita",
+    "question": "Arrivano nuovi streamer e completano la configurazione?"
+  },
+  "engagement": {
+    "title": "Coinvolgimento",
+    "question": "Quanto lavoro del bot avviene ogni giorno?"
+  },
+  "retention": {
+    "title": "Retention",
+    "question": "I canali continuano a usare il bot dopo l'iscrizione?"
+  },
+  "revenue": {
+    "title": "Entrate",
+    "question": "Chi paga, come ha pagato e chi sta andando via?"
+  },
+  "features": {
+    "title": "Funzionalità",
+    "question": "Quali moduli e integrazioni attivano i canali?"
+  },
+  "commands": {
+    "title": "Comandi",
+    "question": "Quali comandi usano i canali e come creano i propri?"
+  },
+  "audience": {
+    "title": "Pubblico",
+    "question": "Quali lingue usano gli streamer?"
+  },
+  "recipes": {
+    "title": "Ricette",
+    "question": "Quali ricette vengono eseguite e vanno a buon fine?"
+  },
+  "reliability": {
+    "title": "Affidabilità",
+    "question": "Dove falliscono le richieste e gli invii?"
+  },
+  "overlays": {
+    "title": "Overlay",
+    "question": "Quali overlay restano aperti in diretta?"
+  }
+}
