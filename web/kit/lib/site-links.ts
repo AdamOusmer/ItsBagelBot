@@ -56,7 +56,7 @@ export interface SiteLinkContext {
   url?: Pick<URL, 'href' | 'origin' | 'pathname'>;
 }
 
-export const COMPARE_LOCALES: readonly Locale[] = ['de', 'en', 'es', 'fr', 'it', 'pt-br', 'ru'];
+export const COMPARE_LOCALES: readonly Locale[] = ['de', 'en', 'es', 'fr', 'pt-br', 'ru'];
 
 export function linkLocale(locale: Locale, only?: readonly Locale[]): Locale {
   return only && !only.includes(locale) ? 'en' : locale;

@@ -226,9 +226,9 @@ const ENTRIES: {
   },
   {
     name: "i18n",
-    // Lookup plus six bundled catalogs (en/fr/es/pt-br/de/ru): 3636 B gzip
-    // measured in Linux CI 2026-09-30; +150 B platform variance and ~10% room.
-    budget: 4200, // 564 B room for the four deliberately added language catalogs.
+    // Lookup plus seven bundled catalogs (en/fr/es/pt-br/de/ru/it): 4653 B gzip
+    // measured 2026-12-20; +150 B platform variance and ~10% room.
+    budget: 5300, // 647 B room for the deliberately added Italian catalog.
     external: [],
     source: `import { createUiI18n, uiText, resolveUiLocale } from "../../lib/i18n";
              globalThis.x = [createUiI18n, uiText, resolveUiLocale];`,
