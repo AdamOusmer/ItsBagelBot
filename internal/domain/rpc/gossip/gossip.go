@@ -275,6 +275,7 @@ type SpotifyTrack struct {
 
 type SpotifySearchReply struct {
 	Tracks     []SpotifyTrack `json:"tracks"`
+	Closest    *SpotifyTrack  `json:"closest,omitempty"`
 	ResolvedAs string         `json:"resolved_as,omitempty"`
 	Error      string         `json:"error,omitempty"`
 }

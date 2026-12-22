@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} non hai brani in coda da rimuovere.",
   "retract.ok": "@{songqueue:user} richiesta rimossa ({songqueue:title}).",
   "search.none": "@{songqueue:user} non ho trovato risultati validi su Spotify.",
+  "search.offer": "@{songqueue:user} intendevi “{songqueue:title}” di {songqueue:artist}? Scrivi !sr yes per aggiungerlo.",
   "sr.off": "@{songqueue:user} le richieste musicali dalla chat sono disattivate al momento.",
   "sr.perm": "@{songqueue:user} le richieste musicali sono limitate a un gruppo ristretto al momento.",
   "sr.offline": "@{songqueue:user} le richieste musicali funzionano solo mentre la live è attiva.",

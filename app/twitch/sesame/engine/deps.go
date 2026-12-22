@@ -74,6 +74,7 @@ type Deps struct {
 	Queue          QueueStore
 	SongQueue      SongQueueStore
 	SongWatch      SongWatcher
+	SongOffers     SongOffers
 	Draw           DrawStore
 	Duel           DuelStore
 	Quotes         QuotesStore

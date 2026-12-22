@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} no tienes ninguna canción en cola que puedas retirar.",
   "retract.ok": "@{songqueue:user} se retiró tu solicitud ({songqueue:title}).",
   "search.none": "@{songqueue:user} no encontré una canción que encaje en Spotify.",
+  "search.offer": "@{songqueue:user} ¿querías decir «{songqueue:title}» de {songqueue:artist}? Escribe !sr yes para añadirla.",
   "sr.off": "@{songqueue:user} las solicitudes de canciones desde el chat están desactivadas ahora.",
   "sr.perm": "@{songqueue:user} las solicitudes de canciones están limitadas a un grupo más reducido ahora.",
   "sr.offline": "@{songqueue:user} las solicitudes de canciones solo funcionan durante el directo.",

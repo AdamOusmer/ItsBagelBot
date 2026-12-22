@@ -524,6 +524,9 @@ func (qc songQueueCmd) reportAdd(emit module.Emit, track gossiprpc.SpotifyTrack,
 }
 
 func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossiprpc.SpotifyTrack, string) {
+	if track := qc.acceptedOffer(ctx, query); track != nil {
+		return track, ""
+	}
 	var reply gossiprpc.SpotifySearchReply
 	err := qc.gossip.Call(ctx,
 		engine.GossipRoute{Provider: "spotify", Endpoint: "search"},
@@ -540,8 +543,7 @@ func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossipr
 			zap.String("query", query), qc.c.BID(), zap.Error(err))
 		return nil, qc.render("", "songqueue.err.upstream")
 	case len(reply.Tracks) == 0:
-		qc.log.Info("songqueue: no song matched", qc.c.BID(), zap.String("query", query))
-		return nil, qc.render("", "songqueue.search.none")
+		return nil, qc.noMatch(ctx, query, reply.Closest)
 	}
 	return &reply.Tracks[0], ""
 }
