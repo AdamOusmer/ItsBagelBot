@@ -127,7 +127,7 @@ func Load() (*Config, error) {
 		McsrBaseURL:   env.Get("MCSR_BASE_URL", "https://api.mcsrranked.com"),
 		McsrAPIKey:    env.Get("MCSR_API_KEY", ""),
 		McsrEnabled:   env.GetBool("MCSR_ENABLED", true),
-		McsrRateLimit: env.GetFloat("MCSR_RATE_LIMIT", 500.0),
+		McsrRateLimit: env.GetFloat("MCSR_RATE_LIMIT", 0),
 
 		PacemanBaseURL:     env.Get("PACEMAN_BASE_URL", "https://paceman.gg/stats/api"),
 		PacemanUserBaseURL: env.Get("PACEMAN_USER_BASE_URL", "https://paceman.gg/api/us"),

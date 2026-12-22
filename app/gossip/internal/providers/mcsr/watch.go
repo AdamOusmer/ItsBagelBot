@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
@@ -39,7 +40,7 @@ type Watch struct {
 
 func (p *Ranked) BindWatch(client valkeygo.Client, send func(context.Context, string, feed.RankedFrame) error) *Watch {
 	p.api.watch = &Watch{api: p.api, client: valkey.Primary(client), send: send, due: valkey.WatchedDue{
-		DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}, Interval: time.Minute + time.Second, Spacing: p.api.spacing,
+		DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}, Interval: time.Minute + time.Second, Spacing: 100 * time.Millisecond,
 	}}
 	return p.api.watch
 }
@@ -60,6 +61,11 @@ func (w *Watch) Presence(ctx context.Context, channel uint64, notice overlaysrpc
 	if err != nil || state == "" {
 		return err
 	}
+	if notice.State == overlaysrpc.PresenceOpen {
+		if err := w.promote(ctx, id); err != nil {
+			return err
+		}
+	}
 	return w.replay(ctx, id, state, page.Heartbeat)
 }
 
@@ -74,7 +80,7 @@ func (w *Watch) replay(ctx context.Context, id, state string, heartbeat bool) er
 		return w.replayLive(ctx, id)
 	}
 	var frame feed.RankedFrame
-	_, err := w.cache.GetJSON(ctx, core.Key(providerName, "frame", state), &frame)
+	_, err := w.cache.GetJSON(ctx, frameKey(state), &frame)
 	if err != nil {
 		return err
 	}
@@ -93,7 +99,7 @@ func (w *Watch) replayLive(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	return w.send(ctx, id, frame.RankedFrame)
+	return w.send(ctx, id, frame)
 }
 
 func (w *Watch) session(ctx context.Context, id string, frame feed.RankedFrame) error {
@@ -113,11 +119,11 @@ func (w *Watch) session(ctx context.Context, id string, frame feed.RankedFrame) 
 	return nil
 }
 
-func (w *Watch) last(ctx context.Context, snap snapshot) (observation, error) {
-	var frame observation
-	ok, err := w.cache.GetJSON(ctx, core.Key(providerName, "frame", snap.Stream), &frame)
+func (w *Watch) last(ctx context.Context, snap snapshot) (feed.RankedFrame, error) {
+	var frame feed.RankedFrame
+	ok, err := w.cache.GetJSON(ctx, frameKey(snap.Stream), &frame)
 	if !ok {
-		frame.RankedFrame = feed.RankedFrame{Active: true, Elo: snap.Elo}
+		frame = feed.RankedFrame{Active: true, Elo: snap.Elo}
 	}
 	return frame, err
 }
@@ -125,36 +131,69 @@ func (w *Watch) last(ctx context.Context, snap snapshot) (observation, error) {
 const holdKey = "gossip:mcsr:overlay:hold"
 
 func (w *Watch) poll(ctx context.Context, id string) error {
-	var snap snapshot
-	_, err := w.cache.GetJSON(ctx, snapshotKey(id), &snap)
-	if err != nil {
+	t, err := w.target(ctx, id)
+	if err != nil || t.account == "" {
 		return err
 	}
-	if snap.Stream == "" {
-		return w.preview(ctx, id)
-	}
-	previous, err := w.last(ctx, snap)
+	p, err := w.current(ctx, id, t)
 	if err != nil {
+		w.backoff(ctx, err)
 		return err
 	}
-	next, fetchErr := w.observe(ctx, snap, previous)
-	if fetchErr != nil {
-		w.backoff(ctx, fetchErr)
-		return fetchErr
-	}
-	return w.commit(ctx, id, snap, next)
+	return w.render(ctx, id, t, p)
 }
 
-func (w *Watch) preview(ctx context.Context, id string) error {
+func (w *Watch) current(ctx context.Context, id string, t target) (player, error) {
+	if p, ok := w.tracked(ctx, t.account); ok {
+		return p, w.follow(ctx, p.id(), id)
+	}
+	premium, err := w.premium(ctx, id)
+	if err != nil {
+		return player{}, err
+	}
+	req := gossiprpc.Request{Account: t.account, ChannelID: id, IsPremium: premium}
+	return w.sync(ctx, syncRequest{Request: req, since: t.snap, admit: w.overlayAdmission(req)})
+}
+
+func (w *Watch) promote(ctx context.Context, id string) error {
+	premium, err := w.premium(ctx, id)
+	if err != nil || !premium {
+		return err
+	}
+	return w.due.Wake(ctx, w.client, valkey.WatchedWake{Member: id, First: true})
+}
+
+func (w *Watch) wake(ctx context.Context, id string) error {
+	premium, err := w.premium(ctx, id)
+	if err != nil {
+		return err
+	}
+	return w.due.Wake(ctx, w.client, valkey.WatchedWake{Member: id, First: premium})
+}
+
+func (w *Watch) premium(ctx context.Context, id string) (bool, error) {
+	channel, err := strconv.ParseUint(id, 10, 64)
+	if err != nil {
+		return false, err
+	}
+	status, active, _, _, _, err := projection.NewStore(w.client).GetUser(ctx, channel)
+	return projection.User{Status: status, IsActive: active}.Premium(), err
+}
+
+func (w *Watch) target(ctx context.Context, id string) (target, error) {
+	var snap snapshot
+	if _, err := w.cache.GetJSON(ctx, snapshotKey(id), &snap); err != nil {
+		return target{}, err
+	}
+	if snap.Stream != "" {
+		return target{account: snap.Account, stream: snap.Stream, snap: snap}, nil
+	}
 	state, err := w.due.Current(ctx, w.client, id)
 	if err != nil || !strings.HasPrefix(state, "preview:") {
-		return err
+		return target{}, err
 	}
 	account, err := w.previewAccount(ctx, id)
-	if err != nil || account == "" {
-		return err
-	}
-	return w.previewUser(ctx, id, state, strings.ToLower(account))
+	return target{account: strings.ToLower(account), stream: state}, err
 }
 
 func (w *Watch) previewAccount(ctx context.Context, id string) (string, error) {
@@ -179,38 +218,20 @@ func (w *Watch) previewAccount(ctx context.Context, id string) (string, error) {
 	return cmp.Or(strings.TrimSpace(cfg.UUID), strings.TrimSpace(cfg.Account)), nil
 }
 
-func (w *Watch) previewUser(ctx context.Context, id, state, account string) error {
-	user, err := w.overlayUser(ctx, gossiprpc.Request{Account: account})
-	if err != nil {
-		w.backoff(ctx, err)
+func (w *Watch) render(ctx context.Context, id string, t target, p player) error {
+	var previous feed.RankedFrame
+	if _, err := w.cache.GetJSON(ctx, frameKey(t.stream), &previous); err != nil {
 		return err
 	}
-	current, err := w.due.Current(ctx, w.client, id)
-	if err != nil || current != state {
+	now, err := w.target(ctx, id)
+	if err != nil || now.stream != t.stream {
 		return err
 	}
-	frame := feed.RankedFrame{Active: true, Elo: user.Elo}
-	if err := w.cache.SetJSON(ctx, core.Key(providerName, "frame", state), frame, userTTL); err != nil {
+	frame := t.frame(p, previous.Best)
+	if err := w.cache.SetJSON(ctx, frameKey(t.stream), frame, snapshotTTL); err != nil {
 		return err
 	}
 	return w.send(ctx, id, frame)
-}
-
-func (w *Watch) commit(ctx context.Context, id string, snap snapshot, frame observation) error {
-	var live snapshot
-	_, err := w.cache.GetJSON(ctx, snapshotKey(id), &live)
-	if err != nil || live.Stream != snap.Stream {
-		return err
-	}
-	if err := w.cache.SetJSON(ctx, core.Key(providerName, "frame", snap.Stream), frame, snapshotTTL); err != nil {
-		return err
-	}
-	if frame.QuietSince > 0 && time.Since(time.Unix(frame.QuietSince, 0)) >= 15*time.Minute {
-		if err := w.due.Postpone(ctx, w.client, valkey.DueEntry{Member: id, After: 5 * time.Minute}); err != nil {
-			return err
-		}
-	}
-	return w.send(ctx, id, frame.RankedFrame)
 }
 
 func (w *Watch) backoff(ctx context.Context, err error) {
@@ -226,7 +247,19 @@ func (w *Watch) backoff(ctx context.Context, err error) {
 	}
 }
 
+func (w *Watch) held(ctx context.Context) (bool, error) {
+	var hold bool
+	return w.cache.GetJSON(ctx, holdKey, &hold)
+}
+
 func (w *Watch) Run(ctx context.Context) {
+	var loops sync.WaitGroup
+	loops.Go(func() { w.loop(ctx, w.feedStep) })
+	loops.Go(func() { w.loop(ctx, w.step) })
+	loops.Wait()
+}
+
+func (w *Watch) loop(ctx context.Context, step func(context.Context) (time.Duration, error)) {
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -234,7 +267,7 @@ func (w *Watch) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-			wait, err := w.step(ctx)
+			wait, err := step(ctx)
 			if err != nil && ctx.Err() == nil {
 				w.log.Warn("ranked observation failed", zap.Error(err))
 			}
@@ -246,8 +279,7 @@ func (w *Watch) Run(ctx context.Context) {
 func (w *Watch) step(ctx context.Context) (time.Duration, error) {
 	work, cancel := context.WithTimeout(ctx, 2*httpTimeout+time.Second)
 	defer cancel()
-	var hold bool
-	if ok, err := w.cache.GetJSON(work, holdKey, &hold); ok || err != nil {
+	if held, err := w.held(work); held || err != nil {
 		return time.Second, err
 	}
 	id, wait, err := w.due.Take(work, w.client)

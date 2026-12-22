@@ -5,12 +5,17 @@ package mcsr_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
-	"sync/atomic"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
+	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/app/gossip/internal/providers/mcsr"
 	"ItsBagelBot/app/gossip/internal/providertest"
 	"ItsBagelBot/internal/domain/overlays/feed"
@@ -22,277 +27,472 @@ import (
 	"ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/require"
+	valkeygo "github.com/valkey-io/valkey-go"
 )
 
-func nextRankedFrame(t *testing.T, frames <-chan feed.RankedFrame) feed.RankedFrame {
-	t.Helper()
-	select {
-	case frame := <-frames:
-		return frame
-	case <-time.After(8 * time.Second):
-		t.Fatal("missing ranked frame")
-		return feed.RankedFrame{}
+const (
+	feedState = "gossip:mcsr:feed:state"
+	feedClaim = "gossip:mcsr:feed:claim"
+	feedHold  = "gossip:mcsr:overlay:hold"
+)
+
+type rankedUpstream struct {
+	mu      sync.Mutex
+	matches []string
+	user    string
+	status  int
+	calls   map[string]int
+	order   []string
+	onUser  func()
+}
+
+func (u *rankedUpstream) beforeUser(path string) func() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	hook := u.onUser
+	if hook == nil || path == "/matches" {
+		return func() {}
 	}
+	u.onUser = nil
+	return hook
 }
 
-func rankedServer(t *testing.T, profiles, history *atomic.Int32) string {
-	t.Helper()
-	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/users/feinberg/matches":
-			history.Add(1)
-			_, _ = w.Write([]byte(`{"data":[{"date":4102444800,"players":[{"nickname":"Feinberg","uuid":"u1"},{"uuid":"u2"}],"result":{"uuid":"u1","time":754000},"changes":[{"uuid":"u1","change":17}]}]}`))
-		case "/users/feinberg":
-			n := int(profiles.Add(1)) - 1
-			_, _ = w.Write([]byte(userBody(1650+17*n, 40+n, 20, 61+n)))
-		default:
-			t.Errorf("unexpected upstream path %v", r.URL.Path)
-			w.WriteHeader(404)
+func (u *rankedUpstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	u.beforeUser(r.URL.Path)()
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.calls[r.URL.Path]++
+	u.order = append(u.order, r.URL.Path)
+	if u.status != 0 {
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(u.status)
+		return
+	}
+	if strings.HasSuffix(r.URL.Path, "/matches") {
+		_, _ = w.Write([]byte(`{"data":[` + strings.Join(u.page(r), ",") + `]}`))
+		return
+	}
+	_, _ = w.Write([]byte(u.user))
+}
+
+func (u *rankedUpstream) page(r *http.Request) []string {
+	bound := func(name string, missing int) int {
+		n, err := strconv.Atoi(r.URL.Query().Get(name))
+		if err != nil {
+			return missing
 		}
-	}))
+		return n
+	}
+	after, before, count := bound("after", 0), bound("before", len(u.matches)+1), bound("count", 20)
+	var page []string
+	for id := before - 1; id > after && len(page) < count; id-- {
+		page = append(page, u.matches[id-1])
+	}
+	return page
 }
 
-func TestRankedWatch(t *testing.T) {
+func (u *rankedUpstream) play(body string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.matches = append(u.matches, fmt.Sprintf(`{"id":%d,"date":%d,%s}`, len(u.matches)+1, time.Now().Unix()+30, body))
+}
+
+func (u *rankedUpstream) set(change func()) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	change()
+}
+
+func (u *rankedUpstream) hits(path string) int {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.calls[path]
+}
+
+func duel(winner string, before, change int) string {
+	return fmt.Sprintf(`"type":2,"players":[{"uuid":"u2","nickname":"Rival"},{"uuid":"u1","nickname":"Feinberg","eloRank":9}],
+		"result":{"uuid":%s,"time":630000},"changes":[{"uuid":"u1","eloRate":%d,"change":%d},{"uuid":"u2","eloRate":1500,"change":%d}]`, winner, before, change, -change)
+}
+
+const strangers = `"type":2,"players":[{"uuid":"x1"},{"uuid":"x2"}],"result":{"uuid":"x1"},"changes":[]`
+
+type rankedRig struct {
+	*testing.T
+	client   valkeygo.Client
+	cache    *core.Cache
+	upstream *rankedUpstream
+	provider provider.Provider
+	watch    *mcsr.Watch
+	frames   map[string]chan feed.RankedFrame
+}
+
+func newRankedRig(t *testing.T, channels ...string) *rankedRig {
+	t.Helper()
+	return newRankedRigWith(t, mcsr.Config{RateLimit: 300000}, channels...)
+}
+
+func newRankedRigWith(t *testing.T, cfg mcsr.Config, channels ...string) *rankedRig {
+	t.Helper()
 	client := valkeytest.Real(t)
-	store := core.NewValkeyStore(client)
-	var profiles, history atomic.Int32
-	url := rankedServer(t, &profiles, &history)
-	d := providertest.Deps(store)
+	r := &rankedRig{T: t, client: client, upstream: &rankedUpstream{user: userBody(1650, 40, 20, 61), calls: map[string]int{}}, frames: map[string]chan feed.RankedFrame{}}
+	d := providertest.Deps(core.NewValkeyStore(client))
 	d.Limiter = ratelimit.New(client)
-	p := mcsr.New(mcsr.Config{BaseURL: url}, d).(*mcsr.Ranked)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	req := gossiprpc.Request{ChannelID: "77", Account: "feinberg"}
-	frames := make(chan feed.RankedFrame, 16)
-	send := func(_ context.Context, id string, f feed.RankedFrame) error {
-		if id != req.ChannelID {
-			t.Errorf("unexpected channel %s", id)
-		}
-		frames <- f
+	r.cache = d.Cache
+	cfg.BaseURL = providertest.Upstream(t, r.upstream)
+	ranked := mcsr.New(cfg, d).(*mcsr.Ranked)
+	r.provider = ranked
+	for _, id := range channels {
+		r.frames[id] = make(chan feed.RankedFrame, 64)
+	}
+	r.watch = ranked.BindWatch(client, func(_ context.Context, id string, f feed.RankedFrame) error {
+		r.frames[id] <- f
 		return nil
+	})
+	r.reset(channels)
+	t.Cleanup(func() { r.reset(channels) })
+	for range 3 {
+		r.upstream.play(strangers)
 	}
-	first := p.BindWatch(client, send)
-	second := mcsr.New(mcsr.Config{BaseURL: url}, d).(*mcsr.Ranked).BindWatch(client, send)
-	notice := func(w *mcsr.Watch, page string, state overlaysrpc.PresenceState) {
-		t.Helper()
-		require.NoError(t, w.Presence(ctx, 77, overlaysrpc.Presence{Template: "mcsr", Session: page, State: state}))
-	}
-	_ = providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", req)
-	index := valkey.DueIndex{Key: "mcsrwatch:due"}
-	_, delay, err := index.Lapsed(ctx, client, 1)
-	require.NoError(t, err)
-	require.Negative(t, delay)
-	notice(first, "a", overlaysrpc.PresenceOpen)
-	require.False(t, nextRankedFrame(t, frames).Active)
-	start := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_start", req)
-	require.Empty(t, start.Error)
-	require.Equal(t, start.Elo, nextRankedFrame(t, frames).Elo)
-	notice(first, "a", overlaysrpc.PresenceClosed)
-	_, delay, err = index.Lapsed(ctx, client, 1)
-	require.NoError(t, err)
-	require.Greater(t, delay, 55*time.Second)
-	_, err = index.Renew(ctx, client, valkey.DueEntry{Member: req.ChannelID})
-	require.NoError(t, err)
-	require.NoError(t, d.Cache.DelJSON(ctx, core.Key("mcsr", "user", "feinberg")))
-	go first.Run(ctx)
-	go second.Run(ctx)
-	f := nextRankedFrame(t, frames)
-	require.Equal(t, 17, f.EloChange)
-	require.Equal(t, int64(754000), f.Best)
-	require.Len(t, f.Recent, 1)
-	user := providertest.Call[gossiprpc.McsrUserReply](t, p, "user", req)
-	for _, state := range []overlaysrpc.PresenceState{overlaysrpc.PresenceOpen, overlaysrpc.PresenceAlive} {
-		notice(second, "b", state)
-		require.Equal(t, user.Elo, nextRankedFrame(t, frames).Elo)
-	}
-	notice(second, "b", overlaysrpc.PresenceClosed)
-	_, delay, err = index.Lapsed(ctx, client, 1)
-	require.NoError(t, err)
-	require.Positive(t, delay)
-	require.EqualValues(t, 3, profiles.Load())
-	require.EqualValues(t, 1, history.Load())
-
-	_ = providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", req)
-	require.False(t, nextRankedFrame(t, frames).Active)
-	notice(second, "b", overlaysrpc.PresenceAlive)
-	_, delay, err = index.Lapsed(ctx, client, 1)
-	require.NoError(t, err)
-	require.Negative(t, delay)
+	return r
 }
 
-func backoffServer(t *testing.T, hits *atomic.Int32, entered, release chan struct{}) string {
-	t.Helper()
-	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch hits.Add(1) {
-		case 1:
-			w.Header().Set("Retry-After", "120")
-			w.WriteHeader(http.StatusTooManyRequests)
-		case 2:
-			close(entered)
-			select {
-			case <-release:
-			case <-r.Context().Done():
-				return
-			case <-t.Context().Done():
-				return
-			}
-			_, _ = w.Write([]byte(userBody(1650, 40, 20, 61)))
-		default:
-			t.Errorf("unexpected additional poll")
-		}
-	}))
+func (r *rankedRig) reset(channels []string) {
+	ctx := context.Background()
+	keys := []string{feedState, feedClaim, feedHold}
+	for _, name := range []string{"player:u1", "player-seen:u1", "player-id:feinberg", "player-id:u1", "user:feinberg", "last-match:feinberg:0", "versus:feinberg:0|rival"} {
+		keys = append(keys, "gossip:mcsr:"+name)
+	}
+	keys = append(keys, "mcsrwatch:player:u1", "mcsrwatch:due", "ratelimit:gossip:mcsr:system", "ratelimit:gossip:mcsr", "ratelimit:gossip:mcsr:standard", "ratelimit:gossip:mcsr:overlays", "ratelimit:gossip:mcsr:overlays:standard")
+	for _, id := range channels {
+		keys = append(keys, "gossip:mcsr:session:"+id, "gossip:mcsr:frame:preview:"+id+":page", "mcsrwatch:due:watch:"+id, "mcsrwatch:due:pages:"+id)
+	}
+	for _, key := range keys {
+		require.NoError(r, r.cache.DelJSON(ctx, key))
+	}
 }
 
-func TestRankedWatchBackoffAndStreamEnd(t *testing.T) {
-	client := valkeytest.Real(t)
-	store := providertest.NewMemStore()
-	d := providertest.Deps(store)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var hits atomic.Int32
-	entered := make(chan struct{})
-	release := make(chan struct{})
-	url := backoffServer(t, &hits, entered, release)
-	p := mcsr.New(mcsr.Config{BaseURL: url, RateLimit: 3000}, d).(*mcsr.Ranked)
-	var sends atomic.Int32
-	watch := p.BindWatch(client, func(context.Context, string, feed.RankedFrame) error { sends.Add(1); return nil })
-	index := valkey.DueIndex{Key: "mcsrwatch:due"}
-	for _, id := range []string{"91", "92"} {
-		require.NoError(t, d.Cache.SetJSON(ctx, core.Key("mcsr", "session", id), map[string]any{"stream": id, "account": "runner" + id, "elo": 1650, "played": 61}, time.Hour))
-		_, err := (valkey.WatchedDue{DueIndex: index}).Track(ctx, client, valkey.PageLease{Channel: id, Session: "one", Lifetime: time.Minute})
-		require.NoError(t, err)
-	}
+func (r *rankedRig) page(id string, state overlaysrpc.PresenceState) {
+	r.Helper()
+	channel, err := strconv.ParseUint(id, 10, 64)
+	require.NoError(r, err)
+	require.NoError(r, r.watch.Presence(r.Context(), channel, overlaysrpc.Presence{Template: "mcsr", Session: "page", State: state}))
+}
+
+func (r *rankedRig) start(id string) {
+	r.Helper()
+	require.Empty(r, providertest.Call[gossiprpc.McsrSnapshotReply](r, r.provider, "session_start", r.request(id)).Error)
+}
+
+func (r *rankedRig) request(id string) gossiprpc.Request {
+	return gossiprpc.Request{ChannelID: id, Account: "Feinberg"}
+}
+
+func (r *rankedRig) run() {
+	ctx, cancel := context.WithCancel(r.Context())
 	done := make(chan struct{})
-	go func() { defer close(done); watch.Run(ctx) }()
-	const hold = "gossip:mcsr:overlay:hold"
-	require.Eventually(t, func() bool { return store.Retention(hold) == 120*time.Second }, 7*time.Second, 10*time.Millisecond)
-	require.Never(t, func() bool { return hits.Load() > 1 }, time.Second, 10*time.Millisecond)
-	require.NoError(t, d.Cache.DelJSON(ctx, hold))
-	select {
-	case <-entered:
-	case <-time.After(4 * time.Second):
-		t.Fatal("polling failed to resume")
+	go func() { defer close(done); r.watch.Run(ctx) }()
+	r.Cleanup(func() { cancel(); <-done })
+}
+
+func (r *rankedRig) cursor() int64 {
+	var state struct {
+		Cursor int64 `json:"cursor"`
 	}
-	for _, id := range []string{"91", "92"} {
-		req := gossiprpc.Request{ChannelID: id}
-		require.Empty(t, providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", req).Error)
+	_, err := r.cache.GetJSON(r.Context(), feedState, &state)
+	require.NoError(r, err)
+	return state.Cursor
+}
+
+func (r *rankedRig) readFeed() {
+	r.Helper()
+	require.NoError(r, r.cache.DelJSON(r.Context(), feedClaim))
+	want := func() int64 {
+		r.upstream.mu.Lock()
+		defer r.upstream.mu.Unlock()
+		return int64(len(r.upstream.matches))
+	}()
+	require.Eventually(r, func() bool { return r.cursor() == want }, 5*time.Second, 10*time.Millisecond)
+}
+
+func (r *rankedRig) tracked() bool {
+	ok, err := r.cache.Exists(r.Context(), "gossip:mcsr:player:u1")
+	require.NoError(r, err)
+	return ok
+}
+
+func (r *rankedRig) await(id string, match func(feed.RankedFrame) bool) feed.RankedFrame {
+	r.Helper()
+	deadline := time.After(8 * time.Second)
+	for {
+		select {
+		case f := <-r.frames[id]:
+			if match(f) {
+				return f
+			}
+		case <-deadline:
+			r.Fatalf("missing ranked frame for %s", id)
+		}
 	}
-	close(release)
+}
+
+func eloIs(elo int) func(feed.RankedFrame) bool {
+	return func(f feed.RankedFrame) bool { return f.Active && f.Elo == elo }
+}
+
+func (r *rankedRig) live(channels ...string) {
+	r.Helper()
+	r.page(channels[0], overlaysrpc.PresenceOpen)
+	r.run()
+	r.readFeed()
+	for _, id := range channels {
+		r.page(id, overlaysrpc.PresenceOpen)
+		r.start(id)
+	}
+	r.await(channels[0], eloIs(1650))
+	require.Eventually(r, r.tracked, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestRankedFeedServesEveryChannelAndCommand(t *testing.T) {
+	r := newRankedRig(t, "77", "78")
+	r.live("77", "78")
+	profiles := r.upstream.hits("/users/Feinberg") + r.upstream.hits("/users/feinberg")
+	r.upstream.play(duel(`"u2"`, 1650, -10))
+	r.upstream.play(strangers)
+	r.upstream.play(duel(`"u1"`, 1640, 17))
+	r.readFeed()
+	want := feed.RankedFrame{Active: true, Elo: 1657, EloChange: 7, Wins: 1, Loses: 1, Played: 2, Best: 630000, Recent: []feed.RankedResult{{Outcome: "loss", Change: -10}, {Outcome: "win", Change: 17}}}
+	for _, id := range []string{"77", "78"} {
+		require.Equal(t, want, r.await(id, eloIs(1657)))
+	}
+
+	user := providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("77"))
+	require.Equal(t, gossiprpc.McsrUserReply{Nickname: "Feinberg", UUID: "u1", Country: "us", Elo: 1657, Rank: 9, Wins: 41, Loses: 21, Played: 63, BestTimeMS: 543210}, user)
+	require.Equal(t, 7, providertest.Call[gossiprpc.McsrSessionReply](t, r.provider, "session", r.request("77")).EloChange)
+	last := providertest.Call[gossiprpc.McsrLastMatchReply](t, r.provider, "last_match", r.request("77"))
+	require.Equal(t, "Rival", last.Opponent)
+	require.Equal(t, 17, last.EloChange)
+	require.Equal(t, profiles, r.upstream.hits("/users/Feinberg")+r.upstream.hits("/users/feinberg"))
+	require.Zero(t, r.upstream.hits("/users/Feinberg/matches"))
+
+	r.upstream.set(func() {
+		newest := len(r.upstream.matches) - 1
+		r.upstream.matches[newest] = strings.Replace(r.upstream.matches[newest], `"eloRank":9`, `"eloRank":8`, 1)
+	})
+	require.NoError(t, r.cache.DelJSON(t.Context(), feedClaim))
 	require.Eventually(t, func() bool {
-		return store.Retention(core.Key("mcsr", "user", "runner92")) > 0 || store.Retention(core.Key("mcsr", "user", "runner91")) > 0
-	}, time.Second, 10*time.Millisecond)
-	cancel()
-	<-done
-	require.EqualValues(t, 2, sends.Load(), "only the two offline frames should be published")
+		return providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("77")).Rank == 8
+	}, 5*time.Second, 10*time.Millisecond, "the ladder settles after the match and the feed carries the new rank")
+
+	_ = providertest.Call[gossiprpc.McsrSnapshotReply](t, r.provider, "session_end", r.request("77"))
+	r.await("77", func(f feed.RankedFrame) bool { return !f.Active })
 }
 
-func cursorServer(t *testing.T, calls *atomic.Int32) string {
-	t.Helper()
-	return providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		if r.URL.Path != "/users/runner/matches" || r.URL.Query().Get("excludedecay") != "true" {
-			t.Errorf("unexpected query %v", r.URL)
-		}
-		switch r.URL.Query().Get("after") {
-		case "100":
-			_, _ = w.Write([]byte(`{"data":[
-   {"id":102,"players":[{"uuid":"u2"},{"nickname":"runner","uuid":"u1"}],"result":{"uuid":"u1","time":630000},"changes":[{"uuid":"u1","eloRate":1490,"change":17}]},
-   {"id":101,"players":[{"nickname":"runner","uuid":"u1"},{"uuid":"u2"}],"result":{"uuid":"u2"},"changes":[{"uuid":"u1","eloRate":1500,"change":-10}]},
-   {"id":100}]}`))
-		case "102":
-			_, _ = w.Write([]byte(`{"data":[]}`))
-		case "103":
-			_, _ = w.Write([]byte(`{"data":[{"id":104,"players":[{"nickname":"runner","uuid":"u1"},{"uuid":"u2"}],"changes":[{"uuid":"u1","eloRate":1300,"change":15}]}]}`))
-		default:
-			t.Errorf("unexpected cursor %v", r.URL)
-		}
-	}))
-}
-
-func TestRankedWatchCursor(t *testing.T) {
-	client := valkeytest.Real(t)
-	store := core.NewValkeyStore(client)
-	d := providertest.Deps(store)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var calls atomic.Int32
-	upstream := cursorServer(t, &calls)
-	p := mcsr.New(mcsr.Config{BaseURL: upstream, RateLimit: 300000}, d).(*mcsr.Ranked)
-	frames := make(chan feed.RankedFrame, 8)
-	w := p.BindWatch(client, func(_ context.Context, _ string, f feed.RankedFrame) error { frames <- f; return nil })
-	go w.Run(ctx)
+func TestRankedFeedKeepsScore(t *testing.T) {
 	for _, tc := range []struct {
-		id           string
-		cursor, want int
-		idle         bool
-	}{{"401", 100, 102, false}, {"402", 102, 102, true}, {"403", 103, 0, false}} {
-		key := core.Key("mcsr", "frame", tc.id)
-		require.NoError(t, d.Cache.SetJSON(ctx, core.Key("mcsr", "session", tc.id), map[string]any{"stream": tc.id, "account": "runner", "elo": 1500}, time.Hour))
-		require.NoError(t, d.Cache.SetJSON(ctx, key, map[string]any{"elo": 1500, "active": true, "cursor": tc.cursor, "checked": time.Now().Unix(), "quiet_since": time.Now().Add(-time.Hour).Unix()}, time.Hour))
-		index := valkey.DueIndex{Key: "mcsrwatch:due"}
-		_, err := (valkey.WatchedDue{DueIndex: index}).Track(ctx, client, valkey.PageLease{Channel: tc.id, Session: "one", Lifetime: time.Minute})
-		require.NoError(t, err)
-		f := nextRankedFrame(t, frames)
-		if tc.cursor == 100 {
-			require.Equal(t, feed.RankedFrame{Active: true, Elo: 1507, EloChange: 7, Played: 2, Wins: 1, Loses: 1, Best: 630000, Recent: []feed.RankedResult{{Outcome: "loss", Change: -10}, {Outcome: "win", Change: 17}}}, f)
-		} else {
-			require.Equal(t, 1500, f.Elo)
-		}
-		var state struct {
-			Cursor int `json:"cursor"`
-		}
-		_, err = d.Cache.GetJSON(ctx, key, &state)
-		require.NoError(t, err)
-		require.Equal(t, tc.want, state.Cursor)
-		_, delay, err := index.Lapsed(ctx, client, 1)
-		require.NoError(t, err)
-		require.Equal(t, tc.idle, delay > 4*time.Minute)
-		require.NoError(t, index.Remove(ctx, client, tc.id))
+		name    string
+		matches []string
+		profile string
+		elo     int
+		played  int
+		resyncs int
+	}{
+		{"a draw counts without moving elo", []string{duel("null", 1650, 0)}, "", 1650, 1, 0},
+		{"a casual match leaves the score alone", []string{strings.Replace(duel(`"u1"`, 1650, 5), `"type":2`, `"type":1`, 1), duel(`"u1"`, 1650, 5)}, "", 1655, 1, 0},
+		{"a match the profile already includes is not counted twice", []string{duel(`"u1"`, 1640, 10), duel(`"u1"`, 1650, 5)}, "", 1655, 1, 0},
+		{"an elo gap reloads the profile", []string{duel(`"u1"`, 1300, 15)}, userBody(1315, 41, 20, 62), 1315, 1, 1},
+		{"a long backlog is paged without a reload", append(strings.Split(strings.Repeat(strangers+"\n", 249), "\n")[:249], duel(`"u1"`, 1650, 5)), "", 1655, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRankedRig(t, "79")
+			r.live("79")
+			before := r.upstream.hits("/users/feinberg")
+			if tc.profile != "" {
+				r.upstream.set(func() { r.upstream.user = tc.profile })
+			}
+			require.NoError(t, r.cache.SetJSON(t.Context(), feedClaim, true, time.Minute))
+			for _, m := range tc.matches {
+				r.upstream.play(m)
+			}
+			r.readFeed()
+			f := r.await("79", func(f feed.RankedFrame) bool { return f.Elo == tc.elo && f.Played == tc.played })
+			require.Equal(t, tc.elo-1650, f.EloChange)
+			require.Equal(t, tc.resyncs, r.upstream.hits("/users/feinberg")-before)
+		})
 	}
-	require.EqualValues(t, 3, calls.Load())
+}
+
+func TestRankedFeedGapDistrustsTrackedPlayers(t *testing.T) {
+	r := newRankedRig(t, "80")
+	r.live("80")
+	require.NoError(t, r.cache.SetJSON(t.Context(), feedClaim, true, time.Minute))
+	for range 600 {
+		r.upstream.play(strangers)
+	}
+	r.readFeed()
+	before := r.upstream.hits("/users/Feinberg")
+	require.NoError(t, r.cache.DelJSON(t.Context(), core.Key("mcsr", "user", "feinberg")))
+	_ = providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("80"))
+	require.Equal(t, before+1, r.upstream.hits("/users/Feinberg"))
+}
+
+func TestRankedFeedDropsProfileRacingAMatch(t *testing.T) {
+	r := newRankedRig(t, "82")
+	r.page("82", overlaysrpc.PresenceOpen)
+	r.run()
+	r.readFeed()
+	r.upstream.set(func() {
+		r.upstream.onUser = func() {
+			r.upstream.play(duel(`"u1"`, 1650, 12))
+			r.readFeed()
+		}
+	})
+	r.start("82")
+	require.False(t, r.tracked())
+}
+
+func TestRankedHeadToHeadHoldsUntilTheNextMatch(t *testing.T) {
+	r := newRankedRig(t, "83")
+	r.live("83")
+	rival := "rival" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	record := func() int {
+		req := r.request("83")
+		req.AccountB = rival
+		_ = providertest.Call[gossiprpc.McsrRecordReply](t, r.provider, "versus", req)
+		return r.upstream.hits("/users/Feinberg/versus/" + rival)
+	}
+	require.Equal(t, []int{1, 1}, []int{record(), record()})
+	r.upstream.play(duel(`"u1"`, 1650, 12))
+	r.readFeed()
+	require.Equal(t, []int{2, 2}, []int{record(), record()})
+}
+
+func TestRankedFeedIdlesWithoutOverlays(t *testing.T) {
+	r := newRankedRig(t, "81")
+	r.run()
+	r.start("81")
+	require.Never(t, func() bool { return r.upstream.hits("/matches") > 0 }, 1500*time.Millisecond, 20*time.Millisecond)
+	r.page("81", overlaysrpc.PresenceOpen)
+	require.Eventually(t, func() bool { return r.upstream.hits("/matches") == 1 }, 3*time.Second, 10*time.Millisecond)
+	require.Never(t, func() bool { return r.upstream.hits("/matches") > 1 }, 2*time.Second, 20*time.Millisecond, "one read per interval however many overlays run")
+}
+
+var free = []string{"970101", "970102", "970103", "970104", "970105"}
+
+const premium = "970106"
+
+func newTieredRig(t *testing.T) *rankedRig {
+	t.Helper()
+	r := newRankedRigWith(t, mcsr.Config{RateLimit: 630}, append(slices.Clone(free), premium)...)
+	settings := projection.NewStore(r.client)
+	for id := range r.frames {
+		channel, err := strconv.ParseUint(id, 10, 64)
+		require.NoError(t, err)
+		require.NoError(t, settings.SetUser(t.Context(), channel, projection.UserProjection{Status: map[bool]string{true: "premium"}[id == premium], IsActive: true}))
+		require.NoError(t, settings.SetModule(t.Context(), channel, projection.ModuleView{Name: "mcsr", IsEnabled: true, Configs: []byte(`{"account":"runner` + id + `"}`)}))
+	}
+	require.NoError(t, r.cache.SetJSON(t.Context(), feedClaim, true, time.Minute))
+	return r
+}
+
+func TestRankedPremiumOverlaysLoadFirst(t *testing.T) {
+	r := newTieredRig(t)
+	for _, id := range append(slices.Clone(free), premium) {
+		r.page(id, overlaysrpc.PresenceOpen)
+	}
+	r.run()
+	r.await(premium, eloIs(1650))
+	r.upstream.set(func() { require.Equal(t, "/users/runner"+premium, r.upstream.order[0]) })
+}
+
+func TestRankedFeedOutlivesSpentBudgets(t *testing.T) {
+	r := newTieredRig(t)
+	run := strconv.FormatInt(time.Now().UnixNano(), 36)
+	refused := func(i int) bool {
+		req := gossiprpc.Request{Account: run + strconv.Itoa(i), IsPremium: true}
+		return providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", req).Error != ""
+	}
+	spent := 0
+	for spent < 400 && !refused(spent) {
+		spent++
+	}
+	require.Less(t, spent, 400)
+	r.page(premium, overlaysrpc.PresenceOpen)
+	r.run()
+	r.readFeed()
+}
+
+func TestRankedOverlaysReserveCapacityForPremium(t *testing.T) {
+	r := newTieredRig(t)
+	for _, id := range free {
+		r.page(id, overlaysrpc.PresenceOpen)
+	}
+	r.run()
+	loads := func() (n int) {
+		for id := range r.frames {
+			n += r.upstream.hits("/users/runner" + id)
+		}
+		return n
+	}
+	require.Eventually(t, func() bool { return loads() == 3 }, 5*time.Second, 10*time.Millisecond)
+	require.Never(t, func() bool { return loads() > 3 }, time.Second, 20*time.Millisecond, "free channels must leave the reserved share alone")
+	r.page(premium, overlaysrpc.PresenceOpen)
+	r.await(premium, eloIs(1650))
+}
+
+func TestAPIKeyRaisesTheAllowance(t *testing.T) {
+	for _, tc := range []struct {
+		key  string
+		busy bool
+	}{{"", true}, {"key", false}} {
+		t.Run("key="+tc.key, func(t *testing.T) {
+			r := newRankedRigWith(t, mcsr.Config{APIKey: tc.key})
+			run := strconv.FormatInt(time.Now().UnixNano(), 36)
+			refused := 0
+			for i := range 250 {
+				if providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", gossiprpc.Request{Account: run + strconv.Itoa(i)}).Error != "" {
+					refused++
+				}
+			}
+			require.Equal(t, tc.busy, refused > 0)
+		})
+	}
+}
+
+func TestRankedWatchBackoff(t *testing.T) {
+	r := newRankedRig(t, "91")
+	r.upstream.set(func() { r.upstream.status = http.StatusTooManyRequests })
+	r.page("91", overlaysrpc.PresenceOpen)
+	r.run()
+	held := func() bool {
+		ok, err := r.cache.Exists(t.Context(), feedHold)
+		return ok && err == nil
+	}
+	require.Eventually(t, held, 5*time.Second, 10*time.Millisecond)
+	calls := r.upstream.hits("/matches")
+	require.NoError(t, r.cache.DelJSON(t.Context(), feedClaim))
+	require.Never(t, func() bool { return r.upstream.hits("/matches") > calls }, 1500*time.Millisecond, 20*time.Millisecond)
+	r.upstream.set(func() { r.upstream.status = 0 })
+	require.NoError(t, r.cache.DelJSON(t.Context(), feedHold))
+	r.readFeed()
 }
 
 func TestRankedWatchBeforeStream(t *testing.T) {
-	client := valkeytest.Real(t)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var requests atomic.Int32
-	upstream := providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		if r.URL.Path != "/users/linked-id" {
-			t.Errorf("wrong account %s", r.URL.Path)
-		}
-		_, _ = w.Write([]byte(userBody(1700, 40, 20, 60)))
-	}))
-	settings := projection.NewStore(client)
-	require.NoError(t, settings.SetModule(ctx, 970045, projection.ModuleView{Name: "mcsr", IsEnabled: true, Configs: []byte(`{"account":"name","accountUuid":"linked-id"}`)}))
-	p := mcsr.New(mcsr.Config{BaseURL: upstream, RateLimit: 3000}, providertest.Deps(core.NewValkeyStore(client))).(*mcsr.Ranked)
-	frames := make(chan feed.RankedFrame, 12)
-	watch := p.BindWatch(client, func(_ context.Context, _ string, f feed.RankedFrame) error { frames <- f; return nil })
-	notice := func(page string, state overlaysrpc.PresenceState) {
-		t.Helper()
-		require.NoError(t, watch.Presence(ctx, 970045, overlaysrpc.Presence{Template: "mcsr", Session: page, State: state}))
-	}
-	notice("a", overlaysrpc.PresenceOpen)
-	notice("b", overlaysrpc.PresenceOpen)
-	go watch.Run(ctx)
-	require.Eventually(t, func() bool {
-		select {
-		case f := <-frames:
-			return f.Active && f.Elo == 1700
-		default:
-			return false
-		}
-	}, 7*time.Second, 10*time.Millisecond)
-	index := valkey.DueIndex{Key: "mcsrwatch:due"}
-	notice("a", overlaysrpc.PresenceClosed)
-	_, delay, err := index.Lapsed(ctx, client, 1)
+	r := newRankedRig(t, "970045")
+	settings := projection.NewStore(r.client)
+	require.NoError(t, settings.SetModule(t.Context(), 970045, projection.ModuleView{Name: "mcsr", IsEnabled: true, Configs: []byte(`{"account":"name","accountUuid":"u1"}`)}))
+	r.page("970045", overlaysrpc.PresenceOpen)
+	r.run()
+	r.await("970045", eloIs(1650))
+	r.readFeed()
+	require.NoError(t, valkey.WatchedDue{DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}}.Wake(t.Context(), r.client, valkey.WatchedWake{Member: "970045"}))
+	r.await("970045", eloIs(1650))
+	require.Eventually(t, r.tracked, 5*time.Second, 10*time.Millisecond)
+	r.upstream.play(duel(`"u1"`, 1650, 12))
+	r.readFeed()
+	require.Equal(t, feed.RankedFrame{Active: true, Elo: 1662}, r.await("970045", eloIs(1662)))
+	r.page("970045", overlaysrpc.PresenceClosed)
+	r.page("970045", overlaysrpc.PresenceAlive)
+	watched, err := valkey.WatchedDue{DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}}.Watched(t.Context(), r.client)
 	require.NoError(t, err)
-	require.Positive(t, delay)
-	notice("b", overlaysrpc.PresenceClosed)
-	notice("b", overlaysrpc.PresenceAlive)
-	_, delay, err = index.Lapsed(ctx, client, 1)
-	require.NoError(t, err)
-	require.Negative(t, delay)
-	require.EqualValues(t, 1, requests.Load())
+	require.Zero(t, watched)
 }

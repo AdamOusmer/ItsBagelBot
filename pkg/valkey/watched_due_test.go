@@ -48,13 +48,19 @@ func TestWatchedDueCannotReviveStoppedSession(t *testing.T) {
 	id, _, err := w.Take(ctx, client)
 	require.NoError(t, err)
 	require.Equal(t, entry.Member, id)
-	require.NoError(t, w.Remove(ctx, client, id))
-	entry.After = 5 * time.Minute
-	require.NoError(t, w.Postpone(ctx, client, entry))
 	due, delay, err := w.Lapsed(ctx, client, 1)
 	require.NoError(t, err)
 	require.Empty(t, due)
-	require.Negative(t, delay)
+	require.Positive(t, delay)
+	require.NoError(t, w.Wake(ctx, client, WatchedWake{Member: id}))
+	due, _, err = w.Lapsed(ctx, client, 1)
+	require.NoError(t, err)
+	require.Equal(t, []string{entry.Member}, due)
+	require.NoError(t, w.Remove(ctx, client, id))
+	require.NoError(t, w.Wake(ctx, client, WatchedWake{Member: id}))
+	watched, err := w.Watched(ctx, client)
+	require.NoError(t, err)
+	require.Zero(t, watched)
 }
 
 func TestWatchedDueFirstPageDuringStream(t *testing.T) {
