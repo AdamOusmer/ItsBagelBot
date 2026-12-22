@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -25,7 +26,10 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const entriesShown = 25
+const (
+	entriesPerPage = 25
+	maxEntriesPage = 1_000_000
+)
 
 var viewerIDDigits = regexp.MustCompile(`^\d+$`)
 
@@ -51,9 +55,23 @@ func requireFound(found bool) error {
 	return nil
 }
 
+func readEntries(ctx context.Context, uid string, q services.CounterEntryQuery, number int) (services.CounterEntryPage, int, error) {
+	q.Limit, q.Offset = entriesPerPage, (number-1)*entriesPerPage
+	entries, err := services.From(ctx).CounterEntries(ctx, uid, q)
+	last := max(1, int((entries.Total+entriesPerPage-1)/entriesPerPage))
+	if err != nil || number <= last {
+		return entries, number, err
+	}
+	q.Offset = (last - 1) * entriesPerPage
+	entries, err = services.From(ctx).CounterEntries(ctx, uid, q)
+	return entries, last, err
+}
+
 func selectedEntries(ctx context.Context, uid string, selected services.CounterDef, props inertia.Props) {
-	if rows, err := services.From(ctx).CounterEntries(ctx, uid, selected.Name, entriesShown); err == nil {
-		props["entries"] = rows
+	number, _ := props["entryPage"].(int)
+	search, _ := props["entrySearch"].(string)
+	if entries, shown, err := readEntries(ctx, uid, services.CounterEntryQuery{Name: selected.Name, Search: search}, number); err == nil {
+		props["entries"], props["entryTotal"], props["entryPage"] = entries.Rows, entries.Total, shown
 	}
 	if selected.Scope == services.ScopeViewer {
 		return
@@ -68,7 +86,9 @@ func selectedEntries(ctx context.Context, uid string, selected services.CounterD
 }
 
 func showCounters(r *web.Request) *web.Response {
-	selected := services.NormalizeCounterName(r.URL.Query().Get("c"))
+	query := r.URL.Query()
+	selected := services.NormalizeCounterName(query.Get("c"))
+	number, _ := strconv.Atoi(query.Get("page"))
 	return page{
 		component: "Counters",
 		module:    catalog.ModCounters,
@@ -81,7 +101,9 @@ func showCounters(r *web.Request) *web.Response {
 			props := inertia.Props{
 				"counters": counters, "selected": selected, "entries": []services.CounterEntryView{},
 				"canImport": session.HasOwnerAccess(session.Current(r)),
-				"sourceID":  r.URL.Query().Get("reward"),
+				"sourceID":  query.Get("reward"),
+				"entryPage": min(max(number, 1), maxEntriesPage), "entriesPerPage": entriesPerPage,
+				"entryTotal": 0, "entrySearch": strings.TrimSpace(query.Get("q")),
 			}
 
 			for _, c := range counters {
