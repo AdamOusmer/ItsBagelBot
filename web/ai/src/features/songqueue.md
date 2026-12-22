@@ -67,7 +67,7 @@ Assistants answering feature questions, explaining chat commands, or helping str
 - Syntax: `!sr`, `!sr <song name, artist - song, or Spotify link>`
 - Aliases: `!songrequest`, `!songreq`
 - Who can run it: Bare status is for everyone. Adding songs uses "{{console:spotify.sr.permLabel}}", defaulting to everyone.
-- Behaviour: Shows queue status or queues a Spotify track.
+- Behaviour: Shows queue status or queues a Spotify track. If no song matches well enough, the bot may offer the closest one; the same viewer types `!sr yes` within 2 minutes to add it.
 - Example reply template: "{{chat:songqueue.add.ok}}".
 
 </command>

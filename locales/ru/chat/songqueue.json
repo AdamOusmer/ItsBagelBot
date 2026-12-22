@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} в очереди нет вашей песни для удаления.",
   "retract.ok": "@{songqueue:user} ваш заказ удалён ({songqueue:title}).",
   "search.none": "@{songqueue:user} не удалось найти подходящий трек в Spotify.",
+  "search.offer": "@{songqueue:user} вы имели в виду «{songqueue:title}» от {songqueue:artist}? Напишите !sr yes, чтобы добавить песню.",
   "sr.off": "@{songqueue:user} заказы песен из чата сейчас отключены.",
   "sr.perm": "@{songqueue:user} сейчас песни может заказывать только ограниченная группа.",
   "sr.offline": "@{songqueue:user} заказы песен доступны только во время трансляции.",

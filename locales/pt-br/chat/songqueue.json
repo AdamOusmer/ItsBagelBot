@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} você não tem música na fila para remover.",
   "retract.ok": "@{songqueue:user} seu pedido foi removido ({songqueue:title}).",
   "search.none": "@{songqueue:user} não encontrei uma música que corresponda ao pedido no Spotify.",
+  "search.offer": "@{songqueue:user} você quis dizer “{songqueue:title}” de {songqueue:artist}? Digite !sr yes para adicionar.",
   "sr.off": "@{songqueue:user} os pedidos de música pelo chat estão desativados agora.",
   "sr.perm": "@{songqueue:user} os pedidos de música estão limitados a um grupo menor agora.",
   "sr.offline": "@{songqueue:user} os pedidos de música só funcionam com a transmissão ao vivo.",

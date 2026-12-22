@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} du hast keinen Song in der Warteschlange, den du entfernen kannst.",
   "retract.ok": "@{songqueue:user} dein Wunsch ({songqueue:title}) wurde entfernt.",
   "search.none": "@{songqueue:user} ich habe auf Spotify keinen passenden Titel gefunden.",
+  "search.offer": "@{songqueue:user} meintest du „{songqueue:title}“ von {songqueue:artist}? Schreib !sr yes, um den Song hinzuzufügen.",
   "sr.off": "@{songqueue:user} Songwünsche aus dem Chat sind gerade deaktiviert.",
   "sr.perm": "@{songqueue:user} Songwünsche sind gerade einer kleineren Gruppe vorbehalten.",
   "sr.offline": "@{songqueue:user} Songwünsche funktionieren nur, wenn der Stream live ist.",

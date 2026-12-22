@@ -30,6 +30,7 @@
   "retract.none": "@{songqueue:user} you don't have a queued song to remove.",
   "retract.ok": "@{songqueue:user} removed your request ({songqueue:title}).",
   "search.none": "@{songqueue:user} I couldn’t find a close match on Spotify.",
+  "search.offer": "@{songqueue:user} did you mean “{songqueue:title}” by {songqueue:artist}? Type !sr yes to add it.",
   "sr.off": "@{songqueue:user} song requests from chat are turned off right now.",
   "sr.perm": "@{songqueue:user} song requests are limited to a smaller group right now.",
   "sr.offline": "@{songqueue:user} song requests only work while the stream is live.",

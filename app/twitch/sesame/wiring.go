@@ -121,6 +121,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
 		SongQueue:      songs,
 		SongWatch:      songs,
+		SongOffers:     engine.NewValkeySongOffers(in.vc),
 		Draw:           newDraw(w, rt, drawPorts{verifier: checker, winners: winners}),
 		Eligibility:    checker,
 		Duel:           rt.duel,

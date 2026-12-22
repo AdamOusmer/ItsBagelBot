@@ -394,6 +394,8 @@ Message: "{{chat:songqueue.search.none}}"
 
 The bot queues the closest available version when it can identify the song. If the search misses, a Spotify track link identifies the recording directly.
 
+When a similar song exists, the bot offers it instead: "{{chat:songqueue.search.offer}}". The offer is for that viewer only and lasts 2 minutes. Nothing is queued until they accept.
+
 <a id="chat-quota"></a>
 ### Viewer at song limit
 

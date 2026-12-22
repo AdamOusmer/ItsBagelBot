@@ -41,6 +41,7 @@ func (s searchItems) items() []ranking.Item {
 }
 
 func (p *api) searchText(ctx context.Context, tok accessToken, target resolvedInput, limit int) (gossiprpc.SpotifySearchReply, error) {
+	closest := newClosestTrack(target.raw)
 	result, err := ranking.Search(ctx, ranking.Request{
 		Query: target.raw, Limit: limit, Broadcaster: tok.broadcaster, Logger: monitor.TxnLogger(ctx, p.log),
 		Lookup: func(ctx context.Context, query url.Values) (ranking.Page, error) {
@@ -52,12 +53,18 @@ func (p *api) searchText(ctx context.Context, tok accessToken, target resolvedIn
 			if err := p.do(ctx, tok, req, &resp); err != nil {
 				return ranking.Page{}, err
 			}
-			return ranking.Page{Tracks: resp.Tracks.items(), Best: resp.Best.items()}, nil
+			page := ranking.Page{Tracks: resp.Tracks.items(), Best: resp.Best.items()}
+			closest.see(page.Best)
+			closest.see(page.Tracks)
+			return page, nil
 		},
 	})
 	reply := gossiprpc.SpotifySearchReply{ResolvedAs: result.ResolvedAs}
 	for _, track := range result.Tracks {
 		reply.Tracks = append(reply.Tracks, gossiprpc.SpotifyTrack(track))
+	}
+	if len(reply.Tracks) == 0 {
+		reply.Closest = closest.track
 	}
 	return reply, err
 }
