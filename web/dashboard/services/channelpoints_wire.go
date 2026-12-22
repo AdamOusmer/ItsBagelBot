@@ -218,7 +218,11 @@ func (s *Services) SaveRewardFlow(ctx context.Context, userID string, save Rewar
 	if save.ExistingID != "" {
 		verb = rewardUpdate
 	}
-	remote, failure, err := s.remoteReward(ctx, verb, rewardRequest(userID, save.ExistingID, rewardWire(save)))
+	wire, failure, err := s.linkedRewardWire(ctx, userID, save)
+	if err != nil || failure != nil {
+		return failure, err
+	}
+	remote, failure, err := s.remoteReward(ctx, verb, rewardRequest(userID, save.ExistingID, wire))
 	if err != nil || failure != nil {
 		return failure, err
 	}

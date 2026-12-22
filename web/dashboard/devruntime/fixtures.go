@@ -132,10 +132,15 @@ func counterEntries(name string) []object {
 	if name == "redeems" {
 		command = "hydrate"
 	}
-	return []object{
+	rows := []object{
 		{"viewer_id": "503", "viewer_login": "sesame_sam", "viewer_name": "Sesame_Sam", "command": command, "value": "23"},
 		{"viewer_id": "102", "viewer_login": "bagel_fan", "viewer_name": "Bagel_Fan", "command": command, "value": "9"},
 	}
+	for i := range 58 {
+		login := "viewer_" + strconv.Itoa(i+1)
+		rows = append(rows, object{"viewer_id": strconv.Itoa(9000 + i), "viewer_login": login, "viewer_name": login, "command": command, "value": "1"})
+	}
+	return rows
 }
 
 func seedCommands() []object {

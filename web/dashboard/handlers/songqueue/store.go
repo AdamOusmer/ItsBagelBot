@@ -25,6 +25,7 @@ type Backend interface {
 	ListModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error)
 	PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error
+	LiveRewards(ctx context.Context, userID string) services.LiveRewards
 	SongqueueRewardCall(ctx context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error)
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
 	SpotifyStatus(ctx context.Context, userID string) (spotifyrpc.RefreshTokenStatusReply, error)
@@ -58,6 +59,19 @@ func NewStore(backend Backend, userID string) Store { return Store{backend: back
 func (s Store) Read(ctx context.Context) (View, error) {
 	rows, err := s.backend.ListModules(ctx, s.userID)
 	return rowView(rows), err
+}
+
+func (s Store) ReadLive(ctx context.Context) (View, error) {
+	view, err := s.Read(ctx)
+	id := view.Redeem.RewardID
+	if err != nil || id == "" {
+		return view, err
+	}
+	if remote, ok := s.backend.LiveRewards(ctx, s.userID)[services.RewardID(id)]; ok {
+		reward := mirrorReward(remote, services.RewardCore{Color: view.Redeem.Reward.Color}, id)
+		view.Redeem.Reward = &reward
+	}
+	return view, nil
 }
 
 func (s Store) authoritative(ctx context.Context) (View, error) {

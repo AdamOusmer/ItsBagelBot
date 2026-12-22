@@ -63,7 +63,7 @@ func Show(r *web.Request) *web.Response {
 	if cur == nil {
 		return web.Redirect("/login")
 	}
-	view, err := services.From(r.Context()).ReadRewards(r.Context(), cur.EffectiveID())
+	view, err := services.From(r.Context()).ReadLiveRewards(r.Context(), cur.EffectiveID())
 	if err != nil {
 		return inertia.Render("Channelpoints", inertia.Props{"enabled": false, "rewards": []services.Reward{}, "degraded": true})
 	}

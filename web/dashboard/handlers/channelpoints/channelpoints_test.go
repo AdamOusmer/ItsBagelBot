@@ -14,6 +14,36 @@ import (
 	"ItsBagelBot/web/dashboard/tests"
 )
 
+func TestPagesShowRewardsAsTwitchHasThem(t *testing.T) {
+	const remote = `{"rewards":[{"id":"rw-1","title":"Renamed","cost":900,"is_enabled":true,"max_per_stream":1,"max_per_user_per_stream_enabled":true,"max_per_user_per_stream":1}]}`
+	const refused = `{"error":"twitch request failed","code":"internal"}`
+	const limits = `"rewards":[{"id":"rw-1","title":"Check In","cost":5,"maxPerStreamEnabled":true,"message":"hi"}]`
+	const light = `"bindings":[{"device":"d1","sku":"H1","rewardId":"rw-1","reward":{"rewardId":"rw-1","title":"Check In","cost":5}}]`
+	cases := []struct {
+		name, path, module, configs, reply string
+		want                               map[string]any
+	}{
+		{"channel points follow Twitch", "/channelpoints", "channelpoints", limits, remote,
+			map[string]any{"rewards.0.title": "Renamed", "rewards.0.maxPerStreamEnabled": false, "rewards.0.maxPerUserPerStreamEnabled": true, "rewards.0.message": "hi"}},
+		{"channel points fall back to the saved copy", "/channelpoints", "channelpoints", limits, refused,
+			map[string]any{"rewards.0.title": "Check In", "rewards.0.maxPerStreamEnabled": true}},
+		{"lights follow Twitch", "/govee", "govee", light, remote, map[string]any{"bindings.0.reward.title": "Renamed", "bindings.0.reward.cost": 900}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"paid","active":true}`)
+			subjects := g.Svc.Config.Subjects
+			g.Answer(t, subjects.Projector+".modules.get", `{"modules":[{"name":"`+c.module+`","is_enabled":true,"configs":{`+c.configs+`}}]}`)
+			g.Answer(t, subjects.OutgressRPC+".channelpoints.list", c.reply)
+			res := g.Client.Get(c.path).AssertOK()
+			for path, want := range c.want {
+				res.AssertProp(path, want)
+			}
+		})
+	}
+}
+
 func TestHidingRewardKeepsSavedCost(t *testing.T) {
 	g := tests.NewRig(t, nil)
 	g.AnswerState(t, `{"status":"free","active":true}`)

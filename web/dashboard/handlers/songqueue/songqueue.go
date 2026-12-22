@@ -65,7 +65,7 @@ func queueView(ctx context.Context, svc *services.Services, userID string, conne
 func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.Props, error) {
 	ctx := r.Context()
 	store := NewStore(svc, userID)
-	view, err := store.Read(ctx)
+	view, err := store.ReadLive(ctx)
 	if err != nil {
 		return nil, err
 	}
