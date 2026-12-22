@@ -73,6 +73,18 @@ type rewardFlow struct {
 	userID  string
 }
 
+func (f rewardFlow) keepLimits(ctx context.Context, wire *manage.Reward) (Result, bool, error) {
+	if wire.ID == "" {
+		return Result{}, false, nil
+	}
+	reply, err := f.backend.SongqueueRewardCall(ctx, "list", manage.RewardRequest{BroadcasterID: f.userID})
+	if err != nil {
+		return Result{}, true, err
+	}
+	services.KeepTwitchLimits(wire, reply.Rewards)
+	return rewardRefusal(reply)
+}
+
 func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Reward) error) (Result, error) {
 	backend, userID := f.backend, f.userID
 	verb := "create"
@@ -81,6 +93,9 @@ func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Rewa
 		verb, request.RewardID = "update", save.existingID
 	}
 	wire := rewardWire(save.draft, save.existingID)
+	if refused, isRefusal, err := f.keepLimits(ctx, &wire); isRefusal {
+		return refused, err
+	}
 	request.Reward = &wire
 	reply, err := backend.SongqueueRewardCall(ctx, verb, request)
 	if err != nil {
@@ -95,10 +110,15 @@ func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Rewa
 	if err := persist(mirrorReward(*reply.Reward, save.draft, save.existingID)); err != nil {
 		return Result{}, err
 	}
-	if save.existingID == "" {
-		if err := backend.SongqueueEnsureOptionalEventSub(ctx, userID); err != nil {
-			return Result{}, err
-		}
+	return f.subscribe(ctx, save)
+}
+
+func (f rewardFlow) subscribe(ctx context.Context, save rewardSave) (Result, error) {
+	if save.existingID != "" {
+		return succeeded, nil
+	}
+	if err := f.backend.SongqueueEnsureOptionalEventSub(ctx, f.userID); err != nil {
+		return Result{}, err
 	}
 	return succeeded, nil
 }

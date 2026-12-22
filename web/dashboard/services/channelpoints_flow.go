@@ -143,11 +143,13 @@ func (s *Services) SyncReward(ctx context.Context, userID string, definition aut
 	return RewardSync{Definition: synced}, err
 }
 
-func (s *Services) SetRewardEnabled(ctx context.Context, userID string, definition automation.Definition, enabled bool) (RewardSync, error) {
-	if reward, managed := ManagedRewardOf(definition); !managed || existingRewardID(reward) == "" {
-		return RewardSync{Definition: definition}, nil
+func (s *Services) SetRewardEnabled(ctx context.Context, userID string, definition automation.Definition, enabled bool) (string, error) {
+	reward, managed := ManagedRewardOf(definition)
+	if !managed || existingRewardID(reward) == "" {
+		return "", nil
 	}
-	return s.SyncReward(ctx, userID, definition, enabled)
+	failure, err := s.pushVisibility(ctx, userID, RewardID(reward.RewardID), enabled)
+	return rewardFailureReason(failure), err
 }
 
 func (s *Services) DeleteManagedReward(ctx context.Context, userID string, definition automation.Definition) (string, error) {
