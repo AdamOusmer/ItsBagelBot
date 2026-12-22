@@ -33,7 +33,7 @@ func (rt *runtime) loyaltyRoutes() map[string]route {
 		loyalty(loyaltyrpc.VerbCounterRename):      rt.renameCounter,
 		loyalty(loyaltyrpc.VerbCounterDelete):      rt.deleteCounter,
 		loyalty(loyaltyrpc.VerbCounterEntryDelete): rt.deleteCounterEntry,
-		loyalty(loyaltyrpc.VerbCounterEntries):     func(body object) any { return object{"entries": rt.counterValues[text(body, "name")]} },
+		loyalty(loyaltyrpc.VerbCounterEntries):     rt.counterEntryPage,
 		loyalty(loyaltyrpc.VerbTopGet):             rt.topGet,
 		loyalty(loyaltyrpc.VerbFreezeGet):          rt.freezeGet,
 		loyalty(loyaltyrpc.VerbFreezeSet):          rt.freezeSet,
@@ -211,6 +211,18 @@ func entryIndex(rows []object, target object) int {
 	return slices.IndexFunc(rows, func(row object) bool {
 		return text(row, "viewer_id") == text(target, "viewer_id") && text(row, "command") == text(target, "command")
 	})
+}
+
+func (rt *runtime) counterEntryPage(body object) any {
+	search := strings.ToLower(strings.TrimPrefix(text(body, "query"), "@"))
+	rows := []object{}
+	for _, row := range rt.counterValues[text(body, "name")] {
+		if strings.Contains(strings.ToLower(text(row, "viewer_name")+" "+text(row, "viewer_login")), search) {
+			rows = append(rows, row)
+		}
+	}
+	offset := min(number(body, "offset"), len(rows))
+	return object{"entries": rows[offset:min(offset+number(body, "limit"), len(rows))], "total": len(rows)}
 }
 
 func (rt *runtime) upsertEntry(name string, target object) object {

@@ -19,6 +19,41 @@ func (d RewardDraft) binding(reward MirroredReward) GoveeRewardBinding {
 	return GoveeRewardBinding{OnRedeem: d.OnRedeem, RewardID: reward.RewardID, Reward: &mirrored, AllowOffline: d.AllowOffline, AllowOff: d.AllowOff, ReplyMessage: d.ReplyMessage}
 }
 
+func (b *GoveeRewardBinding) refresh(live LiveRewards) {
+	stored := MirroredReward{RewardID: b.RewardID}
+	if b.Reward != nil {
+		stored.Color = b.Reward.Color
+	}
+	if remote, ok := live.mirror(stored); ok {
+		reward := GoveeReward(remote)
+		b.Reward = &reward
+	}
+}
+
+func (v GoveeView) linked() []*GoveeRewardBinding {
+	linked := make([]*GoveeRewardBinding, 0, len(v.Bindings)+len(v.Groups))
+	for i := range v.Bindings {
+		linked = append(linked, &v.Bindings[i].GoveeRewardBinding)
+	}
+	for i := range v.Groups {
+		linked = append(linked, &v.Groups[i].GoveeRewardBinding)
+	}
+	return linked
+}
+
+func (g *GoveeStore) ReadLive(ctx context.Context) (GoveeView, error) {
+	view, err := g.Read(ctx)
+	linked := view.linked()
+	if err != nil || len(linked) == 0 {
+		return view, err
+	}
+	live := g.svc.LiveRewards(ctx, g.userID)
+	for _, binding := range linked {
+		binding.refresh(live)
+	}
+	return view, nil
+}
+
 func (g *GoveeStore) SaveReward(ctx context.Context, device gossiprpc.GoveeDevice, draft RewardDraft) (*RewardFailure, error) {
 	view, err := g.Read(ctx)
 	if err != nil {

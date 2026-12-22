@@ -115,7 +115,7 @@ func show(r *web.Request) *web.Response {
 }
 
 func connectionBody(sub services.ChannelSubState, reply *services.StateReply) map[string]any {
-	body := map[string]any{"state": sub.State, "error": sub.Error, "checkedAt": sub.CheckedAt}
+	body := map[string]any{"state": sub.State, "error": sub.Error, "checkedAt": sub.CheckedAt, "chatDrop": sub.ChatDrop}
 	if sub.Verification != nil {
 		body["verification"] = sub.Verification
 	}

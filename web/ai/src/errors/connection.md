@@ -130,6 +130,7 @@ Messages can include "{{console:overview.index.issueAllDisabled}}" or "{{console
 Verification: an allowed account receives the expected reply when the feature's requirements are met.
 A quiet onboarding choice can disable shipped commands and modules intentionally.
 For chat restrictions such as follower-only or slow mode, moderate the bot with `/mod ItsBagelBot` as described in onboarding.
+When Twitch refused a bot reply in the last 24 hours and the bot is not a moderator, the dashboard overview says why, for example "{{console:overview.index.issueChatFollowers}}". "{{console:overview.index.issueChatTestCta}}" posts one real message in the channel's chat and clears the notice if it arrives.
 Ask the user for the exact command and visible notice, never for credentials.
 
 <related>

@@ -32,6 +32,7 @@ const (
 
 	KeyBotBannedTitle = "bot.banned.title"
 	KeyBotBannedBody  = "bot.banned.body"
+	KeyBotTestChat    = "bot.test.chat"
 )
 
 const (

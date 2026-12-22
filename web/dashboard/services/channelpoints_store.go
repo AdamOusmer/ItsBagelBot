@@ -287,15 +287,18 @@ func (s *Services) RewardsForEditing(ctx context.Context, userID string) (Reward
 	return view, nil
 }
 
-func (s *Services) SetRewardVisibility(ctx context.Context, userID string, current RewardsView, target Reward) (RewardResult, error) {
-	id := RewardID(target.ID)
+func (s *Services) pushVisibility(ctx context.Context, userID string, id RewardID, visible bool) (*RewardFailure, error) {
 	request := rewardRequest(userID, id, nil)
-	request.IsEnabled = &target.IsEnabled
+	request.IsEnabled = &visible
 	reply, err := s.CallReward(ctx, rewardUpdate, request)
 	if err != nil {
-		return RewardResult{}, err
+		return nil, err
 	}
-	if failure, err := rewardRefusal(reply); failure != nil || err != nil {
+	return rewardRefusal(reply)
+}
+
+func (s *Services) SetRewardVisibility(ctx context.Context, userID string, current RewardsView, target Reward) (RewardResult, error) {
+	if failure, err := s.pushVisibility(ctx, userID, RewardID(target.ID), target.IsEnabled); failure != nil || err != nil {
 		return RewardResult{Failure: failure}, err
 	}
 	result, err := s.patchVisibility(ctx, userID, current, target)

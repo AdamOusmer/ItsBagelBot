@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/domain/outgress"
 	projectorrpc "ItsBagelBot/internal/domain/rpc/projector"
@@ -253,6 +254,22 @@ func (s *Services) publishEventSub(ctx context.Context, broadcasterID string, jo
 
 func (s *Services) PublishEventSub(ctx context.Context, broadcasterID string, enabled, flush bool) error {
 	return s.publishEventSub(ctx, broadcasterID, outgress.EventSubJob{Enabled: enabled}, flush)
+}
+
+func (s *Services) SendTestChat(ctx context.Context, broadcasterID string) error {
+	reply, err := s.fetchState(ctx, broadcasterID)
+	if err != nil {
+		return err
+	}
+	payload, err := codec.Marshal(map[string]string{"broadcaster_id": broadcasterID, "message": i18n.T(reply.Account().Locale, i18n.KeyBotTestChat)})
+	if err != nil {
+		return err
+	}
+	body := outgress.Message{Type: outgress.TypeChat, BroadcasterID: broadcasterID, Payload: payload}
+	if state := reply.LifecycleState(); state != nil {
+		body.AdmissionGeneration = state.AdmissionGeneration
+	}
+	return s.RPC.PublishJSON(ctx, s.Config.Subjects.Outgress, body, true)
 }
 
 func (s *Services) SetOnboarded(ctx context.Context, userID string, onboarded bool) error {

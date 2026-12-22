@@ -99,62 +99,6 @@ type CounterRef struct {
 	Name   string
 }
 
-func (r *Loyalty) CounterEntries(ctx context.Context, ref CounterRef, limit int) ([]*ent.CounterEntry, map[uint64]string, error) {
-	userID, name := ref.UserID, ref.Name
-	n, err := ValidCounterName(name)
-	if err != nil {
-		return nil, nil, err
-	}
-	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.CounterEntry, error) {
-		return r.client.CounterEntry.Query().
-			Where(counterentry.UserIDEQ(userID), counterentry.NameEQ(n)).
-			Order(counterentry.ByValue(entsql.OrderDesc()), counterentry.ByViewerID()).
-			Limit(clampLimit(limit)).
-			All(ctx)
-	})
-	if err != nil || len(rows) == 0 {
-		return rows, nil, err
-	}
-	return rows, r.viewerLogins(ctx, userID, rows), nil
-}
-
-func (r *Loyalty) viewerLogins(ctx context.Context, userID uint64, rows []*ent.CounterEntry) map[uint64]string {
-	logins := map[uint64]string{}
-	ids := legacyViewerIDs(rows)
-	if len(ids) == 0 {
-		return logins
-	}
-	bals, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Balance, error) {
-		return r.client.Balance.Query().
-			Where(balance.UserIDEQ(userID), balance.ViewerIDIn(ids...)).
-			All(ctx)
-	})
-	if err != nil {
-		return logins
-	}
-	for _, b := range bals {
-		if b.ViewerLogin != "" {
-			logins[b.ViewerID] = b.ViewerLogin
-		}
-	}
-	return logins
-}
-
-func legacyViewerIDs(rows []*ent.CounterEntry) []uint64 {
-	seen := map[uint64]struct{}{}
-	ids := make([]uint64, 0, len(rows))
-	for _, e := range rows {
-		if e.ViewerID == 0 || e.ViewerLogin != "" {
-			continue
-		}
-		if _, dup := seen[e.ViewerID]; !dup {
-			seen[e.ViewerID] = struct{}{}
-			ids = append(ids, e.ViewerID)
-		}
-	}
-	return ids
-}
-
 func entryTarget(row *ent.Counter, target SetTarget) (uint64, string, bool) {
 	viewerID, command := target.ViewerID, target.Command
 	switch row.Scope {

@@ -70,6 +70,16 @@ type ChannelSubState struct {
 	Error        string               `json:"error"`
 	CheckedAt    *string              `json:"checkedAt"`
 	Verification *manage.Verification `json:"verification,omitempty"`
+	ChatDrop     string               `json:"chatDrop"`
+}
+
+const chatDropWindow = 24 * time.Hour
+
+func recentChatDrop(channel *manage.Channel) string {
+	if channel.IsMod || time.Since(channel.ChatDroppedAt) > chatDropWindow {
+		return ""
+	}
+	return channel.ChatDropCode
 }
 
 func knownSubState(raw string) bool {
@@ -85,6 +95,7 @@ func subStateFromReply(reply manage.ChannelReply) ChannelSubState {
 	if !reply.Found || reply.Channel == nil {
 		return state
 	}
+	state.ChatDrop = recentChatDrop(reply.Channel)
 	if !knownSubState(reply.Channel.SubState) {
 		return state
 	}
@@ -120,8 +131,9 @@ func (s *Services) verifiedIfUnknown(ctx context.Context, uid string, stored Cha
 }
 
 type ConnData struct {
-	Signals kit.ConnSignals `json:"signals"`
-	UI      kit.ConnUI      `json:"ui"`
+	Signals  kit.ConnSignals `json:"signals"`
+	UI       kit.ConnUI      `json:"ui"`
+	ChatDrop string          `json:"chatDrop"`
 }
 
 type connReads struct {
@@ -157,7 +169,7 @@ func (s *Services) OverviewConn(ctx context.Context, uid string) ConnData {
 		signals.LifecycleRevision = reads.state.StateRevision
 		signals.AccountCreatedAt = reads.state.AccountCreatedAt
 	}
-	return ConnData{Signals: signals, UI: kit.ConnectionUI(signals)}
+	return ConnData{Signals: signals, UI: kit.ConnectionUI(signals), ChatDrop: sub.ChatDrop}
 }
 
 func (s *Services) OverviewShares(ctx context.Context, uid string) ([]bool, error) {
