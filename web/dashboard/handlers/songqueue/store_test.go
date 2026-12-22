@@ -23,6 +23,8 @@ type fakeBackend struct {
 	configs   map[string]any
 	staleRow  map[string]any
 	rewards   []string
+	remote    manage.Reward
+	sent      *manage.Reward
 	player    gossiprpc.SpotifyPlayerReply
 	status    spotifyrpc.RefreshTokenStatusReply
 	statusErr error
@@ -59,9 +61,16 @@ func (f *fakeBackend) PatchModuleConfig(_ context.Context, _, _ string, partial 
 	return nil
 }
 
-func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, _ manage.RewardRequest) (manage.RewardReply, error) {
-	f.rewards = append(f.rewards, verb)
+func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error) {
+	if verb == "list" {
+		return manage.RewardReply{Rewards: []manage.Reward{f.remote}}, nil
+	}
+	f.rewards, f.sent = append(f.rewards, verb), request.Reward
 	return manage.RewardReply{Reward: &manage.Reward{ID: "rew-new", Title: "New Reward", Cost: 100}}, nil
+}
+
+func (f *fakeBackend) LiveRewards(context.Context, string) services.LiveRewards {
+	return services.LiveRewards{services.RewardID(f.remote.ID): f.remote}
 }
 
 func (f *fakeBackend) SongqueueEnsureOptionalEventSub(context.Context, string) error { return nil }
@@ -223,6 +232,25 @@ func TestEnableLimitsAndRewardKeepRedeemMetadata(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("field %d is %v, want %v", i, got[i], want[i])
 		}
+	}
+}
+
+func TestSongRewardFollowsTwitchAndKeepsItsLimits(t *testing.T) {
+	backend := newBackend(map[string]any{
+		"redeem": map[string]any{"enabled": true, "rewardId": "r1", "reward": map[string]any{"rewardId": "r1", "title": "Old", "cost": 50}},
+	})
+	backend.remote = manage.Reward{ID: "r1", Title: "Renamed", Cost: 900, IsPaused: true, MaxPerStream: 1, MaxPerUserPerStreamEnabled: true, MaxPerUserPerStream: 2}
+	store := songqueue.NewStore(backend, "1")
+	view, err := store.ReadLive(context.Background())
+	if err != nil || *view.Redeem.Reward != (songqueue.Reward{RewardID: "r1", Title: "Renamed", Cost: 900}) {
+		t.Fatalf("reward = %+v, %v", view.Redeem.Reward, err)
+	}
+	if _, err := store.SaveReward(context.Background(), services.RewardCore{Title: "Renamed", Cost: 100, OnRedeem: "fulfill"}); err != nil {
+		t.Fatal(err)
+	}
+	got := [4]any{backend.sent.Cost, backend.sent.IsPaused, backend.sent.MaxPerUserPerStreamEnabled, backend.sent.MaxPerUserPerStream}
+	if got != [4]any{100, true, true, 2} {
+		t.Fatalf("save dropped the Twitch limits: %+v", backend.sent)
 	}
 }
 

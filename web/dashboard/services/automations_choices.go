@@ -46,7 +46,7 @@ func flowRewardOptions(rewards []flowRewardRef) []flow.ChoiceOption {
 
 func (f *FlowStore) RewardChoices(ctx context.Context, userID twitchID) flow.ChoiceList {
 	return f.settled("rewards", func() (flow.ChoiceList, error) {
-		view, err := f.s.ReadRewards(ctx, userID)
+		view, err := f.s.ReadLiveRewards(ctx, userID)
 		refs := make([]flowRewardRef, 0, len(view.Rewards))
 		for _, reward := range view.Rewards {
 			refs = append(refs, flowRewardRef{reward.ID, reward.Title})
