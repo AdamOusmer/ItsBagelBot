@@ -211,6 +211,9 @@ func seedModuleConfigs() map[string]object {
 				"enabled": true, "rewardId": "demo-reward", "onRedeem": "fulfill", "replyMessage": "@{user} queued {track}!", "allowOffline": false,
 				"reward": object{"rewardId": "demo-reward", "title": "Play a song", "cost": 500, "color": "#1db954", "cooldown": 0},
 			},
+			"rules":         object{"maxPerArtist": 2, "maxMinutes": 8, "refuseExplicit": false, "refuseDuplicates": true},
+			"blocklist":     []object{{"k": "artist", "id": "0demoartist00000000001", "n": "The Proofers"}},
+			"bannedViewers": []object{{"id": "900001", "n": "sleepyotter"}},
 		},
 		"loyalty": object{"pointsName": "bagels"},
 		"channelpoints": object{"rewards": []object{
@@ -221,6 +224,13 @@ func seedModuleConfigs() map[string]object {
 				"maxPerStreamEnabled": true, "maxPerStream": 1,
 			}),
 		}},
+	}
+}
+
+func demoTracks() []object {
+	return []object{
+		{"id": "0demotrack000000000001", "name": "Rise Slowly", "artists": []string{"The Proofers"}, "artist_ids": []string{"0demoartist00000000001"}, "album": "First Batch", "album_id": "0demoalbum000000000001"},
+		{"id": "0demotrack000000000002", "name": "Oven Light", "artists": []string{"Night Bakery"}, "artist_ids": []string{"0demoartist00000000002"}, "album": "Late Shift", "album_id": "0demoalbum000000000002"},
 	}
 }
 

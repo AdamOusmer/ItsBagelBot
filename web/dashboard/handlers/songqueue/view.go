@@ -51,12 +51,15 @@ type Quotas struct {
 }
 
 type View struct {
-	Enabled          bool         `json:"enabled"`
-	Sr               SrConfig     `json:"sr"`
-	Redeem           RedeemConfig `json:"redeem"`
-	Quotas           Quotas       `json:"quotas"`
-	MaxDepth         *int         `json:"maxDepth"`
-	DisabledTriggers string       `json:"disabledTriggers"`
+	Enabled          bool           `json:"enabled"`
+	Sr               SrConfig       `json:"sr"`
+	Redeem           RedeemConfig   `json:"redeem"`
+	Quotas           Quotas         `json:"quotas"`
+	MaxDepth         *int           `json:"maxDepth"`
+	Rules            SongRules      `json:"rules"`
+	Blocklist        []SongBlock    `json:"blocklist"`
+	BannedViewers    []BannedViewer `json:"bannedViewers"`
+	DisabledTriggers string         `json:"disabledTriggers"`
 }
 
 type Grant struct {
@@ -75,7 +78,9 @@ func blankSr() SrConfig { return SrConfig{Perm: "everyone"} }
 
 func blankRedeem() RedeemConfig { return RedeemConfig{OnRedeem: "fulfill"} }
 
-func blankView() View { return View{Sr: blankSr(), Redeem: blankRedeem()} }
+func blankView() View {
+	return View{Sr: blankSr(), Redeem: blankRedeem(), Blocklist: []SongBlock{}, BannedViewers: []BannedViewer{}}
+}
 
 func asMap(value any) map[string]any {
 	object, _ := value.(map[string]any)
@@ -175,6 +180,9 @@ func readView(configs any) View {
 		Redeem:           readRedeem(object["redeem"]),
 		Quotas:           readQuotas(object["quotas"]),
 		MaxDepth:         positiveCount(object["maxDepth"]),
+		Rules:            readRules(object["rules"]),
+		Blocklist:        readEntries(object["blocklist"], readBlock),
+		BannedViewers:    readEntries(object["bannedViewers"], readBanned),
 		DisabledTriggers: services.JSString(object["disabledTriggers"]),
 	}
 }

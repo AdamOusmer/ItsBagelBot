@@ -18,12 +18,13 @@ const (
 )
 
 type QueueRow struct {
-	RequestID string `json:"requestId"`
-	Delivery  string `json:"delivery"`
-	TID       string `json:"tid"`
-	Title     string `json:"title"`
-	Artists   string `json:"artists"`
-	Requester string `json:"requester"`
+	RequestID   string `json:"requestId"`
+	Delivery    string `json:"delivery"`
+	TID         string `json:"tid"`
+	Title       string `json:"title"`
+	Artists     string `json:"artists"`
+	Requester   string `json:"requester"`
+	RequesterID string `json:"requesterId"`
 }
 
 type QueueProgress struct {
@@ -51,7 +52,7 @@ type playerIDs struct {
 }
 
 func rowOf(entry pkgvalkey.SongQueueEntry) QueueRow {
-	return QueueRow{RequestID: pkgvalkey.SongRequestID(entry), TID: entry.TrackID, Title: entry.Title, Artists: strings.Join(entry.Artists, ", "), Requester: entry.RequesterName}
+	return QueueRow{RequestID: pkgvalkey.SongRequestID(entry), TID: entry.TrackID, Title: entry.Title, Artists: strings.Join(entry.Artists, ", "), Requester: entry.RequesterName, RequesterID: entry.RequesterID}
 }
 
 func ShapeQueue(doc pkgvalkey.SongQueueDoc, live *gossiprpc.SpotifyQueueReply, now int64) QueueView {

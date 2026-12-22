@@ -40,6 +40,9 @@ func TestSongRequestRecordsOutcomes(t *testing.T) {
 		{request: srCase{drop: "spotify.playerqueue"}, outcome: "player_refused"},
 		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongQuotaReached), outcome: "queue_full"},
 		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongQueueFull), outcome: "queue_full"},
+		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongArtistLimit), outcome: "blocked"},
+		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongDuplicate), outcome: "blocked"},
+		{request: srCase{config: `{"bannedViewers":[{"id":"42"}]}`}, outcome: "banned"},
 		{addErr: errors.New("store unavailable")},
 		{request: srCase{}, trial: true},
 	} {

@@ -47,7 +47,7 @@ func (qc songQueueCmd) offer(ctx context.Context, closest *gossiprpc.SpotifyTrac
 	if closest == nil || qc.deps.SongOffers == nil {
 		return false
 	}
-	if qc.srRefusal() != "" {
+	if qc.srRefusal() != "" || qc.trackRefusal(*closest) != "" {
 		return false
 	}
 	if err := qc.deps.SongOffers.Offer(ctx, qc.offerKey(), *closest); err != nil {

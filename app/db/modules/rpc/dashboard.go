@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/db/modules/repository"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	"ItsBagelBot/internal/domain/validate"
 
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -89,7 +90,7 @@ func (d *dashboardRPC) patch(ctx context.Context, req modulesrpc.DashboardReques
 		res, err = d.repo.Patch(ctx, id, req.Name, req.IsEnabled, partial, req.ExpectedRev)
 	}
 	if err != nil {
-		return modulesrpc.DashboardReply{}, err
+		return modulesrpc.DashboardReply{Refusal: bus.Classify(err, domainrpc.Is(validate.ErrConfigsInvalid, domainrpc.CodeInvalid))}, nil
 	}
 	if res.Conflict {
 		return modulesrpc.DashboardReply{Rev: res.Rev, Conflict: true}, nil

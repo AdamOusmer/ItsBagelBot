@@ -77,16 +77,13 @@ func (c Client) call(ctx context.Context, cmd Command) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	switch result.Failure {
-	case "":
+	if result.Failure == "" {
 		return result, nil
-	case "quota":
-		return result, ErrSongQuotaReached
-	case "full":
-		return result, ErrSongQueueFull
-	default:
-		return result, bus.RPCReplyError{Message: result.Failure}
 	}
+	if refusal, known := admissionRefusals[result.Failure]; known {
+		return result, refusal
+	}
+	return result, bus.RPCReplyError{Message: result.Failure}
 }
 
 func (c Client) CheckRollout(ctx context.Context) error {

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"unicode"
 
-	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"bagel.local/policy/ranking"
 
 	"golang.org/x/text/unicode/norm"
@@ -17,7 +16,7 @@ import (
 type closestTrack struct {
 	words  []string
 	shared int
-	track  *gossiprpc.SpotifyTrack
+	track  *ranking.Track
 }
 
 func newClosestTrack(query string) *closestTrack {
@@ -31,7 +30,7 @@ func (c *closestTrack) see(items []ranking.Item) {
 		}
 		shared := c.sharedWith(item.Track)
 		if shared > c.shared && 2*shared >= len(c.words) {
-			track := gossiprpc.SpotifyTrack(item.Track)
+			track := item.Track
 			c.shared, c.track = shared, &track
 		}
 	}

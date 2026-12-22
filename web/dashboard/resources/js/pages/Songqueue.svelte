@@ -4,7 +4,7 @@
   import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import FlowIcon from '#lib/components/flow/FlowIcon.svelte';
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -41,7 +41,8 @@
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
-  import type { QueueView } from '#lib/wire/songqueue';
+  import type { BannedViewer, QueueView, SongBlock, SongListEdit, SongRules } from '#lib/wire/songqueue';
+  import SpotifyBlockedCard from '#lib/components/spotify/SpotifyBlockedCard.svelte';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
   import { spotifyFeedback } from '#lib/components/spotify/spotify-setup';
   import SpotifyConnectionCard from '#lib/components/spotify/SpotifyConnectionCard.svelte';
@@ -91,21 +92,52 @@
   let maxDepth = $state<number | null>(data.maxDepth ?? null);
   // svelte-ignore state_referenced_locally
   let depthDraft = $state(String(data.maxDepth ?? ''));
+  type RulesDraft = { maxPerArtist: string; maxMinutes: string; refuseExplicit: boolean; refuseDuplicates: boolean };
+  const blankRules = (): SongRules => ({ maxPerArtist: null, maxMinutes: null, refuseExplicit: false, refuseDuplicates: false });
+  const rulesStrings = (r: SongRules): RulesDraft => ({
+    maxPerArtist: String(r.maxPerArtist ?? ''),
+    maxMinutes: String(r.maxMinutes ?? ''),
+    refuseExplicit: r.refuseExplicit,
+    refuseDuplicates: r.refuseDuplicates
+  });
+  // svelte-ignore state_referenced_locally
+  let rules = $state<SongRules>(data.rules ?? blankRules());
+  // svelte-ignore state_referenced_locally
+  let rulesDraft = $state<RulesDraft>(rulesStrings(data.rules ?? blankRules()));
+  const blocklist = $derived<SongBlock[]>(data.blocklist ?? []);
+  const bannedViewers = $derived<BannedViewer[]>(data.bannedViewers ?? []);
   let app = $derived<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
   // svelte-ignore state_referenced_locally
   let queue = $state<QueueView | null>(data.queue ?? null);
   let queueAt = $state(Date.now());
 
   const depthDirty = $derived(String(depthDraft ?? '') !== String(maxDepth ?? ''));
+  const rulesDirty = $derived.by(() => {
+    const saved = rulesStrings(rules);
+    return (Object.keys(saved) as (keyof RulesDraft)[]).some((key) => String(rulesDraft[key] ?? '') !== String(saved[key]));
+  });
   const quotaDirty = $derived(
-    depthDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
+    depthDirty || rulesDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
   );
 
-  function resetQuotas(nextQuotas: SpotifyQuotas, nextDepth: number | null) {
-    quotas = nextQuotas;
-    maxDepth = nextDepth;
-    quotaDraft = quotaStrings(nextQuotas);
-    depthDraft = String(nextDepth ?? '');
+  type SavedLimits = { quotas: SpotifyQuotas; maxDepth: number | null; rules: SongRules };
+  const savedLimits = (): SavedLimits => ({
+    quotas: data.quotas ?? blankSpotifyQuotas(),
+    maxDepth: data.maxDepth ?? null,
+    rules: data.rules ?? blankRules()
+  });
+
+  function keepLimits(next: SavedLimits) {
+    quotas = next.quotas;
+    maxDepth = next.maxDepth;
+    rules = next.rules;
+  }
+
+  function resetLimits(next: SavedLimits) {
+    keepLimits(next);
+    quotaDraft = quotaStrings(next.quotas);
+    depthDraft = String(next.maxDepth ?? '');
+    rulesDraft = rulesStrings(next.rules);
   }
 
   $effect(() => {
@@ -120,16 +152,8 @@
     if (!untrack(() => redeemSync.busy)) redeem = next;
   });
   $effect(() => {
-    const nextQuotas = data.quotas ?? blankSpotifyQuotas();
-    const nextDepth = data.maxDepth ?? null;
-    untrack(() => {
-      if (quotaDirty) {
-        quotas = nextQuotas;
-        maxDepth = nextDepth;
-      } else {
-        resetQuotas(nextQuotas, nextDepth);
-      }
-    });
+    const next = savedLimits();
+    untrack(() => (quotaDirty ? keepLimits(next) : resetLimits(next)));
   });
   $effect(() => {
     queue = data.queue ?? null;
@@ -311,6 +335,7 @@
     { value: 'queue', label: t('spotify.queue.title') },
     { value: 'requests', label: t('spotify.sections.requests') },
     { value: 'limits', label: t('spotify.sections.limits') },
+    { value: 'blocked', label: t('spotify.rules.section') },
     ...(songCommands.length ? [{ value: 'commands', label: t('nav.commands') }] : []),
     { value: 'connection', label: t('spotify.connection.title') }
   ]);
@@ -420,7 +445,7 @@
   });
 
   let quotaSaving = $state(false);
-  const quotaSnapshot = () => JSON.stringify([quotaDraft, depthDraft]);
+  const quotaSnapshot = () => JSON.stringify([quotaDraft, depthDraft, rulesDraft]);
   const quotasSubmit: SubmitFunction = () => {
     quotaSaving = true;
     const submitted = quotaSnapshot();
@@ -431,9 +456,48 @@
         quotaSaving = false;
       },
       refreshed: () => {
-        if (quotaSnapshot() === submitted) resetQuotas(data.quotas ?? blankSpotifyQuotas(), data.maxDepth ?? null);
+        if (quotaSnapshot() === submitted) resetLimits(savedLimits());
       }
     });
+  };
+
+  const LIST_ACTIONS: Record<SongListEdit['action'], { ok: string; count: string }> = {
+    block: { ok: 'spotify.rules.blocked', count: 'spotify.rules.blockedCount' },
+    unblock: { ok: 'spotify.rules.unblocked', count: 'spotify.rules.unblocked' },
+    ban: { ok: 'spotify.rules.banned', count: 'spotify.rules.bannedCount' },
+    unban: { ok: 'spotify.rules.unbanned', count: 'spotify.rules.unbanned' }
+  };
+  const LIST_ERROR_KEYS: Record<string, string> = {
+    conflict: 'spotify.rules.conflict',
+    list_full: 'spotify.rules.listFull'
+  };
+  let listEdit = $state<SongListEdit | null>(null);
+  let listForm = $state<HTMLFormElement | null>(null);
+
+  async function editList(edit: SongListEdit) {
+    if (listEdit) return;
+    listEdit = edit;
+    await tick();
+    listForm?.requestSubmit();
+  }
+
+  const listSubmit: SubmitFunction = ({ cancel }) => {
+    if (!listEdit) return cancel();
+    const { action, entries } = listEdit;
+    return async ({ result }) => {
+      const payload = actionPayload<SongQueueActionOk>(result);
+      listEdit = null;
+      if (isOk(result, payload)) {
+        const { ok, count } = LIST_ACTIONS[action];
+        toast('success', entries.length > 1 ? t(count, { count: entries.length }) : t(ok, { name: entries[0].n || entries[0].id }));
+        await invalidateAll();
+        return;
+      }
+      const key = LIST_ERROR_KEYS[payload?.code ?? ''];
+      if (key) toast('danger', t(key));
+      else reportFailure(payload, t('spotify.rules.listFailed'));
+      if (payload?.code === 'conflict') await invalidateAll();
+    };
   };
 
   function enableSr() {
@@ -653,6 +717,8 @@
         onRefresh={() => refreshQueue(true)}
         onSkip={() => skipForm?.requestSubmit()}
         onRemove={(requests) => (removal = [...requests])}
+        onEdit={editList}
+        editing={listEdit !== null}
         onEnableSr={enableSr}
       />
     {/if}
@@ -808,11 +874,35 @@
             />
           </div>
         </section>
+        <section class="settings-row">
+          <div class="path-head">
+            <Heading level={5} as="h2">{t('spotify.rules.title')}</Heading>
+            <Text size="sm" tone="muted">{t('spotify.rules.help')}</Text>
+          </div>
+          <div class="rules">
+            <div class="quota-grid rule-counts">
+              <Field label={t('spotify.rules.perArtist')}>
+                <Input fill name="max_per_artist" type="number" min={1} step={1} placeholder={t('spotify.quota.unlimited')} bind:value={rulesDraft.maxPerArtist} />
+              </Field>
+              <Field label={t('spotify.rules.minutes')}>
+                <Input fill name="max_minutes" type="number" min={1} step={1} placeholder={t('spotify.quota.unlimited')} bind:value={rulesDraft.maxMinutes} />
+              </Field>
+            </div>
+            <input type="hidden" name="refuse_explicit" value={rulesDraft.refuseExplicit ? 'on' : ''} />
+            <input type="hidden" name="refuse_duplicates" value={rulesDraft.refuseDuplicates ? 'on' : ''} />
+            <SwitchRow control="end" bind:checked={rulesDraft.refuseExplicit} label={t('spotify.rules.explicitLabel')} hint={t('spotify.rules.explicitHint')} hintId="rule-explicit-hint" />
+            <SwitchRow control="end" bind:checked={rulesDraft.refuseDuplicates} label={t('spotify.rules.duplicateLabel')} hint={t('spotify.rules.duplicateHint')} hintId="rule-duplicate-hint" />
+          </div>
+        </section>
         <div class="limit-save">
           {#if quotaDirty}<Text size="sm" tone="muted">{t('spotify.unsavedChanges')}</Text>{/if}
           <Button variant="secondary" type="submit" busy={quotaSaving} disabled={!quotaDirty}>{t('spotify.quota.save')}</Button>
         </div>
       </form>
+    </div>
+
+    <div hidden={section !== 'blocked'}>
+      <SpotifyBlockedCard {blocklist} {bannedViewers} busy={listEdit !== null} onEdit={editList} />
     </div>
 
     {#if songCommands.length}
@@ -884,6 +974,9 @@
 <form method="POST" action="?/unqueue" use:enhance={removeSubmit} bind:this={removeForm} hidden>
   <input type="hidden" name="requests" value={JSON.stringify(removal)} />
 </form>
+<form method="POST" action={`?/${listEdit?.action ?? 'block'}`} use:enhance={listSubmit} bind:this={listForm} hidden>
+  <input type="hidden" name="entries" value={JSON.stringify(listEdit?.entries ?? [])} />
+</form>
 <form method="POST" action="?/skip" use:enhance={skipSubmit} bind:this={skipForm} hidden></form>
 <form method="POST" action={connectionAction === 'clearApp' ? '?/clearApp' : '?/disconnect'} use:enhance={connectionSubmit} bind:this={connectionForm} hidden></form>
 
@@ -935,6 +1028,8 @@
     gap: 16px;
     align-items: end;
   }
+  .rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .rule-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .limit-save { display: flex; align-items: center; justify-content: end; gap: 16px; margin-top: 24px; }
   @container (max-width: 900px) {
     .settings-row { grid-template-columns: minmax(0, 1fr); }

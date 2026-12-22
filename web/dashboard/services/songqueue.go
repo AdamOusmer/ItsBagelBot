@@ -84,6 +84,14 @@ func (s *Services) SpotifyExchange(ctx context.Context, request gossiprpc.Reques
 	return rpc.Reply[gossiprpc.SpotifyExchangeReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.exchange", Body: request, Timeout: spotifyExchangeLimit})
 }
 
+func (s *Services) SpotifySearch(ctx context.Context, userID, query string) (gossiprpc.SpotifySearchReply, error) {
+	return rpc.Reply[gossiprpc.SpotifySearchReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.search", Body: gossiprpc.Request{ChannelID: userID, Query: query}, Timeout: spotifyPlayerTimeout})
+}
+
+func (s *Services) SpotifyArtist(ctx context.Context, userID, artistID string) (gossiprpc.SpotifyArtistReply, error) {
+	return rpc.Reply[gossiprpc.SpotifyArtistReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.artist", Body: gossiprpc.Request{ChannelID: userID, ArtistID: artistID}, Timeout: spotifyPlayerTimeout})
+}
+
 func (s *Services) SpotifyPlayerQueue(ctx context.Context, userID string) *gossiprpc.SpotifyQueueReply {
 	request := gossiprpc.Request{ChannelID: userID, Progress: true}
 	reply, err := rpc.Reply[gossiprpc.SpotifyQueueReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Gossip + ".spotify.playerqueue", Body: request, Timeout: spotifyPlayerTimeout})

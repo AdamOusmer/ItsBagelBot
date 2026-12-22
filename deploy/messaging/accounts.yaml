@@ -772,6 +772,14 @@ accounts:
               from: GOSSIP_RPC
             - service: rpc.gossip.spotify.unqueue.node.*
               from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.search
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.search.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.artist
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.artist.node.*
+              from: GOSSIP_RPC
             - service: rpc.gossip.custom.fetch
               from: GOSSIP_RPC
             - service: rpc.gossip.custom.fetch.node.*

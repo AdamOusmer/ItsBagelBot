@@ -42,6 +42,9 @@ type songqueueConfig struct {
 	Sr             *songqueueSr     `json:"sr"`
 	Redeem         *songqueueRedeem `json:"redeem"`
 	Quotas         *songqueueQuotas `json:"quotas"`
+	Rules          songRules        `json:"rules"`
+	Blocklist      songBlocklist    `json:"blocklist"`
+	BannedViewers  []songViewer     `json:"bannedViewers"`
 }
 
 type songqueueQuotas struct {
@@ -368,34 +371,38 @@ func (qc songQueueCmd) request(ctx context.Context, query string, emit module.Em
 		qc.reply(emit, "", "songqueue.sr.offline")
 		return nil
 	}
-	track, failure := qc.resolveTrack(ctx, query)
-	if failure != "" {
-		qc.recordRequest("not_found")
-		qc.say(emit, failure)
-		return nil
+	track, refusal := qc.requestableTrack(ctx, query)
+	if refusal.refused() {
+		return qc.refuse(emit, refusal)
 	}
 	qc.allowOffline = qc.cfg.Sr != nil && qc.cfg.Sr.AllowOffline
-	pos, failure, err := qc.addRequest(ctx, *track)
+	pos, refusal, err := qc.addRequest(ctx, *track)
 	if err != nil {
 		return qc.reportAdd(emit, *track, pos, err)
 	}
-	if failure != "" {
-		qc.recordRequest("player_refused")
-		qc.say(emit, failure)
-		return nil
+	if refusal.refused() {
+		return qc.refuse(emit, refusal)
 	}
 	qc.recordRequest("queued")
 	return qc.reportAdd(emit, *track, pos, nil)
 }
 
-func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, string, error) {
-	limits := engine.SongQueueLimits{MaxDepth: qc.maxDepth, PerRequester: qc.quotaFor()}
-	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, qc.entry(track), limits)
-	var refusal bus.RPCReplyError
-	if errors.As(err, &refusal) {
-		return 0, qc.spotifyFailureMessage(ctx, refusal.Message, err), nil
+func (qc songQueueCmd) refuse(emit module.Emit, refusal songRefusal) error {
+	qc.recordRequest(refusal.outcome)
+	qc.say(emit, refusal.text)
+	return nil
+}
+
+func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, songRefusal, error) {
+	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, qc.entry(track), qc.queueLimits())
+	if text := qc.queueRefusal(track, err); text != "" {
+		return 0, songRefusal{outcome: songBlockedOutcome, text: text}, nil
 	}
-	return pos, "", err
+	var refused bus.RPCReplyError
+	if errors.As(err, &refused) {
+		return 0, songRefusal{outcome: "player_refused", text: qc.spotifyFailureMessage(ctx, refused.Message, err)}, nil
+	}
+	return pos, songRefusal{}, err
 }
 
 func (qc songQueueCmd) recordRequest(outcome string) {
@@ -405,6 +412,9 @@ func (qc songQueueCmd) recordRequest(outcome string) {
 }
 
 func (qc songQueueCmd) srRefusal() replyKey {
+	if qc.bannedRequester() {
+		return "songqueue.sr.banned"
+	}
 	if qc.cfg.Sr == nil {
 		return ""
 	}

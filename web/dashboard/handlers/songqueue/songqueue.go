@@ -39,6 +39,8 @@ func RegisterApp(r *routing.Router, _ *services.Services) {
 
 func RegisterAPI(r *routing.Router, _ *services.Services) {
 	r.Get("/songqueue/queue", queue)
+	r.Get("/songqueue/lookup", lookupSongs)
+	r.Get("/songqueue/viewer", lookupViewer)
 }
 
 func RegisterPublic(r *routing.Router, _ *services.Services) {
@@ -111,6 +113,7 @@ func viewProps(view View) inertia.Props {
 	return inertia.Props{
 		"enabled": view.Enabled, "sr": view.Sr, "redeem": view.Redeem, "quotas": view.Quotas,
 		"maxDepth": view.MaxDepth, "disabledTriggers": view.DisabledTriggers,
+		"rules": view.Rules, "blocklist": view.Blocklist, "bannedViewers": view.BannedViewers,
 	}
 }
 
@@ -182,6 +185,11 @@ type actionForm struct {
 	OnRedeem         string `json:"onRedeem"`
 	ReplyMessage     string `json:"replyMessage"`
 	DisabledTriggers string `json:"disabledTriggers"`
+	Entries          string `json:"entries"`
+	MaxPerArtist     string `json:"max_per_artist"`
+	MaxMinutes       string `json:"max_minutes"`
+	RefuseExplicit   string `json:"refuse_explicit"`
+	RefuseDuplicates string `json:"refuse_duplicates"`
 }
 
 func (f actionForm) rewardField(name string) string {
@@ -303,9 +311,12 @@ func runSr(ctx context.Context, store Store, form actionForm) (outcome, error) {
 
 func runQuotas(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	quotas := Quotas{Everyone: positiveCount(form.QuotaEveryone), Sub: positiveCount(form.QuotaSub), VIP: positiveCount(form.QuotaVIP), Mod: positiveCount(form.QuotaMod)}
-	depth := positiveCount(form.MaxDepth)
-	result, err := store.SaveLimits(ctx, quotas, depth)
-	return settle(result, quotaDetail(quotas, depth)), err
+	limits := Limits{Quotas: quotas, MaxDepth: positiveCount(form.MaxDepth), Rules: SongRules{
+		MaxPerArtist: positiveCount(form.MaxPerArtist), MaxMinutes: positiveCount(form.MaxMinutes),
+		RefuseExplicit: switchOn(form.RefuseExplicit), RefuseDuplicates: switchOn(form.RefuseDuplicates),
+	}}
+	result, err := store.SaveLimits(ctx, limits)
+	return settle(result, quotaDetail(quotas, limits.MaxDepth)+limits.Rules.detail()), err
 }
 
 func runRedeemToggle(ctx context.Context, store Store, form actionForm) (outcome, error) {
@@ -372,6 +383,10 @@ var operations = map[string]operation{
 	"skip":         {"skip", runSkip},
 	"unqueue":      {"unqueue", runUnqueue},
 	"triggers":     {"triggers", runTriggers},
+	"block":        {"block", runEntries(Store.Block)},
+	"unblock":      {"unblock", runEntries(Store.Unblock)},
+	"ban":          {"ban", runEntries(Store.Ban)},
+	"unban":        {"unban", runEntries(Store.Unban)},
 }
 
 func answerRefusal(r *web.Request, svc *services.Services, status int, data map[string]any) *web.Response {
