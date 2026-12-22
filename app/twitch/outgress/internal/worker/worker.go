@@ -93,7 +93,8 @@ type Worker struct {
 
 	rewardSnapshots *RewardSnapshots
 
-	grants grantRegistry
+	grants     grantRegistry
+	chatHealth chatHealthStore
 
 	clipVerify  chan struct{}
 	tokenWarm   chan struct{}
@@ -118,6 +119,7 @@ type Config struct {
 	LoadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
 	RewardSnapshots *RewardSnapshots
+	ChatHealth      chatHealthStore
 }
 
 func New(cfg Config) *Worker {
@@ -133,6 +135,7 @@ func New(cfg Config) *Worker {
 	w := &Worker{
 		runtime: cfg.Runtime, lifecycleNC: cfg.LifecycleNC,
 		grants:     grants,
+		chatHealth: cfg.ChatHealth,
 		log:        cfg.Log,
 		blocked:    cfg.Blocked,
 		limiter:    cfg.Limiter,

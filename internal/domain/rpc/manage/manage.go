@@ -16,6 +16,8 @@ const (
 	GrantDead    GrantState = "dead"
 )
 
+const ChatDropAutomodHeld = "automod_held"
+
 type Channel struct {
 	BroadcasterID  string     `json:"broadcaster_id"`
 	Enabled        bool       `json:"enabled"`
@@ -28,6 +30,8 @@ type Channel struct {
 	BlockedAt      time.Time  `json:"blocked_at"`
 	GrantState     GrantState `json:"grant_state"`
 	GrantCheckedAt time.Time  `json:"grant_checked_at"`
+	ChatDropCode   string     `json:"chat_drop_code,omitempty"`
+	ChatDroppedAt  time.Time  `json:"chat_dropped_at"`
 }
 
 type ChannelRequest struct {

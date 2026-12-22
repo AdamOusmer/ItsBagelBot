@@ -211,6 +211,9 @@ var ownerActions = map[string]ownerStep{
 		return svc.PublishEventSubReconnect(ctx, uid)
 	},
 	"disconnect": disconnect,
+	"testChat": func(ctx context.Context, svc *services.Services, uid string) error {
+		return svc.SendTestChat(ctx, uid)
+	},
 }
 
 func action(r *web.Request) *web.Response {

@@ -318,6 +318,28 @@ func TestSubStateReportsConnectionAndLifecycle(t *testing.T) {
 	})
 }
 
+func TestSubStateReportsRecentBlockedReplies(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		isMod bool
+		age   time.Duration
+		want  string
+	}{
+		{"recent", false, time.Hour, "followers_only_mode"},
+		{"bot is a moderator", true, time.Hour, ""},
+		{"older than a day", false, 25 * time.Hour, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"free"}`)
+			g.answer(t, g.svc.Config.Subjects.OutgressRPC+".channel.get", fmt.Sprintf(
+				`{"found":true,"channel":{"sub_state":"ok","is_mod":%t,"chat_drop_code":"followers_only_mode","chat_dropped_at":%q}}`,
+				c.isMod, time.Now().Add(-c.age).Format(time.RFC3339)))
+			g.client.GetJSON("/substate").AssertOK().AssertJSON(map[string]any{"chatDrop": c.want})
+		})
+	}
+}
+
 func TestSubStateWithoutBackends(t *testing.T) {
 	g := newRig(t, nil)
 	g.answer(t, g.svc.Config.Subjects.Dashboard+".state_get", refusal("internal", "down"))

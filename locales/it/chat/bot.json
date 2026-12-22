@@ -1,4 +1,5 @@
 {
   "banned.body": "Il tuo canale ha bannato l'account Twitch del bot, quindi non può leggere né rispondere in chat. Rimuovi il ban nella tua chat di Twitch, poi apri {dashboard_url} e premi Attiva per farlo tornare.",
-  "banned.title": "Il bot è stato bannato dalla tua chat"
+  "banned.title": "Il bot è stato bannato dalla tua chat",
+  "test.chat": "Messaggio di prova dalla dashboard. Il bot può scrivere in questa chat."
 }
