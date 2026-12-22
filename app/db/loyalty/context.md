@@ -41,6 +41,7 @@ RPC reads and synchronous balance/counter management.
 | [repository/counter_import.go](repository/counter_import.go) | `counter.import`: preview and insert-if-absent of viewer counter values. |
 | [repository/queries.go](repository/queries.go) | Balance read/set/add/top and counter management/read APIs. |
 | [repository/balance_credit.go](repository/balance_credit.go) | `balance.credit` and `balance.debit`: keyed mutations and replay receipts under the account fence. |
+| [repository/counter_entries_page.go](repository/counter_entries_page.go) | `counter.entries`: one page of buckets by value, with the total and a viewer or command search. |
 | [repository/transfer.go](repository/transfer.go) | Transactional guarded debit and recipient credit/create. |
 | [repository/balance_adjust.go](repository/balance_adjust.go), [wager.go](repository/wager.go) | Resolved-viewer balance adjustment and atomic wager settlement. |
 | [repository/balance_reset.go](repository/balance_reset.go) | `balance.reset`: one bulk UPDATE zeroing a channel's points, watch seconds kept. |

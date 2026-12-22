@@ -10,6 +10,7 @@
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
+  import Pager from '@bagel/ui/svelte/Pager.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -130,6 +131,24 @@
   const entriesReady = $derived(!!selected && data.selected === selected.name);
   const sources = $derived<{ value: string; label: string }[]>(entriesReady ? data.sources ?? [] : []);
   const canAdd = $derived(entriesReady && !data.sourcesUnavailable);
+  const entryTotal = $derived<number>(entriesReady ? data.entryTotal ?? 0 : 0);
+  const entryPages = $derived(Math.max(1, Math.ceil(entryTotal / (data.entriesPerPage ?? 1))));
+  const entryPage = $derived<number>(data.entryPage ?? 1);
+  // svelte-ignore state_referenced_locally
+  let entrySearch = $state<string>(data.entrySearch ?? '');
+
+  function entriesHref(page: number, search: string = data.entrySearch ?? ''): string {
+    const query = new URLSearchParams({ c: data.selected ?? '' });
+    if (data.sourceID) query.set('reward', data.sourceID);
+    if (search.trim()) query.set('q', search.trim());
+    if (page > 1) query.set('page', String(page));
+    return `/counters?${query}`;
+  }
+
+  function searchEntries(search: string) {
+    if (entriesReady) void goto(entriesHref(1, search), { reset: false, replace: true });
+  }
+
   let importOpen = $state(false);
   let importMounted = $state(false);
   let importDirty = $state(false);
@@ -173,6 +192,7 @@
     attempted = false;
     sub = blankSub();
     entryEdits = {};
+    entrySearch = '';
     importOpen = false;
     importMounted = false;
     importDirty = false;
@@ -753,14 +773,29 @@
               <div class="sec">
                 <div class="sec-head">
                   <Label mono as="span">{t('counters.valuesTitle')}</Label>
-                  {#if entriesReady && (data.entries ?? []).length}
-                    <span class="sec-count"><Tag tone="bare">{(data.entries ?? []).length}</Tag></span>
+                  {#if entryTotal}
+                    <span class="sec-count"><Tag tone="bare">{entryTotal}</Tag></span>
                   {/if}
                 </div>
+                {#if entryPages > 1 || (entriesReady && data.entrySearch)}
+                  <div class="entry-search">
+                    {#key selected.name}
+                      <SearchInput
+                        fill
+                        placeholder={t('counters.entriesSearch')}
+                        aria-label={t('counters.entriesSearch')}
+                        maxlength={64}
+                        bind:value={entrySearch}
+                        debounceMs={250}
+                        onValueChange={searchEntries}
+                      />
+                    {/key}
+                  </div>
+                {/if}
                 {#if !entriesReady}
                   <Text size="xs" tone="muted" role="status">{t('common.loading')}</Text>
                 {:else if (data.entries ?? []).length === 0}
-                  <Text size="xs" tone="muted">{t('counters.entriesEmpty')}</Text>
+                  <Text size="xs" tone="muted">{data.entrySearch ? t('counters.entriesNoMatch') : t('counters.entriesEmpty')}</Text>
                 {:else}
                   <Table label={t('counters.entriesTitle', { name: selected.name })}>
                     <VisuallyHidden as="caption">{t('counters.entriesTitle', { name: selected.name })}</VisuallyHidden>
@@ -822,6 +857,17 @@
                     </tbody>
                   </Table>
                   <div class="entry-err"><FieldError id="counter-entry-err" message={entryError} /></div>
+                  {#if entryPages > 1}
+                    <Pager
+                      fixed fit
+                      data-sveltekit-noscroll
+                      label={t('counters.entriesPage', { page: entryPage, pages: entryPages })}
+                      hasPrev={entryPage > 1}
+                      hasNext={entryPage < entryPages}
+                      prevHref={entriesHref(entryPage - 1)}
+                      nextHref={entriesHref(entryPage + 1)}
+                    />
+                  {/if}
                 {/if}
               </div>
 
@@ -935,6 +981,7 @@
   }
 
   .entry-err { min-height: 24px; }
+  .entry-search { margin: 0 0 12px; }
 
   .ins-sub { margin: 0 0 16px; }
 

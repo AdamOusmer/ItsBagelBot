@@ -19,7 +19,7 @@
   }
 
   .bb-pager--fixed { box-sizing: border-box; min-height: 56px; }
-  .bb-pager--fixed > .bb-btn { flex: none; width: 120px; justify-content: center; }
+  .bb-pager--fixed > .bb-btn { flex: 0 1 auto; width: 120px; min-width: 76px; justify-content: center; }
   .bb-pager--fixed > .bb-pager__label { flex: none; width: 20ch; text-align: center; white-space: nowrap; }
   @media (max-width: 650px) {
     .bb-pager--fixed { gap: 10px; padding-inline: 10px; }
