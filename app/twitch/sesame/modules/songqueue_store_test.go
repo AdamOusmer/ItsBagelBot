@@ -21,7 +21,7 @@ type fakeSongQueue struct {
 }
 
 func (f *fakeSongQueue) Add(_ context.Context, _ uint64, e engine.SongEntry, limits engine.SongQueueLimits) (int, error) {
-	if err := limits.Check(engine.SongQueueSnapshot{Current: f.current, UpNext: f.up}, e.RequesterID); err != nil {
+	if err := limits.Check(engine.SongQueueSnapshot{Current: f.current, UpNext: f.up}, e); err != nil {
 		return 0, err
 	}
 	e.EnqueuedAt = time.Now().UnixMilli()

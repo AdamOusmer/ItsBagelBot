@@ -103,7 +103,9 @@
     "offline": "Hors ligne",
     "not_found": "Introuvable",
     "queue_full": "File pleine",
-    "player_refused": "Lecteur refusé"
+    "player_refused": "Lecteur refusé",
+    "blocked": "Chanson bloquée",
+    "banned": "Viewer banni"
   },
   "send": {
     "chat": "Chat",

@@ -10,7 +10,7 @@
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit';
-  import type { QueueView } from '#lib/wire/songqueue';
+  import type { BannedViewer, QueueRow, QueueView, SongBlock, SongListEdit } from '#lib/wire/songqueue';
   import { spotifyTrackHref } from '#lib/songqueue-snapshot';
 
   const TICK_MS = 1000;
@@ -25,6 +25,8 @@
     onRefresh,
     onSkip,
     onRemove,
+    onEdit,
+    editing,
     onEnableSr
   }: {
     queue: QueueView | null;
@@ -36,6 +38,8 @@
     onRefresh: () => void;
     onSkip: () => void;
     onRemove: (requests: string[]) => void;
+    onEdit: (edit: SongListEdit) => void;
+    editing: boolean;
     onEnableSr: () => void;
   } = $props();
 
@@ -83,6 +87,16 @@
     '': ''
   });
   const checked = $derived(requests.filter((id) => selected.has(id)));
+
+  const songBlocks = (rows: QueueRow[]): SongBlock[] => [
+    ...new Map(rows.filter((row) => row.tid).map((row) => [row.tid, { k: 'track' as const, id: row.tid, n: row.title }])).values()
+  ];
+  const checkedRows = $derived(upRows.filter((row) => checked.includes(row.requestId)));
+  const checkedSongs = $derived(songBlocks(checkedRows));
+  const checkedViewers = $derived<BannedViewer[]>([
+    ...new Map(checkedRows.filter((row) => row.requesterId).map((row) => [row.requesterId, { id: row.requesterId, n: row.requester }])).values()
+  ]);
+  const currentSong = $derived(queue?.current ? songBlocks([queue.current]) : []);
 
   $effect(() => {
     const eligible = new Set(requests);
@@ -145,6 +159,7 @@
           {/if}
           <div class="transport">
             <Button size="sm" variant="secondary" type="button" busy={skipping} onclick={onSkip}>{t('spotify.queue.skip')}</Button>
+            <Button size="sm" variant="ghost" type="button" disabled={editing || !currentSong.length} onclick={() => onEdit({ action: 'block', entries: currentSong })}>{t('spotify.rules.blockCurrent')}</Button>
             {#if progressLabel}<Text as="span" size="xs" mono tone="muted">{progressLabel.text}</Text>{/if}
           </div>
         </div>
@@ -158,6 +173,12 @@
           </Button>
           <Button block size="sm" variant="ghost" tone="danger" disabled={!requests.length || skipping} onclick={() => onRemove(requests)}>
             <bb-fit><span data-fit="">{t('spotify.queue.clearAll')}</span></bb-fit>
+          </Button>
+          <Button block size="sm" variant="secondary" disabled={!checkedSongs.length || editing} onclick={() => onEdit({ action: 'block', entries: checkedSongs })}>
+            <bb-fit><span data-fit="">{t('spotify.rules.blockSelected', { count: checkedSongs.length })}</span></bb-fit>
+          </Button>
+          <Button block size="sm" variant="secondary" disabled={!checkedViewers.length || editing} onclick={() => onEdit({ action: 'ban', entries: checkedViewers })}>
+            <bb-fit><span data-fit="">{t('spotify.rules.banSelected', { count: checkedViewers.length })}</span></bb-fit>
           </Button>
         </div>
         <ol class="queue-list">

@@ -267,7 +267,10 @@ type SpotifyTrack struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
 	Artists    []string `json:"artists"`
+	ArtistIDs  []string `json:"artist_ids,omitempty"`
 	Album      string   `json:"album"`
+	AlbumID    string   `json:"album_id,omitempty"`
+	Explicit   bool     `json:"explicit,omitempty"`
 	DurationMS int64    `json:"duration_ms"`
 	ImageURL   string   `json:"image_url,omitempty"`
 	URL        string   `json:"url,omitempty"`

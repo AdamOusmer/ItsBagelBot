@@ -97,13 +97,16 @@ func (r songqueueRedeemRun) apply(ctx context.Context) error {
 	r.qc.c.Env.ChatterUserLogin = r.ev.UserLogin
 	r.qc.c.Env.ChatterUserName = r.ev.UserName
 
-	track, failure := r.qc.resolveTrack(ctx, query)
-	if failure != "" {
-		return r.beforeAdmissionRefund(ctx, failure+" "+i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
+	if r.qc.bannedRequester() {
+		return r.beforeAdmissionRefund(ctx, r.withRefund(r.qc.render("", "songqueue.sr.banned")))
+	}
+	track, refusal := r.qc.requestableTrack(ctx, query)
+	if refusal.refused() {
+		return r.beforeAdmissionRefund(ctx, r.withRefund(refusal.text))
 	}
 	status := defaultFulfillStatus(r.cfg.OnRedeem)
 	r.qc.allowOffline = r.cfg.AllowOffline
-	pos, failure, err := r.qc.addRequest(ctx, *track)
+	pos, refusal, err := r.qc.addRequest(ctx, *track)
 	if errors.Is(err, songqueue.ErrAdmissionUnknown) {
 		return err
 	}
@@ -111,8 +114,8 @@ func (r songqueueRedeemRun) apply(ctx context.Context) error {
 		r.reject(err)
 		return nil
 	}
-	if failure != "" {
-		r.refund(failure + " " + i18n.T(r.qc.c.Locale, "songqueue.refund.suffix"))
+	if refusal.refused() {
+		r.refund(r.withRefund(refusal.text))
 		return nil
 	}
 	r.chat(renderSongqueueRedeemReply(songqueueRedeemReplyParams{
@@ -137,6 +140,10 @@ func (r songqueueRedeemRun) beforeAdmissionRefund(ctx context.Context, reason st
 	}
 	r.refund(reason)
 	return nil
+}
+
+func (r songqueueRedeemRun) withRefund(reason string) string {
+	return reason + " " + i18n.T(r.qc.c.Locale, "songqueue.refund.suffix")
 }
 
 func (r songqueueRedeemRun) refund(reason string) {

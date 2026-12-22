@@ -16,6 +16,8 @@ type SongQueueLimits = songqueue.SongQueueLimits
 
 var ErrSongQuotaReached = songqueue.ErrSongQuotaReached
 var ErrSongQueueFull = songqueue.ErrSongQueueFull
+var ErrSongArtistLimit = songqueue.ErrSongArtistLimit
+var ErrSongDuplicate = songqueue.ErrSongDuplicate
 
 type SongWatcher interface {
 	Wake(context.Context, uint64) error

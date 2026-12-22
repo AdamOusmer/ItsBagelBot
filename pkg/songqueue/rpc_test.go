@@ -51,6 +51,37 @@ func TestSongRequestRPC(t *testing.T) {
 	require.NoError(t, c.Wake(ctx, r.channel))
 }
 
+func TestSongRequestLimitsOverRPC(t *testing.T) {
+	r := newHandoff(t)
+	ctx := t.Context()
+	nc := bustest.NATS(t)
+	c := songqueue.Client{NC: nc, Subject: "rpc.gossip.spotify.requests"}
+	wiring := bus.RPCWiring{NC: nc, Queue: "gossip", Log: zap.NewNop(), Timeout: time.Second}
+	require.NoError(t, bus.Serve(wiring, c.Subject, r.observer.Handle))
+	require.NoError(t, c.Clear(ctx, r.channel))
+	_, err := c.Add(ctx, r.channel, songqueue.SongEntry{TrackID: "a", RequestID: "r", RequesterID: "7", Title: "Human", Artists: []string{"The Killers"}}, songqueue.SongQueueLimits{})
+	require.NoError(t, err)
+	for i, tc := range []struct {
+		name         string
+		track, title string
+		artists      []string
+		limits       songqueue.SongQueueLimits
+		want         error
+	}{
+		{"same track", "a", "Human", []string{"The Killers"}, songqueue.SongQueueLimits{RefuseDuplicates: true}, songqueue.ErrSongDuplicate},
+		{"another release", "b", "Human", []string{"The Killers"}, songqueue.SongQueueLimits{RefuseDuplicates: true}, songqueue.ErrSongDuplicate},
+		{"same title by someone else", "c", "Human", []string{"Rag'n'Bone Man"}, songqueue.SongQueueLimits{RefuseDuplicates: true}, nil},
+		{"featured artist at the cap", "d", "Tranquilize", []string{"Lou Reed", "The Killers"}, songqueue.SongQueueLimits{PerArtist: 1}, songqueue.ErrSongArtistLimit},
+		{"artist under the cap", "e", "Tranquilize", []string{"The Killers"}, songqueue.SongQueueLimits{PerArtist: 2}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := songqueue.SongEntry{TrackID: tc.track, RequestID: "limit-" + strconv.Itoa(i), RequesterID: "8", Title: tc.title, Artists: tc.artists}
+			_, err := c.Add(ctx, r.channel, entry, tc.limits)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
 func TestSongRequestLostAdmissionReply(t *testing.T) {
 	for _, accepted := range []bool{true, false} {
 		name := "late write"

@@ -92,8 +92,10 @@ func newPlayerProvider(t testing.TB, api http.Handler) provider.Provider {
 const brightsideBody = `{
 	"id": "3n3Ppam7vgaVa1iaRUc9Lp",
 	"name": "Mr. Brightside",
-	"artists": [{"name": "The Killers"}],
+	"artists": [{"id": "killers", "name": "The Killers"}],
+	"explicit": true,
 	"album": {
+		"id": "hotfuss",
 		"name": "Hot Fuss",
 		"images": [
 			{"url": "https://i.scdn.co/image/large"},
@@ -121,7 +123,7 @@ func TestSearchMintsTokenAndParses(t *testing.T) {
 	require.Len(t, reply.Tracks, 1)
 	assert.Equal(t, gossiprpc.SpotifyTrack{
 		ID: "3n3Ppam7vgaVa1iaRUc9Lp", Name: "Mr. Brightside", Artists: []string{"The Killers"}, Album: "Hot Fuss",
-		DurationMS: 222000, ImageURL: "https://i.scdn.co/image/large", URL: "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",
+		ArtistIDs: []string{"killers"}, AlbumID: "hotfuss", Explicit: true, DurationMS: 222000, ImageURL: "https://i.scdn.co/image/large", URL: "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",
 	}, reply.Tracks[0], "largest art wins")
 }
 

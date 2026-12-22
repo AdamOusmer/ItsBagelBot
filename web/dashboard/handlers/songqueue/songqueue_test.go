@@ -28,9 +28,15 @@ func songRig(t *testing.T) *tests.Rig {
 	return g
 }
 
-func TestSongqueueGateSendsDelegatesWithoutTheSectionHome(t *testing.T) {
+func delegateWithoutSongs(t *testing.T) *tests.Rig {
+	t.Helper()
 	g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"commands"} })
 	g.AnswerState(t, paidState)
+	return g
+}
+
+func TestSongqueueGateSendsDelegatesWithoutTheSectionHome(t *testing.T) {
+	g := delegateWithoutSongs(t)
 	g.Client.Get("/songqueue").AssertRedirect("/commands")
 	g.Client.PostJSON("/songqueue?/toggle", map[string]string{}).AssertRedirect("/commands")
 	g.Client.GetJSON("/songqueue/queue").AssertRedirect("/commands")

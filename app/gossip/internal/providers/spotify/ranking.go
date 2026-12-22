@@ -29,18 +29,8 @@ type searchItems struct {
 	Items []trackItem `json:"items"`
 }
 
-func (s searchItems) items() []ranking.Item {
-	items := make([]ranking.Item, len(s.Items))
-	for i, item := range s.Items {
-		items[i] = ranking.Item{
-			Track: ranking.Track(*shapeTrack(item)), ISRC: item.ExternalIDs.ISRC,
-			Compilation: item.Album.Type == "compilation", Playable: item.Playable,
-		}
-	}
-	return items
-}
-
 func (p *api) searchText(ctx context.Context, tok accessToken, target resolvedInput, limit int) (gossiprpc.SpotifySearchReply, error) {
+	catalog := searchCatalog{}
 	closest := newClosestTrack(target.raw)
 	result, err := ranking.Search(ctx, ranking.Request{
 		Query: target.raw, Limit: limit, Broadcaster: tok.broadcaster, Logger: monitor.TxnLogger(ctx, p.log),
@@ -53,7 +43,7 @@ func (p *api) searchText(ctx context.Context, tok accessToken, target resolvedIn
 			if err := p.do(ctx, tok, req, &resp); err != nil {
 				return ranking.Page{}, err
 			}
-			page := ranking.Page{Tracks: resp.Tracks.items(), Best: resp.Best.items()}
+			page := ranking.Page{Tracks: catalog.rank(resp.Tracks), Best: catalog.rank(resp.Best)}
 			closest.see(page.Best)
 			closest.see(page.Tracks)
 			return page, nil
@@ -61,10 +51,11 @@ func (p *api) searchText(ctx context.Context, tok accessToken, target resolvedIn
 	})
 	reply := gossiprpc.SpotifySearchReply{ResolvedAs: result.ResolvedAs}
 	for _, track := range result.Tracks {
-		reply.Tracks = append(reply.Tracks, gossiprpc.SpotifyTrack(track))
+		reply.Tracks = append(reply.Tracks, catalog.restore(track))
 	}
-	if len(reply.Tracks) == 0 {
-		reply.Closest = closest.track
+	if len(reply.Tracks) == 0 && closest.track != nil {
+		track := catalog.restore(*closest.track)
+		reply.Closest = &track
 	}
 	return reply, err
 }

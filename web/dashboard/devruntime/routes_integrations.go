@@ -24,11 +24,15 @@ func (rt *runtime) integrationRoutes() map[string]route {
 		spotify + ".status": func(object) any {
 			return object{"present": rt.keys["spotify"], "scopes": rt.cfg.SpotifyScopes, "needs_reconnect": false}
 		},
-		spotify + ".clear":                 rt.setKey("spotify", false),
-		spotify + ".app.status":            rt.spotifyAppStatus,
-		spotify + ".app.set":               rt.spotifyAppSet,
-		spotify + ".app.clear":             rt.setKey("spotifyApp", false),
-		gossip + ".spotify.playerqueue":    func(object) any { return object{"error": "unavailable"} },
+		spotify + ".clear":              rt.setKey("spotify", false),
+		spotify + ".app.status":         rt.spotifyAppStatus,
+		spotify + ".app.set":            rt.spotifyAppSet,
+		spotify + ".app.clear":          rt.setKey("spotifyApp", false),
+		gossip + ".spotify.playerqueue": func(object) any { return object{"error": "unavailable"} },
+		gossip + ".spotify.search":      func(object) any { return object{"tracks": demoTracks()} },
+		gossip + ".spotify.artist": func(body object) any {
+			return object{"artist": object{"id": text(body, "artist_id"), "name": "The Proofers"}}
+		},
 		outgress + ".channelpoints.create": rt.rewardReply,
 		outgress + ".channelpoints.update": rt.rewardReply,
 		outgress + ".channelpoints.list":   rt.listRewards,

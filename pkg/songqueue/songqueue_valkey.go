@@ -19,11 +19,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	ErrSongQuotaReached = errors.New("requester is at their song quota")
-	ErrSongQueueFull    = errors.New("song queue is at its depth cap")
-	errSongQueueStale   = errors.New("song queue changed under us")
-)
+var errSongQueueStale = errors.New("song queue changed under us")
 
 type SongReward = pkg_valkey.SongSettlement
 
@@ -44,11 +40,6 @@ type PlayerQueueIDs struct {
 	ProgressMS  int64
 	CurrentID   string
 	UpcomingIDs []string
-}
-
-type SongQueueLimits struct {
-	MaxDepth     int
-	PerRequester int
 }
 
 type Requests interface {
@@ -244,7 +235,7 @@ func (s *ValkeySongQueueStore) Add(ctx context.Context, broadcasterID uint64, en
 		if position > 0 {
 			return nil
 		}
-		if err := limits.Check(snapshot, entry.RequesterID); err != nil {
+		if err := limits.Check(snapshot, entry); err != nil {
 			return err
 		}
 		entry.EnqueuedAt = time.Now().UnixMilli()
@@ -274,37 +265,6 @@ func (s SongQueueSnapshot) requestPosition(id string) int {
 		return 1
 	}
 	return 1 + slices.IndexFunc(s.UpNext, func(e SongEntry) bool { return e.RequestID == id })
-}
-
-func (l SongQueueLimits) Check(queue SongQueueSnapshot, requester string) error {
-	if l.requesterAtQuota(queue.UpNext, requester) {
-		return ErrSongQuotaReached
-	}
-	if l.queueFull(queue.UpNext) {
-		return ErrSongQueueFull
-	}
-	return nil
-}
-
-func (l SongQueueLimits) requesterAtQuota(up []SongEntry, requesterID string) bool {
-	if l.PerRequester <= 0 {
-		return false
-	}
-	mine := 0
-	for i := range up {
-		if up[i].RequesterID != requesterID {
-			continue
-		}
-		mine++
-		if mine >= l.PerRequester {
-			return true
-		}
-	}
-	return false
-}
-
-func (l SongQueueLimits) queueFull(up []SongEntry) bool {
-	return l.MaxDepth > 0 && len(up) >= l.MaxDepth
 }
 
 func (s *ValkeySongQueueStore) RetractOwn(ctx context.Context, broadcasterID uint64, requesterID string) (SongEntry, bool, error) {
