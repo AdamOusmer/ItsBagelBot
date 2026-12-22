@@ -37,9 +37,9 @@ func (f *FlowStore) toggleRefusal(ctx context.Context, userID, id string, toggle
 		refused := FlowResult{Reason: "needs_setup"}
 		return &refused, nil
 	}
-	result, err := f.s.SetRewardEnabled(ctx, userID, row.Definition, toggle.Enabled)
-	if err != nil || result.Failure != "" {
-		failed := FlowResult{Reason: "failed", Error: result.Failure}
+	failure, err := f.s.SetRewardEnabled(ctx, userID, row.Definition, toggle.Enabled)
+	if err != nil || failure != "" {
+		failed := FlowResult{Reason: "failed", Error: failure}
 		return &failed, err
 	}
 	return nil, nil

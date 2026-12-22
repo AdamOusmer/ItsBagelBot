@@ -45,7 +45,7 @@ func Show(r *web.Request) *web.Response {
 		return res
 	}
 	store := svc.GoveeStore(cur.EffectiveID())
-	view, err := store.Read(r.Context())
+	view, err := store.ReadLive(r.Context())
 	if err != nil {
 		return inertia.Render("Govee", blankPage())
 	}

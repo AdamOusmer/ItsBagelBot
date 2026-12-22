@@ -81,6 +81,10 @@ func (a actor) editor(routeID string) (editorData, int) {
 	if stored == nil {
 		return editorData{}, http.StatusNotFound
 	}
+	stored.Definition, err = a.svc.RefreshManagedReward(a.ctx(), a.uid, stored.Definition)
+	if err != nil {
+		return editorData{}, http.StatusInternalServerError
+	}
 	drawn, issues := flow.DefinitionToFlow(stored.Definition, flow.FlowMeta{ID: routeID, Name: stored.Name, Enabled: stored.Enabled})
 	data := editorData{RouteID: routeID, Ref: &ref, Revision: &stored.Revision, Name: stored.Name, Issues: []any{}}
 	if len(issues) > 0 {
