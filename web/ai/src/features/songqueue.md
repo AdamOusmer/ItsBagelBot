@@ -1,7 +1,7 @@
 ---
 title: Spotify song requests module: reference for AI assistants
 description: Spotify prerequisites, request commands, song search matching, channel points, quotas, queue management, and default replies.
-updated: 2026-11-16
+updated: 2026-12-21
 kind: feature
 human: https://itsbagelbot.com/song-requests/
 ---
@@ -44,7 +44,11 @@ Assistants answering feature questions, explaining chat commands, or helping str
 - "{{console:spotify.index.liveOnlyLabel}}" is on by default. The two request paths can allow offline requests independently.
 - "{{console:spotify.sr.permLabel}}" selects everyone, subscribers, VIPs, moderators, or the broadcaster.
 - "{{console:spotify.quota.title}}" has separate everyone, subscriber, VIP, and moderator limits. Blank means unlimited; the broadcaster is uncapped.
-- The queue has no size limit. The dashboard has no queue-size setting. This is distinct from per-viewer quotas.
+- "{{console:spotify.quota.queueLength}}" sets how many songs can wait at once. Blank means unlimited. This is distinct from per-viewer quotas.
+- "{{console:spotify.rules.title}}" can cap waiting songs per artist, cap song length in minutes, refuse songs Spotify marks explicit, and refuse songs already playing or waiting. The broadcaster is exempt.
+- "{{console:spotify.rules.songsTitle}}" refuses chosen songs, artists, or albums for everyone, the broadcaster included. Blocking an artist also covers songs that feature them.
+- "{{console:spotify.rules.viewersTitle}}" stops chosen viewers from requesting songs in chat or with channel points. It does not affect their Twitch chat access. These lists are edited in the dashboard; there is no chat command for them.
+- Channel points are refunded when any of these rules refuses a request.
 - `!sr`, current-player queries, and `!srlist` have a 5-second cooldown.
 - Request input accepts song names, artist/song pairs, and supported Spotify track or album links.
 - Text search understands `song by artist` and `artist - song` in either order and checks the title and artist against Spotify's metadata before queueing.

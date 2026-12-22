@@ -285,7 +285,7 @@ var enums = map[Kind][]string{
 	KindOutcome:   {"ok", "skipped", "partial", "failed", "limited"},
 	KindAge:       {"d0", "d1", "d2_6", "d7_13", "d14_29", "d30p"},
 	KindBlock:     {"perm", "offline", "cooldown"},
-	KindSong:      {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused"},
+	KindSong:      {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused", "blocked", "banned"},
 	KindFetch:     {"ok", "denied", "limited", "upstream_error", "timeout", "bad_def", "error"},
 	KindSend:      {"chat", "helix"},
 	KindDrop:      {"auth", "rejected", "exhausted", "chat_dropped"},

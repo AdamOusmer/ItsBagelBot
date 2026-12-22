@@ -174,12 +174,12 @@ func (s Store) configureOnConnect(ctx context.Context, requests bool) (Result, e
 	return s.patch(ctx, requests, partial)
 }
 
-func (s Store) SaveLimits(ctx context.Context, quotas Quotas, maxDepth *int) (Result, error) {
+func (s Store) SaveLimits(ctx context.Context, limits Limits) (Result, error) {
 	depth := 0
-	if maxDepth != nil {
-		depth = *maxDepth
+	if limits.MaxDepth != nil {
+		depth = *limits.MaxDepth
 	}
-	return s.patchConfig(ctx, map[string]any{"quotas": quotaMap(quotas), "maxDepth": depth})
+	return s.patchConfig(ctx, map[string]any{"quotas": quotaMap(limits.Quotas), "maxDepth": depth, "rules": limits.Rules})
 }
 
 func (s Store) SaveDisabledTriggers(ctx context.Context, raw string) (Result, error) {

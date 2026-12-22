@@ -103,7 +103,9 @@
     "offline": "Offline",
     "not_found": "Nicht gefunden",
     "queue_full": "Warteschlange voll",
-    "player_refused": "Player abgelehnt"
+    "player_refused": "Player abgelehnt",
+    "blocked": "Song gesperrt",
+    "banned": "Zuschauer gesperrt"
   },
   "send": {
     "chat": "Chat",

@@ -73,9 +73,9 @@ func TestSearchAlbumLinkFillsAlbumFieldsOntoSlimTracks(t *testing.T) {
 	mint, _ := newMintServer(t, "tok-1")
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/v1/albums/1DFixLWuPkv3KT3TnV35m3", r.URL.Path)
-		_, _ = io.WriteString(w, `{"name":"Hot Fuss","images":[{"url":"https://i.scdn.co/image/big"}],`+
+		_, _ = io.WriteString(w, `{"id":"1DFixLWuPkv3KT3TnV35m3","name":"Hot Fuss","images":[{"url":"https://i.scdn.co/image/big"}],`+
 			`"tracks":{"items":[{"id":"s1","name":"Jenny Was a Friend of Mine",`+
-			`"artists":[{"name":"The Killers"}],"duration_ms":239000,`+
+			`"artists":[{"id":"killers","name":"The Killers"}],"duration_ms":239000,"explicit":true,`+
 			`"external_urls":{"spotify":"https://open.spotify.com/track/s1"}}]}}`)
 	})
 	p := newTestProvider(t, fakeKeys{key: "rt-1"}, api, mint)
@@ -86,10 +86,11 @@ func TestSearchAlbumLinkFillsAlbumFieldsOntoSlimTracks(t *testing.T) {
 	})
 	assert.Equal(t, viaAlbum, reply.ResolvedAs)
 	require.Len(t, reply.Tracks, 1)
-	track := reply.Tracks[0]
-	assert.Equal(t, "Hot Fuss", track.Album, "slim album-track objects get the album stamped on")
-	assert.Equal(t, "https://i.scdn.co/image/big", track.ImageURL, "album art covers the artwork-less items")
-	assert.Equal(t, "The Killers", track.Artists[0])
+	assert.Equal(t, gossiprpc.SpotifyTrack{
+		ID: "s1", Name: "Jenny Was a Friend of Mine", Artists: []string{"The Killers"}, ArtistIDs: []string{"killers"},
+		Album: "Hot Fuss", AlbumID: "1DFixLWuPkv3KT3TnV35m3", DurationMS: 239000, Explicit: true,
+		ImageURL: "https://i.scdn.co/image/big", URL: "https://open.spotify.com/track/s1",
+	}, reply.Tracks[0], "slim album-track objects get the album stamped on")
 }
 
 func TestMalformedSpotifyLinksNeverSearchOrMint(t *testing.T) {

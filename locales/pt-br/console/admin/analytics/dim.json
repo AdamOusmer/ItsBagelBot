@@ -103,7 +103,9 @@
     "offline": "Offline",
     "not_found": "Não encontrado",
     "queue_full": "Fila cheia",
-    "player_refused": "Player recusou"
+    "player_refused": "Player recusou",
+    "blocked": "Música bloqueada",
+    "banned": "Espectador banido"
   },
   "send": {
     "chat": "Chat",

@@ -44,7 +44,7 @@ var enums = map[enumGroup][]string{
 	"trigger":        {"command", "event", "timer", "reward", "manual", "countdown"},
 	"age":            {"d0", "d1", "d2_6", "d7_13", "d14_29", "d30p"},
 	"block":          {"perm", "offline", "cooldown"},
-	"song":           {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused"},
+	"song":           {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused", "blocked", "banned"},
 	"send":           {"chat", "helix"},
 	"drop":           {"auth", "rejected", "exhausted", "chat_dropped"},
 	"plan":           {"monthly", "single", "gift"},

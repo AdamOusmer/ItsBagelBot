@@ -26,14 +26,14 @@ func (o *SpotifyQueueObserver) Handle(ctx context.Context, c Command) Result {
 		return o.resolveAdmission(ctx, c)
 	}
 	err := o.execute(ctx, c, &r)
-	switch {
-	case errors.Is(err, ErrSongQuotaReached):
-		r.Failure = "quota"
-	case errors.Is(err, ErrSongQueueFull):
-		r.Failure = "full"
-	case err != nil:
-		r.Error = "song queue unavailable"
+	if err == nil {
+		return r
 	}
+	if code := refusalCode(err); code != "" {
+		r.Failure = code
+		return r
+	}
+	r.Error = "song queue unavailable"
 	return r
 }
 

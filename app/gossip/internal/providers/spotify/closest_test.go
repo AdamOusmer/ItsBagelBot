@@ -23,7 +23,7 @@ func catalogBody(t *testing.T, tracks []catalogTrack) string {
 	t.Helper()
 	items := make([]map[string]any, len(tracks))
 	for i, track := range tracks {
-		items[i] = map[string]any{"id": track.id, "name": track.title, "artists": []map[string]string{{"name": track.artist}}, "is_playable": !track.unplayable}
+		items[i] = map[string]any{"id": track.id, "name": track.title, "artists": []map[string]string{{"id": track.artist, "name": track.artist}}, "is_playable": !track.unplayable}
 	}
 	body, err := codec.Marshal(map[string]any{"tracks": map[string]any{"items": items}})
 	require.NoError(t, err)
@@ -50,6 +50,7 @@ func TestSearchWithoutAMatchReportsTheClosestTrack(t *testing.T) {
 			got := ""
 			if reply.Closest != nil {
 				got = reply.Closest.ID
+				require.Equal(t, reply.Closest.Artists, reply.Closest.ArtistIDs)
 			}
 			require.Equal(t, tc.want, got)
 		})

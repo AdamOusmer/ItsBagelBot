@@ -28,6 +28,9 @@ const (
 	nowplayingTTL = 15 * time.Second
 	negativeTTL   = 15 * time.Second
 
+	// Bump when SpotifyTrack gains a field sesame enforces on, or stale cached replies skip the channel's song rules.
+	trackShape = "rules1"
+
 	httpTimeout       = 6 * time.Second
 	lookupTimeout     = 8 * time.Second
 	nowplayingTimeout = 8 * time.Second
@@ -299,20 +302,25 @@ func (p *api) fetchFailed(what, fallback string, err error) string {
 	return fallback
 }
 
+type albumItem struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Type   string `json:"album_type"`
+	Images []struct {
+		URL string `json:"url"`
+	} `json:"images"`
+}
+
 type trackItem struct {
 	Playable *bool  `json:"is_playable"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	Explicit bool   `json:"explicit"`
 	Artists  []struct {
+		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"artists"`
-	Album struct {
-		Name   string `json:"name"`
-		Type   string `json:"album_type"`
-		Images []struct {
-			URL string `json:"url"`
-		} `json:"images"`
-	} `json:"album"`
+	Album       albumItem `json:"album"`
 	ExternalIDs struct {
 		ISRC string `json:"isrc"`
 	} `json:"external_ids"`
@@ -328,11 +336,16 @@ func shapeTrack(it trackItem) *gossiprpc.SpotifyTrack {
 		Name:       it.Name,
 		Artists:    make([]string, 0, len(it.Artists)),
 		Album:      it.Album.Name,
+		AlbumID:    it.Album.ID,
+		Explicit:   it.Explicit,
 		DurationMS: it.DurationMS,
 		URL:        it.ExternalURLs.Spotify,
 	}
 	for _, a := range it.Artists {
 		out.Artists = append(out.Artists, a.Name)
+		if a.ID != "" {
+			out.ArtistIDs = append(out.ArtistIDs, a.ID)
+		}
 	}
 	if len(it.Album.Images) > 0 {
 		out.ImageURL = it.Album.Images[0].URL
@@ -383,23 +396,8 @@ func validCatalogID(id string) bool {
 }
 
 type albumResponse struct {
-	Name   string `json:"name"`
-	Images []struct {
-		URL string `json:"url"`
-	} `json:"images"`
-	Tracks struct {
-		Items []struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Artists []struct {
-				Name string `json:"name"`
-			} `json:"artists"`
-			DurationMS   int64 `json:"duration_ms"`
-			ExternalURLs struct {
-				Spotify string `json:"spotify"`
-			} `json:"external_urls"`
-		} `json:"items"`
-	} `json:"tracks"`
+	albumItem
+	Tracks searchItems `json:"tracks"`
 }
 
 func (p *api) search(ctx context.Context, req gossiprpc.Request) any {
@@ -426,7 +424,7 @@ func (p *api) search(ctx context.Context, req gossiprpc.Request) any {
 		ttl = searchTTL
 	}
 	return p.cachedRead(ctx, broadcaster, readPlan{
-		key: core.Key(providerName, "search", fmt.Sprintf("%s|%d|%s", broadcaster, limit, target.cacheKey())),
+		key: core.Key(providerName, "search", fmt.Sprintf("%s|%s|%d|%s", trackShape, broadcaster, limit, target.cacheKey())),
 		ttl: ttl, log: "spotify search fetch failed", fallback: "track search failed",
 		failure: func(msg string) any { return gossiprpc.SpotifySearchReply{Error: msg} },
 		fetch: func(ctx context.Context, tok accessToken) (any, error) {
@@ -493,24 +491,9 @@ func (p *api) albumTracks(ctx context.Context, tok accessToken, id string, limit
 		ResolvedAs: viaAlbum,
 		Tracks:     make([]gossiprpc.SpotifyTrack, 0, len(resp.Tracks.Items)),
 	}
-	image := ""
-	if len(resp.Images) > 0 {
-		image = resp.Images[0].URL
-	}
 	for _, it := range resp.Tracks.Items {
-		track := gossiprpc.SpotifyTrack{
-			ID:         it.ID,
-			Name:       it.Name,
-			Artists:    make([]string, 0, len(it.Artists)),
-			Album:      resp.Name,
-			DurationMS: it.DurationMS,
-			URL:        it.ExternalURLs.Spotify,
-			ImageURL:   image,
-		}
-		for _, a := range it.Artists {
-			track.Artists = append(track.Artists, a.Name)
-		}
-		reply.Tracks = append(reply.Tracks, track)
+		it.Album = resp.albumItem
+		reply.Tracks = append(reply.Tracks, *shapeTrack(it))
 	}
 	return truncateTracks(reply, limit), nil
 }

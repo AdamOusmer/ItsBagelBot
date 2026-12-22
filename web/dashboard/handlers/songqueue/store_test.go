@@ -28,6 +28,8 @@ type fakeBackend struct {
 	player    gossiprpc.SpotifyPlayerReply
 	status    spotifyrpc.RefreshTokenStatusReply
 	statusErr error
+	conflict  bool
+	patchErr  error
 }
 
 func (f *fakeBackend) rows(configs map[string]any) []projection.ModuleView {
@@ -47,6 +49,9 @@ func (f *fakeBackend) ListModulesForEditing(context.Context, string) ([]projecti
 }
 
 func (f *fakeBackend) PatchModule(_ context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
+	if f.conflict || f.patchErr != nil {
+		return services.ModulePatchResult{Conflict: f.conflict}, f.patchErr
+	}
 	f.enabled = patch.IsEnabled
 	for key, value := range patch.Partial {
 		f.configs[key] = value
@@ -131,7 +136,7 @@ func TestQueueLengthRoundTrip(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			backend := newBackend(map[string]any{"maxDepth": float64(100)})
 			store := songqueue.NewStore(backend, "1")
-			if _, err := store.SaveLimits(context.Background(), songqueue.Quotas{}, c.saved); err != nil {
+			if _, err := store.SaveLimits(context.Background(), songqueue.Limits{MaxDepth: c.saved}); err != nil {
 				t.Fatal(err)
 			}
 			view, _ := store.Read(context.Background())
@@ -173,7 +178,7 @@ func TestDisabledTriggersNormalizeAndSurviveLimitSaves(t *testing.T) {
 	if _, err := store.SaveDisabledTriggers(ctx, " !SONG, bogus, sr "); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveLimits(ctx, songqueue.Quotas{}, ptr(20)); err != nil {
+	if _, err := store.SaveLimits(ctx, songqueue.Limits{MaxDepth: ptr(20)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := backend.configs["disabledTriggers"]; got != "song,sr" {
@@ -218,7 +223,7 @@ func TestEnableLimitsAndRewardKeepRedeemMetadata(t *testing.T) {
 	if _, err := store.SetEnabled(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveLimits(ctx, songqueue.Quotas{}, ptr(5)); err != nil {
+	if _, err := store.SaveLimits(ctx, songqueue.Limits{MaxDepth: ptr(5)}); err != nil {
 		t.Fatal(err)
 	}
 	draft := services.RewardCore{Title: "Reward", Cost: 50, Color: "#ff0000", OnRedeem: "leave", ReplyMessage: "queued {songqueue:track}"}

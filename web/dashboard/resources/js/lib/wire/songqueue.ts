@@ -14,7 +14,36 @@ export interface QueueRow {
   title: string;
   artists: string;
   requester: string;
+  requesterId: string;
 }
+
+export interface SongRules {
+  maxPerArtist: number | null;
+  maxMinutes: number | null;
+  refuseExplicit: boolean;
+  refuseDuplicates: boolean;
+}
+
+export type SongBlockKind = 'track' | 'artist' | 'album';
+
+export interface SongBlock {
+  k: SongBlockKind;
+  id: string;
+  n: string;
+}
+
+export interface SongMatch extends SongBlock {
+  detail: string;
+}
+
+export interface BannedViewer {
+  id: string;
+  n: string;
+}
+
+export type SongListEdit =
+  | { action: 'block' | 'unblock'; entries: SongBlock[] }
+  | { action: 'ban' | 'unban'; entries: BannedViewer[] };
 
 export interface QueueView {
   current: QueueRow | null;
