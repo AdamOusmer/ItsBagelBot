@@ -71,15 +71,27 @@ page closing until stream end clears the schedule. Late heartbeats cannot start 
 new preview. Valkey coordinates observations across Gossip replicas and stores
 frames for SSE replay. Only Gossip contacts the upstream API.
 
-Until the first session result the watch shares chat profiles up to a minute old.
-When the played count increases it loads up to 12 ranked games, excluding decay.
-Gossip stores the newest match ID with the frame and requests only newer results
-on subsequent checks. It applies them oldest first, checking the pre-match Elo.
-A full page or an inconsistent score triggers a profile rebuild on the next poll.
-The watch reconciles with the profile every 30 minutes. After 15 minutes without
-a result it checks every five minutes until another result arrives.
-A third of the configured provider budget bounds overlay traffic, with 80% of that
-share used to pace checks. The provider's existing limits still apply.
+While any overlay is watched, one replica reads the [global match feed](internal/providers/mcsr/feed.go)
+every five seconds, the upstream cache lifetime. One request covers every channel, so traffic does not grow with
+overlays. The feed carries all match types. Gossip folds new matches, oldest first,
+into the stored [player](internal/providers/mcsr/player.go) and sends a frame to
+each channel following that player.
+
+A player's profile loads once, when tracking starts. A session already in progress
+also loads up to 12 ranked games. The profile loads again when the pre-match Elo
+does not match, on placements and decay, or after a feed gap longer than five pages.
+If the feed is unavailable, each channel falls back to a profile check every minute.
+The provider allows 3000 requests per ten minutes with `MCSR_API_KEY` and 500
+without it. `MCSR_RATE_LIMIT` overrides both. The feed owns 150 of those, so chat and
+overlay loads cannot stall it. A quarter of the rest is reserved for premium channels.
+Overlay profile loads get a third of the rest, with the same premium reserve. Opened
+premium overlays also load ahead of waiting free ones.
+
+The profile, session and last match endpoints answer from the tracked player while
+the feed is current. Head-to-head answers stay cached until the player's next match.
+Upstream ranks settle about a minute after a match, so each feed read overlaps the
+last 60 matches to pick up the new rank. After 30 minutes without a match, the
+profile endpoint loads the profile again on request.
 Consumers receive a compact frame on `overlays.state.<user_id>` and the gateway
 forwards it only to authorized MCSR sources.
 

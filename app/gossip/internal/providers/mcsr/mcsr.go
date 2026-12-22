@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -46,7 +47,12 @@ type Config struct {
 
 const providerName = "mcsr"
 
-const rateWindowSeconds = 600.0
+const (
+	rateWindowSeconds = 600.0
+	publicAllowance   = 500.0
+	keyedAllowance    = 3000.0
+	systemAllowance   = 150.0
+)
 
 type api struct {
 	watch         *Watch
@@ -56,7 +62,7 @@ type api struct {
 	limiter       *ratelimit.Limiter
 	buckets       core.Buckets
 	overlayBudget core.Buckets
-	spacing       time.Duration
+	systemBudget  core.Buckets
 }
 
 func New(cfg Config, d provider.Deps) provider.Provider {
@@ -79,22 +85,25 @@ func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
 		base = "https://api.mcsrranked.com"
 	}
 	var headers map[string]string
+	allowance := publicAllowance
 	if cfg.APIKey != "" {
 		headers = map[string]string{"Private-Key": cfg.APIKey}
+		allowance = keyedAllowance
 	}
 	if cfg.RateLimit <= 0 {
-		cfg.RateLimit = 500
+		cfg.RateLimit = allowance
 	}
-	const pollShare = 0.8
-	budget := max(1, cfg.RateLimit/3)
+	system := min(systemAllowance, cfg.RateLimit/2)
+	shared := cfg.RateLimit - system
+	budget := max(1, shared/3)
 	return &api{
-		overlayBudget: core.NewPacedBuckets("ratelimit:gossip:mcsr:overlays", budget, rateWindowSeconds, 4),
-		spacing:       time.Duration(rateWindowSeconds * float64(time.Second) / (budget * pollShare)),
+		systemBudget:  core.NewPacedBuckets("ratelimit:gossip:mcsr:system", system, rateWindowSeconds, 2*feedPages),
+		overlayBudget: core.NewPacedBuckets("ratelimit:gossip:mcsr:overlays", budget, rateWindowSeconds, math.Floor(budget/40)),
 		http:          b.Client(base, headers, httpTimeout),
 		cache:         d.Cache,
 		log:           d.Logger(),
 		limiter:       d.Limiter,
-		buckets:       core.NewBuckets("ratelimit:gossip:mcsr", cfg.RateLimit, rateWindowSeconds),
+		buckets:       core.NewBuckets("ratelimit:gossip:mcsr", shared, rateWindowSeconds),
 	}
 }
 
@@ -116,7 +125,6 @@ type userResponse struct {
 
 type snapshot struct {
 	Stream   string `json:"stream,omitempty"`
-	Premium  bool   `json:"premium,omitempty"`
 	Account  string `json:"account"`
 	Nickname string `json:"nickname"`
 	Elo      int    `json:"elo"`
@@ -193,6 +201,9 @@ func userKey(req gossiprpc.Request) string {
 }
 
 func (p *api) cachedUser(ctx context.Context, req gossiprpc.Request) (gossiprpc.McsrUserReply, error) {
+	if t, ok := p.watch.tracked(ctx, req.Account); ok && time.Since(time.Unix(t.At, 0)) < rankMaxAge {
+		return t.User, nil
+	}
 	key := userKey(req)
 	return core.Cached(ctx, p.cache, key, userTTL, 5*time.Minute, p.admit(req.IsPremium), func(ctx context.Context) (gossiprpc.McsrUserReply, error) {
 		return p.fetchUser(ctx, strings.TrimSpace(req.Account))
@@ -222,10 +233,7 @@ func (p *api) sessionStart(ctx context.Context, req gossiprpc.Request) any {
 	if account == "" || req.ChannelID == "" {
 		return gossiprpc.McsrSnapshotReply{Error: "missing account or channel"}
 	}
-	if err := p.enforceRateLimit(ctx, req.IsPremium); err != nil {
-		return gossiprpc.McsrSnapshotReply{Error: friendlyError(err)}
-	}
-	user, err := p.fetchUser(ctx, account)
+	user, err := p.baseline(ctx, req)
 	if err != nil {
 		if msg := friendlyError(err); msg != "" {
 			return gossiprpc.McsrSnapshotReply{Error: msg}
@@ -237,9 +245,6 @@ func (p *api) sessionStart(ctx context.Context, req gossiprpc.Request) any {
 		log.Warn("mcsr snapshot write failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 		return gossiprpc.McsrSnapshotReply{Error: "snapshot store failed"}
 	}
-	core.StoreCached(ctx, p.cache, core.StoreRequest[gossiprpc.McsrUserReply]{
-		Key: userKey(req), TTL: userTTL, NegativeTTL: negativeTTL, Value: user,
-	})
 	if err := p.watch.session(ctx, req.ChannelID, feed.RankedFrame{Active: true, Elo: user.Elo}); err != nil {
 		log.Warn("ranked session scheduling failed", zap.Error(err))
 		return gossiprpc.McsrSnapshotReply{Error: "session schedule failed"}
@@ -247,9 +252,35 @@ func (p *api) sessionStart(ctx context.Context, req gossiprpc.Request) any {
 	return gossiprpc.McsrSnapshotReply{Nickname: user.Nickname, Elo: user.Elo}
 }
 
+func (p *api) freshUser(ctx context.Context, req gossiprpc.Request, admit func(context.Context) error) (gossiprpc.McsrUserReply, error) {
+	if err := admit(ctx); err != nil {
+		return gossiprpc.McsrUserReply{}, err
+	}
+	user, err := p.fetchUser(ctx, req.Account)
+	if err != nil {
+		return user, err
+	}
+	core.StoreCached(ctx, p.cache, core.StoreRequest[gossiprpc.McsrUserReply]{
+		Key: userKey(req), TTL: userTTL, NegativeTTL: negativeTTL, Value: user,
+	})
+	return user, nil
+}
+
+func (p *api) baseline(ctx context.Context, req gossiprpc.Request) (gossiprpc.McsrUserReply, error) {
+	admit := p.admit(req.IsPremium)
+	if p.watch == nil {
+		return p.freshUser(ctx, req, admit)
+	}
+	if t, ok := p.watch.tracked(ctx, req.Account); ok {
+		return t.User, p.watch.follow(ctx, t.id(), req.ChannelID)
+	}
+	t, err := p.watch.sync(ctx, syncRequest{Request: req, admit: admit})
+	return t.User, err
+}
+
 func (p *api) writeSnapshot(ctx context.Context, req gossiprpc.Request, user gossiprpc.McsrUserReply, stream string) error {
 	return p.cache.SetJSON(ctx, snapshotKey(req.ChannelID), snapshot{
-		Stream: stream, Premium: req.IsPremium,
+		Stream:   stream,
 		Account:  strings.ToLower(strings.TrimSpace(req.Account)),
 		Nickname: user.Nickname,
 		Elo:      user.Elo,
@@ -355,6 +386,7 @@ func sessionDelta(user gossiprpc.McsrUserReply, snap snapshot) gossiprpc.McsrSes
 type matchPlayer struct {
 	UUID     string `json:"uuid"`
 	Nickname string `json:"nickname"`
+	EloRank  *int   `json:"eloRank"`
 }
 
 type matchChange struct {
@@ -370,6 +402,7 @@ type matchResultRef struct {
 
 type matchInfo struct {
 	ID          int64          `json:"id"`
+	Type        int            `json:"type"`
 	Date        int64          `json:"date"`
 	SeedType    *string        `json:"seedType"`
 	BastionType *string        `json:"bastionType"`
@@ -520,8 +553,13 @@ func (p *api) fetchLastMatch(ctx context.Context, account string, season int) (m
 }
 
 func (p *api) cachedLastMatch(ctx context.Context, account string, season int, isPremium bool) (matchesResponse, error) {
-	key := core.Key(providerName, "last-match", mcsrCacheID(account, season))
-	return core.Cached(ctx, p.cache, key, lastMatchTTL, negativeTTL, p.admit(isPremium), func(ctx context.Context) (matchesResponse, error) {
+	if season == 0 {
+		if t, _ := p.watch.tracked(ctx, account); t.Last != nil {
+			return matchesResponse{Data: []matchInfo{*t.Last}}, nil
+		}
+	}
+	id, ttl := p.settled(ctx, mcsrCacheID(account, season), account, lastMatchTTL)
+	return core.Cached(ctx, p.cache, core.Key(providerName, "last-match", id), ttl, negativeTTL, p.admit(isPremium), func(ctx context.Context) (matchesResponse, error) {
 		return p.fetchLastMatch(ctx, account, season)
 	})
 }
@@ -547,8 +585,8 @@ func (p *api) fetchVersus(ctx context.Context, q versusQuery) (versusResponse, e
 
 func (p *api) cachedVersus(ctx context.Context, q versusQuery, isPremium bool) (versusResponse, error) {
 	id := mcsrCacheID(q.A, q.Season) + "|" + strings.ToLower(strings.TrimSpace(q.B))
-	key := core.Key(providerName, "versus", id)
-	return core.Cached(ctx, p.cache, key, recordTTL, negativeTTL, p.admit(isPremium), func(ctx context.Context) (versusResponse, error) {
+	id, ttl := p.settled(ctx, id, q.A, recordTTL)
+	return core.Cached(ctx, p.cache, core.Key(providerName, "versus", id), ttl, negativeTTL, p.admit(isPremium), func(ctx context.Context) (versusResponse, error) {
 		return p.fetchVersus(ctx, q)
 	})
 }

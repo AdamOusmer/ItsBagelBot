@@ -116,10 +116,19 @@ func (w WatchedDue) Take(ctx context.Context, client valkey_go.Client) (string, 
 	return member, time.Duration(delay) * time.Millisecond, err
 }
 
-var postponeWatched = valkey_go.NewLuaScript(serverMillis + `
-return redis.call('ZADD', KEYS[1], 'XX', 'GT', now + tonumber(ARGV[2]), ARGV[1])`)
+type WatchedWake struct {
+	Member string
+	First  bool
+}
 
-func (w WatchedDue) Postpone(ctx context.Context, client valkey_go.Client, entry DueEntry) error {
-	args := []string{entry.Member, strconv.FormatInt(entry.After.Milliseconds(), 10)}
-	return postponeWatched.Exec(ctx, client, []string{w.Key}, args).Error()
+func (w WatchedDue) Wake(ctx context.Context, client valkey_go.Client, wake WatchedWake) error {
+	score := 1.0
+	if wake.First {
+		score = 0
+	}
+	return client.Do(ctx, client.B().Zadd().Key(w.Key).Xx().ScoreMember().ScoreMember(score, wake.Member).Build()).Error()
+}
+
+func (w WatchedDue) Watched(ctx context.Context, client valkey_go.Client) (int64, error) {
+	return client.Do(ctx, client.B().Zcard().Key(w.Key).Build()).AsInt64()
 }
