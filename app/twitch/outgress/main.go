@@ -305,6 +305,7 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 
 		LoadBroadcasterToken: d.loadBroadcasterToken,
 		RewardSnapshots:      worker.NewRewardSnapshots(d.valkey),
+		ChatHealth:           registry,
 	}
 	build := func(name string, lane worker.Lane) *worker.Worker {
 		cfg := base

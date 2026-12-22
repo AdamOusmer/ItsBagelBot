@@ -185,6 +185,8 @@ func channelFromFields(broadcasterID channelID, fields map[string]string) manage
 		BlockedAt:      unixField(epochSeconds(fields["blocked_at"])),
 		GrantState:     manage.GrantState(fields["grant_state"]),
 		GrantCheckedAt: unixField(epochSeconds(fields["grant_checked_at"])),
+		ChatDropCode:   fields["chat_drop_code"],
+		ChatDroppedAt:  unixField(epochSeconds(fields["chat_dropped_at"])),
 	}
 }
 
@@ -304,6 +306,19 @@ func (r *Registry) MarkBlocked(ctx context.Context, ch manage.Channel) error {
 		return err
 	}
 	return r.afterChannelUpdate(ctx, channelID(ch.BroadcasterID))
+}
+
+func (r *Registry) SetChatDrop(ctx context.Context, broadcasterID, code string) error {
+	now := strconv.FormatInt(time.Now().Unix(), 10)
+	update := pkg_valkey.HashFieldsUpdate{
+		Key:      keyPrefix + broadcasterID,
+		Defaults: map[string]string{"enabled": "1"},
+		Fields:   map[string]string{"chat_drop_code": code, "chat_dropped_at": now, "updated_at": now},
+	}
+	if err := update.Apply(ctx, r.client, pkg_valkey.Membership{Key: indexKey, Member: broadcasterID, Include: true}); err != nil {
+		return err
+	}
+	return r.afterChannelUpdate(ctx, channelID(broadcasterID))
 }
 
 func (r *Registry) SetGrantState(ctx context.Context, broadcasterID string, state manage.GrantState) error {

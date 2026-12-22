@@ -153,3 +153,15 @@ func TestUnhealthySetDropsErasedAndExpiredChannels(t *testing.T) {
 	require.NoError(t, r.PruneHot(ctx))
 	require.Empty(t, unhealthyMembers(t, r))
 }
+
+func TestChatDropIsStoredAndCleared(t *testing.T) {
+	r := New(valkeytest.Spawn(t))
+	for _, code := range []string{"followers_only_mode", ""} {
+		require.NoError(t, r.SetChatDrop(t.Context(), "42", code))
+		ch, found, err := r.Get(t.Context(), "42")
+		require.NoError(t, err)
+		require.True(t, found && ch.Enabled)
+		require.Equal(t, code, ch.ChatDropCode)
+		require.WithinDuration(t, time.Now(), ch.ChatDroppedAt, 5*time.Second)
+	}
+}

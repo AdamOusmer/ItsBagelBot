@@ -54,7 +54,7 @@
   const logo = $derived(data.isPremium ? SITE_LOGO.premium : SITE_LOGO.standard);
   const isDelegate = $derived(!!data.delegateOf);
 
-  type Conn = { signals: ConnSignals; ui: ConnUi };
+  type Conn = { signals: ConnSignals; ui: ConnUi; chatDrop: string };
 
   function liveUi(c: Conn): ConnUi {
     return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state as ConnSignals['sub'], lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
@@ -145,7 +145,7 @@
     pending = null;
   }
 
-  let sub = $state<{ state: string; error: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
+  let sub = $state<{ state: string; error: string; chatDrop?: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
   let actionBusy = $state(false);
   let stopPoll: (() => void) | null = null;
 
@@ -239,6 +239,28 @@
       }
     };
   }
+
+  const CHAT_TEST_WAIT_MS = 3000;
+  let chatTestBusy = $state(false);
+
+  function reportChatTest() {
+    if (sub?.chatDrop === '') toast('success', t('overview.chatTestPassed'));
+    else toast('danger', t('overview.chatTestBlocked'));
+  }
+
+  function chatTestSubmit() {
+    chatTestBusy = true;
+    return async ({ result }: Enhanced) => {
+      if (result.type === 'success') {
+        await new Promise((done) => setTimeout(done, CHAT_TEST_WAIT_MS));
+        await refreshSub();
+        reportChatTest();
+      } else {
+        toast('danger', t('overview.actionFailed'));
+      }
+      chatTestBusy = false;
+    };
+  }
 </script>
 
 <section class="screen active overview-study">
@@ -323,7 +345,7 @@
         <AnsweredTonight top={commands.top ?? []} answered={live.answered ?? answered} />
       {/await}
 
-      {#await Promise.all([deferred(data.commands), deferred(data.shares)]) then [cd, sh]}
+      {#await Promise.all([deferred(data.commands), deferred(data.shares), deferred(data.conn)]) then [cd, sh, c]}
         <NeedsAttention
           active={cd.active}
           total={cd.total}
@@ -331,6 +353,9 @@
           pendingShares={sh.pending}
           sharesOk={sh.ok}
           twitchScopeGap={data.twitchScopeGap}
+          chatDrop={sub?.chatDrop ?? c.chatDrop}
+          {chatTestBusy}
+          {chatTestSubmit}
         />
       {/await}
 

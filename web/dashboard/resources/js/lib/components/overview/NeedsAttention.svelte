@@ -2,6 +2,8 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -15,7 +17,10 @@
     commandsOk = true,
     pendingShares = 0,
     sharesOk = true,
-    twitchScopeGap = false
+    twitchScopeGap = false,
+    chatDrop = '',
+    chatTestBusy = false,
+    chatTestSubmit
   }: {
     active: number;
     total: number;
@@ -23,7 +28,16 @@
     pendingShares?: number;
     sharesOk?: boolean;
     twitchScopeGap?: boolean;
+    chatDrop?: string;
+    chatTestBusy?: boolean;
+    chatTestSubmit: SubmitFunction;
   } = $props();
+
+  const chatDropText = $derived.by(() => {
+    if (chatDrop === 'followers_only_mode') return t('overview.issueChatFollowers');
+    if (chatDrop === 'automod_held') return t('overview.issueChatAutomod');
+    return t('overview.issueChatBlocked');
+  });
 
   type Issue = { id: string; text: string; cta: string; href: string; reload?: boolean };
 
@@ -58,10 +72,22 @@
   });
 </script>
 
-{#if issues.length}
+{#if chatDrop || issues.length}
   <section class="ov-attention" aria-labelledby="ov-attention-h">
     <Heading level={6} as="h2" variant="title" id="ov-attention-h">{t('overview.attentionHeading')}</Heading>
     <ul class="ov-attention__list">
+      {#if chatDrop}
+        <li>
+          <AlertBanner tone="warning" flush role="note" stack>
+            {chatDropText}
+            {#snippet actions()}
+              <form method="POST" action="?/testChat" use:enhance={chatTestSubmit}>
+                <Button variant="secondary" type="submit" busy={chatTestBusy}>{t('overview.issueChatTestCta')}</Button>
+              </form>
+            {/snippet}
+          </AlertBanner>
+        </li>
+      {/if}
       {#each issues as issue (issue.id)}
         <li>
           {#if issue.id === 'pending-invites'}
