@@ -116,6 +116,6 @@ func TestProjectedTimerActivationBypassesStaleInactiveFlags(t *testing.T) {
 	f.store.flagsCache.Set(f.bid, chatFlags{})
 	views := map[string]projection.ModuleView{timersModuleName: {IsEnabled: true, Configs: []byte(`{"timers":[{"enabled":true,"minChatLines":1}]}`)}}
 	f.store.countChatLine(t.Context(), f.bid, projectedChatFlags(views))
-	require.Eventually(t, func() bool { return f.chatLogSize(t) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return f.chatLogSize(t) == 1 }, 5*chatLineFlushInterval, 5*time.Millisecond)
 	require.Zero(t, reader.moduleReads)
 }
