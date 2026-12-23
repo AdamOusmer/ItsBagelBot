@@ -12,14 +12,14 @@
 
   const SHOWN = 6;
   const PHONE_COLS = 3;
-  const cols = ['colStream', 'colLength', 'colMessages', 'colAnswered', 'colRewards', 'colPoints'] as const;
+  const cols = ['stream', 'length', 'messages', 'answered', 'rewards', 'points'] as const;
 </script>
 
 <section class="ov-recent">
-  <CardHead variant="list" title={t('overview.recentStreams')} headingLevel={2} />
-  <Table label={t('overview.recentStreams')} compact>
+  <CardHead variant="list" title={t('overview.streams.recent')} headingLevel={2} />
+  <Table label={t('overview.streams.recent')} compact>
     <thead><tr>
-      {#each cols as col, i (col)}<th scope="col" class:r={i > 0} class:wide={i >= PHONE_COLS}><bb-fit><span data-fit="">{t(`overview.${col}`)}</span></bb-fit></th>{/each}
+      {#each cols as col, i (col)}<th scope="col" class:r={i > 0} class:wide={i >= PHONE_COLS}><bb-fit><span data-fit="">{t(`overview.streams.${col}`)}</span></bb-fit></th>{/each}
     </tr></thead>
     <tbody>
       {#each streams.slice(0, SHOWN) as stream (stream.startedAt)}

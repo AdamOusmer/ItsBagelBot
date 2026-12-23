@@ -101,14 +101,14 @@
           <ChatVolumeChart {now} {volume} />
         {:else if history.month.streams}
           <div class="ov-stream__month">
-            <Text as="span" size="sm">{t('overview.last30Days')}</Text>
+            <Text as="span" size="sm">{t('overview.streams.last30Days')}</Text>
             <FactList>
-              <Fact fit term={t('overview.monthStreams')}>{history.month.streams.toLocaleString(locale)}</Fact>
-              <Fact fit term={t('overview.monthLive')}>{formatDuration(history.month.minutes)}</Fact>
-              <Fact fit term={t('overview.colMessages')}>{history.month.messages.toLocaleString(locale)}</Fact>
-              <Fact fit term={t('overview.colAnswered')}>{history.month.answered.toLocaleString(locale)}</Fact>
-              <Fact fit term={t('overview.colRewards')}>{history.month.redemptions.toLocaleString(locale)}</Fact>
-              <Fact fit term={t('overview.colPoints')}>{history.month.points.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.count')}>{history.month.streams.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.timeLive')}>{formatDuration(history.month.minutes)}</Fact>
+              <Fact fit term={t('overview.streams.messages')}>{history.month.messages.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.answered')}>{history.month.answered.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.rewards')}>{history.month.redemptions.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.points')}>{history.month.points.toLocaleString(locale)}</Fact>
             </FactList>
           </div>
         {/if}
