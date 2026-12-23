@@ -5,8 +5,6 @@
   "description": "Les modules système mettent à jour ces compteurs partagés du bot.",
   "degraded": "Le service de fidélité est injoignable. Les compteurs sont temporairement indisponibles.",
   "search": "Rechercher par nom",
-  "count": "{n} compteurs",
-  "countOne": "1 compteur",
   "add": "Nouveau compteur",
   "addCta": "Créer",
   "newTitle": "Nouveau compteur",

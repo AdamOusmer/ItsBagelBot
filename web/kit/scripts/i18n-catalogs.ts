@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { createHash } from 'node:crypto';
-import type { Plugin } from 'vite';
+import type { Plugin, ViteDevServer } from 'vite';
 import type { MessageTree } from '../lib/i18n/types.ts';
 import { LOCALES_DIR, consoleLocales, readConsoleTree } from '../lib/i18n/tree-fs.ts';
 
@@ -110,6 +110,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
   let cached: Catalogs | undefined;
   let sliced = false;
   let urlBase = '/';
+  let devServer: ViteDevServer | undefined;
   const catalogs = () => (cached ??= assemble(options));
 
   return {
@@ -134,7 +135,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
       return [
         `export const locales = ${toCode(locales)};`,
         `export const localeNames = ${toCode(names)};`,
-        `export const urls = ${toCode(sliced ? {} : servedAt(fileNames, urlBase))};`,
+        `export const urls = ${toCode(sliced ? {} : servedAt(fileNames, devServer?.resolvedUrls?.local[0] ?? urlBase))};`,
         `export const sliced = ${sliced};`,
         `export const loaders = {${loaders}};`
       ].join('\n');
@@ -144,6 +145,7 @@ export function i18nCatalogs({ exclude = [], source = { locales: consoleLocales,
       for (const [fileName, source] of Object.entries(catalogs().files)) this.emitFile({ type: 'asset', fileName, source });
     },
     configureServer(server) {
+      devServer = server;
       server.watcher.add(LOCALES_DIR);
       server.watcher.on('change', (file) => {
         if (!file.startsWith(`${LOCALES_DIR}/`)) return;

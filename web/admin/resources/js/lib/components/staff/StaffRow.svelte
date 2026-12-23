@@ -48,12 +48,12 @@
     {#snippet marks()}
       <span class="marks">
         <span class="mark bb-fit-box">
-          <StatePill tone={member.role}><bb-fit><span data-fit>{t(ROLE_LABEL[member.role])}</span></bb-fit></StatePill>
+          {#if !member.active}
+            <StatePill tone="inactive"><bb-fit><span data-fit>{t('admin.staff.inactiveChip')}</span></bb-fit></StatePill>
+          {/if}
         </span>
         <span class="mark bb-fit-box">
-          <StatePill tone={member.active ? 'free' : 'inactive'}>
-            <bb-fit><span data-fit>{t(member.active ? 'admin.staff.activeChip' : 'admin.staff.inactiveChip')}</span></bb-fit>
-          </StatePill>
+          <StatePill tone={member.role}><bb-fit><span data-fit>{t(ROLE_LABEL[member.role])}</span></bb-fit></StatePill>
         </span>
       </span>
     {/snippet}
@@ -67,7 +67,7 @@
 
   .marks {
     display: inline-grid;
-    grid-template-columns: 7.5rem 5.25rem;
+    grid-template-columns: 5.25rem 7.5rem;
     gap: var(--bb-space-1);
     align-items: center;
   }

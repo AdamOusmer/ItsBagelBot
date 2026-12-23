@@ -2,121 +2,92 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import StatTile from '@bagel/ui/svelte/StatTile.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
+  import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { DeployPlanResult, DeployRunSummary, DeployRunsResult } from '#lib/deploys/types';
+  import { localDates } from '#lib/local-dates';
   import { KIND_KEY, RUN_STATE_KEY, STAGE_KEY, currentStageId, runName, shortSha } from './view';
 
   let { planned, runs }: { planned: Promise<DeployPlanResult>; runs: Promise<DeployRunsResult> } = $props();
   const { t, locale } = getI18n();
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  const { ago } = localDates(locale);
 
-  function relativeTime(iso: string): string {
-    const time = Date.parse(iso);
-    if (!Number.isFinite(time)) return '';
-    const minutes = Math.max(0, Math.round((Date.now() - time) / 60_000));
-    if (minutes < 60) return relative.format(-minutes, 'minute');
-    const hours = Math.round(minutes / 60);
-    if (hours < 48) return relative.format(-hours, 'hour');
-    return relative.format(-Math.round(hours / 24), 'day');
-  }
+  let plan = $state.raw<{ value: DeployPlanResult; unreachable: boolean }>();
+  let runResult = $state.raw<DeployRunsResult>();
+
+  $effect(() => {
+    let current = true;
+    planned.then(
+      (value) => current && (plan = { value, unreachable: false }),
+      () => current && (plan = { value: { plan: null, planError: null }, unreachable: true })
+    );
+    return () => { current = false; };
+  });
+
+  $effect(() => {
+    let current = true;
+    runs.then(
+      (value) => current && (runResult = value),
+      () => current && (runResult = { runs: [], active: null, runsError: null })
+    );
+    return () => { current = false; };
+  });
+
+  const unknownLabel = $derived(t('admin.deploys.unknown'));
 
   function lastDelta(last: DeployRunSummary): string {
-    return [t(KIND_KEY[last.kind]), t(RUN_STATE_KEY[last.state]), relativeTime(last.updated_at)].filter(Boolean).join(' · ');
+    return [t(KIND_KEY[last.kind]), t(RUN_STATE_KEY[last.state]), ago(last.updated_at)].filter(Boolean).join(' · ');
   }
+
+  const planAlert = $derived.by(() => {
+    if (!plan) return '';
+    if (plan.unreachable) return t('admin.deploys.planUnavailable');
+    return plan.value.planError ? t('admin.deploys.planError', { error: plan.value.planError }) : '';
+  });
+
+  const liveStat = $derived.by<Stat>(() => {
+    const label = t('admin.deploys.statusLive');
+    if (!plan) return { label, value: undefined, note: '' };
+    const live = plan.value.plan?.live_version;
+    return { label, value: live ?? unknownLabel, note: live ? shortSha(plan.value.plan?.live_sha) : '' };
+  });
+
+  const clusterStat = $derived.by<Stat>(() => {
+    const label = t('admin.deploys.statusCluster');
+    if (!runResult || !plan) return { label, value: undefined, note: '' };
+    if (runResult.active) {
+      return { label, value: t('admin.deploys.rolling'), note: t(STAGE_KEY[currentStageId(runResult.active)]) };
+    }
+    if (!plan.value.plan) return { label, value: unknownLabel, note: '' };
+    const inSync = plan.value.plan.in_sync;
+    return {
+      label,
+      value: t(inSync ? 'admin.deploys.inSync' : 'admin.deploys.drifted'),
+      note: t(inSync ? 'admin.deploys.syncedDelta' : 'admin.deploys.behindDelta')
+    };
+  });
+
+  const lastRunStat = $derived.by<Stat>(() => {
+    const label = t('admin.deploys.statusLastRun');
+    const result = runResult;
+    if (!result) return { label, value: undefined, note: '' };
+    if (result.runsError) return { label, value: unknownLabel, note: '' };
+    const last = result.runs.find((run) => run.id !== result.active?.id);
+    if (!last) return { label, value: t('admin.deploys.none'), note: '' };
+    return { label, value: runName(last) || t(KIND_KEY[last.kind]), note: lastDelta(last), href: `/deploys/${encodeURIComponent(last.id)}` };
+  });
+
+  const stats = $derived([liveStat, clusterStat, lastRunStat]);
 </script>
 
-{#snippet unknownTile(label: string)}
-  <StatTile inline static text fitCopy flat label={t(label)} value={t('admin.deploys.unknown')} />
-{/snippet}
-
-{#snippet planAlert(message: string)}
-  <div class="tile-alert">
-    <AlertBanner tone="danger" flush>{message}</AlertBanner>
-  </div>
-{/snippet}
-
-{#snippet clusterPlan()}
-  {#await planned}
-    <Skeleton variant="block" height="100%" />
-  {:then { plan }}
-    {#if plan?.active_run_id}
-      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')} value={t('admin.deploys.rolling')} />
-    {:else if plan}
-      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')}
-        tone={plan.in_sync ? 'success' : 'accent'} value={t(plan.in_sync ? 'admin.deploys.inSync' : 'admin.deploys.drifted')}
-        delta={t(plan.in_sync ? 'admin.deploys.syncedDelta' : 'admin.deploys.behindDelta')} />
-    {:else}
-      {@render unknownTile('admin.deploys.statusCluster')}
-    {/if}
-  {:catch}
-    {@render unknownTile('admin.deploys.statusCluster')}
-  {/await}
-{/snippet}
-
-<Grid cols={3} gap={3} stackAt="md">
-  <div class="tile">
-    {#await planned}
-      <Skeleton variant="block" height="100%" />
-    {:then { plan, planError }}
-      {#if planError}
-        {@render planAlert(t('admin.deploys.planError', { error: planError }))}
-      {:else}
-        <StatTile inline static text fitCopy flat tone={plan?.live_version ? 'accent' : undefined} label={t('admin.deploys.statusLive')}
-          value={plan?.live_version ?? t('admin.deploys.unknown')} delta={shortSha(plan?.live_sha)} />
-      {/if}
-    {:catch}
-      {@render planAlert(t('admin.deploys.planUnavailable'))}
-    {/await}
-  </div>
-
-  <div class="tile">
-    {#await runs}
-      <Skeleton variant="block" height="100%" />
-    {:then { active }}
-      {#if active}
-        <StatTile inline static text fitCopy flat label={t('admin.deploys.statusCluster')}
-          value={t('admin.deploys.rolling')} delta={t(STAGE_KEY[currentStageId(active)])} />
-      {:else}
-        {@render clusterPlan()}
-      {/if}
-    {:catch}
-      {@render clusterPlan()}
-    {/await}
-  </div>
-
-  <div class="tile">
-    {#await runs}
-      <Skeleton variant="block" height="100%" />
-    {:then result}
-      {@const last = result.runs.find((run) => run.id !== result.active?.id)}
-      <StatTile inline static text fitCopy flat label={t('admin.deploys.statusLastRun')}
-        value={last ? runName(last) || t(KIND_KEY[last.kind]) : t(result.runsError ? 'admin.deploys.unknown' : 'admin.deploys.none')}
-        delta={last ? lastDelta(last) : ''}>
-        {#snippet trailing()}
-          {#if last}
-            <TextLink href="/deploys/{encodeURIComponent(last.id)}" label={t('admin.deploys.openLast')} size="var(--bb-text-xs)" />
-          {/if}
-        {/snippet}
-      </StatTile>
-    {:catch}
-      {@render unknownTile('admin.deploys.statusLastRun')}
-    {/await}
-  </div>
-</Grid>
+<div class="status">
+  <StatRow even {stats} />
+  {#if planAlert}<AlertBanner tone="danger">{planAlert}</AlertBanner>{/if}
+</div>
 
 <style>
-  .tile {
+  .status {
     display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    min-inline-size: 0;
-    min-block-size: 6rem;
-  }
-  .tile-alert {
-    min-block-size: 0;
-    overflow-wrap: anywhere;
+    gap: var(--bb-space-3);
   }
 </style>

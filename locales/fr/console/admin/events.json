@@ -1,8 +1,7 @@
 {
-  "titlePre": "Flux du cycle de vie des ",
+  "titlePre": "Événements des ",
   "titleEm": "shards",
   "description": "Historique récent et suivi en direct des connexions de shards, des liaisons Conduit et des déconnexions.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Tonalité de l’événement",
   "searchPlaceholder": "Rechercher des événements…",
   "pauseLabel": "Mettre le flux en pause",

@@ -1,8 +1,6 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -48,13 +46,8 @@
       <ul class="bb-list">
         {#each result.campaigns as campaign (campaign.id)}
           <ManagementRow as="li" href={`/campaigns/${campaign.id}`} title={campaign.name} meta={meta(campaign)}>
-            {#snippet leading()}
-              <IconTile size="sm"><Icon name="bell" size={16} /></IconTile>
-            {/snippet}
             {#snippet marks()}
-              <span class="campaign-status">
-                <Badge shape="status" tone={CAMPAIGN_STATUS[campaign.status].tone}><bb-fit><span data-fit>{t(CAMPAIGN_STATUS[campaign.status].label)}</span></bb-fit></Badge>
-              </span>
+              <Badge tone={CAMPAIGN_STATUS[campaign.status].tone}>{t(CAMPAIGN_STATUS[campaign.status].label)}</Badge>
             {/snippet}
           </ManagementRow>
         {/each}
@@ -70,10 +63,5 @@
 
   .history-error {
     padding: var(--bb-space-3) var(--bb-space-4);
-  }
-
-  .campaign-status {
-    display: inline-grid;
-    inline-size: 6.5rem;
   }
 </style>

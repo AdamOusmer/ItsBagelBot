@@ -6,6 +6,7 @@
   "degraded": "Giveaway history is temporarily unavailable.",
   "unavailable": "This giveaway could not be loaded. Try again shortly.",
   "newTitle": "Create a giveaway draft",
+  "newCta": "New giveaway",
   "fieldTitle": "Title",
   "fieldTitlePlaceholder": "September community giveaway",
   "fieldReason": "Internal reason",

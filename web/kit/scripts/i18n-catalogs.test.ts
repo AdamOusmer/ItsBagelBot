@@ -50,6 +50,18 @@ describe('i18nCatalogs', () => {
     expect([relative.en, published.en]).toEqual([urls.en, `/build${urls.en}`]);
   });
 
+  test('serves dev catalogs from the Vite origin when another server renders the page', () => {
+    const plugin = i18nCatalogs() as unknown as Hooks & { configureServer: Hook };
+    plugin.configResolved({ base: '/', command: 'serve' });
+    plugin.configureServer({
+      watcher: { add() {}, on() {} },
+      middlewares: { use() {} },
+      resolvedUrls: { local: ['http://localhost:5175/'], network: [] }
+    });
+    const entry = plugin.load(String(plugin.resolveId('virtual:bagel-i18n')), { ssr: false }) as string;
+    expect(JSON.parse(/export const urls = (.*);/.exec(entry)![1]).en).toStartWith('http://localhost:5175/_app/immutable/i18n/en.');
+  });
+
   test('exposes locale display names without loading catalogs', () => {
     expect(names.fr).toBe('Français');
   });

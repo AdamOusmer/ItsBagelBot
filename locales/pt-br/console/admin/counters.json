@@ -5,8 +5,6 @@
   "description": "Os módulos do sistema atualizam estes contadores compartilhados do bot.",
   "degraded": "O serviço de fidelidade está inacessível. Os contadores estão temporariamente indisponíveis.",
   "search": "Buscar por nome",
-  "count": "Contadores: {n}",
-  "countOne": "1 contador",
   "add": "Novo contador",
   "addCta": "Criar",
   "newTitle": "Novo contador",

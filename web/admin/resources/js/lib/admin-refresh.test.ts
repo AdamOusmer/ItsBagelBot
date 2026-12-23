@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adminRefresh, userRefresh } from './admin-refresh.ts';
 
-test('overview refreshes live data and the selected enrollment window without duplicating fleet polls', () => {
+test('overview refreshes every live panel at once and leaves the bot check to the slow pass', () => {
   const keys = adminRefresh('Admin/Overview', false);
-  for (const key of ['accountStats', 'enrollment', 'days', 'liveCount', 'health', 'recentNotifications']) {
+  for (const key of ['accountStats', 'enrollment', 'days', 'liveCount', 'health', 'fleet', 'trials', 'recentNotifications']) {
     assert.ok(keys.includes(key));
   }
-  for (const key of ['fleet', 'trials', 'bot']) assert.ok(!keys.includes(key));
+  assert.ok(!keys.includes('bot'));
   assert.ok(adminRefresh('Admin/Overview', true).includes('bot'));
 });
 

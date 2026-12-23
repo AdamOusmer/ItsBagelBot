@@ -61,6 +61,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				appmiddleware.Locale(),
 				appmiddleware.StaffGate(),
 				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				appmiddleware.RootLang(),
 			)
 		},
 		Errors:    web.Errors{Respond: errorpage.Respond},

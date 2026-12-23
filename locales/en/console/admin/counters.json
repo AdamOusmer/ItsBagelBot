@@ -5,8 +5,6 @@
   "description": "System modules update these shared bot counters.",
   "degraded": "The loyalty service is unreachable. Counters are temporarily unavailable.",
   "search": "Search by name",
-  "count": "{n} counters",
-  "countOne": "1 counter",
   "add": "New counter",
   "addCta": "Create",
   "newTitle": "New counter",

@@ -1,11 +1,11 @@
 {
-  "dau": "Aktive Kanäle, gestern",
-  "wau": "Aktive Kanäle, letzte volle Woche",
-  "mau": "Aktive Kanäle, letzter voller Monat",
-  "stickiness": "Täglich zu monatlich aktiv",
-  "accounts": "Konten, letzter Snapshot",
-  "botShare": "Konten mit aktiviertem Bot",
+  "dau": "Aktiv, gestern",
+  "wau": "Aktiv, letzte Woche",
+  "mau": "Aktiv, letzter Monat",
+  "stickiness": "Täglich/monatlich",
+  "accounts": "Konten",
+  "botShare": "Bot aktiviert",
   "paid": "Bezahlte Konten",
-  "signups": "Registrierungen im Zeitraum",
+  "signups": "Registrierungen",
   "paidShare": "{share} aller Konten"
 }

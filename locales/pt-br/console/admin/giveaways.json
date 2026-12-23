@@ -6,6 +6,7 @@
   "degraded": "O histórico de sorteios está temporariamente indisponível.",
   "unavailable": "Não foi possível carregar este sorteio. Tente novamente em instantes.",
   "newTitle": "Criar rascunho de sorteio",
+  "newCta": "Novo sorteio",
   "fieldTitle": "Título",
   "fieldTitlePlaceholder": "Sorteio da comunidade de setembro",
   "fieldReason": "Motivo interno",

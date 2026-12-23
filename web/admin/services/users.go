@@ -172,6 +172,14 @@ func (s *Services) TokenStatus(ctx context.Context, ref UserRef) (usersrpc.Admin
 	})
 }
 
+func (s *Services) BotConnected(ctx context.Context, actorID string) (bool, error) {
+	if s.Config.Bot.UserID == "" {
+		return false, nil
+	}
+	status, err := s.TokenStatus(ctx, UserRef{ActorID: actorID, UserID: s.Config.Bot.UserID})
+	return status.Present, err
+}
+
 func (s *Services) UserStats(ctx context.Context, actorID string) (usersrpc.AdminStats, error) {
 	return fabric.Read(ctx, s.Fabric, statsKey, "stats", func(ctx context.Context) (usersrpc.AdminStats, error) {
 		reply, err := s.userCall(ctx, verbStats, usersrpc.AdminRequest{ActorID: actorID}, rpc.ReadTimeout)

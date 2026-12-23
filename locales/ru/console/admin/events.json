@@ -1,8 +1,7 @@
 {
-  "titlePre": "Шарды: ",
-  "titleEm": "лента жизненного цикла",
+  "titlePre": "События ",
+  "titleEm": "шардов",
   "description": "Недавняя история и обновления в реальном времени: подключения шардов, привязки Conduit и отключения.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Тип события",
   "searchPlaceholder": "Поиск событий…",
   "pauseLabel": "Приостановить ленту",

@@ -5,8 +5,6 @@
   "description": "I moduli di sistema aggiornano questi contatori condivisi del bot.",
   "degraded": "Il servizio fedeltà non è raggiungibile. I contatori non sono disponibili al momento.",
   "search": "Cerca per nome",
-  "count": "{n} contatori",
-  "countOne": "1 contatore",
   "add": "Nuovo contatore",
   "addCta": "Crea",
   "newTitle": "Nuovo contatore",

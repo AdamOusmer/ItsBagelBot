@@ -1,13 +1,11 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { plottable, type LineSeriesSpec } from '@bagel/ui/lib/line-series';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import LineSeries from '@bagel/ui/svelte/LineSeries.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -33,13 +31,7 @@
 
 <section aria-labelledby="throughput-title">
   <div class="chart-frame">
-    <header class="chart-head">
-      <IconTile tone="success"><Icon name="activity" size={18} /></IconTile>
-      <Heading level={5} as="h2" id="throughput-title"><bb-fit><span data-fit>{t('admin.shards.throughputHistory')}</span></bb-fit></Heading>
-      <div class="chart-window">
-        <Text size="xs" mono tone="muted"><bb-fit><span data-fit>{t('admin.shards.throughputWindow')}</span></bb-fit></Text>
-      </div>
-    </header>
+    <CardHead variant="list" headingLevel={2} headingId="throughput-title" title={t('admin.shards.throughputHistory')} />
     <div class="chart-hint">
       <Text size="sm" tone="muted" style="block-size: 100%">
         <bb-fit mode="block"><span data-fit>{t('admin.shards.throughputHistoryHint')}</span></bb-fit>
@@ -93,17 +85,6 @@
     min-inline-size: 0;
   }
 
-  .chart-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) min(33%, 10rem);
-    gap: var(--bb-space-3);
-    align-items: center;
-  }
-
-  .chart-window {
-    text-align: end;
-  }
-
   .chart-hint {
     block-size: 1.5rem;
     margin-block-start: var(--bb-space-2);
@@ -123,18 +104,6 @@
   @container (max-width: 499px) {
     .plot-slot {
       min-block-size: 19.25rem;
-    }
-  }
-
-  @container (max-width: 400px) {
-    .chart-head {
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: var(--bb-space-1) var(--bb-space-2);
-    }
-
-    .chart-window {
-      grid-column: 2;
-      text-align: start;
     }
   }
 
