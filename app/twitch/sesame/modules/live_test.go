@@ -33,6 +33,8 @@ type versionedLive struct {
 
 func (f *versionedLive) IsLive(context.Context, uint64) (bool, error) { return f.isLive, nil }
 
+func (f *versionedLive) IsLiveAdmitted(context.Context, uint64) (bool, error) { return f.isLive, nil }
+
 func (f *versionedLive) claim(calls *[]int64, version int64, name string, liveAfter bool) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -146,6 +146,8 @@ type IsLiveChecker interface {
 
 type LiveStore interface {
 	IsLiveChecker
+	// IsLiveAdmitted skips the ban and lifecycle read, for a message whose admission was just checked.
+	IsLiveAdmitted(ctx context.Context, broadcasterID uint64) (bool, error)
 	SetLive(ctx context.Context, broadcasterID uint64, version int64) (applied bool, err error)
 	ClearLive(ctx context.Context, broadcasterID uint64, version int64) (applied bool, err error)
 }

@@ -90,6 +90,10 @@ func (s *ValkeyLiveStore) IsLive(ctx context.Context, broadcasterID uint64) (boo
 			return false, nil
 		}
 	}
+	return s.IsLiveAdmitted(ctx, broadcasterID)
+}
+
+func (s *ValkeyLiveStore) IsLiveAdmitted(ctx context.Context, broadcasterID uint64) (bool, error) {
 	return s.cache.GetOrLoad(ctx, broadcasterID, func(ctx context.Context) (bool, error) {
 		return s.loadLive(ctx, broadcasterID)
 	})

@@ -42,6 +42,7 @@ func TestRearmReadsModulesOnlyWhenItArms(t *testing.T) {
 }
 
 type fakeLive struct {
+	liveAlways
 	live bool
 	err  error
 }
