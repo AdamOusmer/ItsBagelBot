@@ -141,7 +141,7 @@ func seedStreamCounters(ctx context.Context, client valkey_go.Client) error {
 	return store.SeedLiveCounters(ctx, ownerNumber(), []projection.CounterValue{
 		{Name: data.CounterMessagesProcessed, Value: 9412},
 		{Name: data.CounterCommandsAnswered, Value: 148},
-		{Name: data.CounterModActionsTaken, Value: 7},
+		{Name: data.CounterRewardsRedeemed, Value: 23},
 	}, time.Now())
 }
 

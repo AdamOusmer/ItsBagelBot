@@ -25,6 +25,7 @@ var unknownLogins = []string{"nobody", "nosuchuser"}
 func (rt *runtime) loyaltyRoutes() map[string]route {
 	loyalty := func(verb loyaltyrpc.Verb) string { return rt.sub.Loyalty + "." + string(verb) }
 	return map[string]route{
+		loyalty(loyaltyrpc.VerbStreamList):         func(object) any { return streamHistory() },
 		loyalty(loyaltyrpc.VerbCounterList):        func(object) any { return object{"counters": rt.counters} },
 		loyalty(loyaltyrpc.VerbCounterCreate):      rt.createCounter,
 		loyalty(loyaltyrpc.VerbCounterGet):         func(body object) any { return counterReply(rt.counter(text(body, "name"))) },

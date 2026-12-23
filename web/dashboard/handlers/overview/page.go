@@ -154,6 +154,7 @@ func liveProps(svc *services.Services, uid string) inertia.Props {
 	lanes := func(ctx context.Context) *services.OverviewLanes { return svc.OverviewLanes(ctx, uid) }
 	return inertia.Props{
 		"stream":   inertia.Defer(func(ctx context.Context) (services.StreamMeta, error) { return lanes(ctx).Stream.Await(ctx) }, "live"),
+		"history":  inertia.Defer(func(ctx context.Context) (services.StreamHistory, error) { return lanes(ctx).History.Await(ctx) }, "live"),
 		"counters": inertia.Defer(func(ctx context.Context) (services.StreamCounters, error) { return lanes(ctx).Counters.Await(ctx) }, "live"),
 		"volume":   inertia.Defer(func(ctx context.Context) (services.ChatVolume, error) { return lanes(ctx).Volume.Await(ctx) }, "live"),
 		"feed":     inertia.Defer(func(ctx context.Context) (services.ActivityFeed, error) { return lanes(ctx).Feed.Await(ctx) }, "live"),

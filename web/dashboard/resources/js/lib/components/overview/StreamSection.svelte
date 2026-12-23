@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Fact from '@bagel/ui/svelte/Fact.svelte';
+  import FactList from '@bagel/ui/svelte/FactList.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import StatTile from '@bagel/ui/svelte/StatTile.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
@@ -11,8 +13,11 @@
   import {
     formatDuration,
     minutesSince,
-    clockFace,
+    momentFace,
+    streamLength,
+    streamSpan,
     type StreamMeta,
+    type StreamHistory,
     type StreamCounters,
     type ChatVolume
   } from '#lib/overview-live';
@@ -21,6 +26,7 @@
 
   let {
     meta,
+    history,
     counters,
     volume,
     now,
@@ -28,6 +34,7 @@
     slim = false
   }: {
     meta: StreamMeta;
+    history: StreamHistory;
     counters: StreamCounters;
     volume: ChatVolume;
     now: number;
@@ -35,70 +42,76 @@
     slim?: boolean;
   } = $props();
 
-  const elapsed = $derived(formatDuration(minutesSince(meta.startedAt, now)));
-  const sinceEnd = $derived(formatDuration(minutesSince(meta.endedAt, now)));
+  const last = $derived(meta.ok && !meta.live ? history.recent[0] : undefined);
+  const startedAt = $derived(meta.startedAt ?? history.currentStartedAt);
+  const started = $derived.by(() => {
+    const time = momentFace(startedAt, now, locale);
+    if (!time) return '';
+    return meta.viewers === null
+      ? t('overview.streamStarted', { time })
+      : t('overview.streamStartedAt', { time, n: meta.viewers.toLocaleString(locale) });
+  });
 
   type Stat = { id: string; value: string; label: string };
 
-  const stats = $derived.by<Stat[]>(() => [
-    {
-      id: 'messages',
-      value: formatCounterValue(counters.messages, locale),
-      label: t('overview.statMessagesSeen')
-    },
-    {
-      id: 'answered',
-      value: formatCounterValue(counters.answered, locale),
-      label: t('overview.statAnswered')
-    },
-    {
-      id: 'mod',
-      value: formatCounterValue(counters.modActions, locale),
-      label: t('overview.statModActions')
-    }
-  ]);
+  const stats = $derived.by<Stat[]>(() => {
+    const from = last ?? (counters.ok ? counters : null);
+    if (!from) return [];
+    return [
+      { id: 'messages', value: formatCounterValue(String(from.messages), locale), label: t('overview.statMessagesSeen') },
+      { id: 'answered', value: formatCounterValue(String(from.answered), locale), label: t('overview.statAnswered') },
+      { id: 'rewards', value: formatCounterValue(String(from.redemptions), locale), label: t('overview.statRewards') }
+    ];
+  });
 </script>
 
 <section class="ov-stream" aria-labelledby="ov-stream-h">
   <div class="ov-stream__grid">
     <div class="ov-stream__main">
       <Heading level={6} as="h2" variant="title" id="ov-stream-h">
-        {meta.ok && meta.live && meta.title ? meta.title : t('overview.thisStream')}
+        {meta.live ? meta.title || t('overview.thisStream') : t('overview.lastStream')}
       </Heading>
-      {#if !meta.ok}
-        <Text size="sm" tone="muted">{t('overview.streamUnavailable')}</Text>
-      {:else if !meta.known}
-        <Text size="sm" tone="muted">{t('overview.streamNeverSeen')}</Text>
-      {:else if meta.live}
+      {#if meta.live}
         <div class="ov-stream__meta">
           <span class="ov-stream__live">
             <StatusDot flat tone={stale ? 'warning' : 'success'} />
-            {stale ? t('overview.feedReconnecting') : t('overview.streamLive')} · {elapsed}
+            {stale ? t('overview.feedReconnecting') : t('overview.streamLive')}{#if startedAt}&nbsp;· {formatDuration(minutesSince(startedAt, now))}{/if}
           </span>
-          <Text size="sm" tone="muted" as="span">{t('overview.streamStartedAt', {
-            time: clockFace(meta.startedAt, locale), n: meta.viewers.toLocaleString(locale)
-          })}</Text>
+          {#if started}<Text size="sm" tone="muted" as="span">{started}</Text>{/if}
         </div>
+      {:else if last}
+        <Text size="sm">{streamSpan(last, locale)}</Text>
+        <Text size="sm" tone="muted">{t('overview.streamRan', { d: streamLength(last) })}</Text>
       {:else}
-        <Text size="sm">{t('overview.streamOffline')} · {sinceEnd}</Text>
-        <Text size="sm" tone="muted">{t('overview.streamLastRan', { d: formatDuration(meta.lastDurationMin) })}</Text>
-        <Text size="sm" tone="muted">{t('overview.streamEndedAt', {
-          time: clockFace(meta.endedAt, locale), n: meta.peakViewers.toLocaleString(locale)
-        })}</Text>
+        <Text size="sm" tone="muted">
+          {meta.ok && history.ok ? t('overview.streamNeverSeen') : t('overview.streamUnavailable')}
+        </Text>
       {/if}
     </div>
-    {#if !slim}
-      <div class="ov-stream__stats" class:stale>
-        {#if counters.ok}
-          {#each stats as s (s.id)}
-            <StatTile inline static label={s.label} value={s.value} />
-          {/each}
+    {#if !slim && (meta.live || last)}
+      <div class="ov-stream__stats" class:stale={stale && !last}>
+        {#each stats as s (s.id)}
+          <StatTile inline static label={s.label} value={s.value} />
         {:else}
           <Text size="sm" tone="muted">{t('overview.countersUnavailable')}</Text>
-        {/if}
+        {/each}
       </div>
       <div class="ov-stream__plot">
-        <ChatVolumeChart {now} {volume} />
+        {#if meta.live}
+          <ChatVolumeChart {now} {volume} />
+        {:else if history.month.streams}
+          <div class="ov-stream__month">
+            <Text as="span" size="sm">{t('overview.last30Days')}</Text>
+            <FactList>
+              <Fact fit term={t('overview.monthStreams')}>{history.month.streams.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.monthLive')}>{formatDuration(history.month.minutes)}</Fact>
+              <Fact fit term={t('overview.colMessages')}>{history.month.messages.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.colAnswered')}>{history.month.answered.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.colRewards')}>{history.month.redemptions.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.colPoints')}>{history.month.points.toLocaleString(locale)}</Fact>
+            </FactList>
+          </div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -129,9 +142,10 @@
   }
   .ov-stream__meta {gap:6px 16px; flex-wrap:wrap}
   .ov-stream__live {gap:8px; font-size:14px; font-weight:550}
-  .ov-stream__stats {gap:clamp(18px,2.5cqw,40px)}
+  .ov-stream__stats {gap:clamp(18px,2.5cqw,40px); align-items:flex-start}
   .ov-stream__stats.stale {opacity:.6}
   .ov-stream__plot {min-width:0}
+  .ov-stream__month {display:grid; gap:10px; max-width:420px}
   @container (max-width:980px) {
     .ov-stream__grid {grid-template-columns:minmax(0,1fr) minmax(0,40%); gap:26px 36px}
     .ov-stream__stats {grid-area:2/1;justify-content:space-between;max-width:420px;gap:12px}

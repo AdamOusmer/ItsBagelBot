@@ -63,6 +63,7 @@ func eventsStream(hub *live.Hub, r *web.Request) *web.Response {
 
 type livePayload struct {
 	Stream   services.StreamMeta      `json:"stream"`
+	History  services.StreamHistory   `json:"history"`
 	Counters services.StreamCounters  `json:"counters"`
 	Volume   services.ChatVolume      `json:"volume"`
 	Feed     services.ActivityFeed    `json:"feed"`
@@ -74,6 +75,9 @@ func await(ctx context.Context, svc *services.Services, board string) (livePaylo
 	var p livePayload
 	var err error
 	if p.Stream, err = lanes.Stream.Await(ctx); err != nil {
+		return p, err
+	}
+	if p.History, err = lanes.History.Await(ctx); err != nil {
 		return p, err
 	}
 	if p.Counters, err = lanes.Counters.Await(ctx); err != nil {

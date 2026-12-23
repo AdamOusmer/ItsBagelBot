@@ -66,7 +66,7 @@ func TestStreamEventsBaselineCountersOnlyOnTheGoLiveEdge(t *testing.T) {
 	}, time.Hour, time.Hour, 1, zap.NewNop())
 	counters := map[string]int64{
 		data.CounterMessagesProcessed: 900, data.CounterEventsProcessed: 1500,
-		data.CounterCommandsAnswered: 30, data.CounterModActionsTaken: 4,
+		data.CounterCommandsAnswered: 30, data.CounterRewardsRedeemed: 4,
 	}
 
 	for i, tc := range []struct {
@@ -82,12 +82,12 @@ func TestStreamEventsBaselineCountersOnlyOnTheGoLiveEdge(t *testing.T) {
 	}{
 		{
 			name: "a cold key going live snapshots the loyalty totals", live: true, mode: loyaltyServes,
-			want: &projection.StreamCounters{Messages: 900, Answered: 30, ModActions: 4}, wantReads: 4,
+			want: &projection.StreamCounters{Messages: 900, Answered: 30, Redemptions: 4}, wantReads: 4,
 		},
 		{
 			name: "live totals already seeded are used without reading loyalty", live: true, mode: loyaltyServes,
-			seeded:    map[projection.CounterName]int64{data.CounterMessagesProcessed: 11, data.CounterCommandsAnswered: 2, data.CounterModActionsTaken: 1},
-			want:      &projection.StreamCounters{Messages: 11, Answered: 2, ModActions: 1},
+			seeded:    map[projection.CounterName]int64{data.CounterMessagesProcessed: 11, data.CounterCommandsAnswered: 2, data.CounterRewardsRedeemed: 1},
+			want:      &projection.StreamCounters{Messages: 11, Answered: 2, Redemptions: 1},
 			wantReads: 0,
 		},
 		{name: "an already live re-delivery writes no baseline", wasLive: true, live: true, mode: loyaltyServes},
@@ -173,7 +173,7 @@ func TestStreamBaselineSurvivesLifecycleFailureAndSameVersionRedelivery(t *testi
 	id := uint64(time.Now().UnixNano())
 	hydrator := hydration.New(store, nc, projection.Subjects{Users: "test.baseline.owner", Modules: "test.baseline.modules", Commands: "test.baseline.commands"}, time.Hour, time.Hour, 1, zap.NewNop())
 	live := newFakeLiveStore()
-	live.totals[id] = map[projection.CounterName]int64{data.CounterMessagesProcessed: 77, data.CounterCommandsAnswered: 8, data.CounterModActionsTaken: 2}
+	live.totals[id] = map[projection.CounterName]int64{data.CounterMessagesProcessed: 77, data.CounterCommandsAnswered: 8, data.CounterRewardsRedeemed: 2}
 	runtime := channelruntime.NewClient(store, nc, "test.baseline.unavailable")
 	p := NewProjector(Deps{Runtime: runtime, Store: store, Hydrator: hydrator, Live: live, Log: zap.NewNop()})
 	at := time.Now().UTC().Truncate(time.Millisecond)

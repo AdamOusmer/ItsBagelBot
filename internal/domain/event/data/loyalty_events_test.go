@@ -14,6 +14,7 @@ func TestSystemCounterNamesMatchPredicate(t *testing.T) {
 	names := SystemCounterNames()
 	require.ElementsMatch(t, []string{
 		CounterMessagesProcessed, CounterEventsProcessed, CounterCommandsAnswered, CounterModActionsTaken,
+		CounterRewardsRedeemed, CounterPointsRedeemed,
 	}, names)
 	for _, n := range names {
 		assert.True(t, SystemCounter(n), n)

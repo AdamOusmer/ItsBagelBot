@@ -355,7 +355,7 @@ func (p *Projector) engageStream(ctx context.Context, id uint64, eventID string)
 	return state.AllowsRuntime(), err
 }
 
-var baselineCounters = []projection.CounterName{data.CounterMessagesProcessed, data.CounterCommandsAnswered, data.CounterModActionsTaken}
+var baselineCounters = []projection.CounterName{data.CounterMessagesProcessed, data.CounterCommandsAnswered, data.CounterRewardsRedeemed}
 
 func (p *Projector) snapshotCounterBaseline(ctx context.Context, broadcasterID uint64, version int64, log *zap.Logger) {
 	vals, ok := p.liveTotals(ctx, broadcasterID, baselineCounters)
@@ -365,9 +365,9 @@ func (p *Projector) snapshotCounterBaseline(ctx context.Context, broadcasterID u
 	}
 
 	b := projection.StreamCounters{
-		Messages:   vals[data.CounterMessagesProcessed],
-		Answered:   vals[data.CounterCommandsAnswered],
-		ModActions: vals[data.CounterModActionsTaken],
+		Messages:    vals[data.CounterMessagesProcessed],
+		Answered:    vals[data.CounterCommandsAnswered],
+		Redemptions: vals[data.CounterRewardsRedeemed],
 	}
 	if err := p.store.SetStreamCounterBaselineForVersion(ctx, broadcasterID, version, b); err != nil {
 		log.Warn("failed to write stream counter baseline", zap.Uint64("user_id", broadcasterID), zap.Error(err))

@@ -67,6 +67,7 @@ func goveeRedemption(d engine.Deps) module.EventHandler {
 		if !ok {
 			return nil
 		}
+		ev.Claim(c)
 		r := goveeRun{d: d, emit: emit, ev: ev, cfg: cfg, locale: c.Locale, identity: engine.EventIdentity(&c.Env)}
 		if !goveeLivePermits(ctx, d, cfg, c.BroadcasterID) {
 			r.refund("govee.refund.offline")

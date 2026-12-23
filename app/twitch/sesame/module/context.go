@@ -19,6 +19,12 @@ type ModuleName string
 
 type TriggerName string
 
+type Redemption struct {
+	Reward string
+	Viewer string
+	Points int64
+}
+
 // Pooled by the engine: modules must not retain it past the call.
 type Context struct {
 	EffectScope      string
@@ -57,6 +63,7 @@ type Context struct {
 	Engaged         bool
 	Emitted         int
 	CommandAnswered bool
+	Redeemed        *Redemption
 
 	role    Role
 	roleSet bool

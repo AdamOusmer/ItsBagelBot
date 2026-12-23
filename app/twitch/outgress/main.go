@@ -325,7 +325,6 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 	standard.SetModVerifier(modVerifier)
 	system.SetModVerifier(modVerifier)
 	system.SetLiveWriter(worker.NewLiveWriter(d.valkey, d.invalidations, d.cfg.LiveTTL, d.log.Named("live")))
-	system.SetStreamInfoStore(projection.NewStore(pkg_valkey.Primary(d.valkey)))
 
 	return premium, standard, system, func() {
 		modVerifier.Close()

@@ -4,10 +4,18 @@
 package engine
 
 import (
+	"cmp"
+	"context"
+	"fmt"
+	"time"
+
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/idempotency"
 )
 
 const RedemptionAddType = "channel.channel_points_custom_reward_redemption.add"
@@ -37,6 +45,30 @@ func (e RedemptionEvent) Resolve(status string) *module.Output {
 	}
 }
 
+func (e RedemptionEvent) Claim(c *module.Context) {
+	c.Redeemed = &module.Redemption{Reward: e.Reward.Title, Viewer: cmp.Or(e.UserName, e.UserLogin), Points: int64(e.Reward.Cost)}
+}
+
+func (p *Pipeline) recordRedemption(ctx context.Context, c *module.Context) {
+	if c.Redeemed == nil {
+		return
+	}
+	redeemed := *c.Redeemed
+	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: effectRedeem}, func(ctx context.Context) error {
+		if p.stats != nil {
+			p.stats.record(ctx, func() { p.stats.countRedeemed(c.BroadcasterID, redeemed.Points) })
+		}
+		activity.Emit(ctx, c.Env.BroadcasterUserID, activity.Row{
+			Kind: activity.KindReward,
+			Text: fmt.Sprintf(i18n.T(c.Locale, "activity.reward.redeemed"), redeemed.Reward, redeemed.Viewer),
+			Meta: fmt.Sprintf(i18n.T(c.Locale, "activity.reward.points"), redeemed.Points),
+			At:   time.UnixMilli(c.EventVersion()),
+		})
+		return nil
+	})
+	idempotency.Fail(ctx, err)
+}
+
 type redemptionSettlement struct {
 	Event    RedemptionEvent `json:"event"`
 	OnRedeem string          `json:"on_redeem,omitempty"`
@@ -56,6 +88,12 @@ func matchedRedemption(t *automation.CompiledTrigger, raw codec.RawMessage) *red
 		return nil
 	}
 	return &redemptionSettlement{Event: ev, OnRedeem: t.OnRedeem}
+}
+
+func (m triggerMatch) claimReward(c *module.Context, t *automation.CompiledTrigger) {
+	if t.RewardID != "" && m.redemption != nil {
+		m.redemption.Event.Claim(c)
+	}
 }
 
 func (run *AutomationRun) settleRedemption(admitted bool, emit module.Emit) {

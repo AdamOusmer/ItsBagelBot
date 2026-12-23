@@ -51,6 +51,7 @@ RPC reads and synchronous balance/counter management.
 | [repository/counter_persist.go](repository/counter_persist.go) | Trial redirect and recheck, deterministic lock order, retry wrapper. |
 | [repository/counter_transaction.go](repository/counter_transaction.go) | Counter transaction: fence locks, offset lock, effects, offset advance. |
 | [repository/counter_retention.go](repository/counter_retention.go) | Bounded balance-credit and freeze receipt pruning on `MaintainReceipts`. |
+| [repository/stream_sessions.go](repository/stream_sessions.go) | `stream.record` and `stream.list`: one row per stream with bot-measured totals, kept until the account is deleted. Listing returns the newest 200. |
 | [repository/counter_fences.go](repository/counter_fences.go), [counter_rows.go](repository/counter_rows.go) | Ent owner fence locks and counter and bucket reads, inserts and bulk upserts in chunks of 500 rows. |
 | [repository/watchtime.go](repository/watchtime.go), [watchtime_commit.go](repository/watchtime_commit.go) | Ent operation and viewer receipts, per-chunk award commits and account deletion/recreation. |
 | [repository/watchtime_retention.go](repository/watchtime_retention.go) | Monotonic retirement barrier and bounded replay-history pruning. |
@@ -119,6 +120,12 @@ Generated Ent code is not the schema source.
   starting the replacement version. Keep unpaid deliveries pending in the outbox.
   Before rolling back across the boundary, finish every incomplete operation
   with the chunk-aware version.
+- Sesame calls `stream.record` after it accepts a live-state change. The start row
+  keeps the channel counter values of that moment and the end row stores the
+  difference. Rows live as long as the account, so never add viewer identity or
+  data read from Twitch (title, category, viewer count) to this table.
+- Redemption counters cover rewards that Bagel runs. Sesame counts each one once
+  when it arrives, so a redemption refunded later stays in the total.
 - User change/delete events restore or retire account instances using source
   timestamps. Watchtime health and the grouped event lane are readiness checks.
 

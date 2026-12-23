@@ -4,7 +4,9 @@
 package engine
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"strconv"
 	"strings"
@@ -12,8 +14,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/channelruntime"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/invalidate"
 	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/domain/outgress"
@@ -754,21 +758,38 @@ func (s *ValkeyTimerStore) fire(ctx context.Context, at armedTimer) {
 
 	idStr := strconv.FormatUint(at.ref.broadcasterID, 10)
 	subject, user := s.timerRoute(ctx, at.ref.broadcasterID)
-	createdAt := at.admission.AccountCreatedAt
-	if createdAt == 0 {
-		createdAt = user.AccountCreatedAt
-	}
-
-	text := s.timerText(ctx, at, user)
-	outputs := s.timerOutputs(idStr, text)
+	outputs := s.timerOutputs(idStr, s.timerText(ctx, at, user))
 	if len(outputs) == 0 {
 		s.recordTick("blank")
 		s.warnBlankFire(at)
 		return
 	}
+	s.postOutputs(ctx, at, timerPost{subject: subject, user: user}, outputs)
+}
+
+type timerPost struct {
+	subject string
+	user    projection.User
+}
+
+func (s *ValkeyTimerStore) postOutputs(ctx context.Context, at armedTimer, post timerPost, outputs []module.Output) {
+	createdAt := cmp.Or(at.admission.AccountCreatedAt, post.user.AccountCreatedAt)
+	published := 0
 	for _, out := range outputs {
-		s.recordTimerOutput(at.ref.broadcasterID, createdAt, s.publishFired(ctx, at, subject, out))
+		ok := s.publishFired(ctx, at, post.subject, out)
+		s.recordTimerOutput(at.ref.broadcasterID, createdAt, ok)
+		if ok {
+			published++
+		}
 	}
+	if published == 0 {
+		return
+	}
+	activity.Emit(ctx, outputs[0].BroadcasterID, activity.Row{
+		Kind: activity.KindTimer,
+		Text: fmt.Sprintf(i18n.T(post.user.Locale, "activity.timer.posted"), outputs[0].Text),
+		At:   s.now(),
+	})
 }
 
 func (s *ValkeyTimerStore) timerRoute(ctx context.Context, broadcasterID uint64) (string, projection.User) {

@@ -65,7 +65,7 @@ func TestTimerProjectionDoesNotChangeAdmissionFence(t *testing.T) {
 				admission: channelruntime.Snapshot{Registered: true, AccountCreatedAt: createdAt, State: lifecycle.State{AdmissionGeneration: 7}},
 			}
 			pub := &fakePublisher{}
-			store := &ValkeyTimerStore{pub: pub, log: zap.NewNop(), proj: fakeReader{user: projection.User{AccountCreatedAt: 456}}}
+			store := &ValkeyTimerStore{pub: pub, log: zap.NewNop(), now: time.Now, proj: fakeReader{user: projection.User{AccountCreatedAt: 456}}}
 			store.fire(context.Background(), at)
 			outputs := pub.snapshot()
 			require.Len(t, outputs, 1)

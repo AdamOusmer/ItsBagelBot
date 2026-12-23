@@ -5,6 +5,7 @@ package activity
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"sync/atomic"
@@ -31,27 +32,39 @@ func (s *Store) Dropped() uint64 {
 	return s.dropped.Load()
 }
 
-// web/dashboard/src/lib/server/activity.ts parses these keys and rows; change both together.
 const (
-	feedKeyPrefix    = "activity:feed:"
+	feedKeyPrefix    = "activity:recent:"
 	latencyKeyPrefix = "activity:latency:"
 	droppedKeyPrefix = "activity:dropped:"
 
 	feedCap    = 50
 	latencyCap = 32
 
-	feedTTL = 12 * time.Hour
+	// Rows name viewers. The privacy policy promises they are gone within 48 hours.
+	feedWindow   = 48 * time.Hour
+	feedSlots    = 2
+	slotDuration = feedWindow / feedSlots
 
-	maxTextBytes = 40
+	maxTextBytes = 80
 	maxMetaBytes = 14
 
 	writeTimeout = 200 * time.Millisecond
 	readTimeout  = 200 * time.Millisecond
 )
 
-func feedKey(channelID string) string    { return feedKeyPrefix + channelID }
-func latencyKey(channelID string) string { return latencyKeyPrefix + channelID }
-func droppedKey(channelID string) string { return droppedKeyPrefix + channelID }
+type channel string
+
+func (c channel) feedSlot(at time.Time) pkgvalkey.TrimmedLog {
+	start := at.Truncate(slotDuration)
+	return pkgvalkey.TrimmedLog{
+		Key:        feedKeyPrefix + string(c) + ":" + strconv.FormatInt(start.Unix(), 10),
+		Keep:       feedCap,
+		TTLSeconds: int64(time.Until(start.Add(feedWindow)).Seconds()),
+	}
+}
+
+func (c channel) latencyKey() string { return latencyKeyPrefix + string(c) }
+func (c channel) droppedKey() string { return droppedKeyPrefix + string(c) }
 
 type wireRow struct {
 	Kind Kind   `json:"k"`
@@ -107,38 +120,32 @@ func (s *Store) Emit(ctx context.Context, channelID string, row Row) {
 	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
 	defer cancel()
 	c := pkgvalkey.Primary(s.client)
-	cmds := feedWriteCmds(c, channelID, data, s.dropped.Load())
-	if row.Kind == KindCommand && row.DurationMS > 0 {
-		cmds = append(cmds, latencyWriteCmds(c, channelID, row.DurationMS)...)
-	}
-	if err := execWrites(ctx, c, cmds); err != nil {
+	entry := pkgvalkey.ScoreMember{Score: float64(row.At.UnixMicro()), Member: string(data)}
+	results := channel(channelID).feedSlot(row.At).AppendBatch(ctx, c, []pkgvalkey.ScoreMember{entry}, "-inf")
+	results = append(results, pkgvalkey.ExecMulti(ctx, c, healthWriteCmds(c, channel(channelID), row, s.dropped.Load())...)...)
+	if firstError(results) != nil {
 		s.dropped.Add(1)
 	}
 }
 
-func feedWriteCmds(c valkey.Client, channelID string, data []byte, dropped uint64) []valkey.Completed {
-	key := feedKey(channelID)
-	ttl := int64(feedTTL.Seconds())
-	return []valkey.Completed{
-		pkgvalkey.LpushCmd(c, key, string(data)),
-		pkgvalkey.LtrimCmd(c, key, 0, feedCap-1),
-		pkgvalkey.ExpireCmd(c, key, ttl),
-		pkgvalkey.SetExSecondsCmd(c, pkgvalkey.StringWrite{Key: droppedKey(channelID), Value: strconv.FormatUint(dropped, 10)}, ttl),
+func healthWriteCmds(c valkey.Client, ch channel, row Row, dropped uint64) []valkey.Completed {
+	ttl := int64(feedWindow.Seconds())
+	cmds := []valkey.Completed{
+		pkgvalkey.SetExSecondsCmd(c, pkgvalkey.StringWrite{Key: ch.droppedKey(), Value: strconv.FormatUint(dropped, 10)}, ttl),
 	}
-}
-
-func latencyWriteCmds(c valkey.Client, channelID string, ms int) []valkey.Completed {
-	key := latencyKey(channelID)
-	ttl := int64(feedTTL.Seconds())
-	return []valkey.Completed{
-		pkgvalkey.LpushCmd(c, key, strconv.Itoa(ms)),
+	if row.Kind != KindCommand || row.DurationMS <= 0 {
+		return cmds
+	}
+	key := ch.latencyKey()
+	return append(cmds,
+		pkgvalkey.LpushCmd(c, key, strconv.Itoa(row.DurationMS)),
 		pkgvalkey.LtrimCmd(c, key, 0, latencyCap-1),
 		pkgvalkey.ExpireCmd(c, key, ttl),
-	}
+	)
 }
 
-func execWrites(ctx context.Context, c valkey.Client, cmds []valkey.Completed) error {
-	for _, r := range pkgvalkey.ExecMulti(ctx, c, cmds...) {
+func firstError(results []valkey.ValkeyResult) error {
+	for _, r := range results {
 		if err := r.Error(); err != nil {
 			return err
 		}
@@ -156,30 +163,39 @@ func (s *Store) Read(ctx context.Context, channelID string) (Feed, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	c := pkgvalkey.Primary(s.client)
-	resps := pkgvalkey.ExecMulti(ctx, c,
-		pkgvalkey.LrangeCmd(c, feedKey(channelID), 0, feedCap-1),
-		pkgvalkey.LrangeCmd(c, latencyKey(channelID), 0, latencyCap-1),
-		pkgvalkey.GetCmd(c, droppedKey(channelID)),
-	)
-	rows, err := readRows(resps[0])
+	ch := channel(channelID)
+	raw, err := readSlots(ctx, c, ch)
 	if err != nil {
 		return Feed{}, err
 	}
-	return Feed{Rows: rows, MedianMS: readMedian(resps[1]), Dropped: readDropped(resps[2])}, nil
+	resps := pkgvalkey.ExecMulti(ctx, c,
+		pkgvalkey.LrangeCmd(c, ch.latencyKey(), 0, latencyCap-1),
+		pkgvalkey.GetCmd(c, ch.droppedKey()),
+	)
+	return Feed{Rows: newestFirst(raw), MedianMS: readMedian(resps[0]), Dropped: readDropped(resps[1])}, nil
 }
 
-func readRows(resp valkey.ValkeyResult) ([]Row, error) {
-	raw, err := resp.AsStrSlice()
-	if err != nil {
-		return nil, err
+func readSlots(ctx context.Context, c valkey.Client, ch channel) ([]string, error) {
+	now := time.Now()
+	var raw []string
+	for back := feedSlots - 1; back >= 0; back-- {
+		rows, err := ch.feedSlot(now.Add(-time.Duration(back)*slotDuration)).Range(ctx, c, "-inf", feedCap)
+		if err != nil {
+			return nil, err
+		}
+		raw = append(raw, rows...)
 	}
+	return raw[max(0, len(raw)-feedCap):], nil
+}
+
+func newestFirst(raw []string) []Row {
 	rows := make([]Row, 0, len(raw))
-	for _, r := range raw {
+	for _, r := range slices.Backward(raw) {
 		if row, ok := decodeRow(r); ok {
 			rows = append(rows, row)
 		}
 	}
-	return rows, nil
+	return rows
 }
 
 func readMedian(resp valkey.ValkeyResult) *int {

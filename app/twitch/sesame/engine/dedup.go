@@ -20,6 +20,7 @@ import (
 
 const (
 	effectUse           = "use"
+	effectRedeem        = "redeem"
 	EffectEarn          = "earn"
 	EffectPointsAdjust  = "padjust"
 	EffectLoyaltyFreeze = "freeze"

@@ -97,6 +97,7 @@ func (p *Pipeline) runKindAutomations(ctx context.Context, mctx *module.Context,
 	for _, t := range triggers {
 		if compiledPasses(t, event) {
 			match := triggerMatch{plan: t.Plan, event: event, redemption: matchedRedemption(t, mctx.Env.Event)}
+			match.claimReward(mctx, t)
 			p.startAutomation(ctx, mctx, match, emit)
 		}
 	}

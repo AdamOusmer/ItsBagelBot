@@ -47,6 +47,9 @@ func Subscribe(w Wiring, prefix string) error {
 	if err := l.subscribeSnapshots(w.RPCWiring, prefix); err != nil {
 		return err
 	}
+	if err := l.subscribeStreams(w.RPCWiring, prefix); err != nil {
+		return err
+	}
 
 	return bus.ServeVerbs(w.RPCWiring, prefix,
 		bus.At(loyaltyrpc.VerbBalanceGet, l.handleBalanceGet),

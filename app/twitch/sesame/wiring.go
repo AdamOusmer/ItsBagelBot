@@ -133,6 +133,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		LoyaltyTick:        rt.tick,
 		Stats:              rt.stats,
 		StandingsSnapshots: rt.loyalty,
+		StreamHistory:      rt.loyalty,
 
 		Personality: engine.NewValkeyPersonality(in.vc, engine.NewPersonalityRPC(in.nc, cfg.ModulesRPCPrefix), log),
 

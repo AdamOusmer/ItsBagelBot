@@ -26,6 +26,7 @@ func songqueueRedemption(d engine.Deps, log *zap.Logger, warn *cache.Keyed[strin
 		if !ok {
 			return nil
 		}
+		ev.Claim(c)
 		r := songqueueRedeemRun{qc: qc, cfg: cfg, ev: ev, emit: emit}
 		if defaultFulfillStatus(cfg.OnRedeem) == outgress.RedemptionFulfilled {
 			r.qc.reward = &engine.SongReward{RewardID: ev.Reward.ID, RedemptionID: ev.ID}

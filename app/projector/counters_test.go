@@ -55,13 +55,13 @@ func TestCounterBumpsApplyOnlyTrackedTotals(t *testing.T) {
 			userID: 42,
 			bumps: []data.CounterBumpEntry{
 				bump(data.CounterEventsProcessed, data.CounterScopeChannel, 5),
-				bump(data.CounterModActionsTaken, data.CounterScopeChannel, 1),
+				bump(data.CounterRewardsRedeemed, data.CounterScopeChannel, 1),
 				bump("points_spent", data.CounterScopeChannel, 8),
 				viewer, command,
 			},
 			want: [][]projection.CounterValue{{
 				{Name: data.CounterEventsProcessed, Value: 5, Board: true},
-				{Name: data.CounterModActionsTaken, Value: 1},
+				{Name: data.CounterRewardsRedeemed, Value: 1},
 			}},
 		},
 		{
@@ -107,7 +107,7 @@ func TestCounterBumpsCarryMessageIdentityAndArrivalStamp(t *testing.T) {
 func TestCounterBumpsSeedFromLoyaltyWhenTheStoreAsks(t *testing.T) {
 	seeded := map[string]int64{
 		data.CounterMessagesProcessed: 900, data.CounterEventsProcessed: 1500,
-		data.CounterCommandsAnswered: 30, data.CounterModActionsTaken: 4,
+		data.CounterCommandsAnswered: 30, data.CounterRewardsRedeemed: 4,
 	}
 	applyFailed := errors.New("valkey down")
 
@@ -123,7 +123,7 @@ func TestCounterBumpsSeedFromLoyaltyWhenTheStoreAsks(t *testing.T) {
 			name: "seeds every tracked counter once the store asks", mode: loyaltyServes, outcome: projection.LiveNeedsSeed,
 			want: map[projection.CounterName]int64{
 				data.CounterMessagesProcessed: 900, data.CounterEventsProcessed: 1500,
-				data.CounterCommandsAnswered: 30, data.CounterModActionsTaken: 4,
+				data.CounterCommandsAnswered: 30, data.CounterRewardsRedeemed: 4,
 			},
 		},
 		{name: "does not read loyalty when the batch applied", mode: loyaltyServes, outcome: projection.LiveApplied},
