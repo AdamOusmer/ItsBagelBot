@@ -1,8 +1,7 @@
 {
   "titlePre": "Shard-",
-  "titleEm": "Lebenszyklus-Feed",
+  "titleEm": "Ereignisse",
   "description": "Aktuelle Ereignisse und Live-Updates zu Shard-Verbindungen, Conduit-Bindungen und Trennungen.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Ereigniskategorie",
   "searchPlaceholder": "Ereignisse suchen…",
   "pauseLabel": "Feed pausieren",

@@ -1,76 +1,68 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import '@bagel/ui/styles/elements/feed.css';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Section from '@bagel/ui/svelte/Section.svelte';
-  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import { statusTone } from '@bagel/kit/status-tone';
-  import { ago } from '@bagel/kit';
+  import Tag from '@bagel/ui/svelte/Tag.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
+  import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { AuditEntry } from '#lib/wire/audit';
-  import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import { auditActionLabel } from '#lib/components/audit/audit-kinds';
+  import { localDates } from '#lib/local-dates';
 
   let { entries, ok }: { entries: AuditEntry[]; ok: boolean } = $props();
 
-  const { t } = getI18n();
-
-  function line(e: AuditEntry): string {
-    return e.target ? `${e.action} → ${e.target}` : e.action;
-  }
+  const { t, locale } = getI18n();
+  const { ago } = localDates(locale);
 </script>
 
-<Section size="flush">
-  <CardHead title={t('admin.overview.auditTitle')} headingLevel={2} variant="list">
+<section aria-labelledby="overview-audit">
+  <CardHead title={t('admin.overview.auditTitle')} headingLevel={2} headingId="overview-audit" variant="list">
     {#snippet actions()}
-      <TextLink variant="arrow" href="/audit">{t('admin.overview.auditAll')}</TextLink>
+      <TextLink variant="quiet" href="/audit">{t('admin.overview.auditAll')}</TextLink>
     {/snippet}
   </CardHead>
 
   {#if !ok}
-    <AlertBanner>{t('admin.overview.auditUnavailable')}</AlertBanner>
+    <AlertBanner flush>{t('admin.overview.auditUnavailable')}</AlertBanner>
   {:else if entries.length}
-      <div class="bb-node-list bb-stagger">
-        {#each entries as e (e.id)}
-          {@const action = line(e)}
-          <div class="bb-node-list__row audit-row">
-            <StatusDot tone={statusTone(e.ok ? 'online' : 'degraded')} />
-            <span class="bb-node-list__name actor" title={e.actor_login}>@{e.actor_login}</span>
-            <span class="bb-node-list__trail">{ago(e.created_at)}</span>
-            <span class="detail">
-              <Text as="span" size="xs" mono tone="muted" truncate title={action}>{action}</Text>
-            </span>
-            {#if !e.ok}
-              {@const error = e.error || t('admin.overview.auditFailed')}
-              <span class="detail">
-                <Text as="span" size="xs" tone="danger" title={error}>{error}</Text>
-              </span>
-            {/if}
-          </div>
-        {/each}
-      </div>
+    <ul>
+      {#each entries as entry (entry.id)}
+        <li>
+          <Text as="span" size="sm" truncate title={entry.target}>{auditActionLabel(entry.action, t)}</Text>
+          <span class="outcome">
+            {#if !entry.ok}<Tag tone="danger" title={entry.error}>{t('admin.overview.auditFailed')}</Tag>{/if}
+          </span>
+          <Text as="span" size="sm" tone="muted" truncate class="actor">@{entry.actor_login}</Text>
+          <Text as="span" size="sm" tone="muted" class="when">{ago(entry.created_at)}</Text>
+        </li>
+      {/each}
+    </ul>
   {:else}
     <EmptyState title={t('admin.overview.auditEmpty')} />
   {/if}
-</Section>
+</section>
 
 <style>
-  .audit-row {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--bb-space-1) var(--bb-space-2);
-    padding-block: var(--bb-space-2);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 9rem) 6.5rem;
+    align-items: center;
+    gap: var(--bb-space-3);
+    min-block-size: 52px;
+    border-block-end: 1px solid rgba(var(--bb-white-rgb), .1);
+    font-variant-numeric: tabular-nums;
   }
-  .actor {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .detail {
-    grid-column: 2 / -1;
-    overflow-wrap: anywhere;
+  li :global(.when) { text-align: end; }
+  @media (max-width: 600px) {
+    li { grid-template-columns: minmax(0, 1fr) auto 6.5rem; gap: 0 var(--bb-space-2); padding-block: var(--bb-space-2); }
+    li :global(.actor) { grid-area: 2 / 1 / auto / span 2; }
   }
 </style>

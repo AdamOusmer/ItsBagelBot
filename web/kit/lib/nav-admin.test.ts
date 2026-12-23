@@ -3,7 +3,6 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
-  ADMIN_GROUP_ORDER,
   ADMIN_GROUP_LABEL,
   ADMIN_SECTIONS,
   adminNavGroups,
@@ -58,9 +57,33 @@ describe('admin nav registry', () => {
   });
 
   test.each<[StaffRole, string[]]>([
-    ['moderator', ['adminNav.overview', ADMIN_GROUP_LABEL.operate, ADMIN_GROUP_LABEL.accounts, 'adminNav.settings']],
-    ['owner', ['adminNav.overview', ...ADMIN_GROUP_ORDER.map((id) => ADMIN_GROUP_LABEL[id]), 'adminNav.settings']]
-  ])('%s sees overview, the collapsible groups in order, then settings', (role, labels) => {
+    ['moderator', ['adminNav.overview', 'adminNav.users', 'adminNav.notifications', ADMIN_GROUP_LABEL.system, 'adminNav.settings']],
+    [
+      'admin',
+      [
+        'adminNav.overview',
+        'adminNav.users',
+        'adminNav.analytics',
+        ADMIN_GROUP_LABEL.outreach,
+        ADMIN_GROUP_LABEL.system,
+        ADMIN_GROUP_LABEL.access,
+        'adminNav.settings'
+      ]
+    ],
+    [
+      'owner',
+      [
+        'adminNav.overview',
+        'adminNav.users',
+        'adminNav.analytics',
+        ADMIN_GROUP_LABEL.outreach,
+        ADMIN_GROUP_LABEL.system,
+        'adminNav.deploys',
+        ADMIN_GROUP_LABEL.access,
+        'adminNav.settings'
+      ]
+    ]
+  ])('%s sees the daily pages first, and a branch only when it holds two pages', (role, labels) => {
     expect(links(role).map((item) => item.label)).toEqual(labels);
   });
 
@@ -73,9 +96,14 @@ describe('admin nav registry', () => {
   });
 
   test('an expanded branch highlights only the current child, including detail pages', () => {
-    const items = links('owner', adminSectionForPath('/deploys/123'));
+    const items = links('owner', adminSectionForPath('/campaigns/123'));
     const children = items.flatMap((item) => item.children ?? []);
-    expect(children.filter((child) => child.current).map((child) => child.href)).toEqual(['/deploys']);
+    expect(children.filter((child) => child.current).map((child) => child.href)).toEqual(['/campaigns']);
+  });
+
+  test('the phone dock keeps the daily pages', () => {
+    const daily = adminNavItems({ role: 'owner', section: 'overview' }).slice(0, 4);
+    expect(daily.map((item) => item.href)).toEqual(['/', '/users', '/analytics', '/notifications']);
   });
 
   test('owners reach every section exactly once', () => {
@@ -84,8 +112,8 @@ describe('admin nav registry', () => {
 
   test.each<[ReturnType<typeof adminSectionForPath>, string]>([
     ['settings', 'adminNav.settings'],
-    ['lanes', ADMIN_GROUP_LABEL.operate],
-    ['users', ADMIN_GROUP_LABEL.accounts]
+    ['lanes', ADMIN_GROUP_LABEL.system],
+    ['users', 'adminNav.users']
   ])('the %s section marks only %s as current', (section, label) => {
     const active = links('owner', section).filter((item) => item.current);
     expect(active.map((item) => item.label)).toEqual([label]);
@@ -98,14 +126,12 @@ describe('admin nav registry', () => {
     [4_294_967_295, '4294967295']
   ])('only Users receives the display value for %p', (liveCount, count) => {
     const opts = { role: 'moderator', section: 'overview', liveCount } as const;
-    const items = adminNavItems(opts);
-    const children = adminNavGroups(opts)
-      .flatMap((group) => group.items)
-      .flatMap((item) => item.children ?? []);
-    expect(items.filter((item) => item.count !== undefined)).toEqual([
-      expect.objectContaining({ href: '/users', count })
-    ]);
-    expect(children.filter((child) => child.count !== undefined)).toEqual([{ href: '/users', label: 'adminNav.users', count }]);
+    const railItems = adminNavGroups(opts).flatMap((group) => group.items);
+    for (const items of [adminNavItems(opts), railItems]) {
+      expect(items.filter((item) => item.count !== undefined)).toEqual([
+        expect.objectContaining({ href: '/users', count })
+      ]);
+    }
   });
 
   test('every label key is a real English leaf, and the breadcrumb key is the section label', () => {

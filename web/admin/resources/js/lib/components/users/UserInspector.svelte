@@ -25,8 +25,9 @@
   import UserInspectorActions from './UserInspectorActions.svelte';
   import UserSupport from './UserSupport.svelte';
   import UserTier from './UserTier.svelte';
+  import { auditActionLabel } from '../audit/audit-kinds';
   import { actionsFor, type UserActionDef } from './user-actions';
-  import { userDates } from './user-dates';
+  import { localDates } from '#lib/local-dates';
   import { stateOf, USER_BADGE_LABEL } from './user-state';
 
   let {
@@ -64,7 +65,7 @@
   } = $props();
 
   const { locale, t } = getI18n();
-  const { ago, date } = userDates(locale);
+  const { ago, date } = localDates(locale);
   const state = $derived(stateOf(user));
   const serviceActions = $derived(actionsFor('service', user, can));
   const supportActions = $derived(actionsFor('support', user, can));
@@ -73,7 +74,7 @@
   const canMessage = $derived(can('notifications.send'));
   const auditRows = $derived(history?.map((entry) => ({
     id: entry.id,
-    label: `${entry.action} · @${entry.actor_login}`,
+    label: `${auditActionLabel(entry.action, t)} · @${entry.actor_login}`,
     when: ago(entry.created_at),
     outcome: t(entry.ok ? 'admin.audit.outcomeOk' : 'admin.audit.outcomeFailed'),
     tone: statusTone(entry.ok ? 'online' : 'degraded')
@@ -145,7 +146,7 @@
         <UserSupport {viewAsUrl} showLink={can('users.impersonate')}>
           <UserInspectorActions actions={supportActions} {user} {busy} {onAction}>
             {#if canMessage}
-              <Button variant="ghost" disabled={busy !== null} onclick={onMessage}>
+              <Button variant="secondary" disabled={busy !== null} onclick={onMessage}>
                 <bb-fit><span data-fit>{t('admin.users.messageCta')}</span></bb-fit>
               </Button>
             {/if}
@@ -177,7 +178,7 @@
 
     {#if dangerActions.length}
       <Stack as="section" gap={2}>
-        <Heading level={3} variant="label">{t('admin.users.dangerTitle')}</Heading>
+        <Heading level={6} as="h3" variant="title">{t('admin.users.dangerTitle')}</Heading>
         <UserInspectorActions actions={dangerActions} {user} {busy} {onAction} />
       </Stack>
     {/if}
@@ -186,7 +187,6 @@
 
 <style>
   .identity {
-    padding: var(--bb-space-3);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) 5.5rem auto;
     gap: var(--bb-space-2);

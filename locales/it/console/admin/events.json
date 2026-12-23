@@ -1,8 +1,7 @@
 {
-  "titlePre": "Feed ciclo di vita ",
+  "titlePre": "Eventi degli ",
   "titleEm": "shard",
   "description": "Cronologia recente e aggiornamenti live su connessioni shard, collegamenti Conduit e disconnessioni.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Tono evento",
   "searchPlaceholder": "Cerca eventi…",
   "pauseLabel": "Metti in pausa il feed",

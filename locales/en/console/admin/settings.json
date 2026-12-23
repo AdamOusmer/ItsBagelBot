@@ -2,5 +2,8 @@
   "title": "Settings",
   "language": "Language",
   "languageHint": "Choose the language for the admin panel.",
-  "languageSaveError": "Could not change the language."
+  "languageSaveError": "Could not change the language.",
+  "botHint": "Open the link in a browser signed in to Twitch as the bot.",
+  "botCopy": "Copy link",
+  "botConnect": "Connect bot"
 }

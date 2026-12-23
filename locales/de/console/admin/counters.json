@@ -5,8 +5,6 @@
   "description": "Systemmodule aktualisieren diese gemeinsamen Bot-Zähler.",
   "degraded": "Der Treuepunktedienst ist nicht erreichbar. Zähler sind vorübergehend nicht verfügbar.",
   "search": "Nach Namen suchen",
-  "count": "Zähler: {n}",
-  "countOne": "1 Zähler",
   "add": "Neuer Zähler",
   "addCta": "Erstellen",
   "newTitle": "Neuer Zähler",

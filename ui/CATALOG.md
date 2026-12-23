@@ -4,11 +4,11 @@
 
 # @bagel/ui block catalog
 
-Every block the library ships, by family. **140** blocks;
+Every block the library ships, by family. **144** blocks;
 **111** ship both adapters.
 
 A `*` after a prop name means it is required. `class` and `children` are
-omitted: nearly every block takes both, and listing them 140 times
+omitted: nearly every block takes both, and listing them 144 times
 would bury the props that differ. Every block also forwards unknown attributes
 to its outermost element.
 
@@ -87,6 +87,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | Block | Props | Adapters | Status | Contract |
 | --- | --- | --- | --- | --- |
 | **AlertBanner** | `role`: 'alert' \| 'status' \| 'note'<br>`cta`: AlertCta<br>`actions`: Snippet | svelte + astro | stable | `styles/elements/alert.css` |
+| **AttentionList** | `heading*`: string<br>`bare`: boolean<br>`issues*`: readonly AttentionIssue[]<br>`first`: Snippet | svelte<br>*Svelte only: open issues on a console overview, read from live data.* | svelte-only | `styles/elements/attention-list.css` |
 | **Badge** | `shape`: 'tag' \| 'pill' \| 'status'<br>`tone`: BadgeTone<br>`mark`: 'solid' \| 'hollow' \| 'dash' \| 'up' \| 'plus'<br>`sweep`: boolean<br>`dashed`: boolean<br>`solid`: boolean<br>`wrap`: boolean<br>`literal`: boolean<br>`status`: boolean | svelte + astro | stable | `styles/elements/badge.css, styles/elements/mark.css, styles/elements/tag.css` |
 | **Chip** | `pressed`: boolean<br>`type`: 'button' \| 'submit' \| 'reset'<br>`tone`: 'muted' \| 'danger' \| 'eyebrow' \| 'inline' \| 'free' \| 'paid' \| 'vip' \| 'banned' \| 'inactive'<br>`as`: 'button' \| 'span' | svelte + astro | stable | `styles/elements/chip.css` |
 | **ConfirmDialog** | `open*`: boolean<br>`title*`: string<br>`body`: string<br>`confirmLabel`: string<br>`cancelLabel`: string<br>`busyLabel`: string<br>`tone`: 'neutral' \| 'danger'<br>`busy`: boolean<br>`onConfirm*`: () => void<br>`onCancel`: () => void<br>`onOpenChange`: (open: boolean) => void | svelte<br>*Svelte only: a composition of Modal + Button with no CSS of its own, and its two callbacks are the element.*<br>*Keyboard: Modal keys, with Cancel taking first focus; danger confirms use role alertdialog. Engine: `lib/overlay-stack.ts`* | svelte-only | `styles/elements/modal.css` |
@@ -103,6 +104,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **SkeletonStack** | `rows*`: number<br>`height*`: string<br>`columns`: 1 \| 2 | svelte + astro | stable | `styles/elements/skeleton.css` |
 | **Spinner** | `size`: 'sm' \| 'md' | svelte + astro | stable | `styles/elements/spinner.css` |
 | **StatusDot** | none | svelte + astro | stable | `styles/elements/status-dot.css` |
+| **StatusStrip** | `label*`: string<br>`title*`: string \| undefined<br>`loadingText*`: string<br>`tone`: StatusDotTone | svelte<br>*Svelte only: the overview status line, which loads after the page.* | svelte-only | `styles/elements/status-strip.css` |
 | **StepList** | `steps*`: StepItem[]<br>`detail`: Snippet<[StepItem]><br>`stateLabels`: Partial<Record<StepState, string>><br>`selected`: string<br>`onSelect`: (id: string) => void<br>`label`: string<br>`fitCopy`: boolean<br>`checklist`: boolean | svelte + astro<br>*The navigable form (`onSelect`) is Svelte only; Astro renders the static list.* | stable | `styles/elements/fit.css, styles/elements/mark.css, styles/elements/step-list.css` |
 | **Tag** | `logo`: { src: string; alt: string }<br>`tone`: TagTone<br>`bare`: boolean<br>`literal`: boolean<br>`contain`: boolean<br>`mark`: 'solid' \| 'hollow' \| 'dash' \| 'up' \| 'plus'<br>`sweep`: boolean<br>`status`: boolean<br>`as`: 'span' \| 'small' \| 'div' | svelte + astro | stable | `styles/elements/mark.css, styles/elements/tag.css` |
 | **ToastHost** | `dismissLabel`: string<br>`undoLabel`: string | svelte<br>*Svelte only: it subscribes to the toast store, and a host with nothing to subscribe to renders nothing.* | svelte-only | `styles/elements/toast.css` |
@@ -121,6 +123,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **Hamburger** | `label`: string<br>`closeLabel`: string<br>`controls`: string | svelte + astro<br>*Keyboard: Enter or Space toggles the mobile menu. Engine: `lib/nav-menu.ts`* | stable | `styles/elements/nav.css` |
 | **LanguageSwitcher** | `options*`: { code: string; label: string; href?: string; current?: boolean; title?: string; flag?: string }[]<br>`label`: string<br>`action`: string<br>`name`: string<br>`fields`: Record<string, string><br>`onSelect`: (code: string) => void<br>`variant`: 'compact' \| 'field'<br>`menuId`: string | svelte + astro<br>*Keyboard: ArrowDown or ArrowUp on the trigger opens on the current language, arrows, Home, End and typing move, Esc closes. Engine: `lib/lang-switch.ts`* | stable | `styles/elements/nav.css` |
 | **LinkRow** | `title`: string<br>`multiline`: boolean<br>`links*`: { href: string; label: string; external?: boolean }[] | svelte + astro | stable | `styles/elements/link-row.css` |
+| **ListToolbar** | none | svelte<br>*Svelte only: live search, filters and tabs above a console list.* | svelte-only | `styles/elements/list-toolbar.css` |
 | **MobileMenu** | `links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`id`: string<br>`panelLabel`: string<br>`meta`: string<br>`footer`: Snippet | svelte + astro<br>*Keyboard: Opening focuses the first link, Tab cycles between the toggle and the menu, Esc closes and refocuses the toggle. Engine: `lib/nav-menu.ts`* | stable | `styles/elements/nav.css` |
 | **Nav** | `brand*`: UiBrand<br>`links*`: UiNavLink[]<br>`cta`: UiNavLink<br>`locales`: UiLocaleOption[]<br>`localeLabel`: string<br>`label`: string<br>`menuLabels`: { open?: string; close?: string; panel?: string }<br>`menuMeta`: string<br>`menuId`: string<br>`mobileFooter`: Snippet | svelte + astro | stable | `styles/elements/nav.css` |
 | **NavGroup** | `label`: string<br>`items*`: UiNavLink[]<br>`startIndex`: number | svelte + astro | stable | `styles/elements/nav.css` |
@@ -154,7 +157,7 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **DeckList** | `as`: T<br>`plain`: boolean | svelte + astro | stable | `styles/elements/card.css, styles/elements/deck-list.css` |
 | **DonateCard** | `compact`: boolean<br>`label`: string<br>`title*`: string<br>`text`: string<br>`cta*`: string<br>`href*`: string<br>`note`: string | svelte + astro | stable | `styles/elements/donate-card.css` |
 | **Fact** | `term*`: string<br>`tone`: 'danger'<br>`mono`: boolean<br>`wide`: boolean<br>`truncate`: boolean<br>`fit`: boolean | svelte + astro | stable | `styles/elements/fact-list.css` |
-| **FactList** | `layout`: 'rows' \| 'tiles' \| 'inline' \| 'list' | svelte + astro | stable | `styles/elements/fact-list.css` |
+| **FactList** | `layout`: 'rows' \| 'tiles' \| 'inline' \| 'list'<br>`wrap`: boolean | svelte + astro | stable | `styles/elements/fact-list.css` |
 | **HaloPanel** | `as`: 'div' \| 'a' \| 'article' \| 'section' \| 'aside'<br>`href`: string<br>`tone`: 'gold' \| 'green' | svelte + astro | stable | `styles/elements/halo-panel.css` |
 | **Icon** | `name*`: IconName<br>`size`: number<br>`strokeWidth`: number<br>`fill`: string | svelte + astro | stable | `styles/elements/icon.css` |
 | **IconTile** | `size`: 'sm' \| 'md' \| 'lg'<br>`tone`: 'success'<br>`picked`: boolean | svelte | svelte-only | `styles/elements/icon-tile.css` |
@@ -165,7 +168,8 @@ per-file subpath when you want exactly one element's CSS in the bundle.
 | **MarkBadge** | `src`: string<br>`alt`: string<br>`size`: 'xs' \| 'sm' \| 'md' \| 'lg'<br>`tone`: 'premium' \| 'success' | svelte | svelte-only | `styles/elements/mark-badge.css` |
 | **OverlayCanvas** | `width*`: number<br>`height*`: number<br>`boxes*`: readonly CanvasBox[]<br>`selected`: string<br>`zoom`: number<br>`handleLabels*`: Record<Exclude<Handle, 'move'>, string><br>`onselect`: (id: string) => void<br>`onchange`: (id: string, box: Box) => void<br>`oncommit`: () => void<br>`oncancel`: () => void<br>`preview`: Snippet<[CanvasBox, number]><br>`dots`: boolean<br>`frameLabel`: string<br>`tagSelected`: boolean<br>`onscale`: (scale: number) => void<br>`fitMargin`: number | svelte<br>*Svelte only: pointer drag, resize handles and snapping guides run against live client state; a static page has nothing to drag.*<br>*Keyboard: Arrows nudge the selected box and Shift moves faster. Engine: `lib/box-transform.ts`* | svelte-only | `styles/elements/dot-canvas.css, styles/elements/overlay-canvas.css` |
 | **OverviewGrid** | `main`: Snippet<br>`side`: Snippet | svelte + astro | stable | `styles/elements/overview-grid.css` |
-| **RankingCard** | `title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`description`: string<br>`items*`: readonly RankingItem[]<br>`actions`: Snippet<br>`leading`: Snippet<[RankingItem, number]><br>`footer`: Snippet<br>`empty`: Snippet<br>`scale`: number<br>`emptyLabel`: string<br>`board`: boolean<br>`compact`: boolean | svelte + astro | stable | `styles/elements/ranking-card.css` |
+| **RankingCard** | `title*`: string<br>`headingLevel`: 1 \| 2 \| 3 \| 4 \| 5 \| 6<br>`description`: string<br>`items*`: readonly RankingItem[]<br>`actions`: Snippet<br>`leading`: Snippet<[RankingItem, number]><br>`footer`: Snippet<br>`empty`: Snippet<br>`scale`: number<br>`emptyLabel`: string<br>`board`: boolean<br>`compact`: boolean<br>`plain`: boolean | svelte + astro | stable | `styles/elements/ranking-card.css` |
+| **StatRow** | `stats*`: readonly Stat[]<br>`even`: boolean<br>`bare`: boolean<br>`columns`: number<br>`trailing`: Snippet | svelte<br>*Svelte only: the summary line under a console page head, whose values load after the page.* | svelte-only | `styles/elements/fit.css, styles/elements/stat-row.css` |
 | **StatTile** | `label*`: string<br>`fitCopy`: boolean<br>`value*`: string<br>`unit`: string<br>`delta`: string<br>`flat`: boolean<br>`static`: boolean<br>`inline`: boolean<br>`text`: boolean<br>`tone`: StatTone<br>`trailing`: Snippet | svelte + astro | stable | `styles/elements/stat-tile.css` |
 | **StepCard** | `index*`: number<br>`title`: string | svelte + astro | stable | `styles/elements/step-card.css` |
 | **Table** | `label*`: string<br>`zebra`: boolean<br>`compact`: boolean<br>`roomy`: boolean<br>`minWidth`: string | svelte + astro | stable | `styles/elements/table.css` |

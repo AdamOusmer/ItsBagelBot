@@ -14,7 +14,7 @@
 <AnalyticsSection id="commands">
   <AnalyticsTable id="builtIn" table={commands?.builtIn} firstColumn="command" />
   <Grid cols={3} stackAt="md">
-    <AnalyticsFactsCard id="custom" items={commands?.custom} />
+    <AnalyticsFactsCard id="custom" list items={commands?.custom} />
     <AnalyticsRanking id="perms" bars={commands?.perms} />
     <AnalyticsRanking id="flags" bars={commands?.flags} />
   </Grid>

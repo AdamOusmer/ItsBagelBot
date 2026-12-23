@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import { tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -12,17 +11,17 @@
   import { formatCounterValue, parseCounterValue } from '@bagel/kit/validation';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import SwapStack from '@bagel/ui/svelte/SwapStack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { createInspector } from '@bagel/ui/svelte/inspector';
@@ -39,7 +38,6 @@
 
   const { t, locale } = getI18n();
   const collator = new Intl.Collator(locale);
-  const numberFormat = new Intl.NumberFormat(locale);
   const failed = adminToastFailure(toast);
   const inspector = createInspector<CounterDraft>();
   const discard = createDiscardGuard(() => inspector.dirty);
@@ -58,9 +56,6 @@
   const query = $derived(search.trim().toLowerCase());
   const sorted = $derived([...(bundle?.counters ?? [])].sort((a, b) => collator.compare(a.name, b.name)));
   const rows = $derived(query ? sorted.filter((counter) => counter.name.toLowerCase().includes(query)) : sorted);
-  const count = $derived(rows.length === 1
-    ? t('admin.counters.countOne')
-    : t('admin.counters.count', { n: numberFormat.format(rows.length) }));
   const creating = $derived(inspector.selectedId === NEW_COUNTER);
   const selected = $derived(bundle?.counters.find((counter) => counter.name === inspector.selectedId));
   const degraded = $derived(bundle?.degraded === true);
@@ -175,56 +170,35 @@
 <section class="screen active">
   <PageHead compact description={t('admin.counters.description')}>
     {t('admin.counters.titlePre')}<em>{t('admin.counters.titleEm')}</em>
+    {#snippet trailing()}
+      <Button
+        variant="primary"
+        onclick={() => enterEditor()}
+        disabled={!bundle || busy}
+        aria-expanded={creating && inspectorVisible}
+        aria-controls={creating && inspectorVisible ? 'counter-inspector' : undefined}
+      >
+        <Icon name="plus" size={16} />
+        {t('admin.counters.add')}
+      </Button>
+    {/snippet}
   </PageHead>
 
-  <PageToolbar>
-    {#snippet leading()}
-      <div class="search">
-        <SearchInput
-          fill
-          tall
-          bind:value={search}
-          bind:element={searchInput}
-          placeholder={t('admin.counters.search')}
-          aria-label={t('admin.counters.search')}
-        />
-      </div>
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput
+        fill
+        bind:value={search}
+        bind:element={searchInput}
+        placeholder={t('admin.counters.search')}
+        aria-label={t('admin.counters.search')}
+      />
     {/snippet}
-    {#snippet trailing()}
-      <SwapStack alternate={degraded} style="inline-size: 9.25rem; max-inline-size: 100%">
-        {#snippet primary()}
-          <Button
-            block
-            onclick={() => enterEditor()}
-            disabled={!bundle || busy}
-            aria-expanded={creating && inspectorVisible}
-            aria-controls={creating && inspectorVisible ? 'counter-inspector' : undefined}
-          >
-            <Icon name="plus" size={16} />
-            <bb-fit><span data-fit>{t('admin.counters.add')}</span></bb-fit>
-          </Button>
-        {/snippet}
-        {#snippet secondary()}
-          <Button block variant="secondary" onclick={retry}>
-            <bb-fit><span data-fit>{t('common.retry')}</span></bb-fit>
-          </Button>
-        {/snippet}
-      </SwapStack>
-    {/snippet}
-  </PageToolbar>
+  </ListToolbar>
 
   <DeckLayout easeOpen inspecting={inspector.isOpen} width="min(380px, 49%)">
     <DeckList plain as="section" style="min-block-size: 10.5rem" aria-label={t('admin.counters.listLabel')} aria-busy={!bundle}>
-      <div class="list-count">
-        <div class="count-slot">
-          <Text as="div" size="xs" tone="muted" mono role="status">
-            <bb-fit><span data-fit>{bundle && !degraded ? count : ''}</span></bb-fit>
-          </Text>
-        </div>
-        {#if !bundle}
-          <div class="count-slot" aria-hidden="true"><Skeleton width="6rem" /></div>
-        {/if}
-      </div>
+      <CardHead variant="list" headingLevel={2} title={t('admin.counters.listLabel')} count={bundle && !degraded ? rows.length : undefined} />
       {#if !bundle}
         <div aria-hidden="true">
           {#each [0, 1] as index (index)}
@@ -245,6 +219,9 @@
         <div class="list-alert">
           <AlertBanner tone="danger">
             {t('admin.counters.degraded')}
+            {#snippet actions()}
+              <Button variant="ghost" onclick={retry}>{t('common.retry')}</Button>
+            {/snippet}
           </AlertBanner>
         </div>
       {:else if rows.length}
@@ -259,11 +236,7 @@
               controls={expanded ? 'counter-inspector' : undefined}
               onSelect={() => enterEditor(counter)}
               title={counter.name}
-              meta={t('admin.counters.rowMeta', { scope: counter.scope })}
             >
-              {#snippet leading()}
-                <IconTile size="sm" picked={active}><Icon name="activity" size={16} /></IconTile>
-              {/snippet}
               {#snippet marks()}
                 <Text as="span" size="sm" mono tone="accent">{formatCounterValue(counter.value, locale)}</Text>
               {/snippet}
@@ -329,24 +302,6 @@
 />
 
 <style>
-  .search {
-    flex: 1 1 8rem;
-    max-inline-size: 24rem;
-    min-inline-size: 0;
-  }
-
-  .list-count {
-    display: grid;
-    align-items: center;
-    min-block-size: 2rem;
-    padding-block-end: var(--bb-space-2);
-  }
-
-  .count-slot {
-    grid-area: 1 / 1;
-    min-inline-size: 0;
-  }
-
   .row-skeleton {
     display: flex;
     align-items: center;
@@ -362,12 +317,5 @@
 
   .list-alert {
     padding: 0 var(--bb-space-4) var(--bb-space-3);
-  }
-
-  @media (max-width: 480px) {
-    .search {
-      flex-basis: 100%;
-      max-inline-size: none;
-    }
   }
 </style>

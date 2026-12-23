@@ -19,7 +19,8 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import ListToolbar from '#lib/components/shared/ListToolbar.svelte';
+  import StatRow from '@bagel/ui/svelte/StatRow.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -908,27 +909,23 @@
     {/snippet}
   </PageHead>
 
-  <div class="deck-overview">
-    <dl class="deck-stats">
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statActive')}</Label></dt>
-        <dd class="ds-value">{model.activeCount}<Text as="span" size="sm" tone="muted">/{items.length}</Text></dd>
-      </div>
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statFires')}</Label></dt>
-        <dd class="ds-value">{formatCounterValue(model.fires.toString())}</dd>
-      </div>
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statBusiest')}</Label></dt>
-        <dd class="ds-value ds-command" title={model.busiest ? '!' + model.busiest.name : undefined}>
-          {model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}
-        </dd>
-      </div>
-    </dl>
-    {#if data.publicPage}
-      <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
-    {/if}
-  </div>
+  <StatRow
+    stats={[
+      { label: t('commands.statActive'), value: String(model.activeCount), unit: `/${items.length}` },
+      { label: t('commands.statFires'), value: formatCounterValue(model.fires.toString()) },
+      {
+        label: t('commands.statBusiest'),
+        value: model.busiest ? `!${model.busiest.name}` : t('commands.statNone'),
+        code: Boolean(model.busiest)
+      }
+    ]}
+  >
+    {#snippet trailing()}
+      {#if data.publicPage}
+        <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
+      {/if}
+    {/snippet}
+  </StatRow>
 
   {#if data.degraded}
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
@@ -1134,42 +1131,6 @@
     width: min(280px, 100vw - 2 * var(--gutter));
     --btn-pad: 0 12px;
   }
-  .deck-overview {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px 32px;
-    padding-block: var(--bb-space-2) var(--bb-space-4);
-    margin-bottom: var(--bb-space-4);
-    border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
-  }
-  .deck-stats {
-    display: flex;
-    gap: clamp(24px, 4vw, 64px);
-    min-width: 0;
-    margin: 0;
-  }
-  .ds-cell { display: grid; min-width: 0; gap: 6px; }
-  .ds-value {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    margin: 0;
-    color: var(--bb-white);
-    font: 500 24px/1.2 var(--bb-font-display);
-    font-variant-numeric: tabular-nums;
-  }
-  .ds-command {
-    display: block;
-    align-self: center;
-    max-width: 18ch;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--bb-tan-light);
-    font: 500 16px/1.4 var(--bb-font-mono);
-  }
 
   .list { container-type: inline-size; }
   .main-col { min-width: 0; }
@@ -1203,11 +1164,5 @@
   @media (hover: hover) and (pointer: fine) and (min-width: 1440px) {
     .toolbar-states { grid-template-columns: minmax(0, 490px) auto; }
     .keys { display: inline-flex; }
-  }
-  @media (max-width: 760px) {
-    .deck-overview { gap: 10px; padding-block-start: 0; }
-    .deck-stats { width: 100%; gap: 16px; justify-content: space-between; }
-    .ds-value { font-size: 20px; }
-    .ds-command { font-size: 14px; }
   }
 </style>

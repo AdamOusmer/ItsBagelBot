@@ -27,7 +27,7 @@
 </script>
 
 <Stack as="section" gap={2}>
-  <Heading level={3} variant="label">{t('admin.users.tierTitle')}</Heading>
+  <Heading level={6} as="h3" variant="title">{t('admin.users.tierTitle')}</Heading>
   <div class="tiers" role="group" aria-label={t('admin.users.tierTitle')}>
     {#each USER_TIERS as tier (tier)}
       <Chip tone={tier} pressed={user.status === tier} {disabled} onclick={() => onStatus(tier)}>

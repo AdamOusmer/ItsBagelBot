@@ -266,6 +266,10 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/search-input", budget: 520 },
   { name: "elements/skeleton", budget: 700 },
   { name: "elements/stat-tile", budget: 980 },
+  { name: "elements/stat-row", budget: 1050 },
+  { name: "elements/list-toolbar", budget: 440 },
+  { name: "elements/status-strip", budget: 440 },
+  { name: "elements/attention-list", budget: 260 },
   { name: "elements/toggle", budget: 1150 }, // 1000 B: borderless switch, shadowed knob, press stretch, light theme (2026-10-29)
   { name: "elements/alert", budget: 1100 }, // 847 B: tip/note callouts, exit action, phone stack and second row (2026-09-29)
   { name: "elements/area-series", budget: 690 }, // 643 B: hover readout, guide and round overlay dots replace svg-drawn dot (2026-11-10)

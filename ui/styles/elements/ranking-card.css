@@ -61,4 +61,5 @@
   .bb-ranking-card--compact .bb-ranking-card__row { padding: 10px 0; }
   .bb-ranking-card--compact .bb-ranking-card__track { margin: 6px 0 4px; }
   .bb-ranking-card--compact .bb-ranking-card__value { font-size: 14px; }
+  .bb-ranking-card.bb-ranking-card--plain { --ranking-card-pad: var(--bb-space-4) 0 0; --ranking-card-radius: 0; border-width: 1px 0 0; border-color: var(--bb-rule); background: none; }
 }

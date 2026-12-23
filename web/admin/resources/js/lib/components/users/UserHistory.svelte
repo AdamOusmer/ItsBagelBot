@@ -37,7 +37,7 @@
 </script>
 
 <Stack as="section" gap={2}>
-  <Heading id={heading} level={3} variant="label">{title}</Heading>
+  <Heading id={heading} level={6} as="h3" variant="title">{title}</Heading>
   {#if pending}<VisuallyHidden role="status">{loading}</VisuallyHidden>{/if}
   <div class="history" aria-busy={pending}>
     {#if pending}
@@ -53,12 +53,12 @@
         {#each rows ?? [] as row (row.id)}
           <li class="row">
             <StatusDot tone={row.tone} />
-            <Text as="span" size="xs" mono truncate title={row.outcome ? `${row.label} · ${row.outcome}` : row.label}>
+            <Text as="span" size="sm" truncate title={row.outcome ? `${row.label} · ${row.outcome}` : row.label}>
               {row.label}
               {#if row.outcome}<VisuallyHidden>{row.outcome}</VisuallyHidden>{/if}
             </Text>
             <div class="when" title={row.when}>
-              <Text as="div" size="xs" mono tone="muted">
+              <Text as="div" size="xs" tone="muted">
                 <bb-fit><span data-fit>{row.when}</span></bb-fit>
               </Text>
             </div>

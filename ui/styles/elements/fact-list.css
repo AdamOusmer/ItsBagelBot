@@ -42,6 +42,9 @@
     white-space: nowrap;
   }
 
+  .bb-facts--wrap .bb-fact__term { flex: 0 1 auto; min-width: 0; }
+  .bb-facts--wrap .bb-fact__value { flex: none; max-width: 60%; }
+
   .bb-facts--tiles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

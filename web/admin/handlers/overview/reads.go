@@ -56,8 +56,7 @@ func (p reads) audit(ctx context.Context) (any, error) {
 }
 
 func (p reads) bot(ctx context.Context) (any, error) {
-	status, err := p.s.TokenStatus(ctx, services.UserRef{ActorID: p.actorID, UserID: p.s.Config.Bot.UserID})
-	return status.Present, err
+	return p.s.BotConnected(ctx, p.actorID)
 }
 
 func (p reads) giveawayAlerts(ctx context.Context) (any, error) {
@@ -82,7 +81,6 @@ func gated(allowed bool, empty any, load read) read {
 }
 
 func panelProps(p reads, can permissions) inertia.Props {
-	hasBot := p.s.Config.Bot.UserID != ""
 	return inertia.Props{
 		"accountStats":   deferred(emptyStats(), p.accountStats),
 		"enrollment":     deferred(emptyEnrollment(p.days, time.Now()), p.enrollment),
@@ -91,7 +89,7 @@ func panelProps(p reads, can permissions) inertia.Props {
 		"health":         deferred([]services.ServiceHealth{}, p.health),
 		"feed":           deferred(emptyFeed(), p.feed),
 		"audit":          deferred([]any{}, gated(can.audit, []any{}, p.audit)),
-		"bot":            deferred(false, gated(hasBot, false, p.bot)),
+		"bot":            deferred(false, gated(can.bot, false, p.bot)),
 		"giveawayAlerts": deferred([]any{}, gated(can.giveaways, []any{}, p.giveawayAlerts)),
 	}
 }

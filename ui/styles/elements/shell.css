@@ -688,7 +688,7 @@
     border: 1px solid var(--bb-border);
     border-radius: var(--bb-bar-radius);
     background: rgba(var(--bb-black-rgb), 0.55);
-    box-shadow: var(--bb-topbar-depth, var(--bb-depth-2));
+    box-shadow: var(--bb-topbar-depth);
     backdrop-filter: blur(18px);
   }
 

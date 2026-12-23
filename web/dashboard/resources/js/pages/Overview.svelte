@@ -16,6 +16,7 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { greetingKey } from '@bagel/kit/greeting';
   import { connectionUiState, mergeConnectionSignals, type ConnSignals, type ConnUi, type ChannelLifecycle } from '@bagel/kit/connection-state';
   import { toast } from '@bagel/ui/svelte/toast';
   import BotStatusPanel from '#lib/components/overview/BotStatusPanel.svelte';
@@ -65,16 +66,9 @@
       ? t('overview.planUnknown')
       : t(`planLabel.${(['free', 'paid', 'vip'].includes(s) ? s : 'free')}`);
 
-  function greetingForHour(hour: number): string {
-    if (hour < 4) return t('overview.greetingLateNight');
-    if (hour < 12) return t('overview.greetingMorning');
-    if (hour < 17) return t('overview.greetingAfternoon');
-    return t('overview.greetingEvening');
-  }
-
   const NOW_TICK_MS = 15_000;
   let now = $state(Date.now());
-  const greeting = $derived(greetingForHour(new Date(now).getHours()));
+  const greeting = $derived(t(greetingKey(new Date(now).getHours())));
   onMount(() => {
     const id = setInterval(() => (now = Date.now()), NOW_TICK_MS);
     return () => clearInterval(id);

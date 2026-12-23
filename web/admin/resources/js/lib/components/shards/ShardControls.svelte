@@ -3,11 +3,13 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -95,17 +97,32 @@
   }
 </script>
 
-<div class="controls">
-  <div class="control-row">
-    <form method="POST" action="?/autoscale" use:enhance={submitAutoscale} class="autoscale-form">
-      <Label as="span"><bb-fit><span data-fit>{t('admin.shards.autoscaleLabel')}</span></bb-fit></Label>
+<div class="scaling">
+  <CardHead variant="list" headingLevel={2} title={t('admin.shards.scalingTitle')} />
+
+  <section class="setting">
+    <Stack gap={1} style="min-inline-size: 0">
+      <Heading level={5} as="h3"><bb-fit><span data-fit>{t('admin.shards.autoscaleLabel')}</span></bb-fit></Heading>
+      <Text size="sm" tone="muted" style="block-size: 100%">
+        <bb-fit mode="block"><span data-fit>{t('admin.shards.autoscaleHint')}</span></bb-fit>
+      </Text>
+    </Stack>
+    <form method="POST" action="?/autoscale" use:enhance={submitAutoscale} class="control autoscale-form">
       <input type="hidden" name="enabled" value={String(!autoscale)} />
       <Switch type="submit" checked={autoscale} label={t('admin.shards.autoscaleLabel')}
         describedby={hintId} disabled={!snapshot || stale} busy={changing} />
     </form>
+  </section>
 
+  <section class="setting">
+    <Stack gap={1} style="min-inline-size: 0">
+      <Heading level={5} as="h3"><bb-fit><span data-fit>{t('admin.shards.countLabel')}</span></bb-fit></Heading>
+      <Text size="sm" tone="muted" id={hintId} style="block-size: 100%">
+        <bb-fit mode="block"><span data-fit>{t(autoscale ? 'admin.shards.autoscaleOnHint' : 'admin.shards.autoscaleOffHint')}</span></bb-fit>
+      </Text>
+    </Stack>
     <form method="POST" action="?/scale" use:enhance={submitScale} bind:this={scaleForm}
-      class="scale-form" class:dim={autoscale} aria-label={t('admin.shards.countLabel')}>
+      class="control scale-form" class:dim={autoscale} aria-label={t('admin.shards.countLabel')}>
       <div class="stepper">
         <IconButton label={t('admin.shards.decrease')} disabled={manualDisabled || numericCount <= minShards}
           onclick={() => step(-1)}><Icon name="minus" /></IconButton>
@@ -119,13 +136,7 @@
         <span class="apply-label"><bb-fit><span data-fit>{t('admin.shards.apply')}</span></bb-fit></span>
       </Button>
     </form>
-  </div>
-
-  <div class="control-hint" class:visible={snapshot !== null} aria-hidden={snapshot === null}>
-    <Text size="xs" tone="muted" id={hintId} style="block-size: 100%">
-      <bb-fit mode="block"><span data-fit>{t(autoscale ? 'admin.shards.autoscaleOnHint' : 'admin.shards.autoscaleOffHint')}</span></bb-fit>
-    </Text>
-  </div>
+  </section>
 </div>
 
 <ConfirmDialog open={confirmOpen} title={t('admin.shards.confirmScaleDownTitle')}
@@ -134,26 +145,27 @@
   busy={changing} onCancel={() => (confirmOpen = false)} onConfirm={confirmScale} tone="danger" />
 
 <style>
-  .controls {
+  .scaling {
     min-inline-size: 0;
   }
 
-  .control-row,
-  .scale-form,
-  .autoscale-form,
-  .stepper {
+  .setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--bb-space-5);
+    padding-block: var(--bb-space-4);
+    border-block-end: 1px solid rgba(var(--bb-white-rgb), .1);
+  }
+
+  .control {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--bb-space-2);
   }
 
-  .autoscale-form {
-    display: grid;
-    grid-template-columns: 6.5rem auto;
-  }
-
   .scale-form {
-    flex-wrap: wrap;
     transition: opacity var(--bb-dur-fast) ease;
   }
 
@@ -162,6 +174,9 @@
   }
 
   .stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--bb-space-2);
     --input-w: 3.7rem;
   }
 
@@ -170,30 +185,15 @@
     inline-size: 4.25rem;
   }
 
-  .control-hint {
-    block-size: 2.35rem;
-    padding-block-start: var(--bb-space-1);
-    opacity: 0;
-    transition: opacity var(--bb-dur-fast) ease;
-  }
-
-  .control-hint.visible {
-    opacity: 1;
-  }
-
-  @container (max-width: 460px) {
-    .control-row {
-      display: grid;
-    }
-
-    .autoscale-form {
-      justify-content: start;
+  @media (max-width: 760px) {
+    .setting {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--bb-space-3);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .scale-form,
-    .control-hint {
+    .scale-form {
       transition: none;
     }
   }

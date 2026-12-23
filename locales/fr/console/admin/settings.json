@@ -2,5 +2,8 @@
   "title": "Paramètres",
   "language": "Langue",
   "languageHint": "Choisissez la langue du panneau d’administration.",
-  "languageSaveError": "Impossible de changer la langue."
+  "languageSaveError": "Impossible de changer la langue.",
+  "botHint": "Ouvrez le lien dans un navigateur connecté à Twitch avec le compte du bot.",
+  "botCopy": "Copier le lien",
+  "botConnect": "Connecter le bot"
 }

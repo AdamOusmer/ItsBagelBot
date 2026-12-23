@@ -2,7 +2,6 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
@@ -11,8 +10,8 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { deferred } from '@bagel/kit/inertia';
-  import ScenicHeading from '#lib/components/ScenicHeading.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
+  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -406,45 +405,45 @@
 </script>
 
 <section class="screen active users-directory">
-  <ScenicHeading scene="valley" description={t('admin.users.description')}>
+  <PageHead compact description={t('admin.users.description')}>
     {t('admin.users.titlePre')}<em>{t('admin.users.titleEm')}</em>
-  </ScenicHeading>
+    {#snippet trailing()}
+      <Button variant="secondary" onclick={exportCsv} disabled={rows.length === 0}>{t('admin.users.exportCsv')}</Button>
+    {/snippet}
+  </PageHead>
 
-  <div class="directory-tools">
-    <PageToolbar class="directory-toolbar">
-      {#snippet leading()}
-        <form class="searchbar" onsubmit={submitSearch}>
-          <SearchInput
-            fill
-            bind:value={search}
-            placeholder={t('admin.users.searchPlaceholder')}
-            aria-label={t('admin.users.searchPlaceholder')}
-          />
-        </form>
-      {/snippet}
-      {#snippet trailing()}
-        <div class="directory-filters">
-          <Cluster gap={2} nowrap>
-            <Switch
-              label={liveLabel}
-              checked={data.live}
-              onCheckedChange={(live) => navigate({ live })}
-            />
-            <Text as="span" size="sm" aria-hidden="true">
-              <bb-fit>{liveLabel}</bb-fit>
-            </Text>
-          </Cluster>
-          <Select
-            fill
-            options={orderOptions}
-            label={t('admin.users.orderFilter')}
-            aria-label={t('admin.users.orderFilter')}
-            value={data.order}
-            onchange={({ currentTarget }) => navigate({ order: currentTarget.value === 'oldest' ? 'oldest' : 'newest' })}
-          />
-        </div>
-      {/snippet}
-    </PageToolbar>
+  <ListToolbar>
+    {#snippet searchField()}
+      <form onsubmit={submitSearch}>
+        <SearchInput
+          fill
+          bind:value={search}
+          placeholder={t('admin.users.searchPlaceholder')}
+          clearLabel={t('common.searchClear')}
+          aria-label={t('admin.users.searchPlaceholder')}
+        />
+      </form>
+    {/snippet}
+    {#snippet filters()}
+      <Cluster gap={2} nowrap>
+        <Switch
+          label={liveLabel}
+          checked={data.live}
+          onCheckedChange={(live) => navigate({ live })}
+        />
+        <Text as="span" size="sm" aria-hidden="true">
+          <bb-fit>{liveLabel}</bb-fit>
+        </Text>
+      </Cluster>
+      <Select
+        fill
+        options={orderOptions}
+        label={t('admin.users.orderFilter')}
+        aria-label={t('admin.users.orderFilter')}
+        value={data.order}
+        onchange={({ currentTarget }) => navigate({ order: currentTarget.value === 'oldest' ? 'oldest' : 'newest' })}
+      />
+    {/snippet}
     <div class="directory-states">
       <FilterTabs
         even
@@ -454,7 +453,7 @@
         onValueChange={(state) => toggleState(state as UserStateFilter)}
       />
     </div>
-  </div>
+  </ListToolbar>
 
   {#if dir?.degraded}
     <AlertBanner>{t('admin.users.degraded')}</AlertBanner>
@@ -462,13 +461,7 @@
 
   <DeckLayout easeOpen inspecting={selected !== null} width="380px">
     <DeckList plain aria-busy={dir === null}>
-      <CardHead variant="list" headingLevel={2} title={t('admin.users.listLabel')} count={dir?.degraded ? undefined : dir?.total ?? undefined}>
-        {#snippet actions()}
-          <Button variant="ghost" size="sm" onclick={exportCsv} disabled={rows.length === 0}>
-            <Icon name="share" size={15} />{t('admin.users.exportCsv')}
-          </Button>
-        {/snippet}
-      </CardHead>
+      <CardHead variant="list" headingLevel={2} title={t('admin.users.listLabel')} count={dir?.degraded ? undefined : dir?.total ?? undefined} />
       {#if dir === null}
         <SkeletonStack rows={6} height="calc(4rem - 10px)" />
       {:else if rows.length}
@@ -673,46 +666,11 @@
     .directory-row { --btn-icon-min-size: 40px; }
   }
 
-  .directory-row,
-  .directory-tools {
-    container-type: inline-size;
-  }
+  .directory-row { container-type: inline-size; }
 
-  .directory-tools {
-    --page-toolbar-after: var(--bb-space-3);
-    --page-toolbar-gap: var(--bb-space-2);
-    margin-bottom: var(--bb-space-5);
-  }
-
-  .directory-tools :global(.directory-toolbar) {
-    flex-wrap: wrap;
-  }
-
-  .searchbar {
-    flex: 1 1 calc(100% - 22rem);
-    min-inline-size: 0;
-  }
-
-  .directory-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: var(--bb-space-3);
-    flex: 0 0 21rem;
-  }
-
-  .directory-states {
-    max-inline-size: 44rem;
-  }
+  .directory-states { max-inline-size: 44rem; }
 
   @container (max-width: 40rem) {
-    .directory-tools { --toolbar-spacer-display: none; }
-
-    .searchbar,
-    .directory-filters {
-      flex: 1 0 100%;
-    }
-
     .directory-states {
       --tab-columns: repeat(3, minmax(0, 1fr));
       --tab-flow: row;

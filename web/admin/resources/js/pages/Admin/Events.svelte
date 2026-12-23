@@ -9,9 +9,9 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -121,6 +121,8 @@
         event,
         day,
         time: timeFormat.format(at),
+        shard: sourceOf(event),
+        name: event.label.split('.').slice(1).join(' ') || event.label,
         dateDivider: previousDay !== day,
         liveDivider: previousLive && !live,
         live
@@ -253,72 +255,65 @@
 <section class="screen active">
   <PageHead compact description={t('admin.events.description')}>
     {t('admin.events.titlePre')}<em>{t('admin.events.titleEm')}</em>
-  </PageHead>
-
-  <Stack gap={4}>
-    <div>
-      <Cluster justify="between" gap={2}>
-        <Heading level={2} variant="section">{t('admin.events.subject')}</Heading>
-        <Tag status aria-describedby={unavailable ? 'feed-outage' : undefined}>
-          <StatusDot tone={status.tone} />
+    {#snippet trailing()}
+      <Cluster gap={2}>
+        <Tag status bare tone={status.tone} aria-describedby={unavailable ? 'feed-outage' : undefined}>
           <span class="feed-status"><bb-fit>{statusLabel}</bb-fit></span>
         </Tag>
-      </Cluster>
-      <div id="feed-outage" class="feed-reason" class:shown={unavailable} aria-hidden={!unavailable}>
-        <bb-fit>{t('admin.events.unavailableBody')}</bb-fit>
-      </div>
-    </div>
-
-    <FilterTabs
-      options={toneOptions}
-      value={tone}
-      label={t('admin.events.toneFilter')}
-      countWidth="3ch"
-      onValueChange={(value) => (tone = value === tone ? 'all' : value)}
-    />
-    <div class="feed-controls">
-      <div class="filters">
-        <div class="search">
-          <SearchInput
-            fill
-            tall
-            bind:value={search}
-            placeholder={t('admin.events.searchPlaceholder')}
-            aria-label={t('admin.events.searchPlaceholder')}
-          />
-        </div>
-        <div>
-          <Select fill
-            options={sourceOptions}
-            bind:value={source}
-            label={t('admin.events.sourceFilter')}
-            aria-label={t('admin.events.sourceFilter')}
-          />
-        </div>
-        <div>
-          <Select fill
-            options={densityOptions}
-            bind:value={density}
-            label={t('admin.events.densityLabel')}
-            aria-label={t('admin.events.densityLabel')}
-            onchange={({ currentTarget }) => saveDensity(currentTarget.value)}
-          />
-        </div>
-      </div>
-      <Cluster gap={2}>
+        <Button variant="ghost" onclick={clearFeed} disabled={!loaded.length}>
+          <span class="clear-label"><bb-fit>{t('admin.events.clear')}</bb-fit></span>
+        </Button>
         <Button variant="secondary" pressed={paused} onclick={togglePause}>
           <Icon name={paused ? 'play' : 'clock'} size={14} />
           <span class="pause-label"><bb-fit>{pauseLabel}</bb-fit></span>
         </Button>
-        <Button variant="ghost" onclick={clearFeed} disabled={!loaded.length}>
-          <span class="clear-label"><bb-fit>{t('admin.events.clear')}</bb-fit></span>
-        </Button>
-        <span class="new-action" class:shown={showNew} aria-hidden={!showNew}>
-          <Button variant="secondary" disabled={!showNew} onclick={scrollToLatest}>
-            <span class="new-label"><bb-fit>{newLabel}</bb-fit></span>
-          </Button>
-        </span>
       </Cluster>
+    {/snippet}
+  </PageHead>
+
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput
+        fill
+        bind:value={search}
+        placeholder={t('admin.events.searchPlaceholder')}
+        aria-label={t('admin.events.searchPlaceholder')}
+      />
+    {/snippet}
+    {#snippet filters()}
+      <Select fill
+        options={sourceOptions}
+        bind:value={source}
+        label={t('admin.events.sourceFilter')}
+        aria-label={t('admin.events.sourceFilter')}
+      />
+      <Select fill
+        options={densityOptions}
+        bind:value={density}
+        label={t('admin.events.densityLabel')}
+        aria-label={t('admin.events.densityLabel')}
+        onchange={({ currentTarget }) => saveDensity(currentTarget.value)}
+      />
+    {/snippet}
+    <div class="feed-tabs">
+      <FilterTabs
+        options={toneOptions}
+        value={tone}
+        label={t('admin.events.toneFilter')}
+        countWidth="3ch"
+        onValueChange={(value) => (tone = value === tone ? 'all' : value)}
+      />
+      <span class="new-action" class:shown={showNew} aria-hidden={!showNew}>
+        <Button variant="secondary" disabled={!showNew} onclick={scrollToLatest}>
+          <span class="new-label"><bb-fit>{newLabel}</bb-fit></span>
+        </Button>
+      </span>
+    </div>
+  </ListToolbar>
+
+  <Stack gap={4}>
+    <div id="feed-outage" class="feed-reason" class:shown={unavailable} aria-hidden={!unavailable}>
+      <bb-fit>{t('admin.events.unavailableBody')}</bb-fit>
     </div>
 
     <div class="list-top" bind:this={listTop}></div>
@@ -343,7 +338,12 @@
               </span>
               <time class="event-time" datetime={row.event.at}>{row.time}</time>
               <span class="bb-feed__body">
-                <span class="bb-feed__title">{row.event.label}</span>
+                <span class="bb-feed__title">
+                  <span class="event-name">
+                    {row.name}
+                    <Text as="span" size="xs" tone="muted" mono>{row.shard}</Text>
+                  </span>
+                </span>
                 {#if density === 'detailed' && row.event.payload}
                   <span class="feed-payload">
                     <Text as="span" size="xs" tone="muted" mono>{row.event.payload}</Text>
@@ -360,22 +360,11 @@
 </section>
 
 <style>
-  .feed-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--bb-space-3);
-    align-items: center;
-    padding-block-end: var(--bb-space-4);
-    border-block-end: 1px solid var(--bb-border);
-  }
-
-  .filters {
+  .feed-tabs {
     display: grid;
-    flex: 1 1 34rem;
-    min-inline-size: 0;
-    grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
-    gap: var(--bb-space-2);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    gap: var(--bb-space-3);
   }
 
   .list-top {
@@ -397,9 +386,10 @@
   }
 
   .feed-reason {
+    margin-block-start: calc(-1 * var(--bb-space-3));
+    block-size: 0;
     font-size: var(--bb-text-xs);
     line-height: 1;
-    text-align: end;
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--bb-dur-base) ease;
@@ -430,7 +420,7 @@
   }
 
   .clear-label {
-    inline-size: 3.1rem;
+    inline-size: 3.75rem;
   }
 
   .feed-divider {
@@ -461,6 +451,13 @@
     padding-inline: var(--bb-space-2);
   }
 
+  .event-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--bb-space-2);
+  }
+
   .event-row:hover {
     background: var(--bb-elev-2);
     border-radius: var(--bb-radius-sm);
@@ -488,8 +485,6 @@
   }
 
   @media (max-width: 720px) {
-    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .search { grid-column: 1 / -1; }
     .event-row { gap: var(--bb-space-2); padding-inline: 0; }
   }
   @media (max-width: 460px) {
@@ -503,10 +498,6 @@
     .pause-label {
       inline-size: 6rem;
     }
-
-    .clear-label {
-      inline-size: 2.6rem;
-    }
   }
 
   @media (max-width: 375px) {
@@ -516,10 +507,6 @@
 
     .pause-label {
       inline-size: 5rem;
-    }
-
-    .clear-label {
-      inline-size: 2.4rem;
     }
   }
 

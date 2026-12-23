@@ -21,6 +21,11 @@ for (const [site, layout] of [
   });
 }
 
+test('admin browser color matches the shared surface', async () => {
+  const source = await Bun.file(resolve(root, 'admin/resources/views/app.html')).text();
+  expect(source).toContain(`name="theme-color" content="${charcoal}"`);
+});
+
 test('offline fallback matches the dashboard surface without external styles', async () => {
   const offline = await Bun.file(resolve(root, 'dashboard/public/offline.html')).text();
   expect(offline).toContain(`name="theme-color" content="${charcoal}"`);

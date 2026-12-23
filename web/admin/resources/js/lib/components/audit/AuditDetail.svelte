@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
-	// Proprietary. No license granted. See LICENSE.md.
+  // Copyright (c) 2026 Adam Ousmer. All rights reserved.
+  // Proprietary. No license granted. See LICENSE.md.
   import Well from '@bagel/ui/svelte/Well.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -10,18 +10,25 @@
   import FactList from '@bagel/ui/svelte/FactList.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
+  import Tag from '@bagel/ui/svelte/Tag.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { AuditEntry } from '#lib/wire/audit';
-  import StatePill from '../StatePill.svelte';
+  import { localDates } from '#lib/local-dates';
   import { KIND_LABEL, auditKind } from './audit-kinds';
 
   let { entry }: { entry: AuditEntry } = $props();
 
-  const { t } = getI18n();
+  const { locale, t } = getI18n();
+  const { moment } = localDates(locale);
   const kind = $derived(auditKind(entry.action));
-
-  const when = $derived(new Date(entry.created_at).toLocaleString());
 </script>
+
+{#snippet block(title: string, text: string, tone: 'muted' | 'danger')}
+  <Stack as="section" gap={2}>
+    <Heading level={6} as="h3" variant="title">{title}</Heading>
+    <Well style="padding: var(--bb-space-3); overflow-wrap: anywhere; white-space: pre-wrap"><Text size="xs" mono {tone}>{text}</Text></Well>
+  </Stack>
+{/snippet}
 
 <div class="detail">
   <Scroller fill padding="var(--bb-space-4)" smooth>
@@ -35,32 +42,22 @@
       </Cluster>
 
       <Cluster gap={2}>
-        <StatePill tone={entry.ok ? 'free' : 'banned'}>
+        <Tag tone={entry.ok ? 'success' : 'danger'}>
           {entry.ok ? t('admin.audit.outcomeOk') : t('admin.audit.outcomeFailed')}
-        </StatePill>
-        <StatePill tone="neutral">{t(KIND_LABEL[kind])}</StatePill>
+        </Tag>
+        <Tag tone="quiet">{t(KIND_LABEL[kind])}</Tag>
       </Cluster>
 
+      {#if !entry.ok && entry.error}{@render block(t('admin.audit.factError'), entry.error, 'danger')}{/if}
+
       <FactList>
-        <Fact term={t('admin.audit.factAction')}>{entry.action}</Fact>
         <Fact term={t('admin.audit.factTarget')}>{entry.target || '-'}</Fact>
-        <Fact term={t('admin.audit.factWhen')}>{when}</Fact>
-        <Fact term={t('admin.audit.factEntry')}>#{entry.id}</Fact>
+        <Fact term={t('admin.audit.factWhen')}>{moment(entry.created_at)}</Fact>
+        <Fact term={t('admin.audit.factAction')} mono>{entry.action}</Fact>
+        <Fact term={t('admin.audit.factEntry')} mono>#{entry.id}</Fact>
       </FactList>
 
-      {#if entry.detail}
-        <section class="block">
-          <Heading level={3} variant="label">{t('admin.audit.factDetail')}</Heading>
-          <Well style="padding: var(--bb-space-3); overflow-wrap: anywhere; white-space: pre-wrap"><Text size="xs" mono tone="muted">{entry.detail}</Text></Well>
-        </section>
-      {/if}
-
-      {#if !entry.ok && entry.error}
-        <section class="block">
-          <Heading level={3} variant="label">{t('admin.audit.factError')}</Heading>
-          <Well style="padding: var(--bb-space-3); overflow-wrap: anywhere; white-space: pre-wrap"><Text size="xs" mono tone="danger">{entry.error}</Text></Well>
-        </section>
-      {/if}
+      {#if entry.detail}{@render block(t('admin.audit.factDetail'), entry.detail, 'muted')}{/if}
     </Stack>
   </Scroller>
 </div>
@@ -71,11 +68,5 @@
     flex-direction: column;
     min-height: 0;
     max-height: 100%;
-  }
-
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-2);
   }
 </style>

@@ -4,5 +4,5 @@
   "month": "{delta} rispetto al mese prima",
   "window": "{delta} rispetto ai {days} giorni precedenti",
   "since": "{delta} negli ultimi {days} giorni",
-  "none": "Nessun periodo precedente da confrontare"
+  "none": "Nessun confronto possibile"
 }

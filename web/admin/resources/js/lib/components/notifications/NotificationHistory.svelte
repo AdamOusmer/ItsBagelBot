@@ -116,6 +116,6 @@
 
   .severity {
     text-align: end;
-    inline-size: 6.5rem;
+    inline-size: 8rem;
   }
 </style>

@@ -1,0 +1,39 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+@layer bb.tokens, bb.base, bb.elements, bb.app;
+
+@layer bb.elements {
+  .bb-list-toolbar {
+    --page-toolbar-after: 0px;
+    --page-toolbar-gap: var(--bb-space-2);
+
+    container-type: inline-size;
+    margin-bottom: var(--bb-space-5);
+  }
+
+  .bb-list-toolbar--tabs { --page-toolbar-after: var(--bb-space-3); }
+
+  .bb-list-toolbar--search { --toolbar-spacer-display: none; }
+
+  .bb-list-toolbar > .bb-toolbar { flex-wrap: wrap; }
+
+  .bb-list-toolbar__search {
+    flex: 1 1 calc(100% - 384px);
+    min-width: 0;
+  }
+
+  .bb-list-toolbar__filters {
+    display: grid;
+    grid-template-columns: var(--list-filter-columns, repeat(2, minmax(0, 1fr)));
+    align-items: center;
+    gap: var(--bb-space-3);
+    flex: 0 0 360px;
+    min-width: 0;
+  }
+
+  @container (max-width: 720px) {
+    .bb-list-toolbar__search { flex: 1 0 100%; }
+    .bb-list-toolbar__filters { flex: 1 0 100%; gap: var(--bb-space-2); }
+  }
+}

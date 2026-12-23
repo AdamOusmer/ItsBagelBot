@@ -58,9 +58,9 @@
     --bb-tan-deep-rgb: 143, 122, 88;
 
     --bb-radius-xs: 4px;
-    --bb-radius-sm: 8px;
-    --bb-radius-md: 12px;
-    --bb-radius-lg: 16px;
+    --bb-radius-sm: 12px;
+    --bb-radius-md: 20px;
+    --bb-radius-lg: 24px;
     --bb-radius-pill: 999px;
 
     --bb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);

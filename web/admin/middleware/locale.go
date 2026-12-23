@@ -31,6 +31,13 @@ func Locale() web.Middleware {
 	})
 }
 
+func RootLang() web.Middleware {
+	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		inertia.ViewData(r, "lang", string(RequestLocale(r)))
+		return next(r)
+	})
+}
+
 func RootProps(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
 		"locale": RequestLocale(r),
