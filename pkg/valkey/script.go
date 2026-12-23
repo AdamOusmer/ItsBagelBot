@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"slices"
 
 	valkey_go "github.com/valkey-io/valkey-go"
 )
@@ -55,8 +56,19 @@ func (c ScriptCall) eval(client valkey_go.Client) valkey_go.Completed {
 	return client.B().Eval().Script(c.Script.body).Numkeys(1 + int64(len(c.Also))).Key(c.Key).Key(c.Also...).Arg(c.Args...).Build()
 }
 
-// RunScripts pipelines every call as EVALSHA and resends only the NOSCRIPT misses as EVAL.
+// The server runs a whole pipeline before serving other clients, so long ones stall chat.
+const scriptsPerPipeline = bulkPipeline
+
+// RunScripts pipelines the calls in order as EVALSHA and resends only the NOSCRIPT misses as EVAL.
 func RunScripts(ctx context.Context, client valkey_go.Client, calls []ScriptCall) []valkey_go.ValkeyResult {
+	results := make([]valkey_go.ValkeyResult, 0, len(calls))
+	for batch := range slices.Chunk(calls, scriptsPerPipeline) {
+		results = append(results, runScriptPipeline(ctx, client, batch)...)
+	}
+	return results
+}
+
+func runScriptPipeline(ctx context.Context, client valkey_go.Client, calls []ScriptCall) []valkey_go.ValkeyResult {
 	commands := make([]valkey_go.Completed, len(calls))
 	for i, call := range calls {
 		commands[i] = call.evalsha(client)

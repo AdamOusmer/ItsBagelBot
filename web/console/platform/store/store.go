@@ -59,7 +59,7 @@ func RememberSessionReads() web.Middleware {
 
 func (s *SessionStore) Read(ctx context.Context, id string) ([]byte, error) {
 	at := valkey.Key{Name: s.backend.sessionKey(id), TTL: s.lifetime}
-	payload, found, err := valkey.NewKV(valkey.Throughput(s.backend.Client(ctx))).TouchBytes(ctx, at)
+	payload, found, err := valkey.NewKV(s.backend.Client(ctx)).TouchBytes(ctx, at)
 	if !found {
 		return nil, err
 	}

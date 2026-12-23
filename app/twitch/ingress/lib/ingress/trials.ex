@@ -160,46 +160,36 @@ defmodule Ingress.Trials do
   end
 
   defp rows(ids) do
-    Enum.reduce_while(ids, {:ok, []}, fn id, {:ok, acc} ->
-      case Platform.Valkey.hash_get_all(VK, @channel_prefix <> id) do
-        {:ok, fields} ->
-          row = fields |> Enum.chunk_every(2) |> Map.new(fn [k, v] -> {k, v} end)
-
-          {:cont,
-           {:ok,
-            [
-              %{
-                broadcaster_id: id,
-                state: row["state"] || "pending",
-                enabled: row["enabled"] != "0",
-                slot: slot(row["slot"]),
-                load: integer(row["load"]),
-                moved_at: integer(row["moved_at"]),
-                error: row["error"],
-                generation: row["generation"],
-                display_name: row["display_name"],
-                subscription_id: row["subscription_id"],
-                session_id: row["session_id"],
-                stop_reason: row["stop_reason"],
-                received: integer(row["received"]),
-                decoded: integer(row["decoded"]),
-                processed: integer(row["processed"]),
-                failed: integer(row["failed"]),
-                retried: integer(row["retried"]),
-                blocked_actions: integer(row["blocked"]),
-                average_processing_latency_ms: average_latency(row)
-              }
-              | acc
-            ]}}
-
-        error ->
-          {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, rows} -> {:ok, Enum.reverse(rows)}
-      error -> error
+    with {:ok, hashes} <-
+           Platform.Valkey.hashes_get_all(VK, Enum.map(ids, &(@channel_prefix <> &1))) do
+      {:ok, Enum.zip_with(ids, hashes, &row/2)}
     end
+  end
+
+  defp row(id, fields) do
+    row = fields |> Enum.chunk_every(2) |> Map.new(fn [k, v] -> {k, v} end)
+
+    %{
+      broadcaster_id: id,
+      state: row["state"] || "pending",
+      enabled: row["enabled"] != "0",
+      slot: slot(row["slot"]),
+      load: integer(row["load"]),
+      moved_at: integer(row["moved_at"]),
+      error: row["error"],
+      generation: row["generation"],
+      display_name: row["display_name"],
+      subscription_id: row["subscription_id"],
+      session_id: row["session_id"],
+      stop_reason: row["stop_reason"],
+      received: integer(row["received"]),
+      decoded: integer(row["decoded"]),
+      processed: integer(row["processed"]),
+      failed: integer(row["failed"]),
+      retried: integer(row["retried"]),
+      blocked_actions: integer(row["blocked"]),
+      average_processing_latency_ms: average_latency(row)
+    }
   end
 
   defp slot(nil), do: 0

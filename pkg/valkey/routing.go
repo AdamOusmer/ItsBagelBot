@@ -108,60 +108,35 @@ func allReadOnly(multi []valkey_go.Completed) bool {
 }
 
 func Primary(client valkey_go.Client) valkey_go.Client {
-	return clientViewFor(client, true, false)
-}
-
-func Throughput(client valkey_go.Client) valkey_go.Client {
-	return clientViewFor(client, false, true)
-}
-
-func PrimaryThroughput(client valkey_go.Client) valkey_go.Client {
-	return clientViewFor(client, true, true)
+	if view, ok := client.(*primaryView); ok {
+		return view
+	}
+	routed, _ := client.(*Client)
+	return &primaryView{Client: client, routed: routed}
 }
 
 func IsPrimary(client valkey_go.Client) bool {
-	view, ok := client.(*clientView)
-	return ok && view.primary
+	_, ok := client.(*primaryView)
+	return ok
 }
 
-type clientView struct {
+type primaryView struct {
 	valkey_go.Client
-	routed     *Client
-	primary    bool
-	throughput bool
+	routed *Client
 }
 
-func clientViewFor(client valkey_go.Client, primary, throughput bool) valkey_go.Client {
-	if view, ok := client.(*clientView); ok {
-		primary = primary || view.primary
-		throughput = throughput || view.throughput
-		client = view.Client
-	}
-	routed, _ := client.(*Client)
-	return &clientView{
-		Client:     client,
-		routed:     routed,
-		primary:    primary,
-		throughput: throughput,
-	}
-}
-
-func (v *clientView) Do(ctx context.Context, cmd valkey_go.Completed) valkey_go.ValkeyResult {
-	pipelineable := !cmd.IsReadOnly() && !cmd.IsBlock()
-	if v.throughput && pipelineable {
-		cmd = cmd.ToPipe()
-	}
+func (v *primaryView) Do(ctx context.Context, cmd valkey_go.Completed) valkey_go.ValkeyResult {
 	if v.routed != nil {
-		return v.routed.do(ctx, cmd, v.primary)
+		return v.routed.do(ctx, cmd, true)
 	}
 	return v.Client.Do(ctx, cmd)
 }
 
-func (v *clientView) DoMulti(ctx context.Context, multi ...valkey_go.Completed) []valkey_go.ValkeyResult {
+func (v *primaryView) DoMulti(ctx context.Context, multi ...valkey_go.Completed) []valkey_go.ValkeyResult {
 	if v.routed != nil {
-		return v.routed.doMulti(ctx, multi, v.primary)
+		return v.routed.doMulti(ctx, multi, true)
 	}
 	return v.Client.DoMulti(ctx, multi...)
 }
 
-func (v *clientView) Close() {}
+func (v *primaryView) Close() {}

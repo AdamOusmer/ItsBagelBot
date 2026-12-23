@@ -43,7 +43,7 @@ func TestQueuedObserverDrainsAfterSlowWrite(t *testing.T) {
 	require.NoError(t, p.Process(chatMsg(t, "standard", "start")))
 	select {
 	case <-o.started:
-	case <-time.After(time.Second):
+	case <-time.After(5 * observerFlushInterval):
 		t.Fatal("observer did not start")
 	}
 	const burst = 1024

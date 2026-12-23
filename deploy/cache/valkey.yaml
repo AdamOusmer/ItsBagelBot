@@ -192,22 +192,7 @@ spec:
           if [ "${NODE_NAME}" = "node3" ]; then
             echo "replica-priority 200" >> /data/valkey.conf
           fi
-          # io-threads derived from the CPU limit, same as maxmemory above, so
-          # resources.limits.cpu stays the single number to tune. Valkey 9.1
-          # uses lock-free queues between the main thread and I/O workers, so
-          # extra threads help read throughput but each one costs some
-          # busy-wait; reserve 2 cores for the main thread and background
-          # work, and cap at 8 (past that Valkey's own guidance says returns
-          # go negative). At limits.cpu 4 this yields 2.
-          if [ -n "${CPU_LIMIT}" ] && [ "${CPU_LIMIT}" -gt 2 ] 2>/dev/null; then
-            IO_THREADS=$(( CPU_LIMIT - 2 ))
-            [ "${IO_THREADS}" -gt 8 ] && IO_THREADS=8
-          else
-            IO_THREADS=1
-          fi
           sed -i '/^io-threads /d' /data/valkey.conf
-          echo "io-threads ${IO_THREADS}" >> /data/valkey.conf
-          echo "config-init: cpu limit ${CPU_LIMIT} -> io-threads ${IO_THREADS}"
           # maxmemory is derived from the container limit rather than pinned,
           # so raising resources.limits.memory is the ONLY number to change.
           # 60% is not arbitrary: maxmemory governs used_memory, but the
@@ -296,12 +281,6 @@ spec:
               containerName: valkey
               resource: limits.memory
               divisor: 1Mi
-        - name: CPU_LIMIT
-          valueFrom:
-            resourceFieldRef:
-              containerName: valkey
-              resource: limits.cpu
-              divisor: "1"
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:

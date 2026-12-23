@@ -18,6 +18,15 @@ defmodule Platform.Valkey do
 
   def increment(conn, key), do: command(conn, ["INCR", key])
   def hash_get_all(conn, key), do: command(conn, ["HGETALL", key])
+
+  def hashes_get_all(_conn, []), do: {:ok, []}
+
+  def hashes_get_all(conn, keys) do
+    with {:ok, hashes} <- pipeline(conn, Enum.map(keys, &["HGETALL", &1])) do
+      Enum.find(hashes, {:ok, hashes}, &match?({:error, _}, &1))
+    end
+  end
+
   def hash_set(conn, key, field, value), do: command(conn, ["HSET", key, field, value])
   def hash_increment(conn, key, field, value), do: command(conn, ["HINCRBY", key, field, value])
   def set_members(conn, key), do: command(conn, ["SMEMBERS", key])

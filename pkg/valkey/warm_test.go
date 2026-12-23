@@ -122,7 +122,7 @@ func TestWarmReadsUsesMultiplexedConnections(t *testing.T) {
 	local, err := vk.NewClient(vk.ClientOption{
 		InitAddress: []string{server.ln.Addr().String()}, AlwaysRESP2: true,
 		ForceSingleClient: true, DisableCache: true,
-		PipelineMultiplex: localPipelineMultiplex,
+		PipelineMultiplex: pipelineMultiplex,
 	})
 	require.NoError(t, err)
 	t.Cleanup(local.Close)
