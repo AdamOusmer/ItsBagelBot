@@ -86,7 +86,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: outgress
-          image: ghcr.io/adamousmer/itsbagelbot/core/outgress:v1.2.0@sha256:fe11acfdb0e3ef5987e13f7790c786c9910cd121f963dd6ef154c55f31194114
+          image: ghcr.io/adamousmer/itsbagelbot/core/outgress:v1.2.0@sha256:29b072cb99b8cc237553eeaaa347e3166e0a0d94782073fe77a4e237c0c37d5b
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST

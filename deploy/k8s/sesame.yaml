@@ -86,7 +86,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: sesame
-          image: ghcr.io/adamousmer/itsbagelbot/core/sesame:v1.2.0@sha256:9b4e051795bb6809a6e9ba5bcb276524350d4e73f85f7561d383d83d67154d56
+          image: ghcr.io/adamousmer/itsbagelbot/core/sesame:v1.2.0@sha256:330f1e86af29e0acdabc2c27855704e7146d95f1f97851209775fcbfeceb0c51
           imagePullPolicy: IfNotPresent
           env:
             - name: CHECK_SONG_ROLLOUT
