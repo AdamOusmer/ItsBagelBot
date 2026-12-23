@@ -45,6 +45,9 @@ const (
 	VerbSnapshotCreate = "snapshot.create"
 	VerbSnapshotDrop   = "snapshot.drop"
 
+	VerbStreamRecord = "stream.record"
+	VerbStreamList   = "stream.list"
+
 	RefusalFrozen                = "frozen"
 	RefusalStalePin              = "stale_pin"
 	RefusalSnapshotGone rpc.Code = "snapshot_gone"
@@ -158,6 +161,36 @@ type SnapshotRef struct {
 
 type SnapshotDropped struct {
 	Dropped bool `json:"dropped"`
+	rpc.Refusal
+}
+
+type StreamRecordRequest struct {
+	UserID           string `json:"user_id"`
+	AccountCreatedAt int64  `json:"account_created_at"`
+	Live             bool   `json:"live"`
+	AtMs             int64  `json:"at_ms"`
+}
+
+type StreamRecorded struct {
+	Recorded bool `json:"recorded"`
+	rpc.Refusal
+}
+
+type StreamListRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type StreamSession struct {
+	StartedAtMs int64 `json:"started_at_ms"`
+	EndedAtMs   int64 `json:"ended_at_ms,omitempty"`
+	Messages    int64 `json:"messages"`
+	Answered    int64 `json:"answered"`
+	Redemptions int64 `json:"redemptions"`
+	Points      int64 `json:"points"`
+}
+
+type StreamList struct {
+	Streams []StreamSession `json:"streams"`
 	rpc.Refusal
 }
 

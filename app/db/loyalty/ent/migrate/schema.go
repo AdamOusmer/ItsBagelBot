@@ -238,6 +238,34 @@ var (
 			},
 		},
 	}
+	// LoyaltyStreamSessionsColumns holds the columns for the "loyalty_stream_sessions" table.
+	LoyaltyStreamSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeUint64},
+		{Name: "started_at_ms", Type: field.TypeInt64},
+		{Name: "ended_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "messages_before", Type: field.TypeInt64},
+		{Name: "answered_before", Type: field.TypeInt64},
+		{Name: "redemptions_before", Type: field.TypeInt64},
+		{Name: "points_before", Type: field.TypeInt64},
+		{Name: "messages", Type: field.TypeInt64, Default: 0},
+		{Name: "answered", Type: field.TypeInt64, Default: 0},
+		{Name: "redemptions", Type: field.TypeInt64, Default: 0},
+		{Name: "points", Type: field.TypeInt64, Default: 0},
+	}
+	// LoyaltyStreamSessionsTable holds the schema information for the "loyalty_stream_sessions" table.
+	LoyaltyStreamSessionsTable = &schema.Table{
+		Name:       "loyalty_stream_sessions",
+		Columns:    LoyaltyStreamSessionsColumns,
+		PrimaryKey: []*schema.Column{LoyaltyStreamSessionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "streamsession_user_id_started_at_ms",
+				Unique:  true,
+				Columns: []*schema.Column{LoyaltyStreamSessionsColumns[1], LoyaltyStreamSessionsColumns[2]},
+			},
+		},
+	}
 	// LoyaltyWatchOperationsColumns holds the columns for the "loyalty_watch_operations" table.
 	LoyaltyWatchOperationsColumns = []*schema.Column{
 		{Name: "operation_id", Type: field.TypeString, Size: 64},
@@ -313,6 +341,7 @@ var (
 		LoyaltyFreezesTable,
 		LoyaltyFreezeBalancesTable,
 		LoyaltySnapshotsTable,
+		LoyaltyStreamSessionsTable,
 		LoyaltyWatchOperationsTable,
 		LoyaltyWatchRetentionTable,
 		LoyaltyWatchViewersTable,
@@ -348,6 +377,9 @@ func init() {
 	}
 	LoyaltySnapshotsTable.Annotation = &entsql.Annotation{
 		Table: "loyalty_snapshots",
+	}
+	LoyaltyStreamSessionsTable.Annotation = &entsql.Annotation{
+		Table: "loyalty_stream_sessions",
 	}
 	LoyaltyWatchOperationsTable.Annotation = &entsql.Annotation{
 		Table: "loyalty_watch_operations",

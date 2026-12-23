@@ -26,6 +26,7 @@
   import LinkedSummary from '#lib/components/overview/LinkedSummary.svelte';
   import SetupProgress from '#lib/components/overview/SetupProgress.svelte';
   import StreamSection from '#lib/components/overview/StreamSection.svelte';
+  import RecentStreams from '#lib/components/overview/RecentStreams.svelte';
   import RetryButton from '#lib/components/overview/RetryButton.svelte';
   import ActivityLog from '#lib/components/overview/ActivityLog.svelte';
   import AnsweredTonight from '#lib/components/overview/AnsweredTonight.svelte';
@@ -41,7 +42,6 @@
   import {
     LIVE_LANES,
     LIVE_STALE_MS,
-    degradedStreamMeta,
     isFreshChannel,
     applyLiveFrame,
     type LiveLane,
@@ -302,25 +302,30 @@
     <PremiumStrip />
   {/if}
 
-  {#await Promise.all([deferred(data.stream), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
+  {#await Promise.all([deferred(data.stream), deferred(data.history), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
       <VisuallyHidden>{t('overview.loadingStream')}</VisuallyHidden>
       <SkeletonStack rows={1} height="178px" />
     </section>
-  {:then [meta, counters, volume, cd, c, md]}
+  {:then [meta, past, counters, volume, cd, c, md]}
     {@const currentMeta = live.stream ?? meta}
-    {@const fresh = isFreshChannel(currentMeta, cd)}
+    {@const history = live.history ?? past}
+    {@const fresh = isFreshChannel(currentMeta, history, cd)}
     {#if fresh}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={staleLanes.has('stream') ? degradedStreamMeta() : currentMeta}
+      meta={currentMeta}
+      {history}
       counters={live.counters ?? counters}
       volume={live.volume ?? volume}
       {now}
       stale={streamStale}
       slim={fresh}
     />
+    {#if history.recent.length}
+      <RecentStreams streams={history.recent} />
+    {/if}
   {/await}
 
   <OverviewGrid style="--ov-gap: var(--overview-space); column-gap: clamp(40px, 5vw, 80px)">
@@ -328,7 +333,7 @@
       {#await deferred(data.feed)}
         <Skeleton variant="block" height="280px" />
       {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={staleLanes.has('feed')} />
+        <ActivityLog feed={live.feed ?? feed} {now} stale={staleLanes.has('feed')} />
       {/await}
     {/snippet}
 
@@ -370,12 +375,12 @@
         />
       {/await}
 
-  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
+  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream), deferred(data.history)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
       <VisuallyHidden>{t('overview.loadingCommands')}</VisuallyHidden>
       <SkeletonStack rows={3} height="52px" />
     </section>
-  {:then [cd, c, md, meta]}
+  {:then [cd, c, md, meta, past]}
     {#if !cd.ok}
       <section class="ov-top" aria-labelledby="ov-cmd-h">
         <Heading level={6} as="h2" variant="title" id="ov-cmd-h">{t('overview.topCommands')}</Heading>
@@ -389,7 +394,7 @@
           {/snippet}
         </AlertBanner>
       </section>
-    {:else if !cd.top.length && !isFreshChannel(meta, cd)}
+    {:else if !cd.top.length && !isFreshChannel(live.stream ?? meta, live.history ?? past, cd)}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
   {/await}

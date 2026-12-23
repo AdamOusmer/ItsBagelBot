@@ -16,12 +16,14 @@ import (
 	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/chatvolume"
 	"ItsBagelBot/internal/domain/event/data"
+	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
 	projectorrpc "ItsBagelBot/internal/domain/rpc/projector"
 	"ItsBagelBot/internal/projection"
 
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/resilience"
 	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/swr"
 )
 
 const (
@@ -36,26 +38,24 @@ var (
 	chatVolumeBreaker    = resilience.NewBreaker(3, 5*time.Second)
 	streamCounterBreaker = resilience.NewBreaker(3, 5*time.Second)
 	sharedLanes          = newRecent[*OverviewLanes](lanesShare)
+
+	streamDetailsPolicy = swr.Policy{Fresh: time.Minute, SWR: time.Minute, StaleIfError: 5 * time.Minute}
 )
 
 type StreamMeta struct {
-	Live            bool    `json:"live"`
-	Known           bool    `json:"known"`
-	Title           string  `json:"title"`
-	GameName        string  `json:"gameName"`
-	StartedAt       *string `json:"startedAt"`
-	EndedAt         *string `json:"endedAt"`
-	Viewers         int     `json:"viewers"`
-	PeakViewers     int     `json:"peakViewers"`
-	LastDurationMin int     `json:"lastDurationMin"`
-	OK              bool    `json:"ok"`
+	Live      bool    `json:"live"`
+	Title     string  `json:"title"`
+	GameName  string  `json:"gameName"`
+	StartedAt *string `json:"startedAt"`
+	Viewers   *int    `json:"viewers"`
+	OK        bool    `json:"ok"`
 }
 
 type StreamCounters struct {
-	Messages   string `json:"messages"`
-	Answered   string `json:"answered"`
-	ModActions string `json:"modActions"`
-	OK         bool   `json:"ok"`
+	Messages    string `json:"messages"`
+	Answered    string `json:"answered"`
+	Redemptions string `json:"redemptions"`
+	OK          bool   `json:"ok"`
 }
 
 type ChatVolume struct {
@@ -94,7 +94,7 @@ type AnsweredTonight struct {
 func degradedStreamMeta() StreamMeta { return StreamMeta{} }
 
 func degradedStreamCounters() StreamCounters {
-	return StreamCounters{Messages: "0", Answered: "0", ModActions: "0"}
+	return StreamCounters{Messages: "0", Answered: "0", Redemptions: "0"}
 }
 
 func degradedChatVolume() ChatVolume { return ChatVolume{Buckets: []int{}, CommandTicks: []int{}} }
@@ -182,6 +182,7 @@ func (r *recent[T]) expire(now time.Time) {
 
 type OverviewLanes struct {
 	Stream   *Pending[StreamMeta]
+	History  *Pending[StreamHistory]
 	Counters *Pending[StreamCounters]
 	Volume   *Pending[ChatVolume]
 	Feed     *Pending[ActivityFeed]
@@ -199,6 +200,7 @@ func (s *Services) OverviewLanes(ctx context.Context, boardID string) *OverviewL
 		})
 		return &OverviewLanes{
 			Stream:   spawn(func() StreamMeta { return s.streamMeta(detached, boardID) }),
+			History:  spawn(func() StreamHistory { return s.streamHistory(detached, boardID) }),
 			Counters: spawn(func() StreamCounters { return s.streamCounters(detached, boardID) }),
 			Volume:   spawn(func() ChatVolume { return s.chatVolume(detached, boardID) }),
 			Feed:     feed,
@@ -278,7 +280,7 @@ type counterReads struct {
 
 func (r counterReads) ready() bool { return r.known && r.seeded }
 
-var streamCounterNames = []projection.CounterName{data.CounterMessagesProcessed, data.CounterCommandsAnswered, data.CounterModActionsTaken}
+var streamCounterNames = []projection.CounterName{data.CounterMessagesProcessed, data.CounterCommandsAnswered, data.CounterRewardsRedeemed}
 
 func (s *Services) streamCounters(ctx context.Context, uid string) StreamCounters {
 	id, ok := boardNumber(uid)
@@ -299,10 +301,10 @@ func (s *Services) streamCounters(ctx context.Context, uid string) StreamCounter
 		return degradedStreamCounters()
 	}
 	return StreamCounters{
-		Messages:   clampDelta(reads.totals[data.CounterMessagesProcessed], reads.baseline.Messages),
-		Answered:   clampDelta(reads.totals[data.CounterCommandsAnswered], reads.baseline.Answered),
-		ModActions: clampDelta(reads.totals[data.CounterModActionsTaken], reads.baseline.ModActions),
-		OK:         true,
+		Messages:    clampDelta(reads.totals[data.CounterMessagesProcessed], reads.baseline.Messages),
+		Answered:    clampDelta(reads.totals[data.CounterCommandsAnswered], reads.baseline.Answered),
+		Redemptions: clampDelta(reads.totals[data.CounterRewardsRedeemed], reads.baseline.Redemptions),
+		OK:          true,
 	}
 }
 
@@ -313,12 +315,30 @@ func clampDelta(current, baseline int64) string {
 func (s *Services) streamMeta(ctx context.Context, uid string) StreamMeta {
 	meta, err := fabric.ReadKey(ctx, s.Fabric, "stream-meta:"+uid, fabric.PolicyLive, func(ctx context.Context) (StreamMeta, error) {
 		reply, err := rpc.Request[projectorrpc.StreamInfoReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.StreamInfo, Body: projectorrpc.StreamInfoRequest{BroadcasterID: uid}, Timeout: streamInfoTimeout})
-		return streamMetaFromReply(reply), err
+		return StreamMeta{Live: reply.Live, OK: true}, err
 	})
 	if err != nil {
 		return degradedStreamMeta()
 	}
-	return meta
+	if !meta.Live {
+		return meta
+	}
+	return meta.withDetails(s.streamDetails(ctx, uid))
+}
+
+func (s *Services) streamDetails(ctx context.Context, uid string) (outgressrpc.StreamInfoReply, error) {
+	return fabric.ReadKey(ctx, s.Fabric, "stream-meta:"+uid+":details", streamDetailsPolicy, func(ctx context.Context) (outgressrpc.StreamInfoReply, error) {
+		return rpc.Request[outgressrpc.StreamInfoReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.OutgressRPC + ".streaminfo.get", Body: outgressrpc.StreamInfoRequest{BroadcasterID: uid}, Timeout: streamInfoTimeout})
+	})
+}
+
+func (m StreamMeta) withDetails(details outgressrpc.StreamInfoReply, err error) StreamMeta {
+	if err != nil || !details.Live {
+		return m
+	}
+	m.Title, m.GameName = details.Title, details.GameName
+	m.StartedAt, m.Viewers = isoOrNil(details.StartedAt), &details.ViewerCount
+	return m
 }
 
 func isoOrNil(t time.Time) *string {
@@ -327,20 +347,4 @@ func isoOrNil(t time.Time) *string {
 	}
 	iso := t.Format(time.RFC3339Nano)
 	return &iso
-}
-
-func lastDurationMin(started, ended time.Time) int {
-	if started.IsZero() || !ended.After(started) {
-		return 0
-	}
-	return int(ended.Sub(started) / time.Minute)
-}
-
-func streamMetaFromReply(reply projectorrpc.StreamInfoReply) StreamMeta {
-	return StreamMeta{
-		Live: reply.Live, Known: reply.Known, Title: reply.Title, GameName: reply.GameName,
-		StartedAt: isoOrNil(reply.StartedAt), EndedAt: isoOrNil(reply.EndedAt),
-		Viewers: reply.ViewerCount, PeakViewers: reply.PeakViewers,
-		LastDurationMin: lastDurationMin(reply.StartedAt, reply.EndedAt), OK: true,
-	}
 }

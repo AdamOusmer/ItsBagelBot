@@ -7,6 +7,7 @@ package devruntime
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -312,12 +313,37 @@ func voiceAllowance() object {
 	}
 }
 
-func streamInfo() object {
+func demoLive() bool { return os.Getenv("DEMO_STREAM") != "offline" }
+
+func streamState() object {
+	return object{"broadcaster_id": ownerID, "live": demoLive(), "known": true}
+}
+
+func streamDetails() object {
 	return object{
-		"broadcaster_id": ownerID, "title": "Rain World: blind run, day three", "game_name": "Rain World",
-		"viewer_count": 1284, "peak_viewers": 1610, "started_at": ago(222 * time.Minute),
-		"ended_at": "0001-01-01T00:00:00Z", "live": true, "known": true,
+		"user_found": true, "live": demoLive(), "title": "Rain World: blind run, day three", "game_name": "Rain World",
+		"viewer_count": 1284, "started_at": ago(222 * time.Minute),
 	}
+}
+
+var pastStreams = []struct{ daysAgo, minutes, messages, answered, redemptions, points int }{
+	{1, 245, 11420, 188, 34, 28500}, {2, 190, 8210, 131, 19, 14200}, {4, 312, 14980, 240, 52, 61000}, {5, 75, 2140, 36, 3, 1500},
+	{8, 268, 12105, 177, 27, 22750}, {11, 221, 9034, 149, 18, 12400}, {13, 184, 7712, 118, 11, 7300}, {40, 150, 5120, 80, 6, 3000},
+}
+
+func streamHistory() object {
+	streams := []object{}
+	if demoLive() {
+		streams = append(streams, object{"started_at_ms": time.Now().Add(-222 * time.Minute).UnixMilli()})
+	}
+	for _, past := range pastStreams {
+		started := time.Now().Add(-time.Duration(past.daysAgo) * 24 * time.Hour)
+		streams = append(streams, object{
+			"started_at_ms": started.UnixMilli(), "ended_at_ms": started.Add(time.Duration(past.minutes) * time.Minute).UnixMilli(),
+			"messages": past.messages, "answered": past.answered, "redemptions": past.redemptions, "points": past.points,
+		})
+	}
+	return object{"streams": streams}
 }
 
 func systemLink(slug string, rotations int) string {

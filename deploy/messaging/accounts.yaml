@@ -746,6 +746,10 @@ accounts:
               from: OUTGRESS_RPC
             - service: rpc.outgress.accountage.get.node.*
               from: OUTGRESS_RPC
+            - service: rpc.outgress.streaminfo.get
+              from: OUTGRESS_RPC
+            - service: rpc.outgress.streaminfo.get.node.*
+              from: OUTGRESS_RPC
             - service: rpc.loyalty.>
               from: LOYALTY_RPC
             - service: rpc.gossip.govee.devices

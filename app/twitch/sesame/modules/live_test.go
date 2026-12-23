@@ -194,6 +194,42 @@ func TestRapidOnlineThenOfflineLeavesChannelOffline(t *testing.T) {
 	assert.False(t, fx.live.isLive, "channel must end offline")
 }
 
+type orderedHistory struct {
+	log     *lifecycleLog
+	changes chan engine.StreamChange
+}
+
+func (h orderedHistory) RecordStream(_ context.Context, change engine.StreamChange) error {
+	h.log.add("history")
+	h.changes <- change
+	return nil
+}
+
+func TestStreamHistoryFollowsTheAcceptedLiveState(t *testing.T) {
+	const on, off = "2026-08-23T12:00:00Z", "2026-08-23T14:00:00Z"
+	fx := newLiveFixture()
+	history := orderedHistory{log: fx.log, changes: make(chan engine.StreamChange, 4)}
+	deps := liveTestDeps(fx.live, fx.log)
+	deps.StreamHistory = history
+	fx.m = Live(deps)
+	run := func(eventType, at string, account int64) {
+		c := liveCtx(eventType, at)
+		c.AccountCreatedAt = account
+		require.NoError(t, fx.m.Events[eventType](context.Background(), c, func(*module.Output) {}))
+	}
+
+	run("stream.online", on, 9)
+	run("stream.offline", off, 9)
+	run("stream.online", on, 9)
+	run("stream.online", "2026-08-23T15:00:00Z", 0)
+
+	got := waitForLog(t, fx.log, 10)
+	assert.Equal(t, []string{"greets", "arm", "history", "clear:" + millis(off), "disarm", "history"}, got[1:7])
+	assert.NotContains(t, got[7:], "history", "a stale start and an unregistered account must not be recorded")
+	assert.Equal(t, engine.StreamChange{BroadcasterID: 2, AccountCreatedAt: 9, Live: true, AtMs: 1787486400000}, <-history.changes)
+	assert.Equal(t, engine.StreamChange{BroadcasterID: 2, AccountCreatedAt: 9, AtMs: 1787493600000}, <-history.changes)
+}
+
 func TestStaleOnlineLosingToNewerOfflineIsIgnored(t *testing.T) {
 	fx := newLiveFixture()
 

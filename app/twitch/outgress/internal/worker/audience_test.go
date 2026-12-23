@@ -11,7 +11,6 @@ import (
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/outgress"
-	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
@@ -55,9 +54,6 @@ func checkAudiencePoll(t *testing.T, tc audiencePoll) {
 	w := pipelineWorker(t, &scriptedTransport{responses: audienceResponses(tc)})
 	w.SetLiveWriter(NewLiveWriter(vc, nil, time.Hour))
 	w.SetAnalytics(rec)
-	store := projection.NewStore(vc)
-	w.SetStreamInfoStore(store)
-	require.NoError(t, store.SetStreamInfo(t.Context(), testBroadcaster, projection.StreamInfo{PeakViewers: 10000}))
 	msg := testMessage{Type: outgress.TypeStreamStatus, Broadcaster: tc.broadcaster}
 	for range 2 {
 		require.Equal(t, tc.status == 503, msg.send(w) != nil)

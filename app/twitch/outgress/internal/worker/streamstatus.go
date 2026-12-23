@@ -7,13 +7,11 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	eventtwitch "ItsBagelBot/internal/domain/event/twitch"
 	"ItsBagelBot/internal/domain/outgress"
-	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/monitor"
 
@@ -54,8 +52,6 @@ func (w *Worker) publishStreamStatus(ctx context.Context, payload *outgress.Mess
 		return w.streamStatusFailure(ctx, payload.BroadcasterID, err)
 	}
 
-	w.persistStreamInfo(ctx, payload.BroadcasterID, isLive, details)
-
 	if isLive {
 		w.recordAudienceSize(payload.BroadcasterID, details.ViewerCount)
 		w.scheduleModStatus(ctx, payload.BroadcasterID, payload.SenderID)
@@ -87,43 +83,6 @@ func audienceSizeBucket(viewers int) string {
 	default:
 		return "v1kp"
 	}
-}
-
-func (w *Worker) persistStreamInfo(ctx context.Context, broadcasterID string, isLive bool, details twitch.StreamDetails) {
-	if w.streamInfo == nil {
-		return
-	}
-
-	prev, _, err := w.streamInfo.GetStreamInfo(ctx, broadcasterID)
-	if err != nil {
-		w.log.Warn("stream info: prior read failed",
-			zap.String("broadcaster_id", broadcasterID), zap.Error(err))
-	}
-
-	info := nextStreamInfo(prev, isLive, details)
-	if err := w.streamInfo.SetStreamInfo(ctx, broadcasterID, info); err != nil {
-		w.log.Warn("stream info: projection write failed",
-			zap.String("broadcaster_id", broadcasterID), zap.Error(err))
-	}
-}
-
-func nextStreamInfo(prev projection.StreamInfo, isLive bool, details twitch.StreamDetails) projection.StreamInfo {
-	if !isLive {
-		prev.EndedAt = time.Now().UTC()
-		return prev
-	}
-
-	prev.Title = details.Title
-	prev.GameName = details.GameName
-	prev.ViewerCount = details.ViewerCount
-	prev.EndedAt = time.Time{}
-	if details.ViewerCount > prev.PeakViewers {
-		prev.PeakViewers = details.ViewerCount
-	}
-	if !details.StartedAt.IsZero() {
-		prev.StartedAt = details.StartedAt
-	}
-	return prev
 }
 
 func (w *Worker) seedLiveStatus(ctx context.Context, broadcasterID string) {

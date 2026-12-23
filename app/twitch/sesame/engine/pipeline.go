@@ -323,6 +323,7 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 	p.recordActivity(ctx, mctx, emission, started)
 
 	p.recordProcessedEffect(ctx, mctx, admission.AccountCreatedAt, emission.accepted)
+	p.recordRedemption(ctx, mctx)
 
 	p.notifyObservers(ctx, emission, started)
 

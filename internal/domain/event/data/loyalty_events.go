@@ -84,6 +84,8 @@ const (
 const (
 	CounterCommandsAnswered = "commands_answered"
 	CounterModActionsTaken  = "mod_actions"
+	CounterRewardsRedeemed  = "bagel_rewards_redeemed"
+	CounterPointsRedeemed   = "bagel_points_redeemed"
 )
 
 const (
@@ -98,6 +100,8 @@ var systemCounterNames = []string{
 	CounterEventsProcessed,
 	CounterCommandsAnswered,
 	CounterModActionsTaken,
+	CounterRewardsRedeemed,
+	CounterPointsRedeemed,
 }
 
 func SystemCounter(name string) bool {

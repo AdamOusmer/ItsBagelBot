@@ -17,7 +17,6 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
-	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/monitor"
@@ -88,8 +87,7 @@ type Worker struct {
 
 	loadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
-	live       *LiveWriter
-	streamInfo *projection.Store
+	live *LiveWriter
 
 	rewardSnapshots *RewardSnapshots
 
@@ -160,8 +158,6 @@ func New(cfg Config) *Worker {
 }
 
 func (w *Worker) SetLiveWriter(lw *LiveWriter) { w.live = lw }
-
-func (w *Worker) SetStreamInfoStore(s *projection.Store) { w.streamInfo = s }
 
 func (w *Worker) SetModVerifier(v *ModVerifier) { w.modVerifier = v }
 

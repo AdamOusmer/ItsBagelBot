@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/freeze"
 	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/streamsession"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/codec"
@@ -110,7 +111,7 @@ func (r *Loyalty) admitWatchAward(ctx context.Context, tx *ent.Tx, a data.WatchA
 	if err != nil {
 		return watchAdmission{}, err
 	}
-	allowed, err := r.admitWatchAccount(ctx, tx, a, account)
+	allowed, err := r.admitAccount(ctx, tx, loyaltyAccountReplacement{userID: a.UserID, prior: account.instance, next: a.AccountCreatedAt}, account.deleted)
 	return watchAdmission{allowed: allowed, replaced: !account.created && a.AccountCreatedAt > account.instance}, err
 }
 
@@ -137,15 +138,15 @@ type loyaltyAccountReplacement struct {
 	next   int64
 }
 
-func (r *Loyalty) admitWatchAccount(ctx context.Context, tx *ent.Tx, a data.WatchAwardDTO, account loyaltyAccountState) (bool, error) {
-	if a.AccountCreatedAt > account.instance {
-		err := r.replaceLoyaltyAccount(ctx, tx, loyaltyAccountReplacement{userID: a.UserID, prior: account.instance, next: a.AccountCreatedAt})
+func (r *Loyalty) admitAccount(ctx context.Context, tx *ent.Tx, incoming loyaltyAccountReplacement, deleted bool) (bool, error) {
+	if incoming.next > incoming.prior {
+		err := r.replaceLoyaltyAccount(ctx, tx, incoming)
 		return err == nil, err
 	}
-	if account.deleted {
+	if deleted {
 		return false, nil
 	}
-	return account.instance == a.AccountCreatedAt, nil
+	return incoming.prior == incoming.next, nil
 }
 
 func (r *Loyalty) replaceLoyaltyAccount(ctx context.Context, tx *ent.Tx, replacement loyaltyAccountReplacement) error {
@@ -168,6 +169,7 @@ func (r *Loyalty) deleteLoyaltyRows(ctx context.Context, tx *ent.Tx, id uint64) 
 		tx.Balance.Delete().Where(balance.UserIDEQ(id)).Exec,
 		tx.CounterEntry.Delete().Where(counterentry.UserIDEQ(id)).Exec,
 		tx.Counter.Delete().Where(counter.UserIDEQ(id)).Exec,
+		tx.StreamSession.Delete().Where(streamsession.UserIDEQ(id)).Exec,
 	}
 	for _, remove := range deletes {
 		if _, err := remove(ctx); err != nil {

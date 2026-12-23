@@ -40,34 +40,14 @@ func SubscribeStreamInfo(d StreamInfoDeps) error {
 
 func (s *streamInfoRPC) handleGet(ctx context.Context, req projectorrpc.StreamInfoRequest) projectorrpc.StreamInfoReply {
 	log := monitor.TxnLogger(ctx, s.log)
-	if req.BroadcasterID == "" {
-		return projectorrpc.StreamInfoReply{Error: "bad request"}
-	}
-
-	info, known, err := s.store.GetStreamInfo(ctx, req.BroadcasterID)
+	id, err := strconv.ParseUint(req.BroadcasterID, 10, 64)
 	if err != nil {
-		log.Warn("stream info rpc: store read failed", zap.String("broadcaster_id", req.BroadcasterID), zap.Error(err))
-		return projectorrpc.StreamInfoReply{BroadcasterID: req.BroadcasterID, Known: false}
+		return projectorrpc.StreamInfoReply{BroadcasterID: req.BroadcasterID, Error: "bad request"}
 	}
-
-	live := false
-	if id, perr := strconv.ParseUint(req.BroadcasterID, 10, 64); perr == nil {
-		state, liveErr := s.store.GetStreamLive(ctx, id)
-		if liveErr != nil {
-			log.Warn("stream info rpc: live read failed", zap.String("broadcaster_id", req.BroadcasterID), zap.Error(liveErr))
-		}
-		live = state.Live
+	state, err := s.store.GetStreamLive(ctx, id)
+	if err != nil {
+		log.Warn("stream info rpc: live read failed", zap.String("broadcaster_id", req.BroadcasterID), zap.Error(err))
+		return projectorrpc.StreamInfoReply{BroadcasterID: req.BroadcasterID, Error: "live read failed"}
 	}
-
-	return projectorrpc.StreamInfoReply{
-		BroadcasterID: req.BroadcasterID,
-		Title:         info.Title,
-		GameName:      info.GameName,
-		ViewerCount:   info.ViewerCount,
-		PeakViewers:   info.PeakViewers,
-		StartedAt:     info.StartedAt,
-		EndedAt:       info.EndedAt,
-		Live:          live,
-		Known:         known,
-	}
+	return projectorrpc.StreamInfoReply{BroadcasterID: req.BroadcasterID, Live: state.Live, Known: state.Known}
 }

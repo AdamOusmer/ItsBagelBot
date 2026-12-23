@@ -3,11 +3,7 @@
 
 package projectorrpc
 
-import (
-	"time"
-
-	"ItsBagelBot/internal/domain/rpc/projection"
-)
+import "ItsBagelBot/internal/domain/rpc/projection"
 
 type DashboardRequest struct {
 	UserID  string                  `json:"user_id"`
@@ -50,14 +46,8 @@ type StreamInfoRequest struct {
 }
 
 type StreamInfoReply struct {
-	BroadcasterID string    `json:"broadcaster_id"`
-	Title         string    `json:"title"`
-	GameName      string    `json:"game_name"`
-	ViewerCount   int       `json:"viewer_count"`
-	PeakViewers   int       `json:"peak_viewers"`
-	StartedAt     time.Time `json:"started_at"`
-	EndedAt       time.Time `json:"ended_at"`
-	Live          bool      `json:"live"`
-	Known         bool      `json:"known"`
-	Error         string    `json:"error,omitempty"`
+	BroadcasterID string `json:"broadcaster_id"`
+	Live          bool   `json:"live"`
+	Known         bool   `json:"known"`
+	Error         string `json:"error,omitempty"`
 }

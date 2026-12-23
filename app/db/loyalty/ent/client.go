@@ -21,6 +21,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/freeze"
 	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/streamsession"
 	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
 	"ItsBagelBot/app/db/loyalty/ent/watchretention"
 	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
@@ -55,6 +56,8 @@ type Client struct {
 	FreezeBalance *FreezeBalanceClient
 	// Snapshot is the client for interacting with the Snapshot builders.
 	Snapshot *SnapshotClient
+	// StreamSession is the client for interacting with the StreamSession builders.
+	StreamSession *StreamSessionClient
 	// WatchOperation is the client for interacting with the WatchOperation builders.
 	WatchOperation *WatchOperationClient
 	// WatchRetention is the client for interacting with the WatchRetention builders.
@@ -82,6 +85,7 @@ func (c *Client) init() {
 	c.Freeze = NewFreezeClient(c.config)
 	c.FreezeBalance = NewFreezeBalanceClient(c.config)
 	c.Snapshot = NewSnapshotClient(c.config)
+	c.StreamSession = NewStreamSessionClient(c.config)
 	c.WatchOperation = NewWatchOperationClient(c.config)
 	c.WatchRetention = NewWatchRetentionClient(c.config)
 	c.WatchViewer = NewWatchViewerClient(c.config)
@@ -187,6 +191,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Freeze:         NewFreezeClient(cfg),
 		FreezeBalance:  NewFreezeBalanceClient(cfg),
 		Snapshot:       NewSnapshotClient(cfg),
+		StreamSession:  NewStreamSessionClient(cfg),
 		WatchOperation: NewWatchOperationClient(cfg),
 		WatchRetention: NewWatchRetentionClient(cfg),
 		WatchViewer:    NewWatchViewerClient(cfg),
@@ -219,6 +224,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Freeze:         NewFreezeClient(cfg),
 		FreezeBalance:  NewFreezeBalanceClient(cfg),
 		Snapshot:       NewSnapshotClient(cfg),
+		StreamSession:  NewStreamSessionClient(cfg),
 		WatchOperation: NewWatchOperationClient(cfg),
 		WatchRetention: NewWatchRetentionClient(cfg),
 		WatchViewer:    NewWatchViewerClient(cfg),
@@ -253,7 +259,7 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AccountFence, c.Balance, c.BalanceCredit, c.Counter, c.CounterEntry,
 		c.CounterOffset, c.EarnedReceipt, c.Freeze, c.FreezeBalance, c.Snapshot,
-		c.WatchOperation, c.WatchRetention, c.WatchViewer,
+		c.StreamSession, c.WatchOperation, c.WatchRetention, c.WatchViewer,
 	} {
 		n.Use(hooks...)
 	}
@@ -265,7 +271,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AccountFence, c.Balance, c.BalanceCredit, c.Counter, c.CounterEntry,
 		c.CounterOffset, c.EarnedReceipt, c.Freeze, c.FreezeBalance, c.Snapshot,
-		c.WatchOperation, c.WatchRetention, c.WatchViewer,
+		c.StreamSession, c.WatchOperation, c.WatchRetention, c.WatchViewer,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -294,6 +300,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.FreezeBalance.mutate(ctx, m)
 	case *SnapshotMutation:
 		return c.Snapshot.mutate(ctx, m)
+	case *StreamSessionMutation:
+		return c.StreamSession.mutate(ctx, m)
 	case *WatchOperationMutation:
 		return c.WatchOperation.mutate(ctx, m)
 	case *WatchRetentionMutation:
@@ -1635,6 +1643,139 @@ func (c *SnapshotClient) mutate(ctx context.Context, m *SnapshotMutation) (Value
 	}
 }
 
+// StreamSessionClient is a client for the StreamSession schema.
+type StreamSessionClient struct {
+	config
+}
+
+// NewStreamSessionClient returns a client for the StreamSession from the given config.
+func NewStreamSessionClient(c config) *StreamSessionClient {
+	return &StreamSessionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `streamsession.Hooks(f(g(h())))`.
+func (c *StreamSessionClient) Use(hooks ...Hook) {
+	c.hooks.StreamSession = append(c.hooks.StreamSession, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `streamsession.Intercept(f(g(h())))`.
+func (c *StreamSessionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.StreamSession = append(c.inters.StreamSession, interceptors...)
+}
+
+// Create returns a builder for creating a StreamSession entity.
+func (c *StreamSessionClient) Create() *StreamSessionCreate {
+	mutation := newStreamSessionMutation(c.config, OpCreate)
+	return &StreamSessionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of StreamSession entities.
+func (c *StreamSessionClient) CreateBulk(builders ...*StreamSessionCreate) *StreamSessionCreateBulk {
+	return &StreamSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *StreamSessionClient) MapCreateBulk(slice any, setFunc func(*StreamSessionCreate, int)) *StreamSessionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &StreamSessionCreateBulk{err: fmt.Errorf("calling to StreamSessionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*StreamSessionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &StreamSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for StreamSession.
+func (c *StreamSessionClient) Update() *StreamSessionUpdate {
+	mutation := newStreamSessionMutation(c.config, OpUpdate)
+	return &StreamSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *StreamSessionClient) UpdateOne(_m *StreamSession) *StreamSessionUpdateOne {
+	mutation := newStreamSessionMutation(c.config, OpUpdateOne, withStreamSession(_m))
+	return &StreamSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *StreamSessionClient) UpdateOneID(id int) *StreamSessionUpdateOne {
+	mutation := newStreamSessionMutation(c.config, OpUpdateOne, withStreamSessionID(id))
+	return &StreamSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for StreamSession.
+func (c *StreamSessionClient) Delete() *StreamSessionDelete {
+	mutation := newStreamSessionMutation(c.config, OpDelete)
+	return &StreamSessionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *StreamSessionClient) DeleteOne(_m *StreamSession) *StreamSessionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *StreamSessionClient) DeleteOneID(id int) *StreamSessionDeleteOne {
+	builder := c.Delete().Where(streamsession.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &StreamSessionDeleteOne{builder}
+}
+
+// Query returns a query builder for StreamSession.
+func (c *StreamSessionClient) Query() *StreamSessionQuery {
+	return &StreamSessionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeStreamSession},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a StreamSession entity by its id.
+func (c *StreamSessionClient) Get(ctx context.Context, id int) (*StreamSession, error) {
+	return c.Query().Where(streamsession.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *StreamSessionClient) GetX(ctx context.Context, id int) *StreamSession {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *StreamSessionClient) Hooks() []Hook {
+	return c.hooks.StreamSession
+}
+
+// Interceptors returns the client interceptors.
+func (c *StreamSessionClient) Interceptors() []Interceptor {
+	return c.inters.StreamSession
+}
+
+func (c *StreamSessionClient) mutate(ctx context.Context, m *StreamSessionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&StreamSessionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&StreamSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&StreamSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&StreamSessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown StreamSession mutation op: %q", m.Op())
+	}
+}
+
 // WatchOperationClient is a client for the WatchOperation schema.
 type WatchOperationClient struct {
 	config
@@ -2038,12 +2179,12 @@ func (c *WatchViewerClient) mutate(ctx context.Context, m *WatchViewerMutation) 
 type (
 	hooks struct {
 		AccountFence, Balance, BalanceCredit, Counter, CounterEntry, CounterOffset,
-		EarnedReceipt, Freeze, FreezeBalance, Snapshot, WatchOperation, WatchRetention,
-		WatchViewer []ent.Hook
+		EarnedReceipt, Freeze, FreezeBalance, Snapshot, StreamSession, WatchOperation,
+		WatchRetention, WatchViewer []ent.Hook
 	}
 	inters struct {
 		AccountFence, Balance, BalanceCredit, Counter, CounterEntry, CounterOffset,
-		EarnedReceipt, Freeze, FreezeBalance, Snapshot, WatchOperation, WatchRetention,
-		WatchViewer []ent.Interceptor
+		EarnedReceipt, Freeze, FreezeBalance, Snapshot, StreamSession, WatchOperation,
+		WatchRetention, WatchViewer []ent.Interceptor
 	}
 )

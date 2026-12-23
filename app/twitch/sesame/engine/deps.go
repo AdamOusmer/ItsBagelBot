@@ -94,6 +94,7 @@ type Deps struct {
 	Analytics      *analytics.Recorder
 
 	StandingsSnapshots StandingsSnapshots
+	StreamHistory      StreamHistory
 	LeaderboardBaseURL string
 	QueueBaseURL       string
 

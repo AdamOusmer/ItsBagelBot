@@ -44,6 +44,8 @@ type chanTally struct {
 	events   int64
 	messages int64
 	answered int64
+	redeemed int64
+	points   int64
 }
 
 func newBotStats(bumper CounterBumper) *botStats {
@@ -95,6 +97,13 @@ func (s *botStats) countAnswered(broadcasterID uint64) {
 	}
 	tally := s.channelTallyLocked(broadcasterID)
 	addTally(&tally.answered, 1)
+	s.channels[broadcasterID] = tally
+}
+
+func (s *botStats) countRedeemed(broadcasterID uint64, points int64) {
+	tally := s.channelTallyLocked(broadcasterID)
+	addTally(&tally.redeemed, 1)
+	addTally(&tally.points, counterDelta(points))
 	s.channels[broadcasterID] = tally
 }
 
@@ -164,6 +173,8 @@ func (s *botStats) flushChannels() {
 		s.bump(ChannelBump(id, counterEventsProcessed), counterDelta(tally.events))
 		s.bump(ChannelBump(id, counterMessagesProcessed), counterDelta(tally.messages))
 		s.bump(ChannelBump(id, counterCommandsAnswered), counterDelta(tally.answered))
+		s.bump(ChannelBump(id, data.CounterRewardsRedeemed), counterDelta(tally.redeemed))
+		s.bump(ChannelBump(id, data.CounterPointsRedeemed), counterDelta(tally.points))
 	}
 }
 

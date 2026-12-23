@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/event/lane"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
@@ -101,6 +102,7 @@ type autoRig struct {
 	stream      StreamInfoLookup
 	intN        int
 	pub         *fakePublisher
+	stats       CounterBumper
 }
 
 func autoModule(hook *AutomationHook) module.Module {
@@ -145,6 +147,7 @@ func (r autoRig) pipeline() (*Pipeline, *recordingRunLog) {
 		AccountAge:     r.accountAge,
 		Dedup:          r.dedup,
 		StreamInfo:     r.stream,
+		Stats:          r.stats,
 		Log:            zap.NewNop(),
 		Automations: AutomationDeps{
 			Runs:          runs,
@@ -332,6 +335,27 @@ func TestProcessAutomationEventTriggers(t *testing.T) {
 			p, runs := autoRig{automations: []automation.Automation{a}, pub: fx.pub}.pipeline()
 			process(t, p, eventEnv(tc.typ, tc.event))
 			assert.Equal(t, tc.want, append(runs.summary(), fx.described(t)...))
+		})
+	}
+}
+
+func TestRecipeCountsOnlyTheRewardItOwns(t *testing.T) {
+	redeem := eventEnv(RedemptionAddType, `{"id":"rd-1","user_id":"7","user_login":"bob","user_name":"Bob","reward":{"id":"r-1","title":"Hydrate","cost":100}}`)
+	for name, tc := range map[string]struct {
+		trigger automation.Automation
+		want    [2]int64
+	}{
+		"its own reward": {testAutomation("t", "reward", map[string]any{"reward_id": "r-1"}), [2]int64{1, 100}},
+		"another reward": {testAutomation("t", "reward", map[string]any{"reward_id": "r-2"}), [2]int64{}},
+		"any redemption": {testAutomation("t", "event", map[string]any{"kind": RedemptionAddType}), [2]int64{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bumper := &fakeBumper{}
+			p, _ := autoRig{automations: []automation.Automation{tc.trigger}, stats: bumper}.pipeline()
+			process(t, p, redeem)
+			p.Close()
+			totals := bumper.channelTotals()[123]
+			assert.Equal(t, tc.want, [2]int64{totals[data.CounterRewardsRedeemed], totals[data.CounterPointsRedeemed]})
 		})
 	}
 }

@@ -33,7 +33,7 @@ See the [shared vocabulary](../../CONTEXT.md) and [context map](../../CONTEXT-MA
 | [rpc/overlays.go](rpc/overlays.go) | `rpc.internal.projector.overlays.powered.resolve`: token to config plus premium flag. Process cache, then Valkey, then the Overlays owner by token with write-back. Premium reads only the projected user, never Users. |
 | [rpc/status.go](rpc/status.go) | Broadcaster account-status read with cache and Users fallback. A Users not-found reply reads as standard; any other fallback failure replies standard with a `status unavailable` error. |
 | [rpc/live.go](rpc/live.go) | Live reads and cold-read escalation to Twitch Outgress's system lane. |
-| [rpc/streaminfo.go](rpc/streaminfo.go) | Stream metadata projection reads. |
+| [rpc/streaminfo.go](rpc/streaminfo.go) | Live flag for the dashboard, without the cold-read escalation of `rpc/live.go`. |
 | [shared projection storage/client](../../internal/projection/) | Actual key layout, serialization, revision checks, TTLs, read-client caches, and fetch definitions. |
 | [projection contracts](../../internal/domain/rpc/projection/projection.go), [Projector contracts](../../internal/domain/rpc/projector/) | Owner snapshot and Projector-facing RPC shapes. |
 

@@ -82,6 +82,7 @@ func (h rewardHandler) run(ctx context.Context, c *module.Context, emit module.E
 	if !ok {
 		return nil
 	}
+	ev.Claim(c)
 	run := rewardActions[binding.Action]
 	if run == nil {
 		run = rewardAward.standard
