@@ -18,11 +18,17 @@ type RecentLog struct {
 	TTL  time.Duration
 }
 
-func RecordRecent(ctx context.Context, client valkey_go.Client, log RecentLog, at time.Time) error {
-	ms := at.UnixMilli()
-	member := strconv.FormatInt(ms, 10) + "-" + strconv.FormatUint(rand.Uint64(), 36)
+func RecordRecent(ctx context.Context, client valkey_go.Client, log RecentLog, at ...time.Time) error {
+	if len(at) == 0 {
+		return nil
+	}
+	add := client.B().Zadd().Key(log.Key).ScoreMember()
+	for _, line := range at {
+		ms := line.UnixMilli()
+		add = add.ScoreMember(float64(ms), strconv.FormatInt(ms, 10)+"-"+strconv.FormatUint(rand.Uint64(), 36))
+	}
 	resps := client.DoMulti(ctx,
-		client.B().Zadd().Key(log.Key).ScoreMember().ScoreMember(float64(ms), member).Build(),
+		add.Build(),
 		client.B().Zremrangebyrank().Key(log.Key).Start(0).Stop(-int64(log.Keep)-1).Build(),
 		client.B().Pexpire().Key(log.Key).Milliseconds(log.TTL.Milliseconds()).Build(),
 	)

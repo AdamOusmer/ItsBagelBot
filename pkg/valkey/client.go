@@ -15,30 +15,36 @@ import (
 )
 
 const (
-	writePoolSize       = 64
-	writePoolMinSize    = 4
-	writePoolBufferSize = 32 << 10
-	writePoolIdleTime   = 30 * time.Second
-	connWriteTimeout    = 5 * time.Second
+	connWriteTimeout  = 5 * time.Second
+	keepAliveInterval = 10 * time.Second
 
-	pipelineRingScale      = 8
-	localPipelineMultiplex = 5
-	localBufferSize        = 8 << 10
+	pipelineMultiplex = 2
+	pipelineRingScale = 8
+	// Pipelines at least this long use the side pool, so bulk work never queues ahead of a chat read.
+	bulkPipeline = 8
+
+	sidePoolSize     = 64
+	sidePoolIdleTime = 30 * time.Second
+
+	primaryBufferSize = 32 << 10
+	localBufferSize   = 8 << 10
 
 	localDialTimeout     = 300 * time.Millisecond
 	localFailureCooldown = 2 * time.Second
 )
 
 func BuildClientOption(address, password string) valkey_go.ClientOption {
-	return withWritePool(buildOption(address, password, nil))
+	return buildOption(address, password, nil)
 }
 
-func withWritePool(opts valkey_go.ClientOption) valkey_go.ClientOption {
-	opts.DisableAutoPipelining = true
+func withPipelining(opts valkey_go.ClientOption) valkey_go.ClientOption {
 	opts.ConnWriteTimeout = connWriteTimeout
-	opts.BlockingPoolSize = writePoolSize
-	opts.BlockingPoolCleanup = writePoolIdleTime
-	opts.BlockingPoolMinSize = writePoolMinSize
+	opts.Dialer.KeepAlive = keepAliveInterval
+	opts.PipelineMultiplex = pipelineMultiplex
+	opts.RingScaleEachConn = pipelineRingScale
+	opts.BlockingPipeline = bulkPipeline
+	opts.BlockingPoolSize = sidePoolSize
+	opts.BlockingPoolCleanup = sidePoolIdleTime
 	return opts
 }
 
@@ -46,8 +52,8 @@ func withWritePool(opts valkey_go.ClientOption) valkey_go.ClientOption {
 func buildOption(address, password string, tlsConfig *tls.Config) valkey_go.ClientOption {
 	opts := valkey_go.ClientOption{
 		InitAddress:         []string{address},
-		ReadBufferEachConn:  writePoolBufferSize,
-		WriteBufferEachConn: writePoolBufferSize,
+		ReadBufferEachConn:  primaryBufferSize,
+		WriteBufferEachConn: primaryBufferSize,
 		Password:            password,
 		DisableCache:        true,
 		TLSConfig:           cloneTLSConfig(tlsConfig),
@@ -63,7 +69,7 @@ func buildOption(address, password string, tlsConfig *tls.Config) valkey_go.Clie
 			TLSConfig: cloneTLSConfig(tlsConfig),
 		}
 	}
-	return opts
+	return withPipelining(opts)
 }
 
 type Client struct {
@@ -83,7 +89,7 @@ func newClient(address, password string, open valkeyClientFactory) (valkey_go.Cl
 		return nil, err
 	}
 	address = secureAddress(address, tlsConfig != nil)
-	master, err := open(withWritePool(buildOption(address, password, tlsConfig)))
+	master, err := open(buildOption(address, password, tlsConfig))
 	if err != nil {
 		return nil, err
 	}
@@ -132,18 +138,16 @@ type localReadConfig struct {
 }
 
 func (c localReadConfig) option() valkey_go.ClientOption {
-	return valkey_go.ClientOption{
+	return withPipelining(valkey_go.ClientOption{
 		InitAddress:         []string{c.address},
 		Password:            c.password,
 		DisableCache:        true,
 		TLSConfig:           cloneTLSConfig(c.tlsConfig),
-		PipelineMultiplex:   localPipelineMultiplex,
-		RingScaleEachConn:   pipelineRingScale,
 		ReadBufferEachConn:  localBufferSize,
 		WriteBufferEachConn: localBufferSize,
 		Dialer:              net.Dialer{Timeout: localDialTimeout},
 		DisableRetry:        true,
-	}
+	})
 }
 
 type localEndpoint struct {

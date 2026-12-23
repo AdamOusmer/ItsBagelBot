@@ -14,6 +14,7 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
+	"ItsBagelBot/pkg/bus"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,43 @@ type analyticsLive struct {
 }
 
 func (l analyticsLive) IsLive(context.Context, uint64) (bool, error) { return l.online, nil }
+
+func (l analyticsLive) IsLiveAdmitted(context.Context, uint64) (bool, error) { return l.online, nil }
+
+type liveCalls struct {
+	liveAlways
+	checks []string
+}
+
+func (l *liveCalls) IsLive(context.Context, uint64) (bool, error) {
+	l.checks = append(l.checks, "full")
+	return true, nil
+}
+
+func (l *liveCalls) IsLiveAdmitted(context.Context, uint64) (bool, error) {
+	l.checks = append(l.checks, "admitted")
+	return true, nil
+}
+
+func TestStreamOnlyCommandReusesTheMessageAdmission(t *testing.T) {
+	for name, tc := range map[string]struct {
+		msg  func(*testing.T) *bus.Message
+		want string
+	}{
+		"registered channel": {func(t *testing.T) *bus.Message { return commandMsg(t, "live-only", "!ping") }, "admitted"},
+		"trial channel":      {func(t *testing.T) *bus.Message { return trialLine{text: "!ping", gen: 1}.message(t) }, "full"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := cmdEmit("", module.KindCore, "ping", "pong")
+			m.Commands[0].LiveOnly = true
+			live := &liveCalls{}
+			p := NewPipeline(Deps{Proj: fakeReader{}, Live: live, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop()}, NewRegistry(zap.NewNop(), m), Config{})
+			require.NoError(t, p.Process(tc.msg(t)))
+			p.Close()
+			require.Equal(t, []string{tc.want}, live.checks)
+		})
+	}
+}
 
 func TestCommandAnswersRequireAcceptedOutput(t *testing.T) {
 	for _, tc := range []struct {

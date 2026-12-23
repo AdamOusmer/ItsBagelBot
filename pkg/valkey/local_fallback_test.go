@@ -151,21 +151,9 @@ func TestCancelledReadsLeaveTheReplicaAvailable(t *testing.T) {
 }
 
 func TestTouchBytesRefreshesExpiryOnThePrimary(t *testing.T) {
-	cases := []struct {
-		name string
-		view func(valkey_go.Client) valkey_go.Client
-		want []routedCall
-	}{
-		{"default", func(client valkey_go.Client) valkey_go.Client { return client }, []routedCall{{"primary", false}}},
-		{"throughput", Throughput, []routedCall{{"primary", true}}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			pair := newRoutedPair()
-			pair.primary.Client = newFakeValkey(t).client
-			_, _, _ = NewKV(tc.view(pair.routed)).TouchBytes(t.Context(), Key{Name: "session", TTL: time.Minute})
-			require.Equal(t, tc.want, pair.observed())
-			assert.Equal(t, []string{"GETEX", "session", "PX", "60000"}, pair.primary.commands[0].Commands())
-		})
-	}
+	pair := newRoutedPair()
+	pair.primary.Client = newFakeValkey(t).client
+	_, _, _ = NewKV(pair.routed).TouchBytes(t.Context(), Key{Name: "session", TTL: time.Minute})
+	require.Equal(t, []string{"primary"}, pair.observed())
+	assert.Equal(t, []string{"GETEX", "session", "PX", "60000"}, pair.primary.commands[0].Commands())
 }

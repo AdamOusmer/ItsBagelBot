@@ -617,6 +617,8 @@ type liveAlways struct{}
 
 func (liveAlways) IsLive(context.Context, uint64) (bool, error) { return true, nil }
 
+func (liveAlways) IsLiveAdmitted(context.Context, uint64) (bool, error) { return true, nil }
+
 func (liveAlways) SetLive(context.Context, uint64, int64) (bool, error) { return true, nil }
 
 func (liveAlways) ClearLive(context.Context, uint64, int64) (bool, error) { return true, nil }

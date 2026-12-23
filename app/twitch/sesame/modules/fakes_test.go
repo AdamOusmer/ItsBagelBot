@@ -89,6 +89,7 @@ type fakeLive struct {
 }
 
 func (f *fakeLive) IsLive(context.Context, uint64) (bool, error)           { return f.live, f.err }
+func (f *fakeLive) IsLiveAdmitted(context.Context, uint64) (bool, error)   { return f.live, f.err }
 func (f *fakeLive) SetLive(context.Context, uint64, int64) (bool, error)   { return true, nil }
 func (f *fakeLive) ClearLive(context.Context, uint64, int64) (bool, error) { return true, nil }
 

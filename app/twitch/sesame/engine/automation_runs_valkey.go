@@ -72,7 +72,7 @@ func newValkeyRunLog(client valkey.Client, log *zap.Logger, capacity int) *Valke
 		log = zap.NewNop()
 	}
 	return &ValkeyRunLog{
-		client:   pkg_valkey.PrimaryThroughput(client),
+		client:   pkg_valkey.Primary(client),
 		log:      log,
 		ring:     make([]queuedRun, capacity),
 		wake:     make(chan struct{}, 1),

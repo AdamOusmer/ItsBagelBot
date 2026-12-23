@@ -42,7 +42,7 @@ type Pipeline struct {
 	localeLookup func(context.Context, uint64) (string, error)
 	registry     *Registry
 
-	live          IsLiveChecker
+	live          LiveStore
 	cooldown      CooldownStore
 	uses          *useReporter
 	loyalty       LoyaltyStore

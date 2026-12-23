@@ -449,7 +449,10 @@ func (p *Pipeline) liveOK(ctx context.Context, c *module.Context, liveOnly bool)
 	if !liveOnly {
 		return true, nil
 	}
-	return p.live.IsLive(ctx, c.BroadcasterID)
+	if c.Env.Origin == "trial" {
+		return p.live.IsLive(ctx, c.BroadcasterID)
+	}
+	return p.live.IsLiveAdmitted(ctx, c.BroadcasterID)
 }
 
 // Both windows are claimed together or not at all, so a viewer still inside

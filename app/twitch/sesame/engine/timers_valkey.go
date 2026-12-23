@@ -100,6 +100,9 @@ type ValkeyTimerStore struct {
 
 	blankFireWarned sync.Map
 
+	chatLinesMu sync.Mutex
+	chatLines   map[uint64][]time.Time
+
 	pipeline *Pipeline
 }
 
@@ -640,21 +643,41 @@ func (s *ValkeyTimerStore) skipChatLine(id uint64, flags chatFlags) bool {
 }
 
 func (s *ValkeyTimerStore) countChatAsync(ctx context.Context, cancel context.CancelFunc, broadcasterID uint64, flags chatFlags) {
+	if flags.gated {
+		s.recordChatLine(broadcasterID)
+	}
+	if !flags.offline {
+		cancel()
+		return
+	}
 	go func() {
 		defer cancel()
-		if flags.gated {
-			s.recordChatLine(ctx, broadcasterID)
-		}
-		if flags.offline {
-			s.throttledRearm(ctx, broadcasterID)
-		}
+		s.throttledRearm(ctx, broadcasterID)
 	}()
 }
 
-func (s *ValkeyTimerStore) recordChatLine(ctx context.Context, broadcasterID uint64) {
-	if err := pkg_valkey.RecordRecent(ctx, s.client, chatLog(broadcasterID), s.now()); err != nil {
-		idempotency.Fail(ctx, err)
-		s.log.Debug("timers: chat line count failed", module.BIDField(broadcasterID), zap.Error(err))
+func (s *ValkeyTimerStore) recordChatLine(broadcasterID uint64) {
+	s.chatLinesMu.Lock()
+	defer s.chatLinesMu.Unlock()
+	if s.chatLines == nil {
+		s.chatLines = make(map[uint64][]time.Time)
+		time.AfterFunc(chatLineFlushInterval, s.flushChatLines)
+	}
+	s.chatLines[broadcasterID] = append(s.chatLines[broadcasterID], s.now())
+}
+
+func (s *ValkeyTimerStore) flushChatLines() {
+	s.chatLinesMu.Lock()
+	lines := s.chatLines
+	s.chatLines = nil
+	s.chatLinesMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), countChatLineTimeout)
+	defer cancel()
+	for broadcasterID, at := range lines {
+		newest := at[max(0, len(at)-maxGateLines):]
+		if err := pkg_valkey.RecordRecent(ctx, s.client, chatLog(broadcasterID), newest...); err != nil {
+			s.log.Debug("timers: chat line count failed", module.BIDField(broadcasterID), zap.Error(err))
+		}
 	}
 }
 
@@ -699,7 +722,10 @@ func flagsOf(timers []timerDef) chatFlags {
 	return flags
 }
 
-const countChatLineTimeout = 5 * time.Second
+const (
+	countChatLineTimeout  = 5 * time.Second
+	chatLineFlushInterval = time.Second
+)
 
 func findTimer(timers []timerDef, id string) (timerDef, bool) {
 	for _, td := range timers {

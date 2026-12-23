@@ -87,7 +87,10 @@ func (tc holdTimelineCase) run(t *testing.T) {
 	assert.Equal(t, want, fx.gossip.lightsCalls())
 }
 
-type toggleLive struct{ atomic.Bool }
+type toggleLive struct {
+	liveAlways
+	atomic.Bool
+}
 
 func (l *toggleLive) IsLive(context.Context, uint64) (bool, error) { return l.Load(), nil }
 

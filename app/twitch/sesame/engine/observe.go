@@ -30,7 +30,7 @@ type Observer interface {
 
 const (
 	observerQueueDepth    = 256
-	observerFlushInterval = 20 * time.Millisecond
+	observerFlushInterval = time.Second
 )
 
 type observerLane struct {

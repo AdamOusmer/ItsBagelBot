@@ -4,17 +4,11 @@
 package valkey
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	valkey_go "github.com/valkey-io/valkey-go"
 )
-
-type routedCall struct {
-	target string
-	piped  bool
-}
 
 type routedPair struct {
 	primary *recordingValkeyClient
@@ -28,15 +22,15 @@ func newRoutedPair() routedPair {
 	return pair
 }
 
-func (p routedPair) observed() []routedCall {
-	var calls []routedCall
+func (p routedPair) observed() []string {
+	var calls []string
 	for target, recorded := range map[string]*recordingValkeyClient{"primary": p.primary, "local": p.local} {
-		for _, cmd := range recorded.commands {
-			calls = append(calls, routedCall{target, cmd.IsPipe()})
+		for range recorded.commands {
+			calls = append(calls, target)
 		}
 		for _, batch := range recorded.batches {
-			for _, cmd := range batch {
-				calls = append(calls, routedCall{target, cmd.IsPipe()})
+			for range batch {
+				calls = append(calls, target)
 			}
 		}
 	}
@@ -47,36 +41,26 @@ func readCommand() valkey_go.Completed {
 	return (valkey_go.Builder{}).Arbitrary("GET", "key").ReadOnly()
 }
 
-func TestViewsRouteReadsAndPipelineOnlyThroughputWrites(t *testing.T) {
+func TestViewsRouteReads(t *testing.T) {
+	bare := func(c valkey_go.Client) valkey_go.Client { return c }
 	routed := func(p routedPair) valkey_go.Client { return p.routed }
 	foreign := func(p routedPair) valkey_go.Client { return p.primary }
-	read := func(c valkey_go.Client) { c.Do(context.Background(), readCommand()) }
-	write := func(c valkey_go.Client) { c.Do(context.Background(), valkey_go.Completed{}) }
-	block := func(c valkey_go.Client) {
-		c.Do(t.Context(), (valkey_go.Builder{}).Arbitrary("BLPOP", "queue", "1").Blocking())
-	}
-	batch := func(c valkey_go.Client) {
-		c.DoMulti(context.Background(), valkey_go.Completed{}, valkey_go.Completed{})
-	}
+	read := func(c valkey_go.Client) { c.Do(t.Context(), readCommand()) }
+	write := func(c valkey_go.Client) { c.Do(t.Context(), valkey_go.Completed{}) }
+	batch := func(c valkey_go.Client) { c.DoMulti(t.Context(), valkey_go.Completed{}, valkey_go.Completed{}) }
 
 	for _, tc := range []struct {
 		name string
 		base func(routedPair) valkey_go.Client
 		view func(valkey_go.Client) valkey_go.Client
 		act  func(valkey_go.Client)
-		want []routedCall
+		want []string
 	}{
-		{"a bare client reads from the node-local pool", routed, func(c valkey_go.Client) valkey_go.Client { return c }, read, []routedCall{{"local", false}}},
-		{"a bare client writes to the primary unpiped", routed, func(c valkey_go.Client) valkey_go.Client { return c }, write, []routedCall{{"primary", false}}},
-		{"a throughput view alone does not pin reads to the primary", routed, Throughput, read, []routedCall{{"local", false}}},
-		{"a primary view keeps reads on the consistency and latency path", routed, Primary, read, []routedCall{{"primary", false}}},
-		{"a blocking operation stays on a dedicated connection", routed, Throughput, block, []routedCall{{"primary", false}}},
-		{"a throughput view pipelines writes", routed, Throughput, write, []routedCall{{"primary", true}}},
-		{"a primary throughput view pipelines writes on the primary", routed, PrimaryThroughput, write, []routedCall{{"primary", true}}},
-		{"a batch is never retagged because DoMulti already batches", routed, PrimaryThroughput, batch, []routedCall{{"primary", false}, {"primary", false}}},
-		{"a throughput view over a foreign client pipelines writes", foreign, Throughput, write, []routedCall{{"primary", true}}},
-		{"a throughput view over a foreign client leaves reads unpiped", foreign, Throughput, read, []routedCall{{"primary", false}}},
-		{"a throughput view over a foreign client leaves batches unpiped", foreign, Throughput, batch, []routedCall{{"primary", false}, {"primary", false}}},
+		{"a bare client reads from the node-local pool", routed, bare, read, []string{"local"}},
+		{"a bare client writes to the primary", routed, bare, write, []string{"primary"}},
+		{"a primary view reads from the primary", routed, Primary, read, []string{"primary"}},
+		{"a primary view writes batches to the primary", routed, Primary, batch, []string{"primary", "primary"}},
+		{"a primary view over a foreign client passes through", foreign, Primary, read, []string{"primary"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pair := newRoutedPair()
@@ -91,7 +75,7 @@ func TestViewsRouteReadsAndPipelineOnlyThroughputWrites(t *testing.T) {
 func TestClosingAViewLeavesItsSourceOpen(t *testing.T) {
 	source := &recordingValkeyClient{}
 
-	Primary(Throughput(source)).Close()
+	Primary(Primary(source)).Close()
 
 	assert.Zero(t, source.closes.Load(), "a borrowed view must not close its source")
 }
@@ -105,10 +89,8 @@ func TestIsPrimaryReportsTheReadRouteOfAView(t *testing.T) {
 		want bool
 	}{
 		{"a bare client reads wherever its own policy sends it", client, false},
-		{"throughput alone does not pin reads to the primary", Throughput(client), false},
 		{"a primary view is primary", Primary(client), true},
-		{"a primary throughput view is primary", PrimaryThroughput(client), true},
-		{"wrapping a primary view keeps it primary", Throughput(Primary(client)), true},
+		{"wrapping a primary view keeps it primary", Primary(Primary(client)), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, IsPrimary(tc.view))
