@@ -93,7 +93,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: notifications
-          image: ghcr.io/adamousmer/itsbagelbot/notifications:v1.2.0@sha256:31504e98e038fff921f7bfe91f00290995237cbc293520c6cad2e3c643f7e610
+          image: ghcr.io/adamousmer/itsbagelbot/notifications:v1.2.0@sha256:d98b4bed4bd59cee42adfdd6a67ddff5d916ac2fa19660bf32bb038217dde85f
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
@@ -213,7 +213,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: cleanup
-              image: ghcr.io/adamousmer/itsbagelbot/notifications:v1.2.0@sha256:31504e98e038fff921f7bfe91f00290995237cbc293520c6cad2e3c643f7e610
+              image: ghcr.io/adamousmer/itsbagelbot/notifications:v1.2.0@sha256:d98b4bed4bd59cee42adfdd6a67ddff5d916ac2fa19660bf32bb038217dde85f
               imagePullPolicy: IfNotPresent
               args: ["cleanup"]
               env:
