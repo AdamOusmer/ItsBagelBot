@@ -90,6 +90,10 @@ export { default as Icon } from './Icon.svelte';
 export { default as LogTail } from './LogTail.svelte';
 export { default as ManagementRow } from './ManagementRow.svelte';
 export { default as OverviewGrid } from './OverviewGrid.svelte';
+export { default as StatRow } from './StatRow.svelte';
+export { default as ListToolbar } from './ListToolbar.svelte';
+export { default as StatusStrip } from './StatusStrip.svelte';
+export { default as AttentionList } from './AttentionList.svelte';
 export { default as StatTile } from './StatTile.svelte';
 export { default as Table } from './Table.svelte';
 

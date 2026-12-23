@@ -41,33 +41,37 @@
 @layer bb.tokens {
 
 :root {
-    --bb-action-inset: 10px 14px;
-    --bb-primary-fill: var(--bb-white);
-    --bb-primary-hover: var(--bb-gray-1-dark);
-    --bb-tab-marker: "";
+    --bb-action-inset: var(--bb-space-3);
+    --bb-primary-fill: #e5e5e7;
+    --bb-primary-hover: var(--bb-white);
+    --bb-tab-marker: none;
     --bb-tab-selected: var(--bb-white);
-    --bb-range-fill: var(--bb-control-on);
-    --bb-range-thumb: var(--bb-control-thumb);
-    --bb-bar-radius: var(--bb-radius-md);
-    --bb-check-mark: rgb(var(--bb-white-pure-rgb));
-    --bb-check-radius: 5px;
-    --bb-tab-focus: var(--bb-muted);
-    --bb-control-compact: var(--bb-radius-sm);
-    --bb-control-height: 36px;
-    --bb-control-off: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 12%);
-    --bb-control-off-hover: color-mix(in srgb, var(--bb-elev-2), var(--bb-white) 18%);
-    --bb-control-on: var(--bb-green-glow);
-    --bb-control-on-hover: color-mix(in srgb, var(--bb-green-glow) 88%, var(--bb-mint));
-    --bb-control-surface: var(--bb-elev-2);
-    --bb-control-thumb: linear-gradient(180deg, rgb(var(--bb-white-pure-rgb)), var(--bb-gray-1-dark));
-    --bb-corner-shape: squircle;
-    --bb-meter-track: var(--bb-border);
-    --bb-option-fill: rgba(var(--bb-white-pure-rgb), .06);
-    --bb-range-hit: 0px;
-    --bb-range-reach: 9px;
-    --bb-range-thickness: 12px;
-    --bb-range-track: var(--bb-inset-bg);
-    --bb-switch-pad: 2px;
+    --bb-range-fill: linear-gradient(90deg, var(--bb-green-glow), #a3bba0 54%, var(--bb-tan) 92%, var(--bb-tan-light));
+    --bb-range-thumb: var(--bb-primary-fill);
+    --bb-bar-radius: var(--bb-radius-lg);
+    --bb-check-mark: var(--bb-white);
+    --bb-check-radius: var(--bb-radius-xs);
+    --bb-tab-focus: #8c8c95;
+    --bb-control-compact: 8px;
+    --bb-control-height: 40px;
+    --bb-control-off: #707078;
+    --bb-control-off-hover: #75757b;
+    --bb-control-on: #427969;
+    --bb-control-on-hover: #4c8373;
+    --bb-control-surface: #313136;
+    --bb-control-thumb: #efefed;
+    --bb-corner-shape: round;
+    --bb-meter-track: #38383e;
+    --bb-option-fill: #2b2b30;
+    --bb-range-hit: 44px;
+    --bb-range-reach: 8px;
+    --bb-range-thickness: 8px;
+    --bb-range-track: #71717a;
+    --bb-switch-pad: 3px;
+    --bb-topbar-depth:
+        inset 0 1px 0 rgba(var(--bb-white-rgb), .04),
+        0 2px 5px -2px rgba(var(--bb-shadow-rgb), .22),
+        0 12px 28px -12px rgba(var(--bb-shadow-rgb), .32);
 
     --bb-bg-0: var(--bb-black);
     --bb-bg-1: var(--bb-card-bg);
@@ -225,9 +229,9 @@
     --bb-tan-deep-rgb: 143, 122, 88;
 
     --bb-radius-xs: 4px;
-    --bb-radius-sm: 8px;
-    --bb-radius-md: 12px;
-    --bb-radius-lg: 16px;
+    --bb-radius-sm: 12px;
+    --bb-radius-md: 20px;
+    --bb-radius-lg: 24px;
     --bb-radius-pill: 999px;
 
     --bb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);

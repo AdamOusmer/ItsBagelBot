@@ -7,12 +7,13 @@ import '../styles/elements/fact-list.css';
 
 interface Props extends Omit<HTMLAttributes<'dl'>, 'layout' | 'class'> {
     layout?: 'rows' | 'tiles' | 'inline' | 'list';
+    wrap?: boolean;
     class?: string;
 }
 
-const { layout = 'rows', class: className = '', ...rest } = Astro.props;
+const { layout = 'rows', wrap = false, class: className = '', ...rest } = Astro.props;
 
-const classes = ['bb-facts', layout === 'rows' ? null : `bb-facts--${layout}`, className || null]
+const classes = ['bb-facts', layout === 'rows' ? null : `bb-facts--${layout}`, wrap ? 'bb-facts--wrap' : null, className || null]
     .filter(Boolean)
     .join(' ');
 ---

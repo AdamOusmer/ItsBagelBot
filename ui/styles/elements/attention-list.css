@@ -1,0 +1,23 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved.
+   Proprietary. No license granted. See LICENSE.md. */
+
+@layer bb.tokens, bb.base, bb.elements, bb.app;
+
+@layer bb.elements {
+  .bb-attention {
+    display: grid;
+    gap: 12px;
+    margin-bottom: var(--row-gap);
+  }
+
+  .bb-attention__list {
+    --btn-min-h: 44px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}

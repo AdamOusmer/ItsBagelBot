@@ -10,7 +10,7 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
+  import StatusStrip from '@bagel/ui/svelte/StatusStrip.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -90,48 +90,21 @@
 
 <VisuallyHidden role="status" aria-live="polite">{loading ? '' : title}</VisuallyHidden>
 
-{#if loading}
-  <div class="ov-status-wrap">
-    <Card as="section" aria-busy="true" aria-label={t('overview.statusHeading')}>
-      <div class="ov-strip">
-        <VisuallyHidden>{checkingText}</VisuallyHidden>
-        <span aria-hidden="true"><Skeleton variant="text" width="18ch" /></span>
-        <div class="ov-strip__spacer"></div>
-        <span class="ov-strip__ghost" aria-hidden="true">
-          <Button variant="secondary" as="span">
-            <Icon name="bolt" size={14} />
-            {t('overview.restart')}
-          </Button>
-          <Button variant="secondary" as="span">
-            <Icon name="power" size={14} />
-            {t('overview.disconnect')}
-          </Button>
-        </span>
-      </div>
-    </Card>
-  </div>
-{:else if strip}
-  <div class="ov-status-wrap">
-    <Card as="section" aria-label={t('overview.statusHeading')}>
-      <div class="ov-strip">
-        <StatusDot {tone} flat />
-        <Heading level={6} as="span" variant="title">{title}</Heading>
-        <div class="ov-strip__spacer"></div>
-        {#if isDelegate}
-          <p class="ov-status__note">{t('overview.statusDelegateDetail')}</p>
-        {:else if ui?.canManage}
-          <Button variant="secondary" disabled={busy} onclick={() => onRestart?.()}>
-            <Icon name="bolt" size={14} />
-            {t('overview.restart')}
-          </Button>
-          <Button variant="secondary" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>
-            <Icon name="power" size={14} />
-            {t('overview.disconnect')}
-          </Button>
-        {/if}
-      </div>
-    </Card>
-  </div>
+{#if loading || strip}
+  <StatusStrip label={t('overview.statusHeading')} title={loading ? undefined : title} loadingText={checkingText} {tone}>
+    {#if isDelegate}
+      <p class="ov-status__note">{t('overview.statusDelegateDetail')}</p>
+    {:else if loading || ui?.canManage}
+      <Button variant="secondary" disabled={busy} onclick={() => onRestart?.()}>
+        <Icon name="bolt" size={14} />
+        {t('overview.restart')}
+      </Button>
+      <Button variant="secondary" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>
+        <Icon name="power" size={14} />
+        {t('overview.disconnect')}
+      </Button>
+    {/if}
+  </StatusStrip>
 {:else}
   <div class="ov-status-wrap">
     <Card as="section" sheen tone={isPremium ? 'accent' : undefined} aria-labelledby="ov-status-h">
@@ -201,31 +174,6 @@
     grid-template-columns: auto 1fr auto;
     gap: 22px;
     align-items: center;
-  }
-
-  .ov-status-wrap:has(.ov-strip) {
-    border-bottom: 1px solid rgba(var(--bb-white-rgb),.1);
-    margin-bottom: 0;
-    --card-pad: clamp(30px, 3vw, 48px) 0 clamp(24px, 2vw, 32px);
-  }
-  .ov-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-  }
-  @media(max-width:560px) {
-    .ov-strip {row-gap:9px;column-gap:9px}
-    .ov-strip .ov-strip__spacer {flex:0 0 100%;height:0}
-    .ov-status-wrap:has(.ov-strip) {--card-pad: 26px 0 22px}
-  }
-  .ov-strip__ghost {
-    display: contents;
-    visibility: hidden;
-  }
-  .ov-strip__spacer {
-    flex: 1 1 auto;
-    min-width: 8px;
   }
 
   .ov-status__body {

@@ -269,7 +269,7 @@
             aria-controls={helpOpen ? helpMenuId : undefined}
             bind:this={helpTrigger}
             onclick={toggleHelp}
-            onkeydown={helpKey}>{#if compactHelp}<Icon name="headset" size={18} />{:else}{helpName}{/if}</button
+            onkeydown={helpKey}>{#if compactHelp}<Icon name="headset" size={18} />{:else}<bb-fit>{helpName}</bb-fit>{/if}</button
           >
         {/if}
         {#if feedback && !compactHelp}
@@ -277,7 +277,7 @@
             class="bb-profile-rail__help-btn"
             href={feedback.href}
             target={feedback.external ? '_blank' : undefined}
-            rel={feedback.external ? 'noopener noreferrer' : undefined}>{feedback.label}</a
+            rel={feedback.external ? 'noopener noreferrer' : undefined}><bb-fit>{feedback.label}</bb-fit></a
           >
         {/if}
       </div>

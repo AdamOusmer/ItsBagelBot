@@ -15,7 +15,7 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
-  import ListToolbar from '#lib/components/shared/ListToolbar.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';

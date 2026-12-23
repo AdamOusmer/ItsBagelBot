@@ -2,7 +2,6 @@
    Proprietary. No license granted. See LICENSE.md. */
 
 @import '@bagel/kit/styles/tokens.css';
-@import '@bagel/kit/styles/product.css';
 @import '@bagel/kit/styles/console.css';
 
 #app {
