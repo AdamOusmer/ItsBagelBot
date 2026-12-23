@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Quieres que tus espectadores añadan canciones a tu cola real de Spotify y tienes Spotify Premium.",
-    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale o CODM y quieres consultas de juego integradas.",
+    "Transmites Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, o Clash Royale y quieres consultas de juego integradas.",
     "Quieres recompensas de puntos del canal de Twitch para las peticiones de Spotify o para luces Govee compatibles.",
     "Quieres revisar los comandos y temporizadores importados antes de guardarlos."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Estadísticas de juego",
-      "us": "Los módulos integrados cubren Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale y CODM. Por ejemplo, vincula tu cuenta con «Iniciar sesión con Riot» y usa !val.",
+      "us": "Los módulos integrados cubren Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, y Clash Royale. Por ejemplo, vincula tu cuenta con «Iniciar sesión con Riot» y usa !val.",
       "them": "Las variables de rango integradas cubren League of Legends y Teamfight Tactics. Referencia de TFT: https://docs.nightbot.tv/variables/teamfighttactics.",
       "source": "https://docs.nightbot.tv/variables/leagueoflegends"
     },

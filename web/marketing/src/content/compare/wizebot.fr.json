@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Vous souhaitez que vos spectateurs ajoutent des titres à votre véritable file Spotify et vous avez Spotify Premium.",
-    "Vous diffusez du Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM et souhaitez consulter leurs statistiques avec des commandes intégrées.",
+    "Vous diffusez du Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked ou Clash Royale et souhaitez consulter leurs statistiques avec des commandes intégrées.",
     "Vous voulez des récompenses en points de chaîne Twitch pour les demandes Spotify ou des lampes Govee compatibles.",
     "Vous souhaitez vérifier le texte des commandes publiques avant de l’enregistrer."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Statistiques de jeu",
-      "us": "Les modules intégrés couvrent Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale et CODM. Par exemple, liez votre compte via « Se connecter avec Riot » et utilisez !val.",
+      "us": "Les modules intégrés couvrent Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked et Clash Royale. Par exemple, liez votre compte via « Se connecter avec Riot » et utilisez !val.",
       "them": "La référence des balises couvre League of Legends, Steam et des interactions avec 7 Days to Die et Project Zomboid. Comparez ces intégrations aux statistiques que vos spectateurs utilisent réellement.",
       "source": "https://support.wizebot.tv/docs/tags"
     },

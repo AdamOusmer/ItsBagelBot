@@ -25,7 +25,6 @@ const (
 	ModUrchin        = "urchin"
 	ModMcsr          = "mcsr"
 	ModFortnite      = "fortnite"
-	ModCodm          = "codm"
 	ModClashroyale   = "clashroyale"
 	ModValorant      = "valorant"
 	ModQueue         = "queue"
@@ -59,7 +58,6 @@ var moduleCatalog = func() []ModuleDef {
 		urchinModule,
 		mcsrModule,
 		fortniteModule,
-		codmModule,
 		clashroyaleModule,
 		valorantModule,
 		queueModule,

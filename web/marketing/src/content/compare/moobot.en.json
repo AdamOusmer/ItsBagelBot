@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "You want viewers to add tracks to your actual Spotify queue, and you have Spotify Premium.",
-    "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM and want built-in game lookups.",
+    "You stream Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, or Clash Royale and want built-in game lookups.",
     "You want Twitch Channel Point rewards for Spotify requests or compatible Govee lights.",
     "You want to review imported commands and timers before saving them."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Game stats",
-      "us": "Built-in modules cover Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale and CODM. For example, link your Riot account with Sign in with Riot and use !val.",
+      "us": "Built-in modules cover Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, and Clash Royale. For example, link your Riot account with Sign in with Riot and use !val.",
       "them": "Response tags cover League of Legends, Teamfight Tactics and Apex Legends stats. URL-fetch commands can also read data from an external service. URL-fetch reference: https://moo.bot/docs/building-your-own-dream-twitch-bot-chat-commands.",
       "source": "https://moo.bot/docs/custom-twitch-bot-chat-commands"
     },

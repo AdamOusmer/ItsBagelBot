@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Du willst, dass Zuschauer Titel zu deiner echten Spotify-Warteschlange hinzufügen, und du hast Spotify Premium.",
-    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale oder CODM und willst eingebaute Abfragen für Spielstatistiken.",
+    "Du streamst Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked oder Clash Royale und willst eingebaute Abfragen für Spielstatistiken.",
     "Du willst Twitch-Kanalpunkte-Belohnungen für Spotify-Anfragen oder kompatible Govee-Lampen.",
     "Du willst den Chat-Text öffentlicher Befehle prüfen, bevor du sie speicherst."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Spielstatistiken",
-      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale und CODM ab. Verknüpfe zum Beispiel dein Riot-Konto über „Bei Riot anmelden“ und nutze !val.",
+      "us": "Eingebaute Module decken Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked und Clash Royale ab. Verknüpfe zum Beispiel dein Riot-Konto über „Bei Riot anmelden“ und nutze !val.",
       "them": "Die Tag-Referenz umfasst League of Legends, Steam sowie Spielinteraktionen für 7 Days to Die und Project Zomboid. Vergleiche diese Integrationen mit den Spielabfragen, die deine Zuschauer tatsächlich nutzen.",
       "source": "https://support.wizebot.tv/docs/tags"
     },

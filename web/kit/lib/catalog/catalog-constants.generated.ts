@@ -8,7 +8,6 @@ export const MOD = {
   "channelpoints": "channelpoints",
   "clashroyale": "clashroyale",
   "cmd": "cmd",
-  "codm": "codm",
   "counters": "counters",
   "duel": "duel",
   "emoteplay": "emoteplay",

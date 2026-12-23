@@ -49,11 +49,6 @@ type Config struct {
 	FortniteStatsRateLimit float64
 	FortniteSeasonStart    int64
 
-	CODMBaseURL   string
-	CODMCountry   string
-	CODMEnabled   bool
-	CODMRateLimit float64
-
 	ValorantBaseURL          string
 	ValorantContentBaseURL   string
 	ValorantAPIKey           string
@@ -141,11 +136,6 @@ func Load() (*Config, error) {
 		FortniteRateLimit:      env.GetFloat("FORTNITE_RATE_LIMIT", 120.0),
 		FortniteStatsRateLimit: env.GetFloat("FORTNITE_STATS_RATE_LIMIT", 9000.0),
 		FortniteSeasonStart:    int64(env.GetInt("FORTNITE_SEASON_START_UNIX", 0)),
-
-		CODMBaseURL:   env.Get("CODM_BASE_URL", "https://order-sg.codashop.com"),
-		CODMCountry:   env.Get("CODM_COUNTRY", "IN"),
-		CODMEnabled:   env.GetBool("CODM_ENABLED", true),
-		CODMRateLimit: env.GetFloat("CODM_RATE_LIMIT", 60.0),
 
 		ValorantBaseURL:          env.Get("VALORANT_BASE_URL", "https://api.henrikdev.xyz"),
 		ValorantContentBaseURL:   env.Get("VALORANT_CONTENT_BASE_URL", "https://valorant-api.com"),

@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "You want chat requests to control your actual Spotify queue, and you have Spotify Premium.",
-    "You want built-in Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale or CODM lookups.",
+    "You want built-in Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked or Clash Royale lookups.",
     "You want Twitch Channel Point actions for Spotify requests or compatible Govee lights.",
     "You want to review imported commands, timers and keyword triggers before saving."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Game stats",
-      "us": "Built-in modules cover Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale and CODM, using the relevant player identifier.",
+      "us": "Built-in modules cover Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked and Clash Royale, using the relevant player identifier.",
       "them": "The variable reference lists built-in League of Legends, Teamfight Tactics and PUBG lookups. Customapi can call an external service for other game data.",
       "source": "https://docs.streamelements.com/chatbot/variables"
     },

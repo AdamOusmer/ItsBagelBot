@@ -42,19 +42,6 @@ func clashVariableReaders(d engine.Deps) map[string]variableRead {
 	}
 }
 
-func codmVariableReaders(d engine.Deps) map[string]variableRead {
-	request := func(call statsCall[codmConfig]) gossiprpc.Request {
-		return accountRequest(call, codmProfileTarget(call))
-	}
-	return map[string]variableRead{"profile": gossipVariables(d, engine.GossipRoute{Provider: "codm", Endpoint: "profile"}, request, func(c *module.Context, r *gossiprpc.CODMProfileReply) module.StringPalette {
-		var cfg codmConfig
-		_ = c.Decode(&cfg)
-		safeReply := *r
-		safeReply.Player = codmProfileTarget(statsCall[codmConfig]{Ctx: c, Cfg: cfg}).Display
-		return tokenValues(codmProfileTokens())(c, &safeReply)
-	})}
-}
-
 func fortniteVariableReaders(d engine.Deps) map[string]variableRead {
 	request := func(window string) func(statsCall[fortniteConfig]) gossiprpc.Request {
 		return func(call statsCall[fortniteConfig]) gossiprpc.Request {
