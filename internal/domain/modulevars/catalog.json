@@ -726,6 +726,8 @@
         "fields": [
           "user",
           "pos",
+          "count",
+          "wait",
           "channel"
         ],
         "message_key": "joinMessage"
@@ -734,7 +736,10 @@
         "name": "already",
         "fields": [
           "user",
-          "pos"
+          "pos",
+          "count",
+          "wait",
+          "channel"
         ],
         "message_key": "alreadyMessage"
       },
@@ -756,10 +761,20 @@
         "message_key": "nextMessage"
       },
       {
+        "name": "boost",
+        "fields": [
+          "user",
+          "pos",
+          "channel"
+        ],
+        "message_key": "boostMessage"
+      },
+      {
         "name": "status",
         "fields": [
           "size",
           "entries",
+          "playing",
           "open"
         ]
       }

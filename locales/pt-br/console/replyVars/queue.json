@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Participante",
-      "hint": "Quem entrou na fila",
-      "desc": "Quem entrou na fila."
+      "name": "Espectador",
+      "hint": "O espectador na fila",
+      "desc": "O espectador na fila."
     },
     "pos": {
       "name": "Posição na fila",
       "hint": "Seu lugar na fila",
       "desc": "Seu lugar na fila."
+    },
+    "count": {
+      "name": "Na fila",
+      "hint": "Quantos espectadores estão na fila",
+      "desc": "Quantos espectadores estão na fila."
+    },
+    "wait": {
+      "name": "Tempo restante",
+      "hint": "Quanto falta para eles jogarem",
+      "desc": "Quanto falta para eles jogarem. Vazio quando não há duração de partida definida."
+    },
+    "channel": {
+      "name": "Canal",
+      "hint": "O nome do seu canal",
+      "desc": "O nome do seu canal."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Espectador",
+      "hint": "O espectador na fila",
+      "desc": "O espectador na fila."
+    },
+    "pos": {
+      "name": "Posição na fila",
+      "hint": "Seu lugar na fila",
+      "desc": "Seu lugar na fila."
+    },
+    "count": {
+      "name": "Na fila",
+      "hint": "Quantos espectadores estão na fila",
+      "desc": "Quantos espectadores estão na fila."
+    },
+    "wait": {
+      "name": "Tempo restante",
+      "hint": "Quanto falta para eles jogarem",
+      "desc": "Quanto falta para eles jogarem. Vazio quando não há duração de partida definida."
     },
     "channel": {
       "name": "Canal",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Próximo jogador",
+      "name": "Próximos jogadores",
       "hint": "Quem joga a seguir",
       "desc": "Quem joga a seguir."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Autor do comando",
-      "hint": "O moderador que chamou o próximo jogador",
-      "desc": "O moderador que executou !queue next."
+      "hint": "O moderador que chamou os próximos jogadores",
+      "desc": "O moderador que chamou os próximos jogadores."
+    },
+    "channel": {
+      "name": "Canal",
+      "hint": "O nome do seu canal",
+      "desc": "O nome do seu canal."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Espectador",
+      "hint": "O espectador na fila",
+      "desc": "O espectador na fila."
+    },
+    "pos": {
+      "name": "Posição na fila",
+      "hint": "Seu lugar na fila",
+      "desc": "Seu lugar na fila."
     },
     "channel": {
       "name": "Canal",

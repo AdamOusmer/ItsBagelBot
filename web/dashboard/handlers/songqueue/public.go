@@ -16,8 +16,10 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
+	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/playqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/dashboard/middleware"
@@ -34,11 +36,14 @@ const (
 type QueueEntry struct {
 	Login    string `json:"login"`
 	JoinedAt int64  `json:"joinedAt"`
+	Wait     *int64 `json:"wait,omitempty"`
 }
 
 type QueueSnapshot struct {
 	Open     bool         `json:"open"`
 	Total    int64        `json:"total"`
+	Random   bool         `json:"random"`
+	Playing  []string     `json:"playing"`
 	Entries  []QueueEntry `json:"entries"`
 	Degraded bool         `json:"degraded"`
 	At       int64        `json:"at"`
@@ -72,17 +77,22 @@ type SongSnapshot struct {
 	At       int64     `json:"at"`
 }
 
-func QueueSnapshotOf(line pkgvalkey.QueueSnapshot, readErr error, now int64) QueueSnapshot {
-	if readErr != nil {
-		return QueueSnapshot{Entries: []QueueEntry{}, Degraded: true, At: now}
+func QueueSnapshotOf(line playqueue.Snapshot, rules playqueue.Settings, now time.Time) QueueSnapshot {
+	snapshot := QueueSnapshot{
+		Open: line.Accepting(now), Total: line.Total, Random: rules.Order == playqueue.OrderRandom,
+		Playing: make([]string, len(line.Playing)), Entries: make([]QueueEntry, len(line.Waiting)), At: now.UnixMilli(),
 	}
-	entries := []QueueEntry{}
-	for _, member := range line.Members {
-		if member.Member != "" && finite(member.Score) {
-			entries = append(entries, QueueEntry{Login: member.Member, JoinedAt: int64(member.Score)})
+	for i, player := range line.Playing {
+		snapshot.Playing[i] = player.Handle()
+	}
+	for i, viewer := range line.Waiting {
+		snapshot.Entries[i] = QueueEntry{Login: viewer.Handle(), JoinedAt: viewer.At}
+		if wait, known := rules.Wait(playqueue.Progress{Position: int64(i + 1), CalledAt: line.CalledAt, Now: now}); known {
+			seconds := int64(wait / time.Second)
+			snapshot.Entries[i].Wait = &seconds
 		}
 	}
-	return QueueSnapshot{Open: line.Open, Total: line.Total, Entries: entries, At: now}
+	return snapshot
 }
 
 func songRowOf(entry pkgvalkey.SongQueueEntry, now int64) SongRow {
@@ -216,30 +226,35 @@ func lookupChannel(r *web.Request, svc *services.Services, login string) (boardC
 	return boardChannel{}, &publicRefusal{message: channelNotFound}
 }
 
-func moduleVisible(ctx context.Context, svc *services.Services, userID, name string) (visibility, map[string]any) {
+func moduleVisible(ctx context.Context, svc *services.Services, userID, name string) (visibility, contract.ModuleView) {
 	rows, err := svc.ListModules(ctx, userID)
 	row := services.ModuleRow(rows, name)
 	if row == nil {
-		return visibilityOf(false, err), nil
+		return visibilityOf(false, err), contract.ModuleView{}
 	}
-	return visibilityOf(row.IsEnabled, err), asMap(configsOf(*row))
+	return visibilityOf(row.IsEnabled, err), *row
 }
 
 func readQueueBoard(ctx context.Context, svc *services.Services, channel boardChannel) boardRead {
 	var (
 		enabled visibility
-		line    pkgvalkey.QueueSnapshot
+		module  contract.ModuleView
+		line    playqueue.Snapshot
 		lineErr error
 		wg      sync.WaitGroup
 	)
-	wg.Go(func() { enabled, _ = moduleVisible(ctx, svc, channel.userID, moduleQueue) })
-	wg.Go(func() { line, lineErr = svc.PublicQueueLine(ctx, channel.userID) })
+	wg.Go(func() { enabled, module = moduleVisible(ctx, svc, channel.userID, moduleQueue) })
+	wg.Go(func() { line, lineErr = svc.PlayQueue(ctx, channel.userID, maxQueueEntries) })
 	wg.Wait()
 	if anyHidden(enabled) {
 		return boardRead{hidden: true}
 	}
-	snapshot := QueueSnapshotOf(line, lineErr, time.Now().UnixMilli())
-	return boardRead{channel: channel, snapshot: snapshot, shareable: !snapshot.Degraded && !anyUnknown(enabled)}
+	now := time.Now()
+	if lineErr != nil {
+		return boardRead{channel: channel, snapshot: QueueSnapshot{Playing: []string{}, Entries: []QueueEntry{}, Degraded: true, At: now.UnixMilli()}}
+	}
+	rules, _ := playqueue.ParseSettings(module.Configs)
+	return boardRead{channel: channel, snapshot: QueueSnapshotOf(line, rules, now), shareable: !anyUnknown(enabled)}
 }
 
 func requestsOpen(configs map[string]any) bool {
@@ -250,13 +265,13 @@ func requestsOpen(configs map[string]any) bool {
 func readSongBoard(ctx context.Context, svc *services.Services, channel boardChannel) boardRead {
 	var (
 		enabled  visibility
-		configs  map[string]any
+		module   contract.ModuleView
 		pageFlag visibility
 		doc      pkgvalkey.SongQueueDoc
 		docErr   error
 		wg       sync.WaitGroup
 	)
-	wg.Go(func() { enabled, configs = moduleVisible(ctx, svc, channel.userID, moduleName) })
+	wg.Go(func() { enabled, module = moduleVisible(ctx, svc, channel.userID, moduleName) })
 	wg.Go(func() {
 		pageOn, pageErr := svc.PublicPageVisible(ctx, channel.userID, services.PageSongQueue)
 		pageFlag = visibilityOf(pageOn, pageErr)
@@ -267,7 +282,7 @@ func readSongBoard(ctx context.Context, svc *services.Services, channel boardCha
 		return boardRead{hidden: true}
 	}
 	now := time.Now().UnixMilli()
-	open := enabled != visibilityUnknown && requestsOpen(configs)
+	open := enabled != visibilityUnknown && requestsOpen(asMap(configsOf(module)))
 	snapshot := degradedSongQueue(open, now)
 	if docErr == nil {
 		snapshot = PublicSongQueue(doc, open, now)

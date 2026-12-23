@@ -7,47 +7,52 @@
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import { getI18n, type SpotifyRedeemConfig } from '@bagel/kit';
+  import { getI18n } from '@bagel/kit';
   import RowDeleteButton from '#lib/components/shared/RowDeleteButton.svelte';
 
   const { t } = getI18n();
 
   let {
-    redeem,
+    label,
+    reward,
+    bound,
+    swatch,
+    controls,
     expanded = false,
     onExpand,
     onDelete
   }: {
-    redeem: SpotifyRedeemConfig;
+    label: string;
+    reward: { title: string; cost: number; color: string } | null;
+    bound: boolean;
+    swatch: string;
+    controls: string;
     expanded?: boolean;
     onExpand: () => void;
     onDelete: () => void;
   } = $props();
-
-  const reward = $derived(redeem.reward ?? null);
-  const bound = $derived(!!redeem.rewardId);
 </script>
 
 <ManagementRow
   label={expanded ? t('spotify.reward.closeEditor') : undefined}
   selected={expanded}
   {expanded}
-  controls="spotify-editor"
+  {controls}
   onSelect={onExpand}
 >
   {#snippet primary()}
     <span class="bb-row-body bb-row-body--device">
       <span class="bb-row-body__lead">
-        <span class="bb-swatch" style="--sw: {reward?.color || '#1db954'}" aria-hidden="true"></span>
+        <span class="bb-swatch" style="--sw: {reward?.color || swatch}" aria-hidden="true"></span>
         <span class="bb-row-body__stack">
-          <span class="bb-row-body__name bb-row-body__name--display" class:bb-row-body__name--muted={!bound}>{t('spotify.reward.rowLabel')}</span>
+          <span class="bb-row-body__name bb-row-body__name--display" class:bb-row-body__name--muted={!bound}>{label}</span>
           <Text as="span" size="xs" mono tone="muted">{t('spotify.reward.rowHint')}</Text>
         </span>
       </span>
       <span class="bb-row-body__stack bb-row-body__status">
         {#if bound && reward}
-          <Text as="span" size="sm" truncate>{reward.title || t('spotify.reward.thisReward')}</Text>
-          <Text as="span" size="xs" mono tone="accent">{t('spotify.reward.costPts', { n: reward.cost.toLocaleString() })}</Text>
+          <Text as="span" size="sm" truncate>{reward.title || label}</Text>
+          {#if reward.cost}<Text as="span" size="xs" mono tone="accent">{t('spotify.reward.costPts', { n: reward.cost.toLocaleString() })}</Text>{/if}
         {:else}
           <span class="unset-tag"><Tag tone="quiet" mark="hollow">{t('spotify.reward.notSetUp')}</Tag></span>
         {/if}

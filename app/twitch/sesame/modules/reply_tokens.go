@@ -63,12 +63,24 @@ var replySpecs = map[string]module.Spec{
 	}},
 
 	"queue.join": {Entries: withCommon([]module.SpecEntry{
+		{Name: "count", Doc: "how many viewers are waiting"},
 		{Name: "pos", Doc: "the chatter's new position in the queue"},
 		{Name: "user", Doc: "the invoking chatter's login"},
+		{Name: "wait", Doc: "the estimated time until the chatter plays, empty when unknown"},
+	})},
+	"queue.already": {Entries: withCommon([]module.SpecEntry{
+		{Name: "count", Doc: "how many viewers are waiting"},
+		{Name: "pos", Doc: "the chatter's current position in the queue"},
+		{Name: "user", Doc: "the invoking chatter's login"},
+		{Name: "wait", Doc: "the estimated time until the chatter plays, empty when unknown"},
+	})},
+	"queue.boost": {Entries: withCommon([]module.SpecEntry{
+		{Name: "pos", Doc: "the viewer's position after moving up"},
+		{Name: "user", Doc: "the login of the viewer who moved up"},
 	})},
 	"queue.next": {Entries: withCommon([]module.SpecEntry{
 		{Name: "count", Doc: "how many entries remain in the queue"},
-		{Name: "target", Doc: "the login pulled off the front of the queue"},
+		{Name: "target", Doc: "the players called into the game"},
 	})},
 
 	"channelpoints.reply": {Entries: []module.SpecEntry{

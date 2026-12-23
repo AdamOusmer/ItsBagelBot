@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Participant",
-      "hint": "Qui a rejoint la file",
-      "desc": "Qui a rejoint la file."
+      "name": "Viewer",
+      "hint": "Le viewer dans la file",
+      "desc": "Le viewer dans la file."
     },
     "pos": {
       "name": "Position",
       "hint": "Sa place dans la file",
       "desc": "Sa place dans la file."
+    },
+    "count": {
+      "name": "Dans la file",
+      "hint": "Combien de viewers sont dans la file",
+      "desc": "Combien de viewers sont dans la file."
+    },
+    "wait": {
+      "name": "Temps restant",
+      "hint": "Environ combien de temps avant qu'ils jouent",
+      "desc": "Environ combien de temps avant qu'ils jouent. Vide si aucune durée de partie n'est définie."
+    },
+    "channel": {
+      "name": "Chaîne",
+      "hint": "Le nom de votre chaîne",
+      "desc": "Le nom de votre chaîne."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Viewer",
+      "hint": "Le viewer dans la file",
+      "desc": "Le viewer dans la file."
+    },
+    "pos": {
+      "name": "Position",
+      "hint": "Sa place dans la file",
+      "desc": "Sa place dans la file."
+    },
+    "count": {
+      "name": "Dans la file",
+      "hint": "Combien de viewers sont dans la file",
+      "desc": "Combien de viewers sont dans la file."
+    },
+    "wait": {
+      "name": "Temps restant",
+      "hint": "Environ combien de temps avant qu'ils jouent",
+      "desc": "Environ combien de temps avant qu'ils jouent. Vide si aucune durée de partie n'est définie."
     },
     "channel": {
       "name": "Chaîne",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Joueur suivant",
+      "name": "Joueurs suivants",
       "hint": "La personne dont c’est le tour",
       "desc": "La personne dont c’est le tour."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Invocateur",
-      "hint": "Le modérateur qui a fait avancer la file",
-      "desc": "Le modérateur qui a exécuté !queue next."
+      "hint": "Le modérateur qui a appelé les prochains joueurs",
+      "desc": "Le modérateur qui a appelé les prochains joueurs."
+    },
+    "channel": {
+      "name": "Chaîne",
+      "hint": "Le nom de votre chaîne",
+      "desc": "Le nom de votre chaîne."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Viewer",
+      "hint": "Le viewer dans la file",
+      "desc": "Le viewer dans la file."
+    },
+    "pos": {
+      "name": "Position",
+      "hint": "Sa place dans la file",
+      "desc": "Sa place dans la file."
     },
     "channel": {
       "name": "Chaîne",

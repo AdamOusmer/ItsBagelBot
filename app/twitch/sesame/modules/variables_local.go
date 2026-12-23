@@ -179,15 +179,14 @@ func queueVariables(d engine.Deps) variableRead {
 		if d.Queue == nil {
 			return nil, nil
 		}
-		entries, size, err := d.Queue.List(ctx, c.BroadcasterID, 10)
+		snapshot, err := d.Queue.Snapshot(ctx, c.BroadcasterID, queueListLen)
 		if err != nil {
 			return nil, err
 		}
-		open, err := d.Queue.IsOpen(ctx, c.BroadcasterID)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]string{"size": i64(size), "entries": strings.Join(entries, ", "), "open": strconv.FormatBool(open)}, nil
+		return map[string]string{
+			"size": i64(snapshot.Total), "open": strconv.FormatBool(snapshot.Accepting(time.Now())),
+			"entries": strings.Join(queueNames(snapshot.Waiting), ", "), "playing": strings.Join(queueNames(snapshot.Playing), ", "),
+		}, nil
 	}
 }
 

@@ -130,10 +130,24 @@
       "player",
       "wins"
     ],
-    "queue.join": [
+    "queue.already": [
+      "channel",
+      "count",
+      "pos",
+      "user",
+      "wait"
+    ],
+    "queue.boost": [
       "channel",
       "pos",
       "user"
+    ],
+    "queue.join": [
+      "channel",
+      "count",
+      "pos",
+      "user",
+      "wait"
     ],
     "queue.next": [
       "channel",

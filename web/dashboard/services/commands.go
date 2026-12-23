@@ -231,15 +231,23 @@ func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchR
 }
 
 func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
+	return s.EditModuleConfig(ctx, userID, name, func(codec.RawMessage) map[string]any { return partial })
+}
+
+func (s *Services) EditModuleConfig(ctx context.Context, userID, name string, edit func(stored codec.RawMessage) map[string]any) error {
 	rows, err := s.ListModulesForEditing(ctx, userID)
 	if err != nil {
 		return err
 	}
 	row := ModuleRow(rows, name)
+	var stored codec.RawMessage
+	if row != nil {
+		stored = row.Configs
+	}
 	_, revision := ModuleEditState(row)
 	result, err := s.PatchModule(ctx, ModulePatch{
 		UserID: userID, Name: name, IsEnabled: row != nil && row.IsEnabled,
-		Partial: partial, ExpectedRev: &revision, configOnly: true,
+		Partial: edit(stored), ExpectedRev: &revision, configOnly: true,
 	})
 	if result.Conflict {
 		return rpc.Refusal("module settings changed", rpc.CodeConflict)

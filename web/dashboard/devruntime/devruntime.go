@@ -8,6 +8,7 @@ package devruntime
 import (
 	"context"
 	"log"
+	"maps"
 	"net"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/logger"
+	"ItsBagelBot/pkg/playqueue"
 	"ItsBagelBot/pkg/songqueue"
 	uitemplates "ItsBagelBot/ui/templates"
 
@@ -65,6 +67,7 @@ func Build(env *config.Env, app *laravel.App) *services.Services {
 		defer cancel()
 		return store.Unqueue(ctx, req)
 	}
+	maps.Copy(rt.routes, rt.queueRoutes(playqueue.NewStore(client)))
 	built, err := services.Assemble(app, cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(rt), Valkey: client, Catalog: catalog})
 	if err != nil {
 		log.Fatalf("dev runtime: services: %T", err)

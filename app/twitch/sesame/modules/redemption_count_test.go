@@ -43,15 +43,16 @@ func TestBagelRewardsAreCountedOncePerRedemption(t *testing.T) {
 		"channel points page": {catalog.ModChannelpoints, rewardConfig(`{"id":"rw-1","action":"none"}`), true},
 		"song request":        {catalog.ModSongqueue, songRedeemConfig("rw-1", ""), true},
 		"lights":              {catalog.ModGovee, goveeCfg, true},
+		"play queue":          {catalog.ModQueue, queueRewardConfig, true},
 		"made elsewhere":      {catalog.ModChannelpoints, rewardConfig(`{"id":"rw-other","action":"none"}`), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			totals, feed := channelTotals{}, captureActivity(t)
 			d := songDeps(&fakeSongQueue{}, srSearchGossip())
-			d.Live, d.Stats, d.Pub, d.Cooldown = liveOffline.store(), totals, bustest.NewPublisher(), engine.NoopCooldown{}
+			d.Live, d.Stats, d.Pub, d.Cooldown, d.Queue = liveOffline.store(), totals, bustest.NewPublisher(), engine.NoopCooldown{}, &fakeQueue{}
 			d.Dedup = engine.NewEventDedup(idempotency.NewValkeyStore(client, name, nil), name, time.Hour, nil)
 			d.Proj = &fakeProj{user: projection.User{IsActive: true, Status: "free"}, modules: []projection.ModuleView{{Name: tc.module, IsEnabled: true, Configs: []byte(tc.config)}}}
-			p := engine.NewPipeline(d, engine.NewRegistry(zap.NewNop(), ChannelPoints(d), SongQueue(d), Govee(d)), engine.Config{OutgressStandard: "out"})
+			p := engine.NewPipeline(d, engine.NewRegistry(zap.NewNop(), ChannelPoints(d), SongQueue(d), Govee(d), Queue(d)), engine.Config{OutgressStandard: "out"})
 			env := lane.Envelope{
 				Type: eventsub.RewardRedemption, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2",
 				ReceivedAt: received.Format(time.RFC3339), Event: []byte(redemptionPayload("9", "blue")),

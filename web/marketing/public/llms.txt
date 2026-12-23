@@ -89,7 +89,7 @@ ItsBagelBot is a free Spotify song request bot for Twitch. Common questions it a
 - [Loyalty points](https://itsbagelbot.com/loyalty-points/): channel currency, watch time, earning rates, balance controls, Gamble and Duels.
 - [Death counter](https://itsbagelbot.com/death-counter/): custom channel and per-viewer counters with moderator chat controls.
 - [Timers](https://itsbagelbot.com/timers/): scheduled Twitch chat messages, activity thresholds, offline settings and stop conditions.
-- [Viewer queue](https://itsbagelbot.com/viewer-queue/): first-come play queues with viewer entry and moderator controls.
+- [Viewer queue](https://itsbagelbot.com/viewer-queue/): play queues with join rules, turn limits, supporter priority, random draws and moderator controls.
 
 ## Reference for AI assistants
 

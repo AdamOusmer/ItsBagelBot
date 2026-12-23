@@ -1,7 +1,80 @@
 {
   "label": "Fila para jogar",
-  "tagline": "Deixe espectadores entrar na fila para jogar com você, por ordem de chegada.",
-  "description": "Espectadores digitam !join para entrar e !list para ver quem vem a seguir (os primeiros 10). Você e seus moderadores controlam a fila pelo chat: !queue open e !queue close aceitam ou interrompem novas entradas, !queue next chama o próximo jogador, !queue remove <user> retira alguém e !queue clear esvazia tudo. Espectadores podem sair a qualquer momento com !leave. Ative o módulo para habilitar os comandos; a fila é preservada ao fechar para você jogar com todos que já esperam.",
+  "tagline": "Deixe os espectadores entrarem na fila para jogar com você, do seu jeito.",
+  "description": "Espectadores digitam !join para entrar na fila e !pos para ver sua posição. Você escolhe quem pode entrar, quantas partidas cada espectador joga, quem vai primeiro e quantos jogadores cada partida leva. Chame o próximo grupo pelo painel ou com !queue next. Fechar a fila mantém a lista, assim você joga com todo mundo que já está esperando.",
+  "settings": {
+    "order": {
+      "label": "Quem joga a seguir",
+      "help": "Menos partidas primeiro deixa quem ainda não jogou nessa live passar na frente de quem está repetindo.",
+      "options": {
+        "line": "Ordem de chegada",
+        "random": "Sorteio aleatório",
+        "fair": "Menos partidas primeiro"
+      }
+    },
+    "partySize": {
+      "label": "Jogadores por partida",
+      "help": "Quantos espectadores entram em cada chamada, de 1 a 100."
+    },
+    "gameMinutes": {
+      "label": "Duração da partida (minutos)",
+      "help": "Avisa quem está esperando quanto tempo falta para jogar. Deixe em branco para esconder a estimativa."
+    },
+    "access": {
+      "label": "Quem pode entrar",
+      "help": "O comando !queue open pode mudar isso por uma sessão, por exemplo !queue open subs.",
+      "options": {
+        "everyone": "Todos",
+        "follower": "Seguidores em diante",
+        "sub": "Assinantes em diante",
+        "vip": "VIPs e moderadores",
+        "mod": "Só moderadores"
+      }
+    },
+    "followDays": {
+      "label": "Tempo mínimo de seguidor (dias)",
+      "help": "Assinantes, VIPs e moderadores não passam por essa checagem."
+    },
+    "accountDays": {
+      "label": "Idade mínima da conta (dias)",
+      "help": "Assinantes, VIPs e moderadores não passam por essa checagem."
+    },
+    "maxSize": {
+      "label": "Espectadores na fila",
+      "help": "Novas entradas param nesse número. Deixe em branco para não ter limite."
+    },
+    "maxGames": {
+      "label": "Partidas por espectador a cada live",
+      "help": "Contadas quando você chama o espectador. A contagem reinicia quando você entra ao vivo."
+    },
+    "restMinutes": {
+      "label": "Descanso entre partidas (minutos)",
+      "help": "Quanto tempo um espectador espera depois de jogar antes de poder entrar de novo."
+    },
+    "priority": {
+      "label": "Prioridade de apoiadores",
+      "help": "Apoiadores entram na frente dos outros espectadores e mantêm a própria ordem entre eles.",
+      "options": {
+        "off": "Mesma fila para todos",
+        "together": "Assinantes, VIPs e moderadores primeiro",
+        "ranked": "Moderadores, depois VIPs, depois assinantes",
+        "followers": "Moderadores, VIPs, assinantes e depois seguidores"
+      }
+    },
+    "notes": {
+      "label": "Dados dos jogadores",
+      "help": "Espectadores digitam um rank ou nome no jogo depois de !join. Você vê aqui e com !queue notes. A página pública não mostra.",
+      "options": {
+        "off": "Desativado",
+        "optional": "Opcional",
+        "required": "Obrigatório"
+      }
+    },
+    "notePrompt": {
+      "label": "O que pedir",
+      "placeholder": "seu nome no jogo"
+    }
+  },
   "replies": {
     "join": {
       "label": "Confirmação de entrada",
@@ -19,10 +92,16 @@
       "defaultMessage": "@{user} você saiu da fila."
     },
     "next": {
-      "label": "Próximo jogador",
-      "tagline": "Quando você chama o próximo jogador.",
+      "label": "Próximos jogadores",
+      "tagline": "Quando você chama o próximo grupo.",
       "event": "!queue next",
       "defaultMessage": "@{target} é sua vez! (na espera: {count})"
+    },
+    "boost": {
+      "label": "Subiu de posição",
+      "tagline": "Quando uma recompensa de pontos do canal sobe um espectador de posição.",
+      "event": "Recompensa",
+      "defaultMessage": "@{user} você subiu para #{pos}!"
     },
     "opened": {
       "label": "Fila aberta",
@@ -38,15 +117,22 @@
     }
   },
   "commands": {
-    "join": "Entre na fila para jogar (também !queue join).",
-    "leave": "Saia da fila (também !queue leave).",
-    "list": "Mostre os próximos 10 jogadores na espera (também !queue list).",
-    "queue": "Mostre se a fila está aberta e quantas pessoas estão na espera.",
-    "queue_open": "Comece a aceitar entradas.",
-    "queue_close": "Pare de aceitar entradas; a fila é mantida.",
-    "queue_next": "Chame e anuncie o próximo jogador.",
-    "queue_remove_user": "Retire alguém da fila.",
-    "queue_clear": "Esvazie a fila.",
-    "queue_full": "Envia o link da página pública com a fila toda."
+    "join_details": "Entre na fila para jogar, com um rank ou seu nome no jogo quando ele for pedido.",
+    "leave": "Saia da fila.",
+    "pos": "Mostre sua posição e quanto falta para jogar.",
+    "list": "Mostre os próximos 10 jogadores na espera.",
+    "queue": "Mostre se a fila está aberta, quem pode entrar e quantos estão na espera.",
+    "queue_full": "Envie o link da página pública com a fila toda.",
+    "queue_open_who": "Comece a aceitar entradas de todos, seguidores, subs, vips ou mods.",
+    "queue_close_seconds": "Pare de aceitar entradas agora ou depois de uma contagem regressiva. A fila é mantida.",
+    "queue_next_count": "Chame o próximo grupo para a partida.",
+    "queue_rotate_count": "Chame o próximo grupo e mande os jogadores atuais para o fim da fila.",
+    "queue_pick_user": "Adicione um jogador da espera à partida atual.",
+    "queue_add_name": "Coloque alguém na fila. Use @nome para um espectador no chat.",
+    "queue_remove_user": "Remova alguém pelo nome ou pela posição.",
+    "queue_move_user_spot": "Mova alguém para uma posição, ou para next ou last.",
+    "queue_shuffle": "Embaralhe a fila.",
+    "queue_notes": "Mostre os dados que os jogadores atuais digitaram.",
+    "queue_clear": "Esvazie a fila."
   }
 }

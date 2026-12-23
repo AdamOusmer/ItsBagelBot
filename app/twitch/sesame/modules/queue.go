@@ -5,291 +5,159 @@ package modules
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
-	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/catalog"
-
-	"go.uber.org/zap"
+	"ItsBagelBot/pkg/playqueue"
 )
 
-const queueListLen = 10
+type queueWindow func(h queueHost) engine.CooldownWindow
 
-var queueListCooldown = queueCatalogCooldown("list")
-
-func queueCatalogCooldown(command string) time.Duration {
+func queueCooldown(command string) catalog.RuntimeCommand {
 	spec, _ := catalog.RuntimeModuleByKey(catalog.ModQueue)
 	cmd, _ := spec.Command(command)
-	return cmd.Cooldown
+	return cmd
+}
+
+func queueChannelWindow(name string) queueWindow {
+	ttl := queueCooldown("list").Cooldown
+	return func(h queueHost) engine.CooldownWindow {
+		return engine.CooldownWindow{Key: engine.CommandCooldownKey(h.c.BroadcasterID, name), TTL: ttl}
+	}
+}
+
+func queueViewerWindow(name string) queueWindow {
+	ttl := queueCooldown(name).UserCooldown
+	return func(h queueHost) engine.CooldownWindow {
+		return engine.CooldownWindow{Key: engine.ViewerCooldownKey(h.c, name), TTL: ttl}
+	}
 }
 
 type queueConfig struct {
+	playqueue.Settings
 	JoinMessage    string `json:"joinMessage"`
 	AlreadyMessage string `json:"alreadyMessage"`
 	LeaveMessage   string `json:"leaveMessage"`
 	NextMessage    string `json:"nextMessage"`
 	OpenedMessage  string `json:"openedMessage"`
 	ClosedMessage  string `json:"closedMessage"`
+	BoostMessage   string `json:"boostMessage"`
 }
 
 func Queue(d engine.Deps) module.Module {
-	log := moduleLog(d)
-
+	d.Log = moduleLog(d)
 	m := module.FromCatalog(catalog.ModQueue)
-	m.Command("queue").Run(queueDispatch(d, log))
-	m.Command("join").Run(queueStandalone(d, log, queueCmd.join))
-	m.Command("leave").Run(queueStandalone(d, log, queueCmd.leave))
-	m.Command("list").Run(queueStandalone(d, log, queueCmd.list))
+	m.Command("queue").Run(queueRun(d, queueHost.dispatch))
+	m.Command("join").Run(queueRun(d, queueHost.join))
+	m.Command("leave").Run(queueRun(d, queueHost.leave))
+	m.Command("pos").Run(queueRun(d, queueHost.position))
+	m.Command("list").Run(queueRun(d, queueHost.list))
+	m.On(eventsub.RewardRedemption, queueEvent(d, queueHost.redeemed))
+	m.On(eventsub.StreamOnline, queueEvent(d, queueHost.streamStarted))
 	return m.Build()
 }
 
-type queueCmd struct {
+type queueHost struct {
 	chatReplier
-	q   engine.QueueStore
+	d   engine.Deps
 	cfg queueConfig
-	log *zap.Logger
+	now time.Time
 }
 
-func newQueueCmd(d engine.Deps, c *module.Context, log *zap.Logger) (qc queueCmd, ok bool) {
-	if d.Queue == nil {
-		return queueCmd{}, false
-	}
-	qc = queueCmd{chatReplier: newChatReplier(c), q: d.Queue, log: log}
-	_ = c.Decode(&qc.cfg)
-	return qc, true
+func newQueueHost(d engine.Deps, c *module.Context) queueHost {
+	h := queueHost{chatReplier: newChatReplier(c), d: d, now: time.Now()}
+	_ = c.Decode(&h.cfg)
+	return h
 }
 
-func queueStandalone(d engine.Deps, log *zap.Logger, fn func(queueCmd, context.Context, module.Emit) error) module.RunFunc {
-	return func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
-		qc, ok := newQueueCmd(d, c, log)
-		if !ok {
-			return nil
-		}
-		return fn(qc, ctx, emit)
-	}
-}
+type queueAction func(h queueHost, ctx context.Context, args string, emit module.Emit) error
 
-func queueDispatch(d engine.Deps, log *zap.Logger) module.RunFunc {
+func queueRun(d engine.Deps, run queueAction) module.RunFunc {
 	return func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
-		qc, ok := newQueueCmd(d, c, log)
-		if !ok {
+		if d.Queue == nil {
 			return nil
 		}
-		sub, rest := splitFirst(args)
-		h, known := queueSubcommands(d)[strings.ToLower(sub)]
-		if !known {
-			qc.reply(emit, "", "queue.err.usage")
+		return run(newQueueHost(d, c), ctx, strings.TrimSpace(args), emit)
+	}
+}
+
+func queueEvent(d engine.Deps, run func(queueHost, context.Context, module.Emit) error) module.EventHandler {
+	return func(ctx context.Context, c *module.Context, emit module.Emit) error {
+		if d.Queue == nil {
 			return nil
 		}
-		if h.mod && !c.Chatter().Allows(module.RoleModerator) {
-			return nil
+		return run(newQueueHost(d, c), ctx, emit)
+	}
+}
+
+var queueViewerActions = map[string]queueAction{
+	"":      queueHost.status,
+	"join":  queueHost.join,
+	"leave": queueHost.leave,
+	"pos":   queueCooled(queueViewerWindow("pos"), queueHost.position),
+	"list":  queueCooled(queueChannelWindow("list"), queueHost.list),
+	"full":  queueCooled(queueChannelWindow("queue_full"), queueHost.full),
+}
+
+var queueModActions = map[string]queueAction{
+	"open":    queueHost.open,
+	"close":   queueHost.close,
+	"next":    queueHost.next,
+	"rotate":  queueHost.rotate,
+	"pick":    queueHost.pick,
+	"add":     queueHost.add,
+	"remove":  queueHost.remove,
+	"move":    queueHost.move,
+	"shuffle": queueHost.shuffle,
+	"notes":   queueHost.notes,
+	"clear":   queueHost.clear,
+}
+
+func (h queueHost) dispatch(ctx context.Context, args string, emit module.Emit) error {
+	sub, rest := splitFirst(args)
+	sub = strings.ToLower(sub)
+	if run, known := queueViewerActions[sub]; known {
+		return run(h, ctx, rest, emit)
+	}
+	run, known := queueModActions[sub]
+	if !known {
+		h.reply(emit, "", "queue.err.usage")
+		return nil
+	}
+	if !h.c.Chatter().Allows(module.RoleModerator) {
+		return nil
+	}
+	return h.d.Dedup.Effect(ctx, engine.EffectRef{Identity: engine.EventIdentity(&h.c.Env), Effect: "queue"}, func(ctx context.Context) error {
+		return run(h, ctx, rest, emit)
+	})
+}
+
+func queueCooled(window queueWindow, run queueAction) queueAction {
+	return func(h queueHost, ctx context.Context, args string, emit module.Emit) error {
+		if h.d.Cooldown == nil {
+			return run(h, ctx, args, emit)
 		}
-		return h.run(qc, ctx, rest, emit)
-	}
-}
-
-type queueSub struct {
-	mod bool
-	run func(qc queueCmd, ctx context.Context, rest string, emit module.Emit) error
-}
-
-func queueSubcommands(d engine.Deps) map[string]queueSub {
-	return map[string]queueSub{
-		"": {run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error { return qc.status(ctx, emit) }},
-		"open": {mod: true, run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error {
-			return qc.setOpen(ctx, emit, true)
-		}},
-		"close": {mod: true, run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error {
-			return qc.setOpen(ctx, emit, false)
-		}},
-		"next": {mod: true, run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error { return qc.next(ctx, emit) }},
-		"remove": {mod: true, run: func(qc queueCmd, ctx context.Context, rest string, emit module.Emit) error {
-			return qc.remove(ctx, rest, emit)
-		}},
-		"clear": {mod: true, run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error { return qc.clear(ctx, emit) }},
-		"join":  {run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error { return qc.join(ctx, emit) }},
-		"leave": {run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error { return qc.leave(ctx, emit) }},
-		"list": {run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error {
-			return qc.cooled(ctx, d.Cooldown, "list", emit, qc.list)
-		}},
-		"full": {run: func(qc queueCmd, ctx context.Context, _ string, emit module.Emit) error {
-			return qc.cooled(ctx, d.Cooldown, "queue_full", emit, func(ctx context.Context, emit module.Emit) error {
-				return qc.full(ctx, d, emit)
-			})
-		}},
-	}
-}
-
-func (qc queueCmd) status(ctx context.Context, emit module.Emit) error {
-	open, err := qc.q.IsOpen(ctx, qc.c.BroadcasterID)
-	if err != nil {
-		return err
-	}
-	_, total, err := qc.q.List(ctx, qc.c.BroadcasterID, 1)
-	if err != nil {
-		return err
-	}
-	key := replyKey("queue.status.closed")
-	if open {
-		key = "queue.status.open"
-	}
-	qc.reply(emit, "", key, "count", strconv.FormatInt(total, 10))
-	return nil
-}
-
-func (qc queueCmd) setOpen(ctx context.Context, emit module.Emit, open bool) error {
-	if err := qc.q.SetOpen(ctx, qc.c.BroadcasterID, open); err != nil {
-		qc.log.Warn("queue: set-open failed", zap.Bool("open", open), qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if open {
-		qc.reply(emit, qc.cfg.OpenedMessage, "queue.opened")
-	} else {
-		qc.reply(emit, qc.cfg.ClosedMessage, "queue.closed")
-	}
-	return nil
-}
-
-func (qc queueCmd) join(ctx context.Context, emit module.Emit) error {
-	login := strings.ToLower(qc.c.Env.ChatterUserLogin)
-	if login == "" {
-		return nil
-	}
-	open, err := qc.q.IsOpen(ctx, qc.c.BroadcasterID)
-	if err != nil {
-		qc.log.Warn("queue: open check failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if !open {
-		qc.reply(emit, "", "queue.join.closed")
-		return nil
-	}
-	pos, _, joined, err := qc.q.Join(ctx, qc.c.BroadcasterID, login)
-	if err != nil {
-		qc.log.Warn("queue: join failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	posStr := strconv.FormatInt(pos, 10)
-	if joined {
-		qc.reply(emit, qc.cfg.JoinMessage, "queue.join.ok", "pos", posStr)
-	} else {
-		qc.reply(emit, qc.cfg.AlreadyMessage, "queue.join.already", "pos", posStr)
-	}
-	return nil
-}
-
-func (qc queueCmd) leave(ctx context.Context, emit module.Emit) error {
-	login := strings.ToLower(qc.c.Env.ChatterUserLogin)
-	if login == "" {
-		return nil
-	}
-	removed, err := qc.q.Remove(ctx, qc.c.BroadcasterID, login)
-	if err != nil {
-		qc.log.Warn("queue: leave failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if removed {
-		qc.reply(emit, qc.cfg.LeaveMessage, "queue.leave.ok")
-	} else {
-		qc.reply(emit, "", "queue.leave.not_in")
-	}
-	return nil
-}
-
-func (qc queueCmd) next(ctx context.Context, emit module.Emit) error {
-	login, remaining, err := qc.q.Pop(ctx, qc.c.BroadcasterID)
-	if err != nil {
-		qc.log.Warn("queue: next failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if login == "" {
-		qc.reply(emit, "", "queue.next.empty")
-		return nil
-	}
-	qc.reply(emit, qc.cfg.NextMessage, "queue.next", "target", login, "count", strconv.FormatInt(remaining, 10))
-	return nil
-}
-
-func (qc queueCmd) remove(ctx context.Context, args string, emit module.Emit) error {
-	target, _ := splitFirst(args)
-	target = validate.NormalizeLogin(target)
-	if target == "" {
-		qc.reply(emit, "", "queue.remove.usage")
-		return nil
-	}
-	removed, err := qc.q.Remove(ctx, qc.c.BroadcasterID, target)
-	if err != nil {
-		qc.log.Warn("queue: remove failed", zap.String("target", target), qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if removed {
-		qc.reply(emit, "", "queue.remove.ok", "target", target)
-	} else {
-		qc.reply(emit, "", "queue.remove.not_found", "target", target)
-	}
-	return nil
-}
-
-func (qc queueCmd) clear(ctx context.Context, emit module.Emit) error {
-	if err := qc.q.Clear(ctx, qc.c.BroadcasterID); err != nil {
-		qc.log.Warn("queue: clear failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	qc.reply(emit, "", "queue.cleared")
-	return nil
-}
-
-func (qc queueCmd) cooled(ctx context.Context, cd engine.CooldownStore, name string, emit module.Emit, run func(context.Context, module.Emit) error) error {
-	if cd != nil {
-		ok, err := cd.Allow(ctx, engine.CommandCooldownKey(qc.c.BroadcasterID, name), queueListCooldown)
+		held := window(h)
+		ok, err := h.d.Cooldown.Allow(ctx, held.Key, held.TTL)
 		if err != nil || !ok {
 			return err
 		}
+		return run(h, ctx, args, emit)
 	}
-	return run(ctx, emit)
 }
 
-func (qc queueCmd) full(ctx context.Context, d engine.Deps, emit module.Emit) error {
-	link, _ := publicPageURL(ctx, qc.c, d, publicPage{
-		base:        d.QueueBaseURL,
+func (h queueHost) full(ctx context.Context, _ string, emit module.Emit) error {
+	link, _ := publicPageURL(ctx, h.c, h.d, publicPage{
+		base:        h.d.QueueBaseURL,
 		defaultBase: "https://queue.itsbagelbot.com",
 		path:        "/",
 		hidden:      func(projection.User) bool { return false },
 	})
-	qc.reply(emit, "", "queue.full", "url", link)
-	return nil
-}
-
-func (qc queueCmd) list(ctx context.Context, emit module.Emit) error {
-	entries, total, err := qc.q.List(ctx, qc.c.BroadcasterID, queueListLen)
-	if err != nil {
-		qc.log.Warn("queue: list failed", qc.c.BID(), zap.Error(err))
-		return err
-	}
-	if total == 0 {
-		qc.reply(emit, "", "queue.list.empty")
-		return nil
-	}
-
-	var b strings.Builder
-	for i, login := range entries {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString(strconv.Itoa(i + 1))
-		b.WriteString(". ")
-		b.WriteString(login)
-	}
-
-	if more := total - int64(len(entries)); more > 0 {
-		qc.reply(emit, "", "queue.list.more", "list", b.String(), "count", strconv.FormatInt(more, 10))
-	} else {
-		qc.reply(emit, "", "queue.list", "list", b.String())
-	}
+	h.reply(emit, "", "queue.full", "url", link)
 	return nil
 }

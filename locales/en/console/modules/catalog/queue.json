@@ -1,7 +1,80 @@
 {
   "label": "Play Queue",
-  "tagline": "Let viewers line up to play with you, first come first served.",
-  "description": "Viewers type !join to get in line and !list to see who is next (the first 10). You (and your mods) run the line from chat: !queue open and !queue close accept or stop new joins, !queue next pulls up the next player, !queue remove <user> takes someone out, and !queue clear empties it. Viewers can step out any time with !leave. Turn the module on to enable the commands; the line survives closing so you can play through everyone already waiting.",
+  "tagline": "Let viewers line up to play with you, on your rules.",
+  "description": "Viewers type !join to get in line and !pos to see their spot. You choose who can join, how many games each viewer gets, who goes first and how many players each game takes. Call the next group from the dashboard or with !queue next. Closing the queue keeps the line, so you can play through everyone already waiting.",
+  "settings": {
+    "order": {
+      "label": "Who plays next",
+      "help": "Fewest games first lets viewers who have not played this stream go ahead of returning players.",
+      "options": {
+        "line": "First come, first served",
+        "random": "Random pick",
+        "fair": "Fewest games first"
+      }
+    },
+    "partySize": {
+      "label": "Players per game",
+      "help": "How many viewers one call brings in, from 1 to 100."
+    },
+    "gameMinutes": {
+      "label": "Game length (minutes)",
+      "help": "Tells waiting viewers how long until they play. Leave it empty to hide the estimate."
+    },
+    "access": {
+      "label": "Who can join",
+      "help": "!queue open can change this for one session, for example !queue open subs.",
+      "options": {
+        "everyone": "Everyone",
+        "follower": "Followers and up",
+        "sub": "Subscribers and up",
+        "vip": "VIPs and mods",
+        "mod": "Mods only"
+      }
+    },
+    "followDays": {
+      "label": "Minimum follow age (days)",
+      "help": "Subscribers, VIPs and mods skip this check."
+    },
+    "accountDays": {
+      "label": "Minimum account age (days)",
+      "help": "Subscribers, VIPs and mods skip this check."
+    },
+    "maxSize": {
+      "label": "Viewers in line",
+      "help": "New joins stop at this number. Leave it empty for no limit."
+    },
+    "maxGames": {
+      "label": "Games per viewer each stream",
+      "help": "Counted when you call them. The count starts over when you go live."
+    },
+    "restMinutes": {
+      "label": "Break between games (minutes)",
+      "help": "How long a viewer waits after a game before joining again."
+    },
+    "priority": {
+      "label": "Supporter priority",
+      "help": "Supporters join ahead of other viewers and keep their own order.",
+      "options": {
+        "off": "Same line for everyone",
+        "together": "Subs, VIPs and mods first",
+        "ranked": "Mods, then VIPs, then subs",
+        "followers": "Mods, VIPs, subs, then followers"
+      }
+    },
+    "notes": {
+      "label": "Player details",
+      "help": "Viewers type a rank or in-game name after !join. You see it here and with !queue notes. The public page leaves it out.",
+      "options": {
+        "off": "Off",
+        "optional": "Optional",
+        "required": "Required"
+      }
+    },
+    "notePrompt": {
+      "label": "What to ask for",
+      "placeholder": "your in-game name"
+    }
+  },
   "replies": {
     "join": {
       "label": "Join confirmation",
@@ -19,10 +92,16 @@
       "defaultMessage": "@{user} you left the queue."
     },
     "next": {
-      "label": "Next player up",
-      "tagline": "When you pull up the next player.",
+      "label": "Next players up",
+      "tagline": "When you call the next group.",
       "event": "!queue next",
       "defaultMessage": "@{target} you are up next! ({count} still waiting)"
+    },
+    "boost": {
+      "label": "Moved up",
+      "tagline": "When a channel point reward moves a viewer up.",
+      "event": "Reward",
+      "defaultMessage": "@{user} moved up to #{pos}!"
     },
     "opened": {
       "label": "Queue opened",
@@ -38,15 +117,22 @@
     }
   },
   "commands": {
-    "join": "Get in line to play (also !queue join).",
-    "leave": "Step out of the line (also !queue leave).",
-    "list": "Show the next 10 players waiting (also !queue list).",
-    "queue": "Show whether the queue is open and how many are waiting.",
-    "queue_open": "Start accepting joins.",
-    "queue_close": "Stop accepting joins; the line is kept.",
-    "queue_next": "Pull up the next player and announce them.",
-    "queue_remove_user": "Take someone out of the line.",
-    "queue_clear": "Empty the line.",
-    "queue_full": "Link the public page with the whole line."
+    "join_details": "Get in line to play, with a rank or in-game name when you ask for one.",
+    "leave": "Step out of the line.",
+    "pos": "Show your spot and about how long until you play.",
+    "list": "Show the next 10 players waiting.",
+    "queue": "Show whether the queue is open, who can join and how many are waiting.",
+    "queue_full": "Link the public page with the whole line.",
+    "queue_open_who": "Start accepting joins from everyone, followers, subs, vips or mods.",
+    "queue_close_seconds": "Stop accepting joins now or after a countdown. The line is kept.",
+    "queue_next_count": "Call the next group into the game.",
+    "queue_rotate_count": "Call the next group and send the current players to the back.",
+    "queue_pick_user": "Add one waiting player to the current game.",
+    "queue_add_name": "Put someone in line. Use @name for a viewer in chat.",
+    "queue_remove_user": "Take someone out by name or position.",
+    "queue_move_user_spot": "Move someone to a spot, or to next or last.",
+    "queue_shuffle": "Mix up the line.",
+    "queue_notes": "Show the details the current players typed.",
+    "queue_clear": "Empty the line."
   }
 }

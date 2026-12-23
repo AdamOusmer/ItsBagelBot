@@ -1,7 +1,80 @@
 {
   "label": "Spielwarteschlange",
-  "tagline": "Lass Zuschauer sich zum Mitspielen anstellen, in der Reihenfolge ihrer Anmeldung.",
-  "description": "Zuschauer geben !join ein, um sich anzustellen, und !list, um die nächsten Spieler zu sehen (die ersten 10). Du und deine Mods verwalten die Warteschlange im Chat: !queue open und !queue close erlauben oder stoppen neue Einträge, !queue next ruft den nächsten Spieler auf, !queue remove <user> entfernt jemanden und !queue clear leert die Liste. Zuschauer können sie jederzeit mit !leave verlassen. Aktiviere das Modul, um die Befehle zu nutzen; die Warteschlange bleibt beim Schließen erhalten, damit alle bereits Wartenden noch mitspielen können.",
+  "tagline": "Lass Zuschauer sich nach deinen Regeln zum Mitspielen anstellen.",
+  "description": "Zuschauer geben !join ein, um sich anzustellen, und !pos, um ihren Platz zu sehen. Du bestimmst, wer mitmachen darf, wie viele Spiele jeder Zuschauer bekommt, wer zuerst drankommt und wie viele Spieler jedes Spiel braucht. Rufe die nächste Gruppe über das Dashboard oder mit !queue next auf. Beim Schließen bleibt die Warteschlange erhalten, damit du mit allen bereits Wartenden noch spielen kannst.",
+  "settings": {
+    "order": {
+      "label": "Wer als Nächstes spielt",
+      "help": "Bei „Wenigste Spiele zuerst“ kommen Zuschauer, die in diesem Stream noch nicht gespielt haben, vor wiederkehrenden Spielern dran.",
+      "options": {
+        "line": "Wer zuerst kommt, spielt zuerst",
+        "random": "Zufällige Auswahl",
+        "fair": "Wenigste Spiele zuerst"
+      }
+    },
+    "partySize": {
+      "label": "Spieler pro Spiel",
+      "help": "Wie viele Zuschauer ein Aufruf hereinholt, von 1 bis 100."
+    },
+    "gameMinutes": {
+      "label": "Spieldauer (Minuten)",
+      "help": "Zeigt wartenden Zuschauern, wie lange es noch dauert. Leer lassen, um die Schätzung auszublenden."
+    },
+    "access": {
+      "label": "Wer beitreten darf",
+      "help": "!queue open kann das für eine Sitzung ändern, zum Beispiel !queue open subs.",
+      "options": {
+        "everyone": "Alle",
+        "follower": "Follower und höher",
+        "sub": "Abonnenten und höher",
+        "vip": "VIPs und Mods",
+        "mod": "Nur Mods"
+      }
+    },
+    "followDays": {
+      "label": "Mindestdauer als Follower (Tage)",
+      "help": "Abonnenten, VIPs und Mods überspringen diese Prüfung."
+    },
+    "accountDays": {
+      "label": "Mindestkontoalter (Tage)",
+      "help": "Abonnenten, VIPs und Mods überspringen diese Prüfung."
+    },
+    "maxSize": {
+      "label": "Zuschauer in der Warteschlange",
+      "help": "Neue Beitritte stoppen bei dieser Zahl. Leer lassen für kein Limit."
+    },
+    "maxGames": {
+      "label": "Spiele pro Zuschauer je Stream",
+      "help": "Wird beim Aufrufen gezählt. Die Zählung beginnt neu, sobald du live gehst."
+    },
+    "restMinutes": {
+      "label": "Pause zwischen Spielen (Minuten)",
+      "help": "Wie lange ein Zuschauer nach einem Spiel wartet, bevor er wieder beitreten kann."
+    },
+    "priority": {
+      "label": "Vorrang für Unterstützer",
+      "help": "Unterstützer treten vor anderen Zuschauern bei und behalten ihre eigene Reihenfolge.",
+      "options": {
+        "off": "Eine Warteschlange für alle",
+        "together": "Abonnenten, VIPs und Mods zuerst",
+        "ranked": "Erst Mods, dann VIPs, dann Abonnenten",
+        "followers": "Mods, VIPs, Abonnenten, dann Follower"
+      }
+    },
+    "notes": {
+      "label": "Spielerangaben",
+      "help": "Zuschauer geben nach !join einen Rang oder Spielernamen ein. Du siehst es hier und mit !queue notes. Die öffentliche Seite zeigt es nicht.",
+      "options": {
+        "off": "Aus",
+        "optional": "Optional",
+        "required": "Erforderlich"
+      }
+    },
+    "notePrompt": {
+      "label": "Wonach gefragt wird",
+      "placeholder": "deinen Spielernamen"
+    }
+  },
   "replies": {
     "join": {
       "label": "Beitrittsbestätigung",
@@ -19,10 +92,16 @@
       "defaultMessage": "@{user} du hast die Warteschlange verlassen."
     },
     "next": {
-      "label": "Nächster Spieler",
-      "tagline": "Wenn du den nächsten Spieler aufrufst.",
+      "label": "Nächste Spieler",
+      "tagline": "Wenn du die nächste Gruppe aufrufst.",
       "event": "!queue next",
       "defaultMessage": "@{target} du bist als Nächstes dran! (Noch wartend: {count})"
+    },
+    "boost": {
+      "label": "Vorgerückt",
+      "tagline": "Wenn eine Kanalpunkte-Belohnung einen Zuschauer nach vorne bringt.",
+      "event": "Belohnung",
+      "defaultMessage": "@{user} ist jetzt auf Platz #{pos} vorgerückt!"
     },
     "opened": {
       "label": "Warteschlange geöffnet",
@@ -38,15 +117,22 @@
     }
   },
   "commands": {
-    "join": "Stelle dich zum Mitspielen an (auch !queue join).",
-    "leave": "Verlasse die Warteschlange (auch !queue leave).",
-    "list": "Zeige die nächsten 10 wartenden Spieler (auch !queue list).",
-    "queue": "Zeige, ob die Warteschlange offen ist und wie viele warten.",
-    "queue_open": "Erlaube neue Einträge.",
-    "queue_close": "Stoppe neue Einträge; die Warteschlange bleibt erhalten.",
-    "queue_next": "Rufe den nächsten Spieler auf und kündige ihn an.",
-    "queue_remove_user": "Entferne jemanden aus der Warteschlange.",
-    "queue_clear": "Leere die Warteschlange.",
-    "queue_full": "Verlinkt die öffentliche Seite mit der ganzen Warteschlange."
+    "join_details": "Stelle dich zum Mitspielen an, mit Rang oder Spielernamen, wenn du danach gefragt wirst.",
+    "leave": "Verlasse die Warteschlange.",
+    "pos": "Zeige deinen Platz und wie lange es noch dauert.",
+    "list": "Zeige die nächsten 10 wartenden Spieler.",
+    "queue": "Zeige, ob die Warteschlange offen ist, wer beitreten darf und wie viele warten.",
+    "queue_full": "Verlinke die öffentliche Seite mit der ganzen Warteschlange.",
+    "queue_open_who": "Beginne, Beitritte von allen, Followern, Abonnenten, VIPs oder Mods anzunehmen.",
+    "queue_close_seconds": "Stoppe Beitritte sofort oder nach einem Countdown. Die Warteschlange bleibt erhalten.",
+    "queue_next_count": "Rufe die nächste Gruppe ins Spiel.",
+    "queue_rotate_count": "Rufe die nächste Gruppe auf und schicke die aktuellen Spieler ans Ende.",
+    "queue_pick_user": "Füge einen wartenden Spieler zum aktuellen Spiel hinzu.",
+    "queue_add_name": "Stelle jemanden in die Warteschlange. Nutze @Name für einen Zuschauer im Chat.",
+    "queue_remove_user": "Entferne jemanden per Name oder Platz.",
+    "queue_move_user_spot": "Verschiebe jemanden auf einen Platz, oder auf next oder last.",
+    "queue_shuffle": "Mische die Warteschlange.",
+    "queue_notes": "Zeige die Angaben, die die aktuellen Spieler eingegeben haben.",
+    "queue_clear": "Leere die Warteschlange."
   }
 }

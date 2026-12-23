@@ -121,6 +121,8 @@ func main() {
 	svcboot.FatalIf(log, registerVoiceTestRPC(w, deps, core.NR), "failed to subscribe voice test rpc")
 	svcboot.FatalIf(log, registerGiveawayRPC(w, deps, loyalty, core.NR), "failed to subscribe giveaway rpc")
 
+	svcboot.FatalIf(log, registerQueueRPC(w, deps, core.NR), "failed to subscribe queue rpc")
+
 	svcboot.FatalIf(log, registerRaffleStatusRPC(w, deps, core.NR), "failed to subscribe raffle status rpc")
 
 	startTrialPromotion(w, recorder)

@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
@@ -19,6 +18,7 @@ import (
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
+	"ItsBagelBot/pkg/playqueue"
 	"ItsBagelBot/pkg/ratelimit"
 	"ItsBagelBot/pkg/songqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
@@ -119,7 +119,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		ChannelCounts:  engine.NewChannelCountsRPC(in.nc, cfg.OutgressRPCPrefix),
 		Viewers:        engine.NewViewerRPC(in.nc, cfg.OutgressRPCPrefix, rt.chatters, log),
 		Log:            log,
-		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
+		Queue:          playqueue.NewStore(in.vc),
 		SongQueue:      songs,
 		SongWatch:      songs,
 		SongOffers:     engine.NewValkeySongOffers(in.vc),
@@ -386,6 +386,10 @@ func registerVoiceTestRPC(w wireCtx, deps engine.Deps, app *newrelic.Application
 func registerRaffleStatusRPC(w wireCtx, deps engine.Deps, app *newrelic.Application) error {
 	status := engine.RaffleStatusRPC{Draw: deps.Draw, Watch: deps.LoyaltyTick, Log: w.log}
 	return status.Subscribe(bus.RPCWiring{NC: w.in.nc, Queue: queueGroup, App: app, Log: w.log})
+}
+
+func registerQueueRPC(w wireCtx, deps engine.Deps, app *newrelic.Application) error {
+	return modules.SubscribeQueueRPC(bus.RPCWiring{NC: w.in.nc, Queue: queueGroup, App: app, Log: w.log}, deps, announcementConfig(w, deps.Proj))
 }
 
 func registerGiveawayRPC(w wireCtx, deps engine.Deps, standings engine.GiveawayBalanceCounter, app *newrelic.Application) error {

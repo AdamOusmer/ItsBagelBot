@@ -455,23 +455,23 @@ func (p *Pipeline) cooldownOK(ctx context.Context, c *module.Context, r gateRule
 	case r.userCooldown <= 0:
 		return p.cooldown.Allow(ctx, cooldownKey(c.BroadcasterID, r.name), r.cooldown)
 	case r.cooldown <= 0:
-		return p.cooldown.Allow(ctx, r.viewerCooldownKey(c), r.userCooldown)
+		return p.cooldown.Allow(ctx, ViewerCooldownKey(c, r.name), r.userCooldown)
 	default:
 		return p.cooldown.AllowAll(ctx, []CooldownWindow{
 			{Key: cooldownKey(c.BroadcasterID, r.name), TTL: r.cooldown},
-			{Key: r.viewerCooldownKey(c), TTL: r.userCooldown},
+			{Key: ViewerCooldownKey(c, r.name), TTL: r.userCooldown},
 		})
 	}
 }
 
-func (r gateRule) viewerCooldownKey(c *module.Context) string {
+func ViewerCooldownKey(c *module.Context, name string) string {
 	buf := GetBuf()
 	buf = append(buf, "cooldown:cmduser:"...)
 	buf = strconv.AppendUint(buf, c.BroadcasterID, 10)
 	buf = append(buf, ':')
 	buf = append(buf, c.Env.ChatterUserID...)
 	buf = append(buf, ':')
-	buf = append(buf, r.name...)
+	buf = append(buf, name...)
 	key := string(buf)
 	PutBuf(buf)
 	return key

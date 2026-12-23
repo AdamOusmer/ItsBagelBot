@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-type QueueEntry = { login: string; joinedAt: number };
+type QueueEntry = { login: string; joinedAt: number; wait?: number };
 
-type QueueSnapshot = { open: boolean; total: number; entries: QueueEntry[]; degraded: boolean; at: number };
+type QueueSnapshot = { open: boolean; total: number; random: boolean; playing: string[]; entries: QueueEntry[]; degraded: boolean; at: number };
 
 function validEntry(raw: unknown): raw is QueueEntry {
   const entry = raw as Partial<QueueEntry> | null;
@@ -13,6 +13,8 @@ function validEntry(raw: unknown): raw is QueueEntry {
 const SNAPSHOT_CHECKS: readonly ((snap: Partial<QueueSnapshot>) => boolean)[] = [
   (s) => typeof s.open === 'boolean',
   (s) => typeof s.degraded === 'boolean',
+  (s) => typeof s.random === 'boolean',
+  (s) => Array.isArray(s.playing) && s.playing.every((name) => typeof name === 'string'),
   (s) => Number.isFinite(s.total),
   (s) => Number.isFinite(s.at),
   (s) => Array.isArray(s.entries) && s.entries.every(validEntry)
@@ -25,8 +27,8 @@ function validSnapshot(raw: unknown): raw is QueueSnapshot {
 
 export function parseSnapshot(raw: unknown): QueueSnapshot | null {
   if (!validSnapshot(raw)) return null;
-  const { open, degraded, total, at, entries } = raw;
-  return { open, degraded, total, at, entries };
+  const { open, degraded, total, random, playing, at, entries } = raw;
+  return { open, degraded, total, random, playing, at, entries };
 }
 
 export function waitedSeconds(entry: Pick<QueueEntry, 'joinedAt'>, nowMs: number): number {

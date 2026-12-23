@@ -11,6 +11,7 @@ export const routeIds = {
   Timers: '/(app)/timers',
   Loyalty: '/(app)/loyalty',
   Giveaways: '/(app)/giveaways',
+  PlayQueue: '/(app)/playqueue',
   Channelpoints: '/(app)/channelpoints',
   Songqueue: '/(app)/songqueue',
   Voice: '/(app)/voice',
@@ -39,6 +40,8 @@ export const dependencies: Record<string, string[]> = {
   'giveaways:live': ['live', 'serverNow'],
   'giveaways:settings': ['enabled', 'revision', 'config', 'disabledTriggers', 'degraded'],
   'giveaways:rounds': ['live', 'serverNow', 'history'],
+  'playqueue:settings': ['enabled', 'revision', 'config', 'blocked', 'degraded'],
+  'playqueue:reward': ['reward', 'enabled', 'revision', 'config'],
   'flows:govee': ['govee'],
   'flows:choices': ['rewards', 'manageableRewards', 'counters', 'namedCooldowns', 'namedCountdowns', 'recipes']
 };

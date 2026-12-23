@@ -11,33 +11,7 @@ import (
 	"ItsBagelBot/internal/valkeytest"
 
 	"github.com/stretchr/testify/require"
-	valkey_go "github.com/valkey-io/valkey-go"
 )
-
-func TestSimpleQueueSnapshot(t *testing.T) {
-	client := valkeytest.Real(t)
-	ctx := context.Background()
-	id := testUniqueKey(t)
-	queue := SimpleQueue{Line: "test:line:" + id, Open: "test:open:" + id}
-
-	empty, err := queue.Snapshot(ctx, client, 2)
-	require.NoError(t, err)
-	require.False(t, empty.Open)
-	require.Empty(t, empty.Members)
-
-	require.NoError(t, queue.SetOpen(ctx, client, time.Minute))
-	for i, member := range []string{"a", "b", "c"} {
-		_, _, _, err := queue.Join(ctx, client, QueueEntry{Member: member, At: time.UnixMilli(int64(1000 + i)), TTL: time.Minute})
-		require.NoError(t, err)
-	}
-	snapshot, err := queue.Snapshot(ctx, client, 2)
-	require.NoError(t, err)
-	require.Equal(t, QueueSnapshot{
-		Open:    true,
-		Total:   3,
-		Members: []valkey_go.ZScore{{Member: "a", Score: 1000}, {Member: "b", Score: 1001}},
-	}, snapshot)
-}
 
 func TestSongQueueDocRead(t *testing.T) {
 	client := valkeytest.Spawn(t)

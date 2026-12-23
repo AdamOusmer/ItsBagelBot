@@ -38,6 +38,7 @@
     ...rest
   }: Own & Omit<SvelteHTMLElements['div'], keyof Own> = $props();
 
+  const fitsValue = $derived(fitCopy && text && isStatic);
   const classes = $derived(
     [
       'bb-stat',
@@ -57,6 +58,6 @@
     <span class="bb-stat__label" class:bb-fit-box={fitCopy}>{#if fitCopy}<bb-fit><span data-fit="">{label}</span></bb-fit>{:else}{label}{/if}</span>
     {#if trailing}{@render trailing()}{/if}
   </div>
-  <div class="bb-stat__value">{#if isStatic}<span>{value}</span>{:else}<span use:countUp={{ value }}>{value}</span>{/if}{#if unit}<small>{unit}</small>{/if}</div>
+  <div class="bb-stat__value" class:bb-fit-box={fitsValue}>{#if fitsValue}<bb-fit><span data-fit="">{value}</span></bb-fit>{:else if isStatic}<span>{value}</span>{:else}<span use:countUp={{ value }}>{value}</span>{/if}{#if unit}<small>{unit}</small>{/if}</div>
   {#if delta !== undefined}<div class={['bb-stat__delta', flat && 'bb-stat__delta--flat']}>{delta}</div>{/if}
 </div>

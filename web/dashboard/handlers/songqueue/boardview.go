@@ -34,6 +34,7 @@ type boardKind struct {
 	attribution string
 	maxRows     int
 	keys        kindKeys
+	liveTexts   []string
 }
 
 type kindKeys struct {
@@ -44,6 +45,7 @@ var (
 	queueKind = boardKind{
 		view: "public.queue", page: "queue", namespace: "queuePage", kind: "queue", pagePath: "/", featurePath: "/viewer-queue/",
 		maxRows: maxQueueEntries, keys: kindKeys{"joinHint", "upNext", "nobodyYet", "inLine", "colViewer"},
+		liveTexts: []string{"playingNow", "playsIn", "playsNext", "drawNext"},
 	}
 	songKind = boardKind{
 		view: "public.songqueue", page: "songqueue", namespace: "songPage", kind: "song", pagePath: "/sr/", featurePath: "/song-requests/",
@@ -52,10 +54,9 @@ var (
 )
 
 type boardRow struct {
-	Key, Name, Href, Detail, Face, Wait, Search string
-	Position                                    int
-	Share                                       float64
-	Next                                        bool
+	Key, Rank, Name, Href, Detail, Face, Wait, Search string
+	Share                                             float64
+	Next, Playing                                     bool
 }
 
 type boardCard struct {
@@ -167,18 +168,48 @@ func (b boardBuilder) queueState(snapshot QueueSnapshot) boardState {
 	}
 	shares := shareOf(waits)
 	state := boardState{total: b.number(snapshot.Total), open: snapshot.Open && !snapshot.Degraded, degraded: snapshot.Degraded, shown: len(snapshot.Entries), count: snapshot.Total}
-	for i, entry := range snapshot.Entries {
+	for _, player := range snapshot.Playing {
 		state.rows = append(state.rows, boardRow{
-			Key: entry.Login, Position: i + 1, Name: entry.Login, Face: entry.Login, Search: strings.ToLower(entry.Login),
-			Wait: b.wait(waits[i]), Share: shares[i], Next: i == 0,
+			Key: "playing:" + player, Name: player, Face: player, Search: strings.ToLower(player), Detail: b.t("playingNow"), Playing: true,
 		})
 	}
-	state.next = boardCard{Label: b.t(b.kind.keys.next), Value: b.t(b.kind.keys.nobody), Meta: b.t("emptyTitle")}
-	if len(snapshot.Entries) > 0 {
-		first := snapshot.Entries[0]
-		state.next = boardCard{Label: state.next.Label, Value: first.Login, Meta: b.wait(waits[0]), Face: first.Login}
+	for i, entry := range snapshot.Entries {
+		state.rows = append(state.rows, boardRow{
+			Key: "waiting:" + entry.Login, Rank: b.rank(i, snapshot.Random), Name: entry.Login, Face: entry.Login, Search: strings.ToLower(entry.Login),
+			Detail: b.turn(entry.Wait), Wait: b.wait(waits[i]), Share: shares[i], Next: i == 0 && !snapshot.Random,
+		})
 	}
+	state.next = b.nextCard(snapshot, waits)
 	return state
+}
+
+func (b boardBuilder) rank(index int, random bool) string {
+	if random {
+		return ""
+	}
+	return strconv.Itoa(index + 1)
+}
+
+func (b boardBuilder) turn(wait *int64) string {
+	switch {
+	case wait == nil:
+		return ""
+	case *wait < 60:
+		return b.t("playsNext")
+	}
+	return b.t("playsIn", "wait", b.wait(*wait))
+}
+
+func (b boardBuilder) nextCard(snapshot QueueSnapshot, waits []int64) boardCard {
+	label := b.t(b.kind.keys.next)
+	switch {
+	case len(snapshot.Entries) == 0:
+		return boardCard{Label: label, Value: b.t(b.kind.keys.nobody), Meta: b.t("emptyTitle")}
+	case snapshot.Random:
+		return boardCard{Label: label, Value: b.t("drawNext")}
+	}
+	first := snapshot.Entries[0]
+	return boardCard{Label: label, Value: first.Login, Meta: b.wait(waits[0]), Face: first.Login}
 }
 
 func credit(song SongRow) string {
@@ -207,7 +238,7 @@ func (b boardBuilder) songState(snapshot SongSnapshot, login string) boardState 
 	state := boardState{total: b.number(int64(snapshot.Total)), open: snapshot.Open && !snapshot.Degraded, degraded: snapshot.Degraded, shown: len(snapshot.Up), count: int64(snapshot.Total)}
 	for i, song := range snapshot.Up {
 		state.rows = append(state.rows, boardRow{
-			Key: strconv.Itoa(i), Position: i + 1, Name: song.Title, Href: song.Href, Detail: credit(song), Face: faceOf(song, login),
+			Key: strconv.Itoa(i), Rank: strconv.Itoa(i + 1), Name: song.Title, Href: song.Href, Detail: credit(song), Face: faceOf(song, login),
 			Search: strings.ToLower(song.Title + " " + song.Artists + " " + song.Requester), Wait: b.wait(waits[i]), Share: shares[i], Next: i == 0,
 		})
 	}
@@ -268,10 +299,18 @@ func (b boardBuilder) about(channel boardChannel) boardAbout {
 	}
 }
 
-func (b boardBuilder) texts() boardTexts {
+func (b boardBuilder) note(snapshot any) string {
+	key := "boardNote"
+	if line, ok := snapshot.(QueueSnapshot); ok && line.Random {
+		key = "boardNoteRandom"
+	}
+	return b.t(key, "max", b.number(int64(b.kind.maxRows)))
+}
+
+func (b boardBuilder) texts(snapshot any) boardTexts {
 	return boardTexts{
 		Eyebrow: b.t("eyebrow"), Tagline: b.t("tagline"), Hint: b.t(b.kind.keys.hint), CountLabel: b.t(b.kind.keys.count),
-		BoardTitle: b.t("boardTitle"), BoardNote: b.t("boardNote", "max", b.number(int64(b.kind.maxRows))), ColName: b.t(b.kind.keys.col), ColWait: b.t("colWaited"),
+		BoardTitle: b.t("boardTitle"), BoardNote: b.note(snapshot), ColName: b.t(b.kind.keys.col), ColWait: b.t("colWaited"),
 		SearchLabel: b.t("searchLabel"), SearchPlaceholder: b.t("searchPlaceholder"), SearchClear: middleware.Translate(b.r, "common.searchClear"),
 	}
 }
@@ -285,6 +324,9 @@ func (b boardBuilder) config(snapshot any) boardConfig {
 	} {
 		texts[key] = b.t(source)
 	}
+	for _, key := range b.kind.liveTexts {
+		texts[key] = b.t(key)
+	}
 	return boardConfig{Locale: string(b.locale()), Kind: b.kind.kind, Snapshot: snapshot, Texts: texts}
 }
 
@@ -296,7 +338,7 @@ func (b boardBuilder) view(channel boardChannel, snapshot any) boardView {
 	return boardView{
 		Frame: kit.Frame{Page: b.kind.page}, Kind: b.kind.kind, Login: channel.login, ChannelName: channel.name,
 		Path: middleware.OriginalPath(b.r), PollURL: strings.TrimRight(middleware.OriginalPath(b.r), "/") + "/data",
-		TitleWords: strings.Split(channel.name, " "), TitleSize: titleSize(channel.name), T: b.texts(),
+		TitleWords: strings.Split(channel.name, " "), TitleSize: titleSize(channel.name), T: b.texts(snapshot),
 		Next: state.next, CountValue: state.total, CountStatus: b.countStatus(state), CountOpen: state.open,
 		Rows: state.rows, Blank: boardRow{Share: minShare}, Trouble: state.degraded, StatusLine: b.statusLine(state),
 		EmptyTitle: emptyTitle, EmptyBody: emptyBody, About: b.about(channel), Attribution: b.kind.attribution, Config: kit.ConfigJSON(b.config(snapshot)),

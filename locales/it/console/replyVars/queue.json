@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Chi entra",
-      "hint": "Chi è entrato in coda",
-      "desc": "Chi è entrato in coda."
+      "name": "Spettatore",
+      "hint": "Lo spettatore in coda",
+      "desc": "Lo spettatore in coda."
     },
     "pos": {
       "name": "Posizione in coda",
       "hint": "La sua posizione in fila",
       "desc": "La sua posizione in fila."
+    },
+    "count": {
+      "name": "In coda",
+      "hint": "Quanti spettatori sono in coda",
+      "desc": "Quanti spettatori sono in coda."
+    },
+    "wait": {
+      "name": "Tempo rimanente",
+      "hint": "Quanto manca circa al loro turno",
+      "desc": "Quanto manca circa al loro turno. Vuoto se non è impostata una durata partita."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Il nome del tuo canale",
+      "desc": "Il nome del tuo canale."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Spettatore",
+      "hint": "Lo spettatore in coda",
+      "desc": "Lo spettatore in coda."
+    },
+    "pos": {
+      "name": "Posizione in coda",
+      "hint": "La sua posizione in fila",
+      "desc": "La sua posizione in fila."
+    },
+    "count": {
+      "name": "In coda",
+      "hint": "Quanti spettatori sono in coda",
+      "desc": "Quanti spettatori sono in coda."
+    },
+    "wait": {
+      "name": "Tempo rimanente",
+      "hint": "Quanto manca circa al loro turno",
+      "desc": "Quanto manca circa al loro turno. Vuoto se non è impostata una durata partita."
     },
     "channel": {
       "name": "Canale",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Prossimo giocatore",
+      "name": "Prossimi giocatori",
       "hint": "Chi tocca dopo",
       "desc": "Chi tocca dopo."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Chi chiama",
-      "hint": "Il mod che ha chiamato il prossimo giocatore",
-      "desc": "Il mod che ha eseguito !queue next."
+      "hint": "Il mod che ha chiamato i prossimi giocatori",
+      "desc": "Il mod che ha chiamato i prossimi giocatori."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Il nome del tuo canale",
+      "desc": "Il nome del tuo canale."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Spettatore",
+      "hint": "Lo spettatore in coda",
+      "desc": "Lo spettatore in coda."
+    },
+    "pos": {
+      "name": "Posizione in coda",
+      "hint": "La sua posizione in fila",
+      "desc": "La sua posizione in fila."
     },
     "channel": {
       "name": "Canale",

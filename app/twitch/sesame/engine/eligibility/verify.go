@@ -28,8 +28,10 @@ type Winners interface {
 	WonWithin(ctx context.Context, channel uint64, viewers []uint64, since time.Time) ([]uint64, error)
 }
 
+type Member struct{ Channel, Viewer uint64 }
+
 type candidate struct {
-	viewerKey
+	Member
 	now time.Time
 }
 
@@ -53,7 +55,14 @@ func (c *Checker) Verify(ctx context.Context, chk draw.Check) (draw.Verdict, err
 	if err != nil {
 		return draw.Verdict{}, err
 	}
-	entry := candidate{viewerKey{uint64(chk.Round.Channel), viewer}, c.ports.Now()}
+	return c.Check(ctx, rules, Member{Channel: uint64(chk.Round.Channel), Viewer: viewer})
+}
+
+func (c *Checker) Check(ctx context.Context, rules Rules, m Member) (draw.Verdict, error) {
+	if rules == (Rules{}) {
+		return draw.Verdict{Pass: true}, nil
+	}
+	entry := candidate{m, c.ports.Now()}
 	return verifyRules(ctx, entry.now, c.drawRules(rules, entry))
 }
 
@@ -74,17 +83,17 @@ func (c *Checker) drawRules(r Rules, entry candidate) []drawRule {
 	return []drawRule{
 		{enabled: r.FollowersOnly || r.MinFollowDays > 0, days: r.MinFollowDays, missing: ReasonFollow, age: ReasonFollowAge,
 			lookup: func(ctx context.Context) (time.Time, bool, error) {
-				return c.ports.Follows.FollowedAt(ctx, entry.channel, entry.viewer)
+				return c.ports.Follows.FollowedAt(ctx, entry.Channel, entry.Viewer)
 			}},
 		{enabled: r.MinAccountDays > 0, days: r.MinAccountDays, missing: ReasonAccountAge, age: ReasonAccountAge,
 			lookup: func(ctx context.Context) (time.Time, bool, error) {
-				return c.ports.Accounts.CreatedAt(ctx, entry.viewer)
+				return c.ports.Accounts.CreatedAt(ctx, entry.Viewer)
 			}},
 		{enabled: r.SkipWinnersDays > 0, days: r.SkipWinnersDays, missing: ReasonRecentWinner,
 			lookup: func(ctx context.Context) (time.Time, bool, error) {
 				since := entry.now.Add(-daySpan(r.SkipWinnersDays))
-				winners, err := c.ports.Winners.WonWithin(ctx, entry.channel, []uint64{entry.viewer}, since)
-				return time.Time{}, !slices.Contains(winners, entry.viewer), err
+				winners, err := c.ports.Winners.WonWithin(ctx, entry.Channel, []uint64{entry.Viewer}, since)
+				return time.Time{}, !slices.Contains(winners, entry.Viewer), err
 			}},
 	}
 }
