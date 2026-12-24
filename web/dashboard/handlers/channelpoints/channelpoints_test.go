@@ -27,7 +27,8 @@ func TestPagesShowRewardsAsTwitchHasThem(t *testing.T) {
 			map[string]any{"rewards.0.title": "Renamed", "rewards.0.maxPerStreamEnabled": false, "rewards.0.maxPerUserPerStreamEnabled": true, "rewards.0.message": "hi"}},
 		{"channel points fall back to the saved copy", "/channelpoints", "channelpoints", limits, refused,
 			map[string]any{"rewards.0.title": "Check In", "rewards.0.maxPerStreamEnabled": true}},
-		{"lights follow Twitch", "/govee", "govee", light, remote, map[string]any{"bindings.0.reward.title": "Renamed", "bindings.0.reward.cost": 900}},
+		{"Govee lights follow Twitch", "/govee", "govee", light, remote, map[string]any{"bindings.0.reward.title": "Renamed", "bindings.0.reward.cost": 900}},
+		{"Hue lights follow Twitch", "/hue", "hue", light, remote, map[string]any{"bindings.0.reward.title": "Renamed", "bindings.0.reward.cost": 900}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

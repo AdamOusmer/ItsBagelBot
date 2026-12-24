@@ -8,9 +8,11 @@
   import { namespaceReplySamples, getI18n, type GoveeLight } from '@bagel/kit';
   import RewardCoreFields from '#lib/components/channelpoints/RewardCoreFields.svelte';
   import GoveeGroupFields from './GoveeGroupFields.svelte';
-  import { GOVEE_ERROR_KEYS, goveeErrors, type GoveeDraft, type GoveeErrorField } from './govee-draft';
+  import { defaultReply, GOVEE_ERROR_KEYS, goveeErrors, type GoveeDraft, type GoveeErrorField } from './govee-draft';
+  import type { LightBrand } from '../lights/lights';
 
   let {
+    brand,
     draft = $bindable<GoveeDraft>(),
     colors,
     groupOptions = null,
@@ -19,6 +21,7 @@
     attempted = false,
     onRequestDelete
   }: {
+    brand: LightBrand;
     draft: GoveeDraft;
     colors: string[];
     groupOptions?: GoveeLight[] | null;
@@ -30,8 +33,7 @@
 
   const { t } = getI18n();
 
-  const DEFAULT_REPLY = '@{govee:user} set the lights to {govee:color}!';
-  const replySamples: Record<string, string> = namespaceReplySamples('govee', { user: 'sesame_sam', input: 'blue', color: 'Blue' });
+  const replySamples = $derived(namespaceReplySamples(brand, { user: 'sesame_sam', input: 'blue', color: 'Blue' }));
 
   const failed = $derived(goveeErrors(draft));
   const shown = (field: GoveeErrorField) => (attempted && failed[field] ? t(GOVEE_ERROR_KEYS[field]) : undefined);
@@ -61,8 +63,8 @@
       after: t('govee.afterTitle')
     }}
     afterOptions={[{ value: 'fulfill', label: t('govee.afterFulfill') }, { value: 'cancel', label: t('govee.afterCancel') }, { value: 'leave', label: t('govee.afterLeave') }]}
-    surface="reward:govee"
-    defaultReply={DEFAULT_REPLY}
+    surface="reward:{brand}"
+    defaultReply={defaultReply(brand)}
     {replySamples}
     previewTag={t('govee.previewTag')}
   />

@@ -281,6 +281,18 @@ describe('what an exported recipe carries', () => {
     expect(text).toContain('hello {user}');
   });
 
+  test('a Hue step travels without its brand, room or scene', () => {
+    const room = '0a1b2c3d-0000-4000-8000-000000000001';
+    const scene = '0a1b2c3d-0000-4000-8000-00000000000a';
+    const params = { provider: 'hue', device: room, sku: 'room', mode: 'scene', scene_id: scene, scene_type: 'scene', scene_instance: 'recall', scene_value: JSON.stringify(scene) };
+    const file = fileOf([{ ref: 'f1', name: 'one', definition: manual([{ type: 'lights', params }, chat('hi')]) }]);
+    const plan = planFlowImport(exported(manual([{ type: 'lights', params }, chat('hi')])), EMPTY);
+    expect(plan.ok && plan.entries[0]!.status).toBe('ready');
+    for (const text of [JSON.stringify(plan), JSON.stringify(planFlowImport(file, EMPTY))]) {
+      expect([room, scene, '"provider"'].filter((personal) => text.includes(personal))).toEqual([]);
+    }
+  });
+
   test('a row with fields the editor never writes is left out, not trimmed', () => {
     const rows = [{ id: 'a', name: 'x', definition: { ...manual([chat('hi')]), api_key: LEAK } as Definition }];
     const { file, report } = exportFlows(rows);

@@ -35,6 +35,7 @@ func TestAnalyticsSeedTalliesStoredRows(t *testing.T) {
 	client.SpotifyCredential.Create().SetUserID(2).ExecX(ctx)
 	client.GoveeCredential.Create().SetUserID(1).SetKeyEnc([]byte("key")).ExecX(ctx)
 	client.GoveeCredential.Create().SetUserID(3).SetKeyEnc([]byte("key")).ExecX(ctx)
+	client.HueCredential.Create().SetUserID(3).SetConnectionEnc([]byte("connection")).ExecX(ctx)
 
 	got, err := repo.AnalyticsSeed(ctx)
 	require.NoError(t, err)
@@ -53,6 +54,7 @@ func TestAnalyticsSeedTalliesStoredRows(t *testing.T) {
 		"modules.breadth|0":              1,
 		"integrations.connected|spotify": 1,
 		"integrations.connected|govee":   2,
+		"integrations.connected|hue":     1,
 	}, got)
 }
 

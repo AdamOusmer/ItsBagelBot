@@ -47,6 +47,7 @@
   "device": "Dispositivo",
   "device_name": "Nome dispositivo",
   "extra_lights": "Altre luci",
+  "provider": "Marca delle luci",
   "sku": "SKU",
   "allow_ids": "ID utente consentiti",
   "deny_ids": "ID utente negati",

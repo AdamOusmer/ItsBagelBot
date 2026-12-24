@@ -19,7 +19,7 @@ var modIDs = []string{
 	catalog.ModGamble, catalog.ModDuel, catalog.ModTriggers, catalog.ModTime, catalog.ModEmoteplay,
 	catalog.ModPersonality, catalog.ModShoutout, catalog.ModAlerts, catalog.ModUrchin,
 	catalog.ModMcsr, catalog.ModFortnite, catalog.ModCodm, catalog.ModClashroyale, catalog.ModValorant,
-	catalog.ModQueue, catalog.ModRaffle, catalog.ModQuotes, catalog.ModGovee, catalog.ModGiveaway,
+	catalog.ModQueue, catalog.ModRaffle, catalog.ModQuotes, catalog.ModGovee, catalog.ModHue, catalog.ModGiveaway,
 	catalog.ModSongqueue, catalog.ModStream, catalog.ModCmd,
 }
 

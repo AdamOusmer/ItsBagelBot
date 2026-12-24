@@ -34,6 +34,8 @@ type Tx struct {
 	GiveawayWinner *GiveawayWinnerClient
 	// GoveeCredential is the client for interacting with the GoveeCredential builders.
 	GoveeCredential *GoveeCredentialClient
+	// HueCredential is the client for interacting with the HueCredential builders.
+	HueCredential *HueCredentialClient
 	// Modules is the client for interacting with the Modules builders.
 	Modules *ModulesClient
 	// Quote is the client for interacting with the Quote builders.
@@ -184,6 +186,7 @@ func (tx *Tx) init() {
 	tx.FeedReceipt = NewFeedReceiptClient(tx.config)
 	tx.GiveawayWinner = NewGiveawayWinnerClient(tx.config)
 	tx.GoveeCredential = NewGoveeCredentialClient(tx.config)
+	tx.HueCredential = NewHueCredentialClient(tx.config)
 	tx.Modules = NewModulesClient(tx.config)
 	tx.Quote = NewQuoteClient(tx.config)
 	tx.SpotifyCredential = NewSpotifyCredentialClient(tx.config)

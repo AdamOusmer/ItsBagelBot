@@ -185,6 +185,25 @@ func goveeDevices() []object {
 	}
 }
 
+const hueRoom = "0de50000-0000-4000-8000-000000000001"
+
+func hueBindings() []object {
+	return []object{{
+		"device": hueRoom, "sku": "room", "deviceName": "Studio", "onRedeem": "fulfill", "rewardId": "demo-hue-reward",
+		"reward":       object{"rewardId": "demo-hue-reward", "title": "Colour the studio", "cost": 750, "color": "#1f69ff", "cooldown": 0},
+		"allowOffline": false, "allowOff": true, "replyMessage": "@{user} set the lights to {color}!",
+	}}
+}
+
+func hueDevices() []object {
+	return []object{
+		{"device": hueRoom, "sku": "room", "name": "Studio", "color": true, "power": true, "brightness": true, "kelvin_min": 2000, "kelvin_max": 6500},
+		{"device": "0de50000-0000-4000-8000-000000000002", "sku": "zone", "name": "Behind the desk", "color": true, "power": true, "brightness": true, "kelvin_min": 2000, "kelvin_max": 6500},
+		{"device": "0de50000-0000-4000-8000-000000000003", "sku": "light", "name": "Hue Play left", "color": true, "power": true, "brightness": true, "kelvin_min": 2000, "kelvin_max": 6500},
+		{"device": "0de50000-0000-4000-8000-000000000004", "sku": "light", "name": "Hallway bulb", "color": false, "power": true, "brightness": true},
+	}
+}
+
 func demoReward(id, title string, cost int, extra object) object {
 	reward := object{
 		"id": id, "title": title, "cost": cost, "prompt": "", "backgroundColor": "", "isEnabled": true, "isPaused": false,
@@ -206,6 +225,7 @@ func seedModuleConfigs() map[string]object {
 			"minChatLines": 15, "chatWindowMinutes": 10, "allowOffline": false, "maxFiresPerStream": 0, "endsAt": "",
 		}}},
 		"govee": object{"bindings": goveeBindings(), "groups": goveeGroups()},
+		"hue":   object{"bindings": hueBindings(), "groups": []object{}},
 		"songqueue": object{
 			"sr": object{"enabled": true, "perm": "everyone", "allowOffline": false},
 			"redeem": object{

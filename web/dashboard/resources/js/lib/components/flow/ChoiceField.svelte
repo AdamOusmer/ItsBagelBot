@@ -34,6 +34,7 @@
   const source = $derived(field.type === 'choice' ? field.source : undefined);
   const device = $derived(configText(node, 'device'));
   const sku = $derived(configText(node, 'sku'));
+  const provider = $derived(configText(node, 'provider'));
 
   const isReward = (source: ChoiceSource) => source === 'rewards' || source === 'manageableRewards';
 
@@ -67,17 +68,16 @@
   };
 
   const problemText = (source: ChoiceSource, problem: ChoiceProblem) => {
-    if (problem === 'keyRejected') return t('flows.choiceProblem.keyRejected');
+    if (problem === 'keyRejected') return t(provider === 'hue' ? 'hue.devicesKeyRejected' : 'flows.choiceProblem.keyRejected');
     return failedText(source);
   };
 
   const missingText = (source: ChoiceSource, name: string) =>
     (source === 'namedCooldowns' || source === 'namedCountdowns') ? t('flows.choiceUnowned', { name }) : t('flows.choiceMissing', { name });
 
-  async function fetchScenes(light: string, model: string): Promise<ChoiceList> {
+  async function fetchScenes(light: { provider: string; device: string; sku: string }): Promise<ChoiceList> {
     const body = new FormData();
-    body.set('device', light);
-    body.set('sku', model);
+    for (const [name, value] of Object.entries(light)) body.set(name, value);
     try {
       const result = await actionFetch('?/scenes', body);
       return actionPayload<{ list?: ChoiceList }>(result)?.list ?? unavailable();
@@ -90,7 +90,7 @@
     void attempt;
     if (!source) return null;
     if (source !== 'scenes') return deferred(page.data[source] as ChoiceList);
-    return device && sku ? fetchScenes(device, sku) : null;
+    return device && sku ? fetchScenes({ provider, device, sku }) : null;
   });
 
   async function retry() {

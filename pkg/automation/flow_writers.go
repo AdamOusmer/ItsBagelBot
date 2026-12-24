@@ -118,6 +118,9 @@ const fgDefaultLightKelvin = 4000
 
 func fgLightParams(config FlowConfig) map[string]any {
 	params := map[string]any{"device": fgStr(config["device"]), "sku": fgStr(config["sku"])}
+	if provider := fgStr(config["provider"]); provider != "" {
+		params["provider"] = provider
+	}
 	if dn := fgStr(config["deviceName"]); dn != "" {
 		params["device_name"] = dn
 	}

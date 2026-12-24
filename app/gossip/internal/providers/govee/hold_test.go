@@ -148,15 +148,15 @@ func TestRestoreValidatesRequestsBeforeLookingUpTheKey(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		req  gossiprpc.Request
-		want gossiprpc.GoveeRestoreReply
+		want gossiprpc.LightRestoreReply
 	}{
-		{"missing channel", gossiprpc.Request{Device: "AB", SKU: "H6159", HoldID: "flash"}, gossiprpc.GoveeRestoreReply{Error: "missing channel"}},
-		{"missing device", gossiprpc.Request{ChannelID: "2", HoldID: "flash"}, gossiprpc.GoveeRestoreReply{Error: "missing device"}},
-		{"missing hold id", sceneRequest(), gossiprpc.GoveeRestoreReply{Error: "missing hold id"}},
-		{"missing lease", flashRequest(), gossiprpc.GoveeRestoreReply{OK: true}},
+		{"missing channel", gossiprpc.Request{Device: "AB", SKU: "H6159", HoldID: "flash"}, gossiprpc.LightRestoreReply{Error: "missing channel"}},
+		{"missing device", gossiprpc.Request{ChannelID: "2", HoldID: "flash"}, gossiprpc.LightRestoreReply{Error: "missing device"}},
+		{"missing hold id", sceneRequest(), gossiprpc.LightRestoreReply{Error: "missing hold id"}},
+		{"missing lease", flashRequest(), gossiprpc.LightRestoreReply{OK: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			reply := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", tc.req)
+			reply := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", tc.req)
 			assert.Equal(t, tc.want, reply)
 		})
 	}
@@ -169,26 +169,26 @@ func TestRestoreAppliesTheSnapshot(t *testing.T) {
 		name  string
 		state providertest.Reply
 		steps []lightCapability
-		want  gossiprpc.GoveeRestoreReply
+		want  gossiprpc.LightRestoreReply
 	}{
-		{"RGB and brightness", providertest.Reply{Body: rgbState}, []lightCapability{on, {"devices.capabilities.color_setting", "colorRgb", 3394611}, {"devices.capabilities.range", "brightness", 25}}, gossiprpc.GoveeRestoreReply{OK: true, Restored: 1}},
-		{"Kelvin takes precedence over RGB", providertest.Reply{Body: kelvinState}, []lightCapability{on, {"devices.capabilities.color_setting", "colorTemperatureK", 4500}}, gossiprpc.GoveeRestoreReply{OK: true, Restored: 1}},
-		{"light was off", providertest.Reply{Body: offState}, []lightCapability{off}, gossiprpc.GoveeRestoreReply{OK: true, Restored: 1}},
-		{"light was offline", providertest.Reply{Body: offlineState}, nil, gossiprpc.GoveeRestoreReply{OK: true}},
-		{"state read failed", providertest.Reply{Status: http.StatusInternalServerError, Body: `{}`}, nil, gossiprpc.GoveeRestoreReply{OK: true}},
-		{"online status missing", providertest.Reply{Body: `{"code":200,"payload":{}}`}, nil, gossiprpc.GoveeRestoreReply{OK: true}},
+		{"RGB and brightness", providertest.Reply{Body: rgbState}, []lightCapability{on, {"devices.capabilities.color_setting", "colorRgb", 3394611}, {"devices.capabilities.range", "brightness", 25}}, gossiprpc.LightRestoreReply{OK: true, Restored: 1}},
+		{"Kelvin takes precedence over RGB", providertest.Reply{Body: kelvinState}, []lightCapability{on, {"devices.capabilities.color_setting", "colorTemperatureK", 4500}}, gossiprpc.LightRestoreReply{OK: true, Restored: 1}},
+		{"light was off", providertest.Reply{Body: offState}, []lightCapability{off}, gossiprpc.LightRestoreReply{OK: true, Restored: 1}},
+		{"light was offline", providertest.Reply{Body: offlineState}, nil, gossiprpc.LightRestoreReply{OK: true}},
+		{"state read failed", providertest.Reply{Status: http.StatusInternalServerError, Body: `{}`}, nil, gossiprpc.LightRestoreReply{OK: true}},
+		{"online status missing", providertest.Reply{Body: `{"code":200,"payload":{}}`}, nil, gossiprpc.LightRestoreReply{OK: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := &lightUpstream{t: t, replies: map[int]providertest.Reply{1: tc.state}}
 			p, store := newHoldProvider(t, upstream, govee.Config{}, nil)
 			flash := flashRequest()
-			changed := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", flash)
-			require.Equal(t, gossiprpc.GoveeControlReply{OK: true}, changed)
+			changed := providertest.Call[gossiprpc.LightControlReply](t, p, "control", flash)
+			require.Equal(t, gossiprpc.LightControlReply{OK: true}, changed)
 			assert.Equal(t, 65*time.Second, store.Retention(testHoldKey))
 
 			r := groupRequest("AB:CD:EF", "11:22:33")
 			r.HoldID = flash.HoldID
-			reply := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", r)
+			reply := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", r)
 
 			assert.Equal(t, tc.want, reply)
 			assert.Equal(t, append(flashRequests(flash, on), lightRequests(flash, tc.steps...)...), upstream.requests())
@@ -206,11 +206,11 @@ func TestLatestControlOwnsTheHold(t *testing.T) {
 		holdS      int
 		steps      []lightRequest
 		responses  map[int]providertest.Reply
-		wantLatest gossiprpc.GoveeRestoreReply
+		wantLatest gossiprpc.LightRestoreReply
 	}{
 		{"overlapping flash", 10, append(flashRequests(flash, on), lightRequests(flash, off)...),
-			map[int]providertest.Reply{1: {Body: offState}, 3: {Body: rgbState}}, gossiprpc.GoveeRestoreReply{OK: true, Restored: 1}},
-		{"plain power-on", 0, lightRequests(flash, on), map[int]providertest.Reply{1: {Body: offState}}, gossiprpc.GoveeRestoreReply{OK: true}},
+			map[int]providertest.Reply{1: {Body: offState}, 3: {Body: rgbState}}, gossiprpc.LightRestoreReply{OK: true, Restored: 1}},
+		{"plain power-on", 0, lightRequests(flash, on), map[int]providertest.Reply{1: {Body: offState}}, gossiprpc.LightRestoreReply{OK: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := &lightUpstream{t: t, replies: tc.responses}
@@ -218,14 +218,14 @@ func TestLatestControlOwnsTheHold(t *testing.T) {
 			newer := flash
 			newer.HoldS, newer.HoldID = tc.holdS, "newer"
 			for _, req := range []gossiprpc.Request{flash, newer} {
-				changed := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
-				require.Equal(t, gossiprpc.GoveeControlReply{OK: true}, changed)
+				changed := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
+				require.Equal(t, gossiprpc.LightControlReply{OK: true}, changed)
 			}
 
-			stale := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", flash)
-			latest := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", newer)
+			stale := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", flash)
+			latest := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", newer)
 
-			assert.Equal(t, []gossiprpc.GoveeRestoreReply{{OK: true}, tc.wantLatest}, []gossiprpc.GoveeRestoreReply{stale, latest})
+			assert.Equal(t, []gossiprpc.LightRestoreReply{{OK: true}, tc.wantLatest}, []gossiprpc.LightRestoreReply{stale, latest})
 			assert.Equal(t, append(flashRequests(flash, on), tc.steps...), upstream.requests())
 			assert.Empty(t, store.Keys())
 		})
@@ -278,14 +278,14 @@ func exerciseRestoreRetry(t testing.TB, p provider.Provider, retryAfter time.Dur
 	flash := flashRequest()
 	stale := flash
 	stale.HoldID = "expired"
-	missing := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", stale)
-	assert.Equal(t, gossiprpc.GoveeRestoreReply{OK: true}, missing)
-	changed := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", flash)
-	require.Equal(t, gossiprpc.GoveeControlReply{OK: true}, changed)
-	wrongOwner := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", stale)
-	assert.Equal(t, gossiprpc.GoveeRestoreReply{OK: true}, wrongOwner)
-	denied := providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", flash)
-	assert.Equal(t, gossiprpc.GoveeRestoreReply{RateLimited: true, RetryAfterMS: retryAfter.Milliseconds()}, denied)
+	missing := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", stale)
+	assert.Equal(t, gossiprpc.LightRestoreReply{OK: true}, missing)
+	changed := providertest.Call[gossiprpc.LightControlReply](t, p, "control", flash)
+	require.Equal(t, gossiprpc.LightControlReply{OK: true}, changed)
+	wrongOwner := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", stale)
+	assert.Equal(t, gossiprpc.LightRestoreReply{OK: true}, wrongOwner)
+	denied := providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", flash)
+	assert.Equal(t, gossiprpc.LightRestoreReply{RateLimited: true, RetryAfterMS: retryAfter.Milliseconds()}, denied)
 	refill()
-	assert.Equal(t, gossiprpc.GoveeRestoreReply{OK: true, Restored: 1}, providertest.Call[gossiprpc.GoveeRestoreReply](t, p, "restore", flash))
+	assert.Equal(t, gossiprpc.LightRestoreReply{OK: true, Restored: 1}, providertest.Call[gossiprpc.LightRestoreReply](t, p, "restore", flash))
 }

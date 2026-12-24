@@ -11,7 +11,7 @@ import (
 	"ItsBagelBot/web/dashboard/handlers/channelpoints"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/handlers/counters"
-	"ItsBagelBot/web/dashboard/handlers/govee"
+	"ItsBagelBot/web/dashboard/handlers/lights"
 	"ItsBagelBot/web/dashboard/handlers/loyalty"
 	"ItsBagelBot/web/dashboard/handlers/modules"
 	"ItsBagelBot/web/dashboard/handlers/onboarding"
@@ -38,7 +38,7 @@ var AppFeatures = []Feature{
 	voice.Register,
 	overlays.Register,
 	modules.Register,
-	govee.Register,
+	lights.Register,
 	billing.Register,
 	settings.Register,
 }
@@ -55,6 +55,7 @@ var APIFeatures = []Feature{
 var PublicFeatures = []Feature{
 	overview.RegisterLive,
 	songqueue.RegisterPublic,
+	lights.RegisterPublic,
 	onboarding.Register,
 	settings.RegisterPublic,
 	public.RegisterPages,

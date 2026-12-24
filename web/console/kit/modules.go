@@ -25,7 +25,7 @@ var DashboardSections = []DashboardSection{
 	{ID: "overview", LabelKey: "nav.overview", Href: "/", Match: []string{"/"}, OwnerOnly: true},
 	{ID: "commands", LabelKey: "nav.commands", Href: "/commands", Match: []string{"/commands"}},
 	{ID: "flows", LabelKey: "nav.flows", Href: "/flows", Match: []string{"/flows"}, OwnerOnly: true, Beta: true},
-	{ID: "modules", LabelKey: "nav.modules", Href: "/modules", Match: []string{"/modules", "/counters", "/quotes", "/govee", "/channelpoints", "/timers", "/loyalty", "/giveaways"}},
+	{ID: "modules", LabelKey: "nav.modules", Href: "/modules", Match: []string{"/modules", "/counters", "/quotes", "/govee", "/hue", "/channelpoints", "/timers", "/loyalty", "/giveaways"}},
 	{ID: "songqueue", LabelKey: "nav.songqueue", Href: "/songqueue", Match: []string{"/songqueue"}},
 	{ID: "voice", LabelKey: "nav.voice", Href: "/voice", Match: []string{"/voice"}, OwnerOnly: true, Beta: true},
 	{ID: "overlays", LabelKey: "nav.overlays", Href: "/overlays/hub", Match: []string{"/overlays"}, OwnerOnly: true, Beta: true},

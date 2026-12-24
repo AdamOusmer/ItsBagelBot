@@ -34,7 +34,9 @@ For unfamiliar terms see [shared vocabulary](../../CONTEXT.md). For ownership se
 | [internal/core/](internal/core/) | Credential RPC clients, error/reply helpers, and limiter helpers shared by providers. |
 | [shared Gossip contracts](../../internal/domain/rpc/gossip/gossip.go) | Request, reply, and subject naming shared with callers. |
 
-Provider packages under [internal/providers/](internal/providers/) cover Urchin, Hypixel/Mojang, MCSR Ranked, Paceman, Fortnite, CODM, Govee, Clash Royale, Valorant, Spotify, Gemini text-to-speech (`tts`), and custom URL fetches. Open the named package for endpoint declarations and reply parsing; registration is centralized in `all.go`.
+Provider packages under [internal/providers/](internal/providers/) cover Urchin, Hypixel/Mojang, MCSR Ranked, Paceman, Fortnite, CODM, Govee, Philips Hue, Clash Royale, Valorant, Spotify, Gemini text-to-speech (`tts`), and custom URL fetches. Open the named package for endpoint declarations and reply parsing; registration is centralized in `all.go`.
+
+Govee and Philips Hue share the color, scene, white, on/off, flash and restore logic in [internal/lights/](internal/lights/); each provider only talks to its own API. Philips Hue needs `HUE_CLIENT_ID` and `HUE_CLIENT_SECRET` and disables itself without them. `HUE_DAILY_LIMIT` caps calls for the whole app, `HUE_RATE_LIMIT` caps them per channel.
 
 The `tts` provider selects Vertex AI when `GOOGLE_VERTEX_CREDENTIALS` contains a service-account JSON key. `GOOGLE_VERTEX_PROJECT` defaults to the key's project ID and `GOOGLE_VERTEX_LOCATION` defaults to `global`. Without Vertex credentials, a non-production `APP_ENV` uses Gemini Interactions with `GEMINI_API_KEY`. Production (the default when `APP_ENV` is unset) never builds the Gemini backend, so the provider disables itself and Gossip still starts. Every Vertex request sends explicit safety settings. Vertex sends style as `speechMetadata.style` on the text part and may return either WAV or raw L16 PCM. Both backends use `GEMINI_TTS_TEMPERATURE`, which defaults to `1.5` and accepts values from `0` through `2`. An invalid value fails Gossip startup.
 
@@ -46,7 +48,7 @@ text limit come from `internal/domain/voiceplan`. Synthesis shapes text before a
 1. Sesame or a web server calls a Gossip subject. `engine.Serve` registers each endpoint in queue group `gossip-rpc`, with a separate bounded pool per subject.
 2. A flow validates the identity and checks the shared Valkey cache. Cache hits can return pre-marshaled bytes directly; upstream admission is spent on actual fetches.
 3. The provider calls its external API through the builder-selected transport and normalizes the result into the shared reply contract.
-4. Modules supplies per-broadcaster Govee/Spotify credentials by internal RPC. Commands supplies fetch keys; projected Commands definitions supply custom fetch metadata. Gossip does not own their authoring or persistence.
+4. Modules supplies per-broadcaster Govee, Philips Hue and Spotify credentials by internal RPC. Commands supplies fetch keys; projected Commands definitions supply custom fetch metadata. Gossip does not own their authoring or persistence.
 5. Errors use the reply's conventional `error` field. A missing provider registration leaves its subjects unanswered; do not interpret that as an empty success response.
 
 ## Overlay delivery

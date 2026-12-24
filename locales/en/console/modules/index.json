@@ -16,7 +16,7 @@
   "catChat": "Chat",
   "catChatHint": "Timers, trigger words, quotes, and what chat types.",
   "catGear": "Music & lights",
-  "catGearHint": "Connect Spotify for song requests and Govee for your lights.",
+  "catGearHint": "Connect Spotify for song requests, and Govee or Philips Hue for your lights.",
   "catModeration": "Moderation",
   "catModerationHint": "Who can edit commands from chat.",
   "catNav": "Categories",

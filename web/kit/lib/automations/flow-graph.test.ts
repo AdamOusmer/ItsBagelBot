@@ -1010,6 +1010,7 @@ describe('set lights step', () => {
     scene_name: scene.sceneName
   };
   const numericScenePayload = { ...scenePayload, scene_instance: 'lightScene', scene_value: '0' };
+  const hueScene = '0a1b2c3d-0000-4000-8000-00000000000a';
 
   type LightCase = { name: Label; config: FlowConfig; params: Params; draft?: FlowConfig; savedParams?: Params };
   const cases: LightCase[] = [
@@ -1025,6 +1026,11 @@ describe('set lights step', () => {
     {
       name: 'scene with a saved number and no ID', config: { ...scene, scene: 'lightScene:0', sceneInstance: 'lightScene', sceneValue: '0' },
       params: { ...numericScenePayload, scene_id: 'lightScene:0' }, savedParams: numericScenePayload
+    },
+    {
+      name: 'Hue scene',
+      config: { provider: 'hue', mode: 'scene', scene: hueScene, sceneType: 'scene', sceneInstance: 'recall', sceneValue: JSON.stringify(hueScene) },
+      params: { provider: 'hue', mode: 'scene', scene_id: hueScene, scene_type: 'scene', scene_instance: 'recall', scene_value: JSON.stringify(hueScene) }
     },
     { name: 'default white', config: { mode: 'white', kelvin: 4000 }, params: { mode: 'white', kelvin: 4000 }, draft: { kelvin: '', brightness: 0 } },
     { name: 'white with brightness and hold', config: { mode: 'white', kelvin: 5200, brightness: 72, holdS: 5 }, params: { mode: 'white', kelvin: 5200, brightness: 72, hold_s: 5 }, draft: { kelvin: '5200', brightness: '72', holdS: '5' } },

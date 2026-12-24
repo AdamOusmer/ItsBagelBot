@@ -38,7 +38,8 @@
   },
   "feature": {
     "channelpoints": "Баллы канала",
-    "govee": "Govee"
+    "govee": "Govee",
+    "hue": "Philips Hue"
   },
   "login": {
     "started": "Начат",

@@ -68,7 +68,7 @@ func renamedKeys(id string, logins []string) []string {
 	return keys
 }
 
-var userFamilies = []string{"grant", "state", "tier", "commands", "modules", "automations", "delegations", "govee-devices", "govee-scenes", "fetches"}
+var userFamilies = []string{"grant", "state", "tier", "commands", "modules", "automations", "delegations", "govee-devices", "govee-scenes", "hue-devices", "hue-scenes", "fetches"}
 
 func userPrefixes(id string) []string {
 	return keysOf(userFamilies...)(id, nil)
@@ -95,7 +95,7 @@ func DashboardScopes() Scopes {
 		invalidate.ScopeGrant:         keysOf("grant", "state"),
 		invalidate.ScopeStatus:        keysOf("state", "tier", "ban"),
 		invalidate.ScopeCommands:      keysOf("commands"),
-		invalidate.ScopeModules:       keysOf("modules", "govee-devices", "govee-scenes"),
+		invalidate.ScopeModules:       keysOf("modules", "govee-devices", "govee-scenes", "hue-devices", "hue-scenes"),
 		invalidate.ScopeAutomations:   keysOf("automations"),
 		invalidate.ScopeDelegation:    delegationKeys,
 		invalidate.ScopeNotifications: notificationKeys,

@@ -21,6 +21,9 @@ var (
 	lightsModes        = enum{LightsModeColor, LightsModeScene, LightsModeWhite, LightsModeOn, LightsModeOff}
 	lightsColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	lightRefPattern    = regexp.MustCompile(`^[^/]{1,64}/[^/]{1,32}$`)
+
+	LightsProviders = []string{LightsProviderGovee, LightsProviderHue}
+	hueSceneValue   = regexp.MustCompile(`^"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"$`)
 )
 
 type TextAction struct {
@@ -183,17 +186,22 @@ const (
 	LightsModeOn    = "on"
 	LightsModeOff   = "off"
 	maxSafeSceneID  = 1<<53 - 1
+
+	LightsProviderGovee = "govee"
+	LightsProviderHue   = "hue"
 )
 
 const LightsRestoreType = "lights_restore"
 
 type LightsRestoreAction struct {
+	Provider    string   `json:"provider"`
 	Device      string   `json:"device"`
 	SKU         string   `json:"sku"`
 	ExtraLights []string `json:"extra_lights,omitempty"`
 }
 
 type LightsAction struct {
+	Provider      string   `json:"provider,omitempty"`
 	Device        string   `json:"device"`
 	SKU           string   `json:"sku"`
 	DeviceName    string   `json:"device_name"`
@@ -212,7 +220,7 @@ type LightsAction struct {
 	RGB           int      `json:"-"`
 }
 
-func (a *LightsAction) setDefaults() { a.Mode = LightsModeColor }
+func (a *LightsAction) setDefaults() { a.Mode, a.Provider = LightsModeColor, LightsProviderGovee }
 
 func (a *LightsAction) prepare() {
 	if v, err := strconv.ParseUint(strings.TrimPrefix(a.Color, "#"), 16, 24); err == nil {
@@ -220,12 +228,16 @@ func (a *LightsAction) prepare() {
 	}
 }
 
+func (a LightsAction) Target() LightsRestoreAction {
+	return LightsRestoreAction{Provider: a.Provider, Device: a.Device, SKU: a.SKU, ExtraLights: a.ExtraLights}
+}
+
 func lightsHoldBranch(p LightsAction) nesting {
 	if p.HoldS <= 0 || p.HoldS > MaxLightsHoldS {
 		return nesting{}
 	}
 	delay, _ := codec.Marshal(DelayAction{Ms: p.HoldS * 1000})
-	restore, _ := codec.Marshal(LightsRestoreAction{Device: p.Device, SKU: p.SKU, ExtraLights: p.ExtraLights})
+	restore, _ := codec.Marshal(p.Target())
 	return nesting{
 		lists:    [][]Action{{{Type: "delay", Params: delay}, {Type: LightsRestoreType, Params: restore}}},
 		labels:   []string{"hold"},
@@ -370,6 +382,7 @@ var lightsModeChecks = map[string]func(chk, LightsAction){
 }
 
 func checkLights(c chk, p LightsAction) {
+	c.oneOf("provider", p.Provider, LightsProviders)
 	c.text("device", p.Device, nonEmpty(64))
 	c.text("sku", p.SKU, nonEmpty(32))
 	c.text("device_name", p.DeviceName, upTo(100))
@@ -395,6 +408,9 @@ func checkLightsScene(c chk, p LightsAction) {
 }
 
 func (p LightsAction) validSceneValue() bool {
+	if p.Provider == LightsProviderHue {
+		return hueSceneValue.MatchString(p.SceneValue)
+	}
 	var number *int64
 	if err := codec.UnmarshalFromString(p.SceneValue, &number); err == nil {
 		return validSceneID(number)

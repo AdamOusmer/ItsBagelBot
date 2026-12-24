@@ -8,11 +8,13 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	domain "ItsBagelBot/internal/domain/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/domain/validate"
 	flow "ItsBagelBot/pkg/automation"
@@ -34,23 +36,28 @@ const rehearsalSeedBudget = 500 * time.Millisecond
 
 var runRefusalStatus = map[string]int{"invalid": http.StatusBadRequest, "forbidden": http.StatusForbidden, "not_found": http.StatusNotFound}
 
-type goveeLights struct {
+type brandLights struct {
 	KeyPresent bool   `json:"keyPresent"`
 	Devices    any    `json:"devices"`
 	Code       string `json:"code,omitempty"`
 }
 
-func lights(ctx context.Context, svc *services.Services, userID string) (goveeLights, error) {
-	store := svc.GoveeStore(userID)
-	view, err := store.Read(ctx)
-	if view.KeyUnknown {
-		return goveeLights{KeyPresent: true, Devices: []any{}, Code: "unreachable"}, nil
+func lights(ctx context.Context, store *services.LightStore) brandLights {
+	connection := store.Connection(ctx)
+	if connection.KeyUnknown {
+		return brandLights{KeyPresent: true, Devices: []any{}, Code: services.Unreachable}
 	}
-	if err != nil || !view.KeyPresent {
-		return goveeLights{KeyPresent: view.KeyPresent, Devices: []any{}}, err
+	if !connection.KeyPresent {
+		return brandLights{Devices: []any{}}
 	}
 	list := store.ListDevices(ctx)
-	return goveeLights{KeyPresent: true, Devices: list.Devices, Code: list.Code}, nil
+	return brandLights{KeyPresent: true, Devices: list.Devices, Code: list.Code}
+}
+
+func (a actor) lightsProp(brand string) *inertia.Prop {
+	return inertia.Defer(func(ctx context.Context) (brandLights, error) {
+		return lights(ctx, a.svc.LightStore(brand, a.uid)), nil
+	}, brand)
 }
 
 type editorData struct {
@@ -167,13 +174,9 @@ func ShowFlowEditor(r *web.Request) *web.Response {
 	for key, value := range a.choiceProps(current) {
 		props[key] = value
 	}
-	props["govee"] = inertia.Defer(func(ctx context.Context) (goveeLights, error) {
-		lit, err := lights(ctx, a.svc, a.uid)
-		if err != nil {
-			return goveeLights{KeyPresent: true, Devices: []any{}, Code: "unreachable"}, nil
-		}
-		return lit, nil
-	})
+	for _, brand := range domain.LightsProviders {
+		props[brand] = a.lightsProp(brand)
+	}
 	return inertia.Render("FlowEditor", props)
 }
 
@@ -311,10 +314,11 @@ func (a actor) scenes() *web.Response {
 	}
 	form, err := forms.ReadForm(a.r)
 	device, sku := form.Text("device"), form.Text("sku")
-	if !allTrue(err == nil, devicePattern.MatchString(device), devicePattern.MatchString(sku)) {
+	brand := cmp.Or(form.Text("provider"), domain.LightsProviderGovee)
+	if !allTrue(err == nil, slices.Contains(domain.LightsProviders, brand), devicePattern.MatchString(device), devicePattern.MatchString(sku)) {
 		return forms.Fail(a.r, http.StatusBadRequest, map[string]any{"ok": false})
 	}
-	list := services.NewFlowStore(a.svc).SceneChoices(a.ctx(), a.uid, services.GoveeTarget{Device: device, SKU: sku})
+	list := services.NewFlowStore(a.svc).SceneChoices(a.ctx(), a.svc.LightStore(brand, a.uid), services.LightTarget{Device: device, SKU: sku})
 	return forms.Ok(a.r, map[string]any{"ok": true, "list": list})
 }
 

@@ -56,7 +56,7 @@ func (r *Modules) AnalyticsSeed(ctx context.Context) (analytics.Tally, error) {
 	if err := r.seedSpotify(ctx, tally); err != nil {
 		return nil, err
 	}
-	if err := r.seedGovee(ctx, tally); err != nil {
+	if err := r.seedLights(ctx, tally); err != nil {
 		return nil, err
 	}
 	return tally, nil
@@ -132,8 +132,13 @@ func (r *Modules) seedSpotify(ctx context.Context, tally analytics.Tally) error 
 		})
 }
 
-func (r *Modules) seedGovee(ctx context.Context, tally analytics.Tally) error {
-	n, err := db.WithQuery(ctx, r.client.GoveeCredential.Query().Count)
-	tally.AddN(int64(n), catalog.IntegrationsConnected, "govee")
+func (r *Modules) seedLights(ctx context.Context, tally analytics.Tally) error {
+	govee, err := db.WithQuery(ctx, r.client.GoveeCredential.Query().Count)
+	if err != nil {
+		return err
+	}
+	tally.AddN(int64(govee), catalog.IntegrationsConnected, "govee")
+	hue, err := db.WithQuery(ctx, r.client.HueCredential.Query().Count)
+	tally.AddN(int64(hue), catalog.IntegrationsConnected, "hue")
 	return err
 }

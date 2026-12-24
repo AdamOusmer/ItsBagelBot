@@ -39,6 +39,9 @@ type GiveawayWinner func(*sql.Selector)
 // GoveeCredential is the predicate function for goveecredential builders.
 type GoveeCredential func(*sql.Selector)
 
+// HueCredential is the predicate function for huecredential builders.
+type HueCredential func(*sql.Selector)
+
 // Modules is the predicate function for modules builders.
 type Modules func(*sql.Selector)
 

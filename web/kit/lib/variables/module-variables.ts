@@ -52,6 +52,7 @@ const extraGroups: Record<string, { name: string; samples: Record<string, string
   giveaway: [{ name: 'status', samples: { prize: 'a game key', count: '18', left: '180' } }],
   raffle: [{ name: 'status', samples: { entrants: '18', seconds: '120', open: 'true' } }],
   govee: [{ name: 'redeem', samples: { user: 'PrincessBarney', color: 'blue' } }],
+  hue: [{ name: 'redeem', samples: { user: 'PrincessBarney', color: 'blue' } }],
   channelpoints: [{ name: 'redeem', samples: { user: 'PrincessBarney', reward: 'Hydrate', input: 'water please', cost: '500', channel: 'itsmavey', counter: '12', points: '100' } }],
   triggers: [{ name: 'response', samples: { user: 'PrincessBarney', channel: 'itsmavey' } }],
   personality: [{ name: 'reply', samples: { user: 'PrincessBarney' } }]

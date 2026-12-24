@@ -1,6 +1,6 @@
 {
   "label": "Imposta luci",
-  "summary": "Colore, scena, bianco, accensione o spegnimento sulle luci Govee",
+  "summary": "Colore, scena, bianco, accensione o spegnimento delle tue luci",
   "field": {
     "device": {
       "label": "Luce"
@@ -41,6 +41,7 @@
   },
   "noColors": "Questa luce non supporta i colori",
   "noWarmth": "Questa luce non supporta la temperatura del bianco",
-  "noLights": "Nessuna luce Govee controllabile trovata.",
-  "noLightsBody": "Aggiungi una luce al tuo account Govee nell'app Govee."
+  "noHueScenes": "Le scene Hue appartengono a una stanza o a una zona, quindi scegline una qui",
+  "noLights": "Nessuna luce controllabile trovata.",
+  "noLightsBody": "Aggiungi una luce nella tua app Govee o Hue, poi aggiorna."
 }

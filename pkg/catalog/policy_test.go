@@ -178,6 +178,7 @@ var shippedContract = map[string]shippedModule{
 	"automations":   mod(optIn).betaGated(),
 	"channelpoints": mod(optIn).protectReplay(),
 	"govee":         mod(optIn).protectReplay(),
+	"hue":           mod(optIn).protectReplay(),
 	"triggers":      mod(optIn),
 	"emoteplay":     mod(optIn),
 	"moderation":    mod(deflt, sc("nuke", mods, short)),

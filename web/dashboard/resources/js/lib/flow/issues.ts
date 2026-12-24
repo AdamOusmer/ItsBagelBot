@@ -15,7 +15,7 @@ const CODE_FIELDS = new Map([['user_not_resolved', 'login'], ['wait_too_long', '
 const PARAM_FIELDS: Record<string, string> = {
   save_as: 'saveAs', json_path: 'jsonPath', left_command: 'leftCommand', left_reply: 'leftReply', ready_reply: 'readyReply',
   reward_id: 'reward', cooldown_s: 'cooldown', on_redeem: 'onRedeem', input_required: 'userInput',
-  device_name: 'device', sku: 'device', extra_lights: 'device', any_time: 'liveOnly',
+  provider: 'device', device_name: 'device', sku: 'device', extra_lights: 'device', any_time: 'liveOnly',
   scene_id: 'scene', scene_name: 'scene', scene_type: 'scene', scene_instance: 'scene', scene_value: 'scene',
   global_s: 'channelSeconds', user_s: 'viewerSeconds', ms: 'seconds', allow: 'login', allow_ids: 'login', userId: 'login', user_id: 'login',
   enabled: 'setEnabled', reset_on_stream_end: 'reset', automation_id: 'automationId',

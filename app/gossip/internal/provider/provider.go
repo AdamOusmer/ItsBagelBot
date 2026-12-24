@@ -37,6 +37,12 @@ type SpotifyCredResolver interface {
 	Credentials(ctx context.Context, broadcasterID string) (core.SpotifyCredentials, error)
 }
 
+type HueCredResolver interface {
+	Credentials(ctx context.Context, broadcasterID string) (core.HueCredentials, error)
+	Rotate(ctx context.Context, broadcasterID, prevToken, newToken string) error
+	MarkDead(ctx context.Context, broadcasterID, token string) error
+}
+
 type FetchKeyResolver interface {
 	FetchKey(ctx context.Context, broadcasterID, label string) (string, error)
 }
@@ -51,6 +57,7 @@ type Deps struct {
 	Limiter     *ratelimit.Limiter
 	Log         *zap.Logger
 	GoveeKeys   BroadcasterKeyResolver
+	HueKeys     HueCredResolver
 	SpotifyKeys SpotifyCredResolver
 	FetchKeys   FetchKeyResolver
 	FetchDefs   DefSource

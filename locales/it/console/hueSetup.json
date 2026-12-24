@@ -1,0 +1,13 @@
+{
+  "regionLabel": "Configura Philips Hue",
+  "eyebrow": "Philips Hue",
+  "railConnect": "Collega Hue",
+  "needBody": "Gli spettatori spendono punti canale per cambiare il colore delle tue luci Hue. Ti aiuto a collegarle, un passo alla volta.",
+  "needNoteBody": "Un bridge Hue con le luci già configurate nell'app Hue e un account Philips Hue che possa controllarle fuori casa. Le luci usate via Bluetooth senza bridge non funzionano.",
+  "start": "Configuriamo Hue",
+  "connectTitle": "Collega il tuo bridge Hue.",
+  "connectBody": "Accedi sul sito Philips Hue e consenti a ItsBagelBot di controllare le tue luci. Poi torni subito qui.",
+  "connectStored": "Il collegamento viene salvato crittografato e puoi disconnetterti quando vuoi.",
+  "connectCta": "Collega Hue",
+  "lightsBody": "Il tuo bridge Hue è collegato. Ora assegna un premio punti canale a una luce, una stanza o una zona così gli spettatori possono cambiarne il colore."
+}

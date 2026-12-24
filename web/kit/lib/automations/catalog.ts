@@ -18,7 +18,7 @@ import {
   MIN_LIGHTS_KELVIN,
 } from './limits';
 import { CHAT_MODE_NAMES } from './stream-types';
-import { LIGHTS_MODES, TARGET_MODES, TEXT_OPS } from './types';
+import { LIGHTS_MODES, LIGHTS_PROVIDERS, TARGET_MODES, TEXT_OPS } from './types';
 import { CMP_OPS, PERM_LEVELS, VAR_OPS } from './values';
 export type FieldKind = 'text' | 'template' | 'login' | 'int' | 'number' | 'bool' | 'enum' | 'list' | 'actions' | 'condition' | 'branches' | 'map';
 
@@ -248,6 +248,7 @@ export const ACTION_TYPES: TypeDef[] = [
     f('cooldown_s', 'int', { min: 0, max: MAX_REWARD_COOLDOWN }),
   ]),
   action('lights', [
+    f('provider', 'enum', { values: LIGHTS_PROVIDERS }),
     f('device', 'text', { required: true, min: 1, max: 64 }),
     f('sku', 'text', { required: true, min: 1, max: 32 }),
     f('device_name', 'text', { max: 100 }),

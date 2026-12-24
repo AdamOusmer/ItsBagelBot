@@ -179,7 +179,7 @@ func (m configMigration) reply(group Group) replyMigration {
 
 func (m configMigration) migrateAdditionalReplies() error {
 	switch m.owner.ID {
-	case "govee":
+	case "govee", "hue":
 		m.reply(Group{MessageKey: "replyMessage", Fields: m.fields}).migrateString()
 		return m.migrateReplyArray(replyCollection{key: "bindings", group: Group{MessageKey: "replyMessage", Fields: m.fields}})
 	case "channelpoints":

@@ -169,6 +169,9 @@ func fgConditionToNode(condition domain.Condition) (fgNodeSeed, bool) {
 
 func fgLightConfigOf(params map[string]any) FlowConfig {
 	config := FlowConfig{"device": fgStr(params["device"]), "sku": fgStr(params["sku"])}
+	if provider := fgStr(params["provider"]); provider != "" {
+		config["provider"] = provider
+	}
 	if dn := fgStr(params["device_name"]); dn != "" {
 		config["deviceName"] = dn
 	}

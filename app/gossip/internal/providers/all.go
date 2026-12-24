@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/gossip/internal/providers/custom"
 	"ItsBagelBot/app/gossip/internal/providers/fortnite"
 	"ItsBagelBot/app/gossip/internal/providers/govee"
+	"ItsBagelBot/app/gossip/internal/providers/hue"
 	"ItsBagelBot/app/gossip/internal/providers/hypixel"
 	"ItsBagelBot/app/gossip/internal/providers/mcsr"
 	"ItsBagelBot/app/gossip/internal/providers/paceman"
@@ -36,6 +37,7 @@ func All(cfg *config.Config, d provider.Deps) []provider.Provider {
 	out = appendFortnite(out, cfg, d, log)
 	out = appendCODM(out, cfg, d, log)
 	out = appendGovee(out, cfg, d, log)
+	out = appendHue(out, cfg, d, log)
 	out = appendClashRoyale(out, cfg, d, log)
 	out = appendValorant(out, cfg, d, log)
 	out = appendSpotify(out, cfg, d, log)
@@ -119,6 +121,20 @@ func appendGovee(out []provider.Provider, cfg *config.Config, d provider.Deps, l
 	return gated(out, log, d.GoveeKeys == nil, "govee provider disabled: no key resolver (modules govee RPC unwired)", govee.New, govee.Config{
 		BaseURL:   cfg.GoveeBaseURL,
 		RateLimit: cfg.GoveeRateLimit,
+	}, d)
+}
+
+func hueDisabled(cfg *config.Config, d provider.Deps) bool {
+	return d.HueKeys == nil || cfg.Hue.ClientID == "" || cfg.Hue.ClientSecret == ""
+}
+
+func appendHue(out []provider.Provider, cfg *config.Config, d provider.Deps, log *zap.Logger) []provider.Provider {
+	return gated(out, log, hueDisabled(cfg, d), "hue provider disabled: HUE_CLIENT_ID, HUE_CLIENT_SECRET or the modules hue RPC is missing", hue.New, hue.Config{
+		BaseURL:      cfg.Hue.BaseURL,
+		ClientID:     cfg.Hue.ClientID,
+		ClientSecret: cfg.Hue.ClientSecret,
+		RateLimit:    cfg.Hue.RateLimit,
+		DailyLimit:   cfg.Hue.DailyLimit,
 	}, d)
 }
 

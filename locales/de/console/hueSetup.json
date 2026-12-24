@@ -1,0 +1,13 @@
+{
+  "regionLabel": "Philips Hue einrichten",
+  "eyebrow": "Philips Hue",
+  "railConnect": "Hue verbinden",
+  "needBody": "Zuschauer geben Kanalpunkte aus, um die Farbe deiner Hue-Leuchten zu ändern. Ich helfe dir, sie zu verbinden, Schritt für Schritt.",
+  "needNoteBody": "Eine Hue Bridge, deren Leuchten bereits in der Hue-App eingerichtet sind, und ein Philips Hue-Konto, das sie auch unterwegs steuern kann. Leuchten, die du ohne Bridge über Bluetooth nutzt, funktionieren nicht.",
+  "start": "Hue einrichten",
+  "connectTitle": "Verbinde deine Hue Bridge.",
+  "connectBody": "Melde dich auf der Philips Hue-Website an und erlaube ItsBagelBot, deine Leuchten zu steuern. Danach kommst du direkt hierher zurück.",
+  "connectStored": "Die Verbindung wird verschlüsselt gespeichert und du kannst sie jederzeit trennen.",
+  "connectCta": "Hue verbinden",
+  "lightsBody": "Deine Hue Bridge ist verbunden. Weise als Nächstes einer Leuchte, einem Raum oder einer Zone eine Kanalpunkte-Belohnung zu, damit Zuschauer die Farbe ändern können."
+}

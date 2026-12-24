@@ -80,6 +80,7 @@ const DEFAULT_LIGHT_KELVIN = 4000;
 
 function lightParams(config: FlowConfig): Params {
   const params: Params = { device: str(config.device), sku: str(config.sku) };
+  if (str(config.provider)) params.provider = str(config.provider);
   if (str(config.deviceName)) params.device_name = str(config.deviceName);
   const extra = str(config.extraLights).split(',').filter(Boolean);
   if (extra.length) params.extra_lights = extra;

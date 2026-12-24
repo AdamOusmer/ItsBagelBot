@@ -89,6 +89,7 @@ function loyaltyConditionNode({ type, params = {} }: Condition): { type: string;
 
 function lightConfig(params: Params): FlowConfig {
   const config: FlowConfig = { device: str(params.device), sku: str(params.sku) };
+  if (str(params.provider)) config.provider = str(params.provider);
   if (str(params.device_name)) config.deviceName = str(params.device_name);
   const extra = (params.extra_lights ?? []) as string[];
   if (extra.length) config.extraLights = extra.join(',');

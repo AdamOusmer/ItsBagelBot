@@ -6,7 +6,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { actionPayload, type ActionOk, type GoveeDevice } from '@bagel/kit';
+  import { actionPayload, type ActionOk } from '@bagel/kit';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -15,7 +15,6 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
-  import Spinner from '@bagel/ui/svelte/Spinner.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
   import SetupNote from '@bagel/ui/svelte/SetupNote.svelte';
@@ -24,10 +23,11 @@
   import SetupIllustration from '@bagel/ui/drawings/SetupIllustration.svelte';
   import LightArt from '@bagel/ui/drawings/LightArt.svelte';
   import SetupAskAi from '#lib/components/shared/SetupAskAi.svelte';
+  import LightsFound from '../lights/LightsFound.svelte';
+  import type { LightDevices } from '../lights/lights';
 
-  type DeviceList = { devices: GoveeDevice[]; error?: string; code?: 'key_rejected' | 'unreachable' };
   let { name, devices, onFinish }: {
-    name: string; devices: DeviceList | Promise<DeviceList>; onFinish: () => void;
+    name: string; devices: LightDevices | Promise<LightDevices>; onFinish: () => void;
   } = $props();
   const { t } = getI18n();
   let step = $state(0);
@@ -42,7 +42,6 @@
   let sequenceKey = $state(0);
   let done = $state(false);
   let saving = $state(false);
-  let refreshing = $state(false);
   let saveError = $state('');
   let notice = $state('');
   const message = $derived(saveError || notice);
@@ -88,14 +87,6 @@
       await finish();
     };
   };
-  async function refreshLights() {
-    refreshing = true;
-    try {
-      await invalidateAll();
-    } finally {
-      refreshing = false;
-    }
-  }
 </script>
 
 <SetupStage
@@ -156,35 +147,11 @@
           <SetupActions><Button variant="ghost" onclick={() => go(1)} disabled={saving}>{t('onboarding.back')}</Button><Button type="submit" busy={saving}>{t('goveeSetup.saveContinue')} →</Button></SetupActions>
         </form>
       {:else}
-        <div class="lights-found">
-          {#await devices}
-            <div class="state" role="status"><Spinner /><Text as="span" size="sm" tone="muted">{t('govee.loadingLights')}</Text></div>
-          {:then dr}
-            {@const lights = (dr.devices ?? []).filter((d) => d.color)}
-            {#if dr.error}
-              <Text size="sm" tone="muted">{t(dr.code === 'key_rejected' ? 'goveeSetup.devicesKeyRejected' : 'govee.devicesError')}</Text>
-            {:else if (dr.devices ?? []).length === 0}
-              <Text size="sm" tone="muted">{t('govee.noDevicesBody')}</Text>
-            {:else if lights.length === 0}
-              <Text size="sm" tone="muted">{t('govee.noLightsBody')}</Text>
-            {:else}
-              <Text size="sm" tone="muted">{t('goveeSetup.lightsFound', { n: lights.length })}</Text>
-              <ul class="devices">{#each lights.slice(0, 3) as d (d.device)}<li><Text size="sm" truncate>{d.name || d.sku}</Text></li>{/each}</ul>
-              {#if lights.length > 3}<Text size="sm" tone="muted">{t('goveeSetup.lightsMore', { n: lights.length - 3 })}</Text>{/if}
-            {/if}
-          {:catch}
-            <Text size="sm" tone="muted">{t('govee.devicesError')}</Text>
-          {/await}
-        </div>
-        <SetupActions>
-          {#await devices then dr}
-            {#if dr.error && dr.code === 'key_rejected'}<Button variant="ghost" onclick={() => { done = false; void go(2); }}>{t('goveeSetup.railPaste')}</Button>{/if}
-            {#if dr.error || !(dr.devices ?? []).some((d) => d.color)}<Button variant="secondary" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>{/if}
-          {:catch}
-            <Button variant="secondary" busy={refreshing} onclick={refreshLights}>{t('govee.noLightsCta')}</Button>
-          {/await}
-          <Button onclick={onFinish}>{t('goveeSetup.readyCta')} →</Button>
-        </SetupActions>
+        <LightsFound brand="govee" {devices} rejectedText={t('goveeSetup.devicesKeyRejected')} {onFinish}>
+          {#snippet rejectedAction()}
+            <Button variant="ghost" onclick={() => { done = false; void go(2); }}>{t('goveeSetup.railPaste')}</Button>
+          {/snippet}
+        </LightsFound>
       {/if}
       {#snippet status()}
         {#if message}<AlertBanner tone={saveError ? 'danger' : 'warning'} flush>{message}</AlertBanner>{/if}
@@ -197,7 +164,4 @@
   .block { display: grid; gap: 8px; }
   .path-arrow { color: var(--bb-muted); margin-inline: 10px; }
   form { --field-mb: 0; display: grid; gap: 14px; }
-  .lights-found { display: grid; gap: 8px; min-height: 96px; padding-block: 12px; border-block: 1px solid var(--bb-border); }
-  .state { display: flex; align-items: center; gap: 10px; }
-  .devices { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 </style>

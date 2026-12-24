@@ -24,9 +24,9 @@ type Request struct {
 	HoldS      int    `json:"hold_s,omitempty"`
 	HoldID     string `json:"hold_id,omitempty"`
 
-	Scene *GoveeScene `json:"scene,omitempty"`
+	Scene *LightScene `json:"scene,omitempty"`
 
-	Lights []GoveeLight `json:"lights,omitempty"`
+	Lights []Light `json:"lights,omitempty"`
 
 	Query    string `json:"query,omitempty"`
 	TrackID  string `json:"track_id,omitempty"`
@@ -205,7 +205,7 @@ type FortniteSessionReply struct {
 	Error       string  `json:"error,omitempty"`
 }
 
-type GoveeDevice struct {
+type LightDevice struct {
 	Device     string `json:"device"`
 	SKU        string `json:"sku"`
 	Name       string `json:"name"`
@@ -216,18 +216,18 @@ type GoveeDevice struct {
 	KelvinMax  int    `json:"kelvin_max,omitempty"`
 }
 
-type GoveeLight struct {
+type Light struct {
 	Device string `json:"device"`
 	SKU    string `json:"sku"`
 }
 
-type GoveeDevicesReply struct {
-	Devices     []GoveeDevice `json:"devices"`
+type LightDevicesReply struct {
+	Devices     []LightDevice `json:"devices"`
 	Error       string        `json:"error,omitempty"`
 	KeyRejected bool          `json:"key_rejected,omitempty"`
 }
 
-type GoveeScene struct {
+type LightScene struct {
 	ID       string           `json:"id,omitempty"`
 	Name     string           `json:"name,omitempty"`
 	Type     string           `json:"type"`
@@ -235,33 +235,43 @@ type GoveeScene struct {
 	Value    codec.RawMessage `json:"value"`
 }
 
-type GoveeScenesReply struct {
-	Scenes      []GoveeScene `json:"scenes"`
+type LightScenesReply struct {
+	Scenes      []LightScene `json:"scenes"`
 	Error       string       `json:"error,omitempty"`
 	KeyRejected bool         `json:"key_rejected,omitempty"`
 }
 
-type GoveeControlReply struct {
+type LightControlReply struct {
 	OK           bool   `json:"ok"`
 	Error        string `json:"error,omitempty"`
 	SceneApplied bool   `json:"scene_applied,omitempty"`
 }
 
-type GoveeLightState struct {
-	Online     bool `json:"online"`
-	Power      bool `json:"power"`
-	Brightness int  `json:"brightness,omitempty"`
-	ColorRGB   int  `json:"color_rgb,omitempty"`
-	Kelvin     int  `json:"kelvin,omitempty"`
-}
-
-type GoveeRestoreReply struct {
+type LightRestoreReply struct {
 	OK           bool   `json:"ok"`
 	Error        string `json:"error,omitempty"`
 	RateLimited  bool   `json:"rate_limited,omitempty"`
 	RetryAfterMS int64  `json:"retry_after_ms,omitempty"`
 	Restored     int    `json:"restored,omitempty"`
 }
+
+const (
+	LightsBusy   = "too many light changes, slow down"
+	GoveeNoKey   = "no Govee API key on file"
+	HueNoAccount = "no Hue connection on file"
+	HueReconnect = "reconnect Hue in the dashboard"
+)
+
+type HueExchangeReply struct {
+	RefreshToken string `json:"refresh_token,omitempty"`
+	AppKey       string `json:"app_key,omitempty"`
+	Error        string `json:"error,omitempty"`
+}
+
+const (
+	HueCodeSignIn = "oauth"
+	HueCodeBridge = "bridge"
+)
 
 type SpotifyTrack struct {
 	ID         string   `json:"id"`

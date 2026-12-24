@@ -22,6 +22,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/feedreceipt"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
+	"ItsBagelBot/app/db/modules/ent/huecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
 	"ItsBagelBot/app/db/modules/ent/quote"
 	"ItsBagelBot/app/db/modules/ent/spotifycredential"
@@ -59,6 +60,8 @@ type Client struct {
 	GiveawayWinner *GiveawayWinnerClient
 	// GoveeCredential is the client for interacting with the GoveeCredential builders.
 	GoveeCredential *GoveeCredentialClient
+	// HueCredential is the client for interacting with the HueCredential builders.
+	HueCredential *HueCredentialClient
 	// Modules is the client for interacting with the Modules builders.
 	Modules *ModulesClient
 	// Quote is the client for interacting with the Quote builders.
@@ -89,6 +92,7 @@ func (c *Client) init() {
 	c.FeedReceipt = NewFeedReceiptClient(c.config)
 	c.GiveawayWinner = NewGiveawayWinnerClient(c.config)
 	c.GoveeCredential = NewGoveeCredentialClient(c.config)
+	c.HueCredential = NewHueCredentialClient(c.config)
 	c.Modules = NewModulesClient(c.config)
 	c.Quote = NewQuoteClient(c.config)
 	c.SpotifyCredential = NewSpotifyCredentialClient(c.config)
@@ -196,6 +200,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		FeedReceipt:        NewFeedReceiptClient(cfg),
 		GiveawayWinner:     NewGiveawayWinnerClient(cfg),
 		GoveeCredential:    NewGoveeCredentialClient(cfg),
+		HueCredential:      NewHueCredentialClient(cfg),
 		Modules:            NewModulesClient(cfg),
 		Quote:              NewQuoteClient(cfg),
 		SpotifyCredential:  NewSpotifyCredentialClient(cfg),
@@ -230,6 +235,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		FeedReceipt:        NewFeedReceiptClient(cfg),
 		GiveawayWinner:     NewGiveawayWinnerClient(cfg),
 		GoveeCredential:    NewGoveeCredentialClient(cfg),
+		HueCredential:      NewHueCredentialClient(cfg),
 		Modules:            NewModulesClient(cfg),
 		Quote:              NewQuoteClient(cfg),
 		SpotifyCredential:  NewSpotifyCredentialClient(cfg),
@@ -265,8 +271,8 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Automation, c.ChannelFeedCounter, c.CommandCursor, c.CooldownClaim,
 		c.Countdown, c.CountdownDelivery, c.CountdownOperation, c.FeedCounter,
-		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote,
-		c.SpotifyCredential, c.Variable,
+		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.HueCredential, c.Modules,
+		c.Quote, c.SpotifyCredential, c.Variable,
 	} {
 		n.Use(hooks...)
 	}
@@ -278,8 +284,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Automation, c.ChannelFeedCounter, c.CommandCursor, c.CooldownClaim,
 		c.Countdown, c.CountdownDelivery, c.CountdownOperation, c.FeedCounter,
-		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.Modules, c.Quote,
-		c.SpotifyCredential, c.Variable,
+		c.FeedReceipt, c.GiveawayWinner, c.GoveeCredential, c.HueCredential, c.Modules,
+		c.Quote, c.SpotifyCredential, c.Variable,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -310,6 +316,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GiveawayWinner.mutate(ctx, m)
 	case *GoveeCredentialMutation:
 		return c.GoveeCredential.mutate(ctx, m)
+	case *HueCredentialMutation:
+		return c.HueCredential.mutate(ctx, m)
 	case *ModulesMutation:
 		return c.Modules.mutate(ctx, m)
 	case *QuoteMutation:
@@ -1786,6 +1794,139 @@ func (c *GoveeCredentialClient) mutate(ctx context.Context, m *GoveeCredentialMu
 	}
 }
 
+// HueCredentialClient is a client for the HueCredential schema.
+type HueCredentialClient struct {
+	config
+}
+
+// NewHueCredentialClient returns a client for the HueCredential from the given config.
+func NewHueCredentialClient(c config) *HueCredentialClient {
+	return &HueCredentialClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `huecredential.Hooks(f(g(h())))`.
+func (c *HueCredentialClient) Use(hooks ...Hook) {
+	c.hooks.HueCredential = append(c.hooks.HueCredential, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `huecredential.Intercept(f(g(h())))`.
+func (c *HueCredentialClient) Intercept(interceptors ...Interceptor) {
+	c.inters.HueCredential = append(c.inters.HueCredential, interceptors...)
+}
+
+// Create returns a builder for creating a HueCredential entity.
+func (c *HueCredentialClient) Create() *HueCredentialCreate {
+	mutation := newHueCredentialMutation(c.config, OpCreate)
+	return &HueCredentialCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of HueCredential entities.
+func (c *HueCredentialClient) CreateBulk(builders ...*HueCredentialCreate) *HueCredentialCreateBulk {
+	return &HueCredentialCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *HueCredentialClient) MapCreateBulk(slice any, setFunc func(*HueCredentialCreate, int)) *HueCredentialCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &HueCredentialCreateBulk{err: fmt.Errorf("calling to HueCredentialClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*HueCredentialCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &HueCredentialCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for HueCredential.
+func (c *HueCredentialClient) Update() *HueCredentialUpdate {
+	mutation := newHueCredentialMutation(c.config, OpUpdate)
+	return &HueCredentialUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *HueCredentialClient) UpdateOne(_m *HueCredential) *HueCredentialUpdateOne {
+	mutation := newHueCredentialMutation(c.config, OpUpdateOne, withHueCredential(_m))
+	return &HueCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *HueCredentialClient) UpdateOneID(id int) *HueCredentialUpdateOne {
+	mutation := newHueCredentialMutation(c.config, OpUpdateOne, withHueCredentialID(id))
+	return &HueCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for HueCredential.
+func (c *HueCredentialClient) Delete() *HueCredentialDelete {
+	mutation := newHueCredentialMutation(c.config, OpDelete)
+	return &HueCredentialDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *HueCredentialClient) DeleteOne(_m *HueCredential) *HueCredentialDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *HueCredentialClient) DeleteOneID(id int) *HueCredentialDeleteOne {
+	builder := c.Delete().Where(huecredential.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &HueCredentialDeleteOne{builder}
+}
+
+// Query returns a query builder for HueCredential.
+func (c *HueCredentialClient) Query() *HueCredentialQuery {
+	return &HueCredentialQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeHueCredential},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a HueCredential entity by its id.
+func (c *HueCredentialClient) Get(ctx context.Context, id int) (*HueCredential, error) {
+	return c.Query().Where(huecredential.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *HueCredentialClient) GetX(ctx context.Context, id int) *HueCredential {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *HueCredentialClient) Hooks() []Hook {
+	return c.hooks.HueCredential
+}
+
+// Interceptors returns the client interceptors.
+func (c *HueCredentialClient) Interceptors() []Interceptor {
+	return c.inters.HueCredential
+}
+
+func (c *HueCredentialClient) mutate(ctx context.Context, m *HueCredentialMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&HueCredentialCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&HueCredentialUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&HueCredentialUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&HueCredentialDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown HueCredential mutation op: %q", m.Op())
+	}
+}
+
 // ModulesClient is a client for the Modules schema.
 type ModulesClient struct {
 	config
@@ -2323,13 +2464,13 @@ type (
 	hooks struct {
 		Automation, ChannelFeedCounter, CommandCursor, CooldownClaim, Countdown,
 		CountdownDelivery, CountdownOperation, FeedCounter, FeedReceipt,
-		GiveawayWinner, GoveeCredential, Modules, Quote, SpotifyCredential,
-		Variable []ent.Hook
+		GiveawayWinner, GoveeCredential, HueCredential, Modules, Quote,
+		SpotifyCredential, Variable []ent.Hook
 	}
 	inters struct {
 		Automation, ChannelFeedCounter, CommandCursor, CooldownClaim, Countdown,
 		CountdownDelivery, CountdownOperation, FeedCounter, FeedReceipt,
-		GiveawayWinner, GoveeCredential, Modules, Quote, SpotifyCredential,
-		Variable []ent.Interceptor
+		GiveawayWinner, GoveeCredential, HueCredential, Modules, Quote,
+		SpotifyCredential, Variable []ent.Interceptor
 	}
 )

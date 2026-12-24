@@ -80,11 +80,8 @@ var replySpecs = map[string]module.Spec{
 		{Name: "counter", Doc: "the bound counter's new value (only when the binding has one)"},
 		{Name: "points", Doc: "the loyalty points the binding awards (only when positive)"},
 	}},
-	"govee.reply": {Entries: []module.SpecEntry{
-		{Name: "user", Doc: "the redeemer's display name"},
-		{Name: "input", Doc: "the text the redeemer typed, sanitized (see sanitizeRewardInput)"},
-		{Name: "color", Doc: "the resolved colour name"},
-	}},
+	"govee.reply": {Entries: lightsReplyTokens},
+	"hue.reply":   {Entries: lightsReplyTokens},
 	"songqueue.redeem": {Entries: []module.SpecEntry{
 		{Name: "user", Doc: "the redeemer's display name"},
 		{Name: "track", Doc: "the queued track's title"},

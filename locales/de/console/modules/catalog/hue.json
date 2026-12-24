@@ -1,0 +1,13 @@
+{
+  "label": "Philips Hue",
+  "tagline": "Lass Zuschauer deine Philips Hue-Leuchten mit Kanalpunkten umfärben.",
+  "description": "Zuschauer lösen eine Kanalpunkte-Belohnung ein und geben eine Farbe an (einen Namen wie „blue“ oder einen Hex-Wert wie #00ccff). Der Bot stellt diese Farbe an einer Hue-Leuchte, in einem Raum oder in einer Zone ein. Nur live: Einlösungen außerhalb des Streams werden automatisch durch Punkterückgabe aufgehoben. So verbindest du dich: Öffne die Hue-App und prüfe, ob deine Bridge auch unterwegs funktioniert. Drücke dann auf dieser Seite auf Verbinden und melde dich mit deinem Hue-Konto an. Wähle danach aus, was gesteuert werden soll, und erstelle die Belohnung.",
+  "replies": {
+    "reply": {
+      "label": "Erfolgsantwort",
+      "tagline": "Was der Bot nach dem Ändern der Leuchten postet.",
+      "event": "beim Einlösen",
+      "defaultMessage": "@{user} hat die Leuchten auf {color} gestellt!"
+    }
+  }
+}

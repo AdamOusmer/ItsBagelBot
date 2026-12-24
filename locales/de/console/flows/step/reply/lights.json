@@ -1,6 +1,6 @@
 {
   "label": "Lichter einstellen",
-  "summary": "Farbe, Szene, Weiß oder Ein und Aus für Govee-Lichter",
+  "summary": "Farbe, Szene, Weiß oder Ein und Aus für deine Lichter",
   "field": {
     "device": {
       "label": "Licht"
@@ -41,6 +41,7 @@
   },
   "noColors": "Dieses Licht unterstützt keine Farben",
   "noWarmth": "Dieses Licht hat kein einstellbares Weiß",
-  "noLights": "Keine steuerbaren Govee-Lichter gefunden.",
-  "noLightsBody": "Füge deinem Govee-Konto in der Govee-App ein Licht hinzu."
+  "noHueScenes": "Hue-Szenen gehören zu einem Raum oder einer Zone, wähle hier also eines davon aus",
+  "noLights": "Keine steuerbaren Lichter gefunden.",
+  "noLightsBody": "Füge in deiner Govee- oder Hue-App ein Licht hinzu und aktualisiere dann."
 }

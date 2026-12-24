@@ -11,37 +11,37 @@ import (
 
 func (d RewardDraft) save(existing string) RewardSave {
 	draft := RewardSaveDraft{Title: d.Title, Cost: float64(d.Cost), Color: d.Color, Cooldown: float64(d.Cooldown)}
-	return RewardSave{Draft: draft, Prompt: goveePrompt, ExistingID: RewardID(existing)}
+	return RewardSave{Draft: draft, Prompt: lightPrompt, ExistingID: RewardID(existing)}
 }
 
-func (d RewardDraft) binding(reward MirroredReward) GoveeRewardBinding {
-	mirrored := GoveeReward{RewardID: reward.RewardID, Title: reward.Title, Cost: reward.Cost, Color: reward.Color, Cooldown: reward.Cooldown}
-	return GoveeRewardBinding{OnRedeem: d.OnRedeem, RewardID: reward.RewardID, Reward: &mirrored, AllowOffline: d.AllowOffline, AllowOff: d.AllowOff, ReplyMessage: d.ReplyMessage}
+func (d RewardDraft) binding(reward MirroredReward) LightRewardBinding {
+	mirrored := LightReward{RewardID: reward.RewardID, Title: reward.Title, Cost: reward.Cost, Color: reward.Color, Cooldown: reward.Cooldown}
+	return LightRewardBinding{OnRedeem: d.OnRedeem, RewardID: reward.RewardID, Reward: &mirrored, AllowOffline: d.AllowOffline, AllowOff: d.AllowOff, ReplyMessage: d.ReplyMessage}
 }
 
-func (b *GoveeRewardBinding) refresh(live LiveRewards) {
+func (b *LightRewardBinding) refresh(live LiveRewards) {
 	stored := MirroredReward{RewardID: b.RewardID}
 	if b.Reward != nil {
 		stored.Color = b.Reward.Color
 	}
 	if remote, ok := live.mirror(stored); ok {
-		reward := GoveeReward(remote)
+		reward := LightReward(remote)
 		b.Reward = &reward
 	}
 }
 
-func (v GoveeView) linked() []*GoveeRewardBinding {
-	linked := make([]*GoveeRewardBinding, 0, len(v.Bindings)+len(v.Groups))
+func (v LightView) linked() []*LightRewardBinding {
+	linked := make([]*LightRewardBinding, 0, len(v.Bindings)+len(v.Groups))
 	for i := range v.Bindings {
-		linked = append(linked, &v.Bindings[i].GoveeRewardBinding)
+		linked = append(linked, &v.Bindings[i].LightRewardBinding)
 	}
 	for i := range v.Groups {
-		linked = append(linked, &v.Groups[i].GoveeRewardBinding)
+		linked = append(linked, &v.Groups[i].LightRewardBinding)
 	}
 	return linked
 }
 
-func (g *GoveeStore) ReadLive(ctx context.Context) (GoveeView, error) {
+func (g *LightStore) ReadLive(ctx context.Context) (LightView, error) {
 	view, err := g.Read(ctx)
 	linked := view.linked()
 	if err != nil || len(linked) == 0 {
@@ -54,13 +54,13 @@ func (g *GoveeStore) ReadLive(ctx context.Context) (GoveeView, error) {
 	return view, nil
 }
 
-func (g *GoveeStore) SaveReward(ctx context.Context, device gossiprpc.GoveeDevice, draft RewardDraft) (*RewardFailure, error) {
+func (g *LightStore) SaveReward(ctx context.Context, device gossiprpc.LightDevice, draft RewardDraft) (*RewardFailure, error) {
 	view, err := g.Read(ctx)
 	if err != nil {
 		return nil, err
 	}
 	existing := ""
-	kept := []GoveeBinding{}
+	kept := []LightBinding{}
 	for _, binding := range view.Bindings {
 		if binding.Device == device.Device {
 			existing = binding.RewardID
@@ -69,13 +69,13 @@ func (g *GoveeStore) SaveReward(ctx context.Context, device gossiprpc.GoveeDevic
 		kept = append(kept, binding)
 	}
 	return g.svc.SaveRewardFlow(ctx, g.userID, draft.save(existing), func(reward MirroredReward) error {
-		bound := GoveeBinding{GoveeRewardBinding: draft.binding(reward), Device: device.Device, SKU: device.SKU, DeviceName: device.Name}
+		bound := LightBinding{LightRewardBinding: draft.binding(reward), Device: device.Device, SKU: device.SKU, DeviceName: device.Name}
 		view.Bindings = append(kept, bound)
 		return g.writeConfig(ctx, view)
 	})
 }
 
-func (g *GoveeStore) SaveGroup(ctx context.Context, group GoveeGroupInput, draft RewardDraft) (*RewardFailure, error) {
+func (g *LightStore) SaveGroup(ctx context.Context, group LightGroupInput, draft RewardDraft) (*RewardFailure, error) {
 	view, err := g.Read(ctx)
 	if err != nil {
 		return nil, err
@@ -87,13 +87,13 @@ func (g *GoveeStore) SaveGroup(ctx context.Context, group GoveeGroupInput, draft
 		}
 	}
 	return g.svc.SaveRewardFlow(ctx, g.userID, draft.save(existing), func(reward MirroredReward) error {
-		next := GoveeGroup{GoveeRewardBinding: draft.binding(reward), Name: group.Name, Lights: group.Lights}
+		next := LightGroup{LightRewardBinding: draft.binding(reward), Name: group.Name, Lights: group.Lights}
 		view.Groups = replaceGroup(view.Groups, existing, next)
 		return g.writeConfig(ctx, view)
 	})
 }
 
-func replaceGroup(groups []GoveeGroup, existing string, next GoveeGroup) []GoveeGroup {
+func replaceGroup(groups []LightGroup, existing string, next LightGroup) []LightGroup {
 	for i, saved := range groups {
 		if existing != "" && saved.RewardID == existing {
 			groups[i] = next
@@ -103,12 +103,12 @@ func replaceGroup(groups []GoveeGroup, existing string, next GoveeGroup) []Govee
 	return append(groups, next)
 }
 
-func (g *GoveeStore) DeleteGroup(ctx context.Context, rewardID string) (*RewardFailure, error) {
+func (g *LightStore) DeleteGroup(ctx context.Context, rewardID string) (*RewardFailure, error) {
 	view, err := g.Read(ctx)
 	if err != nil {
 		return nil, err
 	}
-	kept := []GoveeGroup{}
+	kept := []LightGroup{}
 	for _, saved := range view.Groups {
 		if saved.RewardID != rewardID {
 			kept = append(kept, saved)
@@ -117,15 +117,15 @@ func (g *GoveeStore) DeleteGroup(ctx context.Context, rewardID string) (*RewardF
 	if len(kept) == len(view.Groups) {
 		return nil, nil
 	}
-	return g.deleteThenWrite(ctx, view, rewardID, func(v *GoveeView) { v.Groups = kept })
+	return g.deleteThenWrite(ctx, view, rewardID, func(v *LightView) { v.Groups = kept })
 }
 
-func (g *GoveeStore) DeleteReward(ctx context.Context, deviceID string) (*RewardFailure, error) {
+func (g *LightStore) DeleteReward(ctx context.Context, deviceID string) (*RewardFailure, error) {
 	view, err := g.Read(ctx)
 	if err != nil {
 		return nil, err
 	}
-	kept, rewardID, found := []GoveeBinding{}, "", false
+	kept, rewardID, found := []LightBinding{}, "", false
 	for _, binding := range view.Bindings {
 		if binding.Device == deviceID {
 			rewardID, found = binding.RewardID, true
@@ -136,10 +136,10 @@ func (g *GoveeStore) DeleteReward(ctx context.Context, deviceID string) (*Reward
 	if !found {
 		return nil, nil
 	}
-	return g.deleteThenWrite(ctx, view, rewardID, func(v *GoveeView) { v.Bindings = kept })
+	return g.deleteThenWrite(ctx, view, rewardID, func(v *LightView) { v.Bindings = kept })
 }
 
-func (g *GoveeStore) deleteThenWrite(ctx context.Context, view GoveeView, rewardID string, apply func(*GoveeView)) (*RewardFailure, error) {
+func (g *LightStore) deleteThenWrite(ctx context.Context, view LightView, rewardID string, apply func(*LightView)) (*RewardFailure, error) {
 	if rewardID != "" {
 		if failure, err := g.svc.DeleteRemoteReward(ctx, g.userID, RewardID(rewardID)); err != nil || failure != nil {
 			return failure, err

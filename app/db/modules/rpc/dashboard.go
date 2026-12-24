@@ -37,6 +37,9 @@ func SubscribeDashboard(w Wiring, prefix string) error {
 	if err := wireGovee(w.RPCWiring, w.Repo.Govee()); err != nil {
 		return err
 	}
+	if err := wireHue(w.RPCWiring, w.Repo.Hue()); err != nil {
+		return err
+	}
 	return wireSpotify(w.RPCWiring, w.Repo.Spotify())
 }
 

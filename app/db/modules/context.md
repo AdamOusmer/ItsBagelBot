@@ -7,7 +7,7 @@ Agent guide for `app/db/modules`. For unfamiliar terms see [shared vocabulary](.
 Owns broadcaster module enablement/config JSON, channel quote books, channel
 giveaway winners, lifetime personality feed tallies, recipe variables, named
 countdowns, recipe cooldown windows over one day,
-and sealed Govee/Spotify credentials in the MySQL schema selected by `DB_SCHEMA`.
+and sealed Govee, Philips Hue and Spotify credentials in the MySQL schema selected by `DB_SCHEMA`.
 Sesame implements module behavior, Gossip contacts external integrations, and
 Projector maintains the shared configuration projection.
 Loyalty module configuration lives here, but balances/counters live in Loyalty.
@@ -41,7 +41,7 @@ Loyalty module configuration lives here, but balances/counters live in Loyalty.
 | [repository/giveaway_winners.go](repository/giveaway_winners.go) | Winner records, delivery updates, paged history and recent winner checks. |
 | [repository/personality.go](repository/personality.go) | Atomic feed increments, receipts and leaderboard reads. |
 | [repository/personality_slots.go](repository/personality_slots.go) | Global feed slots, total reads and additive slot initialization. |
-| [repository/govee.go](repository/govee.go), [spotify.go](repository/spotify.go) | AEAD key/token/app custody and safe status metadata. |
+| [repository/govee.go](repository/govee.go), [hue.go](repository/hue.go), [spotify.go](repository/spotify.go) | AEAD key/token/app custody and safe status metadata. |
 | [repository/variables.go](repository/variables.go) | Recipe variables with the per-channel name budget. |
 | [repository/cooldowns.go](repository/cooldowns.go) | Long window claims, releases and extensions under Ent row locks. Cleanup selects bounded ID batches and checks expiry again on delete. |
 | [repository/countdown.go](repository/countdown.go) | Named countdowns, leased completion delivery and 31-day operation replay ledger. |
@@ -52,7 +52,7 @@ Loyalty module configuration lives here, but balances/counters live in Loyalty.
 | [rpc/dashboard.go](rpc/dashboard.go) | Module list/upsert/patch and integration-custody wiring. |
 | [rpc/quotes.go](rpc/quotes.go), [personality.go](rpc/personality.go) | Quote and feed RPC surfaces. |
 | [rpc/giveaway.go](rpc/giveaway.go) | Winner record, delivery, history and eligibility lookup RPCs. |
-| [rpc/govee.go](rpc/govee.go), [spotify.go](rpc/spotify.go) | Dashboard credential setup plus internal unseal verbs. |
+| [rpc/govee.go](rpc/govee.go), [hue.go](rpc/hue.go), [spotify.go](rpc/spotify.go) | Dashboard credential setup plus internal unseal verbs. |
 | [ent/schema/](ent/schema/) | Durable entity schemas. Other Ent files are generated. |
 
 Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
@@ -83,7 +83,7 @@ Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
   string-valued JSON. The Chat Alerts and Voice pages both edit `cheerTts` and
   `subTts`. Sesame applies defaults for missing keys on existing rows. Users owns
   the master voice switch and allowance.
-- Govee/Spotify use optional `TINK_KEYSET_PATH` custody, with distinct internal
+- Govee, Philips Hue and Spotify use optional `TINK_KEYSET_PATH` custody, with distinct internal
   decrypt surfaces for Gossip. Read the RPC files for subject environment overrides.
 
 ## Invariants and pitfalls
@@ -96,8 +96,8 @@ Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
   as absence. Deletion captures module/credential/quote rows, checks account
   incarnation, then transactionally deletes only unchanged captured rows.
   Newer stamped loyalty state prevents stale cleanup of a replacement account.
-- Module configs are cleartext projections. Store Govee keys, Spotify refresh
-  tokens and client secrets only through the custody repositories; AEAD labels
+- Module configs are cleartext projections. Store Govee keys, Hue and Spotify refresh
+  tokens, Hue bridge keys and client secrets only through the custody repositories; AEAD labels
   distinguish secret types and owning broadcasters.
 - Each broadcaster supplies their own Spotify app. Unknown stored scopes mean
   stale consent, not fully granted permissions. Rotation checks the previous token;

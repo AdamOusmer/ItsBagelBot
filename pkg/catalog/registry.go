@@ -32,6 +32,7 @@ const (
 	ModRaffle        = "raffle"
 	ModQuotes        = "quotes"
 	ModGovee         = "govee"
+	ModHue           = "hue"
 	ModGiveaway      = "giveaway"
 	ModSongqueue     = "songqueue"
 	ModStream        = "stream"
@@ -67,6 +68,7 @@ var moduleCatalog = func() []ModuleDef {
 		raffleModule,
 		quotesModule,
 		goveeModule,
+		hueModule,
 		songqueueModule,
 	)
 	out := make([]ModuleDef, len(defs))

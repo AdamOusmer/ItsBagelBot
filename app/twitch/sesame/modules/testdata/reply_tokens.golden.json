@@ -58,6 +58,11 @@
       "input",
       "user"
     ],
+    "hue.reply": [
+      "color",
+      "input",
+      "user"
+    ],
     "mcsr.elo": [
       "country",
       "draws",

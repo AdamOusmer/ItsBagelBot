@@ -113,7 +113,7 @@ export type FieldSpec = { when?: FieldGate | readonly FieldGate[]; whenTrigger?:
   | { key: string; type: 'color' }
   | (Typed & { type: 'login' })
   | { key: 'who'; type: 'target' }
-  | { key: string; type: 'goveeLight' }
+  | { key: string; type: 'light' }
   | { key: string; type: 'choice'; source: ChoiceSource; nameKey?: string }
   | { key: string; type: 'reward' }
 );
@@ -469,7 +469,7 @@ const STEP_DEFINITIONS: readonly StepDefinition[] = [
     slug: 'lights',
     icon: 'bulb',
     fields: [
-      { key: 'device', type: 'goveeLight' },
+      { key: 'device', type: 'light' },
       { key: 'mode', type: 'select', options: ['color', 'scene', 'white', 'on', 'off'] },
       { key: 'color', type: 'color', when: { key: 'mode', value: 'color' } },
       { key: 'scene', type: 'choice', source: 'scenes', nameKey: 'sceneName', when: { key: 'mode', value: 'scene' } },

@@ -29,7 +29,7 @@ var enums = map[enumGroup][]string{
 	"runtime":        {"active", "dormant", "blocked", "disabled", "recovering", "degraded"},
 	"game":           {"raffle", "mraffle", "duel", "gamble"},
 	"flow":           {"gamble", "duel_stake", "transfer", "adjust", "reward_grant", "raffle_payout"},
-	"feature":        {"channelpoints", "govee"},
+	"feature":        {"channelpoints", "govee", "hue"},
 	"login":          {"started", "ok", "declined", "oauth", "state", "bot", "scope", "link", "retry", "banned"},
 	"platform":       {"macos", "windows", "linux"},
 	"lifecycle":      {"signup", "onboarded", "bot_enabled", "bot_disabled", "revoked", "chat_banned", "dormant", "account_deleted", "access_restored", "unbanned", "woke"},
@@ -37,7 +37,7 @@ var enums = map[enumGroup][]string{
 	"tier":           {"free", "paid", "vip"},
 	"source":         {"tebex", "admin", "giveaway", "vip"},
 	"preset":         {"start-new", "integrate", "quiet", "import", "songs"},
-	"link":           {"spotify", "govee", "fetch_key"},
+	"link":           {"spotify", "govee", "hue", "fetch_key"},
 	"page":           {"commands", "leaderboard", "songqueue"},
 	"perm":           {"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"},
 	"flag":           {"online_only", "aliased", "cooldown", "counter"},
@@ -51,7 +51,7 @@ var enums = map[enumGroup][]string{
 	"onboard":        {"viewed", "consent_missing", "save_failed"},
 	"overlaySection": catalog.Enum(catalog.KindOverlaySection),
 	"overlayKind":    catalog.Enum(catalog.KindOverlayKind),
-	"section":        {"overview", "commands", "flows", "automations", "modules", "timers", "loyalty", "counters", "quotes", "songqueue", "channelpoints", "govee", "voice", "overlays", "billing", "settings", "access"},
+	"section":        {"overview", "commands", "flows", "automations", "modules", "timers", "loyalty", "counters", "quotes", "songqueue", "channelpoints", "govee", "hue", "voice", "overlays", "billing", "settings", "access"},
 }
 
 var roadmapEnums = []enumGroup{"tick", "opt", "rule", "runtime", "game", "flow", "feature", "login", "platform"}

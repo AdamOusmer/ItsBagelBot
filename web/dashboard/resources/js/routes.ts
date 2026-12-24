@@ -22,6 +22,7 @@ export const routeIds = {
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',
   Govee: '/(app)/govee',
+  Hue: '/(app)/hue',
   Billing: '/(app)/billing',
   ...(import.meta.env.DEV ? { BillingDemoCheckout: '/(app)/billing/demo-checkout' } : {}),
   Settings: '/(app)/settings',
@@ -38,6 +39,6 @@ export const dependencies: Record<string, string[]> = {
   'giveaways:live': ['live', 'serverNow'],
   'giveaways:settings': ['enabled', 'revision', 'config', 'disabledTriggers', 'degraded'],
   'giveaways:rounds': ['live', 'serverNow', 'history'],
-  'flows:govee': ['govee'],
+  'flows:lights': ['govee', 'hue'],
   'flows:choices': ['rewards', 'manageableRewards', 'counters', 'namedCooldowns', 'namedCountdowns', 'recipes']
 };

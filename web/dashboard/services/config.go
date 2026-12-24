@@ -16,7 +16,7 @@ import (
 type Subjects struct {
 	Broadcaster, Dashboard, Commands, Modules, Automations, Projector string
 	Outgress, OutgressRPC, Gossip, Loyalty, Overlays                  string
-	GoveeKey, SpotifyKey, Audit, Delegation, Notifications            string
+	GoveeKey, HueKey, SpotifyKey, Audit, Delegation, Notifications    string
 	Transactions, UsersMarketing, DashboardDevice, StreamInfo         string
 }
 
@@ -44,6 +44,7 @@ func loadSubjects(env *config.Env) Subjects {
 		Loyalty:         shared(conf.LoyaltyPrefix),
 		Overlays:        pick("NATS_OVERLAYS_SUBJECT_PREFIX", "rpc.overlays"),
 		GoveeKey:        pick("NATS_MODULES_GOVEE_SUBJECT_PREFIX", "rpc.modules.govee"),
+		HueKey:          pick("NATS_MODULES_HUE_SUBJECT_PREFIX", "rpc.modules.hue"),
 		SpotifyKey:      pick("NATS_MODULES_SPOTIFY_SUBJECT_PREFIX", "rpc.modules.spotify"),
 		Audit:           pick("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix),
 		Delegation:      pick("NATS_DELEGATION_SUBJECT_PREFIX", "rpc.delegation"),
@@ -90,6 +91,7 @@ type Config struct {
 	EdgePurge              EdgeCredentials
 	OverlaysInternal       OverlaysInternal
 	Replay                 ReplayApp
+	HueClientID            string
 	SpotifyRedirectURI     string
 	SpotifyScopes          []string
 	Origin                 string
@@ -126,6 +128,7 @@ func LoadConfig(env *config.Env) Config {
 			ApplicationID: env.String("NR_BROWSER_APPLICATION_ID", ""),
 			LicenseKey:    env.String("NR_BROWSER_LICENSE_KEY", ""),
 		},
+		HueClientID:            strings.TrimSpace(env.String("HUE_CLIENT_ID", "")),
 		SpotifyRedirectURI:     env.String("SPOTIFY_REDIRECT_URI", ""),
 		SpotifyScopes:          strings.Fields(env.String("DASHBOARD_SPOTIFY_SCOPES", strings.Join(defaultSpotifyScopes, " "))),
 		Origin:                 strings.TrimRight(env.String("ORIGIN", ""), "/"),

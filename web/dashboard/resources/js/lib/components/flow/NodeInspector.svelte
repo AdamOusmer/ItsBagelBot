@@ -39,7 +39,7 @@
   import ChoiceField from './ChoiceField.svelte';
   import FlowRehearsal from './FlowRehearsal.svelte';
   import RunOutcome from './RunOutcome.svelte';
-  import GoveeLightField from './GoveeLightField.svelte';
+  import LightDeviceField from './LightDeviceField.svelte';
   import RewardField from './RewardField.svelte';
   import UserField from './UserField.svelte';
   import TokenSuggestions from './TokenSuggestions.svelte';
@@ -336,7 +336,7 @@
     onremove(node.id);
   }
 
-  const OWN_ERROR_TYPES = new Set<FieldSpec['type']>(['choice', 'target', 'reward', 'goveeLight', 'login', 'duration', 'toggle']);
+  const OWN_ERROR_TYPES = new Set<FieldSpec['type']>(['choice', 'target', 'reward', 'light', 'login', 'duration', 'toggle']);
   function sharesNote(field: FieldSpec, hint: Hint): boolean {
     if (!hint || OWN_ERROR_TYPES.has(field.type)) return false;
     return !(field.type === 'template' && field.singleLine);
@@ -540,8 +540,8 @@
               <ChoiceField {node} {field} {label} {error} options={targetOptions(t, targetModesFor(flow, node))} id="{uid}-{field.key}" />
             {:else if field.type === 'reward'}
               <RewardField {node} {label} {tag} {error} settledByStep={hasRedemptionStep(flow.nodes)} id="{uid}-{field.key}" />
-            {:else if field.type === 'goveeLight'}
-              <GoveeLightField {node} {tag} fieldError={error} id="{uid}-{field.key}" onConfig={(config) => (node.config = config)} />
+            {:else if field.type === 'light'}
+              <LightDeviceField {node} {tag} fieldError={error} id="{uid}-{field.key}" onConfig={(config) => (node.config = config)} />
             {:else if field.type === 'login'}
               {#key node.id}
                 <UserField {node} id="{uid}-{field.key}" {label} {placeholder} tag={targetFieldFor(spec) ? undefined : tag} error={disabled ? undefined : error} fixedStatus={targetFieldFor(spec)} multiple={node.type === 'cond.user'} />

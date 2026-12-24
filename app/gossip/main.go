@@ -121,6 +121,9 @@ func wireKeyResolvers(w gossipWiring, deps *provider.Deps) {
 	if cfg.GoveeKeySubjectPrefix != "" {
 		deps.GoveeKeys = core.NewGoveeKeyClient(nc, cfg.GoveeKeySubjectPrefix)
 	}
+	if cfg.Hue.KeySubjectPrefix != "" {
+		deps.HueKeys = core.NewHueKeyClient(nc, cfg.Hue.KeySubjectPrefix)
+	}
 	if cfg.SpotifyKeySubjectPrefix != "" {
 		deps.SpotifyKeys = core.NewSpotifyKeyClient(nc, cfg.SpotifyKeySubjectPrefix)
 	}
