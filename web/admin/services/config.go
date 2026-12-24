@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/config"
 
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/env/conf"
 
 	"ItsBagelBot/web/console/platform/boot"
@@ -35,7 +36,7 @@ func loadSubjects(env *config.Env) Subjects {
 		Scale:         pick(env, "NATS_SHARD_SCALE_SUBJECT", "twitch.ingress.admin.shards.scale"),
 		Autoscale:     pick(env, "NATS_SHARD_AUTOSCALE_SUBJECT", "twitch.ingress.admin.shards.autoscale"),
 		Trials:        pick(env, "NATS_TRIAL_SUBJECT_PREFIX", "twitch.ingress.admin.trials"),
-		Status:        pick(env, "NATS_STATUS_SUBJECT_PREFIX", "twitch.ingress.status"),
+		Status:        pick(env, "NATS_STATUS_SUBJECT_PREFIX", subject.IngressStatusRoot),
 		User:          boot.Subject(env, conf.AdminUserPrefix),
 		Auth:          boot.Subject(env, conf.AdminAuthPrefix),
 		Audit:         boot.Subject(env, conf.AdminAuditPrefix),

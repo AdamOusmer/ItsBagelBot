@@ -21,10 +21,15 @@ type dispatchRuntime struct {
 	fakeRuntime
 	reads    int
 	revokeAt int
+	failAt   int
+	failure  error
 }
 
 func (r *dispatchRuntime) Get(context.Context, uint64) (channelruntime.Snapshot, error) {
 	r.reads++
+	if r.reads == r.failAt {
+		return channelruntime.Snapshot{}, r.failure
+	}
 	if r.reads == r.revokeAt {
 		r.snap.State.AdmissionGeneration++
 	}

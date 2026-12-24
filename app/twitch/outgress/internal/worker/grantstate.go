@@ -5,6 +5,7 @@ package worker
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -151,7 +152,7 @@ func (w *Worker) channelAttemptContext(ctx context.Context, broadcasterID string
 func (w *Worker) checkAttemptAdmission(ctx context.Context, payload *outgress.Message) error {
 	allowed, err := w.admitPayload(ctx, payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errAdmissionUnread, err)
 	}
 	if !allowed {
 		return errLifecycleStopped

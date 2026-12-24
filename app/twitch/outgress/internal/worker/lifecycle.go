@@ -16,7 +16,10 @@ import (
 
 const BotModerationSubject = subject.AuthzBotModeration
 
-var errLifecycleStopped = errors.New("channel lifecycle stopped execution")
+var (
+	errLifecycleStopped = errors.New("channel lifecycle stopped execution")
+	errAdmissionUnread  = errors.New("channel admission could not be read")
+)
 
 type admissionFence struct{ incarnation, generation int64 }
 type admissionFenceKey struct{}

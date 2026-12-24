@@ -16,7 +16,6 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
-// closeFaults says how many closes and rearms fail before Valkey answers again. An applied first close loses only its reply.
 type closeFaults struct {
 	closes, rearms int
 	applyFirst     bool

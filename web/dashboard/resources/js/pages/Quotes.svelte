@@ -36,7 +36,8 @@
     type ActionOk
   } from '@bagel/kit';
   import { QUOTES_MODULE } from '@bagel/kit/catalog/quotes';
-  import { MOD } from '@bagel/kit/catalog';  import type { QuoteView } from '#lib/wire/quotes';
+  import { MOD } from '@bagel/kit/catalog';
+  import type { QuoteView } from '#lib/wire/quotes';
   import QuoteRow from '#lib/components/quotes/QuoteRow.svelte';
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';

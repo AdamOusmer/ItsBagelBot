@@ -284,6 +284,9 @@ func (w *Worker) restoreReward(ctx context.Context, payload *outgress.Message, r
 	if err == nil || errors.Is(err, twitch.ErrRewardNotFound) {
 		return w.rewardSnapshots.clear(ctx, reward)
 	}
+	if errors.Is(err, errAdmissionUnread) {
+		return err
+	}
 	w.log.Warn("reward restore failed, keeping snapshot for the next stream end",
 		zap.String("broadcaster_id", payload.BroadcasterID),
 		zap.String("reward_id", rewardID),

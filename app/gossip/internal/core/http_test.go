@@ -245,7 +245,7 @@ func TestSSRFCheckVerdicts(t *testing.T) {
 		{"6to4 wrapped rfc1918 with a public decoy in the low bits", "https://[2002:a00:1::808:808]/x", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := SSRFCheck(mustURL(t, tc.url))
+			err := Egress{}.SSRFCheck(mustURL(t, tc.url))
 			if tc.ok {
 				assert.NoError(t, err)
 				return

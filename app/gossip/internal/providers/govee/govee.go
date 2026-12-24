@@ -66,7 +66,7 @@ type Config struct {
 	RateLimit float64
 }
 
-const providerName = "govee"
+const providerName = gossiprpc.ProviderGovee
 
 type api struct {
 	http    *core.HTTPClient
@@ -82,10 +82,10 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("devices").Timeout(devicesTimeout).Handle(p.devices)
-	b.Endpoint("scenes").Timeout(scenesTimeout).Handle(p.scenes)
-	b.Endpoint("control").Timeout(controlTimeout).Handle(p.control)
-	b.Endpoint("restore").Timeout(controlTimeout).Handle(p.restore)
+	b.Endpoint(gossiprpc.EndpointDevices).Timeout(devicesTimeout).Handle(p.devices)
+	b.Endpoint(gossiprpc.EndpointScenes).Timeout(scenesTimeout).Handle(p.scenes)
+	b.Endpoint(gossiprpc.EndpointControl).Timeout(controlTimeout).Handle(p.control)
+	b.Endpoint(gossiprpc.EndpointRestore).Timeout(controlTimeout).Handle(p.restore)
 	return b.Build()
 }
 

@@ -138,7 +138,7 @@ func (e Egress) SSRFCheck(u *url.URL) error {
 	if e.AllowPlainHTTP {
 		return nil
 	}
-	return SSRFCheck(u)
+	return ssrfCheck(u)
 }
 
 func (e Egress) warpAddr() string { return cmp.Or(e.WARPProxy, defaultWARPProxy) }
@@ -242,7 +242,7 @@ func transportShape(u *url.URL) error {
 	return nil
 }
 
-func SSRFCheck(u *url.URL) error {
+func ssrfCheck(u *url.URL) error {
 	if err := transportShape(u); err != nil {
 		return err
 	}

@@ -495,7 +495,7 @@ const EXTERNAL_SCOPE: SampleScope = {
   get: (token) => (token.payload === null || token.payload.trim() === '' ? null : URLFETCH_SAMPLE)
 };
 
-export interface SlashAction {
+interface SlashAction {
   mode: RehearsalMode;
   verb?: string;
   color?: string;
