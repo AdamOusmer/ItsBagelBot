@@ -270,7 +270,7 @@ test('seen is keyed by overlay, merged across clients and pruned of expired entr
 
 test('feed frames reach onFeed with their name and data', async () => {
   const h = await open();
-  const frames = { songs: { current: null }, mcsr: { active: true, elo: 1650, elo_change: -8, wins: 0, loses: 1, played: 1, best_ms: 0, recent: [{outcome: "loss", change: -8}] }, chat: { items: [] } };
+  const frames = { songs: { current: null }, mcsr: { active: true, elo: 1650, elo_change: -8, wins: 0, loses: 1, played: 1, best_ms: 0, recent: [{outcome: "loss", change: -8}] }, chat: { items: [] }, pet: { acts: [{ act: 'pat' }] } };
   Object.entries(frames).forEach(([name, data]) => h.sources[0].emit(name, data));
   assert.deepEqual(h.feeds, Object.entries(frames));
 });

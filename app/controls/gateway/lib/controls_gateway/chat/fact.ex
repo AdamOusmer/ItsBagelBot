@@ -13,13 +13,14 @@ defmodule ControlsGateway.Chat.Fact do
   @color ~r/\A(#[0-9A-Fa-f]{6})?\z/
   @line_breaks ["\n", "\r"]
 
-  def valid?(body, channel, lane) do
+  def decode(body, channel, lane) do
     with :nomatch <- :binary.match(body, @line_breaks),
          {:ok, %{} = fact} <- Jason.decode(body),
-         true <- envelope?(fact, channel) do
-      shape?(lane, fact)
+         true <- envelope?(fact, channel),
+         true <- shape?(lane, fact) do
+      {:ok, fact}
     else
-      _invalid -> false
+      _invalid -> :error
     end
   end
 

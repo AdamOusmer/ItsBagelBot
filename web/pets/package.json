@@ -1,0 +1,13 @@
+{
+  "name": "@bagel/pets",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "bake": "bun bake/index.js"
+  },
+  "dependencies": {
+    "three": "0.185.1"
+  }
+}

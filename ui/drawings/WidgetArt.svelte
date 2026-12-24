@@ -5,13 +5,15 @@
   import Bolota from '../svelte/Bolota.svelte';
   import { happy, proud } from '@luzir/bolota/expression';
 
-  let { music, ranked = false, logo }: { music: boolean; ranked?: boolean; logo?: string } = $props();
+  let { music, ranked = false, pet = false, logo }: { music: boolean; ranked?: boolean; pet?: boolean; logo?: string } = $props();
   const levels = [4, 9, 16, 7, 24, 13, 33, 20, 12, 39, 29, 52, 27, 38, 19, 60, 46, 72, 26, 55, 30];
 </script>
 
 <div class="illustration" aria-hidden="true">
   {#if ranked}
     <img class="capture" src={new URL('./chalice.webp', import.meta.url).href} width="1080" height="600" alt="" />
+  {:else if pet}
+    <img class="capture cutout" src={new URL('./pets.webp', import.meta.url).href} width="1080" height="600" alt="" />
   {:else}
     {#if music}
       <svg class="trail" viewBox="0 0 520 180" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -66,6 +68,7 @@
     border-radius: var(--bb-radius-md);
     mask-image: linear-gradient(black 82%, transparent);
   }
+  .cutout { mask-image: none; }
   .art { width: clamp(144px, 15cqw, 184px); position: relative; }
   .trail { color: var(--bb-green-glow); position: absolute; width: 100%; max-height: 100%; }
   @container (max-width: 50rem) {

@@ -36,24 +36,26 @@ func rpcSubscription(subject, queueGroup string) bus.RPCSubscription {
 type VerifyFunc func(ctx context.Context, broadcasterID string, repair bool) (manage.Verification, error)
 
 type Manage struct {
-	runtime  channelruntime.Reader
-	registry *channels.Registry
-	twitch   *twitch.Client
-	verify   VerifyFunc
-	limiter  ratelimit.Manager
-	cooldown ProviderCooldown
-	botID    string
-	log      *zap.Logger
+	runtime   channelruntime.Reader
+	registry  *channels.Registry
+	twitch    *twitch.Client
+	extension twitch.ExtensionKey
+	verify    VerifyFunc
+	limiter   ratelimit.Manager
+	cooldown  ProviderCooldown
+	botID     string
+	log       *zap.Logger
 }
 
 type SubscriptionConfig struct {
 	bus.RPCWiring
-	Prefix   string
-	Runtime  channelruntime.Reader
-	Verify   VerifyFunc
-	Limiter  ratelimit.Manager
-	Cooldown ProviderCooldown
-	BotID    string
+	Prefix    string
+	Runtime   channelruntime.Reader
+	Extension twitch.ExtensionKey
+	Verify    VerifyFunc
+	Limiter   ratelimit.Manager
+	Cooldown  ProviderCooldown
+	BotID     string
 }
 
 func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *twitch.Client) error {
@@ -61,7 +63,7 @@ func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *tw
 
 	m := &Manage{
 		registry: registry, twitch: tw, log: log, runtime: cfg.Runtime, verify: cfg.Verify,
-		limiter: cfg.Limiter, cooldown: cfg.Cooldown, botID: cfg.BotID,
+		limiter: cfg.Limiter, cooldown: cfg.Cooldown, botID: cfg.BotID, extension: cfg.Extension,
 	}
 
 	return subscribeAll(
@@ -94,6 +96,12 @@ func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *tw
 		},
 		func() error {
 			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ChannelCountsRequest, outgressrpc.ChannelCountsReply](nc, rpcSubscription(prefix+".channelcounts.get", queueGroup), followageHandleTimeout, app, log, m.handleChannelCounts)
+		},
+		func() error {
+			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ExtensionTokenRequest, outgressrpc.ExtensionViewerReply](nc, rpcSubscription(prefix+".extension.viewer", queueGroup), handleTimeout, app, log, m.handleExtensionViewer)
+		},
+		func() error {
+			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ExtensionTokenRequest, outgressrpc.ExtensionReceiptReply](nc, rpcSubscription(prefix+".extension.receipt", queueGroup), handleTimeout, app, log, m.handleExtensionReceipt)
 		},
 	)
 }

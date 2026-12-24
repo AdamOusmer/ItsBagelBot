@@ -1,0 +1,85 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved. Proprietary. No license granted. See LICENSE.md. */
+#pet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: "DM Sans", sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#pet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pet-bubble,
+.pet-tag,
+.pet-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(var(--x), var(--y));
+  transition: opacity 0.2s;
+}
+.pet-name {
+  transform: translate(var(--x), min(var(--y), 99vh - 100%));
+}
+.pet-bubble.gone,
+.pet-tag.gone,
+.pet-name.gone {
+  opacity: 0;
+}
+.pet-tag span,
+.pet-name span {
+  display: block;
+  border-radius: 999px;
+  color: #f6efe1;
+}
+.pet-tag span {
+  padding: 0.3em 0.75em 0.35em;
+  background: #111113;
+  font-size: max(11px, 2.1vh);
+  transform: translate(-50%, -100%);
+}
+.pet-name span {
+  padding: 0.25em 0.8em 0.3em;
+  background: #111113b8;
+  font-size: max(10px, 2vh);
+  transform: translateX(-50%);
+}
+.pet-bubble span {
+  display: block;
+  padding: 0.5em 0.85em 0.55em;
+  border-radius: 16px;
+  background: #fffaf0;
+  color: #1d1c21;
+  font-size: max(12px, 2.7vh);
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  box-shadow: 0 6px 18px #0004;
+  animation: pet-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.pet-bubble::after {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #fffaf0;
+  transform: rotate(45deg);
+}
+@keyframes pet-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-bubble span {
+    animation: none;
+  }
+}

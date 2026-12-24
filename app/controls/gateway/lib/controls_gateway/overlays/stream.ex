@@ -146,7 +146,7 @@ defmodule ControlsGateway.Overlays.Stream do
          overlay_id: overlay.overlay_id,
          accepts: accepts(overlay.document),
          usage: overlay.usage,
-         chat: Chat.wanted?(overlay.document),
+         chat: Chat.view(overlay.document),
          revision: overlay.revision
        }}
     end

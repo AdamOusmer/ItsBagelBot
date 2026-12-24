@@ -18,6 +18,7 @@ export const routeIds = {
   OverlaysHub: '/(app)/overlays/hub',
   OverlaysPowered: '/(app)/overlays/powered',
   OverlaysMcsr: '/(app)/overlays/mcsr',
+  OverlaysPet: '/(app)/overlays/pet',
   OverlaysSongqueue: '/(app)/overlays/songqueue',
   Modules: '/(app)/modules',
   ModuleEditor: '/(app)/modules/[id]',

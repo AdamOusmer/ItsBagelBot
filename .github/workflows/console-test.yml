@@ -10,6 +10,7 @@ on:
       - 'web/**'
       - 'ui/**'
       - 'locales/**'
+      - 'overlays/**'
       - '.github/workflows/console-test.yml'
   push:
     branches: [ "main" ]
@@ -17,6 +18,7 @@ on:
       - 'web/**'
       - 'ui/**'
       - 'locales/**'
+      - 'overlays/**'
       - '.github/workflows/console-test.yml'
 
 # Superseded PR runs are cancelled; main runs are grouped by commit and never are.

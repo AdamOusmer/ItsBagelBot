@@ -155,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Song requests",
     "custom": "Custom",
-    "tts": "Text to speech"
+    "tts": "Text to speech",
+    "pet": "Stream pet"
   }
 }

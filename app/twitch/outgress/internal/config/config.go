@@ -30,8 +30,9 @@ type Config struct {
 
 	SystemWorkers int
 
-	TwitchClientID     string
-	TwitchClientSecret string
+	TwitchClientID        string
+	TwitchClientSecret    string
+	TwitchExtensionSecret string
 
 	TwitchConduitID string
 
@@ -74,6 +75,7 @@ func Load() *Config {
 		RPCPrefix:              conf.OutgressRPCPrefix.Get(),
 		TwitchClientID:         env.MustGet("TWITCH_CLIENT_ID"),
 		TwitchClientSecret:     env.MustGet("TWITCH_CLIENT_SECRET"),
+		TwitchExtensionSecret:  env.Get("TWITCH_EXTENSION_SECRET", ""),
 		TwitchConduitID:        env.MustGet("TWITCH_CONDUIT_ID"),
 		TwitchBotUserID:        conf.BotUserID(),
 		TwitchBotRefreshToken:  env.Get("TWITCH_BOT_REFRESH_TOKEN", ""),

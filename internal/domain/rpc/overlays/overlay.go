@@ -6,6 +6,7 @@ package overlaysrpc
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 
 	"ItsBagelBot/internal/domain/rpc"
 	"ItsBagelBot/pkg/codec"
@@ -96,7 +97,14 @@ type OverlayListReply struct {
 }
 
 type OverlayResolveRequest struct {
-	TokenHash TokenHash `json:"token_hash"`
+	TokenHash TokenHash `json:"token_hash,omitempty"`
+	UserID    string    `json:"user_id,omitempty"`
+	Template  string    `json:"template,omitempty"`
+}
+
+// OwnerKey must match the gateway's cache key in overlay/nats.ex, or overlay changes stop reaching it.
+func OwnerKey(userID uint64, template string) string {
+	return "owner:" + strconv.FormatUint(userID, 10) + ":" + template
 }
 
 type OverlayResolveReply struct {

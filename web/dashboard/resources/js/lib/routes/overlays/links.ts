@@ -39,6 +39,7 @@ export function overlayDestinations(t: (key: MessageKey) => string) {
 const editorPaths: Record<OverlayView['template'], string> = {
   powered: '/overlays/powered',
   mcsr: '/overlays/mcsr',
+  pet: '/overlays/pet',
   songqueue: '/overlays/songqueue'
 };
 

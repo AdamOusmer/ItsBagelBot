@@ -49,7 +49,7 @@ func TestOverlaysRankByWeeklyChannelsThenMinutes(t *testing.T) {
 	}
 	wantRanked := map[string][]string{
 		"sections": {"system", "custom", "tts"},
-		"kinds":    {"songqueue", "custom", "powered", "chatbox", "mcsr", "tts"},
+		"kinds":    {"songqueue", "custom", "powered", "chatbox", "mcsr", "pet", "tts"},
 		"variants": {"glass", "alerts", "-"},
 	}
 	if !reflect.DeepEqual(ranked, wantRanked) {

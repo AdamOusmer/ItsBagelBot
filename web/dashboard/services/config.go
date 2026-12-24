@@ -98,6 +98,7 @@ type Config struct {
 	TwitchClientSecret     string
 	TwitchRedirectURI      string
 	TwitchBotUserID        string
+	TwitchExtensionID      string
 	LoginScopes            []string
 	SessionKey             string
 	ImpersonationPublicKey string
@@ -134,6 +135,7 @@ func LoadConfig(env *config.Env) Config {
 		TwitchClientSecret:     env.String("TWITCH_CLIENT_SECRET", ""),
 		TwitchRedirectURI:      env.String("TWITCH_REDIRECT_URI", ""),
 		TwitchBotUserID:        strings.TrimSpace(env.String("TWITCH_BOT_USER_ID", "")),
+		TwitchExtensionID:      strings.TrimSpace(env.String("TWITCH_EXTENSION_CLIENT_ID", "")),
 		LoginScopes:            strings.Fields(env.String("DASHBOARD_LOGIN_SCOPES", "")),
 		SessionKey:             strings.TrimSpace(env.String("SESSION_KEY", "")),
 		ImpersonationPublicKey: env.String("IMPERSONATION_PUBLIC_KEY", ""),

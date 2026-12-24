@@ -5,6 +5,7 @@ package rpc
 
 import (
 	"context"
+	"strconv"
 
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/overlays"
@@ -19,12 +20,11 @@ type overlayEntry struct {
 }
 
 func (s *poweredRPC) handleOverlayResolve(ctx context.Context, req overlaysrpc.OverlayResolveRequest) overlaysrpc.OverlayResolveReply {
-	if !req.TokenHash.Valid() {
+	lookup, ok := s.lookupOf(req)
+	if !ok {
 		return overlayNotFound()
 	}
-	entry, err := s.overlays.GetOrLoad(ctx, string(req.TokenHash), func(ctx context.Context) (overlayEntry, error) {
-		return s.loadOverlay(ctx, req.TokenHash)
-	})
+	entry, err := s.overlays.GetOrLoad(ctx, lookup.key, lookup.load)
 	if err != nil {
 		return overlaysrpc.OverlayResolveReply{Refusal: domainrpc.Fail(err)}
 	}
@@ -58,22 +58,48 @@ func overlayNotFound() overlaysrpc.OverlayResolveReply {
 	return overlaysrpc.OverlayResolveReply{Refusal: domainrpc.Refused(domainrpc.CodeNotFound, "overlay not found")}
 }
 
+type overlayLookup struct {
+	key  string
+	load func(context.Context) (overlayEntry, error)
+}
+
+func (s *poweredRPC) lookupOf(req overlaysrpc.OverlayResolveRequest) (overlayLookup, bool) {
+	if req.TokenHash.Valid() {
+		return overlayLookup{key: string(req.TokenHash), load: func(ctx context.Context) (overlayEntry, error) {
+			return s.loadOverlay(ctx, req.TokenHash)
+		}}, true
+	}
+	userID, err := strconv.ParseUint(req.UserID, 10, 64)
+	if err != nil || req.Template == "" {
+		return overlayLookup{}, false
+	}
+	owner := overlaysrpc.OwnerPoweredByTokenRequest{UserID: req.UserID, Template: req.Template}
+	return overlayLookup{key: overlaysrpc.OwnerKey(userID, req.Template), load: func(ctx context.Context) (overlayEntry, error) {
+		return s.ownerOverlay(ctx, owner)
+	}}, true
+}
+
 func (s *poweredRPC) loadOverlay(ctx context.Context, hash overlaysrpc.TokenHash) (overlayEntry, error) {
 	overlay, found, err := s.store.OverlayByHash(ctx, hash)
 	if err != nil || found {
 		return overlayEntry{overlay: overlay, found: found}, err
 	}
-	reply, err := bus.RequestJSONTimeout[overlaysrpc.OwnerPoweredReply](ctx, s.nc, overlaysrpc.OwnerPoweredByTokenSubject, overlaysrpc.OwnerPoweredByTokenRequest{TokenHash: hash}, poweredOwnerTimeout)
+	entry, err := s.ownerOverlay(ctx, overlaysrpc.OwnerPoweredByTokenRequest{TokenHash: hash})
+	if err != nil || !entry.found {
+		return entry, err
+	}
+	if _, err := s.store.FoldOverlay(ctx, data.OverlayChangedDTO{Overlay: entry.overlay}); err != nil {
+		return overlayEntry{}, err
+	}
+	return entry, nil
+}
+
+func (s *poweredRPC) ownerOverlay(ctx context.Context, req overlaysrpc.OwnerPoweredByTokenRequest) (overlayEntry, error) {
+	reply, err := bus.RequestJSONTimeout[overlaysrpc.OwnerPoweredReply](ctx, s.nc, overlaysrpc.OwnerPoweredByTokenSubject, req, poweredOwnerTimeout)
 	if bus.NotFoundReply(err) {
 		return overlayEntry{}, nil
 	}
-	if err != nil {
-		return overlayEntry{}, err
-	}
-	if reply.Unified == nil {
-		return overlayEntry{}, nil
-	}
-	if _, err := s.store.FoldOverlay(ctx, data.OverlayChangedDTO{Overlay: *reply.Unified}); err != nil {
+	if err != nil || reply.Unified == nil {
 		return overlayEntry{}, err
 	}
 	return overlayEntry{overlay: *reply.Unified, found: true}, nil

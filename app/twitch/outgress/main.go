@@ -145,10 +145,15 @@ func main() {
 
 func (d *deps) subscribeRPCs(tw *twitch.Client, registry *channels.Registry, system *worker.Worker, limiter ratelimit.Manager) {
 	watchAttendance := watchtime.NewStore(d.valkey)
+	extension, err := twitch.ParseExtensionKey(d.cfg.TwitchExtensionSecret)
+	if err != nil {
+		d.log.Warn("no usable extension secret, Twitch extension requests are refused", zap.Error(err))
+	}
 	rpcConfig := rpc.SubscriptionConfig{
 		RPCWiring: bus.RPCWiring{NC: d.nc, App: d.nrApp, Queue: queueGroup, Log: d.log.Named("rpc")},
 		Prefix:    d.cfg.RPCPrefix,
 		Runtime:   channelruntime.NewClient(projection.NewStore(pkg_valkey.Primary(d.valkey)), d.nc, ""),
+		Extension: extension,
 		Verify:    system.VerifyChannel,
 		Limiter:   limiter,
 		Cooldown:  rpc.ProviderCooldown{RetryAt: watchAttendance.ProviderRetryAt, ObserveReset: watchAttendance.ObserveProviderReset},

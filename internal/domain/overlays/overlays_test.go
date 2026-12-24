@@ -187,6 +187,8 @@ func TestAllowed(t *testing.T) {
 		{overlays.KindSystem, overlays.TemplatePowered, true, true},
 		{overlays.KindSystem, overlays.TemplateMCSR, false, false},
 		{overlays.KindSystem, overlays.TemplateMCSR, true, true},
+		{overlays.KindSystem, overlays.TemplatePet, false, false},
+		{overlays.KindSystem, overlays.TemplatePet, true, true},
 		{overlays.KindCustom, "", false, false},
 		{overlays.KindCustom, "", true, true},
 	}

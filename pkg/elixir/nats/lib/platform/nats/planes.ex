@@ -36,6 +36,12 @@ defmodule Platform.Nats.Planes do
   def jetstream_request(message, connection \\ :jetstream),
     do: request_on(:jetstream, connection, message)
 
+  @doc "Publishes to a stream and returns `:ok` only once JetStream has stored the message."
+  def store(message, connection \\ :jetstream) do
+    with {:ok, %{body: body}} <- jetstream_request(message, connection),
+         do: stored(Jason.decode(body))
+  end
+
   def publish(connection, subject, body), do: Nats.publish(ref(connection), subject, body)
 
   def subscribe(connection, subscriber, subject, opts \\ []),
@@ -44,6 +50,10 @@ defmodule Platform.Nats.Planes do
   def unsubscribe(%__MODULE__{pid: pid}, sid), do: Nats.unsubscribe(pid, sid)
 
   def jetstream_metadata(message), do: Gnat.Jetstream.API.Message.metadata(message)
+
+  # A refusal also names the stream, with seq 0: reading that as stored loses the message.
+  defp stored({:ok, %{"seq" => seq}}) when is_integer(seq) and seq > 0, do: :ok
+  defp stored(_reply), do: {:error, :not_stored}
 
   defp request_on(plane, connection, {subject, body, opts}),
     do: Nats.request(request_ref(plane, connection), subject, body, opts)

@@ -39,6 +39,7 @@ func seedSystems() []*systemOverlay {
 		{id: 3, template: "mcsr", name: "MCSR Ranked", slug: "mcsr", field: "widget", revision: 1, value: object{"kind": "mcsr", "settings": object{}}},
 		{id: 2, template: "songqueue", name: "Song requests", slug: "songs", field: "songs", revision: 1,
 			value: object{"style": "glass", "up_next": true}},
+		{id: 4, template: "pet", name: "Stream pet", slug: "pet", field: "widget", revision: 1, value: object{"kind": "pet", "settings": object{}}},
 	}
 }
 

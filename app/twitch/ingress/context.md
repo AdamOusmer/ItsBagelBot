@@ -83,7 +83,8 @@ chat to `AutomodTrialLane` before squashing. `Pipeline.trial_chat_input/3` build
 one `chat_input` event per valid message, partitioned by channel. Overload and
 publication failures count `Trial/AutomodLaneDropped`; no decision comes back.
 
-The chat fork feeds the Chatbox overlay. The controls gateway publishes a
+The chat fork feeds the Chatbox and pet overlays. A cheer adds `bits` to its chat
+fact; other messages leave the key out. The controls gateway publishes a
 `chat.presence.<boot id>` lease listing watched channels, and `ChatPresence`
 expires a lease after 45 seconds without renewal. For watched channels,
 `ChatFork` copies chat before squash to `chat.premium.<channel>` or

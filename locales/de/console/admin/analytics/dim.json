@@ -155,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Songwünsche",
     "custom": "Eigenes",
-    "tts": "Text-to-Speech"
+    "tts": "Text-to-Speech",
+    "pet": "Stream-Haustier"
   }
 }

@@ -10,6 +10,7 @@
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import { studioPreviewUrl, type PreviewConfig } from './links';
+  import PetActs from './PetActs.svelte';
   import PreviewStage from './PreviewStage.svelte';
 
   let { tools, page, config, previewOrigin, premium, comparing, label }: {
@@ -47,7 +48,7 @@
 
   $effect(() => {
     if (powered || loaded !== url) return;
-    if ('kind' in config) send({ type: 'mcsr-config', settings: $state.snapshot(config.settings) });
+    if ('kind' in config) send({ type: `${config.kind}-config`, settings: $state.snapshot(config.settings) });
     else send({ type: 'songs-config', songs: $state.snapshot(config) });
   });
 </script>
@@ -65,7 +66,7 @@
   <SegmentedControl plain {options} value={backdrop} label={t('overlays.songBackground')}
     onValueChange={value => backdrop = value} />
   <div class="transport">
-    {#if 'kind' in config}
+    {#if 'kind' in config && config.kind === 'mcsr'}
       <Select label={t('overlays.mcsr.rank')} options={ranks} value={rank} disabled={!loaded} onchange={event => {
         rank = event.currentTarget.value;
         if ('kind' in config) send({ type: 'mcsr-config', rank, settings: $state.snapshot(config.settings) });
@@ -78,6 +79,8 @@
     {:else if powered}
       <Button variant="ghost" size="sm" onclick={() => replay++}><Icon name="play" size={14} />{t('overlays.studio.replay')}</Button>
       <Button variant="ghost" size="sm" pressed={tier} onclick={() => tier = !tier}>{t('overlays.studio.premium')}</Button>
+    {:else if 'kind' in config && config.kind === 'pet'}
+      <PetActs {previewOrigin} disabled={!loaded} onAct={act => send({ type: 'pet-act', act })} />
     {:else}
       <IconButton tooltip size="sm" disabled={!loaded} label={t('overlays.studio.previous')} onclick={() => transport(-1)}>
         <Icon name="arrowLeft" size={15} />
@@ -95,6 +98,7 @@
 
 <style>
   .frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; border-radius: inherit; color-scheme: light; pointer-events: none; }
+  .editor-tools > :global(:only-child) { grid-column: 1 / -1; }
   .dock, .transport { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--bb-space-1); }
   .floating {
     justify-self: center;

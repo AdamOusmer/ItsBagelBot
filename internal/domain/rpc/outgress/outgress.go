@@ -3,7 +3,11 @@
 
 package outgress
 
-import "time"
+import (
+	"time"
+
+	"ItsBagelBot/internal/domain/rpc"
+)
 
 type FollowageRequest struct {
 	BroadcasterID string `json:"broadcaster_id"`
@@ -77,4 +81,21 @@ type ChannelCountsReply struct {
 	Subs        int    `json:"subs"`
 	SubsOK      bool   `json:"subs_ok"`
 	Error       string `json:"error,omitempty"`
+}
+
+type ExtensionTokenRequest struct {
+	Token string `json:"token"`
+}
+
+type ExtensionViewerReply struct {
+	ChannelID uint64 `json:"channel_id,omitempty"`
+	ViewerID  string `json:"viewer_id,omitempty"`
+	rpc.Refusal
+}
+
+type ExtensionReceiptReply struct {
+	TransactionID string `json:"transaction_id,omitempty"`
+	SKU           string `json:"sku,omitempty"`
+	DisplayName   string `json:"display_name,omitempty"`
+	rpc.Refusal
 }

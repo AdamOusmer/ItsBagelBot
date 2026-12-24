@@ -30,7 +30,7 @@ Give the scene a square space. The homepage uses the same scene data with
 | plans.ts | free, premium |
 | PlanArt.svelte | free, premium, feature, vip, gift |
 | CategoryArt.svelte | Moderation, Chat, Channel, Points, Play, Gear, Email, Stats |
-| WidgetArt.svelte | music, ranked Chalice Bolota or flag with an optional logo URL |
+| WidgetArt.svelte | music, ranked Chalice Bolota, stream pet, or flag with an optional logo URL |
 | RecordArt.svelte and LightArt.svelte | record player and light strip, each 184 × 156 |
 
 Wrap the record player or lights in `SetupIllustration.svelte` for responsive sizing and optional hover motion.

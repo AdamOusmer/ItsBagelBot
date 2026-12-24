@@ -64,7 +64,7 @@ func displaySongs(songs *overlaysrpc.SongsConfig) *overlaysrpc.SongsConfig {
 }
 
 func SupportsOverlayTemplate(template overlays.Template) bool {
-	return slices.Contains([]overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs, overlays.TemplateMCSR}, template)
+	return slices.Contains([]overlays.Template{overlays.TemplatePowered, overlays.TemplateSongs, overlays.TemplateMCSR, overlays.TemplatePet}, template)
 }
 
 func dashboardOverlay(wire overlaysrpc.OverlayView) bool {

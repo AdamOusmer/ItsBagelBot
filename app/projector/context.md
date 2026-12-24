@@ -45,6 +45,8 @@ a token hash index ([overlay.go](overlay.go), [rpc/overlay.go](rpc/overlay.go)).
 `{user_id, overlay_id, kind, template, revision, generation, allowed, document}`
 where `allowed` comes from `overlays.Allowed(kind, premium)`; the document is
 withheld when not allowed. Cold reads call `rpc.internal.overlays.powered.by_token` with `token_hash`.
+A request with `user_id` and `template` instead finds that channel's system overlay. It skips Valkey:
+the process cache keeps it under `owner:<user_id>:<template>`, which every overlay change invalidates.
 
 ## TTS overlay
 

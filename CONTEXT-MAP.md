@@ -28,7 +28,7 @@ Each service owns its schema. Its repository, RPC handlers, and `ent/schema` are
 | Loyalty | Viewer loyalty balances, watchtime, and channel counters/entries. | [app/db/loyalty](app/db/loyalty/context.md) |
 | Transactions | Billing/Tebex integration and webhook audits, giveaway orchestration, winners and award delivery. | [app/db/transactions](app/db/transactions/context.md) |
 | Notifications | Account-facing notification records and their cleanup. | [app/db/notifications](app/db/notifications/context.md) |
-| Overlays | Overlay documents, settings and rotatable links (Powered by Bagel, song queue, Chatbox), account TTS settings and viewer blocks, and overlay usage counts. | [app/db/overlays](app/db/overlays/context.md) |
+| Overlays | Overlay documents, settings and rotatable links (Powered by Bagel, song queue, Chatbox, stream pet), account TTS settings and viewer blocks, and overlay usage counts. | [app/db/overlays](app/db/overlays/context.md) |
 
 ### Shared runtime and scaffolds
 
@@ -45,7 +45,7 @@ Each service owns its schema. Its repository, RPC handlers, and `ent/schema` are
 
 | App | Owns / answers | Context |
 | --- | --- | --- |
-| Controls gateway (Elixir) | OBS browser sources: TTS and visual overlay pages, their event streams, page acknowledgements, clip downloads and live Chatbox delivery. Overlays owns link tokens. The desktop WebSocket handler (`/v1/connect`) is in the tree but unmounted; Users owns device grants and signing. | [app/controls/gateway](app/controls/gateway/context.md) |
+| Controls gateway (Elixir) | OBS browser sources: TTS and visual overlay pages, their event streams, page acknowledgements, clip downloads and live Chatbox delivery, plus the API behind the Twitch extension. Overlays owns link tokens. The desktop WebSocket handler (`/v1/connect`) is in the tree but unmounted; Users owns device grants and signing. | [app/controls/gateway](app/controls/gateway/context.md) |
 
 ### Web apps and shared packages
 
@@ -59,13 +59,16 @@ The [web workspace guide](web/context.md) explains app/package boundaries and wo
 | Docs (Astro) | Guides, variable references, and architecture decisions. | [web/docs](web/docs/context.md) |
 | Kit (`@bagel/kit`) | Shared product catalogs, variable manifests, validation, Inertia integration, and console composition. | [web/kit](web/kit/context.md) |
 | UI (`@bagel/ui`) | Shared design tokens, styles, Astro/Svelte components, and interaction primitives; outside the Bun web workspace. | [ui](ui/context.md) |
+| Pets (`@bagel/pets`) | The stream pet's animals: shapes, movement, acts, and the bundle and packs the overlay page loads. | [web/pets](web/pets/context.md) |
+| Twitch extension | The stream pet's panel, video component and setup page on Twitch: plain HTML, CSS and JavaScript, packed as a zip. | [web/twitch-extension](web/twitch-extension/context.md) |
 | Mail templates | Static templates for human email replies. Automated transactional email is in Transactions. | [mail](mail/context.md) |
 
 ## Relationships and vocabulary traps
 
 - **Twitch Ingress → Sesame / Projector**: normalized events use the shared lane envelope. Premium/standard are routing tiers; stream lifecycle has additional consumers. See Ingress for current dual-publication. Sesame does not score incoming chat.
-- **Twitch Ingress → Controls gateway**: while a Chatbox overlay is open, Ingress copies that channel's chat to core `chat.*` subjects. The gateway's `chat.presence.*` lease selects the channels. Chat removal events travel only on this path.
+- **Twitch Ingress → Controls gateway**: while a Chatbox or stream pet overlay is open, Ingress copies that channel's chat to core `chat.*` subjects. The gateway's `chat.presence.*` lease selects the channels. Chat removal events travel only on this path.
 - **Sesame → Twitch Outgress**: the engine generates action messages after its outgoing reply check; Outgress owns platform effects and delivery limits.
+- **Controls gateway → Twitch Outgress**: the gateway receives the calls of the Twitch extension; Outgress holds its secret and checks each viewer token and Bits receipt.
 - **DB owners → Projector → consumers**: owner events update shared read models, then invalidations evict process caches. A cache miss may fall back to owner RPC; no service should read another owner's MySQL schema directly.
 - **Commands / Modules → Gossip**: owners retain definitions and secrets; Gossip resolves them when performing upstream requests. Projected configuration must not expose decrypted credentials.
 - **Users ↔ Transactions**: Users owns account eligibility and access state; Transactions owns giveaway draws, winner records, billing, and award orchestration. A promotional Premium award is not a Tebex subscription.

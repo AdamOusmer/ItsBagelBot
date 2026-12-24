@@ -6,6 +6,8 @@ defmodule ControlsGateway.Chat.Fanout do
 
   alias ControlsGateway.{Metrics, Nats}
   alias ControlsGateway.Chat.{Fact, Viewer}
+  alias ControlsGateway.Overlays.Protocol
+  alias ControlsGateway.Pet.Words
   alias Platform.ChatContract
   alias Platform.Nats.Planes
 
@@ -17,7 +19,10 @@ defmodule ControlsGateway.Chat.Fanout do
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
-  def watch(channel, token), do: GenServer.cast(__MODULE__, {:watch, self(), channel, token})
+  def watch(channel, token, view \\ :chat),
+    do: GenServer.cast(__MODULE__, {:watch, self(), {channel, token, view}})
+
+  def view(view), do: GenServer.cast(__MODULE__, {:view, self(), view})
 
   def unwatch, do: GenServer.cast(__MODULE__, {:unwatch, self()})
 
@@ -54,8 +59,18 @@ defmodule ControlsGateway.Chat.Fanout do
   end
 
   @impl true
-  def handle_cast({:watch, pid, channel, token}, state),
-    do: {:noreply, state |> drop(pid) |> join(pid, {channel, token})}
+  def handle_cast({:watch, pid, watch}, state),
+    do: {:noreply, state |> drop(pid) |> join(pid, watch)}
+
+  def handle_cast({:view, pid, view}, state) do
+    case state.pids do
+      %{^pid => {_, channel}} ->
+        {:noreply, update_in(state.channels[channel], &put_view(&1, pid, view))}
+
+      _ ->
+        {:noreply, state}
+    end
+  end
 
   def handle_cast({:unwatch, pid}, state), do: {:noreply, drop(state, pid)}
 
@@ -124,21 +139,29 @@ defmodule ControlsGateway.Chat.Fanout do
     |> announce()
   end
 
-  defp join(state, pid, {channel, token}) do
+  defp join(state, pid, {channel, token, view}) do
     viewer = %Viewer{pid: pid, token: token}
     state = %{state | pids: Map.put(state.pids, pid, {Process.monitor(pid), channel})}
 
     case state.channels do
       %{^channel => entry} ->
-        put_channel(state, channel, %{entry | watchers: Map.put(entry.watchers, pid, viewer)})
+        entry = %{entry | watchers: Map.put(entry.watchers, pid, viewer)}
+        put_channel(state, channel, put_view(entry, pid, view))
 
       _unwatched ->
+        entry = %{watchers: %{pid => viewer}, sids: %{}, pets: MapSet.new(), pet: nil}
+
         state
-        |> put_channel(channel, %{watchers: %{pid => viewer}, sids: %{}})
+        |> put_channel(channel, put_view(entry, pid, view))
         |> subscribe(channel)
         |> changed()
     end
   end
+
+  defp put_view(entry, pid, {:pet, settings}),
+    do: %{entry | pets: MapSet.put(entry.pets, pid), pet: settings}
+
+  defp put_view(entry, pid, :chat), do: %{entry | pets: MapSet.delete(entry.pets, pid)}
 
   defp drop(state, pid) do
     case Map.pop(state.pids, pid) do
@@ -157,7 +180,12 @@ defmodule ControlsGateway.Chat.Fanout do
 
     if map_size(watchers) == 0,
       do: release(state, channel, Map.values(entry.sids)),
-      else: put_channel(state, channel, %{entry | watchers: watchers})
+      else:
+        put_channel(state, channel, %{
+          entry
+          | watchers: watchers,
+            pets: MapSet.delete(entry.pets, pid)
+        })
   end
 
   defp release(state, channel, sids) do
@@ -218,17 +246,30 @@ defmodule ControlsGateway.Chat.Fanout do
   end
 
   defp accept(state, {channel, tier}, body) do
-    if Fact.valid?(body, channel, tier) do
-      frame = [@frame_open, body, @frame_close]
-      now = now_ms()
-      Metrics.count("Chat/Items")
+    case Fact.decode(body, channel, tier) do
+      {:ok, fact} ->
+        Metrics.count("Chat/Items")
+        update_in(state.channels[channel], &broadcast(&1, channel, {fact, body}))
 
-      update_in(state.channels[channel].watchers, fn watchers ->
-        Viewer.broadcast(watchers, frame, now)
-      end)
-    else
-      Metrics.count("Chat/Invalid")
-      state
+      :error ->
+        Metrics.count("Chat/Invalid")
+        state
+    end
+  end
+
+  defp broadcast(entry, channel, {fact, body}) do
+    {pets, chats} = Map.split(entry.watchers, MapSet.to_list(entry.pets))
+    now = now_ms()
+    chats = Viewer.broadcast(chats, [@frame_open, body, @frame_close], now)
+    %{entry | watchers: Map.merge(chats, pet_broadcast(pets, entry.pet, {channel, fact}, now))}
+  end
+
+  defp pet_broadcast(pets, _settings, _fact, _now) when map_size(pets) == 0, do: pets
+
+  defp pet_broadcast(pets, settings, {channel, fact}, now) do
+    case Words.act(fact, String.to_integer(channel), settings) do
+      {:ok, act} -> Viewer.broadcast(pets, Protocol.pet([act]), now)
+      :none -> pets
     end
   end
 

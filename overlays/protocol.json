@@ -5,7 +5,7 @@
   "support": ["support"],
   "commands": ["test", "refresh", "bypass"],
   "delivery": ["alert"],
-  "feed": ["songs", "mcsr", "chat"],
-  "templates": {"powered": null, "songqueue": "songs", "mcsr": "mcsr"},
+  "feed": ["songs", "mcsr", "chat", "pet"],
+  "templates": {"powered": null, "songqueue": "songs", "mcsr": "mcsr", "pet": "pet"},
   "tts_revoked_prefix": "controls.tts.revoked."
 }

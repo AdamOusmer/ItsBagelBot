@@ -90,6 +90,8 @@ defmodule ControlsGateway.Overlays.Protocol do
     end
   end
 
+  def pet(acts), do: frame("pet", %{acts: acts})
+
   def support(body) do
     case Jason.decode(body) do
       {:ok, %{"command" => command}} when command in @commands ->

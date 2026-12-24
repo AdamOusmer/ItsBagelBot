@@ -28,6 +28,10 @@
   const { t } = getI18n();
 
   const links = getOverlayLinks();
+  const sourceSizes: Partial<Record<OverlayView['template'], { sourceWidth: number; sourceHeight: number }>> = {
+    mcsr: { sourceWidth: 640, sourceHeight: 300 },
+    pet: { sourceWidth: 1920, sourceHeight: 1080 }
+  };
   let busyId = $state<number | null>(null);
   let error = $state('');
   let preview = $state<OverlayView | null>(null);
@@ -40,6 +44,7 @@
     if (overlay.widget?.kind === 'mcsr') {
       return 'MCSR Ranked · ' + t('overlays.mcsr.' + (overlay.widget.settings.layout ?? 'detailed')) + ' #' + overlay.id;
     }
+    if (overlay.template === 'pet') return t('overlays.pet.title');
     const style = overlay.songs?.style ?? overlay.config?.style;
     if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
     if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
@@ -92,7 +97,7 @@
             <Heading level={5} as="h2"><bb-fit><span data-fit="">{name}</span></bb-fit></Heading>
           </div>
           <div class="actions">
-            <SystemLink compact id={overlay.id} disabled={busy} sourceWidth={overlay.widget ? 640 : 1920} sourceHeight={overlay.widget ? 300 : undefined} />
+            <SystemLink compact id={overlay.id} disabled={busy} {...sourceSizes[overlay.template]} />
             <ButtonLink size="sm" variant="secondary" href={editor} aria-label={t('overlays.editNamed', { name })}>
               {t('overlays.edit')}
             </ButtonLink>

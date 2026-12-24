@@ -16,7 +16,9 @@ already gone.
 `Platform.Nats.Planes` provides a supervised child for each endpoint of a
 shared-credential deployment. `:rpc` connects to the leaf and `:jetstream`
 connects to the hub. Use `request({subject, body, opts})` for RPC and
-`jetstream_request({subject, body, opts})` for JetStream API requests. Core
+`jetstream_request({subject, body, opts})` for JetStream API requests.
+`store({subject, body, opts})` publishes to a stream and answers `:ok` only once
+JetStream has stored the message. Core
 publish and subscribe calls take the plane explicitly. `connection/1` captures
 the active connection so stream readers can monitor it and stay on the same
 connection for the lifetime of a subscription or read.

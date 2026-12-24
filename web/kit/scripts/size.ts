@@ -40,6 +40,12 @@ const ENTRIES: {
     budget: 87200,
     source: `import "../../../dashboard/resources/js/public.ts";`,
   },
+  {
+    name: "stream pet engine",
+    budget: 189000,
+    source: `import { openShow } from "../../../pets/src/show.js";
+             globalThis.x = openShow;`,
+  },
 ];
 
 let failed = false;

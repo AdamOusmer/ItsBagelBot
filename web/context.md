@@ -1,6 +1,6 @@
 # Web workspace context
 
-`web/` contains two Go consoles and a Bun workspace for Kit, Marketing, Docs and AI. The reusable `@bagel/ui` design system lives outside this workspace at `ui/` and is linked by the workspace install script.
+`web/` contains two Go consoles and a Bun workspace for Kit, Marketing, Docs, AI and Pets. The reusable `@bagel/ui` design system lives outside this workspace at `ui/` and is linked by the workspace install script.
 
 Start with the affected app below. Look up unfamiliar terms in the [glossary](../CONTEXT.md) and service owners in the [context map](../CONTEXT-MAP.md).
 
@@ -11,6 +11,7 @@ Start with the affected app below. Look up unfamiliar terms in the [glossary](..
 | Marketing | Public product/marketing site. | [context](marketing/context.md) |
 | Docs | Public guides, reference material, and architecture decisions. | [context](docs/context.md) |
 | Kit | Product contracts, catalogs, validation, Inertia integration, and console composition. | [context](kit/context.md) |
+| Pets | The animals of the stream pet overlay: shapes, movement and acts. | [context](pets/context.md) |
 | UI | Shared visual components, styles, tokens, and interaction primitives. | [context](../ui/context.md) |
 
 ## Shared conventions

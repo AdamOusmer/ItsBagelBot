@@ -20,7 +20,7 @@
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
 
-  let { title, gallery, inspector, source, editor, library, page, children }: {
+  let { title, gallery, inspector, source, editor, library, page, controls = 'end', children }: {
     title: string;
     gallery?: Snippet<[() => void]>;
     inspector: Snippet;
@@ -28,6 +28,7 @@
     editor: { canSave: boolean; dirty: boolean; status: Exclude<SaveState, 'live'>; save: () => Promise<void>; cancel: () => void };
     library?: string;
     page?: boolean;
+    controls?: 'start' | 'end';
     children: Snippet<[boolean, Snippet?]>;
   } = $props();
 
@@ -42,6 +43,7 @@
   let stylesOpen = $derived(!!gallery && desktop.current);
   let settingsOpen = $derived(desktop.current);
   let comparing = $state(false);
+  const docked = $derived(controls === 'start' && desktop.current);
 
   let stylesButton = $state<HTMLButtonElement>();
 
@@ -110,7 +112,7 @@
 
 {#snippet toolbar()}
   <div class="tools">
-    {#if desktop.current || !gallery}{@render topStart()}{/if}
+    {#if desktop.current}{@render topStart()}{/if}
     {@render topEnd()}
   </div>
 {/snippet}
@@ -145,11 +147,12 @@
 
 {#if page}
   <EditorStage class="bb-editor-stage--compact-panels bb-editor-stage--docked"
-    style="--stage-bar-h: 0px; --editor-panel-left: 268px; --editor-panel-right: 360px;"
-    leftPanel={gallery && (desktop.current || stylesOpen) ? leftPanel : undefined} leftPanelHidden={!stylesOpen}
-    rightPanel={settingsOpen ? rightPanel : undefined}>
+    style={`--stage-bar-h: 0px; --editor-panel-left: ${docked ? 360 : 268}px; --editor-panel-right: 360px;`}
+    leftPanel={docked ? rightPanel : gallery && (desktop.current || stylesOpen) ? leftPanel : undefined}
+    leftPanelHidden={!docked && !stylesOpen}
+    rightPanel={settingsOpen && !docked ? rightPanel : undefined}>
     <VisuallyHidden as="div"><Heading level={1} as="h1">{title}</Heading></VisuallyHidden>
-    <div class="workspace" class:has-left={stylesOpen}>
+    <div class="workspace" class:has-left={stylesOpen || docked} class:no-right={docked}>
       {@render children(comparing && editor.dirty, desktop.current ? undefined : topStart)}
     </div>
   </EditorStage>
@@ -184,6 +187,7 @@
       inset-inline-end: calc(var(--editor-panel-right) + var(--panel-clearance));
     }
     .workspace.has-left { inset-inline-start: calc(var(--editor-panel-left) + var(--panel-clearance)); }
+    .workspace.no-right { inset-inline-end: var(--bb-space-4); }
   }
   @media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
     .workspace { transition: inset-inline-start var(--bb-dur-base) var(--bb-ease-out-expo); }

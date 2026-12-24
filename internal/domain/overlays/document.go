@@ -24,6 +24,7 @@ const (
 	TemplateChatbox Template = Template(WidgetChatbox)
 	TemplatePowered Template = "powered"
 	TemplateSongs   Template = "songqueue"
+	TemplatePet     Template = "pet"
 )
 
 type WidgetKind string

@@ -149,6 +149,21 @@ defmodule Ingress.ChatForkTest do
            }
   end
 
+  test "a cheer carries its bits on the chat fact and other messages leave the key out" do
+    watch("boot-a", 1, ["77"])
+
+    cases = [
+      {%{"cheer" => %{"bits" => 100}}, {:ok, 100}},
+      {%{"cheer" => nil}, :error},
+      {%{}, :error}
+    ]
+
+    for {extra, expected} <- cases do
+      Pipeline.route(chat("77", "5", "gg", extra), @meta)
+      assert Map.fetch(fact("chat.premium.77"), "bits") == expected
+    end
+  end
+
   test "every chatter forks before squash folds identical lines" do
     start_supervised!({Ingress.Squash, [window_ms: 10_000, sweep_ms: 10_000]})
     watch("boot-a", 1, ["88"])

@@ -195,6 +195,32 @@
         color: var(--bb-white);
     }
 
+    .bb-choices--tiles.bb-choices--cards { gap: 6px; }
+
+    .bb-choices--tiles.bb-choices--cards .bb-choice {
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        padding: 8px 4px;
+        border-radius: var(--bb-radius-sm);
+        box-shadow: var(--bb-depth-0);
+    }
+
+    .bb-choices--tiles.bb-choices--cards .bb-choice:has(.bb-choice__input:checked) {
+        box-shadow: inset 0 0 0 2px var(--bb-white);
+    }
+
+    .bb-choices--tiles.bb-choices--cards .bb-choice:hover .bb-choice__lead { transform: none; }
+
+    .bb-choices--tiles.bb-choices--cards .bb-choice__label {
+        display: flex;
+        justify-content: center;
+        inline-size: 100%;
+        overflow: hidden;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
     .bb-choices--terse .bb-choice { min-height: 0; }
     .bb-choices--terse :is(.bb-choice > .bb-choice__desc, .bb-choice__meta) { display: none; }
 

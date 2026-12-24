@@ -117,7 +117,7 @@ func validateStandalone(doc Document) error {
 	if doc.Config != nil || doc.Songs != nil {
 		return fail(CodeInvalidConfig, "widget")
 	}
-	if doc.Template != TemplateChatbox && doc.Template != TemplateMCSR {
+	if !slices.Contains([]Template{TemplateChatbox, TemplateMCSR, TemplatePet}, doc.Template) {
 		return fail(CodeUnknownTemplate, "template")
 	}
 	if doc.Widget.Kind != string(doc.Template) || doc.Widget.Settings == nil {

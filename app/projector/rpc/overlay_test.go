@@ -45,18 +45,32 @@ func newOverlayFixture(t *testing.T, owned ...overlaysrpc.Overlay) overlayFixtur
 
 func (o overlayFixture) ownerReply(_ context.Context, req overlaysrpc.OwnerPoweredByTokenRequest) overlaysrpc.OwnerPoweredReply {
 	o.owners.Add(1)
-	if overlay, ok := o.owned[req.TokenHash]; ok {
-		return overlaysrpc.OwnerPoweredReply{Unified: &overlay}
+	for hash, overlay := range o.owned {
+		if ownerMatches(req, hash, overlay) {
+			return overlaysrpc.OwnerPoweredReply{Unified: &overlay}
+		}
 	}
 	return overlaysrpc.OwnerPoweredReply{Refusal: domainrpc.Refused(domainrpc.CodeNotFound, "overlay not found")}
 }
 
+func ownerMatches(req overlaysrpc.OwnerPoweredByTokenRequest, hash overlaysrpc.TokenHash, overlay overlaysrpc.Overlay) bool {
+	if req.Template != "" {
+		return overlaysrpc.OwnerKey(overlay.UserID, overlay.Template) == "owner:"+req.UserID+":"+req.Template
+	}
+	return req.TokenHash == hash
+}
+
 func (o overlayFixture) resolve(t *testing.T, hash overlaysrpc.TokenHash) overlaysrpc.OverlayResolveReply {
+	t.Helper()
+	return o.send(t, overlaysrpc.OverlayResolveRequest{TokenHash: hash})
+}
+
+func (o overlayFixture) send(t *testing.T, body overlaysrpc.OverlayResolveRequest) overlaysrpc.OverlayResolveReply {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	var reply overlaysrpc.OverlayResolveReply
-	request := bus.RPCRequest{Subject: overlaysrpc.OverlayResolveSubject, Body: overlaysrpc.OverlayResolveRequest{TokenHash: hash}, DecodeErrorReply: true}
+	request := bus.RPCRequest{Subject: overlaysrpc.OverlayResolveSubject, Body: body, DecodeErrorReply: true}
 	require.NoError(t, bus.RequestInto(ctx, o.f.nc, request, &reply))
 	return reply
 }
@@ -111,7 +125,10 @@ func TestOverlayResolveStopsWhenAlphaIsRevoked(t *testing.T) {
 	ranked := testOverlay(8, 47, "system", "ranked-revoked")
 	ranked.Template = "mcsr"
 	ranked.Document = []byte(`{"version":2,"kind":"system","template":"mcsr"}`)
-	for _, item := range []overlaysrpc.Overlay{custom, ranked} {
+	pet := testOverlay(9, 47, "system", "pet-revoked")
+	pet.Template = "pet"
+	pet.Document = []byte(`{"version":2,"kind":"system","template":"pet"}`)
+	for _, item := range []overlaysrpc.Overlay{custom, ranked, pet} {
 		o := newOverlayFixture(t, item)
 		ctx := t.Context()
 		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "paid", IsActive: true, Alpha: true}))
@@ -125,6 +142,36 @@ func TestOverlayResolveStopsWhenAlphaIsRevoked(t *testing.T) {
 		assert.NotEmpty(t, granted.Document)
 		assert.False(t, revoked.Allowed)
 		assert.Empty(t, revoked.Document)
+	}
+}
+
+func TestOverlayResolveByOwnerIsCachedUntilInvalidated(t *testing.T) {
+	pet := testOverlay(9, 49, "system", "pet")
+	pet.Template = "pet"
+	pet.Document = []byte(`{"version":2,"kind":"system","template":"pet"}`)
+	o := newOverlayFixture(t, pet)
+	byOwner := overlaysrpc.OverlayResolveRequest{UserID: "49", Template: "pet"}
+
+	cases := []struct {
+		name       string
+		invalidate bool
+		req        overlaysrpc.OverlayResolveRequest
+		code       domainrpc.Code
+		ownerCalls int32
+	}{
+		{"owner lookup", false, byOwner, domainrpc.CodeOK, 1},
+		{"served from cache", false, byOwner, domainrpc.CodeOK, 1},
+		{"invalidated by the owner key", true, byOwner, domainrpc.CodeOK, 2},
+		{"channel without one", false, overlaysrpc.OverlayResolveRequest{UserID: "50", Template: "pet"}, domainrpc.CodeNotFound, 3},
+		{"no template", false, overlaysrpc.OverlayResolveRequest{UserID: "49"}, domainrpc.CodeNotFound, 3},
+	}
+	for _, c := range cases {
+		if c.invalidate {
+			require.NoError(t, o.f.hub.Publish(invalidate.ScopeOverlays, 49, "owner:49:pet"))
+		}
+		reply := o.send(t, c.req)
+		assert.Equal(t, c.code, reply.Code, c.name)
+		assert.Equal(t, c.ownerCalls, o.owners.Load(), c.name)
 	}
 }
 

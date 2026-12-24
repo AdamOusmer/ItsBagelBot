@@ -81,19 +81,20 @@ func (w Wiring) overlayGet(ctx context.Context, req overlaysrpc.OverlayRefReques
 
 func (w Wiring) visibleOverlays(ctx context.Context, id uint64) ([]overlaysrpc.Overlay, error) {
 	list, err := w.Repo.ListOverlays(ctx, id)
-	if err != nil || !slices.ContainsFunc(list, ranked) {
+	if err != nil || !slices.ContainsFunc(list, alphaTemplate) {
 		return list, err
 	}
 	err = w.Assets.RequireAlpha(ctx, id)
 	if errors.Is(err, assets.ErrAlphaRequired) {
-		return slices.DeleteFunc(list, ranked), nil
+		return slices.DeleteFunc(list, alphaTemplate), nil
 	}
 	return list, err
 }
 
-func ranked(overlay overlaysrpc.Overlay) bool {
-	return overlay.Template == string(overlays.TemplateMCSR)
+func alphaTemplate(overlay overlaysrpc.Overlay) bool {
+	return overlay.Kind == string(overlays.KindSystem) && alphaOnly(overlay)
 }
+
 func (w Wiring) authorizeSystem(ctx context.Context, id uint64, template string) error {
 	if overlays.Allowed(overlays.KindSystem, overlays.Template(template), false) {
 		return nil
@@ -173,8 +174,7 @@ func (w Wiring) overlayDelete(ctx context.Context, req overlaysrpc.OverlayRefReq
 	return overlaysrpc.OverlayView{Refusal: refusal(w.Repo.DeleteOverlay(ctx, id, req.ID))}, nil
 }
 
-func (w Wiring) ownerUnified(ctx context.Context, hash overlaysrpc.TokenHash) overlaysrpc.OwnerPoweredReply {
-	overlay, err := w.Repo.OverlayByHash(ctx, hash)
+func unifiedOf(overlay overlaysrpc.Overlay, err error) overlaysrpc.OwnerPoweredReply {
 	if err != nil {
 		return overlaysrpc.OwnerPoweredReply{Refusal: refusal(err)}
 	}

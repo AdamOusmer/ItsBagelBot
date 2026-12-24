@@ -15,7 +15,7 @@ defmodule ControlsGateway.OverlayStaticTest do
       |> Enum.uniq()
       |> Enum.sort()
 
-    assert kinds == ~w(chatbox mcsr powered songs)
+    assert kinds == ~w(chatbox mcsr pet powered songs)
     refute body =~ "overlay-runtime"
 
     for path <- ["/o/runtime/runtime.js", "/sandbox/widget-1"] do

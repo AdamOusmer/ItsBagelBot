@@ -90,6 +90,6 @@ func TestOverlayRotationInvalidatesBothLinks(t *testing.T) {
 	require.NoError(t, p.HandleOverlayChanged(message(t, "rotate", change)))
 
 	require.Len(t, events, 1)
-	want := cache.Event{Scope: invalidate.ScopeOverlays, ID: cloudOverlayUser, Keys: []string{string(overlaysrpc.HashToken("new")), string(overlaysrpc.HashToken("old"))}}
+	want := cache.Event{Scope: invalidate.ScopeOverlays, ID: cloudOverlayUser, Keys: []string{string(overlaysrpc.HashToken("new")), string(overlaysrpc.HashToken("old")), "owner:22:powered"}}
 	assert.Equal(t, want, events[0])
 }
