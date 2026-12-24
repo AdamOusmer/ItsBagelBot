@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: projector
-          image: ghcr.io/adamousmer/itsbagelbot/projector:v1.2.0@sha256:bf0b1ae428abe775b5ddcbe464608691f139e52e82a917d098faeafde9bf7723
+          image: ghcr.io/adamousmer/itsbagelbot/projector:main-1798103299-808193dd7f5e@sha256:e77d0b2c1fe9d1d5da0b3312b16ff484aa0f45b607b61f27c75558a11ddb60ec
           imagePullPolicy: IfNotPresent
           env:
             # Must match sesame's partition flag, or the projector reconciles the legacy stream and is refused.
