@@ -217,9 +217,7 @@ export const GENERATED_MODULES = {
     "beta": true,
     "replies": [],
     "href": "/flows",
-    "delegateSections": [
-      "modules"
-    ]
+    "ownerOnly": true
   },
   "loyalty": {
     "id": "loyalty",
@@ -3652,7 +3650,7 @@ export const GENERATED_MODULES = {
     "id": "quotes",
     "label": "Quotes",
     "tagline": "Save the best things said on stream and replay them in chat.",
-    "description": "Keep a channel quote book. Someone saves a line with !addquote the text (or !quote \"the text\") and the bot numbers it and stamps the save date. Anyone replays one with !quote for a random pick, !quote 12 for a specific number, or !quote ferret for a random quote containing that word. The bot answers \"Quote #12: the text (2026-07-11)\". Choose who is allowed to save and who may rewrite one (!quote edit 12 the fixed text) below; both default to moderators. Mods remove a mistake with !quote remove 12; numbers are never reused, so an old number keeps pointing at the same quote. The replies are fixed system text (localized to your console language).",
+    "description": "Keep a channel quote book. Someone saves a line with !addquote the text (or !quote \"the text\") and the bot numbers it and stamps the save date. Anyone replays one with !quote for a random pick, !quote 12 for a specific number, or !quote ferret for a random quote containing that word. The bot answers \"Quote #12: the text (2026-07-11)\". Choose who is allowed to save and who may rewrite one (!quote edit 12 the fixed text) below; both default to moderators. Mods remove a mistake with !quote remove 12; every other quote keeps its number. The replies are fixed system text (localized to your console language).",
     "category": "Chat",
     "defaultEnabled": false,
     "replies": [],
@@ -3685,7 +3683,7 @@ export const GENERATED_MODULES = {
       },
       {
         "trigger": "!quote remove <number>",
-        "summary": "Delete a quote; its number is retired.",
+        "summary": "Delete a quote; every other quote keeps its number.",
         "perm": "mod"
       }
     ],

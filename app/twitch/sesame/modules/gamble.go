@@ -135,7 +135,7 @@ func (gc gambleCmd) settle(ctx context.Context, login string, wager wagerOutcome
 	out, err := gc.d.Loyalty.BalanceWager(ctx, engine.PointWager{BroadcasterID: gc.c.BroadcasterID, ViewerID: gc.viewerID, Login: login, Amount: wager.bet, Won: wager.won})
 	if err != nil {
 		gc.log.Warn("gamble: settlement failed", gc.c.BID(), zap.Error(err))
-		return err
+		return nil
 	}
 	if !gc.acceptSettlement(out, emit) {
 		return nil

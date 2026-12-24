@@ -14,10 +14,11 @@ import (
 )
 
 type raffleStart struct {
-	prize    int64
-	duration time.Duration
-	winners  draw.WinnerPolicy
-	multi    bool
+	prize       int64
+	amountTyped bool
+	duration    time.Duration
+	winners     draw.WinnerPolicy
+	multi       bool
 }
 
 type raffleStartInput struct {
@@ -40,7 +41,7 @@ func parseRaffleStart(input raffleStartInput, cfg engine.RaffleModuleConfig) (ra
 		return raffleStart{}, false
 	}
 	winners, ok := parseWinners(rest, draw.WinnerPolicy{Count: input.winners})
-	return raffleStart{prize: prize, duration: duration, winners: winners, multi: input.multi}, ok
+	return raffleStart{prize: prize, amountTyped: amountArg != "", duration: duration, winners: winners, multi: input.multi}, ok
 }
 
 func (input raffleStartInput) allowsWinnerArg(arg string) bool {

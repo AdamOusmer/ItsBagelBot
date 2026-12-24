@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 func RequestLocale(r *web.Request) kit.Locale {
@@ -36,6 +37,7 @@ func RootLang() web.Middleware {
 
 func RootProps(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
-		"locale": RequestLocale(r),
+		"locale":    RequestLocale(r),
+		"accountId": session.AccountID(r),
 	}, nil
 }

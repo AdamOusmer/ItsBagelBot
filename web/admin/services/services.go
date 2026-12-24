@@ -19,6 +19,7 @@ import (
 	"ItsBagelBot/web/console/platform/boot"
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 
 	"github.com/nats-io/nats.go"
 	valkey_go "github.com/valkey-io/valkey-go"
@@ -27,14 +28,15 @@ import (
 const natsClientName = "console-admin"
 
 type Services struct {
-	Config  Config
-	Log     *zap.Logger
-	RPC     *rpc.Client
-	Valkey  valkey_go.Client
-	Fabric  *fabric.Fabric
-	Staff   *adminauth.Client
-	Catalog *kit.Catalog
-	Ingress *Ingress
+	Config      Config
+	Log         *zap.Logger
+	RPC         *rpc.Client
+	Valkey      valkey_go.Client
+	Fabric      *fabric.Fabric
+	Revocations *session.Revocations
+	Staff       *adminauth.Client
+	Catalog     *kit.Catalog
+	Ingress     *Ingress
 }
 
 func New(env *config.Env, _ *laravel.App) *Services {
@@ -70,14 +72,15 @@ func Assemble(cfg Config, log *zap.Logger, b Backends) (*Services, error) {
 		return nil, err
 	}
 	return &Services{
-		Config:  cfg,
-		Log:     log,
-		RPC:     rpcClient,
-		Valkey:  b.Valkey,
-		Fabric:  fab,
-		Staff:   adminauth.New(b.NATS, adminauth.Config{AuthPrefix: cfg.Subjects.Auth, AuditPrefix: cfg.Subjects.Audit}),
-		Catalog: b.Catalog,
-		Ingress: newIngress(b.Hub, log, cfg.Subjects.Status),
+		Config:      cfg,
+		Log:         log,
+		RPC:         rpcClient,
+		Valkey:      b.Valkey,
+		Fabric:      fab,
+		Revocations: session.NewRevocations(b.Valkey, log),
+		Staff:       adminauth.New(b.NATS, adminauth.Config{AuthPrefix: cfg.Subjects.Auth, AuditPrefix: cfg.Subjects.Audit}),
+		Catalog:     b.Catalog,
+		Ingress:     newIngress(b.Hub, log, cfg.Subjects.Status),
 	}, nil
 }
 

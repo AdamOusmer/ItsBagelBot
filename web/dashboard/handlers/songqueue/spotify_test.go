@@ -43,7 +43,7 @@ var callbackCases = []callbackCase{
 	{name: "first connect turns song requests on", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
 		partial: `"configs":{"sr":{"allowOffline":false,"enabled":true,"perm":"everyone"}}`},
 	{name: "first connect keeps saved song request settings", path: callback, stored: stateValue, exchange: `{"refresh_token":"r","scopes":[]}`, want: "/songqueue?connected=1", enables: 1,
-		saved: `{"sr":{"enabled":false,"perm":"mod","allowOffline":true}}`, partial: `"configs":{}`},
+		saved: `{"sr":{"enabled":false,"perm":"mod","allowOffline":true}}`, partial: `"configs":{},"expected_rev":6`},
 	{name: "connect started in onboarding returns to welcome", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r"}`, want: "/welcome?connected=1", back: "/welcome"},
 	{name: "unknown return falls back to song requests", path: callback, stored: stateValue, present: true, exchange: `{"refresh_token":"r"}`, want: "/songqueue?connected=1", back: "https://evil.test"},
 	{name: "failure in onboarding returns to welcome", path: callback, stored: stateValue, exchange: `{"error":"invalid_grant"}`, want: "/welcome?e=oauth", back: "/welcome"},
@@ -78,7 +78,7 @@ func (c callbackCase) answer(t *testing.T, g *tests.Rig) {
 	g.Answer(t, subjects.Modules+".patch", `{"rev":1}`)
 	rows := `{"modules":[]}`
 	if c.saved != "" {
-		rows = `{"modules":[{"name":"songqueue","is_enabled":false,"configs":` + c.saved + `}]}`
+		rows = `{"modules":[{"name":"songqueue","is_enabled":false,"revision":6,"configs":` + c.saved + `}]}`
 	}
 	g.Answer(t, subjects.Modules+".list", rows)
 }

@@ -44,10 +44,11 @@ type Campaign struct {
 }
 
 type CampaignDraft struct {
-	ID      int
-	Name    string
-	Content map[string]consent.CampaignContent
-	ActorID string
+	ID       int
+	Revision int
+	Name     string
+	Content  map[string]consent.CampaignContent
+	ActorID  string
 }
 
 type CampaignApproval struct {
@@ -133,6 +134,7 @@ func (r *Users) CampaignSave(ctx context.Context, draft CampaignDraft) (Campaign
 		return campaignFrom(row), nil
 	}
 	err := r.transition(ctx, draft.ID, transitionSpec{
+		pin:    []predicate.MarketingCampaign{marketingcampaign.RevisionEQ(draft.Revision)},
 		from:   []consent.CampaignStatus{consent.CampaignDraft},
 		to:     consent.CampaignDraft,
 		mutate: func(u *ent.MarketingCampaignUpdate) { u.SetName(draft.Name).SetContent(draft.Content).AddRevision(1) },

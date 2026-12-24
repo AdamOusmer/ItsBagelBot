@@ -117,6 +117,7 @@
   "confirmClearTokenBody": "@{login} dovrà autorizzare di nuovo il bot prima che possa agire per suo conto.",
   "confirmResetTitle": "Reimposta questo account",
   "confirmResetBody": "@{login} perde i token salvati e torna a uno stato iniziale.",
+  "confirmSubscriptionRunning": "@{login} ha un abbonamento Tebex ({reference}) che può ancora generare addebiti. Annullalo anche su Tebex.",
   "confirmImpersonateTitle": "Crea un link visualizza-come",
   "confirmImpersonateBody": "Il link ti fa accedere alla dashboard di @{login} per 5 minuti. Ogni modifica è attribuita a te.",
   "grantTitle": "Concedi piano a pagamento",

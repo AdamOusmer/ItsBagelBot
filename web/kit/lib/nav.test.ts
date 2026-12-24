@@ -218,7 +218,7 @@ describe('pathnameAllowed', () => {
   test('owner-only paths stay denied even to a delegate holding every grant', () => {
     const sections = ['commands', 'modules', 'channelpoints', 'billing'];
     const allowed = delegateAllowedPaths(sections);
-    for (const path of ['/', '/settings', '/settings/import', '/substate', '/overview/stream', '/events', '/voice', '/overlays']) {
+    for (const path of ['/', '/settings', '/settings/import', '/substate', '/overview/stream', '/events', '/voice', '/overlays', '/flows', '/flows/new']) {
       expect(pathnameAllowed(path, allowed, sections)).toBe(false);
     }
   });

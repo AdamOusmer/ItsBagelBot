@@ -17,12 +17,6 @@ type RenameTTL struct {
 	TTL      time.Duration
 }
 
-// HashFieldTTL names one field of a hash, its value, and the hash's TTL.
-type HashFieldTTL struct {
-	Key, Field, Value string
-	TTL               time.Duration
-}
-
 func runTolerant(ctx context.Context, client valkey_go.Client, cmds []valkey_go.Completed) error {
 	for _, r := range client.DoMulti(ctx, cmds...) {
 		if err := r.Error(); err != nil && !absent(err) {
@@ -34,24 +28,6 @@ func runTolerant(ctx context.Context, client valkey_go.Client, cmds []valkey_go.
 
 func absent(err error) bool {
 	return valkey_go.IsValkeyNil(err) || strings.HasSuffix(err.Error(), "no such key")
-}
-
-// InstallSpec is what InstallWithEscrowField writes.
-type InstallSpec struct {
-	State      Key
-	StateValue string
-	Escrow     *HashFieldTTL
-}
-
-// InstallWithEscrowField writes a session's state record with TTL, and when Escrow is set, seeds one field of a
-// companion hash with its own TTL, in one pipeline tolerant of a missing key.
-func InstallWithEscrowField(ctx context.Context, client valkey_go.Client, spec InstallSpec) error {
-	cmds := []valkey_go.Completed{client.B().Set().Key(spec.State.Name).Value(spec.StateValue).Ex(spec.State.TTL).Build()}
-	if spec.Escrow != nil {
-		cmds = append(cmds, client.B().Hsetex().Key(spec.Escrow.Key).Ex(int64(spec.Escrow.TTL.Seconds())).
-			Fields().Numfields(1).FieldValue().FieldValue(spec.Escrow.Field, spec.Escrow.Value).Build())
-	}
-	return runTolerant(ctx, client, cmds)
 }
 
 // DueSchedule schedules a member in a due index at an explicit score.
@@ -85,30 +61,6 @@ func OpenSession(ctx context.Context, client valkey_go.Client, spec OpenSpec) er
 	return runTolerant(ctx, client, cmds)
 }
 
-// CloseSpec is what CloseWithReceipt writes.
-type CloseSpec struct {
-	Receipt      Key
-	ReceiptValue string
-	Drop         []string
-	Escrow       *RenameTTL
-}
-
-// CloseWithReceipt writes a TTL'd receipt record, deletes the session's live keys, and — when Escrow is set —
-// renames the escrow key to a snapshot with its own TTL, in that order, in one pipeline.
-func CloseWithReceipt(ctx context.Context, client valkey_go.Client, spec CloseSpec) error {
-	cmds := []valkey_go.Completed{
-		client.B().Set().Key(spec.Receipt.Name).Value(spec.ReceiptValue).Ex(spec.Receipt.TTL).Build(),
-		client.B().Del().Key(spec.Drop...).Build(),
-	}
-	if spec.Escrow != nil {
-		cmds = append(cmds,
-			client.B().Rename().Key(spec.Escrow.From).Newkey(spec.Escrow.To).Build(),
-			client.B().Expire().Key(spec.Escrow.To).Seconds(int64(spec.Escrow.TTL.Seconds())).Build(),
-		)
-	}
-	return runTolerant(ctx, client, cmds)
-}
-
 // SnapshotReceiptSpec is what SnapshotThenReceipt writes.
 type SnapshotReceiptSpec struct {
 	Escrow       RenameTTL
@@ -117,8 +69,8 @@ type SnapshotReceiptSpec struct {
 	Drop         []string
 }
 
-// SnapshotThenReceipt renames the escrow key to a snapshot with its own TTL, then writes the TTL'd receipt record
-// and deletes the session's live keys, in that order, in one pipeline.
+// SnapshotThenReceipt renames the escrow key, when there is one, to a snapshot with its own TTL, then writes the
+// TTL'd receipt record and deletes the session's live keys, in that order, in one pipeline.
 func SnapshotThenReceipt(ctx context.Context, client valkey_go.Client, spec SnapshotReceiptSpec) error {
 	cmds := []valkey_go.Completed{
 		client.B().Rename().Key(spec.Escrow.From).Newkey(spec.Escrow.To).Build(),

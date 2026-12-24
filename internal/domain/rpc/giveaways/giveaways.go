@@ -53,8 +53,12 @@ const (
 	AwardVoided      AwardState = "voided"
 )
 
+func UndeliveredAwardStates() []string {
+	return []string{string(AwardSelected), string(AwardPreparing), string(AwardNeedsReview)}
+}
+
 func OpenAwardStates() []string {
-	return []string{string(AwardSelected), string(AwardPreparing), string(AwardNeedsReview), string(AwardScheduled), string(AwardActive)}
+	return append(UndeliveredAwardStates(), string(AwardScheduled), string(AwardActive))
 }
 
 type BillingState string

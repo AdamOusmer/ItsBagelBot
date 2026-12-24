@@ -97,7 +97,8 @@ func saveReward(c call) (outcome, error) {
 	if message != "" {
 		return failed(message), nil
 	}
-	failure, err := store(c).SaveReward(c.Request.Context(), device, draft)
+	linked := services.RewardID(importer.TrimJS(c.Form.Text("reward_id")))
+	failure, err := store(c).SaveReward(c.Request.Context(), device, linked, draft)
 	return rewardOutcome(failure, draft.Title), err
 }
 
@@ -106,7 +107,11 @@ func deleteReward(c call) (outcome, error) {
 	if deviceID == "" {
 		return outcome{Invalid: true}, nil
 	}
-	failure, err := store(c).DeleteReward(c.Request.Context(), deviceID)
+	var linked *services.RewardID
+	if _, present := c.Form["reward_id"]; present {
+		linked = new(services.RewardID(importer.TrimJS(c.Form.Text("reward_id"))))
+	}
+	failure, err := store(c).DeleteReward(c.Request.Context(), deviceID, linked)
 	return rewardOutcome(failure, deviceID), err
 }
 

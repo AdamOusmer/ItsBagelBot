@@ -3,16 +3,24 @@
 
 package gossiprpc
 
-import "ItsBagelBot/pkg/codec"
+import (
+	"time"
+
+	"ItsBagelBot/pkg/codec"
+)
 
 type Request struct {
 	Account   string `json:"account"`
 	ChannelID string `json:"channel_id,omitempty"`
 	IsPremium bool   `json:"is_premium,omitempty"`
 
+	StreamStartedAt time.Time `json:"stream_started_at,omitzero"`
+
 	SpotifyApp  *SpotifyApp `json:"spotify_app,omitempty"`
 	Code        string      `json:"code,omitempty"`
 	RedirectURI string      `json:"redirect_uri,omitempty"`
+
+	GoveeKey string `json:"govee_key,omitempty"`
 
 	Device     string `json:"device,omitempty"`
 	SKU        string `json:"sku,omitempty"`

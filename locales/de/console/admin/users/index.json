@@ -117,6 +117,7 @@
   "confirmClearTokenBody": "@{login} muss den Bot erneut autorisieren, bevor der Bot wieder für dieses Konto handeln kann.",
   "confirmResetTitle": "Dieses Konto zurücksetzen",
   "confirmResetBody": "@{login} verliert die gespeicherten Tokens und wird auf den Ausgangszustand zurückgesetzt.",
+  "confirmSubscriptionRunning": "@{login} hat ein Tebex-Abonnement ({reference}), das noch Kosten verursachen kann. Kündige es auch bei Tebex.",
   "confirmImpersonateTitle": "Link zur Benutzeransicht erstellen",
   "confirmImpersonateBody": "Der Link meldet dich für 5 Minuten im Dashboard von @{login} an. Jede Schreibaktion wird dir zugeordnet.",
   "grantTitle": "Bezahlten Tarif gewähren",

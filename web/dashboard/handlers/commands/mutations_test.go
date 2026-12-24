@@ -145,6 +145,13 @@ func TestUndoRefusesAReusedNameEvenAtZeroUses(t *testing.T) {
 	}
 }
 
+func TestEditAnswersConflictWhenTheCommandChanged(t *testing.T) {
+	g := newRig(t)
+	g.Answer(t, g.Svc.Config.Subjects.Commands+".upsert", `{"error":"command changed","code":"conflict"}`)
+	form := map[string]any{"name": "raid", "response": "hi", "edit": "1", "original_name": "raid", "expected_id": "42", "expected_rev": "3"}
+	g.Client.PostJSON(saveAction, form).AssertStatus(409).AssertJSONPath("code", "conflict")
+}
+
 func TestBulkTransientFailureKeepsTheRow(t *testing.T) {
 	g := newRig(t)
 	g.Answer(t, g.Svc.Config.Subjects.Commands+".set_active", `{"error":"retry","code":"unavailable"}`)

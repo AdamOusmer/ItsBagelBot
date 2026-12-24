@@ -19,8 +19,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const autoTimerPrefix = "auto:"
-
 func (p *Pipeline) automationsEnabled(ctx context.Context, broadcasterID uint64) bool {
 	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: catalog.ModAutomations, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
@@ -74,7 +72,7 @@ func (s *ValkeyTimerStore) automationTimers(ctx context.Context, broadcasterID u
 
 func automationTimerDef(automationID string, p automation.TimerTrigger) timerDef {
 	return timerDef{
-		ID:           autoTimerPrefix + automationID,
+		ID:           automation.TimerIDPrefix + automationID,
 		Interval:     p.IntervalS,
 		Enabled:      true,
 		MinChatLines: p.MinChatLines,
@@ -84,7 +82,7 @@ func automationTimerDef(automationID string, p automation.TimerTrigger) timerDef
 }
 
 func (r timerRef) automation() bool {
-	return strings.HasPrefix(r.id, autoTimerPrefix)
+	return strings.HasPrefix(r.id, automation.TimerIDPrefix)
 }
 
 func armJitter(td timerDef) time.Duration {
@@ -99,7 +97,7 @@ func (s *ValkeyTimerStore) fireAutomation(ctx context.Context, at armedTimer) {
 	if s.pipeline == nil {
 		return
 	}
-	autoID := strings.TrimPrefix(at.ref.id, autoTimerPrefix)
+	autoID := strings.TrimPrefix(at.ref.id, automation.TimerIDPrefix)
 	s.pipeline.runTimerAutomation(ctx, at.ref.broadcasterID, autoID, s.now())
 }
 

@@ -55,6 +55,7 @@ type Quotas struct {
 
 type View struct {
 	Enabled          bool           `json:"enabled"`
+	Revision         int            `json:"revision"`
 	Sr               SrConfig       `json:"sr"`
 	Redeem           RedeemConfig   `json:"redeem"`
 	Quotas           Quotas         `json:"quotas"`
@@ -235,5 +236,6 @@ func rowView(rows []projection.ModuleView) View {
 	}
 	view := readView(configsOf(*row))
 	view.Enabled = row.IsEnabled
+	_, view.Revision = services.ModuleEditState(row)
 	return view
 }

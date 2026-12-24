@@ -29,6 +29,7 @@ const (
 	erasurePrefix = "erasures/"
 	// A record younger than this may belong to a Delete still committing.
 	erasureSettle     = time.Minute
+	erasureRepeatFor  = 24 * time.Hour
 	erasureQueryChunk = 256
 )
 
@@ -224,7 +225,8 @@ func (r *Users) pendingDeletionTimes(ctx context.Context, pending map[erasureRef
 		filters = append(filters, lifecycleerasure.And(lifecycleerasure.UserIDEQ(ref.userID), lifecycleerasure.AccountCreatedAtEQ(ref.accountCreatedAt)))
 	}
 	return db.WithRead(ctx, r.client.LifecycleErasure.Query().Where(
-		lifecycleerasure.Or(filters...), lifecycleerasure.DeletedPublishedAtIsNil(),
+		lifecycleerasure.Or(filters...),
+		lifecycleerasure.Or(lifecycleerasure.DeletedPublishedAtIsNil(), lifecycleerasure.DeletedAtGT(time.Now().UTC().Add(-erasureRepeatFor))),
 	).Order(ent.Asc(lifecycleerasure.FieldUserID), ent.Asc(lifecycleerasure.FieldAccountCreatedAt)).All)
 }
 

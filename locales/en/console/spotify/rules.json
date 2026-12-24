@@ -40,6 +40,5 @@
   "bannedCount": "Viewers banned from requests: {count}.",
   "unbanned": "{name} can request songs again.",
   "listFailed": "Could not update the list. Try again.",
-  "listFull": "The list is full. Remove something to add more.",
-  "conflict": "The list changed in another tab. Try again."
+  "listFull": "The list is full. Remove something to add more."
 }

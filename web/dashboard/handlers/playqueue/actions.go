@@ -221,6 +221,14 @@ func rewardOutcome(failure *services.RewardFailure, detail string, err error) (c
 	return commands.ModuleOutcome{Refusal: &commands.ModuleRefusal{Status: status, Data: body}}, nil
 }
 
+func shownRewardFailure(form forms.Form, stored services.RewardID) *services.RewardFailure {
+	shown := services.RewardID(strings.TrimSpace(form.Text("reward_id")))
+	if shown == "" || shown == stored {
+		return nil
+	}
+	return &services.RewardFailure{Code: rpc.CodeNotFound}
+}
+
 func saveReward(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	draft, message := channelpoints.ParseRewardCore(call.Form.Text)
 	if message != "" {
@@ -230,6 +238,9 @@ func saveReward(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	existing, err := storedReward(ctx, call.UserID)
 	if err != nil {
 		return commands.ModuleOutcome{}, err
+	}
+	if replaced := shownRewardFailure(call.Form, existing); replaced != nil {
+		return rewardOutcome(replaced, "", nil)
 	}
 	save := services.RewardSave{
 		Draft:  services.RewardSaveDraft{Title: draft.Title, Cost: float64(draft.Cost), Color: draft.Color, Cooldown: float64(draft.Cooldown)},
@@ -246,6 +257,9 @@ func deleteReward(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	existing, err := storedReward(ctx, call.UserID)
 	if err != nil || existing == "" {
 		return commands.ModuleOutcome{}, err
+	}
+	if replaced := shownRewardFailure(call.Form, existing); replaced != nil {
+		return rewardOutcome(replaced, "", nil)
 	}
 	failure, err := services.From(ctx).DeleteRemoteReward(ctx, call.UserID, existing)
 	if err == nil && failure == nil {

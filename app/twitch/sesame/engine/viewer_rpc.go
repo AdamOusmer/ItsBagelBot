@@ -38,7 +38,7 @@ type ViewerRPC struct {
 	log     *zap.Logger
 
 	mu           sync.Mutex
-	missingScope map[uint64]bool
+	missingScope map[uint64]time.Time
 	down         map[uint64]bool
 }
 
@@ -53,7 +53,7 @@ func NewViewerRPC(nc *nats.Conn, prefix string, store *ValkeyChatters, log *zap.
 			return bus.RequestJSONTimeout[manage.ChattersReply](ctx, nc, subject, req, viewerFetchRPCTimeout)
 		},
 		log:          log,
-		missingScope: make(map[uint64]bool),
+		missingScope: make(map[uint64]time.Time),
 		down:         make(map[uint64]bool),
 	}
 }
@@ -116,13 +116,13 @@ func viewerSnapshotEntries(chatters []manage.Chatter) []chattersSnapshotEntry {
 func (r *ViewerRPC) isMissingScope(broadcasterID uint64) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.missingScope[broadcasterID]
+	return time.Since(r.missingScope[broadcasterID]) < loyaltyUnauthorizedPark
 }
 
 func (r *ViewerRPC) markMissingScope(broadcasterID uint64) {
 	r.mu.Lock()
-	already := r.missingScope[broadcasterID]
-	r.missingScope[broadcasterID] = true
+	_, already := r.missingScope[broadcasterID]
+	r.missingScope[broadcasterID] = time.Now()
 	r.mu.Unlock()
 	if !already {
 		r.log.Warn("viewer: chatters missing scope, degrading to roster draws", zap.Uint64("broadcaster_id", broadcasterID))

@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"context"
 	"errors"
 	"math"
 	"testing"
@@ -104,6 +105,8 @@ func TestGamble(t *testing.T) {
 		{name: "TestGambleStaleCapacityRefusalDoesNotAnnounceWin", roll: 1, who: "alice", text: "!gamble 1",
 			fake: fakeLoyalty{getPoints: math.MaxInt64 - 2, wagerLimit: true}, contains: []string{"too big"}, excludes: []string{"won"},
 			wagers: []engine.PointWager{wagerOf("alice", 1, true)}},
+		{name: "an unanswered wager is final and announces no result", roll: 1, who: "alice", text: "!gamble 300",
+			fake: fakeLoyalty{wagerErr: context.DeadlineExceeded}, silent: true, wagers: []engine.PointWager{wagerOf("alice", 300, true)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

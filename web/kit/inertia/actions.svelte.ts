@@ -169,7 +169,7 @@ function attribute(form: HTMLFormElement, submitter: Submitter | null, name: key
 }
 
 function bodyOf(formData: FormData, enctype: string): BodyInit {
-  return enctype === 'multipart/form-data' ? formData : new URLSearchParams(formData as unknown as Record<string, string>);
+  return enctype === 'multipart/form-data' ? listedFields(formData) : new URLSearchParams(formData as unknown as Record<string, string>);
 }
 
 async function submitResult(action: URL, body: BodyInit, controller: AbortController): Promise<ActionResult | null> {

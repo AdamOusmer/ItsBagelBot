@@ -85,7 +85,7 @@ func (f rewardFlow) keepLimits(ctx context.Context, wire *manage.Reward) (Result
 	return rewardRefusal(reply)
 }
 
-func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Reward) error) (Result, error) {
+func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Reward) (Result, error)) (Result, error) {
 	backend, userID := f.backend, f.userID
 	verb := "create"
 	request := manage.RewardRequest{BroadcasterID: userID}
@@ -107,20 +107,18 @@ func (f rewardFlow) save(ctx context.Context, save rewardSave, persist func(Rewa
 	if reply.Reward == nil {
 		return Result{Error: verb + " failed"}, nil
 	}
-	if err := persist(mirrorReward(*reply.Reward, save.draft, save.existingID)); err != nil {
+	saved, err := persist(mirrorReward(*reply.Reward, save.draft, save.existingID))
+	if err != nil {
 		return Result{}, err
 	}
-	return f.subscribe(ctx, save)
+	return saved, f.subscribe(ctx, save)
 }
 
-func (f rewardFlow) subscribe(ctx context.Context, save rewardSave) (Result, error) {
+func (f rewardFlow) subscribe(ctx context.Context, save rewardSave) error {
 	if save.existingID != "" {
-		return succeeded, nil
+		return nil
 	}
-	if err := f.backend.SongqueueEnsureOptionalEventSub(ctx, f.userID); err != nil {
-		return Result{}, err
-	}
-	return succeeded, nil
+	return f.backend.SongqueueEnsureOptionalEventSub(ctx, f.userID)
 }
 
 func (f rewardFlow) remove(ctx context.Context, rewardID string) (Result, error) {

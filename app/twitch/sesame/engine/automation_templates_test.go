@@ -43,10 +43,15 @@ func TestAutomationEveryConditionTypeMatchesDomainParams(t *testing.T) {
 
 func expandedChat(t *testing.T, template, text string) []string {
 	t.Helper()
+	return expandedAction(t, act("chat", obj{"text": template}), text)
+}
+
+func expandedAction(t *testing.T, action automation.Action, text string) []string {
+	t.Helper()
 	pub := &fakePublisher{}
 	rig := autoRig{pub: pub, automations: []automation.Automation{{ID: "t", UserID: 123, Name: "t", Enabled: true, Revision: 1, Definition: automation.Definition{Version: 1,
 		Trigger: automation.Trigger{Type: "command", Params: rawJSON(obj{"name": "!hi"})},
-		Actions: []automation.Action{act("chat", obj{"text": template})},
+		Actions: []automation.Action{action},
 	}}}}
 	p, _ := rig.pipeline()
 	process(t, p, lane.Envelope{Type: eventsub.ChatMessage, BroadcasterUserID: "123", BroadcasterUserLogin: "chan", BroadcasterUserName: "Chan", ChatterUserID: "999", ChatterUserLogin: "viewer", ChatterUserName: "Viewer", Text: text, MsgID: "m1"})
@@ -95,6 +100,22 @@ func TestAutomationTemplateExpansion(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, []string{`chat {"broadcaster_id":"123","message":` + string(want) + `}`},
 				expandedChat(t, tc.template, "!hi Bob two {user}"))
+		})
+	}
+}
+
+func TestAutomationTemplateSlashVerbsComeFromTheOwner(t *testing.T) {
+	chat := func(text string) string { return `chat {"broadcaster_id":"123","message":"` + text + `"}` }
+	cases := []struct{ template, line, want string }{
+		{"{args}", "!hi /announce hi", chat("announce hi")},
+		{"{if:args=announce hi:same:other}", "!hi /announce hi", chat("same")},
+		{"{choice:{args}}", "!hi |/announce hi,/announce hi", chat("announce hi")},
+		{"{repeat:{args}}", "!hi 2:/announce hi", chat("announce hi /announce hi")},
+		{"{choice:/announce go,/announce go}", "!hi", `announce color=primary {"message":"go"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.template, func(t *testing.T) {
+			assert.Equal(t, []string{tc.want}, expandedChat(t, tc.template, tc.line))
 		})
 	}
 }

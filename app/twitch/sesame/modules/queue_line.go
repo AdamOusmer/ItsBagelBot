@@ -16,6 +16,8 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/playqueue"
+
+	"go.uber.org/zap"
 )
 
 const (
@@ -118,10 +120,18 @@ func (h queueHost) rotate(ctx context.Context, args string, emit module.Emit) er
 
 func (h queueHost) callGroup(ctx context.Context, call playqueue.Call, emit module.Emit) error {
 	called, err := h.call(ctx, call, emit)
-	if err == nil && !called {
+	switch {
+	case err != nil:
+		h.reportFailed(err, emit)
+	case !called:
 		h.reply(emit, "", "queue.next.empty")
 	}
-	return err
+	return nil
+}
+
+func (h queueHost) reportFailed(err error, emit module.Emit) {
+	h.d.Log.Warn("queue: line change failed", h.c.BID(), zap.Error(err))
+	h.reply(emit, "", "loyalty.counter.err")
 }
 
 func (h queueHost) call(ctx context.Context, call playqueue.Call, emit module.Emit) (bool, error) {
@@ -180,7 +190,8 @@ func (h queueHost) edit(ctx context.Context, target queueTarget, emit module.Emi
 	}
 	reply, done, err := apply(entry)
 	if err != nil {
-		return err
+		h.reportFailed(err, emit)
+		return nil
 	}
 	if !done {
 		reply = h.naming([]playqueue.Entry{entry}, "", "queue.not_waiting")
@@ -200,7 +211,7 @@ func (h queueHost) pick(ctx context.Context, args string, emit module.Emit) erro
 
 func (h queueHost) remove(ctx context.Context, args string, emit module.Emit) error {
 	return h.edit(ctx, queueTarget{args, "queue.remove.usage"}, emit, func(entry playqueue.Entry) (string, bool, error) {
-		done, err := h.d.Queue.Remove(ctx, h.c.BroadcasterID, entry.ID)
+		done, err := h.d.Queue.Remove(ctx, h.c.BroadcasterID, h.now, entry.ID)
 		return h.naming([]playqueue.Entry{entry}, "", "queue.remove.ok"), done, err
 	})
 }

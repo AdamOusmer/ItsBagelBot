@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/valkeytest"
+	"ItsBagelBot/pkg/ratelimit"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,10 +36,14 @@ func (a *rewardsAPI) hook(onPatch, onGet func()) {
 	a.onPatch, a.onGet = onPatch, onGet
 }
 
-func (a *rewardsAPI) streamerEdits(id string, cost int) {
+func (a *rewardsAPI) streamerEdits(id string, edit func(*apiReward)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.rewards[id].Cost = cost
+	edit(a.rewards[id])
+}
+
+func repriced(cost int) func(*apiReward) {
+	return func(r *apiReward) { r.Cost = cost }
 }
 
 func TestBatchedRewardUpdateRetriesAfterATransientFailure(t *testing.T) {
@@ -64,10 +69,9 @@ func TestFailedPatchSnapshotNeverOverwritesALaterEdit(t *testing.T) {
 
 	api.setStatus("rw-1", http.StatusBadGateway)
 	require.Error(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
-	assert.Empty(t, snapshotFields(t, vc), "a change that never applied owes no restore")
 
 	api.setStatus("rw-1", 0)
-	api.streamerEdits("rw-1", 777)
+	api.streamerEdits("rw-1", repriced(777))
 	api.resetCalls()
 	require.NoError(t, sendRewardRestore(w))
 
@@ -85,10 +89,138 @@ func TestPatchThatAppliedButAnsweredFiveHundredKeepsTheFirstValue(t *testing.T) 
 	assert.Equal(t, 50, api.state("rw-1").Cost)
 	require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
 
-	_, gets := api.calls()
-	assert.Equal(t, 1, gets, "the redelivery must not read the value it already changed")
 	require.NoError(t, sendRewardRestore(w))
 	assert.Equal(t, 100, api.state("rw-1").Cost)
+}
+
+func TestFirstValuesGoBackAfterChangesWithoutAnAnswer(t *testing.T) {
+	const half, quarter, off = `"cost":50`, `"cost":25`, `"enabled":false`
+	pricedByHand := personEdits(repriced(800))
+	offRefused := whileTwitchAnswers(http.StatusForbidden, recipeSets(off))
+	priceGoesBack := []string{`rw-1 {"cost":100}`}
+	handPriceGoesBack := []string{`rw-1 {"cost":800}`}
+	bothGoBack := []string{`rw-1 {"is_enabled":true,"cost":100}`}
+	cases := map[string]rewardRestoreCase{
+		"only change never redelivered": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half)}, patches: priceGoesBack,
+		},
+		"redelivered after a refused change": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), offRefused, recipeSets(half)}, patches: priceGoesBack,
+		},
+		"price set by a person before the redelivery goes back": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), pricedByHand, recipeSets(half)}, patches: handPriceGoesBack,
+		},
+		"refused when redelivered": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), whileTwitchAnswers(http.StatusForbidden, recipeSets(half))}, patches: priceGoesBack,
+		},
+		"redelivered after another change": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), recipeSets(off), recipeSets(half)}, patches: bothGoBack,
+		},
+		"never redelivered": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), recipeSets(off)}, patches: bothGoBack,
+		},
+		"two changes redelivered in turn": {
+			steps:   []rewardStep{recipeSetsWithoutAnAnswer(half), recipeSetsWithoutAnAnswer(off), recipeSets(half), recipeSets(off)},
+			patches: bothGoBack,
+		},
+		"pause and cooldown never redelivered": {
+			steps:   []rewardStep{recipeSetsWithoutAnAnswer(`"paused":true,"global_cooldown_seconds":60`), recipeSets(off)},
+			patches: []string{`rw-1 {"is_enabled":true,"is_paused":false,"is_global_cooldown_enabled":false}`},
+		},
+		"second price never redelivered": {
+			steps: []rewardStep{recipeSets(half), recipeSetsWithoutAnAnswer(quarter)}, patches: priceGoesBack,
+		},
+		"price set by a person before a change never redelivered goes back": {
+			steps: []rewardStep{recipeSets(half), pricedByHand, recipeSetsWithoutAnAnswer(quarter)}, patches: handPriceGoesBack,
+		},
+		"price set by a person after a change never redelivered stays": {
+			steps: []rewardStep{recipeSetsWithoutAnAnswer(half), recipeSets(off), pricedByHand}, patches: []string{`rw-1 {"is_enabled":true}`},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, tc.run)
+	}
+}
+
+func TestFirstValuesGoBackAfterAChangeLandsLate(t *testing.T) {
+	const half, quarter, off, pauseAndCooldown = `"cost":50`, `"cost":25`, `"enabled":false`, `"paused":true,"global_cooldown_seconds":60`
+	halfTimesOut := whileTwitchAnswers(http.StatusBadGateway, recipeFailsToSet(half))
+	quarterTimesOut := whileTwitchAnswers(http.StatusBadGateway, recipeFailsToSet(quarter))
+	halfLands, quarterLands := personEdits(repriced(50)), personEdits(repriced(25))
+	pauseAndCooldownLand := personEdits(func(r *apiReward) {
+		r.IsPaused, r.GlobalCooldown = true, apiCooldown{Enabled: true, Seconds: 60}
+	})
+	bothGoBack := []string{`rw-1 {"is_enabled":true,"cost":100}`}
+	cases := map[string]rewardRestoreCase{
+		"redelivered after another change": {
+			steps: []rewardStep{halfTimesOut, recipeSets(off), halfLands, recipeSets(half)}, patches: bothGoBack,
+		},
+		"never redelivered": {
+			steps: []rewardStep{halfTimesOut, recipeSets(off), halfLands}, patches: bothGoBack,
+		},
+		"second price redelivered after another change": {
+			steps: []rewardStep{recipeSets(half), quarterTimesOut, recipeSets(off), quarterLands, recipeSets(quarter)}, patches: bothGoBack,
+		},
+		"second price never redelivered": {
+			steps: []rewardStep{recipeSets(half), quarterTimesOut, recipeSets(off), quarterLands}, patches: bothGoBack,
+		},
+		"redelivered after a second price": {
+			steps: []rewardStep{halfTimesOut, recipeSets(quarter), halfLands, recipeSets(half)}, patches: []string{`rw-1 {"cost":100}`},
+		},
+		"only the first of two prices lands": {
+			steps: []rewardStep{halfTimesOut, quarterTimesOut, recipeSets(off), halfLands}, patches: bothGoBack,
+		},
+		"price set by a person before it lands goes back": {
+			steps:   []rewardStep{halfTimesOut, personEdits(repriced(800)), recipeSets(off), halfLands, recipeSets(half)},
+			patches: []string{`rw-1 {"is_enabled":true,"cost":800}`},
+		},
+		"pause and cooldown never redelivered": {
+			steps:   []rewardStep{whileTwitchAnswers(http.StatusBadGateway, recipeFailsToSet(pauseAndCooldown)), recipeSets(off), pauseAndCooldownLand},
+			patches: []string{`rw-1 {"is_enabled":true,"is_paused":false,"is_global_cooldown_enabled":false}`},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, tc.run)
+	}
+}
+
+type secondRequestRefused struct {
+	allowAll
+	requests int
+}
+
+func (l *secondRequestRefused) Allow(context.Context, ratelimit.Request) (bool, error) {
+	l.requests++
+	return l.requests != 2, nil
+}
+
+func channelStateUnread(failAt int, failure error) *dispatchRuntime {
+	serving := servingSnapshot()
+	serving.State.AdmissionGeneration = 1
+	return &dispatchRuntime{fakeRuntime: fakeRuntime{serving}, failAt: failAt, failure: failure}
+}
+
+func TestSwitchedOffByAPersonStaysOffAfterARefusedChange(t *testing.T) {
+	const off = `"enabled":false`
+	refusals := map[string]rewardStep{
+		"by Twitch":            whileTwitchAnswers(http.StatusForbidden, recipeSets(off)),
+		"by Twitch rate limit": whileTwitchAnswers(http.StatusTooManyRequests, recipeFailsToSet(off)),
+		"by our rate limit": func(t *testing.T, api *rewardsAPI, w *Worker) {
+			w.limiter = &secondRequestRefused{}
+			recipeFailsToSet(off)(t, api, w)
+			w.limiter = allowAll{}
+		},
+		"by an unread channel state": func(t *testing.T, api *rewardsAPI, w *Worker) {
+			w.runtime = channelStateUnread(4, errors.New("lifecycle authority unavailable"))
+			recipeFailsToSet(off)(t, api, w)
+			w.runtime = nil
+		},
+	}
+	switchedOff := personEdits(func(r *apiReward) { r.IsEnabled = false })
+	for name, refused := range refusals {
+		tc := rewardRestoreCase{steps: []rewardStep{recipeSets(`"cost":50`), refused, switchedOff}, patches: []string{`rw-1 {"cost":100}`}}
+		t.Run(name, tc.run)
+	}
 }
 
 func TestRefusedPatchForgetsTheStagedValue(t *testing.T) {
@@ -101,7 +233,7 @@ func TestRefusedPatchForgetsTheStagedValue(t *testing.T) {
 	require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
 
 	api.setStatus("rw-1", 0)
-	api.streamerEdits("rw-1", 777)
+	api.streamerEdits("rw-1", repriced(777))
 	require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
 	require.NoError(t, sendRewardRestore(w))
 
@@ -155,19 +287,21 @@ func TestRestoreBusyBehindARewardUpdateIsRedelivered(t *testing.T) {
 }
 
 func TestRestoreIsRedeliveredWhenTheChannelStateCannotBeRead(t *testing.T) {
-	api, vc := newRewardsAPI(hydrate()), valkeytest.Spawn(t)
-	w := rewardsWorker(t, api, vc)
-	require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
+	for name, failAt := range map[string]int{"before the reward read": 2, "before the reward change": 4} {
+		t.Run(name, func(t *testing.T) {
+			api, vc := newRewardsAPI(hydrate()), valkeytest.Spawn(t)
+			w := rewardsWorker(t, api, vc)
+			require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
 
-	unread := errors.New("lifecycle authority unavailable")
-	serving := servingSnapshot()
-	serving.State.AdmissionGeneration = 1
-	w.runtime = &dispatchRuntime{fakeRuntime: fakeRuntime{serving}, failAt: 2, failure: unread}
-	require.ErrorIs(t, sendRewardRestore(w), unread, "losing this delivery would leave the reward changed until the next stream")
-	assert.Equal(t, 50, api.state("rw-1").Cost)
+			unread := errors.New("lifecycle authority unavailable")
+			w.runtime = channelStateUnread(failAt, unread)
+			require.ErrorIs(t, sendRewardRestore(w), unread, "losing this delivery would leave the reward changed until the next stream")
+			assert.Equal(t, 50, api.state("rw-1").Cost)
 
-	require.NoError(t, sendRewardRestore(w))
-	assert.Equal(t, 100, api.state("rw-1").Cost)
+			require.NoError(t, sendRewardRestore(w))
+			assert.Equal(t, 100, api.state("rw-1").Cost)
+		})
+	}
 }
 
 func retryUntilAccepted(t *testing.T, send func() error) {

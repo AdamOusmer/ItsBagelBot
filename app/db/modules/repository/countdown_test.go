@@ -86,6 +86,40 @@ func TestCountdownLeaseRecovery(t *testing.T) {
 	require.True(t, ok)
 }
 
+func addCountdownDelivery(t *testing.T, raw *recipeStore, delivery repository.CountdownDelivery, leaseUntil time.Time) {
+	t.Helper()
+	err := raw.CountdownDelivery.Create().SetUserID(delivery.UserID).SetName("demo").SetGeneration(delivery.Generation).
+		SetExpiresAtMs(delivery.ExpiresAtMS).SetLeaseUntilMs(leaseUntil.UnixMilli()).SetProgress(map[string]string{}).Exec(t.Context())
+	require.NoError(t, err)
+}
+
+func TestCountdownClaimServesNewDeliveriesBeforeRetries(t *testing.T) {
+	repo, raw := sqliteStateRepo(t)
+	now := time.Now()
+	addCountdownDelivery(t, raw, repository.CountdownDelivery{UserID: 5, Generation: "retry", ExpiresAtMS: now.Add(-time.Hour).UnixMilli()}, now.Add(-time.Minute))
+	addCountdownDelivery(t, raw, repository.CountdownDelivery{UserID: 6, Generation: "new", ExpiresAtMS: now.Add(-time.Second).UnixMilli()}, time.UnixMilli(0))
+
+	var order []string
+	for range 2 {
+		delivery, found, err := repo.CountdownClaim(t.Context())
+		require.NoError(t, err)
+		require.True(t, found)
+		order = append(order, delivery.Generation)
+	}
+	require.Equal(t, []string{"new", "retry"}, order)
+}
+
+func TestCountdownDeliveryRetention(t *testing.T) {
+	repo, raw := sqliteStateRepo(t)
+	now := time.Now()
+	for generation, age := range map[string]time.Duration{"old": 32 * 24 * time.Hour, "recent": 30 * 24 * time.Hour} {
+		addCountdownDelivery(t, raw, repository.CountdownDelivery{UserID: 5, Generation: generation, ExpiresAtMS: now.Add(-age).UnixMilli()}, now.Add(-time.Minute))
+	}
+
+	require.NoError(t, repo.PruneCountdownOperations(t.Context()))
+	require.Equal(t, "recent", raw.CountdownDelivery.Query().OnlyX(t.Context()).Generation)
+}
+
 func TestCountdownStopRemovesTheRowAndDeduplicatesAfterRestart(t *testing.T) {
 	repo, raw := sqliteStateRepo(t)
 	ctx := t.Context()

@@ -14,18 +14,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCloseWithReceiptSucceedsWithoutAnEscrowLedger(t *testing.T) {
+func TestSnapshotThenReceiptSucceedsWithoutAnEscrowLedger(t *testing.T) {
 	ctx := context.Background()
 	client := valkeytest.Spawn(t)
 	require.NoError(t, client.Do(ctx, client.B().Set().Key("state").Value("open").Build()).Error())
-	spec := pkgvalkey.CloseSpec{
+	spec := pkgvalkey.SnapshotReceiptSpec{
+		Escrow:       pkgvalkey.RenameTTL{From: "entries", To: "snapshot", TTL: time.Hour},
 		Receipt:      pkgvalkey.Key{Name: "receipt", TTL: time.Hour},
 		ReceiptValue: "done",
 		Drop:         []string{"state"},
-		Escrow:       &pkgvalkey.RenameTTL{From: "entries", To: "snapshot", TTL: time.Hour},
 	}
 
-	require.NoError(t, pkgvalkey.CloseWithReceipt(ctx, client, spec))
+	require.NoError(t, pkgvalkey.SnapshotThenReceipt(ctx, client, spec))
 	receipt, err := client.Do(ctx, client.B().Get().Key("receipt").Build()).ToString()
 	require.NoError(t, err)
 	live, err := client.Do(ctx, client.B().Exists().Key("state").Build()).AsInt64()

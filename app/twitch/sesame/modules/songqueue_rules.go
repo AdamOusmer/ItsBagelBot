@@ -63,8 +63,8 @@ type songRules struct {
 }
 
 func (r songRules) tooLong(t gossiprpc.SpotifyTrack) bool {
-	limit := time.Duration(r.MaxMinutes) * time.Minute
-	return limit > 0 && time.Duration(t.DurationMS)*time.Millisecond > limit
+	length := time.Duration(t.DurationMS) * time.Millisecond
+	return r.MaxMinutes > 0 && length.Minutes() > float64(r.MaxMinutes)
 }
 
 func (qc songQueueCmd) bannedRequester() bool {

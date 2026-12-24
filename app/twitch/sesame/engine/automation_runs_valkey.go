@@ -23,16 +23,11 @@ import (
 
 const (
 	runLogTTL          = outgress.RewardResultTTL
-	runLogKeyPrefix    = "automation:runs:"
 	runLogBuffer       = 1024
 	runLogBatch        = 256
 	runLogFlushTimeout = 2 * time.Second
 	runLogCloseTimeout = 5 * time.Second
 )
-
-func runLogKey(broadcasterID uint64) string {
-	return runLogKeyPrefix + "{" + strconv.FormatUint(broadcasterID, 10) + "}"
-}
 
 type queuedRun struct {
 	broadcasterID uint64
@@ -176,7 +171,7 @@ func (l *ValkeyRunLog) encode(batch []queuedRun) []pkg_valkey.ListPush {
 			l.log.Warn("automations: run record encode failed", zap.Error(err))
 			continue
 		}
-		pushes = append(pushes, pkg_valkey.ListPush{Key: runLogKey(q.broadcasterID), Element: string(body)})
+		pushes = append(pushes, pkg_valkey.ListPush{Key: automation.RunLogKey(q.broadcasterID), Element: string(body)})
 	}
 	return pushes
 }
@@ -215,7 +210,7 @@ func (l *ValkeyRunLog) Recent(ctx context.Context, broadcasterID uint64, automat
 		return nil, err
 	}
 	// Primary view on purpose: a replica read can miss what drain just flushed.
-	raw, err := pkg_valkey.ListAll(ctx, l.client, runLogKey(broadcasterID))
+	raw, err := pkg_valkey.ListAll(ctx, l.client, automation.RunLogKey(broadcasterID))
 	if err != nil {
 		return nil, err
 	}

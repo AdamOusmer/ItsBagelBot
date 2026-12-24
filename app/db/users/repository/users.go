@@ -319,6 +319,8 @@ func (r *Users) erase(ctx context.Context, id uint64, createdAt time.Time) error
 		r.log.Warn("device grant revoke on erasure failed", zap.Uint64("user_id", id), zap.Error(err))
 	}
 	deleted := data.UserDeletedDTO{UserID: id, AccountCreatedAt: createdAt.UnixMicro()}
+	var delegations []*ent.Delegation
+	var login string
 
 	if err := db.WithExec(ctx, func(ctx context.Context) error {
 		return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
@@ -326,25 +328,32 @@ func (r *Users) erase(ctx context.Context, id uint64, createdAt time.Time) error
 			if err != nil {
 				return err
 			}
+			login = row.Username
 			erasure, err := tx.LifecycleErasure.Create().SetUserID(id).SetAccountCreatedAt(deleted.AccountCreatedAt).SetLifecycle(lifecycleView(row)).Save(ctx)
 			if err != nil {
 				return err
 			}
 			deleted.DeletedAt = erasure.DeletedAt
-			return eraseAccountRow(ctx, tx, id, createdAt)
+			delegations, err = eraseAccountRow(ctx, tx, id, createdAt)
+			return err
 		})
 	}); err != nil {
 		return err
 	}
 
 	r.views.Invalidate(cache.UserKey(userKeyPrefix, id))
+	r.invalidateDelegations(id, delegations)
+	r.invalidations.Publish(invalidate.ScopeRename, id, strings.ToLower(login))
 	r.analytics.Count(catalog.Lifecycle, "account_deleted")
 
 	return r.publishDeletions(ctx, []data.UserDeletedDTO{deleted})
 }
 
-func eraseAccountRow(ctx context.Context, tx *ent.Tx, id uint64, createdAt time.Time) error {
-	return tx.User.DeleteOneID(id).Where(user.CreatedAtEQ(createdAt)).Exec(ctx)
+func eraseAccountRow(ctx context.Context, tx *ent.Tx, id uint64, createdAt time.Time) ([]*ent.Delegation, error) {
+	if err := tx.User.DeleteOneID(id).Where(user.CreatedAtEQ(createdAt)).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return eraseDelegations(ctx, tx, id)
 }
 
 func (r *Users) publishDeleted(ctx context.Context, deleted data.UserDeletedDTO) error {

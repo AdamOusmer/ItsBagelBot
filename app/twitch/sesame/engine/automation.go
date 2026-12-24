@@ -45,6 +45,7 @@ type AutomationRun struct {
 	Plan                      *automation.Plan
 	BroadcasterID             uint64
 	Channel                   string
+	Admission                 runAdmission
 	Regress                   module.Regress
 	Locale                    string
 	Env                       *lane.Envelope

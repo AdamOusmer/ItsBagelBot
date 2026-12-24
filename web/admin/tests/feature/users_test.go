@@ -4,6 +4,11 @@
 package feature_test
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,15 +16,23 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/laraveltest"
+
 	"ItsBagelBot/internal/adminauth"
 	"ItsBagelBot/internal/domain/invalidate"
+	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	admintests "ItsBagelBot/web/admin/tests"
 )
 
 const (
+	userGet       = "rpc.admin.user.get"
 	userSetStatus = "rpc.admin.user.set_status"
+	userSetActive = "rpc.admin.user.set_active"
+	userUnban     = "rpc.admin.user.unban"
+	userDelete    = "rpc.admin.user.delete"
 	userVoice     = "rpc.admin.user.voice_usage_set"
 	userOverview  = "rpc.admin.user.overview"
 	userList      = "rpc.admin.user.list"
@@ -120,6 +133,161 @@ func TestUserVoiceUsage(t *testing.T) {
 		form: form(map[string]string{"reset": "true"}), status: http.StatusForbidden, unsent: []string{userVoice},
 	})
 	runExchanges(t, accepted)
+}
+
+func viewAsEnv(t *testing.T) map[string]string {
+	t.Helper()
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{
+		"TWITCH_BOT_USER_ID": "5150", "IMPERSONATION_PRIVATE_KEY": base64.StdEncoding.EncodeToString(der),
+	}
+}
+
+func TestUserViewAsRoles(t *testing.T) {
+	env := viewAsEnv(t)
+	bot := `{"user":{"id":5150,"username":"itsbagelbot"}}`
+	ordinary := `{"user":{"id":21,"username":"crumbs"}}`
+	cases := []struct {
+		name    string
+		role    adminauth.Role
+		target  string
+		user    string
+		refused bool
+	}{
+		{"admin on an ordinary account", adminauth.Admin, "21", ordinary, false},
+		{"admin on the bot account", adminauth.Admin, "5150", bot, true},
+		{"admin on the bot account by padded id", adminauth.Admin, "05150", bot, true},
+		{"admin on the bot account by login", adminauth.Admin, "ItsBagelBot", bot, true},
+		{"owner on the bot account", adminauth.Owner, "5150", bot, false},
+	}
+	exchanges := make([]exchange, len(cases))
+	for i, c := range cases {
+		exchanges[i] = exchange{
+			name: c.name, role: c.role, env: env, path: "/users?/impersonate", form: url.Values{"user_id": {c.target}},
+			replies: map[string]string{userGet: c.user}, status: http.StatusOK, json: map[string]any{"action.ok": true},
+		}
+		if c.refused {
+			exchanges[i].status = http.StatusForbidden
+			exchanges[i].json = map[string]any{"error": "forbidden: owner role or higher required"}
+			exchanges[i].absent = []string{"viewAsUrl"}
+		}
+	}
+	runExchanges(t, exchanges)
+}
+
+func TestUserDirectoryNamesTheBotAccount(t *testing.T) {
+	g := admintests.NewRig(t, adminauth.Moderator, nil, laraveltest.Env(map[string]string{"TWITCH_BOT_USER_ID": "5150"}))
+	g.Client.Get("/users").AssertInertia("Admin/Users").AssertProp("botUserId", "5150")
+}
+
+func eventSubPayloads(t *testing.T, g *admintests.Rig) string {
+	t.Helper()
+	subject := g.Svc.Config.Subjects.Outgress
+	drain := rpc.Call{Subject: subject, Timeout: rpc.WriteTimeout}
+	if _, err := rpc.Request[map[string]any](t.Context(), g.Svc.RPC, drain); err != nil {
+		t.Fatal(err)
+	}
+	var payloads strings.Builder
+	for _, body := range g.Seen(subject) {
+		var job outgress.Message
+		if err := json.Unmarshal([]byte(body), &job); err != nil {
+			t.Fatal(err)
+		}
+		payloads.Write(job.Payload)
+	}
+	return payloads.String()
+}
+
+const (
+	onboardedUser  = `{"user":{"id":21,"username":"crumbs","is_active":true,"onboarded":true}}`
+	unfinishedUser = `{"user":{"id":21,"username":"crumbs","is_active":true,"onboarded":false}}`
+)
+
+func TestUserLookupChecksOnboardedChannels(t *testing.T) {
+	cases := []struct{ name, user, request string }{
+		{"onboarded account is checked", onboardedUser, `{"broadcaster_id":"21","verify":true}`},
+		{"unfinished account shows the stored state", unfinishedUser, `{"broadcaster_id":"21"}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := admintests.NewRig(t, adminauth.Moderator, nil)
+			channel := g.Svc.Config.Subjects.OutgressRPC + ".channel.get"
+			g.Answer(t, userGet, c.user)
+			g.Answer(t, channel, `{"found":false}`)
+			client := g.Client.WithHeader("Accept", "application/json")
+			client.Post("/users?/lookup", url.Values{"q": {"21"}}).AssertStatus(http.StatusOK)
+			if got := strings.Join(g.Seen(channel), "\n"); got != c.request {
+				t.Errorf("channel requests = %s, want %s", got, c.request)
+			}
+		})
+	}
+}
+
+func TestUserEnrollmentFollowsTheTerms(t *testing.T) {
+	cases := []struct {
+		name    string
+		action  string
+		user    string
+		ok      bool
+		payload string
+	}{
+		{"unban enrolls an onboarded account", "unban", onboardedUser, true, `{"enabled":true}`},
+		{"unban leaves an unfinished account out", "unban", unfinishedUser, true, ""},
+		{"activation enrolls an onboarded account", "setActive", onboardedUser, true, `{"enabled":true}`},
+		{"activation waits for the terms", "setActive", unfinishedUser, false, ""},
+		{"restart reconnects an onboarded account", "restart", onboardedUser, true, `{"enabled":false,"mode":"reconnect"}`},
+		{"restart waits for the terms", "restart", unfinishedUser, false, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := admintests.NewRig(t, adminauth.Admin, nil)
+			for _, subject := range []string{userGet, userSetActive, userUnban} {
+				g.Answer(t, subject, c.user)
+			}
+			g.Answer(t, g.Svc.Config.Subjects.Outgress, `{}`)
+			client := g.Client.WithHeader("Accept", "application/json")
+			client.Post("/users?/"+c.action, url.Values{"user_id": {"21"}, "active": {"true"}}).AssertStatus(http.StatusOK).AssertJSONPath("action.ok", c.ok)
+			if got := eventSubPayloads(t, g); got != c.payload {
+				t.Errorf("eventsub payloads = %q, want %q", got, c.payload)
+			}
+			if !c.ok {
+				assertUnsent(t, g, userSetActive)
+			}
+		})
+	}
+}
+
+func TestUserChannelRemoval(t *testing.T) {
+	cases := []struct {
+		name    string
+		action  string
+		subject string
+		reply   string
+		ok      bool
+		payload string
+	}{
+		{"deactivation needs no terms", "setActive", userSetActive, `{"user":{"id":21,"username":"crumbs","is_active":false,"onboarded":false}}`, true, `{"enabled":false}`},
+		{"a refused deletion keeps the channel connected", "delete", userDelete, `{"error":"account cannot be deleted","code":"invalid"}`, false, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := admintests.NewRig(t, adminauth.Owner, nil)
+			g.Answer(t, c.subject, c.reply)
+			g.Answer(t, g.Svc.Config.Subjects.Outgress, `{}`)
+			client := g.Client.WithHeader("Accept", "application/json")
+			client.Post("/users?/"+c.action, url.Values{"user_id": {"21"}, "active": {"false"}}).AssertStatus(http.StatusOK).AssertJSONPath("action.ok", c.ok)
+			if got := eventSubPayloads(t, g); got != c.payload {
+				t.Errorf("eventsub payloads = %q, want %q", got, c.payload)
+			}
+		})
+	}
 }
 
 // A6-11: lookup limits count UTF-16 units, not code points.

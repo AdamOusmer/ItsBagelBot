@@ -255,7 +255,7 @@ func writeRefusal(result services.FlowResult) []domain.Issue {
 }
 
 func (a actor) writeFlow(input flow.FlowWrite) flow.FlowWriteResult {
-	save := services.SaveFlowInput{Name: input.Name, Definition: input.Definition, Preview: input.Preview}
+	save := services.SaveFlowInput{Name: input.Name, Definition: input.Definition, Preview: input.Preview, Imported: true}
 	if input.ID != "" {
 		save.Ref = &flow.FlowRef{Layer: "automation", ID: input.ID}
 		save.ExpectedRev, save.HasExpectedRev = strconv.FormatInt(input.ExpectedRevision, 10), true

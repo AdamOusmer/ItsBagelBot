@@ -39,6 +39,10 @@ var setVersion = scopeSetVersion()
 
 func SetVersion() string { return setVersion }
 
+func ScopeNoticeKey(broadcasterID, version string) string {
+	return "reauthScope:" + broadcasterID + ":" + version
+}
+
 func Required() []string { return slices.Clone(requiredBroadcasterScopes) }
 
 func scopeSetVersion() string {

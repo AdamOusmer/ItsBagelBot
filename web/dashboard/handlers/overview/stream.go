@@ -41,9 +41,11 @@ type attachFunc func(*live.Subscriber) (detach func())
 
 func serve(r *web.Request, keepAlive time.Duration, attach attachFunc) *web.Response {
 	stream := func(send func(web.Event) error) error {
+		ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+		defer cancel()
 		sink := live.NewSubscriber()
 		defer attach(sink)()
-		return sink.Serve(r.Context(), send)
+		return sink.Serve(ctx, send)
 	}
 	return web.EventStream{KeepAlive: keepAlive, WithoutEndEvent: true, Stream: stream}.Response().
 		WithHeader("Cache-Control", "no-store").WithHeader("Connection", "keep-alive").WithHeader("X-Accel-Buffering", "no")

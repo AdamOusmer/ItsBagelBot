@@ -24,8 +24,13 @@ import (
 
 type capturedVoice struct {
 	enabled bool
+	listErr error
 	checks  int
 	jobs    []voiceplan.AlertJob
+}
+
+func (v *capturedVoice) BlockedViewers(context.Context, string) ([]string, error) {
+	return nil, v.listErr
 }
 
 func (v *capturedVoice) Enabled(context.Context, string) (bool, error) {
@@ -51,6 +56,7 @@ type alertVoiceCase struct {
 	chatOff    bool
 	trial      bool
 	missingID  bool
+	listErr    error
 	wantSkip   speechSkipReason
 	offline    bool
 	wantChat   bool
@@ -109,6 +115,10 @@ func TestProcessAlertVoiceOutputs(t *testing.T) {
 			wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"CoolViewer said: 7 months!", "excited, energetic, celebratory", ""}},
 		{name: "opt out is read from a disabled row", chatOff: true, wantSkip: speechToggleOff, event: eventInput{"channel.subscription.message", resubJSON, `{"subTts":"false"}`}},
 		{name: "missing identity skips speech", missingID: true, wantSkip: speechNoIdentity, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
+		{name: "cheer keeps its chat line when blocked viewers cannot be read", listErr: context.DeadlineExceeded, wantSkip: speechUnavailable, wantChat: true,
+			event: eventInput{"channel.cheer", `{"user_id":"7","user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"great stream"}`, ""}},
+		{name: "offline is decided before blocked viewers are read", listErr: context.DeadlineExceeded, offline: true, wantSkip: speechOffline, wantChat: true,
+			event: eventInput{"channel.subscription.message", resubJSON, ""}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, tc.run)
@@ -119,7 +129,7 @@ func (tc alertVoiceCase) run(t *testing.T) {
 	t.Helper()
 	core, logs := observer.New(zap.InfoLevel)
 	log := zap.New(core)
-	voice := &capturedVoice{enabled: !tc.masterOff}
+	voice := &capturedVoice{enabled: !tc.masterOff, listErr: tc.listErr}
 	pub := bustest.NewPublisher()
 	d := engine.Deps{
 		AlertVoice: voice, Live: &fakeLive{live: !tc.offline}, Pub: pub, Log: log,

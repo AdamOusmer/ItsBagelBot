@@ -71,7 +71,7 @@ func gossipVariables[C any, R any](d engine.Deps, route engine.GossipRoute,
 			return nil, nil
 		}
 		var reply R
-		if err := d.Gossip.Call(ctx, route, req, &reply); err != nil {
+		if err := d.Gossip.Call(ctx, route, withStreamStart(ctx, d, req), &reply); err != nil {
 			return nil, err
 		}
 		return gossipVariablePalette(c, route, &reply, palette)

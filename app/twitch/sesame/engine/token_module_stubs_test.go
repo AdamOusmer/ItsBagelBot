@@ -94,9 +94,9 @@ type stubLoyalty struct {
 	balanceReads []uint64
 }
 
-func (s *stubLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, error) {
+func (s *stubLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, bool, error) {
 	s.bumps = append(s.bumps, b)
-	return 42, nil
+	return 42, true, nil
 }
 
 func (s *stubLoyalty) CounterPeek(_ context.Context, target CounterTarget) (loyaltyrpc.Counter, bool, error) {

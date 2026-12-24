@@ -26,7 +26,7 @@ func TestSongRulesRoundTrip(t *testing.T) {
 	rules := songqueue.SongRules{MaxPerArtist: ptr(2), MaxMinutes: ptr(8), RefuseExplicit: true, RefuseDuplicates: true}
 	store := songqueue.NewStore(newBackend(map[string]any{}), "1")
 	for _, want := range []songqueue.SongRules{rules, {}} {
-		_, err := store.SaveLimits(t.Context(), songqueue.Limits{Rules: want})
+		_, err := store.SaveLimits(t.Context(), nil, songqueue.Limits{Rules: want})
 		require.NoError(t, err)
 		view, err := store.Read(t.Context())
 		require.NoError(t, err)

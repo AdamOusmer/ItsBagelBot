@@ -75,7 +75,7 @@ func KeepTwitchLimits(wire *manage.Reward, rewards []manage.Reward) {
 		if remote.ID != wire.ID {
 			continue
 		}
-		wire.IsPaused = remote.IsPaused
+		wire.IsEnabled, wire.IsPaused = remote.IsEnabled, remote.IsPaused
 		wire.MaxPerStreamEnabled, wire.MaxPerStream = remote.MaxPerStreamEnabled, remote.MaxPerStream
 		wire.MaxPerUserPerStreamEnabled, wire.MaxPerUserPerStream = remote.MaxPerUserPerStreamEnabled, remote.MaxPerUserPerStream
 	}
@@ -88,5 +88,8 @@ func (s *Services) linkedRewardWire(ctx context.Context, userID string, save Rew
 	}
 	rewards, failure, err := s.listRewards(ctx, userID)
 	KeepTwitchLimits(wire, rewards)
+	if save.Flags.Shown != nil {
+		wire.IsEnabled = *save.Flags.Shown
+	}
 	return wire, failure, err
 }

@@ -40,7 +40,7 @@ var conditionChecks = map[string]conditionCheck{
 	"users":           checkWith((*execPorts).conditionUsers),
 	"live":            checkWith((*execPorts).conditionLive),
 	conditionCooldown: checkWith((*execPorts).conditionCooldown),
-	"chance":          checkWith((*execPorts).conditionChance),
+	"chance":          checkParams((*actionExec).conditionChance),
 	"counter":         checkWith((*execPorts).conditionCounter),
 	"points":          checkWith((*execPorts).conditionPoints),
 	"arg_regex":       checkWith((*execPorts).conditionArgRegex),
@@ -54,6 +54,7 @@ var conditionChecks = map[string]conditionCheck{
 func (x *actionExec) conditionsPass() (bool, string, error) {
 	conds := x.run.Plan.Conditions
 	for i := range conds {
+		x.site, x.rolls = conds[i].Reason, 0
 		pass, err := x.condition(&conds[i])
 		if err != nil || !pass {
 			return false, conds[i].Reason, err

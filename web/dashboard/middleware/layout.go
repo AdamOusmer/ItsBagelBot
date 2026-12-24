@@ -31,7 +31,8 @@ func RootProps(r *web.Request) (inertia.Props, error) {
 		"localeNames": inertia.Lazy(func(context.Context) (map[string]string, error) {
 			return svc.Catalog.LocaleNames(), nil
 		}),
-		"origin": harden.RequestOrigin(r, svc.Config.Origin),
+		"origin":    harden.RequestOrigin(r, svc.Config.Origin),
+		"accountId": session.AccountID(r),
 	}, nil
 }
 
@@ -115,7 +116,7 @@ func shareNavigation(r *web.Request, svc *services.Services, s *session.Session,
 	load := func(ctx context.Context) {
 		once.Do(func() {
 			var reads sync.WaitGroup
-			reads.Go(func() { flags, _ = gate.ModuleFlags(ctx, svc, s.UserID) })
+			reads.Go(func() { flags, _ = gate.ModuleFlags(ctx, svc, s.EffectiveID()) })
 			if !partial {
 				dashboards = authorizedDashboards(ctx, svc, s)
 			}
@@ -147,12 +148,14 @@ func shareAppProps(r *web.Request, svc *services.Services, s *session.Session, a
 		"navLabels": inertia.Lazy(func(context.Context) (map[string]string, error) {
 			return svc.Catalog.NavLabels(locale), nil
 		}),
+		"isPremium": inertia.Lazy(func(ctx context.Context) (bool, error) {
+			return gate.BoardPremium(ctx, svc, s, account), nil
+		}),
 		"role":        s.Role,
 		"displayName": s.DisplayName,
 		"login":       s.Login,
 		"board":       s.EffectiveID(),
 		"delegateOf":  nilIfEmpty(s.DelegateOf),
-		"isPremium":   gate.IsPremium(account),
 		"onboarded":   account.Onboarded,
 		"replay":      gate.SessionReplay(svc, account, s),
 		"bell":        layoutprop.Kept(r, inertia.Defer(func(ctx context.Context) (services.NotificationsView, error) { return bell(ctx, svc, s) })),
@@ -182,6 +185,9 @@ func isPartialReload(r *web.Request) bool {
 
 func countView(r *web.Request, svc *services.Services, s *session.Session) {
 	if r.Method != http.MethodGet || isPartialReload(r) {
+		return
+	}
+	if layoutprop.Reloading(r) {
 		return
 	}
 	who := "owner"

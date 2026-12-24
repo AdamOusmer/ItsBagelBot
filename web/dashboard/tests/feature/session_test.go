@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go.laravel.com/laraveltest"
+	"go.uber.org/zap"
 
 	"ItsBagelBot/pkg/valkey"
 	"ItsBagelBot/web/console/consoletest"
@@ -65,14 +66,16 @@ func TestSignedOutFormFailureReturnsToTheSignInPage(t *testing.T) {
 
 func TestAnonymousVisitsStoreNoSession(t *testing.T) {
 	client := tests.New(t).WithoutRedirects()
-	res := client.Get("/no/such/page")
-	sent := res.Cookie("bagel_session")
-	if sent == nil {
-		return
-	}
 	ctx := client.Context()
-	if _, stored, _ := valkey.NewKV(services.From(ctx).Valkey).ReadBytes(ctx, "laravel:session:"+sent.Value); stored {
-		t.Fatal("an anonymous visit stored a session")
+	kv := valkey.NewKV(services.From(ctx).Valkey)
+	for _, path := range []string{"/no/such/page", "/not-found", "/error?code=500"} {
+		sent := client.Get(path).Cookie("bagel_session")
+		if sent == nil {
+			continue
+		}
+		if _, stored, _ := kv.ReadBytes(ctx, "laravel:session:"+sent.Value); stored {
+			t.Errorf("an anonymous visit to %s stored a session", path)
+		}
 	}
 }
 
@@ -172,24 +175,94 @@ func TestLogoutRevokesSIDAndRedirects(t *testing.T) {
 	}
 }
 
-func TestImpersonateRejectsReplayedJTI(t *testing.T) {
+type viewAsLink func(staffID string, issued time.Time) string
+
+func newViewAsClient(t *testing.T) (*laraveltest.Client, viewAsLink) {
+	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	privDER, _ := x509.MarshalPKCS8PrivateKey(priv)
 	pubDER, _ := x509.MarshalPKIXPublicKey(pub)
-	token, err := impersonation.Sign(impersonation.Claims{
-		Sub: "42", Login: "target", DisplayName: "Target", ByID: "1", ByLogin: "staff",
-	}, base64.StdEncoding.EncodeToString(privDER), time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
 	client := tests.New(t, laraveltest.Env(map[string]string{
 		"IMPERSONATION_PUBLIC_KEY": base64.StdEncoding.EncodeToString(pubDER),
 	})).WithoutRedirects()
-	client.Get("/auth/impersonate?t=" + url.QueryEscape(token)).AssertRedirect("/")
-	client.Get("/auth/impersonate?t=" + url.QueryEscape(token)).AssertRedirect("/login?e=imp")
+	return client, func(staffID string, issued time.Time) string {
+		t.Helper()
+		token, err := impersonation.Sign(impersonation.Claims{
+			Sub: consoletest.UniqueID(), Login: "target", DisplayName: "Target", ByID: staffID, ByLogin: "staff",
+		}, base64.StdEncoding.EncodeToString(privDER), issued)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "/auth/impersonate?t=" + url.QueryEscape(token)
+	}
+}
+
+func endSessions(client *laraveltest.Client, userID string) {
+	ctx := client.Context()
+	session.NewRevocations(services.From(ctx).Valkey, zap.NewNop()).RevokeAll(ctx, userID, session.TTL)
+}
+
+func TestImpersonateRejectsReplayedJTI(t *testing.T) {
+	client, link := newViewAsClient(t)
+	opened := link(consoletest.UniqueID(), time.Now())
+	client.Get(opened).AssertRedirect("/")
+	client.Get(opened).AssertRedirect("/login?e=imp")
+}
+
+func TestViewAsLinkNeedsStaffAccessSinceItWasIssued(t *testing.T) {
+	cases := []struct {
+		name  string
+		age   time.Duration
+		ended bool
+		want  string
+	}{
+		{"current staff", time.Minute, false, "/"},
+		{"issued before staff access ended", time.Minute, true, "/login?e=imp"},
+		{"issued after staff access was given back", 0, true, "/"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			client, link := newViewAsClient(t)
+			staffID := consoletest.UniqueID()
+			if c.ended {
+				endSessions(client, staffID)
+			}
+			client.Get(link(staffID, time.Now().Add(-c.age))).AssertRedirect(c.want)
+		})
+	}
+}
+
+func TestViewAsSessionEndsWithStaffAccess(t *testing.T) {
+	cases := []struct {
+		name     string
+		ended    bool
+		status   int
+		location string
+	}{
+		{"current staff keep the board", false, http.StatusOK, ""},
+		{"former staff are signed out", true, http.StatusSeeOther, "/login?e=revoked"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var staffID string
+			g := tests.NewViewAsRig(t, func(s *session.Session) {
+				s.IssuedAt -= 60
+				staffID = s.ImpersonatorID
+			})
+			g.AnswerState(t, `{"status":"paid","active":true}`)
+			g.Answer(t, g.Svc.Config.Subjects.Dashboard+".voice_get", `{"reason":"no_plan"}`)
+			if c.ended {
+				endSessions(g.Client, staffID)
+			}
+			res := g.Client.Get("/voice").AssertStatus(c.status)
+			if got := res.Header.Get("Location"); got != c.location {
+				t.Fatalf("location = %q, want %q", got, c.location)
+			}
+		})
+	}
 }
 
 func TestStaleBoardRefusesActionsAndReloads(t *testing.T) {

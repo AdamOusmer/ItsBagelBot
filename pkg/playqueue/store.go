@@ -138,7 +138,7 @@ func (s *Store) Join(ctx context.Context, channel uint64, r JoinRequest) (JoinRe
 }
 
 func (s *Store) Boost(ctx context.Context, channel uint64, r BoostRequest) (BoostResult, error) {
-	reply, err := s.run(ctx, channel, boostScript, string(r.Viewer), millis(r.Now)).AsIntSlice()
+	reply, err := s.run(ctx, channel, boostScript, string(r.Viewer), millis(r.Now), string(r.Order)).AsIntSlice()
 	if err != nil {
 		return BoostResult{}, err
 	}
@@ -233,8 +233,8 @@ func (s *Store) Find(ctx context.Context, channel uint64, target string) (Entry,
 	return entries[0], true, nil
 }
 
-func (s *Store) Remove(ctx context.Context, channel uint64, viewers ...ViewerID) (bool, error) {
-	removed, err := s.run(ctx, channel, removeScript, texts(viewers)...).AsInt64()
+func (s *Store) Remove(ctx context.Context, channel uint64, now time.Time, viewers ...ViewerID) (bool, error) {
+	removed, err := s.run(ctx, channel, removeScript, append([]string{millis(now)}, texts(viewers)...)...).AsInt64()
 	return removed > 0, err
 }
 
@@ -255,7 +255,7 @@ func (s *Store) Clear(ctx context.Context, channel uint64) error {
 }
 
 func (s *Store) StartStream(ctx context.Context, channel uint64) error {
-	return valkey.DelKeys(ctx, s.client, keysOf(channel).plays)
+	return s.run(ctx, channel, startStreamScript).Error()
 }
 
 func (s *Store) Snapshot(ctx context.Context, channel uint64, limit int) (Snapshot, error) {

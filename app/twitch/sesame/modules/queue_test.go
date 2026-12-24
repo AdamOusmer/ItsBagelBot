@@ -188,10 +188,34 @@ func TestQueueStaysSilentWithoutAStore(t *testing.T) {
 
 func TestQueueReportsStoreFailures(t *testing.T) {
 	broken := errors.New("valkey down")
-	for _, text := range []string{"!join", "!leave", "!pos", "!list", "!queue", "!queue open", "!queue close", "!queue next", "!queue pick a", "!queue add b", "!queue clear", "!queue shuffle", "!queue notes"} {
+	for _, text := range []string{"!join", "!leave", "!pos", "!list", "!queue", "!queue open", "!queue close", "!queue pick a", "!queue add b", "!queue clear", "!queue shuffle", "!queue notes"} {
 		out, err := runChatErr(t, Queue(queueDeps(&fakeQueue{open: true, line: waiting("a"), err: broken})), chatCtx("1", "mod", queueMod), text)
 		require.ErrorIs(t, err, broken, text)
 		assert.Empty(t, out, text)
+	}
+}
+
+func TestUnansweredQueueCommandChangesTheLineOnceAndSaysSo(t *testing.T) {
+	for text, line := range map[string][]string{
+		"!queue next":     {"bob", "carl", "dave"},
+		"!queue rotate":   {"bob", "carl", "dave"},
+		"!queue pick 1":   {"bob", "carl", "dave"},
+		"!queue remove 1": {"bob", "carl", "dave"},
+		"!queue move 2 1": {"bob", "alice", "carl", "dave"},
+	} {
+		t.Run(text, func(t *testing.T) {
+			q, claims := openLine("alice", "bob", "carl", "dave"), loyaltyClaims{}
+			c := chatCtx("9", "mod", queueMod)
+			c.Env.MsgID = "chat-one"
+			var replies []string
+			for range 2 {
+				d := queueDeps(unansweredQueue{&q})
+				d.Dedup = engine.NewEventDedup(claims, "", time.Hour, nil)
+				replies = append(replies, texts(runChat(t, Queue(d), c, text))...)
+			}
+			assert.Equal(t, []string{"@mod that didn't work, please try again."}, replies)
+			assert.Equal(t, line, queueNames(q.line))
+		})
 	}
 }
 
@@ -264,6 +288,14 @@ func TestQueueFollowerRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestQueueRewardUsesTheConfiguredOrder(t *testing.T) {
+	q := openLine("alice", "bob")
+	config := `{"rewardId":"rw-1","order":"random"}`
+	runEvent(t, Queue(queueDeps(&q)), eventCtx(eventInput{eventsub.RewardRedemption, queueRedemption("rw-1"), config}))
+	require.Len(t, q.boosts, 1)
+	assert.Equal(t, playqueue.OrderRandom, q.boosts[0].Order)
 }
 
 func TestQueueCallsUseTheConfiguredOrder(t *testing.T) {
@@ -370,12 +402,6 @@ func TestQueueRewardUsesTheStreamersReply(t *testing.T) {
 	out := runEvent(t, Queue(queueDeps(&q)), eventCtx(eventInput{eventsub.RewardRedemption, queueRedemption("rw-1"), config}))
 	require.Len(t, out, 2)
 	assert.Contains(t, out[0].Text, "alice zooms to 2")
-}
-
-func TestQueueStartsAFreshCountEachStream(t *testing.T) {
-	q := &fakeQueue{}
-	assert.Empty(t, runEvent(t, Queue(queueDeps(q)), eventCtx(eventInput{eventsub.StreamOnline, `{}`, ""})))
-	assert.Equal(t, 1, q.streams)
 }
 
 func TestQueueFindsAMentionByItsID(t *testing.T) {

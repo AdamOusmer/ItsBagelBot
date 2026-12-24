@@ -111,7 +111,7 @@
   const selected = $derived((roster?.staff ?? []).find((member) => String(member.id) === inspector.selectedId));
   const canManageSelected = $derived(selected ? manageable(selected) : false);
   const canEditRole = $derived(creating || (canManageSelected && selected?.role !== 'owner'));
-  const canToggleAccess = $derived(canManageSelected && (selected?.active || selected?.role !== 'owner'));
+  const canToggleAccess = $derived(canManageSelected);
   const validDraft = $derived(draft !== null && draftComplete(draft));
   const editableDraft = $derived(canEditRole && inspector.dirty && validDraft);
   const canSave = $derived(!busy && editableDraft);
@@ -351,6 +351,7 @@
   <input type="hidden" name="login" value={selected?.login ?? ''} />
   <input type="hidden" name="display_name" value={selected?.display_name ?? ''} />
   <input type="hidden" name="role" value={selected?.role ?? ''} />
+  <input type="hidden" name="restore" value="true" />
 </form>
 
 <ConfirmDialog

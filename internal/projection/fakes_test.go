@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -117,10 +118,38 @@ func execEVAL(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	if strings.Contains(script, "module hydration revision seed") {
 		return execModuleHydrationSeed(s, keys, argv)
 	}
+	if strings.Contains(script, "cjson.decode(current).revision") {
+		return execRevisionedRow(s, keys[0], argv)
+	}
 	if !strings.Contains(script, "HKEYS") || !strings.Contains(script, "HDEL") {
 		return valkeytest.Err("unsupported script in fake")
 	}
 	return valkeytest.Int(deleteByPrefixes(s, keys[0], argv))
+}
+
+func execRevisionedRow(s *valkeytest.Server, key string, argv valkeytest.Args) valkeytest.Reply {
+	current, known := s.Hashes[key][argv[0]]
+	if known && !revisionedRowReplaces(current, argv) {
+		return valkeytest.Int(0)
+	}
+	if s.Hashes[key] == nil {
+		s.Hashes[key] = fakeHash{}
+	}
+	s.Hashes[key][argv[0]] = argv[1]
+	return valkeytest.Int(1)
+}
+
+func revisionedRowReplaces(current string, argv valkeytest.Args) bool {
+	if current == "" || argv[1] == "" {
+		return current != ""
+	}
+	var row struct {
+		Revision int `json:"revision"`
+	}
+	if codec.Unmarshal([]byte(current), &row) != nil {
+		return false
+	}
+	return row.Revision <= argv.Int(2)
 }
 
 func execUserAdmissionWrite(s *valkeytest.Server, keys, argv valkeytest.Args) valkeytest.Reply {

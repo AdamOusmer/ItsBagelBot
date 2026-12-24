@@ -4,7 +4,9 @@
 package songqueue
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -111,7 +113,7 @@ func missingScopes(required, granted []string) []string {
 
 func viewProps(view View) inertia.Props {
 	return inertia.Props{
-		"enabled": view.Enabled, "sr": view.Sr, "redeem": view.Redeem, "quotas": view.Quotas,
+		"enabled": view.Enabled, "revision": view.Revision, "sr": view.Sr, "redeem": view.Redeem, "quotas": view.Quotas,
 		"maxDepth": view.MaxDepth, "disabledTriggers": view.DisabledTriggers,
 		"rules": view.Rules, "blocklist": view.Blocklist, "bannedViewers": view.BannedViewers,
 	}
@@ -190,6 +192,9 @@ type actionForm struct {
 	MaxMinutes       string `json:"max_minutes"`
 	RefuseExplicit   string `json:"refuse_explicit"`
 	RefuseDuplicates string `json:"refuse_duplicates"`
+
+	ExpectedRev *int    `json:"expected_rev"`
+	Before      *string `json:"before"`
 }
 
 func (f actionForm) rewardField(name string) string {
@@ -217,6 +222,7 @@ type refusal struct {
 
 type outcome struct {
 	detail      string
+	data        map[string]any
 	credentials *credentialIssue
 	refused     *refusal
 }
@@ -227,10 +233,14 @@ type operation struct {
 }
 
 func settle(result Result, detail string) outcome {
-	if result.OK {
-		return outcome{detail: detail}
+	if !result.OK {
+		return outcome{refused: resultRefusal(result)}
 	}
-	return outcome{refused: resultRefusal(result)}
+	out := outcome{detail: detail}
+	if result.Revision != 0 {
+		out.data = map[string]any{"revision": result.Revision}
+	}
+	return out
 }
 
 type flagRefusal struct {
@@ -305,7 +315,7 @@ func runToggle(ctx context.Context, store Store, form actionForm) (outcome, erro
 
 func runSr(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	sr := SrConfig{Enabled: switchOn(form.SrEnabled), Perm: oneOf(srPerms, string(catalog.PermEveryone), form.Perm), AllowOffline: switchOn(form.SrAllowOffline)}
-	result, err := store.SaveSr(ctx, sr)
+	result, err := store.SaveSr(ctx, form.ExpectedRev, sr)
 	return settle(result, strconv.FormatBool(sr.Enabled)+"/"+sr.Perm+"/off="+strconv.FormatBool(sr.AllowOffline)), err
 }
 
@@ -315,13 +325,13 @@ func runQuotas(ctx context.Context, store Store, form actionForm) (outcome, erro
 		MaxPerArtist: positiveCount(form.MaxPerArtist), MaxMinutes: positiveCount(form.MaxMinutes),
 		RefuseExplicit: switchOn(form.RefuseExplicit), RefuseDuplicates: switchOn(form.RefuseDuplicates),
 	}}
-	result, err := store.SaveLimits(ctx, limits)
+	result, err := store.SaveLimits(ctx, form.ExpectedRev, limits)
 	return settle(result, quotaDetail(quotas, limits.MaxDepth)+limits.Rules.detail()), err
 }
 
 func runRedeemToggle(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	enabled, offline := switchOn(form.RedeemEnabled), switchOn(form.RedeemOffline)
-	result, err := store.SetRedeemPath(ctx, enabled, offline)
+	result, err := store.SetRedeemPath(ctx, form.ExpectedRev, enabled, offline)
 	return settle(result, strconv.FormatBool(enabled)+"/off="+strconv.FormatBool(offline)), err
 }
 
@@ -330,12 +340,12 @@ func runSaveReward(ctx context.Context, store Store, form actionForm) (outcome, 
 	if message != "" {
 		return outcome{refused: &refusal{http.StatusBadRequest, map[string]any{"ok": false, "error": message}}}, nil
 	}
-	result, err := store.SaveReward(ctx, draft)
+	result, err := store.SaveReward(ctx, form.ExpectedRev, draft)
 	return settle(result, draft.Title), err
 }
 
-func runDeleteReward(ctx context.Context, store Store, _ actionForm) (outcome, error) {
-	result, err := store.DeleteReward(ctx)
+func runDeleteReward(ctx context.Context, store Store, form actionForm) (outcome, error) {
+	result, err := store.DeleteReward(ctx, form.ExpectedRev)
 	return settle(result, ""), err
 }
 
@@ -362,12 +372,8 @@ func runUnqueue(ctx context.Context, store Store, form actionForm) (outcome, err
 }
 
 func runTriggers(ctx context.Context, store Store, form actionForm) (outcome, error) {
-	result, err := store.SaveDisabledTriggers(ctx, form.DisabledTriggers)
-	detail := form.DisabledTriggers
-	if detail == "" {
-		detail = "all-on"
-	}
-	return settle(result, detail), err
+	saved, err := store.backend.SaveDisabledTriggers(ctx, store.userID, moduleName, services.TriggerEdit{Before: form.Before, Next: form.DisabledTriggers})
+	return outcome{detail: cmp.Or(saved.List, "all-on"), data: map[string]any{catalog.DisabledTriggersKey: saved.List, "revision": saved.Revision}}, err
 }
 
 var operations = map[string]operation{
@@ -412,7 +418,9 @@ func actionResult(r *web.Request, op operation, out outcome, err error) *web.Res
 		return answerRefusal(r, svc, out.refused.status, out.refused.data)
 	}
 	svc.AuditImpersonation(r.Context(), session.Current(r), "spotify:"+op.audit, out.detail)
-	return forms.Ok(r, map[string]any{"ok": true})
+	reply := map[string]any{"ok": true}
+	maps.Copy(reply, out.data)
+	return forms.Ok(r, reply)
 }
 
 func action(r *web.Request) *web.Response {

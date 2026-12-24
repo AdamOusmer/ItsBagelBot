@@ -99,10 +99,10 @@ func TestQuoteWritesAnnounceTheChange(t *testing.T) {
 	_, found, err = repo.Update(ctx, 1001, 99, repository.QuoteUpdate{Text: "missing"})
 	require.NoError(t, err)
 	require.False(t, found)
-	removed, err := repo.Remove(ctx, 1001, 99)
+	removed, err := repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: 99})
 	require.NoError(t, err)
 	require.False(t, removed)
-	removed, err = repo.Remove(ctx, 1001, 1)
+	removed, err = repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: 1})
 	require.NoError(t, err)
 	require.True(t, removed)
 	require.NoError(t, repo.DeleteAllForUser(ctx, 2002))
@@ -175,7 +175,7 @@ func TestQuoteReadsAreScopedToTheUser(t *testing.T) {
 	assert.False(t, found)
 
 	saved := addQuotes(t, repo, 1001, "Never trust a FERRET", "the bagels are sentient", "three")
-	removed, err := repo.Remove(ctx, 1001, 2)
+	removed, err := repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: 2})
 	require.NoError(t, err)
 	require.True(t, removed)
 
@@ -281,7 +281,7 @@ func TestQuoteRemoveLeavesHole(t *testing.T) {
 	ctx := context.Background()
 	addQuotes(t, repo, 1001, "one", "two", "three")
 
-	found, err := repo.Remove(ctx, 1001, 2)
+	found, err := repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: 2})
 	require.NoError(t, err)
 	assert.True(t, found)
 	_, found, err = repo.Get(ctx, 1001, 2)
@@ -291,9 +291,32 @@ func TestQuoteRemoveLeavesHole(t *testing.T) {
 	next := addQuotes(t, repo, 1001, "four")[0]
 	assert.Equal(t, uint64(4), next.Number)
 
-	found, err = repo.Remove(ctx, 1001, 2)
+	found, err = repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: 2})
 	require.NoError(t, err)
 	assert.False(t, found)
+}
+
+func TestQuoteRemoveMatchesTheNamedText(t *testing.T) {
+	repo := setupQuotes(t)
+	ctx := context.Background()
+	old := addQuotes(t, repo, 1001, "one", "teh bagels")[1]
+	_, err := repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: old.Number})
+	require.NoError(t, err)
+	next := addQuotes(t, repo, 1001, "the bagels")[0]
+	require.Equal(t, old.Number, next.Number)
+
+	for _, tc := range []struct {
+		name  string
+		text  string
+		found bool
+	}{
+		{"keeps a newer quote with the same number", old.Text, false},
+		{"removes the quote with that text", next.Text, true},
+	} {
+		found, err := repo.Remove(ctx, 1001, repository.QuoteRemoval{Number: next.Number, Text: tc.text})
+		require.NoError(t, err, tc.name)
+		assert.Equal(t, tc.found, found, tc.name)
+	}
 }
 
 func TestQuoteDeleteAllForUser(t *testing.T) {

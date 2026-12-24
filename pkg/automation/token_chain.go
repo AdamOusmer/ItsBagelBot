@@ -77,18 +77,23 @@ func (c Chain) Render(dst []byte, toks []Var, values Values) []byte {
 			dst = append(dst, tok.Text...)
 			continue
 		}
-		dst = append(dst, renderSpan(tok, values)...)
+		dst = appendSpan(dst, tok, values)
 	}
 	return dst
 }
 
-func renderSpan(tok Var, values Values) string {
-	cond, ok := tok.Cond()
-	if !ok {
-		return tok.Resolve(values.Get(tok))
+func appendSpan(dst []byte, tok Var, values Values) []byte {
+	cond, conditional := tok.Cond()
+	ref := tok
+	if conditional {
+		ref = cond.Ref
 	}
-	val, known := values.Get(cond.Ref)
-	return tok.CondText(cond, val, known)
+	val, known := values.Get(ref)
+	val = CleanValue(ref, val)
+	if conditional {
+		return append(dst, tok.CondText(cond, val, known)...)
+	}
+	return tok.AppendValue(dst, val, known)
 }
 
 func (c Chain) group(toks []Var) [][]Var {

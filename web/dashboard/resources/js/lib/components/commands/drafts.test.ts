@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draftSavePlan, rebaseDraft, type CommandDraft } from './drafts.ts';
+import { draftedNames, draftRef, draftSavePlan, loadDraft, rebaseDraft, removedAsNew, saveDraft, type CommandDraft } from './drafts.ts';
 
 const draft: CommandDraft = {
   edit: true, originalName: 'hello', name: 'renamed', response: 'Unsaved changes',
@@ -47,4 +47,24 @@ test('edits made while saving keep their contents and use the confirmed identity
   const saved = { ...live, name: 'renamed' };
   assert.deepEqual(rebaseDraft(edited, saved), { ...edited, originalName: 'renamed', command_id: 42, revision: 3 });
   assert.equal(edited.originalName, 'hello');
+});
+
+test('the text typed for a removed command can be saved as a new command', () => {
+  const kept = removedAsNew({ ...draft, command_id: 42, revision: 3 });
+  if (!kept) assert.fail('expected a new command draft');
+  assert.deepEqual(kept, { ...draft, edit: false, originalName: '', command_id: undefined, revision: undefined });
+  assert.equal(draftSavePlan(kept), 'save');
+  assert.deepEqual(draftRef('board-a', kept), { board: 'board-a', name: '', edit: false });
+});
+
+test('an edit of a listed command and a new command are left as they are', () => {
+  assert.equal(removedAsNew(draft, live), null);
+  assert.equal(removedAsNew({ ...draft, edit: false, originalName: '' }), null);
+});
+
+test('a command draft is listed and opened only on its own board', () => {
+  saveDraft(draftRef('board-a', draft), draft);
+  assert.deepEqual([[...draftedNames('board-a')], [...draftedNames('board-b')]], [['hello'], []]);
+  assert.equal(loadDraft(draftRef('board-a', draft))?.name, 'renamed');
+  assert.equal(loadDraft(draftRef('board-b', draft)), null);
 });

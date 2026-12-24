@@ -23,16 +23,24 @@ func TestAdminDeleteInvalidatesCommittedAccount(t *testing.T) {
 	h := newHarness(t)
 	h.staff(staffFixture{id: 1, role: adminauth.Owner, active: true})
 	h.users(1, time.Now().Add(-time.Hour))
-	deleted := make(chan bool, 2)
-	for _, scope := range []invalidate.Scope{invalidate.ScopeStatus, invalidate.ScopeUser} {
-		h.repo.Invalidations().Watch(scope, func(e cache.Event) {
-			deleted <- !h.client.User.Query().ExistX(t.Context())
+	committed := []cache.Event{
+		{Scope: invalidate.ScopeStatus, ID: 9000},
+		{Scope: invalidate.ScopeUser, ID: 9000},
+		{Scope: invalidate.ScopeDelegation, ID: 9000},
+		{Scope: invalidate.ScopeRename, ID: 9000, Keys: []string{"user-00"}},
+	}
+	published := make(chan cache.Event, len(committed))
+	for _, want := range committed {
+		h.repo.Invalidations().Watch(want.Scope, func(e cache.Event) {
+			if !h.client.User.Query().ExistX(t.Context()) {
+				published <- e
+			}
 		})
 	}
 	reply := h.admin(t, "delete", 1, usersrpc.AdminRequest{UserID: "9000"})
 	require.Empty(t, reply.Code)
-	require.Eventually(t, func() bool { return len(deleted) == 2 }, time.Second, time.Millisecond)
-	require.Equal(t, []bool{true, true}, []bool{<-deleted, <-deleted})
+	require.Eventually(t, func() bool { return len(published) == len(committed) }, time.Second, time.Millisecond)
+	require.ElementsMatch(t, committed, []cache.Event{<-published, <-published, <-published, <-published})
 }
 
 func TestActiveRPCsPublishStatusOnce(t *testing.T) {

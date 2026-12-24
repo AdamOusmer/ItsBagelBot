@@ -4,6 +4,7 @@
 package loyalty
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
@@ -155,7 +156,7 @@ func act(op, invalid string, run commands.ModuleMutation) func(*web.Request) *we
 var loyaltyActions = map[string]func(*web.Request) *web.Response{
 	"toggle":       act("toggle", "Invalid settings.", toggle),
 	"save":         act("save", "Invalid settings.", save),
-	"triggers":     act("triggers", "Invalid settings.", triggers),
+	"triggers":     act("triggers", "Invalid settings.", commands.SaveTriggers(catalog.ModLoyalty)),
 	"reset":        act("reset", "Invalid request.", reset),
 	"freeze":       act("freeze", "Invalid request.", freeze),
 	"unfreeze":     act("unfreeze", "", unfreeze),
@@ -184,29 +185,17 @@ func toggle(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 
 func save(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	ctx, svc := call.Request.Context(), services.From(call.Request.Context())
-	config, ok, err := parseConfig(call.Form.Text("config"))
+	partial, ok, err := parseConfig(call.Form.Text("changes"))
 	if err != nil || !ok {
 		return commands.ModuleOutcome{Invalid: true}, err
 	}
-	err = svc.PatchModuleConfig(ctx, call.UserID, catalog.ModLoyalty, config.partial())
+	err = svc.PatchModuleConfig(ctx, call.UserID, catalog.ModLoyalty, partial)
 	if rpc.CodeOf(err) == rpc.CodeConflict {
 		stale := map[string]any{"ok": false, "conflict": true}
 		return commands.ModuleOutcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: stale}}, nil
 	}
-	detail := config.PointsName
-	if detail == "" {
-		detail = "points"
-	}
-	return commands.ModuleOutcome{Detail: detail}, err
-}
-
-func triggers(call commands.ModuleCall) (commands.ModuleOutcome, error) {
-	ctx, svc := call.Request.Context(), services.From(call.Request.Context())
-	saved, err := writeLoyaltyTriggers(ctx, svc, call.UserID, call.Form.Text(catalog.DisabledTriggersKey))
-	if saved == "" {
-		saved = "all-on"
-	}
-	return commands.ModuleOutcome{Detail: saved}, err
+	name, _ := partial["pointsName"].(string)
+	return commands.ModuleOutcome{Detail: cmp.Or(name, "points")}, err
 }
 
 func reset(call commands.ModuleCall) (commands.ModuleOutcome, error) {

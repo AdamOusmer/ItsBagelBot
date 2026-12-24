@@ -134,6 +134,7 @@ type JoinResult struct {
 
 type BoostRequest struct {
 	Viewer ViewerID
+	Order  Order
 	Now    time.Time
 }
 

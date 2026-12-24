@@ -6,6 +6,8 @@ package schema
 import (
 	"time"
 
+	"ItsBagelBot/internal/domain/automation"
+
 	"entgo.io/ent"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -21,7 +23,7 @@ func (Automation) Fields() []ent.Field {
 
 		field.Uint64("user_id").Immutable(),
 
-		field.String("name").NotEmpty().MaxLen(64),
+		field.String("name").NotEmpty().MaxRuneLen(automation.MaxNameLength),
 
 		field.String("name_key").NotEmpty().MaxLen(256),
 

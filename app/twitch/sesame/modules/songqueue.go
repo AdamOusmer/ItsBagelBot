@@ -638,7 +638,8 @@ func (qc songQueueCmd) retract(ctx context.Context, emit module.Emit) error {
 	entry, removed, err := qc.store.RetractOwn(ctx, qc.c.BroadcasterID, qc.c.Env.ChatterUserID)
 	if err != nil {
 		qc.log.Warn("songqueue: retract failed", qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.err.upstream")
+		return nil
 	}
 	if !removed {
 		qc.reply(emit, "", "songqueue.retract.none")
@@ -652,7 +653,8 @@ func (qc songQueueCmd) removeAt(ctx context.Context, pos int, emit module.Emit) 
 	entry, removed, err := qc.store.RemoveAt(ctx, qc.c.BroadcasterID, pos)
 	if err != nil {
 		qc.log.Warn("songqueue: remove-at failed", zap.Int("position", pos), qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.err.upstream")
+		return nil
 	}
 	if !removed {
 		qc.reply(emit, "", "songqueue.remove.not_found", "pos", strconv.Itoa(pos))
@@ -685,7 +687,8 @@ func (qc songQueueCmd) reportSkip(ctx context.Context, emit module.Emit, before 
 	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 1)
 	if err != nil {
 		qc.log.Warn("songqueue: snapshot after skip failed", qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.next.pending")
+		return nil
 	}
 	if snap.Current == nil && len(snap.UpNext) == 0 {
 		qc.reply(emit, "", "songqueue.next.empty")

@@ -71,7 +71,7 @@ func (rt *runtime) queueRoutes(store *playqueue.Store) map[string]route {
 			return result.Outcome == playqueue.Joined, err
 		},
 		drawrpc.VerbQueueRemove: func(ctx context.Context, req drawrpc.QueueRequest) (bool, error) {
-			return store.Remove(ctx, queueOwner, chosenPlayers(req)...)
+			return store.Remove(ctx, queueOwner, time.Now(), chosenPlayers(req)...)
 		},
 		drawrpc.VerbQueueMove: func(ctx context.Context, req drawrpc.QueueRequest) (bool, error) {
 			moved := int64(0)
@@ -165,7 +165,7 @@ func seedPlayQueue(ctx context.Context, store *playqueue.Store) error {
 	}
 	steps := []func() error{
 		func() error {
-			_, err := store.Remove(ctx, queueOwner, ids...)
+			_, err := store.Remove(ctx, queueOwner, now, ids...)
 			return err
 		},
 		func() error { return store.Clear(ctx, queueOwner) },

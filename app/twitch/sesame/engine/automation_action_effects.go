@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/idempotency"
 )
 
 const (
@@ -194,14 +195,9 @@ func (x *actionExec) pointsSpend(s step, p automation.PointsSpendAction) error {
 	}
 	debit := PointDebit{
 		BroadcasterID: x.run.BroadcasterID, ViewerID: viewer.id, ViewerLogin: viewer.login, Value: p.Amount,
-		Key: "recipe:" + x.run.replayKey() + ":" + s.EffectKey + x.iter,
+		Key: "recipe:" + x.run.eventKey() + ":" + s.EffectKey + x.iter,
 	}
-	var outcome DebitOutcome
-	err = x.once(s, func() error {
-		var err error
-		outcome, err = x.debitPoints(debit)
-		return err
-	})
+	outcome, err := x.debitPoints(debit)
 	if err != nil {
 		return err
 	}
@@ -219,14 +215,24 @@ func (x *actionExec) debitPoints(debit PointDebit) (DebitOutcome, error) {
 	}
 	instance, err := loyaltyAccountInstance(x.ctx, x.ports.runtime, debit.BroadcasterID)
 	if err != nil {
-		return DebitOutcome{}, loyaltyStoreFailure(err)
+		return DebitOutcome{}, x.debitFailure(err)
 	}
 	debit.AccountCreatedAt = instance
 	outcome, err := x.ports.loyalty.BalanceDebit(x.ctx, debit)
 	if err != nil {
-		return DebitOutcome{}, loyaltyStoreFailure(err)
+		outcome, err = x.ports.loyalty.BalanceDebit(x.ctx, debit)
+	}
+	if err != nil {
+		return DebitOutcome{}, x.debitFailure(err)
 	}
 	return outcome, nil
+}
+
+func (x *actionExec) debitFailure(err error) error {
+	if !permanentCreditError(err) {
+		idempotency.Fail(x.ctx, err)
+	}
+	return loyaltyStoreFailure(err)
 }
 
 func (x *actionExec) adjustPoints(s step, target automation.TargetAction, amount int64, absolute bool) error {
@@ -267,7 +273,7 @@ func (x *actionExec) counterAdd(s step, p automation.CounterAddAction) error {
 		BroadcasterID: x.run.BroadcasterID, Name: p.Name, Viewer: x.run.Viewer, Command: x.run.Plan.Automation.ID, Delta: p.Amount,
 	}
 	return x.loyaltyOnce(s, func(l LoyaltyStore) (bool, error) {
-		_, err := l.CounterBump(x.ctx, bump)
+		_, _, err := l.CounterBump(x.ctx, bump)
 		return true, err
 	})
 }
@@ -448,7 +454,7 @@ func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 	if x.ports.gossip == nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: "no_gossip"})
 	}
-	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{URL: target}, Body: x.expand(p.Body), CaptureBody: p.SaveAs != ""}
+	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{URL: target}, Body: x.expandBody(postBody(p.Body)), CaptureBody: p.SaveAs != ""}
 	var result fetchResult
 	err := x.once(s, func() error {
 		result = x.callFetch(gossiprpc.EndpointPost, req)

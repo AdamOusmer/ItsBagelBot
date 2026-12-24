@@ -11,10 +11,10 @@ import (
 )
 
 func Kept(r *web.Request, prop *inertia.Prop) *inertia.Prop {
-	return prop.Once().Fresh(reloading(r))
+	return prop.Once().Fresh(Reloading(r))
 }
 
-func reloading(r *web.Request) bool {
+func Reloading(r *web.Request) bool {
 	ref, err := url.Parse(r.Header.Get("Referer"))
-	return err == nil && ref.Path != "" && ref.RequestURI() == r.URL.RequestURI()
+	return err == nil && ref.Host == r.Host && ref.RequestURI() == r.URL.RequestURI()
 }

@@ -48,13 +48,12 @@ func (r *Users) setDesiredEnabled(ctx context.Context, id uint64, enabled bool) 
 	return err
 }
 
-// ResumeAfterReconnect restarts recovery that was parked until the owner granted the missing scopes.
-func (r *Users) ResumeAfterReconnect(ctx context.Context, id uint64) error {
+func (r *Users) Resume(ctx context.Context, id uint64, action usersrpc.LifecycleAction) error {
 	view, err := r.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: usersrpc.LifecycleGrantSaved})
+	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: action})
 	return err
 }
 
@@ -159,7 +158,7 @@ func (r *Users) lifecycleAttempt(ctx context.Context, req usersrpc.LifecycleRequ
 		return reply, false, err
 	}
 	reply := m.reply()
-	changed, err := transitionLifecycle(&m.state, req, m.now, row.Banned)
+	changed, err := transitionLifecycle(&m.state, req, m.now, accountStanding{serviceBanned: row.Banned, onboarded: row.Onboarded})
 	if err != nil || !changed {
 		return reply, false, err
 	}

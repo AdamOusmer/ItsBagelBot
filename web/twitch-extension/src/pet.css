@@ -312,12 +312,29 @@ img {
 
 .shelf {
   --gap: 6px;
-  height: 96px;
-  padding: 10px 8px 8px;
+  height: 92px;
+  padding: 10px 8px 4px;
+}
+
+.note {
+  flex: none;
+  height: 18px;
+  margin: 0;
+  padding: 0 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.shelf,
+.note {
   transition: opacity 320ms, visibility 320ms;
 }
 
-.shelf.closed {
+.shelf.closed,
+.shelf.closed + .note {
   visibility: hidden;
   opacity: 0;
 }
@@ -477,9 +494,9 @@ body[data-view="component"] .toy {
 @media (max-height: 399px) {
   .toy {
     display: grid;
-    grid-template: "scene acts" 82px "scene status" 1fr "shelf shelf" 62px / 122px 1fr;
+    grid-template: "scene acts" 82px "scene status" 1fr "shelf shelf" 58px "note note" 18px / 122px 1fr;
     min-height: 0;
-    background: linear-gradient(to top, var(--page) 62px, var(--ground) 62px 114px, var(--sky) 114px);
+    background: linear-gradient(to top, var(--page) 76px, var(--ground) 76px 128px, var(--sky) 128px);
     font-size: 12px;
   }
 
@@ -542,7 +559,12 @@ body[data-view="component"] .toy {
     grid-area: shelf;
     min-width: 0;
     height: auto;
-    padding: 6px;
+    padding: 6px 6px 2px;
+  }
+
+  .note {
+    grid-area: note;
+    min-width: 0;
   }
 
   .snack {

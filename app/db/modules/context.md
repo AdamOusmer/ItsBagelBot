@@ -44,7 +44,7 @@ Loyalty module configuration lives here, but balances/counters live in Loyalty.
 | [repository/govee.go](repository/govee.go), [spotify.go](repository/spotify.go) | AEAD key/token/app custody and safe status metadata. |
 | [repository/variables.go](repository/variables.go) | Recipe variables with the per-channel name budget. |
 | [repository/cooldowns.go](repository/cooldowns.go) | Long window claims, releases and extensions under Ent row locks. Cleanup selects bounded ID batches and checks expiry again on delete. |
-| [repository/countdown.go](repository/countdown.go) | Named countdowns, leased completion delivery and 31-day operation replay ledger. |
+| [repository/countdown.go](repository/countdown.go) | Named countdowns, leased completion delivery and 31-day operation replay ledger. New deliveries are claimed before retries, and an undelivered one is dropped after the same 31 days. |
 | [repository/cooldown_mover.go](repository/cooldown_mover.go) | Leased hourly job moving rows with 25 hours or less left into Valkey markers. |
 | [repository/schema.go](repository/schema.go) | `MigrateSchema`: MySQL clusters cooldown claims and giveaway winners on their natural keys. |
 | [rpc/recipe_state.go](rpc/recipe_state.go) | `variable.*` and `cooldown.*` verbs. |
@@ -96,6 +96,8 @@ Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
   as absence. Deletion captures module/credential/quote rows, checks account
   incarnation, then transactionally deletes only unchanged captured rows.
   Newer stamped loyalty state prevents stale cleanup of a replacement account.
+  Deletion also removes the channel's feed tally, so it leaves the feed board
+  and the ranked count, while the global feed total stays.
 - Module configs are cleartext projections. Store Govee keys, Spotify refresh
   tokens and client secrets only through the custody repositories; AEAD labels
   distinguish secret types and owning broadcasters.
@@ -105,6 +107,8 @@ Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
   clearing it. Rotation can preserve existing scopes.
 - Quote numbers use max+1 and retain holes after deletion; do not renumber an
   existing quote book. Maximum text length is 450; conflicting adds retry boundedly.
+  The number of a deleted last quote is given out again, so a removal that also
+  carries the quote text deletes only the quote with that number and text.
 - Giveaway records are keyed by channel, round and slot. Modules stores only
   winners and their claim state and delivery time. Account deletion captures the
   channel's highest visible winner ID and deletes through that ID after checking

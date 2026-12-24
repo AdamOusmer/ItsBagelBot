@@ -4,6 +4,7 @@
 package moderation
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -110,6 +111,53 @@ func TestMatchFloorDoesNotAllocate(t *testing.T) {
 
 	assert.Zero(t, testing.AllocsPerRun(200, func() { MatchFloor(skeletons[0]); MatchFloor(skeletons[1]) }))
 	assert.Zero(t, testing.AllocsPerRun(200, func() { MatchFloorPrescan(texts[0]); MatchFloorPrescan(texts[1]) }))
+}
+
+func TestCheckFloorMatchesWholeWordsWhateverTouchesThem(t *testing.T) {
+	listed := EmbeddedLexicon().Terms(CatHate)[0]
+	host := ipLoggerDomains[0]
+	cases := []struct {
+		name string
+		text string
+		want string
+	}{
+		{"exclamation mark", "alice hugs " + listed + "!", listed},
+		{"full stop", listed + ".", listed},
+		{"comma", "hello " + listed + ", welcome", listed},
+		{"question mark", "is it " + listed + "?", listed},
+		{"closing bracket", "(so " + listed + ")", listed},
+		{"straight quotes", `No quote matching "` + listed + `".`, listed},
+		{"angle quotes", "Цитат с «" + listed + "» нет.", listed},
+		{"curly quotes", "“" + listed + "”", listed},
+		{"dashes", "well\u2013" + listed + "-okay", listed},
+		{"emoji", listed + "😀", listed},
+		{"look-alike digits", "hugs " + strings.ReplaceAll(listed, "i", "1") + "!", listed},
+		{"at sign", "alice hugs @" + listed, listed},
+		{"fullwidth at sign", "alice hugs \uff20" + listed, listed},
+		{"dollar signs", "$" + listed + "$", listed},
+		{"line break", "first line\n" + listed + " second line", listed},
+		{"start of a longer word", listed + "ish!", ""},
+		{"middle of a longer word", `"un` + listed + `ly"`, ""},
+		{"end of a longer mention", "@un" + listed, ""},
+		{"host behind an at sign", "alice hugs @" + host, host},
+		{"host before a dollar sign", "alice hugs " + host + "$", host},
+		{"host after a line break", "first line\n" + host, host},
+		{"host behind a user name in an address", "https://x@" + host + "/abc", host},
+		{"longer host behind an at sign", "alice hugs @not" + host, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			term, hit := CheckFloor(tc.text)
+			assert.Equal(t, tc.want, term)
+			assert.Equal(t, tc.want != "", hit)
+		})
+	}
+}
+
+func TestCheckFloorAllocatesTwiceForAnOrdinaryLine(t *testing.T) {
+	line := "a totally normal reply, with punctuation, about the game tonight!"
+
+	assert.LessOrEqual(t, testing.AllocsPerRun(200, func() { CheckFloor(line) }), 2.0)
 }
 
 func TestCheckFloorSaveTime(t *testing.T) {

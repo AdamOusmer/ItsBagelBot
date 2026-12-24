@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 )
 
 func (c RaffleModuleConfig) Terms(launch RaffleLaunch) draw.Terms {
@@ -20,15 +21,17 @@ func (c RaffleModuleConfig) Terms(launch RaffleLaunch) draw.Terms {
 	return RaffleTerms(launch)
 }
 
-func StartRaffle(ctx context.Context, d Deps, req draw.OpenRequest) (draw.Round, string, error) {
-	on, err := LoyaltyOn(ctx, d.Proj, uint64(req.Channel))
-	if err != nil {
-		return draw.Round{}, "", err
+type RaffleStart struct {
+	draw.OpenRequest
+	ModAmount bool
+}
+
+func StartRaffle(ctx context.Context, d Deps, req RaffleStart) (draw.Round, string, error) {
+	refusal, err := raffleStartRefusal(ctx, d.Proj, req)
+	if err != nil || refusal != "" {
+		return draw.Round{}, refusal, err
 	}
-	if !on {
-		return draw.Round{}, "loyalty_off", nil
-	}
-	r, result, err := d.Draw.Open(ctx, req)
+	r, result, err := d.Draw.Open(ctx, req.OpenRequest)
 	switch {
 	case errors.Is(err, draw.ErrInvalidTerms):
 		return draw.Round{}, "invalid", nil
@@ -40,6 +43,25 @@ func StartRaffle(ctx context.Context, d Deps, req draw.OpenRequest) (draw.Round,
 	default:
 		return draw.Round{}, "busy_raffle", nil
 	}
+}
+
+func raffleStartRefusal(ctx context.Context, proj projection.Reader, req RaffleStart) (string, error) {
+	view, state, err := ModuleLookup{Proj: proj, BroadcasterID: uint64(req.Channel), Name: catalog.ModLoyalty, Absent: ModuleOff}.Resolve(ctx)
+	switch {
+	case err != nil:
+		return "", err
+	case state != ModuleOn:
+		return "loyalty_off", nil
+	case req.ModAmount && !modsMayAdjustPoints(view):
+		return "points_off", nil
+	default:
+		return "", nil
+	}
+}
+
+func modsMayAdjustPoints(loyalty projection.ModuleView) bool {
+	cfg, ok := decodeLoyaltyConfig(loyalty.Configs)
+	return ok && cfg.ModsMayAdjustPoints()
 }
 
 func raffleBusyReason(round draw.Round) string {

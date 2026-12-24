@@ -2,7 +2,8 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 export function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function csvDocument(header: string, rows: readonly (readonly string[])[]): string {

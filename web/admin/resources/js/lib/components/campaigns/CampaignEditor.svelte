@@ -51,6 +51,8 @@
   let name = $state(campaign.name);
   // svelte-ignore state_referenced_locally
   let content = $state(draftContent(campaign.content));
+  // svelte-ignore state_referenced_locally
+  let revision = $state(campaign.revision);
   let locale = $state<CampaignLocale>('en');
   let busy = $state<string>();
   let audienceCounts = $state.raw<CampaignAudience | null>();
@@ -79,7 +81,9 @@
     return async ({ result, update }) => {
       try {
         await update({ reset: false, refreshAll: false, navigate: false });
-        if (actionPayload<{ action?: { ok?: boolean } }>(result)?.action?.ok) await invalidate('admin:campaign');
+        if (!actionPayload<{ action?: { ok?: boolean } }>(result)?.action?.ok) return;
+        if (busy === 'save') revision += 1;
+        await invalidate('admin:campaign');
       } finally {
         busy = undefined;
       }
@@ -111,6 +115,7 @@
     <section>
       <CardHead variant="list" title={t('admin.campaigns.contentTitle')} headingLevel={2} />
       <form method="POST" action="?/save" use:enhance={submit} aria-busy={busy === 'save'} style="--field-mb: 0">
+        <input type="hidden" name="revision" value={revision} />
         <input type="hidden" name="content" value={serialized} />
         <Stack gap={3}>
           <Field label={t('admin.campaigns.fieldName')} fit>

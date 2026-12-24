@@ -169,6 +169,23 @@ func TestHTTPPostInsideLoopPostsEachIterationOnce(t *testing.T) {
 	assert.Equal(t, 3, fx.gossip.calls)
 }
 
+func TestHTTPPostReadsAFetchSharedByTwoFieldsOnce(t *testing.T) {
+	cases := []struct{ name, body, want string }{
+		{"plain", `{"content":"now {urlfetch:w}","title":"{urlfetch:w}"}`, `{"content":"now 72F","title":"72F"}`},
+		{"nested", `{"content":"now {queryescape:{urlfetch:w}}","title":"{queryescape:{urlfetch:w}}"}`, `{"content":"now 72F","title":"72F"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newAutoFixture(manual("main", act("http_post", obj{"url": "https://example.com/", "body": tc.body})))
+			fetch := &fakeUrlFetch{replies: map[string]gossiprpc.CustomFetchReply{"w": fetchOK("72F")}}
+			fx.p.customFetch = fetch
+			fx.run(t, "main", "req-post-fetch", nil)
+			assert.Equal(t, tc.want, fx.gossip.req.Body)
+			assert.Equal(t, 1, fetch.calls())
+		})
+	}
+}
+
 func TestHTTPPostExpandsAndValidatesURL(t *testing.T) {
 	cases := []struct {
 		name   string

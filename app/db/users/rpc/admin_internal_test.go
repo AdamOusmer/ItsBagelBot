@@ -119,6 +119,7 @@ func replyIDs(reply usersrpc.AdminReply) []uint64 {
 func TestAdminActiveToggleEchoesCommittedState(t *testing.T) {
 	a, client := setupAdminRPCTest(t)
 	createAdminUser(t, client, 0, time.Now())
+	client.User.UpdateOneID(9000).SetOnboarded(true).ExecX(t.Context())
 	for _, active := range []bool{false, true} {
 		reply := a.setActive(t.Context(), usersrpc.AdminRequest{UserID: "9000", Active: active})
 		require.Empty(t, reply.Error)

@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/middleware"
+	"ItsBagelBot/web/dashboard/services"
 )
 
 const loginURL = i18n.DashboardURL + "/login"
@@ -31,8 +32,9 @@ var loginNotices = map[string]string{
 
 type loginView struct {
 	kit.Frame
-	Notice    string
-	LoginHref string
+	Notice     string
+	LoginHref  string
+	ManageHref string
 }
 
 func newLoginView(r *web.Request) loginView {
@@ -40,6 +42,9 @@ func newLoginView(r *web.Request) loginView {
 	view := loginView{Frame: kit.Frame{Page: "login", HideFooter: true}, LoginHref: "/auth/login"}
 	if key, ok := loginNotices[query.Get("e")]; ok {
 		view.Notice = middleware.Translate(r, key)
+	}
+	if query.Get("e") == "banned" {
+		view.ManageHref = services.From(r.Context()).Config.TebexCancelURL
 	}
 	if next := query.Get("next"); next != "" {
 		view.LoginHref += "?next=" + url.QueryEscape(next)

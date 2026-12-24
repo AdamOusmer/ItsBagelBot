@@ -74,12 +74,12 @@ func seedNotifications() []object {
 		{
 			"id": 2, "scope": "broadcast", "title": "Scheduled maintenance tonight",
 			"body":  "The bot will restart briefly around midnight UTC. Commands may pause for a few seconds.",
-			"level": "warning", "created_by_login": ownerLogin, "created_at": ago(2 * time.Hour), "read": false,
+			"level": "warning", "created_by_login": "", "created_at": ago(2 * time.Hour), "read": false,
 		},
 		{
 			"id": 1, "scope": "direct", "title": "Welcome aboard",
 			"body":  "Thanks for joining ItsBagelBot, let us know if you run into anything.",
-			"level": "info", "created_by_login": ownerLogin, "created_at": ago(26 * time.Hour), "read": true,
+			"level": "info", "created_by_login": "", "created_at": ago(26 * time.Hour), "read": true,
 		},
 	}
 }

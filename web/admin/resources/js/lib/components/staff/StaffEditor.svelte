@@ -82,6 +82,7 @@
           </Cluster>
         </div>
       {:else}
+        <input type="hidden" name="restore" value="true" />
         <Field label={t('admin.staff.fieldUserId')} fit>
           <Input id="staff-user-id" name="user_id" fill mono inputmode="numeric" pattern="[0-9]+" required
             placeholder={t('admin.staff.fieldUserIdPlaceholder')} bind:value={draft.userId} disabled={busy} />

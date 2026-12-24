@@ -121,13 +121,18 @@ func saveCampaign(r *web.Request, admin *access.Admin) *web.Response {
 	if !ok {
 		return actions.Refuse(r, actions.BadRequest("campaign id required"))
 	}
-	draft, refusal := parseDraft(forms.Values(r))
+	values := forms.Values(r)
+	revision, ok := reviewedRevision(values)
+	if !ok {
+		return actions.Refuse(r, actions.BadRequest("campaign revision required"))
+	}
+	draft, refusal := parseDraft(values)
 	if refusal != nil {
 		return actions.Refuse(r, refusal)
 	}
 	entry := actions.Entry{Admin: admin, Action: "campaign_save", Target: r.PathValue("id")}
 	return actions.Audited(r, entry, func(ctx context.Context) (struct{}, error) {
-		_, err := services.From(ctx).CampaignSave(ctx, services.CampaignDraft{ActorID: admin.ID, ID: id, Name: draft.Name, Content: draft.Content})
+		_, err := services.From(ctx).CampaignSave(ctx, services.CampaignDraft{ActorID: admin.ID, ID: id, Revision: revision, Name: draft.Name, Content: draft.Content})
 		return struct{}{}, readable(r, err)
 	}, func(struct{}) *web.Response {
 		return actions.Ok(r, actions.Text(r, "admin.campaigns.saved", nil), nil)

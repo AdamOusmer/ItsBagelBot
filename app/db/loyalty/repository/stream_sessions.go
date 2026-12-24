@@ -16,7 +16,11 @@ import (
 	"ItsBagelBot/pkg/db"
 )
 
-const streamHistoryPage = 200
+const (
+	streamHistoryPage = 200
+	maxStreamEndDelay = 3 * time.Minute
+	maxStreamLength   = 48 * time.Hour
+)
 
 type StreamChange struct {
 	UserID           uint64
@@ -37,7 +41,7 @@ func (c StreamChange) validate() error {
 
 type streamTotals struct{ messages, answered, redemptions, points int64 }
 
-// RecordStream opens a session on go-live and closes the newest open one on go-offline; a replay changes nothing.
+// RecordStream opens a session on go-live and closes the one a go-offline belongs to; a replay changes nothing.
 func (r *Loyalty) RecordStream(ctx context.Context, change StreamChange) (bool, error) {
 	if err := change.validate(); err != nil {
 		return false, err
@@ -80,27 +84,57 @@ func openStream(ctx context.Context, tx *ent.Tx, change StreamChange) error {
 }
 
 func closeStream(ctx context.Context, tx *ent.Tx, change StreamChange) (bool, error) {
-	newest, found, err := optionalRow(tx.StreamSession.Query().
+	newestTwo, err := tx.StreamSession.Query().
 		Where(streamsession.UserIDEQ(change.UserID)).
 		Order(ent.Desc(streamsession.FieldStartedAtMs)).
-		First(ctx))
-	if err != nil || !found {
+		Limit(2).
+		All(ctx)
+	if err != nil {
 		return false, err
 	}
-	if newest.EndedAtMs != 0 || newest.StartedAtMs >= change.At.UnixMilli() {
+	ending := endingStream(newestTwo, change.At)
+	if ending == nil {
 		return false, nil
 	}
 	after, err := readStreamTotals(ctx, tx, change.UserID)
 	if err != nil {
 		return false, err
 	}
-	return true, newest.Update().
+	return true, ending.Update().
 		SetEndedAtMs(change.At.UnixMilli()).
-		SetMessages(max(after.messages-newest.MessagesBefore, 0)).
-		SetAnswered(max(after.answered-newest.AnsweredBefore, 0)).
-		SetRedemptions(max(after.redemptions-newest.RedemptionsBefore, 0)).
-		SetPoints(max(after.points-newest.PointsBefore, 0)).
+		SetMessages(max(after.messages-ending.MessagesBefore, 0)).
+		SetAnswered(max(after.answered-ending.AnsweredBefore, 0)).
+		SetRedemptions(max(after.redemptions-ending.RedemptionsBefore, 0)).
+		SetPoints(max(after.points-ending.PointsBefore, 0)).
 		Exec(ctx)
+}
+
+func endingStream(newestTwo []*ent.StreamSession, at time.Time) *ent.StreamSession {
+	if len(newestTwo) == 0 {
+		return nil
+	}
+	newest := newestTwo[0]
+	if newest.EndedAtMs != 0 || newest.StartedAtMs >= at.UnixMilli() {
+		return nil
+	}
+	if len(newestTwo) == 1 || !startedWithin(newest, maxStreamEndDelay, at) {
+		return newest
+	}
+	return endingAfterRestart(newest, newestTwo[1], at)
+}
+
+func endingAfterRestart(newest, older *ent.StreamSession, at time.Time) *ent.StreamSession {
+	if older.EndedAtMs == at.UnixMilli() {
+		return nil
+	}
+	if older.EndedAtMs == 0 && startedWithin(older, maxStreamLength+maxStreamEndDelay, at) {
+		return older
+	}
+	return newest
+}
+
+func startedWithin(stream *ent.StreamSession, span time.Duration, at time.Time) bool {
+	return at.Sub(time.UnixMilli(stream.StartedAtMs)) <= span
 }
 
 func readStreamTotals(ctx context.Context, tx *ent.Tx, userID uint64) (streamTotals, error) {

@@ -12,11 +12,15 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
+	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/modulevars"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -153,6 +157,37 @@ func TestCustomModuleFactReferencedOnlyByConditionIsFetched(t *testing.T) {
 	response := "{if:valorant:rank:tier=Immortal 2:high rank:keep climbing}"
 	assert.Equal(t, "high rank", runVariableCommand(t, response, []projection.ModuleView{enabledVariables("valorant", "")}, gossip))
 	assert.Len(t, gossip.calls, 1)
+}
+
+func TestRecipeMatchRecordKeepsTheTypedPlayerAfterAWait(t *testing.T) {
+	var definition automation.Definition
+	require.NoError(t, codec.UnmarshalFromString(`{"version":1,"trigger":{"type":"command","params":{"name":"!versus"}},"actions":[{"type":"delay","params":{"ms":1}},{"type":"chat","params":{"text":"{mcsr:winsa}-{mcsr:winsb}"}}]}`, &definition))
+	compared := make(chan struct{})
+	gossip := &fakeGossip{replies: map[string]any{"mcsr.versus": gossiprpc.McsrRecordReply{WinsA: 20, WinsB: 14}}, done: compared}
+	d := engine.Deps{
+		Proj: &fakeProj{user: projection.User{IsActive: true, Status: "paid"}, modules: []projection.ModuleView{
+			enabledVariables(catalog.ModMcsr, `{"account":"Feinberg"}`), enabledVariables(catalog.ModAutomations, ""),
+		}},
+		Gossip: gossip, Pub: &variablePublisher{}, Live: &fakeLive{live: true}, Greet: &fakeGreet{},
+		Special: engine.NewSpecialSet(""), Cooldown: engine.NoopCooldown{}, Log: zap.NewNop(),
+		AutomationHook: &engine.AutomationHook{},
+		Automations:    engine.AutomationDeps{Source: leftCommandSource{recipes: []automation.Automation{{ID: "r", Name: "r", Enabled: true, Definition: definition}}}},
+	}
+	p := engine.NewPipeline(d, engine.NewRegistry(d.Log, All(d)...), engine.Config{OutgressPremium: "out"})
+	d.AutomationHook.Wire(p)
+	t.Cleanup(p.Close)
+	processAlertEnvelope(t, p, lane.Envelope{
+		Type: eventsub.ChatMessage, Lane: lane.Premium, MsgID: "versus-1", BroadcasterUserID: "2", BroadcasterUserLogin: "streamer",
+		ChatterUserID: "9", ChatterUserLogin: "viewer", Text: "!versus lowk3y_",
+	})
+
+	select {
+	case <-compared:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the recipe compared no players")
+	}
+	req := gossip.lastCall(t).req
+	assert.Equal(t, []string{"Feinberg", "lowk3y_"}, []string{req.Account, req.AccountB})
 }
 
 func TestModuleVariableCatalogueMatchesRegisteredGroups(t *testing.T) {

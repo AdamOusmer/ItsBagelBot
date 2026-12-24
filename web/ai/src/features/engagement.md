@@ -43,7 +43,7 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 - Opening a second round is refused while a giveaway or raffle is taking entries. If both rounds are raffles, chat says "{{chat:raffle.open.already}}" Otherwise, chat says "Draw or cancel it first." A new round can take entries while an earlier round is drawing, waiting for claims, or paying winners.
 - Entry is free for both kinds of draw. An open draw takes priority for `!join`. Use `!queue join` to join the viewer queue directly.
 - Closing the viewer queue preserves the waiting line. Listing shows ten entries with a 5-second cooldown. See [viewer queue rules](#viewer-queue-rules).
-- Quote add/edit permissions default to moderators. Reads have a 5-second cooldown; deleted numbers are retired.
+- Quote add/edit permissions default to moderators. Reads have a 5-second cooldown. Deleting a quote leaves the other quote numbers unchanged.
 - Counter scopes: channel, per viewer, per command, and per viewer plus command. Custom commands with "{{console:commandEditor.bumpCounter}}" and channel-points rewards can increment them; there is no built-in chat command for counters.
 - A new timer defaults to 600 seconds, at least 15 chat lines within 10 minutes, enabled, and live only.
 - Timers support an offline option, a per-stream firing cap, and an end date. A firing cap of 0 is unlimited.
@@ -94,7 +94,7 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 - Open [{{console:modules.catalog.queue.label}}](https://dashboard.itsbagelbot.com/playqueue) to run the line and set its rules. Every rule is optional.
 - "{{console:modules.catalog.queue.settings.order.label}}": "{{console:modules.catalog.queue.settings.order.options.line}}" (default), "{{console:modules.catalog.queue.settings.order.options.random}}", or "{{console:modules.catalog.queue.settings.order.options.fair}}".
 - "{{console:modules.catalog.queue.settings.partySize.label}}" sets how many viewers one call brings in, from 1 to 100. "{{console:modules.catalog.queue.settings.gameMinutes.label}}" gives waiting viewers an estimate.
-- "{{console:modules.catalog.queue.settings.access.label}}" accepts everyone, followers, subscribers, VIPs, or mods. `!queue open subs` changes it for one session. Minimum follow age and account age are separate settings that subscribers, VIPs, and mods skip.
+- "{{console:modules.catalog.queue.settings.access.label}}" accepts everyone, followers, subscribers, VIPs, or mods. `!queue open subs` changes it until the queue is opened again. Minimum follow age and account age are separate settings that subscribers, VIPs, and mods skip.
 - Limits: viewers in line, games per viewer each stream, and a break between games. Blocked viewers cannot join.
 - "{{console:modules.catalog.queue.settings.priority.label}}" lets subscribers, VIPs, and mods join ahead of other viewers. It is off by default.
 - Viewers can move up with a channel point reward created from the Play Queue page. It is off until the streamer creates it.
@@ -108,7 +108,7 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 
 - Syntax: `!raffle [amount] [seconds]`, `!raffle status`, `!sraffle [amount] [seconds]`, `!mraffle [amount] [seconds] [winners|auto]`, `!raffle draw [winners|auto]`, `!raffle close`, `!raffle cancel`, `!cancelraffle`
 - Aliases: `!singleraffle` for `!sraffle`, `!multiraffle` for `!mraffle`.
-- Who can run it: Anyone can read status. Starting, drawing, closing, and cancelling require moderator access.
+- Who can run it: Anyone can read status. Starting, drawing, closing, and cancelling require moderator access. Moderators can type an amount only when "{{console:loyalty.permAdjust}}" is enabled; the broadcaster always can.
 - Behaviour: Bare `!raffle` shows status to viewers. For moderators it uses "{{console:modules.catalog.raffle.settings.bareRaffle.label}}". The default is "{{console:modules.catalog.raffle.settings.bareRaffle.options.single}}". Choose "{{console:modules.catalog.raffle.settings.bareRaffle.options.split}}" for a three-winner pot. `!raffle` with an amount and `!sraffle` open a single-winner round.
 - Omit the amount when starting a raffle to use the configured prize, which defaults to 1,000 points. Amounts accept `k` and `m`. Raffle prizes reject `half` and `all`. Put a space between the amount and the time.
 - `!mraffle` defaults to three winners. For a 5,000-point raffle open for 60 seconds, use `!mraffle 5k 60 3` or `!mraffle 5k 60 auto`.
@@ -255,7 +255,7 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 - Syntax: `!quote remove <number>`
 - Aliases: None registered.
 - Who can run it: Moderators, lead moderators, and the broadcaster.
-- Behaviour: Deletes a quote. Its number is never reused.
+- Behaviour: Deletes a quote. Every other quote keeps its number. After the highest-numbered quote is deleted, the next saved quote gets that number.
 - Example reply template: "{{chat:quote.removed}}".
 
 </command>

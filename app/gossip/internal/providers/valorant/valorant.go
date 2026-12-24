@@ -180,7 +180,7 @@ func wellFormedRiotID(name, tag string, found bool) bool {
 func (r riotIDValue) String() string { return r.name + "#" + r.tag }
 
 func (r riotIDValue) cacheKey() string {
-	return strings.ToLower(r.name) + "#" + strings.ToLower(r.tag)
+	return core.CacheID(r.String())
 }
 
 var affinities = map[string]struct{}{

@@ -16,6 +16,7 @@ type staffRow struct {
 	display string
 	role    adminuser.Role
 	addedBy uint64
+	restore bool
 }
 
 func upsertStaffRow(ctx context.Context, db *ent.Client, row staffRow) error {
@@ -50,7 +51,6 @@ func updateStaffRow(ctx context.Context, db *ent.Client, row staffRow) error {
 			SetLogin(row.login).
 			SetDisplayName(row.display).
 			SetRole(row.role).
-			SetActive(true).
 			Exec(ctx)
 	})
 }

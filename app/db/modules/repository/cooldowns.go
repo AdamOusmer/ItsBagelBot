@@ -303,7 +303,15 @@ func (r *RecipeState) PruneExpiredCooldowns(ctx context.Context) error {
 }
 
 func (r *RecipeState) PruneCountdownOperations(ctx context.Context) error {
-	expired := countdownoperation.CreatedAtMsLT(time.Now().Add(-31 * 24 * time.Hour).UnixMilli())
+	cutoff := time.Now().Add(-31 * 24 * time.Hour).UnixMilli()
+	err := db.WithExec(ctx, func(ctx context.Context) error {
+		_, err := r.client.CountdownDelivery.Delete().Where(countdowndelivery.ExpiresAtMsLT(cutoff)).Exec(ctx)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	expired := countdownoperation.CreatedAtMsLT(cutoff)
 	return pruneBefore(ctx, func(ctx context.Context) ([]int, error) {
 		return r.client.CountdownOperation.Query().Where(expired).Order(countdownoperation.ByCreatedAtMs()).Limit(cooldownPruneBatch).IDs(ctx)
 	}, func(ctx context.Context, ids []int) error {

@@ -115,7 +115,7 @@ func addQuote(c call) (outcome, error) {
 		return bad, nil
 	}
 	ctx, svc := environment(c)
-	quote, err := svc.AddQuote(ctx, c.UserID, services.QuoteDraft{Text: draft.text, AddedBy: cmp.Or(c.Session.DelegateLogin, c.Session.Login, "dashboard"), CreatedAt: draft.date})
+	quote, err := svc.AddQuote(ctx, c.UserID, services.QuoteDraft{Text: draft.text, AddedBy: cmp.Or(c.Session.Login, "dashboard"), CreatedAt: draft.date})
 	return outcome{Detail: strconv.FormatUint(quote.Number, 10), Payload: map[string]any{"action": "added", "quote": quote}}, err
 }
 
@@ -139,7 +139,7 @@ func deleteQuote(c call) (outcome, error) {
 		return badQuote("Invalid quote number."), nil
 	}
 	ctx, svc := environment(c)
-	_, err := svc.RemoveQuote(ctx, c.UserID, number)
+	err := svc.RemoveQuote(ctx, c.UserID, number, c.Form.Text("text"))
 	return outcome{Detail: strconv.FormatUint(number, 10), Payload: map[string]any{"action": "deleted", "number": number}}, err
 }
 
@@ -164,19 +164,13 @@ func setQuotePerm(c call) (outcome, error) {
 	return outcome{Detail: perm, Verb: "perm:" + string(kind), Payload: map[string]any{"kind": kind, "perm": perm}}, err
 }
 
-func setQuoteTriggers(c call) (outcome, error) {
-	ctx, svc := environment(c)
-	normalized, err := svc.SetQuoteDisabledTriggers(ctx, c.UserID, c.Form.Text(catalog.DisabledTriggersKey))
-	return outcome{Detail: cmp.Or(normalized, "all-on"), Payload: map[string]any{catalog.DisabledTriggersKey: normalized}}, err
-}
-
 var quoteActions = map[string]web.Handler{
 	"add":      quotesModule.action("add", commands.ModuleActionOpts{Failure: "Could not save the quote."}, addQuote),
 	"edit":     quotesModule.action("edit", commands.ModuleActionOpts{Failure: "Could not update the quote."}, editQuote),
 	"delete":   quotesModule.action("delete", commands.ModuleActionOpts{Failure: "Could not delete the quote."}, deleteQuote),
 	"toggle":   quotesModule.action("toggle", bareQuote, toggleQuotes),
 	"perm":     quotesModule.action("perm", bareQuote, setQuotePerm),
-	"triggers": quotesModule.action("triggers", bareQuote, setQuoteTriggers),
+	"triggers": quotesModule.action("triggers", bareQuote, commands.SaveTriggers(catalog.ModQuotes)),
 }
 
 var bareQuote = commands.ModuleActionOpts{Bare: true}

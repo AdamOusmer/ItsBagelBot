@@ -141,11 +141,7 @@ func (s alertSpeech) skip(ctx context.Context, reason speechSkipReason) error {
 
 func (s alertSpeech) handle(ctx context.Context, in alertSpeechInput) error {
 	in.message = s.viewerMessage(in.message)
-	reason, err := s.skipReason(ctx, &in)
-	if err != nil {
-		return err
-	}
-	if reason != "" {
+	if reason := s.skipReason(ctx, &in); reason != "" {
 		return s.skip(ctx, reason)
 	}
 	return s.publish(ctx, s.job(in, s.jobID()))
@@ -216,23 +212,25 @@ func (s alertSpeech) contentReason(in alertSpeechInput) speechSkipReason {
 	}
 }
 
-func (s alertSpeech) skipReason(ctx context.Context, in *alertSpeechInput) (speechSkipReason, error) {
+func (s alertSpeech) skipReason(ctx context.Context, in *alertSpeechInput) speechSkipReason {
 	if reason := s.contentReason(*in); reason != "" {
-		return reason, nil
+		return reason
+	}
+	if !loyaltyLive(ctx, *s.d, s.c.BroadcasterID, settingBool(s.cfg["ttsLiveOnly"], voiceplan.DefaultLiveOnly)) {
+		return speechOffline
 	}
 	message, allowed, err := s.d.Speech().Screen(ctx, s.subject(*in), moderation.SpeechInput{Name: voiceplan.PlainText(in.speaker), Message: in.message})
 	in.message = message
 	switch {
 	case err != nil:
-		return "", err
+		s.c.Log.Warn("voice blocked list check failed", s.c.BID(), zap.Error(err))
+		return speechUnavailable
 	case !allowed:
-		return speechBlocked, nil
+		return speechBlocked
 	case !voiceplan.HasSpokenContent(in.message):
-		return speechEmpty, nil
-	case !loyaltyLive(ctx, *s.d, s.c.BroadcasterID, settingBool(s.cfg["ttsLiveOnly"], voiceplan.DefaultLiveOnly)):
-		return speechOffline, nil
+		return speechEmpty
 	default:
-		return s.allowanceReason(ctx), nil
+		return s.allowanceReason(ctx)
 	}
 }
 

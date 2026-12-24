@@ -5,9 +5,11 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
+	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,33 +36,70 @@ func TestParseLedgerValue(t *testing.T) {
 
 type recordingLoyalty struct {
 	LoyaltyStore
-	spends  []PointWager
-	viewers []BalanceAdjustment
+	debits  []PointDebit
+	credits []PointCredit
 }
 
-func (r *recordingLoyalty) BalanceWager(_ context.Context, spend PointWager) (WagerOutcome, error) {
-	r.spends = append(r.spends, spend)
-	return WagerOutcome{Found: true, Applied: true}, nil
+func (r *recordingLoyalty) BalanceDebit(_ context.Context, debit PointDebit) (DebitOutcome, error) {
+	r.debits = append(r.debits, debit)
+	return DebitOutcome{Balance: loyaltyrpc.Balance{ViewerID: fmtID(debit.ViewerID)}, Spent: true}, nil
 }
 
-func (r *recordingLoyalty) BalanceAdjustViewer(_ context.Context, a BalanceAdjustment) (loyaltyrpc.Balance, bool, error) {
-	r.viewers = append(r.viewers, a)
-	return loyaltyrpc.Balance{Points: 110}, true, nil
+func (r *recordingLoyalty) BalanceCredit(_ context.Context, credit PointCredit) (CreditOutcome, error) {
+	r.credits = append(r.credits, credit)
+	return CreditOutcome{Balance: loyaltyrpc.Balance{Points: 110}}, nil
 }
 
 func TestLoyaltyWalletActsOnViewerID(t *testing.T) {
 	store := &recordingLoyalty{}
 	wallet := NewLoyaltyWallet(store)
-	renamed := DuelStake{Login: "newname", ViewerID: 42, Stake: 10}
+	debit := PointDebit{BroadcasterID: 2, ViewerID: 42, ViewerLogin: "newname", Value: 10, Key: "duel:stake:m1", AccountCreatedAt: 9}
 
-	_, _, err := wallet.Debit(t.Context(), 2, renamed)
+	found, spent, err := wallet.Debit(t.Context(), debit)
 	require.NoError(t, err)
-	balance, err := wallet.Credit(t.Context(), 2, renamed)
+	require.True(t, found && spent)
+	credit := PointCredit{BroadcasterID: 2, ViewerID: 42, ViewerLogin: "newname", Value: 10, Key: "duel:7:42", AccountCreatedAt: 9}
+	balance, err := wallet.Credit(t.Context(), credit)
 	require.NoError(t, err)
 
 	assert.EqualValues(t, 110, balance)
-	assert.Equal(t, []PointWager{{BroadcasterID: 2, ViewerID: 42, Login: "newname", Amount: 10}}, store.spends)
-	assert.Equal(t, []BalanceAdjustment{{BroadcasterID: 2, ViewerID: 42, ViewerLogin: "newname", Value: 10}}, store.viewers)
+	assert.Equal(t, []PointDebit{debit}, store.debits)
+	assert.Equal(t, []PointCredit{credit}, store.credits)
+}
+
+func TestValkeyDuelPaymentsNameTheRoundAndTheAccount(t *testing.T) {
+	ctx := t.Context()
+	cases := []struct {
+		name string
+		open func(*ValkeyDuelStore, uint64) error
+	}{
+		{"a round this release opened", func(store *ValkeyDuelStore, id uint64) error {
+			_, err := store.Open(ctx, id, DuelOpenSpec{Kind: DuelChallenge, Opener: p("alice"), Challenged: p("bob"), Stake: 50})
+			return err
+		}},
+		{"a round the earlier release opened", func(store *ValkeyDuelStore, id uint64) error {
+			raw := `{"kind":"challenge","opener":"alice","opener_id":1,"opener_stake":50,"challenged":"bob","challenged_id":2,"opened_at":1700000000000}`
+			return store.client.Do(ctx, store.client.B().Set().Key(duelKey(duelStatePrefix, id)).Value(raw).Build()).Error()
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, _, id := duelStoreFor(t, nil)
+			loyalty := &recordingLoyalty{}
+			store.cfg.Wallet = NewLoyaltyWallet(loyalty)
+			require.NoError(t, tc.open(store, id))
+			round, _, err := pkg_valkey.ReadJSON[DuelState](ctx, store.client, duelKey(duelStatePrefix, id))
+			require.NoError(t, err)
+
+			_, err = store.Decline(ctx, id, p("bob"))
+			require.NoError(t, err)
+
+			assert.Equal(t, []PointCredit{{
+				BroadcasterID: id, ViewerID: 1, ViewerLogin: "alice", Value: 50,
+				Key: fmt.Sprintf("duel:%d:1", round.OpenedAt), AccountCreatedAt: duelAccountInstance,
+			}}, loyalty.credits)
+		})
+	}
 }
 
 func TestValkeyDuelRefundsALedgerEntryByItsViewerID(t *testing.T) {
@@ -96,21 +135,44 @@ func TestValkeyDuelRenameMidDuelCannotJoinTwice(t *testing.T) {
 	assert.Equal(t, map[string]int64{"alice": 400, "bob": 80}, wallet.snapshot())
 }
 
-func TestValkeyDuelLegacyLedgerEntriesStillRefund(t *testing.T) {
+func duelPotWithLegacySeats(t *testing.T) (*ValkeyDuelStore, *fakeWallet, uint64) {
+	t.Helper()
 	store, wallet, id := duelStoreFor(t, map[string]int64{"alice": 500, "bob": 100})
 	ctx := t.Context()
 	_, err := store.Open(ctx, id, DuelOpenSpec{Kind: DuelPot, Opener: p("alice"), Stake: 100})
 	require.NoError(t, err)
 	client := newHotPathTestClient(t)
 	require.NoError(t, client.Do(ctx, client.B().Hset().Key(duelKey(duelEntriesPrefix, id)).
-		FieldValue().FieldValue("bob", "20:2").FieldValue("carol", "5").Build()).Error())
+		FieldValue().FieldValue("bob", "20:2").FieldValue("carol", "1000000").Build()).Error())
+	return store, wallet, id
+}
 
+func TestValkeyDuelLegacyLedgerEntriesStillRefund(t *testing.T) {
+	store, wallet, id := duelPotWithLegacySeats(t)
+	ctx := t.Context()
+
+	status, err := store.Status(ctx, id)
+	require.NoError(t, err)
 	cancelled, err := store.Cancel(ctx, id, p("alice"), false)
 	require.NoError(t, err)
 
-	assert.Equal(t, DuelCancelResult{Found: true, Cancelled: true, Refunded: 3, Total: 125}, cancelled)
-	assert.EqualValues(t, 500, wallet.snapshot()["alice"])
-	assert.EqualValues(t, 120, wallet.snapshot()["bob"])
+	assert.Equal(t, [2]int64{2, 120}, [2]int64{status.Entrants, status.Pot})
+	assert.Equal(t, DuelCancelResult{Found: true, Cancelled: true, Refunded: 2, Total: 120}, cancelled)
+	assert.Equal(t, map[string]int64{"alice": 500, "bob": 120}, wallet.snapshot())
+}
+
+func TestValkeyDuelPotIsDrawnAmongTheSeatsWithAViewerID(t *testing.T) {
+	store, wallet, id := duelPotWithLegacySeats(t)
+	ctx := t.Context()
+
+	store.autoResolve(ctx, id)
+
+	drawn, _, err := pkg_valkey.ReadJSON[DuelReceipt](ctx, store.client, duelKey(duelLastPrefix, id))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int64{"alice": 100, "bob": 20}, drawn.Stakes)
+	want := map[string]int64{"alice": 400, "bob": 100}
+	want[drawn.Winner] += 120
+	assert.Equal(t, want, wallet.snapshot())
 }
 
 func TestParseDuelLedgerReadsEveryStoredFormat(t *testing.T) {
@@ -126,7 +188,6 @@ func TestParseDuelLedgerReadsEveryStoredFormat(t *testing.T) {
 
 	assert.Equal(t, []DuelStake{
 		{Login: "bob", ViewerID: 2, Stake: 20},
-		{Login: "carol", Stake: 5},
 		{Login: "renamed", ViewerID: 7, Stake: 30},
 	}, got)
 	assert.Equal(t, DuelStake{Login: "renamed", ViewerID: 7, Stake: 30}, PickDuelStake(got, 30))

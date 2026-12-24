@@ -11,7 +11,7 @@
   "featSource": "Código-fonte disponível",
   "noticeSignedout": "Sua sessão foi encerrada. Essa conta não existe mais no ItsBagelBot.",
   "noticeRevoked": "Sua sessão foi encerrada em todos os dispositivos. Entre novamente para continuar.",
-  "noticeBanned": "Esta conta não pode mais usar o console.",
+  "noticeBanned": "Esta conta não pode mais usar o console. Qualquer assinatura da Tebex continua sendo cobrada até você cancelá-la na Tebex.",
   "noticeLink": "Esse link de compartilhamento não é mais válido. Peça um novo ao streamer.",
   "noticeRetry": "O login não foi concluído no servidor. Nada foi salvo. Tente novamente.",
   "noticeImpersonation": "Esse link de visualização como usuário é inválido ou já foi usado. Gere um novo no console de administração.",

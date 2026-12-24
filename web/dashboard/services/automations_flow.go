@@ -56,6 +56,7 @@ type SaveFlowInput struct {
 	ExpectedRev    string
 	HasExpectedRev bool
 	ConfirmUpgrade bool
+	Imported       bool
 }
 
 type FlowCommandUpgrade struct {
@@ -335,10 +336,11 @@ func (f *FlowStore) timeLeftTaken(ctx context.Context, userID string, command fl
 }
 
 type flowSave struct {
-	move   *commandsrpc.MoveRequest
-	userID string
-	input  SaveFlowInput
-	target flow.FlowLayer
+	move    *commandsrpc.MoveRequest
+	upgrade *AlertUpgradeInput
+	userID  string
+	input   SaveFlowInput
+	target  flow.FlowLayer
 }
 
 func flowCommandRefusal(rows []projection.CommandView, req flowSave, previousName string) (*projection.CommandView, *FlowResult) {
@@ -469,23 +471,57 @@ func (f *FlowStore) leftCommandRefusal(ctx context.Context, userID string, defin
 
 type flowRowRef struct{ id, dropping string }
 
+func (f *FlowStore) channelIssues(ctx context.Context, userID string, draft domain.Automation) ([]domain.Issue, error) {
+	if issues := domain.ValidateName(draft.Name); len(issues) > 0 {
+		return issues, nil
+	}
+	stored, err := f.s.loadAutomations(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.ChannelIssues(draft, stored), nil
+}
+
+func (f *FlowStore) rewardRecipeRefusal(ctx context.Context, req flowSave, id string) (*FlowResult, error) {
+	draft := domain.Automation{ID: id, Name: req.input.Name, Definition: req.input.Definition}
+	if _, managed := ManagedRewardOf(draft.Definition); !managed {
+		return nil, nil
+	}
+	issues, err := f.channelIssues(ctx, req.userID, draft)
+	if err != nil || len(issues) == 0 {
+		return nil, err
+	}
+	refused := flowUpsertFailure(AutomationWrite{Conflict: domain.IsNamingConflict(issues), Issues: issues})
+	return &refused, nil
+}
+
+func (f *FlowStore) recipeRefusal(ctx context.Context, req flowSave, row flowRowRef) (*FlowResult, error) {
+	if refusal := flowUsesTokenRefusal(req.input.Definition); refusal != nil {
+		return refusal, nil
+	}
+	refusal, err := f.leftCommandRefusal(ctx, req.userID, req.input.Definition, row.dropping)
+	if refusal != nil || err != nil {
+		return refusal, err
+	}
+	return f.rewardRecipeRefusal(ctx, req, row.id)
+}
+
 func (f *FlowStore) writeAutomation(ctx context.Context, req flowSave, row flowRowRef) (FlowResult, error) {
-	userID, input, dropping := req.userID, req.input, row.dropping
-	refusal := flowUsesTokenRefusal(input.Definition)
-	if refusal == nil {
-		var err error
-		if refusal, err = f.leftCommandRefusal(ctx, userID, input.Definition, dropping); err != nil {
-			return FlowResult{}, err
-		}
+	userID, input := req.userID, req.input
+	refusal, err := f.recipeRefusal(ctx, req, row)
+	if refusal != nil || err != nil {
+		return derefFlow(refusal), err
 	}
-	if refusal != nil {
-		return *refusal, nil
+	synced, err := f.s.SyncReward(ctx, RewardOwner{UserID: userID, RecipeID: row.id}, input.Definition, input.Enabled)
+	if input.Imported && synced.titleInUse {
+		return f.upsertAutomation(ctx, req, row, input.Definition)
 	}
-	synced, err := f.s.SyncReward(ctx, userID, input.Definition, input.Enabled)
 	if err != nil || synced.Failure != "" {
 		return FlowResult{Reason: "failed", Error: synced.Failure}, err
 	}
-	return f.upsertAutomation(ctx, req, row, synced.Definition)
+	result, err := f.upsertAutomation(ctx, req, row, synced.Definition)
+	result.Warnings = append(result.Warnings, synced.Warnings...)
+	return result, err
 }
 
 func flowAutomationRevision(input SaveFlowInput, id string) *int64 {
@@ -495,12 +531,20 @@ func flowAutomationRevision(input SaveFlowInput, id string) *int64 {
 	return flowRevisionOf(input)
 }
 
+func (f *FlowStore) storeAutomation(ctx context.Context, req flowSave, input AutomationInput) (AutomationWrite, error) {
+	if req.upgrade == nil {
+		return f.s.AutomationUpsert(ctx, req.userID, input)
+	}
+	req.upgrade.Definition = input.Definition
+	return f.s.AutomationUpgradeAlert(ctx, req.userID, *req.upgrade)
+}
+
 func (f *FlowStore) upsertAutomation(ctx context.Context, req flowSave, row flowRowRef, definition domain.Definition) (FlowResult, error) {
 	userID, input, dropping := req.userID, req.input, row.dropping
 	if req.move != nil {
 		return f.moveToRecipe(ctx, req, definition)
 	}
-	written, err := f.s.AutomationUpsert(ctx, userID, AutomationInput{ID: row.id, Name: input.Name, Enabled: input.Enabled, Definition: definition, Preview: input.Preview, ExpectedRevision: flowAutomationRevision(input, row.id)})
+	written, err := f.storeAutomation(ctx, req, AutomationInput{ID: row.id, Name: input.Name, Enabled: input.Enabled, Definition: definition, Preview: input.Preview, ExpectedRevision: flowAutomationRevision(input, row.id)})
 	if err != nil {
 		return FlowResult{}, err
 	}

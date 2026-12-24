@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Recompensa de puntos del canal",
-    "hint": "Los espectadores en la cola canjean esta recompensa para pasar antes que todos los que no la usaron. Sus puntos vuelven cuando no están en la cola.",
+    "hint": "Los espectadores en la cola canjean esta recompensa para pasar antes que todos los que no la usaron. Los puntos vuelven si el espectador está bloqueado, ya es el primero o no está en la cola, o si algo falla.",
     "defaultTitle": "Subir en la cola",
     "create": "Crear recompensa",
     "saved": "Recompensa guardada.",

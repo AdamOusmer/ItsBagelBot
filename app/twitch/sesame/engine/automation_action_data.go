@@ -118,7 +118,7 @@ func (x *actionExec) conditionVar(c automation.VarCondition) (bool, error) {
 
 func (x *actionExec) textStep(_ step, p automation.TextStepAction) error {
 	operands := automation.TextOperands{Input: x.expand(p.Input), Arg1: x.expand(p.Arg1), Arg2: x.expand(p.Arg2)}
-	result, err := automation.ApplyText(p.Op, operands, x.ports.rand.automationIntN)
+	result, err := automation.ApplyText(p.Op, operands, x.roll)
 	if err != nil {
 		return failure(err.Error())
 	}
@@ -138,7 +138,7 @@ func (x *actionExec) mathStep(_ step, p automation.MathAction) error {
 const randomUnitSteps = 1 << 53
 
 func (x *actionExec) randomUnit() float64 {
-	return float64(x.ports.rand.automationIntN(randomUnitSteps)) / randomUnitSteps
+	return float64(x.roll(randomUnitSteps)) / randomUnitSteps
 }
 
 type fetchResult struct {

@@ -34,9 +34,9 @@ type Config struct {
 }
 
 type Store struct {
-	client valkey_go.Client
-	cfg    Config
-	due    valkey.DueIndex
+	LiveReader
+	cfg Config
+	due valkey.DueIndex
 }
 
 func NewStore(client valkey_go.Client, cfg Config) *Store {
@@ -55,7 +55,7 @@ func NewStore(client valkey_go.Client, cfg Config) *Store {
 	if cfg.Random == nil {
 		cfg.Random = secureRandom
 	}
-	return &Store{client: valkey.Primary(client), cfg: cfg, due: valkey.DueIndex{Key: dueKey}}
+	return &Store{LiveReader: NewLiveReader(client), cfg: cfg, due: valkey.DueIndex{Key: dueKey}}
 }
 
 func NewRoundID() RoundID { return RoundID(uuid.NewString()) }

@@ -15,6 +15,7 @@
   "challenge.short": "@{duel:user} o saldo de @{duel:target} não cobre {duel:stake} {duel:points} agora. Tente uma aposta menor.",
   "challenge.sent": "@{duel:user} desafia @{duel:target} por {duel:stake} {duel:points}! @{duel:target}, digite !duel accept em até {duel:secs}s. Quem vencer leva {duel:pot}!",
   "decline.ok": "@{duel:user} recusou o desafio. @{duel:opener} recebeu de volta {duel:refund} {duel:points}.",
+  "err": "@{duel:user} algo deu errado, tente de novo.",
   "join.already": "@{duel:user} você já está neste duelo (participantes: {duel:count}, total acumulado: {duel:pot} {duel:points}).",
   "join.short": "@{duel:user} seu saldo de {duel:points} não cobre essa aposta.",
   "join.unknown": "@{duel:user} ainda não vi você neste canal. Fique por aqui para ganhar {duel:points} primeiro!",

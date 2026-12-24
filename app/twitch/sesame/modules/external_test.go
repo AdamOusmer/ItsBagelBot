@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -169,6 +170,44 @@ func gossipText(t *testing.T, tc gossipCase) string {
 	out := runChat(t, m, gameCtx(tc.chat.config), tc.chat.text)
 	require.Len(t, out, 1)
 	return out[0].Text
+}
+
+func TestSessionReadsCarryTheStreamStart(t *testing.T) {
+	const account = `{"account":"Linked"}`
+	type read func(*testing.T, engine.Deps)
+	command := func(name, text string) read {
+		return func(t *testing.T, d engine.Deps) { runChat(t, gossipModules[name](d), gameCtx(account), text) }
+	}
+	variables := func(name, group string) read {
+		return func(t *testing.T, d engine.Deps) {
+			_, err := variableGroupReader(t, d, name, group)(t.Context(), gameCtx(account))
+			require.NoError(t, err)
+		}
+	}
+	started := time.Now().Add(-time.Hour)
+	live := &fakeUptime{result: engine.UptimeResult{Live: true, StartedAt: started}}
+	for _, tc := range []struct {
+		name   string
+		read   read
+		uptime *fakeUptime
+		want   time.Time
+	}{
+		{"mcsr command", command("mcsr", "!session"), live, started},
+		{"mcsr variables", variables("mcsr", "session"), live, started},
+		{"fortnite command", command("fortnite", "!fnsession"), live, started},
+		{"fortnite variables", variables("fortnite", "session"), live, started},
+		{"an unknown start is left out", command("mcsr", "!session"), &fakeUptime{err: errors.New("boom")}, time.Time{}},
+		{"season stats need no start", command("mcsr", "!elo"), live, time.Time{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gw := &fakeGossip{replies: variableGameReplyFixtures()}
+			d := gossipDeps(gw)
+			d.Uptime = tc.uptime
+			tc.read(t, d)
+			assert.Equal(t, tc.want, gw.lastCall(t).req.StreamStartedAt)
+		})
+	}
+	assert.Equal(t, "2", live.got)
 }
 
 func TestAutomaticSnapshotsSkipInvalidAccountsButStillClearSessions(t *testing.T) {

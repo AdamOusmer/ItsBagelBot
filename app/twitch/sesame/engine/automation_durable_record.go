@@ -69,6 +69,7 @@ type durableRecord struct {
 	Replay       string                  `json:"replay"`
 	Source       string                  `json:"source,omitempty"`
 	Channel      string                  `json:"channel,omitempty"`
+	Admission    runAdmission            `json:"admission"`
 	Locale       string                  `json:"locale,omitempty"`
 	Regress      module.Regress          `json:"regress"`
 	Role         module.Role             `json:"role"`
@@ -99,6 +100,7 @@ func baseDurableRecord(run *AutomationRun) durableRecord {
 		Replay:       run.replayKey(),
 		Source:       run.Source,
 		Channel:      run.Channel,
+		Admission:    run.Admission,
 		Locale:       run.Locale,
 		Regress:      run.Regress,
 		Role:         run.DetachedRole,
@@ -141,7 +143,7 @@ func newDurableRecord(c continuation) (durableRecord, bool) {
 func newDurableWaiter(run *AutomationRun, turn queueTurn) durableRecord {
 	rec := baseDurableRecord(run)
 	rec.Waiting = true
-	rec.Redemption = run.redemption
+	rec.Redemption = run.redemption.saved()
 	rec.WaitUntil = turn.until.UnixMilli()
 	seat := turn.seat
 	rec.Seat = &seat
@@ -187,6 +189,7 @@ func (r *durableRecord) run(ref DurableRef) *AutomationRun {
 	return &AutomationRun{
 		BroadcasterID:  ref.BroadcasterID,
 		Channel:        r.channel(ref),
+		Admission:      r.Admission,
 		Regress:        r.Regress,
 		Locale:         r.Locale,
 		Env:            r.Env,

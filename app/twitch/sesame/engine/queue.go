@@ -22,7 +22,7 @@ type QueueStore interface {
 	Boost(ctx context.Context, channel uint64, request playqueue.BoostRequest) (playqueue.BoostResult, error)
 	Next(ctx context.Context, channel uint64, call playqueue.Call) (playqueue.Called, error)
 	Pick(ctx context.Context, channel uint64, now time.Time, viewers ...playqueue.ViewerID) (playqueue.Called, error)
-	Remove(ctx context.Context, channel uint64, viewers ...playqueue.ViewerID) (bool, error)
+	Remove(ctx context.Context, channel uint64, now time.Time, viewers ...playqueue.ViewerID) (bool, error)
 	Move(ctx context.Context, channel uint64, viewer playqueue.ViewerID, spot int64) (int64, error)
 	Shuffle(ctx context.Context, channel uint64) (int64, error)
 	Clear(ctx context.Context, channel uint64) error

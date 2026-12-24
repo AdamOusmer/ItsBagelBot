@@ -61,6 +61,9 @@ func TestClashRoyaleReplies(t *testing.T) {
 		{name: "crranked unranked", chat: clashChat("!crranked", ""),
 			replies: map[string]any{"clashroyale.ranked": gossiprpc.ClashRoyaleRankedReply{Player: "Bagel", Unranked: true}},
 			exact:   "Bagel has no Path of Legends record this season"},
+		{name: "crranked unranked never starts with a slash from the profile name", chat: clashChat("!crranked", ""),
+			replies: map[string]any{"clashroyale.ranked": gossiprpc.ClashRoyaleRankedReply{Player: "/announce hi", Unranked: true}},
+			exact:   "announce hi has no Path of Legends record this season"},
 		{name: "a reply error chats the typed tag", chat: clashChat("!crstats #P0AAAAAA", ""), err: bus.RPCReplyError{Message: "player not found"},
 			exact: "#P0AAAAAA: player not found"},
 	})

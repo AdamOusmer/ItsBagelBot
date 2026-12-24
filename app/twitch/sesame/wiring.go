@@ -82,7 +82,8 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 	accountsRPC := engine.NewAccountAgeRPC(in.nc, cfg.OutgressRPCPrefix)
 	followage := engine.NewFollowageRPC(in.nc, cfg.OutgressRPCPrefix)
 	winners := engine.NewGiveawayWinnersRPC(in.nc, cfg.ModulesRPCPrefix)
-	checker := engine.NewEligibility(rt.loyalty, followage, accountsRPC, winners)
+	checker := engine.NewEligibility(rt.loyalty, followage, accountsRPC,
+		engine.RecentWinners{Live: draw.NewLiveReader(in.vc), Stored: winners})
 	recipeState := engine.NewRecipeStateRPC(in.nc, cfg.ModulesRPCPrefix)
 	songs := w.songClient()
 	return engine.Deps{

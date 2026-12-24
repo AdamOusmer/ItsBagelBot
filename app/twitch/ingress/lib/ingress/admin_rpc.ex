@@ -39,8 +39,8 @@ defmodule Ingress.AdminRpc do
       conduit_manager: manager_status(),
       inventory: fleet.inventory,
       shards: fleet.shards,
-      trial_loads: trials.loads,
-      trial_burst_loads: trials.bursts,
+      trial_loads: Map.values(trials.loads),
+      trial_burst_loads: Map.values(trials.bursts),
       trial_sockets: trials.sockets
     }
   end

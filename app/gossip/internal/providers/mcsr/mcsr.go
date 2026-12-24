@@ -134,7 +134,13 @@ type snapshot struct {
 	AtUnix   int64  `json:"at_unix"`
 }
 
-func snapshotKey(channelID string) string { return core.Key("mcsr", "session", channelID) }
+func (s snapshot) covers(req gossiprpc.Request) bool {
+	return s.Account == strings.ToLower(req.Account) && s.AtUnix >= req.StreamStartedAt.Unix()
+}
+
+func snapshotKey(channelID string) string {
+	return gossiprpc.SessionSnapshotKey(providerName, channelID)
+}
 
 func friendlyError(err error) string {
 	var ue *core.UpstreamError
@@ -197,7 +203,7 @@ func (p *api) fetchUser(ctx context.Context, account string) (gossiprpc.McsrUser
 }
 
 func userKey(req gossiprpc.Request) string {
-	return core.Key(providerName, "user", strings.ToLower(strings.TrimSpace(req.Account)))
+	return core.Key(providerName, "user", core.CacheID(req.Account))
 }
 
 func (p *api) cachedUser(ctx context.Context, req gossiprpc.Request) (gossiprpc.McsrUserReply, error) {
@@ -295,6 +301,13 @@ func (p *api) sessionEnd(ctx context.Context, req gossiprpc.Request) any {
 	if req.ChannelID == "" {
 		return gossiprpc.McsrSnapshotReply{Error: "missing channel"}
 	}
+	var snap snapshot
+	if _, err := p.cache.GetJSON(ctx, snapshotKey(req.ChannelID), &snap); err != nil {
+		return gossiprpc.McsrSnapshotReply{Error: "snapshot read failed"}
+	}
+	if snap.Stream != "" && core.SessionJustStarted(snap.AtUnix) {
+		return gossiprpc.McsrSnapshotReply{}
+	}
 	if err := p.cache.DelJSON(ctx, snapshotKey(req.ChannelID)); err != nil {
 		return gossiprpc.McsrSnapshotReply{Error: "snapshot delete failed"}
 	}
@@ -327,7 +340,7 @@ func (p *api) session(ctx context.Context, req gossiprpc.Request) any {
 
 	snap, hasSnapshot := p.sessionSnapshot(ctx, sreq)
 	if !hasSnapshot {
-		return p.startSession(ctx, sreq, user)
+		return p.startSession(ctx, sreq, user, snap)
 	}
 	return sessionDelta(user, snap)
 }
@@ -349,14 +362,15 @@ func (p *api) sessionSnapshot(ctx context.Context, req sessionRequest) (snap sna
 	if err != nil {
 		req.log.Warn("mcsr snapshot read failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 	}
-	if !ok || snap.Account != strings.ToLower(req.Account) {
-		return snapshot{}, false
-	}
-	return snap, true
+	return snap, ok && snap.covers(req.Request)
 }
 
-func (p *api) startSession(ctx context.Context, req sessionRequest, user gossiprpc.McsrUserReply) gossiprpc.McsrSessionReply {
-	if err := p.writeSnapshot(ctx, req.Request, user, ""); err != nil {
+func (p *api) startSession(ctx context.Context, req sessionRequest, user gossiprpc.McsrUserReply, previous snapshot) gossiprpc.McsrSessionReply {
+	stream := ""
+	if previous.Stream != "" {
+		stream = uuid.NewString()
+	}
+	if err := p.writeSnapshot(ctx, req.Request, user, stream); err != nil {
 		req.log.Warn("mcsr snapshot write failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 	}
 	return gossiprpc.McsrSessionReply{
@@ -584,7 +598,7 @@ func (p *api) fetchVersus(ctx context.Context, q versusQuery) (versusResponse, e
 }
 
 func (p *api) cachedVersus(ctx context.Context, q versusQuery, isPremium bool) (versusResponse, error) {
-	id := mcsrCacheID(q.A, q.Season) + "|" + strings.ToLower(strings.TrimSpace(q.B))
+	id := mcsrCacheID(q.A, q.Season) + "|" + core.CacheID(url.QueryEscape(strings.TrimSpace(q.B)))
 	id, ttl := p.settled(ctx, id, q.A, recordTTL)
 	return core.Cached(ctx, p.cache, core.Key(providerName, "versus", id), ttl, negativeTTL, p.admit(isPremium), func(ctx context.Context) (versusResponse, error) {
 		return p.fetchVersus(ctx, q)
@@ -638,7 +652,7 @@ func (p *api) fetchRecordLeaderboard(ctx context.Context, season int) ([]recordE
 }
 
 func leaderboardCacheID(season int, country string, predicted bool) string {
-	parts := []string{strconv.Itoa(season), country}
+	parts := []string{strconv.Itoa(season), url.QueryEscape(strings.TrimSpace(country))}
 	if predicted {
 		parts = append(parts, "predicted")
 	}
@@ -897,8 +911,9 @@ func buildWeeklyRaceReply(account string, board []weeklyRaceEntry) gossiprpc.Mcs
 		LeaderName: board[0].Player.Nickname,
 		LeaderTime: mcsrFormatTime(board[0].Time),
 	}
+	name := core.LowerASCII(account)
 	for _, e := range board {
-		if asciiEqualFold(e.Player.Nickname, account) {
+		if core.LowerASCII(e.Player.Nickname) == name {
 			reply.PlayerTime = mcsrFormatTime(e.Time)
 			reply.PlayerRank = e.Rank
 			reply.HasPlayer = true
@@ -906,23 +921,4 @@ func buildWeeklyRaceReply(account string, board []weeklyRaceEntry) gossiprpc.Mcs
 		}
 	}
 	return reply
-}
-
-func asciiEqualFold(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := 0; i < len(a); i++ {
-		if lowerASCII(a[i]) != lowerASCII(b[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func lowerASCII(c byte) byte {
-	if c >= 'A' && c <= 'Z' {
-		return c + ('a' - 'A')
-	}
-	return c
 }

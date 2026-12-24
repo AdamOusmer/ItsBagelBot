@@ -20,6 +20,7 @@
   "unknownBuiltin": "Comando integrato sconosciuto.",
   "subscriptionsUnavailable": "Impossibile aprire il pagamento ora. Non è stato addebitato nulla. Attendi un minuto e riprova.",
   "subscriptionManagementUnavailable": "Impossibile aprire la gestione dell'abbonamento ora. Il tuo piano non è cambiato. Riprova più tardi.",
+  "subscriptionStillRunning": "Questo account ha un abbonamento Tebex che può ancora generare addebiti. Apri “Gestisci abbonamento” per controllarlo o annullarlo.",
   "billingOwnerOnly": "Non hai i permessi per gestire la fatturazione.",
   "giftUsername": "Inserisci il nome utente Twitch a cui fare il regalo.",
   "giftUsernameShape": "Non sembra un nome utente Twitch valido.",

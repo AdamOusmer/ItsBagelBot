@@ -14,7 +14,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { unavailable, withDraftNames, withSaved, type ChoiceList, type ChoiceOption, type ChoiceProblem, type ChoiceSource } from '#lib/flow/choices';
   import { targetMode, type FieldSpec, type FlowNode } from '#lib/flow/model';
-  import { configText } from '#lib/flow/setup';
+  import { chooseTarget, configText } from '#lib/flow/setup';
   import { isSetupValue } from '@bagel/kit/automations';
 
   let { node, field, id, label, tag, error, draft = [], options = [] }: {
@@ -115,7 +115,7 @@
   <Field fit {label} {error} errorId="{id}-error">
     <SegmentedControl {id} {label} {options} even wrap plain value={targetMode(node.config)}
       aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
-      onValueChange={(next) => (node.config.who = next)} />
+      onValueChange={(next) => chooseTarget(node, next)} />
   </Field>
 {:else}
 <div class="choice-field bb-field-span">

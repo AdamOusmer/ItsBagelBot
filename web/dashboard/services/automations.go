@@ -90,21 +90,25 @@ type AlertDowngradeResult struct {
 	Error    string
 }
 
+func (s *Services) loadAutomations(ctx context.Context, userID twitchID) ([]domain.Automation, error) {
+	items := []domain.Automation{}
+	for page := 1; page > 0; {
+		reply, err := rpc.Request[automationrpc.ListReply](ctx, s.RPC, rpc.Call{Subject: s.automationSubject(automationrpc.VerbList), Body: automationrpc.ListRequest{UserID: userID, Page: page}, Timeout: rpc.ReadTimeout})
+		if err == nil {
+			err = automationRequireOK(reply.Refusal)
+		}
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, reply.Automations...)
+		page = reply.NextPage
+	}
+	return items, nil
+}
+
 func (s *Services) AutomationList(ctx context.Context, userID twitchID) ([]domain.Automation, error) {
 	return fabric.ReadKey(ctx, s.Fabric, automationListKey(userID), fabric.PolicyEntity, func(ctx context.Context) ([]domain.Automation, error) {
-		items := []domain.Automation{}
-		for page := 1; page > 0; {
-			reply, err := rpc.Request[automationrpc.ListReply](ctx, s.RPC, rpc.Call{Subject: s.automationSubject(automationrpc.VerbList), Body: automationrpc.ListRequest{UserID: userID, Page: page}, Timeout: rpc.ReadTimeout})
-			if err == nil {
-				err = automationRequireOK(reply.Refusal)
-			}
-			if err != nil {
-				return nil, err
-			}
-			items = append(items, reply.Automations...)
-			page = reply.NextPage
-		}
-		return items, nil
+		return s.loadAutomations(ctx, userID)
 	})
 }
 

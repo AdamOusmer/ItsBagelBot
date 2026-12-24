@@ -83,11 +83,11 @@ func (l *autoLoyalty) BalanceAdjustViewer(_ context.Context, a BalanceAdjustment
 	return loyaltyrpc.Balance{}, true, nil
 }
 
-func (l *autoLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, error) {
+func (l *autoLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.bumps = append(l.bumps, b)
-	return b.Delta, nil
+	return b.Delta, true, nil
 }
 
 func (l *autoLoyalty) CounterSet(_ context.Context, set CounterAssignment) (bool, error) {

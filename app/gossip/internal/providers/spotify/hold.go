@@ -27,6 +27,13 @@ func holdKey(broadcaster string) string { return core.Key(providerName, "hold", 
 
 func denialKey(broadcaster string) string { return core.Key(providerName, "denial-hold", broadcaster) }
 
+func strikesKey(broadcaster string, write bool) string {
+	if write {
+		return core.Key(providerName, "write-strikes", broadcaster)
+	}
+	return core.Key(providerName, "read-strikes", broadcaster)
+}
+
 type unsentWrite struct{ cause error }
 
 func (e unsentWrite) Error() string { return e.cause.Error() }
@@ -76,10 +83,7 @@ func (p *api) held(ctx context.Context, broadcaster string) error {
 }
 
 func (p *api) countDenial(ctx context.Context, broadcaster string, write bool, err error) {
-	key := core.Key(providerName, "read-strikes", broadcaster)
-	if write {
-		key = core.Key(providerName, "write-strikes", broadcaster)
-	}
+	key := strikesKey(broadcaster, write)
 	var ue *core.UpstreamError
 	switch {
 	case err == nil:
@@ -114,9 +118,11 @@ func denialHold(strikes int) time.Duration {
 	return hold
 }
 
-func (p *api) clearDenials(ctx context.Context, key string) {
-	if err := p.cache.DelJSON(ctx, key); err != nil {
-		p.log.Warn("spotify denial clear failed", zap.Error(err))
+func (p *api) clearDenials(ctx context.Context, keys ...string) {
+	for _, key := range keys {
+		if err := p.cache.DelJSON(ctx, key); err != nil {
+			p.log.Warn("spotify denial clear failed", zap.Error(err))
+		}
 	}
 }
 

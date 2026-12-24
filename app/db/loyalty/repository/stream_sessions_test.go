@@ -100,6 +100,63 @@ func TestStreamHistoryIgnoresReplaysAndStrayEnds(t *testing.T) {
 	require.Equal(t, []streamRow{{started: time.Hour, ended: 2 * time.Hour, messages: 15}}, f.history(t))
 }
 
+func TestStreamHistoryGivesALateEndToTheStreamBeforeTheRestart(t *testing.T) {
+	const lateEnd = 2*time.Hour + 30*time.Second
+	f := newStreamFixture(t)
+	f.setTotals(t, map[string]int64{data.CounterMessagesProcessed: 10})
+	f.record(t, true, time.Hour)
+	f.setTotals(t, map[string]int64{data.CounterMessagesProcessed: 110})
+	f.record(t, true, 2*time.Hour)
+	require.True(t, f.record(t, false, lateEnd))
+	require.False(t, f.record(t, false, lateEnd), "a replay of the late end")
+	require.Equal(t, []streamRow{{started: 2 * time.Hour}, {started: time.Hour, ended: lateEnd, messages: 100}}, f.history(t))
+
+	f.setTotals(t, map[string]int64{data.CounterMessagesProcessed: 400})
+	require.True(t, f.record(t, false, 5*time.Hour))
+	require.Equal(t, []streamRow{{started: 2 * time.Hour, ended: 5 * time.Hour, messages: 290}, {started: time.Hour, ended: lateEnd, messages: 100}}, f.history(t))
+}
+
+func TestStreamHistoryEndsTheNewestStream(t *testing.T) {
+	type change struct {
+		live bool
+		at   time.Duration
+	}
+	const shortEnd = 3*time.Hour + 2*time.Minute
+	for name, tc := range map[string]struct {
+		changes []change
+		want    []streamRow
+	}{
+		"short stream after a finished one": {
+			changes: []change{{true, time.Hour}, {false, 2 * time.Hour}, {true, 3 * time.Hour}, {false, shortEnd}},
+			want:    []streamRow{{started: 3 * time.Hour, ended: shortEnd}, {started: time.Hour, ended: 2 * time.Hour}},
+		},
+		"short stream after a restart": {
+			changes: []change{{true, time.Hour}, {true, 3 * time.Hour}, {false, 3*time.Hour + time.Minute}, {false, shortEnd}},
+			want:    []streamRow{{started: 3 * time.Hour, ended: shortEnd}, {started: time.Hour, ended: 3*time.Hour + time.Minute}},
+		},
+		"restart after a full-length stream": {
+			changes: []change{{true, -45 * time.Hour}, {true, 3*time.Hour + 10*time.Second}, {false, shortEnd}, {false, 5 * time.Hour}},
+			want:    []streamRow{{started: 3*time.Hour + 10*time.Second, ended: 5 * time.Hour}, {started: -45 * time.Hour, ended: shortEnd}},
+		},
+		"short stream weeks after one without an end": {
+			changes: []change{{true, -21 * 24 * time.Hour}, {true, 3 * time.Hour}, {false, shortEnd}},
+			want:    []streamRow{{started: 3 * time.Hour, ended: shortEnd}},
+		},
+		"long stream after one without an end": {
+			changes: []change{{true, time.Hour}, {true, 3 * time.Hour}, {false, 5 * time.Hour}},
+			want:    []streamRow{{started: 3 * time.Hour, ended: 5 * time.Hour}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newStreamFixture(t)
+			for _, c := range tc.changes {
+				require.True(t, f.record(t, c.live, c.at))
+			}
+			require.Equal(t, tc.want, f.history(t))
+		})
+	}
+}
+
 func TestStreamHistoryDropsStreamsThatNeverGotTheirEnd(t *testing.T) {
 	f := newStreamFixture(t)
 	f.record(t, true, time.Hour)

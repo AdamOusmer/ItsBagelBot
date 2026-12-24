@@ -156,7 +156,7 @@ func nextOr(next string) string {
 
 func chosenLocale(r *web.Request, svc *services.Services, to string) (string, error) {
 	current := session.Current(r)
-	if current == nil {
+	if current == nil || svc.Revocations.IsRevoked(r.Context(), *current) {
 		return to, nil
 	}
 	if err := svc.SetLocale(r.Context(), current.UserID, to); err != nil {

@@ -77,10 +77,10 @@ func TestLoyaltyConfigEffectiveValues(t *testing.T) {
 func TestCounterBumpRefusesSystemCounters(t *testing.T) {
 	s := &ValkeyLoyaltyStore{}
 	for _, name := range data.SystemCounterNames() {
-		_, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: name, Delta: 1})
+		_, _, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: name, Delta: 1})
 		assert.ErrorIs(t, err, ErrReservedCounter, name)
 	}
-	_, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: " !Commands_Answered ", Delta: 1})
+	_, _, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: " !Commands_Answered ", Delta: 1})
 	assert.ErrorIs(t, err, ErrReservedCounter, "normalization must not open a way around the guard")
 }
 

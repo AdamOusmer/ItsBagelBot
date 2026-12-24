@@ -5,20 +5,21 @@ package repository_test
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/db/dbtest"
 	"ItsBagelBot/app/db/users/ent"
+	"ItsBagelBot/app/db/users/ent/delegation"
 	"ItsBagelBot/app/db/users/ent/enttest"
 	"ItsBagelBot/app/db/users/ent/tokens"
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/app/db/users/repository"
 	"ItsBagelBot/internal/domain/event/data"
-	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/internal/testdb"
@@ -242,192 +243,6 @@ func TestSetCreatorCodeRejectsTooLongValue(t *testing.T) {
 	assert.Nil(t, view.CreatorCode)
 }
 
-func TestApplyBillingLifecycleIsMonotonicAndProtectsAdminGrants(t *testing.T) {
-	_, _, repo := setup(t)
-	ctx := context.Background()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "Mavey", DisplayName: "Mavey", Email: "mavey@example.com"}))
-
-	started := time.Now().UTC().Truncate(time.Second)
-	expires := started.AddDate(0, 1, 0)
-	applied, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 1001, EventID: "evt-start", Action: billingrpc.ActionActivate,
-		OccurredAt: started, ExpiresAt: &expires, RecurringReference: "tbx-r-current",
-	})
-	require.NoError(t, err)
-	assert.True(t, applied)
-
-	view, err := repo.Get(ctx, 1001)
-	require.NoError(t, err)
-	assert.Equal(t, [2]string{"paid", "tebex"}, [2]string{view.Status, view.SubscriptionSource})
-	reference := "tbx-r-current"
-	assert.Equal(t, &reference, view.SubscriptionRef)
-	assert.Equal(t, &expires, view.SubscriptionExpiresAt)
-
-	applied, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 1001, EventID: "evt-old", Action: billingrpc.ActionRevoke,
-		OccurredAt: started.Add(-time.Minute), RecurringReference: "tbx-r-current",
-	})
-	require.NoError(t, err)
-	assert.False(t, applied)
-
-	applied, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 1001, EventID: "evt-other", Action: billingrpc.ActionRevoke,
-		OccurredAt: started.Add(time.Minute), RecurringReference: "tbx-r-old",
-	})
-	require.NoError(t, err)
-	assert.False(t, applied)
-
-	grantExpiry := time.Now().AddDate(0, 1, 0)
-	require.NoError(t, repo.SetAdminStatus(ctx, 1001, user.StatusPaid, &grantExpiry))
-	applied, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 1001, EventID: "evt-refund", Action: billingrpc.ActionRevoke,
-		OccurredAt: time.Now().Add(time.Minute), RecurringReference: "tbx-r-current",
-	})
-	require.NoError(t, err)
-	assert.False(t, applied, "Tebex must not revoke an operator grant")
-}
-
-func TestApplyBillingCountsGiftForGifterIdempotently(t *testing.T) {
-	client, _, repo := setup(t)
-	ctx := context.Background()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 4001, Username: "Gifter", DisplayName: "Gifter", Email: "gifter@example.com"}))
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 4002, Username: "Recipient", DisplayName: "Recipient", Email: "recipient@example.com"}))
-
-	when := time.Now().UTC().Truncate(time.Second)
-	expires := when.AddDate(0, 1, 0)
-	gift := billingrpc.ApplyRequest{
-		UserID: 4002, EventID: "evt-gift-1", Action: billingrpc.ActionActivate,
-		OccurredAt: when, ExpiresAt: &expires, GifterID: 4001,
-	}
-
-	applied, err := repo.ApplyBilling(ctx, gift)
-	require.NoError(t, err)
-	assert.True(t, applied)
-
-	rv, err := repo.Get(ctx, 4002)
-	require.NoError(t, err)
-	assert.Equal(t, "paid", rv.Status, "recipient still gets premium")
-
-	g := client.User.GetX(ctx, 4001)
-	assert.Equal(t, uint32(1), g.GiftsSent, "gifter counter bumped once")
-
-	_, err = repo.ApplyBilling(ctx, gift)
-	require.NoError(t, err)
-	g = client.User.GetX(ctx, 4001)
-	assert.Equal(t, uint32(1), g.GiftsSent, "webhook retry must not double-count")
-
-	_, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 4001, EventID: "evt-self", Action: billingrpc.ActionActivate,
-		OccurredAt: when.Add(time.Hour), ExpiresAt: &expires, GifterID: 0,
-	})
-	require.NoError(t, err)
-	g = client.User.GetX(ctx, 4001)
-	assert.Equal(t, uint32(1), g.GiftsSent, "self-purchase must not bump the counter")
-}
-
-func TestApplyBillingCancellationAndEnd(t *testing.T) {
-	_, _, repo := setup(t)
-	ctx := context.Background()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 2002, Username: "Bagel", DisplayName: "Bagel", Email: "bagel@example.com"}))
-
-	started := time.Now().Add(-time.Hour)
-	_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 2002, EventID: "evt-start", Action: billingrpc.ActionActivate,
-		OccurredAt: started, RecurringReference: "tbx-r-2",
-	})
-	require.NoError(t, err)
-
-	_, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 2002, EventID: "evt-cancel", Action: billingrpc.ActionCancelRequested,
-		OccurredAt: started.Add(time.Minute), RecurringReference: "tbx-r-2",
-	})
-	require.NoError(t, err)
-	view, _ := repo.Get(ctx, 2002)
-	assert.True(t, view.SubscriptionCancelPending)
-	assert.Equal(t, "paid", view.Status)
-
-	_, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 2002, EventID: "evt-ended", Action: billingrpc.ActionRevoke,
-		OccurredAt: started.Add(2 * time.Minute), RecurringReference: "tbx-r-2",
-	})
-	require.NoError(t, err)
-	view, _ = repo.Get(ctx, 2002)
-	assert.Equal(t, "free", view.Status)
-	assert.Empty(t, view.SubscriptionSource)
-}
-
-func TestApplyBillingBackstopClampsUnboundedPaidGrant(t *testing.T) {
-	_, _, repo := setup(t)
-	ctx := context.Background()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 5005, Username: "Chargeback", DisplayName: "Chargeback", Email: "chargeback@example.com"}))
-
-	started := time.Now().UTC().Truncate(time.Second)
-	expires := started.AddDate(0, 1, 0)
-	_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 5005, EventID: "evt-start", Action: billingrpc.ActionActivate,
-		OccurredAt: started, ExpiresAt: &expires,
-	})
-	require.NoError(t, err)
-
-	_, err = repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 5005, EventID: "evt-dispute-open", Action: billingrpc.ActionRevoke,
-		OccurredAt: started.Add(time.Hour),
-	})
-	require.NoError(t, err)
-	view, err := repo.Get(ctx, 5005)
-	require.NoError(t, err)
-	assert.Equal(t, "free", view.Status)
-	assert.Nil(t, view.SubscriptionExpiresAt)
-
-	won := started.Add(3 * 24 * time.Hour)
-	applied, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 5005, EventID: "evt-dispute-won", Action: billingrpc.ActionCancelAborted,
-		OccurredAt: won,
-	})
-	require.NoError(t, err)
-	assert.True(t, applied)
-
-	view, err = repo.Get(ctx, 5005)
-	require.NoError(t, err)
-	assert.Equal(t, "paid", view.Status)
-	assert.Equal(t, ptrTime(won.AddDate(0, 1, 0)), view.SubscriptionExpiresAt,
-		"a nil-expiry paid update against a NULL stored expiry must keep the grant bounded")
-}
-
-func TestExpireSubscriptionsHonorsTebexGrace(t *testing.T) {
-	client, _, repo := setup(t)
-	ctx := context.Background()
-	now := time.Date(2026, 7, 2, 12, 0, 0, 0, time.UTC)
-
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 3003, Username: "AdminGrant", DisplayName: "AdminGrant", Email: "admin@example.com"}))
-	adminExpiry := now.Add(-time.Minute)
-	require.NoError(t, repo.SetAdminStatus(ctx, 3003, user.StatusPaid, ptrTime(time.Now().Add(time.Hour))))
-	require.NoError(t, client.User.UpdateOneID(3003).SetSubscriptionExpiresAt(adminExpiry).Exec(ctx))
-
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 4004, Username: "TebexGrace", DisplayName: "TebexGrace", Email: "tebex@example.com"}))
-	tebexExpiry := now.Add(-time.Hour)
-	_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 4004, EventID: "evt-tebex", Action: billingrpc.ActionActivate,
-		OccurredAt: now.Add(-48 * time.Hour), ExpiresAt: &tebexExpiry,
-	})
-	require.NoError(t, err)
-
-	count, err := repo.ExpireSubscriptions(ctx, now, 24*time.Hour)
-	require.NoError(t, err)
-	assert.Equal(t, 1, count)
-
-	admin, _ := repo.Get(ctx, 3003)
-	tebex, _ := repo.Get(ctx, 4004)
-	assert.Equal(t, "free", admin.Status)
-	assert.Equal(t, "paid", tebex.Status)
-
-	count, err = repo.ExpireSubscriptions(ctx, now.Add(24*time.Hour), 24*time.Hour)
-	require.NoError(t, err)
-	assert.Equal(t, 1, count)
-	tebex, _ = repo.Get(ctx, 4004)
-	assert.Equal(t, "free", tebex.Status)
-}
-
 func ptrTime(value time.Time) *time.Time { return &value }
 
 func TestDeleteCascadesAndPublishes(t *testing.T) {
@@ -550,26 +365,82 @@ func TestRevokeAndMutationReturnsConsumedDelegateID(t *testing.T) {
 	assert.Equal(t, uint64(2002), delID)
 }
 
-func TestDeleteDelegationsByOwnerReturnsAllConsumedDelegateIDs(t *testing.T) {
-	_, _, repo := setup(t)
+type storedDelegation struct {
+	token  string
+	owner  uint64
+	helper uint64
+}
+
+func storeDelegations(t *testing.T, repo *repository.Users, stored ...storedDelegation) {
+	t.Helper()
+	for _, d := range stored {
+		require.NoError(t, repo.CreateDelegation(t.Context(), repository.DelegationLink{Token: d.token, OwnerID: d.owner, OwnerLogin: "owner", Sections: []string{"commands"}}))
+		if d.helper == 0 {
+			continue
+		}
+		_, err := repo.ConsumeDelegation(t.Context(), d.token, d.helper, "helper")
+		require.NoError(t, err)
+	}
+}
+
+func TestDeleteRemovesHelpersInvitesAndHeldAccess(t *testing.T) {
+	client, _, repo := setup(t)
 	ctx := context.Background()
+	reg := repository.Registration{ID: 1001, Username: "owner", DisplayName: "Owner", Email: "owner@example.com"}
 
-	require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: "tok-1", OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"commands"}}))
-	require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: "tok-2", OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"billing"}}))
-	require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: "tok-pending", OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"modules"}}))
+	require.NoError(t, repo.Register(ctx, reg))
+	storeDelegations(t, repo,
+		storedDelegation{token: "tok-1", owner: 1001, helper: 2002},
+		storedDelegation{token: "tok-2", owner: 1001, helper: 3003},
+		storedDelegation{token: "tok-pending", owner: 1001},
+		storedDelegation{token: "tok-other", owner: 4004, helper: 2002},
+		storedDelegation{token: "tok-held", owner: 4004, helper: 1001},
+	)
+	grantsLeft := map[uint64]int{}
+	repo.Invalidations().Watch(invalidate.ScopeDelegation, func(e cache.Event) {
+		grantsLeft[e.ID] = client.Delegation.Query().Where(delegation.Or(delegation.OwnerIDEQ(1001), delegation.DelegateIDEQ(1001))).CountX(ctx)
+	})
 
-	_, err := repo.ConsumeDelegation(ctx, "tok-1", 2002, "delegate1")
-	require.NoError(t, err)
-	_, err = repo.ConsumeDelegation(ctx, "tok-2", 3003, "delegate2")
-	require.NoError(t, err)
+	require.NoError(t, repo.Delete(ctx, 1001))
 
-	delegateIDs, err := repo.DeleteDelegationsByOwner(ctx, 1001)
-	require.NoError(t, err)
-	assert.ElementsMatch(t, []uint64{2002, 3003}, delegateIDs)
+	assert.Equal(t, map[uint64]int{1001: 0, 2002: 0, 3003: 0, 4004: 0}, grantsLeft, "the account, its helpers and the owners it helped refresh after the grants are gone")
+	_, err := repo.ConsumeDelegation(ctx, "tok-pending", 5005, "late")
+	assert.Error(t, err, "an open invite ends with its owner's account")
 
-	grants, err := repo.ListDelegationsByOwner(ctx, 1001)
+	grants, err := repo.ListDelegationsByOwner(ctx, 4004)
 	require.NoError(t, err)
-	assert.Empty(t, grants)
+	require.Len(t, grants, 1, "a deleted account leaves the owner's helper list")
+	assert.Equal(t, uint64(2002), grants[0].DelegateID, "another helper's grant stays")
+
+	require.NoError(t, repo.Register(ctx, reg))
+	for _, delegateID := range []uint64{1001, 3003} {
+		access, err := repo.ListAccessByDelegate(ctx, delegateID)
+		require.NoError(t, err)
+		assert.Empty(t, access)
+	}
+}
+
+func TestCleanupKeepsOnlyDelegationsBetweenExistingAccounts(t *testing.T) {
+	client, _, repo := setup(t)
+	ctx := t.Context()
+	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "owner", DisplayName: "Owner", Email: "owner@example.com"}))
+	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 2002, Username: "helper", DisplayName: "Helper", Email: "helper@example.com"}))
+	storeDelegations(t, repo,
+		storedDelegation{token: "kept", owner: 1001, helper: 2002},
+		storedDelegation{token: "open", owner: 1001},
+		storedDelegation{token: "missing-helper", owner: 1001, helper: 3003},
+		storedDelegation{token: "missing-owner", owner: 4004, helper: 2002},
+	)
+	var refreshed []uint64
+	repo.Invalidations().Watch(invalidate.ScopeDelegation, func(e cache.Event) { refreshed = append(refreshed, e.ID) })
+
+	removed, err := repo.CleanupDelegations(ctx, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, 2, removed)
+
+	left := client.Delegation.Query().Select(delegation.FieldToken).StringsX(ctx)
+	assert.ElementsMatch(t, []string{"kept", "open"}, left)
+	assert.Subset(t, refreshed, []uint64{1001, 2002}, "the remaining owner and helper refresh")
 }
 
 func TestIDByUsernameResolvesLogins(t *testing.T) {
@@ -616,45 +487,6 @@ func TestIDByUsernameTakesFreshestRowOnCollision(t *testing.T) {
 	id, err := repo.IDByUsername(ctx, "shared")
 	require.NoError(t, err)
 	assert.Equal(t, uint64(4004), id)
-}
-
-func TestApplyBillingPaymentFailedLifecycle(t *testing.T) {
-	steps := []struct {
-		name       string
-		action     billingrpc.Action
-		reference  string
-		wantFailed bool
-		wantStatus string
-	}{
-		{"failure flags paid user", billingrpc.ActionPaymentFailed, "tbx-r-7", true, "paid"},
-		{"other agreement failure ignored", billingrpc.ActionPaymentFailed, "tbx-r-other", true, "paid"},
-		{"cancel request keeps flag", billingrpc.ActionCancelRequested, "tbx-r-7", true, "paid"},
-		{"renewal clears flag", billingrpc.ActionActivate, "tbx-r-7", false, "paid"},
-		{"failure again", billingrpc.ActionPaymentFailed, "tbx-r-7", true, "paid"},
-		{"end clears flag", billingrpc.ActionRevoke, "tbx-r-7", false, "free"},
-		{"failure on free user ignored", billingrpc.ActionPaymentFailed, "tbx-r-7", false, "free"},
-	}
-	_, _, repo := setup(t)
-	ctx := context.Background()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 7007, Username: "Bagel", DisplayName: "Bagel", Email: "bagel@example.com"}))
-
-	at := time.Now().Add(-time.Hour)
-	_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-		UserID: 7007, EventID: "evt-start", Action: billingrpc.ActionActivate, OccurredAt: at, RecurringReference: "tbx-r-7",
-	})
-	require.NoError(t, err)
-
-	for i, step := range steps {
-		at = at.Add(time.Minute)
-		_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
-			UserID: 7007, EventID: fmt.Sprintf("evt-%d", i), Action: step.action, OccurredAt: at, RecurringReference: step.reference,
-		})
-		require.NoError(t, err, step.name)
-		view, err := repo.Get(ctx, 7007)
-		require.NoError(t, err, step.name)
-		assert.Equal(t, step.wantFailed, view.SubscriptionPaymentFailed, step.name)
-		assert.Equal(t, step.wantStatus, view.Status, step.name)
-	}
 }
 
 func TestUserEventsIdentifyAccountIncarnation(t *testing.T) {

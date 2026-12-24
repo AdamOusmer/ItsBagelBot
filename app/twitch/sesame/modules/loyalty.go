@@ -20,7 +20,6 @@ import (
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
-	"ItsBagelBot/pkg/bus"
 	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
@@ -279,8 +278,8 @@ func (lc loyaltyCmd) applyPoints(ctx context.Context, adjustment engine.BalanceA
 	bal, found, err := lc.d.Loyalty.BalanceAdjustViewer(ctx, adjustment)
 	if err != nil {
 		lc.log.Warn("loyalty: balance adjust failed", lc.c.BID(), zap.Error(err))
-		lc.pointsFailure(ctx, err)
-		return err
+		lc.reply("loyalty.counter.err")
+		return nil
 	}
 	if !found {
 		lc.reply("loyalty.counter.err")
@@ -293,13 +292,6 @@ func (lc loyaltyCmd) applyPoints(ctx context.Context, adjustment engine.BalanceA
 	)
 	lc.d.Analytics.AddContext(ctx, catalog.PointsFlows, 1, "adjust")
 	return nil
-}
-
-func (lc loyaltyCmd) pointsFailure(ctx context.Context, err error) {
-	idempotency.Fail(ctx, err)
-	if bus.DeliveryTerminal(ctx) {
-		lc.reply("loyalty.counter.err")
-	}
 }
 
 func (lc loyaltyCmd) grantVerb(enabled bool, run func() error) error {
@@ -355,8 +347,8 @@ func (lc loyaltyCmd) applyTransfer(ctx context.Context, req pointsGiveRequest, c
 	bal, found, moved, err := lc.d.Loyalty.BalanceTransfer(ctx, engine.PointTransfer{BroadcasterID: lc.c.BroadcasterID, FromViewerID: req.senderID, TargetViewerID: req.targetID, TargetLogin: req.login, Amount: req.value})
 	if err != nil {
 		lc.log.Warn("loyalty: balance transfer failed", lc.c.BID(), zap.Error(err))
-		lc.pointsFailure(ctx, err)
-		return err
+		lc.reply("loyalty.counter.err")
+		return nil
 	}
 	if !found {
 		lc.reply("loyalty.counter.err")

@@ -40,6 +40,5 @@
   "bannedCount": "Espectadores vetados de las peticiones: {count}.",
   "unbanned": "{name} puede volver a pedir canciones.",
   "listFailed": "No se pudo actualizar la lista. Inténtalo de nuevo.",
-  "listFull": "La lista está llena. Quita algo para añadir más.",
-  "conflict": "La lista cambió en otra pestaña. Inténtalo de nuevo."
+  "listFull": "La lista está llena. Quita algo para añadir más."
 }

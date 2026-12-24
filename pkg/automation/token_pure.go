@@ -13,10 +13,14 @@ import (
 	"ItsBagelBot/pkg/tmpl"
 )
 
-const dateLayout = "2006-01-02"
+const (
+	dateLayout      = "2006-01-02"
+	choiceTokenName = "choice"
+)
 
 type Pure struct {
 	Now    func() time.Time
+	IntN   func(n int) int
 	Locale string
 }
 
@@ -42,7 +46,7 @@ func (p Pure) countupUtil(payload string) string   { return p.countup(payload) }
 
 func (Pure) Owns(v Var) bool {
 	name := v.Name
-	if name == "random" || name == "choice" {
+	if name == "random" || name == choiceTokenName {
 		return true
 	}
 	_, ok := pureUtils[name]
@@ -54,12 +58,19 @@ func (p Pure) Plan(context.Context, []Var) (Values, error) { return p, nil }
 func (p Pure) Get(tok Var) (string, bool) {
 	util, ok := pureUtils[tok.Name]
 	if !ok {
-		return tmpl.Dynamic(tok)
+		return p.dynamic(tok)
 	}
 	if !tok.HasPayload {
 		return "", false
 	}
 	return util(p, tok.Payload), true
+}
+
+func (p Pure) dynamic(tok Var) (string, bool) {
+	if p.IntN == nil {
+		return tmpl.Dynamic(tok)
+	}
+	return tmpl.DynamicWith(tok, p.IntN)
 }
 
 func (p Pure) now() time.Time {

@@ -70,7 +70,8 @@ func goveeRedemption(d engine.Deps) module.EventHandler {
 			return nil
 		}
 		ev.Claim(c)
-		r := goveeRun{d: d, emit: emit, ev: ev, cfg: cfg, locale: c.Locale, identity: engine.EventIdentity(&c.Env)}
+		c.Redeemed.Settled = true
+		r := goveeRun{d: d, emit: emit, ev: ev, cfg: cfg, locale: c.Locale, identity: engine.EventIdentity(&c.Env), redeemed: c.Redeemed}
 		if !goveeLivePermits(ctx, d, cfg, c.BroadcasterID) {
 			r.refund("govee.refund.offline")
 			return nil
@@ -87,6 +88,7 @@ type goveeRun struct {
 	cfg      goveeConfig
 	locale   string
 	identity string
+	redeemed *module.Redemption
 }
 
 func (r goveeRun) apply(ctx context.Context) {
@@ -210,7 +212,7 @@ func (r goveeRun) refund(key string) {
 	result := goveeRedeemResults[key]
 	r.d.Analytics.Count(catalog.RewardsRedeems, "govee", result)
 	r.chat(renderGoveeReply(r.locale, i18n.T(r.locale, key), r.ev, ""))
-	emitRedemptionStatus(r.emit, r.ev, outgress.RedemptionCanceled)
+	r.ev.Refund(r.redeemed, r.emit)
 }
 
 var goveeRedeemResults = map[string]string{

@@ -34,22 +34,26 @@ func TestCampaignActions(t *testing.T) {
 			form: url.Values{"name": {"   "}}, status: http.StatusBadRequest, unsent: []string{campaignSave},
 		},
 		{
-			name: "save sends the parsed draft", role: adminauth.Admin, path: "/campaigns/4?/save",
-			form: url.Values{"name": {"Launch"}, "content": {campaignContent}}, replies: saved, status: http.StatusOK,
-			json: map[string]any{"action.notice": "Draft saved."}, sent: map[string]string{campaignSave: `"id":4`},
+			name: "save sends the parsed draft with its loaded revision", role: adminauth.Admin, path: "/campaigns/4?/save",
+			form: url.Values{"revision": {"3"}, "name": {"Launch"}, "content": {campaignContent}}, replies: saved, status: http.StatusOK,
+			json: map[string]any{"action.notice": "Draft saved."}, sent: map[string]string{campaignSave: `"id":4,"name":"Launch","revision":3`},
+		},
+		{
+			name: "save refuses a missing revision", role: adminauth.Admin, path: "/campaigns/4?/save",
+			form: url.Values{"name": {"Launch"}, "content": {campaignContent}}, status: http.StatusBadRequest, unsent: []string{campaignSave},
 		},
 		{
 			name: "save refuses an unknown locale", role: adminauth.Admin, path: "/campaigns/4?/save",
-			form:   url.Values{"name": {"Launch"}, "content": {`{"xx":{"subject":"","html":"","text":""}}`}},
+			form:   url.Values{"revision": {"3"}, "name": {"Launch"}, "content": {`{"xx":{"subject":"","html":"","text":""}}`}},
 			status: http.StatusBadRequest, unsent: []string{campaignSave},
 		},
 		{
 			name: "save refuses malformed JSON", role: adminauth.Admin, path: "/campaigns/4?/save",
-			form: url.Values{"name": {"Launch"}, "content": {"{"}}, status: http.StatusBadRequest, unsent: []string{campaignSave},
+			form: url.Values{"revision": {"3"}, "name": {"Launch"}, "content": {"{"}}, status: http.StatusBadRequest, unsent: []string{campaignSave},
 		},
 		{
 			name: "save refuses a part that is not text", role: adminauth.Admin, path: "/campaigns/4?/save",
-			form:   url.Values{"name": {"Launch"}, "content": {`{"en":{"subject":1,"html":"","text":""}}`}},
+			form:   url.Values{"revision": {"3"}, "name": {"Launch"}, "content": {`{"en":{"subject":1,"html":"","text":""}}`}},
 			status: http.StatusBadRequest, unsent: []string{campaignSave},
 		},
 		{

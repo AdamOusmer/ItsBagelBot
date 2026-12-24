@@ -47,6 +47,8 @@ type EventTrigger struct {
 	Filters map[string]string `json:"filters"`
 }
 
+const TimerIDPrefix = "auto:"
+
 type TimerTrigger struct {
 	IntervalS     int  `json:"interval_s"`
 	RandomJitterS int  `json:"random_jitter_s"`

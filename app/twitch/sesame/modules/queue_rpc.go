@@ -33,7 +33,7 @@ func SubscribeQueueRPC(w bus.RPCWiring, d engine.Deps, post engine.AnnouncementC
 	s := queueRPC{deps: d, post: post}
 	verbs := make([]bus.Verb[drawrpc.QueueRequest, drawrpc.QueueReply], 0, len(queueCommands))
 	for name, run := range queueCommands {
-		verbs = append(verbs, bus.VerbForUser(name, s.serve(run)))
+		verbs = append(verbs, bus.VerbForUser(name, s.serve(name, run)))
 	}
 	return bus.ServeVerbs(w.Within(queueRPCTimeout), drawrpc.QueuePrefix, verbs...)
 }
@@ -43,7 +43,7 @@ func validQueueCall(req drawrpc.QueueRequest, channel uint64) bool {
 	return err == nil && channel != 0 && req.Source == "dashboard"
 }
 
-func (s queueRPC) serve(run queueCommand) func(context.Context, drawrpc.QueueRequest, uint64) (drawrpc.QueueReply, error) {
+func (s queueRPC) serve(name string, run queueCommand) func(context.Context, drawrpc.QueueRequest, uint64) (drawrpc.QueueReply, error) {
 	return func(ctx context.Context, req drawrpc.QueueRequest, channel uint64) (drawrpc.QueueReply, error) {
 		if !validQueueCall(req, channel) {
 			return drawrpc.QueueReply{Refusal: rpc.Refused(rpc.CodeInvalid, "invalid user_id, actor_id or source")}, nil
@@ -52,7 +52,7 @@ func (s queueRPC) serve(run queueCommand) func(context.Context, drawrpc.QueueReq
 		if err != nil {
 			return drawrpc.QueueReply{}, err
 		}
-		if !on {
+		if !on && name != drawrpc.VerbQueueRemove {
 			return refuseQueue("off"), nil
 		}
 		reason, err := run(h, ctx, req, func(o *module.Output) { s.post.Post(ctx, channel, o.Text, s.deps.Log) })
@@ -111,7 +111,7 @@ var queueCommands = map[string]queueCommand{
 		return h.addRequested(ctx, req)
 	},
 	drawrpc.VerbQueueRemove: func(h queueHost, ctx context.Context, req drawrpc.QueueRequest, _ module.Emit) (string, error) {
-		return applied(h.d.Queue.Remove(ctx, h.c.BroadcasterID, chosen(req)...))
+		return applied(h.d.Queue.Remove(ctx, h.c.BroadcasterID, h.now, chosen(req)...))
 	},
 	drawrpc.VerbQueueMove: func(h queueHost, ctx context.Context, req drawrpc.QueueRequest, _ module.Emit) (string, error) {
 		return h.moveChosen(ctx, chosen(req), req.Spot)

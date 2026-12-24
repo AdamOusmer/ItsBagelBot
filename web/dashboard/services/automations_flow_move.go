@@ -27,16 +27,9 @@ func flowRevisionOf(input SaveFlowInput) *int64 {
 	return &n
 }
 
-func (f *FlowStore) downgradeToCommand(ctx context.Context, req flowSave, id string) (FlowResult, error) {
-	row, err := f.s.AutomationGet(ctx, req.userID, id)
-	if err != nil || row == nil {
-		return flowRefuse("not_found"), err
-	}
-	if flowStale(req.input, strconv.FormatInt(row.Revision, 10)) {
-		return flowConflict, nil
-	}
+func (f *FlowStore) downgradeToCommand(ctx context.Context, req flowSave, row domain.Automation) (FlowResult, error) {
 	req.input = flowAsNew(req.input)
-	req.move = &commandsrpc.MoveRequest{Change: commandsrpc.ModuleChange{AutomationID: id, Revision: row.Revision}}
+	req.move = &commandsrpc.MoveRequest{Change: commandsrpc.ModuleChange{AutomationID: row.ID, Revision: row.Revision}}
 	return f.writeCommand(ctx, req, "")
 }
 
@@ -74,14 +67,47 @@ func flowDowngradeFailure(r AlertDowngradeResult) FlowResult {
 	return FlowResult{Reason: "failed", Error: flowFailureText(r.Error, r.Code, "save failed")}
 }
 
-func (f *FlowStore) saveAutomationRow(ctx context.Context, req flowSave, id string) (FlowResult, error) {
+func (f *FlowStore) replaceAutomationRow(ctx context.Context, req flowSave, row domain.Automation) (FlowResult, error) {
 	switch req.target.Layer {
 	case "command":
-		return f.downgradeToCommand(ctx, req, id)
+		return f.downgradeToCommand(ctx, req, row)
 	case "alert":
-		return f.downgradeToAlert(ctx, req, id)
+		return f.downgradeToAlert(ctx, req, row.ID)
 	}
-	return f.writeAutomation(ctx, req, flowRowRef{id: id})
+	definition, err := f.s.keepCreatedReward(ctx, RewardOwner{UserID: req.userID, RecipeID: row.ID}, row.Definition, req.input.Definition)
+	if err != nil {
+		return FlowResult{}, err
+	}
+	req.input.Definition = definition
+	return f.writeAutomation(ctx, req, flowRowRef{id: row.ID})
+}
+
+func (f *FlowStore) hideReplacedReward(ctx context.Context, owner RewardOwner, old, saved domain.Definition) []string {
+	if triggerRewardID(old) == triggerRewardID(saved) {
+		return nil
+	}
+	hidden, err := f.s.SetRewardEnabled(ctx, owner, old, false)
+	if err != nil || hidden.Failure != "" {
+		return []string{"reward_hide_failed"}
+	}
+	return hidden.Warnings
+}
+
+func (f *FlowStore) saveAutomationRow(ctx context.Context, req flowSave, id string) (FlowResult, error) {
+	row, err := f.s.AutomationGet(ctx, req.userID, id)
+	if err != nil || row == nil {
+		return flowRefuse("not_found"), err
+	}
+	if flowStale(req.input, strconv.FormatInt(row.Revision, 10)) {
+		return flowConflict, nil
+	}
+	result, err := f.replaceAutomationRow(ctx, req, *row)
+	if err != nil || !result.OK() {
+		return result, err
+	}
+	owner := RewardOwner{UserID: req.userID, RecipeID: id}
+	result.Warnings = append(result.Warnings, f.hideReplacedReward(ctx, owner, row.Definition, result.Flow.Definition)...)
+	return result, nil
 }
 
 func flowCommandReport(row projection.CommandView) FlowCommandUpgrade {
@@ -163,30 +189,10 @@ func (f *FlowStore) moveAlert(ctx context.Context, req flowSave, alert flow.Aler
 	if target.Layer != "automation" {
 		return f.moveAlertToSimple(ctx, req, report)
 	}
-	if refusal := flowUsesTokenRefusal(input.Definition); refusal != nil {
-		return *refusal, nil
-	}
-	upgrade := AlertUpgradeInput{Name: input.Name, Enabled: input.Enabled, Definition: input.Definition, Preview: input.Preview, EnableKey: flowEnableKey(alert), ExpectedModuleRev: flowModuleRev(row)}
-	return f.upgradeAlert(ctx, userID, upgrade, report)
-}
-
-func (f *FlowStore) upgradeAlert(ctx context.Context, userID string, input AlertUpgradeInput, report FlowAlertUpgrade) (FlowResult, error) {
-	written, err := f.s.AutomationUpgradeAlert(ctx, userID, input)
-	if err != nil {
-		return FlowResult{}, err
-	}
-	if !written.OK {
-		return flowUpsertFailure(written), nil
-	}
-	if input.Enabled {
-		if err := f.turnOnAutomations(ctx, userID); err != nil {
-			return FlowResult{}, err
-		}
-	}
-	warnings, err := f.automationWarnings(ctx, userID, input.Definition, "")
-	result := flowOK(flowAutomationFlow(written.Automation), warnings)
-	result.Upgrade = report
-	return result, err
+	req.upgrade = &AlertUpgradeInput{Name: input.Name, Enabled: input.Enabled, Preview: input.Preview, EnableKey: flowEnableKey(alert), ExpectedModuleRev: flowModuleRev(row)}
+	written, err := f.writeAutomation(ctx, req, flowRowRef{})
+	written.Upgrade = report
+	return written, err
 }
 
 func (f *FlowStore) saveNew(ctx context.Context, req flowSave, droppingCommand string) (FlowResult, error) {

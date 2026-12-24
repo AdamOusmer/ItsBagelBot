@@ -102,8 +102,7 @@
     writeGeneration += 1;
     const edits: RefetchEdits = { partial: {} };
     refetchEdits = edits;
-    await invalidateAll();
-    refetchEdits = null;
+    await invalidateAll().finally(() => (refetchEdits = null));
     resetFromData(edits);
   }
 
@@ -133,8 +132,10 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
-    const result = writeChain.then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const);
-    writeChain = result.catch(() => {});
+    const result = writeChain
+      .then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const)
+      .catch(() => 'failed' as const);
+    writeChain = result;
     return result;
   }
 
@@ -328,12 +329,17 @@
       saved: () => t('modules.saved', { label: modLabel })
     },
     guard: discard.guard,
+    cancelGuard: discard.cancel,
     closeInspector,
     doClose,
     setSaving: (key) => setStatus(key, 'saving'),
     ackSaved,
     flagError,
     persist: async (serialized) => {
+      if (refetchEdits) {
+        await writeChain;
+        return 'conflict';
+      }
       const outcome = await patch({ rules: serialized });
       if (outcome === 'saved') config = { ...config, rules: serialized };
       return outcome;
@@ -465,7 +471,7 @@
             <CardHead variant="list" headingLevel={2} title={t('modules.triggerRulesTitle')} count={ruleRows.length}>
               {#snippet actions()}
                 {#if locked}<PremiumMark />{/if}
-                <Button variant="secondary" onclick={() => rulesCtl.add()} disabled={locked}>{t('modules.addTrigger')}</Button>
+                <Button variant="secondary" onclick={() => rulesCtl.add()} disabled={locked || busy}>{t('modules.addTrigger')}</Button>
               {/snippet}
             </CardHead>
             <div class="rule-hint"><Text size="sm" tone="muted">{t('modules.triggerRulesHint')}</Text></div>
@@ -481,7 +487,7 @@
                     status={modStatus[reply.key] ?? 'idle'}
                     expanded={expanded === reply.key}
                     enabled={rulesCtl.rules[i].enabled}
-                    disabled={locked}
+                    disabled={locked || busy}
                     onExpand={() => rulesCtl.open(i)}
                     onToggle={() => rulesCtl.toggle(i)}
                   />

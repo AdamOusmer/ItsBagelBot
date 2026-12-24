@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 type gateField struct {
@@ -97,7 +98,7 @@ func (c *commit) applyTimers(ctx context.Context) error {
 	for _, idx := range targets {
 		merged = append(merged, c.timerDef(c.manifest.Timers[idx], idx))
 	}
-	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: catalog.ModTimers, Configs: map[string]any{"timers": merged}})
+	err := c.patchModule(ctx, catalog.ModTimers, map[string]any{"timers": merged})
 	if err == nil {
 		c.applied.Timers += len(targets)
 		return nil
@@ -123,28 +124,77 @@ func triggerLineProblem(t importer.ManifestTrigger) string {
 	return ""
 }
 
-func (c *commit) triggerLines(existing string) ([]string, []int) {
-	lines := existingTriggerLines(existing)
-	var landed []int
-	for _, idx := range c.eligible("triggers", len(c.manifest.Triggers)) {
-		trigger := c.manifest.Triggers[idx]
-		if !c.triggerValid(idx, trigger) {
-			continue
-		}
-		lines = append(lines, importer.TrimJS(trigger.Phrase)+" => "+importer.TrimJS(trigger.Response))
-		landed = append(landed, idx)
-	}
-	return lines, landed
+type triggerRule struct {
+	Phrase   string `json:"phrase"`
+	Response string `json:"response"`
+	Match    string `json:"match"`
+	Enabled  bool   `json:"enabled"`
 }
 
-func existingTriggerLines(existing string) []string {
+func appendTriggers(existing string, added []importer.ManifestTrigger) (string, error) {
+	existing = importer.TrimJS(existing)
+	if strings.HasPrefix(existing, "[") {
+		return appendTriggerRules(existing, added)
+	}
+	lines := triggerLines(existing)
+	for _, trigger := range added {
+		lines = append(lines, importer.TrimJS(trigger.Phrase)+" => "+importer.TrimJS(trigger.Response))
+	}
+	rules := strings.Join(lines, "\n")
+	if strings.HasPrefix(rules, "[") {
+		return appendTriggerRules("[]", added)
+	}
+	return rules, nil
+}
+
+func appendTriggerRules(existing string, added []importer.ManifestTrigger) (string, error) {
+	array, text := existing, ""
+	if !json.Valid([]byte(existing)) {
+		array, text, _ = strings.Cut(existing, "\n")
+	}
+	var stored []map[string]json.RawMessage
+	if json.Unmarshal([]byte(array), &stored) != nil {
+		return "", rpc.Refusal("saved trigger rules could not be read", rpc.CodeInvalid)
+	}
+	var rules []any
+	for _, rule := range stored {
+		rules = append(rules, rule)
+	}
+	for _, trigger := range append(textTriggers(text), added...) {
+		rules = append(rules, triggerRule{Phrase: importer.TrimJS(trigger.Phrase), Response: importer.TrimJS(trigger.Response), Match: "word", Enabled: true})
+	}
+	encoded, err := json.Marshal(rules)
+	return string(encoded), err
+}
+
+func textTriggers(text string) []importer.ManifestTrigger {
+	var triggers []importer.ManifestTrigger
+	for _, line := range triggerLines(text) {
+		if phrase, response, found := strings.Cut(line, "=>"); found {
+			triggers = append(triggers, importer.ManifestTrigger{Phrase: phrase, Response: response})
+		}
+	}
+	return triggers
+}
+
+func triggerLines(text string) []string {
 	var lines []string
-	for _, line := range strings.Split(importer.TrimJS(existing), "\n") {
+	for _, line := range strings.Split(text, "\n") {
 		if importer.TrimJS(line) != "" {
 			lines = append(lines, line)
 		}
 	}
 	return lines
+}
+
+func (c *commit) validTriggers() []int {
+	var valid []int
+	for _, idx := range c.eligible("triggers", len(c.manifest.Triggers)) {
+		if c.triggerValid(idx, c.manifest.Triggers[idx]) {
+			valid = append(valid, idx)
+		}
+	}
+	return valid
 }
 
 func (c *commit) triggerValid(idx int, trigger importer.ManifestTrigger) bool {
@@ -157,16 +207,25 @@ func (c *commit) triggerValid(idx int, trigger importer.ManifestTrigger) bool {
 	return false
 }
 
-func (c *commit) applyTriggers(ctx context.Context) error {
-	if len(c.eligible("triggers", len(c.manifest.Triggers))) == 0 {
-		return nil
+func (c *commit) saveTriggers(ctx context.Context, landed []int) error {
+	added := make([]importer.ManifestTrigger, len(landed))
+	for i, idx := range landed {
+		added[i] = c.manifest.Triggers[idx]
 	}
 	existing, _ := c.blob(catalog.ModTriggers)["rules"].(string)
-	lines, landed := c.triggerLines(existing)
+	rules, err := appendTriggers(existing, added)
+	if err != nil {
+		return err
+	}
+	return c.patchModule(ctx, catalog.ModTriggers, map[string]any{"rules": rules})
+}
+
+func (c *commit) applyTriggers(ctx context.Context) error {
+	landed := c.validTriggers()
 	if len(landed) == 0 {
 		return nil
 	}
-	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: catalog.ModTriggers, Configs: map[string]any{"rules": strings.Join(lines, "\n")}})
+	err := c.saveTriggers(ctx, landed)
 	if err == nil {
 		c.applied.Triggers += len(landed)
 		return nil

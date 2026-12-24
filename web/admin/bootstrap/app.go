@@ -59,7 +59,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				spans.Middleware(),
 				appmiddleware.Locale(),
 				appmiddleware.StaffGate(),
-				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error", EncryptHistory: true},
 				appmiddleware.RootLang(),
 			)
 		},

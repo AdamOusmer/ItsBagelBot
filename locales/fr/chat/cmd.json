@@ -6,6 +6,7 @@
   "err.missing_resp": "@{user} ajoute une réponse pour la commande",
   "err.not_found": "@{user} la commande {command} n'a pas été trouvée, utilise !cmd add",
   "err.perm_usage": "Utilisation : !cmd perm <nom> <everyone|sub|vip|mod|lead_mod|broadcaster>",
+  "err.updating": "@{user} la commande {command} est encore en cours de mise à jour, réessaie dans un instant",
   "err.usage": "Utilisation : !cmd <add|edit|remove|enable|disable> <nom> [réponse]",
   "link": "@{user} retrouve les commandes de {channel} ici : {url}",
   "page_off": "@{user} la liste des commandes de {channel} n'est pas publique.",

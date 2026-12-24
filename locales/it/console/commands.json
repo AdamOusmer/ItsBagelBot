@@ -58,6 +58,7 @@
   "errNameTaken": "Hai già !{name}. Scegli un altro nome o aprilo.",
   "errAliasTaken": "Un nome alternativo è già usato da un altro comando o integrato.",
   "errUnavailable": "Impossibile controllare i comandi esistenti. Riprova tra un attimo.",
+  "errChanged": "Questo comando è stato modificato o eliminato da quando l'hai aperto. Salva ora per mantenere la tua versione.",
   "openExisting": "Aprilo",
   "sortLabel": "Ordina comandi",
   "sortUses": "Più usati",

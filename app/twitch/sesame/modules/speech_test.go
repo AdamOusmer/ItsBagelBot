@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"context"
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
@@ -32,6 +33,7 @@ type speechCase struct {
 	alertsRow  string
 	free       bool
 	noMinutes  bool
+	listErr    error
 	offline    bool
 	customTTS  bool
 	wantJob    speechExpectation
@@ -63,6 +65,8 @@ func TestPremiumSpeechSurfaces(t *testing.T) {
 		{name: "speak reward refunds floor text", env: speakRedemption("kys"), rewardRow: speakReward,
 			wantStatus: outgress.RedemptionCanceled},
 		{name: "tts without minutes stays silent by default", env: chat, ttsRow: "{}", noMinutes: true},
+		{name: "tts is refused when blocked viewers cannot be read", env: chat, ttsRow: `{"replyDenied":"true"}`, listErr: context.DeadlineExceeded,
+			wantChat: "Text to speech is out of minutes right now."},
 		{name: "speak reward queues the redemption text and fulfills", env: speakRedemption("great stream"), rewardRow: speakReward,
 			wantKind: voiceplan.SpeechReward, wantJob: speechExpectation{"Viewer said: great stream", "calm, gentle, relaxed", "Puck"},
 			wantStatus: outgress.RedemptionFulfilled},
@@ -123,7 +127,7 @@ func (tc speechCase) commands() map[string]projection.Command {
 }
 
 func (tc speechCase) run(t *testing.T) {
-	voice := &capturedVoice{enabled: !tc.noMinutes}
+	voice := &capturedVoice{enabled: !tc.noMinutes, listErr: tc.listErr}
 	pub := bustest.NewPublisher()
 	d := engine.Deps{
 		AlertVoice: voice, Live: &fakeLive{live: !tc.offline}, Pub: pub, Log: zap.NewNop(), Cooldown: engine.NoopCooldown{},

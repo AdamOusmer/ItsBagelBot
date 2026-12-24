@@ -49,9 +49,9 @@ func TestLoyaltyWalletCountsSuccessfulDebits(t *testing.T) {
 	capture := analyticstest.New(t)
 	wallet := NewLoyaltyWallet(&recordingLoyalty{})
 	wallet.SetAnalytics(capture.Recorder)
-	_, _, err := wallet.Debit(t.Context(), 1, DuelStake{ViewerID: 2, Login: "private", Stake: 100})
+	_, _, err := wallet.Debit(t.Context(), PointDebit{BroadcasterID: 1, ViewerID: 2, ViewerLogin: "private", Value: 100})
 	require.NoError(t, err)
-	_, err = wallet.Credit(t.Context(), 1, DuelStake{ViewerID: 2, Login: "private", Stake: 100})
+	_, err = wallet.Credit(t.Context(), PointCredit{BroadcasterID: 1, ViewerID: 2, ViewerLogin: "private", Value: 100})
 	require.NoError(t, err)
 	require.Equal(t, map[string]int64{"points.flows|duel_stake": 1}, capture.Counters())
 }

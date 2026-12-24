@@ -40,10 +40,11 @@ func (r CampaignRef) request() usersrpc.CampaignRequest {
 }
 
 type CampaignDraft struct {
-	ActorID string
-	ID      int64
-	Name    string
-	Content map[string]consent.CampaignContent
+	ActorID  string
+	ID       int64
+	Revision int64
+	Name     string
+	Content  map[string]consent.CampaignContent
 }
 
 // A save must send "content" even when empty: dropping it stores null content.
@@ -98,7 +99,7 @@ func (s *Services) CampaignSave(ctx context.Context, draft CampaignDraft) (users
 		content = map[string]consent.CampaignContent{}
 	}
 	return requireCampaign(campaignAsk(ctx, s, usersrpc.CampaignVerbSave, campaignSaveRequest{
-		CampaignRequest: usersrpc.CampaignRequest{ActorID: draft.ActorID, ID: int(draft.ID), Name: draft.Name},
+		CampaignRequest: usersrpc.CampaignRequest{ActorID: draft.ActorID, ID: int(draft.ID), Name: draft.Name, Revision: int(draft.Revision)},
 		Content:         content,
 	}))
 }

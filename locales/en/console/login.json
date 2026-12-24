@@ -11,7 +11,7 @@
   "featSource": "Source available",
   "noticeSignedout": "You were signed out. That account no longer exists on ItsBagelBot.",
   "noticeRevoked": "You were signed out on every device. Sign in again to continue.",
-  "noticeBanned": "This account can no longer use the console.",
+  "noticeBanned": "This account can no longer use the console. Any Tebex subscription keeps charging until you cancel it on Tebex.",
   "noticeLink": "That share link is no longer valid. Ask the broadcaster for a new one.",
   "noticeRetry": "Sign-in did not finish on the server. Nothing was saved. Please try again.",
   "noticeImpersonation": "That view-as link is invalid or has already been used. Mint a new one from the admin console.",

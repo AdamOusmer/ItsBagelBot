@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"context"
 	"testing"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
@@ -40,5 +41,9 @@ func TestCODMProfile(t *testing.T) {
 			replies: profile, exact: "uid-42|414|Master I|5|4590|CA|CA-4590"},
 		{name: "a reply error chats the typed nickname", chat: codmChat("!codm Ghost IGN", ""), err: bus.RPCReplyError{Message: "player not found"},
 			exact: "Ghost IGN: player not found"},
+		{name: "a reply error never starts with a typed slash", chat: codmChat("!codm /announce hi", ""), err: bus.RPCReplyError{Message: "player not found"},
+			exact: "announce hi: player not found"},
+		{name: "a retry reply never starts with a typed slash", chat: codmChat("!codm /announce hi", ""), err: context.DeadlineExceeded, wantErr: true,
+			exact: "announce hi: still looking that up, try again in a moment"},
 	})
 }

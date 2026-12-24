@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -365,6 +366,139 @@ func TestCommittedGrantOverlaysBillingAndRevokeKeepsPrize(t *testing.T) {
 	assert.Equal(t, "free", view.Status)
 }
 
+type accountStep func(t *testing.T, h correctnessHarness)
+
+func staffSets(status user.Status, until *time.Time) accountStep {
+	return func(t *testing.T, h correctnessHarness) {
+		require.NoError(t, h.repo.SetAdminStatus(t.Context(), 7102, status, until))
+	}
+}
+
+func planLapses(at time.Time) accountStep {
+	return func(t *testing.T, h correctnessHarness) {
+		expired, err := h.repo.ExpireSubscriptions(t.Context(), at, 24*time.Hour)
+		require.NoError(t, err)
+		require.Equal(t, 1, expired)
+	}
+}
+
+func tebexSends(event billingrpc.ApplyRequest) accountStep {
+	return func(t *testing.T, h correctnessHarness) {
+		event.UserID, event.EventID = 7102, fmt.Sprintf("%s-%d", event.Action, event.OccurredAt.Unix())
+		_, err := h.repo.ApplyBilling(t.Context(), event)
+		require.NoError(t, err)
+	}
+}
+
+type subscriberCoverage struct {
+	Status    string
+	Source    string
+	Until     *time.Time
+	Reference *string
+}
+
+type staffStatusCase struct {
+	name  string
+	steps []accountStep
+	want  subscriberCoverage
+}
+
+func runningAgreementCases(now time.Time) []staffStatusCase {
+	reference, soon, later := "sub", now.Add(time.Minute), now.Add(2*time.Minute)
+	week, renewedEnd, year := now.AddDate(0, 0, 7), now.AddDate(0, 2, 0), now.AddDate(1, 0, 0)
+	renewal := tebexSends(billingEvent(billingrpc.ActionActivate, reference, later, &renewedEnd))
+	earlierRenewal := tebexSends(billingEvent(billingrpc.ActionActivate, reference, now.Add(-time.Minute), &renewedEnd))
+	ended := tebexSends(billingEvent(billingrpc.ActionRevoke, reference, soon, &soon))
+	refund := billingEvent(billingrpc.ActionRevoke, reference, soon, &renewedEnd)
+	refund.AgreementContinues = true
+	refunded := tebexSends(refund)
+	refund.OccurredAt = now.Add(-30 * time.Second)
+	earlierRefund := tebexSends(refund)
+	renewed := subscriberCoverage{"paid", "tebex", &renewedEnd, &reference}
+	staffYear := subscriberCoverage{"paid", "admin", &year, &reference}
+	vip, free := subscriberCoverage{"vip", "", nil, &reference}, subscriberCoverage{"free", "", nil, &reference}
+
+	return []staffStatusCase{
+		{"staff plan", []accountStep{staffSets(user.StatusPaid, &year)}, staffYear},
+		{"VIP", []accountStep{staffSets(user.StatusVip, nil)}, vip},
+		{"free", []accountStep{staffSets(user.StatusFree, nil)}, free},
+		{"lapsed staff plan", []accountStep{staffSets(user.StatusPaid, &week), planLapses(week)}, free},
+		{"renewal during VIP", []accountStep{staffSets(user.StatusVip, nil), renewal}, vip},
+		{"renewal during VIP without a stored agreement", []accountStep{staffSets(user.StatusVip, nil), ended, renewal}, vip},
+		{"refund during the staff plan", []accountStep{staffSets(user.StatusPaid, &year), refunded}, staffYear},
+		{"refund during VIP", []accountStep{staffSets(user.StatusVip, nil), refunded}, vip},
+		{"refund after free", []accountStep{staffSets(user.StatusFree, nil), refunded}, free},
+		{"renewal within the staff plan", []accountStep{staffSets(user.StatusPaid, &year), renewal}, staffYear},
+		{"renewal outlasting the staff plan", []accountStep{staffSets(user.StatusPaid, &week), renewal}, renewed},
+		{"renewal after the staff plan lapsed", []accountStep{staffSets(user.StatusPaid, &week), planLapses(week), renewal}, renewed},
+		{"renewal after free", []accountStep{staffSets(user.StatusFree, nil), renewal}, renewed},
+		{"earlier renewal reported after free", []accountStep{staffSets(user.StatusFree, nil), earlierRenewal}, renewed},
+		{"earlier renewal outlasting the staff plan", []accountStep{staffSets(user.StatusPaid, &week), earlierRenewal}, renewed},
+		{"earlier renewal and its refund reported after free", []accountStep{staffSets(user.StatusFree, nil), earlierRenewal, earlierRefund}, free},
+		{"end of another agreement", []accountStep{staffSets(user.StatusPaid, &year),
+			tebexSends(billingEvent(billingrpc.ActionRevoke, "old", soon, &soon))}, staffYear},
+		{"refund older than a recorded renewal", []accountStep{staffSets(user.StatusPaid, &year), renewal, refunded}, staffYear},
+		{"renewal within a staff plan without a stored agreement", []accountStep{staffSets(user.StatusPaid, &year), ended, renewal}, staffYear},
+	}
+}
+
+func endedAgreementCases(now time.Time) []staffStatusCase {
+	newReference, soon, later := "new", now.Add(time.Minute), now.Add(2*time.Minute)
+	beforeStaff, monthEnd, year := now.Add(-time.Minute), now.AddDate(0, 1, 0), now.AddDate(1, 0, 0)
+	startedEnd := monthEnd.Add(-5 * time.Second)
+	ended := tebexSends(billingEvent(billingrpc.ActionRevoke, "sub", soon, &soon))
+	endedEarlier := tebexSends(billingEvent(billingrpc.ActionRevoke, "sub", beforeStaff, &beforeStaff))
+	gift := billingEvent(billingrpc.ActionActivate, "", soon, &monthEnd)
+	giftRefund := billingEvent(billingrpc.ActionRevoke, "", later, &monthEnd)
+	gift.GifterID, giftRefund.GifterID = 7101, 7101
+	disputeOpened := billingEvent(billingrpc.ActionRevoke, "sub", beforeStaff, &monthEnd)
+	disputeOpened.AgreementContinues = true
+	disputeWon := billingEvent(billingrpc.ActionCancelAborted, "sub", later, &monthEnd)
+	disputeWon.Reinstates = true
+	refund := disputeOpened
+	refund.OccurredAt = later
+	paidMonthLapses := planLapses(monthEnd.Add(24 * time.Hour))
+	free := subscriberCoverage{Status: "free"}
+
+	return []staffStatusCase{
+		{"end during the staff plan", []accountStep{staffSets(user.StatusPaid, &year), ended}, subscriberCoverage{"paid", "admin", &year, nil}},
+		{"end during VIP", []accountStep{staffSets(user.StatusVip, nil), ended}, subscriberCoverage{Status: "vip"}},
+		{"end after free", []accountStep{staffSets(user.StatusFree, nil), ended}, free},
+		{"end reported after the staff change", []accountStep{staffSets(user.StatusFree, nil), endedEarlier}, free},
+		{"end older than a recorded refund", []accountStep{tebexSends(refund), ended}, free},
+		{"end after the paid month lapsed", []accountStep{paidMonthLapses, ended}, free},
+		{"end during a dispute that is won before the paid month lapses", []accountStep{
+			tebexSends(disputeOpened), ended, tebexSends(disputeWon), paidMonthLapses,
+		}, free},
+		{"refunded gift bought after free", []accountStep{staffSets(user.StatusFree, nil), tebexSends(gift), tebexSends(giftRefund)}, free},
+		{"new subscription bought after free", []accountStep{staffSets(user.StatusFree, nil),
+			tebexSends(billingEvent(billingrpc.ActionActivate, "", soon, &monthEnd)),
+			tebexSends(billingEvent(billingrpc.ActionActivate, newReference, soon.Add(5*time.Second), &startedEnd)),
+		}, subscriberCoverage{"paid", "tebex", &monthEnd, &newReference}},
+	}
+}
+
+func TestStaffStatusKeepsASubscribersAgreement(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	monthEnd := now.AddDate(0, 1, 0)
+	subscribed := tebexSends(billingEvent(billingrpc.ActionActivate, "sub", now.Add(-time.Hour), &monthEnd))
+	for _, tc := range slices.Concat(runningAgreementCases(now), endedAgreementCases(now)) {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newCorrectnessHarness(t, "sqlite")
+			h.registerGiftPair(t)
+
+			for _, step := range slices.Concat([]accountStep{subscribed}, tc.steps) {
+				step(t, h)
+			}
+
+			coverage, err := h.repo.PremiumCoverage(t.Context(), 7102, now)
+			require.NoError(t, err)
+			source := h.client.User.GetX(t.Context(), 7102).SubscriptionSource
+			assert.Equal(t, tc.want, subscriberCoverage{coverage.Status, source, coverage.PaidThrough, coverage.RecurringReference})
+		})
+	}
+}
+
 func TestGrantSweepWritesPaidForAlreadyActiveCoverage(t *testing.T) {
 	client, _, repo := setup(t)
 	ctx := context.Background()
@@ -414,10 +548,10 @@ func TestExpireSubscriptionsKeepsCoveringGrantPaid(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 7, 2, 12, 0, 0, 0, time.UTC)
 	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 36, Username: "gracegrant", DisplayName: "gracegrant", Email: "gracegrant@example.com"}))
-	expiry := now.Add(-time.Minute)
+	expiry, reference := now.Add(-time.Minute), "tbx-r-36"
 	_, err := repo.ApplyBilling(ctx, billingrpc.ApplyRequest{
 		UserID: 36, EventID: "evt-g", Action: billingrpc.ActionActivate,
-		OccurredAt: now.Add(-48 * time.Hour), ExpiresAt: &expiry, RecurringReference: "tbx-r-36",
+		OccurredAt: now.Add(-48 * time.Hour), ExpiresAt: &expiry, RecurringReference: reference,
 	})
 	require.NoError(t, err)
 	_, err = repo.PreparePremiumGrant(ctx, usersrpc.PreparePremiumGrantRequest{
@@ -433,5 +567,5 @@ func TestExpireSubscriptionsKeepsCoveringGrantPaid(t *testing.T) {
 	row := client.User.GetX(ctx, 36)
 	assert.Equal(t, user.StatusPaid, row.Status)
 	assert.Equal(t, "giveaway", row.SubscriptionSource)
-	assert.Nil(t, row.SubscriptionRef)
+	assert.Equal(t, &reference, row.SubscriptionRef)
 }

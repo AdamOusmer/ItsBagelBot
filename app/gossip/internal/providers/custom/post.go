@@ -65,17 +65,15 @@ func badPostDef(channelID string, req gossiprpc.Request) bool {
 }
 
 func (p *api) sendPost(ctx context.Context, fl *flight, body string) ([]byte, error) {
-	fctx, cancel := context.WithTimeout(ctx, upstreamBudget)
-	defer cancel()
-	response, err := p.http.SendCapture(fctx, core.Request{
-		Method:      http.MethodPost,
-		Path:        fl.def.URL,
-		Headers:     map[string]string{contentTypeHeader: postContentType(body)},
-		Body:        []byte(body),
-		NoRedirects: true,
-	}, postDrainBytes)
-	p.noteOutcome(ctx, fl.host, err)
-	return response, err
+	return p.callHost(ctx, fl.host, func(ctx context.Context) ([]byte, error) {
+		return p.http.SendCapture(ctx, core.Request{
+			Method:      http.MethodPost,
+			Path:        fl.def.URL,
+			Headers:     map[string]string{contentTypeHeader: postContentType(body)},
+			Body:        []byte(body),
+			NoRedirects: true,
+		}, postDrainBytes)
+	})
 }
 
 func postContentType(body string) string {

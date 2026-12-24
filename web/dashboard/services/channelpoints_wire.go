@@ -168,7 +168,7 @@ type RewardSaveDraft struct {
 }
 
 type RewardFlags struct {
-	Disabled      bool
+	Shown         *bool
 	SkipUserInput bool
 }
 
@@ -194,7 +194,7 @@ func rewardWire(save RewardSave) *manage.Reward {
 	}
 	return &manage.Reward{
 		ID: string(save.ExistingID), Title: save.Draft.Title, Cost: wholeInt(save.Draft.Cost), Prompt: save.Prompt,
-		BackgroundColor: save.Draft.Color, IsEnabled: !save.Flags.Disabled, IsUserInputRequired: !save.Flags.SkipUserInput,
+		BackgroundColor: save.Draft.Color, IsEnabled: save.Flags.Shown == nil || *save.Flags.Shown, IsUserInputRequired: !save.Flags.SkipUserInput,
 		MaxPerStream: 1, MaxPerUserPerStream: 1, GlobalCooldownEnabled: cooldown > 0, GlobalCooldownSeconds: cooldown,
 	}
 }

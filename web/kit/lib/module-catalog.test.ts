@@ -30,7 +30,7 @@ const POLICY_ROWS: PolicyRow[] = [
   {
     name: 'Recipes owns automations without a separate module row',
     id: 'automations',
-    want: { href: '/flows', indexable: false, defaultEnabled: false }
+    want: { href: '/flows', indexable: false, defaultEnabled: false, delegates: [] }
   },
   {
     name: 'stream management lives in Commands without a separate tile',

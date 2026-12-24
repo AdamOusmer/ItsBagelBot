@@ -45,15 +45,6 @@ func (kv KV) DelCount(ctx context.Context, name string) (bool, error) {
 	return deleted > 0, err
 }
 
-// SetIfAbsent keeps an existing value; losing to one is not an error.
-func (kv KV) SetIfAbsent(ctx context.Context, at Key, value string) error {
-	err := kv.client.Do(ctx, kv.client.B().Set().Key(at.Name).Value(value).Nx().Px(at.TTL).Build()).Error()
-	if valkey_go.IsValkeyNil(err) {
-		return nil
-	}
-	return err
-}
-
 func (kv KV) SetBytes(ctx context.Context, at Key, value []byte) error {
 	return kv.client.Do(ctx, kv.client.B().Set().Key(at.Name).Value(valkey_go.BinaryString(value)).Px(at.TTL).Build()).Error()
 }

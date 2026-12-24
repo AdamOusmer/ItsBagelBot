@@ -46,7 +46,7 @@
   "signin.b0.rows.8.1": "Tus sesiones se cerraron en todos los dispositivos.",
   "signin.b0.rows.8.2": "Inicia sesión otra vez con Twitch.",
   "signin.b0.rows.8.3": "<a href=\"/es/guides/getting-started#connect\">Primeros pasos: Conecta tu canal</a>",
-  "signin.b0.rows.9.0": "Esta cuenta ya no puede usar el panel.",
+  "signin.b0.rows.9.0": "Esta cuenta ya no puede usar la consola. Cualquier suscripción de Tebex se seguirá cobrando hasta que la canceles en Tebex.",
   "signin.b0.rows.9.1": "La cuenta está bloqueada en el panel.",
   "signin.b0.rows.9.2": "Escribe a soporte desde la página Contacto.",
   "signin.b0.rows.9.3": "<a href=\"/es/guides/getting-started#connect\">Primeros pasos: Conecta tu canal</a>",

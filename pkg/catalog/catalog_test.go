@@ -85,6 +85,7 @@ var policyRows = []policyRow{
 		return [2]bool{d.Toggleable(), d.DefaultEnabled}
 	}), [2]bool{false, true}},
 	{"stream management delegates to commands", "stream", field(catalog.ModuleDef.Delegates), []string{"commands"}},
+	{"recipes are the owner's page", "automations", field(catalog.ModuleDef.Delegates), []string(nil)},
 	{"stream management ships the Nightbot command set", "stream", field(triggersOf), []string{"!title", "!game", "!tags", "!commercial", "!marker"}},
 	{"title ships at lead_mod with its alias", "stream", field(func(d catalog.ModuleDef) []any {
 		return []any{d.Commands[0].Perm, d.Commands[0].Aliases}

@@ -52,7 +52,7 @@ func TestWelcomeLoad(t *testing.T) {
 				res.AssertStatus(http.StatusSeeOther).AssertRedirect(c.location)
 				return
 			}
-			res.AssertInertia("Welcome").AssertProp("accepted", c.accepted)
+			res.AssertInertia("Welcome").AssertProp("accepted", c.accepted).AssertProp("board", g.UID)
 			if c.accepted {
 				res.AssertProp("consent", nil)
 			}

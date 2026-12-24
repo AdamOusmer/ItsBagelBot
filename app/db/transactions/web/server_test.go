@@ -16,14 +16,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/transactions/repository"
-	"ItsBagelBot/app/db/transactions/tebex"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
-	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
 
 const testSecret = "webhook-secret"
@@ -32,11 +28,22 @@ type fakeStore struct {
 	events    []repository.WebhookEvent
 	changes   []billingrpc.ApplyRequest
 	incidents []BillingIncident
+	readErr   error
 }
 
 func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.WebhookEvent) error {
 	f.events = append(f.events, event)
 	return nil
+}
+
+func (f *fakeStore) PaymentEventTypes(_ context.Context, transactionID string) ([]string, error) {
+	var types []string
+	for _, event := range f.events {
+		if event.TransactionID == transactionID {
+			types = append(types, event.Type)
+		}
+	}
+	return types, f.readErr
 }
 
 func newTestApp(store *fakeStore) http.Handler {
@@ -73,10 +80,13 @@ func postWebhook(t *testing.T, app http.Handler, body string) int {
 }
 
 type appliedChange struct {
-	Action    billingrpc.Action
-	UserID    uint64
-	Expires   string
-	Reference string
+	Action     billingrpc.Action
+	UserID     uint64
+	Expires    string
+	Reference  string
+	Estimated  bool
+	Reinstates bool
+	Continues  bool
 }
 
 type recordedEvent struct {
@@ -88,7 +98,7 @@ type recordedEvent struct {
 func appliedChanges(changes []billingrpc.ApplyRequest) []appliedChange {
 	var out []appliedChange
 	for _, change := range changes {
-		applied := appliedChange{Action: change.Action, UserID: change.UserID, Reference: change.RecurringReference}
+		applied := appliedChange{Action: change.Action, UserID: change.UserID, Reference: change.RecurringReference, Estimated: change.ExpiryEstimated, Reinstates: change.Reinstates, Continues: change.AgreementContinues}
 		if change.ExpiresAt != nil {
 			applied.Expires = change.ExpiresAt.UTC().Format("2006-01-02")
 		}
@@ -119,6 +129,7 @@ func TestWebhookAliasesExposeReachability(t *testing.T) {
 
 type webhookCase struct {
 	name         string
+	earlier      []repository.WebhookEvent
 	body         string
 	badSignature bool
 	wantStatus   int
@@ -178,10 +189,58 @@ func paymentWebhookCases() []webhookCase {
 			name:        "TestRefundRevokesEntitlementAndStoresProcessedState",
 			body:        webhookEvent("payment.refunded", `{"transaction_id":"tbx-1234",`+subjectCustom+`}`),
 			wantStatus:  http.StatusNoContent,
-			wantChanges: []appliedChange{{Action: billingrpc.ActionRevoke, UserID: 1001}},
+			wantChanges: []appliedChange{{Action: billingrpc.ActionRevoke, UserID: 1001, Continues: true}},
 			wantEvents:  processedEvent("tbx-1234"),
 		},
 	}
+}
+
+func agreementPaymentCases() []webhookCase {
+	const payment = `"transaction_id":"tbx-1234","recurring_payment_reference":"sub",` + subjectCustom
+	var cases []webhookCase
+	for _, tc := range []struct {
+		name string
+		body string
+		want appliedChange
+	}{
+		{"a payment for an agreement without any date has an estimated end",
+			webhookEvent("payment.completed", `{`+payment+`,"products":[{"expires_at":null}]}`),
+			appliedChange{Action: billingrpc.ActionActivate, Expires: "2026-08-02", Estimated: true}},
+		{"a payment for an agreement with only a creation date has an estimated end",
+			webhookEvent("payment.completed", `{`+payment+`,"created_at":"2026-07-01T00:00:00Z"}`),
+			appliedChange{Action: billingrpc.ActionActivate, Expires: "2026-08-01", Estimated: true}},
+		{"a payment for an agreement with a product expiry has a known end",
+			webhookEvent("payment.completed", `{`+payment+`,"products":[{"expires_at":"2026-07-20T00:00:00Z"}]}`),
+			appliedChange{Action: billingrpc.ActionActivate, Expires: "2026-07-20"}},
+		{"the start of an agreement is never estimated",
+			webhookEvent("recurring-payment.started", `{"reference":"sub","initial_payment":{`+payment+`}}`),
+			appliedChange{Action: billingrpc.ActionActivate, Expires: "2026-08-02"}},
+		{"a refund of an agreement payment is never estimated",
+			webhookEvent("payment.refunded", `{`+payment+`}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Continues: true}},
+		{"an opened dispute of an agreement payment does not end the agreement",
+			webhookEvent("payment.dispute.opened", `{`+payment+`}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Continues: true}},
+		{"a lost dispute of an agreement payment does not end the agreement",
+			webhookEvent("payment.dispute.lost", `{`+payment+`}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Continues: true}},
+		{"an opened dispute of an earlier month ends the plan",
+			webhookEvent("payment.dispute.opened", `{`+payment+`,"created_at":"2026-05-01T00:00:00Z"}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Expires: "2026-06-01", Continues: true}},
+		{"a refund of the running month ends the plan when the product expires on the refund date",
+			webhookEvent("payment.refunded", `{`+payment+`,"created_at":"2026-06-20T00:00:00Z","products":[{"expires_at":"2026-07-02T00:00:00Z"}]}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Expires: "2026-07-20", Continues: true}},
+		{"a refund keeps a product expiry later than one month",
+			webhookEvent("payment.refunded", `{`+payment+`,"created_at":"2026-05-01T00:00:00Z","products":[{"expires_at":"2026-08-01T00:00:00Z"}]}`),
+			appliedChange{Action: billingrpc.ActionRevoke, Expires: "2026-08-01", Continues: true}},
+	} {
+		tc.want.UserID, tc.want.Reference = 1001, "sub"
+		cases = append(cases, webhookCase{
+			name: tc.name, body: tc.body, wantStatus: http.StatusNoContent,
+			wantChanges: []appliedChange{tc.want}, wantEvents: processedEvent("tbx-1234"),
+		})
+	}
+	return cases
 }
 
 func recurringWebhookCases() []webhookCase {
@@ -198,6 +257,13 @@ func recurringWebhookCases() []webhookCase {
 			body:       webhookEvent("recurring-payment.cancellation.requested", `{"reference":"sub","initial_payment":{"transaction_id":"first","custom":{"user_id":1001},"created_at":"2026-05-01T00:00:00Z"},"last_payment":{"transaction_id":"last","products":[{"expires_at":null}]},"next_payment_at":null}`),
 			wantStatus: http.StatusNoContent, wantEvents: processedEvent("first"),
 			wantChanges: []appliedChange{{Action: billingrpc.ActionCancelRequested, UserID: 1001, Expires: "2026-06-01", Reference: "sub"}},
+		},
+		{
+			name:        "a withdrawn cancellation does not reinstate a removed plan",
+			body:        webhookEvent("recurring-payment.cancellation.aborted", `{"reference":"sub","next_payment_at":"2026-07-20T00:00:00Z","initial_payment":{"transaction_id":"first",`+subjectCustom+`}}`),
+			wantStatus:  http.StatusNoContent,
+			wantChanges: []appliedChange{{Action: billingrpc.ActionCancelAborted, UserID: 1001, Reference: "sub", Expires: "2026-07-20"}},
+			wantEvents:  processedEvent("first"),
 		},
 		{
 			name:       "an undated dispute win cannot restore premium",
@@ -268,7 +334,7 @@ func auditedWebhookCases() []webhookCase {
 			name:        "maps a declined renewal to a payment failure",
 			body:        webhookEvent("payment.declined", `{"transaction_id":"tbx-1","recurring_payment_reference":"tbx-r-9",`+subjectCustom+`}`),
 			wantStatus:  http.StatusNoContent,
-			wantChanges: []appliedChange{{Action: billingrpc.ActionPaymentFailed, UserID: 1001, Reference: "tbx-r-9"}},
+			wantChanges: []appliedChange{{Action: billingrpc.ActionPaymentFailed, UserID: 1001, Reference: "tbx-r-9", Expires: "2026-07-02"}},
 			wantEvents:  processedEvent("tbx-1"),
 		},
 		{
@@ -292,10 +358,21 @@ func attributionCases() []webhookCase {
 			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
 		},
 		{
+			name:       "keeps the plan when an earlier month of the agreement is refunded",
+			body:       webhookEvent("payment.refunded", `{"transaction_id":"old","recurring_payment_reference":"sub","created_at":"2026-05-01T00:00:00Z",`+subjectCustom+`}`),
+			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+		},
+		{
 			name:       "cancellation uses latest payment expiry without a next payment",
 			body:       webhookEvent("recurring-payment.cancellation.requested", `{"reference":"sub","initial_payment":{"transaction_id":"first","custom":{"user_id":1001},"products":[{"expires_at":"2026-01-01T00:00:00Z"}]},"last_payment":{"transaction_id":"last","custom":null,"products":[{"expires_at":"2026-07-20T00:00:00Z"}]}}`),
 			wantStatus: http.StatusNoContent, wantEvents: processedEvent("first"),
 			wantChanges: []appliedChange{{Action: billingrpc.ActionCancelRequested, UserID: 1001, Reference: "sub", Expires: "2026-07-20"}},
+		},
+		{
+			name:       "an ended agreement covers up to its end event",
+			body:       webhookEvent("recurring-payment.ended", `{"reference":"sub","initial_payment":{"transaction_id":"first","created_at":"2026-06-18T00:00:00Z",`+subjectCustom+`}}`),
+			wantStatus: http.StatusNoContent, wantEvents: processedEvent("first"),
+			wantChanges: []appliedChange{{Action: billingrpc.ActionRevoke, UserID: 1001, Reference: "sub", Expires: "2026-07-02"}},
 		},
 		{
 			name:       "ignores provider customer and product identities in favor of Twitch custom data",
@@ -341,15 +418,16 @@ func TestUntrustedPaymentIdentity(t *testing.T) {
 }
 
 func webhookCases() []webhookCase {
-	return slices.Concat(paymentWebhookCases(), recurringWebhookCases(), auditedWebhookCases(), attributionCases())
+	return slices.Concat(paymentWebhookCases(), agreementPaymentCases(), recurringWebhookCases(), auditedWebhookCases(), attributionCases(), returnedPaymentCases(), refundedRenewalCases())
 }
 
 func TestWebhookProcessing(t *testing.T) {
 	for _, tc := range webhookCases() {
 		t.Run(tc.name, func(t *testing.T) {
-			store := &fakeStore{}
+			store := &fakeStore{events: tc.earlier}
 			resp := doWebhook(t, newTestApp(store), tc.body, !tc.badSignature)
 			defer resp.Body.Close()
+			recorded := store.events[len(tc.earlier):]
 
 			assert.Equal(t, tc.wantStatus, resp.StatusCode)
 			if tc.wantBody != "" {
@@ -358,9 +436,9 @@ func TestWebhookProcessing(t *testing.T) {
 				assert.JSONEq(t, tc.wantBody, string(payload))
 			}
 			assert.Equal(t, tc.wantChanges, appliedChanges(store.changes))
-			assert.Equal(t, tc.wantEvents, recordedEvents(store.events))
+			assert.Equal(t, tc.wantEvents, recordedEvents(recorded))
 			if tc.wantError != "" {
-				assert.Contains(t, store.events[0].Error, tc.wantError)
+				assert.Contains(t, recorded[0].Error, tc.wantError)
 			}
 		})
 	}
@@ -374,8 +452,8 @@ func TestDisputeWonOnOneTimePurchaseCarriesBoundedExpiry(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, postWebhook(t, app, `{"id":"evt-dispute-won","type":"payment.dispute.won","date":"2026-07-05T00:00:00+00:00","subject":{"transaction_id":"tbx-1234","created_at":"2026-07-01T00:00:00Z","custom":{"user_id":"1001"},"products":[]}}`))
 
 	assert.Equal(t, []appliedChange{
-		{Action: billingrpc.ActionRevoke, UserID: 1001},
-		{Action: billingrpc.ActionCancelAborted, UserID: 1001, Expires: "2026-08-01"},
+		{Action: billingrpc.ActionRevoke, UserID: 1001, Continues: true},
+		{Action: billingrpc.ActionCancelAborted, UserID: 1001, Expires: "2026-08-01", Reinstates: true},
 	}, appliedChanges(store.changes), "a settled one-time payment must not reinstate premium with no expiry")
 }
 
@@ -440,103 +518,5 @@ func TestWebhookWorkEndsBeforeWriteTimeout(t *testing.T) {
 	for name, deadline := range map[string]time.Time{"billing": applyDeadline, "gift": notifyDeadline} {
 		require.False(t, deadline.IsZero(), name+" must run under a deadline")
 		assert.True(t, deadline.Before(started.Add(WriteTimeout)), name+" deadline must leave room to write the reply")
-	}
-}
-
-func giftCase(id, kind, subject string) string {
-	return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T00:00:00Z","subject":` + subject + `}`
-}
-
-func signedGift(t *testing.T, userID uint64, note string) string {
-	t.Helper()
-	custom := tebex.BasketSpec{UserID: userID, GiftedByID: 804932984, GiftMessage: note}.Attribution(testSecret)
-
-	raw, err := codec.Marshal(custom)
-	require.NoError(t, err)
-	return string(raw)
-}
-
-func TestUntrustedGiftKeepsRecipient(t *testing.T) {
-	signed := signedGift(t, 111, "hi")
-	for _, tc := range []struct {
-		name, fields, reason string
-		claimed              uint64
-	}{
-		{"conflicting senders", `"custom":{"user_id":111,"gifted_by":5},"products":[{"custom":{"gifted_by":"6"}}]`, "unsigned", 5},
-		{"malformed sender", `"custom":{"user_id":111,"gifted_by":"login"}`, "invalid_gifter", 0},
-		{"unsigned sender", `"custom":{"user_id":"111","gifted_by":"804932984","gifted_by_login":"spoof","gift_message":"hi"}`, "unsigned", 804932984},
-		{"changed recipient", `"custom":` + strings.Replace(signedGift(t, 222, "hi"), `"222"`, `"111"`, 1), "bad_sig", 804932984},
-		{"changed sender", `"custom":` + strings.Replace(signed, "804932984", "111222", 1), "bad_sig", 111222},
-		{"changed message", `"custom":` + strings.Replace(signed, "hi", "bye", 1), "bad_sig", 804932984},
-		{"mixed products", `"custom":` + signed + `,"products":[{"custom":{"gifted_by":"7"}}]`, "missing_user_id", 7},
-		{"conflicting signed notes", `"custom":` + signed + `,"products":[{"custom":` + signedGift(t, 111, "other") + `}]`, "conflict", 804932984},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			store := &fakeStore{}
-			core, logs := observer.New(zap.WarnLevel)
-			app := New(store, Config{WebhookSecret: testSecret, ApplyBilling: applyFor(store), NotifyGift: func(context.Context, GiftNotice) error { t.Error("sent unverified gift notification"); return nil }}, zap.New(core))
-			body := webhookEvent("payment.completed", `{"transaction_id":"gift",`+tc.fields+`}`)
-			require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
-			require.Len(t, store.changes, 1)
-			change := store.changes[0]
-			assert.Equal(t, [2]uint64{111, 0}, [2]uint64{change.UserID, change.GifterID})
-			entries := logs.FilterMessage("discarded unverified gift attribution").All()
-			require.Len(t, entries, 1)
-			assert.Equal(t, map[string]any{"webhook_id": "evt-1", "transaction_id": "gift", "user_id": uint64(111), "claimed_gifted_by": tc.claimed, "reason": tc.reason}, entries[0].ContextMap())
-		})
-	}
-}
-
-func TestGiftNotifications(t *testing.T) {
-	idsOnly := giftCase("evt-ids", "payment.completed", `{"transaction_id":"tbx-gift-0","custom":`+signedGift(t, 111, "hi")+`}`)
-	forgedLogin := strings.Replace(signedGift(t, 111, "happy streaming!"), "{", `{"gifted_by_login":"forged",`, 1)
-	gift := giftCase("evt-gift", "payment.completed", `{"transaction_id":"tbx-gift-1","custom":`+forgedLogin+`}`)
-	renewal := giftCase("evt-renew", "recurring-payment.renewed", `{"reference":"sub-1","last_payment":{"transaction_id":"tbx-gift-2","custom":`+signedGift(t, 111, "")+`}}`)
-	self := giftCase("evt-self", "payment.completed", `{"transaction_id":"tbx-3","custom":{"user_id":"222"}}`)
-	selfGift := giftCase("evt-selfgift", "payment.completed", `{"transaction_id":"tbx-4","custom":{"user_id":"333","gifted_by":"333","gifted_by_login":"me"}}`)
-	failing := giftCase("evt-gift-fail", "payment.completed", `{"transaction_id":"tbx-5","custom":`+signedGift(t, 111, "")+`}`)
-	for _, tc := range []struct {
-		name        string
-		bodies      []string
-		notifyErr   error
-		wantChanges int
-		wantGifter  uint64
-		wantNotices []GiftNotice
-	}{
-		{
-			name: "accepts IDs without names", bodies: []string{idsOnly}, wantChanges: 1, wantGifter: 804932984,
-			wantNotices: []GiftNotice{{WebhookID: "evt-ids", RecipientID: 111, GiftedByID: 804932984, GiftMessage: "hi"}},
-		},
-		{
-			name: "notifies the recipient once", bodies: []string{gift}, wantChanges: 1, wantGifter: 804932984,
-			wantNotices: []GiftNotice{{WebhookID: "evt-gift", RecipientID: 111, GiftedByID: 804932984, GiftMessage: "happy streaming!"}},
-		},
-		{name: "skips renewals and self purchases", bodies: []string{renewal, self, selfGift}, wantChanges: 3},
-		{name: "does not fail the webhook when the notification fails", bodies: []string{failing}, notifyErr: context.DeadlineExceeded, wantChanges: 1, wantGifter: 804932984},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			store := &fakeStore{}
-			var notices []GiftNotice
-			app := New(store, Config{
-				WebhookSecret: testSecret,
-				ApplyBilling:  applyFor(store),
-				NotifyGift: func(_ context.Context, n GiftNotice) error {
-					if tc.notifyErr == nil {
-						notices = append(notices, n)
-					}
-					return tc.notifyErr
-				},
-			}, nil)
-
-			for _, body := range tc.bodies {
-				assert.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
-			}
-
-			require.Len(t, store.changes, tc.wantChanges)
-			for _, change := range store.changes {
-				assert.Equal(t, tc.wantGifter, change.GifterID)
-			}
-			assert.Equal(t, tc.wantNotices, notices)
-		})
 	}
 }

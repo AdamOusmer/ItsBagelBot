@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/app/db/modules/repository"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/testdb"
+	"ItsBagelBot/pkg/bus/bustest"
 
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -121,6 +122,40 @@ func TestFeedBoardRanksHighestFirstAndHonoursLimit(t *testing.T) {
 	ranked, err := repo.FeedRanked(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, uint64(3), ranked)
+}
+
+func TestAccountDeletionTakesTheChannelOffTheFeedBoard(t *testing.T) {
+	ten := repository.FeedBoardRow{BroadcasterID: 10, Name: "Ten", Count: 2}
+	twenty := repository.FeedBoardRow{BroadcasterID: 20, Name: "Twenty", Count: 1}
+	for _, tc := range []struct {
+		name    string
+		current int64
+		want    []repository.FeedBoardRow
+	}{
+		{"deleted account", 0, []repository.FeedBoardRow{twenty}},
+		{"account registered again", 101, []repository.FeedBoardRow{ten, twenty}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, repo := setupPersonality(t)
+			ctx := t.Context()
+			feed(t, repo, feeder{ten.BroadcasterID, ten.Name}, 2)
+			fed := feed(t, repo, feeder{twenty.BroadcasterID, twenty.Name}, 1)
+			accounts := openModules(t, client, bustest.NewPublisher())
+			accounts.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return tc.current, nil })
+
+			require.NoError(t, accounts.DeleteAccount(ctx, ten.BroadcasterID, 100))
+
+			board, err := repo.FeedBoard(ctx, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, board)
+			ranked, err := repo.FeedRanked(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, uint64(len(tc.want)), ranked)
+			total, err := repo.FeedTotal(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, fed.Total, total)
+		})
+	}
 }
 
 func TestFeedChannelReadsStandingWithoutBumping(t *testing.T) {

@@ -126,6 +126,7 @@ type AuthRequest struct {
 	Login       string `json:"login"`
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
+	Restore     bool   `json:"restore,omitempty"`
 
 	ActorLogin string `json:"actor_login"`
 	Action     string `json:"action"`

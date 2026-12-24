@@ -349,7 +349,7 @@ func TestBreakerArmsAfterFiveConsecutiveTransportFailures(t *testing.T) {
 
 	h.defs["samehost"] = gossiprpc.FetchDef{
 		Name:     "samehost",
-		URL:      "https://blackhole.invalid/unreachable-but-armed",
+		URL:      "https://BlackHole.invalid/unreachable-but-armed",
 		IsActive: true,
 	}
 	reply := call(t, h, gossiprpc.Request{ChannelID: "ch1", DefID: "samehost"})

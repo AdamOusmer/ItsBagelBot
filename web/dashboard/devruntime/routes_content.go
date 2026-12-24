@@ -239,9 +239,9 @@ func (rt *runtime) setFetchDef(body object) any {
 }
 
 func (rt *runtime) deleteFetch(body object) any {
-	name := text(body, "name")
+	name, label := text(body, "name"), text(body, "label")
 	if text(body, "kind") == "key" {
-		rt.fetchKeys = slices.DeleteFunc(rt.fetchKeys, func(row object) bool { return row["label"] == name })
+		rt.fetchKeys = slices.DeleteFunc(rt.fetchKeys, func(row object) bool { return row["label"] == label })
 	} else {
 		rt.fetchDefs = slices.DeleteFunc(rt.fetchDefs, func(row object) bool { return row["name"] == name })
 	}

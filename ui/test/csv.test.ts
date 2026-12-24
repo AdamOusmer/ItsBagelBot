@@ -8,3 +8,8 @@ test('CSV protects commas, quotes and either newline spelling', () => {
     .toBe('name,note\n"A,B","said ""hello"""\nC,"line\rbreak"\nD,"line\nbreak"\nplain,');
   expect(csvDocument('name', [])).toBe('name');
 });
+
+test('CSV cells always open as text', () => {
+  expect(csvDocument('name', [['=a(1,2)'], ['+1'], ['-1'], ['@a'], ['\ta'], ['\ra'], ['a=b']]))
+    .toBe(`name\n"'=a(1,2)"\n'+1\n'-1\n'@a\n'\ta\n"'\ra"\na=b`);
+});

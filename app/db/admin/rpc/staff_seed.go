@@ -45,13 +45,7 @@ func (s staffSeeder) seedOne(ctx context.Context, id uint64, role adminuser.Role
 		return s.db.AdminUser.Query().Where(adminuser.IDEQ(id)).Only(ctx)
 	})
 	if err == nil {
-		upd := s.db.AdminUser.UpdateOneID(id).SetActive(true)
-		if adminauth.Rank(adminauth.Role(role)) > adminauth.Rank(adminauth.Role(existing.Role)) {
-			upd = upd.SetRole(role)
-		}
-		return dbgate.WithExec(ctx, func(ctx context.Context) error {
-			return upd.Exec(ctx)
-		})
+		return s.raiseRole(ctx, existing, role)
 	}
 	if !ent.IsNotFound(err) {
 		return err
@@ -62,4 +56,13 @@ func (s staffSeeder) seedOne(ctx context.Context, id uint64, role adminuser.Role
 	}
 	s.log.Info("seeded bootstrap staff", zap.Uint64("id", id), zap.String("role", string(role)))
 	return nil
+}
+
+func (s staffSeeder) raiseRole(ctx context.Context, existing *ent.AdminUser, role adminuser.Role) error {
+	if adminauth.Rank(adminauth.Role(role)) <= adminauth.Rank(adminauth.Role(existing.Role)) {
+		return nil
+	}
+	return dbgate.WithExec(ctx, func(ctx context.Context) error {
+		return s.db.AdminUser.UpdateOneID(existing.ID).SetRole(role).Exec(ctx)
+	})
 }

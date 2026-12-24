@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +24,7 @@ import (
 	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/internal/domain/automation"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
@@ -240,7 +243,7 @@ func (p *api) gateURL(ctx context.Context, channelID string, def *gossiprpc.Fetc
 			zap.String("broadcaster", channelID), zap.String("def", def.Name), zap.String("reason", ssrfReason(serr)))
 		return "", gossiprpc.FetchDenied
 	}
-	return strings.ToLower(u.Hostname()), gossiprpc.FetchOK
+	return core.LowerASCII(u.Hostname()), gossiprpc.FetchOK
 }
 
 func ssrfReason(serr error) string {
@@ -405,23 +408,29 @@ func (p *api) fetchUpstream(ctx context.Context, fl *flight) ([]byte, error) {
 		return nil, err
 	}
 
-	fctx, cancel := context.WithTimeout(ctx, upstreamBudget)
-	defer cancel()
-	body, err := p.http.FetchBounded(fctx, core.Request{
-		Method:  http.MethodGet,
-		Path:    fl.def.URL,
-		Headers: headers,
+	return p.callHost(ctx, fl.host, func(ctx context.Context) ([]byte, error) {
+		return p.http.FetchBounded(ctx, core.Request{
+			Method:  http.MethodGet,
+			Path:    fl.def.URL,
+			Headers: headers,
+		})
 	})
-	p.noteOutcome(ctx, fl.host, err)
-	return body, err
 }
 
-func (p *api) noteOutcome(ctx context.Context, host string, err error) {
-	if err != nil && breakerClass(err) {
+func (p *api) callHost(ctx context.Context, host string, send func(context.Context) ([]byte, error)) ([]byte, error) {
+	fctx, cancel := context.WithTimeout(ctx, upstreamBudget)
+	defer cancel()
+	var reached atomic.Bool
+	body, err := send(httptrace.WithClientTrace(fctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { reached.Store(true) },
+	}))
+	switch {
+	case reached.Load() || !breakerClass(err):
+		p.resetFailure(host)
+	case ctx.Err() == nil:
 		p.recordFailure(ctx, host)
-		return
 	}
-	p.resetFailure(host)
+	return body, err
 }
 
 func (p *api) authHeaders(ctx context.Context, channelID, label string) (map[string]string, error) {
@@ -435,24 +444,26 @@ func (p *api) authHeaders(ctx context.Context, channelID, label string) (map[str
 	if err != nil {
 		return nil, fmt.Errorf("resolve fetch key %q: %w", label, err)
 	}
-	if key == "" {
+	if validate.KeyValue(key) != nil {
 		return nil, errKeyMissing
 	}
 	return map[string]string{authHeaderName: "Bearer " + key}, nil
 }
 
+var notHostFailures = []error{
+	core.ErrContentTypeNotAllowed,
+	core.ErrBodyTooLarge,
+	core.ErrTooManyRedirects,
+	core.ErrHTTPSDowngrade,
+	core.ErrWARPDown,
+}
+
 func breakerClass(err error) bool {
 	var ue *core.UpstreamError
-	if errors.As(err, &ue) {
+	if errors.As(err, &ue) || policyDenied(err) {
 		return false
 	}
-	if errors.Is(err, core.ErrContentTypeNotAllowed) || errors.Is(err, core.ErrBodyTooLarge) {
-		return false
-	}
-	if errors.Is(err, core.ErrBlockedAddressPolicy) {
-		return false
-	}
-	return true
+	return !slices.ContainsFunc(notHostFailures, func(target error) bool { return errors.Is(err, target) })
 }
 
 func (p *api) recordFailure(ctx context.Context, host string) {

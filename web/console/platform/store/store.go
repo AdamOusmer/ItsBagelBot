@@ -115,7 +115,7 @@ func (s *SessionStore) Write(ctx context.Context, id string, payload []byte, wri
 }
 
 func (s *SessionStore) Destroy(ctx context.Context, id string) error {
-	return valkey.DelKeys(ctx, s.backend.Client(ctx), s.backend.sessionKey(id))
+	return valkey.DelKeys(context.WithoutCancel(ctx), s.backend.Client(ctx), s.backend.sessionKey(id))
 }
 
 type CacheStore struct {

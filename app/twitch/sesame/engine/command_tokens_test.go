@@ -113,7 +113,7 @@ func TestCommandTokensExpand(t *testing.T) {
 	for _, family := range [][]tokenCase{
 		viewerSpanCases(), viewerLookupCases(), loyaltyTokenCases(), channelCountCases(), channelStreamCases(),
 		channelReadCostCases(), chatterTokenCases(), emoteTokenCases(), randomViewerTokenCases(), usesTokenCases(),
-		quoteTokenCases(), songTokenCases(), timeTokenCases(), counterTokenCases(),
+		quoteTokenCases(), songTokenCases(), timeTokenCases(), counterTokenCases(), outsideTextCases(),
 	} {
 		cases = append(cases, family...)
 	}
@@ -378,6 +378,38 @@ func channelStreamCases() []tokenCase {
 				stream:   &stubStreamInfo{err: errors.New("boom")},
 			},
 			want: "playing something",
+		},
+	}
+}
+
+func outsideTextCases() []tokenCase {
+	stream := &stubStreamInfo{byAddress: map[string]StreamInfoResult{
+		"123/pokimane": {UserFound: true, Live: true, Title: "/announce hi", GameName: "/pin me"},
+	}}
+	quotes := &stubQuotes{byNum: map[uint64]modulesrpc.Quote{5: quoteAt(5, "nice\n/announce hi")}}
+	gossip := &stubGossip{reply: playing("/announce", "The Ovens")}
+	modules := map[string]projection.ModuleView{catalog.ModQuotes: on(), catalog.ModSongqueue: on()}
+
+	return []tokenCase{
+		{
+			name: "another channel's title never starts a slash verb",
+			fix:  tokenFixture{response: "{title:pokimane}", stream: stream},
+			want: "announce hi",
+		},
+		{
+			name: "another channel's game never starts a slash verb",
+			fix:  tokenFixture{response: "{game:pokimane}", stream: stream},
+			want: "pin me",
+		},
+		{
+			name: "a track title never starts a slash verb",
+			fix:  tokenFixture{response: "{song}", modules: modules, gossip: gossip},
+			want: "announce by The Ovens",
+		},
+		{
+			name: "a quote stays on its own line",
+			fix:  tokenFixture{response: "{quote:5}", modules: modules, quotes: quotes},
+			want: "Quote #5: nice/announce hi (2026-01-31)",
 		},
 	}
 }

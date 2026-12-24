@@ -8,7 +8,7 @@
   import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { goto, onNavigate, pushState, replaceState } from '$app/navigation';
-  import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
@@ -26,7 +26,7 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { LOCALES, ensureCatalog, translate, type Locale } from '@bagel/kit/i18n';
   import { localeFlag, SITE_LOGO } from '@bagel/kit/site-links';
-  import { actionPayload } from '@bagel/kit';
+  import { actionPayload, failureText } from '@bagel/kit';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
   import WelcomeScenery from '#lib/components/welcome/WelcomeScenery.svelte';
@@ -36,6 +36,7 @@
   import SpotifySteps from '#lib/components/spotify/SpotifySteps.svelte';
   import { spotifyFeedback, type SpotifyScreen } from '#lib/components/spotify/spotify-setup';
   import { FEATURE_KEYS, PHASE_LABELS, SETUPS, STEP_LABELS, featureOf, flowSteps, parseTour, type Setup } from '#lib/components/welcome/onboarding-flow';
+  import { boardItem } from '#lib/board-storage';
   import { SETUP_FEATURES, isLinkFeature, type SetupFeature } from '#lib/onboarding-features';
   import type { ReplayConfig } from '#lib/session-replay';
 
@@ -45,7 +46,7 @@
   const tr = (key: string, params?: Record<string, string | number>) => translate(locale, key, params);
 
   const MOD_COMMAND = '/mod ItsBagelBot';
-  const TOUR_KEY = 'bb-welcome-tour';
+  const tour = untrack(() => boardItem('bb-welcome-tour', data.board));
   const UNANSWERED = new Set(['emails', 'improve']);
   const SETUP_KEYS = Object.freeze({ 'start-new': 'New', integrate: 'Integrate', import: 'Import', quiet: 'Quiet' });
 
@@ -129,19 +130,12 @@
   }
 
   function saveTour() {
-    try {
-      sessionStorage.setItem(TOUR_KEY, JSON.stringify({ step: stepId, setup, picked, done, skipped, locale }));
-    } catch {}
-  }
-  function clearTour() {
-    try {
-      sessionStorage.removeItem(TOUR_KEY);
-    } catch {}
+    tour.write(JSON.stringify({ step: stepId, setup, picked, done, skipped, locale }));
   }
 
   function readTour() {
     try {
-      return parseTour(sessionStorage.getItem(TOUR_KEY));
+      return parseTour(tour.read());
     } catch {
       return null;
     }
@@ -221,11 +215,6 @@
     stepId = 'type';
   }
 
-  function showSaveError(result: ActionResult) {
-    const detail = result.type === 'failure' && result.status < 500 ? result.data?.error : undefined;
-    saveError = typeof detail === 'string' ? detail : tr('onboarding.saveError');
-  }
-
   const EXIT_MS = 640;
   function finish() {
     if (leaving) return;
@@ -238,7 +227,7 @@
   const VEIL_MS = 420;
   let veiled = $state(false);
   function exitTo(to: string) {
-    clearTour();
+    tour.remove();
     if (locale === bootLocale) {
       goto(to);
       return;
@@ -258,13 +247,13 @@
 
   const finishSubmit: SubmitFunction = () => async ({ result }) => {
     if (result.type === 'redirect') {
-      clearTour();
+      tour.remove();
       destination = result.location;
       showCompletion = true;
       return;
     }
     leaving = false;
-    showSaveError(result);
+    saveError = failureText(result, tr('onboarding.saveError'));
   };
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
@@ -285,7 +274,7 @@
 
 <div class="welcome">
 {#if importActive}
-  <ImportWizard onback={returnFromImport} onexit={exitTo} {locale} />
+  <ImportWizard board={data.board} onback={returnFromImport} onexit={exitTo} {locale} />
 {:else}
 <SetupStage label={tr('onboarding.title')} hero={current.id === 'hello'} {leaving} orbs={false}>
   {#snippet backdrop()}<WelcomeScenery />{/snippet}

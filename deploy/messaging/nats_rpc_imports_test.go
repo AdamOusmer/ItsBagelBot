@@ -88,6 +88,7 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.projector.dashboard.modules.get", "app/twitch/sesame/internal/config ProjectionModulesSubject"},
 		{"rpc.projector.dashboard.commands.get", "app/twitch/sesame/internal/config ProjectionCommandsSubject"},
 		{"rpc.broadcaster.live.get", "app/twitch/sesame/internal/config ProjectionLiveSubject"},
+		{"rpc.commands.restore", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.commands.upsert", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.commands.delete", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.modules.quote.add", "app/twitch/sesame/engine/quotes_rpc.go"},

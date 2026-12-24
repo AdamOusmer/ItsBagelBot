@@ -118,7 +118,15 @@ func runBatchItems(items []outgress.Message, start int, saveNext func(int) error
 }
 
 func retriesSafely(itemType string) bool {
-	return itemType == outgress.TypeRewardUpdate || itemType == outgress.TypeRewardRestore
+	switch itemType {
+	case outgress.TypeRedemptionUpdate, outgress.TypeRewardUpdate, outgress.TypeRewardRestore,
+		outgress.TypePollEnd, outgress.TypePredictionEnd, outgress.TypeRaidCancel,
+		outgress.TypeBan, outgress.TypeTimeout, outgress.TypeUnban, outgress.TypeUnbanResolve, outgress.TypeDelete,
+		outgress.TypeModAdd, outgress.TypeModRemove, outgress.TypeVIPAdd, outgress.TypeVIPRemove,
+		outgress.TypeShieldMode, outgress.TypeChatSettings, outgress.TypeBrandedContent, outgress.TypeChannelUpdate:
+		return true
+	}
+	return false
 }
 
 func runClaimedItem(item outgress.Message, next int, saveNext func(int) error, execute func(outgress.Message) error) error {
@@ -128,7 +136,7 @@ func runClaimedItem(item outgress.Message, next int, saveNext func(int) error, e
 	return execute(item)
 }
 
-// Setting a reward to the same value twice is harmless, so its checkpoint waits for the outcome and a failure retries.
+// Only for items that are harmless to send twice, like a value set again or a settled redemption: the checkpoint waits for the outcome, so a failure sends them again.
 func runRetriedItem(item outgress.Message, next int, saveNext func(int) error, execute func(outgress.Message) error) error {
 	if err := execute(item); err != nil {
 		return err

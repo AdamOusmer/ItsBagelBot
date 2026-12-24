@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -26,7 +27,7 @@ var (
 	ErrFetchHost    = errors.New("fetch url host must be a public dns name (no ip literals, localhost, .local or .internal)")
 	ErrFetchPath    = errors.New("json path segments must be [A-Za-z0-9_-], at most 8 deep")
 	ErrKeyLabel     = errors.New("key label must be 1-32 printable ascii characters")
-	ErrKeyValue     = errors.New("key value must be 1-512 characters")
+	ErrKeyValue     = errors.New("key value must be 1-512 characters without control characters")
 )
 
 func FetchDefName(name string) error {
@@ -98,6 +99,9 @@ func KeyLabel(label string) error {
 
 func KeyValue(value string) error {
 	if len(value) == 0 || len(value) > MaxKeyValueLength {
+		return ErrKeyValue
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
 		return ErrKeyValue
 	}
 	return nil

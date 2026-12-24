@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { reconnectNotice } from '@bagel/kit/visible-stream';
 import type { DeployRun } from '#lib/deploys/types';
 
 export type StreamConn = 'connecting' | 'live' | 'reconnecting';
@@ -16,6 +17,9 @@ type RunConnection = {
 export class RunStream {
   run = $state.raw<DeployRun>() as DeployRun;
   conn = $state<StreamConn>('connecting');
+  private notice = reconnectNotice((shown) => {
+    if (shown) this.conn = 'reconnecting';
+  });
 
   constructor(initial: DeployRun) {
     this.run = initial;
@@ -36,14 +40,16 @@ export class RunStream {
     const source = new EventSource(connection.url);
     connection.source = source;
     source.onopen = () => {
-      if (connection.source === source) this.conn = 'live';
+      if (connection.source !== source) return;
+      this.notice.restored();
+      this.conn = 'live';
     };
     source.addEventListener('run', (event) => {
       if (connection.source === source) this.receive(event as MessageEvent<string>);
     });
     source.onerror = () => {
       if (connection.source !== source || document.hidden) return;
-      this.conn = 'reconnecting';
+      this.notice.lost();
       if (source.readyState !== EventSource.CLOSED) return;
       connection.source = undefined;
       connection.retry = setTimeout(() => this.open(connection), REOPEN_MS);
@@ -53,6 +59,7 @@ export class RunStream {
   connect(url: string): () => void {
     const connection: RunConnection = { url };
     const close = () => {
+      this.notice.restored();
       clearTimeout(connection.retry);
       connection.source?.close();
       connection.source = undefined;

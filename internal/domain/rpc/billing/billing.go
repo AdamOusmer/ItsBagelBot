@@ -23,8 +23,11 @@ type ApplyRequest struct {
 	Action             Action     `json:"action"`
 	OccurredAt         time.Time  `json:"occurred_at"`
 	ExpiresAt          *time.Time `json:"expires_at,omitempty"`
+	ExpiryEstimated    bool       `json:"expiry_estimated,omitempty"`
 	RecurringReference string     `json:"recurring_reference,omitempty"`
 	GifterID           uint64     `json:"gifter_id,omitempty"`
+	Reinstates         bool       `json:"reinstates,omitempty"`
+	AgreementContinues bool       `json:"agreement_continues,omitempty"`
 }
 
 type ApplyReply struct {

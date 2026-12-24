@@ -39,7 +39,7 @@ delivers emails through the app's mail adapter.
 | [main.go](main.go) | Boot, optional checkout/mailer, giveaway dispatcher and HTTP/TLS server. |
 | [web/server.go](web/server.go) | HTTP verification/dispatch, synchronous billing apply, audit and gift callback. |
 | [web/signature.go](web/signature.go), [tebexevent.go](web/tebexevent.go) | Signature check and provider event classification/parsing. |
-| [repository/transactions.go](repository/transactions.go) | Immediate webhook audit insert/update and the billing-history check; this repository is only the webhook log. |
+| [repository/transactions.go](repository/transactions.go) | Immediate webhook audit insert/update, the billing-history check and the events recorded for one transaction; this repository is only the webhook log. |
 | [rpc/checkout.go](rpc/checkout.go) | Basket creation, recipient validation and fail-closed coverage/award guard. |
 | [rpc/billing.go](rpc/billing.go), [giftnotify.go](rpc/giftnotify.go) | Users billing application and best-effort gift notifications/email. |
 | [rpc/giveaways.go](rpc/giveaways.go), [giveaways_campaign.go](rpc/giveaways_campaign.go) | Admin/user views, authorization, preview/freeze/draw/retry. |
@@ -68,6 +68,18 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - Accepted billing events synchronously call Users. Application failure makes
   Tebex retry; webhook audit records can update for the same event identity.
   Gift notification failures are best-effort after entitlement application.
+- A purchase, renewal or trial start is ignored when the webhook log already holds a
+  refund of the same transaction, or a dispute of it that was opened or lost and not
+  won. A renewal that does not name its own payment (`last_payment` is missing or still
+  shows the first payment) is not checked against the first one. A won dispute
+  restores access unless that transaction was refunded. Every recorded delivery
+  counts, including one whose Users call failed. A failed read of the log answers
+  500, so Tebex retries. A refund or won dispute dated at or after the end of the
+  period its payment covered is ignored, so refunding an earlier month keeps the month
+  that is paid now. On a refund, or an opened or lost dispute, the period of that payment
+  never ends earlier than one month after the payment was created, whatever product
+  expiry the event carries. An opened or lost dispute reaches Users whatever month it is
+  for.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens
@@ -108,12 +120,25 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - Gate configuration is in [giveaway/config.go](giveaway/config.go): new awards,
   promotional grants, verified provider rule and provider mutations are independent.
   Disabling new awards must leave recovery/monitoring of selected obligations alive.
-- Checkout guard checks future coverage and pending/active awards under the user
-  lease; unavailable/uncertain dependencies fail closed, preventing duplicate purchases.
+- Checkout guard checks future coverage and undelivered awards (`selected`, `preparing`,
+  `needs_review`) under the user lease; unavailable/uncertain dependencies fail closed,
+  preventing duplicate purchases. A `scheduled` or `active` award blocks only through its
+  Users grant, which is committed before the award becomes `scheduled` and is deleted with
+  the account.
+  When Users still stores a recurring reference without coverage, it asks Tebex and
+  refuses while that agreement renews. An agreement that ended or will not renew never
+  blocks, and neither does one that Tebex does not know (404,
+  `tebex.ErrAgreementNotFound`). Any other failed lookup refuses the checkout. Without
+  the `TEBEX_CHECKOUT_*` credentials this lookup is skipped.
 - Users billing fields and promotional grants are separate: provider cancellation
   must not erase independently committed giveaway access or permanent VIP access.
 - Attributable payment.declined renewals become payment-failed billing events;
   inspect `billingWorkFor`/`declinedRenewal` before treating all declined payments alike.
+  They and ended agreements reach Users with the event time as `expires_at`, which
+  Users compares with the stored expiry when no recurring reference is stored.
+- Only `recurring-payment.ended` ends an agreement. Refunds and disputes also reach Users
+  as a revoke, but with `agreement_continues`, so Users ends the plan and keeps the
+  recurring reference.
 - Do not add outbound Tebex probes to health routes. TLS uses both cert/key env
   paths or neither; missing Resend credentials disable email, not in-app notices.
 

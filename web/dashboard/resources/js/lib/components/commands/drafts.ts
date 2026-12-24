@@ -2,6 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { CommandView, Perm } from '@bagel/kit/types';
+import { boardKey, type BoardId } from '../../board-storage.ts';
 
 export interface CommandDraft {
   command_id?: number;
@@ -39,7 +40,10 @@ export function rebaseDraft(current: CommandDraft, saved: CommandView): CommandD
   return { ...current, edit: true, originalName: saved.name, command_id: saved.command_id, revision: saved.revision };
 }
 
-export type BoardId = string;
+export function removedAsNew(draft: CommandDraft, live?: CommandView): CommandDraft | null {
+  if (!draft.edit || live) return null;
+  return { ...draft, edit: false, originalName: '', command_id: undefined, revision: undefined };
+}
 
 export interface DraftRef {
   board: BoardId;
@@ -47,7 +51,7 @@ export interface DraftRef {
   edit: boolean;
 }
 
-const PREFIX = 'bb-cmd-draft@';
+const DRAFT_NAME = 'bb-cmd-draft';
 const LEGACY_PREFIX = 'bb-cmd-draft:';
 
 export function draftRef(board: BoardId, draft: Pick<CommandDraft, 'originalName' | 'edit'>): DraftRef {
@@ -55,7 +59,7 @@ export function draftRef(board: BoardId, draft: Pick<CommandDraft, 'originalName
 }
 
 export function draftKey(ref: DraftRef): string {
-  return `${PREFIX}${ref.board}:${ref.edit ? ref.name : 'new'}`;
+  return `${boardKey(DRAFT_NAME, ref.board)}:${ref.edit ? ref.name : 'new'}`;
 }
 
 export function discardLegacyDrafts(): void {
@@ -195,7 +199,7 @@ export function hasDraft(ref: DraftRef): boolean {
 
 export function draftedNames(board: BoardId): Set<string> {
   flushDrafts();
-  const prefix = `${PREFIX}${board}:`;
+  const prefix = `${boardKey(DRAFT_NAME, board)}:`;
   const names = new Set<string>();
   try {
     for (let i = 0; i < sessionStorage.length; i++) {

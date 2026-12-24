@@ -5,6 +5,7 @@ package projection
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -346,24 +347,15 @@ func (c *Client) commandsRPC(ctx context.Context, key namedLookup) (commandEntry
 }
 
 func findCommand(commands []Command, lname lookupName) commandEntry {
-	for _, cmd := range commands {
-		if commandMatches(cmd, lname) {
-			return commandEntry{cmd: cmd, found: true}
-		}
+	matches := func(name string) bool { return strings.ToLower(name) == string(lname) }
+	at := slices.IndexFunc(commands, func(cmd Command) bool { return matches(cmd.Name) })
+	if at < 0 {
+		at = slices.IndexFunc(commands, func(cmd Command) bool { return slices.ContainsFunc(cmd.Aliases, matches) })
 	}
-	return commandEntry{found: false}
-}
-
-func commandMatches(cmd Command, lname lookupName) bool {
-	if strings.ToLower(cmd.Name) == string(lname) {
-		return true
+	if at < 0 {
+		return commandEntry{found: false}
 	}
-	for _, alias := range cmd.Aliases {
-		if strings.ToLower(alias) == string(lname) {
-			return true
-		}
-	}
-	return false
+	return commandEntry{cmd: commands[at], found: true}
 }
 
 func commandFromView(v CommandView) Command {

@@ -100,11 +100,15 @@ type ModuleDef struct {
 	Parent           string        `json:"parent,omitempty"`
 	Href             string        `json:"href,omitempty"`
 	DelegateSections []string      `json:"delegateSections,omitempty"`
+	OwnerOnly        bool          `json:"ownerOnly,omitempty"`
 }
 
 func (d ModuleDef) Toggleable() bool { return !d.NotToggleable }
 
 func (d ModuleDef) Delegates() []string {
+	if d.OwnerOnly {
+		return nil
+	}
 	if len(d.DelegateSections) == 0 {
 		return []string{"modules"}
 	}

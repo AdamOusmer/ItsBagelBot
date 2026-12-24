@@ -4,8 +4,10 @@
 package worker
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
@@ -48,20 +50,29 @@ func (w *Worker) applyRewardUpdate(ctx context.Context, payload *outgress.Messag
 }
 
 func (w *Worker) changeReward(ctx context.Context, payload *outgress.Message, change outgress.RewardUpdate) error {
-	if change.ResetOnStreamEnd {
-		if err := w.stageSnapshot(ctx, payload); err != nil {
-			return err
-		}
-	}
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
+	}
+	if change.ResetOnStreamEnd {
+		if err := w.stageSnapshot(ctx, payload, change); err != nil {
+			return err
+		}
 	}
 	patch := rewardUpdatePatch(change)
 	err := w.patchReward(ctx, rewardRef{payload.BroadcasterID, payload.RewardID}, patch)
 	if !change.ResetOnStreamEnd {
 		return err
 	}
-	return w.settleSnapshot(ctx, payload, err)
+	return w.settleSnapshot(ctx, payload, change, err)
+}
+
+func (w *Worker) readReward(ctx context.Context, reward rewardRef) (twitch.CustomReward, error) {
+	var current twitch.CustomReward
+	err := w.guardedCall(ctx, twitch.IdentityBroadcaster, reward.broadcasterID, func(ctx context.Context) (err error) {
+		current, err = w.twitch.GetManageableReward(ctx, reward.broadcasterID, reward.rewardID)
+		return err
+	})
+	return current, err
 }
 
 func (w *Worker) patchReward(ctx context.Context, reward rewardRef, patch twitch.RewardPatch) error {
@@ -83,48 +94,34 @@ func rewardUpdatePatch(change outgress.RewardUpdate) twitch.RewardPatch {
 	return patch
 }
 
-// Staged before the patch so a redelivery after an ambiguous failure never reads a value this change already wrote.
-func (w *Worker) stageSnapshot(ctx context.Context, payload *outgress.Message) error {
+// Saved before the patch: a change that applied without an answer would otherwise be read back as the value to restore.
+func (w *Worker) stageSnapshot(ctx context.Context, payload *outgress.Message, change outgress.RewardUpdate) error {
 	if w.rewardSnapshots == nil {
 		return errRewardSnapshotsUnavailable
 	}
 	reward := rewardRef{payload.BroadcasterID, payload.RewardID}
-	taken, err := w.rewardSnapshots.has(ctx, reward)
-	if err != nil || taken {
+	saved, recordable, err := w.rewardSnapshots.recordable(ctx, reward)
+	if err != nil || !recordable {
 		return err
 	}
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
-	var prior twitch.CustomReward
-	err = w.guardedCall(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, func(ctx context.Context) (err error) {
-		prior, err = w.twitch.GetManageableReward(ctx, payload.BroadcasterID, payload.RewardID)
-		return err
-	})
+	current, err := w.readReward(ctx, reward)
 	if err != nil {
 		return err
 	}
-	snapshot := rewardSnapshot{
-		Enabled:               &prior.IsEnabled,
-		Cost:                  &prior.Cost,
-		Paused:                &prior.IsPaused,
-		GlobalCooldownEnabled: &prior.GlobalCooldownEnabled,
-	}
-	if prior.GlobalCooldownSeconds > 0 {
-		snapshot.GlobalCooldownSeconds = &prior.GlobalCooldownSeconds
-	}
-	return w.rewardSnapshots.stage(ctx, reward, snapshot)
+	return w.rewardSnapshots.stage(ctx, reward, saved.refreshed(current), change)
 }
 
-// Only a patch that worked owes a restore; a staged value left by a failed one must never overwrite a later edit.
-func (w *Worker) settleSnapshot(ctx context.Context, payload *outgress.Message, patchErr error) error {
+func (w *Worker) settleSnapshot(ctx context.Context, payload *outgress.Message, change outgress.RewardUpdate, patchErr error) error {
 	reward := rewardRef{payload.BroadcasterID, payload.RewardID}
 	switch {
 	case patchErr == nil:
-		return w.rewardSnapshots.commit(ctx, reward)
-	case rewardRefused(patchErr), redemptionPermanent(patchErr):
-		if err := w.rewardSnapshots.discard(ctx, reward); err != nil {
-			w.log.Warn("failed to discard staged reward snapshot", zap.String("reward_id", payload.RewardID), zap.Error(err))
+		return w.rewardSnapshots.commit(ctx, reward, change)
+	case rewardUnchanged(patchErr):
+		if err := w.rewardSnapshots.commit(ctx, reward, outgress.RewardUpdate{}); err != nil {
+			w.log.Warn("failed to clear a refused change from the reward snapshot", zap.String("reward_id", payload.RewardID), zap.Error(err))
 		}
 	}
 	return patchErr
@@ -189,6 +186,17 @@ func (w *Worker) rewardUpdateResult(ctx context.Context, payload *outgress.Messa
 
 func rewardRefused(err error) bool {
 	return errors.Is(err, twitch.ErrRewardNotManageable) || errors.Is(err, twitch.ErrRewardNotFound)
+}
+
+func rewardUnchanged(err error) bool {
+	if rewardRefused(err) || admissionDenied(err) {
+		return true
+	}
+	return twitch.Classify(err) != twitch.Retryable
+}
+
+func admissionDenied(err error) bool {
+	return errors.Is(err, errAdmissionUnread) || errors.Is(err, errLifecycleStopped)
 }
 
 func rewardRefusalResult(err error) string {
@@ -269,18 +277,102 @@ func (w *Worker) restoreRewards(ctx context.Context, payload *outgress.Message) 
 
 // Only limiter and store errors return here, for redelivery; a Twitch refusal keeps its snapshot for the next stream end without blocking the other rewards.
 func (w *Worker) restoreReward(ctx context.Context, payload *outgress.Message, rewardID string, snapshot rewardSnapshot) error {
+	reward := rewardRef{payload.BroadcasterID, rewardID}
+	if snapshot.Set == nil {
+		return w.putRewardBack(ctx, payload, reward, snapshot)
+	}
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
-	patch := twitch.RewardPatch{
-		IsEnabled:               snapshot.Enabled,
-		Cost:                    snapshot.Cost,
-		IsPaused:                snapshot.Paused,
-		IsGlobalCooldownEnabled: snapshot.GlobalCooldownEnabled,
-		GlobalCooldownSeconds:   snapshot.GlobalCooldownSeconds,
+	current, err := w.readReward(ctx, reward)
+	if err != nil {
+		return w.finishRestore(ctx, reward, err)
 	}
-	reward := rewardRef{payload.BroadcasterID, rewardID}
-	err := w.patchReward(ctx, reward, patch)
+	return w.putRewardBack(ctx, payload, reward, snapshot.stillSet(current))
+}
+
+func (s rewardSnapshot) refreshed(current twitch.CustomReward) rewardSnapshot {
+	owed := s.stillSet(current)
+	owed.Enabled = cmp.Or(owed.Enabled, &current.IsEnabled)
+	owed.Cost = cmp.Or(owed.Cost, &current.Cost)
+	owed.Paused = cmp.Or(owed.Paused, &current.IsPaused)
+	if owed.GlobalCooldownEnabled != nil {
+		return owed
+	}
+	owed.GlobalCooldownEnabled = &current.GlobalCooldownEnabled
+	if current.GlobalCooldownSeconds > 0 {
+		owed.GlobalCooldownSeconds = &current.GlobalCooldownSeconds
+	}
+	return owed
+}
+
+func (s rewardSnapshot) stillSet(current twitch.CustomReward) rewardSnapshot {
+	if s.Set == nil {
+		return s
+	}
+	set := *s.Set
+	sent := append([]outgress.RewardUpdate{set}, s.Tried...)
+	if !held(sent, func(u outgress.RewardUpdate) *bool { return u.Enabled }, s.Enabled, current.IsEnabled) {
+		s.Enabled, set.Enabled = nil, nil
+	}
+	if !held(sent, func(u outgress.RewardUpdate) *int { return u.Cost }, s.Cost, current.Cost) {
+		s.Cost, set.Cost = nil, nil
+	}
+	if !held(sent, func(u outgress.RewardUpdate) *bool { return u.Paused }, s.Paused, current.IsPaused) {
+		s.Paused, set.Paused = nil, nil
+	}
+	if !held(sent, func(u outgress.RewardUpdate) *int { return u.GlobalCooldownSeconds }, s.savedCooldownSeconds(), activeCooldownSeconds(current)) {
+		s.GlobalCooldownEnabled, s.GlobalCooldownSeconds, set.GlobalCooldownSeconds = nil, nil, nil
+	}
+	s.Set = &set
+	return s
+}
+
+func (s rewardSnapshot) savedCooldownSeconds() *int {
+	if holds(s.GlobalCooldownEnabled, true) {
+		return s.GlobalCooldownSeconds
+	}
+	return new(0)
+}
+
+func held[T comparable](sent []outgress.RewardUpdate, field func(outgress.RewardUpdate) *T, saved *T, current T) bool {
+	return slices.ContainsFunc(sent, func(update outgress.RewardUpdate) bool {
+		if field(update) == nil {
+			return false
+		}
+		return holds(field(update), current) || holds(saved, current)
+	})
+}
+
+func holds[T comparable](set *T, current T) bool {
+	return set != nil && *set == current
+}
+
+func activeCooldownSeconds(reward twitch.CustomReward) int {
+	if !reward.GlobalCooldownEnabled {
+		return 0
+	}
+	return reward.GlobalCooldownSeconds
+}
+
+func (w *Worker) putRewardBack(ctx context.Context, payload *outgress.Message, reward rewardRef, owed rewardSnapshot) error {
+	patch := twitch.RewardPatch{
+		IsEnabled:               owed.Enabled,
+		Cost:                    owed.Cost,
+		IsPaused:                owed.Paused,
+		IsGlobalCooldownEnabled: owed.GlobalCooldownEnabled,
+		GlobalCooldownSeconds:   owed.GlobalCooldownSeconds,
+	}
+	if patch == (twitch.RewardPatch{}) {
+		return w.rewardSnapshots.clear(ctx, reward)
+	}
+	if err := w.takeGeneralHelix(ctx, payload); err != nil {
+		return err
+	}
+	return w.finishRestore(ctx, reward, w.patchReward(ctx, reward, patch))
+}
+
+func (w *Worker) finishRestore(ctx context.Context, reward rewardRef, err error) error {
 	if err == nil || errors.Is(err, twitch.ErrRewardNotFound) {
 		return w.rewardSnapshots.clear(ctx, reward)
 	}
@@ -288,8 +380,8 @@ func (w *Worker) restoreReward(ctx context.Context, payload *outgress.Message, r
 		return err
 	}
 	w.log.Warn("reward restore failed, keeping snapshot for the next stream end",
-		zap.String("broadcaster_id", payload.BroadcasterID),
-		zap.String("reward_id", rewardID),
+		zap.String("broadcaster_id", reward.broadcasterID),
+		zap.String("reward_id", reward.rewardID),
 		zap.Error(err))
 	noticeError(ctx, err)
 	return nil

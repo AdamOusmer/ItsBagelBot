@@ -37,6 +37,7 @@ type tsModuleDef struct {
 	Parent           string                `json:"parent,omitempty"`
 	Href             string                `json:"href,omitempty"`
 	DelegateSections []string              `json:"delegateSections,omitempty"`
+	OwnerOnly        bool                  `json:"ownerOnly,omitempty"`
 }
 
 type tsGiveawayLimits struct {
@@ -97,6 +98,7 @@ func toTSModule(d catalog.ModuleDef) tsModuleDef {
 		Parent:           d.Parent,
 		Href:             d.Href,
 		DelegateSections: d.DelegateSections,
+		OwnerOnly:        d.OwnerOnly,
 	}
 }
 

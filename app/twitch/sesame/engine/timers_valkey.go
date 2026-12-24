@@ -189,7 +189,7 @@ func (s *ValkeyTimerStore) ArmAll(ctx context.Context, broadcasterID uint64) {
 func (s *ValkeyTimerStore) ArmOnline(ctx context.Context, broadcasterID uint64) {
 	var laid []armedTimer
 	s.eachTimer(ctx, broadcasterID, func(at armedTimer) {
-		if at.def.AllowOffline && at.ref.id != "" {
+		if at.ref.id != "" {
 			s.delAuxKey(ctx, at.ref, at.ref.firesKey())
 		}
 		laid = s.armOrLay(ctx, at, laid)
@@ -374,7 +374,7 @@ func (s *ValkeyTimerStore) DisarmAll(ctx context.Context, broadcasterID uint64) 
 		at := armedTimer{ref: timerRef{broadcasterID: broadcasterID, id: td.ID}, def: td, channel: cfg.Timers}
 		s.badEndsAtWarned.Delete(at.ref)
 		s.blankFireWarned.Delete(at.ref)
-		if td.AllowOffline {
+		if td.Enabled && td.AllowOffline {
 			s.delAuxKey(ctx, at.ref, at.ref.firesKey())
 			s.armOne(ctx, at)
 			continue
@@ -414,9 +414,6 @@ func (s *ValkeyTimerStore) moduleTimers(ctx context.Context, broadcasterID uint6
 		idempotency.Fail(ctx, err)
 		s.log.Warn("timers: failed to read module views", module.BIDField(broadcasterID), zap.Error(err))
 	}
-	if state != ModuleOn {
-		return timersConfig{}, false
-	}
 	if len(view.Configs) == 0 {
 		return timersConfig{}, false
 	}
@@ -425,6 +422,9 @@ func (s *ValkeyTimerStore) moduleTimers(ctx context.Context, broadcasterID uint6
 		idempotency.Fail(ctx, err)
 		s.log.Warn("timers: bad config", module.BIDField(broadcasterID), zap.Error(err))
 		return timersConfig{}, false
+	}
+	for i := range cfg.Timers {
+		cfg.Timers[i].Enabled = cfg.Timers[i].Enabled && state == ModuleOn
 	}
 	return cfg, true
 }

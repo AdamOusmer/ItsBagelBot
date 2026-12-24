@@ -359,44 +359,87 @@ func TestDisarmAllRearmsAllowOfflineTimerThatHitItsCap(t *testing.T) {
 	assert.True(t, f.scheduleKeyExists(t, "off"), "a capped offline timer must start again for the offline stretch")
 }
 
-func TestDisarmAllClearsScheduleAndFireKeys(t *testing.T) {
-	cfg := timersConfig{Timers: []timerDef{
-		{ID: "t1", Message: "hi", Interval: 60, Enabled: true, MinChatLines: 5, MaxFires: 3},
-	}}
-	blob, err := codec.Marshal(cfg)
-	require.NoError(t, err)
-	proj := fakeReader{modules: map[string]projection.ModuleView{
-		catalog.ModTimers: {Name: catalog.ModTimers, IsEnabled: true, Configs: blob},
-	}}
-	f := newGateStoreFixture(t, proj)
-	ctx := context.Background()
-
-	f.store.ArmAll(ctx, f.bid)
-	f.addLines(t, 3, time.Second)
-	_, err = pkg_valkey.Incr(ctx, f.store.client, f.ref("t1").firesKey(), timerAuxTTL)
-	require.NoError(t, err)
-	require.True(t, f.scheduleKeyExists(t, "t1"), "precondition: timer must be armed before disarming it")
-
-	f.store.DisarmAll(ctx, f.bid)
-
-	assert.False(t, f.scheduleKeyExists(t, "t1"), "DisarmAll must delete the schedule key")
-	assert.EqualValues(t, 0, f.store.fireCount(ctx, f.ref("t1")), "DisarmAll must delete the fire count")
+func (f gateStoreFixture) switchTimers(on bool) {
+	modules := f.store.proj.(fakeReader).modules
+	view := modules[catalog.ModTimers]
+	view.IsEnabled = on
+	modules[catalog.ModTimers] = view
 }
 
-func TestArmOnlineResetsCappedAllowOfflineTimer(t *testing.T) {
-	td := timerDef{ID: "off", Message: "hi", Interval: 60, Enabled: true, AllowOffline: true, MaxFires: 1}
-	f := offlineFixture(t, td)
-	ctx := context.Background()
-	f.store.tick(ctx, f.armed("off", td))
-	f.store.delAuxKey(ctx, f.ref("off"), f.ref("off").scheduleKey())
-	f.store.tick(ctx, f.armed("off", td))
-	require.EqualValues(t, 1, f.store.fireCount(ctx, f.ref("off")))
-	require.False(t, f.scheduleKeyExists(t, "off"), "precondition: capped timer is stopped")
+func TestDisarmAllClearsScheduleAndFireKeys(t *testing.T) {
+	cases := []struct {
+		name     string
+		timersOn bool
+		timer    timerDef
+	}{
+		{"a live-only timer", true, timerDef{ID: "t1", Message: "hi", Interval: 60, Enabled: true, MinChatLines: 5, MaxFires: 3}},
+		{"a live-only timer while Timers is off", false, timerDef{ID: "t1", Message: "hi", Interval: 60, Enabled: true, MaxFires: 3}},
+		{"an offline timer while Timers is off", false, timerDef{ID: "t1", Message: "hi", Interval: 60, Enabled: true, MaxFires: 3, AllowOffline: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newGateStoreFixture(t, fakeReader{})
+			f.withConfig(t, tc.timer)
+			ctx := context.Background()
+			f.store.ArmAll(ctx, f.bid)
+			f.addLines(t, 3, time.Second)
+			_, err := pkg_valkey.Incr(ctx, f.store.client, f.ref("t1").firesKey(), timerAuxTTL)
+			require.NoError(t, err)
+			require.True(t, f.scheduleKeyExists(t, "t1"), "precondition: timer must be armed before disarming it")
+			f.switchTimers(tc.timersOn)
 
-	f.store.ArmOnline(ctx, f.bid)
+			f.store.DisarmAll(ctx, f.bid)
 
-	assert.EqualValues(t, 0, f.store.fireCount(ctx, f.ref("off")))
-	assert.True(t, f.scheduleKeyExists(t, "off"))
+			assert.False(t, f.scheduleKeyExists(t, "t1"), "DisarmAll must delete the schedule key")
+			assert.EqualValues(t, 0, f.store.fireCount(ctx, f.ref("t1")), "DisarmAll must delete the fire count")
+		})
+	}
+}
+
+func TestArmOnlineResetsCappedTimer(t *testing.T) {
+	for _, td := range []timerDef{
+		{ID: "off", Message: "hi", Interval: 60, Enabled: true, AllowOffline: true, MaxFires: 1},
+		{ID: "live", Message: "hi", Interval: 60, Enabled: true, MaxFires: 1},
+	} {
+		t.Run(td.ID, func(t *testing.T) {
+			f := offlineFixture(t, td)
+			ctx := context.Background()
+			f.store.tick(ctx, f.armed(td.ID, td))
+			f.store.delAuxKey(ctx, f.ref(td.ID), f.ref(td.ID).scheduleKey())
+			f.store.tick(ctx, f.armed(td.ID, td))
+			require.EqualValues(t, 1, f.store.fireCount(ctx, f.ref(td.ID)))
+			require.False(t, f.scheduleKeyExists(t, td.ID), "precondition: capped timer is stopped")
+
+			f.store.ArmOnline(ctx, f.bid)
+
+			assert.EqualValues(t, 0, f.store.fireCount(ctx, f.ref(td.ID)))
+			assert.True(t, f.scheduleKeyExists(t, td.ID))
+		})
+	}
+}
+
+func TestFireCapStartsOverWhenTimersWasOffAtTheStreamChange(t *testing.T) {
+	streamChanges := map[string]func(*ValkeyTimerStore, context.Context, uint64){
+		"the last stream ended":   (*ValkeyTimerStore).DisarmAll,
+		"the next stream started": (*ValkeyTimerStore).ArmOnline,
+	}
+	for name, streamChange := range streamChanges {
+		t.Run(name, func(t *testing.T) {
+			f := newGateStoreFixture(t, fakeReader{})
+			f.withConfig(t, timerDef{ID: "live", Message: "hi", Interval: 60, Enabled: true, MaxFires: 1})
+			ctx := context.Background()
+			_, err := pkg_valkey.Incr(ctx, f.store.client, f.ref("live").firesKey(), timerAuxTTL)
+			require.NoError(t, err)
+
+			f.switchTimers(false)
+			streamChange(f.store, ctx, f.bid)
+			require.False(t, f.scheduleKeyExists(t, "live"), "a timer must stay silent while Timers is off")
+			f.switchTimers(true)
+			f.store.Rearm(ctx, f.bid)
+
+			assert.True(t, f.scheduleKeyExists(t, "live"), "the timer must post again in the new stream")
+		})
+	}
 }
 
 func TestRearmWhileLiveDoesNotResetCappedTimer(t *testing.T) {

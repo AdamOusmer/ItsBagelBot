@@ -12,7 +12,7 @@ import (
 
 func (r *Users) erasureDue(ctx context.Context, reply *usersrpc.LifecycleReply) error {
 	now := time.Now().UTC()
-	rows, err := r.client.LifecycleErasure.Query().Where(lifecycleerasure.CompletedAtIsNil(), lifecycleerasure.NextAttemptAtLTE(now)).Order(ent.Asc(lifecycleerasure.FieldID)).Limit(100).All(ctx)
+	rows, err := r.client.LifecycleErasure.Query().Where(lifecycleerasure.CompletedAtIsNil(), lifecycleerasure.NextAttemptAtLTE(now)).Order(ent.Asc(lifecycleerasure.FieldNextAttemptAt, lifecycleerasure.FieldID)).Limit(100).All(ctx)
 	if err != nil {
 		return err
 	}

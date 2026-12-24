@@ -476,6 +476,8 @@ func TestCacheKeyFormats(t *testing.T) {
 		{[]string{"0", " Ca ", "predicted"}, "0:ca:predicted"},
 		{[]string{"", "kr", "pc"}, ":kr:pc"},
 		{[]string{"solo"}, "solo"},
+		{[]string{" \u212aIM ", "6"}, "\u212aim:6"},
+		{[]string{"\u0130NCI"}, "\u0130nci"},
 	} {
 		assert.Equal(t, tc.want, core.CacheID(tc.parts...), "parts %q", tc.parts)
 	}

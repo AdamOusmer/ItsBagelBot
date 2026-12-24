@@ -20,6 +20,7 @@
   "unknownBuiltin": "Commande intégrée inconnue.",
   "subscriptionsUnavailable": "Impossible d'ouvrir la page de paiement pour le moment. Rien n'a été débité. Attendez une minute, puis réessayez.",
   "subscriptionManagementUnavailable": "Impossible d'ouvrir la gestion des abonnements pour le moment. Votre forfait n'a pas changé. Réessayez plus tard.",
+  "subscriptionStillRunning": "Ce compte a un abonnement Tebex qui peut encore être facturé. Ouvrez « Gérer l'abonnement » pour le vérifier ou l'annuler.",
   "billingOwnerOnly": "Vous n’avez pas accès à la gestion de la facturation.",
   "giftUsername": "Saisissez le nom Twitch à qui offrir le cadeau.",
   "giftUsernameShape": "Ce nom Twitch ne semble pas valide.",

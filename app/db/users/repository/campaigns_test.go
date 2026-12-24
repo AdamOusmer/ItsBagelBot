@@ -41,7 +41,7 @@ func TestCampaignLifecycleGuards(t *testing.T) {
 	ctx := t.Context()
 	campaign := f.draftCampaign(t)
 
-	saved, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: campaign.ID, Name: "Renamed", Content: campaignContent, ActorID: "1"})
+	saved, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: campaign.ID, Revision: campaign.Revision, Name: "Renamed", Content: campaignContent, ActorID: "1"})
 	require.NoError(t, err)
 	_, err = f.repo.CampaignPause(ctx, campaign.ID)
 	require.ErrorIs(t, err, repository.ErrCampaignState)
@@ -51,7 +51,7 @@ func TestCampaignLifecycleGuards(t *testing.T) {
 
 	for name, run := range map[string]func() error{
 		"edit after approval": func() error {
-			_, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: campaign.ID, Name: "Late", Content: campaignContent, ActorID: "1"})
+			_, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: campaign.ID, Revision: saved.Revision, Name: "Late", Content: campaignContent, ActorID: "1"})
 			return err
 		},
 		"approve twice":  func() error { _, err := f.repo.CampaignApprove(ctx, approval); return err },
@@ -81,11 +81,30 @@ func TestCampaignApprovalNeedsCompleteEnglishContent(t *testing.T) {
 	}
 }
 
+func TestCampaignSaveKeepsANewerRevision(t *testing.T) {
+	f := setupConsent(t)
+	ctx := t.Context()
+	loaded := f.draftCampaign(t)
+	newerContent := map[string]consent.CampaignContent{
+		"en": {Subject: "Newer", HTML: "<p>Newer</p>", Text: "Newer"},
+		"fr": {Subject: "Nouveau", HTML: "<p>Nouveau</p>", Text: "Nouveau"},
+	}
+	newer, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: loaded.ID, Revision: loaded.Revision, Name: "Newer", Content: newerContent, ActorID: "1"})
+	require.NoError(t, err)
+	require.Equal(t, loaded.Revision+1, newer.Revision)
+
+	_, err = f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: loaded.ID, Revision: loaded.Revision, Name: "Older", Content: campaignContent, ActorID: "2"})
+	require.ErrorIs(t, err, repository.ErrCampaignState)
+	kept, err := f.repo.CampaignGet(ctx, loaded.ID)
+	require.NoError(t, err)
+	require.Equal(t, newerContent, kept.Content)
+}
+
 func TestCampaignApprovalPinsTheReviewedRevision(t *testing.T) {
 	f := setupConsent(t)
 	ctx := t.Context()
 	reviewed := f.draftCampaign(t)
-	edited, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: reviewed.ID, Name: "Swapped", Content: campaignContent, ActorID: "1"})
+	edited, err := f.repo.CampaignSave(ctx, repository.CampaignDraft{ID: reviewed.ID, Revision: reviewed.Revision, Name: "Swapped", Content: campaignContent, ActorID: "1"})
 	require.NoError(t, err)
 	require.Greater(t, edited.Revision, reviewed.Revision)
 

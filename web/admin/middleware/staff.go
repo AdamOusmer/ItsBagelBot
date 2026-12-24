@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
+	"ItsBagelBot/web/admin/services"
 )
 
 var (
@@ -38,12 +39,17 @@ func StaffGate() web.Middleware {
 		if isPublicRoute(r.URL.Path) {
 			return next(r)
 		}
-		if session.Current(r) == nil {
+		current := session.Current(r)
+		if current == nil {
 			return forms.SeeOther("/login")
 		}
 		if access.RequireAdmin(r) == nil {
 			r.Session().Invalidate()
 			return forms.SeeOther("/login?e=denied")
+		}
+		if services.From(r.Context()).Revocations.IsRevoked(r.Context(), *current) {
+			r.Session().Invalidate()
+			return forms.SeeOther("/login")
 		}
 		return next(r)
 	})

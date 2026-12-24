@@ -20,6 +20,7 @@ type StaffTarget struct {
 	Login       string
 	DisplayName string
 	Role        adminauth.Role
+	Restore     bool
 }
 
 type Roster struct {
@@ -64,6 +65,7 @@ func (s *Services) StaffUpsert(ctx context.Context, actorID string, target Staff
 		Login:       target.Login,
 		DisplayName: target.DisplayName,
 		Role:        string(target.Role),
+		Restore:     target.Restore,
 	}, rpc.WriteTimeout)
 	if err != nil {
 		return nil, err

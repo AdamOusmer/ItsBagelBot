@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"go.laravel.com/inertia"
 	laravelsession "go.laravel.com/session"
 	"go.laravel.com/web"
 )
@@ -19,6 +20,7 @@ const (
 	DeletedCookie    = "bagel_account_deleted"
 	TTL              = 7 * 24 * time.Hour
 	ImpersonationTTL = time.Hour
+	StreamLifetime   = 5 * time.Minute
 )
 
 type Role string
@@ -70,6 +72,13 @@ func Current(r *web.Request) *Session {
 		return nil
 	}
 	return &s
+}
+
+func AccountID(r *web.Request) string {
+	if current := Current(r); current != nil {
+		return current.UserID
+	}
+	return ""
 }
 
 func currentValue(r *web.Request) Session {
@@ -146,5 +155,6 @@ func New(identity Session, ttl time.Duration) Session {
 // Regenerate on sign-in so a planted session id cannot carry over.
 func Start(r *web.Request, s Session) {
 	r.Session().Regenerate()
+	inertia.ClearHistory(r)
 	Put(r, s)
 }

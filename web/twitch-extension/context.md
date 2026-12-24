@@ -76,5 +76,8 @@ Views and paths:
 | `pizza` | Pizza | 300 |
 | `feast` | Feast | 1000 |
 
+- Keep Broadcast off for every Bits product. A receipt names no channel, so any viewer who
+  receives one could use it on another channel. With Broadcast off only the viewer who used the
+  Bits receives it, and other viewers see the snack on stream but not in the extension.
 - The extension secret goes to outgress as `TWITCH_EXTENSION_SECRET`. The client id goes to the
   dashboard as `TWITCH_EXTENSION_CLIENT_ID`, but only once Twitch has approved the extension.

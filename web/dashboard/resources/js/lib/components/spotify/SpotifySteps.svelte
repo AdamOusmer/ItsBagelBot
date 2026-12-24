@@ -52,7 +52,8 @@
   const back = () => onmove(SPOTIFY_SCREENS[index - 1]);
   const next = () => onmove(SPOTIFY_SCREENS[index + 1]);
 
-  let clientId = $derived(setup.app.clientId);
+  const storedClientId = $derived(setup.app.clientId);
+  let clientId = $derived(storedClientId);
   let clientSecret = $state('');
   const formId = $props.id();
   const errorId = `${formId}-error`;

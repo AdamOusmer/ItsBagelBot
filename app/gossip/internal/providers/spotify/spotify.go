@@ -732,7 +732,7 @@ func (p *api) exchange(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyExchangeReply{Error: exchangeError(err)}
 	}
 
-	p.clearDenials(ctx, broadcaster)
+	p.clearDenials(ctx, denialKey(broadcaster), strikesKey(broadcaster, false), strikesKey(broadcaster, true))
 	if refusal := p.accountRefusal(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster}); refusal != "" {
 		return gossiprpc.SpotifyExchangeReply{Error: refusal}
 	}

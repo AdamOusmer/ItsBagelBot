@@ -40,6 +40,5 @@
   "bannedCount": "Für Wünsche gesperrte Zuschauer: {count}.",
   "unbanned": "{name} kann sich wieder Songs wünschen.",
   "listFailed": "Die Liste konnte nicht geändert werden. Versuche es noch einmal.",
-  "listFull": "Die Liste ist voll. Entferne etwas, um mehr hinzuzufügen.",
-  "conflict": "Die Liste wurde in einem anderen Tab geändert. Versuche es noch einmal."
+  "listFull": "Die Liste ist voll. Entferne etwas, um mehr hinzuzufügen."
 }

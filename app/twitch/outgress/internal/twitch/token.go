@@ -166,16 +166,13 @@ func NewStoredUserTokenSource(creds ClientCredentials, fallbackRefresh string, i
 
 	s := &Source{currentRefresh: fallbackRefresh}
 
-	m := minter{creds: creds, s: s, io: io, lease: lease}
+	m := minter{creds: creds, s: s, io: io, lease: lease, seeded: fallbackRefresh != ""}
 
 	s.refresh = func(ctx context.Context) (token string, ttl time.Duration, err error) {
 
-		stored := io.Load(ctx)
+		stored := m.load(ctx)
 		if stored.Err != nil {
 			return "", 0, fmt.Errorf("load stored token: %w", stored.Err)
-		}
-		if stored.RefreshToken != "" {
-			s.setCurrentRefresh(stored.RefreshToken)
 		}
 
 		forbid := ""
@@ -204,10 +201,33 @@ func NewStoredUserTokenSource(creds ClientCredentials, fallbackRefresh string, i
 }
 
 type minter struct {
-	creds ClientCredentials
-	s     *Source
-	io    StoredTokenIO
-	lease MintLease
+	creds  ClientCredentials
+	s      *Source
+	io     StoredTokenIO
+	lease  MintLease
+	seeded bool
+}
+
+func (m minter) load(ctx context.Context) StoredLoad {
+	stored := m.io.Load(ctx)
+	if stored.Err != nil {
+		return stored
+	}
+	if stored.RefreshToken != "" || !m.seeded {
+		m.s.setCurrentRefresh(stored.RefreshToken)
+	}
+	return stored
+}
+
+func (m minter) loginReplaced(ctx context.Context, used string) bool {
+	stored := m.io.Load(ctx)
+	if stored.Err != nil {
+		return false
+	}
+	if stored.RefreshToken == "" {
+		return !m.seeded
+	}
+	return stored.RefreshToken != used
 }
 
 func (s *Source) rearmSkipAdopt(badToken string) {
@@ -233,8 +253,8 @@ const (
 	leaseWaitAttempts = 10
 )
 
-func (m minter) mintOnce(ctx context.Context) (oauthResponse, time.Duration, error) {
-	res, err := postToken(ctx, m.creds.refreshGrant(m.s.getCurrentRefresh()))
+func (m minter) mintOnce(ctx context.Context, used string) (oauthResponse, time.Duration, error) {
+	res, err := postToken(ctx, m.creds.refreshGrant(used))
 	if err != nil {
 		return oauthResponse{}, 0, err
 	}
@@ -268,12 +288,13 @@ func (m minter) mintAndPersist(ctx context.Context, release func()) (string, tim
 	if release == nil {
 		release = func() {}
 	}
-	res, ttl, err := m.mintOnce(ctx)
+	used := m.s.getCurrentRefresh()
+	res, ttl, err := m.mintOnce(ctx, used)
 	if err != nil {
 		release()
 		return "", 0, err
 	}
-	m.persistAsync(res, ttl, release)
+	m.persistAsync(used, res, ttl, release)
 	return res.AccessToken, ttl, nil
 }
 
@@ -299,18 +320,18 @@ func waitTick(ctx context.Context) bool {
 }
 
 func (m minter) pollLeaseOrAdoption(ctx context.Context, forbid string) (token string, ttl time.Duration, done bool, stop bool, err error) {
+	if token, ttl, ok := adoptCandidate(m.load(ctx), forbid); ok {
+		return token, ttl, true, false, nil
+	}
+	if m.s.getCurrentRefresh() == "" {
+		return "", 0, true, false, ErrNoRefreshToken
+	}
 	release, ok, unavailable := m.lease.Acquire(ctx)
 	if ok {
 		token, ttl, err := m.mintAndPersist(ctx, release)
 		return token, ttl, true, false, err
 	}
-	if unavailable {
-		return "", 0, false, true, nil
-	}
-	if token, ttl, ok := adoptCandidate(m.io.Load(ctx), forbid); ok {
-		return token, ttl, true, false, nil
-	}
-	return "", 0, false, false, nil
+	return "", 0, false, unavailable, nil
 }
 
 func adoptableStored(stored StoredLoad) (string, time.Duration, bool) {
@@ -331,7 +352,7 @@ const (
 	persistRetryBackoff = 200 * time.Millisecond
 )
 
-func (m minter) persistAsync(res oauthResponse, ttl time.Duration, release func()) {
+func (m minter) persistAsync(used string, res oauthResponse, ttl time.Duration, release func()) {
 	expiresAt := time.Now().Add(ttl)
 	token := StoredToken{
 		AccessToken:          res.AccessToken,
@@ -339,21 +360,24 @@ func (m minter) persistAsync(res oauthResponse, ttl time.Duration, release func(
 		AccessTokenExpiresAt: &expiresAt,
 		Scopes:               res.Scope,
 	}
-	go m.persist(token, release)
+	go m.persist(used, token, release)
 }
 
-func (m minter) persist(token StoredToken, release func()) {
-	ok := m.persistOnce(token)
+func (m minter) persist(used string, token StoredToken, release func()) {
+	ok := m.persistOnce(used, token)
 	release()
 	for attempt := 1; !ok && attempt < persistAttempts; attempt++ {
 		time.Sleep(persistRetryBackoff)
-		ok = m.persistOnce(token)
+		ok = m.persistOnce(used, token)
 	}
 }
 
-func (m minter) persistOnce(token StoredToken) bool {
+func (m minter) persistOnce(used string, token StoredToken) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), persistTimeout)
 	defer cancel()
+	if m.loginReplaced(ctx, used) {
+		return true
+	}
 	return m.io.Persist(ctx, token) == nil
 }
 

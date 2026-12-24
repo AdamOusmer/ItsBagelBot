@@ -6,6 +6,7 @@
   "err.missing_resp": "@{user} gib bitte eine Antwort für den Befehl an",
   "err.not_found": "@{user} der Befehl {command} wurde nicht gefunden, nutze !cmd add",
   "err.perm_usage": "Verwendung: !cmd perm <name> <everyone|sub|vip|mod|lead_mod|broadcaster>",
+  "err.updating": "@{user} der Befehl {command} wird gerade noch aktualisiert, versuch es in einem Moment erneut",
   "err.usage": "Verwendung: !cmd <add|edit|remove|enable|disable> <name> [response]",
   "link": "@{user} hier findest du die Befehle von {channel}: {url}",
   "page_off": "@{user} die Befehlsliste von {channel} ist nicht öffentlich.",

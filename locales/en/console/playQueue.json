@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Channel point reward",
-    "hint": "Viewers in line redeem this reward to go ahead of everyone who has not used it. Their points come back when they are not in line.",
+    "hint": "Viewers in line redeem this reward to go ahead of everyone who has not used it. Points come back if the viewer is blocked, already first or not in line, or if something goes wrong.",
     "defaultTitle": "Move up the queue",
     "create": "Create reward",
     "saved": "Reward saved.",

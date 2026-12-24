@@ -56,6 +56,8 @@ An older Users pod can omit `terms_version` during rollout. The layout treats th
 
 `/settings` is exempt from the terms gate so owners can manage their email preference. It still checks Twitch scopes. `/consent`, `/auth/*`, billing checkout returns, legal pages and logout bypass the layout gates.
 
+The bot joins a channel only after its owner accepted the terms. The [overview actions](../../web/dashboard/handlers/overview/page.go) that connect, restart or test the bot are refused until then, for the owner and for staff view-as; disconnect always works. The [admin console](../../web/admin/handlers/users/mutations.go) refuses to activate or restart an account that is not onboarded, and unbanning one does not enroll it. Before acceptance, or while the account state cannot be read, the [overview connection check](../../web/dashboard/services/overview.go) reads the stored subscription state without verifying or repairing it. The [admin lookup](../../web/admin/services/users.go) does the same for an account that is not onboarded. In [Users](../../app/db/users/repository/lifecycle_transitions.go), a restored grant, a lifted ban or timeout and a new enable do not start recovery for an account that is not onboarded: it returns to the active state registration gives, and the first join waits for the acceptance. A saved sign-in grant and a [scheduled degraded retry](../../app/db/users/repository/lifecycle_recovery.go) do not start recovery for it either: the account stays degraded with no next attempt. [Storing the acceptance](../../app/db/users/rpc/dashboard.go) resumes a parked or dormant account, however long after sign-up.
+
 ## One-time permission notice
 
 ### Know each grant's scopes (Users owns it)

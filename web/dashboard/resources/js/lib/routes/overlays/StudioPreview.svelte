@@ -28,7 +28,8 @@
     value, label: t(`overlays.studio.${value}`)
   })));
   let backdrop = $state('dark');
-  let tier = $derived(premium);
+  const storedTier = $derived(premium);
+  let tier = $derived(storedTier);
   let replay = $state(0);
   let playing = $state(true);
   let loaded = $state('');

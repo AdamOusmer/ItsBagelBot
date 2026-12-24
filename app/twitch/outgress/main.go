@@ -102,8 +102,6 @@ func main() {
 	premium, standard, system, closeWorkers := d.newLaneWorkers(tw, limiter, registry, batch)
 	defer closeWorkers()
 
-	system.WatchTokenWarm(d.invalidations)
-
 	premiumSub, standardSub, systemSub, closeSubs := d.laneSubscribers()
 	defer closeSubs()
 
@@ -120,6 +118,8 @@ func main() {
 
 	premium.SetFactPublisher(pub)
 	standard.SetFactPublisher(pub)
+
+	system.WatchTokenWarm(d.invalidations)
 
 	d.startChatLanes(ctx, []bus.WeightedLane{
 		{Sub: premiumSub, Subject: cfg.PremiumSubject, Handle: premium.Process, Reserve: cfg.PremiumReserve},

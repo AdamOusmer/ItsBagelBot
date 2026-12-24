@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
+	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
@@ -195,21 +196,39 @@ func (p *Pipeline) floorSuppressed(o *module.Output) bool {
 		p.filterBatch(o)
 		return len(o.Items) == 0
 	}
-	if o.Text == "" {
-		return false
-	}
-	switch o.Type {
-	case outgress.TypeChat, outgress.TypeAnnounce, outgress.TypePin:
-	default:
-		return false
-	}
-	term, hit := moderation.CheckFloor(o.Text)
+	term, hit := moderation.CheckFloor(publicText(o))
 	if hit {
 		p.log.Warn("suppressed outgoing message carrying floor content",
 			zap.String("term", term),
 			zap.String("broadcaster_id", o.BroadcasterID))
 	}
 	return hit
+}
+
+var droppedMarks = strings.NewReplacer("}", "", "|", "")
+
+func publicText(o *module.Output) string {
+	switch o.Type {
+	case outgress.TypeChat, outgress.TypeAnnounce, outgress.TypePin, outgress.TypeChannelUpdate:
+		return o.Text
+	case outgress.TypeClip:
+		return o.To + " " + o.Template + " " + o.Text + " " + droppedMarks.Replace(o.Text)
+	default:
+		return actionText(o.Action)
+	}
+}
+
+func actionText(action any) string {
+	switch a := action.(type) {
+	case outgress.Whisper:
+		return a.Message
+	case outgress.PollCreate:
+		return a.Title + " " + strings.Join(a.Choices, " ")
+	case outgress.PredictionCreate:
+		return a.Title + " " + strings.Join(a.Outcomes, " ")
+	default:
+		return ""
+	}
 }
 
 func (p *Pipeline) publishOutput(ctx context.Context, state *emitState, replayID string, o *module.Output) (bool, error) {

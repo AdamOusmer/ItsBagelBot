@@ -72,6 +72,14 @@ type ChatSettings struct {
 	Duration int    `json:"duration,omitempty"`
 }
 
+const (
+	MaxAnnounceRunes        = 500
+	MaxWhisperRunes         = 500
+	MaxPollTitleRunes       = 60
+	MaxPredictionTitleRunes = 45
+	MaxChoiceRunes          = 25
+)
+
 type Whisper struct {
 	Message string `json:"message"`
 }

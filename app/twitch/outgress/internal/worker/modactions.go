@@ -6,12 +6,12 @@ package worker
 import (
 	"context"
 	"net/url"
-	"strings"
 	"time"
 
 	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/validate"
 
 	"go.uber.org/zap"
 )
@@ -143,6 +143,7 @@ func (w *Worker) processModDelete(ctx context.Context, payload *outgress.Message
 }
 
 func (w *Worker) processShoutout(ctx context.Context, payload *outgress.Message) error {
+	payload.To = validate.NormalizeLogin(payload.To)
 	if payload.To == "" {
 		w.log.Error("dropping shoutout: no target login",
 			zap.String("broadcaster_id", payload.BroadcasterID))
@@ -173,7 +174,7 @@ func (w *Worker) processShoutout(ctx context.Context, payload *outgress.Message)
 }
 
 func (w *Worker) resolveShoutoutTarget(ctx context.Context, payload *outgress.Message) (string, error) {
-	toID, err := w.userIDs.GetOrLoad(ctx, "login:"+strings.ToLower(payload.To),
+	toID, err := w.userIDs.GetOrLoad(ctx, "login:"+payload.To,
 		func(ctx context.Context) (string, error) {
 			return w.resolveTypedLogin(ctx, payload, payload.To)
 		})

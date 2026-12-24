@@ -64,7 +64,7 @@ func (r *Users) RecordVoiceUsage(ctx context.Context, id uint64, record VoiceUsa
 func voiceOwnerQuery(tx *ent.Tx, id uint64) *ent.UserSelect {
 	return tx.User.Query().Where(user.IDEQ(id)).Select(
 		user.FieldID, user.FieldStatus, user.FieldSubscriptionSource, user.FieldSubscriptionExpiresAt,
-		user.FieldIsActive, user.FieldBanned,
+		user.FieldSubscriptionRef, user.FieldIsActive, user.FieldBanned,
 	)
 }
 
@@ -187,6 +187,9 @@ func loadVoicePlan(ctx context.Context, tx *ent.Tx, owner *ent.User, now time.Ti
 	plan := voiceplan.PlanFor(string(owner.Status), owner.SubscriptionSource, owner.IsActive, owner.Banned)
 	if plan != voiceplan.AdminGrant {
 		return plan, nil
+	}
+	if owner.SubscriptionRef != nil {
+		return voiceplan.Premium, nil
 	}
 	covering, err := hasCoveringGrant(ctx, tx.PremiumGrant, owner.ID, now.UTC())
 	if !covering || err != nil {

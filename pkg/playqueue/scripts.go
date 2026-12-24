@@ -23,6 +23,9 @@ end
 local function played(member)
   return games_of(redis.call('HGET', plays, member))
 end
+local function finish(member, now)
+  redis.call('HSET', plays, member, string.format('%d|%d', (played(member)), now))
+end
 local function position(member)
   local rank = redis.call('ZRANK', line, member)
   return rank and rank + 1 or 0
@@ -95,7 +98,9 @@ var boostScript = valkey.NewScript(lineLua + `
 local member, now = ARGV[1], tonumber(ARGV[2])
 local at, total = position(member), redis.call('ZCARD', line)
 if at == 0 then return {1, 0, total, 0} end
-if at == 1 then return {2, 1, total, 0} end
+local head = redis.call('ZRANGE', line, 0, 1, 'WITHSCORES')
+local drawn = ARGV[3] == 'random' and group(head[2]) >= 0 and head[4] and group(head[4]) == group(head[2])
+if at == 1 and not drawn then return {2, 1, total, 0} end
 local boost = redis.call('HINCRBY', boosts, member, 1)
 redis.call('ZADD', line, 'LT', now - boost * GROUP_MS, member)
 touch()
@@ -126,9 +131,7 @@ local function draw()
 end
 local finished = redis.call('ZRANGE', playing, 0, -1)
 redis.call('DEL', playing)
-for _, member in ipairs(finished) do
-  redis.call('HSET', plays, member, string.format('%d|%d', (played(member)), now))
-end
+for _, member in ipairs(finished) do finish(member, now) end
 redis.call('HDEL', state, 'called_at')
 local called = {}
 local function fill()
@@ -171,9 +174,12 @@ return out
 `)
 
 var removeScript = valkey.NewScript(lineLua + `
-local removed = 0
-for _, member in ipairs(ARGV) do
-  if redis.call('ZREM', line, member) + redis.call('ZREM', playing, member) > 0 then
+local now, removed = tonumber(ARGV[1]), 0
+for i = 2, #ARGV do
+  local member = ARGV[i]
+  local seated = redis.call('ZREM', playing, member)
+  if seated == 1 then finish(member, now) end
+  if redis.call('ZREM', line, member) + seated > 0 then
     forget(member)
     removed = removed + 1
   end
@@ -237,6 +243,13 @@ for i, member in ipairs(seated) do kept[i] = redis.call('HGET', entries, member)
 redis.call('UNLINK', line, entries, names)
 for i, member in ipairs(seated) do keep(member, kept[i]) end
 touch()
+return 1
+`)
+
+var startStreamScript = valkey.NewScript(lineLua + `
+for _, member in ipairs(redis.call('ZRANGE', playing, 0, -1)) do forget(member) end
+redis.call('DEL', playing, plays)
+redis.call('HDEL', state, 'called_at')
 return 1
 `)
 

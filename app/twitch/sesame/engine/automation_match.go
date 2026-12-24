@@ -94,14 +94,29 @@ func (p *Pipeline) runKindAutomations(ctx context.Context, mctx *module.Context,
 	if len(triggers) == 0 {
 		return
 	}
-	event := triggers[0].Kind.Extract(mctx.Env.Event)
-	for _, t := range triggers {
-		if compiledPasses(t, event) {
-			match := triggerMatch{plan: t.Plan, event: event, redemption: matchedRedemption(t, mctx.Env.Event)}
-			match.claimReward(mctx, t)
-			p.startAutomation(ctx, mctx, match, emit)
-		}
+	matches := kindMatches(mctx, triggers)
+	shareRedemption(matches, mctx.Redeemed != nil && mctx.Redeemed.Settled)
+	for _, match := range matches {
+		p.startAutomation(ctx, mctx, match, emit)
 	}
+}
+
+func kindMatches(mctx *module.Context, triggers []*automation.CompiledTrigger) []triggerMatch {
+	event := triggers[0].Kind.Extract(mctx.Env.Event)
+	refunded := mctx.Redeemed != nil && mctx.Redeemed.Refunded
+	var matches []triggerMatch
+	for _, t := range triggers {
+		if !compiledPasses(t, event) {
+			continue
+		}
+		match := triggerMatch{plan: t.Plan, event: event, redemption: matchedRedemption(t, mctx.Env.Event)}
+		if refunded && match.redemption != nil {
+			continue
+		}
+		match.claimReward(mctx, t)
+		matches = append(matches, match)
+	}
+	return matches
 }
 
 func compiledPasses(t *automation.CompiledTrigger, event map[string]string) bool {

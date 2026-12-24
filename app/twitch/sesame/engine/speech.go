@@ -121,6 +121,6 @@ func (r SpeechRequest) Subject() SpeechSubject {
 }
 
 func (r SpeechRequest) jobID() string {
-	digest := sha256.Sum256([]byte(string(r.Kind) + ":" + r.TraceID + ":" + r.Identity))
+	digest := sha256.Sum256([]byte(string(r.Kind) + "::" + r.Identity))
 	return hex.EncodeToString(digest[:16])
 }

@@ -40,13 +40,24 @@ var fsReferenceTokens = map[string]SetupCode{
 	"urlfetch": SetupCodeFetch,
 }
 
-var fsLeadingSlash = regexp.MustCompile(`(?i)^\s*/`)
+var fsLeadingSlash = regexp.MustCompile(`(?m)^\s*/`)
+var fsSlashOpening = regexp.MustCompile(`(?im)^/+[a-z]`)
+var fsBareSlashEnd = regexp.MustCompile(`(?:^|\n)/+$`)
+var fsEmptyLineEnd = regexp.MustCompile(`(?:^|\n)$`)
+var fsOptionBreak = regexp.MustCompile(`[,|]`)
 var fsSlashVerb = regexp.MustCompile(`(?i)/[a-z]{1,32}`)
-var fsLoginDecoration = regexp.MustCompile(`[@\s]`)
 
 var fsFiltersWithChannelValues = fsSet("user", "login", "user_id", "reward", "reward_id")
 var fsLoginTargetActions = fsSet("timeout", "ban", "unban", "warn", "shoutout", "points_add", "points_set", "raid", "mod", "vip", "whisper")
-var fsChatTextActions = fsSet("chat", "reply", "announce")
+var fsTimeLeftReplies = []string{"left_reply", "ready_reply"}
+var fsChatTextParams = map[string][]string{
+	"chat":            {"text"},
+	"reply":           {"text"},
+	"announce":        {"text"},
+	"clip":            {"reply"},
+	"countdown_start": fsTimeLeftReplies,
+	"cooldown":        fsTimeLeftReplies,
+}
 var fsPrivilegedActions = fsSet(
 	"ban", "unban", "timeout", "warn", "commercial", "shield", "delete_message", "points_add",
 	"points_set", "set_title", "set_game", "set_tags", "whisper", "poll", "poll_end", "prediction",
@@ -76,10 +87,24 @@ func fsNeutralCondition(condition map[string]any, path string, notes *[]SetupNot
 		*notes = append(*notes, SetupNote{Code: SetupCodeUsersList, Path: path})
 		return fsWithParams(condition, fsNeutralUsers(params))
 	}
+	if typ == "cooldown" {
+		return fsNeutralCooldown(condition, path, notes)
+	}
+	if typ == "compare" {
+		return fsNeutralCompare(condition, path, notes)
+	}
 	if typ == "counter" {
 		*notes = append(*notes, SetupNote{Code: SetupCodeCounter, Path: path, Detail: fsStr(params["name"])})
 	}
 	return condition
+}
+
+func fsNeutralCooldown(condition map[string]any, path string, notes *[]SetupNote) map[string]any {
+	params := fsClone(fsParamsOf(condition))
+	for _, key := range fsSlashParams(condition, path, notes) {
+		delete(params, key)
+	}
+	return fsWithParams(condition, params)
 }
 
 func fsNeutralFilters(filters map[string]any, path string, notes *[]SetupNote) map[string]any {
@@ -130,106 +155,61 @@ func fsNeutralTrigger(def map[string]any, notes *[]SetupNote) map[string]any {
 	return out
 }
 
-func fsHasLiteralLogin(login string) bool {
-	for _, tok := range tmpl.Lex(login) {
-		if tok.Kind == tmpl.KindLiteral && fsLoginDecoration.ReplaceAllString(tok.Text, "") != "" {
-			return true
-		}
+func fsWritten(tok tmpl.Token) []string {
+	if tok.Kind == tmpl.KindLiteral {
+		return []string{tok.Text}
 	}
-	return false
+	if cond, ok := tok.Cond(); ok {
+		return []string{cond.Then, cond.Else}
+	}
+	if (Pure{}).Owns(tok) {
+		return append(strings.Split(tok.Payload, ","), tok.Fallback)
+	}
+	return []string{tok.Fallback}
+}
+
+type fsWriting func(tok tmpl.Token) []string
+
+func fsFlatTokens(text fsTemplate, written fsWriting) []tmpl.Token {
+	return tmpl.Lex(tmpl.Unnest([]string{string(text)}, func(inner []tmpl.Token) []string {
+		out := make([]string, len(inner))
+		for i, tok := range inner {
+			out[i] = fsNestedText(written(tok))
+		}
+		return out
+	})[0])
+}
+
+func fsNestedText(written []string) string {
+	options := fsOptionBreak.Split(strings.Join(written, ","), -1)
+	return strings.Join(append(options, fsLineSoFar(options)), "\n")
+}
+
+func fsNamesViewer(params map[string]any) bool {
+	return fsStr(params["who"]) == "user" || fsTemplateIn(params, "login").writesName()
 }
 
 func fsNeutralLogin(action map[string]any, path string, notes *[]SetupNote) map[string]any {
-	typ := fsStr(action["type"])
-	params := fsParamsOf(action)
-	if !fsLoginTargetActions[typ] || !fsHasLiteralLogin(fsStr(params["login"])) {
+	if !fsLoginTargetActions[fsStr(action["type"])] {
 		return action
 	}
+	params := fsClone(fsParamsOf(action))
+	delete(params, "user_id")
+	withoutID := fsWithParams(action, params)
+	if fsNamesViewer(params) {
+		return fsAwaitingTarget(withoutID, path, notes)
+	}
+	return withoutID
+}
+
+func fsAwaitingTarget(action map[string]any, path string, notes *[]SetupNote) map[string]any {
 	*notes = append(*notes, SetupNote{Code: SetupCodeLoginTarget, Path: path + ".params.login"})
-	out := fsClone(params)
-	out["login"] = SetupLogin
-	return fsDisabled(action, out)
-}
-
-var fsLightsIdentityFields = []string{"device", "sku", "device_name"}
-var fsLightsSceneFields = []string{"scene_id", "scene_name", "scene_type", "scene_instance", "scene_value"}
-
-func fsNeutralLights(params map[string]any) map[string]any {
-	out := fsClone(params)
-	for _, key := range fsLightsIdentityFields {
-		out[key] = setupText
+	params := fsClone(fsParamsOf(action))
+	params["login"] = SetupLogin
+	if _, chosen := params["who"]; chosen {
+		params["who"] = "login"
 	}
-	delete(out, "extra_lights")
-	for _, key := range fsLightsSceneFields {
-		if fsStr(params[key]) != "" {
-			out[key] = setupText
-		}
-	}
-	if fsStr(out["scene_value"]) == setupText {
-		out["scene_value"] = setupSceneValue
-	}
-	return out
-}
-
-var fsNestedAPIFields = []string{"save_as", "on_ok", "on_failure"}
-
-func fsAPIPaths(params map[string]any) map[string]any {
-	out := map[string]any{}
-	for _, key := range fsNestedAPIFields {
-		if v, ok := params[key]; ok {
-			out[key] = v
-		}
-	}
-	return out
-}
-
-func fsNeutralHTTPGet(params map[string]any) map[string]any {
-	out := fsAPIPaths(params)
-	out["url"] = setupURL
-	if jp := fsList(params["json_path"]); len(jp) > 0 {
-		out["json_path"] = params["json_path"]
-	}
-	return out
-}
-
-func fsNeutralRewardUpdate(params map[string]any) map[string]any {
-	out := map[string]any{
-		"reward_id":           setupRewardID,
-		"reset_on_stream_end": params["reset_on_stream_end"] == true,
-	}
-	if v := params["enabled"]; v != nil {
-		out["enabled"] = v
-	} else {
-		out["enabled"] = nil
-	}
-	if v := params["cost"]; v != nil {
-		out["cost"] = v
-	} else {
-		out["cost"] = nil
-	}
-	if b, ok := params["paused"].(bool); ok {
-		out["paused"] = b
-	}
-	if n, ok := params["cooldown_s"].(float64); ok {
-		out["cooldown_s"] = n
-	}
-	return out
-}
-
-type fsExternalRule struct {
-	Code    SetupCode
-	Rewrite func(map[string]any) map[string]any
-}
-
-var fsExternalRules = map[string]fsExternalRule{
-	"lights": {Code: SetupCodeLightsTarget, Rewrite: fsNeutralLights},
-	"http_post": {Code: SetupCodeHTTPTarget, Rewrite: func(p map[string]any) map[string]any {
-		out := fsAPIPaths(p)
-		out["url"] = setupURL
-		return out
-	}},
-	"http_get":      {Code: SetupCodeHTTPTarget, Rewrite: fsNeutralHTTPGet},
-	"reward_update": {Code: SetupCodeRewardTarget, Rewrite: fsNeutralRewardUpdate},
+	return fsDisabled(action, params)
 }
 
 func fsNeutralExternal(action map[string]any, path string, notes *[]SetupNote) map[string]any {
@@ -241,17 +221,31 @@ func fsNeutralExternal(action map[string]any, path string, notes *[]SetupNote) m
 	return fsDisabled(action, rule.Rewrite(fsParamsOf(action)))
 }
 
+func fsSlashParams(item map[string]any, path string, notes *[]SetupNote) []string {
+	params := fsParamsOf(item)
+	var keys []string
+	for _, key := range fsChatTextParams[fsStr(item["type"])] {
+		text := fsStr(params[key])
+		if fsSlashText(text) {
+			*notes = append(*notes, SetupNote{Code: SetupCodeSlashCommand, Path: path + ".params." + key, Detail: fsSlashVerb.FindString(text)})
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 func fsNeutralSlash(action map[string]any, path string, notes *[]SetupNote) map[string]any {
-	typ := fsStr(action["type"])
-	params := fsParamsOf(action)
-	text := fsStr(params["text"])
-	if !fsChatTextActions[typ] || !fsSlashText(text) {
+	return fsAwaitingSetup(action, fsSlashParams(action, path, notes), setupText)
+}
+
+func fsAwaitingSetup(action map[string]any, keys []string, marker string) map[string]any {
+	if len(keys) == 0 {
 		return action
 	}
-	detail := fsSlashVerb.FindString(text)
-	*notes = append(*notes, SetupNote{Code: SetupCodeSlashCommand, Path: path + ".params.text", Detail: detail})
-	out := fsClone(params)
-	out["text"] = setupText
+	out := fsClone(fsParamsOf(action))
+	for _, key := range keys {
+		out[key] = marker
+	}
 	return fsDisabled(action, out)
 }
 
@@ -267,7 +261,36 @@ func fsNoteNamedReferences(action map[string]any, path string, notes *[]SetupNot
 }
 
 func fsSlashText(text string) bool {
-	return fsLeadingSlash.MatchString(text) || slices.ContainsFunc(tmpl.Lex(text), fsChoiceWithSlash)
+	if fsLeadingSlash.MatchString(text) {
+		return true
+	}
+	line := ""
+	for _, tok := range fsFlatTokens(fsTemplate(text), fsWritten) {
+		readings := fsReadings(line, tok)
+		if fsChoiceWithSlash(tok) || slices.ContainsFunc(readings, fsSlashOpening.MatchString) {
+			return true
+		}
+		line = fsLineSoFar(readings)
+	}
+	return false
+}
+
+func fsReadings(line string, tok tmpl.Token) []string {
+	out := fsWritten(tok)
+	for i, text := range out {
+		out[i] = line + text
+	}
+	return out
+}
+
+func fsLineSoFar(readings []string) string {
+	switch {
+	case slices.ContainsFunc(readings, fsBareSlashEnd.MatchString):
+		return "/"
+	case slices.ContainsFunc(readings, fsEmptyLineEnd.MatchString):
+		return ""
+	}
+	return "-"
 }
 
 func fsChoiceWithSlash(tok tmpl.Token) bool {
@@ -379,7 +402,12 @@ func fsUserIDsInObject(obj map[string]any, path string, notes *[]SetupNote) map[
 
 type fsRunRule func(action map[string]any, path string, notes *[]SetupNote) map[string]any
 
-func fsNeutralDefinition(source map[string]any, run fsRunRule) (map[string]any, []SetupNote) {
+type fsNeutralRules struct {
+	run  fsRunRule
+	kept fsKeptNames
+}
+
+func fsNeutralDefinition(source map[string]any, rules fsNeutralRules) (map[string]any, []SetupNote) {
 	var notes []SetupNote
 	cleaned, _ := fsWithoutUserIDs(source, "", &notes).(map[string]any)
 	triggered := fsNeutralTrigger(cleaned, &notes)
@@ -393,9 +421,9 @@ func fsNeutralDefinition(source map[string]any, run fsRunRule) (map[string]any, 
 	base["conditions"] = newConditions
 	walked := fsMapDefinitionActions(base, func(action map[string]any, path string) map[string]any {
 		if fsStr(action["type"]) == "run" {
-			return run(action, path, &notes)
+			return rules.run(action, path, &notes)
 		}
-		return fsNeutralAction(action, path, &notes)
+		return rules.kept.neutral(fsNeutralAction(action, path, &notes), path, &notes)
 	})
 	return fsCompactDefinition(walked), fsDedupeNotes(notes)
 }
@@ -523,7 +551,7 @@ func fsRestrictedDefinition(row FlowExportRow, def map[string]any) map[string]an
 	return out
 }
 
-func fsExportRow(row FlowExportRow, ref string, refs map[string]string) (FlowFileEntry, []SetupNote, []ScrubNote) {
+func fsExportRow(row FlowExportRow, ref string, rules fsNeutralRules) (FlowFileEntry, []SetupNote, []ScrubNote) {
 	def := fsToMap(row.Definition)
 	restricted := fsRestrictedDefinition(row, def)
 	source := fsMapDefinitionActions(restricted, func(action map[string]any, path string) map[string]any {
@@ -532,16 +560,7 @@ func fsExportRow(row FlowExportRow, ref string, refs map[string]string) (FlowFil
 		}
 		return action
 	})
-	run := func(action map[string]any, path string, notes *[]SetupNote) map[string]any {
-		params := fsParamsOf(action)
-		target, ok := refs[fsStr(params["automation_id"])]
-		if ok {
-			return fsWithParams(action, map[string]any{"automation_id": target})
-		}
-		*notes = append(*notes, SetupNote{Code: SetupCodeRunTarget, Path: path})
-		return fsDisabled(action, map[string]any{"automation_id": setupRunTarget})
-	}
-	neutralDef, neutralSetup := fsNeutralDefinition(source, run)
+	neutralDef, neutralSetup := fsNeutralDefinition(source, rules)
 	scrubbedDef, scrubbed := fsScrubDefinition(neutralDef, &neutralSetup)
 	nameFound := []ScrubNote{}
 	name := strings.TrimSpace(fsScrubString(row.Name, "name", fsScrubAt{Type: "name", Found: &nameFound}))
@@ -555,11 +574,11 @@ func fsExportIssues(entry FlowFileEntry) []Issue {
 }
 
 func ExportFlows(rows []FlowExportRow) FlowExport {
-	refs := fsExportRefs(rows)
+	rules := fsExportRules(rows)
 	report := make([]FlowExportReport, 0, len(rows))
 	var flows []FlowFileEntry
 	for i, row := range rows {
-		entry, rowReport := fsExportReported(row, fsExportRef(i), refs)
+		entry, rowReport := fsExportReported(row, fsExportRef(i), rules)
 		report = append(report, rowReport)
 		if len(rowReport.Issues) == 0 {
 			flows = append(flows, entry)
@@ -569,6 +588,24 @@ func ExportFlows(rows []FlowExportRow) FlowExport {
 }
 
 func fsExportRef(i int) string { return fmt.Sprintf("f%d", i+1) }
+
+func fsExportRules(rows []FlowExportRow) fsNeutralRules {
+	refs := fsExportRefs(rows)
+	defs := make([]Definition, len(rows))
+	for i, row := range rows {
+		defs[i] = row.Definition
+	}
+	run := func(action map[string]any, path string, notes *[]SetupNote) map[string]any {
+		params := fsParamsOf(action)
+		target, ok := refs[fsStr(params["automation_id"])]
+		if ok {
+			return fsWithParams(action, map[string]any{"automation_id": target})
+		}
+		*notes = append(*notes, SetupNote{Code: SetupCodeRunTarget, Path: path})
+		return fsDisabled(action, map[string]any{"automation_id": setupRunTarget})
+	}
+	return fsNeutralRules{run: run, kept: fsNamesReadByLogins(defs)}
+}
 
 func fsExportRefs(rows []FlowExportRow) map[string]string {
 	refs := map[string]string{}
@@ -580,8 +617,8 @@ func fsExportRefs(rows []FlowExportRow) map[string]string {
 	return refs
 }
 
-func fsExportReported(row FlowExportRow, ref string, refs map[string]string) (FlowFileEntry, FlowExportReport) {
-	entry, setup, scrubbed := fsExportRow(row, ref, refs)
+func fsExportReported(row FlowExportRow, ref string, rules fsNeutralRules) (FlowFileEntry, FlowExportReport) {
+	entry, setup, scrubbed := fsExportRow(row, ref, rules)
 	issues := fsExportIssues(entry)
 	return entry, FlowExportReport{Name: entry.Name, Setup: fsDedupeNotes(setup), Scrubbed: scrubbed, Issues: issues}
 }

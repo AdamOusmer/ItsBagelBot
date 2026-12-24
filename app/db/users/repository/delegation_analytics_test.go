@@ -23,6 +23,8 @@ func (s delegationStep) apply(t *testing.T, repo *repository.Users) error {
 	t.Helper()
 	ctx := t.Context()
 	switch s.action {
+	case "register":
+		return repo.Register(ctx, repository.Registration{ID: 1001, Username: "owner", DisplayName: "Owner", Email: "owner@example.test"})
 	case "create":
 		return repo.CreateDelegation(ctx, repository.DelegationLink{Token: s.token, OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"commands"}})
 	case "consume":
@@ -37,8 +39,7 @@ func (s delegationStep) apply(t *testing.T, repo *repository.Users) error {
 	case "optout":
 		return repo.OptOutDelegation(ctx, 1001, s.delegate)
 	case "delete":
-		_, err := repo.DeleteDelegationsByOwner(ctx, 1001)
-		return err
+		return repo.Delete(ctx, 1001)
 	}
 	return nil
 }
@@ -46,8 +47,8 @@ func (s delegationStep) apply(t *testing.T, repo *repository.Users) error {
 func TestDelegatingLevelsFollowLiveGrants(t *testing.T) {
 	_, _, repo := setup(t)
 	ctx := t.Context()
-	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "owner", DisplayName: "Owner", Email: "owner@example.test"}))
 	for _, s := range []delegationStep{
+		{action: "register"},
 		{action: "create", token: "first"},
 		{action: "create", token: "first", wantErr: true},
 		{action: "consume", token: "first", delegate: 2001, want: 1},
@@ -63,7 +64,7 @@ func TestDelegatingLevelsFollowLiveGrants(t *testing.T) {
 		{action: "create", token: "third"},
 		{action: "consume", token: "third", delegate: 2003, want: 1},
 		{action: "delete"},
-		{action: "delete"},
+		{action: "register"},
 	} {
 		require.Equal(t, s.wantErr, s.apply(t, repo) != nil, "%+v", s)
 		seed, err := repo.AnalyticsSeed(ctx)

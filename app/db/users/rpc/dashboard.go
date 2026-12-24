@@ -200,7 +200,7 @@ func (d *dashboardRPC) handleGrantSave(ctx context.Context, msg *nats.Msg) {
 			if err := d.repo.UpsertToken(ctx, write); err != nil && !errors.Is(err, repository.ErrBotGrant) {
 				return err
 			}
-			return d.repo.ResumeAfterReconnect(ctx, id)
+			return d.repo.Resume(ctx, id, usersrpc.LifecycleGrantSaved)
 		}})
 }
 
@@ -348,7 +348,11 @@ func (d *dashboardRPC) handleOnboardedSet(ctx context.Context, msg *nats.Msg) {
 	setBoolPref(d, ctx, msg, boolPref[usersrpc.OnboardedSetRequest]{op: "onboarded_set",
 		broadcaster: func(r usersrpc.OnboardedSetRequest) string { return r.BroadcasterUserID },
 		write: func(ctx context.Context, id uint64, r usersrpc.OnboardedSetRequest) error {
-			return d.repo.SetOnboarded(ctx, id, r.Onboarded)
+			err := d.repo.SetOnboarded(ctx, id, r.Onboarded)
+			if err != nil || !r.Onboarded {
+				return err
+			}
+			return d.repo.Resume(ctx, id, usersrpc.LifecycleOnboarded)
 		}})
 }
 
@@ -412,24 +416,9 @@ func (d *dashboardRPC) handleDeleteSelf(ctx context.Context, msg *nats.Msg) {
 		return
 	}
 
-	if err := d.repo.GuardBotGrant(id); err != nil {
-		respondFail(msg, err, botGrantManaged)
-		return
-	}
-
-	log := monitor.TxnLogger(ctx, d.log)
-	delegateIDs, err := d.repo.DeleteDelegationsByOwner(ctx, id)
-	if err != nil {
-		log.Error("delete_self delegations", zap.Error(err))
-		respondFail(msg, err)
-		return
-	}
-	for _, delID := range delegateIDs {
-		d.invalidations.Publish(invalidate.ScopeDelegation, delID)
-	}
 	if err := d.repo.Delete(ctx, id); err != nil {
-		log.Error("delete_self user", zap.Error(err))
-		respondFail(msg, err)
+		monitor.TxnLogger(ctx, d.log).Error("delete_self user", zap.Error(err))
+		respondFail(msg, err, botGrantManaged)
 		return
 	}
 

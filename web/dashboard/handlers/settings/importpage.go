@@ -77,7 +77,13 @@ func newImportCall(r *web.Request) (*importCall, error) {
 	return &importCall{call: base, form: body}, nil
 }
 
-func nightbotToken(r *web.Request) string { return r.CookieValue(nightbotTokenCookie) }
+func nightbotToken(r *web.Request) string {
+	userID, token, _ := strings.Cut(r.CookieValue(nightbotTokenCookie), ":")
+	if userID != session.Current(r).UserID {
+		return ""
+	}
+	return token
+}
 
 func ConnectedSources(r *web.Request) map[importer.Source]bool {
 	connected := map[importer.Source]bool{}

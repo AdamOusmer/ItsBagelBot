@@ -19,6 +19,30 @@ type duelVoice struct {
 	points string
 }
 
+type duelPayout struct {
+	entries int64
+	points  int64
+	balance int64
+}
+
+func (p duelPayout) balanceText() string {
+	if p.entries == 0 {
+		return ""
+	}
+	return strconv.FormatInt(p.balance, 10)
+}
+
+func duelResultText(v duelVoice, st *DuelState, payout duelPayout) string {
+	switch {
+	case st.Result.Outcome == DuelNoShow && payout.entries > 0:
+		return duelNoShowText(v, st)
+	case st.Result.Outcome == DuelWon && st.Kind == DuelPot:
+		return duelAutoWonText(v, st.Owed[0], payout.balanceText())
+	default:
+		return ""
+	}
+}
+
 func duelAutoWonText(v duelVoice, payout DuelStake, balance string) string {
 	key := "duel.auto_won"
 	tokens := []string{"user", payout.Login, "amount", strconv.FormatInt(payout.Stake, 10), "points", v.points}

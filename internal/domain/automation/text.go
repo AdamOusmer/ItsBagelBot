@@ -154,7 +154,7 @@ func splitPick(in TextOperands, intN func(int) int) (string, error) {
 func pickPosition(raw string, parts int, intN func(int) int) (int64, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if strings.EqualFold(trimmed, splitPickRandom) {
-		return int64(intN(parts)), true
+		return int64(intN(max(parts, 1))), true
 	}
 	position, err := strconv.ParseInt(trimmed, 10, 64)
 	if position < 0 {

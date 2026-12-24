@@ -68,13 +68,13 @@ func main() {
 	sweeper := &lapse.Sweeper{Repo: repo, Alphas: clients.alphas}
 	go sweeper.Run(core.Ctx, log)
 
-	deleted := consumers.OnUserDeleted(serviceName, log, repo.DeleteAccount)
+	feedService, feedConn := newFeed(core, repo, clients)
+	defer feedConn.Close()
+	deleted := consumers.OnUserDeleted(serviceName, log, deleteAccount(repo, feedService))
 	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, data.SubjectUserDeleted, deleted, log), "failed to subscribe to user deleted events")
 
 	svcboot.FatalIf(log, bus.Consume(core.Ctx, core.NR, n.Grouped, data.SubjectUserBanned, bannedTts(repo, log), log), "failed to subscribe to user banned events")
 
-	feedService, feedConn := newFeed(core, repo, clients)
-	defer feedConn.Close()
 	usage, err := bus.QueueSubscribeCore(core.Ctx, bus.CoreQueue{
 		Connect: bus.ConnectOverlayFeed, URL: core.NATSURL, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue,
 	}, repo.RecordUsage)

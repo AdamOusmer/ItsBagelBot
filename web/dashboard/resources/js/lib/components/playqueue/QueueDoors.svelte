@@ -15,7 +15,7 @@
   const access = $derived(picked ?? live.current.access);
 
   async function openLine() {
-    if (await live.run('open', { access })) picked = null;
+    if (await live.run('open', { access: picked ?? '' })) picked = null;
   }
 </script>
 

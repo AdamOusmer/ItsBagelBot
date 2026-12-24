@@ -29,7 +29,7 @@ func Account(req gossiprpc.Request) (ID, string) {
 	if a == "" {
 		return ID{}, "missing account"
 	}
-	return ID{Display: a, Key: strings.ToLower(a)}, ""
+	return ID{Display: a, Key: core.CacheID(a)}, ""
 }
 
 func Channel(req gossiprpc.Request) (ID, string) {

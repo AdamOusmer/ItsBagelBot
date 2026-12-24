@@ -397,7 +397,7 @@ func PlanFlowImport(text string, ctx FlowImportContext, selected []int) FlowImpo
 		rawEntries[i] = fsParseEntry(raw, i, seenRefs)
 	}
 	candidates := make([]FlowImportEntry, len(rawEntries))
-	for i, entry := range rawEntries {
+	for i, entry := range fsNeutralEntries(rawEntries) {
 		if entry.Status == "ready" && !fsSelected(selected, entry.Index) {
 			candidates[i] = fsEmptied(entry, "skipped", nil)
 		} else {

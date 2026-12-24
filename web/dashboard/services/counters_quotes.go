@@ -8,8 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/pkg/catalog"
@@ -99,33 +97,34 @@ func (s *Services) ReadQuotes(ctx context.Context, userID twitchID) (QuotesView,
 }
 
 func (s *Services) AddQuote(ctx context.Context, userID string, draft QuoteDraft) (modulesrpc.Quote, error) {
-	reply, err := s.quoteCall(ctx, "add", modulesrpc.QuoteRequest{UserID: userID, Text: draft.Text, AddedBy: draft.AddedBy, CreatedAt: draft.CreatedAt})
+	return savedQuote(s.quoteCall(ctx, "add", modulesrpc.QuoteRequest{UserID: userID, Text: draft.Text, AddedBy: draft.AddedBy, CreatedAt: draft.CreatedAt}))
+}
+
+func savedQuote(reply modulesrpc.QuoteReply, err error) (modulesrpc.Quote, error) {
 	if err != nil {
 		return modulesrpc.Quote{}, err
 	}
 	if reply.Quote == nil {
-		return modulesrpc.Quote{}, errors.New("quote add returned no row")
+		return modulesrpc.Quote{}, errors.New("quote save returned no row")
 	}
 	return *reply.Quote, nil
+}
+
+func (s *Services) changeQuote(ctx context.Context, verb string, req modulesrpc.QuoteRequest) (modulesrpc.QuoteReply, error) {
+	reply, err := s.quoteCall(ctx, verb, req)
+	if err == nil && !reply.Found {
+		err = &rpc.Error{Message: fmt.Sprintf("quote %s: #%d does not exist", verb, req.Number), Code: rpc.CodeNotFound}
+	}
+	return reply, err
 }
 
 func (s *Services) EditQuote(ctx context.Context, userID string, number uint64, draft QuoteDraft) (modulesrpc.Quote, error) {
-	reply, err := s.quoteCall(ctx, "edit", modulesrpc.QuoteRequest{UserID: userID, Number: number, Text: draft.Text, CreatedAt: draft.CreatedAt})
-	if err != nil {
-		return modulesrpc.Quote{}, err
-	}
-	if !reply.Found {
-		return modulesrpc.Quote{}, &rpc.Error{Message: fmt.Sprintf("quote edit: #%d does not exist", number), Code: rpc.CodeNotFound}
-	}
-	if reply.Quote == nil {
-		return modulesrpc.Quote{}, errors.New("quote edit returned no row")
-	}
-	return *reply.Quote, nil
+	return savedQuote(s.changeQuote(ctx, "edit", modulesrpc.QuoteRequest{UserID: userID, Number: number, Text: draft.Text, CreatedAt: draft.CreatedAt}))
 }
 
-func (s *Services) RemoveQuote(ctx context.Context, userID string, number uint64) (bool, error) {
-	reply, err := s.quoteCall(ctx, "remove", modulesrpc.QuoteRequest{UserID: userID, Number: number})
-	return reply.Found, err
+func (s *Services) RemoveQuote(ctx context.Context, userID string, number uint64, text string) error {
+	_, err := s.changeQuote(ctx, "remove", modulesrpc.QuoteRequest{UserID: userID, Number: number, Text: text})
+	return err
 }
 
 func (s *Services) SetQuotesEnabled(ctx context.Context, userID string, enabled bool) error {
@@ -135,12 +134,4 @@ func (s *Services) SetQuotesEnabled(ctx context.Context, userID string, enabled 
 
 func (s *Services) SetQuotePerm(ctx context.Context, userID string, kind QuoteKind, perm string) error {
 	return s.PatchModuleConfig(ctx, userID, catalog.ModQuotes, map[string]any{string(kind): perm})
-}
-
-func (s *Services) SetQuoteDisabledTriggers(ctx context.Context, userID, raw string) (string, error) {
-	def, _ := catalog.Module(catalog.ModQuotes)
-	disabled := slices.Collect(maps.Keys(catalog.ParseDisabledTriggers(raw)))
-	normalized := catalog.FormatDisabledTriggers(disabled, def.AllowedTriggers())
-	err := s.PatchModuleConfig(ctx, userID, catalog.ModQuotes, map[string]any{catalog.DisabledTriggersKey: normalized})
-	return normalized, err
 }

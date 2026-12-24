@@ -107,16 +107,36 @@ func TestAppendKeepsCallerBufferWithoutAllocating(t *testing.T) {
 	}))
 }
 
-func TestNormalizeName(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"  !Deaths  ", "deaths"},
-		{"  ", ""},
-		{"A.B", "a.b"},
-		{"!!twice", "!twice"},
+func TestNormalizeNameAndLeadingTokenInJSON(t *testing.T) {
+	name, token := tmpl.NormalizeName, tmpl.LeadingTokenInJSON
+	tests := []struct {
+		read     func(string) string
+		in, want string
+	}{
+		{name, "  !Deaths  ", "deaths"},
+		{name, "  ", ""},
+		{name, "A.B", "a.b"},
+		{name, "!!twice", "!twice"},
+		{token, `{count},"b":1}`, "{count}"},
+		{token, `{args}{count}`, "{args}"},
+		{token, `{math:2+3}000}`, "{math:2+3}"},
+		{token, `{game:{touser}|{user}}]`, "{game:{touser}|{user}}"},
+		{token, `{math:{math:{math:2+3}*2}*2}}`, "{math:{math:{math:2+3}*2}*2}"},
+		{token, `{1|"a b"}}`, `{1|"a b"}`},
+		{token, `{é}`, "{é}"},
+		{token, `{"a":{count}}`, ""},
+		{token, `{ "a":1}`, ""},
+		{token, "{\n\t\"a\":1}", ""},
+		{token, `{{count}}`, ""},
+		{token, `{}`, ""},
+		{token, `{`, ""},
+		{token, `{math:{count}`, ""},
+		{token, `5{count}`, ""},
+		{token, ``, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.in, func(t *testing.T) {
-			assert.Equal(t, tc.want, tmpl.NormalizeName(tc.in))
+			assert.Equal(t, tc.want, tc.read(tc.in))
 		})
 	}
 }

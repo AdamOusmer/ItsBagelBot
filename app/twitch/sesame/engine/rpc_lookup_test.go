@@ -123,6 +123,43 @@ func requireLookupRetry(t *testing.T, lookup func(context.Context) (bool, error)
 	require.LessOrEqual(t, retry.After, before)
 }
 
+func TestLookupsAskForTheLoginTheyKeepTheAnswerUnder(t *testing.T) {
+	var asked []string
+	follows := cache.New[FollowageResult](100, time.Minute)
+	defer follows.Close()
+	followage := &FollowageRPC{rpc: newCachedRPC(follows,
+		func(_ context.Context, req outgressrpc.FollowageRequest) (outgressrpc.FollowageReply, error) {
+			asked = append(asked, req.TargetLogin)
+			return outgressrpc.FollowageReply{UserFound: true}, nil
+		}, decodeFollowage)}
+	ages := cache.New[AccountAgeResult](100, time.Minute)
+	defer ages.Close()
+	accountAge := &AccountAgeRPC{rpc: newCachedRPC(ages,
+		func(_ context.Context, req outgressrpc.AccountAgeRequest) (outgressrpc.AccountAgeReply, error) {
+			asked = append(asked, req.TargetLogin)
+			return outgressrpc.AccountAgeReply{UserFound: true}, nil
+		}, decodeAccountAge)}
+
+	for name, lookup := range map[string]func(login string) error{
+		"followage": func(login string) error {
+			_, err := followage.Lookup(t.Context(), FollowageQuery{BroadcasterID: "channel", TargetLogin: login})
+			return err
+		},
+		"account age": func(login string) error {
+			_, err := accountAge.Lookup(t.Context(), "", login)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			asked = nil
+			for _, login := range []string{"\u212aim", "@Kim", "kim"} {
+				require.NoError(t, lookup(login))
+			}
+			assert.Equal(t, []string{"kim"}, asked)
+		})
+	}
+}
+
 func TestUptimeLookupSurfacesRPCError(t *testing.T) {
 	results := cache.New[UptimeResult](100, 30*time.Second)
 	u := &UptimeRPC{rpc: newCachedRPC(results,

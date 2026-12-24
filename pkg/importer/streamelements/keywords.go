@@ -4,8 +4,10 @@
 package streamelements
 
 import (
+	"slices"
 	"strings"
 
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 )
 
@@ -31,12 +33,21 @@ func (r retitle) apply(diags []importer.Diagnostic) {
 }
 
 func (s *parseState) keywordsToTriggers(d *commandDraft) {
-	if disabledUpstream(d.c) {
+	if disabledUpstream(d.c) || !hasKeywords(d.c) {
+		return
+	}
+	if d.perm != catalog.PermEveryone {
+		s.warn(-1, finding{codeTriggerAccessSkipped,
+			"command " + importer.Quote(d.name) + " requires accessLevel " + importer.JSNumber(d.c.accessLevel) + " (" + levelLabel(d.c.accessLevel) + "); its keywords were skipped because trigger words answer everyone"})
 		return
 	}
 	for _, kw := range d.c.keywords {
 		s.appendKeywordTrigger(kw, d)
 	}
+}
+
+func hasKeywords(c botCommand) bool {
+	return slices.ContainsFunc(c.keywords, func(kw string) bool { return importer.TrimJS(kw) != "" })
 }
 
 func (s *parseState) appendKeywordTrigger(kw string, d *commandDraft) {

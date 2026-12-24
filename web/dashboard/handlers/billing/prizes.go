@@ -6,11 +6,12 @@ package billing
 import (
 	"slices"
 
+	giveawaysrpc "ItsBagelBot/internal/domain/rpc/giveaways"
+
 	"ItsBagelBot/web/dashboard/services"
 )
 
-var pendingPrizeStates = []string{"selected", "preparing", "needs_review", "scheduled", "active"}
-
-func hasPendingPrize(prizes []services.PrizeAward) bool {
-	return slices.ContainsFunc(prizes, func(prize services.PrizeAward) bool { return slices.Contains(pendingPrizeStates, prize.State) })
+func hasUndeliveredPrize(prizes []services.PrizeAward) bool {
+	undelivered := giveawaysrpc.UndeliveredAwardStates()
+	return slices.ContainsFunc(prizes, func(prize services.PrizeAward) bool { return slices.Contains(undelivered, prize.State) })
 }

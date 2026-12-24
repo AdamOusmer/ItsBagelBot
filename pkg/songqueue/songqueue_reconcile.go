@@ -199,6 +199,7 @@ type songRetention struct {
 	lastMatch  int
 	shortQueue bool
 	cutoff     int64
+	idleCutoff int64
 }
 
 func (r songRetention) keep(entry SongEntry, index int) bool {
@@ -212,7 +213,7 @@ func (r songRetention) keep(entry SongEntry, index int) bool {
 		return false
 	}
 	if !r.shortQueue {
-		return true
+		return !playedThrough(entry, entry.DurationMS, r.idleCutoff)
 	}
 	if entry.SentAt > 0 {
 		return entry.SentAt >= r.cutoff
@@ -231,6 +232,7 @@ func reconcileUpcomingSongs(d *songQueueDoc, player PlayerQueueIDs, now time.Tim
 		lastMatch:  lastMatch,
 		shortQueue: len(upcomingIDs) < 20,
 		cutoff:     now.Add(-15 * time.Second).UnixMilli(),
+		idleCutoff: now.Add(-idleRetireSlack).UnixMilli(),
 	}
 	if player.CurrentID != "" {
 		retention.observedMS = player.ObservedAt / 1_000_000

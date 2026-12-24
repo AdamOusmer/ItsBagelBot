@@ -4,10 +4,13 @@
 package deploys
 
 import (
+	"context"
 	"net/http"
 	"time"
 
 	"go.laravel.com/web"
+
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/services"
@@ -19,7 +22,7 @@ func refusedStream(status int, message string) *web.Response {
 	return web.JSON(map[string]string{"message": message}).WithStatus(status)
 }
 
-func relay(r *web.Request, feed *services.RunFeed, snapshot *services.DeployRun, send func(web.Event) error) error {
+func relay(ctx context.Context, feed *services.RunFeed, snapshot *services.DeployRun, send func(web.Event) error) error {
 	last := int64(-1)
 	emit := func(run *services.DeployRun) error {
 		if run.Seq <= last {
@@ -33,7 +36,7 @@ func relay(r *web.Request, feed *services.RunFeed, snapshot *services.DeployRun,
 	}
 	for {
 		select {
-		case <-r.Done():
+		case <-ctx.Done():
 			return nil
 		case run := <-feed.Runs():
 			if err := emit(run); err != nil {
@@ -59,7 +62,9 @@ func stream(r *web.Request) *web.Response {
 		KeepAlive:       keepAlive,
 		WithoutEndEvent: true,
 		Stream: func(send func(web.Event) error) error {
-			return relay(r, feed, snapshot, send)
+			ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+			defer cancel()
+			return relay(ctx, feed, snapshot, send)
 		},
 	}.Response()
 }

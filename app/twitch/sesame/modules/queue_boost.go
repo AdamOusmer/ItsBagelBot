@@ -43,28 +43,26 @@ func (h queueHost) redeemed(ctx context.Context, emit module.Emit) error {
 		return nil
 	}
 	ev.Claim(h.c)
+	h.c.Redeemed.Settled = true
 	h = h.speakFor(lane.Mention{UserID: ev.UserID, UserLogin: ev.UserLogin, UserName: ev.UserName})
-	answer, status := h.spendReward(ctx)
+	answer, moved := h.spendReward(ctx)
 	h.say(emit, answer)
-	emitRedemptionStatus(emit, ev, status)
+	if !moved {
+		ev.Refund(h.c.Redeemed, emit)
+		return nil
+	}
+	emit(ev.Resolve(outgress.RedemptionFulfilled))
 	return nil
 }
 
-func (h queueHost) spendReward(ctx context.Context) (answer, status string) {
+func (h queueHost) spendReward(ctx context.Context) (answer string, moved bool) {
 	if h.cfg.Blocks(h.viewer()) {
-		return h.render("", "queue.join.blocked"), outgress.RedemptionCanceled
+		return h.render("", "queue.join.blocked"), false
 	}
-	result, err := h.d.Queue.Boost(ctx, h.c.BroadcasterID, playqueue.BoostRequest{Viewer: h.viewer(), Now: h.now})
+	result, err := h.d.Queue.Boost(ctx, h.c.BroadcasterID, playqueue.BoostRequest{Viewer: h.viewer(), Order: h.cfg.Order, Now: h.now})
 	if err != nil {
 		h.d.Log.Warn("queue: reward boost failed", h.c.BID(), zap.Error(err))
-		return h.render("", "queue.boost.failed"), outgress.RedemptionCanceled
+		return h.render("", "queue.boost.failed"), false
 	}
-	if result.Outcome == playqueue.BoostMoved {
-		return h.boostAnswer(result), outgress.RedemptionFulfilled
-	}
-	return h.boostAnswer(result), outgress.RedemptionCanceled
-}
-
-func (h queueHost) streamStarted(ctx context.Context, _ module.Emit) error {
-	return h.d.Queue.StartStream(ctx, h.c.BroadcasterID)
+	return h.boostAnswer(result), result.Outcome == playqueue.BoostMoved
 }

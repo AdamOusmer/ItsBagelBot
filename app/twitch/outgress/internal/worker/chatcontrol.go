@@ -14,8 +14,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const whisperMaxRunes = 500
-
 type chatMode struct {
 	flag        string
 	durationKey string
@@ -89,7 +87,7 @@ func (w *Worker) processWhisper(ctx context.Context, payload *outgress.Message) 
 	if err != nil || targetID == "" {
 		return err
 	}
-	message := utils.TruncateRunes(req.Message, whisperMaxRunes)
+	message := utils.TruncateRunes(req.Message, outgress.MaxWhisperRunes)
 	return w.asModerator(ctx, payload, func(ctx context.Context, botID string) error {
 		return w.twitch.SendWhisper(ctx, payload.BroadcasterID, twitch.WhisperRequest{FromID: botID, ToID: targetID, Message: message})
 	})

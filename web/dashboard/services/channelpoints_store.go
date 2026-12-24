@@ -14,8 +14,11 @@ import (
 	"go.uber.org/zap"
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
+
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 type (
@@ -168,17 +171,23 @@ func (s *Services) ReadRewards(ctx context.Context, userID string) (RewardsView,
 	return RewardsView{Enabled: row.IsEnabled, Rewards: decodeRewards(row.Configs)}, nil
 }
 
-func (s *Services) writeRewards(ctx context.Context, userID string, enabled bool, rewards []Reward) error {
-	var value any
-	if len(rewards) > 0 {
-		value = rewards
+func (s *Services) editRewards(ctx context.Context, userID string, edit func(*RewardsView)) error {
+	patch := func(rows []contract.ModuleView) (ModulePatch, error) {
+		view, err := editableRewards(rows)
+		if err != nil {
+			return ModulePatch{}, err
+		}
+		edit(&view)
+		var value any
+		if len(view.Rewards) > 0 {
+			value = view.Rewards
+		}
+		return ModulePatch{IsEnabled: view.Enabled, Partial: map[string]any{"rewards": value}}, nil
 	}
-	_, err := s.PatchModule(ctx, ModulePatch{
-		UserID:    userID,
-		Name:      catalog.ModChannelpoints,
-		IsEnabled: enabled,
-		Partial:   map[string]any{"rewards": value},
-	})
+	err := s.editModule(ctx, userID, catalog.ModChannelpoints, patch)
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return s.editModule(ctx, userID, catalog.ModChannelpoints, patch)
+	}
 	return err
 }
 
@@ -201,45 +210,54 @@ func (s *Services) CreateReward(ctx context.Context, userID string, draft Reward
 		return RewardResult{Failure: failure}, err
 	}
 	created := mergeTwitch(remote, draft)
-	current, err := s.ReadRewards(ctx, userID)
+	err = s.editRewards(ctx, userID, func(view *RewardsView) {
+		view.Enabled = len(view.Rewards) == 0 || view.Enabled
+		view.Rewards = append(view.Rewards, created)
+	})
 	if err != nil {
-		return RewardResult{}, err
-	}
-	enabled := len(current.Rewards) == 0 || current.Enabled
-	if err := s.writeRewards(ctx, userID, enabled, append(current.Rewards, created)); err != nil {
 		return RewardResult{}, err
 	}
 	s.ensureRewardCounter(ctx, userID, created)
 	return RewardResult{Reward: &created}, s.PublishEventSubEnsureOptional(ctx, userID)
 }
 
-func replaceOrAppend(rewards []Reward, updated Reward) []Reward {
-	for i := range rewards {
-		if rewards[i].ID == updated.ID {
-			if updated.Extra == nil {
-				updated.Extra = rewards[i].Extra
-			}
-			rewards[i] = updated
-			return rewards
-		}
+func replaceReward(rewards []Reward, updated Reward) []Reward {
+	at := slices.IndexFunc(rewards, func(r Reward) bool { return r.ID == updated.ID })
+	if at < 0 {
+		return rewards
 	}
-	return append(rewards, updated)
+	if updated.Extra == nil {
+		updated.Extra = rewards[at].Extra
+	}
+	rewards[at] = updated
+	return rewards
+}
+
+func (s *Services) missingReward(ctx context.Context, userID string, id RewardID) (*RewardFailure, error) {
+	stored, err := s.RewardsForEditing(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if _, found := stored.FindReward(id); !found {
+		return &RewardFailure{Code: domainrpc.CodeNotFound}, nil
+	}
+	return nil, nil
 }
 
 func (s *Services) UpdateReward(ctx context.Context, userID string, draft Reward) (RewardResult, error) {
 	if draft.ID == "" {
 		return RewardResult{Failure: &RewardFailure{Error: "missing reward id"}}, nil
 	}
+	if failure, err := s.missingReward(ctx, userID, RewardID(draft.ID)); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
 	remote, failure, err := s.remoteReward(ctx, rewardUpdate, rewardRequest(userID, RewardID(draft.ID), toWire(draft)))
 	if err != nil || failure != nil {
 		return RewardResult{Failure: failure}, err
 	}
 	updated := mergeTwitch(remote, draft)
-	current, err := s.ReadRewards(ctx, userID)
+	err = s.editRewards(ctx, userID, func(view *RewardsView) { view.Rewards = replaceReward(view.Rewards, updated) })
 	if err != nil {
-		return RewardResult{}, err
-	}
-	if err := s.writeRewards(ctx, userID, current.Enabled, replaceOrAppend(current.Rewards, updated)); err != nil {
 		return RewardResult{}, err
 	}
 	s.ensureRewardCounter(ctx, userID, updated)
@@ -260,6 +278,10 @@ func (s *Services) RewardsForEditing(ctx context.Context, userID string) (Reward
 	if err != nil {
 		return RewardsView{}, err
 	}
+	return editableRewards(rows)
+}
+
+func editableRewards(rows []contract.ModuleView) (RewardsView, error) {
 	row := ModuleRow(rows, catalog.ModChannelpoints)
 	if row == nil {
 		return RewardsView{}, nil
@@ -390,6 +412,9 @@ func (s *Services) patchVisibility(ctx context.Context, userID string, current R
 }
 
 func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID) (RewardResult, error) {
+	if failure, err := s.missingReward(ctx, userID, id); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
 	reply, err := s.CallReward(ctx, rewardDelete, rewardRequest(userID, id, nil))
 	if err != nil {
 		return RewardResult{}, err
@@ -398,15 +423,7 @@ func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID)
 	if err != nil || failure != nil {
 		return RewardResult{Failure: failure}, err
 	}
-	current, err := s.ReadRewards(ctx, userID)
-	if err != nil {
-		return RewardResult{}, err
-	}
-	kept := make([]Reward, 0, len(current.Rewards))
-	for _, reward := range current.Rewards {
-		if reward.ID != string(id) {
-			kept = append(kept, reward)
-		}
-	}
-	return RewardResult{}, s.writeRewards(ctx, userID, current.Enabled, kept)
+	return RewardResult{}, s.editRewards(ctx, userID, func(view *RewardsView) {
+		view.Rewards = slices.DeleteFunc(view.Rewards, func(r Reward) bool { return r.ID == string(id) })
+	})
 }

@@ -689,6 +689,174 @@
       "want": "{game:{touser}"
     },
     {
+      "name": "an inner value opens no option with a slash",
+      "tmpl": "{pick:{args}}",
+      "values": {
+        "1": "|/announce hi",
+        "2": "https://a.b/c, d",
+        "3": "",
+        "args": "x,/announce hi",
+        "pick:/pin a,/pin b": "written",
+        "pick:announce hi": "opening",
+        "pick:https://a.b/c, d": "address",
+        "pick:x,announce hi": "options",
+        "user": "bob"
+      },
+      "want": "options"
+    },
+    {
+      "name": "an inner value never starts with a slash behind a dropped pipe",
+      "tmpl": "{pick:{1}}",
+      "values": {
+        "1": "|/announce hi",
+        "2": "https://a.b/c, d",
+        "3": "",
+        "args": "x,/announce hi",
+        "pick:/pin a,/pin b": "written",
+        "pick:announce hi": "opening",
+        "pick:https://a.b/c, d": "address",
+        "pick:x,announce hi": "options",
+        "user": "bob"
+      },
+      "want": "opening"
+    },
+    {
+      "name": "an inner address and a spaced comma stay whole",
+      "tmpl": "{pick:{2}}",
+      "values": {
+        "1": "|/announce hi",
+        "2": "https://a.b/c, d",
+        "3": "",
+        "args": "x,/announce hi",
+        "pick:/pin a,/pin b": "written",
+        "pick:announce hi": "opening",
+        "pick:https://a.b/c, d": "address",
+        "pick:x,announce hi": "options",
+        "user": "bob"
+      },
+      "want": "address"
+    },
+    {
+      "name": "an inner branch keeps its written slashes",
+      "tmpl": "{pick:{if:user:/pin a,/pin b:none}}",
+      "values": {
+        "1": "|/announce hi",
+        "2": "https://a.b/c, d",
+        "3": "",
+        "args": "x,/announce hi",
+        "pick:/pin a,/pin b": "written",
+        "pick:announce hi": "opening",
+        "pick:https://a.b/c, d": "address",
+        "pick:x,announce hi": "options",
+        "user": "bob"
+      },
+      "want": "written"
+    },
+    {
+      "name": "an inner fallback keeps its written slashes",
+      "tmpl": "{pick:{3|/pin a,/pin b}}",
+      "values": {
+        "1": "|/announce hi",
+        "2": "https://a.b/c, d",
+        "3": "",
+        "args": "x,/announce hi",
+        "pick:/pin a,/pin b": "written",
+        "pick:announce hi": "opening",
+        "pick:https://a.b/c, d": "address",
+        "pick:x,announce hi": "options",
+        "user": "bob"
+      },
+      "want": "written"
+    },
+    {
+      "name": "a value never names the word behind an opening slash",
+      "tmpl": "{1}/{2}",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "pin it"
+    },
+    {
+      "name": "a value on a later line never names it either",
+      "tmpl": "hi\n/{2}",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "hi\npin it"
+    },
+    {
+      "name": "a number keeps the opening slash",
+      "tmpl": "{1}/{3}",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "/8"
+    },
+    {
+      "name": "a slash inside a line stays",
+      "tmpl": "{3}/{2}",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "8/pin it"
+    },
+    {
+      "name": "a written word keeps its opening slash",
+      "tmpl": "{1}/pin {2}",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "/pin pin it"
+    },
+    {
+      "name": "a written branch keeps its opening slash",
+      "tmpl": "/{if:2:pin} it",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "/pin it"
+    },
+    {
+      "name": "a written option keeps its opening slash",
+      "tmpl": "/{choice:pin,me} it",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "/pin it"
+    },
+    {
+      "name": "a written fallback keeps its opening slash",
+      "tmpl": "{1}/{1|pin} it",
+      "values": {
+        "1": "",
+        "2": "pin it",
+        "3": "8",
+        "choice:pin,me": "pin"
+      },
+      "want": "/pin it"
+    },
+    {
       "name": "a true test renders its then branch",
       "tmpl": "{if:user:hi}",
       "values": {

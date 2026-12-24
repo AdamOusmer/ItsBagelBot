@@ -92,9 +92,18 @@ func Key(provider, endpoint, id string) string {
 func CacheID(parts ...string) string {
 	folded := make([]string, len(parts))
 	for i, part := range parts {
-		folded[i] = strings.ToLower(strings.TrimSpace(part))
+		folded[i] = LowerASCII(strings.TrimSpace(part))
 	}
 	return strings.Join(folded, ":")
+}
+
+func LowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
 
 type cacheEnvelope[T any] struct {

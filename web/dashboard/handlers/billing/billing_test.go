@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
@@ -67,7 +68,7 @@ func (g *rig) stubState(t *testing.T, stateReply string, prizes bool, basket str
 	g.AnswerState(t, stateReply)
 	awards := `{}`
 	if prizes {
-		awards = `{"awards":[{"id":"a1","state":"scheduled","prize_months":1,"retry_count":0}]}`
+		awards = `{"awards":[{"id":"a1","state":"needs_review","prize_months":1,"retry_count":0}]}`
 	}
 	g.answer(t, "rpc.transactions.giveaways.mine", awards)
 	if basket != "" {
@@ -151,6 +152,23 @@ func TestCheckoutActions(t *testing.T) {
 	}
 }
 
+func TestRefusedSubscribeExplainsWhy(t *testing.T) {
+	covered := refusal("conflict", "that account already has premium coverage")
+	for _, c := range []struct{ name, state, basket, message string }{
+		{"stored agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, covered, "subscriptionStillRunning"},
+		{"other coverage", `{"status":"free"}`, covered, "premiumAlreadyHeld"},
+		{"provider down beside a stored agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, refusal("unavailable", "provider down"), "subscriptionsUnavailable"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.stubState(t, c.state, false, c.basket)
+			want := g.svc.Catalog.Translate(kit.DefaultLocale, "serverErrors."+c.message, nil)
+			g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).
+				AssertStatus(503).AssertJSON(map[string]any{"error": want})
+		})
+	}
+}
+
 func TestStaleCheckoutDoesNotOpenABasket(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "free", false, basketOK)
@@ -167,6 +185,18 @@ func TestRedirectsGoToTheBasket(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "free", false, basketOK)
 	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).AssertRedirect("https://checkout.example/basket")
+}
+
+func TestDeliveredPrizeLeavesCheckoutOpenOnAFreeAccount(t *testing.T) {
+	for _, state := range []string{"scheduled", "active"} {
+		t.Run(state, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			g.answer(t, "rpc.transactions.giveaways.mine", fmt.Sprintf(`{"awards":[{"id":"a1","state":%q,"prize_months":1}]}`, state))
+			g.answer(t, g.svc.Config.Subjects.Transactions+".basket_create", basketOK)
+			g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "single"}).AssertRedirect("https://checkout.example/basket")
+		})
+	}
 }
 
 func TestStaffViewAsOpensCheckoutForTheViewedAccount(t *testing.T) {
@@ -209,6 +239,8 @@ func TestCancelNeedsATebexSubscription(t *testing.T) {
 	}{
 		{"free account", `{"status":"free"}`, 409},
 		{"admin grant", `{"status":"paid","source":"admin"}`, 409},
+		{"admin grant beside a running agreement", `{"status":"paid","source":"admin","subscription_ref":"tbx-r-1"}`, 303},
+		{"free account beside a running agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, 303},
 		{"tebex subscriber", `{"status":"paid","source":"tebex"}`, 303},
 	}
 	for _, c := range cases {
@@ -238,7 +270,7 @@ func TestBillingPageProps(t *testing.T) {
 	g.stub(t, "paid", true, "")
 	g.client.Get("/billing?subscribe=1").AssertOK().AssertInertia("Billing").
 		AssertProp("account.status", "paid").AssertProp("degraded", false).
-		AssertProp("autostart", true).AssertProp("prizes.0.state", "scheduled")
+		AssertProp("autostart", true).AssertProp("prizes.0.state", "needs_review")
 }
 
 func TestBillingPageShowsTheTrialOffer(t *testing.T) {

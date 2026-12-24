@@ -20,7 +20,8 @@
     hint,
     name = 'is_enabled',
     ariaLabel,
-    failMessage = t('serverErrors.updateRetry')
+    failMessage = t('serverErrors.updateRetry'),
+    wrapSubmit = (save) => save
   }: {
     action?: string;
     onToggle?: (enabled: boolean) => void;
@@ -31,6 +32,7 @@
     name?: string;
     ariaLabel?: string;
     failMessage?: string;
+    wrapSubmit?: (save: SubmitFunction) => SubmitFunction;
   } = $props();
 
   const uid = $props.id();
@@ -53,7 +55,7 @@
   };
 </script>
 
-<form method="POST" {action} use:enhance={submit}>
+<form method="POST" {action} use:enhance={wrapSubmit(submit)}>
   <input type="hidden" {name} value={enabled ? '' : 'on'} />
   <SwapStack alternate={enabled}>
     {#snippet primary()}

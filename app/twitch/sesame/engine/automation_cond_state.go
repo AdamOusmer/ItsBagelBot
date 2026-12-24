@@ -14,8 +14,8 @@ func (p *Pipeline) automationIntN(n int) int {
 	return p.automations.intN(n)
 }
 
-func (p *execPorts) conditionChance(_ context.Context, _ *AutomationRun, c automation.ChanceCondition) (bool, error) {
-	return p.rand.automationIntN(100) < c.Percent, nil
+func (x *actionExec) conditionChance(c automation.ChanceCondition) (bool, error) {
+	return x.roll(100) < c.Percent, nil
 }
 
 func (p *execPorts) conditionCounter(ctx context.Context, run *AutomationRun, c automation.CounterCondition) (bool, error) {

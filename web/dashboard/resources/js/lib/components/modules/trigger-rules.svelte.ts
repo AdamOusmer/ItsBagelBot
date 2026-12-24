@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { namespaceReplyTemplate, type ModuleReply } from '@bagel/kit';
+import type { ModuleReply } from '@bagel/kit';
+import { namespaceReplyTemplate } from '@bagel/kit/catalog';
 import { toast } from '@bagel/ui/svelte/toast';
 
 export type Match = 'word' | 'contains' | 'exact' | 'prefix';
@@ -26,6 +27,7 @@ export type RuleHost = {
   readonly locked: boolean;
   readonly text: RuleText;
   guard(run: () => void): void;
+  cancelGuard(): void;
   closeInspector(): void;
   doClose(): void;
   setSaving(key: RuleKey): void;
@@ -102,6 +104,15 @@ export function serializeRules(list: Rule[]): string {
   );
 }
 
+const sameTrigger = (rule: Rule) => (other: Rule) => other.phrase === rule.phrase && other.match === rule.match;
+
+function placeAfter(rule: Rule, before: Rule[], after: Rule[]): number {
+  const saved = serializeRules([rule]);
+  const unchanged = after.findIndex((r) => serializeRules([r]) === saved);
+  const twins = before.filter(sameTrigger(rule)).length > 1;
+  return unchanged >= 0 || twins ? unchanged : after.findIndex(sameTrigger(rule));
+}
+
 export class TriggerRules {
   rules = $state<Rule[]>([]);
   index = $state<number | null>(null);
@@ -116,7 +127,14 @@ export class TriggerRules {
   }
 
   reset(raw: RuleSource) {
+    const before = this.rules;
+    const opened = this.index === null ? undefined : before[this.index];
     this.rules = parseRules(raw);
+    this.deleteIndex = null;
+    this.host.cancelGuard();
+    if (!opened) return;
+    this.index = placeAfter(opened, before, this.rules);
+    this.host.expanded = this.index < 0 ? 'rule:new' : `rule:${this.index}`;
   }
 
   get deletePhrase(): string {
@@ -147,7 +165,7 @@ export class TriggerRules {
 
   open(i: number) {
     const host = this.host;
-    if (host.locked) return;
+    if (host.locked || host.busy) return;
     if (host.expanded === `rule:${i}`) return host.closeInspector();
     host.guard(() => {
       const r = this.rules[i];
@@ -161,7 +179,7 @@ export class TriggerRules {
 
   add() {
     const host = this.host;
-    if (host.locked) return;
+    if (host.locked || host.busy) return;
     host.guard(() => {
       this.index = -1;
       this.phrase = '';

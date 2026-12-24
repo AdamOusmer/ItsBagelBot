@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -75,7 +76,7 @@ func (x *actionExec) loginOut(typ, template string, payload any) error {
 func (x *actionExec) expandChoices(list []string) ([]string, error) {
 	out := make([]string, 0, len(list))
 	for _, s := range list {
-		if choice := strings.TrimSpace(x.expand(s)); choice != "" {
+		if choice := utils.TruncateRunes(strings.TrimSpace(x.expand(s)), outgress.MaxChoiceRunes); choice != "" {
 			out = append(out, choice)
 		}
 	}
@@ -119,7 +120,8 @@ func (x *actionExec) poll(_ step, p automation.PollAction) error {
 		return err
 	}
 	return x.typedOut(outgress.TypePollCreate, "", outgress.PollCreate{
-		Title: x.expand(p.Title), Choices: choices, Duration: p.Seconds, ChannelPointsPerVote: p.PointsPerVote,
+		Title:   utils.TruncateRunes(strings.TrimSpace(x.expand(p.Title)), outgress.MaxPollTitleRunes),
+		Choices: choices, Duration: p.Seconds, ChannelPointsPerVote: p.PointsPerVote,
 	})
 }
 
@@ -133,7 +135,8 @@ func (x *actionExec) prediction(_ step, p automation.PredictionAction) error {
 		return err
 	}
 	return x.typedOut(outgress.TypePredictionCreate, "", outgress.PredictionCreate{
-		Title: x.expand(p.Title), Outcomes: outcomes, Window: p.Seconds,
+		Title:    utils.TruncateRunes(strings.TrimSpace(x.expand(p.Title)), outgress.MaxPredictionTitleRunes),
+		Outcomes: outcomes, Window: p.Seconds,
 	})
 }
 
@@ -186,7 +189,8 @@ func chatModeDuration(mode string, value int) int {
 }
 
 func (x *actionExec) whisper(_ step, p automation.WhisperAction) error {
-	return x.loginOut(outgress.TypeWhisper, p.Login, outgress.Whisper{Message: x.expand(p.Text)})
+	message := utils.TruncateRunes(x.expand(p.Text), outgress.MaxWhisperRunes)
+	return x.loginOut(outgress.TypeWhisper, p.Login, outgress.Whisper{Message: message})
 }
 
 func (x *actionExec) unbanResolve(_ step, p automation.UnbanResolveAction) error {

@@ -42,9 +42,7 @@ type dateRange struct{ from, to dayKey }
 
 type counts map[string]int64
 
-var collator = collate.New(language.English)
-
-func localeCompare(a, b string) int { return collator.CompareString(a, b) }
+func localeCompare(a, b string) int { return collate.New(language.English).CompareString(a, b) }
 
 func parseDay(day dayKey) time.Time {
 	parsed, err := time.Parse(dayLayout, string(day))

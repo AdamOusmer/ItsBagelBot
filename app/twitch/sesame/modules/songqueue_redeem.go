@@ -27,6 +27,7 @@ func songqueueRedemption(d engine.Deps, log *zap.Logger, warn *cache.Keyed[strin
 			return nil
 		}
 		ev.Claim(c)
+		c.Redeemed.Settled = true
 		r := songqueueRedeemRun{qc: qc, cfg: cfg, ev: ev, emit: emit}
 		if defaultFulfillStatus(cfg.OnRedeem) == outgress.RedemptionFulfilled {
 			r.qc.reward = &engine.SongReward{RewardID: ev.Reward.ID, RedemptionID: ev.ID}
@@ -149,7 +150,7 @@ func (r songqueueRedeemRun) withRefund(reason string) string {
 
 func (r songqueueRedeemRun) refund(reason string) {
 	r.chat(r.addressed(reason))
-	emitRedemptionStatus(r.emit, r.ev, outgress.RedemptionCanceled)
+	r.ev.Refund(r.qc.c.Redeemed, r.emit)
 }
 
 func (r songqueueRedeemRun) addressed(reason string) string {

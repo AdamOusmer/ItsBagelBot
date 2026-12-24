@@ -84,6 +84,7 @@ func TestQueueRPC(t *testing.T) {
 		{name: "shuffle", verb: "shuffle", queue: openLine("alice", "bob"), line: []string{"bob", "alice"}},
 		{name: "clear", verb: "clear", queue: openLine("alice", "bob")},
 		{name: "a disabled module refuses", verb: "clear", queue: openLine("alice"), off: true, reason: "off", code: conflict, line: []string{"alice"}},
+		{name: "remove works while the module is off", verb: "remove", req: bob, queue: openLine("alice", "bob"), off: true, line: []string{"alice"}},
 		{name: "a call without an actor is refused", verb: "clear", req: drawrpc.QueueRequest{UserID: "100", Source: "dashboard"}, queue: openLine("alice"), code: "invalid", line: []string{"alice"}},
 	} {
 		t.Run(tc.name, tc.run)

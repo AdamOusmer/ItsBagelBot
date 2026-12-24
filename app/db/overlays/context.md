@@ -49,8 +49,8 @@ Other `ent/` files are generated from the schema.
   returns `OwnerPoweredReply`, refusing `not_found` when absent.
 - Creation, save and rotate publish `data.overlays.powered.changed` with the
   whole overlay; rotate also sets `previous_token`. Account deletion
-  (`data.users.deleted`) deletes the row and publishes `deleted` with the
-  removed token in `previous_token`.
+  (`data.users.deleted`) and deleting a `powered` system overlay delete the
+  row and publish `deleted` with the removed token in `previous_token`.
 
 ## Account TTS
 
@@ -92,6 +92,8 @@ Other `ent/` files are generated from the schema.
   the dashboard has no custom editor and the browser page has no custom renderer.
 - Boot copies each `powered_overlay` row into a system overlay with the token
   hashed, insert-if-absent and without events; the old table stays readable.
+  Deleting a `powered` system overlay removes the account's `powered_overlay`
+  row in the same transaction, so the next boot has nothing to copy.
 - `rpc.overlays.overlay.{list,add_template,get,save,rotate,delete}` are
   user-scoped; the link is returned once on add and rotate. Owner read for
   Projector: `rpc.internal.overlays.powered.by_token` with `token_hash`, or with `user_id` and
@@ -157,6 +159,8 @@ Other `ent/` files are generated from the schema.
   a case variant of a link resolve.
 - Deletion only removes rows created before the deletion cutoff, so a
   re-registered account keeps its new link.
+- Account deletion then clears every `ovf:{<channel id>}:` key, unless the
+  channel still owns an overlay from an account registered again.
 - Projector's cold reads through the owner RPCs refill missing or expired
   entries if a change event failed to arrive.
 

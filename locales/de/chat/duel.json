@@ -15,6 +15,7 @@
   "challenge.short": "@{duel:user} das Guthaben von @{duel:target} reicht gerade nicht für {duel:stake} {duel:points}. Versuch einen kleineren Einsatz.",
   "challenge.sent": "@{duel:user} fordert @{duel:target} um {duel:stake} {duel:points} heraus! @{duel:target}, gib innerhalb von {duel:secs}s !duel accept ein. Zu gewinnen: {duel:pot}!",
   "decline.ok": "@{duel:user} hat die Herausforderung abgelehnt. @{duel:opener} hat {duel:refund} {duel:points} zurück.",
+  "err": "@{duel:user} das hat nicht geklappt, versuch's nochmal.",
   "join.already": "@{duel:user} du bist schon in diesem Duell (Teilnehmerzahl: {duel:count}, {duel:pot} {duel:points} im Topf).",
   "join.short": "@{duel:user} du hast nicht genug {duel:points} für diesen Einsatz.",
   "join.unknown": "@{duel:user} ich habe dich in diesem Kanal noch nicht gesehen. Bleib erst mal hier und verdiene etwas {duel:points}!",

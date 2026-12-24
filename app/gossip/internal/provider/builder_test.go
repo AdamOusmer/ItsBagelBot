@@ -204,6 +204,7 @@ func TestIDExtractors(t *testing.T) {
 		wantReject string
 	}{
 		{"Account trims and folds the key", provider.Account, gossiprpc.Request{Account: "  Techno "}, provider.ID{Display: "Techno", Key: "techno"}, ""},
+		{"Account folds only the letters A to Z", provider.Account, gossiprpc.Request{Account: "\u212aIM"}, provider.ID{Display: "\u212aIM", Key: "\u212aim"}, ""},
 		{"Account rejects a missing account", provider.Account, gossiprpc.Request{}, provider.ID{}, "missing account"},
 		{"Channel trims and keeps the key", provider.Channel, gossiprpc.Request{ChannelID: " 42 "}, provider.ID{Display: "42", Key: "42"}, ""},
 		{"Channel rejects a missing channel", provider.Channel, gossiprpc.Request{}, provider.ID{}, "missing channel"},

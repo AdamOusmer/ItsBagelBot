@@ -11,7 +11,12 @@ import (
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/delegation"
 	"ItsBagelBot/app/db/users/ent/predicate"
+	"ItsBagelBot/app/db/users/ent/user"
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/pkg/db"
+	"ItsBagelBot/pkg/entutil"
+
+	"entgo.io/ent/dialect/sql"
 )
 
 type DelegationView struct {
@@ -95,19 +100,20 @@ func (r *Users) ConsumeDelegation(ctx context.Context, token string, delegateID 
 		return DelegationView{}, errors.New("link already used")
 	}
 
-	if grant := r.reclaimExisting(ctx, d, delegateID); grant != nil {
+	delegate := delegationIdentity{delegateID, delegateLogin}
+	if grant := r.reclaimExisting(ctx, d, delegate); grant != nil {
 		return toDelegationView(grant), nil
 	}
 
-	return r.bindDelegation(ctx, d, delegationIdentity{delegateID, delegateLogin}, now)
+	return r.bindDelegation(ctx, d, delegate, now)
 }
 
-func (r *Users) reclaimExisting(ctx context.Context, link *ent.Delegation, delegateID uint64) *ent.Delegation {
+func (r *Users) reclaimExisting(ctx context.Context, link *ent.Delegation, delegate delegationIdentity) *ent.Delegation {
 	grant, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.Delegation, error) {
 		return r.client.Delegation.Query().
 			Where(
 				delegation.OwnerIDEQ(link.OwnerID),
-				delegation.DelegateIDEQ(delegateID),
+				delegation.DelegateIDEQ(delegate.id),
 				delegation.ConsumedAtNotNil(),
 			).
 			First(ctx)
@@ -171,33 +177,58 @@ func (r *Users) listDelegations(ctx context.Context, filter predicate.Delegation
 	return out, nil
 }
 
-func (r *Users) DeleteDelegationsByOwner(ctx context.Context, ownerID uint64) ([]uint64, error) {
-	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Delegation, error) {
+func eraseDelegations(ctx context.Context, tx *ent.Tx, id uint64) ([]*ent.Delegation, error) {
+	involved := delegation.Or(delegation.OwnerIDEQ(id), delegation.DelegateIDEQ(id))
+	erased, err := tx.Delegation.Query().Where(involved, entutil.ForUpdate).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Delegation.Delete().Where(involved).Exec(ctx)
+	return erased, err
+}
+
+func (r *Users) CleanupDelegations(ctx context.Context, _ time.Time) (int, error) {
+	orphaned, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Delegation, error) {
 		return r.client.Delegation.Query().
-			Where(
-				delegation.OwnerIDEQ(ownerID),
-				delegation.ConsumedAtNotNil(),
-			).
+			Where(delegation.Or(
+				withoutAccount(delegation.FieldOwnerID),
+				delegation.And(delegation.DelegateIDNEQ(0), withoutAccount(delegation.FieldDelegateID)),
+			)).
 			All(ctx)
 	})
+	if err != nil || len(orphaned) == 0 {
+		return 0, err
+	}
+	ids := make([]int, 0, len(orphaned))
+	for _, d := range orphaned {
+		ids = append(ids, d.ID)
+	}
+	deleted, err := db.WithQuery(ctx, r.client.Delegation.Delete().Where(delegation.IDIn(ids...)).Exec)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	delegateIDs := make([]uint64, 0, len(rows))
-	for _, row := range rows {
-		if row.DelegateID != 0 {
-			delegateIDs = append(delegateIDs, row.DelegateID)
-		}
+	r.invalidateDelegations(0, orphaned)
+	return deleted, nil
+}
+
+func withoutAccount(idColumn string) predicate.Delegation {
+	return func(s *sql.Selector) {
+		accounts := sql.Table(user.Table)
+		s.Where(sql.NotExists(sql.Select(accounts.C(user.FieldID)).From(accounts).
+			Where(sql.ColumnsEQ(accounts.C(user.FieldID), s.C(idColumn)))))
 	}
-	_, err = db.WithQuery(ctx, func(ctx context.Context) (int, error) {
-		return r.client.Delegation.Delete().
-			Where(delegation.OwnerIDEQ(ownerID)).
-			Exec(ctx)
-	})
-	if err != nil {
-		return nil, err
+}
+
+func (r *Users) invalidateDelegations(id uint64, erased []*ent.Delegation) {
+	affected := map[uint64]struct{}{id: {}}
+	for _, d := range erased {
+		affected[d.OwnerID] = struct{}{}
+		affected[d.DelegateID] = struct{}{}
 	}
-	return delegateIDs, nil
+	delete(affected, 0)
+	for userID := range affected {
+		r.invalidations.Publish(invalidate.ScopeDelegation, userID)
+	}
 }
 
 func (r *Users) UpdateDelegationSections(ctx context.Context, token string, ownerID uint64, sections []string) (uint64, error) {

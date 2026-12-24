@@ -139,7 +139,7 @@ Settings (`giveaway` module row)
 - Default prize name (floor-checked at save and at open), winners, entry window, claim window, reroll no-shows.
 - Rule presets, for example "Regulars" (7 day follow, 2 h watch time) or "Subs only". A round copies its preset at open.
 - Subscriber luck: optional multiplier 1x to 3x (default off, D2) for viewers with a subscriber or founder badge. Stored on each entry.
-- Skip recent winners: exclude anyone who won a giveaway in this channel within N days (default off). Checked at draw against the stored winner rows.
+- Skip recent winners: exclude anyone who won a giveaway in this channel within N days (default off). Checked at draw against the `won` and `claimed` slots of the channel's other live giveaways, then the stored winner rows.
 - Freeze standings while open: default on when the preset has a points or watch time rule (section 11).
 - Rejection line: when `!join` fails a join-time rule, reply once per viewer per round with the reason (default on). A standings lookup failure prompts a retry once per viewer per round and leaves the refusal count unchanged. Successful joins stay silent.
 
@@ -169,6 +169,7 @@ Winner history
 Chat stays compatible: `!raffle [amount] [seconds]`, `!sraffle`, `!mraffle [amount] [seconds] [winners]`, `!raffle draw [winners]`, `!cancelraffle`, `!join`, `!winner`. Raffles never use `!claim`.
 
 - Catalog `parent: 'loyalty'`; settings move to the Loyalty Games tab. Opening with Loyalty off is refused with one line instead of a silent zero prize.
+- A moderator who types an amount needs the Loyalty permission to grant or remove points; without it the round is refused with the `loyalty.points.disabled` line. Raffles with the saved prize stay open to moderators, and the broadcaster may type any amount.
 - Even split with integer floor: every winner gets the same announced amount and the remainder is not minted.
 - A raffle opened while Loyalty was on pays its terms even if Loyalty is turned off before the draw.
 - Payout per slot through `balance.credit` with key `raffle:<round_id>:<slot_n>`:
@@ -178,7 +179,7 @@ Chat stays compatible: `!raffle [amount] [seconds]`, `!sraffle`, `!mraffle [amou
   - While the raffle is settling, `!winner` and the dashboard list unpaid slots by name. Once every slot is `paid` or `unpaid` the round's keys are deleted and nothing remains.
   - A slot stops retrying 24 hours after the draw and becomes `unpaid`. The dedup marker is only the key and payload hash, written in the credit transaction so a retry cannot pay twice. It is deleted 24 hours after the draw, once no retry can arrive, with the existing retention pattern (`repo/counter_retention.go:31`). It is not a raffle record.
   - The round records the winner's account instance when the slot is drawn; a credit for a different instance (deleted and recreated account) is a permanent error.
-  - Recipe spends use `balance.debit` with key `recipe:<run_id>:<step_id>` and the channel account instance. The same receipt table records the original balance and whether points were spent, including missing balances and insufficient funds. A retry returns that outcome while the receipt is retained. Credit and debit keys are scoped by direction. Loyalty ships both keyed verbs before their callers.
+  - Recipe spends use `balance.debit` with key `recipe:<run_id>:<step_id>` and the channel account instance. The same receipt table records the original balance and whether points were spent, including missing balances and insufficient funds. A retry returns that outcome while the receipt is retained, and the recipe runs the branch for that outcome again with the same random results, unless a cooldown or points condition refuses the retried run before it reaches the step. Credit and debit keys are scoped by direction. Loyalty ships both keyed verbs before their callers.
 
 ## 8. Participation rules (`engine/eligibility`)
 
@@ -190,7 +191,7 @@ Chat stays compatible: `!raffle [amount] [seconds]`, `!sraffle`, `!mraffle [amou
 | Minimum watch time (lifetime in channel) | Same read | At `!join` |
 | Followers only, minimum follow age | `followage.get` (`engine/followage_rpc.go:15-21`) | At draw |
 | Minimum account age | `accountage.get` (`engine/accountage_rpc.go:17-21`) | At draw |
-| Skip recent winners | Modules giveaway winner rows | At draw |
+| Skip recent winners | Slots of the channel's other live giveaways, then Modules giveaway winner rows | At draw |
 
 - Join-time rules run in this order and stop at the first failure. The result is stored on the entry.
 - The chat pipeline drops messages from the configured bot before command dispatch.
@@ -339,7 +340,7 @@ Raffles are the tool streamers run most, often several times a stream. Item give
 - **`!check`** reports join-time rules first, then draw-time rules.
 - **Clear mod replies**: every refused action says why and what works now (e.g. "No-shows can be rerolled when the claim window ends in 40 s", "The draw already started; use End unfinished on the dashboard").
 - **`!reroll @user`** works alongside `!reroll 2`.
-- **Offline**: when the stream goes offline, an open giveaway does not auto-close and claim clocks stop; both resume when the stream is live again or a mod draws. Raffles still close on time (points need no presence).
+- **Offline**: when the stream goes offline, an open giveaway does not auto-close and claim clocks stop; both resume when the stream is live again or a mod draws. A paused round reads the stored live state every minute, so it also resumes after a wrong offline is corrected without a new go-live. Without frozen standings, a giveaway still waiting to close ends without a draw 48 hours after it opened. Raffles still close on time (points need no presence).
 - **Typos**: `!raffle 5k60` replies "Put a space between the amount and the seconds: !raffle 5k 60."
 - **Copy**: winner lines use the channel's currency name; French chat uses "tu" everywhere.
 - Not built: point tickets for item giveaways. Free entry remains the rule.
