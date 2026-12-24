@@ -12,12 +12,11 @@ import (
 	"go.laravel.com/web"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/dashboard/handlers/viewers"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/loginresolver"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -119,16 +118,9 @@ func lookupViewer(r *web.Request) *web.Response {
 	if _, refused := lookupSession(r); refused != nil {
 		return refused
 	}
-	login := validate.NormalizeLogin(r.URL.Query().Get("login"))
-	if !validate.LoginPattern.MatchString(login) {
-		return lookupFailed(http.StatusNotFound)
+	viewer, status := viewers.Find(r.Context(), services.From(r.Context()), r.URL.Query().Get("login"))
+	if status != http.StatusOK {
+		return lookupFailed(status)
 	}
-	found := services.From(r.Context()).Identity().LookupTwitchUser(r.Context(), login)
-	switch found.Kind {
-	case loginresolver.Found:
-		return lookupFound("viewer", BannedViewer{ID: found.Value.ID, Name: found.Value.DisplayName})
-	case loginresolver.Missing:
-		return lookupFailed(http.StatusNotFound)
-	}
-	return lookupFailed(http.StatusBadGateway)
+	return lookupFound("viewer", BannedViewer{ID: viewer.ID, Name: viewer.Name})
 }

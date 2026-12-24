@@ -22,7 +22,7 @@ describe('nav registry', () => {
     ['/', 'overview'],
     ['/commands', 'commands'],
     ['/commands/new', 'commands'],
-    ...['modules', 'counters', 'quotes', 'govee', 'channelpoints', 'timers', 'loyalty', 'giveaways'].map((path) => [`/${path}`, 'modules']),
+    ...['modules', 'counters', 'quotes', 'govee', 'channelpoints', 'timers', 'loyalty', 'giveaways', 'playqueue'].map((path) => [`/${path}`, 'modules']),
     ['/songqueue', 'songqueue'],
     ['/voice', 'voice'],
     ['/overlays', 'overlays'],
@@ -206,7 +206,7 @@ describe('delegateAllowedPaths', () => {
   test.each([
     ['commands', ['/commands', '/counters/list', '/quotes', '/timers'], ['/billing', '/settings', '/channelpoints', '/voice']],
     ['channelpoints', ['/channelpoints', '/songqueue'], ['/commands', '/billing', '/counters/list', '/voice']],
-    ['modules', ['/modules', '/counters', '/loyalty', '/quotes', '/timers', '/giveaways', '/giveaways/live', '/giveaways/eligible', '/songqueue'], ['/billing', '/settings', '/voice']]
+    ['modules', ['/modules', '/counters', '/loyalty', '/quotes', '/timers', '/giveaways', '/giveaways/live', '/giveaways/eligible', '/playqueue', '/playqueue/live', '/songqueue'], ['/billing', '/settings', '/voice']]
   ] as [string, string[], string[]][])('the %s grant opens its own pages and no others', (section, open, shut) => {
     const allowed = delegateAllowedPaths([section]);
     for (const path of open) expect(pathnameAllowed(path, allowed, [section])).toBe(true);

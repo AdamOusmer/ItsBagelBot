@@ -11,10 +11,10 @@ import (
 	"unicode"
 
 	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/dashboard/handlers/viewers"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -24,7 +24,6 @@ const (
 	blockAlbum  = "album"
 
 	catalogIDLength = 22
-	entryNameRunes  = 64
 )
 
 var blockKinds = []string{blockTrack, blockArtist, blockAlbum}
@@ -95,23 +94,6 @@ func (v BannedViewer) valid() bool {
 
 func (v BannedViewer) same(other BannedViewer) bool { return v.ID == other.ID }
 
-// The modules service refuses a whole config holding a floor term, so an offensive title keeps its id and loses its name.
-func storedName(name string) string {
-	clean := strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, name))
-	if _, hit := moderation.CheckFloor(clean); hit {
-		return ""
-	}
-	if runes := []rune(clean); len(runes) > entryNameRunes {
-		return string(runes[:entryNameRunes])
-	}
-	return clean
-}
-
 type listEntry[T any] interface {
 	valid() bool
 	same(T) bool
@@ -140,7 +122,7 @@ func withoutEntries[T listEntry[T]](list, removed []T) []T {
 
 func (s Store) Block(ctx context.Context, songs []SongBlock) (Result, error) {
 	for i := range songs {
-		songs[i].Name = storedName(songs[i].Name)
+		songs[i].Name = viewers.StoredName(songs[i].Name)
 	}
 	return s.editConfig(ctx, func(view View) map[string]any {
 		return map[string]any{"blocklist": withEntries(view.Blocklist, songs)}
@@ -153,12 +135,12 @@ func (s Store) Unblock(ctx context.Context, songs []SongBlock) (Result, error) {
 	})
 }
 
-func (s Store) Ban(ctx context.Context, viewers []BannedViewer) (Result, error) {
-	for i := range viewers {
-		viewers[i].Name = storedName(viewers[i].Name)
+func (s Store) Ban(ctx context.Context, banned []BannedViewer) (Result, error) {
+	for i := range banned {
+		banned[i].Name = viewers.StoredName(banned[i].Name)
 	}
 	return s.editConfig(ctx, func(view View) map[string]any {
-		return map[string]any{"bannedViewers": withEntries(view.BannedViewers, viewers)}
+		return map[string]any{"bannedViewers": withEntries(view.BannedViewers, banned)}
 	})
 }
 

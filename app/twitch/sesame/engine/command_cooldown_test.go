@@ -241,7 +241,7 @@ func TestValkeyCommandCooldownAcrossReplicas(t *testing.T) {
 		keys := []string{CommandCooldownKey(channel, "hello")}
 		for v := range 3 {
 			viewerCtx := &module.Context{Env: invocation{channel: channel, viewer: strconv.Itoa(v)}.envelope(), BroadcasterID: channel}
-			keys = append(keys, gateRule{name: "hello"}.viewerCooldownKey(viewerCtx))
+			keys = append(keys, ViewerCooldownKey(viewerCtx, "hello"))
 		}
 		client.Do(ctx, client.B().Del().Key(keys...).Build())
 	})

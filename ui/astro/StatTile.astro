@@ -33,6 +33,7 @@ const {
     class: className = '',
     ...rest
 } = Astro.props;
+const fitsValue = fitCopy && text && isStatic;
 const classes = [
     'bb-stat',
     isStatic ? 'bb-stat--static' : null,
@@ -50,6 +51,6 @@ const classes = [
     <span class:list={['bb-stat__label', fitCopy && 'bb-fit-box']}>{fitCopy ? <bb-fit><span data-fit="">{label}</span></bb-fit> : label}</span>
     <slot name="trailing" />
   </div>
-  <div class="bb-stat__value"><span>{value}</span>{unit && <small>{unit}</small>}</div>
+  <div class:list={['bb-stat__value', fitsValue && 'bb-fit-box']}>{fitsValue ? <bb-fit><span data-fit="">{value}</span></bb-fit> : <span>{value}</span>}{unit && <small>{unit}</small>}</div>
   {delta !== undefined && <div class:list={['bb-stat__delta', flat && 'bb-stat__delta--flat']}>{delta}</div>}
 </div>

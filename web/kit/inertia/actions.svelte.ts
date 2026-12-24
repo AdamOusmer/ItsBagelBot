@@ -3,6 +3,7 @@
 
 import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
+import { listedFields } from './form-body';
 
 type Data = Record<string, unknown>;
 
@@ -103,7 +104,7 @@ async function post(action: URL, body: BodyInit, signal?: AbortSignal): Promise<
 }
 
 export function actionFetch(action: URL | string, body: FormData, signal?: AbortSignal): Promise<ActionResult> {
-  return post(new URL(action, location.href), body, signal);
+  return post(new URL(action, location.href), listedFields(body), signal);
 }
 
 function visit(url: string, options: { replace?: boolean } = {}): Promise<void> {

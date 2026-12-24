@@ -507,6 +507,16 @@ const PAIRS: {
       '<div class="bb-stat__value"><span>12,904</span></div></div>',
   },
   {
+    name: 'StatTile with a fitted text value',
+    svelte: SvelteStatTile,
+    astro: AstroStatTile,
+    props: { label: 'Access', value: 'Everyone', fitCopy: true, static: true, text: true },
+    html:
+      '<div class="bb-stat bb-stat--static bb-stat--text"><div class="bb-stat__head">' +
+      '<span class="bb-stat__label bb-fit-box"><bb-fit><span data-fit>Access</span></bb-fit></span></div>' +
+      '<div class="bb-stat__value bb-fit-box"><bb-fit><span data-fit>Everyone</span></bb-fit></div></div>',
+  },
+  {
     name: 'Switch',
     svelte: SvelteSwitch,
     astro: AstroSwitch,

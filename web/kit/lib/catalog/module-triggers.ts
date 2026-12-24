@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { ModuleCommandInfo, ModuleDef } from './module-def';
+import type { ModuleCommandInfo, ModuleDef, ModuleReply } from './module-def';
 
 export const DISABLED_TRIGGERS_KEY = 'disabledTriggers';
 
@@ -13,6 +13,12 @@ export function normalizeTrigger(raw: string): string {
 
 export function commandHeadTrigger(command: Pick<ModuleCommandInfo, 'trigger'>): string {
   return normalizeTrigger(command.trigger);
+}
+
+export function commandReplies(def: ModuleDef, command: Pick<ModuleCommandInfo, 'trigger'>): ModuleReply[] {
+  const [usage = ''] = command.trigger.replace(/^!/, '').split(/[[<]/, 1);
+  const name = usage.trim();
+  return def.replies.filter((reply) => reply.command === name);
 }
 
 export function parseDisabledTriggers(raw: string | undefined): Set<string> {

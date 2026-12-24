@@ -25,6 +25,10 @@ interface Texts {
   statusClosed: string;
   statusUnknown: string;
   nobody: string;
+  playingNow?: string;
+  playsIn?: string;
+  playsNext?: string;
+  drawNext?: string;
 }
 
 interface Config {
@@ -36,6 +40,8 @@ interface Config {
 
 interface Row {
   key: string;
+  rank: string;
+  next: boolean;
   name: string;
   href: string;
   detail: string;
@@ -45,7 +51,6 @@ interface Row {
 }
 
 interface Spot {
-  position: number;
   waited: number;
   longest: number;
 }
@@ -55,30 +60,47 @@ interface View {
   open: boolean;
   degraded: boolean;
   total: number;
+  random: boolean;
+  shown: number;
   rows: Row[];
   current: Row | null;
 }
 
-function songRow(song: { title: string; artists: string; requester: string; joinedAt: number; href: string }, key: string, login: string): Row {
+type Login = string;
+
+interface TurnCopy {
+  turn: (wait?: number) => string;
+  playingNow: string;
+}
+
+function songRow(song: { title: string; artists: string; requester: string; joinedAt: number; href: string }, index: number, login: Login): Row {
   const face = song.requester || login;
   const detail = [song.artists, song.requester].filter(Boolean).join(' · ');
   const search = `${song.title} ${song.artists} ${song.requester}`.toLowerCase();
-  return { key, name: song.title, href: song.href, detail, face, search, joinedAt: song.joinedAt };
+  return { key: String(index), rank: String(index + 1), next: index === 0, name: song.title, href: song.href, detail, face, search, joinedAt: song.joinedAt };
 }
 
-function queueView(raw: unknown): View | null {
+function viewerRow(login: Login, spot: Pick<Row, 'key' | 'rank' | 'next' | 'detail' | 'joinedAt'>): Row {
+  return { ...spot, name: login, href: '', face: login, search: login.toLowerCase() };
+}
+
+function queueView(raw: unknown, { turn, playingNow }: TurnCopy): View | null {
   const snap = parseSnapshot(raw);
   if (!snap) return null;
-  const rows = snap.entries.map((e) => ({ key: e.login, name: e.login, href: '', detail: '', face: e.login, search: e.login.toLowerCase(), joinedAt: e.joinedAt }));
-  return { at: snap.at, open: snap.open, degraded: snap.degraded, total: snap.total, rows, current: rows[0] ?? null };
+  const { open, degraded, total, random, at } = snap;
+  const playing = snap.playing.map((login) => viewerRow(login, { key: `playing:${login}`, rank: '', next: false, detail: playingNow, joinedAt: 0 }));
+  const waiting = snap.entries.map((e, i) =>
+    viewerRow(e.login, { key: `waiting:${e.login}`, rank: random ? '' : String(i + 1), next: i === 0 && !random, detail: turn(e.wait), joinedAt: e.joinedAt })
+  );
+  return { at, open, degraded, total, random, shown: waiting.length, rows: [...playing, ...waiting], current: waiting[0] ?? null };
 }
 
-function songView(raw: unknown, login: string): View | null {
+function songView(raw: unknown, login: Login): View | null {
   const snap = parseSongSnapshot(raw);
   if (!snap) return null;
-  const rows = snap.up.map((song, i) => songRow(song, String(i), login));
-  const current = snap.current ? songRow(snap.current, 'current', login) : null;
-  return { at: snap.at, open: snap.open, degraded: snap.degraded, total: snap.total, rows, current };
+  const rows = snap.up.map((song, i) => songRow(song, i, login));
+  const current = snap.current ? songRow(snap.current, 0, login) : null;
+  return { at: snap.at, open: snap.open, degraded: snap.degraded, total: snap.total, random: false, shown: rows.length, rows, current };
 }
 
 function setLink(el: HTMLElement | null, href: string): void {
@@ -95,10 +117,10 @@ function setLink(el: HTMLElement | null, href: string): void {
 }
 
 class Board {
-  private view: View;
-  private trouble: boolean;
-  private nowMs: number;
-  private clockOffset: number;
+  private view!: View;
+  private trouble = false;
+  private nowMs = 0;
+  private clockOffset = 0;
   private needle = '';
   private readonly rows = new Map<string, HTMLElement>();
   private readonly wait: (seconds: number) => string;
@@ -106,13 +128,8 @@ class Board {
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly config: Config,
-    initial: View
+    private readonly config: Config
   ) {
-    this.view = initial;
-    this.trouble = initial.degraded;
-    this.nowMs = initial.at;
-    this.clockOffset = initial.at - Date.now();
     this.wait = waitLabeler({ locale: config.locale, justJoined: config.texts.justJoined });
     this.count = new Intl.NumberFormat(config.locale, { maximumFractionDigits: 0 });
     for (const el of root.querySelectorAll<HTMLElement>('[data-board-table] > [data-key]')) {
@@ -121,6 +138,12 @@ class Board {
   }
 
   start(): void {
+    const initial = this.parse(this.config.snapshot);
+    if (!initial) return;
+    this.view = initial;
+    this.trouble = initial.degraded;
+    this.nowMs = initial.at;
+    this.clockOffset = initial.at - Date.now();
     this.bindSearch();
     setInterval(() => {
       this.nowMs = Date.now() + this.clockOffset;
@@ -130,7 +153,14 @@ class Board {
   }
 
   private parse(raw: unknown): View | null {
-    return this.config.kind === 'song' ? songView(raw, this.root.dataset.login ?? '') : queueView(raw);
+    if (this.config.kind === 'song') return songView(raw, this.root.dataset.login ?? '');
+    return queueView(raw, { turn: (wait) => this.turn(wait), playingNow: this.config.texts.playingNow ?? '' });
+  }
+
+  private turn(wait?: number): string {
+    if (wait === undefined) return '';
+    const { playsIn = '', playsNext = '' } = this.config.texts;
+    return wait < 60 ? playsNext : fillText(playsIn, { wait: this.wait(wait) });
   }
 
   private async poll(): Promise<boolean> {
@@ -167,7 +197,7 @@ class Board {
   }
 
   private waits(): number[] {
-    return this.view.rows.map((row) => waitedSeconds(row, this.nowMs));
+    return this.view.rows.map((row) => (row.joinedAt ? waitedSeconds(row, this.nowMs) : 0));
   }
 
   private render(): void {
@@ -177,14 +207,21 @@ class Board {
     this.renderStatus();
   }
 
-  private renderSpots(waits: number[]): void {
+  private nextCard(): { name: string; face: string | null } {
     const { texts } = this.config;
+    const { current, random } = this.view;
+    if (!current) return { name: texts.nobody, face: null };
+    return random ? { name: texts.drawNext ?? '', face: null } : { name: current.name, face: current.face };
+  }
+
+  private renderSpots(waits: number[]): void {
     const { current } = this.view;
-    setText(this.root, 'next-value', current?.name ?? texts.nobody);
+    const { name, face } = this.nextCard();
+    setText(this.root, 'next-value', name);
     setLink(slot(this.root, 'next-link'), current?.href ?? '');
-    setText(this.root, 'next-meta', current ? this.nextMeta(current, waits) : texts.emptyTitle);
-    const face = slot<HTMLElement>(this.root, 'next-face');
-    if (face) this.setFace(face, current?.face ?? null);
+    setText(this.root, 'next-meta', current ? this.nextMeta(current, waits) : this.config.texts.emptyTitle);
+    const plate = slot<HTMLElement>(this.root, 'next-face');
+    if (plate) this.setFace(plate, face);
     this.renderCount();
   }
 
@@ -203,7 +240,8 @@ class Board {
   }
 
   private nextMeta(current: Row, waits: number[]): string {
-    return this.config.kind === 'song' ? current.detail : this.wait(waits[0] ?? 0);
+    if (this.config.kind === 'song') return current.detail;
+    return this.view.random ? '' : this.wait(waits[this.view.rows.indexOf(current)] ?? 0);
   }
 
   private setFace(face: HTMLElement, name: string | null): void {
@@ -232,7 +270,7 @@ class Board {
     }
     shown.forEach((row) => {
       const index = this.view.rows.indexOf(row);
-      this.place(table, template, row, { position: index + 1, waited: waits[index] ?? 0, longest });
+      this.place(table, template, row, { waited: waits[index] ?? 0, longest });
     });
     table.hidden = shown.length === 0;
     this.renderEmpty(shown.length === 0);
@@ -248,15 +286,16 @@ class Board {
   }
 
   private place(table: HTMLElement, template: HTMLTemplateElement, row: Row, spot: Spot): void {
-    const { position, waited, longest } = spot;
+    const { waited, longest } = spot;
     const el = this.rowElement(template, row.key);
-    el.classList.toggle('qp-row--next', position === 1);
+    el.classList.toggle('qp-row--next', row.next);
+    el.classList.toggle('qp-row--playing', !row.joinedAt);
     el.style.setProperty('--share', String(Math.max(MIN_SHARE, waited / longest)));
-    setText(el, 'rank', String(position));
+    setText(el, 'rank', row.rank);
     setText(el, 'name', row.name);
     setLink(slot(el, 'name'), row.href);
     setText(el, 'detail', row.detail);
-    setText(el, 'wait', this.wait(waited));
+    setText(el, 'wait', row.joinedAt ? this.wait(waited) : '');
     const face = slot<HTMLElement>(el, 'face');
     if (face) face.dataset.bolota = row.face;
     table.appendChild(el);
@@ -274,7 +313,7 @@ class Board {
 
   private renderStatus(): void {
     const { texts } = this.config;
-    const shown = this.view.rows.length;
+    const { shown } = this.view;
     const more = this.view.total > shown;
     const line = this.trouble
       ? texts.degraded
@@ -289,7 +328,5 @@ export function mount(): void {
   const root = document.querySelector<HTMLElement>('[data-queue-board]');
   const config = pageConfig<Config>();
   if (!root || !config) return;
-  const initial = config.kind === 'song' ? songView(config.snapshot, root.dataset.login ?? '') : queueView(config.snapshot);
-  if (!initial) return;
-  new Board(root, config, initial).start();
+  new Board(root, config).start();
 }

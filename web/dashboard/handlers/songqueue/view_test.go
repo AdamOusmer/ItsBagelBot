@@ -4,15 +4,15 @@
 package songqueue_test
 
 import (
-	"errors"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"testing"
+	"time"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/playqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
-
-	valkey_go "github.com/valkey-io/valkey-go"
 
 	"ItsBagelBot/web/dashboard/handlers/songqueue"
 )
@@ -152,21 +152,26 @@ const songqueueMaxRows = 10
 func trackHref(n int) string { return fmt.Sprintf("https://open.spotify.com/track/%022d", n) }
 
 func TestQueueSnapshotOf(t *testing.T) {
-	line := pkgvalkey.QueueSnapshot{Open: true, Total: 3, Members: []valkey_go.ZScore{{Member: "first", Score: 1000}, {Member: "", Score: 5}, {Member: "second", Score: 2000}}}
-	cases := []struct {
-		name string
-		line pkgvalkey.QueueSnapshot
-		err  error
-		want string
-	}{
-		{"a live line lists its members", line, nil, "true 3 [{first 1000} {second 2000}] false"},
-		{"an unreadable line is degraded and closed", line, errors.New("down"), "false 0 [] true"},
+	at := time.UnixMilli(5_000_000)
+	line := playqueue.Snapshot{
+		State: playqueue.State{Open: true, CalledAt: at.Add(-4 * time.Minute)}, Total: 3,
+		Playing: []playqueue.Entry{{ID: "1", Login: "alice", Name: "Alice", Note: "secret"}},
+		Waiting: []playqueue.Entry{{ID: "2", Login: "bob", Name: "bob", At: 1000, Note: "secret"}, {ID: "3", Login: "panda_jp", Name: "パンダ", At: 2000}},
+	}
+	cases := []struct{ name, config, want string }{
+		{"the line hides player details", `{}`, `{"open":true,"total":3,"random":false,"playing":["Alice"],"entries":[{"login":"bob","joinedAt":1000},{"login":"panda_jp","joinedAt":2000}],"degraded":false,"at":5000000}`},
+		{"a game length adds the wait", `{"gameMinutes":"10"}`, `{"open":true,"total":3,"random":false,"playing":["Alice"],"entries":[{"login":"bob","joinedAt":1000,"wait":360},{"login":"panda_jp","joinedAt":2000,"wait":960}],"degraded":false,"at":5000000}`},
+		{"a random draw has no wait", `{"gameMinutes":"10","order":"random"}`, `{"open":true,"total":3,"random":true,"playing":["Alice"],"entries":[{"login":"bob","joinedAt":1000},{"login":"panda_jp","joinedAt":2000}],"degraded":false,"at":5000000}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			snapshot := songqueue.QueueSnapshotOf(c.line, c.err, now)
-			if got := fmt.Sprint(snapshot.Open, snapshot.Total, snapshot.Entries, snapshot.Degraded); got != c.want {
-				t.Errorf("got %q, want %q", got, c.want)
+			rules, err := playqueue.ParseSettings([]byte(c.config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := json.Marshal(songqueue.QueueSnapshotOf(line, rules, at))
+			if err != nil || string(got) != c.want {
+				t.Errorf("got %s (%v), want %s", got, err, c.want)
 			}
 		})
 	}

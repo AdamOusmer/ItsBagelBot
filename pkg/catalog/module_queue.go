@@ -3,13 +3,52 @@
 
 package catalog
 
+var queueSettings = []Field{
+	{
+		Key: "order", Label: "Who plays next", Type: FieldSelect, Placeholder: "line",
+		Help:    "Fewest games first lets viewers who have not played this stream go ahead of returning players.",
+		Options: []FieldOption{{Value: "line", Label: "First come, first served"}, {Value: "random", Label: "Random pick"}, {Value: "fair", Label: "Fewest games first"}},
+	},
+	{Key: "partySize", Label: "Players per game", Type: FieldNumber, Placeholder: "1", Help: "How many viewers one call brings in, from 1 to 100."},
+	{Key: "gameMinutes", Label: "Game length (minutes)", Type: FieldNumber, Help: "Tells waiting viewers how long until they play. Leave it empty to hide the estimate."},
+	{
+		Key: "access", Label: "Who can join", Type: FieldSelect, Placeholder: "everyone",
+		Help: "!queue open can change this for one session, for example !queue open subs.",
+		Options: []FieldOption{
+			{Value: "everyone", Label: "Everyone"}, {Value: "follower", Label: "Followers and up"}, {Value: "sub", Label: "Subscribers and up"},
+			{Value: "vip", Label: "VIPs and mods"}, {Value: "mod", Label: "Mods only"},
+		},
+	},
+	{Key: "followDays", Label: "Minimum follow age (days)", Type: FieldNumber, Help: "Subscribers, VIPs and mods skip this check."},
+	{Key: "accountDays", Label: "Minimum account age (days)", Type: FieldNumber, Help: "Subscribers, VIPs and mods skip this check."},
+	{Key: "maxSize", Label: "Viewers in line", Type: FieldNumber, Help: "New joins stop at this number. Leave it empty for no limit."},
+	{Key: "maxGames", Label: "Games per viewer each stream", Type: FieldNumber, Help: "Counted when you call them. The count starts over when you go live."},
+	{Key: "restMinutes", Label: "Break between games (minutes)", Type: FieldNumber, Help: "How long a viewer waits after a game before joining again."},
+	{
+		Key: "priority", Label: "Supporter priority", Type: FieldSelect, Placeholder: "off",
+		Help: "Supporters join ahead of other viewers and keep their own order.",
+		Options: []FieldOption{
+			{Value: "off", Label: "Same line for everyone"}, {Value: "together", Label: "Subs, VIPs and mods first"},
+			{Value: "ranked", Label: "Mods, then VIPs, then subs"}, {Value: "followers", Label: "Mods, VIPs, subs, then followers"},
+		},
+	},
+	{
+		Key: "notes", Label: "Player details", Type: FieldSelect, Placeholder: "off",
+		Help:    "Viewers type a rank or in-game name after !join. You see it here and with !queue notes. The public page leaves it out.",
+		Options: []FieldOption{{Value: "off", Label: "Off"}, {Value: "optional", Label: "Optional"}, {Value: "required", Label: "Required"}},
+	},
+	{Key: "notePrompt", Label: "What to ask for", Type: FieldText, Placeholder: "your in-game name"},
+}
+
 var queueModule = ModuleDef{
 	ID:             ModQueue,
 	Label:          "Play Queue",
-	Tagline:        "Let viewers line up to play with you, first come first served.",
-	Description:    `Viewers type !join to get in line and !list to see who is next (the first 10). You (and your mods) run the line from chat: !queue open and !queue close accept or stop new joins, !queue next pulls up the next player, !queue remove <user> takes someone out, and !queue clear empties it. Viewers can step out any time with !leave. Turn the module on to enable the commands; the line survives closing so you can play through everyone already waiting.`,
+	Tagline:        "Let viewers line up to play with you, on your rules.",
+	Description:    `Viewers type !join to get in line and !pos to see their spot. You choose who can join, how many games each viewer gets, who goes first and how many players each game takes. Call the next group from the dashboard or with !queue next. Closing the queue keeps the line, so you can play through everyone already waiting.`,
 	Category:       "Play",
+	Href:           "/playqueue",
 	DefaultEnabled: false,
+	Settings:       queueSettings,
 	Replies: []Reply{
 		{
 			Key:            "join",
@@ -19,7 +58,7 @@ var queueModule = ModuleDef{
 			Command:        "join",
 			MessageKey:     "joinMessage",
 			DefaultMessage: "@{user} you joined the queue at position #{pos}.",
-			Tokens:         ReplyTokens([]string{"user", "pos", "channel"}, map[string]string{"user": "PrincessBarney", "pos": "3", "channel": "streamer"}, "queue.join"),
+			Tokens:         ReplyTokens([]string{"user", "pos", "count", "wait", "channel"}, map[string]string{"user": "PrincessBarney", "pos": "3", "count": "8", "wait": "20m", "channel": "streamer"}, "queue.join"),
 		},
 		{
 			Key:            "already",
@@ -29,7 +68,7 @@ var queueModule = ModuleDef{
 			Command:        "join",
 			MessageKey:     "alreadyMessage",
 			DefaultMessage: "@{user} you are already in the queue at position #{pos}.",
-			Tokens:         ReplyTokens([]string{"user", "pos"}, map[string]string{"user": "PrincessBarney", "pos": "2"}, ""),
+			Tokens:         ReplyTokens([]string{"user", "pos", "count", "wait", "channel"}, map[string]string{"user": "PrincessBarney", "pos": "2", "count": "8", "wait": "10m", "channel": "streamer"}, "queue.already"),
 		},
 		{
 			Key:            "leave",
@@ -43,13 +82,22 @@ var queueModule = ModuleDef{
 		},
 		{
 			Key:            "next",
-			Label:          "Next player up",
-			Tagline:        "When you pull up the next player.",
+			Label:          "Next players up",
+			Tagline:        "When you call the next group.",
 			Event:          "!queue next",
 			Command:        "queue next",
 			MessageKey:     "nextMessage",
 			DefaultMessage: "@{target} you are up next! ({count} still waiting)",
 			Tokens:         ReplyTokens([]string{"target", "count", "user", "channel"}, map[string]string{"target": "Lotti", "count": "2", "user": "PrincessBarney", "channel": "streamer"}, "queue.next"),
+		},
+		{
+			Key:            "boost",
+			Label:          "Moved up",
+			Tagline:        "When a channel point reward moves a viewer up.",
+			Event:          "Reward",
+			MessageKey:     "boostMessage",
+			DefaultMessage: "@{user} moved up to #{pos}!",
+			Tokens:         ReplyTokens([]string{"user", "pos", "channel"}, map[string]string{"user": "PrincessBarney", "pos": "1", "channel": "streamer"}, "queue.boost"),
 		},
 		{
 			Key:            "opened",
@@ -71,15 +119,22 @@ var queueModule = ModuleDef{
 		},
 	},
 	Commands: []CommandInfo{
-		{Trigger: "!join", Summary: "Get in line to play (also !queue join)."},
-		{Trigger: "!leave", Summary: "Step out of the line (also !queue leave)."},
-		{Trigger: "!list", Aliases: []string{"!queuelist"}, Summary: "Show the next 10 players waiting (also !queue list)."},
-		{Trigger: "!queue", Summary: "Show whether the queue is open and how many are waiting."},
+		{Trigger: "!join [details]", Summary: "Get in line to play, with a rank or in-game name when you ask for one."},
+		{Trigger: "!leave", Summary: "Step out of the line."},
+		{Trigger: "!pos", Aliases: []string{"!position"}, Summary: "Show your spot and about how long until you play."},
+		{Trigger: "!list", Aliases: []string{"!queuelist"}, Summary: "Show the next 10 players waiting."},
+		{Trigger: "!queue", Summary: "Show whether the queue is open, who can join and how many are waiting."},
 		{Trigger: "!queue full", Summary: "Link the public page with the whole line."},
-		{Trigger: "!queue open", Summary: "Start accepting joins.", Perm: PermMod},
-		{Trigger: "!queue close", Summary: "Stop accepting joins; the line is kept.", Perm: PermMod},
-		{Trigger: "!queue next", Summary: "Pull up the next player and announce them.", Perm: PermMod},
-		{Trigger: "!queue remove <user>", Summary: "Take someone out of the line.", Perm: PermMod},
+		{Trigger: "!queue open [who]", Summary: "Start accepting joins from everyone, followers, subs, vips or mods.", Perm: PermMod},
+		{Trigger: "!queue close [seconds]", Summary: "Stop accepting joins now or after a countdown. The line is kept.", Perm: PermMod},
+		{Trigger: "!queue next [count]", Summary: "Call the next group into the game.", Perm: PermMod},
+		{Trigger: "!queue rotate [count]", Summary: "Call the next group and send the current players to the back.", Perm: PermMod},
+		{Trigger: "!queue pick <user>", Summary: "Add one waiting player to the current game.", Perm: PermMod},
+		{Trigger: "!queue add <name>", Summary: "Put someone in line. Use @name for a viewer in chat.", Perm: PermMod},
+		{Trigger: "!queue remove <user>", Summary: "Take someone out by name or position.", Perm: PermMod},
+		{Trigger: "!queue move <user> <spot>", Summary: "Move someone to a spot, or to next or last.", Perm: PermMod},
+		{Trigger: "!queue shuffle", Summary: "Mix up the line.", Perm: PermMod},
+		{Trigger: "!queue notes", Summary: "Show the details the current players typed.", Perm: PermMod},
 		{Trigger: "!queue clear", Summary: "Empty the line.", Perm: PermMod},
 	},
 }

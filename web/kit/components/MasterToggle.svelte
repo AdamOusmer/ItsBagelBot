@@ -12,7 +12,9 @@
   const { t } = getI18n();
 
   let {
-    action,
+    action = '',
+    onToggle,
+    busy = false,
     enabled = $bindable(),
     label,
     hint,
@@ -20,7 +22,9 @@
     ariaLabel,
     failMessage = t('serverErrors.updateRetry')
   }: {
-    action: string;
+    action?: string;
+    onToggle?: (enabled: boolean) => void;
+    busy?: boolean;
     enabled: boolean;
     label: string;
     hint?: string;
@@ -32,8 +36,13 @@
   const uid = $props.id();
   const hintId = `master-hint-${uid}`;
 
-  const submit: SubmitFunction = () => {
+  const submit: SubmitFunction = ({ cancel }) => {
     const was = enabled;
+    if (onToggle) {
+      cancel();
+      onToggle(!was);
+      return;
+    }
     enabled = !was;
     return async ({ result }) => {
       if (result.type !== 'success') {
@@ -50,11 +59,11 @@
     {#snippet primary()}
       <AlertBanner tone="warning" role="status" flush strong>
         {t('modules.offBanner')}
-        {#snippet actions()}<Button type="submit">{t('modules.turnOn')}</Button>{/snippet}
+        {#snippet actions()}<Button type="submit" {busy}>{t('modules.turnOn')}</Button>{/snippet}
       </AlertBanner>
     {/snippet}
     {#snippet secondary()}
-      <SwitchRow type="submit" checked={enabled} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
+      <SwitchRow type="submit" {busy} checked={enabled} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
     {/snippet}
   </SwapStack>
 </form>

@@ -125,7 +125,7 @@
 {/if}
 
 <style>
-  .reward-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--song-gap, 32px); align-items: start; }
+  .reward-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--shell-gap, 32px); align-items: start; }
   .reward-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   @container (max-width: 900px) {
     .reward-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }

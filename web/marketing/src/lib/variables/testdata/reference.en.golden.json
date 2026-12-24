@@ -1512,13 +1512,13 @@
         "id": "queue-join",
         "group": "Play Queue",
         "label": "Queue: join confirmation",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       },
       {
         "id": "queue-next",
         "group": "Play Queue",
         "label": "Queue: next player up",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       },
       {
         "id": "bw-session",
@@ -2201,13 +2201,13 @@
         "id": "queue-join",
         "group": "Play Queue",
         "label": "Queue: join confirmation",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       },
       {
         "id": "queue-next",
         "group": "Play Queue",
         "label": "Queue: next player up",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       },
       {
         "id": "bw-session",
@@ -5781,21 +5781,32 @@
       "{queue:join:user}",
       "{queue:pos}",
       "{queue:join:pos}",
+      "{queue:count}",
+      "{queue:join:count}",
+      "{queue:wait}",
+      "{queue:join:wait}",
       "{queue:channel}",
       "{queue:join:channel}",
       "{queue:already:user}",
       "{queue:already:pos}",
+      "{queue:already:count}",
+      "{queue:already:wait}",
+      "{queue:already:channel}",
       "{queue:leave:user}",
       "{queue:target}",
       "{queue:next:target}",
-      "{queue:count}",
       "{queue:next:count}",
       "{queue:next:user}",
       "{queue:next:channel}",
+      "{queue:boost:user}",
+      "{queue:boost:pos}",
+      "{queue:boost:channel}",
       "{queue:size}",
       "{queue:status:size}",
       "{queue:entries}",
       "{queue:status:entries}",
+      "{queue:playing}",
+      "{queue:status:playing}",
       "{queue:open}",
       "{queue:status:open}"
     ],
@@ -5821,6 +5832,26 @@
         "surfaceId": "custom"
       },
       {
+        "syntax": "{queue:count}",
+        "output": "8",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:join:count}",
+        "output": "8",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:wait}",
+        "output": "20m",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:join:wait}",
+        "output": "20m",
+        "surfaceId": "custom"
+      },
+      {
         "syntax": "{queue:channel}",
         "output": "streamer",
         "surfaceId": "custom"
@@ -5841,6 +5872,21 @@
         "surfaceId": "custom"
       },
       {
+        "syntax": "{queue:already:count}",
+        "output": "8",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:already:wait}",
+        "output": "10m",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:already:channel}",
+        "output": "streamer",
+        "surfaceId": "custom"
+      },
+      {
         "syntax": "{queue:leave:user}",
         "output": "PrincessBarney",
         "surfaceId": "custom"
@@ -5856,11 +5902,6 @@
         "surfaceId": "custom"
       },
       {
-        "syntax": "{queue:count}",
-        "output": "2",
-        "surfaceId": "custom"
-      },
-      {
         "syntax": "{queue:next:count}",
         "output": "2",
         "surfaceId": "custom"
@@ -5872,6 +5913,21 @@
       },
       {
         "syntax": "{queue:next:channel}",
+        "output": "streamer",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:boost:user}",
+        "output": "PrincessBarney",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:boost:pos}",
+        "output": "1",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:boost:channel}",
         "output": "streamer",
         "surfaceId": "custom"
       },
@@ -5896,6 +5952,16 @@
         "surfaceId": "custom"
       },
       {
+        "syntax": "{queue:playing}",
+        "output": "PrincessBarney",
+        "surfaceId": "custom"
+      },
+      {
+        "syntax": "{queue:status:playing}",
+        "output": "PrincessBarney",
+        "surfaceId": "custom"
+      },
+      {
         "syntax": "{queue:open}",
         "output": "true",
         "surfaceId": "custom"
@@ -5913,6 +5979,16 @@
       {
         "syntax": "{queue:pos}",
         "output": "3",
+        "surfaceId": "queue-join"
+      },
+      {
+        "syntax": "{queue:count}",
+        "output": "8",
+        "surfaceId": "queue-join"
+      },
+      {
+        "syntax": "{queue:wait}",
+        "output": "20m",
         "surfaceId": "queue-join"
       },
       {
@@ -5966,13 +6042,13 @@
         "id": "queue-join",
         "group": "Play Queue",
         "label": "Queue: join confirmation",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       },
       {
         "id": "queue-next",
         "group": "Play Queue",
         "label": "Queue: next player up",
-        "dashPath": "/modules/queue"
+        "dashPath": "/playqueue"
       }
     ],
     "requirementIds": [

@@ -2812,8 +2812,8 @@ export const GENERATED_MODULES = {
   "queue": {
     "id": "queue",
     "label": "Play Queue",
-    "tagline": "Let viewers line up to play with you, first come first served.",
-    "description": "Viewers type !join to get in line and !list to see who is next (the first 10). You (and your mods) run the line from chat: !queue open and !queue close accept or stop new joins, !queue next pulls up the next player, !queue remove <user> takes someone out, and !queue clear empties it. Viewers can step out any time with !leave. Turn the module on to enable the commands; the line survives closing so you can play through everyone already waiting.",
+    "tagline": "Let viewers line up to play with you, on your rules.",
+    "description": "Viewers type !join to get in line and !pos to see their spot. You choose who can join, how many games each viewer gets, who goes first and how many players each game takes. Call the next group from the dashboard or with !queue next. Closing the queue keeps the line, so you can play through everyone already waiting.",
     "category": "Play",
     "defaultEnabled": false,
     "replies": [
@@ -2837,6 +2837,16 @@ export const GENERATED_MODULES = {
             "hintKey": "replyVars.queue.join.pos.hint"
           },
           {
+            "name": "queue:count",
+            "sample": "8",
+            "hintKey": "replyVars.queue.join.count.hint"
+          },
+          {
+            "name": "queue:wait",
+            "sample": "20m",
+            "hintKey": "replyVars.queue.join.wait.hint"
+          },
+          {
             "name": "queue:channel",
             "sample": "streamer",
             "hintKey": "replyVars.queue.join.channel.hint"
@@ -2854,11 +2864,28 @@ export const GENERATED_MODULES = {
         "tokens": [
           {
             "name": "queue:user",
-            "sample": "PrincessBarney"
+            "sample": "PrincessBarney",
+            "hintKey": "replyVars.queue.already.user.hint"
           },
           {
             "name": "queue:pos",
-            "sample": "2"
+            "sample": "2",
+            "hintKey": "replyVars.queue.already.pos.hint"
+          },
+          {
+            "name": "queue:count",
+            "sample": "8",
+            "hintKey": "replyVars.queue.already.count.hint"
+          },
+          {
+            "name": "queue:wait",
+            "sample": "10m",
+            "hintKey": "replyVars.queue.already.wait.hint"
+          },
+          {
+            "name": "queue:channel",
+            "sample": "streamer",
+            "hintKey": "replyVars.queue.already.channel.hint"
           }
         ]
       },
@@ -2879,8 +2906,8 @@ export const GENERATED_MODULES = {
       },
       {
         "key": "next",
-        "label": "Next player up",
-        "tagline": "When you pull up the next player.",
+        "label": "Next players up",
+        "tagline": "When you call the next group.",
         "event": "!queue next",
         "messageKey": "nextMessage",
         "defaultMessage": "@{queue:target} you are up next! ({queue:count} still waiting)",
@@ -2909,6 +2936,31 @@ export const GENERATED_MODULES = {
         ]
       },
       {
+        "key": "boost",
+        "label": "Moved up",
+        "tagline": "When a channel point reward moves a viewer up.",
+        "event": "Reward",
+        "messageKey": "boostMessage",
+        "defaultMessage": "@{queue:user} moved up to #{queue:pos}!",
+        "tokens": [
+          {
+            "name": "queue:user",
+            "sample": "PrincessBarney",
+            "hintKey": "replyVars.queue.boost.user.hint"
+          },
+          {
+            "name": "queue:pos",
+            "sample": "1",
+            "hintKey": "replyVars.queue.boost.pos.hint"
+          },
+          {
+            "name": "queue:channel",
+            "sample": "streamer",
+            "hintKey": "replyVars.queue.boost.channel.hint"
+          }
+        ]
+      },
+      {
         "key": "opened",
         "label": "Queue opened",
         "tagline": "Announced when you open the queue.",
@@ -2929,46 +2981,83 @@ export const GENERATED_MODULES = {
     ],
     "commands": [
       {
-        "trigger": "!join",
-        "summary": "Get in line to play (also !queue join)."
+        "trigger": "!join [details]",
+        "summary": "Get in line to play, with a rank or in-game name when you ask for one."
       },
       {
         "trigger": "!leave",
-        "summary": "Step out of the line (also !queue leave)."
+        "summary": "Step out of the line."
+      },
+      {
+        "trigger": "!pos",
+        "summary": "Show your spot and about how long until you play.",
+        "aliases": [
+          "!position"
+        ]
       },
       {
         "trigger": "!list",
-        "summary": "Show the next 10 players waiting (also !queue list).",
+        "summary": "Show the next 10 players waiting.",
         "aliases": [
           "!queuelist"
         ]
       },
       {
         "trigger": "!queue",
-        "summary": "Show whether the queue is open and how many are waiting."
+        "summary": "Show whether the queue is open, who can join and how many are waiting."
       },
       {
         "trigger": "!queue full",
         "summary": "Link the public page with the whole line."
       },
       {
-        "trigger": "!queue open",
-        "summary": "Start accepting joins.",
+        "trigger": "!queue open [who]",
+        "summary": "Start accepting joins from everyone, followers, subs, vips or mods.",
         "perm": "mod"
       },
       {
-        "trigger": "!queue close",
-        "summary": "Stop accepting joins; the line is kept.",
+        "trigger": "!queue close [seconds]",
+        "summary": "Stop accepting joins now or after a countdown. The line is kept.",
         "perm": "mod"
       },
       {
-        "trigger": "!queue next",
-        "summary": "Pull up the next player and announce them.",
+        "trigger": "!queue next [count]",
+        "summary": "Call the next group into the game.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue rotate [count]",
+        "summary": "Call the next group and send the current players to the back.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue pick <user>",
+        "summary": "Add one waiting player to the current game.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue add <name>",
+        "summary": "Put someone in line. Use @name for a viewer in chat.",
         "perm": "mod"
       },
       {
         "trigger": "!queue remove <user>",
-        "summary": "Take someone out of the line.",
+        "summary": "Take someone out by name or position.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue move <user> <spot>",
+        "summary": "Move someone to a spot, or to next or last.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue shuffle",
+        "summary": "Mix up the line.",
+        "perm": "mod"
+      },
+      {
+        "trigger": "!queue notes",
+        "summary": "Show the details the current players typed.",
         "perm": "mod"
       },
       {
@@ -2976,7 +3065,155 @@ export const GENERATED_MODULES = {
         "summary": "Empty the line.",
         "perm": "mod"
       }
-    ]
+    ],
+    "settings": [
+      {
+        "key": "order",
+        "label": "Who plays next",
+        "type": "select",
+        "placeholder": "line",
+        "help": "Fewest games first lets viewers who have not played this stream go ahead of returning players.",
+        "options": [
+          {
+            "value": "line",
+            "label": "First come, first served"
+          },
+          {
+            "value": "random",
+            "label": "Random pick"
+          },
+          {
+            "value": "fair",
+            "label": "Fewest games first"
+          }
+        ]
+      },
+      {
+        "key": "partySize",
+        "label": "Players per game",
+        "type": "number",
+        "placeholder": "1",
+        "help": "How many viewers one call brings in, from 1 to 100."
+      },
+      {
+        "key": "gameMinutes",
+        "label": "Game length (minutes)",
+        "type": "number",
+        "help": "Tells waiting viewers how long until they play. Leave it empty to hide the estimate."
+      },
+      {
+        "key": "access",
+        "label": "Who can join",
+        "type": "select",
+        "placeholder": "everyone",
+        "help": "!queue open can change this for one session, for example !queue open subs.",
+        "options": [
+          {
+            "value": "everyone",
+            "label": "Everyone"
+          },
+          {
+            "value": "follower",
+            "label": "Followers and up"
+          },
+          {
+            "value": "sub",
+            "label": "Subscribers and up"
+          },
+          {
+            "value": "vip",
+            "label": "VIPs and mods"
+          },
+          {
+            "value": "mod",
+            "label": "Mods only"
+          }
+        ]
+      },
+      {
+        "key": "followDays",
+        "label": "Minimum follow age (days)",
+        "type": "number",
+        "help": "Subscribers, VIPs and mods skip this check."
+      },
+      {
+        "key": "accountDays",
+        "label": "Minimum account age (days)",
+        "type": "number",
+        "help": "Subscribers, VIPs and mods skip this check."
+      },
+      {
+        "key": "maxSize",
+        "label": "Viewers in line",
+        "type": "number",
+        "help": "New joins stop at this number. Leave it empty for no limit."
+      },
+      {
+        "key": "maxGames",
+        "label": "Games per viewer each stream",
+        "type": "number",
+        "help": "Counted when you call them. The count starts over when you go live."
+      },
+      {
+        "key": "restMinutes",
+        "label": "Break between games (minutes)",
+        "type": "number",
+        "help": "How long a viewer waits after a game before joining again."
+      },
+      {
+        "key": "priority",
+        "label": "Supporter priority",
+        "type": "select",
+        "placeholder": "off",
+        "help": "Supporters join ahead of other viewers and keep their own order.",
+        "options": [
+          {
+            "value": "off",
+            "label": "Same line for everyone"
+          },
+          {
+            "value": "together",
+            "label": "Subs, VIPs and mods first"
+          },
+          {
+            "value": "ranked",
+            "label": "Mods, then VIPs, then subs"
+          },
+          {
+            "value": "followers",
+            "label": "Mods, VIPs, subs, then followers"
+          }
+        ]
+      },
+      {
+        "key": "notes",
+        "label": "Player details",
+        "type": "select",
+        "placeholder": "off",
+        "help": "Viewers type a rank or in-game name after !join. You see it here and with !queue notes. The public page leaves it out.",
+        "options": [
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "optional",
+            "label": "Optional"
+          },
+          {
+            "value": "required",
+            "label": "Required"
+          }
+        ]
+      },
+      {
+        "key": "notePrompt",
+        "label": "What to ask for",
+        "type": "text",
+        "placeholder": "your in-game name"
+      }
+    ],
+    "href": "/playqueue"
   },
   "giveaway": {
     "id": "giveaway",

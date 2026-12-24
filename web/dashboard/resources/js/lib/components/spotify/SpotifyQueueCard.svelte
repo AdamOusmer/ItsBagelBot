@@ -216,7 +216,7 @@
   .queue-source { width: 88px; height: 24px; }
   .queue-stamp { margin-left: auto; }
   .lineup { display: grid; margin-top: 22px; gap: 28px; align-items: center; overflow-wrap: anywhere; }
-  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--song-gap); }
+  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--shell-gap); }
   .queue-now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; }
   .details { display: grid; gap: 10px; max-width: 440px; }
   .identity { display: grid; gap: 4px; font: 600 15px/1.35 var(--bb-font-body); }
@@ -230,7 +230,7 @@
   .request-actions { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
   .queue-list { max-height: min(52vh, 36rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; display: grid; }
   .song { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 35%); align-items: center; gap: 18px; padding-block: 16px; }
-  .song + .song { border-top: var(--song-rule); }
+  .song + .song { border-top: var(--shell-rule); }
   .song .requester { text-align: end; }
   .index { color: var(--bb-muted); font: 500 13px var(--bb-font-mono); }
   .empty { justify-content: center; }

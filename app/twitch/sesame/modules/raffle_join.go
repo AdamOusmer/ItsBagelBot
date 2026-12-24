@@ -6,6 +6,7 @@ package modules
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
@@ -57,6 +58,6 @@ func (rc raffleJoinReplies) queueOpen(ctx context.Context) bool {
 	if rc.q == nil || !rc.c.ModuleOn(catalog.ModQueue) {
 		return false
 	}
-	open, err := rc.q.IsOpen(ctx, rc.c.BroadcasterID)
-	return err == nil && open
+	state, err := rc.q.State(ctx, rc.c.BroadcasterID)
+	return err == nil && state.Accepting(time.Now())
 }

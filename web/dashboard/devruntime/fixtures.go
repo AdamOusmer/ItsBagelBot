@@ -217,6 +217,10 @@ func seedModuleConfigs() map[string]object {
 			"bannedViewers": []object{{"id": "900001", "n": "sleepyotter"}},
 		},
 		"loyalty": object{"pointsName": "bagels"},
+		"queue": object{
+			"rewardId": "queue-front",
+			"blocked":  []object{{"id": "900001", "n": "sleepyotter"}},
+		},
 		"channelpoints": object{"rewards": []object{
 			demoReward("demo-1", "Say hi", 100, object{"message": "{user} says hi!"}),
 			demoReward("hydrate", "Hydrate", 100, object{"counter": "redeems"}),

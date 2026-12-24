@@ -48,7 +48,7 @@ const extraGroups: Record<string, { name: string; samples: Record<string, string
   songqueue: [{ name: 'current', samples: { song: 'Bagel Song by The Ovens', title: 'Bagel Song', artist: 'The Ovens', url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', req: 'SnackPackPanda' } }, { name: 'redeem', samples: { user: 'SnackPackPanda', track: 'Bagel Song by The Ovens', input: 'Bagel Song', pos: '3' } }],
   loyalty: [{ name: 'balance', samples: { points: '1280', pointsname: 'crumbs', watchtime: '2 hours, 15 minutes', duration: '2 hours, 15 minutes', user: 'SnackPackPanda', name: 'crumbs', hours: '2' } }],
   stream: [{ name: 'channel', samples: { uptime: '2 hours, 15 minutes', title: 'bagel baking and chill', game: 'Just Chatting', viewers: '128' } }],
-  queue: [{ name: 'status', samples: { size: '12', entries: 'SnackPackPanda, MikanMeerkat', open: 'true' } }],
+  queue: [{ name: 'status', samples: { size: '12', entries: 'SnackPackPanda, MikanMeerkat', playing: 'PrincessBarney', open: 'true' } }],
   giveaway: [{ name: 'status', samples: { prize: 'a game key', count: '18', left: '180' } }],
   raffle: [{ name: 'status', samples: { entrants: '18', seconds: '120', open: 'true' } }],
   govee: [{ name: 'redeem', samples: { user: 'PrincessBarney', color: 'blue' } }],

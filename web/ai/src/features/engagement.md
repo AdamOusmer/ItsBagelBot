@@ -1,7 +1,7 @@
 ---
 title: Giveaways, viewer queue, and engagement modules: reference for AI assistants
 description: Item giveaways, points raffles, entry and claim commands, giveaway rules, viewer queue, raid shoutouts, quotes, counters, and timers.
-updated: 2026-11-20
+updated: 2026-12-23
 kind: feature
 human: https://itsbagelbot.com/guides/modules/
 ---
@@ -37,12 +37,12 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 
 - Plan: {{website:pricingTiers.free}} for every feature on this page.
 - External prerequisites: Twitch authorization. Raid shoutouts need incoming raid events.
-- Configure [{{console:modules.catalog.queue.label}}](https://dashboard.itsbagelbot.com/modules/queue) and [{{console:modules.catalog.shoutout.label}}](https://dashboard.itsbagelbot.com/modules/shoutout) under "{{console:nav.modules}}".
-- Dedicated destinations: [{{console:modules.catalog.quotes.label}}](https://dashboard.itsbagelbot.com/quotes), [{{console:nav.counters}}](https://dashboard.itsbagelbot.com/counters), and [{{console:nav.timers}}](https://dashboard.itsbagelbot.com/timers).
+- Configure [{{console:modules.catalog.shoutout.label}}](https://dashboard.itsbagelbot.com/modules/shoutout) under "{{console:nav.modules}}".
+- Dedicated destinations: [{{console:modules.catalog.queue.label}}](https://dashboard.itsbagelbot.com/playqueue), [{{console:modules.catalog.quotes.label}}](https://dashboard.itsbagelbot.com/quotes), [{{console:nav.counters}}](https://dashboard.itsbagelbot.com/counters), and [{{console:nav.timers}}](https://dashboard.itsbagelbot.com/timers).
 - Giveaways, raffles, queue, shoutout, quotes, and timers default off. Counters are always available in the dashboard.
 - Opening a second round is refused while a giveaway or raffle is taking entries. If both rounds are raffles, chat says "{{chat:raffle.open.already}}" Otherwise, chat says "Draw or cancel it first." A new round can take entries while an earlier round is drawing, waiting for claims, or paying winners.
 - Entry is free for both kinds of draw. An open draw takes priority for `!join`. Use `!queue join` to join the viewer queue directly.
-- The viewer queue is first come, first served. Closing joins preserves the waiting line. Listing shows ten entries with a 5-second cooldown.
+- Closing the viewer queue preserves the waiting line. Listing shows ten entries with a 5-second cooldown. See [viewer queue rules](#viewer-queue-rules).
 - Quote add/edit permissions default to moderators. Reads have a 5-second cooldown; deleted numbers are retired.
 - Counter scopes: channel, per viewer, per command, and per viewer plus command. Custom commands with "{{console:commandEditor.bumpCounter}}" and channel-points rewards can increment them; there is no built-in chat command for counters.
 - A new timer defaults to 600 seconds, at least 15 chat lines within 10 minutes, enabled, and live only.
@@ -87,6 +87,18 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 - Once an entry is accepted, its join-time eligibility stands. A refused viewer can try again and be admitted if they qualify. Draw-time rules are checked on candidates picked as winners.
 - Subscriber luck can give viewers with a subscriber or founder badge up to 3x entry weight. "{{console:giveaways.rule.skip_winners_days}}" excludes candidates at draw time if they won a giveaway in the channel within the configured number of days. Both settings are optional.
 - "{{console:modules.catalog.giveaway.settings.refusalEnabled.label}}" is on by default. Refused joins are batched by reason in chat about every 10 seconds. Viewers can use `!check` for their own details.
+
+<a id="viewer-queue-rules"></a>
+## Viewer queue rules
+
+- Open [{{console:modules.catalog.queue.label}}](https://dashboard.itsbagelbot.com/playqueue) to run the line and set its rules. Every rule is optional.
+- "{{console:modules.catalog.queue.settings.order.label}}": "{{console:modules.catalog.queue.settings.order.options.line}}" (default), "{{console:modules.catalog.queue.settings.order.options.random}}", or "{{console:modules.catalog.queue.settings.order.options.fair}}".
+- "{{console:modules.catalog.queue.settings.partySize.label}}" sets how many viewers one call brings in, from 1 to 100. "{{console:modules.catalog.queue.settings.gameMinutes.label}}" gives waiting viewers an estimate.
+- "{{console:modules.catalog.queue.settings.access.label}}" accepts everyone, followers, subscribers, VIPs, or mods. `!queue open subs` changes it for one session. Minimum follow age and account age are separate settings that subscribers, VIPs, and mods skip.
+- Limits: viewers in line, games per viewer each stream, and a break between games. Blocked viewers cannot join.
+- "{{console:modules.catalog.queue.settings.priority.label}}" lets subscribers, VIPs, and mods join ahead of other viewers. It is off by default.
+- Viewers can move up with a channel point reward created from the Play Queue page. It is off until the streamer creates it.
+- "{{console:modules.catalog.queue.settings.notes.label}}" asks for a rank or in-game name with `!join <details>`. Only the streamer and mods see it.
 
 <commands>
 
@@ -180,10 +192,10 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 
 ### `!queue`
 
-- Syntax: `!queue`, `!queue join`, `!queue leave`, `!queue list`
-- Aliases: `!join` when no draw is open, `!leave`, `!list`, `!queuelist`
-- Who can run it: Everyone while the corresponding module is enabled.
-- Behaviour: Shows queue status, joins, leaves, or lists the next ten viewers. `!join` is the queue shortcut when no giveaway or raffle is open.
+- Syntax: `!queue`, `!queue join [details]`, `!queue leave`, `!queue list`, `!queue full`, `!pos`
+- Aliases: `!join` when no draw is open, `!leave`, `!list`, `!queuelist`, `!position` for `!pos`
+- Who can run it: Everyone while the corresponding module is enabled. Joining also follows the streamer's rules.
+- Behaviour: Shows queue status, joins, leaves, lists the next ten viewers, links the public page, or shows the caller's spot. `!join` is the queue shortcut when no giveaway or raffle is open.
 - Example reply template: "{{console:modules.catalog.queue.replies.join.defaultMessage}}".
 
 </command>
@@ -192,10 +204,10 @@ Assistants explaining features, selecting a module for a Twitch task, or helping
 
 ### `!queue open`
 
-- Syntax: `!queue open`, `!queue close`, `!queue next`, `!queue remove <user>`, `!queue clear`
+- Syntax: `!queue open [everyone|followers|subs|vips|mods]`, `!queue close [seconds]`, `!queue next [count]`, `!queue rotate [count]`, `!queue pick <user>`, `!queue add <name>`, `!queue remove <user>`, `!queue move <user> <spot>`, `!queue shuffle`, `!queue notes`, `!queue clear`
 - Aliases: None registered.
 - Who can run it: Moderators, lead moderators, and the broadcaster.
-- Behaviour: Opens or closes joins, calls the next viewer, removes a viewer, or empties the line.
+- Behaviour: Opens or closes joins, calls the next group, reorders the line, removes a viewer, or empties the line. `rotate` calls the next group and sends the current players to the back. `shuffle` mixes the line inside each priority group, so supporters who go first stay first, and viewers who used the reward keep their spots. `notes` shows the details the current players typed.
 - Example reply template: "{{console:modules.catalog.queue.replies.next.defaultMessage}}".
 
 </command>

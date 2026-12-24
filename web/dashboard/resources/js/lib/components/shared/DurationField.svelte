@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -62,8 +62,19 @@
     }))
   );
 
+  const seconds = () => (amount === null || !Number.isFinite(amount) ? Number.NaN : Math.round(amount * UNIT_SECONDS[unit]));
+
+  $effect(() => {
+    const next = value;
+    untrack(() => {
+      if (Object.is(next, seconds())) return;
+      unit = fitUnit(next);
+      amount = Number.isFinite(next) ? next / UNIT_SECONDS[unit] : null;
+    });
+  });
+
   function commit() {
-    value = amount === null || !Number.isFinite(amount) ? Number.NaN : Math.round(amount * UNIT_SECONDS[unit]);
+    value = seconds();
   }
   function onUnit() {
     commit();

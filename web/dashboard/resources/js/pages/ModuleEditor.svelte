@@ -8,7 +8,6 @@
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
-  import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import SaveStatus from '@bagel/ui/svelte/SaveStatus.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -23,11 +22,11 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { DISABLED_TRIGGERS_KEY, getI18n, groupRows, moduleDef, tModuleLabel, tModuleDescription, tModuleTagline, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, moduleDef, tModuleLabel, tModuleDescription, tModuleTagline, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
+  import ReplyList from '#lib/components/modules/ReplyList.svelte';
   import ReplyRow from '#lib/components/modules/ReplyRow.svelte';
-  import RowGroupHead from '#lib/components/modules/RowGroupHead.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
   import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
@@ -366,19 +365,6 @@
     isTriggers ? (rulesCtl.index === -1 ? t('modules.newTrigger') : t('modules.editTrigger')) : selectedReply ? tModuleReplyPart(t, def.id, selectedReply, 'label') : (selectedCommand?.trigger ?? t('modules.inspector'))
   );
 
-  let replyQuery = $state('');
-  const showReplyFilter = $derived(!isTriggers && def.replies.length > 6);
-  const visibleReplies = $derived.by(() => {
-    const q = replyQuery.trim().toLowerCase();
-    const all = def.replies;
-    if (!q || !showReplyFilter) return all;
-    return all.filter((reply) =>
-      `${tModuleReplyPart(t, def.id, reply, 'label')}\n${config[reply.messageKey] ?? ''}`.toLowerCase().includes(q)
-    );
-  });
-
-  const replyGroups = $derived(groupRows(visibleReplies, (reply) => reply.group));
-
   const hasSettings = $derived((def.settings ?? []).some((s) => !s.hidden));
   const hasCommands = $derived((def.commands?.length ?? 0) > 0);
   const navItems = $derived([
@@ -506,41 +492,19 @@
             <EmptyState title={t('modules.noTriggersTitle')} body={t('modules.noTriggersBody')} />
           {/if}
         {:else if hasReplies}
-          <div class="anchor" id="mod-replies" tabindex="-1">
-            <CardHead variant="list" headingLevel={2} title={t('modules.repliesLabel')} count={visibleReplies.length}>
-              {#snippet actions()}
-                {#if locked}<PremiumMark />{/if}
-                {#if showReplyFilter}
-                  <div class="reply-filter">
-                    <SearchInput bind:value={replyQuery} placeholder={t('modules.replyFilterPh')} aria-label={t('modules.replyFilterLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" fill />
-                  </div>
-                {/if}
-              {/snippet}
-            </CardHead>
-          </div>
-          {#each replyGroups as group (group.label)}
-            {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
-            <ul class="list" aria-label={group.label || t('modules.repliesLabel')}>
-              {#each group.rows as reply (reply.key)}
-                <li>
-                  <ReplyRow
-                    moduleId={def.id}
-                    {reply}
-                    message={config[reply.messageKey] ?? ''}
-                    status={modStatus[reply.key] ?? 'idle'}
-                    expanded={expanded === reply.key}
-                    enabled={reply.enableKey ? replyOn(reply) : undefined}
-                    disabled={locked}
-                    onExpand={() => openReply(reply)}
-                    onToggle={() => toggleReply(reply)}
-                  />
-                </li>
-              {/each}
-            </ul>
-          {/each}
-          {#if visibleReplies.length === 0}
-            <div class="reply-none"><Text size="sm" tone="muted">{t('modules.replyFilterNone')}</Text></div>
-          {/if}
+          <ReplyList
+            {def}
+            {config}
+            statuses={modStatus}
+            selected={expanded}
+            {locked}
+            sectionId="mod-replies"
+            {replyOn}
+            onOpen={openReply}
+            onToggle={toggleReply}
+          >
+            {#snippet mark()}{#if locked}<PremiumMark />{/if}{/snippet}
+          </ReplyList>
         {/if}
 
         <ModuleCommandList
@@ -648,11 +612,8 @@
   .list { list-style: none; margin: 0; padding: 0; }
   .anchor { scroll-margin-top: calc(58px + env(safe-area-inset-top, 0px) + 56px); }
   .anchor:focus { outline: none; }
-  .reply-filter { width: min(280px, 100%); }
-  .reply-none { padding: 24px 0; }
   @media (max-width: 600px) {
     .master-row { flex-direction: row-reverse; }
-    .reply-filter { width: 100%; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .module-detail { animation: enter-settings var(--bb-dur-base) var(--bb-ease-out-expo); }

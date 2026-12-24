@@ -144,6 +144,8 @@
 
 .qp-row { grid-template-columns: 2.5rem minmax(0, 1fr) 9rem; }
 .qp-row--next .qp-cell--rank { color: var(--bb-tier-paid); }
+.qp-row--playing .qp-detail { color: var(--bb-tier-free); }
+.qp-row--playing .qp-meter { visibility: hidden; }
 
 .qp-text {
   display: flex;

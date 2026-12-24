@@ -25,12 +25,10 @@ const (
 	spotifyExchangeLimit = 10 * time.Second
 	spotifyPlayerTimeout = 8 * time.Second
 	valkeyGuardTimeout   = 200 * time.Millisecond
-	publicQueueRows      = 100
 )
 
 var (
 	publicSongQueueBreaker = resilience.NewBreaker(3, 5*time.Second)
-	publicQueueLineBreaker = resilience.NewBreaker(3, 5*time.Second)
 )
 
 func (s *Services) SpotifyStatus(ctx context.Context, userID twitchID) (spotifyrpc.RefreshTokenStatusReply, error) {
@@ -130,11 +128,5 @@ func (s *Services) SongqueueDoc(ctx context.Context, userID string) pkgvalkey.So
 func (s *Services) PublicSongQueueDoc(ctx context.Context, userID string) (pkgvalkey.SongQueueDoc, error) {
 	return resilience.Do(ctx, publicSongQueueBreaker, valkeyGuardTimeout, func(ctx context.Context) (pkgvalkey.SongQueueDoc, error) {
 		return pkgvalkey.ReadSongQueueDoc(ctx, pkgvalkey.Primary(s.Valkey), userID)
-	})
-}
-
-func (s *Services) PublicQueueLine(ctx context.Context, userID string) (pkgvalkey.QueueSnapshot, error) {
-	return resilience.Do(ctx, publicQueueLineBreaker, valkeyGuardTimeout, func(ctx context.Context) (pkgvalkey.QueueSnapshot, error) {
-		return pkgvalkey.ChannelQueue(userID).Snapshot(ctx, s.Valkey, publicQueueRows)
 	})
 }

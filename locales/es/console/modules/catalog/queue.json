@@ -1,7 +1,80 @@
 {
   "label": "Cola para jugar",
-  "tagline": "Deja que los espectadores hagan cola para jugar contigo, por orden de llegada.",
-  "description": "Los espectadores escriben !join para entrar en la cola y !list para ver quién va después (los primeros 10). Gestiona la cola desde el chat con tus moderadores: !queue open y !queue close admiten o detienen nuevas incorporaciones, !queue next llama al siguiente jugador, !queue remove <user> retira a alguien y !queue clear la vacía. Los espectadores pueden salir en cualquier momento con !leave. Activa el módulo para habilitar los comandos; la cola se conserva al cerrar para que puedas jugar con todos los que ya esperan.",
+  "tagline": "Deja que los espectadores hagan cola para jugar contigo, con tus reglas.",
+  "description": "Los espectadores escriben !join para entrar en la cola y !pos para ver su puesto. Tú eliges quién puede entrar, cuántas partidas juega cada espectador, quién va primero y cuántos jugadores entran en cada partida. Llama al siguiente grupo desde el panel o con !queue next. Cerrar la cola conserva la fila, así puedes jugar con todos los que ya esperan.",
+  "settings": {
+    "order": {
+      "label": "Quién juega a continuación",
+      "help": "Menos partidas primero deja que los espectadores que no han jugado en este directo pasen antes que los que repiten.",
+      "options": {
+        "line": "Por orden de llegada",
+        "random": "Elección al azar",
+        "fair": "Menos partidas primero"
+      }
+    },
+    "partySize": {
+      "label": "Jugadores por partida",
+      "help": "Cuántos espectadores entran en cada llamada, de 1 a 100."
+    },
+    "gameMinutes": {
+      "label": "Duración de la partida (minutos)",
+      "help": "Indica a los que esperan cuánto falta para jugar. Déjalo vacío para ocultar la estimación."
+    },
+    "access": {
+      "label": "Quién puede entrar",
+      "help": "!queue open puede cambiar esto para una sesión, por ejemplo !queue open subs.",
+      "options": {
+        "everyone": "Todos",
+        "follower": "Seguidores en adelante",
+        "sub": "Suscriptores en adelante",
+        "vip": "VIPs y moderadores",
+        "mod": "Solo moderadores"
+      }
+    },
+    "followDays": {
+      "label": "Antigüedad mínima de seguimiento (días)",
+      "help": "Suscriptores, VIPs y moderadores se saltan esta comprobación."
+    },
+    "accountDays": {
+      "label": "Antigüedad mínima de la cuenta (días)",
+      "help": "Suscriptores, VIPs y moderadores se saltan esta comprobación."
+    },
+    "maxSize": {
+      "label": "Espectadores en la cola",
+      "help": "Las nuevas incorporaciones se detienen en este número. Déjalo vacío para no poner límite."
+    },
+    "maxGames": {
+      "label": "Partidas por espectador y directo",
+      "help": "Se cuentan cuando los llamas. El contador se reinicia cuando empiezas el directo."
+    },
+    "restMinutes": {
+      "label": "Descanso entre partidas (minutos)",
+      "help": "Cuánto espera un espectador tras una partida antes de volver a entrar."
+    },
+    "priority": {
+      "label": "Prioridad de apoyo",
+      "help": "Los seguidores que apoyan el canal entran antes que el resto y conservan su propio orden.",
+      "options": {
+        "off": "Misma cola para todos",
+        "together": "Suscriptores, VIPs y moderadores primero",
+        "ranked": "Moderadores, luego VIPs, luego suscriptores",
+        "followers": "Moderadores, VIPs, suscriptores y luego seguidores"
+      }
+    },
+    "notes": {
+      "label": "Datos de los jugadores",
+      "help": "Los espectadores escriben un rango o su nombre dentro del juego después de !join. Lo ves aquí y con !queue notes. La página pública no lo muestra.",
+      "options": {
+        "off": "Desactivado",
+        "optional": "Opcional",
+        "required": "Obligatorio"
+      }
+    },
+    "notePrompt": {
+      "label": "Qué pedir",
+      "placeholder": "tu nombre dentro del juego"
+    }
+  },
   "replies": {
     "join": {
       "label": "Confirmación de entrada",
@@ -19,10 +92,16 @@
       "defaultMessage": "@{user} saliste de la cola."
     },
     "next": {
-      "label": "Siguiente jugador",
-      "tagline": "Cuando llamas al siguiente jugador.",
+      "label": "Siguientes jugadores",
+      "tagline": "Cuando llamas al siguiente grupo.",
       "event": "!queue next",
       "defaultMessage": "¡@{target} te toca a continuación! (en espera: {count})"
+    },
+    "boost": {
+      "label": "Subió de puesto",
+      "tagline": "Cuando una recompensa de puntos del canal sube de puesto a un espectador.",
+      "event": "Recompensa",
+      "defaultMessage": "¡@{user} subiste al puesto #{pos}!"
     },
     "opened": {
       "label": "Cola abierta",
@@ -38,15 +117,22 @@
     }
   },
   "commands": {
-    "join": "Entra en la cola para jugar (también !queue join).",
-    "leave": "Sal de la cola (también !queue leave).",
-    "list": "Muestra los siguientes 10 jugadores en espera (también !queue list).",
-    "queue": "Muestra si la cola está abierta y cuántas personas esperan.",
-    "queue_open": "Empieza a admitir incorporaciones.",
-    "queue_close": "Deja de admitir incorporaciones; la cola se conserva.",
-    "queue_next": "Llama al siguiente jugador y lo anuncia.",
-    "queue_remove_user": "Retira a alguien de la cola.",
-    "queue_clear": "Vacía la cola.",
-    "queue_full": "Enlaza la página pública con toda la cola."
+    "join_details": "Entra en la cola para jugar, con un rango o tu nombre dentro del juego cuando lo pidas.",
+    "leave": "Sal de la cola.",
+    "pos": "Muestra tu puesto y cuánto falta para jugar.",
+    "list": "Muestra los siguientes 10 jugadores en espera.",
+    "queue": "Muestra si la cola está abierta, quién puede entrar y cuántos esperan.",
+    "queue_full": "Enlaza la página pública con toda la cola.",
+    "queue_open_who": "Empieza a admitir incorporaciones de todos, seguidores, subs, vips o mods.",
+    "queue_close_seconds": "Deja de admitir incorporaciones ahora o tras una cuenta atrás. La cola se conserva.",
+    "queue_next_count": "Llama al siguiente grupo a la partida.",
+    "queue_rotate_count": "Llama al siguiente grupo y manda a los jugadores actuales al final.",
+    "queue_pick_user": "Añade a un jugador en espera a la partida actual.",
+    "queue_add_name": "Pon a alguien en la cola. Usa @nombre para un espectador en el chat.",
+    "queue_remove_user": "Retira a alguien por nombre o posición.",
+    "queue_move_user_spot": "Mueve a alguien a un puesto, o a next o last.",
+    "queue_shuffle": "Mezcla la cola.",
+    "queue_notes": "Muestra los datos que escribieron los jugadores actuales.",
+    "queue_clear": "Vacía la cola."
   }
 }

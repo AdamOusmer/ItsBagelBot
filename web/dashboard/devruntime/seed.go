@@ -19,14 +19,13 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/playqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 )
 
 const (
 	seedTimeout   = 10 * time.Second
-	seedQueueTTL  = 24 * time.Hour
 	seedSongTTL   = 24 * time.Hour
-	queueStep     = 4 * time.Second
 	botScopeBoard = 0
 )
 
@@ -39,11 +38,6 @@ var publicChannels = []channelTraffic{
 	{11, 41882301, 68004112}, {12, 28100774, 45930615}, {13, 19774003, 31006884}, {14, 12440918, 20118733},
 	{15, 8902551, 15772400}, {16, 6113204, 10884009}, {17, 4502886, 7990115}, {18, 3118440, 5442007},
 	{19, 2004119, 3871552}, {20, 1442007, 2660884},
-}
-
-var queueLogins = []string{
-	"crumbcatcher", "toastedtomato", "sesame_sam", "lox_and_load", "pixelpretzel", "nightowl_nox",
-	"cream_cheese_kid", "everythingbagel",
 }
 
 var songTitles = []struct{ title, artist, requester, trackID string }{
@@ -185,18 +179,7 @@ func containsInt(values []int, wanted int) bool {
 }
 
 func seedQueue(ctx context.Context, client valkey_go.Client) error {
-	line := pkgvalkey.ChannelQueue(ownerID)
-	if err := line.SetOpen(ctx, client, seedQueueTTL); err != nil {
-		return err
-	}
-	now := time.Now()
-	for index, login := range queueLogins {
-		at := now.Add(-time.Duration(len(queueLogins)-index) * queueStep)
-		if _, _, _, err := line.Join(ctx, client, pkgvalkey.QueueEntry{Member: login, At: at, TTL: seedQueueTTL}); err != nil {
-			return err
-		}
-	}
-	return nil
+	return seedPlayQueue(ctx, playqueue.NewStore(client))
 }
 
 func seedSongQueue(ctx context.Context, client valkey_go.Client) error {

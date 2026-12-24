@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
 	giveawaysrpc "ItsBagelBot/internal/domain/rpc/giveaways"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
@@ -246,11 +247,15 @@ func (s *Services) MutateGiveaway(ctx context.Context, verb DrawVerb, actor Give
 	if err != nil {
 		return err
 	}
-	if reply.Error != "" {
-		return &DrawRefusal{Refusal: rpc.Refusal(reply.Error, rpc.Code(reply.Code)), Reason: reply.Reason}
+	return settleDraw(reply.Refusal, reply.Reason, reply.Done)
+}
+
+func settleDraw(refused domainrpc.Refusal, reason string, done bool) error {
+	if refused.Error != "" {
+		return &DrawRefusal{Refusal: rpc.Refusal(refused.Error, rpc.Code(refused.Code)), Reason: reason}
 	}
-	if !reply.Done {
-		return errors.New("giveaway mutation returned no completion")
+	if !done {
+		return errors.New("draw mutation returned no completion")
 	}
 	return nil
 }

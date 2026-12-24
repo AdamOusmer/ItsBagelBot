@@ -48,7 +48,8 @@ reply-safety layer.
 | Cooldowns/dedup/counters | [engine/cooldown_valkey.go](engine/cooldown_valkey.go), [engine/cooldown_long_marker.go](engine/cooldown_long_marker.go), [engine/cooldown_left.go](engine/cooldown_left.go), [engine/dedup.go](engine/dedup.go), [engine/use_reporter.go](engine/use_reporter.go) |
 | Loyalty and watch windows | [engine/loyalty_tick.go](engine/loyalty_tick.go), [engine/loyalty_schedule.go](engine/loyalty_schedule.go), [engine/loyalty_reporter.go](engine/loyalty_reporter.go), [modules/loyalty.go](modules/loyalty.go) |
 | Raffles and giveaways | [engine/draw](engine/draw), [modules/draw.go](modules/draw.go), [modules/raffle.go](modules/raffle.go), [modules/giveaway.go](modules/giveaway.go) |
-| Queue and duel | Corresponding `modules/` entry and `engine/*_valkey.go` store |
+| Play queue | [shared line store and rules](../../../pkg/playqueue) (the dashboard reads the same store), [modules/queue.go](modules/queue.go), [dashboard commands](modules/queue_rpc.go) |
+| Duel | [modules/duel.go](modules/duel.go) and its `engine/*_valkey.go` store |
 | Song watch (Spotify playback and pending requests) | [Gossip](../../gossip/songs.go), [request client](engine/songqueue_rpc.go) |
 | External facts and lookups | `engine/*_rpc.go`, [engine/urlfetch.go](engine/urlfetch.go), [engine/gossip_rpc.go](engine/gossip_rpc.go) |
 | Outgoing floor check | [engine/pipeline_output.go](engine/pipeline_output.go): `floorSuppressed`; [internal/moderation](../../../internal/moderation) |

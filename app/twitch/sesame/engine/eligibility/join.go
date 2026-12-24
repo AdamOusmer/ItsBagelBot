@@ -42,8 +42,6 @@ type Checker struct {
 	snapshots *cache.Keyed[StandingLookup, loyaltyrpc.BalanceSnapshot]
 }
 
-type viewerKey struct{ channel, viewer uint64 }
-
 func NewChecker(p Ports) *Checker {
 	if p.Now == nil {
 		p.Now = time.Now

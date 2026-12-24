@@ -70,7 +70,11 @@ func (rt *runtime) goveeScenes(body object) any {
 }
 
 func (rt *runtime) listRewards(object) any {
-	return object{"rewards": []object{{"id": "hydrate", "title": "Hydrate", "cost": 100, "is_enabled": true}, {"id": "song", "title": "Song request", "cost": 500, "is_enabled": true}}}
+	return object{"rewards": []object{
+		{"id": "hydrate", "title": "Hydrate", "cost": 100, "is_enabled": true},
+		{"id": "song", "title": "Song request", "cost": 500, "is_enabled": true},
+		{"id": "queue-front", "title": "Move up the queue", "cost": 1500, "is_enabled": true},
+	}}
 }
 
 func (rt *runtime) spotifyAppStatus(object) any {

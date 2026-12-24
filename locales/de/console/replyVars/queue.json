@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Teilnehmer",
-      "hint": "Wer der Warteschlange beigetreten ist",
-      "desc": "Wer der Warteschlange beigetreten ist."
+      "name": "Zuschauer",
+      "hint": "Der Zuschauer in der Warteschlange",
+      "desc": "Der Zuschauer in der Warteschlange."
     },
     "pos": {
       "name": "Warteschlangenposition",
       "hint": "Der Platz in der Warteschlange",
       "desc": "Der Platz in der Warteschlange."
+    },
+    "count": {
+      "name": "In der Warteschlange",
+      "hint": "Wie viele Zuschauer in der Warteschlange sind",
+      "desc": "Wie viele Zuschauer in der Warteschlange sind."
+    },
+    "wait": {
+      "name": "Verbleibende Zeit",
+      "hint": "Wie lange es ungefähr noch dauert",
+      "desc": "Wie lange es ungefähr noch dauert. Leer, wenn keine Spieldauer eingestellt ist."
+    },
+    "channel": {
+      "name": "Kanal",
+      "hint": "Dein Kanalname",
+      "desc": "Dein Kanalname."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Zuschauer",
+      "hint": "Der Zuschauer in der Warteschlange",
+      "desc": "Der Zuschauer in der Warteschlange."
+    },
+    "pos": {
+      "name": "Warteschlangenposition",
+      "hint": "Der Platz in der Warteschlange",
+      "desc": "Der Platz in der Warteschlange."
+    },
+    "count": {
+      "name": "In der Warteschlange",
+      "hint": "Wie viele Zuschauer in der Warteschlange sind",
+      "desc": "Wie viele Zuschauer in der Warteschlange sind."
+    },
+    "wait": {
+      "name": "Verbleibende Zeit",
+      "hint": "Wie lange es ungefähr noch dauert",
+      "desc": "Wie lange es ungefähr noch dauert. Leer, wenn keine Spieldauer eingestellt ist."
     },
     "channel": {
       "name": "Kanal",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Nächster Spieler",
+      "name": "Nächste Spieler",
       "hint": "Wer als Nächstes dran ist",
       "desc": "Wer als Nächstes dran ist."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Ausführender Mod",
-      "hint": "Der Mod, der den nächsten Spieler aufgerufen hat",
-      "desc": "Der Mod, der !queue next ausgeführt hat."
+      "hint": "Der Mod, der die nächsten Spieler aufgerufen hat",
+      "desc": "Der Mod, der die nächsten Spieler aufgerufen hat."
+    },
+    "channel": {
+      "name": "Kanal",
+      "hint": "Dein Kanalname",
+      "desc": "Dein Kanalname."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Zuschauer",
+      "hint": "Der Zuschauer in der Warteschlange",
+      "desc": "Der Zuschauer in der Warteschlange."
+    },
+    "pos": {
+      "name": "Warteschlangenposition",
+      "hint": "Der Platz in der Warteschlange",
+      "desc": "Der Platz in der Warteschlange."
     },
     "channel": {
       "name": "Kanal",

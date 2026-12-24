@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   DISABLED_TRIGGERS_KEY,
   commandHeadTrigger,
+  commandReplies,
   formatDisabledTriggers,
   moduleAllowedTriggers,
   moduleCommandTriggerMap,
@@ -14,6 +15,19 @@ import {
   toggleTriggersInList
 } from './index';
 import type { ModuleDef } from './module-def';
+
+describe('commandReplies', () => {
+  test.each([
+    { trigger: '!join [details]', want: ['join', 'already'] },
+    { trigger: '!leave', want: ['leave'] },
+    { trigger: '!queue next [count]', want: ['next'] },
+    { trigger: '!queue close [seconds]', want: ['closed'] },
+    { trigger: '!queue', want: [] },
+    { trigger: '!queue pick <user>', want: [] }
+  ])('links $trigger to its replies', ({ trigger, want }) => {
+    expect(commandReplies(moduleDef('queue')!, { trigger }).map(({ key }) => key)).toEqual(want);
+  });
+});
 
 describe('normalizeTrigger and commandHeadTrigger', () => {
   test.each([

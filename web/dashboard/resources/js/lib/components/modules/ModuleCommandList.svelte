@@ -33,6 +33,7 @@
     expanded = null as string | null,
     roleOf = undefined,
     onExpand = undefined,
+    expandable = (command) => !!command.preview,
     disabledTriggers = '',
     locked = false,
     status = 'idle' as SaveState,
@@ -47,6 +48,7 @@
     expanded?: string | null;
     roleOf?: (command: ModuleCommandInfo) => Perm | undefined;
     onExpand?: (command: ModuleCommandInfo) => void;
+    expandable?: (command: ModuleCommandInfo) => boolean;
     disabledTriggers?: string;
     locked?: boolean;
     status?: SaveState;
@@ -105,7 +107,7 @@
             {command}
             role={roleOf?.(command)}
             expanded={expanded === command.trigger}
-            onExpand={onExpand && command.preview ? () => onExpand(command) : undefined}
+            onExpand={onExpand && expandable(command) ? () => onExpand(command) : undefined}
             triggers={interactive ? owned : []}
             disabledTriggers={disabledSet}
             parentOff={isParentOff(command, owned)}
