@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/utils"
 	autocore "ItsBagelBot/pkg/automation"
@@ -33,7 +34,7 @@ func (p *Pipeline) runAutomationStage(ctx context.Context, mctx *module.Context,
 	switch env.Type {
 	case subMessageKind:
 		p.runSubMessageTriggers(ctx, mctx, p.loadIndex(ctx, mctx).SubMessage(), emit)
-	case chatType:
+	case eventsub.ChatMessage:
 		p.runChatScanTriggers(ctx, mctx, p.loadIndex(ctx, mctx).ChatScan(), emit)
 	}
 }
@@ -111,7 +112,7 @@ func compiledPasses(t *automation.CompiledTrigger, event map[string]string) bool
 }
 
 func (p *Pipeline) loadIndex(ctx context.Context, mctx *module.Context) *automation.TriggerIndex {
-	if p.automations.Source == nil || mctx.Env.Origin == "trial" {
+	if p.automations.Source == nil || mctx.Env.Trial() {
 		return nil
 	}
 	if mctx.AutomationLoaded {
@@ -160,12 +161,12 @@ func fillTriggeredRun(run *AutomationRun, mctx *module.Context, m triggerMatch) 
 		Args:          m.args,
 		Event:         m.event,
 		redemption:    m.redemption,
-		Source:        m.plan.Automation.Definition.Trigger.Type,
+		Source:        string(m.plan.Automation.Definition.Trigger.Type),
 	}
 }
 
 func triggerViewer(env *lane.Envelope, event map[string]string) Viewer {
-	if env.Type == chatType {
+	if env.Type == eventsub.ChatMessage {
 		id, _ := strconv.ParseUint(env.ChatterUserID, 10, 64)
 		return Viewer{ID: id, Login: env.ChatterUserLogin, Name: env.ChatterUserName}
 	}

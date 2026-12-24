@@ -12,7 +12,7 @@
   import Pager from '@bagel/ui/svelte/Pager.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import type { NotificationWire } from '#lib/wire/notifications';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import { LEVEL_LABEL, LEVEL_TONE, audienceOf, type HistoryResult } from './notification-compose';
 
   let { history, rows, page, filtered, selectedId, controls, onSelect }: {

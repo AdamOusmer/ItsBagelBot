@@ -77,7 +77,6 @@
   "cancelRequested": "Annulation demandée. L’exécution s’arrête au prochain point sûr.",
   "stages": "Étapes",
   "attempt": "tentative {n}",
-  "needsApproval": "Approbation requise : {reason}",
   "actionFailed": "L’action n’a pas abouti.",
   "rollbackTitle": "Revenir en arrière sur le cluster ?",
   "rollbackBody": "Lance une nouvelle exécution qui épingle les images de {version} et redéploie chaque service modifié.",

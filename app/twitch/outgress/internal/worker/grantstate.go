@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
 	"go.uber.org/zap"
 )
@@ -29,6 +30,20 @@ func (w *Worker) callTwitch(ctx context.Context, id twitch.Identity, broadcaster
 	res, err := w.twitch.ExecuteAs(ctx, id, broadcasterID, call)
 	w.noteGrantHealth(ctx, id, broadcasterID, err)
 	return res, err
+}
+
+func (w *Worker) guardedCall(ctx context.Context, id twitch.Identity, broadcasterID string, call func(context.Context) error) error {
+	err := w.admittedCall(ctx, broadcasterID, call)
+	w.noteGrantHealth(ctx, id, broadcasterID, err)
+	return err
+}
+
+func (w *Worker) admittedCall(ctx context.Context, broadcasterID string, call func(context.Context) error) error {
+	guarded, err := w.channelAttemptContext(ctx, broadcasterID)
+	if err != nil {
+		return err
+	}
+	return call(guarded)
 }
 
 func (w *Worker) noteGrantHealth(ctx context.Context, id twitch.Identity, broadcasterID string, err error) {
@@ -80,7 +95,7 @@ func (w *Worker) setGrantState(ctx context.Context, broadcasterID string, state 
 
 	if w.lifecycleNC != nil {
 		if state == manage.GrantDead {
-			_ = w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: "grant_missing", eventID: "dead-grant"})
+			_ = w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: usersrpc.LifecycleGrantMissing, eventID: "dead-grant"})
 		}
 		return
 	}

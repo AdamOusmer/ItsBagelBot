@@ -227,7 +227,7 @@ func (s *Server) verifiedBody(w http.ResponseWriter, r *http.Request) ([]byte, b
 }
 
 func expiredDispute(event tebexEvent, payment recordablePayment) bool {
-	if event.Type != "payment.dispute.won" || payment.ExpiresAt == nil {
+	if event.Type != eventDisputeWon || payment.ExpiresAt == nil {
 		return false
 	}
 	occurredAt, ok := parseTebexTime(event.Date)

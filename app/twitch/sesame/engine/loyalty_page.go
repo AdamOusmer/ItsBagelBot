@@ -59,9 +59,9 @@ func (s *ValkeyLoyaltyClock) fire(parent context.Context) {
 }
 
 func (p *loyaltyPage) claim(ctx context.Context) bool {
-	result, err := p.clock.eval(ctx, pkg_valkey.ClaimDueWindow, []string{loyaltyDueKey},
+	result, err := p.clock.eval(ctx, pkg_valkey.ClaimDueWindow, []string{watchtime.DueKey},
 		p.owner, strconv.FormatInt(p.clock.now().UnixMilli(), 10), strconv.FormatInt(loyaltyTickClaimTTL.Milliseconds(), 10),
-		loyaltySchedulePrefix, loyaltyTickClaimPrefix, strconv.Itoa(loyaltyWorkers))
+		watchtime.ScheduleKeyPrefix, watchtime.TickClaimKeyPrefix, strconv.Itoa(loyaltyWorkers))
 	if err == nil {
 		p.id, err = result.AsUint64()
 	}
@@ -75,7 +75,7 @@ func (p *loyaltyPage) claim(ctx context.Context) bool {
 func (p *loyaltyPage) release() {
 	ctx, cancel := context.WithTimeout(context.Background(), loyaltyRearmTimeout)
 	defer cancel()
-	_ = pkg_valkey.NewOwnerLock(p.clock.client, loyaltyClaimKey(p.id), p.owner).Release(ctx)
+	_ = pkg_valkey.NewOwnerLock(p.clock.client, watchtime.TickClaimKey(p.id), p.owner).Release(ctx)
 }
 
 func (p *loyaltyPage) logProcessed(started time.Time) {
@@ -204,11 +204,11 @@ func (p *loyaltyPage) rejectReply(ctx context.Context, reply manage.ChattersRepl
 }
 func (p *loyaltyPage) handleReplyFailure(ctx context.Context, reply manage.ChattersReply) {
 	switch reply.ErrorCode {
-	case "inactive":
+	case manage.ChattersInactive:
 		p.stop(ctx, "tenant inactive")
-	case "invalid", "repeated_cursor":
+	case manage.ChattersInvalid, manage.ChattersRepeatedCursor:
 		p.abandon(ctx, reply.Error)
-	case "authorization":
+	case manage.ChattersAuthorization:
 		p.park(ctx, &chattersError{message: reply.Error, missingScope: true})
 	default:
 		p.retry(ctx, &chattersError{message: reply.Error}, reply.RetryAtUnixMilli)
@@ -263,7 +263,7 @@ func (p *loyaltyPage) viewerAwards(reply manage.ChattersReply, cfg LoyaltyModule
 	return entries
 }
 func (p *loyaltyPage) saveSnapshot(ctx context.Context, reply manage.ChattersReply, payload []byte) bool {
-	saved, err := p.clock.eval(ctx, loyaltySavePageScript, []string{loyaltyScheduleKey(p.id), loyaltyClaimKey(p.id)}, p.owner, p.state.window, string(payload), reply.NextCursor, utils.BoolField(reply.Complete))
+	saved, err := p.clock.eval(ctx, loyaltySavePageScript, []string{watchtime.ScheduleKey(p.id), watchtime.TickClaimKey(p.id)}, p.owner, p.state.window, string(payload), reply.NextCursor, utils.BoolField(reply.Complete))
 	if err != nil {
 		return false
 	}

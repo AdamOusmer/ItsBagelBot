@@ -10,7 +10,8 @@
   import ResponseEditor from '#lib/components/commands/ResponseEditor.svelte';
   import ChatPreview from '#lib/components/commands/ChatPreview.svelte';
   import DurationField from '#lib/components/shared/DurationField.svelte';
-  import { REWARD_COOLDOWN_MAX, REWARD_COST_MAX, type RewardCoreDraft, type RewardCoreErrors } from '#lib/reward-fields';
+  import { MAX_REWARD_COOLDOWN, MAX_REWARD_COST, MAX_REWARD_TITLE } from '@bagel/kit/automations/limits';
+  import type { RewardCoreDraft, RewardCoreErrors } from '#lib/reward-fields';
 
   let {
     draft = $bindable<RewardCoreDraft>(),
@@ -47,7 +48,7 @@
       fill
       invalid={!!errors.title}
       type="text"
-      maxlength={45}
+      maxlength={MAX_REWARD_TITLE}
       bind:value={draft.title}
       aria-invalid={errors.title ? 'true' : undefined}
       aria-describedby={errors.title ? `${idPrefix}-title-err` : undefined}
@@ -63,7 +64,7 @@
           invalid={!!errors.cost}
           type="number"
           min={1}
-          max={REWARD_COST_MAX}
+          max={MAX_REWARD_COST}
           bind:value={draft.cost}
           aria-invalid={errors.cost ? 'true' : undefined}
           aria-describedby={errors.cost ? `${idPrefix}-cost-err` : undefined}
@@ -82,7 +83,7 @@
     <DurationField
       bind:value={draft.cooldown}
       min={0}
-      max={REWARD_COOLDOWN_MAX}
+      max={MAX_REWARD_COOLDOWN}
       label={labels.cooldown}
       invalid={!!errors.cooldown}
       describedby={errors.cooldown ? `${idPrefix}-cooldown-err` : undefined}

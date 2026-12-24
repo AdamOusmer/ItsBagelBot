@@ -40,11 +40,11 @@ func lifecycleServing(s lifecycle.State, serviceBanned bool) bool {
 	}
 	return s.RuntimeState == lifecycle.Active || s.RuntimeState == lifecycle.Dormant
 }
-func setLifecycleMigration(update *ent.UserUpdate, action string) {
+func setLifecycleMigration(update *ent.UserUpdate, action usersrpc.LifecycleAction) {
 	switch action {
-	case "seed":
+	case usersrpc.LifecycleSeed:
 		update.SetLifecycleMigrationPending(true)
-	case "seed_ack":
+	case usersrpc.LifecycleSeedAck:
 		update.SetLifecycleMigrationPending(false)
 	}
 }

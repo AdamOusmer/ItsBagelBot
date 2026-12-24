@@ -164,6 +164,6 @@ func TestAccountCounterInvalidationClearsOnlyChannelViews(t *testing.T) {
 
 type loyaltyGapFeed struct{ gaps []func() }
 
-func (*loyaltyGapFeed) Watch(string, func(cache.Event)) {}
+func (*loyaltyGapFeed) Watch(invalidate.Scope, func(cache.Event)) {}
 
 func (f *loyaltyGapFeed) WatchGap(fn func()) { f.gaps = append(f.gaps, fn) }

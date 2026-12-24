@@ -24,7 +24,7 @@ type Channel struct {
 	IsMod          bool       `json:"is_mod"`
 	ModCheckedAt   time.Time  `json:"mod_checked_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
-	SubState       string     `json:"sub_state"`
+	SubState       SubState   `json:"sub_state"`
 	SubError       string     `json:"sub_error"`
 	SubCheckedAt   time.Time  `json:"sub_checked_at"`
 	BlockedAt      time.Time  `json:"blocked_at"`
@@ -136,20 +136,20 @@ type ChattersRequest struct {
 // from a completed listing. A successful live check remains usable even if the
 // attendance page subsequently fails; callers must fence it by generation.
 type ChattersReply struct {
-	BroadcasterID            string    `json:"broadcaster_id"`
-	RequestID                string    `json:"request_id"`
-	WindowID                 string    `json:"window_id"`
-	SessionGeneration        string    `json:"session_generation,omitempty"`
-	LiveSession              string    `json:"live_session,omitempty"`
-	Chatters                 []Chatter `json:"chatters,omitempty"`
-	Complete                 bool      `json:"complete"`
-	NextCursor               string    `json:"next_cursor,omitempty"`
-	CheckedAtUnixMilli       int64     `json:"checked_at_unix_milli,omitempty"`
-	StreamID                 string    `json:"stream_id,omitempty"`
-	StreamStartedAtUnixMilli int64     `json:"stream_started_at_unix_milli,omitempty"`
-	Live                     bool      `json:"live"`
-	MissingScope             bool      `json:"missing_scope,omitempty"`
-	Error                    string    `json:"error,omitempty"`
-	ErrorCode                string    `json:"error_code,omitempty"`
-	RetryAtUnixMilli         int64     `json:"retry_at_unix_milli,omitempty"`
+	BroadcasterID            string       `json:"broadcaster_id"`
+	RequestID                string       `json:"request_id"`
+	WindowID                 string       `json:"window_id"`
+	SessionGeneration        string       `json:"session_generation,omitempty"`
+	LiveSession              string       `json:"live_session,omitempty"`
+	Chatters                 []Chatter    `json:"chatters,omitempty"`
+	Complete                 bool         `json:"complete"`
+	NextCursor               string       `json:"next_cursor,omitempty"`
+	CheckedAtUnixMilli       int64        `json:"checked_at_unix_milli,omitempty"`
+	StreamID                 string       `json:"stream_id,omitempty"`
+	StreamStartedAtUnixMilli int64        `json:"stream_started_at_unix_milli,omitempty"`
+	Live                     bool         `json:"live"`
+	MissingScope             bool         `json:"missing_scope,omitempty"`
+	Error                    string       `json:"error,omitempty"`
+	ErrorCode                ChattersCode `json:"error_code,omitempty"`
+	RetryAtUnixMilli         int64        `json:"retry_at_unix_milli,omitempty"`
 }

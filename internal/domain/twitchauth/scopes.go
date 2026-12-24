@@ -35,7 +35,9 @@ var requiredBroadcasterScopes = []string{
 	"user:write:chat",
 }
 
-var SetVersion = scopeSetVersion()
+var setVersion = scopeSetVersion()
+
+func SetVersion() string { return setVersion }
 
 func Required() []string { return slices.Clone(requiredBroadcasterScopes) }
 

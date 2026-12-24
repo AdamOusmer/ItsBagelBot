@@ -4,8 +4,8 @@
 import { simpleLower } from './text';
 import { CMP_OPS } from './values';
 
-export const COMPARE_OPS = [...CMP_OPS, 'contains', 'starts'];
-export const TEXT_COMPARE_OPS = ['eq', 'ne', 'contains', 'starts'];
+export const COMPARE_OPS: readonly string[] = [...CMP_OPS, 'contains', 'starts'];
+export const TEXT_COMPARE_OPS: readonly string[] = ['eq', 'ne', 'contains', 'starts'];
 
 export const needsSearchValue = (op: unknown): boolean => op === 'contains' || op === 'starts';
 
@@ -41,7 +41,7 @@ function orderedPasses(op: string, left: string, right: string): boolean {
   }
 }
 
-// Must agree with ComparePasses in internal/domain/automation/compare.go; testdata/compare_cases.json pins both.
+// Must agree with CompareCondition.Passes in internal/domain/automation/compare.go; testdata/compare_cases.json pins both.
 export function comparePasses(op: string, left: string, right: string, ignoreCase = false): boolean {
   if (ignoreCase) {
     left = simpleLower(left);

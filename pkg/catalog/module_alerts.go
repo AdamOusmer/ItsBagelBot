@@ -4,7 +4,7 @@
 package catalog
 
 var alertsModule = ModuleDef{
-	ID:             "alerts",
+	ID:             ModAlerts,
 	Label:          "Chat Alerts",
 	Tagline:        "Announce follows, subs, cheers, raids and ad breaks in chat.",
 	Description:    "The bot posts a chat line when someone follows, subscribes, cheers, or raids, and can announce ad breaks. Turn each alert on or off and customize its message. New alerts default on, except the ad-break alert which stays off until you enable it. A follow alert fires at most once per viewer every three days, so unfollowing and refollowing cannot spam your chat.",

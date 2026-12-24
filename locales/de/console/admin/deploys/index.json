@@ -77,7 +77,6 @@
   "cancelRequested": "Abbruch angefordert. Der Durchlauf stoppt am nächsten sicheren Punkt.",
   "stages": "Phasen",
   "attempt": "Versuch {n}",
-  "needsApproval": "Genehmigung erforderlich: {reason}",
   "actionFailed": "Die Aktion wurde nicht ausgeführt.",
   "rollbackTitle": "Cluster zurücksetzen?",
   "rollbackBody": "Startet einen neuen Durchlauf, der die Images von {version} festlegt und jeden geänderten Dienst neu ausrollt.",

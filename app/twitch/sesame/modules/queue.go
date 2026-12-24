@@ -11,20 +11,19 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
 
-const queueModuleName = "queue"
-
 const queueListLen = 10
 
 var queueListCooldown = queueCatalogCooldown("list")
 
 func queueCatalogCooldown(command string) time.Duration {
-	spec, _ := catalog.RuntimeModuleByKey(queueModuleName)
+	spec, _ := catalog.RuntimeModuleByKey(catalog.ModQueue)
 	cmd, _ := spec.Command(command)
 	return cmd.Cooldown
 }
@@ -39,12 +38,9 @@ type queueConfig struct {
 }
 
 func Queue(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("queue")
+	m := module.FromCatalog(catalog.ModQueue)
 	m.Command("queue").Run(queueDispatch(d, log))
 	m.Command("join").Run(queueStandalone(d, log, queueCmd.join))
 	m.Command("leave").Run(queueStandalone(d, log, queueCmd.leave))
@@ -221,7 +217,7 @@ func (qc queueCmd) next(ctx context.Context, emit module.Emit) error {
 
 func (qc queueCmd) remove(ctx context.Context, args string, emit module.Emit) error {
 	target, _ := splitFirst(args)
-	target = strings.ToLower(strings.TrimPrefix(target, "@"))
+	target = validate.NormalizeLogin(target)
 	if target == "" {
 		qc.reply(emit, "", "queue.remove.usage")
 		return nil

@@ -9,19 +9,19 @@ import (
 const LifecycleSubject = "rpc.internal.users.lifecycle"
 
 type LifecycleRequest struct {
-	SubscriptionIDs         []string  `json:"subscription_ids,omitempty"`
-	ControlListenersHealthy *bool     `json:"control_listeners_healthy,omitempty"`
-	SubscriptionID          string    `json:"subscription_id,omitempty"`
-	UserID                  uint64    `json:"user_id"`
-	AccountCreatedAt        int64     `json:"account_created_at"`
-	AdmissionGeneration     int64     `json:"admission_generation"`
-	Action                  string    `json:"action"`
-	Reason                  string    `json:"reason,omitempty"`
-	EventID                 string    `json:"event_id,omitempty"`
-	ObservedAt              time.Time `json:"observed_at,omitempty"`
-	TimeoutUntil            time.Time `json:"timeout_until,omitempty"`
-	OperationID             string    `json:"operation_id,omitempty"`
-	IncidentID              string    `json:"incident_id,omitempty"`
+	SubscriptionIDs         []string        `json:"subscription_ids,omitempty"`
+	ControlListenersHealthy *bool           `json:"control_listeners_healthy,omitempty"`
+	SubscriptionID          string          `json:"subscription_id,omitempty"`
+	UserID                  uint64          `json:"user_id"`
+	AccountCreatedAt        int64           `json:"account_created_at"`
+	AdmissionGeneration     int64           `json:"admission_generation"`
+	Action                  LifecycleAction `json:"action"`
+	Reason                  string          `json:"reason,omitempty"`
+	EventID                 string          `json:"event_id,omitempty"`
+	ObservedAt              time.Time       `json:"observed_at,omitempty"`
+	TimeoutUntil            time.Time       `json:"timeout_until,omitempty"`
+	OperationID             string          `json:"operation_id,omitempty"`
+	IncidentID              string          `json:"incident_id,omitempty"`
 }
 type LifecycleWork struct {
 	UserID           uint64          `json:"user_id"`

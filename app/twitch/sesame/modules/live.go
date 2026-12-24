@@ -13,8 +13,10 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/channelevents"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
@@ -23,14 +25,11 @@ import (
 const liveWriteTimeout = 5 * time.Second
 
 func Live(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("live")
-	m.On("stream.online", liveOnlineHandler(d, log))
-	m.On("stream.offline", liveOfflineHandler(d, log))
+	m := module.FromCatalog(catalog.ModLive)
+	m.On(eventsub.StreamOnline, liveOnlineHandler(d, log))
+	m.On(eventsub.StreamOffline, liveOfflineHandler(d, log))
 	return m.Build()
 }
 

@@ -3,14 +3,17 @@
 
 package eligibility
 
-import "ItsBagelBot/pkg/codec"
+import (
+	"ItsBagelBot/internal/domain/perm"
+	"ItsBagelBot/pkg/codec"
+)
 
 type Role string
 
 const (
-	Everyone Role = "everyone"
-	Sub      Role = "sub"
-	VIP      Role = "vip"
+	Everyone = Role(perm.Everyone)
+	Sub      = Role(perm.Sub)
+	VIP      = Role(perm.VIP)
 )
 
 type Rules struct {

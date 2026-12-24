@@ -6,24 +6,24 @@ package catalog
 import "strconv"
 
 var raffleModule = ModuleDef{
-	ID:             "raffle",
+	ID:             ModRaffle,
 	Label:          "Raffle",
 	Tagline:        "Timed random draws your chat enters with !join.",
 	Description:    "Run a points raffle with !join entries and a timed draw. Loyalty must be on to start. Winners split the prize evenly, rounded down to whole points.",
 	Category:       "Points",
 	DefaultEnabled: false,
-	Parent:         "loyalty",
+	Parent:         ModLoyalty,
 	Href:           "/loyalty#games",
 	Settings: []Field{
-		{Key: "prizePoints", Label: "Points prize", Type: FieldNumber, Placeholder: strconv.Itoa(int(GiveawayLimits.RaffleDefaultPrize)), Help: "Total points split evenly across winners when no amount is given."},
-		{Key: "durationSeconds", Label: "Raffle length", Type: FieldNumber, Placeholder: strconv.Itoa(GiveawayLimits.RaffleDefaultSeconds), Help: "Seconds a raffle stays open when the command gives none. Minimum 5."},
+		{Key: "prizePoints", Label: "Points prize", Type: FieldNumber, Placeholder: strconv.Itoa(int(giveawayLimits.RaffleDefaultPrize)), Help: "Total points split evenly across winners when no amount is given."},
+		{Key: "durationSeconds", Label: "Raffle length", Type: FieldNumber, Placeholder: strconv.Itoa(giveawayLimits.RaffleDefaultSeconds), Help: "Seconds a raffle stays open when the command gives none. Minimum 5."},
 		{
-			Key: "bareRaffle", Label: "Default !raffle mode", Type: FieldSelect, Placeholder: GiveawayLimits.RaffleBareMode,
+			Key: "bareRaffle", Label: "Default !raffle mode", Type: FieldSelect, Placeholder: giveawayLimits.RaffleBareMode,
 			Help:    "Choose what !raffle starts when you use it without a subcommand.",
 			Options: []FieldOption{{Value: "single", Label: "Single winner"}, {Value: "split", Label: "Split pot"}},
 		},
 		{
-			Key: "midCountEnabled", Label: "Halfway entry count", Type: FieldToggle, DefaultOn: GiveawayLimits.RaffleMidCountEnabled,
+			Key: "midCountEnabled", Label: "Halfway entry count", Type: FieldToggle, DefaultOn: giveawayLimits.RaffleMidCountEnabled,
 			Help: "Post the entry count and time left halfway through the raffle.",
 		},
 		{Key: "remindEnabled", Label: "Time-left reminders", Type: FieldToggle, DefaultOn: true, Help: "Posts the time-left reminder line while a raffle runs."},

@@ -19,15 +19,3 @@ export type DeviceGrantView = {
   lastUsedAt: string | null;
   expiresAt: string;
 };
-
-export type NotificationWire = {
-  id: number;
-  scope: 'broadcast' | 'direct';
-  title: string;
-  body: string;
-  level: 'info' | 'success' | 'warning' | 'critical';
-  created_by_login: string;
-  created_at: string;
-  expires_at?: string;
-  read: boolean;
-};

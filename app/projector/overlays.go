@@ -48,8 +48,7 @@ func (p *Projector) applyPoweredOverlayChanged(ctx context.Context, dto data.Pow
 	if err != nil {
 		return err
 	}
-	p.invalidations.Publish(invalidate.ScopeOverlays, dto.UserID, tokens...)
-	return nil
+	return p.invalidations.Publish(invalidate.ScopeOverlays, dto.UserID, tokens...)
 }
 
 func (p *Projector) foldPoweredOverlay(ctx context.Context, dto data.PoweredOverlayChangedDTO) ([]string, error) {

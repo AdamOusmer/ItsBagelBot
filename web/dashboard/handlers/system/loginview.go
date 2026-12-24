@@ -9,11 +9,12 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 )
 
-const loginURL = "https://dashboard.itsbagelbot.com/login"
+const loginURL = i18n.DashboardURL + "/login"
 
 var loginNotices = map[string]string{
 	"signedout": "login.noticeSignedout",

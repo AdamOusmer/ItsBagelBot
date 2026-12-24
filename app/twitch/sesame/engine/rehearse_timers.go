@@ -5,7 +5,6 @@ package engine
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
@@ -44,23 +43,18 @@ func newRehearsalTimers(run *rehearsalRun, seed *autocore.StateSeed) *rehearsalT
 }
 
 func seedWindowKey(key, automationID string) string {
-	bid := strconv.FormatUint(rehearsalBroadcaster, 10)
+	window := recipeWindow{broadcasterID: rehearsalBroadcaster, automationID: automationID}
 	head, rest, _ := strings.Cut(key, ":")
 	switch {
 	case head == "global":
-		return "cooldown:auto:" + bid + ":" + automationID + ordinalText(rest)
+		window.ordinal = rest
+		return window.globalKey()
 	case head == "viewer" && rest != "":
 		viewer, ordinal, _ := strings.Cut(rest, ":")
-		return "cooldown:autouser:" + bid + ":" + viewer + ":" + automationID + ordinalText(ordinal)
+		window.ordinal = ordinal
+		return window.viewerKey(viewer)
 	}
 	return automation.LongCooldownNamedKey(rehearsalBroadcaster, strings.ToLower(strings.TrimPrefix(key, "named:")))
-}
-
-func ordinalText(ordinal string) string {
-	if ordinal == "" {
-		return ""
-	}
-	return ":" + ordinal
 }
 
 func (t *rehearsalTimers) expiry(key string) time.Time {

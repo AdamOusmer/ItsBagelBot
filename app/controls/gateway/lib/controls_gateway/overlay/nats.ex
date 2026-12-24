@@ -3,6 +3,7 @@
 
 defmodule ControlsGateway.Overlay.Nats do
   alias ControlsGateway.OverlayRequest
+  alias ControlsGateway.Overlays.Protocol
   alias ControlsGateway.Tts.Session
   alias Platform.Cache
   alias Platform.Nats.Planes
@@ -43,8 +44,8 @@ defmodule ControlsGateway.Overlay.Nats do
     end
   end
 
-  defp supported?(%{"kind" => "system", "template" => template})
-       when template in ["powered", "songqueue", "mcsr"], do: true
+  defp supported?(%{"kind" => "system", "template" => template} = document),
+    do: Protocol.template?(template) or ControlsGateway.Chat.wanted?(document)
 
   defp supported?(document), do: ControlsGateway.Chat.wanted?(document)
 

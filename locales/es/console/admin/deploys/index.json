@@ -77,7 +77,6 @@
   "cancelRequested": "Cancelación solicitada. La ejecución se detendrá en el siguiente punto seguro.",
   "stages": "Etapas",
   "attempt": "intento {n}",
-  "needsApproval": "Requiere aprobación: {reason}",
   "actionFailed": "La acción no se completó.",
   "rollbackTitle": "¿Revertir el clúster?",
   "rollbackBody": "Inicia una nueva ejecución que fija las imágenes de {version} y despliega cada servicio modificado.",

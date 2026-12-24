@@ -7,12 +7,12 @@ import (
 	"regexp"
 	"strconv"
 
+	"ItsBagelBot/internal/domain/perm"
 	"ItsBagelBot/internal/domain/validate"
 )
 
 var (
-	cmpOps        = enum{"eq", "ne", "gt", "gte", "lt", "lte"}
-	permLevels    = enum{"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"}
+	permLevels    = enum(perm.Names())
 	liveStates    = enum{"live", "offline"}
 	userIDPattern = regexp.MustCompile(`^[0-9]{1,19}$`)
 )
@@ -113,11 +113,11 @@ func checkAccountAge(c chk, p AccountAgeCondition) {
 
 func checkArgRegex(c chk, p ArgRegexCondition) { c.regex("pattern", p.Pattern, MaxPatternLength) }
 
-func checkPointsCond(c chk, p PointsCondition) { c.oneOf("op", p.Op, cmpOps) }
+func checkPointsCond(c chk, p PointsCondition) { c.oneOf("op", p.Op, orderedOps) }
 
 func checkCounterCond(c chk, p CounterCondition) {
 	c.counterName("name", p.Name)
-	c.oneOf("op", p.Op, cmpOps)
+	c.oneOf("op", p.Op, orderedOps)
 }
 
 func checkCooldown(c chk, p CooldownCondition) {

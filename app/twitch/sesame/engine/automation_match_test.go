@@ -12,12 +12,14 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -106,7 +108,7 @@ type autoRig struct {
 }
 
 func autoModule(hook *AutomationHook) module.Module {
-	b := module.NewModule(AutomationsModuleName, module.KindOptIn)
+	b := module.NewModule(catalog.ModAutomations, module.KindOptIn)
 	hook.Register(b)
 	return b.Build()
 }
@@ -120,7 +122,7 @@ func builtinHi() module.Module {
 func (r autoRig) pipeline() (*Pipeline, *recordingRunLog) {
 	modules := r.modules
 	if modules == nil {
-		modules = map[string]projection.ModuleView{AutomationsModuleName: on()}
+		modules = map[string]projection.ModuleView{catalog.ModAutomations: on()}
 	}
 	hook := &AutomationHook{}
 	mods := []module.Module{autoModule(hook)}
@@ -180,7 +182,7 @@ func testAutomation(name, trigger string, params map[string]any, conds ...automa
 		ID: "id-" + name, UserID: 123, Name: name, Enabled: true, Revision: 1,
 		Definition: automation.Definition{
 			Version:    automation.Version,
-			Trigger:    automation.Trigger{Type: trigger, Params: rawJSON(params)},
+			Trigger:    automation.Trigger{Type: automation.TriggerType(trigger), Params: rawJSON(params)},
 			Conditions: conds,
 		},
 	}
@@ -340,14 +342,14 @@ func TestProcessAutomationEventTriggers(t *testing.T) {
 }
 
 func TestRecipeCountsOnlyTheRewardItOwns(t *testing.T) {
-	redeem := eventEnv(RedemptionAddType, `{"id":"rd-1","user_id":"7","user_login":"bob","user_name":"Bob","reward":{"id":"r-1","title":"Hydrate","cost":100}}`)
+	redeem := eventEnv(eventsub.RewardRedemption, `{"id":"rd-1","user_id":"7","user_login":"bob","user_name":"Bob","reward":{"id":"r-1","title":"Hydrate","cost":100}}`)
 	for name, tc := range map[string]struct {
 		trigger automation.Automation
 		want    [2]int64
 	}{
 		"its own reward": {testAutomation("t", "reward", map[string]any{"reward_id": "r-1"}), [2]int64{1, 100}},
 		"another reward": {testAutomation("t", "reward", map[string]any{"reward_id": "r-2"}), [2]int64{}},
-		"any redemption": {testAutomation("t", "event", map[string]any{"kind": RedemptionAddType}), [2]int64{}},
+		"any redemption": {testAutomation("t", "event", map[string]any{"kind": eventsub.RewardRedemption}), [2]int64{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bumper := &fakeBumper{}
@@ -371,7 +373,7 @@ func TestProcessAutomationGates(t *testing.T) {
 		want []string
 	}{
 		{"disabled automation", autoRig{automations: []automation.Automation{disabled}}, nil, nil},
-		{"module disabled", autoRig{automations: []automation.Automation{hi}, modules: map[string]projection.ModuleView{AutomationsModuleName: off()}}, nil, nil},
+		{"module disabled", autoRig{automations: []automation.Automation{hi}, modules: map[string]projection.ModuleView{catalog.ModAutomations: off()}}, nil, nil},
 		{"module absent", autoRig{automations: []automation.Automation{hi}, modules: map[string]projection.ModuleView{}}, nil, nil},
 		{"trial origin", autoRig{automations: []automation.Automation{hi}}, func(e *lane.Envelope) { e.Origin = "trial" }, nil},
 		{"no source", autoRig{automations: []automation.Automation{hi}, nilSource: true}, nil, nil},

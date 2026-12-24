@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/internal/domain/validate"
@@ -187,6 +188,7 @@ func TestCreateBasketRefusesAnUnusableUpstream(t *testing.T) {
 		{"a basket response without an ident", http.StatusOK, `{"data":{}}`},
 		{"neither response supplies a checkout link", http.StatusOK, `{"data":{"ident":"b1","links":[]}}`},
 		{"only a blank checkout link", http.StatusOK, `{"data":{"ident":"b1","links":{"checkout":"  "}}}`},
+		{"an oversized basket response", http.StatusOK, `{"data":{"ident":"b1","links":{"checkout":"https://pay.tebex.io/b1"}}}` + strings.Repeat(" ", 1<<20)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

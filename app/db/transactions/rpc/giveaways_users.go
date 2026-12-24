@@ -17,8 +17,6 @@ import (
 	"ItsBagelBot/pkg/env/conf"
 )
 
-const defaultUsersAuthSubject = adminauth.DefaultAuthPrefix + ".check"
-
 type UsersGiveawayClient struct {
 	nc                              *nats.Conn
 	pool, coverage, prepare, commit string

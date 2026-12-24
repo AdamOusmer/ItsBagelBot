@@ -18,7 +18,7 @@ import Switch from '@bagel/ui/astro/Switch.astro';
 import Tag from '@bagel/ui/astro/Tag.astro';
 import Text from '@bagel/ui/astro/Text.astro';
 import TextLink from '@bagel/ui/astro/TextLink.astro';
-import { moduleDef, namespaceReplyTemplate } from '@bagel/kit/catalog';
+import { MOD, moduleDef, namespaceReplyTemplate } from '@bagel/kit/catalog';
 import { dashboardNavGroups, dashboardNavItems } from '@bagel/kit/nav';
 import type { Lang } from '../../../i18n/lang';
 import { valorantConsoleText } from '../../../i18n/valorant-console';
@@ -36,7 +36,7 @@ interface Props {
 const shownSettings = new Set(['region', 'platform']);
 const { lang, description, linked = false } = Astro.props;
 const consoleText = (key: string, fallback?: string) => valorantConsoleText(lang, key, fallback);
-const def = moduleDef('valorant')!;
+const def = moduleDef(MOD.valorant)!;
 const copy = (key: string, fallback?: string) => consoleText(`modules.catalog.${def.id}.${key}`, fallback);
 const title = copy('label', def.label);
 const accountTitle = copy('connection.title');

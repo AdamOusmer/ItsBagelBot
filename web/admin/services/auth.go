@@ -23,7 +23,7 @@ type AuditLine struct {
 	Error                  string
 }
 
-var authKey = fabric.Key[usersrpc.AuthReply]{Prefix: "auth", Policy: fabric.PolicyAdminRead}
+var authKey = fabric.Key[usersrpc.AuthReply]{Prefix: string(familyAuth), Policy: fabric.PolicyAdminRead}
 
 func (s *Services) AdminCheck(ctx context.Context, who Identity) (usersrpc.AuthReply, error) {
 	return fabric.Read(ctx, s.Fabric, authKey, who.UserID, func(ctx context.Context) (usersrpc.AuthReply, error) {

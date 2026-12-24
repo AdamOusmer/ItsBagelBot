@@ -160,6 +160,7 @@ func TestSongRequest(t *testing.T) {
 		{name: "an unwired gossip keeps the module inert", noGossip: true, silent: true},
 		{name: "a disabled path says it is off", config: `{"sr":{"enabled":false,"perm":"everyone"}}`, live: liveOnline, noCall: true, contains: []string{"turned off"}},
 		{name: "a perm tier says it is limited", config: `{"sr":{"enabled":true,"perm":"mod"}}`, live: liveOnline, noCall: true, contains: []string{"smaller group"}},
+		{name: "an unknown perm tier is limited", config: `{"sr":{"enabled":true,"perm":"owner"}}`, live: liveOnline, noCall: true, contains: []string{"smaller group"}},
 		{name: "live only says it is offline", config: `{"sr":{"enabled":true,"perm":"everyone","allowOffline":false}}`, live: liveOffline, noCall: true, contains: []string{"while the stream is live"}},
 		{name: "allowOffline queues while offline", config: `{"sr":{"enabled":true,"perm":"everyone","allowOffline":true}}`, live: liveOffline, queued: 1, contains: []string{"Mr. Brightside"}},
 		{name: "a blob without sr is live only like the dashboard shows", config: `{"maxDepth":10}`, live: liveOffline, noCall: true, contains: []string{"while the stream is live"}},

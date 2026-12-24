@@ -155,7 +155,7 @@ func (p *api) devices(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.GoveeDevicesReply{Error: "could not read your Govee key"}
 	}
 	if key == "" {
-		return gossiprpc.GoveeDevicesReply{Error: "no Govee API key on file"}
+		return gossiprpc.GoveeDevicesReply{Error: gossiprpc.RefusalNoGoveeKey}
 	}
 
 	cacheKey := core.Key(providerName, "devices", broadcaster)
@@ -664,7 +664,7 @@ func (p *api) controlKey(ctx context.Context, broadcaster string) (key, msg stri
 		return "", "could not read your Govee key"
 	}
 	if key == "" {
-		return "", "no Govee API key on file"
+		return "", gossiprpc.RefusalNoGoveeKey
 	}
 	return key, ""
 }
@@ -755,7 +755,7 @@ func friendlyControlError(err error) string {
 	}
 	switch ue.Status {
 	case http.StatusTooManyRequests:
-		return "too many light changes, slow down"
+		return gossiprpc.RefusalGoveeBusy
 	case http.StatusBadRequest:
 		return rejectedCommand(ue.Message)
 	}

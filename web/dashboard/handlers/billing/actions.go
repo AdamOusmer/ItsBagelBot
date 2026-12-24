@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
 	"ItsBagelBot/web/console/platform/forms"
@@ -77,7 +78,7 @@ func authorize(r *web.Request) (string, *denial) {
 	if current == nil {
 		return "", refuse(r, http.StatusUnauthorized, "Not signed in.")
 	}
-	if !session.HasOwnerAccess(current) && !slices.Contains(current.Sections, sectionBilling) {
+	if !session.HasOwnerAccess(current) && !slices.Contains(current.Sections, string(sectionBilling)) {
 		return "", refuse(r, http.StatusForbidden, "You do not have access to manage billing.")
 	}
 	return current.EffectiveID(), nil
@@ -151,7 +152,7 @@ func premiumHeld(r *web.Request, ownerID string) *denial {
 	if held.uncertain() {
 		return unverified(r)
 	}
-	if held.account.Status == "free" && !hasPendingPrize(held.prizes) {
+	if held.account.Status == account.Free && !hasPendingPrize(held.prizes) {
 		return nil
 	}
 	return refuse(r, http.StatusConflict, "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled.")
@@ -162,7 +163,7 @@ func tebexSubscriptionMissing(r *web.Request, ownerID string) *denial {
 	if err != nil {
 		return unverified(r)
 	}
-	if state.Status == "paid" && state.Source == "tebex" {
+	if state.Status == account.Paid && state.Source == string(account.SourceTebex) {
 		return nil
 	}
 	return refuse(r, http.StatusConflict, "There is no Tebex subscription to cancel for this account.")

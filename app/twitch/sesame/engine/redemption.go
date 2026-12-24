@@ -18,8 +18,6 @@ import (
 	"ItsBagelBot/pkg/idempotency"
 )
 
-const RedemptionAddType = "channel.channel_points_custom_reward_redemption.add"
-
 type RedemptionEvent struct {
 	ID                   string `json:"id"`
 	BroadcasterUserID    string `json:"broadcaster_user_id"`
@@ -74,13 +72,8 @@ type redemptionSettlement struct {
 	OnRedeem string          `json:"on_redeem,omitempty"`
 }
 
-var redeemOutcomeStatuses = map[string]string{
-	"fulfill": outgress.RedemptionFulfilled,
-	"cancel":  outgress.RedemptionCanceled,
-}
-
 func matchedRedemption(t *automation.CompiledTrigger, raw codec.RawMessage) *redemptionSettlement {
-	if t.Plan.Automation.Definition.Trigger.Type != "reward" {
+	if t.Plan.Automation.Definition.Trigger.Type != automation.TriggerReward {
 		return nil
 	}
 	var ev RedemptionEvent
@@ -104,7 +97,7 @@ func (run *AutomationRun) settleRedemption(admitted bool, emit module.Emit) {
 	}
 	status := outgress.RedemptionCanceled
 	if admitted {
-		status = redeemOutcomeStatuses[redemption.OnRedeem]
+		status, _ = outgress.RedeemStatus(redemption.OnRedeem)
 	}
 	if status != "" {
 		emit(redemption.Event.Resolve(status))

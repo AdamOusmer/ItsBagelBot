@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
@@ -21,7 +22,7 @@ import (
 const autoTimerPrefix = "auto:"
 
 func (p *Pipeline) automationsEnabled(ctx context.Context, broadcasterID uint64) bool {
-	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: AutomationsModuleName, Absent: ModuleOff}.Resolve(ctx)
+	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: catalog.ModAutomations, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
 		idempotency.Fail(ctx, err)
 		p.log.Warn("automations: module state read failed", module.BIDField(broadcasterID), zap.Error(err))
@@ -49,7 +50,7 @@ func (p *Pipeline) timerAutomations(ctx context.Context, broadcasterID uint64) [
 	}
 	var timers []automation.Automation
 	for _, a := range list {
-		if a.Enabled && a.Definition.Trigger.Type == "timer" {
+		if a.Enabled && a.Definition.Trigger.Type == automation.TriggerTimer {
 			timers = append(timers, a)
 		}
 	}

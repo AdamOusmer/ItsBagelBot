@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/perm"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/domain/voiceplan"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -24,7 +26,7 @@ func (p *Pipeline) builtinGate(ctx context.Context, c *module.Context, cmd modul
 		name: cmd.Name, allowedUserID: cmd.AllowedUserID, perm: cmd.Perm,
 		liveOnly: cmd.LiveOnly, cooldown: cmd.Cooldown, userCooldown: cmd.UserCooldown,
 	}
-	if !configurableBuiltin(cmd.Name) || p.proj == nil {
+	if !catalog.IsBuiltinName(cmd.Name) || p.proj == nil {
 		return rule, nil
 	}
 	view, found, err := p.proj.Module(ctx, c.BroadcasterID, cmd.Name)
@@ -64,16 +66,15 @@ func parseBuiltinGate(rule *gateRule, raw codec.RawMessage) error {
 }
 
 func (r *gateRule) overridePermission(permission string) error {
-	switch permission {
-	case "":
+	if permission == "" {
 		return nil
-	case "everyone", "sub", "vip", "mod", "lead_mod", "broadcaster":
-		r.perm = module.ParsePerm(permission)
-		return nil
-	default:
-		// A corrupt override must not quietly become the Everyone tier.
+	}
+	// A corrupt override must not quietly become the Everyone tier.
+	if _, known := perm.Parse(permission); !known {
 		return fmt.Errorf("invalid built-in permission for %s", r.name)
 	}
+	r.perm, _ = module.ParsePerm(permission)
+	return nil
 }
 
 func overrideCooldown(raw codec.RawMessage, window *time.Duration) error {
@@ -90,13 +91,4 @@ func overrideCooldown(raw codec.RawMessage, window *time.Duration) error {
 	}
 	*window = time.Duration(value) * time.Second
 	return nil
-}
-
-func configurableBuiltin(name string) bool {
-	switch name {
-	case "accountage", "followage", "uptime", "clip", voiceplan.ChatCommand, "title", "game", "tags", "commercial", "marker":
-		return true
-	default:
-		return false
-	}
 }

@@ -10,5 +10,15 @@
   "idRequired": "требуется ID",
   "cannotGrantRole": "нельзя назначить роль {role}",
   "countPositive": "количество должно быть положительным целым числом",
-  "laneFailed": "действие {verb} не выполнено: {error}"
+  "laneFailed": "действие {verb} не выполнено: {error}",
+  "paidGrantNeedsEnd": "для платного доступа нужна дата окончания",
+  "endDateNotFuture": "дата окончания должна быть в будущем",
+  "endDateTooFar": "дата окончания слишком далеко (не более 5 лет)",
+  "invalidStatus": "недопустимый статус",
+  "campaignRevisionRequired": "требуется версия кампании",
+  "invalidKind": "недопустимый тип",
+  "invalidPrNumber": "недопустимый номер PR",
+  "invalidChangelog": "недопустимый список изменений",
+  "runIdRequired": "требуется run_id",
+  "invalidStage": "недопустимый этап"
 }

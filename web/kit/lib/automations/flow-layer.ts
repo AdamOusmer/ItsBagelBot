@@ -3,7 +3,8 @@
 
 import { builderTokensToEvent, eventTokensToBuilder } from './flow-graph';
 import { MAX_VALKEY_COOLDOWN_SECONDS, VERSION } from './limits';
-import type { Action, Condition, Definition, Params, PermLevel } from './types';
+import type { Action, Condition, Definition, Params } from './types';
+import type { Perm } from '../types';
 
 export type AlertKey = 'follow' | 'sub' | 'gift' | 'cheer' | 'raid';
 
@@ -21,7 +22,7 @@ export interface SimpleCommand {
   name: string;
   aliases: string[];
   response: string;
-  perm: PermLevel;
+  perm: Perm;
   cooldown: number;
   userCooldown: number;
 }
@@ -71,7 +72,7 @@ function readGates(conditions: Condition[]): Gates | null {
     const params = condition.params ?? {};
     if (condition.type === 'perm' && !seenPerm) {
       seenPerm = true;
-      gates.perm = params.level as PermLevel;
+      gates.perm = params.level as Perm;
     } else if (condition.type !== 'cooldown' || !readCooldown(gates, params)) {
       return null;
     }

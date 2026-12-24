@@ -6,6 +6,8 @@ package automation
 import (
 	"regexp"
 	"strings"
+
+	domain "ItsBagelBot/internal/domain/automation"
 )
 
 func fgChatAction(config FlowConfig) []fgAction {
@@ -391,7 +393,7 @@ var fgConditionWriters = map[string]func(FlowConfig) fgCondition{
 		op := fgVarConditionOp(config)
 		params := fgVarIdentity(config)
 		params["op"] = op
-		if fgVarOpsWithValue[op] {
+		if domain.CompareOp(op).Valid() {
 			params["value"] = fgStr(config["value"])
 		}
 		return fgCondition{Type: "var", Params: params}

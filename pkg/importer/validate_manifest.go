@@ -105,7 +105,7 @@ func commandResponseDiags(item commandItem) []Diagnostic {
 
 func commandTierDiags(c ManifestCommand, index int) []Diagnostic {
 	var out []Diagnostic
-	if c.Permission != "" && !slices.Contains(PermTiers, c.Permission) {
+	if c.Permission != "" && c.Permission.Rank() < 0 {
 		message := fmt.Sprintf("permission %s is not one of everyone/sub/vip/mod/lead_mod/broadcaster", Quote(string(c.Permission)))
 		out = append(out, ErrDiag(index, CodePermissionUnmapped, message))
 	}

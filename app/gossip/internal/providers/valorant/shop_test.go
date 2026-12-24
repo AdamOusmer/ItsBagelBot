@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/app/gossip/internal/providertest"
@@ -31,13 +32,6 @@ const (
 	  {"uuid":"tier-ultra","displayName":"ULTRA Edition","backgroundColor":"#b8903ce6"},
 	  {"uuid":"tier-deluxe","displayName":"Deluxe Edition","backgroundColor":"#fd7d02e6"}
 	]}`
-	bundleBody = `{"status":200,"data":{
-	  "uuid":"` + testBundleAssetID + `",
-	  "displayName":"Aeris",
-	  "displayNameSubText":"Collection",
-	  "description":"Make every angle yours.",
-	  "displayIcon":"https://media.test/aeris.png"
-	}}`
 )
 
 var featuredBody = fmt.Sprintf(`{"status":200,"data":{"FeaturedBundle":{"Bundle":{
@@ -59,10 +53,10 @@ var featuredBody = fmt.Sprintf(`{"status":200,"data":{"FeaturedBundle":{"Bundle"
 }}}}`,
 	testBundleAssetID)
 
-func newShopProvider(t *testing.T) (provider.Provider, func() [4]int) {
+func newShopProvider(t *testing.T) (provider.Provider, func() [3]int) {
 	t.Helper()
 	var mu sync.Mutex
-	skinHits, tierHits, bundleHits, storeHits := 0, 0, 0, 0
+	skinHits, tierHits, storeHits := 0, 0, 0
 
 	henrik := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -81,18 +75,15 @@ func newShopProvider(t *testing.T) (provider.Provider, func() [4]int) {
 		case "/v1/contenttiers":
 			tierHits++
 			fmt.Fprint(w, tiersBody)
-		case "/v1/bundles/" + testBundleAssetID:
-			bundleHits++
-			fmt.Fprint(w, bundleBody)
 		default:
 			t.Errorf("unexpected content path %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
-	hits := func() [4]int {
+	hits := func() [3]int {
 		mu.Lock()
 		defer mu.Unlock()
-		return [4]int{skinHits, tierHits, bundleHits, storeHits}
+		return [3]int{skinHits, tierHits, storeHits}
 	}
 	return newTestProvider(t, henrik, content), hits
 }
@@ -100,15 +91,11 @@ func newShopProvider(t *testing.T) (provider.Provider, func() [4]int) {
 func TestShopJoinsTheFeaturedBundleAgainstTheCatalogue(t *testing.T) {
 	p, hits := newShopProvider(t)
 
-	reply := providertest.Call[shopReply](t, p, "shop", gossiprpc.Request{})
+	reply := providertest.Call[gossiprpc.ValorantShopReply](t, p, "shop", gossiprpc.Request{})
 
 	assert.Empty(t, reply.Error)
-	assert.Equal(t, "Aeris", reply.Bundle)
-	assert.Equal(t, "Collection", reply.Subtitle)
-	assert.Equal(t, "https://media.test/aeris.png", reply.Icon)
-	assert.InDelta(t, 45.1, reply.DiscountPct, 0.001)
-	assert.Equal(t, int64(874496), reply.ExpiresSeconds, "Riot's own countdown rides through")
-	assert.Equal(t, int64(2393+1196), reply.Price, "only the listed skins sum; sprays stay out")
+	assert.False(t, reply.Empty)
+	assert.InDelta(t, time.Now().Unix()+874496, reply.ResetUnix, 60, "Riot's countdown becomes a deadline")
 
 	require.Len(t, reply.Items, 2, "non-skin items and catalogue misses never render")
 	first := reply.Items[0]
@@ -118,16 +105,38 @@ func TestShopJoinsTheFeaturedBundleAgainstTheCatalogue(t *testing.T) {
 	assert.Equal(t, "#b8903ce6", first.Color)
 	assert.Equal(t, int64(1196), reply.Items[1].Price)
 
-	require.Equal(t, [4]int{1, 1, 1, 1}, hits(), "catalogues cache for a day; one store fetch serves the window")
+	require.Equal(t, [3]int{1, 1, 1}, hits(), "catalogues cache for a day; one store fetch serves the window")
 
-	again := providertest.Call[shopReply](t, p, "shop", gossiprpc.Request{})
+	again := providertest.Call[gossiprpc.ValorantShopReply](t, p, "shop", gossiprpc.Request{})
 	assert.Equal(t, reply, again)
-	require.Equal(t, [4]int{1, 1, 1, 1}, hits(), "nothing re-fetches inside the six-hour window")
+	require.Equal(t, [3]int{1, 1, 1}, hits(), "nothing re-fetches inside the six-hour window")
+}
+
+func TestShopTellsAnEmptyRotationFromAMissingOne(t *testing.T) {
+	content := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"data":[]}`)
+	})
+	for _, tc := range []struct {
+		name, store, refusal string
+		empty                bool
+	}{
+		{"a rotation without skins", `{"data":{"FeaturedBundle":{"Bundle":{"DurationRemainingInSeconds":60,"Items":[]}}}}`, "", true},
+		{"a store answer without a rotation", `{"data":{}}`, "the shop is unavailable right now", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			henrik := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, tc.store) })
+
+			reply := providertest.Call[gossiprpc.ValorantShopReply](t, newTestProvider(t, henrik, content), "shop", gossiprpc.Request{})
+
+			assert.Equal(t, tc.refusal, reply.Error)
+			assert.Equal(t, tc.empty, reply.Empty)
+		})
+	}
 }
 
 func TestShopUnknownSkinsAreSkippedButCountedHonestly(t *testing.T) {
 	p, _ := newShopProvider(t)
-	reply := providertest.Call[shopReply](t, p, "shop", gossiprpc.Request{})
+	reply := providertest.Call[gossiprpc.ValorantShopReply](t, p, "shop", gossiprpc.Request{})
 	assert.Equal(t, 2, reply.Count)
 	require.Len(t, reply.Items, reply.Count)
 	for _, item := range reply.Items {

@@ -9,16 +9,17 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/lifecycle"
+	"ItsBagelBot/internal/domain/rpc/manage"
 )
 
-type SubState string
+type SubState = manage.SubState
 
 const (
-	SubOK         SubState = "ok"
-	SubPending    SubState = "pending"
-	SubFailing    SubState = "failing"
-	SubRevoked    SubState = "revoked"
-	SubChatBanned SubState = "chat_banned"
+	SubOK                  = manage.SubOK
+	SubPending             = manage.SubPending
+	SubFailing             = manage.SubFailing
+	SubRevoked             = manage.SubRevoked
+	SubChatBanned          = manage.SubChatBanned
 	SubUnenrolled SubState = "unenrolled"
 	SubUnknown    SubState = "unknown"
 )

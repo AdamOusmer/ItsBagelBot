@@ -1,9 +1,12 @@
 package worker
 
 import (
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/lifecycle"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/codec"
 	"context"
 	"errors"
@@ -11,7 +14,7 @@ import (
 	"time"
 )
 
-const BotModerationSubject = "twitch.ingress.status.authz.bot_moderation"
+const BotModerationSubject = subject.AuthzBotModeration
 
 var errLifecycleStopped = errors.New("channel lifecycle stopped execution")
 
@@ -48,7 +51,7 @@ func (w *Worker) HandleBotModeration(msg *bus.Message) error {
 	if err != nil {
 		return nil
 	}
-	current, err := w.lifecycleRequest(msg.Context(), usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	current, err := w.lifecycleRequest(msg.Context(), usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return err
 	}
@@ -82,7 +85,7 @@ func (w *Worker) reconcileLifecycleDue(ctx context.Context) {
 	_ = w.registry.RenewHot(ctx, w.backgroundAllowed)
 	_ = w.registry.PruneHot(ctx)
 	w.sweepUnhealthy(ctx)
-	due, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{Action: "due"})
+	due, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{Action: usersrpc.LifecycleDue})
 	if err != nil {
 		return
 	}
@@ -120,7 +123,7 @@ func (w *Worker) reconcileDueRecovery(ctx context.Context, items []usersrpc.Life
 }
 
 func (w *Worker) retryDegraded(ctx context.Context, item usersrpc.LifecycleWork) usersrpc.LifecycleReply {
-	retried, err := w.mutateLifecycle(ctx, workRequest(item, "degraded_retry"))
+	retried, err := w.mutateLifecycle(ctx, workRequest(item, usersrpc.LifecycleDegradedRetry))
 	if err != nil || !retried.Applied {
 		return usersrpc.LifecycleReply{AccountCreatedAt: item.AccountCreatedAt, State: item.State}
 	}
@@ -159,7 +162,7 @@ func (w *Worker) mutateLifecycle(ctx context.Context, req usersrpc.LifecycleRequ
 	}
 	return reply, w.applyLifecycle(ctx, req.UserID, reply)
 }
-func workRequest(item usersrpc.LifecycleWork, action string) usersrpc.LifecycleRequest {
+func workRequest(item usersrpc.LifecycleWork, action usersrpc.LifecycleAction) usersrpc.LifecycleRequest {
 	return usersrpc.LifecycleRequest{UserID: item.UserID, AccountCreatedAt: item.AccountCreatedAt, AdmissionGeneration: item.State.AdmissionGeneration, Action: action}
 }
 
@@ -179,12 +182,12 @@ func (ev botModeration) valid(botID string) bool {
 	return controlSubscription(ev.Type)
 }
 func (ev botModeration) request(uid uint64, current usersrpc.LifecycleReply) usersrpc.LifecycleRequest {
-	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: "ban", EventID: ev.EventID, ObservedAt: ev.ObservedAt, Reason: "bot_banned"}
-	if ev.Type == "channel.unban" {
-		req.Action = "unban"
+	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: usersrpc.LifecycleBan, EventID: ev.EventID, ObservedAt: ev.ObservedAt, Reason: usersrpc.ReasonBotBanned}
+	if ev.Type == eventsub.ChannelUnban {
+		req.Action = usersrpc.LifecycleUnban
 	}
 	if !ev.Permanent && !ev.EndsAt.IsZero() {
-		req.Action = "timeout"
+		req.Action = usersrpc.LifecycleTimeout
 		req.TimeoutUntil = ev.EndsAt
 	}
 	return req
@@ -192,7 +195,7 @@ func (ev botModeration) request(uid uint64, current usersrpc.LifecycleReply) use
 func (w *Worker) reconcileModeration(ctx context.Context, ev botModeration, uid uint64, changed usersrpc.LifecycleReply) error {
 	w.reconcileNotice(ctx, uid, changed)
 	if changed.State.ChatRestriction != lifecycle.RestrictionNone {
-		return w.registry.SetSubState(ctx, ev.BroadcasterID, subStateBanned, "confirmed bot moderation")
+		return w.registry.SetSubState(ctx, ev.BroadcasterID, manage.SubChatBanned, "confirmed bot moderation")
 	}
 	if changed.State.RuntimeState == lifecycle.Recovering {
 		return w.recoverLifecycle(ctx, uid, changed)

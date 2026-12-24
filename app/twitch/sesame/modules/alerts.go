@@ -13,9 +13,11 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/activity"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
@@ -157,16 +159,16 @@ func emitAlertChat(c *module.Context, line alertLine, text string, emit module.E
 }
 
 func Alerts(d engine.Deps) module.Module {
-	m := module.FromCatalog("alerts")
+	m := module.FromCatalog(catalog.ModAlerts)
 
-	m.On("channel.follow", onAlert("follow", claimedLine[followEvent](d.Cooldown, moduleLog(d))))
+	m.On(eventsub.ChannelFollow, onAlert("follow", claimedLine[followEvent](d.Cooldown, moduleLog(d))))
 	subAlert := onAlert("sub", claimedLine[subscribeEvent](d.Cooldown, moduleLog(d)))
-	m.On("channel.subscribe", subAlert)
-	m.On("channel.subscription.message", subAlert)
-	m.On("channel.subscription.gift", onAlert("gift", giftLine))
-	m.On("channel.cheer", onAlert("cheer", cheerLine))
-	m.On("channel.raid", onAlert("raid", raidLine))
-	m.On("channel.ad_break.begin", onAlert("ads", adBreakLine))
+	m.On(eventsub.ChannelSubscribe, subAlert)
+	m.On(eventsub.ChannelSubMessage, subAlert)
+	m.On(eventsub.ChannelSubGift, onAlert("gift", giftLine))
+	m.On(eventsub.ChannelCheer, onAlert("cheer", cheerLine))
+	m.On(eventsub.ChannelRaid, onAlert("raid", raidLine))
+	m.On(eventsub.ChannelAdBreakBegin, onAlert("ads", adBreakLine))
 
 	return m.Build()
 }

@@ -5,7 +5,7 @@ import { decodeStrict, type DecodeError, type Schema } from './decode';
 import { Chk, TARGET_DEFAULTS, TARGET_SCHEMA, type TargetParams } from './check';
 import { CODE } from './limits';
 import { trimSpace } from './text';
-import { PERM_LEVELS } from './values';
+import { PERMS, permIndex, type Perm } from '../types';
 
 export type Widen<V> = V extends string ? string : V extends (infer U)[] ? Widen<U>[] : V;
 export type Wide<T> = { [K in keyof T]-?: Widen<T[K]> };
@@ -32,7 +32,7 @@ export const conditionRegistry = new Map<string, Entry>();
 export const actionRegistry = new Map<string, Entry>();
 
 type StepType = TypedNode['type'];
-export type StepRole = 'mod' | 'lead_mod' | 'broadcaster';
+export type StepRole = Extract<Perm, 'mod' | 'lead_mod' | 'broadcaster'>;
 export type RequirementTrigger = { type: string; kind?: string; perm?: number };
 type RequiredTrigger = 'command' | 'reward' | 'unban_request';
 export type StepRequirement = { kind: 'trigger'; trigger: RequiredTrigger } | { kind: 'role'; level: StepRole };
@@ -169,7 +169,7 @@ function missingRole(type: StepType, trigger: RequirementTrigger, params: unknow
   if (trigger.type !== 'command' || !Object.hasOwn(ACTION_ROLE, type)) return undefined;
   if (params !== undefined && SELF_TARGET_EXEMPT.get(type)?.(params)) return undefined;
   const level = ACTION_ROLE[type]!;
-  return (trigger.perm ?? -1) < PERM_LEVELS.indexOf(level) ? level : undefined;
+  return (trigger.perm ?? -1) < PERMS.indexOf(level) ? level : undefined;
 }
 
 export function stepRequirement(type: StepType, trigger: RequirementTrigger, params?: unknown): StepRequirement | null {
@@ -184,7 +184,7 @@ export function permRank(list: readonly { type: StepType; params?: unknown }[]):
   for (const cond of list) {
     if (cond.type !== 'perm') continue;
     const { value, err } = decodeParams<{ level: string }>({ level: 'string' }, {}, cond.params);
-    if (!err) best = Math.max(best, PERM_LEVELS.indexOf(value.level));
+    if (!err) best = Math.max(best, permIndex(value.level));
   }
   return best;
 }

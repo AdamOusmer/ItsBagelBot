@@ -198,7 +198,7 @@ func validateWidgetID(widget Widget, path Path) error {
 }
 
 func validateWidgetKind(widget Widget, path Path) error {
-	if !slices.Contains(WidgetKinds, widget.Kind) {
+	if !slices.Contains(WidgetKinds(), widget.Kind) {
 		return fail(CodeUnknownWidgetKind, path.Field("kind"))
 	}
 	return nil

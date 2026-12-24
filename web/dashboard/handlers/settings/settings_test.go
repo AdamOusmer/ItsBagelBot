@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/tests"
@@ -71,6 +72,29 @@ func TestMarkAllReadSendsEveryPositiveId(t *testing.T) {
 	client.Post("/settings?/markAllRead", url.Values{"ids": {"1,0x10,abc,-2,,5"}})
 	if got := markReadIDs(g); !slices.Equal(got, []string{"1", "16", "5"}) {
 		t.Errorf("sent ids = %v, want [1 16 5]", got)
+	}
+}
+
+func TestDelegateLinkSavesSendThePickedSections(t *testing.T) {
+	for action, verb := range map[string]string{"create": ".create", "updateSections": ".update"} {
+		t.Run(action, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			subject := g.Svc.Config.Subjects.Delegation + verb
+			g.Answer(t, subject, `{"ok":true,"token":"tok"}`)
+			client := g.Client.WithHeader("Sec-Fetch-Site", "same-origin").WithHeader("Referer", "/settings")
+			client.Post("/settings?/"+action, url.Values{"token": {"tok"}, "commands": {"on"}, "billing": {"on"}}).AssertRedirect("/settings")
+
+			var sent usersrpc.CreateDelegationRequest
+			for _, body := range g.Seen(subject) {
+				if err := json.Unmarshal([]byte(body), &sent); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !slices.Equal(sent.Sections, []string{"commands", "billing"}) {
+				t.Errorf("sent sections = %v, want [commands billing]", sent.Sections)
+			}
+		})
 	}
 }
 

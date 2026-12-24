@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
@@ -45,7 +46,7 @@ func uniqueNames(values []string) []string {
 	seen := map[string]bool{}
 	names := make([]string, 0, len(values))
 	for _, raw := range values {
-		if a := normName(raw); a != "" && !seen[a] {
+		if a := validate.NormName(raw); a != "" && !seen[a] {
 			seen[a] = true
 			names = append(names, a)
 		}
@@ -56,10 +57,10 @@ func uniqueNames(values []string) []string {
 func parseCommand(f forms.Form) parsedCommand {
 	allowed := strings.TrimSpace(f.Text("allowed_user_id"))
 	cooldown, userCooldown := f.Seconds("cooldown"), f.Seconds("user_cooldown")
-	bump := normName(f.Text("bump_counter"))
+	bump := validate.NormName(f.Text("bump_counter"))
 	return parsedCommand{
 		input: services.CommandInput{
-			Name: normName(f.Text("name")), Aliases: uniqueNames(f.All("aliases")), Response: normalizeCommandResponse(responseText(f.Text("response"))),
+			Name: validate.NormName(f.Text("name")), Aliases: uniqueNames(f.All("aliases")), Response: normalizeCommandResponse(responseText(f.Text("response"))),
 			Perm: parsePerm(f.Text("perm"), string(catalog.PermEveryone)), Cooldown: toUint(cooldown), UserCooldown: toUint(userCooldown),
 			AllowedUserID: allowed, StreamOnlineOnly: f.Checked("stream_online_only"), BumpCounter: bump,
 		},
@@ -99,7 +100,7 @@ func commandGuard(raw string) int {
 func parseSaveForm(f forms.Form) saveForm {
 	cmd := parseCommand(f)
 	isEdit := f.Text("edit") == "1"
-	original := normName(f.Text("original_name"))
+	original := validate.NormName(f.Text("original_name"))
 	cmd.input.IsActive = f.Checked("is_active")
 	if isEdit {
 		target := commandTarget(f, original, "")
@@ -192,7 +193,7 @@ func saveCommand(c actionCtx) *web.Response {
 }
 
 func toggleCommand(c actionCtx) *web.Response {
-	name := normName(c.form.Text("name"))
+	name := validate.NormName(c.form.Text("name"))
 	active := c.form.Checked("is_active")
 	row, err := c.svc.SetCommandActive(c.r.Context(), c.uid, commandTarget(c.form, name, ""), active)
 	if rpc.CodeOf(err) == rpc.CodeNotFound {
@@ -285,7 +286,7 @@ func silentUpdate(c actionCtx, view commandView) *web.Response {
 }
 
 func toggleBuiltin(c actionCtx) *web.Response {
-	name := normName(c.form.Text("name"))
+	name := validate.NormName(c.form.Text("name"))
 	def, ok := catalog.Builtin(name)
 	if !ok {
 		return c.refuse(http.StatusBadRequest, "Unknown built-in command.")
@@ -303,7 +304,7 @@ func toggleBuiltin(c actionCtx) *web.Response {
 }
 
 func saveBuiltinReply(c actionCtx) *web.Response {
-	name := normName(c.form.Text("name"))
+	name := validate.NormName(c.form.Text("name"))
 	def, ok := catalog.Builtin(name)
 	if !ok || !hasEditableReply(def) {
 		return c.refuse(http.StatusBadRequest, "This command has no editable reply.")
@@ -323,7 +324,7 @@ func saveBuiltinReply(c actionCtx) *web.Response {
 }
 
 func saveBuiltinAccess(c actionCtx) *web.Response {
-	name := normName(c.form.Text("name"))
+	name := validate.NormName(c.form.Text("name"))
 	def, ok := catalog.Builtin(name)
 	perm := parsePerm(c.form.Text("perm"), "")
 	if !ok || perm == "" {

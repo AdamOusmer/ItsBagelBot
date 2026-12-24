@@ -7,6 +7,7 @@ import (
 	"context"
 	"strconv"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	flow "ItsBagelBot/pkg/automation"
 )
 
@@ -70,7 +71,7 @@ func flowToggleFailure(w AutomationWrite) FlowResult {
 	if w.Conflict {
 		return flowToggleStale
 	}
-	if w.Code == "not_found" {
+	if w.Code == domainrpc.CodeNotFound {
 		return flowToggleMissing
 	}
 	return FlowResult{Reason: "failed", Error: flowFailureText(w.Error, w.Code, "toggle failed")}

@@ -19,6 +19,7 @@ import (
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
@@ -124,7 +125,7 @@ func delegateBlocked(s *session.Session) bool {
 	if s == nil || s.DelegateOf == "" {
 		return false
 	}
-	return !slices.Contains(s.Sections, "commands") && !slices.Contains(s.Sections, "modules")
+	return !slices.Contains(s.Sections, string(kit.SectionCommands)) && !slices.Contains(s.Sections, string(kit.SectionModules))
 }
 
 type counterRef struct {

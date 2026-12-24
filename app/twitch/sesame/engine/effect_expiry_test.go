@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -19,7 +21,7 @@ func TestExpiredReceiptRetryResolvesPipelineCompletion(t *testing.T) {
 	store.failCompletion.Store(true)
 	d := NewEventDedup(store, "", time.Hour, nil)
 	m := module.NewModule("money", module.KindCore)
-	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, _ module.Emit) error {
 		return d.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: "money"}, func(context.Context) error { return nil })
 	})
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: d}, NewRegistry(zap.NewNop(), m.Build()), Config{})

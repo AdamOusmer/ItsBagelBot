@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"context"
 	"net/http"
-	"time"
 
 	valkey_go "github.com/valkey-io/valkey-go"
 	laravel "go.laravel.com"
@@ -58,7 +57,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(appmiddleware.InertiaDataURL(), appmiddleware.Reroute(), appmiddleware.Harden())
 			m.Remove(middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-			m.Replace(middleware.EncryptCookies{Except: []string{"locale"}})
+			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie}})
 			m.Replace(middleware.ValidateCSRFToken{Except: appmiddleware.CSRFExcept})
 			m.Web = withOptionalSession(m.Web)
 			m.Web.Prepend(routes.TrustHosts(cfg), session.CaptureLegacyCookie(), store.RememberSessionReads())
@@ -81,10 +80,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Commands:  []laravel.Command{&servetls.Command{Handler: func() http.Handler { return appRef }}},
 
 		Register: func(app *laravel.Registrar) error {
-			lifetime := time.Duration(app.Env().Int("SESSION_LIFETIME", int(session.TTL/time.Minute))) * time.Minute
-			backend := store.Backend{Prefix: "laravel:", Client: dashboardValkey}
-			app.SessionStore(store.Driver, store.NewSessionStore(lifetime, backend))
-			app.CacheStore(store.Driver, store.NewCacheStore(backend))
+			store.Register(app, store.Backend{Prefix: "laravel:", Client: dashboardValkey})
 			app.Views("ui", uitemplates.FS)
 			return nil
 		},

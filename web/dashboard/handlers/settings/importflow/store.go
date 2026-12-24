@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/internal/domain/rpc/projection"
 
+	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -61,6 +62,6 @@ func (s RPCStore) RecipeLeftNames(ctx context.Context, userID UserID) (map[strin
 }
 
 func (s RPCStore) Committed(ctx context.Context, userID UserID) {
-	s.Svc.Fabric.Invalidate("commands:"+string(userID), "modules:"+string(userID))
+	s.Svc.Fabric.Invalidate(fabric.FamilyCommands.Key(string(userID)), fabric.FamilyModules.Key(string(userID)))
 	s.Svc.EdgePurger.SchedulePurgeChannel(ctx, string(userID))
 }

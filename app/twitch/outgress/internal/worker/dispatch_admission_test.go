@@ -68,6 +68,42 @@ func TestChatDispatchChecksEachAdmissionBoundary(t *testing.T) {
 	}
 }
 
+func TestStreamJobsRecheckAdmissionBeforeTheCall(t *testing.T) {
+	for kind, payload := range map[string]string{
+		outgress.TypeChannelUpdate: `{"field":"title","value":"x"}`,
+		outgress.TypeStreamMarker:  `{"description":"d"}`,
+		outgress.TypeCommercial:    `{"length":30}`,
+	} {
+		t.Run(kind, func(t *testing.T) {
+			rt := &scriptedTransport{}
+			w := pipelineWorker(t, rt)
+			w.runtime = &dispatchRuntime{fakeRuntime: fakeRuntime{servingSnapshot()}, revokeAt: 2}
+			require.ErrorIs(t, w.Process(dispatchEnvelope(t, kind, []byte(payload))), errLifecycleStopped)
+			require.Zero(t, rt.callCount())
+		})
+	}
+}
+
+func TestJobRepliesReachAChannelThatReconnected(t *testing.T) {
+	for _, tc := range []struct {
+		kind, payload string
+		response      scriptedResponse
+	}{
+		{outgress.TypeChannelUpdate, `{"field":"title","value":"x"}`, scriptedResponse{status: http.StatusNoContent}},
+		{outgress.TypeStreamMarker, `{"description":"d"}`, scriptedResponse{status: http.StatusOK, body: `{"data":[{"id":"1"}]}`}},
+		{outgress.TypeClip, `{"clipper":"viewer"}`, scriptedResponse{status: http.StatusAccepted, body: clipCreateBody}},
+		{outgress.TypeClip, `{"clipper":"viewer","reply":"/announce {clip}"}`, scriptedResponse{status: http.StatusAccepted, body: clipCreateBody}},
+	} {
+		t.Run(tc.kind+tc.payload, func(t *testing.T) {
+			rt := &scriptedTransport{responses: []scriptedResponse{tc.response}}
+			w := pipelineWorker(t, rt)
+			w.runtime = &fakeRuntime{servingSnapshot()}
+			require.NoError(t, w.Process(dispatchEnvelope(t, tc.kind, []byte(tc.payload))))
+			require.Equal(t, 2, rt.callCount(), "the job and its reply")
+		})
+	}
+}
+
 func TestChatBatchRechecksAdmissionBetweenChildren(t *testing.T) {
 	runtime := &dispatchRuntime{fakeRuntime: fakeRuntime{servingSnapshot()}, revokeAt: 5}
 	rt := &scriptedTransport{}

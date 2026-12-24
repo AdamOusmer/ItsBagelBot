@@ -25,6 +25,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
@@ -32,8 +33,6 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 )
-
-const timersModuleName = "timers"
 
 const timerKeyPrefix = "timer:"
 
@@ -410,7 +409,7 @@ func (s *ValkeyTimerStore) config(ctx context.Context, broadcasterID uint64) (ti
 }
 
 func (s *ValkeyTimerStore) moduleTimers(ctx context.Context, broadcasterID uint64) (timersConfig, bool) {
-	view, state, err := ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: timersModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, state, err := ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: modcatalog.ModTimers, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
 		idempotency.Fail(ctx, err)
 		s.log.Warn("timers: failed to read module views", module.BIDField(broadcasterID), zap.Error(err))

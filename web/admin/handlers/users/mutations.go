@@ -7,13 +7,13 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/admin/access"
@@ -29,9 +29,8 @@ const (
 )
 
 var (
-	grantStatuses = []string{"free", "paid", "vip"}
-	datePattern   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	usagePattern  = regexp.MustCompile(`^(?:[0-9]{1,2}|100)$`)
+	datePattern  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	usagePattern = regexp.MustCompile(`^(?:[0-9]{1,2}|100)$`)
 
 	grantEmailNotice = map[services.GrantEmailOutcome]string{
 		"sent":     "admin.users.grantEmail.sent",
@@ -170,15 +169,15 @@ func parsePaidGrant(form map[string]string, now time.Time) (*statusGrant, *actio
 	if notify {
 		detail += " email=requested"
 	}
-	return &statusGrant{status: "paid", expiresAt: end.Format(isoMillis), detail: detail, notify: notify}, nil
+	return &statusGrant{status: string(account.Paid), expiresAt: end.Format(isoMillis), detail: detail, notify: notify}, nil
 }
 
 func parseStatus(form map[string]string) (*statusGrant, *actions.Refusal) {
 	status := strings.TrimSpace(form["status"])
-	if !slices.Contains(grantStatuses, status) {
+	if _, known := account.ParseStatus(status); !known {
 		return nil, actions.BadRequest("invalid status")
 	}
-	if status != "paid" {
+	if status != string(account.Paid) {
 		return &statusGrant{status: status, detail: "status=" + status}, nil
 	}
 	return parsePaidGrant(form, time.Now().UTC())

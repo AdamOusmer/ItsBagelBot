@@ -58,7 +58,7 @@ func styleNames[S ~string](styles []S) []string {
 }
 
 func UsageVariants(starters []string) []string {
-	variants := append([]string{string(overlaysrpc.NoVariant)}, styleNames(overlaysrpc.SongStyles)...)
-	variants = append(variants, styleNames(overlaysrpc.PoweredStyles)...)
+	variants := append([]string{string(overlaysrpc.NoVariant)}, styleNames(overlaysrpc.SongStyles())...)
+	variants = append(variants, styleNames(overlaysrpc.PoweredStyles())...)
 	return append(variants, starters...)
 }

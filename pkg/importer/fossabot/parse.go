@@ -267,7 +267,7 @@ func resolveRoles(ids []string, st *state) resolvedRoles {
 }
 
 func widest(current, next catalog.Perm) catalog.Perm {
-	if current == "" || slices.Index(importer.PermTiers, next) < slices.Index(importer.PermTiers, current) {
+	if current == "" || next.Rank() < current.Rank() {
 		return next
 	}
 	return current

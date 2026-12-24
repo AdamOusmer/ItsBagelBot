@@ -342,17 +342,6 @@ func (p *Pipeline) awaitResume(ctx context.Context, run *AutomationRun, wait tim
 	}
 }
 
-func sleepContext(ctx context.Context, d time.Duration) bool {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 func detachRun(run *AutomationRun) *AutomationRun {
 	d := *run
 	d.Ctx = nil

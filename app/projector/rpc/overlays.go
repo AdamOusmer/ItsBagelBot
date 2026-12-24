@@ -23,6 +23,8 @@ const (
 	poweredCacheTTL            = 30 * time.Second
 	poweredOwnerTimeout        = time.Second
 	poweredReplyTimeout        = 1500 * time.Millisecond
+	premiumPrefix              = "premium:"
+	alphaPrefix                = "alpha:"
 )
 
 type poweredEntry struct {
@@ -50,8 +52,8 @@ func SubscribePowered(w bus.RPCWiring, cfg PoweredConfig) error {
 		nc:       w.NC,
 		tokens:   cache.New[poweredEntry](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, invalidatedTokens, invalidate.ScopeOverlays),
 		overlays: cache.New[overlayEntry](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, invalidatedTokens, invalidate.ScopeOverlays),
-		premium:  cache.New[bool](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys("premium:"), invalidate.ScopeUserProjection, invalidate.ScopeLive),
-		alpha:    cache.New[bool](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys("alpha:"), invalidate.ScopeUserProjection, invalidate.ScopeLive),
+		premium:  cache.New[bool](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys(premiumPrefix), invalidate.ScopeUserProjection, invalidate.ScopeLive),
+		alpha:    cache.New[bool](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys(alphaPrefix), invalidate.ScopeUserProjection, invalidate.ScopeLive),
 	}
 	within := w.Within(poweredReplyTimeout)
 	return errors.Join(
@@ -108,14 +110,14 @@ func (s *poweredRPC) ownerToken(ctx context.Context, token string) (poweredEntry
 }
 
 func (s *poweredRPC) alphaOf(ctx context.Context, userID uint64) (bool, error) {
-	return s.alpha.GetOrLoad(ctx, cache.UserKey("alpha:", userID), func(ctx context.Context) (bool, error) {
+	return s.alpha.GetOrLoad(ctx, cache.UserKey(alphaPrefix, userID), func(ctx context.Context) (bool, error) {
 		user, _, err := s.store.GetUserRuntime(ctx, userID)
 		return user.IsAlpha(), err
 	})
 }
 
 func (s *poweredRPC) premiumOf(ctx context.Context, userID uint64) (bool, error) {
-	return s.premium.GetOrLoad(ctx, cache.UserKey("premium:", userID), func(ctx context.Context) (bool, error) {
+	return s.premium.GetOrLoad(ctx, cache.UserKey(premiumPrefix, userID), func(ctx context.Context) (bool, error) {
 		user, _, err := s.store.GetUserRuntime(ctx, userID)
 		return user.Premium(), err
 	})

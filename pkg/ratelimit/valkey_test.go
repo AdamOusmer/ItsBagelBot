@@ -55,6 +55,10 @@ func TestHelixRequests(t *testing.T) {
 		{HelixAppRequest(), NewSpec(700, 700.0/60).ForKey("ratelimit:helix:app")},
 		{HelixBotRequest(), user.ForKey("ratelimit:helix:user:bot")},
 		{HelixUserRequest("42"), user.ForDynamicKey("ratelimit:helix:user:", "helix:user", "42")},
+		{HelixAppStandardRequest(), NewSpec(350, 700.0/60/2).ForKey("ratelimit:helix:app:standard")},
+		{HelixSystemRequest(), NewSpec(100, 100.0/60).ForKey("ratelimit:helix:system")},
+		{HelixBotStandardRequest(), NewSpec(400, 800.0/60/2).ForKey("ratelimit:helix:user:bot:standard")},
+		{HelixUserStandardRequest("42"), NewSpec(400, 800.0/60/2).ForDynamicKey("ratelimit:helix:user:standard:", "helix:user:standard", "42")},
 	} {
 		assert.Equal(t, tc.want, tc.got)
 	}

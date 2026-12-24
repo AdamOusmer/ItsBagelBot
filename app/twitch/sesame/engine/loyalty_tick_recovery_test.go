@@ -24,7 +24,7 @@ func TestWatchTickCrashAfterOutboxReplaysSavedPage(t *testing.T) {
 	f := watchFixture(t, 77103)
 	ctx := context.Background()
 	owner := "crashed-worker"
-	result, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+	result, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{watchtime.ScheduleKey(f.id), watchtime.DueKey, watchtime.TickClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 	require.NoError(t, err)
 	won, err := result.AsInt64()
 	require.NoError(t, err)
@@ -35,12 +35,12 @@ func TestWatchTickCrashAfterOutboxReplaysSavedPage(t *testing.T) {
 	dto := data.WatchAwardDTO{UserID: f.id, Generation: state.generation, LiveSession: state.liveSession, AccountCreatedAt: 10000, WindowID: state.window, WindowStartedAtUnixMilli: state.startedAt, Entries: []data.LoyaltyEarnEntry{{ViewerID: 8, Points: 7, WatchSeconds: 300}}}
 	body, err := codec.Marshal(dto)
 	require.NoError(t, err)
-	_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{loyaltyScheduleKey(f.id), loyaltyClaimKey(f.id)}, owner, state.window, string(body), "", "1")
+	_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{watchtime.ScheduleKey(f.id), watchtime.TickClaimKey(f.id)}, owner, state.window, string(body), "", "1")
 	require.NoError(t, err)
 	accepted, err := f.clock.awards.EnqueueOwned(ctx, dto, owner)
 	require.NoError(t, err)
 	require.True(t, accepted)
-	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyClaimKey(f.id)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.TickClaimKey(f.id)).Build()).Error())
 	f.due(t)
 	f.clock.request = func(context.Context, string, []byte) (*nats.Msg, error) {
 		t.Fatal("saved page must not be fetched again")
@@ -58,17 +58,17 @@ func TestWatchTickStaleSavedPageReconfirmsBeforeAcceptance(t *testing.T) {
 			f := watchFixture(t, 77108)
 			ctx := context.Background()
 			owner := "crashed-before-acceptance"
-			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{watchtime.ScheduleKey(f.id), watchtime.DueKey, watchtime.TickClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 			require.NoError(t, err)
 			state, err := f.clock.readSchedule(ctx, f.id)
 			require.NoError(t, err)
 			dto := data.WatchAwardDTO{UserID: f.id, Generation: state.generation, LiveSession: state.liveSession, AccountCreatedAt: 10000, WindowID: state.window, WindowStartedAtUnixMilli: state.startedAt, Entries: []data.LoyaltyEarnEntry{{ViewerID: 8, Points: 7, WatchSeconds: 300}}}
 			payload, err := codec.Marshal(dto)
 			require.NoError(t, err)
-			_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{loyaltyScheduleKey(f.id), loyaltyClaimKey(f.id)}, owner, state.window, string(payload), "", "1")
+			_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{watchtime.ScheduleKey(f.id), watchtime.TickClaimKey(f.id)}, owner, state.window, string(payload), "", "1")
 			require.NoError(t, err)
 			require.NoError(t, f.clock.confirmOwned(ctx, f.id, owner, f.now.UnixMilli()))
-			require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyClaimKey(f.id)).Build()).Error())
+			require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.TickClaimKey(f.id)).Build()).Error())
 			f.now = f.now.Add(2 * time.Hour)
 			f.due(t)
 			calls := 0
@@ -104,8 +104,8 @@ func TestWatchWindowCollectionAgeBeginsAtFirstClaim(t *testing.T) {
 	f := watchFixture(t, 77201)
 	ctx := t.Context()
 	ancient := f.now.Add(-24 * time.Hour).UnixMilli()
-	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(loyaltyScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(ancient, 10)).Build()).Error())
-	_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), "first-claim", strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(watchtime.ScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(ancient, 10)).Build()).Error())
+	_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{watchtime.ScheduleKey(f.id), watchtime.DueKey, watchtime.TickClaimKey(f.id)}, strconv.FormatUint(f.id, 10), "first-claim", strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 	require.NoError(t, err)
 	fields := f.fields(t)
 	require.Equal(t, strconv.FormatInt(f.now.UnixMilli(), 10), fields["window_started_at"])
@@ -115,7 +115,7 @@ func TestWatchWindowCollectionAgeBeginsAtFirstClaim(t *testing.T) {
 func TestWatchExpiredUnsampledCursorAbandonedBeforeHTTP(t *testing.T) {
 	f := watchFixture(t, 77202)
 	ctx := t.Context()
-	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(loyaltyScheduleKey(f.id)).FieldValue().FieldValue("window", "old-window").FieldValue("window_started_at", strconv.FormatInt(f.now.Add(-watchCollectionMaxAge).UnixMilli(), 10)).FieldValue("cursor", "unsampled-old-page").Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(watchtime.ScheduleKey(f.id)).FieldValue().FieldValue("window", "old-window").FieldValue("window_started_at", strconv.FormatInt(f.now.Add(-watchCollectionMaxAge).UnixMilli(), 10)).FieldValue("cursor", "unsampled-old-page").Build()).Error())
 	f.clock.request = func(context.Context, string, []byte) (*nats.Msg, error) {
 		t.Fatal("expired unsampled cursor must be abandoned before HTTP")
 		return nil, nil
@@ -137,7 +137,7 @@ func TestWatchExpiredSavedPageReconfirmationPreservesActualStreamBoundary(t *tes
 			f := watchFixture(t, 77203)
 			ctx := t.Context()
 			owner := "saved-page-worker"
-			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{loyaltyScheduleKey(f.id), loyaltyDueKey, loyaltyClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
+			_, err := f.clock.eval(ctx, pkg_valkey.ClaimWindow, []string{watchtime.ScheduleKey(f.id), watchtime.DueKey, watchtime.TickClaimKey(f.id)}, strconv.FormatUint(f.id, 10), owner, strconv.FormatInt(f.now.UnixMilli(), 10), "30000")
 			require.NoError(t, err)
 			state, err := f.clock.readSchedule(ctx, f.id)
 			require.NoError(t, err)
@@ -145,9 +145,9 @@ func TestWatchExpiredSavedPageReconfirmationPreservesActualStreamBoundary(t *tes
 			award := data.WatchAwardDTO{UserID: f.id, AccountCreatedAt: 10000, Generation: state.generation, LiveSession: state.liveSession, WindowID: state.window, WindowStartedAtUnixMilli: state.startedAt, Entries: []data.LoyaltyEarnEntry{{ViewerID: 8, Points: 7, WatchSeconds: 300}}}
 			payload, err := codec.Marshal(award)
 			require.NoError(t, err)
-			_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{loyaltyScheduleKey(f.id), loyaltyClaimKey(f.id)}, owner, state.window, string(payload), "remaining-expired-cursor", "0")
+			_, err = f.clock.eval(ctx, loyaltySavePageScript, []string{watchtime.ScheduleKey(f.id), watchtime.TickClaimKey(f.id)}, owner, state.window, string(payload), "remaining-expired-cursor", "0")
 			require.NoError(t, err)
-			require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyClaimKey(f.id)).Build()).Error())
+			require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.TickClaimKey(f.id)).Build()).Error())
 			f.now = f.now.Add(2 * time.Hour)
 			f.due(t)
 			calls := 0
@@ -200,8 +200,8 @@ func TestWatchTickDiscoveryResumesPersistedPendingPage(t *testing.T) {
 	globalKeys := []string{loyaltyDiscoveryCursorKey, loyaltyDiscoveryQueueKey, loyaltyReconcileClaimKey}
 	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(globalKeys...).Build()).Error())
 	t.Cleanup(func() { f.client.Do(ctx, f.client.B().Del().Key(globalKeys...).Build()) })
-	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyScheduleKey(f.id)).Build()).Error())
-	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.ScheduleKey(f.id)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
 	_, err := f.clock.eval(ctx, loyaltyDiscoverySaveScript, []string{loyaltyDiscoveryCursorKey, loyaltyDiscoveryQueueKey}, "0", strconv.FormatUint(f.id, 10))
 	require.NoError(t, err)
 	replica := NewValkeyLoyaltyClock(f.client, nil, LoyaltyClockConfig{Log: zap.NewNop()})

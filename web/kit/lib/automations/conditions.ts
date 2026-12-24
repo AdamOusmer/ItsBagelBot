@@ -7,7 +7,9 @@ import { COMPARE_OPS, needsSearchValue } from './compare';
 import { CODE, MAX_AGE_DAYS, MAX_COOLDOWN_SECONDS, MAX_LIST_ENTRIES, MAX_PATTERN_LENGTH, MAX_TEMPLATE_LENGTH, RECIPE_NAME_PATTERN } from './limits';
 import { isCounterChar } from './text';
 import { LOGIN_RE } from '../twitch-names';
-import { CMP_OPS, PERM_LEVELS, VAR_OPS, VAR_OPS_WITH_VALUE } from './values';
+import { CMP_OPS, VAR_OPS, VAR_OPS_WITH_VALUE } from './values';
+import { PERMS } from '../types';
+import { COUNTER_NAME_MAX } from '../validation';
 import { checkRegex, commandName } from './triggers';
 import type {
   AccountAgeCondition,
@@ -28,10 +30,9 @@ import type {
 const USER_ID_PATTERN = /^[0-9]{1,19}$/;
 const MAX_CATEGORY_ENTRIES = 50;
 const MAX_CATEGORY_LENGTH = 100;
-const MAX_COUNTER_NAME = 64;
 
 export function counterName(c: Chk, field: string, name: string): void {
-  if (c.text(field, name, 1, MAX_COUNTER_NAME)) c.chars(field, name, isCounterChar);
+  if (c.text(field, name, 1, COUNTER_NAME_MAX)) c.chars(field, name, isCounterChar);
 }
 
 function checkUsers(c: Chk, p: Wide<UsersCondition>): void {
@@ -93,7 +94,7 @@ function checkVar(c: Chk, p: Wide<VarCondition>): void {
 }
 
 export const CONDITIONS: Table = {
-  perm: register<Wide<PermCondition>>({ level: 'string' }, (c, p) => c.oneOf('level', p.level, PERM_LEVELS)),
+  perm: register<Wide<PermCondition>>({ level: 'string' }, (c, p) => c.oneOf('level', p.level, PERMS)),
   users: register<Wide<UsersCondition>>(
     { allow: 'strings', deny: 'strings', allow_ids: 'strings', deny_ids: 'strings' },
     checkUsers,

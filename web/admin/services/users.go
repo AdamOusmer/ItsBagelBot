@@ -6,7 +6,6 @@ package services
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,7 +15,9 @@ import (
 	"ItsBagelBot/internal/domain/rpc/manage"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/pkg/codec"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 )
@@ -59,7 +60,7 @@ type VoiceUsageChange struct {
 type GrantEmailOutcome = transactionsrpc.GrantEmailOutcome
 
 type ChannelSubState struct {
-	State        string               `json:"state"`
+	State        manage.SubState      `json:"state"`
 	Error        string               `json:"error"`
 	CheckedAt    *string              `json:"checkedAt"`
 	Verification *manage.Verification `json:"verification,omitempty"`
@@ -74,21 +75,19 @@ type UserProbe struct {
 type channelWire struct {
 	Found   bool `json:"found"`
 	Channel *struct {
-		SubState     string `json:"sub_state"`
-		SubError     string `json:"sub_error"`
-		SubCheckedAt string `json:"sub_checked_at"`
+		SubState     manage.SubState `json:"sub_state"`
+		SubError     string          `json:"sub_error"`
+		SubCheckedAt string          `json:"sub_checked_at"`
 	} `json:"channel"`
 	Verification *manage.Verification `json:"verification"`
 }
 
 var (
-	userKey      = fabric.Key[usersrpc.AdminUserView]{Prefix: "user", Policy: fabric.PolicyAdminRead}
-	userLoginKey = fabric.Key[usersrpc.AdminUserView]{Prefix: "user-login", Policy: fabric.PolicyAdminRead}
-	tokenKey     = fabric.Key[usersrpc.AdminTokenView]{Prefix: "token", Policy: fabric.PolicyAdminRead}
-	statsKey     = fabric.Key[usersrpc.AdminStats]{Prefix: "users", Policy: fabric.PolicyAdminPage}
-	enrollKey    = fabric.Key[usersrpc.AdminEnrollmentView]{Prefix: "users", Policy: fabric.PolicyAdminPage}
-
-	knownSubStates = []string{"ok", "pending", "failing", "revoked", "chat_banned"}
+	userKey      = fabric.Key[usersrpc.AdminUserView]{Prefix: string(familyUser), Policy: fabric.PolicyAdminRead}
+	userLoginKey = fabric.Key[usersrpc.AdminUserView]{Prefix: string(familyUserLogin), Policy: fabric.PolicyAdminRead}
+	tokenKey     = fabric.Key[usersrpc.AdminTokenView]{Prefix: string(familyToken), Policy: fabric.PolicyAdminRead}
+	statsKey     = fabric.Key[usersrpc.AdminStats]{Prefix: string(familyUsers), Policy: fabric.PolicyAdminPage}
+	enrollKey    = fabric.Key[usersrpc.AdminEnrollmentView]{Prefix: string(familyUsers), Policy: fabric.PolicyAdminPage}
 
 	errUserMissing = errors.New("user not found")
 	errNoEnroll    = errors.New("enrollment unavailable")
@@ -280,13 +279,23 @@ func (s *Services) PremiumGrantEmail(ctx context.Context, ref UserRef, expiresAt
 	return reply.Outcome, err
 }
 
-func (s *Services) publishEventSub(ctx context.Context, userID string, payload map[string]any, flush bool) error {
-	body := map[string]any{"type": outgress.TypeEventSub, "broadcaster_id": userID, "payload": payload}
-	return s.RPC.PublishJSON(ctx, s.Config.Subjects.Outgress, body, flush)
+type eventSubPublish struct {
+	userID string
+	job    outgress.EventSubJob
+	flush  bool
+}
+
+func (s *Services) publishEventSub(ctx context.Context, publish eventSubPublish) error {
+	payload, err := codec.Marshal(publish.job)
+	if err != nil {
+		return err
+	}
+	message := outgress.Message{Type: outgress.TypeEventSub, BroadcasterID: publish.userID, Payload: payload}
+	return s.RPC.PublishJSON(ctx, s.Config.Subjects.Outgress, message, publish.flush)
 }
 
 func (s *Services) RestartUserEventSub(ctx context.Context, userID string) error {
-	if err := s.publishEventSub(ctx, userID, map[string]any{"mode": outgress.ModeReconnect}, false); err != nil {
+	if err := s.publishEventSub(ctx, eventSubPublish{userID: userID, job: outgress.EventSubJob{Mode: outgress.ModeReconnect}}); err != nil {
 		return err
 	}
 	s.invalidateUser(userID)
@@ -295,11 +304,11 @@ func (s *Services) RestartUserEventSub(ctx context.Context, userID string) error
 
 // Unenroll is flushed: unenroll-first mutations rely on it reaching NATS before their RPC.
 func (s *Services) PublishUserEventSub(ctx context.Context, userID string, enabled bool) error {
-	return s.publishEventSub(ctx, userID, map[string]any{"enabled": enabled}, !enabled)
+	return s.publishEventSub(ctx, eventSubPublish{userID: userID, job: outgress.EventSubJob{Enabled: enabled}, flush: !enabled})
 }
 
 func unknownSubState() ChannelSubState {
-	return ChannelSubState{State: "unknown"}
+	return ChannelSubState{State: kit.SubUnknown}
 }
 
 func subStateOf(reply channelWire) ChannelSubState {
@@ -309,7 +318,7 @@ func subStateOf(reply channelWire) ChannelSubState {
 		return unknown
 	}
 	state := reply.Channel.SubState
-	if !slices.Contains(knownSubStates, state) {
+	if !state.Known() {
 		state = unknown.State
 	}
 	result := ChannelSubState{State: state, Error: reply.Channel.SubError, Verification: reply.Verification}

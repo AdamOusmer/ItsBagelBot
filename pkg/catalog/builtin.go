@@ -161,17 +161,18 @@ var builtinCommands = func() []BuiltinCommand {
 	return out
 }()
 
-func BuiltinCommands() []BuiltinCommand { return slices.Clone(builtinCommands) }
+func BuiltinCommands() []BuiltinCommand { return cloneEach(builtinCommands, BuiltinCommand.clone) }
+
+func builtinIndex(id string) int {
+	return slices.IndexFunc(builtinCommands, func(b BuiltinCommand) bool { return b.ID == id })
+}
 
 func Builtin(id string) (BuiltinCommand, bool) {
-	i := slices.IndexFunc(builtinCommands, func(b BuiltinCommand) bool { return b.ID == id })
+	i := builtinIndex(id)
 	if i < 0 {
 		return BuiltinCommand{}, false
 	}
-	return builtinCommands[i], true
+	return builtinCommands[i].clone(), true
 }
 
-func IsBuiltinName(id string) bool {
-	_, ok := Builtin(id)
-	return ok
-}
+func IsBuiltinName(id string) bool { return builtinIndex(id) >= 0 }

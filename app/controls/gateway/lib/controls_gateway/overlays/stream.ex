@@ -22,7 +22,6 @@ defmodule ControlsGateway.Overlays.Stream do
   @down_grace_ms 1_000
   @reconnect_max_ms 1_500
   @ping_frame ": ping\n\n"
-  @songs "songqueue"
   @accepted ~s({"accepted":true})
   @labels %{overlay: "Overlay", tts: "TTS"}
   @streams ControlsGateway.Streams
@@ -117,10 +116,11 @@ defmodule ControlsGateway.Overlays.Stream do
 
   defp subscribe_offers(_state, _link), do: {:ok, %{offer_sid: nil, state_sid: nil}}
 
-  defp subscribe_state(state, user_id, template) when template in [@songs, "mcsr"],
-    do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id))
-
-  defp subscribe_state(_state, _user_id, _accepts), do: {:ok, nil}
+  defp subscribe_state(state, user_id, template) do
+    if Protocol.state_frame(template),
+      do: Planes.subscribe(state.jetstream, self(), Subjects.overlay_state(user_id)),
+      else: {:ok, nil}
+  end
 
   defp queue_group(:tts, _template), do: "tts"
   defp queue_group(:overlay, template), do: "overlay.#{template}"
@@ -134,7 +134,7 @@ defmodule ControlsGateway.Overlays.Stream do
   defp answer_presence(_state), do: {:ok, nil}
 
   defp watch_revocation(%{kind: :tts, session: session, rpc: rpc}),
-    do: Planes.subscribe(rpc, self(), "controls.tts.revoked.#{session.user_id}")
+    do: Planes.subscribe(rpc, self(), Subjects.tts_revoked(session.user_id))
 
   defp watch_revocation(_state), do: {:ok, nil}
 

@@ -3,18 +3,12 @@
 
 package automation
 
-import "cmp"
+import (
+	"cmp"
 
-var orderOps = map[string]func(int) bool{
-	"eq":  func(c int) bool { return c == 0 },
-	"ne":  func(c int) bool { return c != 0 },
-	"gt":  func(c int) bool { return c > 0 },
-	"gte": func(c int) bool { return c >= 0 },
-	"lt":  func(c int) bool { return c < 0 },
-	"lte": func(c int) bool { return c <= 0 },
-}
+	domain "ItsBagelBot/internal/domain/automation"
+)
 
 func CompareOrdered[T cmp.Ordered](op string, a, b T) bool {
-	fn := orderOps[op]
-	return fn != nil && fn(cmp.Compare(a, b))
+	return domain.CompareOp(op).Holds(cmp.Compare(a, b))
 }

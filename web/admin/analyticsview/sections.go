@@ -8,6 +8,8 @@ import (
 	"math"
 	"slices"
 	"strconv"
+
+	catalog "ItsBagelBot/internal/domain/analytics"
 )
 
 const (
@@ -86,8 +88,8 @@ func (c ctx) growth() Growth {
 		Presets:       bars(presets, presetSpec),
 		ActivationAge: bars(byDim(c.weekly("activation.age"), 0), newBarSpec(enums["age"], "age", orderKeep)),
 		Onboarding:    bars(byDim(c.counter("onboarding.steps"), 0), newBarSpec(enums["onboard"], "onboard", orderKeep)),
-		Imports:       c.dimensionTable(c.counter("import.runs"), []string{"preview_ok", "preview_failed", "committed", "commit_failed"}, ""),
-		SignupSources: c.dimensionTable(c.counter("signup.via"), []string{"started", "signup"}, ""),
+		Imports:       c.dimensionTable(c.counter("import.runs"), catalog.Enum(catalog.KindStep), ""),
+		SignupSources: c.dimensionTable(c.counter("signup.via"), catalog.Enum(catalog.KindStage), ""),
 		Onboarded:     c.accountFacts("accounts.onboarded", "onboarded"),
 		Login:         bars(byDim(c.counter("auth.login"), 0), newBarSpec(enums["login"], "login", orderKeep)),
 		Trials:        facts("trialPromoted", fmtCount(countNum(life["trial_promoted"]))),

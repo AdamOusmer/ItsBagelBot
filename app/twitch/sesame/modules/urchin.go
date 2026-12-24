@@ -11,8 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-
-	"go.uber.org/zap"
+	"ItsBagelBot/pkg/catalog"
 )
 
 const (
@@ -45,12 +44,7 @@ type urchinConfig struct {
 }
 
 func Urchin(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
-
-	m := module.FromCatalog("urchin")
+	m := module.FromCatalog(catalog.ModUrchin)
 	statsRun, tagsRun := urchinStatsCommand.run(d), urchinTagsRun(d)
 	m.Command("bw").Run(subDispatch(statsRun, map[string]module.RunFunc{"tag": tagsRun, "stats": statsRun}))
 	m.Command("daily").Run(urchinSessionRun(d, urchinDailyWindow))
@@ -98,7 +92,7 @@ var (
 func urchinSessionRun(d engine.Deps, w urchinWindow) module.RunFunc {
 	type reply = gossiprpc.UrchinSessionReply
 	return externalCommand[urchinConfig, reply]{
-		route:    urchinRoute("urchin", w.endpoint),
+		route:    urchinRoute(gossiprpc.ProviderUrchin, w.endpoint),
 		enabled:  w.enabled,
 		message:  w.message,
 		fallback: w.fallback,
@@ -107,7 +101,7 @@ func urchinSessionRun(d engine.Deps, w urchinWindow) module.RunFunc {
 }
 
 var urchinStatsCommand = externalCommand[urchinConfig, gossiprpc.HypixelStatsReply]{
-	route:    urchinRoute("hypixel", "stats"),
+	route:    urchinRoute(gossiprpc.ProviderHypixel, gossiprpc.EndpointStats),
 	enabled:  func(c urchinConfig) string { return c.StatsEnabled },
 	message:  func(c urchinConfig) string { return c.StatsMessage },
 	fallback: defaultUrchinStatsTemplate,
@@ -115,7 +109,7 @@ var urchinStatsCommand = externalCommand[urchinConfig, gossiprpc.HypixelStatsRep
 }
 
 var urchinSniperCommand = externalCommand[urchinConfig, gossiprpc.UrchinSniperReply]{
-	route:    urchinRoute("urchin", "sniper"),
+	route:    urchinRoute(gossiprpc.ProviderUrchin, gossiprpc.EndpointSniper),
 	enabled:  func(c urchinConfig) string { return c.SniperEnabled },
 	message:  func(c urchinConfig) string { return c.SniperMessage },
 	fallback: defaultUrchinSniperTemplate,
@@ -150,7 +144,7 @@ type urchinTagCommand struct {
 func urchinTagRun(d engine.Deps, cmd urchinTagCommand) module.RunFunc {
 	type reply = gossiprpc.UrchinTagsReply
 	return externalCommand[urchinConfig, reply]{
-		route:    urchinRoute("urchin", "tags"),
+		route:    urchinRoute(gossiprpc.ProviderUrchin, gossiprpc.EndpointTags),
 		enabled:  cmd.enabled,
 		message:  cmd.message,
 		fallback: cmd.fallback,

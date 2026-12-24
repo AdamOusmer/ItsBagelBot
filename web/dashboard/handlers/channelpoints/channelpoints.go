@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
@@ -21,7 +22,7 @@ import (
 )
 
 const (
-	module        = services.ChannelPointsModule
+	module        = catalog.ModChannelpoints
 	invalidReward = "Invalid reward."
 )
 

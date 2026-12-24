@@ -193,14 +193,9 @@ func (x *actionExec) commercial(_ step, p automation.CommercialAction) error {
 	return x.queue(o)
 }
 
-var redemptionStatuses = map[string]string{
-	"fulfill": outgress.RedemptionFulfilled,
-	"cancel":  outgress.RedemptionCanceled,
-}
-
 func (x *actionExec) redemption(_ step, p automation.RedemptionAction) error {
 	rewardID, redemptionID := x.redemptionIDs()
-	status, known := redemptionStatuses[p.Status]
+	status, known := outgress.RedeemStatus(p.Status)
 	if rewardID == "" || redemptionID == "" {
 		return failure("no_redemption")
 	}

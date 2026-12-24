@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/ratelimit"
 
 	"go.uber.org/zap"
@@ -40,7 +41,7 @@ type Config struct {
 	RateLimit   float64
 }
 
-const providerName = "paceman"
+const providerName = gossiprpc.ProviderPaceman
 
 type api struct {
 	http     *core.HTTPClient
@@ -54,10 +55,10 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("session").Timeout(handlerTimeout).Handle(p.session)
-	b.Endpoint("nethers").Timeout(handlerTimeout).Handle(p.nethers)
-	b.Endpoint("lastfort").Timeout(handlerTimeout).Handle(p.lastfort)
-	b.Endpoint("personal_best").Timeout(handlerTimeout).Handle(p.personalBest)
+	b.Endpoint(gossiprpc.EndpointSession).Timeout(handlerTimeout).Handle(p.session)
+	b.Endpoint(gossiprpc.EndpointNethers).Timeout(handlerTimeout).Handle(p.nethers)
+	b.Endpoint(gossiprpc.EndpointLastFort).Timeout(handlerTimeout).Handle(p.lastfort)
+	b.Endpoint(gossiprpc.EndpointPersonalBest).Timeout(handlerTimeout).Handle(p.personalBest)
 	return b.Build()
 }
 

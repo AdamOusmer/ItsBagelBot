@@ -11,24 +11,18 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
 )
 
-const channelPointsModuleName = "channelpoints"
-
 const (
 	rewardActionChat  = "chat"
 	rewardActionSpeak = "speak"
-)
-
-const (
-	onRedeemFulfill = "fulfill"
-	onRedeemCancel  = "cancel"
-	onRedeemLeave   = "leave"
 )
 
 const defaultRewardChatTemplate = "{channelpoints:user} redeemed {channelpoints:reward}!"
@@ -51,9 +45,9 @@ type rewardBinding struct {
 }
 
 func ChannelPoints(d engine.Deps) module.Module {
-	m := module.FromCatalog("channelpoints")
+	m := module.FromCatalog(modcatalog.ModChannelpoints)
 
-	m.On(engine.RedemptionAddType, rewardHandler{d: d}.run)
+	m.On(eventsub.RewardRedemption, rewardHandler{d: d}.run)
 	return m.Build()
 }
 
@@ -179,13 +173,11 @@ func (a rewardAward) bumpCounter(ctx context.Context) string {
 	})
 	if err != nil {
 		idempotency.Fail(ctx, err)
-		if d.Log != nil {
-			d.Log.Warn("channelpoints: counter bump failed",
-				c.BID(),
-				zap.String("counter", b.Counter),
-				zap.Error(err),
-			)
-		}
+		moduleLog(d).Warn("channelpoints: counter bump failed",
+			c.BID(),
+			zap.String("counter", b.Counter),
+			zap.Error(err),
+		)
 		return ""
 	}
 	return strconv.FormatInt(value, 10)
@@ -217,11 +209,8 @@ func emitRewardAction(p rewardChatParams, emit module.Emit) {
 }
 
 func emitRedemptionResolution(b rewardBinding, ev engine.RedemptionEvent, emit module.Emit) {
-	switch b.OnRedeem {
-	case onRedeemFulfill:
-		emit(ev.Resolve(outgress.RedemptionFulfilled))
-	case onRedeemCancel:
-		emit(ev.Resolve(outgress.RedemptionCanceled))
+	if status, ok := outgress.RedeemStatus(b.OnRedeem); ok {
+		emit(ev.Resolve(status))
 	}
 }
 

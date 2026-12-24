@@ -39,7 +39,7 @@ type Config struct {
 	BatchWindow time.Duration
 }
 
-const providerName = "urchin"
+const providerName = gossiprpc.ProviderUrchin
 
 type api struct {
 	http    *core.HTTPClient
@@ -61,13 +61,13 @@ func New(cfg Config, d provider.Deps) provider.Provider {
 			Fallback("stats lookup failed").
 			Fetch(p.sessionFetch(period))
 	}
-	b.Endpoint("sniper").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointSniper).Timeout(handlerTimeout).
 		Cached(sniperTTL, negativeTTL).
 		Reply(sniperErrReply).
 		Budget(p.sniperBudget).
 		Fallback("score lookup failed").
 		Fetch(p.sniperFetch)
-	b.Endpoint("tags").BatchWidth(maxBurst).Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointTags).BatchWidth(maxBurst).Timeout(handlerTimeout).
 		Cached(tagsTTL, negativeTTL).
 		Reply(tagsErrReply).
 		Budget(p.budget).

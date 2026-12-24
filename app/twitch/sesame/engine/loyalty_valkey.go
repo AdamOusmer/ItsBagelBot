@@ -23,12 +23,6 @@ import (
 )
 
 const (
-	loyalCounterChannelPrefix = "loyal:cnt:c:"
-	loyalCounterViewerPrefix  = "loyal:cnt:v:"
-	loyalBalancePrefix        = "loyal:bal:"
-)
-
-const (
 	counterTTL               = 12 * time.Hour
 	balanceTTL               = time.Minute
 	scopeCacheTTL            = 5 * time.Minute
@@ -72,11 +66,11 @@ type counterRef struct {
 }
 
 func (r counterRef) channelKey() string {
-	return cache.PairKey(loyalCounterChannelPrefix, r.broadcasterID, r.name)
+	return pkg_valkey.LoyaltyCounterChannelKey(r.broadcasterID, r.name)
 }
 
 func (r counterRef) viewerKey() string {
-	return cache.PairKey(loyalCounterViewerPrefix, r.broadcasterID, r.name)
+	return pkg_valkey.LoyaltyCounterViewerKey(r.broadcasterID, r.name)
 }
 
 func (r counterRef) scopeKey() string {
@@ -84,7 +78,7 @@ func (r counterRef) scopeKey() string {
 }
 
 func balanceKey(broadcasterID, viewerID uint64) string {
-	return cache.PairKey(loyalBalancePrefix, broadcasterID, strconv.FormatUint(viewerID, 10))
+	return pkg_valkey.LoyaltyBalanceKey(broadcasterID, viewerID)
 }
 
 func (s *ValkeyLoyaltyStore) Earn(e PointEarning) {

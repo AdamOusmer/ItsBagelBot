@@ -4,8 +4,10 @@
 export type SubState = 'ok' | 'pending' | 'failing' | 'revoked' | 'chat_banned' | 'unenrolled' | 'unknown';
 export type PlanStatus = 'free' | 'paid' | 'vip';
 
+export type RuntimeState = 'active' | 'dormant' | 'blocked' | 'disabled' | 'recovering' | 'degraded';
+
 export type ChannelLifecycle = {
- version: number; desired_enabled: boolean; runtime_state: string;
+ version: number; desired_enabled: boolean; runtime_state: RuntimeState;
  chat_restriction: string; grant_health: string; timeout_until?: string;
  incident_reason?: string; last_failure?: string; control_listeners_healthy?: boolean;
 };

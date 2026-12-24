@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/rpc/manage"
 )
 
 type ProviderCooldown struct {
@@ -33,7 +34,7 @@ func (p ProviderCooldown) providerReady(ctx context.Context, identity providerId
 	}
 	// Server TIME decides whether a cooldown is live, never this pod's clock.
 	if !reset.IsZero() {
-		return &twitch.AdmissionError{Code: "rate_limited", RetryAt: reset}
+		return &twitch.AdmissionError{Code: manage.ChattersRateLimited, RetryAt: reset}
 	}
 	return nil
 }
@@ -51,5 +52,5 @@ func (p ProviderCooldown) recordProviderReset(ctx context.Context, identity prov
 }
 
 func admissionUnavailable(now time.Time) *twitch.AdmissionError {
-	return &twitch.AdmissionError{Code: "unavailable", RetryAt: now.Add(time.Second)}
+	return &twitch.AdmissionError{Code: manage.ChattersUnavailable, RetryAt: now.Add(time.Second)}
 }

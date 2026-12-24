@@ -68,6 +68,14 @@ defmodule Ingress.Trials do
 
   def max_channels, do: @max_channels
 
+  def channel_key(id), do: @channel_prefix <> id
+
+  def terminal?(state), do: state in ["removed", "promoted"]
+
+  def placeable?(state), do: state in ["pending", "receiving", "failed"]
+
+  def stopping?(state), do: state == "stopping"
+
   def add(id) do
     with true <- valid_id?(id),
          {:ok, %{trials: rows, socket_target: target}} <- list(),
@@ -103,7 +111,7 @@ defmodule Ingress.Trials do
   def set_socket_target(target), do: Platform.Valkey.set(VK, @socket_target, target)
 
   def record_load(id, generation, slot, load),
-    do: records(:load, [@channel_prefix <> id], [generation, slot, load])
+    do: records(:load, [channel_key(id)], [generation, slot, load])
 
   def stop(id, reason) when reason in ["promoted", "removed", "registration_check_unavailable"] do
     case records(:stop, [@members, @revision], [id, reason, @channel_prefix]) do
@@ -161,7 +169,7 @@ defmodule Ingress.Trials do
 
   defp rows(ids) do
     with {:ok, hashes} <-
-           Platform.Valkey.hashes_get_all(VK, Enum.map(ids, &(@channel_prefix <> &1))) do
+           Platform.Valkey.hashes_get_all(VK, Enum.map(ids, &channel_key/1)) do
       {:ok, Enum.zip_with(ids, hashes, &row/2)}
     end
   end
@@ -203,16 +211,16 @@ defmodule Ingress.Trials do
     if samples == 0, do: 0, else: div(integer(row["latency_total_ms"]), samples)
   end
 
-  def field(id, name, value), do: Platform.Valkey.hash_set(VK, @channel_prefix <> id, name, value)
+  def field(id, name, value), do: Platform.Valkey.hash_set(VK, channel_key(id), name, value)
 
   def fail(id, generation, reason),
-    do: records(:fail, [@channel_prefix <> id], [generation, reason])
+    do: records(:fail, [channel_key(id)], [generation, reason])
 
   def display_name(id, generation, name) when is_binary(name) and name != "" do
-    records(:display_name, [@channel_prefix <> id], [generation, name])
+    records(:display_name, [channel_key(id)], [generation, name])
   end
 
-  def increment(id, name), do: Platform.Valkey.hash_increment(VK, @channel_prefix <> id, name, 1)
+  def increment(id, name), do: Platform.Valkey.hash_increment(VK, channel_key(id), name, 1)
 
   def admit(id, generation, chat_id) do
     case Records.run(VK, @policy, :admit, admit_operation(id, generation, chat_id)) do
@@ -222,9 +230,7 @@ defmodule Ingress.Trials do
   end
 
   def admit_operation(id, generation, chat_id),
-    do:
-      {[@members, @channel_prefix <> id, "trial:dedup:" <> id <> ":" <> chat_id],
-       [id, generation]}
+    do: {[@members, channel_key(id), "trial:dedup:" <> id <> ":" <> chat_id], [id, generation]}
 
   def admit_result("first"), do: :first
   def admit_result("duplicate"), do: :duplicate

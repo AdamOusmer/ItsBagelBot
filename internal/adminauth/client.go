@@ -12,6 +12,7 @@ import (
 
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/env/conf"
 
 	"github.com/nats-io/nats.go"
 )
@@ -19,13 +20,9 @@ import (
 type Role string
 
 const (
-	Moderator            Role = "moderator"
-	Admin                Role = "admin"
-	Owner                Role = "owner"
-	DefaultAuthPrefix         = "rpc.admin.user.auth"
-	DefaultAuditPrefix        = "rpc.admin.user.audit"
-	ActiveStaffSubject        = "rpc.internal.admin.staff.active"
-	AuditDeliverySubject      = "rpc.internal.admin.audit.append"
+	Moderator Role = "moderator"
+	Admin     Role = "admin"
+	Owner     Role = "owner"
 )
 
 type Config struct{ AuthPrefix, AuditPrefix string }
@@ -36,10 +33,10 @@ type Client struct {
 
 func New(nc *nats.Conn, cfg Config) *Client {
 	if cfg.AuthPrefix == "" {
-		cfg.AuthPrefix = DefaultAuthPrefix
+		cfg.AuthPrefix = conf.AdminAuthPrefix.Get()
 	}
 	if cfg.AuditPrefix == "" {
-		cfg.AuditPrefix = DefaultAuditPrefix
+		cfg.AuditPrefix = conf.AdminAuditPrefix.Get()
 	}
 	return &Client{nc: nc, cfg: cfg}
 }
@@ -97,7 +94,7 @@ func Rank(role Role) int {
 }
 
 func (c *Client) ActiveIDs(ctx context.Context) (map[uint64]struct{}, error) {
-	reply, err := c.request(ctx, ActiveStaffSubject, usersrpc.AuthRequest{})
+	reply, err := c.request(ctx, conf.AdminActiveStaffSubject.Get(), usersrpc.AuthRequest{})
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +116,6 @@ func (c *Client) AppendAudit(ctx context.Context, req usersrpc.AuthRequest) erro
 }
 
 func (c *Client) AppendAuditDelivery(ctx context.Context, req usersrpc.AuthRequest) error {
-	_, err := c.request(ctx, AuditDeliverySubject, req)
+	_, err := c.request(ctx, conf.AdminAuditAppendSubject.Get(), req)
 	return err
 }

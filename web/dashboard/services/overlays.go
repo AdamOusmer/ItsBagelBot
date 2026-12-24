@@ -55,7 +55,7 @@ func overlayRef(cur *session.Session, id uint64) overlaysrpc.OverlayRefRequest {
 }
 
 func displaySongs(songs *overlaysrpc.SongsConfig) *overlaysrpc.SongsConfig {
-	if songs == nil || slices.Contains(overlaysrpc.SongStyles, songs.Style) {
+	if songs == nil || slices.Contains(overlaysrpc.SongStyles(), songs.Style) {
 		return songs
 	}
 	fallback := *songs

@@ -17,10 +17,16 @@ import (
 	"go.uber.org/zap"
 )
 
+const (
+	marketingPrefix          = "rpc.internal.users.marketing"
+	marketingSuppressSubject = marketingPrefix + ".suppress"
+	marketingAudienceSubject = marketingPrefix + ".audience"
+)
+
 func newMarketingHarness(t *testing.T) (harness, string) {
 	t.Helper()
 	h := newConsentHarness(t, newConsentMAC(t))
-	require.NoError(t, rpc.SubscribeMarketing(rpc.Wiring{RPCWiring: bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, Repo: h.repo}, usersrpc.MarketingSubjectPrefix))
+	require.NoError(t, rpc.SubscribeMarketing(rpc.Wiring{RPCWiring: bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, Repo: h.repo}, marketingPrefix))
 	require.NoError(t, h.nc.Flush())
 	dashboardLogin(t, h, "contact@example.test")
 	requireConsentReply(t, h, dashboardConsentRequest(ownerContext))
@@ -84,16 +90,16 @@ func TestMarketingTokenVerbsRefuseInvalid(t *testing.T) {
 func TestMarketingSuppressAndAudienceRoundTrip(t *testing.T) {
 	h, token := newMarketingHarness(t)
 	audience := usersrpc.MarketingAudienceRequest{Limit: usersrpc.MarketingAudienceMaxPage}
-	page := call[usersrpc.MarketingAudienceReply](t, h, usersrpc.MarketingAudienceSubject, audience)
+	page := call[usersrpc.MarketingAudienceReply](t, h, marketingAudienceSubject, audience)
 	require.Empty(t, page.Error)
 	require.Equal(t, []usersrpc.MarketingRecipient{{UserID: 1001, Locale: "en"}}, page.Recipients)
 
 	suppress := usersrpc.MarketingSuppressRequest{Email: "contact@example.test", Reason: consent.SuppressComplaint}
-	reply := call[usersrpc.MarketingSuppressReply](t, h, usersrpc.MarketingSuppressSubject, suppress)
+	reply := call[usersrpc.MarketingSuppressReply](t, h, marketingSuppressSubject, suppress)
 	require.True(t, reply.OK, "%+v", reply.Refusal)
 	require.Equal(t, consent.Withdrawn, tokenStatus(t, h, token).Status)
 
-	page = call[usersrpc.MarketingAudienceReply](t, h, usersrpc.MarketingAudienceSubject, audience)
+	page = call[usersrpc.MarketingAudienceReply](t, h, marketingAudienceSubject, audience)
 	require.Empty(t, page.Recipients)
 }
 
@@ -101,14 +107,14 @@ func TestMarketingInternalVerbsRefuseInvalid(t *testing.T) {
 	h, _ := newMarketingHarness(t)
 	for _, reason := range []consent.SuppressionReason{consent.SuppressUnsubscribe, "other"} {
 		suppress := usersrpc.MarketingSuppressRequest{Email: "contact@example.test", Reason: reason}
-		reply := call[usersrpc.MarketingSuppressReply](t, h, usersrpc.MarketingSuppressSubject, suppress)
+		reply := call[usersrpc.MarketingSuppressReply](t, h, marketingSuppressSubject, suppress)
 		require.Equal(t, domainrpc.CodeInvalid, reply.Code)
 	}
 	badEmail := usersrpc.MarketingSuppressRequest{Email: "nope", Reason: consent.SuppressComplaint}
-	require.Equal(t, domainrpc.CodeInvalid, call[usersrpc.MarketingSuppressReply](t, h, usersrpc.MarketingSuppressSubject, badEmail).Code)
+	require.Equal(t, domainrpc.CodeInvalid, call[usersrpc.MarketingSuppressReply](t, h, marketingSuppressSubject, badEmail).Code)
 
 	for _, limit := range []int{0, usersrpc.MarketingAudienceMaxPage + 1} {
-		page := call[usersrpc.MarketingAudienceReply](t, h, usersrpc.MarketingAudienceSubject, usersrpc.MarketingAudienceRequest{Limit: limit})
+		page := call[usersrpc.MarketingAudienceReply](t, h, marketingAudienceSubject, usersrpc.MarketingAudienceRequest{Limit: limit})
 		require.Equal(t, domainrpc.CodeInvalid, page.Code)
 	}
 }

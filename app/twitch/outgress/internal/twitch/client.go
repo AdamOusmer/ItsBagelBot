@@ -480,18 +480,19 @@ func statusOf(res *http.Response) int {
 }
 
 func RetryAfter(res *http.Response) time.Duration {
+	return time.Until(resetAt(res))
+}
 
-	reset, err := strconv.ParseInt(res.Header.Get("Ratelimit-Reset"), 10, 64)
+func resetAt(res *http.Response) time.Time {
+	floor := time.Now().Add(time.Second)
+	seconds, err := strconv.ParseInt(res.Header.Get("Ratelimit-Reset"), 10, 64)
 	if err != nil {
-		return 0
+		return floor
 	}
-
-	wait := time.Until(time.Unix(reset, 0))
-	if wait < 0 {
-		return 0
+	if reset := time.Unix(seconds, 0); reset.After(floor) {
+		return reset
 	}
-
-	return wait
+	return floor
 }
 
 func scanModeratedPage(res *http.Response, broadcasterID string) (bool, string, error) {

@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"os"
 
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
@@ -17,6 +16,7 @@ import (
 	"go.uber.org/zap"
 
 	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/boot"
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
@@ -47,20 +47,20 @@ func New(env *config.Env, app *laravel.App) *Services {
 	cfg := LoadConfig(env)
 	log := logger.New(env.String("APP_ENV", "production")).Named(natsClientName)
 
-	fatalIf(log, assertConfigSane(env), "config sanity")
+	boot.FatalIf(log, assertConfigSane(env), "config sanity")
 	for _, warning := range marketingWarnings(env) {
 		log.Warn(warning)
 	}
 
 	nc, err := bus.Connect(bus.RPCURL(cfg.NATSURL), natsClientName)
-	fatalIf(log, err, "connect nats")
+	boot.FatalIf(log, err, "connect nats")
 	client, err := pkgvalkey.NewClient(cfg.ValkeyAddr, cfg.ValkeyPassword)
-	fatalIf(log, err, "connect valkey")
+	boot.FatalIf(log, err, "connect valkey")
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
-	fatalIf(log, err, "load locale catalogs")
+	boot.FatalIf(log, err, "load locale catalogs")
 
 	s, err := Assemble(app, cfg, log, Backends{NATS: nc, Valkey: client, Catalog: catalog})
-	fatalIf(log, err, "start cache invalidation listener")
+	boot.FatalIf(log, err, "start cache invalidation listener")
 	return s
 }
 
@@ -96,13 +96,6 @@ func Assemble(app *laravel.App, cfg Config, log *zap.Logger, b Backends) (*Servi
 		go s.EdgePurger.ScheduleLeaderboardPurge(context.Background(), userID)
 	})
 	return s, nil
-}
-
-func fatalIf(log *zap.Logger, err error, what string) {
-	if err != nil {
-		log.Error(what, zap.Error(err))
-		os.Exit(1)
-	}
 }
 
 func From(ctx context.Context) *Services {

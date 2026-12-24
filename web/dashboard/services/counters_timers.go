@@ -71,17 +71,13 @@ func parseEndsAt(raw any) string {
 	return ""
 }
 
-func fetchDefKey(payload string) string {
-	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(payload), "!")))
-}
-
 func urlFetchNames(message string) []string {
 	var names []string
 	for _, token := range tmpl.Lex(message) {
 		if token.Kind != tmpl.KindVar || token.Name != urlFetchTokenName {
 			continue
 		}
-		name := fetchDefKey(token.Payload)
+		name := tmpl.NormalizeName(token.Payload)
 		if name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}

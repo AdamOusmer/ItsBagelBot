@@ -16,6 +16,7 @@ import (
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -150,7 +151,7 @@ func viewerSpanCases() []tokenCase {
 			name: "an explicit module-off leaves the span literal",
 			fix: tokenFixture{
 				response:  "followed for {followage|a while}",
-				modules:   map[string]projection.ModuleView{FollowageModuleName: off()},
+				modules:   map[string]projection.ModuleView{catalog.ModFollowage: off()},
 				followage: follows(followed),
 			},
 			want: "followed for {followage|a while}",
@@ -198,7 +199,7 @@ func viewerLookupCases() []tokenCase {
 			name: "each viewer is looked up once, riding the chatter's own id",
 			fix: tokenFixture{
 				response:  "{followage} {followage:alice} {followage:@ALICE} {points} {watchtime}",
-				modules:   map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:   map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				followage: hourFollow,
 				loyalty:   loyalty,
 			},
@@ -210,7 +211,7 @@ func viewerLookupCases() []tokenCase {
 			name: "a named viewer resolves through the roster",
 			fix: tokenFixture{
 				response:  "{followage:@bob} / {points:BOB}",
-				modules:   map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:   map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				followage: named,
 				loyalty:   namedLoyalty,
 				speakers:  []chatterIdentity{{login: "bob", id: "7", name: "Bob"}},
@@ -223,7 +224,7 @@ func viewerLookupCases() []tokenCase {
 			name: "balance tokens read once however often they render",
 			fix: tokenFixture{
 				response: "{points} {points} {points}",
-				modules:  map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:  map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				loyalty:  once,
 			},
 			want:      "10 10 10",
@@ -239,7 +240,7 @@ func loyaltyTokenCases() []tokenCase {
 			name: "loyalty tokens render the balance and the currency name",
 			fix: tokenFixture{
 				response: "{user}: {points} {pointsname}, {watchtime} watched",
-				modules:  map[string]projection.ModuleView{LoyaltyModuleName: loyaltyOn("bagels")},
+				modules:  map[string]projection.ModuleView{catalog.ModLoyalty: loyaltyOn("bagels")},
 				loyalty:  &stubLoyalty{balances: map[uint64]loyaltyrpc.Balance{999: {Points: 1280, WatchSeconds: 9000}}},
 			},
 			want: "alice: 1280 bagels, 2 hours, 30 minutes watched",
@@ -248,7 +249,7 @@ func loyaltyTokenCases() []tokenCase {
 			name: "an enabled module with no configured name uses the default",
 			fix: tokenFixture{
 				response: "{points} {pointsname}",
-				modules:  map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:  map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				loyalty:  &stubLoyalty{balances: map[uint64]loyaltyrpc.Balance{999: {Points: 7}}},
 			},
 			want: "7 points",
@@ -262,7 +263,7 @@ func loyaltyTokenCases() []tokenCase {
 			name: "a named viewer resolves by lower-cased login through the roster",
 			fix: tokenFixture{
 				response: "{points:@BOB}",
-				modules:  map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:  map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				loyalty:  &stubLoyalty{balances: map[uint64]loyaltyrpc.Balance{7: {Points: 55}}},
 				chatted:  []chatterIdentity{{id: "7", login: "Bob", name: "Bob"}},
 			},
@@ -272,7 +273,7 @@ func loyaltyTokenCases() []tokenCase {
 			name: "an unresolvable named viewer renders the fallback",
 			fix: tokenFixture{
 				response: "ferret_king has {points:ferret_king|no} points",
-				modules:  map[string]projection.ModuleView{LoyaltyModuleName: on()},
+				modules:  map[string]projection.ModuleView{catalog.ModLoyalty: on()},
 				loyalty:  &stubLoyalty{},
 			},
 			want: "ferret_king has no points",
@@ -284,7 +285,7 @@ func channelCountCases() []tokenCase {
 	allModules := &countingReader{fakeReader: fakeReader{
 		cmd:      projection.Command{Name: "brag", Response: "{uptime} {title} {game}", IsActive: true, Perm: "everyone"},
 		cmdFound: true,
-		modules:  map[string]projection.ModuleView{UptimeModuleName: on(), TitleModuleName: on(), GameModuleName: on()},
+		modules:  map[string]projection.ModuleView{catalog.ModUptime: on(), catalog.ModTitle: on(), catalog.ModGame: on()},
 	}}
 	counts := &stubChannelCounts{result: ChannelCountsResult{Followers: 100, FollowersOK: true, Subs: 7, SubsOK: true}}
 
@@ -338,7 +339,7 @@ func channelStreamCases() []tokenCase {
 			name: "a command's own toggle gates only its own token",
 			fix: tokenFixture{
 				response: "{title} / {game}",
-				modules:  map[string]projection.ModuleView{TitleModuleName: off()},
+				modules:  map[string]projection.ModuleView{catalog.ModTitle: off()},
 				stream:   &stubStreamInfo{byAddress: own},
 			},
 			want: "{title} / Just Chatting",
@@ -347,7 +348,7 @@ func channelStreamCases() []tokenCase {
 			name: "the uptime toggle is the one !uptime reads",
 			fix: tokenFixture{
 				response: "up for {uptime}",
-				modules:  map[string]projection.ModuleView{UptimeModuleName: off()},
+				modules:  map[string]projection.ModuleView{catalog.ModUptime: off()},
 				stream:   &stubStreamInfo{byAddress: own},
 			},
 			want: "up for {uptime}",
@@ -669,7 +670,7 @@ func quoteTokenCases() []tokenCase {
 	hi := &stubQuotes{byNum: map[uint64]modulesrpc.Quote{1: quoteAt(1, "hi")}}
 	bagels := map[uint64]modulesrpc.Quote{12: quoteAt(12, "bagels win")}
 	draws := &stubQuotes{random: []modulesrpc.Quote{quoteAt(1, "first"), quoteAt(2, "second")}}
-	quotesOn := map[string]projection.ModuleView{QuotesModuleName: on()}
+	quotesOn := map[string]projection.ModuleView{catalog.ModQuotes: on()}
 
 	return []tokenCase{
 		{
@@ -697,7 +698,7 @@ func quoteTokenCases() []tokenCase {
 			name: "the quotes module off leaves the span literal",
 			fix: tokenFixture{
 				response: "remember: {quote:12}",
-				modules:  map[string]projection.ModuleView{QuotesModuleName: off()},
+				modules:  map[string]projection.ModuleView{catalog.ModQuotes: off()},
 				quotes:   &stubQuotes{byNum: bagels},
 			},
 			want: "remember: {quote:12}",
@@ -730,7 +731,7 @@ func songTokenCases() []tokenCase {
 	fanQuotes := &stubQuotes{byNum: map[uint64]modulesrpc.Quote{7: quoteAt(7, "hi")}}
 	fanGossip := &stubGossip{reply: playing("Bagel Song", "The Ovens")}
 	idleQuotes, idleGossip := &stubQuotes{}, &stubGossip{}
-	songOn := map[string]projection.ModuleView{SongQueueModuleName: on()}
+	songOn := map[string]projection.ModuleView{catalog.ModSongqueue: on()}
 
 	return []tokenCase{
 		{
@@ -760,7 +761,7 @@ func songTokenCases() []tokenCase {
 			name: "the song module off leaves every spelling literal",
 			fix: tokenFixture{
 				response: "{song} {song.title}",
-				modules:  map[string]projection.ModuleView{SongQueueModuleName: off()},
+				modules:  map[string]projection.ModuleView{catalog.ModSongqueue: off()},
 				gossip:   &stubGossip{reply: playing("Bagel Song", "The Ovens")},
 			},
 			want: "{song} {song.title}",
@@ -769,7 +770,7 @@ func songTokenCases() []tokenCase {
 			name: "module tokens fan out once per family",
 			fix: tokenFixture{
 				response: "{quote:7} {quote:7} {song} {song.title} {song.artist}",
-				modules:  map[string]projection.ModuleView{QuotesModuleName: on(), SongQueueModuleName: on()},
+				modules:  map[string]projection.ModuleView{catalog.ModQuotes: on(), catalog.ModSongqueue: on()},
 				quotes:   fanQuotes, gossip: fanGossip,
 			},
 			want:      "Quote #7: hi (2026-01-31) Quote #7: hi (2026-01-31) Bagel Song by The Ovens Bagel Song The Ovens",
@@ -791,28 +792,28 @@ func timeTokenCases() []tokenCase {
 		{
 			name: "an enabled time module with no timezone renders its fallback",
 			fix: tokenFixture{
-				response: "it is {time|anyone's guess}", modules: map[string]projection.ModuleView{TimeModuleName: on()},
+				response: "it is {time|anyone's guess}", modules: map[string]projection.ModuleView{catalog.ModTime: on()},
 			},
 			want: "it is anyone's guess",
 		},
 		{
 			name: "the time module off leaves the span literal",
 			fix: tokenFixture{
-				response: "it is {time}", modules: map[string]projection.ModuleView{TimeModuleName: off()},
+				response: "it is {time}", modules: map[string]projection.ModuleView{catalog.ModTime: off()},
 			},
 			want: "it is {time}",
 		},
 		{
 			name: "the time token renders the configured 12 hour clock face",
 			fix: tokenFixture{
-				response: "it is {time} here", modules: map[string]projection.ModuleView{TimeModuleName: timeOn("UTC", "")},
+				response: "it is {time} here", modules: map[string]projection.ModuleView{catalog.ModTime: timeOn("UTC", "")},
 			},
 			wantRe: `^it is ([1-9]|1[0-2]):[0-5][0-9] (AM|PM) here$`,
 		},
 		{
 			name: "the time token renders the configured 24 hour clock face",
 			fix: tokenFixture{
-				response: "it is {time} here", modules: map[string]projection.ModuleView{TimeModuleName: timeOn("UTC", "24")},
+				response: "it is {time} here", modules: map[string]projection.ModuleView{catalog.ModTime: timeOn("UTC", "24")},
 			},
 			wantRe: `^it is [0-2][0-9]:[0-5][0-9] here$`,
 		},
@@ -820,7 +821,7 @@ func timeTokenCases() []tokenCase {
 			name: "an unknown configured zone renders the fallback",
 			fix: tokenFixture{
 				response: "it is {time|anyone's guess}",
-				modules:  map[string]projection.ModuleView{TimeModuleName: timeOn("Mars/Olympus", "24")},
+				modules:  map[string]projection.ModuleView{catalog.ModTime: timeOn("Mars/Olympus", "24")},
 			},
 			want: "it is anyone's guess",
 		},
@@ -832,7 +833,7 @@ func timeTokenCases() []tokenCase {
 		{
 			name: "a time place uses the configured clock face",
 			fix: tokenFixture{
-				response: "it is {time:Tokyo}", modules: map[string]projection.ModuleView{TimeModuleName: timeOn("UTC", "24")},
+				response: "it is {time:Tokyo}", modules: map[string]projection.ModuleView{catalog.ModTime: timeOn("UTC", "24")},
 			},
 			wantRe: `^it is [0-2][0-9]:[0-5][0-9]$`,
 		},

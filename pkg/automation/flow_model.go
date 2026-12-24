@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/tmpl"
 )
@@ -63,16 +64,18 @@ const (
 	FlowIssueUnknownPort                    = "unknown_port"
 )
 
-var fgEventTokens = map[string]map[string]string{
-	"channel.cheer":                {"bits": "amount", "message": "message"},
-	"channel.raid":                 {"viewers": "viewers"},
-	"channel.subscribe":            {"tier": "tier"},
-	"channel.subscription.message": {"tier": "tier", "months": "months", "streak": "streak", "message": "message"},
-	"channel.subscription.gift":    {"tier": "tier", "count": "amount", "total": "total"},
-	domain.RewardRedemptionKind:    {"input": "input", "reward": "reward", "cost": "cost"},
-	"channel.unban_request.create": {"text": "text"},
-	"channel.ad_break.begin":       {"seconds": "seconds"},
-	"channel.update":               {"title": "title", "game": "category"},
+var fgEventTokens = fgTokenFields(eventTokens)
+
+func fgTokenFields(table map[string][][2]string) map[string]map[string]string {
+	out := make(map[string]map[string]string, len(table))
+	for kind, pairs := range table {
+		fields := make(map[string]string, len(pairs))
+		for _, pair := range pairs {
+			fields[pair[0]] = pair[1]
+		}
+		out[kind] = fields
+	}
+	return out
 }
 
 var fgEventOnlyTokens = map[string]bool{
@@ -330,7 +333,7 @@ func fgTemplateFieldsFor(node FlowNode) []string {
 	case "reply.var":
 		return fgFieldsIf(fgVariableActionType(node.Config) == "var_set", fields)
 	case "cond.var":
-		return fgFieldsIf(fgVarOpsWithValue[fgVarConditionOp(node.Config)], []string{"value"})
+		return fgFieldsIf(domain.CompareOp(fgVarConditionOp(node.Config)).Valid(), []string{"value"})
 	case "reply.prediction_end":
 		return fgFieldsIf(node.Config["status"] == "resolve", []string{"outcome"})
 	case "cond.cooldown":
@@ -355,10 +358,6 @@ func fgKeepFields(fields []string, keep func(string) bool) []string {
 		}
 	}
 	return out
-}
-
-var fgVarOpsWithValue = map[string]bool{
-	"eq": true, "ne": true, "gt": true, "gte": true, "lt": true, "lte": true, "contains": true, "starts": true,
 }
 
 var fgRewardEnabledChoices = map[string]*bool{"on": flag(true), "off": flag(false)}
@@ -530,10 +529,10 @@ type fgEventKindParams struct {
 }
 
 func fgTriggerKind(trigger domain.Trigger) string {
-	if trigger.Type == "reward" {
-		return domain.RewardRedemptionKind
+	if trigger.Type == domain.TriggerReward {
+		return eventsub.RewardRedemption
 	}
-	if trigger.Type != "event" {
+	if trigger.Type != domain.TriggerEvent {
 		return ""
 	}
 	params, err := domain.DecodeParams[fgEventKindParams](trigger.Params)

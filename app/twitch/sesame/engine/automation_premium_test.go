@@ -16,6 +16,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,7 +24,7 @@ import (
 )
 
 func betaAutoModule(hook *AutomationHook) module.Module {
-	b := module.NewModule(AutomationsModuleName, module.KindOptIn).Beta()
+	b := module.NewModule(catalog.ModAutomations, module.KindOptIn).Beta()
 	hook.Register(b)
 	return b.Build()
 }
@@ -35,7 +36,7 @@ type premiumReader struct {
 
 func (r *premiumReader) User(context.Context, uint64) (projection.User, error) {
 	if r.premium.Load() {
-		return projection.User{IsActive: true, Status: "premium"}, nil
+		return projection.User{IsActive: true, Status: "paid"}, nil
 	}
 	return projection.User{IsActive: true, Status: "free"}, nil
 }
@@ -68,7 +69,7 @@ func newPremiumRig(t *testing.T, mod func(*AutomationHook) module.Module, premiu
 	t.Helper()
 	rig := &premiumRig{
 		reader: &premiumReader{fakeReader: fakeReader{
-			modules: map[string]projection.ModuleView{AutomationsModuleName: on()}, cmd: cmd, cmdFound: cmd.Name != "",
+			modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}, cmd: cmd, cmdFound: cmd.Name != "",
 		}},
 		src:    &countingSource{autoSource: autoSource{list: autos}},
 		pub:    &fakePublisher{},

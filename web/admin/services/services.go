@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"os"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -17,6 +16,7 @@ import (
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/boot"
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 
@@ -40,19 +40,19 @@ type Services struct {
 func New(env *config.Env, _ *laravel.App) *Services {
 	cfg := LoadConfig(env)
 	log := logger.New(cfg.AppEnv).Named(natsClientName)
-	fatalIf(log, assertConfigSane(env), "config sanity")
+	boot.FatalIf(log, assertConfigSane(env), "config sanity")
 
 	nc, err := bus.Connect(bus.RPCURL(cfg.NATSURL), natsClientName)
-	fatalIf(log, err, "connect nats")
+	boot.FatalIf(log, err, "connect nats")
 	hub, err := bus.ConnectHub(cfg.NATSHubURL, natsClientName+"-hub")
-	fatalIf(log, err, "connect nats hub")
+	boot.FatalIf(log, err, "connect nats hub")
 	client, err := pkgvalkey.NewClient(cfg.ValkeyAddr, cfg.ValkeyPassword)
-	fatalIf(log, err, "connect valkey")
+	boot.FatalIf(log, err, "connect valkey")
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
-	fatalIf(log, err, "load locale catalogs")
+	boot.FatalIf(log, err, "load locale catalogs")
 
 	s, err := Assemble(cfg, log, Backends{NATS: nc, Hub: hub, Valkey: client, Catalog: catalog})
-	fatalIf(log, err, "start cache invalidation listener")
+	boot.FatalIf(log, err, "start cache invalidation listener")
 	return s
 }
 
@@ -79,13 +79,6 @@ func Assemble(cfg Config, log *zap.Logger, b Backends) (*Services, error) {
 		Catalog: b.Catalog,
 		Ingress: newIngress(b.Hub, log, cfg.Subjects.Status),
 	}, nil
-}
-
-func fatalIf(log *zap.Logger, err error, what string) {
-	if err != nil {
-		log.Error(what, zap.Error(err))
-		os.Exit(1)
-	}
 }
 
 func From(ctx context.Context) *Services {

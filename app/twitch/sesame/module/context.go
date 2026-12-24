@@ -79,7 +79,7 @@ func (c *Context) EnsureLocale(ctx context.Context) {
 		return
 	}
 	c.LocaleLoaded = true
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		c.Locale = ""
 		return
 	}

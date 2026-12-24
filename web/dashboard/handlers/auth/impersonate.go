@@ -6,7 +6,6 @@ package auth
 import (
 	"time"
 
-	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -14,7 +13,6 @@ import (
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/cookies"
 	"ItsBagelBot/web/console/platform/impersonation"
 	"ItsBagelBot/web/console/platform/oauth"
 	"ItsBagelBot/web/console/platform/session"
@@ -48,5 +46,5 @@ func Impersonate(r *web.Request) *web.Response {
 	}, session.ImpersonationTTL)
 	started.ImpersonatorID, started.ImpersonatorLogin = payload.ByID, payload.ByLogin
 	session.Start(r, started)
-	return web.Redirect("/").WithCookie(cookie.New(kit.LocaleCookie, string(kit.DefaultLocale), cookies.Year))
+	return web.Redirect("/").WithCookie(kit.NewLocaleCookie(r, string(kit.DefaultLocale)))
 }

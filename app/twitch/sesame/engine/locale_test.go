@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 
 	"github.com/stretchr/testify/assert"
@@ -34,18 +35,20 @@ func localePing() module.Module {
 		emit(&module.Output{Type: "chat", BroadcasterID: c.Env.BroadcasterUserID, Text: "locale=" + c.Locale})
 		return nil
 	})
-	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, _ module.Emit) error {
 		if c.Command != "" {
 			c.EnsureLocale(ctx)
 		}
 		return nil
 	})
-	return m.Build()
+	built := m.Build()
+	built.Commands[0].TrialReadOnly = true
+	return built
 }
 
 func silentVoice() module.Module {
 	m := module.NewModule("voice", module.KindDefault)
-	m.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+	m.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 	return m.Build()
 }
 

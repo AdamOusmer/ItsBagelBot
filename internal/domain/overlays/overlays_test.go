@@ -227,7 +227,7 @@ func currentLimits() pinnedLimits {
 			"max_frames": int64(limit.MaxFrames), "max_per_overlay": int64(limit.MaxPerOverlay),
 		}
 	}
-	for _, kind := range overlays.WidgetKinds {
+	for _, kind := range overlays.WidgetKinds() {
 		current.WidgetKinds = append(current.WidgetKinds, string(kind))
 	}
 	return current

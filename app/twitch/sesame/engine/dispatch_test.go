@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
@@ -315,6 +316,17 @@ func replyConditionCases() []replyCase {
 			want:     []module.Output{chatLine("keep {whatever} intact, dangling {user and {more")},
 		},
 	}
+}
+
+func TestCustomCommandWithUnknownPermissionRefusesViewers(t *testing.T) {
+	pub := &fakePublisher{}
+	reader := fakeReader{
+		cmd:      projection.Command{Name: "raid", Response: "go", IsActive: true, Perm: "owner"},
+		cmdFound: true,
+	}
+
+	require.NoError(t, newPipelineWith(pub, reader).Process(chatMsg(t, "standard", "!raid")))
+	assert.Empty(t, pub.snapshot())
 }
 
 func TestCustomMultiLineBatchSurvivesPublish(t *testing.T) {
@@ -625,7 +637,7 @@ func (liveAlways) ClearLive(context.Context, uint64, int64) (bool, error) { retu
 
 func emitModule(name string, kind module.Kind, text string) module.Module {
 	b := module.NewModule(name, kind)
-	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		o := GetOutput()
 		defer PutOutput(o)
 		o.Type = outgress.TypeChat

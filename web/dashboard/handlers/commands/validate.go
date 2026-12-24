@@ -66,10 +66,6 @@ func (e fieldErrors) with(field fieldName, message problem) fieldErrors {
 
 func hasSpace(s string) bool { return strings.IndexFunc(s, unicode.IsSpace) >= 0 }
 
-func normName(s string) string {
-	return strings.ToLower(strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(s), "!")))
-}
-
 func responseLines(response responseText) []string {
 	var lines []string
 	for _, line := range lineBreak.Split(string(response), -1) {
@@ -121,7 +117,7 @@ func fetchDefKey(tok tmpl.Token) string {
 	if !tok.HasPayload {
 		return ""
 	}
-	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(tok.Payload), "!")))
+	return tmpl.NormalizeName(tok.Payload)
 }
 
 func urlFetchNames(response responseText) []string {

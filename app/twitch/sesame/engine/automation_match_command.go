@@ -9,9 +9,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
-const subMessageKind = "channel.subscription.message"
+const subMessageKind = eventsub.ChannelSubMessage
 
 func (p *Pipeline) runAutomationCommand(ctx context.Context, c *module.Context, input commandInput, emit module.Emit) {
 	if p.automationsLocked(c) {

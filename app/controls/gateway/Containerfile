@@ -10,6 +10,7 @@ RUN mix local.hex --force && mix local.rebar --force
 
 COPY app/controls/gateway/mix.exs app/controls/gateway/mix.lock ./
 COPY pkg/elixir/policy /src/pkg/elixir/policy
+COPY pkg/elixir/chat_contract /src/pkg/elixir/chat_contract
 COPY pkg/elixir/cowboy /src/pkg/elixir/cowboy
 COPY pkg/elixir/nats /src/pkg/elixir/nats
 COPY pkg/elixir/new_relic /src/pkg/elixir/new_relic

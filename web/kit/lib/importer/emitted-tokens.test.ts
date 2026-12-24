@@ -5,12 +5,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { intactSpanWithFallback } from '../engine/tmpl-fallback';
-import { intactSpan, mappedSpans } from './validate';
+import { intactSpan, lex, type VarToken } from '../engine/tmpl';
 import { translateTags } from './moobot/tags';
 import type { TagContext } from './moobot/tags';
 import type { ImportManifest } from './types';
 
 const here = dirname(import.meta.path);
+const mappedSpans = (text: string): VarToken[] => lex(text).filter((t): t is VarToken => t.kind === 'var');
 
 describe('intactSpan', () => {
   test('builds the two span shapes', () => {

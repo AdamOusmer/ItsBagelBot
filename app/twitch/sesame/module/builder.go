@@ -97,15 +97,17 @@ func (b *Builder) specCommand(name string) *Command {
 	if !ok {
 		panic("sesame/module: catalog module " + b.spec.Key + " has no command " + name)
 	}
+	required, _ := ParsePerm(string(spec.Perm))
 	return &Command{
 		Name:          spec.Name,
 		Aliases:       slices.Clone(spec.Aliases),
-		Perm:          ParsePerm(string(spec.Perm)),
+		Perm:          required,
 		Cooldown:      spec.Cooldown,
 		UserCooldown:  spec.UserCooldown,
 		LiveOnly:      spec.LiveOnly,
 		NumericSuffix: spec.NumericSuffix,
 		Yield:         spec.Yield,
+		TrialReadOnly: spec.TrialReadOnly,
 	}
 }
 

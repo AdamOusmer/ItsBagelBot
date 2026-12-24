@@ -27,7 +27,7 @@ type loyaltySchedule struct {
 }
 
 func (s *ValkeyLoyaltyClock) readSchedule(ctx context.Context, id uint64) (loyaltySchedule, error) {
-	fields, err := pkg_valkey.HashAll(ctx, s.client, loyaltyScheduleKey(id))
+	fields, err := pkg_valkey.HashAll(ctx, s.client, watchtime.ScheduleKey(id))
 	if err != nil {
 		return loyaltySchedule{}, err
 	}
@@ -80,13 +80,13 @@ func (p *loyaltyPage) acceptPending(ctx context.Context, dto data.WatchAwardDTO)
 	return true
 }
 func (p *loyaltyPage) commitSavedPage(ctx context.Context) {
-	_, err := p.clock.eval(ctx, loyaltyCommitPageScript, []string{loyaltyScheduleKey(p.id), loyaltyDueKey, loyaltyClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), p.state.window, p.state.pending, utils.BoolField(p.state.complete), strconv.FormatInt(p.clock.now().UnixMilli(), 10), strconv.FormatInt(watchTickInterval.Milliseconds(), 10))
+	_, err := p.clock.eval(ctx, loyaltyCommitPageScript, []string{watchtime.ScheduleKey(p.id), watchtime.DueKey, watchtime.TickClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), p.state.window, p.state.pending, utils.BoolField(p.state.complete), strconv.FormatInt(p.clock.now().UnixMilli(), 10), strconv.FormatInt(watchTickInterval.Milliseconds(), 10))
 	if err != nil {
 		p.clock.log.Warn("loyalty: cursor commit failed; saved chunk will resume", module.BIDField(p.id), zap.Error(err))
 	}
 }
 func (p *loyaltyPage) stop(ctx context.Context, reason string) {
-	_, err := p.clock.eval(ctx, loyaltyStopScript, []string{loyaltyScheduleKey(p.id), loyaltyDueKey, loyaltyClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), reason, strconv.FormatInt(loyaltyStateRetention.Milliseconds(), 10))
+	_, err := p.clock.eval(ctx, loyaltyStopScript, []string{watchtime.ScheduleKey(p.id), watchtime.DueKey, watchtime.TickClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), reason, strconv.FormatInt(loyaltyStateRetention.Milliseconds(), 10))
 	if err != nil {
 		p.clock.log.Warn("loyalty: failed to revoke window", module.BIDField(p.id), zap.Error(err))
 	}
@@ -107,7 +107,7 @@ func (p *loyaltyPage) park(ctx context.Context, cause error) {
 }
 
 func (p *loyaltyPage) dropWindow(ctx context.Context, reason string, delay time.Duration) bool {
-	_, err := p.clock.eval(ctx, loyaltyAbandonScript, []string{loyaltyScheduleKey(p.id), loyaltyDueKey, loyaltyClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), strconv.FormatInt(p.clock.now().Add(delay).UnixMilli(), 10), reason)
+	_, err := p.clock.eval(ctx, loyaltyAbandonScript, []string{watchtime.ScheduleKey(p.id), watchtime.DueKey, watchtime.TickClaimKey(p.id)}, p.owner, strconv.FormatUint(p.id, 10), strconv.FormatInt(p.clock.now().Add(delay).UnixMilli(), 10), reason)
 	if err != nil {
 		p.clock.log.Warn("loyalty: failed to abandon invalid window", module.BIDField(p.id), zap.Error(err))
 	}
@@ -119,7 +119,7 @@ func (p *loyaltyPage) retry(ctx context.Context, cause error, retryAt int64) {
 	if retryAt < now {
 		retryAt = now
 	}
-	result, err := p.clock.eval(ctx, loyaltyRetryScript, []string{loyaltyScheduleKey(p.id), loyaltyDueKey, loyaltyClaimKey(p.id)},
+	result, err := p.clock.eval(ctx, loyaltyRetryScript, []string{watchtime.ScheduleKey(p.id), watchtime.DueKey, watchtime.TickClaimKey(p.id)},
 		p.owner, strconv.FormatUint(p.id, 10), strconv.FormatInt(now, 10), strconv.FormatInt(retryAt, 10), cause.Error(), strconv.FormatInt(watchTickQuickRetry.Milliseconds(), 10), strconv.FormatInt(watchTickInterval.Milliseconds(), 10), strconv.Itoa(watchTickQuickRetries))
 	if err != nil {
 		p.clock.log.Warn("loyalty: retry state unavailable", module.BIDField(p.id), zap.Error(err))
@@ -138,7 +138,7 @@ func (p *loyaltyPage) retry(ctx context.Context, cause error, retryAt int64) {
 }
 
 func (p *loyaltyPage) confirmStream(ctx context.Context, reply manage.ChattersReply) (bool, error) {
-	result, err := p.clock.eval(ctx, loyaltyConfirmScript, []string{loyaltyScheduleKey(p.id), loyaltyClaimKey(p.id), loyaltyDueKey}, p.owner,
+	result, err := p.clock.eval(ctx, loyaltyConfirmScript, []string{watchtime.ScheduleKey(p.id), watchtime.TickClaimKey(p.id), watchtime.DueKey}, p.owner,
 		strconv.FormatInt(reply.CheckedAtUnixMilli, 10), reply.StreamID, strconv.FormatInt(reply.StreamStartedAtUnixMilli, 10),
 		strconv.FormatUint(p.id, 10), strconv.FormatInt(p.clock.now().Add(watchTickInterval).UnixMilli(), 10))
 	if err != nil {

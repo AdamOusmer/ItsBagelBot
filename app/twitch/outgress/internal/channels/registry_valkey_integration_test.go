@@ -67,7 +67,7 @@ func TestMarkBlockedDoesNotRevertAConcurrentSetSubState(t *testing.T) {
 	ch, found, err := r.Get(ctx, "42")
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, "banned", ch.SubState)
+	require.EqualValues(t, "banned", ch.SubState)
 	require.Equal(t, "concurrent update", ch.SubError)
 	require.Equal(t, manage.GrantDead, ch.GrantState)
 	require.False(t, ch.BlockedAt.IsZero())

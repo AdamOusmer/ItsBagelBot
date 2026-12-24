@@ -3,7 +3,11 @@
 
 package kit
 
-import "strings"
+import (
+	"strings"
+
+	"ItsBagelBot/internal/domain/i18n"
+)
 
 type SeoHost string
 
@@ -16,7 +20,7 @@ const (
 )
 
 var SeoOrigin = map[SeoHost]string{
-	SeoDashboard:   "https://dashboard.itsbagelbot.com",
+	SeoDashboard:   i18n.DashboardURL,
 	SeoStats:       "https://stats.itsbagelbot.com",
 	SeoLeaderboard: "https://leaderboard.itsbagelbot.com",
 	SeoCommands:    "https://commands.itsbagelbot.com",

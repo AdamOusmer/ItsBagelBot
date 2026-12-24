@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/pkg/codec"
 
@@ -48,7 +49,7 @@ func expandedChat(t *testing.T, template, text string) []string {
 		Actions: []automation.Action{act("chat", obj{"text": template})},
 	}}}}
 	p, _ := rig.pipeline()
-	process(t, p, lane.Envelope{Type: chatType, BroadcasterUserID: "123", BroadcasterUserLogin: "chan", BroadcasterUserName: "Chan", ChatterUserID: "999", ChatterUserLogin: "viewer", ChatterUserName: "Viewer", Text: text, MsgID: "m1"})
+	process(t, p, lane.Envelope{Type: eventsub.ChatMessage, BroadcasterUserID: "123", BroadcasterUserLogin: "chan", BroadcasterUserName: "Chan", ChatterUserID: "999", ChatterUserLogin: "viewer", ChatterUserName: "Viewer", Text: text, MsgID: "m1"})
 	var out []string
 	for _, c := range pub.snapshot() {
 		for _, m := range flattenMessage(t, c.msg) {

@@ -5,13 +5,13 @@ package catalog
 
 var gameModules = []ModuleDef{
 	{
-		ID:             "gamble",
+		ID:             ModGamble,
 		Label:          "Gamble",
 		Tagline:        `Let viewers wager their points on a roll with !gamble.`,
 		Description:    `Give your loyalty points a game: viewers type !gamble <amount> (or half/all of their standing) and the bot rolls 1-100. Landing inside your win chance pays the stake back plus its match; anything else takes it. Set the win odds, bet limits and per-viewer cooldown below, and customize the win/lose lines. Every payout and debit moves real loyalty points through the same ledger as !points. Turned on from the Loyalty page. It cannot run while the currency is off, and it uses the same currency name.`,
 		Category:       "Points",
 		DefaultEnabled: false,
-		Parent:         "loyalty",
+		Parent:         ModLoyalty,
 		Href:           "/loyalty#games",
 		Settings: []Field{
 			{Key: "winPercent", Label: "Win chance %", Type: FieldNumber, Placeholder: "50", Help: "A roll of this number or lower wins. 50 is a fair coin; 1-99 allowed."},
@@ -49,13 +49,13 @@ var gameModules = []ModuleDef{
 		},
 	},
 	{
-		ID:             "duel",
+		ID:             ModDuel,
 		Label:          "Duels",
 		Tagline:        "Viewer-vs-viewer point duels: pot free-for-alls and 1v1 challenges.",
 		Description:    `Two ways to duel for points. A pot duel: someone types !duel <stake> and everyone has the window to add their own stake, and when time runs out the bot draws one winner weighted by stake and they take the whole pot. Or a challenge: !duel @user <stake> names an opponent who must type !duel accept before the window closes; equal stakes, a fair coin flip, winner takes both. Decline, cancellation and no-shows always refund every escrowed point, and every movement goes through the loyalty service's guarded spend, so nobody can wager what they do not have. Turned on from the Loyalty page; it uses the same currency name and stays off while loyalty is off.`,
 		Category:       "Points",
 		DefaultEnabled: false,
-		Parent:         "loyalty",
+		Parent:         ModLoyalty,
 		Href:           "/loyalty#games",
 		Settings: []Field{
 			{Key: "minStake", Label: "Minimum stake", Type: FieldNumber, Placeholder: "1"},

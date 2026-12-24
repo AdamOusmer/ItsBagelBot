@@ -36,6 +36,7 @@ defmodule ControlsGateway.MixProject do
       {:jason, "~> 1.4"},
       {:mint_web_socket, "~> 1.0", only: :test, runtime: false},
       {:platform_cache, path: "../../../pkg/elixir/cache"},
+      {:platform_chat_contract, path: "../../../pkg/elixir/chat_contract"},
       {:platform_cowboy, path: "../../../pkg/elixir/cowboy"},
       {:platform_nats, path: "../../../pkg/elixir/nats"},
       {:platform_new_relic, path: "../../../pkg/elixir/new_relic"},

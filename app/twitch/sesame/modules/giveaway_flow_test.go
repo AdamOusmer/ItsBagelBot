@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/event/lane"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -100,7 +101,7 @@ func giveawayFlowPipeline(t *testing.T, store engine.DrawStore, cooldown engine.
 	t.Helper()
 	pub := &variablePublisher{}
 	deps := engine.Deps{Draw: store, Log: zap.NewNop(), Pub: pub,
-		Proj:            &fakeProj{modules: []projection.ModuleView{enabledVariables(engine.GiveawayModuleName, "")}},
+		Proj:            &fakeProj{modules: []projection.ModuleView{enabledVariables(catalog.ModGiveaway, "")}},
 		GiveawayWinners: giveawayChatWinners{}, Cooldown: cooldown}
 	p := engine.NewPipeline(deps, engine.NewRegistry(deps.Log, Giveaway(deps)), engine.Config{OutgressStandard: "outgress.standard"})
 	t.Cleanup(p.Close)

@@ -20,7 +20,7 @@ import (
 	"ItsBagelBot/web/console/platform/rpc"
 )
 
-func automationListKey(userID twitchID) string { return "automations:" + userID }
+func automationListKey(userID twitchID) string { return fabric.FamilyAutomations.Key(userID) }
 
 func (s *Services) automationSubject(verb string) string {
 	return s.Config.Subjects.Modules + ".automation." + verb
@@ -53,7 +53,7 @@ type AutomationWrite struct {
 	OK         bool
 	Automation domain.Automation
 	Error      string
-	Code       string
+	Code       domainrpc.Code
 	Issues     []domain.Issue
 	Conflict   bool
 }
@@ -86,7 +86,7 @@ type AlertDowngradeInput struct {
 type AlertDowngradeResult struct {
 	OK       bool
 	Conflict bool
-	Code     string
+	Code     domainrpc.Code
 	Error    string
 }
 
@@ -152,7 +152,7 @@ func automationWriteOf(reply automationrpc.UpsertReply) AutomationWrite {
 	}
 	codeConflict := reply.Code == domainrpc.CodeConflict && len(reply.Issues) == 0
 	conflict := reply.Conflict || codeConflict
-	return AutomationWrite{Error: reply.Error, Code: string(reply.Code), Issues: emptyIfNil(reply.Issues), Conflict: conflict}
+	return AutomationWrite{Error: reply.Error, Code: reply.Code, Issues: emptyIfNil(reply.Issues), Conflict: conflict}
 }
 
 func (s *Services) AutomationUpsert(ctx context.Context, userID twitchID, in AutomationInput) (AutomationWrite, error) {
@@ -190,7 +190,7 @@ func (s *Services) AutomationUpgradeAlert(ctx context.Context, userID string, in
 		return AutomationWrite{}, err
 	}
 	body := automationrpc.UpgradeAlertRequest{UserID: userID, Name: in.Name, Enabled: in.Enabled, Definition: definition, Preview: in.Preview, EnableKey: in.EnableKey, ExpectedModuleRev: &in.ExpectedModuleRev}
-	return s.automationWriteCall(ctx, automationrpc.VerbUpgrade, body, []string{automationListKey(userID), "modules:" + userID})
+	return s.automationWriteCall(ctx, automationrpc.VerbUpgrade, body, []string{automationListKey(userID), fabric.FamilyModules.Key(userID)})
 }
 
 func (s *Services) AutomationDowngradeAlert(ctx context.Context, userID string, in AlertDowngradeInput) (AlertDowngradeResult, error) {
@@ -199,9 +199,9 @@ func (s *Services) AutomationDowngradeAlert(ctx context.Context, userID string, 
 	if err != nil {
 		return AlertDowngradeResult{}, err
 	}
-	s.Fabric.Invalidate(automationListKey(userID), "modules:"+userID)
+	s.Fabric.Invalidate(automationListKey(userID), fabric.FamilyModules.Key(userID))
 	if automationReason(reply.Refusal) != "" || reply.Conflict {
-		return AlertDowngradeResult{Conflict: reply.Conflict, Code: string(reply.Code), Error: reply.Error}, nil
+		return AlertDowngradeResult{Conflict: reply.Conflict, Code: reply.Code, Error: reply.Error}, nil
 	}
 	return AlertDowngradeResult{OK: true}, nil
 }

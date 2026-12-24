@@ -162,10 +162,10 @@ func TestRankFetchesMMRWithPlainAuthorizationHeader(t *testing.T) {
 		fmt.Fprint(w, mmrBody)
 	}), providertest.Forbid(t))
 
-	reply := providertest.Call[rankReply](t, p, "rank", gossiprpc.Request{Account: "Frosty#EUW1", Region: "NA"})
+	reply := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", gossiprpc.Request{Account: "Frosty#EUW1", Region: "NA"})
 
 	assert.Equal(t, "val-key", gotAuth)
-	assert.Equal(t, rankReply{
+	assert.Equal(t, gossiprpc.ValorantRankReply{
 		Player: "Frosty#EUW1", Region: "na", Tier: "Immortal 1", Elo: 1849, RR: 63,
 		LastChange: -12, PeakTier: "Ascendant 2", Placement: 812,
 	}, reply, "display preserves name case, region normalizes, the single peak object reads directly")
@@ -176,9 +176,9 @@ func TestUnrankedAccountsHideTheirEloNoise(t *testing.T) {
 		`{"status":200,"data":{"current":{"elo":0,"rr":0,"last_change":0,"tier":{"id":0,"name":"UNRANKED"},"leaderboard_placement":{"rank":0}},"peak":{"tier":{"id":0,"name":"UNRANKED"},"rr":0}}}`),
 		providertest.Forbid(t))
 
-	reply := providertest.Call[rankReply](t, p, "rank", gossiprpc.Request{Account: "Newbie#EUW", Region: "eu"})
+	reply := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", gossiprpc.Request{Account: "Newbie#EUW", Region: "eu"})
 
-	assert.Equal(t, rankReply{Player: "Newbie#EUW", Region: "eu", Tier: "UNRANKED", Unranked: true}, reply,
+	assert.Equal(t, gossiprpc.ValorantRankReply{Player: "Newbie#EUW", Region: "eu", Tier: "UNRANKED", Unranked: true}, reply,
 		"elo of an unranked account is noise; templates should never see it")
 }
 
@@ -187,12 +187,12 @@ func TestRecordTotalsRankedGamesAcrossEveryAct(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string
-		want recordReply
+		want gossiprpc.ValorantRecordReply
 	}{
 		{"played acts are summed and unplayed ones add nothing", mmrBody,
-			recordReply{Player: "Frosty#EUW1", Region: "na", Games: 142, Wins: 73}},
+			gossiprpc.ValorantRecordReply{Player: "Frosty#EUW1", Region: "na", Games: 142, Wins: 73}},
 		{"an account with no ranked games is an answer, not an error", unplayed,
-			recordReply{Player: "Frosty#EUW1", Region: "na", Empty: true}},
+			gossiprpc.ValorantRecordReply{Player: "Frosty#EUW1", Region: "na", Empty: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -200,7 +200,7 @@ func TestRecordTotalsRankedGamesAcrossEveryAct(t *testing.T) {
 				fmt.Fprint(w, tc.body)
 			}), providertest.Forbid(t))
 
-			reply := providertest.Call[recordReply](t, p, "record", gossiprpc.Request{Account: "Frosty#EUW1", Region: "NA"})
+			reply := providertest.Call[gossiprpc.ValorantRecordReply](t, p, "record", gossiprpc.Request{Account: "Frosty#EUW1", Region: "NA"})
 
 			assert.Equal(t, tc.want, reply)
 		})
@@ -245,10 +245,10 @@ func TestRankCachesAbsenceForTheWindow(t *testing.T) {
 	p := newTestProvider(t, upstream, providertest.Forbid(t))
 	req := gossiprpc.Request{Account: "Ghost404#0000", Region: "ap"}
 
-	first := providertest.Call[rankReply](t, p, "rank", req)
-	second := providertest.Call[rankReply](t, p, "rank", req)
+	first := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", req)
+	second := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", req)
 
-	assert.Equal(t, rankReply{Player: "Ghost404#0000", Error: "player not found"}, first)
+	assert.Equal(t, gossiprpc.ValorantRankReply{Player: "Ghost404#0000", Error: "player not found"}, first)
 	assert.Equal(t, first, second)
 	assert.Equal(t, 1, upstream.Hits(), "404s are negatively cached for the window")
 }
@@ -273,16 +273,16 @@ func TestAutoRegionIsResolvedOnceAndSharedAcrossEndpoints(t *testing.T) {
 	auto := gossiprpc.Request{Account: "Frosty#EUW1"}
 
 	for range 3 {
-		reply := providertest.Call[rankReply](t, p, "rank", auto)
+		reply := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", auto)
 		assert.Empty(t, reply.Error)
 		assert.Equal(t, "eu", reply.Region)
 	}
-	assert.Empty(t, providertest.Call[matchesReply](t, p, "matches", auto).Error)
+	assert.Empty(t, providertest.Call[gossiprpc.ValorantMatchesReply](t, p, "matches", auto).Error)
 	assert.Equal(t, 1, counter.get("account"),
 		"auto-region lookups ride one identity entry; a second account read means the shared resolve was lost")
 	assert.Equal(t, 1, counter.get("mmr"), "rank replies collapse onto one cached flight")
 
-	explicit := providertest.Call[rankReply](t, p, "rank", gossiprpc.Request{Account: "Frosty#EUW1", Region: "eu"})
+	explicit := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", gossiprpc.Request{Account: "Frosty#EUW1", Region: "eu"})
 	assert.Empty(t, explicit.Error)
 	assert.Equal(t, 1, counter.get("account"), "an explicit region never touches the resolve at all")
 }
@@ -298,11 +298,11 @@ func TestRankAndRecordShareOneMMRFetchInEitherOrder(t *testing.T) {
 			req := gossiprpc.Request{Account: "Frosty#EUW1", Region: "na"}
 
 			assert.Empty(t, providertest.ErrorOf(t, providertest.Endpoint(t, p, first)(t.Context(), req)))
-			rank := providertest.Call[rankReply](t, p, "rank", req)
-			record := providertest.Call[recordReply](t, p, "record", req)
+			rank := providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", req)
+			record := providertest.Call[gossiprpc.ValorantRecordReply](t, p, "record", req)
 
 			assert.Equal(t, "Immortal 1", rank.Tier)
-			assert.Equal(t, recordReply{Player: "Frosty#EUW1", Region: "na", Games: 142, Wins: 73}, record)
+			assert.Equal(t, gossiprpc.ValorantRecordReply{Player: "Frosty#EUW1", Region: "na", Games: 142, Wins: 73}, record)
 			assert.Equal(t, 1, counter.get("/valorant/v3/mmr/na/pc/Frosty/EUW1"))
 		})
 	}
@@ -322,9 +322,9 @@ func TestFreshAccountDataIsSharedWithAutoRegionInEitherOrder(t *testing.T) {
 			}), providertest.Forbid(t))
 			req := gossiprpc.Request{Account: "Frosty#EUW1"}
 			assert.Empty(t, providertest.ErrorOf(t, providertest.Endpoint(t, p, first)(t.Context(), req)))
-			assert.Empty(t, providertest.Call[rankReply](t, p, "rank", req).Error)
-			assert.Empty(t, providertest.Call[accountReply](t, p, "account", req).Error)
-			assert.Empty(t, providertest.Call[accountReply](t, p, "account", gossiprpc.Request{
+			assert.Empty(t, providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", req).Error)
+			assert.Empty(t, providertest.Call[gossiprpc.ValorantAccountReply](t, p, "account", req).Error)
+			assert.Empty(t, providertest.Call[gossiprpc.ValorantAccountReply](t, p, "account", gossiprpc.Request{
 				Account: "frosty#euw1", Region: "na", Platform: "console",
 			}).Error)
 			assert.Equal(t, 1, counter.get("account"), "one fresh result must serve both endpoints and account scopes")
@@ -349,17 +349,17 @@ func TestResolverHitDoesNotRejuvenateTheShorterAccountCache(t *testing.T) {
 	}), providertest.Forbid(t), store)
 	req := gossiprpc.Request{Account: "Frosty#EUW1"}
 
-	require.Empty(t, providertest.Call[rankReply](t, p, "rank", req).Error)
+	require.Empty(t, providertest.Call[gossiprpc.ValorantRankReply](t, p, "rank", req).Error)
 	accountKey := "gossip:valorant:account:frosty#euw1"
 	assert.Equal(t, 2*accountTTL, store.Retention(accountKey))
 	// Emulate expiration of the shorter entry while the resolver is still fresh.
 	require.NoError(t, store.Del(t.Context(), accountKey))
-	require.Empty(t, providertest.Call[matchesReply](t, p, "matches", req).Error)
+	require.Empty(t, providertest.Call[gossiprpc.ValorantMatchesReply](t, p, "matches", req).Error)
 	_, found, err := store.Get(t.Context(), accountKey)
 	require.NoError(t, err)
 	assert.False(t, found, "a cached identity cannot create a fresh account reply")
 	assert.Equal(t, 1, counter.get("account"))
-	reply := providertest.Call[accountReply](t, p, "account", req)
+	reply := providertest.Call[gossiprpc.ValorantAccountReply](t, p, "account", req)
 	require.Empty(t, reply.Error)
 	assert.Equal(t, 232, reply.AccountLevel, "the account endpoint must fetch new data after its own cache expires")
 	assert.Equal(t, 2, counter.get("account"))
@@ -375,7 +375,7 @@ func TestMatchesSummarizesCompletedGamesOnly(t *testing.T) {
 		fmt.Fprint(w, body)
 	}), providertest.Forbid(t))
 
-	reply := providertest.Call[matchesReply](t, p, "matches", gossiprpc.Request{Account: "Frosty#EUW1", Region: "na"})
+	reply := providertest.Call[gossiprpc.ValorantMatchesReply](t, p, "matches", gossiprpc.Request{Account: "Frosty#EUW1", Region: "na"})
 
 	assert.Empty(t, reply.Error)
 	assert.Equal(t, "mode=competitive&size=5", gotQuery,
@@ -396,7 +396,7 @@ func TestMatchesSummarizesCompletedGamesOnly(t *testing.T) {
 func TestMatchesEmptyHistoryIsAnAnswerNotAnError(t *testing.T) {
 	p := newTestProvider(t, providertest.Respond(http.StatusOK, `{"status":200,"data":[]}`), providertest.Forbid(t))
 
-	reply := providertest.Call[matchesReply](t, p, "matches", gossiprpc.Request{Account: "Quiet#EUW", Region: "eu"})
+	reply := providertest.Call[gossiprpc.ValorantMatchesReply](t, p, "matches", gossiprpc.Request{Account: "Quiet#EUW", Region: "eu"})
 
 	assert.Empty(t, reply.Error)
 	assert.True(t, reply.Empty)
@@ -423,7 +423,7 @@ func TestLeaderboardSortsAndCapsTheSlice(t *testing.T) {
 		fmt.Fprint(w, leaderboardBody)
 	}), providertest.Forbid(t))
 
-	reply := providertest.Call[leaderboardReply](t, p, "leaderboard", gossiprpc.Request{Region: "AP", Platform: "Console"})
+	reply := providertest.Call[gossiprpc.ValorantLeaderboardReply](t, p, "leaderboard", gossiprpc.Request{Region: "AP", Platform: "Console"})
 
 	assert.Empty(t, reply.Error)
 	assert.Equal(t, "ap/console", reply.Board)

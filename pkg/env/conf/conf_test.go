@@ -50,6 +50,11 @@ func TestSharedSubjectDefaultsAreStable(t *testing.T) {
 		CommandsPrefix, FetchKeyPrefix, ModulesPrefix, GoveeKeyPrefix, SpotifyKeyPrefix,
 		LoyaltyPrefix, GossipPrefix, BroadcasterLive, AdminNotifications, NotificationsCleanup,
 		StreamLaneSubject, OutgressSystemSubject, OutgressRPCPrefix,
+		ProjectionFetchesSubject, UsersMarketingPrefix, DashboardPrefix, DelegationPrefix,
+		NotificationsPrefix, TransactionsPrefix, GoveeSettingsPrefix, SpotifySettingsPrefix,
+		BroadcasterStatus, BroadcasterStreamInfo, BroadcasterLiveList,
+		AdminAuthPrefix, AdminAuditPrefix, AdminUserPrefix, AdminMarketingPrefix,
+		AdminAnalyticsSubject, AdminActiveStaffSubject, AdminAuditAppendSubject,
 	} {
 		got[s.key] = s.Get()
 	}
@@ -71,6 +76,25 @@ func TestSharedSubjectDefaultsAreStable(t *testing.T) {
 		"NATS_SUBJECT_LANE_STREAM":                 "twitch.ingress.event.stream",
 		"NATS_OUTGRESS_SYSTEM_SUBJECT":             "twitch.outgress.system",
 		"NATS_OUTGRESS_RPC_PREFIX":                 "rpc.outgress",
+
+		"NATS_INTERNAL_PROJECTION_COMMANDS_FETCHES_SUBJECT": "rpc.internal.projection.commands.fetches.get",
+		"NATS_INTERNAL_USERS_MARKETING_SUBJECT_PREFIX":      "rpc.internal.users.marketing",
+		"NATS_DASHBOARD_SUBJECT_PREFIX":                     "rpc.dashboard",
+		"NATS_DELEGATION_SUBJECT_PREFIX":                    "rpc.delegation",
+		"NATS_NOTIFICATIONS_SUBJECT_PREFIX":                 "rpc.notifications",
+		"NATS_TRANSACTIONS_SUBJECT_PREFIX":                  "rpc.transactions",
+		"NATS_MODULES_GOVEE_SUBJECT_PREFIX":                 "rpc.modules.govee",
+		"NATS_MODULES_SPOTIFY_SUBJECT_PREFIX":               "rpc.modules.spotify",
+		"NATS_BROADCASTER_STATUS_SUBJECT":                   "rpc.broadcaster.status.get",
+		"NATS_BROADCASTER_STREAM_INFO_SUBJECT":              "rpc.broadcaster.stream_info.get",
+		"NATS_BROADCASTER_LIVE_LIST_SUBJECT":                "rpc.broadcaster.live.list",
+		"NATS_ADMIN_AUTH_SUBJECT_PREFIX":                    "rpc.admin.user.auth",
+		"NATS_ADMIN_AUDIT_SUBJECT_PREFIX":                   "rpc.admin.user.audit",
+		"NATS_ADMIN_USER_SUBJECT_PREFIX":                    "rpc.admin.user",
+		"NATS_ADMIN_MARKETING_SUBJECT_PREFIX":               "rpc.admin.marketing",
+		"NATS_ADMIN_ANALYTICS_SUBJECT":                      "rpc.admin.analytics",
+		"NATS_INTERNAL_ADMIN_ACTIVE_STAFF_SUBJECT":          "rpc.internal.admin.staff.active",
+		"NATS_INTERNAL_ADMIN_AUDIT_SUBJECT":                 "rpc.internal.admin.audit.append",
 	}, got)
 }
 

@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { Snippet } from 'svelte';
   import { getI18n } from '@bagel/kit';
+  import type { ModuleId } from '@bagel/kit/catalog/module-def';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import BetaLabel from '#lib/components/shared/BetaLabel.svelte';
@@ -10,7 +11,7 @@
 
   const { t } = getI18n();
   let { id, beta = false, description, title, back, children, trailing }: {
-    id: string;
+    id: ModuleId;
     beta?: boolean;
     description?: string;
     title?: string;

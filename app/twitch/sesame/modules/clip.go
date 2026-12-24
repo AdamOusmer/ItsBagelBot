@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
@@ -21,15 +22,10 @@ const (
 	clipMaxDuration = 60
 )
 
-const clipModuleName = "clip"
-
 func Clip(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("clip")
+	m := module.FromCatalog(catalog.ModClip)
 	m.Command("clip").Run(clipRun(d, log))
 	return m.Build()
 }
@@ -71,7 +67,7 @@ type clipConfig struct {
 }
 
 func clipSettings(ctx context.Context, d engine.Deps, broadcasterID uint64, log *zap.Logger) (enabled bool, reply string) {
-	view, state, err := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: clipModuleName, Absent: engine.ModuleOn}.Resolve(ctx)
+	view, state, err := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: catalog.ModClip, Absent: engine.ModuleOn}.Resolve(ctx)
 	if err != nil {
 		log.Warn("clip: module state read failed, allowing",
 			module.BIDField(broadcasterID), zap.Error(err))

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -135,12 +136,7 @@ func waitForConflict(ctx context.Context, attempt int) error {
 		return nil
 	}
 	delay := time.Millisecond << min(attempt, 4)
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(delay + rand.N(delay)):
-		return nil
-	}
+	return utils.Sleep(ctx, delay+rand.N(delay))
 }
 
 type queuePreview func(rawDoc) (bool, error)

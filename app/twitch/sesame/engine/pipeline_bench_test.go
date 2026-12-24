@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -17,7 +18,7 @@ import (
 
 func benchChatBody() []byte {
 	body, err := codec.Marshal(map[string]any{
-		"type":                chatType,
+		"type":                eventsub.ChatMessage,
 		"lane":                "standard",
 		"broadcaster_user_id": "123",
 		"chatter_user_id":     "999",
@@ -31,13 +32,13 @@ func benchChatBody() []byte {
 
 func silentCore() module.Module {
 	b := module.NewModule("", module.KindCore)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 	return b.Build()
 }
 
 func gatedSilent() module.Module {
 	b := module.NewModule("gated", module.KindOptIn)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 	return b.Build()
 }
 

@@ -40,10 +40,10 @@ func BenchmarkValorantRankThenAccount(b *testing.B) {
 		rank, account := providertest.Endpoint(b, p, "rank"), providertest.Endpoint(b, p, "account")
 		req := gossiprpc.Request{Account: "Frosty#EUW1"}
 		b.StartTimer()
-		if reply := providertest.Decode[rankReply](b, rank(context.Background(), req)); reply.Error != "" {
+		if reply := providertest.Decode[gossiprpc.ValorantRankReply](b, rank(context.Background(), req)); reply.Error != "" {
 			b.Fatal(reply.Error)
 		}
-		if reply := providertest.Decode[accountReply](b, account(context.Background(), req)); reply.Error != "" {
+		if reply := providertest.Decode[gossiprpc.ValorantAccountReply](b, account(context.Background(), req)); reply.Error != "" {
 			b.Fatal(reply.Error)
 		}
 		b.StopTimer()

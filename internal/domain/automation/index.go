@@ -8,12 +8,13 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 const (
-	RewardRedemptionKind = "channel.channel_points_custom_reward_redemption.add"
-	sourceChat           = "chat"
-	sourceSubMessage     = "sub_message"
+	sourceChat       = "chat"
+	sourceSubMessage = "sub_message"
 )
 
 type CompiledTrigger struct {
@@ -40,11 +41,11 @@ type TriggerIndex struct {
 	subMessage []*CompiledTrigger
 }
 
-var triggerCompilers = map[string]func(*TriggerIndex, *Plan){
-	"command":   (*TriggerIndex).addCommand,
-	"event":     (*TriggerIndex).addEvent,
-	"reward":    (*TriggerIndex).addReward,
-	"countdown": (*TriggerIndex).addCountdown,
+var triggerCompilers = map[TriggerType]func(*TriggerIndex, *Plan){
+	TriggerCommand:   (*TriggerIndex).addCommand,
+	TriggerEvent:     (*TriggerIndex).addEvent,
+	TriggerReward:    (*TriggerIndex).addReward,
+	TriggerCountdown: (*TriggerIndex).addCountdown,
 }
 
 func CompileIndex(list []Automation) *TriggerIndex {
@@ -173,7 +174,7 @@ func (i *TriggerIndex) addEvent(plan *Plan) {
 
 func (i *TriggerIndex) addReward(plan *Plan) {
 	addKinded(i, plan, kindedTrigger[RewardTrigger]{
-		kindName: func(RewardTrigger) string { return RewardRedemptionKind },
+		kindName: func(RewardTrigger) string { return eventsub.RewardRedemption },
 		fill:     func(e *CompiledTrigger, t RewardTrigger) { e.RewardID, e.OnRedeem = t.RewardID, t.OnRedeem },
 	})
 }

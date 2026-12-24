@@ -16,6 +16,7 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
@@ -227,10 +228,10 @@ func (e externalCommand[C, R]) render(call statsCall[C], reply *R) string {
 
 func externalNamespace(route engine.GossipRoute) string {
 	switch route.Provider {
-	case "hypixel":
-		return "urchin"
-	case "paceman":
-		return "mcsr"
+	case gossiprpc.ProviderHypixel:
+		return catalog.ModUrchin
+	case gossiprpc.ProviderPaceman:
+		return catalog.ModMcsr
 	default:
 		return route.Provider
 	}
@@ -270,10 +271,7 @@ type snapshotSpec[C any, R any] struct {
 }
 
 func snapshotHandlers[C any, R any](d engine.Deps, spec snapshotSpec[C, R]) (online, offline module.EventHandler) {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 	return spec.onlineHandler(d, log), spec.offlineHandler(d, log)
 }
 
@@ -291,7 +289,7 @@ func (spec snapshotSpec[C, R]) onlineHandler(d engine.Deps, log *zap.Logger) mod
 			wctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 			defer cancel()
 			var reply R
-			route := engine.GossipRoute{Provider: spec.provider, Endpoint: "session_start"}
+			route := engine.GossipRoute{Provider: spec.provider, Endpoint: gossiprpc.EndpointSessionStart}
 			if err := d.Gossip.Call(wctx, route, req, &reply); err != nil {
 				log.Warn(spec.provider+": stream-start snapshot failed",
 					zap.String("channel_id", channelID), zap.String("account", req.Account), zap.Error(err))
@@ -324,7 +322,7 @@ func (spec snapshotSpec[C, R]) offlineHandler(d engine.Deps, log *zap.Logger) mo
 			wctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 			defer cancel()
 			var reply R
-			route := engine.GossipRoute{Provider: spec.provider, Endpoint: "session_end"}
+			route := engine.GossipRoute{Provider: spec.provider, Endpoint: gossiprpc.EndpointSessionEnd}
 			if err := d.Gossip.Call(wctx, route, gossiprpc.Request{ChannelID: channelID}, &reply); err != nil {
 				log.Debug(spec.provider+": stream-end snapshot clear failed",
 					zap.String("channel_id", channelID), zap.Error(err))

@@ -13,14 +13,10 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
 	autocore "ItsBagelBot/pkg/automation"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
-)
-
-const (
-	FollowageModuleName  = "followage"
-	AccountAgeModuleName = "accountage"
 )
 
 func (p *Pipeline) viewerScope(ctx context.Context, c *module.Context, toks []tmpl.Token) (scope.Viewer, bool) {
@@ -65,14 +61,14 @@ func (w *viewerWants) mark(tok tmpl.Token) {
 }
 
 func (p *Pipeline) followSpans(ctx context.Context, c *module.Context, wanted bool) scope.Spans {
-	if !p.spanFamilyOn(ctx, c, spanFamily{wanted: wanted, wired: p.followage != nil, module: FollowageModuleName}) {
+	if !p.spanFamilyOn(ctx, c, spanFamily{wanted: wanted, wired: p.followage != nil, module: catalog.ModFollowage}) {
 		return nil
 	}
 	return viewerSpans{p: p, c: c, logMsg: "followage token: lookup failed", moment: p.followedAt(c)}
 }
 
 func (p *Pipeline) accountSpans(ctx context.Context, c *module.Context, wanted bool) scope.Spans {
-	if !p.spanFamilyOn(ctx, c, spanFamily{wanted: wanted, wired: p.accountAge != nil, module: AccountAgeModuleName}) {
+	if !p.spanFamilyOn(ctx, c, spanFamily{wanted: wanted, wired: p.accountAge != nil, module: catalog.ModAccountAge}) {
 		return nil
 	}
 	return viewerSpans{p: p, c: c, logMsg: "accountage token: lookup failed", moment: p.accountCreatedAt(c)}
@@ -124,7 +120,7 @@ func (s viewerSpans) Span(ctx context.Context, login string) string {
 func (p *Pipeline) followedAt(c *module.Context) func(context.Context, string) (time.Time, bool, error) {
 	return func(ctx context.Context, login string) (time.Time, bool, error) {
 		res, err := p.followage.Lookup(ctx, FollowageQuery{
-			BroadcasterID: c.Env.BroadcasterUserID, TargetID: viewerIDFor(c, login), TargetLogin: login, Trial: c.Env.Origin == "trial",
+			BroadcasterID: c.Env.BroadcasterUserID, TargetID: viewerIDFor(c, login), TargetLogin: login, Trial: c.Env.Trial(),
 		})
 		return res.FollowedAt, res.UserFound && res.Following, err
 	}

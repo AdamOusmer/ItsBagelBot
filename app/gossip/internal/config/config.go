@@ -179,7 +179,7 @@ func Load() (*Config, error) {
 		SpeechLimits:         limits,
 
 		FetchKeySubjectPrefix:  conf.FetchKeyPrefix.Get(),
-		FetchProjectionSubject: env.Get("PROJECTION_FETCHES_SUBJECT", "rpc.internal.projection.commands.fetches.get"),
+		FetchProjectionSubject: conf.ProjectionFetchesSubject.Get(),
 
 		CustomChannelRateLimit: env.GetFloat("CUSTOM_FETCH_CHANNEL_RATE_LIMIT", 6.0),
 		CustomDefRateLimit:     env.GetFloat("CUSTOM_FETCH_DEF_RATE_LIMIT", 30.0),

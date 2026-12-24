@@ -17,6 +17,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"github.com/stretchr/testify/assert"
@@ -510,7 +511,7 @@ func downRig(t *testing.T, store DurableStore, autos ...automation.Automation) (
 	pub, runs := &fakePublisher{}, &autoRunLog{}
 	timing := durableTestTiming
 	d := Deps{
-		Proj: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.New(core), Loyalty: &autoLoyalty{},
+		Proj: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.New(core), Loyalty: &autoLoyalty{},
 		Automations: AutomationDeps{Source: autoSource{list: autos}, Runs: runs, Durable: store, durableTiming: timing},
 	}
 	p := NewPipeline(d, NewRegistry(zap.NewNop()), Config{OutgressPremium: premiumSubj, OutgressStandard: standardSubj})

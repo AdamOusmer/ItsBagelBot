@@ -11,8 +11,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
+	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -54,12 +54,8 @@ func (c *Client) GetChattersPage(ctx context.Context, request ChattersPageReques
 		return ChattersPage{}, err
 	}
 	if res.StatusCode == http.StatusTooManyRequests {
-		retryAt := time.Now().Add(RetryAfter(res))
-		if !retryAt.After(time.Now()) {
-			retryAt = time.Now().Add(time.Second)
-		}
 		defer drain(res)
-		return ChattersPage{}, &AdmissionError{Code: "rate_limited", RetryAt: retryAt}
+		return ChattersPage{}, &AdmissionError{Code: manage.ChattersRateLimited, RetryAt: resetAt(res)}
 	}
 	batch, next, err := decodeChattersPage(res)
 	if err != nil {

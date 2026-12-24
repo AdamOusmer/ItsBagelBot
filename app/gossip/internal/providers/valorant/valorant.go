@@ -53,7 +53,7 @@ type Config struct {
 	ContentRateLimit float64
 }
 
-const providerName = "valorant"
+const providerName = gossiprpc.ProviderValorant
 
 type api struct {
 	http           *core.HTTPClient
@@ -68,50 +68,50 @@ func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
 
-	b.Endpoint("rank").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointRank).Timeout(handlerTimeout).
 		Cached(mmrTTL, negativeTTL).
 		ID(riotID).
-		Reply(func(id, msg string) any { return rankReply{Player: id, Error: msg} }).
+		Reply(func(id, msg string) any { return gossiprpc.ValorantRankReply{Player: id, Error: msg} }).
 		Budget(p.budget).
 		Fallback("rank lookup failed").
 		Fetch(p.rankFetch)
 
-	b.Endpoint("record").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointRecord).Timeout(handlerTimeout).
 		Cached(mmrTTL, negativeTTL).
 		ID(riotID).
-		Reply(func(id, msg string) any { return recordReply{Player: id, Error: msg} }).
+		Reply(func(id, msg string) any { return gossiprpc.ValorantRecordReply{Player: id, Error: msg} }).
 		Budget(p.budget).
 		Fallback("record lookup failed").
 		Fetch(p.recordFetch)
 
-	b.Endpoint("matches").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointMatches).Timeout(handlerTimeout).
 		Cached(matchesTTL, negativeTTL).
 		ID(riotID).
-		Reply(func(id, msg string) any { return matchesReply{Player: id, Error: msg} }).
+		Reply(func(id, msg string) any { return gossiprpc.ValorantMatchesReply{Player: id, Error: msg} }).
 		Budget(p.budget).
 		Fallback("match history lookup failed").
 		Fetch(p.matchesFetch)
 
-	b.Endpoint("account").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointAccount).Timeout(handlerTimeout).
 		Cached(accountTTL, negativeTTL).
 		ID(accountID).
-		Reply(func(id, msg string) any { return accountReply{Player: id, Error: msg} }).
+		Reply(func(id, msg string) any { return gossiprpc.ValorantAccountReply{Player: id, Error: msg} }).
 		Budget(p.budget).
 		Fallback("account lookup failed").
 		Fetch(p.accountFetch)
 
-	b.Endpoint("leaderboard").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointLeaderboard).Timeout(handlerTimeout).
 		Cached(boardTTL, negativeTTL).
 		ID(boardID).
-		Reply(func(id, msg string) any { return leaderboardReply{Player: id, Error: msg} }).
+		Reply(func(id, msg string) any { return gossiprpc.ValorantLeaderboardReply{Player: id, Error: msg} }).
 		Budget(p.budget).
 		Fallback("leaderboard lookup failed").
 		Fetch(p.boardFetch)
 
-	b.Endpoint("shop").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointShop).Timeout(handlerTimeout).
 		Cached(bundleTTL, negativeTTL).
-		ID(provider.StaticID("featured")).
-		Reply(func(_, msg string) any { return shopReply{Error: msg} }).
+		ID(provider.StaticID("rotation")).
+		Reply(func(_, msg string) any { return gossiprpc.ValorantShopReply{Error: msg} }).
 		Budget(p.shopBudget).
 		Fallback("shop lookup failed").
 		Fetch(p.shopFetch)
@@ -292,7 +292,7 @@ func (p *api) resolveAccount(ctx context.Context, id riotIDValue) (accountInfo, 
 		// on the 24-hour resolver must never renew that reply's freshness.
 		if body, err := core.MarshalReply(accountReplyFor(id, info)); err == nil {
 			core.StoreCachedBytes(ctx, p.cache, core.BytesEntry{
-				Key: core.Key(providerName, "account", id.cacheKey()), Value: body, TTL: accountTTL,
+				Key: core.Key(providerName, gossiprpc.EndpointAccount, id.cacheKey()), Value: body, TTL: accountTTL,
 			})
 		}
 		return info, nil
@@ -350,19 +350,6 @@ type peakMMR struct {
 	RR   int       `json:"rr"`
 }
 
-type rankReply struct {
-	Player     string `json:"player"`
-	Region     string `json:"region"`
-	Tier       string `json:"tier"`
-	Elo        int    `json:"elo"`
-	RR         int    `json:"rr"`
-	LastChange int    `json:"last_change"`
-	PeakTier   string `json:"peak_tier"`
-	Placement  int    `json:"placement"`
-	Unranked   bool   `json:"unranked"`
-	Error      string `json:"error,omitempty"`
-}
-
 type mmrLookup struct {
 	player riotIDValue
 	region string
@@ -398,7 +385,7 @@ func rankFrom(lookup mmrLookup) (any, error) {
 		return nil, err
 	}
 	mmr := wire.Data
-	reply := rankReply{
+	reply := gossiprpc.ValorantRankReply{
 		Player:     lookup.player.String(),
 		Region:     lookup.region,
 		Tier:       mmr.Current.Tier.Name,
@@ -420,8 +407,8 @@ type mmrSibling struct {
 }
 
 var (
-	rankSibling   = mmrSibling{endpoint: "rank", shape: rankFrom}
-	recordSibling = mmrSibling{endpoint: "record", shape: recordFrom}
+	rankSibling   = mmrSibling{endpoint: gossiprpc.EndpointRank, shape: rankFrom}
+	recordSibling = mmrSibling{endpoint: gossiprpc.EndpointRecord, shape: recordFrom}
 )
 
 func (p *api) warmMMRSibling(ctx context.Context, id provider.ID, sibling mmrSibling, lookup mmrLookup) {
@@ -457,15 +444,6 @@ type seasonRecord struct {
 	Wins  int `json:"wins"`
 }
 
-type recordReply struct {
-	Player string `json:"player"`
-	Region string `json:"region"`
-	Games  int    `json:"games"`
-	Wins   int    `json:"wins"`
-	Empty  bool   `json:"empty"`
-	Error  string `json:"error,omitempty"`
-}
-
 func (p *api) recordFetch(ctx context.Context, req gossiprpc.Request, id provider.ID) (any, error) {
 	lookup, err := p.fetchMMR(ctx, req)
 	if err != nil {
@@ -480,7 +458,7 @@ func recordFrom(lookup mmrLookup) (any, error) {
 	if err := codec.Unmarshal(lookup.body, &wire); err != nil {
 		return nil, err
 	}
-	reply := recordReply{Player: lookup.player.String(), Region: lookup.region}
+	reply := gossiprpc.ValorantRecordReply{Player: lookup.player.String(), Region: lookup.region}
 	for _, season := range wire.Data.Seasonal {
 		reply.Games += season.Games
 		reply.Wins += season.Wins
@@ -541,25 +519,6 @@ type teamRounds struct {
 	Lost int `json:"lost"`
 }
 
-type matchEntry struct {
-	Map        string  `json:"map"`
-	Agent      string  `json:"agent"`
-	Result     string  `json:"result"`
-	Kills      int     `json:"kills"`
-	Deaths     int     `json:"deaths"`
-	Assists    int     `json:"assists"`
-	ACS        float64 `json:"acs"`
-	AgoSeconds int64   `json:"ago_seconds"`
-}
-
-type matchesReply struct {
-	Player  string       `json:"player"`
-	Region  string       `json:"region"`
-	Matches []matchEntry `json:"matches"`
-	Empty   bool         `json:"empty"`
-	Error   string       `json:"error,omitempty"`
-}
-
 func (p *api) matchesFetch(ctx context.Context, req gossiprpc.Request, id provider.ID) (any, error) {
 	rid, region, platform := scoped(req)
 	eff, err := p.effectiveRegion(ctx, rid, region)
@@ -573,7 +532,7 @@ func (p *api) matchesFetch(ctx context.Context, req gossiprpc.Request, id provid
 		return nil, err
 	}
 	now := time.Now()
-	entries := make([]matchEntry, 0, len(history.Data))
+	entries := make([]gossiprpc.ValorantMatchEntry, 0, len(history.Data))
 	for _, match := range history.Data {
 		if !match.Metadata.IsCompleted {
 			continue
@@ -582,7 +541,7 @@ func (p *api) matchesFetch(ctx context.Context, req gossiprpc.Request, id provid
 		if !ok {
 			continue
 		}
-		entry := matchEntry{
+		entry := gossiprpc.ValorantMatchEntry{
 			Map:     match.Metadata.Map.Name,
 			Agent:   player.Agent.Name,
 			Result:  matchResult(match.Teams, player.TeamID),
@@ -597,7 +556,7 @@ func (p *api) matchesFetch(ctx context.Context, req gossiprpc.Request, id provid
 		entry.AgoSeconds = max(int64(now.Sub(match.Metadata.StartedAt).Seconds()), 0)
 		entries = append(entries, entry)
 	}
-	return matchesReply{
+	return gossiprpc.ValorantMatchesReply{
 		Player:  rid.String(),
 		Region:  eff,
 		Matches: entries,
@@ -645,16 +604,6 @@ func matchResult(teams []matchTeam, teamID string) string {
 	}
 }
 
-type accountReply struct {
-	Player       string `json:"player"`
-	Puuid        string `json:"puuid,omitempty"`
-	Region       string `json:"region,omitempty"`
-	AccountLevel int    `json:"account_level,omitempty"`
-	Card         string `json:"card,omitempty"`
-	Title        string `json:"title,omitempty"`
-	Error        string `json:"error,omitempty"`
-}
-
 func (p *api) accountFetch(ctx context.Context, req gossiprpc.Request, id provider.ID) (any, error) {
 	rid, _, _ := scoped(req)
 	info, err := p.fetchAccount(ctx, rid)
@@ -668,8 +617,8 @@ func (p *api) accountFetch(ctx context.Context, req gossiprpc.Request, id provid
 	return accountReplyFor(rid, info), nil
 }
 
-func accountReplyFor(rid riotIDValue, info accountInfo) accountReply {
-	return accountReply{
+func accountReplyFor(rid riotIDValue, info accountInfo) gossiprpc.ValorantAccountReply {
+	return gossiprpc.ValorantAccountReply{
 		Player:       rid.String(),
 		Puuid:        info.Puuid,
 		Region:       strings.ToLower(info.Region),
@@ -692,22 +641,6 @@ type boardPlayer struct {
 	Wins            int    `json:"wins"`
 	RR              int    `json:"rr"`
 	Tier            int    `json:"tier"`
-}
-
-type lbEntry struct {
-	Rank   int    `json:"rank"`
-	Player string `json:"player"`
-	Tier   int    `json:"tier"`
-	RR     int    `json:"rr"`
-	Wins   int    `json:"wins"`
-}
-
-type leaderboardReply struct {
-	Player  string    `json:"player,omitempty"`
-	Board   string    `json:"board,omitempty"`
-	Entries []lbEntry `json:"entries"`
-	Empty   bool      `json:"empty"`
-	Error   string    `json:"error,omitempty"`
 }
 
 func (p *api) boardFetch(ctx context.Context, req gossiprpc.Request, id provider.ID) (any, error) {
@@ -733,9 +666,9 @@ func (p *api) boardFetch(ctx context.Context, req gossiprpc.Request, id provider
 	if len(players) > boardEntries {
 		players = players[:boardEntries]
 	}
-	entries := make([]lbEntry, 0, len(players))
+	entries := make([]gossiprpc.ValorantLeaderboardEntry, 0, len(players))
 	for _, player := range players {
-		entries = append(entries, lbEntry{
+		entries = append(entries, gossiprpc.ValorantLeaderboardEntry{
 			Rank:   player.LeaderboardRank,
 			Player: player.Name + "#" + player.Tag,
 			Tier:   player.Tier,
@@ -743,7 +676,7 @@ func (p *api) boardFetch(ctx context.Context, req gossiprpc.Request, id provider
 			Wins:   player.Wins,
 		})
 	}
-	return leaderboardReply{
+	return gossiprpc.ValorantLeaderboardReply{
 		Player:  id.Display,
 		Board:   eff + "/" + platform,
 		Entries: entries,

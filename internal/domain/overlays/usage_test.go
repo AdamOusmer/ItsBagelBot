@@ -45,6 +45,6 @@ func TestUsageOfClassifiesSectionKindAndVariant(t *testing.T) {
 
 func TestUsageVariantsListEveryStyleAndStarter(t *testing.T) {
 	variants := overlays.UsageVariants([]string{"alerts"})
-	assert.Len(t, variants, len(overlaysrpc.SongStyles)+len(overlaysrpc.PoweredStyles)+2)
+	assert.Len(t, variants, len(overlaysrpc.SongStyles())+len(overlaysrpc.PoweredStyles())+2)
 	assert.Subset(t, variants, []string{"-", "glass", "ticker", "classic", "ink", "alerts"})
 }

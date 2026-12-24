@@ -9,10 +9,13 @@ import { ACTION_TYPES, CONDITION_TYPES, TRIGGER_TYPES, type TypeDef } from './ca
 const GO_DIR = join(import.meta.dir, '../../../../internal/domain/automation');
 const registry = readFileSync(join(GO_DIR, 'registry.go'), 'utf8');
 const actions = readFileSync(join(GO_DIR, 'actions.go'), 'utf8');
+const triggerNames = new Map(
+  [...readFileSync(join(GO_DIR, 'triggers.go'), 'utf8').matchAll(/(Trigger[A-Z]\w*)\s+TriggerType\s*=\s*"([a-z_]+)"/g)].map((m) => [m[1], m[2]])
+);
 
 function goTypes(source: string, prefix: string): string[] {
   const body = source.match(new RegExp(`${prefix} map\\[string\\]entry\\{([\\s\\S]*?)\\n\\t\\}`));
-  return [...(body?.[1] ?? '').matchAll(/"([a-z_]+)":/g)].map((m) => m[1]);
+  return [...(body?.[1] ?? '').matchAll(/(?:"([a-z_]+)"|string\((\w+)\)):/g)].map((m) => m[1] ?? triggerNames.get(m[2])!);
 }
 
 const loyaltyTypes = registry.includes('maps.Copy(actionRegistry, loyaltyActions())')

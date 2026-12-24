@@ -17,7 +17,7 @@ import (
 	"ItsBagelBot/web/console/platform/rpc"
 )
 
-const defaultQuotePerm = "mod"
+const defaultQuotePerm = string(catalog.PermMod)
 
 type QuoteKind string
 

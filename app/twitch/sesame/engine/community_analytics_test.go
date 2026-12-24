@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/internal/analytics/analyticstest"
 	"ItsBagelBot/internal/channelruntime"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

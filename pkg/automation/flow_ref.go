@@ -83,7 +83,7 @@ func ParseFlowRouteID(routeID string) (FlowRef, bool) {
 }
 
 func flAlertRef(name string) (FlowRef, bool) {
-	if !slices.Contains(AlertKeys, AlertKey(name)) {
+	if !slices.Contains(alertKeys, AlertKey(name)) {
 		return FlowRef{}, false
 	}
 	return FlowRef{Layer: "alert", Alert: AlertKey(name)}, true

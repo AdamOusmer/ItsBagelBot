@@ -33,7 +33,7 @@ const (
 )
 
 var (
-	quotePerms    = []string{"mod", "vip", "sub", "everyone"}
+	quotePerms    = []string{string(catalog.PermMod), string(catalog.PermVIP), string(catalog.PermSub), string(catalog.PermEveryone)}
 	quoteKinds    = map[string]services.QuoteKind{"add": services.QuoteAddPerm, "edit": services.QuoteEditPerm}
 	quoteControls = regexp.MustCompile(`[\x00-\x1f]+`)
 	quoteDateText = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -52,7 +52,7 @@ func showQuotes(r *web.Request) *web.Response {
 		},
 		blank: func() inertia.Props {
 			return inertia.Props{
-				"enabled": false, "addPerm": "mod", "editPerm": "mod",
+				"enabled": false, "addPerm": catalog.PermMod, "editPerm": catalog.PermMod,
 				"disabledTriggers": "", "quotes": []modulesrpc.Quote{},
 			}
 		},
@@ -155,7 +155,7 @@ func setQuotePerm(c call) (outcome, error) {
 	if !ok {
 		return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusBadRequest, Data: map[string]any{"ok": false}}}, nil
 	}
-	perm := "mod"
+	perm := string(catalog.PermMod)
 	if requested := c.Form.Text("perm"); slices.Contains(quotePerms, requested) {
 		perm = requested
 	}

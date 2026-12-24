@@ -93,13 +93,11 @@ func (s *MemStore) Keys() []string {
 }
 
 func Deps(store core.Store) provider.Deps {
-	return provider.Deps{Cache: core.NewCache(store), Log: zap.NewNop()}
+	return provider.Deps{Cache: core.NewCache(store), Log: zap.NewNop(), Egress: core.Egress{AllowPlainHTTP: true}}
 }
 
-// Upstream lifts the SSRF gate process-wide so providers can dial the loopback server.
 func Upstream(t testing.TB, handler http.Handler) string {
 	t.Helper()
-	core.SetSSRFCheckForTests(false)
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	return srv.URL

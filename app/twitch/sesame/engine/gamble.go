@@ -45,7 +45,10 @@ func ClampGambleSettings(minBet, maxBet, winPercent, cooldownSeconds int64) Gamb
 	return s
 }
 
-var RollGamble = func() (int64, error) {
+func (d Deps) RollGamble() (int64, error) {
+	if d.GambleRoll != nil {
+		return d.GambleRoll()
+	}
 	n, err := cryptoInt(100)
 	if err != nil {
 		return 0, err

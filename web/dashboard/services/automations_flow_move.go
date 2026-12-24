@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
@@ -67,7 +68,7 @@ func flowDowngradeFailure(r AlertDowngradeResult) FlowResult {
 	if r.Conflict {
 		return flowConflict
 	}
-	if r.Code == "not_found" {
+	if r.Code == domainrpc.CodeNotFound {
 		return flowRefuse("not_found")
 	}
 	return FlowResult{Reason: "failed", Error: flowFailureText(r.Error, r.Code, "save failed")}

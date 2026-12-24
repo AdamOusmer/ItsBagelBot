@@ -21,14 +21,16 @@ type RuleLimits struct {
 	RefusalEnabled bool
 }
 
+var limits = catalog.GiveawayLimits()
+
 var Limits = RuleLimits{
-	MaxPoints:      catalog.GiveawayLimits.MaxPoints,
-	MaxWatchHours:  uint64(catalog.GiveawayLimits.MaxWatchHours),
-	MaxFollowDays:  catalog.GiveawayLimits.MaxFollowDays,
-	MaxAccountDays: catalog.GiveawayLimits.MaxAccountDays,
-	MaxSkipDays:    catalog.GiveawayLimits.MaxSkipDays,
-	LuckMin:        catalog.GiveawayLimits.LuckMin,
-	LuckMax:        catalog.GiveawayLimits.LuckMax,
+	MaxPoints:      limits.MaxPoints,
+	MaxWatchHours:  uint64(limits.MaxWatchHours),
+	MaxFollowDays:  limits.MaxFollowDays,
+	MaxAccountDays: limits.MaxAccountDays,
+	MaxSkipDays:    limits.MaxSkipDays,
+	LuckMin:        limits.LuckMin,
+	LuckMax:        limits.LuckMax,
 	CheckCooldown:  catalog.DrawCheckCooldown,
-	RefusalEnabled: catalog.GiveawayLimits.RefusalEnabled,
+	RefusalEnabled: limits.RefusalEnabled,
 }

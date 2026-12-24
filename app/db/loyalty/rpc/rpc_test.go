@@ -122,7 +122,7 @@ func TestHandleBalanceResetZeroesChannel(t *testing.T) {
 
 func TestHandleBalanceResetRefusesInvalidUser(t *testing.T) {
 	h := newHarness(t)
-	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
+	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + string(loyaltyrpc.InvalidateScope))
 	require.NoError(t, err)
 
 	requireRefused(t, h.call(t, "balance.reset", loyaltyrpc.Request{UserID: "0"}))
@@ -135,7 +135,7 @@ func TestHandleBalanceResetRefusesInvalidUser(t *testing.T) {
 
 func TestHandleBalanceResetBroadcastsInvalidation(t *testing.T) {
 	h := newHarness(t)
-	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
+	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + string(loyaltyrpc.InvalidateScope))
 	require.NoError(t, err)
 	require.NoError(t, h.nc.Flush())
 

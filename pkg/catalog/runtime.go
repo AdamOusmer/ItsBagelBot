@@ -27,6 +27,7 @@ type RuntimeCommand struct {
 	LiveOnly      bool
 	NumericSuffix bool
 	Yield         bool
+	TrialReadOnly bool
 }
 
 type RuntimeModule struct {
@@ -48,14 +49,14 @@ func (m RuntimeModule) Command(name string) (RuntimeCommand, bool) {
 	return m.Commands[i], true
 }
 
-func RuntimeModules() []RuntimeModule { return slices.Clone(runtimeModules) }
+func RuntimeModules() []RuntimeModule { return cloneEach(runtimeModules, RuntimeModule.clone) }
 
 func RuntimeModuleByKey(key string) (RuntimeModule, bool) {
 	i := slices.IndexFunc(runtimeModules, func(m RuntimeModule) bool { return m.Key == key })
 	if i < 0 {
 		return RuntimeModule{}, false
 	}
-	return runtimeModules[i], true
+	return runtimeModules[i].clone(), true
 }
 
 func rc(name string, perm Perm, cooldown time.Duration, aliases ...string) RuntimeCommand {
@@ -69,6 +70,11 @@ func live(c RuntimeCommand) RuntimeCommand {
 
 func yields(c RuntimeCommand) RuntimeCommand {
 	c.Yield = true
+	return c
+}
+
+func trialReadOnly(c RuntimeCommand) RuntimeCommand {
+	c.TrialReadOnly = true
 	return c
 }
 
@@ -102,55 +108,55 @@ const (
 )
 
 var runtimeModules = []RuntimeModule{
-	unnamed("core",
-		rc("ping", PermEveryone, 0),
-		rc("itsbagelbot", PermEveryone, 0),
+	unnamed(ModCore,
+		trialReadOnly(rc("ping", PermEveryone, 0)),
+		trialReadOnly(rc("itsbagelbot", PermEveryone, 0)),
 	),
-	named("personality", RuntimeDefault, perCommand(lookupCooldown,
-		rc("bagels", PermEveryone, 0, "fed", "bagelcount"),
-		rc("bagelboard", PermEveryone, 0, "feedboard", "bagellb"),
+	named(ModPersonality, RuntimeDefault, perCommand(lookupCooldown,
+		trialReadOnly(rc("bagels", PermEveryone, 0, "fed", "bagelcount")),
+		trialReadOnly(rc("bagelboard", PermEveryone, 0, "feedboard", "bagellb")),
 	)...),
-	named("cmd", RuntimeDefault,
+	named(ModCmd, RuntimeDefault,
 		rc("cmd", PermEveryone, 0, "cmds", "command", "commands"),
 	),
-	unnamed("streameditors",
-		rc("title", PermLeadMod, shortCooldown, "settitle"),
-		rc("game", PermLeadMod, shortCooldown, "setgame"),
-		rc("tags", PermLeadMod, shortCooldown, "settags"),
-		live(rc("commercial", PermLeadMod, 30*time.Second, "ad")),
-		live(rc("marker", PermLeadMod, statsCooldown)),
+	unnamed(ModStreamEditors,
+		trialReadOnly(rc("title", PermLeadMod, shortCooldown, "settitle")),
+		trialReadOnly(rc("game", PermLeadMod, shortCooldown, "setgame")),
+		trialReadOnly(rc("tags", PermLeadMod, shortCooldown, "settags")),
+		trialReadOnly(live(rc("commercial", PermLeadMod, 30*time.Second, "ad"))),
+		trialReadOnly(live(rc("marker", PermLeadMod, statsCooldown))),
 	),
-	unnamed("clip",
+	unnamed(ModClip,
 		func() RuntimeCommand {
-			c := live(rc("clip", PermEveryone, lookupCooldown))
+			c := trialReadOnly(live(rc("clip", PermEveryone, lookupCooldown)))
 			c.NumericSuffix = true
 			return c
 		}(),
 	),
-	unnamed(voiceplan.ChatCommand,
+	unnamed(ModTTS,
 		userCooldown(yields(live(rc(voiceplan.ChatCommand, PermEveryone, 0))), voiceplan.ChatDefaultUserCooldown*time.Second),
 	),
-	unnamed("followage",
+	unnamed(ModFollowage,
 		rc("followage", PermEveryone, lookupCooldown),
-		rc("accountage", PermEveryone, lookupCooldown),
+		trialReadOnly(rc("accountage", PermEveryone, lookupCooldown)),
 	),
-	unnamed("uptime",
+	unnamed(ModUptime,
 		rc("uptime", PermEveryone, lookupCooldown),
 	),
-	unnamed("live"),
-	{Key: "channelfeed", Kind: RuntimeCore, Alpha: true, ProtectReplay: true},
-	{Key: "alertvoice", Kind: RuntimeCore, ProtectReplay: true},
-	named("shoutout", RuntimeOptIn),
-	named("alerts", RuntimeDefault),
-	{Key: "automations", Name: "automations", Kind: RuntimeOptIn, Beta: true},
-	{Key: "channelpoints", Name: "channelpoints", Kind: RuntimeOptIn, ProtectReplay: true},
-	{Key: "govee", Name: "govee", Kind: RuntimeOptIn, ProtectReplay: true},
-	named("triggers", RuntimeOptIn),
-	named("emoteplay", RuntimeOptIn),
-	named("moderation", RuntimeDefault,
+	unnamed(ModLive),
+	{Key: ModChannelfeed, Kind: RuntimeCore, Alpha: true, ProtectReplay: true},
+	{Key: ModAlertvoice, Kind: RuntimeCore, ProtectReplay: true},
+	named(ModShoutout, RuntimeOptIn),
+	named(ModAlerts, RuntimeDefault),
+	{Key: ModAutomations, Name: ModAutomations, Kind: RuntimeOptIn, Beta: true},
+	{Key: ModChannelpoints, Name: ModChannelpoints, Kind: RuntimeOptIn, ProtectReplay: true},
+	{Key: ModGovee, Name: ModGovee, Kind: RuntimeOptIn, ProtectReplay: true},
+	named(ModTriggers, RuntimeOptIn),
+	named(ModEmoteplay, RuntimeOptIn),
+	named(ModModeration, RuntimeDefault,
 		rc("nuke", PermMod, shortCooldown),
 	),
-	named("urchin", RuntimeOptIn, perCommand(shortCooldown,
+	named(ModUrchin, RuntimeOptIn, perCommand(shortCooldown,
 		rc("bw", PermEveryone, 0, "bedwars"),
 		rc("daily", PermEveryone, 0, "bwdaily"),
 		rc("weekly", PermEveryone, 0, "bwweekly"),
@@ -160,7 +166,7 @@ var runtimeModules = []RuntimeModule{
 		rc("bwtag", PermEveryone, 0, "bwtags"),
 		rc("tagdescription", PermEveryone, 0),
 	)...),
-	{Key: "mcsr", Name: "mcsr", Kind: RuntimeOptIn, ProtectReplay: true, Commands: perCommand(statsCooldown,
+	{Key: ModMcsr, Name: ModMcsr, Kind: RuntimeOptIn, ProtectReplay: true, Commands: perCommand(statsCooldown,
 		rc("elo", PermEveryone, 0, "mcsr", "ranked"),
 		rc("session", PermEveryone, 0, "mcsrsession"),
 		rc("lastmatch", PermEveryone, 0, "rankedmatch"),
@@ -172,24 +178,24 @@ var runtimeModules = []RuntimeModule{
 		rc("nethers", PermEveryone, 0, "nph"),
 		rc("lastfort", PermEveryone, 0, "lastpace", "previousfort"),
 	)},
-	{Key: "fortnite", Name: "fortnite", Kind: RuntimeOptIn, ProtectReplay: true, Commands: perCommand(statsCooldown,
+	{Key: ModFortnite, Name: ModFortnite, Kind: RuntimeOptIn, ProtectReplay: true, Commands: perCommand(statsCooldown,
 		rc("fn", PermEveryone, 0),
 		rc("fnstats", PermEveryone, 0, "fortnitestats"),
 		rc("fnseason", PermEveryone, 0),
 		rc("fnsession", PermEveryone, 0),
 		rc("fnstore", PermEveryone, 0, "itemshop", "fnshop"),
 	)},
-	named("codm", RuntimeOptIn, perCommand(statsCooldown,
+	named(ModCodm, RuntimeOptIn, perCommand(statsCooldown,
 		rc("codm", PermEveryone, 0, "codmprofile", "codmrank"),
 	)...),
-	named("clashroyale", RuntimeOptIn, perCommand(statsCooldown,
+	named(ModClashroyale, RuntimeOptIn, perCommand(statsCooldown,
 		rc("cr", PermEveryone, 0),
 		rc("crstats", PermEveryone, 0, "clashroyale"),
 		rc("crdecks", PermEveryone, 0, "crdeck"),
 		rc("crranked", PermEveryone, 0, "crpol"),
 		rc("crroad", PermEveryone, 0, "crtrophy"),
 	)...),
-	named("valorant", RuntimeOptIn, perCommand(statsCooldown,
+	named(ModValorant, RuntimeOptIn, perCommand(statsCooldown,
 		rc("val", PermEveryone, 0),
 		rc("valrank", PermEveryone, 0),
 		rc("valrecord", PermEveryone, 0),
@@ -198,34 +204,34 @@ var runtimeModules = []RuntimeModule{
 		rc("vallb", PermEveryone, 0, "valleaderboard"),
 		rc("valshop", PermEveryone, 0, "valrotation"),
 	)...),
-	named("giveaway", RuntimeOptIn,
+	named(ModGiveaway, RuntimeOptIn,
 		rc("giveaway", PermEveryone, 0),
 		rc("reroll", PermMod, 0),
 	),
-	named("raffle", RuntimeOptIn,
+	named(ModRaffle, RuntimeOptIn,
 		rc("raffle", PermEveryone, 0),
 		rc("sraffle", PermEveryone, 0, "singleraffle"),
 		rc("mraffle", PermEveryone, 0, "multiraffle"),
 		rc("cancelraffle", PermEveryone, 0),
 	),
-	named("draw", RuntimeCore,
+	named(ModDraw, RuntimeCore,
 		yields(rc("join", PermEveryone, 0)),
 		yields(rc("enter", PermEveryone, 0, "ticket")),
 		userCooldown(yields(rc("check", PermEveryone, 0)), DrawCheckCooldown),
 		yields(rc("claim", PermEveryone, 0)),
 		yields(rc("winner", PermEveryone, DrawWinnerCooldown)),
 	),
-	named("queue", RuntimeOptIn,
+	named(ModQueue, RuntimeOptIn,
 		rc("queue", PermEveryone, 0),
 		rc("join", PermEveryone, 0),
 		rc("leave", PermEveryone, 0),
 		rc("list", PermEveryone, shortCooldown, "queuelist"),
 	),
-	named("quotes", RuntimeOptIn,
+	named(ModQuotes, RuntimeOptIn,
 		rc("quote", PermEveryone, 0, "quotes"),
 		rc("quoteadd", PermEveryone, 0, "addquote"),
 	),
-	named("loyalty", RuntimeOptIn,
+	named(ModLoyalty, RuntimeOptIn,
 		rc("points", PermEveryone, shortCooldown),
 		rc("setpoints", PermMod, 0),
 		rc("watchtime", PermEveryone, shortCooldown),
@@ -233,16 +239,16 @@ var runtimeModules = []RuntimeModule{
 		rc("freeze", PermMod, 0),
 		rc("unfreeze", PermMod, 0),
 	),
-	named("gamble", RuntimeOptIn,
+	named(ModGamble, RuntimeOptIn,
 		rc("gamble", PermEveryone, 0),
 	),
-	named("duel", RuntimeOptIn,
+	named(ModDuel, RuntimeOptIn,
 		rc("duel", PermEveryone, 0),
 	),
-	named("time", RuntimeOptIn,
+	named(ModTime, RuntimeOptIn,
 		rc("time", PermEveryone, lookupCooldown),
 	),
-	{Key: "songqueue", Name: "songqueue", Kind: RuntimeOptIn, ProtectReplay: true, Commands: []RuntimeCommand{
+	{Key: ModSongqueue, Name: ModSongqueue, Kind: RuntimeOptIn, ProtectReplay: true, Commands: []RuntimeCommand{
 		rc("sr", PermEveryone, shortCooldown, "songrequest", "songreq"),
 		rc("song", PermEveryone, shortCooldown, "current", "nowplaying", "np"),
 		rc("skip", PermMod, 0, "next"),
@@ -250,7 +256,7 @@ var runtimeModules = []RuntimeModule{
 		rc("remove", PermEveryone, 0),
 		rc("srlist", PermEveryone, shortCooldown, "songlist"),
 	}},
-	{Key: "trial", Name: "trial", Kind: RuntimeCore, Trial: true, Commands: []RuntimeCommand{
+	{Key: ModTrial, Name: ModTrial, Kind: RuntimeCore, Trial: true, Commands: []RuntimeCommand{
 		rc("ign", PermEveryone, 0),
 		rc("event", PermEveryone, 0),
 		rc("drop", PermEveryone, 0, "drops"),

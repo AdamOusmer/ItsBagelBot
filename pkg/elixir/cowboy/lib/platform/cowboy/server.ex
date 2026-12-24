@@ -31,6 +31,14 @@ defmodule Platform.Cowboy.Server do
   defguardp int_in(value, min, max) when is_integer(value) and value >= min and value <= max
   defguardp non_empty(value) when is_binary(value) and byte_size(value) > 0
 
+  def tls_from_env do
+    case {System.get_env("TLS_CERT_FILE", ""), System.get_env("TLS_KEY_FILE", "")} do
+      {"", ""} -> []
+      {cert, key} when cert != "" and key != "" -> [certfile: cert, keyfile: key]
+      _half_set -> raise "TLS_CERT_FILE and TLS_KEY_FILE must both be set or both empty"
+    end
+  end
+
   def child_spec(opts) do
     validate_options!(opts, @listener_options)
     plug = Keyword.fetch!(opts, :plug)

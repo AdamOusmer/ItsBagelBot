@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, inten
 	before := c.Emitted
 	defer func() { c.CommandAnswered = c.Emitted > before }()
 	input, name, owners := intent.input, intent.name, intent.owners
-	if c.Env.Origin == "trial" && !trialCommand(owners, name) {
+	if c.Env.Trial() && !trialCommand(owners) {
 		return nil
 	}
 	c.Command = name
@@ -35,7 +36,7 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, inten
 		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: intent.num, args: input.args}, emit)
 		return p.finishBaked(ctx, c, bakedRun{bc: bc, emittedBefore: emittedBefore, err: err})
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return nil
 	}
 	claimed, err := p.runCustom(ctx, c, input.args, emit)
@@ -61,9 +62,11 @@ func (p *Pipeline) finishBaked(ctx context.Context, c *module.Context, r bakedRu
 	return r.err
 }
 
-func trialCommand(owners []BoundCommand, name string) bool {
-	return (len(owners) > 0 && owners[0].Owner.Trial) || trialReadOnlyCommand(name)
+func trialCommand(owners []BoundCommand) bool {
+	return (len(owners) > 0 && owners[0].Owner.Trial) || slices.ContainsFunc(owners, trialReadOnly)
 }
+
+func trialReadOnly(owner BoundCommand) bool { return owner.Cmd.TrialReadOnly }
 
 func (p *Pipeline) claimOwner(ctx context.Context, intent commandIntent, c *module.Context) (BoundCommand, bool) {
 	owners := intent.owners
@@ -120,19 +123,6 @@ func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *modul
 	}
 }
 
-func trialReadOnlyCommand(name string) bool {
-	// Followage and uptime require registered-channel admission in Outgress.
-	// Trial chat must stop here instead of issuing lookups that cannot succeed.
-	switch name {
-	case "ping", "itsbagelbot", "clip", "accountage",
-		"bagels", "fed", "bagelcount", "bagelboard", "feedboard", "bagellb",
-		"title", "settitle", "game", "setgame", "tags", "settags", "commercial", "ad", "marker":
-		return true
-	default:
-		return false
-	}
-}
-
 type bakedCommand struct {
 	cmd       module.Command
 	num, args string
@@ -180,10 +170,11 @@ func (p *Pipeline) runCustom(ctx context.Context, c *module.Context, args string
 		return false, err
 	}
 
+	required, _ := module.ParsePerm(cc.Perm)
 	pass, err := p.gate(ctx, c, gateRule{
 		name:          strings.ToLower(cc.Name),
 		allowedUserID: cc.AllowedUserID,
-		perm:          module.ParsePerm(cc.Perm),
+		perm:          required,
 		liveOnly:      cc.StreamOnlineOnly,
 		cooldown:      time.Duration(cc.Cooldown) * time.Second,
 		userCooldown:  time.Duration(cc.UserCooldown) * time.Second,
@@ -428,7 +419,7 @@ func (p *Pipeline) gate(ctx context.Context, c *module.Context, r gateRule) (boo
 		p.recordBlocked(ctx, c, "offline", err)
 		return false, err
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return true, nil
 	}
 	ok, err := p.cooldownOK(ctx, c, r)
@@ -449,7 +440,7 @@ func (p *Pipeline) liveOK(ctx context.Context, c *module.Context, liveOnly bool)
 	if !liveOnly {
 		return true, nil
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return p.live.IsLive(ctx, c.BroadcasterID)
 	}
 	return p.live.IsLiveAdmitted(ctx, c.BroadcasterID)

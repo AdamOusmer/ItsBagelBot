@@ -73,7 +73,7 @@ func SubscribeChatters(nc *nats.Conn, tw *twitch.Client, botID, prefix, queueGro
 		var req manage.ChattersRequest
 		var reply manage.ChattersReply
 		if err := codec.Unmarshal(msg.Data, &req); err != nil {
-			reply = manage.ChattersReply{Error: "bad request", ErrorCode: "invalid"}
+			reply = manage.ChattersReply{Error: "bad request", ErrorCode: manage.ChattersInvalid}
 		} else {
 			reply = c.handleGet(ctx, req)
 		}
@@ -161,14 +161,14 @@ func validWatchRequest(req manage.ChattersRequest) bool {
 }
 func (c *chatters) watchContext(parent context.Context, req manage.ChattersRequest) (context.Context, context.CancelFunc, error) {
 	if c.botID == "" {
-		return nil, nil, &twitch.AdmissionError{Code: "invalid"}
+		return nil, nil, &twitch.AdmissionError{Code: manage.ChattersInvalid}
 	}
 	if !validWatchRequest(req) {
-		return nil, nil, &twitch.AdmissionError{Code: "invalid"}
+		return nil, nil, &twitch.AdmissionError{Code: manage.ChattersInvalid}
 	}
 	deadline := time.UnixMilli(req.DeadlineUnixMilli)
 	if !deadline.After(c.now()) {
-		return nil, nil, &twitch.AdmissionError{Code: "expired"}
+		return nil, nil, &twitch.AdmissionError{Code: manage.ChattersExpired}
 	}
 	deadline = minDeadline(deadline, c.now().Add(chattersHandleTimeout))
 	ctx, cancel := context.WithDeadline(parent, deadline)
@@ -193,7 +193,7 @@ func (c *chatters) preflight(ctx context.Context, req manage.ChattersRequest) er
 		return err
 	}
 	if !active {
-		return &twitch.AdmissionError{Code: "inactive"}
+		return &twitch.AdmissionError{Code: manage.ChattersInactive}
 	}
 	return nil
 }
@@ -214,7 +214,7 @@ func (c *chatters) failedReply(req manage.ChattersRequest, reply manage.Chatters
 	if errors.As(err, &authorization) {
 		reply.Error = authorization.Error()
 	}
-	reply.MissingScope = code == "authorization"
+	reply.MissingScope = code == manage.ChattersAuthorization
 	if !retryAt.IsZero() {
 		reply.RetryAtUnixMilli = retryAt.UnixMilli()
 	}
@@ -222,7 +222,7 @@ func (c *chatters) failedReply(req manage.ChattersRequest, reply manage.Chatters
 	return reply
 }
 func (c *chatters) logQuotaRejection(req manage.ChattersRequest, reply manage.ChattersReply) {
-	if reply.ErrorCode != "rate_limited" {
+	if reply.ErrorCode != manage.ChattersRateLimited {
 		return
 	}
 	if c.log == nil {
@@ -314,10 +314,10 @@ func (c *chatters) collectViewerReply(ctx context.Context, req manage.ChattersRe
 }
 func (c *chatters) viewerContext(parent context.Context, req manage.ChattersRequest) (context.Context, context.CancelFunc, error) {
 	if !validBroadcaster(req.BroadcasterID) {
-		return nil, nil, &twitch.AdmissionError{Code: "invalid"}
+		return nil, nil, &twitch.AdmissionError{Code: manage.ChattersInvalid}
 	}
 	if c.botID == "" {
-		return nil, nil, &twitch.AdmissionError{Code: "invalid"}
+		return nil, nil, &twitch.AdmissionError{Code: manage.ChattersInvalid}
 	}
 	deadline := c.now().Add(viewerChattersTimeout)
 	if req.DeadlineUnixMilli > 0 {
@@ -389,7 +389,7 @@ func (c *chatters) tenantReady(ctx context.Context, req manage.ChattersRequest) 
 		return c.unavailable()
 	}
 	if !active {
-		return &twitch.AdmissionError{Code: "inactive"}
+		return &twitch.AdmissionError{Code: manage.ChattersInactive}
 	}
 	return nil
 }
@@ -433,7 +433,7 @@ func (c *chatters) payTenant(ctx context.Context, id string) error {
 		return c.unavailable()
 	}
 	if !allowed {
-		return &twitch.AdmissionError{Code: "rate_limited", RetryAt: c.now().Add(2 * time.Second)}
+		return &twitch.AdmissionError{Code: manage.ChattersRateLimited, RetryAt: c.now().Add(2 * time.Second)}
 	}
 	return nil
 }
@@ -449,7 +449,7 @@ func (c *chatters) payQuotas(ctx context.Context, share, shared ratelimit.Reques
 		return c.unavailable()
 	}
 	if denied != 0 {
-		return &twitch.AdmissionError{Code: "rate_limited", RetryAt: c.now().Add(time.Second)}
+		return &twitch.AdmissionError{Code: manage.ChattersRateLimited, RetryAt: c.now().Add(time.Second)}
 	}
 	return nil
 }
@@ -457,7 +457,7 @@ func (c *chatters) payQuotas(ctx context.Context, share, shared ratelimit.Reques
 func (c *chatters) providerError(ctx context.Context, identity providerIdentity, err error) error {
 	code, retryAt := c.providerFailure(ctx, identity, err)
 	var authorization *twitch.ChatterAuthorizationError
-	if code == "authorization" && errors.As(err, &authorization) {
+	if code == manage.ChattersAuthorization && errors.As(err, &authorization) {
 		return authorization
 	}
 	return &twitch.AdmissionError{Code: code, RetryAt: retryAt}
@@ -465,9 +465,9 @@ func (c *chatters) providerError(ctx context.Context, identity providerIdentity,
 
 // Only actual provider feedback establishes token-wide cooldown; quota denials
 // and canceled work cannot masquerade as a provider observation.
-func (c *chatters) providerFailure(ctx context.Context, identity providerIdentity, err error) (string, time.Time) {
+func (c *chatters) providerFailure(ctx context.Context, identity providerIdentity, err error) (manage.ChattersCode, time.Time) {
 	if persistErr := c.persistUnobservedReset(ctx, identity, err); persistErr != nil {
-		return "unavailable", c.now().Add(time.Second)
+		return manage.ChattersUnavailable, c.now().Add(time.Second)
 	}
 	return chattersFailure(err, c.now())
 }
@@ -493,19 +493,19 @@ func (c *chatters) providerIdentity(endpoint string) providerIdentity {
 func (c *chatters) providerCooldown() ProviderCooldown {
 	return ProviderCooldown{RetryAt: c.opts.ProviderRetryAt, ObserveReset: c.opts.ObserveProviderReset}
 }
-func chattersFailure(err error, now time.Time) (string, time.Time) {
+func chattersFailure(err error, now time.Time) (manage.ChattersCode, time.Time) {
 	var admission *twitch.AdmissionError
 	if errors.As(err, &admission) {
 		return admission.Code, admission.RetryAt
 	}
 	if matchesError(err, context.DeadlineExceeded, context.Canceled) {
-		return "expired", time.Time{}
+		return manage.ChattersExpired, time.Time{}
 	}
 	if errors.Is(err, twitch.ErrRepeatedCursor) {
-		return "repeated_cursor", time.Time{}
+		return manage.ChattersRepeatedCursor, time.Time{}
 	}
 	if authorizationFailure(err) {
-		return "authorization", time.Time{}
+		return manage.ChattersAuthorization, time.Time{}
 	}
 	return chatterStatusFailure(err, now)
 }
@@ -523,19 +523,19 @@ func authorizationFailure(err error) bool {
 	}
 	return twitch.GrantDead(err)
 }
-func chatterStatusFailure(err error, now time.Time) (string, time.Time) {
+func chatterStatusFailure(err error, now time.Time) (manage.ChattersCode, time.Time) {
 	var status *twitch.StatusError
 	if !errors.As(err, &status) {
-		return "unavailable", now.Add(time.Second)
+		return manage.ChattersUnavailable, now.Add(time.Second)
 	}
 	switch status.Status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return "authorization", time.Time{}
+		return manage.ChattersAuthorization, time.Time{}
 	case http.StatusBadRequest:
-		return "invalid", time.Time{}
+		return manage.ChattersInvalid, time.Time{}
 	case http.StatusTooManyRequests:
-		return "rate_limited", now.Add(time.Second)
+		return manage.ChattersRateLimited, now.Add(time.Second)
 	default:
-		return "unavailable", now.Add(time.Second)
+		return manage.ChattersUnavailable, now.Add(time.Second)
 	}
 }

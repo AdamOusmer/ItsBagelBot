@@ -16,7 +16,7 @@ import (
 )
 
 func TestGiveawayLimitPins(t *testing.T) {
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	pins := []struct {
 		name string
 		got  any
@@ -60,7 +60,7 @@ func TestGiveawayLimitPins(t *testing.T) {
 }
 
 func TestGiveawayRuleNumbersAreDerivedFromTheLimits(t *testing.T) {
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	want := []catalog.GiveawayRuleNumber{
 		{Key: "min_points", Max: l.MaxPoints},
 		{Key: "min_watch_seconds", Max: l.MaxWatchHours * 3600},

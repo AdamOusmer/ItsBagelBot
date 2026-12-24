@@ -12,10 +12,12 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
+	"ItsBagelBot/internal/utils"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/pkg/codec"
 
+	"github.com/google/uuid"
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 )
@@ -35,6 +37,10 @@ const (
 	duelDrawLockTTL = 10 * time.Second
 	duelStateTTL    = 12 * time.Hour
 	duelReceiptTTL  = 24 * time.Hour
+
+	// Must stay well under duelDrawLockTTL, or a second resolver can pay the same round.
+	duelCloseWindow = 4 * time.Second
+	duelRetryPause  = 100 * time.Millisecond
 )
 
 type DuelKind string
@@ -173,22 +179,21 @@ type ValkeyDuelStore struct {
 	client    valkey.Client
 	cfg       DuelConfig
 	log       *zap.Logger
+
+	closeWindow time.Duration
 }
 
 func NewValkeyDuelStore(client valkey.Client, cfg DuelConfig, log *zap.Logger) *ValkeyDuelStore {
 	if log == nil {
 		log = zap.NewNop()
 	}
-	return &ValkeyDuelStore{client: pkg_valkey.Primary(client), cfg: cfg, log: log}
+	return &ValkeyDuelStore{client: pkg_valkey.Primary(client), cfg: cfg, log: log, closeWindow: duelCloseWindow}
 }
 
-func (s *ValkeyDuelStore) holdSection(ctx context.Context, broadcasterID uint64) bool {
-	won, err := pkg_valkey.ClaimOnce(ctx, s.client, duelKey(duelDrawPrefix, broadcasterID), duelDrawLockTTL)
-	return err == nil && won
-}
-
-func (s *ValkeyDuelStore) releaseSection(ctx context.Context, broadcasterID uint64) {
-	_ = pkg_valkey.DelKeys(ctx, s.client, duelKey(duelDrawPrefix, broadcasterID))
+func (s *ValkeyDuelStore) holdSection(ctx context.Context, broadcasterID uint64) (pkg_valkey.OwnerLock, bool) {
+	lock := pkg_valkey.NewOwnerLock(s.client, duelKey(duelDrawPrefix, broadcasterID), uuid.NewString())
+	won, err := lock.Acquire(ctx, duelDrawLockTTL)
+	return lock, err == nil && won
 }
 
 func (s *ValkeyDuelStore) Open(ctx context.Context, broadcasterID uint64, spec DuelOpenSpec) (DuelOpenResult, error) {
@@ -278,12 +283,12 @@ func (s *ValkeyDuelStore) Join(ctx context.Context, broadcasterID uint64, who Du
 		return res, fmt.Errorf("duel: join stake invalid (%d)", stake)
 	}
 
-	st, busy := s.beginResolution(ctx, broadcasterID)
+	st, lock, busy := s.beginResolution(ctx, broadcasterID)
 	if busy {
 		res.Busy = true
 		return res, nil
 	}
-	defer s.releaseSection(ctx, broadcasterID)
+	defer lock.Release(ctx)
 	if st == nil {
 		return res, nil
 	}
@@ -373,21 +378,22 @@ func (s *ValkeyDuelStore) stateOf(ctx context.Context, broadcasterID uint64) *Du
 	return &st
 }
 
-func (s *ValkeyDuelStore) beginResolution(ctx context.Context, broadcasterID uint64) (*DuelState, bool) {
-	if !s.holdSection(ctx, broadcasterID) {
-		return nil, true
+func (s *ValkeyDuelStore) beginResolution(ctx context.Context, broadcasterID uint64) (*DuelState, pkg_valkey.OwnerLock, bool) {
+	lock, held := s.holdSection(ctx, broadcasterID)
+	if !held {
+		return nil, lock, true
 	}
-	return s.stateOf(ctx, broadcasterID), false
+	return s.stateOf(ctx, broadcasterID), lock, false
 }
 
 func (s *ValkeyDuelStore) Accept(ctx context.Context, broadcasterID uint64, who DuelParty) (DuelAcceptResult, error) {
 	res := DuelAcceptResult{}
-	st, busy := s.beginResolution(ctx, broadcasterID)
+	st, lock, busy := s.beginResolution(ctx, broadcasterID)
 	if busy {
 		res.Busy = true
 		return res, nil
 	}
-	defer s.releaseSection(ctx, broadcasterID)
+	defer lock.Release(ctx)
 	if st == nil {
 		return res, nil
 	}
@@ -409,7 +415,12 @@ func (s *ValkeyDuelStore) Accept(ctx context.Context, broadcasterID uint64, who 
 		return res, nil
 	}
 
-	receipt, balance, payErr := s.settleChallenge(ctx, broadcasterID, st)
+	receipt, winner := flipChallenge(st)
+	if err := s.teardown(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt, true); err != nil {
+		s.refund(ctx, broadcasterID, who.stake(st.OpenerStake))
+		return res, err
+	}
+	balance, payErr := s.payWinner(ctx, broadcasterID, winner)
 	res.Unpaid = payErr != nil
 	res.Accepted = true
 	res.Winner, res.Loser, res.Pot, res.Stake = receipt.Winner, receipt.Loser, receipt.Pot, st.OpenerStake
@@ -417,18 +428,15 @@ func (s *ValkeyDuelStore) Accept(ctx context.Context, broadcasterID uint64, who 
 	return res, nil
 }
 
-func (s *ValkeyDuelStore) settleChallenge(ctx context.Context, broadcasterID uint64, st *DuelState) (DuelReceipt, int64, error) {
+func flipChallenge(st *DuelState) (DuelReceipt, DuelStake) {
 	winner, loser, pot := st.challengedParty(), st.openerParty(), st.OpenerStake*2
 	if FlipDuelCoin() {
 		winner, loser = loser, winner
 	}
-	receipt := DuelReceipt{
+	return DuelReceipt{
 		Outcome: DuelWon, Winner: winner.Login, Loser: loser.Login, Pot: pot,
 		ResolvedAt: time.Now().UnixMilli(),
-	}
-	s.teardown(ctx, broadcasterID, &receipt, true)
-	balance, err := s.payWinner(ctx, broadcasterID, winner.stake(pot))
-	return receipt, balance, err
+	}, winner.stake(pot)
 }
 
 func (s *ValkeyDuelStore) payWinner(ctx context.Context, broadcasterID uint64, entry DuelStake) (int64, error) {
@@ -446,12 +454,12 @@ func challengeAddressed(st *DuelState, who DuelParty) bool {
 
 func (s *ValkeyDuelStore) Decline(ctx context.Context, broadcasterID uint64, who DuelParty) (DuelDeclineResult, error) {
 	res := DuelDeclineResult{}
-	st, busy := s.beginResolution(ctx, broadcasterID)
+	st, lock, busy := s.beginResolution(ctx, broadcasterID)
 	if busy {
 		res.Busy = true
 		return res, nil
 	}
-	defer s.releaseSection(ctx, broadcasterID)
+	defer lock.Release(ctx)
 	if st == nil {
 		return res, nil
 	}
@@ -466,7 +474,9 @@ func (s *ValkeyDuelStore) Decline(ctx context.Context, broadcasterID uint64, who
 		Outcome: DuelDeclined, Loser: st.Challenged, RefundTo: st.Opener, Pot: refund,
 		ResolvedAt: time.Now().UnixMilli(),
 	}
-	s.teardown(ctx, broadcasterID, &receipt, false)
+	if err := s.teardown(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt, false); err != nil {
+		return res, err
+	}
 	s.refund(ctx, broadcasterID, st.openerStake())
 
 	res.Declined = true
@@ -477,12 +487,12 @@ func (s *ValkeyDuelStore) Decline(ctx context.Context, broadcasterID uint64, who
 
 func (s *ValkeyDuelStore) Cancel(ctx context.Context, broadcasterID uint64, who DuelParty, moderator bool) (DuelCancelResult, error) {
 	res := DuelCancelResult{}
-	st, busy := s.beginResolution(ctx, broadcasterID)
+	st, lock, busy := s.beginResolution(ctx, broadcasterID)
 	if busy {
 		res.Busy = true
 		return res, nil
 	}
-	defer s.releaseSection(ctx, broadcasterID)
+	defer lock.Release(ctx)
 	if st == nil {
 		return res, nil
 	}
@@ -504,7 +514,9 @@ func (s *ValkeyDuelStore) Cancel(ctx context.Context, broadcasterID uint64, who 
 		Outcome: DuelCanceled, Stakes: ledgerMap(entries), Pot: total,
 		ResolvedAt: time.Now().UnixMilli(),
 	}
-	s.teardown(ctx, broadcasterID, &receipt, len(entries) > 0)
+	if err := s.teardown(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt, len(entries) > 0); err != nil {
+		return res, err
+	}
 	res.Refunded = s.refundAll(ctx, broadcasterID, entries)
 	res.Cancelled = true
 	res.Total = total
@@ -590,7 +602,8 @@ func (s *ValkeyDuelStore) Status(ctx context.Context, broadcasterID uint64) (Due
 	return st, nil
 }
 
-func (s *ValkeyDuelStore) teardown(ctx context.Context, broadcasterID uint64, receipt *DuelReceipt, hasLedger bool) {
+func (s *ValkeyDuelStore) teardown(ctx context.Context, round duelRound, receipt *DuelReceipt, hasLedger bool) error {
+	broadcasterID := round.broadcasterID
 	now := receipt.ResolvedAt
 	lastKey := duelKey(duelLastPrefix, broadcasterID)
 
@@ -607,11 +620,43 @@ func (s *ValkeyDuelStore) teardown(ctx context.Context, broadcasterID uint64, re
 	spec := pkg_valkey.CloseSpec{
 		Receipt: pkg_valkey.Key{Name: lastKey, TTL: duelReceiptTTL}, ReceiptValue: string(blob), Drop: drop, Escrow: escrow,
 	}
-	if err := pkg_valkey.CloseWithReceipt(ctx, s.client, spec); err != nil {
-		s.log.Warn("duel: teardown incomplete", module.BIDField(broadcasterID), zap.Error(err))
-		return
+	return s.closeRound(ctx, round, receipt, func(ctx context.Context) error {
+		return pkg_valkey.CloseWithReceipt(ctx, s.client, spec)
+	})
+}
+
+type duelRound struct {
+	broadcasterID uint64
+	openedAt      int64
+}
+
+// Paying after a failed close pays twice, and giving up on a lost reply pays nobody.
+func (s *ValkeyDuelStore) closeRound(ctx context.Context, round duelRound, receipt *DuelReceipt, run func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, s.closeWindow)
+	defer cancel()
+
+	err := run(ctx)
+	for err != nil && utils.Sleep(ctx, duelRetryPause) == nil {
+		err = s.repeatClose(ctx, round, run)
+	}
+	if err != nil {
+		s.log.Warn("duel: close failed, stakes held", module.BIDField(round.broadcasterID), zap.Error(err))
+		return err
 	}
 	s.recordRound(receipt)
+	return nil
+}
+
+// A lost reply can leave the round closed and the slot reopened, so an unchecked repeat would delete the next duel.
+func (s *ValkeyDuelStore) repeatClose(ctx context.Context, round duelRound, run func(context.Context) error) error {
+	st, found, err := pkg_valkey.ReadJSON[DuelState](ctx, s.client, duelKey(duelStatePrefix, round.broadcasterID))
+	if err != nil {
+		return err
+	}
+	if !found || st.OpenedAt != round.openedAt {
+		return nil
+	}
+	return run(ctx)
 }
 
 func (s *ValkeyDuelStore) StartExpiryWatcher(ctx context.Context) {
@@ -648,38 +693,51 @@ func (s *ValkeyDuelStore) autoResolve(ctx context.Context, broadcasterID uint64)
 	dctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	if !s.holdSection(dctx, broadcasterID) {
-		// The claim delete is required: otherwise the retry expires inside the claim TTL and is dropped.
-		pkg_valkey.RearmAndForget(dctx, s.client, pkg_valkey.RearmSpec{
-			Marker:      pkg_valkey.Key{Name: duelKey(duelDeadlinePrefix, broadcasterID), TTL: 2 * time.Second},
-			MarkerValue: "retry", Forget: duelKey(duelClaimPrefix, broadcasterID),
-		})
+	lock, held := s.holdSection(dctx, broadcasterID)
+	if !held {
+		s.rearm(dctx, broadcasterID)
 		return
 	}
-	defer s.releaseSection(dctx, broadcasterID)
+	defer lock.Release(dctx)
 
 	st := s.stateOf(dctx, broadcasterID)
 	if st == nil {
 		return
 	}
-	switch st.Kind {
-	case DuelChallenge:
-		s.autoNoShow(dctx, broadcasterID, st)
-	default:
-		s.autoDraw(dctx, broadcasterID, st)
+	resolve := s.autoDraw
+	if st.Kind == DuelChallenge {
+		resolve = s.autoNoShow
+	}
+	if resolve(dctx, broadcasterID, st) != nil {
+		s.rearm(dctx, broadcasterID)
 	}
 }
 
-func (s *ValkeyDuelStore) autoDraw(ctx context.Context, broadcasterID uint64, st *DuelState) {
+// A duel left without a deadline never resolves, so the marker is retried until the caller's context ends.
+func (s *ValkeyDuelStore) rearm(ctx context.Context, broadcasterID uint64) {
+	// The claim delete is required: otherwise the retry expires inside the claim TTL and is dropped.
+	spec := pkg_valkey.RearmSpec{
+		Marker:      pkg_valkey.Key{Name: duelKey(duelDeadlinePrefix, broadcasterID), TTL: 2 * time.Second},
+		MarkerValue: "retry", Forget: duelKey(duelClaimPrefix, broadcasterID),
+	}
+	err := pkg_valkey.RearmAndForget(ctx, s.client, spec)
+	for err != nil && utils.Sleep(ctx, duelRetryPause) == nil {
+		err = pkg_valkey.RearmAndForget(ctx, s.client, spec)
+	}
+	if err != nil {
+		s.log.Error("duel: retry not armed, stakes held", module.BIDField(broadcasterID), zap.Error(err))
+	}
+}
+
+func (s *ValkeyDuelStore) autoDraw(ctx context.Context, broadcasterID uint64, st *DuelState) error {
 	m, err := pkg_valkey.HashAll(ctx, s.client, duelKey(duelEntriesPrefix, broadcasterID))
 	if err != nil {
 		s.log.Warn("duel: auto-draw ledger read failed", module.BIDField(broadcasterID), zap.Error(err))
-		return
+		return err
 	}
 	sorted := parseDuelLedger(m)
 	if len(sorted) == 0 {
-		s.refundOnly(ctx, broadcasterID, st, DuelCanceled)
-		return
+		return s.refundOnly(ctx, broadcasterID, st, DuelCanceled)
 	}
 	total := int64(0)
 	for _, e := range sorted {
@@ -695,7 +753,9 @@ func (s *ValkeyDuelStore) autoDraw(ctx context.Context, broadcasterID uint64, st
 		Digest: DigestDuelPool(sorted), SnapKey: snap,
 		ResolvedAt: time.Now().UnixMilli(),
 	}
-	s.teardownWithSnapshot(ctx, broadcasterID, &receipt)
+	if err := s.teardownWithSnapshot(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt); err != nil {
+		return err
+	}
 
 	payout.Stake = total
 	balance, err := s.payWinner(ctx, broadcasterID, payout)
@@ -704,25 +764,33 @@ func (s *ValkeyDuelStore) autoDraw(ctx context.Context, broadcasterID uint64, st
 		balanceToken = strconv.FormatInt(balance, 10)
 	}
 	s.announce(ctx, broadcasterID, func(v duelVoice) string { return duelAutoWonText(v, payout, balanceToken) })
+	return nil
 }
 
-func (s *ValkeyDuelStore) autoNoShow(ctx context.Context, broadcasterID uint64, st *DuelState) {
+func (s *ValkeyDuelStore) autoNoShow(ctx context.Context, broadcasterID uint64, st *DuelState) error {
 	receipt := DuelReceipt{
 		Outcome: DuelNoShow, Loser: st.Challenged, RefundTo: st.Opener, Pot: st.OpenerStake,
 		ResolvedAt: time.Now().UnixMilli(),
 	}
-	s.teardown(ctx, broadcasterID, &receipt, false)
+	if err := s.teardown(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt, false); err != nil {
+		return err
+	}
 	s.refund(ctx, broadcasterID, st.openerStake())
 	s.announce(ctx, broadcasterID, func(v duelVoice) string { return duelNoShowText(v, st) })
+	return nil
 }
 
-func (s *ValkeyDuelStore) refundOnly(ctx context.Context, broadcasterID uint64, st *DuelState, outcome DuelOutcome) {
+func (s *ValkeyDuelStore) refundOnly(ctx context.Context, broadcasterID uint64, st *DuelState, outcome DuelOutcome) error {
 	receipt := DuelReceipt{Outcome: outcome, RefundTo: st.Opener, Pot: st.OpenerStake, ResolvedAt: time.Now().UnixMilli()}
-	s.teardown(ctx, broadcasterID, &receipt, false)
+	if err := s.teardown(ctx, duelRound{broadcasterID, st.OpenedAt}, &receipt, false); err != nil {
+		return err
+	}
 	s.refund(ctx, broadcasterID, st.openerStake())
+	return nil
 }
 
-func (s *ValkeyDuelStore) teardownWithSnapshot(ctx context.Context, broadcasterID uint64, receipt *DuelReceipt) {
+func (s *ValkeyDuelStore) teardownWithSnapshot(ctx context.Context, round duelRound, receipt *DuelReceipt) error {
+	broadcasterID := round.broadcasterID
 	blob, err := codec.Marshal(receipt)
 	if err != nil {
 		s.log.Warn("duel: receipt marshal failed", zap.Error(err))
@@ -731,9 +799,7 @@ func (s *ValkeyDuelStore) teardownWithSnapshot(ctx context.Context, broadcasterI
 	drop := []string{duelKey(duelStatePrefix, broadcasterID), duelKey(duelDeadlinePrefix, broadcasterID)}
 	lastKey := pkg_valkey.Key{Name: duelKey(duelLastPrefix, broadcasterID), TTL: duelReceiptTTL}
 	spec := pkg_valkey.SnapshotReceiptSpec{Escrow: escrow, Receipt: lastKey, ReceiptValue: string(blob), Drop: drop}
-	if err := pkg_valkey.SnapshotThenReceipt(ctx, s.client, spec); err != nil {
-		s.log.Warn("duel: snapshot teardown incomplete", module.BIDField(broadcasterID), zap.Error(err))
-		return
-	}
-	s.recordRound(receipt)
+	return s.closeRound(ctx, round, receipt, func(ctx context.Context) error {
+		return pkg_valkey.SnapshotThenReceipt(ctx, s.client, spec)
+	})
 }

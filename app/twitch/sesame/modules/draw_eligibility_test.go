@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -150,7 +151,7 @@ func (tc drawEligibilityCase) run(t *testing.T) {
 	})}
 	pub := &variablePublisher{}
 	deps := engine.Deps{Draw: store, Eligibility: checker, Pub: pub,
-		Proj: &fakeProj{modules: []projection.ModuleView{{Name: engine.GiveawayModuleName, Configs: tc.config}}},
+		Proj: &fakeProj{modules: []projection.ModuleView{{Name: catalog.ModGiveaway, Configs: tc.config}}},
 		Live: &fakeLive{live: true}, Greet: &fakeGreet{}, Cooldown: engine.NewValkeyCooldown(vc),
 		Special: engine.NewSpecialSet(""), Log: zap.NewNop()}
 	p := engine.NewPipeline(deps, engine.NewRegistry(deps.Log, Draw(deps)), engine.Config{OutgressStandard: "outgress.standard", BotID: "99"})

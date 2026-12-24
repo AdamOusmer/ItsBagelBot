@@ -44,12 +44,10 @@ defmodule Ingress.NatsCredentialsTest do
     assert [%{jwt: "bus-jwt", nkey_seed: "bus-seed"}] = config[:ingress][:nats_bus]
   end
 
-  test "an incomplete pair sends no credentials" do
+  test "an incomplete pair refuses to boot" do
     System.delete_env("NATS_NKEY_SEED")
 
-    config = read_runtime()
-
-    refute Map.has_key?(List.first(config[:ingress][:nats_bus]), :jwt)
+    assert_raise RuntimeError, ~r/must both be set/, &read_runtime/0
   end
 
   defp read_runtime do

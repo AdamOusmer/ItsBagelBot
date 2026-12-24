@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -19,21 +18,9 @@ import (
 	"ItsBagelBot/web/console/consoletest"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/billing"
-	"ItsBagelBot/web/dashboard/routes"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
-
-func init() {
-	want := reflect.ValueOf(billing.Register).Pointer()
-	for _, feature := range routes.AppFeatures {
-		if reflect.ValueOf(feature).Pointer() == want {
-			return
-		}
-	}
-	routes.AppFeatures = append(routes.AppFeatures, billing.Register)
-}
 
 const (
 	checkoutLink = `"checkout_url":"https://checkout.example/basket"`
@@ -131,6 +118,7 @@ var checkoutCases = []checkoutCase{
 	{name: "gift redirects", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "recipient"}, result: "redirected", http: 303},
 	{name: "gift without recipient", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": ""}, result: "rejected", http: 400},
 	{name: "gift bad recipient", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "bad recipient"}, result: "rejected", http: 400},
+	{name: "gift recipient with two ats", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "@@recipient"}, result: "rejected", http: 400},
 	{name: "gift note with link", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "recipient", "message": "https://example.com"}, result: "rejected", http: 400},
 	{name: "gift refused", action: "gift", plan: "gift", basket: refusal("conflict", "refused"), form: map[string]string{"recipient": "recipient"}, result: "rejected", http: 409},
 	{name: "gift provider unavailable", action: "gift", plan: "gift", basket: refusal("unavailable", "provider down"), form: map[string]string{"recipient": "recipient"}, result: "unavailable", http: 409},

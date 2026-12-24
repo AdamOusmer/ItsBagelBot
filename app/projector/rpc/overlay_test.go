@@ -76,7 +76,7 @@ func TestOverlayResolveAllowsByKindAndAlpha(t *testing.T) {
 	customAlpha := testOverlay(6, 46, "custom", "custom-alpha")
 	o := newOverlayFixture(t, system, customFree, customPaid, customAlpha)
 	ctx := t.Context()
-	require.NoError(t, o.f.store.SetUser(ctx, 43, projection.UserProjection{Status: "premium", IsActive: true}))
+	require.NoError(t, o.f.store.SetUser(ctx, 43, projection.UserProjection{Status: "paid", IsActive: true}))
 	require.NoError(t, o.f.store.SetUser(ctx, 46, projection.UserProjection{Status: "free", IsActive: true, Alpha: true}))
 
 	systemUsage := overlaysrpc.Usage{Section: overlaysrpc.SectionSystem, Kind: overlaysrpc.UsagePowered, Variant: overlaysrpc.UsageVariant(overlaysrpc.PoweredClassic)}
@@ -114,10 +114,10 @@ func TestOverlayResolveStopsWhenAlphaIsRevoked(t *testing.T) {
 	for _, item := range []overlaysrpc.Overlay{custom, ranked} {
 		o := newOverlayFixture(t, item)
 		ctx := t.Context()
-		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true, Alpha: true}))
+		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "paid", IsActive: true, Alpha: true}))
 		granted := o.resolve(t, item.TokenHash)
 
-		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "premium", IsActive: true}))
+		require.NoError(t, o.f.store.SetUser(ctx, 47, projection.UserProjection{Status: "paid", IsActive: true}))
 		require.NoError(t, o.f.hub.Publish(invalidate.ScopeUserProjection, 47))
 		revoked := o.resolve(t, item.TokenHash)
 

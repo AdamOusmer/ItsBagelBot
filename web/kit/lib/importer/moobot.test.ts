@@ -8,7 +8,7 @@ import { detectMoobot, MoobotExportError, parseMoobot } from './moobot';
 import { translateTags } from './moobot/tags';
 import type { TagContext } from './moobot/tags';
 import type { ImportDiagnostic, ImportManifest } from './types';
-import { findCollisions, isValidFetchDefName } from './validate';
+import { FETCH_NAME_MAX } from '../engine/fetch-validate';
 
 const here = dirname(import.meta.path);
 
@@ -146,7 +146,10 @@ describe('urlfetch mapping', () => {
       exportWith('a <urlfetch.plain> b <urlfetch.json.3>', 'my cool-cmd')
     );
     expect(manifest.fetches!.length).toBe(2);
-    for (const f of manifest.fetches!) expect(isValidFetchDefName(f.name)).toBe(true);
+    for (const f of manifest.fetches!) {
+      expect(f.name).toMatch(/^[a-z0-9_]+$/);
+      expect(f.name.length).toBeLessThanOrEqual(FETCH_NAME_MAX);
+    }
   });
 
   test('json.N tags map to slug-N; plain and slots coexist as distinct defs', () => {
@@ -189,12 +192,6 @@ describe('urlfetch mapping', () => {
   test('re-import idempotence: same export parses to identical bytes', () => {
     const bytes = exportWith('<urlfetch.plain> <urlfetch.json.1>');
     expect(JSON.stringify(parseMoobot(bytes))).toBe(JSON.stringify(parseMoobot(bytes)));
-  });
-
-  test('slug collisions with existing channel items surface via CollisionRef', () => {
-    const { manifest } = parseMoobot(exportWith('<urlfetch.plain>', 'weather'));
-    expect(findCollisions(['moobot_weather'], manifest)).toEqual([{ kind: 'fetch', name: 'moobot_weather' }]);
-    expect(findCollisions(['nothing-here'], manifest)).toEqual([]);
   });
 
   test(`synthesis stops at the commands cap (${2000}); excess tags degrade to literal+warn`, () => {

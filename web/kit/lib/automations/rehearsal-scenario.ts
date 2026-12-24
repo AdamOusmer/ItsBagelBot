@@ -3,6 +3,7 @@
 
 import { lookupEventKind, type EventField, type EventKind } from './event-kinds';
 import { unescapeWord } from './flow-graph';
+import { PERMS } from '../types';
 import type { Definition, Params } from './types';
 import type { RehearsalScenario, ScenarioField, ScenarioInputField, ScenarioStateField, TriggerMatch } from './rehearsal-types';
 
@@ -10,7 +11,7 @@ const VIEWER: readonly ScenarioField[] = [
   { key: 'user', kind: 'text', default: 'PrincessBarney' },
   { key: 'userId', kind: 'text', default: '40000001' }
 ];
-const ROLE: ScenarioField = { key: 'role', kind: 'role', default: 'viewer', options: ['viewer', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'] };
+const ROLE: ScenarioField = { key: 'role', kind: 'role', default: 'viewer', options: ['viewer', ...PERMS.filter((perm) => perm !== 'everyone')] };
 const BROADCASTER = { role: 'broadcaster', userId: '40000000' } as const;
 const LIVE: ScenarioField = { key: 'live', kind: 'toggle', default: true };
 const TIER: ScenarioField = { key: 'tier', kind: 'select', default: '1000', options: ['1000', '2000', '3000'] };

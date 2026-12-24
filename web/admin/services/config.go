@@ -9,8 +9,9 @@ import (
 
 	"go.laravel.com/config"
 
-	"ItsBagelBot/internal/adminauth"
 	"ItsBagelBot/pkg/env/conf"
+
+	"ItsBagelBot/web/console/platform/boot"
 )
 
 const defaultL1CacheCapacity = 250
@@ -18,6 +19,7 @@ const defaultL1CacheCapacity = 250
 type Subjects struct {
 	Shards, Scale, Autoscale, Trials, Status, User, Auth, Audit, Analytics   string
 	Outgress, OutgressRPC, Notifications, Loyalty, Modules, Health, LiveList string
+	Marketing                                                                string
 }
 
 func pick(env *config.Env, name, fallback string) string {
@@ -34,17 +36,18 @@ func loadSubjects(env *config.Env) Subjects {
 		Autoscale:     pick(env, "NATS_SHARD_AUTOSCALE_SUBJECT", "twitch.ingress.admin.shards.autoscale"),
 		Trials:        pick(env, "NATS_TRIAL_SUBJECT_PREFIX", "twitch.ingress.admin.trials"),
 		Status:        pick(env, "NATS_STATUS_SUBJECT_PREFIX", "twitch.ingress.status"),
-		User:          pick(env, "NATS_ADMIN_USER_SUBJECT_PREFIX", "rpc.admin.user"),
-		Auth:          pick(env, "NATS_ADMIN_AUTH_SUBJECT_PREFIX", adminauth.DefaultAuthPrefix),
-		Audit:         pick(env, "NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix),
-		Analytics:     pick(env, "NATS_ADMIN_ANALYTICS_SUBJECT", "rpc.admin.analytics"),
-		Outgress:      pick(env, "NATS_OUTGRESS_SYSTEM_SUBJECT", "twitch.outgress.system"),
-		OutgressRPC:   pick(env, "NATS_OUTGRESS_RPC_PREFIX", "rpc.outgress"),
-		Notifications: pick(env, "NATS_ADMIN_NOTIFICATIONS_SUBJECT_PREFIX", "rpc.admin.notifications"),
-		Loyalty:       pick(env, "NATS_LOYALTY_SUBJECT_PREFIX", "rpc.loyalty"),
-		Modules:       pick(env, "NATS_MODULES_SUBJECT_PREFIX", "rpc.modules"),
+		User:          boot.Subject(env, conf.AdminUserPrefix),
+		Auth:          boot.Subject(env, conf.AdminAuthPrefix),
+		Audit:         boot.Subject(env, conf.AdminAuditPrefix),
+		Analytics:     boot.Subject(env, conf.AdminAnalyticsSubject),
+		Marketing:     boot.Subject(env, conf.AdminMarketingPrefix),
+		Outgress:      boot.Subject(env, conf.OutgressSystemSubject),
+		OutgressRPC:   boot.Subject(env, conf.OutgressRPCPrefix),
+		Notifications: boot.Subject(env, conf.AdminNotifications),
+		Loyalty:       boot.Subject(env, conf.LoyaltyPrefix),
+		Modules:       boot.Subject(env, conf.ModulesPrefix),
 		Health:        pick(env, "NATS_RPC_HEALTH_PREFIX", "rpc.health"),
-		LiveList:      pick(env, "NATS_BROADCASTER_LIVE_LIST_SUBJECT", "rpc.broadcaster.live.list"),
+		LiveList:      boot.Subject(env, conf.BroadcasterLiveList),
 	}
 }
 

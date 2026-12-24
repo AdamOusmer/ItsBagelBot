@@ -6,6 +6,8 @@ package voiceplan
 import (
 	"slices"
 	"time"
+
+	"ItsBagelBot/internal/domain/account"
 )
 
 type Plan string
@@ -75,18 +77,18 @@ func PlanFor(status, source string, active, banned bool) Plan {
 	if !active || banned {
 		return Free
 	}
-	if status == "vip" {
+	if account.Status(status) == account.VIP {
 		return VIP
 	}
-	if status != "paid" {
+	if account.Status(status) != account.Paid {
 		return Free
 	}
-	switch source {
-	case "tebex":
+	switch account.Source(source) {
+	case account.SourceTebex:
 		return Premium
-	case "giveaway":
+	case account.SourceGiveaway:
 		return Giveaway
-	case "admin":
+	case account.SourceAdmin:
 		return AdminGrant
 	default:
 		return Free

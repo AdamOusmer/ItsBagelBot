@@ -275,7 +275,7 @@ func TestAutomationQueuedStepCountsAsSuccess(t *testing.T) {
 func TestGossipCallsKeepTheRefusalCode(t *testing.T) {
 	nc := bustest.NATS(t)
 	refuse := func(msg *nats.Msg) { _ = msg.Respond([]byte(`{"error":"gone","code":"not_found"}`)) }
-	_, err := nc.Subscribe(gossiprpc.Subject("g", customFetchProvider, customFetchEndpoint), refuse)
+	_, err := nc.Subscribe(gossiprpc.Subject("g", "custom", "fetch"), refuse)
 	require.NoError(t, err)
 	require.NoError(t, nc.Flush())
 	rpc := NewGossipRPC(nc, "g")
@@ -284,7 +284,7 @@ func TestGossipCallsKeepTheRefusalCode(t *testing.T) {
 	assert.True(t, bus.NotFoundReply(err), "%v", err)
 
 	var reply gossiprpc.CustomFetchReply
-	err = rpc.Call(context.Background(), GossipRoute{Provider: customFetchProvider, Endpoint: customFetchEndpoint}, gossiprpc.Request{}, &reply)
+	err = rpc.Call(context.Background(), GossipRoute{Provider: "custom", Endpoint: "fetch"}, gossiprpc.Request{}, &reply)
 	assert.True(t, bus.NotFoundReply(err), "%v", err)
 }
 

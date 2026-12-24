@@ -14,7 +14,7 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { deferred } from '@bagel/kit/inertia';
   import { provideLiveCount } from '#lib/live-count-context';
-  import type { NotificationWire } from '#lib/wire/notifications';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import {
     adminNavGroups,
     adminNavItems,

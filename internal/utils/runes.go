@@ -3,6 +3,21 @@
 
 package utils
 
+import "unicode/utf8"
+
+func TruncateBytes(s string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(s) <= limit {
+		return s
+	}
+	for limit > 0 && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return s[:limit]
+}
+
 // TruncateRunes keeps at most limit runes of s, never splitting one.
 func TruncateRunes(s string, limit int) string {
 	if limit <= 0 {

@@ -2,9 +2,10 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { RehearsalMode } from '../engine/rehearsal';
+import type { Perm } from '../types';
 
 export type ScenarioValue = string | number | boolean;
-export type RehearsalRole = 'viewer' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
+export type RehearsalRole = 'viewer' | Exclude<Perm, 'everyone'>;
 export type RehearsalState = {
   channelVars: Record<string, string>;
   viewerVars: Record<string, string>;

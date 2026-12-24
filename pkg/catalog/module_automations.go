@@ -4,7 +4,7 @@
 package catalog
 
 var automationsModule = ModuleDef{
-	ID:               "automations",
+	ID:               ModAutomations,
 	Beta:             true,
 	Label:            "Automations",
 	Tagline:          "Chain a trigger, conditions and actions the bot runs for you.",

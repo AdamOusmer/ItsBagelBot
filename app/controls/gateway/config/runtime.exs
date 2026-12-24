@@ -23,12 +23,7 @@ parse_keys = fn
     end)
 end
 
-listener_tls =
-  case {System.get_env("TLS_CERT_FILE", ""), System.get_env("TLS_KEY_FILE", "")} do
-    {"", ""} -> []
-    {cert, key} when cert != "" and key != "" -> [certfile: cert, keyfile: key]
-    _ -> raise "TLS_CERT_FILE and TLS_KEY_FILE must both be set or both unset"
-  end
+listener_tls = Platform.Cowboy.Server.tls_from_env()
 
 cookie_key = System.get_env("OVERLAY_COOKIE_KEY")
 
@@ -48,8 +43,7 @@ nats_port = String.to_integer(System.get_env("NATS_PORT", "4222"))
 
 nats_cacerts = Settings.ca_certs()
 
-nats_auth =
-  Settings.credentials(System.get_env("NATS_JWT"), System.get_env("NATS_NKEY_SEED"), strict: true)
+nats_auth = Settings.credentials(System.get_env("NATS_JWT"), System.get_env("NATS_NKEY_SEED"))
 
 if config_env() == :prod and (nats_auth == %{} or is_nil(nats_cacerts)) do
   raise "production requires NATS_JWT, NATS_NKEY_SEED and NATS_CA_PEM"

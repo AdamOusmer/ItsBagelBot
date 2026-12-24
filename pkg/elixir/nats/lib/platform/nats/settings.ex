@@ -14,20 +14,13 @@ defmodule Platform.Nats.Settings do
     end
   end
 
-  def credentials(jwt, seed, opts \\ [])
-
-  def credentials(jwt, seed, _opts) when is_binary(jwt) and is_binary(seed),
+  def credentials(jwt, seed) when is_binary(jwt) and is_binary(seed),
     do: %{jwt: jwt, nkey_seed: seed}
 
-  def credentials(nil, nil, _opts), do: %{}
+  def credentials(nil, nil), do: %{}
 
-  def credentials(_, _, opts) do
-    if Keyword.get(opts, :strict, false) do
-      raise "NATS_JWT and NATS_NKEY_SEED must both be set or both unset"
-    end
-
-    %{}
-  end
+  def credentials(_, _),
+    do: raise("NATS_JWT and NATS_NKEY_SEED must both be set or both unset")
 
   def tls(nil), do: nil
 

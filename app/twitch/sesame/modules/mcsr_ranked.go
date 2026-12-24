@@ -19,7 +19,7 @@ import (
 
 func mcsrEloRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.McsrUserReply
-	h := mcsrCommand(d, mcsrRoute("user"), func(cfg mcsrConfig) string { return cfg.EloEnabled },
+	h := mcsrCommand(d, mcsrRoute(gossiprpc.EndpointUser), func(cfg mcsrConfig) string { return cfg.EloEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			return mcsrEloPalette(call.Ctx, r).ExpandNamespaced("mcsr", orDefault(call.Cfg.EloMessage, defaultMcsrEloTemplate))
 		})
@@ -37,7 +37,7 @@ func mcsrEloPalette(c *module.Context, r *gossiprpc.McsrUserReply) module.String
 }
 
 func mcsrSessionRun(d engine.Deps) module.RunFunc {
-	h := mcsrCommand(d, mcsrRoute("session"), func(cfg mcsrConfig) string { return cfg.SessionEnabled }, mcsrSessionText)
+	h := mcsrCommand(d, mcsrRoute(gossiprpc.EndpointSession), func(cfg mcsrConfig) string { return cfg.SessionEnabled }, mcsrSessionText)
 	h.request = func(call statsCall[mcsrConfig], subject statsSubject) gossiprpc.Request {
 		return gossiprpc.Request{
 			Account:   subject.Account,
@@ -74,7 +74,7 @@ func mcsrSessionPalette(c *module.Context, r *gossiprpc.McsrSessionReply) module
 
 func mcsrLastMatchRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.McsrLastMatchReply
-	h := mcsrCommand(d, mcsrRoute("last_match"), func(cfg mcsrConfig) string { return cfg.LastMatchEnabled },
+	h := mcsrCommand(d, mcsrRoute(gossiprpc.EndpointLastMatch), func(cfg mcsrConfig) string { return cfg.LastMatchEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			if r.Empty {
 				return mcsrEmptyText(call.Ctx, r.Player, "mcsr.lastmatch.empty")
@@ -122,7 +122,7 @@ func mcsrResultWord(c *module.Context, result string) string {
 
 func mcsrRecordRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.McsrRecordReply
-	h := mcsrCommand(d, mcsrRoute("versus"), func(cfg mcsrConfig) string { return cfg.RecordEnabled },
+	h := mcsrCommand(d, mcsrRoute(gossiprpc.EndpointVersus), func(cfg mcsrConfig) string { return cfg.RecordEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			return mcsrRecordTokens.ExpandNamespaced("mcsr", orDefault(call.Cfg.RecordMessage, defaultMcsrRecordTemplate), r)
 		})
@@ -174,7 +174,7 @@ var mcsrRecordTokens = module.TokenExpander[gossiprpc.McsrRecordReply]{
 
 func mcsrLbRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.McsrLeaderboardReply
-	h := mcsrCommand(d, mcsrRoute("leaderboard"), func(cfg mcsrConfig) string { return cfg.LbEnabled },
+	h := mcsrCommand(d, mcsrRoute(gossiprpc.EndpointLeaderboard), func(cfg mcsrConfig) string { return cfg.LbEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			if r.Empty {
 				return mcsrBoardLabel(r.Board) + ": " + i18n.T(call.Ctx.Locale, "mcsr.leaderboard.empty")
@@ -245,7 +245,7 @@ func mcsrFormatLeaderboard(entries []gossiprpc.McsrLeaderboardEntry) string {
 func mcsrRaceRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.McsrWeeklyRaceReply
 	return externalCommand[mcsrConfig, reply]{
-		route:    mcsrRoute("weekly_race"),
+		route:    mcsrRoute(gossiprpc.EndpointWeeklyRace),
 		enabled:  func(cfg mcsrConfig) string { return cfg.RaceEnabled },
 		message:  func(cfg mcsrConfig) string { return cfg.RaceMessage },
 		fallback: defaultMcsrRaceTemplate,
@@ -308,7 +308,7 @@ func mcsrPbRun(d engine.Deps) module.RunFunc {
 
 func mcsrPbRankedHandler(d engine.Deps) statsHandler[mcsrConfig, gossiprpc.McsrUserReply] {
 	type reply = gossiprpc.McsrUserReply
-	return mcsrCommand(d, mcsrRoute("user"), func(cfg mcsrConfig) string { return cfg.PbEnabled },
+	return mcsrCommand(d, mcsrRoute(gossiprpc.EndpointUser), func(cfg mcsrConfig) string { return cfg.PbEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			if r.BestTimeMS <= 0 {
 				return mcsrPbEmptyText(call.Ctx, r.Nickname, "ranked")
@@ -323,7 +323,7 @@ func mcsrPbRankedHandler(d engine.Deps) statsHandler[mcsrConfig, gossiprpc.McsrU
 
 func mcsrPbPacemanHandler(d engine.Deps) statsHandler[mcsrConfig, gossiprpc.PacemanPersonalBestReply] {
 	type reply = gossiprpc.PacemanPersonalBestReply
-	return mcsrCommand(d, pacemanRoute("personal_best"), func(cfg mcsrConfig) string { return cfg.PbEnabled },
+	return mcsrCommand(d, pacemanRoute(gossiprpc.EndpointPersonalBest), func(cfg mcsrConfig) string { return cfg.PbEnabled },
 		func(call statsCall[mcsrConfig], r *reply) string {
 			if r.Empty {
 				return mcsrPbEmptyText(call.Ctx, r.Player, r.Window)

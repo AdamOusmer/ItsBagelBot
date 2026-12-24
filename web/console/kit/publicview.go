@@ -9,6 +9,8 @@ import (
 	"html/template"
 	"net/url"
 	"strings"
+
+	"ItsBagelBot/internal/domain/i18n"
 )
 
 type PublicRequest struct {
@@ -50,7 +52,7 @@ func (p PublicRequest) text(key textKey, pairs ...string) string {
 
 const (
 	siteWeb       = "https://itsbagelbot.com"
-	siteDashboard = "https://dashboard.itsbagelbot.com"
+	siteDashboard = i18n.DashboardURL
 	siteStats     = "https://stats.itsbagelbot.com"
 	siteStatus    = "https://status.itsbagelbot.com"
 	siteDocs      = "https://docs.itsbagelbot.com"

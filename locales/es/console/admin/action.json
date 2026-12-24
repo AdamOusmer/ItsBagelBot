@@ -10,5 +10,15 @@
   "idRequired": "se requiere un ID",
   "cannotGrantRole": "no se puede conceder {role}",
   "countPositive": "la cantidad debe ser un entero positivo",
-  "laneFailed": "{verb} falló: {error}"
+  "laneFailed": "{verb} falló: {error}",
+  "paidGrantNeedsEnd": "una concesión de pago necesita una fecha de fin",
+  "endDateNotFuture": "la fecha de fin debe ser futura",
+  "endDateTooFar": "la fecha de fin es demasiado lejana (máximo 5 años)",
+  "invalidStatus": "estado no válido",
+  "campaignRevisionRequired": "se requiere la revisión de la campaña",
+  "invalidKind": "tipo no válido",
+  "invalidPrNumber": "número de PR no válido",
+  "invalidChangelog": "registro de cambios no válido",
+  "runIdRequired": "se requiere run_id",
+  "invalidStage": "etapa no válida"
 }

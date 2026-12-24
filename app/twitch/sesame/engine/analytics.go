@@ -9,7 +9,9 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
+	modcatalog "ItsBagelBot/pkg/catalog"
 )
 
 func (p *Pipeline) recordAcknowledged(ctx context.Context, env *lane.Envelope, err error) {
@@ -19,7 +21,7 @@ func (p *Pipeline) recordAcknowledged(ctx context.Context, env *lane.Envelope, e
 }
 
 func userChat(env *lane.Envelope) bool {
-	return env.Type == chatType && env.Origin != "trial"
+	return env.Type == eventsub.ChatMessage && !env.Trial()
 }
 
 type processedMetrics struct {
@@ -63,7 +65,7 @@ func activationAge(created, now time.Time) string {
 }
 
 func (bc BoundCommand) analyticsModule() string {
-	if bc.Owner.Name == "" && configurableBuiltin(bc.Cmd.Name) {
+	if bc.Owner.Name == "" && modcatalog.IsBuiltinName(bc.Cmd.Name) {
 		return bc.Cmd.Name
 	}
 	return moduleLabel(bc.Owner)
@@ -101,7 +103,7 @@ func (p *Pipeline) recordProcessedMetrics(ctx context.Context, m processedMetric
 }
 
 func countsOutputs(c *module.Context, emittedBefore int) bool {
-	return c.Env.Origin != "trial" && c.Emitted > emittedBefore
+	return !c.Env.Trial() && c.Emitted > emittedBefore
 }
 
 func (p *Pipeline) recordModuleOutputs(ctx context.Context, c *module.Context, label string, emittedBefore int) {
@@ -113,7 +115,7 @@ func (p *Pipeline) recordModuleOutputs(ctx context.Context, c *module.Context, l
 }
 
 func (p *Pipeline) recordBlocked(ctx context.Context, c *module.Context, reason string, err error) {
-	if c.Env.Origin != "trial" && err == nil {
+	if !c.Env.Trial() && err == nil {
 		p.analytics.AddContext(ctx, catalog.CommandBlocked, 1, reason)
 	}
 }

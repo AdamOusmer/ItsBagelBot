@@ -11,6 +11,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,7 +61,7 @@ func TestRecipeSpeakStaysPremiumOnPublicRecipes(t *testing.T) {
 }
 
 func (tc speakCase) run(t *testing.T) {
-	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}}
+	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}}
 	reader.premium.Store(tc.premium)
 	sink := &speechSink{enabled: !tc.noMinutes}
 	runs := &autoRunLog{}

@@ -27,9 +27,10 @@ export const STAGES_FOR: Record<RunKind, readonly StageId[]> = {
 
 export type StageState = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
 
-export type RunState = 'running' | 'waiting' | 'succeeded' | 'failed' | 'cancelled' | 'verify_failed';
+export const RUN_STATES = ['running', 'waiting', 'succeeded', 'failed', 'cancelled'] as const;
+export type RunState = (typeof RUN_STATES)[number];
 
-export const TERMINAL_RUN_STATES: readonly RunState[] = ['succeeded', 'failed', 'cancelled', 'verify_failed'];
+export const TERMINAL_RUN_STATES: readonly RunState[] = ['succeeded', 'failed', 'cancelled'];
 
 export type Progress = { done: number; total: number };
 
@@ -44,28 +45,19 @@ export type DeployItem = {
 
 export type DeployLink = { label: string; url: string };
 
-export type FailureCode =
-  | 'lock_held'
-  | 'cluster_unreachable'
-  | 'not_settled'
-  | 'checks_failed'
-  | 'lint_refused'
-  | 'not_mergeable'
-  | 'behind_limit'
-  | 'build_failed'
-  | 'digest_refused'
-  | 'apply_refused'
-  | 'apply_failed'
-  | 'unschedulable'
-  | 'crash_loop'
-  | 'image_pull'
-  | 'timeout'
-  | 'verify_failed'
-  | 'github'
-  | 'kube'
-  | 'internal';
+export const FAILURE_CODES = [
+  'checks_failed',
+  'not_mergeable',
+  'behind_limit',
+  'build_failed',
+  'digest_refused',
+  'github',
+  'internal',
+] as const;
+export type FailureCode = (typeof FAILURE_CODES)[number];
 
-export type FailureAction = 'resume' | 'rerun_failed_jobs' | 'rollback' | 'cancel';
+export const FAILURE_ACTIONS = ['resume', 'rerun_failed_jobs', 'rollback', 'cancel'] as const;
+export type FailureAction = (typeof FAILURE_ACTIONS)[number];
 
 export type DeployFailure = {
   code: FailureCode;
@@ -84,7 +76,6 @@ export type DeployStage = {
   links?: DeployLink[];
   failure?: DeployFailure;
   waiting?: string;
-  needs_approval?: string;
   attempts?: number;
 };
 

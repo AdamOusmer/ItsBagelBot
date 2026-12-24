@@ -98,7 +98,7 @@ func TestSelectionCases(t *testing.T) {
 		{"locale embed", []string{"locales/embed.go"}, []string{"users"}, fakeSources},
 		{"console catalog", []string{"locales/en/console/main.json"}, consoles, failProbe},
 		{"website catalog", []string{"locales/en/website/home.json"}, []string{}, failProbe},
-		{"shared Elixir", []string{"pkg/elixir/nats/lib/nats.ex", "pkg/elixir/new_relic/lib/nr.ex", "pkg/elixir/cache/lib/cache.ex", "pkg/elixir/cowboy/lib/cowboy.ex", "pkg/elixir/startup/lib/startup.ex"}, elixir, failProbe},
+		{"shared Elixir", []string{"pkg/elixir/nats/lib/nats.ex", "pkg/elixir/new_relic/lib/nr.ex", "pkg/elixir/cache/lib/cache.ex", "pkg/elixir/cowboy/lib/cowboy.ex", "pkg/elixir/startup/lib/startup.ex", "pkg/elixir/chat_contract/lib/chat_contract.ex"}, elixir, failProbe},
 		{"shared Elixir policy", []string{"pkg/elixir/policy/paths.exs"}, elixir, failProbe},
 		{"ingress valkey", []string{"pkg/elixir/valkey/lib/valkey.ex"}, []string{"twitch-ingress"}, failProbe},
 		{"ingress websocket", []string{"pkg/elixir/websocket/lib/ws.ex"}, []string{"twitch-ingress"}, failProbe},

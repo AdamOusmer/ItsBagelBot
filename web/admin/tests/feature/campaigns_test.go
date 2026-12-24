@@ -27,7 +27,7 @@ func TestCampaignActions(t *testing.T) {
 		{
 			name: "creating a draft saves an empty campaign", role: adminauth.Admin, path: "/campaigns?/create",
 			form: url.Values{"name": {"  Launch  "}}, replies: saved, status: http.StatusOK,
-			json: map[string]any{"action.ok": true, "campaign.id": 4}, sent: map[string]string{campaignSave: `"name":"Launch"`},
+			json: map[string]any{"action.ok": true, "campaign.id": 4}, sent: map[string]string{campaignSave: `"name":"Launch","content":{}`},
 		},
 		{
 			name: "a blank name never reaches the service", role: adminauth.Admin, path: "/campaigns?/create",

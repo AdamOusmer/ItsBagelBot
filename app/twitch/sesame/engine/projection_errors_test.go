@@ -73,7 +73,7 @@ func TestCounterBumpSkipsWhileScopeIsUnknown(t *testing.T) {
 
 	_, _ = store.CounterBump(ctx, bump)
 	require.NotEmpty(t, writes.issued())
-	require.Contains(t, writes.issued()[0], loyalCounterViewerPrefix, "the retried lookup routes the bump to the viewer key")
+	require.Contains(t, writes.issued()[0], "loyal:cnt:v:", "the retried lookup routes the bump to the viewer key")
 	require.EqualValues(t, 2, served.Load())
 }
 

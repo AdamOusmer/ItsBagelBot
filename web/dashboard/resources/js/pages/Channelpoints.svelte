@@ -29,6 +29,7 @@
     actionPayload,
     type ActionOk
   } from '@bagel/kit';
+  import { MOD } from '@bagel/kit/catalog';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import RewardRow from '#lib/components/channelpoints/RewardRow.svelte';
   import { namespaceRewardMessage, rewardDraftFrom, rewardErrors } from '#lib/components/channelpoints/reward-draft';
@@ -211,7 +212,7 @@
 </script>
 
 <section class="screen active rewards" aria-label={t('channelpoints.eyebrow')} use:warmOnIntent={[loadRewardEditor]}>
-  <ModulePageHead id="channelpoints" description={t('channelpoints.description')}>
+  <ModulePageHead id={MOD.channelpoints} description={t('channelpoints.description')}>
     {t('channelpoints.titlePre')}<em>{t('channelpoints.titleEm')}</em>
     {#snippet trailing()}
       <MasterToggle

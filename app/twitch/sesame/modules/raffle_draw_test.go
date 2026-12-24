@@ -20,6 +20,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -69,8 +70,8 @@ func newRaffleFixture(t *testing.T, loyaltyOn, paused bool) raffleFixture {
 	log := zap.NewNop()
 	client := valkeytest.Spawn(t)
 	proj := &fakeProj{modules: []projection.ModuleView{
-		{Name: engine.LoyaltyModuleName, IsEnabled: loyaltyOn},
-		{Name: raffleModuleName, IsEnabled: true, Configs: []byte(raffleJoinOn)},
+		{Name: catalog.ModLoyalty, IsEnabled: loyaltyOn},
+		{Name: catalog.ModRaffle, IsEnabled: true, Configs: []byte(raffleJoinOn)},
 	}}
 	pay := &rafflePayCapture{payments: make(map[draw.PaymentKey]draw.Payment)}
 	notice := &variablePublisher{}
@@ -211,8 +212,8 @@ func TestRaffleAnnouncementsRespectSettings(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			proj := &fakeProj{modules: []projection.ModuleView{
-				{Name: engine.LoyaltyModuleName, IsEnabled: false, Configs: []byte(`{"pointsName":"bagels"}`)},
-				{Name: raffleModuleName, IsEnabled: true, Configs: []byte(tc.config)},
+				{Name: catalog.ModLoyalty, IsEnabled: false, Configs: []byte(`{"pointsName":"bagels"}`)},
+				{Name: catalog.ModRaffle, IsEnabled: true, Configs: []byte(tc.config)},
 			}}
 			out := &variablePublisher{}
 			announcer := engine.NewDrawAnnouncer(engine.AnnouncementConfig{Proj: proj, Pub: out}, zap.NewNop(), nil)

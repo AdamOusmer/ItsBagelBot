@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/pkg/bus"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

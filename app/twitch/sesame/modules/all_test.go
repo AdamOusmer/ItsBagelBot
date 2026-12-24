@@ -89,7 +89,7 @@ func TestEveryRegisteredModuleIsInTheCatalogRegistry(t *testing.T) {
 // The pipeline derives its automations premium gate from this chat entry; losing it would run saved recipes for free accounts.
 func TestAutomationsBetaGateIsVisibleOnChat(t *testing.T) {
 	reg, _ := allRegistry(t)
-	i := slices.IndexFunc(reg.For("channel.chat.message"), func(m module.Module) bool { return m.Name == engine.AutomationsModuleName })
+	i := slices.IndexFunc(reg.For("channel.chat.message"), func(m module.Module) bool { return m.Name == catalog.ModAutomations })
 	require.GreaterOrEqual(t, i, 0)
 	assert.True(t, reg.For("channel.chat.message")[i].Beta)
 }
@@ -98,7 +98,7 @@ func TestDrawClaimsStandaloneJoinBeforeQueue(t *testing.T) {
 	reg, _ := allRegistry(t)
 	bound, ok := reg.Command("join")
 	require.True(t, ok)
-	assert.Equal(t, drawModuleName, bound.Owner.Name)
+	assert.Equal(t, catalog.ModDraw, bound.Owner.Name)
 	assert.True(t, bound.Cmd.Yield)
 }
 

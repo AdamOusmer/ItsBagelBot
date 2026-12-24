@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -34,21 +35,23 @@ var (
 const roleModerator = 3
 const roleLeadModerator = 4
 
-var requiredTrigger = map[string]string{
-	"delete_message": "command",
-	"redemption":     "reward",
+var requiredTrigger = map[string]TriggerType{
+	"delete_message": TriggerCommand,
+	"redemption":     TriggerReward,
 }
 
-type triggerShape struct{ typ, kind string }
+type triggerShape struct {
+	typ  TriggerType
+	kind string
+}
 
 var viewerlessTriggers = map[triggerShape]struct{}{
-	{typ: "countdown"}:                     {},
-	{typ: "timer"}:                         {},
-	{typ: "event", kind: "stream.online"}:  {},
-	{typ: "event", kind: "stream.offline"}: {},
-
-	{typ: "event", kind: "channel.ad_break.begin"}: {},
-	{typ: "event", kind: "channel.update"}:         {},
+	{typ: TriggerCountdown}:                                 {},
+	{typ: TriggerTimer}:                                     {},
+	{typ: TriggerEvent, kind: eventsub.StreamOnline}:        {},
+	{typ: TriggerEvent, kind: eventsub.StreamOffline}:       {},
+	{typ: TriggerEvent, kind: eventsub.ChannelAdBreakBegin}: {},
+	{typ: TriggerEvent, kind: eventsub.ChannelUpdate}:       {},
 }
 
 var actionRole = map[string]int{
@@ -195,7 +198,7 @@ func IsBranching(typ string) bool {
 func (c chk) triggerMismatch(a Action) bool {
 	switch a.Type {
 	case "unban_resolve":
-		return c.trigger != "event" || c.kind != "channel.unban_request.create"
+		return c.trigger != TriggerEvent || c.kind != eventsub.ChannelUnbanRequest
 	case "points_add", "points_set", "points_spend":
 		_, viewerless := viewerlessTriggers[triggerShape{typ: c.trigger, kind: c.kind}]
 		return viewerless && pointsTargetViewer(a)
@@ -222,7 +225,7 @@ func whoIsViewer(raw codec.RawMessage) bool {
 
 func (c chk) permMissing(a Action) bool {
 	role, ok := actionRole[a.Type]
-	if !ok || c.trigger != "command" {
+	if !ok || c.trigger != TriggerCommand {
 		return false
 	}
 	return c.perm < role && !selfTargeted(a)
@@ -257,12 +260,12 @@ func (a Action) Nested() [][]Action {
 
 func init() {
 	triggerRegistry = map[string]entry{
-		"command":   register(checkCommand),
-		"event":     register(checkEvent),
-		"timer":     register(checkTimer),
-		"reward":    register(checkReward),
-		"manual":    register(checkEmpty),
-		"countdown": register(checkCountdownTrigger),
+		string(TriggerCommand):   register(checkCommand),
+		string(TriggerEvent):     register(checkEvent),
+		string(TriggerTimer):     register(checkTimer),
+		string(TriggerReward):    register(checkReward),
+		string(TriggerManual):    register(checkEmpty),
+		string(TriggerCountdown): register(checkCountdownTrigger),
 	}
 	registerConditions()
 	actionRegistry = map[string]entry{
@@ -346,7 +349,7 @@ func registerConditions() {
 }
 
 func eventKindOf(t Trigger) string {
-	if t.Type != "event" {
+	if t.Type != TriggerEvent {
 		return ""
 	}
 	p, err := DecodeParams[EventTrigger](t.Params)

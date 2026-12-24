@@ -5,10 +5,10 @@ defmodule Ingress.ChatFork.Publisher do
   use GenServer
 
   alias Ingress.Metrics
-  alias Ingress.Nats.CohortSender
+  alias Ingress.Nats.{CohortSender, Connections}
   alias Platform.Sift
 
-  @connection :gnat_bus
+  @connection Connections.bus()
   @fresh_ms 3_000
   @publish_timeout_ms 1_000
   @batch_size 256

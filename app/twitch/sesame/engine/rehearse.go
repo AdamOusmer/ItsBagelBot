@@ -115,10 +115,18 @@ func (r *rehearsalRun) newRun(plan *automation.Plan) *AutomationRun {
 	}
 	return &AutomationRun{
 		Plan: plan, BroadcasterID: rehearsalBroadcaster, Channel: strconv.Itoa(rehearsalBroadcaster), ID: r.id, Source: "rehearsal", Locale: r.locale,
-		Env: r.envelope(), DetachedRole: module.ParsePerm(s.Role),
+		Env: r.envelope(), DetachedRole: heldRole(s.Role),
 		Viewer: Viewer{ID: viewerID, Login: strings.ToLower(s.User), Name: s.User},
 		Args:   s.Args, ArgMap: argMap, Event: event, Locals: map[string]string{}, Tree: new(runTree),
 	}
+}
+
+func heldRole(raw string) module.Role {
+	role, ok := module.ParsePerm(raw)
+	if !ok {
+		return module.RoleEveryone
+	}
+	return role
 }
 
 func (r *rehearsalRun) envelope() *lane.Envelope {

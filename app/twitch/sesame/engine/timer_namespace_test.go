@@ -50,10 +50,10 @@ func TestTimerNamespacesUseLoadedPremiumStatusAndConfiguredAccount(t *testing.T)
 		name, account, status, want string
 		active                      bool
 	}{
-		{name: "premium configured account", account: "Feinberg", status: "premium", active: true, want: "Feinberg/premium"},
+		{name: "premium configured account", account: "Feinberg", status: "paid", active: true, want: "Feinberg/premium"},
 		{name: "standard configured account", account: "Feinberg", status: "standard", active: true, want: "Feinberg/standard"},
-		{name: "inactive premium account", account: "Feinberg", status: "premium", active: false, want: "Feinberg/standard"},
-		{name: "timer has no implicit account", status: "premium", active: true, want: "unavailable/premium"},
+		{name: "inactive premium account", account: "Feinberg", status: "paid", active: false, want: "Feinberg/standard"},
+		{name: "timer has no implicit account", status: "paid", active: true, want: "unavailable/premium"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reads := 0

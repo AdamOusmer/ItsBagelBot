@@ -54,7 +54,7 @@ func TestWidgetSettingsTableCoversEveryKind(t *testing.T) {
 	require.NoError(t, codec.Unmarshal(fixture(t, "widget-settings.json"), &pinned))
 
 	kinds := []string{string(overlays.TemplateMCSR)}
-	for _, kind := range overlays.WidgetKinds {
+	for _, kind := range overlays.WidgetKinds() {
 		kinds = append(kinds, string(kind))
 	}
 

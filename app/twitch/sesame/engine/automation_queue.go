@@ -11,6 +11,7 @@ import (
 	"time"
 
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/idempotency"
 	"ItsBagelBot/pkg/monitor"
 
@@ -234,7 +235,7 @@ func (p *Pipeline) waitQueueTurn(ctx context.Context, run *AutomationRun, turn q
 	defer stopHalt()
 	wait := queueWait{p: p, seat: turn.seat, position: turn.position, healthyAt: time.Now()}
 	for {
-		if !sleepContext(waitCtx, p.queueTiming.pollAfter(wait.position)) {
+		if utils.Sleep(waitCtx, p.queueTiming.pollAfter(wait.position)) != nil {
 			return p.queueWaitEnd(waitCtx, run)
 		}
 		if reason, settled := wait.check(waitCtx); settled {

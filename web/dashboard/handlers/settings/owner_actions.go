@@ -79,7 +79,10 @@ func signOutEverywhere(c *call) *web.Response {
 }
 
 func createGrant(c *call) (*web.Response, error) {
-	sections := c.form.sections()
+	sections, err := c.sections()
+	if err != nil {
+		return nil, err
+	}
 	if len(sections) == 0 {
 		return c.fail(http.StatusBadRequest, "Pick at least one section."), nil
 	}
@@ -96,7 +99,10 @@ func updateSections(c *call) (*web.Response, error) {
 	if c.form.Token == "" {
 		return c.fail(http.StatusBadRequest, "Missing grant."), nil
 	}
-	sections := c.form.sections()
+	sections, err := c.sections()
+	if err != nil {
+		return nil, err
+	}
 	if len(sections) == 0 {
 		return c.fail(http.StatusBadRequest, "Pick at least one section."), nil
 	}

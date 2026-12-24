@@ -15,6 +15,7 @@ import (
 	projectorrpc "ItsBagelBot/internal/domain/rpc/projector"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/monitor"
 
 	"github.com/nats-io/nats.go"
@@ -210,7 +211,7 @@ func mergeModuleSnapshot(current map[string]projection.ModuleView, fetchedRows [
 		return fetchedRows, ""
 	}
 	incoming := projection.ModuleMap(fetchedRows)
-	known, fetched := current["loyalty"].AccountCreatedAt, incoming["loyalty"].AccountCreatedAt
+	known, fetched := current[catalog.ModLoyalty].AccountCreatedAt, incoming[catalog.ModLoyalty].AccountCreatedAt
 	if min(known, fetched) > 0 && known != fetched {
 		return nil, "module account changed during load"
 	}

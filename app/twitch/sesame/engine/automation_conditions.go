@@ -75,5 +75,6 @@ func (x *actionExec) condition(cond *automation.PlannedCondition) (bool, error) 
 }
 
 func (x *actionExec) conditionCompare(c automation.CompareCondition) (bool, error) {
-	return automation.ComparePasses(c.Op, x.expand(c.Left), x.expand(c.Right), c.IgnoreCase), nil
+	c.Left, c.Right = x.expand(c.Left), x.expand(c.Right)
+	return c.Passes(), nil
 }

@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"strconv"
 	"time"
 
 	"ItsBagelBot/app/projector/hydration"
@@ -28,31 +27,29 @@ import (
 )
 
 type Projector struct {
-	runtime           *channelruntime.Client
-	store             *projection.Store
-	nc                *nats.Conn
-	invalidateSubject string
-	invalidations     *bus.Invalidations
-	hydrator          *hydration.Hydrator
-	loyalty           loyaltyCounterReader
-	live              liveCounterStore
-	owner             automationOwner
-	log               *zap.Logger
-	analytics         *analytics.Recorder
+	runtime       *channelruntime.Client
+	store         *projection.Store
+	nc            *nats.Conn
+	invalidations *bus.Invalidations
+	hydrator      *hydration.Hydrator
+	loyalty       loyaltyCounterReader
+	live          liveCounterStore
+	owner         automationOwner
+	log           *zap.Logger
+	analytics     *analytics.Recorder
 }
 
 type Deps struct {
-	Runtime           *channelruntime.Client
-	Store             *projection.Store
-	NC                *nats.Conn
-	InvalidateSubject string
-	Invalidations     *bus.Invalidations
-	Hydrator          *hydration.Hydrator
-	Loyalty           loyaltyCounterReader
-	Live              liveCounterStore
-	Owner             automationOwner
-	Analytics         *analytics.Recorder
-	Log               *zap.Logger
+	Runtime       *channelruntime.Client
+	Store         *projection.Store
+	NC            *nats.Conn
+	Invalidations *bus.Invalidations
+	Hydrator      *hydration.Hydrator
+	Loyalty       loyaltyCounterReader
+	Live          liveCounterStore
+	Owner         automationOwner
+	Analytics     *analytics.Recorder
+	Log           *zap.Logger
 }
 
 func NewProjector(d Deps) *Projector {
@@ -60,17 +57,16 @@ func NewProjector(d Deps) *Projector {
 		d.Invalidations = bus.NewInvalidations(nil, "", d.Log)
 	}
 	return &Projector{
-		runtime:           d.Runtime,
-		store:             d.Store,
-		nc:                d.NC,
-		invalidateSubject: d.InvalidateSubject,
-		invalidations:     d.Invalidations,
-		hydrator:          d.Hydrator,
-		loyalty:           d.Loyalty,
-		live:              d.Live,
-		owner:             d.Owner,
-		log:               d.Log,
-		analytics:         d.Analytics,
+		runtime:       d.Runtime,
+		store:         d.Store,
+		nc:            d.NC,
+		invalidations: d.Invalidations,
+		hydrator:      d.Hydrator,
+		loyalty:       d.Loyalty,
+		live:          d.Live,
+		owner:         d.Owner,
+		log:           d.Log,
+		analytics:     d.Analytics,
 	}
 }
 
@@ -120,7 +116,7 @@ func (p *Projector) applyUserChanged(ctx context.Context, dto data.UserChangedDT
 	if !dto.IsActive {
 		liveErr = p.invalidations.Publish(invalidate.ScopeLive, dto.UserID)
 	}
-	return errors.Join(liveErr, p.broadcastInvalidate(dto.UserID), p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, result.PendingOverlay))
+	return errors.Join(liveErr, p.invalidations.Publish(invalidate.ScopeUserProjection, dto.UserID), p.invalidateOverlays(ctx, dto, result.PendingOverlay))
 }
 
 func (p *Projector) invalidateOverlays(ctx context.Context, dto data.UserChangedDTO, pending int64) error {
@@ -157,8 +153,8 @@ func (p *Projector) applyUserDeleted(ctx context.Context, dto data.UserDeletedDT
 	if !applied {
 		return nil
 	}
-	failures := []error{p.broadcastInvalidate(dto.UserID)}
-	for _, scope := range []string{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations} {
+	var failures []error
+	for _, scope := range []invalidate.Scope{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations} {
 		failures = append(failures, p.invalidations.Publish(scope, dto.UserID))
 	}
 	return errors.Join(append(failures, p.clearDeletedUserCounters(ctx, dto.UserID))...)
@@ -176,13 +172,6 @@ func (p *Projector) clearDeletedUserCounters(ctx context.Context, id uint64) err
 		return nil
 	}
 	return p.live.DeleteLiveCounters(ctx, id, boardCounters)
-}
-
-func (p *Projector) broadcastInvalidate(userID uint64) error {
-	if p.nc == nil || p.invalidateSubject == "" {
-		return nil
-	}
-	return p.nc.Publish(p.invalidateSubject, []byte(strconv.FormatUint(userID, 10)))
 }
 
 func (p *Projector) HandleModuleChanged(msg *bus.Message) error {

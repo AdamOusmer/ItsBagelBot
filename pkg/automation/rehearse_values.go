@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 func messageTarget(args, sender string) string {
@@ -23,15 +23,15 @@ func messageTarget(args, sender string) string {
 }
 
 var eventTokens = map[string][][2]string{
-	"channel.cheer":                {{"bits", "amount"}, {"message", "message"}},
-	"channel.raid":                 {{"viewers", "viewers"}},
-	"channel.subscribe":            {{"tier", "tier"}},
-	"channel.subscription.message": {{"tier", "tier"}, {"months", "months"}, {"streak", "streak"}, {"message", "message"}},
-	"channel.subscription.gift":    {{"tier", "tier"}, {"count", "amount"}, {"total", "total"}},
-	domain.RewardRedemptionKind:    {{"input", "input"}, {"reward", "reward"}, {"cost", "cost"}},
-	"channel.unban_request.create": {{"text", "text"}},
-	"channel.ad_break.begin":       {{"seconds", "seconds"}},
-	"channel.update":               {{"title", "title"}, {"game", "category"}},
+	eventsub.ChannelCheer:        {{"bits", "amount"}, {"message", "message"}},
+	eventsub.ChannelRaid:         {{"viewers", "viewers"}},
+	eventsub.ChannelSubscribe:    {{"tier", "tier"}},
+	eventsub.ChannelSubMessage:   {{"tier", "tier"}, {"months", "months"}, {"streak", "streak"}, {"message", "message"}},
+	eventsub.ChannelSubGift:      {{"tier", "tier"}, {"count", "amount"}, {"total", "total"}},
+	eventsub.RewardRedemption:    {{"input", "input"}, {"reward", "reward"}, {"cost", "cost"}},
+	eventsub.ChannelUnbanRequest: {{"text", "text"}},
+	eventsub.ChannelAdBreakBegin: {{"seconds", "seconds"}},
+	eventsub.ChannelUpdate:       {{"title", "title"}, {"game", "category"}},
 }
 
 var streamOnlineTokens = map[string]string{"title": "title", "category": "game"}

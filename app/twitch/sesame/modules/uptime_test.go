@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -40,7 +41,7 @@ func TestUptimeReplies(t *testing.T) {
 		{"reports offline when not live", &fakeUptime{}, nil, []string{"The stream is offline."}},
 		{"reports unavailable when the lookup fails", &fakeUptime{err: errors.New("boom")}, nil, []string{"Stream uptime is unavailable right now."}},
 		{"reports unavailable without a service", nil, nil, []string{"Stream uptime is unavailable right now."}},
-		{"a disabled module stays silent", &fakeUptime{result: live}, disabledModule(uptimeModuleName), nil},
+		{"a disabled module stays silent", &fakeUptime{result: live}, disabledModule(catalog.ModUptime), nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

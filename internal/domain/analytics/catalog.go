@@ -9,7 +9,9 @@ import (
 	"regexp"
 	"slices"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/consent"
+	"ItsBagelBot/internal/domain/perm"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 )
 
@@ -272,14 +274,14 @@ var enums = map[Kind][]string{
 	KindPreset:    {"start-new", "integrate", "quiet", "import", "songs"},
 	KindToggle:    {"on", "off"},
 	KindChange:    {"created", "deleted"},
-	KindTier:      {"free", "paid", "vip"},
-	KindSource:    {"tebex", "admin", "giveaway", "vip"},
+	KindTier:      {string(account.Free), string(account.Paid), string(account.VIP)},
+	KindSource:    {string(account.SourceTebex), string(account.SourceAdmin), string(account.SourceGiveaway), "vip"},
 	KindBilling:   {"activate", "cancel_requested", "cancel_aborted", "revoke", "payment_failed", "expired"},
 	KindPage:      {"commands", "leaderboard", "songqueue"},
 	KindState:     {"on", "off"},
 	KindLink:      {"spotify", "govee", "fetch_key"},
 	KindActive:    {"active", "inactive"},
-	KindPerm:      {"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"},
+	KindPerm:      perm.Names(),
 	KindFlag:      {"online_only", "aliased", "cooldown", "counter"},
 	KindTrigger:   {"command", "event", "timer", "reward", "manual", "countdown"},
 	KindOutcome:   {"ok", "skipped", "partial", "failed", "limited"},
@@ -327,8 +329,8 @@ var enums = map[Kind][]string{
 		string(consent.AddressChanged),
 	},
 	KindSuppression:    {string(consent.SuppressUnsubscribe), string(consent.SuppressComplaint), string(consent.SuppressHardBounce)},
-	KindOverlaySection: names(overlaysrpc.UsageSections),
-	KindOverlayKind:    names(overlaysrpc.UsageKinds),
+	KindOverlaySection: names(overlaysrpc.UsageSections()),
+	KindOverlayKind:    names(overlaysrpc.UsageKinds()),
 }
 
 func names[T ~string](values []T) []string {

@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -36,7 +38,7 @@ func TestProcessMoneyOutageDefersMutation(t *testing.T) {
 	d := recoveryDedup(t, client)
 	called := false
 	m := module.NewModule("money", module.KindCore).ProtectReplay()
-	m.On(chatType, func(context.Context, *module.Context, module.Emit) error { called = true; return nil })
+	m.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { called = true; return nil })
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: d}, NewRegistry(zap.NewNop(), m.Build()), Config{})
 	t.Cleanup(p.Close)
 	client.Close()

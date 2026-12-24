@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"net/url"
 	"time"
 )
@@ -54,7 +53,7 @@ func MissingScope(err error) bool {
 	if !errors.As(err, &se) || se.Status != http.StatusUnauthorized {
 		return false
 	}
-	return strings.Contains(se.Body, "Missing scope")
+	return isMissingScope([]byte(se.Body))
 }
 
 func banEntry(expiresAt string) (BanStatus, error) {

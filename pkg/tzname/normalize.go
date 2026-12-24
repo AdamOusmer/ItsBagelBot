@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 
+	"ItsBagelBot/internal/utils"
+
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -20,16 +22,8 @@ func Normalize(query string) string {
 	s = strings.TrimLeft(s, "@#")
 	s = strings.TrimRight(s, trailingPunct)
 	s = strings.Join(strings.Fields(s), " ")
-	s = capRunes(s, maxQueryRunes)
+	s = utils.TruncateRunes(s, maxQueryRunes)
 	return foldAccents(strings.ToLower(s))
-}
-
-func capRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func foldAccents(s string) string {

@@ -217,7 +217,7 @@ func TestCountdownCompletionRequiresActiveUnbannedChannel(t *testing.T) {
 		want int
 	}{
 		{"inactive", projection.User{}, 0},
-		{"banned premium", projection.User{IsActive: true, Banned: true, Status: "premium"}, 0},
+		{"banned premium", projection.User{IsActive: true, Banned: true, Status: "paid"}, 0},
 		{"active", projection.User{IsActive: true}, 1},
 	}
 	for _, tc := range cases {

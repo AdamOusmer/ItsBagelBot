@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-const COUNTER_NAME_MAX = 64;
+import { COUNTER_NAME_MAX } from '../validation';
 
 export function bumpCounterProblem(name: string): string | undefined {
   const stripped = name.replace(/^!/, '');

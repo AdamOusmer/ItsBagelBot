@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
@@ -74,21 +74,11 @@ type wireRow struct {
 	Dur  int    `json:"d"`
 }
 
-func truncateBytes(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	for max > 0 && !utf8.RuneStart(s[max]) {
-		max--
-	}
-	return s[:max]
-}
-
 func encodeRow(row Row) ([]byte, error) {
 	return codec.Marshal(wireRow{
 		Kind: row.Kind,
-		Text: truncateBytes(row.Text, maxTextBytes),
-		Meta: truncateBytes(row.Meta, maxMetaBytes),
+		Text: utils.TruncateBytes(row.Text, maxTextBytes),
+		Meta: utils.TruncateBytes(row.Meta, maxMetaBytes),
 		At:   row.At.UTC().Format(time.RFC3339Nano),
 		Dur:  row.DurationMS,
 	})

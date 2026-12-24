@@ -77,7 +77,6 @@
   "cancelRequested": "Cancel requested. The run stops at the next safe point.",
   "stages": "Stages",
   "attempt": "attempt {n}",
-  "needsApproval": "Needs approval: {reason}",
   "actionFailed": "The action did not go through.",
   "rollbackTitle": "Roll back the cluster?",
   "rollbackBody": "Starts a new run that pins the {version} images and rolls every changed service.",

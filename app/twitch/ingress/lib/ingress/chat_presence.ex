@@ -5,15 +5,15 @@ defmodule Ingress.ChatPresence do
   use GenServer
 
   alias Ingress.Trials
+  alias Platform.ChatContract
 
   @table __MODULE__.Leases
-  @subject_prefix "chat.presence."
   @lease_ms 45_000
   @sweep_ms 15_000
 
   def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
-  def subject, do: @subject_prefix <> "*"
+  def subject, do: ChatContract.presence_wildcard()
 
   @spec demanded?(String.t() | nil) :: boolean()
   def demanded?(channel) when is_binary(channel) do
@@ -31,25 +31,18 @@ defmodule Ingress.ChatPresence do
   def demanded?(_channel), do: false
 
   @spec renew(String.t(), binary()) :: :ok | :invalid
-  def renew(@subject_prefix <> gateway, body) when gateway != "" do
+  def renew(subject, body) do
     received_at = now_ms()
 
-    with false <- String.contains?(gateway, "."),
-         {:ok, %{"v" => 1, "rev" => rev, "channels" => channels}} <- Platform.Sift.decode(body),
-         true <- revision?(rev),
-         true <- channel_ids?(channels) do
+    with {:ok, gateway} <- ChatContract.presence_gateway(subject),
+         {:ok, message} <- Platform.Sift.decode(body),
+         {:ok, rev, channels} <- ChatContract.parse_lease(message),
+         true <- Enum.all?(channels, &Trials.valid_id?/1) do
       GenServer.cast(__MODULE__, {:renew, gateway, rev, MapSet.new(channels), received_at})
     else
       _ -> :invalid
     end
   end
-
-  def renew(_subject, _body), do: :invalid
-
-  defp revision?(rev), do: is_integer(rev) and rev > 0
-
-  defp channel_ids?(channels) when is_list(channels), do: Enum.all?(channels, &Trials.valid_id?/1)
-  defp channel_ids?(_channels), do: false
 
   @impl true
   def init(opts) do

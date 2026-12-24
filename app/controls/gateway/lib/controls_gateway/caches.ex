@@ -5,7 +5,7 @@ defmodule ControlsGateway.Caches do
   @moduledoc "Projector resolve and check caches kept fresh by the overlays invalidation feed."
 
   alias ControlsGateway.Overlays.LinkWatch
-  alias Platform.Cache
+  alias Platform.{Cache, Invalidations}
 
   @feed ControlsGateway.Invalidations
   @names [:overlay_resolve, :tts_resolve, :tts_check]
@@ -24,7 +24,7 @@ defmodule ControlsGateway.Caches do
   defp children(opts) do
     ttl_ms = Keyword.get(opts, :ttl_ms, @ttl_ms)
 
-    [{Platform.Invalidations, name: @feed, plane: :rpc, prefix: "cache.invalidate"}] ++
+    [{Invalidations, name: @feed, plane: :rpc}] ++
       Enum.map(@names, &cache(&1, ttl_ms)) ++ [{LinkWatch, @feed}]
   end
 
@@ -35,7 +35,7 @@ defmodule ControlsGateway.Caches do
      stale_ms: @stale_ms,
      capacity: @capacity,
      stale_if: &positive?/1,
-     invalidate_on: {@feed, &dropped(name, &1), ["overlays"]}}
+     invalidate_on: {@feed, &dropped(name, &1), [Invalidations.scope(:overlays)]}}
   end
 
   defp positive?(value), do: value not in [:not_found, false]

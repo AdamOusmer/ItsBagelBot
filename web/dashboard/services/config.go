@@ -9,8 +9,9 @@ import (
 
 	"go.laravel.com/config"
 
-	"ItsBagelBot/internal/adminauth"
 	"ItsBagelBot/pkg/env/conf"
+
+	"ItsBagelBot/web/console/platform/boot"
 )
 
 type Subjects struct {
@@ -27,11 +28,11 @@ func loadSubjects(env *config.Env) Subjects {
 		}
 		return fallback
 	}
-	shared := func(subject conf.Subject) string { return pick(subject.Key(), subject.Default()) }
-	dashboard := pick("NATS_DASHBOARD_SUBJECT_PREFIX", "rpc.dashboard")
+	shared := func(subject conf.Subject) string { return boot.Subject(env, subject) }
+	dashboard := shared(conf.DashboardPrefix)
 	return Subjects{
-		Broadcaster:     pick("NATS_BROADCASTER_STATUS_SUBJECT", "rpc.broadcaster.status.get"),
-		StreamInfo:      pick("NATS_BROADCASTER_STREAM_INFO_SUBJECT", "rpc.broadcaster.stream_info.get"),
+		Broadcaster:     shared(conf.BroadcasterStatus),
+		StreamInfo:      shared(conf.BroadcasterStreamInfo),
 		DashboardDevice: pick("NATS_DASHBOARD_DEVICE_SUBJECT_PREFIX", dashboard+".device"),
 		Dashboard:       dashboard,
 		Commands:        shared(conf.CommandsPrefix),
@@ -43,13 +44,13 @@ func loadSubjects(env *config.Env) Subjects {
 		Gossip:          shared(conf.GossipPrefix),
 		Loyalty:         shared(conf.LoyaltyPrefix),
 		Overlays:        pick("NATS_OVERLAYS_SUBJECT_PREFIX", "rpc.overlays"),
-		GoveeKey:        pick("NATS_MODULES_GOVEE_SUBJECT_PREFIX", "rpc.modules.govee"),
-		SpotifyKey:      pick("NATS_MODULES_SPOTIFY_SUBJECT_PREFIX", "rpc.modules.spotify"),
-		Audit:           pick("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix),
-		Delegation:      pick("NATS_DELEGATION_SUBJECT_PREFIX", "rpc.delegation"),
-		Notifications:   pick("NATS_NOTIFICATIONS_SUBJECT_PREFIX", "rpc.notifications"),
-		Transactions:    pick("NATS_TRANSACTIONS_SUBJECT_PREFIX", "rpc.transactions"),
-		UsersMarketing:  pick("NATS_USERS_MARKETING_SUBJECT_PREFIX", "rpc.internal.users.marketing"),
+		GoveeKey:        shared(conf.GoveeSettingsPrefix),
+		SpotifyKey:      shared(conf.SpotifySettingsPrefix),
+		Audit:           shared(conf.AdminAuditPrefix),
+		Delegation:      shared(conf.DelegationPrefix),
+		Notifications:   shared(conf.NotificationsPrefix),
+		Transactions:    shared(conf.TransactionsPrefix),
+		UsersMarketing:  shared(conf.UsersMarketingPrefix),
 	}
 }
 

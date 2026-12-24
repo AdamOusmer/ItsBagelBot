@@ -58,3 +58,23 @@ func TestSignedInDashboardLocale(t *testing.T) {
 		})
 	}
 }
+
+func TestLocaleCookieIsSecureOnlyOverTLS(t *testing.T) {
+	for _, tc := range []struct {
+		url    string
+		secure bool
+	}{
+		{"http://example.com/login?lang=fr", false},
+		{"https://example.com/login?lang=fr", true},
+	} {
+		t.Run(tc.url, func(t *testing.T) {
+			sent := tests.New(t).Get(tc.url).AssertOK().Cookie("locale")
+			if sent == nil {
+				t.Fatal("no locale cookie")
+			}
+			if sent.Secure != tc.secure || sent.Path != "/" {
+				t.Fatalf("locale cookie = %+v", sent)
+			}
+		})
+	}
+}

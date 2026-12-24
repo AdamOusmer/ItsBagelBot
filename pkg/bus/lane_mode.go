@@ -6,24 +6,25 @@ package bus
 import (
 	"strings"
 
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/env"
 )
 
-func isHotIngressLane(stream, subject string) bool {
+func isHotIngressLane(stream, lane string) bool {
 	switch stream {
 	case TwitchIngressStream.Name, TwitchIngressPremiumStream.Name, TwitchIngressStandardStream.Name:
-		return subject == "twitch.ingress.event.premium" || subject == "twitch.ingress.event.standard"
+		return lane == subject.IngressPremium || lane == subject.IngressStandard
 	default:
 		return false
 	}
 }
 
-func IsCanaryLane(stream, subject string) bool {
+func IsCanaryLane(stream, lane string) bool {
 	if env.Get("NATS_CONSUME_CANARY", "off") != "on" {
 		return false
 	}
 	return stream == TwitchIngressRetryStream.Name &&
-		strings.HasPrefix(subject, "twitch.ingress.retry.canary.")
+		strings.HasPrefix(lane, subject.IngressRetryPrefix+"canary.")
 }
 
 // Enable only with TWITCH_INGRESS_RETRY provisioned and subscribed, or failed events expire.

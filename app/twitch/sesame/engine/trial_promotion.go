@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/trial"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	valkey "github.com/valkey-io/valkey-go"
@@ -42,7 +43,7 @@ func (t *TrialPromotion) Run(ctx context.Context) {
 }
 
 func (t *TrialPromotion) Sweep(ctx context.Context) {
-	ids, err := pkg_valkey.ZRangeAll(ctx, t.store, "trial:history")
+	ids, err := pkg_valkey.ZRangeAll(ctx, t.store, trial.HistoryKey)
 	if err != nil {
 		t.log.Debug("trial promotion sweep unavailable", zap.Error(err))
 		return
@@ -56,9 +57,9 @@ func (t *TrialPromotion) Sweep(ctx context.Context) {
 
 func (t *TrialPromotion) promote(ctx context.Context, id string) error {
 	claim := pkg_valkey.AgedClaim{
-		Key:       "trial:channel:" + id,
+		Key:       trial.BroadcasterID(id).ChannelKey(),
 		Guard:     "state",
-		Want:      "promoted",
+		Want:      string(trial.StatePromoted),
 		Field:     "counters_promoted",
 		DoneValue: trialPromotedDone,
 		MaxAge:    trialClaimTimeout,

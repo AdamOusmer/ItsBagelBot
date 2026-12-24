@@ -11,7 +11,9 @@ const (
 	SectionTTS    UsageSection = "tts"
 )
 
-var UsageSections = []UsageSection{SectionSystem, SectionCustom, SectionTTS}
+func UsageSections() []UsageSection {
+	return []UsageSection{SectionSystem, SectionCustom, SectionTTS}
+}
 
 type UsageKind string
 
@@ -24,7 +26,9 @@ const (
 	UsageTTS     UsageKind = "tts"
 )
 
-var UsageKinds = []UsageKind{UsagePowered, UsageSongs, UsageMCSR, UsageChatbox, UsageCustom, UsageTTS}
+func UsageKinds() []UsageKind {
+	return []UsageKind{UsagePowered, UsageSongs, UsageMCSR, UsageChatbox, UsageCustom, UsageTTS}
+}
 
 type UsageVariant string
 

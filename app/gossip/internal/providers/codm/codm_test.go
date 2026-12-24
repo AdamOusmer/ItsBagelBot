@@ -30,18 +30,16 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 )
 
-func init() { core.SetSSRFCheckForTests(false) }
-
 func endpoint(t *testing.T, p provider.Provider) provider.HandlerFunc {
 	return providertest.Endpoint(t, p, "profile")
 }
 
-func newCODM(base string, store *providertest.MemStore) provider.Provider {
-	return New(Config{BaseURL: base}, providertest.Deps(store))
+func newCODM(base string, deps provider.Deps) provider.Provider {
+	return New(Config{BaseURL: base}, deps)
 }
 
 func TestProfileRedirectsAndPreservesExactIDs(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	var mu sync.Mutex
 	var bodies []map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +66,7 @@ func TestProfileRedirectsAndPreservesExactIDs(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	p := New(Config{BaseURL: srv.URL, Country: "IN"}, providertest.Deps(providertest.NewMemStore()))
+	p := New(Config{BaseURL: srv.URL, Country: "IN"}, socks.Deps(providertest.NewMemStore()))
 	h := endpoint(t, p)
 	ids := []string{"7000000000000000000", "  Élite玩家  "}
 	for _, id := range ids {
@@ -100,7 +98,7 @@ func TestProfileRedirectsAndPreservesExactIDs(t *testing.T) {
 }
 
 func TestProfileNeverFollowsHTTPRedirects(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	for _, status := range []int{301, 302, 303, 307, 308} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			var forbiddenCalls atomic.Int32
@@ -111,7 +109,7 @@ func TestProfileNeverFollowsHTTPRedirects(t *testing.T) {
 				http.Redirect(w, r, "/purchase", status)
 			}))
 			defer srv.Close()
-			p := newCODM(srv.URL, providertest.NewMemStore())
+			p := newCODM(srv.URL, socks.Deps(providertest.NewMemStore()))
 			got := providertest.Decode[gossiprpc.CODMProfileReply](t, endpoint(t, p)(context.Background(), gossiprpc.Request{Account: "7081192462291238913"}))
 			require.Equal(t, "profile lookup failed", got.Error)
 			assert.Zero(t, forbiddenCalls.Load())
@@ -120,7 +118,7 @@ func TestProfileNeverFollowsHTTPRedirects(t *testing.T) {
 }
 
 func TestProfileCacheIsCaseSensitiveAndUsesFiveMinuteFreshTTL(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	var calls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -129,7 +127,7 @@ func TestProfileCacheIsCaseSensitiveAndUsesFiveMinuteFreshTTL(t *testing.T) {
 	defer srv.Close()
 
 	store := providertest.NewMemStore()
-	h := endpoint(t, newCODM(srv.URL, store))
+	h := endpoint(t, newCODM(srv.URL, socks.Deps(store)))
 	first := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: "CaseID"}))
 	second := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: "CaseID"}))
 	third := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: "caseid"}))
@@ -165,14 +163,14 @@ func TestProfileFailuresAreAnsweredInChat(t *testing.T) {
 		{"an over-long account never leaves the pod", strings.Repeat("x", maxAccountRunes+1), `{}`, "invalid account", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			providertest.NewFakeSOCKS(t)
+			socks := providertest.NewFakeSOCKS(t)
 			upstream := providertest.NewSequence(t, providertest.Reply{Body: tc.body})
 			if tc.wantCalls == 0 {
 				upstream = providertest.NewSequence(t)
 			}
 			srv := httptest.NewServer(upstream)
 			defer srv.Close()
-			h := endpoint(t, newCODM(srv.URL, providertest.NewMemStore()))
+			h := endpoint(t, newCODM(srv.URL, socks.Deps(providertest.NewMemStore())))
 
 			got := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: tc.account}))
 
@@ -189,14 +187,14 @@ func TestProfileEgressesThroughTheWARPSidecar(t *testing.T) {
 	defer srv.Close()
 
 	got := providertest.Decode[gossiprpc.CODMProfileReply](t,
-		endpoint(t, newCODM(srv.URL, providertest.NewMemStore()))(context.Background(), gossiprpc.Request{Account: "viaWarp"}))
+		endpoint(t, newCODM(srv.URL, socks.Deps(providertest.NewMemStore())))(context.Background(), gossiprpc.Request{Account: "viaWarp"}))
 
 	assert.Empty(t, got.Error)
 	assert.Positive(t, socks.Conns(), "validation calls must leave through the WARP lane, never direct egress")
 }
 
 func TestProfileRedirectLoopsAreBounded(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -207,7 +205,7 @@ func TestProfileRedirectLoopsAreBounded(t *testing.T) {
 		_, _ = io.WriteString(w, `{"errorCode":-200,"homeBaseCountry2Name":"IN"}`)
 	}))
 	defer srv.Close()
-	h := endpoint(t, newCODM(srv.URL, providertest.NewMemStore()))
+	h := endpoint(t, newCODM(srv.URL, socks.Deps(providertest.NewMemStore())))
 	got := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: "loop"}))
 	assert.Equal(t, "profile lookup failed", got.Error)
 	assert.Equal(t, 2, calls, "redirecting back to the original country must stop immediately")
@@ -225,7 +223,7 @@ func TestProfileRedirectLoopsAreBounded(t *testing.T) {
 }
 
 func TestProfileMapsUpstream429AndDoesNotRefetchDuringThrottleCache(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -235,7 +233,7 @@ func TestProfileMapsUpstream429AndDoesNotRefetchDuringThrottleCache(t *testing.T
 	}))
 	defer srv.Close()
 	store := providertest.NewMemStore()
-	d := providertest.Deps(store)
+	d := socks.Deps(store)
 	h := endpoint(t, New(Config{BaseURL: srv.URL}, d))
 
 	first := providertest.Decode[gossiprpc.CODMProfileReply](t, h(context.Background(), gossiprpc.Request{Account: "busy"}))
@@ -260,7 +258,7 @@ func TestLocalDenialDoesNotArmCooldown(t *testing.T) {
 }
 
 func TestValidationRateAccountingIntegration(t *testing.T) {
-	providertest.NewFakeSOCKS(t)
+	socks := providertest.NewFakeSOCKS(t)
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -275,7 +273,7 @@ func TestValidationRateAccountingIntegration(t *testing.T) {
 		_, _ = io.WriteString(w, `{"result":{"type":"SUCCESS","result":0,"countryId":124,"level":414,"nickname":"StreamerMode","rankClass":21,"customReadableMpRank":"Master I","rating":4590}}`)
 	}))
 	defer srv.Close()
-	p, client := rateTestAPI(t, srv.URL)
+	p, client := rateTestAPI(t, srv.URL, socks.Deps(providertest.NewMemStore()))
 	ctx := context.Background()
 	_, err := p.fetchProfile(ctx, gossiprpc.Request{}, provider.ID{Display: "first"})
 	require.NoError(t, err)
@@ -296,7 +294,7 @@ func TestValidationRateAccountingIntegration(t *testing.T) {
 }
 
 func TestRateAdmissionPreservesPremiumReserveIntegration(t *testing.T) {
-	p, client := rateTestAPI(t, "https://example.test")
+	p, client := rateTestAPI(t, "https://example.test", providertest.Deps(providertest.NewMemStore()))
 	ctx := context.Background()
 	key := "test:codm:" + p.deviceID + ":lookups:standard"
 	future := strconv.FormatInt(time.Now().Add(time.Hour).UnixMilli(), 10)
@@ -310,7 +308,7 @@ func TestRateAdmissionPreservesPremiumReserveIntegration(t *testing.T) {
 	require.NoError(t, p.spendValidation(ctx), "actual HTTP budget is independent of the flight winner's lane")
 }
 
-func rateTestAPI(t *testing.T, base string) (*api, valkeygo.Client) {
+func rateTestAPI(t *testing.T, base string, d provider.Deps) (*api, valkeygo.Client) {
 	t.Helper()
 	address := os.Getenv("VALKEY_TEST_ADDR")
 	if address == "" {
@@ -319,7 +317,6 @@ func rateTestAPI(t *testing.T, base string) (*api, valkeygo.Client) {
 	client, err := valkey.NewClient(address, os.Getenv("VALKEY_TEST_PASSWORD"))
 	require.NoError(t, err)
 	t.Cleanup(client.Close)
-	d := providertest.Deps(providertest.NewMemStore())
 	d.Limiter = ratelimit.New(client)
 	p := newAPI(Config{BaseURL: base}, d, provider.NewProvider(providerName, d))
 	p.deviceID = uuid.NewString()

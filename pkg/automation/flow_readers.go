@@ -26,8 +26,6 @@ func fgStringsOf(v any) []string {
 	return out
 }
 
-var fgCmpOps = map[string]bool{"eq": true, "ne": true, "gt": true, "gte": true, "lt": true, "lte": true}
-
 func fgCooldownNode(params map[string]any) fgNodeSeed {
 	config := fgTimeLeftConfig(params)
 	config["channelSeconds"] = fgNum(params["global_s"])
@@ -89,11 +87,9 @@ func fgCategoryNode(params map[string]any) (fgNodeSeed, bool) {
 	return fgNodeSeed{Type: "cond.category", Config: FlowConfig{"mode": mode, "games": strings.Join(games, ", ")}}, true
 }
 
-var fgCompareOps = map[string]bool{"eq": true, "ne": true, "gt": true, "gte": true, "lt": true, "lte": true, "contains": true, "starts": true}
-
 func fgCompareNode(params map[string]any) (fgNodeSeed, bool) {
 	op := fgStr(params["op"])
-	if !fgCompareOps[op] {
+	if !domain.CompareOp(op).Valid() {
 		return fgNodeSeed{}, false
 	}
 	config := FlowConfig{"left": fgStr(params["left"]), "op": op, "right": fgStr(params["right"]), "matchCase": params["ignore_case"] != true}
@@ -108,7 +104,7 @@ func fgVarConditionNode(params map[string]any) fgNodeSeed {
 	op := fgStr(params["op"])
 	config := fgVarConfig(params)
 	config["op"] = op
-	if fgVarOpsWithValue[op] {
+	if domain.CompareOp(op).Valid() {
 		config["value"] = fgStr(params["value"])
 	}
 	return fgNodeSeed{Type: "cond.var", Config: config}
@@ -135,7 +131,7 @@ func fgLoyaltyConditionNode(conditionType string, params map[string]any) (fgNode
 		return fgNodeSeed{}, false
 	}
 	op := fgStr(params["op"])
-	if !fgCmpOps[op] {
+	if !domain.CompareOp(op).Ordered() {
 		return fgNodeSeed{}, false
 	}
 	config := FlowConfig{"op": op, "value": fgNum(params["value"])}

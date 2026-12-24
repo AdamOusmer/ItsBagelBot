@@ -44,7 +44,9 @@ type giveawayLimitSet struct {
 	GiveawayMaxRecentPage     int
 }
 
-var GiveawayLimits = giveawayLimitSet{
+func GiveawayLimits() giveawayLimitSet { return giveawayLimits }
+
+var giveawayLimits = giveawayLimitSet{
 	MaxPoints:                 1_000_000_000,
 	MaxWatchHours:             10_000,
 	MaxFollowDays:             3650,
@@ -81,7 +83,7 @@ type GiveawayRuleNumber struct {
 }
 
 func GiveawayRuleNumbers() []GiveawayRuleNumber {
-	l := GiveawayLimits
+	l := giveawayLimits
 	return []GiveawayRuleNumber{
 		{"min_points", l.MaxPoints},
 		{"min_watch_seconds", l.MaxWatchHours * 3600},

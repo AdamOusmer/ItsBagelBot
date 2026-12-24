@@ -226,5 +226,5 @@ func rewardStatusError(res *http.Response, op string) error {
 	if res.StatusCode == http.StatusForbidden && strings.HasPrefix(op, http.MethodPost+" ") {
 		return ErrNotAffiliate
 	}
-	return &StatusError{Status: res.StatusCode, Op: op, Body: string(body)}
+	return newStatusError(res, op, body)
 }

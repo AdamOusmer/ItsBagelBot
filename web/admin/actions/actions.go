@@ -45,6 +45,16 @@ var fixedActionKeys = map[string]string{
 	"target user id or username required":                    "admin.notifications.targetRequired",
 	"title and body are required":                            "admin.notifications.titleBodyRequired",
 	"invalid level":                                          "admin.notifications.invalidLevel",
+	"paid grant needs an end date":                           "admin.action.paidGrantNeedsEnd",
+	"end date must be in the future":                         "admin.action.endDateNotFuture",
+	"end date is too far out (max 5 years)":                  "admin.action.endDateTooFar",
+	"invalid status":                                         "admin.action.invalidStatus",
+	"campaign revision required":                             "admin.action.campaignRevisionRequired",
+	"invalid kind":                                           "admin.action.invalidKind",
+	"invalid pr number":                                      "admin.action.invalidPrNumber",
+	"invalid changelog":                                      "admin.action.invalidChangelog",
+	"run_id required":                                        "admin.action.runIdRequired",
+	"invalid stage":                                          "admin.action.invalidStage",
 }
 
 func Text(r *web.Request, key string, params map[string]string) string {

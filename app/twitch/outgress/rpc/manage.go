@@ -237,7 +237,7 @@ func (m *Manage) payLookupBudget(ctx context.Context, standard, shared ratelimit
 		return admissionUnavailable(time.Now())
 	}
 	if denied != 0 {
-		return &twitch.AdmissionError{Code: "rate_limited", RetryAt: time.Now().Add(time.Second)}
+		return &twitch.AdmissionError{Code: manage.ChattersRateLimited, RetryAt: time.Now().Add(time.Second)}
 	}
 	return nil
 }

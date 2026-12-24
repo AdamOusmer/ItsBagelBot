@@ -45,24 +45,24 @@ func (a *adminRPC) verbs() []adminVerb {
 		owner = adminauth.Owner
 	)
 	return []adminVerb{
-		{"get", mod, a.get},
-		{"list", mod, a.list},
-		{"stats", mod, a.stats},
-		{"enrollment", mod, a.enrollment},
-		{"overview", mod, a.overview},
-		{"token_status", mod, a.tokenStatus},
-		{"ban", mod, a.ban},
-		{"unban", mod, a.unban},
-		{"set_status", admin, a.setStatus},
-		{"voice_usage_set", admin, a.setVoiceUsage},
-		{"set_active", admin, a.setActive},
-		{"set_creator_code", admin, a.setCreatorCode},
-		{"test.set", admin, a.setTestAccount},
-		{"alpha.set", admin, a.setAlpha},
-		{"reset", admin, a.reset},
-		{"token_set", admin, a.tokenSet},
-		{"token_clear", admin, a.tokenClear},
-		{"delete", owner, a.delete},
+		{usersrpc.AdminVerbGet, mod, a.get},
+		{usersrpc.AdminVerbList, mod, a.list},
+		{usersrpc.AdminVerbStats, mod, a.stats},
+		{usersrpc.AdminVerbEnrollment, mod, a.enrollment},
+		{usersrpc.AdminVerbOverview, mod, a.overview},
+		{usersrpc.AdminVerbTokenStatus, mod, a.tokenStatus},
+		{usersrpc.AdminVerbBan, mod, a.ban},
+		{usersrpc.AdminVerbUnban, mod, a.unban},
+		{usersrpc.AdminVerbSetStatus, admin, a.setStatus},
+		{usersrpc.AdminVerbVoiceUsageSet, admin, a.setVoiceUsage},
+		{usersrpc.AdminVerbSetActive, admin, a.setActive},
+		{usersrpc.AdminVerbSetCreatorCode, admin, a.setCreatorCode},
+		{usersrpc.AdminVerbTestSet, admin, a.setTestAccount},
+		{usersrpc.AdminVerbAlphaSet, admin, a.setAlpha},
+		{usersrpc.AdminVerbReset, admin, a.reset},
+		{usersrpc.AdminVerbTokenSet, admin, a.tokenSet},
+		{usersrpc.AdminVerbTokenClear, admin, a.tokenClear},
+		{usersrpc.AdminVerbDelete, owner, a.delete},
 	}
 }
 
@@ -107,7 +107,7 @@ func SubscribeAdmin(w Wiring, cfg AdminConfig) error {
 	for _, v := range table {
 		bound = append(bound, bus.At(v.name, a.guarded(v)))
 	}
-	bound = append(bound, bus.At("bot_token_set", a.botTokenSet))
+	bound = append(bound, bus.At(usersrpc.AdminVerbBotTokenSet, a.botTokenSet))
 	if err := bus.ServeVerbs(w.Within(adminBudget), cfg.Prefix, bound...); err != nil {
 		return err
 	}

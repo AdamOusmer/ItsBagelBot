@@ -13,11 +13,13 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -27,7 +29,7 @@ import (
 
 func envelopeMsg(t *testing.T, id string, fields map[string]any) *bus.Message {
 	t.Helper()
-	body := map[string]any{"type": chatType, "lane": "standard", "broadcaster_user_id": "123"}
+	body := map[string]any{"type": eventsub.ChatMessage, "lane": "standard", "broadcaster_user_id": "123"}
 	maps.Copy(body, fields)
 	encoded, err := codec.Marshal(body)
 	require.NoError(t, err)
@@ -62,7 +64,7 @@ func cohortMsg(t *testing.T, size int, text string, extra map[string]any) *bus.M
 
 func chatEnv(text, badgeRole string) lane.Envelope {
 	env := lane.Envelope{
-		Type:              chatType,
+		Type:              eventsub.ChatMessage,
 		Lane:              "standard",
 		Text:              text,
 		BroadcasterUserID: "123",
@@ -139,7 +141,7 @@ func emitLocaleModule(eventType string) module.Module {
 
 func errCore() module.Module {
 	b := module.NewModule("", module.KindCore)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error {
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error {
 		return errors.New("boom")
 	})
 	return b.Build()
@@ -147,7 +149,7 @@ func errCore() module.Module {
 
 func configEcho(prefix, name string, kind module.Kind) module.Module {
 	b := module.NewModule(name, kind)
-	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: prefix + ":" + string(c.Config)})
 		return nil
 	})
@@ -447,7 +449,7 @@ func TestProcessOutputKeepsOriginalEventTime(t *testing.T) {
 func TestPipelineFiltersNestedBatchesBeforePublishing(t *testing.T) {
 	blocked := "so true " + moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0] + " moment"
 	b := module.NewModule("batch", module.KindCore)
-	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		id := c.Env.BroadcasterUserID
 		bad := module.Output{Type: outgress.TypeChat, BroadcasterID: id, Text: blocked}
 		empty := module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{bad}}
@@ -515,10 +517,10 @@ func TestProcessSkipsInactiveTimerWork(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			views := map[string]projection.ModuleView{}
 			if tc.enabled || tc.config != "" {
-				views[timersModuleName] = projection.ModuleView{Name: timersModuleName, IsEnabled: tc.enabled, Configs: []byte(tc.config)}
+				views[catalog.ModTimers] = projection.ModuleView{Name: catalog.ModTimers, IsEnabled: tc.enabled, Configs: []byte(tc.config)}
 			}
 			if tc.automation {
-				views[AutomationsModuleName] = projection.ModuleView{Name: AutomationsModuleName, IsEnabled: true}
+				views[catalog.ModAutomations] = projection.ModuleView{Name: catalog.ModAutomations, IsEnabled: true}
 			}
 			counter := &countingChatLines{}
 			d := Deps{Proj: fakeReader{modules: views}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), ChatLines: counter}

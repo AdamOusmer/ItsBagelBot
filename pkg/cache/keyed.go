@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
+
 	"github.com/Yiling-J/theine-go"
 )
 
@@ -249,17 +251,17 @@ func (c *Keyed[K, V]) Clear() {
 }
 
 type Event struct {
-	Scope string
+	Scope invalidate.Scope
 	ID    uint64
 	Keys  []string
 }
 
 type Feed interface {
-	Watch(scope string, fn func(Event))
+	Watch(scope invalidate.Scope, fn func(Event))
 	WatchGap(fn func())
 }
 
-func (c *Keyed[K, V]) InvalidateOn(f Feed, keys func(Event) []K, scopes ...string) *Keyed[K, V] {
+func (c *Keyed[K, V]) InvalidateOn(f Feed, keys func(Event) []K, scopes ...invalidate.Scope) *Keyed[K, V] {
 	if f == nil {
 		return c
 	}

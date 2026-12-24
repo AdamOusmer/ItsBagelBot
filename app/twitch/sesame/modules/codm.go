@@ -10,12 +10,12 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 )
 
 const (
-	codmModuleName = "codm"
-	codmUsage      = "Usage: !codm [UID or exact nickname]"
-	codmTemplate   = "{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}"
+	codmUsage    = "Usage: !codm [UID or exact nickname]"
+	codmTemplate = "{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}"
 )
 
 type codmConfig struct {
@@ -28,7 +28,7 @@ type codmConfig struct {
 func CODM(d engine.Deps) module.Module {
 	tokens := codmProfileTokens()
 	profile := externalCommand[codmConfig, gossiprpc.CODMProfileReply]{
-		route:    engine.GossipRoute{Provider: codmModuleName, Endpoint: "profile"},
+		route:    engine.GossipRoute{Provider: gossiprpc.ProviderCODM, Endpoint: gossiprpc.EndpointProfile},
 		enabled:  func(c codmConfig) string { return c.ProfileEnabled },
 		message:  func(c codmConfig) string { return c.ProfileMessage },
 		fallback: codmTemplate,
@@ -41,8 +41,8 @@ func CODM(d engine.Deps) module.Module {
 		return tokens.ExpandNamespaced("codm", orDefault(call.Cfg.ProfileMessage, codmTemplate), &safeReply)
 	}
 
-	m := module.FromCatalog("codm")
-	m.Command(codmModuleName).Run(profile.run)
+	m := module.FromCatalog(catalog.ModCodm)
+	m.Command("codm").Run(profile.run)
 	return m.Build()
 }
 

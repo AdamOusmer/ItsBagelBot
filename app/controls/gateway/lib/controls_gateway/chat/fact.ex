@@ -2,6 +2,13 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule ControlsGateway.Chat.Fact do
+  alias Platform.ChatContract
+
+  @version ChatContract.version()
+  @chat ChatContract.kind(:chat)
+  @message_deleted ChatContract.kind(:message_deleted)
+  @user_cleared ChatContract.kind(:user_cleared)
+  @chat_cleared ChatContract.kind(:chat_cleared)
   @twitch_id ~r/\A[0-9]{1,20}\z/
   @color ~r/\A(#[0-9A-Fa-f]{6})?\z/
   @line_breaks ["\n", "\r"]
@@ -16,16 +23,19 @@ defmodule ControlsGateway.Chat.Fact do
     end
   end
 
-  defp envelope?(%{"v" => 1, "channel" => channel, "event_id" => event_id, "at" => at}, channel),
-    do: text?(event_id) and timestamp?(at)
+  defp envelope?(
+         %{"v" => @version, "channel" => channel, "event_id" => event_id, "at" => at},
+         channel
+       ),
+       do: text?(event_id) and timestamp?(at)
 
   defp envelope?(_fact, _channel), do: false
 
-  defp shape?(:moderation, %{"kind" => "message_deleted", "id" => id}), do: text?(id)
-  defp shape?(:moderation, %{"kind" => "user_cleared", "user" => user}), do: target?(user)
-  defp shape?(:moderation, %{"kind" => "chat_cleared"}), do: true
+  defp shape?(:moderation, %{"kind" => @message_deleted, "id" => id}), do: text?(id)
+  defp shape?(:moderation, %{"kind" => @user_cleared, "user" => user}), do: target?(user)
+  defp shape?(:moderation, %{"kind" => @chat_cleared}), do: true
   defp shape?(:moderation, _fact), do: false
-  defp shape?(_tier, %{"kind" => "chat"} = fact), do: chat?(fact)
+  defp shape?(_tier, %{"kind" => @chat} = fact), do: chat?(fact)
   defp shape?(_tier, _fact), do: false
 
   defp chat?(%{"id" => id, "user" => user, "badges" => badges, "message" => message}) do

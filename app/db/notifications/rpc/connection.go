@@ -71,7 +71,7 @@ func (c *connectionRPC) send(ctx context.Context, req notificationsrpc.Connectio
 	if found {
 		return notificationsrpc.ConnectionReply{Outcome: existing.Outcome, NotificationID: existing.NotificationID}
 	}
-	eligible, err := bus.RequestJSONTimeout[usersrpc.LifecycleReply](ctx, c.NC, usersrpc.LifecycleSubject, usersrpc.LifecycleRequest{Action: "notice_eligible", UserID: req.AccountID, AccountCreatedAt: req.AccountCreatedAt, IncidentID: req.IncidentID}, readBudget)
+	eligible, err := bus.RequestJSONTimeout[usersrpc.LifecycleReply](ctx, c.NC, usersrpc.LifecycleSubject, usersrpc.LifecycleRequest{Action: usersrpc.LifecycleNoticeEligible, UserID: req.AccountID, AccountCreatedAt: req.AccountCreatedAt, IncidentID: req.IncidentID}, readBudget)
 	if err != nil {
 		return notificationsrpc.ConnectionReply{Refusal: bus.Classify(err)}
 	}

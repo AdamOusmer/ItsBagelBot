@@ -52,6 +52,17 @@ defmodule ControlsGateway.ProtocolTest do
     assert :error = Protocol.state(~s({"type":"stats","data":false}), "songqueue")
   end
 
+  test "templates and the revocation subject follow the shared contract" do
+    for {template, frame} <- @contract["templates"] do
+      assert Protocol.template?(template)
+      assert Protocol.state_frame(template) == frame
+    end
+
+    refute Protocol.template?("chatbox")
+
+    assert ControlsGateway.Subjects.tts_revoked(7) == @contract["tts_revoked_prefix"] <> "7"
+  end
+
   defp decode(frame) do
     ["event: " <> name, "data: " <> json, "", ""] = String.split(IO.iodata_to_binary(frame), "\n")
     {name, Jason.decode!(json)}

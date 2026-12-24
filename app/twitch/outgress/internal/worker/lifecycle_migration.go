@@ -14,7 +14,7 @@ func (w *Worker) seedLegacyBlocked(ctx context.Context, item usersrpc.LifecycleW
 		return
 	}
 	if !found {
-		w.ackLegacySeed(ctx, item, "unknown")
+		w.ackLegacySeed(ctx, item, usersrpc.ReasonSeedUnknown)
 		return
 	}
 	reason := legacyBlockedReason(ch)
@@ -22,7 +22,7 @@ func (w *Worker) seedLegacyBlocked(ctx context.Context, item usersrpc.LifecycleW
 		w.ackLegacySeed(ctx, item, "")
 		return
 	}
-	req := workRequest(item, "seed_blocked")
+	req := workRequest(item, usersrpc.LifecycleSeedBlocked)
 	req.Reason = reason
 	changed, err := w.lifecycleRequest(ctx, req)
 	if err != nil {
@@ -39,14 +39,14 @@ func legacyBlockedReason(ch manage.Channel) string {
 	if !ch.Enabled {
 		return ""
 	}
-	if ch.SubState == subStateBanned {
-		if strings.Contains(ch.SubError, "chat_user_banned") {
-			return "bot_banned"
+	if ch.SubState == manage.SubChatBanned {
+		if strings.Contains(ch.SubError, statusChatUserBanned) {
+			return usersrpc.ReasonBotBanned
 		}
-		return "grant_missing"
+		return usersrpc.ReasonGrantMissing
 	}
-	if ch.SubState == subStateRevoked || ch.GrantState == "dead" {
-		return "grant_missing"
+	if ch.SubState == manage.SubRevoked || ch.GrantState == manage.GrantDead {
+		return usersrpc.ReasonGrantMissing
 	}
 	return ""
 }
@@ -69,8 +69,8 @@ func legacySeedResolved(item usersrpc.LifecycleWork, changed usersrpc.LifecycleR
 	return !changed.State.ModerationAt.IsZero()
 }
 func (w *Worker) ackLegacySeed(ctx context.Context, item usersrpc.LifecycleWork, reason string) {
-	req := usersrpc.LifecycleRequest{UserID: item.UserID, AccountCreatedAt: item.AccountCreatedAt, Action: "seed_ack", Reason: reason}
-	if reason == "unknown" {
+	req := usersrpc.LifecycleRequest{UserID: item.UserID, AccountCreatedAt: item.AccountCreatedAt, Action: usersrpc.LifecycleSeedAck, Reason: reason}
+	if reason == usersrpc.ReasonSeedUnknown {
 		_, _ = w.mutateLifecycle(ctx, req)
 		return
 	}

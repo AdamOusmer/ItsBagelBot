@@ -19,7 +19,7 @@ import (
 const (
 	notificationsPageSize = 20
 	NotificationsMaxPages = 25
-	notificationsPrefix   = "notifications:"
+	notificationsPrefix   = string(fabric.FamilyNotifications) + ":"
 )
 
 type Notification = notificationsrpc.NotificationView

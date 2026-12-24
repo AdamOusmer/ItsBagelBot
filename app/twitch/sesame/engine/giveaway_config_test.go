@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ type giveawayConfigReader struct {
 
 func (r giveawayConfigReader) Module(_ context.Context, _ uint64, name string) (projection.ModuleView, bool, error) {
 	raw := r.config
-	if name == engine.RaffleModuleName {
+	if name == catalog.ModRaffle {
 		raw = r.raffle
 	}
 	return projection.ModuleView{Name: name, Configs: raw}, len(raw) > 0, r.err

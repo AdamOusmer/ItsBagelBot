@@ -5,6 +5,7 @@ import { MODULE_CATALOG } from '../catalog';
 import { MODULE_VARIABLES, MODULE_VARIABLE_SAMPLES } from '../variables/module-variables';
 
 import { RESPONSE_MAX_LINES, responseLines } from './commands-validate';
+import { normalizeCounterName } from '../validation';
 import { queryEscape, resolveComputedUtil, UTIL_NAMES } from './pure';
 import { condText, type Cond, lex, parseCond, resolveToken, type VarToken } from './tmpl';
 import { unnest } from './tmpl-nest';
@@ -478,13 +479,13 @@ const COUNTER_SCOPE: SampleScope = {
   get: counterSample
 };
 
-function normalizeCounterName(payload: string | null): string {
-  const name = (payload ?? '').trim().replace(/^!/, '').trim().toLowerCase();
+function sampledCounterName(payload: string | null): string {
+  const name = normalizeCounterName(payload).trim();
   return name.startsWith('target:') ? name.slice('target:'.length) : name;
 }
 
 function counterSample(token: Token): string | null {
-  const base = normalizeCounterName(token.payload);
+  const base = sampledCounterName(token.payload);
   if (base === '') return null;
   return COUNTER_SAMPLE;
 }
@@ -494,7 +495,7 @@ const EXTERNAL_SCOPE: SampleScope = {
   get: (token) => (token.payload === null || token.payload.trim() === '' ? null : URLFETCH_SAMPLE)
 };
 
-interface SlashAction {
+export interface SlashAction {
   mode: RehearsalMode;
   verb?: string;
   color?: string;
@@ -519,7 +520,7 @@ const VERBS: readonly VerbSpec[] = [
   { verb: '/me', mode: 'me' }
 ];
 
-function parseSlash(text: string): SlashAction {
+export function parseSlash(text: string): SlashAction {
   for (const spec of VERBS) {
     const at = verbEnd(text, spec);
     if (at === null) continue;

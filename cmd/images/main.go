@@ -96,7 +96,7 @@ func init() {
 	rules = []rule{
 		{allImageNames, []string{".github/workflows/publish-images.yml", "cmd/images/*"}},
 		{goAndConsoles, []string{".github/actions/image-go-cache/*", "go.mod", "go.sum", "pkg/policy/go.mod", "pkg/policy/go.sum"}},
-		{elixir, []string{"pkg/elixir/nats/*", "pkg/elixir/new_relic/*", "pkg/elixir/cache/*", "pkg/elixir/cowboy/*", "pkg/elixir/startup/*", "pkg/elixir/policy/*"}},
+		{elixir, []string{"pkg/elixir/nats/*", "pkg/elixir/new_relic/*", "pkg/elixir/cache/*", "pkg/elixir/cowboy/*", "pkg/elixir/startup/*", "pkg/elixir/policy/*", "pkg/elixir/chat_contract/*"}},
 		{[]string{"twitch-ingress"}, []string{"pkg/elixir/valkey/*", "pkg/elixir/websocket/*", "pkg/elixir/sift/*", "app/twitch/ingress/*"}},
 		{[]string{"controls-gateway"}, []string{"app/controls/gateway/*"}},
 		{[]string{"warp"}, []string{"app/warp/*"}},

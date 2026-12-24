@@ -106,10 +106,10 @@ func TestCampaignTestUnavailableWithoutSender(t *testing.T) {
 
 func TestMarketingDeliveryRPCRetriesUnknownAndRejectsInvalid(t *testing.T) {
 	h := campaignHarness(t, nil)
-	unknown := call[usersrpc.MarketingDeliveryReply](t, h, usersrpc.MarketingDeliverySubject, usersrpc.MarketingDeliveryRequest{
+	unknown := call[usersrpc.MarketingDeliveryReply](t, h, "rpc.internal.users.marketing.delivery", usersrpc.MarketingDeliveryRequest{
 		ResendID: "re_unknown", Event: consent.SendDelivered,
 	})
 	require.Equal(t, domainrpc.CodeUnavailable, unknown.Code)
-	invalid := call[usersrpc.MarketingDeliveryReply](t, h, usersrpc.MarketingDeliverySubject, usersrpc.MarketingDeliveryRequest{ResendID: "re_x", Event: consent.SendSent})
+	invalid := call[usersrpc.MarketingDeliveryReply](t, h, "rpc.internal.users.marketing.delivery", usersrpc.MarketingDeliveryRequest{ResendID: "re_x", Event: consent.SendSent})
 	require.Equal(t, domainrpc.CodeInvalid, invalid.Code)
 }

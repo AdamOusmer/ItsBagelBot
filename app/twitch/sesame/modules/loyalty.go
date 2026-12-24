@@ -15,10 +15,13 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
@@ -59,37 +62,34 @@ type loyaltyCheerEvent struct {
 }
 
 func Loyalty(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog(engine.LoyaltyModuleName)
+	m := module.FromCatalog(modcatalog.ModLoyalty)
 
-	m.On("channel.subscribe", onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltySubEvent) accrual {
+	m.On(eventsub.ChannelSubscribe, onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltySubEvent) accrual {
 		return accrual{ev.UserID, ev.UserLogin, ev.UserName, cfg.EffectiveSubPoints() * engine.TierMultiplier(ev.Tier)}
 	}))
 
-	m.On("channel.subscription.message", onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltySubEvent) accrual {
+	m.On(eventsub.ChannelSubMessage, onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltySubEvent) accrual {
 		return accrual{ev.UserID, ev.UserLogin, ev.UserName, cfg.EffectiveResubPoints() * engine.TierMultiplier(ev.Tier)}
 	}))
 
-	m.On("channel.subscription.gift", onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltyGiftEvent) accrual {
+	m.On(eventsub.ChannelSubGift, onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltyGiftEvent) accrual {
 		if ev.IsAnonymous || ev.Total <= 0 {
 			return accrual{}
 		}
 		return accrual{ev.UserID, ev.UserLogin, ev.UserName, cfg.EffectiveGiftSubPoints() * engine.TierMultiplier(ev.Tier) * int64(ev.Total)}
 	}))
 
-	m.On("channel.cheer", onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltyCheerEvent) accrual {
+	m.On(eventsub.ChannelCheer, onAccrual(d, func(cfg engine.LoyaltyModuleConfig, ev loyaltyCheerEvent) accrual {
 		if ev.IsAnonymous || ev.Bits <= 0 {
 			return accrual{}
 		}
 		return accrual{ev.UserID, ev.UserLogin, ev.UserName, cfg.EffectiveCheerPointsPer100() * int64(ev.Bits) / 100}
 	}))
 
-	m.On("stream.online", onStreamTick(d, true))
-	m.On("stream.offline", onStreamTick(d, false))
+	m.On(eventsub.StreamOnline, onStreamTick(d, true))
+	m.On(eventsub.StreamOffline, onStreamTick(d, false))
 
 	m.Command("points").Run(loyaltyRun(d, log, loyaltyCmd.pointsRun))
 	m.Command("setpoints").Run(loyaltyRun(d, log, loyaltyCmd.setPointsRun))
@@ -256,7 +256,7 @@ func (lc loyaltyCmd) pointsAdjust(ctx context.Context, input pointsInput, absolu
 		lc.reply("loyalty.points.usage")
 		return nil
 	}
-	login := strings.ToLower(strings.TrimPrefix(input.target, "@"))
+	login := validate.NormalizeLogin(input.target)
 	if login == "" {
 		lc.reply("loyalty.points.usage")
 		return nil
@@ -384,7 +384,7 @@ func (lc loyaltyCmd) pointsGiveRequest(input pointsInput) (pointsGiveRequest, bo
 	if !ok {
 		return pointsGiveRequest{}, false
 	}
-	login := strings.ToLower(strings.TrimPrefix(input.target, "@"))
+	login := validate.NormalizeLogin(input.target)
 	senderID, _ := strconv.ParseUint(lc.c.Env.ChatterUserID, 10, 64)
 	if login == "" || senderID == 0 {
 		return pointsGiveRequest{}, false

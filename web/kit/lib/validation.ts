@@ -113,12 +113,15 @@ export function containsLink(s: string): boolean {
 	return new LinkText(s).containsLink();
 }
 
+export const COUNTER_NAME_MAX = 64;
+export const QUOTE_TEXT_MAX = 450;
+
 export function normalizeCounterName(raw: unknown): string {
 	return String(raw ?? '')
 		.trim()
 		.replace(/^!/, '')
 		.toLowerCase()
-		.slice(0, 64);
+		.slice(0, COUNTER_NAME_MAX);
 }
 
 export { MAX_COUNTER_VALUE, parseCounterValue, isCounterValue, formatCounterValue } from './counter-value';

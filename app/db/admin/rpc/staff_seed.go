@@ -6,6 +6,7 @@ package rpc
 import (
 	"ItsBagelBot/app/db/admin/ent"
 	"ItsBagelBot/app/db/admin/ent/adminuser"
+	"ItsBagelBot/internal/adminauth"
 	dbgate "ItsBagelBot/pkg/db"
 	"context"
 	"fmt"
@@ -45,7 +46,7 @@ func (s staffSeeder) seedOne(ctx context.Context, id uint64, role adminuser.Role
 	})
 	if err == nil {
 		upd := s.db.AdminUser.UpdateOneID(id).SetActive(true)
-		if rank(role) > rank(existing.Role) {
+		if adminauth.Rank(adminauth.Role(role)) > adminauth.Rank(adminauth.Role(existing.Role)) {
 			upd = upd.SetRole(role)
 		}
 		return dbgate.WithExec(ctx, func(ctx context.Context) error {

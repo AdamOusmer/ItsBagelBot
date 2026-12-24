@@ -11,21 +11,20 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
+	"ItsBagelBot/pkg/catalog"
 )
-
-const uptimeModuleName = "uptime"
 
 func Uptime(d engine.Deps) module.Module {
 	log := moduleLog(d)
 
-	m := module.FromCatalog("uptime")
+	m := module.FromCatalog(catalog.ModUptime)
 	m.Command("uptime").Run(func(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
-		if !moduleEnabled(ctx, d, c.BroadcasterID, uptimeModuleName) {
+		if !moduleEnabled(ctx, d, c.BroadcasterID, catalog.ModUptime) {
 			return nil
 		}
 		bid := c.Env.BroadcasterUserID
 		text := lookupCall[engine.UptimeResult]{
-			log: log, logKey: uptimeModuleName, unavailable: i18n.T(c.Locale, "uptime.unavailable"),
+			log: log, logKey: catalog.ModUptime, unavailable: i18n.T(c.Locale, "uptime.unavailable"),
 			read: readIf(d.Uptime != nil, func() (engine.UptimeResult, error) { return d.Uptime.Lookup(ctx, bid) }),
 			format: func(res engine.UptimeResult) string {
 				if !res.Live {

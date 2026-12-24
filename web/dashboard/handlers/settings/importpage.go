@@ -81,7 +81,7 @@ func nightbotToken(r *web.Request) string { return r.CookieValue(nightbotTokenCo
 
 func ConnectedSources(r *web.Request) map[importer.Source]bool {
 	connected := map[importer.Source]bool{}
-	for _, source := range importer.Sources {
+	for _, source := range importer.Sources() {
 		connected[source] = sourceConnected(r, source)
 	}
 	return connected
@@ -178,7 +178,7 @@ func (c *importCall) sourceInput(source importer.Source) (importer.SourceInput, 
 }
 
 func strategyOf(source importer.Source) importer.Strategy {
-	for _, strategy := range importer.Strategies {
+	for _, strategy := range importer.Strategies() {
 		if strategy.ID == source {
 			return strategy
 		}

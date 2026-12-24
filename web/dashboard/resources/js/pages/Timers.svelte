@@ -25,6 +25,7 @@
     actionPayload,
     toastFailure
   } from '@bagel/kit';
+  import { MOD } from '@bagel/kit/catalog';
   import { untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import TimerRow from '#lib/components/timers/TimerRow.svelte';
@@ -181,7 +182,7 @@
 </script>
 
 <section class="screen active timers" aria-label={t('timers.eyebrow')} use:warmOnIntent={[loadTimerEditor]}>
-  <ModulePageHead id="timers" description={t('timers.description')}>
+  <ModulePageHead id={MOD.timers} description={t('timers.description')}>
     {t('timers.titlePre')}<em>{t('timers.titleEm')}</em>
     {#snippet trailing()}
       <MasterToggle

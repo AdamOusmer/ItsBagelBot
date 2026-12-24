@@ -44,9 +44,11 @@ const (
 	WidgetCustom    WidgetKind = "custom"
 )
 
-var WidgetKinds = []WidgetKind{
-	WidgetAlertbox, WidgetEventlist, WidgetGoal, WidgetLabel, WidgetChatbox, WidgetEmotewall, WidgetTimer,
-	WidgetCredits, WidgetText, WidgetImage, WidgetVideo, WidgetSlideshow, WidgetCustom,
+func WidgetKinds() []WidgetKind {
+	return []WidgetKind{
+		WidgetAlertbox, WidgetEventlist, WidgetGoal, WidgetLabel, WidgetChatbox, WidgetEmotewall, WidgetTimer,
+		WidgetCredits, WidgetText, WidgetImage, WidgetVideo, WidgetSlideshow, WidgetCustom,
+	}
 }
 
 type Document struct {

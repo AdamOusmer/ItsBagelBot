@@ -4,7 +4,7 @@
 package catalog
 
 var channelpointsModule = ModuleDef{
-	ID:               "channelpoints",
+	ID:               ModChannelpoints,
 	Label:            "Channel Points",
 	Tagline:          "Turn channel-point redemptions into bot actions.",
 	Description:      "Create the custom rewards viewers redeem with channel points (made under the bot on Twitch, styled natively) and bind each one to a bot action, like posting a chat line. Choose whether each redemption is fulfilled, refunded, or left for a mod. Manage the rewards on this page.",

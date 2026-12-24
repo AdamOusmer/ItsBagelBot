@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
@@ -22,8 +23,8 @@ import (
 )
 
 const (
-	flowAlertsModule    = "alerts"
-	flowAutomationsMod  = "automations"
+	flowAlertsModule    = catalog.ModAlerts
+	flowAutomationsMod  = catalog.ModAutomations
 	flowSubRepeatGuardH = 0.25
 )
 
@@ -120,7 +121,7 @@ func flowToken(parts []any) string {
 
 func flowPermOf(row projection.CommandView) string {
 	if row.Perm == "" {
-		return "everyone"
+		return string(catalog.PermEveryone)
 	}
 	return row.Perm
 }
@@ -181,7 +182,7 @@ func (f *FlowStore) List(ctx context.Context, userID string) ([]StoredFlow, erro
 			out = append(out, flowCommandFlow(row))
 		}
 	}
-	for _, alert := range flow.AlertKeys {
+	for _, alert := range flow.AlertKeys() {
 		out = append(out, flowAlertFlow(alert, alerts))
 	}
 	return out, nil
@@ -210,7 +211,8 @@ func (f *FlowStore) commandNamed(ctx context.Context, userID, name string) (*pro
 func flowCommandIn(rows []projection.CommandView, name string) *projection.CommandView {
 	for i := range rows {
 		if rows[i].Name == name {
-			return &rows[i]
+			row := rows[i]
+			return &row
 		}
 	}
 	return nil
@@ -396,8 +398,8 @@ func flowConflictOr(conflict bool) FlowResult {
 	return FlowResult{}
 }
 
-func flowFailureText(text, code, fallback string) string {
-	return cmp.Or(text, code, fallback)
+func flowFailureText(text string, code domainrpc.Code, fallback string) string {
+	return cmp.Or(text, string(code), fallback)
 }
 
 func flowUpsertFailure(w AutomationWrite) FlowResult {

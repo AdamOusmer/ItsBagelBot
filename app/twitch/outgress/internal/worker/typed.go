@@ -25,13 +25,7 @@ func (w *Worker) runTyped(ctx context.Context, payload *outgress.Message, job ty
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
-	guarded, err := w.channelAttemptContext(ctx, payload.BroadcasterID)
-	if err != nil {
-		return err
-	}
-	err = job.call(guarded)
-	w.noteGrantHealth(ctx, twitch.ParseIdentity(job.as), payload.BroadcasterID, err)
-	if err != nil {
+	if err := w.guardedCall(ctx, twitch.ParseIdentity(job.as), payload.BroadcasterID, job.call); err != nil {
 		return w.typedFailure(ctx, payload, err)
 	}
 	return nil

@@ -45,7 +45,7 @@ type Config struct {
 	RateLimit float64
 }
 
-const providerName = "mcsr"
+const providerName = gossiprpc.ProviderMCSR
 
 const (
 	rateWindowSeconds = 600.0
@@ -68,14 +68,14 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("user").Timeout(handlerTimeout).Handle(p.user)
-	b.Endpoint("session_start").Timeout(handlerTimeout).Handle(p.sessionStart)
-	b.Endpoint("session").Timeout(handlerTimeout).Handle(p.session)
-	b.Endpoint("session_end").Timeout(handlerTimeout).Handle(p.sessionEnd)
-	b.Endpoint("last_match").Timeout(handlerTimeout).Handle(p.lastMatch)
-	b.Endpoint("versus").Timeout(handlerTimeout).Handle(p.versus)
-	b.Endpoint("leaderboard").Timeout(handlerTimeout).Handle(p.leaderboard)
-	b.Endpoint("weekly_race").Timeout(handlerTimeout).Handle(p.weeklyRace)
+	b.Endpoint(gossiprpc.EndpointUser).Timeout(handlerTimeout).Handle(p.user)
+	b.Endpoint(gossiprpc.EndpointSessionStart).Timeout(handlerTimeout).Handle(p.sessionStart)
+	b.Endpoint(gossiprpc.EndpointSession).Timeout(handlerTimeout).Handle(p.session)
+	b.Endpoint(gossiprpc.EndpointSessionEnd).Timeout(handlerTimeout).Handle(p.sessionEnd)
+	b.Endpoint(gossiprpc.EndpointLastMatch).Timeout(handlerTimeout).Handle(p.lastMatch)
+	b.Endpoint(gossiprpc.EndpointVersus).Timeout(handlerTimeout).Handle(p.versus)
+	b.Endpoint(gossiprpc.EndpointLeaderboard).Timeout(handlerTimeout).Handle(p.leaderboard)
+	b.Endpoint(gossiprpc.EndpointWeeklyRace).Timeout(handlerTimeout).Handle(p.weeklyRace)
 	return &Ranked{Provider: b.Build(), api: p}
 }
 

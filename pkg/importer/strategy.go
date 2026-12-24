@@ -15,17 +15,19 @@ type Strategy struct {
 	Available bool
 }
 
-var Strategies = []Strategy{
-	{SourceStreamElements, "StreamElements", true},
-	{SourceFossabot, "Fossabot", true},
-	{SourceMoobot, "Moobot", true},
-	{SourceNightbot, "Nightbot", true},
-	{SourceStreamlabs, "StreamLabs Chatbot", true},
-	{SourceWizebot, "Wizebot", true},
+func Strategies() []Strategy {
+	return []Strategy{
+		{SourceStreamElements, "StreamElements", true},
+		{SourceFossabot, "Fossabot", true},
+		{SourceMoobot, "Moobot", true},
+		{SourceNightbot, "Nightbot", true},
+		{SourceStreamlabs, "StreamLabs Chatbot", true},
+		{SourceWizebot, "Wizebot", true},
+	}
 }
 
 func IsSource(v string) bool {
-	return slices.Contains(Sources, Source(v))
+	return slices.Contains(Sources(), Source(v))
 }
 
 const (

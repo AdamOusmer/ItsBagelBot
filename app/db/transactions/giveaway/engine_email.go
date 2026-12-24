@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/transactions/ent/awardemail"
 	"ItsBagelBot/app/db/transactions/ent/giveawayalert"
 	"ItsBagelBot/app/db/transactions/mail"
+	giveawaysrpc "ItsBagelBot/internal/domain/rpc/giveaways"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/db"
@@ -28,7 +29,7 @@ var ErrMissingContact = errors.New("winner has no usable contact email")
 
 const emailProviderDedupWindow = 24 * time.Hour
 
-func (e *Engine) awardEmail(ctx context.Context, awardID, kind string) error {
+func (e *Engine) awardEmail(ctx context.Context, awardID string, kind emailKind) error {
 	if e.users == nil || e.mailer == nil {
 		return e.emailDependencyFailure(ctx, awardID)
 	}
@@ -40,24 +41,24 @@ func (e *Engine) awardEmail(ctx context.Context, awardID, kind string) error {
 	if err != nil {
 		return err
 	}
-	if row.State == "accepted" {
+	if row.State == string(giveawaysrpc.EmailAccepted) {
 		return e.afterEmailAccepted(ctx, row)
 	}
-	if row.State == "needs_review" {
-		return e.updateAwardEmailState(ctx, row, "needs_review")
+	if row.State == string(giveawaysrpc.EmailNeedsReview) {
+		return e.updateAwardEmailState(ctx, row, giveawaysrpc.EmailNeedsReview)
 	}
 	return e.sendAwardEmail(ctx, row, award.UserID)
 }
 
 func (e *Engine) emailDependencyFailure(ctx context.Context, awardID string) error {
-	if err := e.alert(ctx, awardID, "email", "giveaway mail dependencies unavailable"); err != nil {
+	if err := e.alert(ctx, awardID, alertEmail, "giveaway mail dependencies unavailable"); err != nil {
 		return err
 	}
 	return errors.New("giveaway mail dependencies unavailable")
 }
 
-func (e *Engine) emailRecord(ctx context.Context, award *ent.GiveawayAward, kind string) (*ent.AwardEmail, error) {
-	row, err := e.store.DB.AwardEmail.Query().Where(awardemail.AwardIDEQ(award.ID), awardemail.KindEQ(kind)).Only(ctx)
+func (e *Engine) emailRecord(ctx context.Context, award *ent.GiveawayAward, kind emailKind) (*ent.AwardEmail, error) {
+	row, err := e.store.DB.AwardEmail.Query().Where(awardemail.AwardIDEQ(award.ID), awardemail.KindEQ(string(kind))).Only(ctx)
 	if !ent.IsNotFound(err) {
 		return row, err
 	}
@@ -67,8 +68,8 @@ func (e *Engine) emailRecord(ctx context.Context, award *ent.GiveawayAward, kind
 	}
 	message := awardMessage(award, recurringReference(coverage) != "")
 	message.Locale = coverage.Locale
-	message.Confirmation = kind == "confirmation"
-	if kind == "confirmation" && message.BillingPending {
+	message.Confirmation = kind == emailConfirmation
+	if kind == emailConfirmation && message.BillingPending {
 		return nil, errors.New("prize confirmation is not ready")
 	}
 	content, err := e.mailer.PrepareGiveaway(message)
@@ -80,9 +81,9 @@ func (e *Engine) emailRecord(ctx context.Context, award *ent.GiveawayAward, kind
 		return nil, mail.ErrInvalidMessage
 	}
 	builder := e.store.DB.AwardEmail.Create().
-		SetID(award.ID + ":" + kind).SetAwardID(award.ID).SetKind(kind).
+		SetID(award.ID + ":" + string(kind)).SetAwardID(award.ID).SetKind(string(kind)).
 		SetTemplateVersion(mail.GiveawayTemplateVersion).
-		SetDeliveryKey("giveaway:" + award.ID + ":" + kind + ":v1").
+		SetDeliveryKey("giveaway:" + award.ID + ":" + string(kind) + ":v1").
 		SetMonths(message.Months).SetSubscriber(message.Subscriber).
 		SetBillingPending(message.BillingPending).
 		SetContentJSON(string(encoded)).SetCreatedAt(e.now()).SetUpdatedAt(e.now())
@@ -105,7 +106,7 @@ func confirmedAward(award *ent.GiveawayAward) bool {
 	if award.ConfirmedStart.IsZero() || !award.ConfirmedEnd.After(award.ConfirmedStart) {
 		return false
 	}
-	return award.BillingState == "protected" || award.BillingState == "not_required"
+	return award.BillingState == string(giveawaysrpc.BillingProtected) || award.BillingState == string(giveawaysrpc.BillingNotRequired)
 }
 
 func (e *Engine) sendAwardEmail(ctx context.Context, row *ent.AwardEmail, userID uint64) error {
@@ -131,32 +132,32 @@ func recipientHash(value string) string {
 }
 
 func (e *Engine) missingEmail(ctx context.Context, row *ent.AwardEmail) error {
-	if err := e.emailState(ctx, row, "missing_contact", "missing-contact"); err != nil {
+	if err := e.emailState(ctx, row, giveawaysrpc.EmailMissingContact, errorMissingContact); err != nil {
 		return err
 	}
-	if err := e.alert(ctx, row.AwardID, "missing-contact", ErrMissingContact.Error()); err != nil {
+	if err := e.alert(ctx, row.AwardID, alertMissingContact, ErrMissingContact.Error()); err != nil {
 		return err
 	}
 	return ErrMissingContact
 }
 
 func (e *Engine) reviewEmail(ctx context.Context, row *ent.AwardEmail, reason string) error {
-	if err := e.emailState(ctx, row, "needs_review", "ambiguous-delivery"); err != nil {
+	if err := e.emailState(ctx, row, giveawaysrpc.EmailNeedsReview, errorAmbiguousDelivery); err != nil {
 		return err
 	}
-	return e.alert(ctx, row.AwardID, "email-ambiguous", reason)
+	return e.alert(ctx, row.AwardID, alertEmailAmbiguous, reason)
 }
 
-func (e *Engine) emailState(ctx context.Context, row *ent.AwardEmail, state, category string) error {
-	_, err := row.Update().SetState(state).SetErrorCategory(category).SetUpdatedAt(e.now()).Save(ctx)
+func (e *Engine) emailState(ctx context.Context, row *ent.AwardEmail, state giveawaysrpc.EmailState, category errorCategory) error {
+	_, err := row.Update().SetState(string(state)).SetErrorCategory(string(category)).SetUpdatedAt(e.now()).Save(ctx)
 	if err != nil {
 		return err
 	}
 	return e.updateAwardEmailState(ctx, row, state)
 }
 
-func (e *Engine) updateAwardEmailState(ctx context.Context, row *ent.AwardEmail, state string) error {
-	_, err := e.store.DB.GiveawayAward.UpdateOneID(row.AwardID).SetEmailState(state).SetUpdatedAt(e.now()).Save(ctx)
+func (e *Engine) updateAwardEmailState(ctx context.Context, row *ent.AwardEmail, state giveawaysrpc.EmailState) error {
+	_, err := e.store.DB.GiveawayAward.UpdateOneID(row.AwardID).SetEmailState(string(state)).SetUpdatedAt(e.now()).Save(ctx)
 	return err
 }
 
@@ -165,7 +166,7 @@ func (e *Engine) deliverEmail(ctx context.Context, row *ent.AwardEmail, address 
 	if codec.Unmarshal([]byte(row.ContentJSON), &content) != nil {
 		return e.reviewEmail(ctx, row, "saved email content cannot be recovered")
 	}
-	update := row.Update().SetState("uncertain").SetRecipientHash(recipientHash(address)).AddAttempts(1).SetUpdatedAt(e.now())
+	update := row.Update().SetState(string(giveawaysrpc.EmailUncertain)).SetRecipientHash(recipientHash(address)).AddAttempts(1).SetUpdatedAt(e.now())
 	if row.FirstAttemptAt == nil {
 		update.SetFirstAttemptAt(e.now())
 	}
@@ -179,34 +180,34 @@ func (e *Engine) deliverEmail(ctx context.Context, row *ent.AwardEmail, address 
 	if receipt.ProviderID == "" {
 		return e.failedEmailDelivery(ctx, row, mail.ErrUnconfirmed)
 	}
-	if _, err := row.Update().SetState("accepted").SetProviderMessageID(receipt.ProviderID).SetAcceptedAt(e.now()).SetErrorCategory("").SetLastError("").SetUpdatedAt(e.now()).Save(ctx); err != nil {
+	if _, err := row.Update().SetState(string(giveawaysrpc.EmailAccepted)).SetProviderMessageID(receipt.ProviderID).SetAcceptedAt(e.now()).SetErrorCategory("").SetLastError("").SetUpdatedAt(e.now()).Save(ctx); err != nil {
 		return err
 	}
 	return e.afterEmailAccepted(ctx, row)
 }
 
 func (e *Engine) failedEmailDelivery(ctx context.Context, row *ent.AwardEmail, cause error) error {
-	category := "ambiguous-delivery"
+	category := errorAmbiguousDelivery
 	if errors.Is(cause, mail.ErrRateLimited) {
-		category = "rate-limited"
+		category = errorRateLimited
 	}
 	if errors.Is(cause, mail.ErrInvalidMessage) {
 		return e.reviewEmail(ctx, row, "saved giveaway message was rejected before delivery")
 	}
-	if err := e.emailState(ctx, row, "uncertain", category); err != nil {
+	if err := e.emailState(ctx, row, giveawaysrpc.EmailUncertain, category); err != nil {
 		return err
 	}
 	return mail.ErrUnconfirmed
 }
 
 func (e *Engine) afterEmailAccepted(ctx context.Context, row *ent.AwardEmail) error {
-	if err := e.updateAwardEmailState(ctx, row, "accepted"); err != nil {
+	if err := e.updateAwardEmailState(ctx, row, giveawaysrpc.EmailAccepted); err != nil {
 		return err
 	}
-	if _, err := e.store.DB.GiveawayAlert.Update().Where(giveawayalert.AwardIDEQ(row.AwardID), giveawayalert.CategoryIn("email", "missing-contact", "email-ambiguous")).SetState("resolved").Save(ctx); err != nil {
+	if _, err := e.store.DB.GiveawayAlert.Update().Where(giveawayalert.AwardIDEQ(row.AwardID), giveawayalert.CategoryIn(string(alertEmail), string(alertMissingContact), string(alertEmailAmbiguous))).SetState(string(AlertResolved)).Save(ctx); err != nil {
 		return err
 	}
-	if row.Kind == "selection" {
+	if row.Kind == string(emailSelection) {
 		return e.queueConfirmation(ctx, row.AwardID)
 	}
 	return nil
@@ -217,7 +218,7 @@ func (e *Engine) queueConfirmation(ctx context.Context, awardID string) error {
 	if err != nil || !confirmedAward(award) {
 		return err
 	}
-	selection, err := e.store.DB.AwardEmail.Query().Where(awardemail.AwardIDEQ(awardID), awardemail.KindEQ("selection")).Only(ctx)
+	selection, err := e.store.DB.AwardEmail.Query().Where(awardemail.AwardIDEQ(awardID), awardemail.KindEQ(string(emailSelection))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}
@@ -235,14 +236,14 @@ func (e *Engine) queueConfirmation(ctx context.Context, awardID string) error {
 }
 
 func confirmationNeeded(selection *ent.AwardEmail) bool {
-	return selection.State == "accepted" && selection.BillingPending && !selection.ConfirmationQueued
+	return selection.State == string(giveawaysrpc.EmailAccepted) && selection.BillingPending && !selection.ConfirmationQueued
 }
 
 func (e *Engine) saveConfirmationQueue(ctx context.Context, selection *ent.AwardEmail, payload string) error {
 	awardID := selection.AwardID
 	return db.WithTx(ctx, e.store.DB, func(tx *ent.Tx) error {
 		if err := tx.GiveawayOutbox.Create().SetID(awardID + ":email:confirmation").SetAggregateID(awardID).
-			SetEventType("award.email.confirmation").SetPayloadJSON(payload).
+			SetEventType(string(eventEmailConfirmation)).SetPayloadJSON(payload).
 			OnConflict().DoNothing().Exec(ctx); err != nil {
 			return err
 		}
@@ -252,7 +253,7 @@ func (e *Engine) saveConfirmationQueue(ctx context.Context, selection *ent.Award
 }
 
 func (e *Engine) reconcileEmails(ctx context.Context) error {
-	rows, err := e.store.DB.AwardEmail.Query().Where(awardemail.KindEQ("selection"), awardemail.StateEQ("accepted"), awardemail.BillingPendingEQ(true), awardemail.ConfirmationQueuedEQ(false)).All(ctx)
+	rows, err := e.store.DB.AwardEmail.Query().Where(awardemail.KindEQ(string(emailSelection)), awardemail.StateEQ(string(giveawaysrpc.EmailAccepted)), awardemail.BillingPendingEQ(true), awardemail.ConfirmationQueuedEQ(false)).All(ctx)
 	if err != nil {
 		return err
 	}

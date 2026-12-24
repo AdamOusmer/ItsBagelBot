@@ -9,20 +9,23 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/tmpl"
 )
 
 type AlertKey string
 
-var AlertKeys = []AlertKey{"follow", "sub", "gift", "cheer", "raid"}
+var alertKeys = []AlertKey{"follow", "sub", "gift", "cheer", "raid"}
+
+func AlertKeys() []AlertKey { return slices.Clone(alertKeys) }
 
 var flAlertEventKinds = map[AlertKey]string{
-	"follow": "channel.follow",
-	"sub":    "channel.subscribe",
-	"gift":   "channel.subscription.gift",
-	"cheer":  "channel.cheer",
-	"raid":   "channel.raid",
+	"follow": eventsub.ChannelFollow,
+	"sub":    eventsub.ChannelSubscribe,
+	"gift":   eventsub.ChannelSubGift,
+	"cheer":  eventsub.ChannelCheer,
+	"raid":   eventsub.ChannelRaid,
 }
 
 type SimpleCommand struct {
@@ -132,10 +135,6 @@ func flIsSimpleCommand(readable bool, p domain.CommandTrigger) bool {
 	return readable && flPlainChatCommand(p)
 }
 
-func flBareCommandName(s string) string {
-	return strings.ToLower(strings.TrimPrefix(s, "!"))
-}
-
 func flClassifyCommand(d Definition) FlowLayer {
 	params, err := domain.DecodeParams[domain.CommandTrigger](d.Trigger.Params)
 	if err != nil {
@@ -148,12 +147,12 @@ func flClassifyCommand(d Definition) FlowLayer {
 	}
 	aliases := make([]string, len(params.Aliases))
 	for i, a := range params.Aliases {
-		aliases[i] = flBareCommandName(a)
+		aliases[i] = tmpl.NormalizeName(a)
 	}
 	return FlowLayer{
 		Layer: "command",
 		Command: SimpleCommand{
-			Name: flBareCommandName(params.Name), Aliases: aliases, Response: response,
+			Name: tmpl.NormalizeName(params.Name), Aliases: aliases, Response: response,
 			Perm: gates.Perm, Cooldown: gates.Cooldown, UserCooldown: gates.UserCooldown,
 		},
 	}
@@ -177,7 +176,7 @@ func flAlertCanRender(alert AlertKey, message string) bool {
 }
 
 func flAlertForKind(kind string) (AlertKey, bool) {
-	for _, k := range AlertKeys {
+	for _, k := range alertKeys {
 		if flAlertEventKinds[k] == kind {
 			return k, true
 		}
@@ -215,9 +214,9 @@ func ClassifyFlow(d Definition) FlowLayer {
 		return flAutomation
 	}
 	switch d.Trigger.Type {
-	case "command":
+	case domain.TriggerCommand:
 		return flClassifyCommand(d)
-	case "event":
+	case domain.TriggerEvent:
 		return flClassifyEvent(d)
 	default:
 		return flAutomation
@@ -255,7 +254,7 @@ func CommandDefinition(c SimpleCommand) Definition {
 	actionParams, _ := codec.Marshal(domain.TextAction{Text: c.Response})
 	def := Definition{
 		Version: domain.Version,
-		Trigger: domain.Trigger{Type: "command", Params: codec.RawMessage(triggerParams)},
+		Trigger: domain.Trigger{Type: domain.TriggerCommand, Params: codec.RawMessage(triggerParams)},
 		Actions: []domain.Action{{Type: "chat", Params: codec.RawMessage(actionParams)}},
 	}
 	if len(conditions) > 0 {
@@ -275,7 +274,7 @@ func AlertDefinition(alert AlertKey, message string) Definition {
 	actionParams, _ := codec.Marshal(domain.TextAction{Text: text})
 	return Definition{
 		Version: domain.Version,
-		Trigger: domain.Trigger{Type: "event", Params: codec.RawMessage(triggerParams)},
+		Trigger: domain.Trigger{Type: domain.TriggerEvent, Params: codec.RawMessage(triggerParams)},
 		Actions: []domain.Action{{Type: "chat", Params: codec.RawMessage(actionParams)}},
 	}
 }

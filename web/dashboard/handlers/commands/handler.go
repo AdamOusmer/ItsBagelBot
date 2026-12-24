@@ -74,7 +74,7 @@ func loadPage(ctx context.Context, svc *services.Services, cur *session.Session,
 func Show(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	cur := session.Current(r)
-	if res := gate.GateSection(cur, "commands"); res != nil {
+	if res := gate.GateSection(cur, kit.SectionCommands); res != nil {
 		return res
 	}
 	if cur == nil {
@@ -148,7 +148,7 @@ func Action(r *web.Request) *web.Response {
 	}
 	svc := services.From(r.Context())
 	cur := session.Current(r)
-	if res := gate.GateSection(cur, "commands"); res != nil {
+	if res := gate.GateSection(cur, kit.SectionCommands); res != nil {
 		return res
 	}
 	locale := middleware.RequestLocale(r)

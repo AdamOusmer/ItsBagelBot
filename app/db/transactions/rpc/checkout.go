@@ -19,7 +19,9 @@ import (
 	"ItsBagelBot/app/db/transactions/ent/giveawayaward"
 	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
+	"ItsBagelBot/internal/domain/account"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	giveaways "ItsBagelBot/internal/domain/rpc/giveaways"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/domain/validate"
@@ -117,7 +119,7 @@ func (g *CheckoutGuard) check(ctx context.Context, userID uint64) error {
 }
 
 func blockedAccount(coverage usersrpc.PremiumCoverage) bool {
-	return coverage.Banned || strings.EqualFold(coverage.Status, "vip")
+	return coverage.Banned || strings.EqualFold(coverage.Status, string(account.VIP))
 }
 
 func (g *CheckoutGuard) ready() bool {
@@ -162,7 +164,7 @@ func (r entCheckoutLease) AcquireUserLease(ctx context.Context, userID uint64) (
 }
 
 func (r entAwardReader) HasPendingOrActiveAward(ctx context.Context, userID uint64) (bool, error) {
-	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn("selected", "preparing", "needs_review", "scheduled", "active")).Exist(ctx)
+	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn(giveaways.OpenAwardStates()...)).Exist(ctx)
 }
 
 const basketBudget = 15 * time.Second
@@ -326,8 +328,7 @@ func validateRecipient(view *usersrpc.AdminUserView) (*usersrpc.AdminUserView, e
 	if view.ID == 0 || view.Banned {
 		return nil, errRecipientNotEligible
 	}
-	switch strings.ToLower(view.Status) {
-	case "paid", "vip":
+	if account.Status(strings.ToLower(view.Status)).Premium() {
 		return nil, errRecipientAlreadyPremium
 	}
 	return view, nil

@@ -15,6 +15,7 @@ import (
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/env/conf"
 )
 
 var ErrCampaignSenderUnavailable = errors.New("campaign email delivery is not configured")
@@ -57,14 +58,14 @@ func (c *campaignRPC) verbs() []campaignVerb {
 		owner = adminauth.Owner
 	)
 	return []campaignVerb{
-		{"campaign_list", admin, c.list},
-		{"campaign_get", admin, c.get},
-		{"campaign_save", admin, c.save},
-		{"campaign_preview", admin, c.preview},
-		{"campaign_test", admin, c.test},
-		{"campaign_approve", owner, c.approve},
-		{"campaign_pause", admin, c.pause},
-		{"campaign_resume", admin, c.resume},
+		{usersrpc.CampaignVerbList, admin, c.list},
+		{usersrpc.CampaignVerbGet, admin, c.get},
+		{usersrpc.CampaignVerbSave, admin, c.save},
+		{usersrpc.CampaignVerbPreview, admin, c.preview},
+		{usersrpc.CampaignVerbTest, admin, c.test},
+		{usersrpc.CampaignVerbApprove, owner, c.approve},
+		{usersrpc.CampaignVerbPause, admin, c.pause},
+		{usersrpc.CampaignVerbResume, admin, c.resume},
 	}
 }
 
@@ -95,7 +96,7 @@ func SubscribeCampaigns(w Wiring, cfg CampaignConfig) error {
 			return err
 		}
 	}
-	return bus.Serve(w.Within(marketingBudget), usersrpc.MarketingDeliverySubject, c.deliver)
+	return bus.Serve(w.Within(marketingBudget), conf.UsersMarketingPrefix.Get()+"."+usersrpc.MarketingVerbDelivery, c.deliver)
 }
 
 func campaignView(c repository.Campaign) usersrpc.CampaignView {

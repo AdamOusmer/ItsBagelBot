@@ -94,8 +94,8 @@ func h2ConfigOf(tr *http.Transport) http.HTTP2Config {
 	return *tr.HTTP2
 }
 
-func TestNewHTTPClientUsesSharedTransport(t *testing.T) {
-	c := newHTTPClient(LaneDirect, "https://example.invalid", nil, 0)
+func TestProductionEgressUsesSharedTransport(t *testing.T) {
+	c := Egress{}.ProviderClient(LaneDirect, "https://example.invalid", nil, 0)
 	assert.Same(t, sharedTransport, monitor.BaseTransport(c.hc.Transport))
 	assert.Equal(t, 10*time.Second, c.hc.Timeout, "a non-positive timeout falls back to 10s")
 }
@@ -257,7 +257,7 @@ func TestSSRFCheckVerdicts(t *testing.T) {
 }
 
 func TestHostnamesThatResolveToLocalSpaceAreRefusedAtDial(t *testing.T) {
-	client := ProviderClient(LaneDirect, "https://localhost", nil, 2*time.Second)
+	client := Egress{}.ProviderClient(LaneDirect, "https://localhost", nil, 2*time.Second)
 
 	err := client.GetJSON(context.Background(), "/x", nil, &struct{}{})
 
@@ -265,8 +265,6 @@ func TestHostnamesThatResolveToLocalSpaceAreRefusedAtDial(t *testing.T) {
 }
 
 func TestRedirectChainsAreCappedAtThreeHops(t *testing.T) {
-	SetSSRFCheckForTests(false)
-	t.Cleanup(func() { SetSSRFCheckForTests(true) })
 	var hits int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
@@ -274,18 +272,14 @@ func TestRedirectChainsAreCappedAtThreeHops(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	err := ProviderClient(LaneDirect, srv.URL, nil, 2*time.Second).GetJSON(context.Background(), "/start", nil, &struct{}{})
+	err := Egress{AllowPlainHTTP: true}.ProviderClient(LaneDirect, srv.URL, nil, 2*time.Second).GetJSON(context.Background(), "/start", nil, &struct{}{})
 
 	require.ErrorIs(t, err, ErrTooManyRedirects)
 	assert.Equal(t, maxRedirectHops, hits, "the third redirect response is refused before it is followed")
 }
 
 func TestWARPLaneFailsClosedWhenSidecarDown(t *testing.T) {
-	prev := WARPProxyAddr()
-	SetWARPProxyAddrForTests("127.0.0.1:1")
-	t.Cleanup(func() { SetWARPProxyAddrForTests(prev) })
-
-	c := ProviderClient(LaneWARP, "https://93.184.216.34", nil, time.Second)
+	c := Egress{WARPProxy: "127.0.0.1:1"}.ProviderClient(LaneWARP, "https://93.184.216.34", nil, time.Second)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
@@ -296,20 +290,15 @@ func TestWARPLaneFailsClosedWhenSidecarDown(t *testing.T) {
 }
 
 func TestWARPReachable(t *testing.T) {
-	prev := WARPProxyAddr()
-	t.Cleanup(func() { SetWARPProxyAddrForTests(prev) })
-
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ln.Close() })
 
-	SetWARPProxyAddrForTests(ln.Addr().String())
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	require.NoError(t, WARPReachable(ctx), "a bound listener is reachable")
+	require.NoError(t, Egress{WARPProxy: ln.Addr().String()}.WARPReachable(ctx), "a bound listener is reachable")
 
-	SetWARPProxyAddrForTests("127.0.0.1:1")
-	err = WARPReachable(ctx)
+	err = Egress{WARPProxy: "127.0.0.1:1"}.WARPReachable(ctx)
 	require.ErrorIs(t, err, ErrWARPDown)
 	assert.NotErrorIs(t, err, context.DeadlineExceeded,
 		"a refused listener must fail fast, not burn the probe budget")

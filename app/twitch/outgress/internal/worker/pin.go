@@ -33,7 +33,7 @@ func (w *Worker) processPin(ctx context.Context, payload *outgress.Message) erro
 		return nil
 	}
 
-	pin.Endpoint = pinEndpoint(payload.BroadcasterID, mod, messageID)
+	pin.Endpoint = modEndpoint(pin.Endpoint, payload.BroadcasterID, mod) + "&message_id=" + url.QueryEscape(messageID)
 	w.finishPin(ctx, &pin, messageID)
 	return nil
 }
@@ -44,13 +44,14 @@ func (w *Worker) preparePin(ctx context.Context, payload *outgress.Message) (out
 		return outgress.Message{}, "", false, nil
 	}
 
+	route, _ := w.actions.Lookup(outgress.TypePin)
 	pin := outgress.Message{
 		Type:          outgress.TypePin,
 		BroadcasterID: payload.BroadcasterID,
 		SenderID:      payload.SenderID,
-		Endpoint:      "/helix/chat/pins",
-		Method:        http.MethodPut,
-		As:            outgress.AsApp,
+		Endpoint:      route.Endpoint,
+		Method:        route.Method,
+		As:            route.As,
 	}
 	if err := w.takeGeneralHelix(ctx, &pin); err != nil {
 		return outgress.Message{}, "", false, err
@@ -131,10 +132,4 @@ func sentChatMessageID(r io.Reader) (messageID string, sent bool, err error) {
 		return "", false, nil
 	}
 	return reply.Data[0].MessageID, reply.Data[0].IsSent, nil
-}
-
-func pinEndpoint(broadcasterID, moderatorID, messageID string) string {
-	return "/helix/chat/pins?broadcaster_id=" + url.QueryEscape(broadcasterID) +
-		"&moderator_id=" + url.QueryEscape(moderatorID) +
-		"&message_id=" + url.QueryEscape(messageID)
 }

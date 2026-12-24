@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/watchtime"
 )
 
 func TestKeyLiterals(t *testing.T) {
@@ -16,7 +17,7 @@ func TestKeyLiterals(t *testing.T) {
 		"greet":           greetKey(id),
 		"queue_open":      (&ValkeyQueueStore{}).queue(id).Open,
 		"queue_line":      (&ValkeyQueueStore{}).queue(id).Line,
-		"loyalty_tick":    loyaltyTickKey(id),
+		"loyalty_tick":    watchtime.TickKey(id),
 		"recent":          recentChannelKey(channelID(id)),
 		"songqueue_doc":   valkey.SongQueueDocument("12345").Key,
 		"emoteplay":       emoteplayKey(id),

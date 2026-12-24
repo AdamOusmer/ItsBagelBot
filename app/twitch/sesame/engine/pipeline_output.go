@@ -232,7 +232,7 @@ func (p *Pipeline) encodeOutput(ctx context.Context, state *emitState, o *module
 		endStage(encodeSegment, "error")
 		return nil, err
 	}
-	if state.env != nil && state.env.Origin == "trial" {
+	if state.env != nil && state.env.Trial() {
 		p.addTrial(ctx, state.env.BroadcasterUserID, "blocked", int64(markTrialOutput(&output, state.env.TrialGeneration)))
 	}
 	if state.admission.Registered {

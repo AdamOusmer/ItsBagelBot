@@ -35,7 +35,7 @@ type Config struct {
 	RateLimit float64
 }
 
-const providerName = "clashroyale"
+const providerName = gossiprpc.ProviderClashRoyale
 
 type api struct {
 	http    *core.HTTPClient
@@ -47,7 +47,7 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	p.view(b, "stats", func(tag, msg string) any { return gossiprpc.ClashRoyaleStatsReply{Tag: tag, Error: msg} }, shapeStats)
+	p.view(b, gossiprpc.EndpointStats, func(tag, msg string) any { return gossiprpc.ClashRoyaleStatsReply{Tag: tag, Error: msg} }, shapeStats)
 	p.view(b, "decks", func(tag, msg string) any { return gossiprpc.ClashRoyaleDecksReply{Tag: tag, Error: msg} }, shapeDecks)
 	p.view(b, "ranked", func(tag, msg string) any { return gossiprpc.ClashRoyaleRankedReply{Tag: tag, Error: msg} }, shapeRanked)
 	p.view(b, "trophy_road", func(tag, msg string) any { return gossiprpc.ClashRoyaleTrophyRoadReply{Tag: tag, Error: msg} }, shapeTrophyRoad)

@@ -16,14 +16,10 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
-)
-
-const (
-	followageModuleName  = engine.FollowageModuleName
-	accountAgeModuleName = engine.AccountAgeModuleName
 )
 
 func Followage(d engine.Deps) module.Module {
@@ -32,10 +28,10 @@ func Followage(d engine.Deps) module.Module {
 	followage := func(ctx context.Context, c *module.Context, target lookupTarget) string {
 		bid := c.Env.BroadcasterUserID
 		return lookupCall[engine.FollowageResult]{
-			log: log, logKey: followageModuleName, unavailable: i18n.T(c.Locale, "followage.unavailable"),
+			log: log, logKey: catalog.ModFollowage, unavailable: i18n.T(c.Locale, "followage.unavailable"),
 			read: readIf(d.Followage != nil, func() (engine.FollowageResult, error) {
 				return d.Followage.Lookup(ctx, engine.FollowageQuery{
-					BroadcasterID: bid, TargetID: target.id, TargetLogin: target.login, Trial: c.Env.Origin == "trial",
+					BroadcasterID: bid, TargetID: target.id, TargetLogin: target.login, Trial: c.Env.Trial(),
 				})
 			}),
 			format: func(res engine.FollowageResult) string {
@@ -50,7 +46,7 @@ func Followage(d engine.Deps) module.Module {
 
 	accountAge := func(ctx context.Context, c *module.Context, target lookupTarget) string {
 		return lookupCall[engine.AccountAgeResult]{
-			log: log, logKey: accountAgeModuleName, unavailable: i18n.T(c.Locale, "accountage.unavailable"),
+			log: log, logKey: catalog.ModAccountAge, unavailable: i18n.T(c.Locale, "accountage.unavailable"),
 			read: readIf(d.AccountAge != nil, func() (engine.AccountAgeResult, error) { return d.AccountAge.Lookup(ctx, target.id, target.login) }),
 			format: func(res engine.AccountAgeResult) string {
 				return lookupReply{locale: c.Locale, targetName: target.name}.accountAge(res)
@@ -58,9 +54,9 @@ func Followage(d engine.Deps) module.Module {
 		}.run()
 	}
 
-	m := module.FromCatalog("followage")
-	m.Command("followage").Run(lookupRun(d, followageModuleName, followage))
-	m.Command("accountage").Run(lookupRun(d, accountAgeModuleName, accountAge))
+	m := module.FromCatalog(catalog.ModFollowage)
+	m.Command("followage").Run(lookupRun(d, catalog.ModFollowage, followage))
+	m.Command("accountage").Run(lookupRun(d, catalog.ModAccountAge, accountAge))
 	return m.Build()
 }
 

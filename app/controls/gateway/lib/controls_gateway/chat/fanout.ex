@@ -4,11 +4,12 @@
 defmodule ControlsGateway.Chat.Fanout do
   use GenServer
 
-  alias ControlsGateway.{Metrics, Nats, Subjects}
+  alias ControlsGateway.{Metrics, Nats}
   alias ControlsGateway.Chat.{Fact, Viewer}
+  alias Platform.ChatContract
   alias Platform.Nats.Planes
 
-  @lanes [:premium, :standard, :moderation]
+  @lanes ChatContract.lanes()
   @renew_ms 15_000
   @attach_ms 250
   @frame_open ~s(event: chat\ndata: {"items":[)
@@ -180,7 +181,7 @@ defmodule ControlsGateway.Chat.Fanout do
   defp subscribe_lanes(state, channel, entry, []), do: put_channel(state, channel, entry)
 
   defp subscribe_lanes(state, channel, entry, [lane | rest]) do
-    case Planes.subscribe(state.conn, self(), Subjects.chat(lane, channel)) do
+    case Planes.subscribe(state.conn, self(), ChatContract.subject(lane, channel)) do
       {:ok, sid} ->
         state = %{state | sids: Map.put(state.sids, sid, {channel, lane})}
         entry = %{entry | sids: Map.put(entry.sids, lane, sid)}
@@ -211,8 +212,8 @@ defmodule ControlsGateway.Chat.Fanout do
   defp announce(state) do
     rev = state.rev + 1
     channels = for {id, entry} <- state.channels, map_size(entry.sids) == length(@lanes), do: id
-    lease = %{v: 1, rev: rev, channels: channels}
-    Nats.publish(Subjects.chat_presence(state.boot), lease)
+    lease = ChatContract.lease(rev, channels)
+    Nats.publish(ChatContract.presence_subject(state.boot), lease)
     %{state | rev: rev, changed: false}
   end
 

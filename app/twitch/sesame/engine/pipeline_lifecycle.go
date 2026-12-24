@@ -4,6 +4,7 @@ package engine
 import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"context"
 	"go.uber.org/zap"
@@ -19,7 +20,7 @@ func (p *Pipeline) runtimeAdmission(ctx context.Context, broadcasterID uint64) (
 }
 
 func isStreamLifecycle(eventType string) bool {
-	return eventType == "stream.online" || eventType == "stream.offline"
+	return eventType == eventsub.StreamOnline || eventType == eventsub.StreamOffline
 }
 
 func (p *Pipeline) recordActivity(ctx context.Context, mctx *module.Context, emission *emitState, at time.Time) {

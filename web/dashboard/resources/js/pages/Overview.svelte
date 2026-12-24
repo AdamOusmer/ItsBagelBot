@@ -37,7 +37,8 @@
     CONNECTION_POLL_TIMEOUT_MS,
     connectionPollDelay,
     connectionPollSettled,
-    type ConnectionPollGoal
+    type ConnectionPollGoal,
+    type ConnectionPollState
   } from '#lib/connection-poll';
   import {
     LIVE_LANES,
@@ -58,7 +59,7 @@
   type Conn = { signals: ConnSignals; ui: ConnUi; chatDrop: string };
 
   function liveUi(c: Conn): ConnUi {
-    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state as ConnSignals['sub'], lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
+    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state, lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
   }
 
   const statusLabel = (s: string) =>
@@ -139,7 +140,7 @@
     pending = null;
   }
 
-  let sub = $state<{ state: string; error: string; chatDrop?: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
+  let sub = $state<{ state: ConnSignals['sub']; error: string; chatDrop?: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
   let actionBusy = $state(false);
   let stopPoll: (() => void) | null = null;
 
@@ -150,7 +151,7 @@
     if (clearBusy) actionBusy = false;
   }
 
-  async function refreshSub(): Promise<string> {
+  async function refreshSub(): Promise<ConnectionPollState> {
     try {
       const r = await fetch('/substate');
       if (r.ok) {

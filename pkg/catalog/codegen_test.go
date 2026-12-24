@@ -124,7 +124,7 @@ func buildConstantsTS() ([]byte, error) {
 	fmt.Fprintf(&out, "export const MOD = %s as const;\n\n", modJSON)
 	fmt.Fprintf(&out, "export const FREEZE_MAX_MINUTES = %d as const;\n\n", catalog.FreezeMaxMinutes)
 
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	limitsJSON, err := marshalTSValue(tsGiveawayLimits{
 		MaxPoints:                 l.MaxPoints,
 		MaxWatchHours:             l.MaxWatchHours,

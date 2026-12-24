@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/tmpl"
 	"ItsBagelBot/pkg/tzname"
@@ -21,12 +22,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	QuotesModuleName    = "quotes"
-	SongQueueModuleName = "songqueue"
-)
-
-var spotifyNowPlaying = GossipRoute{Provider: "spotify", Endpoint: "nowplaying"}
+var spotifyNowPlaying = GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointNowPlaying}
 
 func (p *Pipeline) moduleScope(ctx context.Context, c *module.Context, toks []tmpl.Token) (scope.Modules, bool) {
 	wants := p.legacyModuleWants(toks)
@@ -102,7 +98,7 @@ func (p *Pipeline) quoteBook(ctx context.Context, c *module.Context, wanted bool
 	if !wanted || p.quotes == nil {
 		return nil
 	}
-	if _, on := p.moduleGate(c, QuotesModuleName).OptInView(ctx); !on {
+	if _, on := p.moduleGate(c, catalog.ModQuotes).OptInView(ctx); !on {
 		return nil
 	}
 	return quoteReads{p: p, c: c}
@@ -112,7 +108,7 @@ func (p *Pipeline) timeMount(ctx context.Context, c *module.Context, wants modul
 	if !wants.timeHome && !wants.timePlace {
 		return nil, nil
 	}
-	view, on := p.moduleGate(c, TimeModuleName).OptInView(ctx)
+	view, on := p.moduleGate(c, catalog.ModTime).OptInView(ctx)
 	var cfg TimeModuleConfig
 	if len(view.Configs) > 0 {
 		_ = codec.Unmarshal(view.Configs, &cfg)
@@ -133,7 +129,7 @@ func (p *Pipeline) nowPlaying(ctx context.Context, c *module.Context, wanted boo
 	if !wanted || p.gossip == nil {
 		return nil
 	}
-	if _, on := p.moduleGate(c, SongQueueModuleName).OptInView(ctx); !on {
+	if _, on := p.moduleGate(c, catalog.ModSongqueue).OptInView(ctx); !on {
 		return nil
 	}
 	return songReads{p: p, c: c}

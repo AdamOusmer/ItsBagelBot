@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/monitor"
 )
 
@@ -69,12 +70,12 @@ func GetText(ctx context.Context, req TextRequest) (TextResponse, error) {
 }
 
 func ReadCappedText(r io.Reader, limit int) (string, error) {
-	body, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	body, err := utils.ReadCapped(r, int64(limit))
+	if errors.Is(err, utils.ErrTooLarge) {
+		return "", &CappedBodyError{Cap: limit}
+	}
 	if err != nil {
 		return "", err
-	}
-	if len(body) > limit {
-		return "", &CappedBodyError{Cap: limit}
 	}
 	return DecodeLossy(body), nil
 }

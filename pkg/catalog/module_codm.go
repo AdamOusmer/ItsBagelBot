@@ -4,7 +4,7 @@
 package catalog
 
 var codmModule = ModuleDef{
-	ID:             "codm",
+	ID:             ModCodm,
 	Label:          "CODM Profile",
 	Tagline:        "Call of Duty: Mobile Global profile lookups in chat.",
 	Description:    "Look up a CODM Global profile by UID or exact nickname with !codm, !codmprofile or !codmrank. The read-only profile includes level, Multiplayer rank and rating, country and short ID. Supports the CODM Global edition and does not include KD, match history or Battle Royale stats.",

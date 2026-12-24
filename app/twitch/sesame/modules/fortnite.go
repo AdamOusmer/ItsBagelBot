@@ -11,8 +11,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -59,7 +61,7 @@ func Fortnite(d engine.Deps) module.Module {
 	sessionRun := fortniteSessionRun(d)
 	storeRun := fortniteStoreRun(d)
 
-	m := module.FromCatalog("fortnite")
+	m := module.FromCatalog(catalog.ModFortnite)
 	m.Command("fn").
 		Run(subDispatch(statsRun, map[string]module.RunFunc{
 			"stats":   statsRun,
@@ -74,14 +76,14 @@ func Fortnite(d engine.Deps) module.Module {
 	m.Command("fnstore").Run(storeRun)
 
 	online, offline := snapshotHandlers(d, snapshotSpec[fortniteConfig, gossiprpc.FortniteSnapshotReply]{
-		provider: "fortnite",
+		provider: gossiprpc.ProviderFortnite,
 		enabled:  func(cfg fortniteConfig) bool { return alertOn(cfg.SessionEnabled) },
 		request:  fortniteSnapshotRequest,
 		validate: fortniteSnapshotSupported,
 		stored:   func(r *gossiprpc.FortniteSnapshotReply) zap.Field { return zap.String("player", r.Player) },
 	})
-	m.On("stream.online", online)
-	m.On("stream.offline", offline)
+	m.On(eventsub.StreamOnline, online)
+	m.On(eventsub.StreamOffline, offline)
 	return m.Build()
 }
 
@@ -130,7 +132,7 @@ func fortniteStatsTokens() module.TokenExpander[gossiprpc.FortniteStatsReply] {
 
 func fortniteStatsRun(d engine.Deps, cmd fortniteStatsCommand) module.RunFunc {
 	h := externalCommand[fortniteConfig, gossiprpc.FortniteStatsReply]{
-		route:      fortniteRoute("stats"),
+		route:      fortniteRoute(gossiprpc.EndpointStats),
 		enabled:    cmd.enabled,
 		message:    cmd.message,
 		fallback:   cmd.fallback,
@@ -149,7 +151,7 @@ func fortniteStatsRun(d engine.Deps, cmd fortniteStatsCommand) module.RunFunc {
 }
 
 func fortniteRoute(endpoint string) engine.GossipRoute {
-	return engine.GossipRoute{Provider: "fortnite", Endpoint: endpoint}
+	return engine.GossipRoute{Provider: gossiprpc.ProviderFortnite, Endpoint: endpoint}
 }
 
 func fortniteSessionText(locale string, cfg fortniteConfig, reply *gossiprpc.FortniteSessionReply) string {
@@ -170,7 +172,7 @@ func fortniteSessionRun(d engine.Deps) module.RunFunc {
 	h := statsHandler[fortniteConfig, gossiprpc.FortniteSessionReply]{
 		d:       d,
 		enabled: func(cfg fortniteConfig) string { return cfg.SessionEnabled },
-		route:   fortniteRoute("session"),
+		route:   fortniteRoute(gossiprpc.EndpointSession),
 		target:  linkedTarget[fortniteConfig](false),
 		request: func(call statsCall[fortniteConfig], subject statsSubject) gossiprpc.Request {
 			return gossiprpc.Request{
@@ -192,7 +194,7 @@ func fortniteStoreRun(d engine.Deps) module.RunFunc {
 	return statsHandler[fortniteConfig, reply]{
 		d:       d,
 		enabled: func(cfg fortniteConfig) string { return cfg.StoreEnabled },
-		route:   fortniteRoute("shop"),
+		route:   fortniteRoute(gossiprpc.EndpointShop),
 		target:  fixedSubject[fortniteConfig]("item shop"),
 		request: accountRequest[fortniteConfig],
 		render: func(call statsCall[fortniteConfig], r *reply) string {

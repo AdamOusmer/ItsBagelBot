@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"time"
 )
 
@@ -136,10 +137,10 @@ func (t *lifecycleTransition) dormancyProbeAllowed() bool {
 	return t.now.Sub(t.state.DormancyProbeAt) >= 24*time.Hour
 }
 func (t *lifecycleTransition) dormancyEvidenceAllows() bool {
-	if t.request.Reason == "offline" {
+	if t.request.Reason == usersrpc.ReasonStreamOffline {
 		return true
 	}
-	if t.request.Reason != "unavailable" {
+	if t.request.Reason != usersrpc.ReasonLiveUnavailable {
 		return false
 	}
 	if t.state.DormancyUnknownSince.IsZero() {

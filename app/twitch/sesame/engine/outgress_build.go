@@ -168,40 +168,27 @@ func shoutoutOutgress(o *module.Output) (outgress.Message, error) {
 }
 
 func clipOutgress(o *module.Output) (outgress.Message, error) {
-	return payloadMessage(outgress.TypeClip, o.BroadcasterID, &struct {
-		Title    string  `json:"title,omitempty"`
-		Clipper  string  `json:"clipper,omitempty"`
-		Duration float64 `json:"duration,omitempty"`
-		Reply    string  `json:"reply,omitempty"`
-		Quiet    bool    `json:"quiet,omitempty"`
-	}{o.Text, o.To, o.Duration, o.Template, o.Quiet})
+	return payloadMessage(outgress.TypeClip, o.BroadcasterID, &outgress.Clip{
+		Title: o.Text, Clipper: o.To, Duration: o.Duration, Reply: o.Template, Quiet: o.Quiet,
+	})
 }
 
 func channelUpdateOutgress(o *module.Output) (outgress.Message, error) {
-	return payloadMessage(outgress.TypeChannelUpdate, o.BroadcasterID, &struct {
-		Field  string `json:"field"`
-		Value  string `json:"value,omitempty"`
-		Locale string `json:"locale,omitempty"`
-		User   string `json:"user,omitempty"`
-	}{o.Reason, o.Text, o.Template, o.To})
+	return payloadMessage(outgress.TypeChannelUpdate, o.BroadcasterID, &outgress.ChannelUpdate{
+		Field: outgress.ChannelField(o.Reason), Value: o.Text, Locale: o.Template, User: o.To,
+	})
 }
 
 func streamMarkerOutgress(o *module.Output) (outgress.Message, error) {
-	return payloadMessage(outgress.TypeStreamMarker, o.BroadcasterID, &struct {
-		Description string `json:"description,omitempty"`
-		Locale      string `json:"locale,omitempty"`
-		User        string `json:"user,omitempty"`
-		Quiet       bool   `json:"quiet,omitempty"`
-	}{o.Text, o.Template, o.To, o.Quiet})
+	return payloadMessage(outgress.TypeStreamMarker, o.BroadcasterID, &outgress.StreamMarker{
+		Description: o.Text, Locale: o.Template, User: o.To, Quiet: o.Quiet,
+	})
 }
 
 func commercialOutgress(o *module.Output) (outgress.Message, error) {
-	return payloadMessage(outgress.TypeCommercial, o.BroadcasterID, &struct {
-		Length int    `json:"length"`
-		Locale string `json:"locale,omitempty"`
-		User   string `json:"user,omitempty"`
-		Quiet  bool   `json:"quiet,omitempty"`
-	}{int(o.Duration), o.Template, o.To, o.Quiet})
+	return payloadMessage(outgress.TypeCommercial, o.BroadcasterID, &outgress.Commercial{
+		Length: int(o.Duration), Locale: o.Template, User: o.To, Quiet: o.Quiet,
+	})
 }
 
 func banOutgress(o *module.Output) (outgress.Message, error) {

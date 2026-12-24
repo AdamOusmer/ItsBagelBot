@@ -20,6 +20,8 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
+
 	"go.uber.org/zap"
 )
 
@@ -153,7 +155,7 @@ func (p *Pipeline) countdownLoop(ctx context.Context) {
 		if p.pollCountdown(ctx) {
 			continue
 		}
-		if !sleepContext(ctx, time.Second) {
+		if utils.Sleep(ctx, time.Second) != nil {
 			return
 		}
 	}
@@ -227,7 +229,7 @@ func (p *Pipeline) countdownChannel(ctx context.Context, channel uint64) (projec
 	if !p.countdownUserAllowed(user) {
 		return user, false, nil
 	}
-	_, state, err := (ModuleLookup{Proj: p.proj, BroadcasterID: channel, Name: AutomationsModuleName, Absent: ModuleOff}).Resolve(ctx)
+	_, state, err := (ModuleLookup{Proj: p.proj, BroadcasterID: channel, Name: catalog.ModAutomations, Absent: ModuleOff}).Resolve(ctx)
 	return user, state == ModuleOn, err
 }
 

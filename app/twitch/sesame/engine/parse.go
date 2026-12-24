@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 type commandInput struct {
@@ -43,7 +44,7 @@ type commandIntent struct {
 }
 
 func (r *Registry) commandIntent(c *module.Context) commandIntent {
-	if c.Env.Type != chatType || len(c.Env.Senders) > 0 {
+	if c.Env.Type != eventsub.ChatMessage || len(c.Env.Senders) > 0 {
 		return commandIntent{}
 	}
 	input, ok := parseCommand(c.Env.Text)

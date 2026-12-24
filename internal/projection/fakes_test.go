@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
@@ -42,7 +43,7 @@ func newTestStore(t *testing.T) (*Store, *fakeValkey) {
 	return NewStore(f.Client()), f
 }
 
-type evictFunc func(scope string, userID uint64, keys ...string)
+type evictFunc func(scope invalidate.Scope, userID uint64, keys ...string)
 
 func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 	t.Helper()
@@ -54,7 +55,7 @@ func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 		Subjects: Subjects{Users: unanswered, Modules: unanswered, Commands: unanswered, Fetches: unanswered},
 	})
 	t.Cleanup(c.Close)
-	return c, func(scope string, userID uint64, keys ...string) {
+	return c, func(scope invalidate.Scope, userID uint64, keys ...string) {
 		t.Helper()
 		h.Publish(scope, userID, keys...)
 		require.NoError(t, nc.Flush())

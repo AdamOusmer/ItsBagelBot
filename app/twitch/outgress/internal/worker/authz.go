@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/rpc/manage"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
@@ -46,7 +48,7 @@ func (w *Worker) HandleAuthzGranted(msg *bus.Message) error {
 	}
 
 	if w.lifecycleNC != nil {
-		return w.observeGrant(ctx, grantObservation{userID: ev.UserID, action: "grant_restored", eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
+		return w.observeGrant(ctx, grantObservation{userID: ev.UserID, action: usersrpc.LifecycleGrantRestored, eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
 	}
 	ch, found, err := w.registry.Get(ctx, ev.UserID)
 	if err != nil {
@@ -82,15 +84,15 @@ func (w *Worker) reenrollAfterGrant(ctx context.Context, ev authzUser, ch manage
 	monitor.TxnLogger(ctx, w.log).Info("authorization granted, re-enrolling eventsubs",
 		zap.String("broadcaster_id", ev.UserID),
 		zap.String("user_login", ev.UserLogin),
-		zap.String("prior_sub_state", ch.SubState))
+		zap.String("prior_sub_state", string(ch.SubState)))
 
-	_ = w.registry.SetSubState(ctx, ev.UserID, subStatePending, "")
+	_ = w.registry.SetSubState(ctx, ev.UserID, manage.SubPending, "")
 	return w.enableEventSubs(ctx, enrollment{broadcasterID: ev.UserID, conduitID: w.conduitID})
 }
 
-func reenrollableSubState(state string) bool {
+func reenrollableSubState(state manage.SubState) bool {
 	switch state {
-	case subStateRevoked, subStateBanned, subStateFailing, subStatePending:
+	case manage.SubRevoked, manage.SubChatBanned, manage.SubFailing, manage.SubPending:
 		return true
 	}
 	return false
@@ -110,7 +112,7 @@ func (w *Worker) HandleAuthzRevoked(msg *bus.Message) error {
 		return nil
 	}
 	if w.lifecycleNC != nil {
-		return w.observeGrant(ctx, grantObservation{userID: ev.UserID, action: "grant_missing", eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
+		return w.observeGrant(ctx, grantObservation{userID: ev.UserID, action: usersrpc.LifecycleGrantMissing, eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
 	}
 	return w.blockChannel(ctx, ev.UserID, blockRevoked.because("authorization_revoked"))
 }
@@ -149,7 +151,7 @@ func (w *Worker) applySubscriptionRevocation(ctx context.Context, ev authzSubRev
 	switch {
 	case consentRevokedStatus(ev.Status):
 		if w.lifecycleNC != nil {
-			return w.observeGrant(ctx, grantObservation{userID: ev.BroadcasterID, action: "grant_missing", eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
+			return w.observeGrant(ctx, grantObservation{userID: ev.BroadcasterID, action: usersrpc.LifecycleGrantMissing, eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
 		}
 		return w.blockChannel(ctx, ev.BroadcasterID, blockRevoked.because(reason))
 	case ev.Status == statusChatUserBanned:
@@ -170,14 +172,14 @@ func consentRevokedStatus(status string) bool {
 }
 
 type blockade struct {
-	state  string
+	state  manage.SubState
 	notice notice
 	reason string
 }
 
 var (
-	blockRevoked = blockade{state: subStateRevoked, notice: noticeRevoked}
-	blockBanned  = blockade{state: subStateBanned, notice: noticeBanned}
+	blockRevoked = blockade{state: manage.SubRevoked, notice: noticeRevoked}
+	blockBanned  = blockade{state: manage.SubChatBanned, notice: noticeBanned}
 )
 
 func (b blockade) because(reason string) blockade {
@@ -196,13 +198,13 @@ func (w *Worker) blockChannel(ctx context.Context, broadcasterID string, b block
 	return w.applyBlock(ctx, broadcasterID, b, ch.SubState)
 }
 
-func (w *Worker) blockChannelFrom(ctx context.Context, broadcasterID string, b blockade, priorState string) error {
+func (w *Worker) blockChannelFrom(ctx context.Context, broadcasterID string, b blockade, priorState manage.SubState) error {
 	return w.applyBlock(ctx, broadcasterID, b, priorState)
 }
 
-func (w *Worker) applyBlock(ctx context.Context, broadcasterID string, b blockade, priorState string) error {
+func (w *Worker) applyBlock(ctx context.Context, broadcasterID string, b blockade, priorState manage.SubState) error {
 	if w.lifecycleNC != nil {
-		return w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: "grant_missing", eventID: b.reason})
+		return w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: usersrpc.LifecycleGrantMissing, eventID: b.reason})
 	}
 	if alreadyBlockedState(priorState, b) {
 		return w.registry.SetSubState(ctx, broadcasterID, b.state, b.reason)
@@ -216,7 +218,7 @@ func (w *Worker) applyBlock(ctx context.Context, broadcasterID string, b blockad
 	}
 	w.log.Warn("channel blocked until the streamer acts",
 		zap.String("broadcaster_id", broadcasterID),
-		zap.String("state", b.state),
+		zap.String("state", string(b.state)),
 		zap.String("reason", b.reason))
 
 	w.setChannelActive(ctx, broadcasterID, false)
@@ -247,16 +249,16 @@ func alreadyBlocked(ch manage.Channel, b blockade) bool {
 	return alreadyBlockedState(ch.SubState, b)
 }
 
-func alreadyBlockedState(state string, b blockade) bool {
-	return state == b.state || state == subStateRevoked
+func alreadyBlockedState(state manage.SubState, b blockade) bool {
+	return state == b.state || state == manage.SubRevoked
 }
 
 func blockedChannel(ch manage.Channel) bool {
 	return blockedState(ch.SubState)
 }
 
-func blockedState(state string) bool {
-	return state == subStateRevoked || state == subStateBanned
+func blockedState(state manage.SubState) bool {
+	return state == manage.SubRevoked || state == manage.SubChatBanned
 }
 
 func (w *Worker) setChannelActive(ctx context.Context, broadcasterID string, active bool) {
@@ -280,7 +282,7 @@ func (w *Worker) markSubDropped(ctx context.Context, ev authzSubRevoked) error {
 		return nil
 	}
 
-	if err := w.registry.SetSubState(ctx, ev.BroadcasterID, subStateFailing, ev.Status+": "+ev.Type); err != nil {
+	if err := w.registry.SetSubState(ctx, ev.BroadcasterID, manage.SubFailing, ev.Status+": "+ev.Type); err != nil {
 		return err
 	}
 	w.log.Error("eventsub subscription revoked for a bot-side fault",
@@ -301,7 +303,7 @@ func (w *Worker) EnsureClientEventSubs(ctx context.Context) {
 		if w.tryCreateClientEventSubs(ctx, clientID, attempt) {
 			return
 		}
-		if !sleepCtx(ctx, backoffDelay(attempt)) {
+		if utils.Sleep(ctx, backoffDelay(attempt)) != nil {
 			return
 		}
 	}
@@ -318,15 +320,6 @@ func (w *Worker) tryCreateClientEventSubs(ctx context.Context, clientID string, 
 			zap.Int("attempt", attempt), zap.Error(err))
 	}
 	return false
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case <-time.After(d):
-		return true
-	}
 }
 
 func (w *Worker) createClientEventSubs(ctx context.Context, clientID string) error {
@@ -354,7 +347,7 @@ func (w *Worker) admitSubscriptionRevocation(ctx context.Context, ev authzSubRev
 	if err != nil {
 		return false, nil
 	}
-	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return false, err
 	}
@@ -362,7 +355,7 @@ func (w *Worker) admitSubscriptionRevocation(ctx context.Context, ev authzSubRev
 		return false, nil
 	}
 	if controlSubscription(ev.Type) {
-		w.persistControlHealth(ctx, enrollment{broadcasterID: ev.BroadcasterID, incarnation: current.AccountCreatedAt, generation: current.State.AdmissionGeneration}, false, "listener_revoked")
+		w.persistControlHealth(ctx, enrollment{broadcasterID: ev.BroadcasterID, incarnation: current.AccountCreatedAt, generation: current.State.AdmissionGeneration}, false, usersrpc.ReasonListenerRevoked)
 	}
 	return true, nil
 }
@@ -385,7 +378,7 @@ func unrecordedChatBan(ev authzSubRevoked, current usersrpc.LifecycleReply, botI
 }
 
 func (ev authzSubRevoked) chatBanObservation(botID string) bool {
-	if ev.Type != twitch.ChatMessageType {
+	if ev.Type != eventsub.ChatMessage {
 		return false
 	}
 	if ev.UserID != botID {
@@ -407,7 +400,7 @@ func (w *Worker) observeChatRevocation(ctx context.Context, ev authzSubRevoked) 
 	if err != nil {
 		return nil
 	}
-	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return err
 	}
@@ -418,7 +411,7 @@ func (w *Worker) observeChatRevocation(ctx context.Context, ev authzSubRevoked) 
 	if current.State.ChatSubscriptionID != ev.SubscriptionID {
 		return nil
 	}
-	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: "ban", SubscriptionID: ev.SubscriptionID, EventID: ev.EventID, ObservedAt: ev.ObservedAt, Reason: "bot_banned"}
+	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: usersrpc.LifecycleBan, SubscriptionID: ev.SubscriptionID, EventID: ev.EventID, ObservedAt: ev.ObservedAt, Reason: usersrpc.ReasonBotBanned}
 	changed, err := w.lifecycleRequest(ctx, req)
 	if err != nil {
 		return err

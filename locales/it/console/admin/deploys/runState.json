@@ -3,6 +3,5 @@
   "waiting": "In attesa",
   "succeeded": "Riuscita",
   "failed": "Non riuscita",
-  "cancelled": "Annullata",
-  "verify_failed": "Rilasciata, verifica non riuscita"
+  "cancelled": "Annullata"
 }

@@ -21,7 +21,7 @@ import (
 func TestApplyEarnedBroadcastsViewersPerChannel(t *testing.T) {
 	repo, _ := sqliteRetentionRepo(t)
 	nc := testnats.Connect(t)
-	sub, err := nc.SubscribeSync("test.invalidate." + invalidate.ScopeLoyalty)
+	sub, err := nc.SubscribeSync("test.invalidate." + string(invalidate.ScopeLoyalty))
 	require.NoError(t, err)
 	require.NoError(t, nc.Flush())
 	repo.SetInvalidations(bus.NewInvalidations(nc, "test.invalidate", nil))

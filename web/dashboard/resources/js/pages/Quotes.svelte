@@ -36,7 +36,7 @@
     type ActionOk
   } from '@bagel/kit';
   import { QUOTES_MODULE } from '@bagel/kit/catalog/quotes';
-  import type { QuoteView } from '#lib/wire/quotes';
+  import { MOD } from '@bagel/kit/catalog';  import type { QuoteView } from '#lib/wire/quotes';
   import QuoteRow from '#lib/components/quotes/QuoteRow.svelte';
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
@@ -287,7 +287,7 @@
 </script>
 
 <section class="screen active quotes" aria-label={t('quotes.eyebrow')}>
-  <ModulePageHead id="quotes" description={t('quotes.description')}>
+  <ModulePageHead id={MOD.quotes} description={t('quotes.description')}>
     {t('quotes.titlePre')}<em>{t('quotes.titleEm')}</em>
     {#snippet trailing()}
       <MasterToggle
@@ -423,7 +423,7 @@
     <div class="cmd-block">
       <DeckList plain>
         <ModuleCommandList
-          moduleId="quotes"
+          moduleId={MOD.quotes}
           commands={quoteCommands}
           headingId="quotes-cmds-h"
           disabledTriggers={triggers.value}

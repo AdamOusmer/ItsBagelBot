@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+
 	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
@@ -18,14 +20,14 @@ import (
 )
 
 type historyBundle struct {
-	Campaigns []services.CampaignWire `json:"campaigns"`
+	Campaigns []usersrpc.CampaignView `json:"campaigns"`
 	Degraded  bool                    `json:"degraded"`
 }
 
 func readHistory(ctx context.Context, actorID string) historyBundle {
 	campaigns, err := services.From(ctx).CampaignList(ctx, actorID)
 	if err != nil {
-		return historyBundle{Campaigns: []services.CampaignWire{}, Degraded: true}
+		return historyBundle{Campaigns: []usersrpc.CampaignView{}, Degraded: true}
 	}
 	return historyBundle{Campaigns: campaigns}
 }
@@ -52,9 +54,9 @@ func createCampaign(r *web.Request, admin *access.Admin) *web.Response {
 		return actions.Refuse(r, refusal)
 	}
 	entry := actions.Entry{Admin: admin, Action: "campaign_create", Target: name}
-	return actions.Audited(r, entry, func(ctx context.Context) (services.CampaignWire, error) {
+	return actions.Audited(r, entry, func(ctx context.Context) (usersrpc.CampaignView, error) {
 		return services.From(ctx).CampaignSave(ctx, services.CampaignDraft{ActorID: admin.ID, Name: name})
-	}, func(created services.CampaignWire) *web.Response {
+	}, func(created usersrpc.CampaignView) *web.Response {
 		return actions.Ok(r, actions.Text(r, "admin.campaigns.created", nil), map[string]any{"campaign": map[string]any{"id": created.ID}})
 	})
 }

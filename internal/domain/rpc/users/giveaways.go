@@ -3,7 +3,11 @@
 
 package usersrpc
 
-import "time"
+import (
+	"time"
+
+	"ItsBagelBot/internal/domain/rpc"
+)
 
 type GiveawayCandidate struct {
 	UserID                    uint64     `json:"user_id"`
@@ -65,7 +69,7 @@ type PreparePremiumGrantRequest struct {
 
 type PreparePremiumGrantReply struct {
 	Grant *PremiumGrant `json:"grant,omitempty"`
-	Error string        `json:"error,omitempty"`
+	rpc.Refusal
 }
 
 type CommitPremiumGrantRequest struct {
@@ -76,7 +80,7 @@ type CommitPremiumGrantRequest struct {
 
 type CommitPremiumGrantReply struct {
 	Grant *PremiumGrant `json:"grant,omitempty"`
-	Error string        `json:"error,omitempty"`
+	rpc.Refusal
 }
 
 type GiveawayPoolRequest struct {
@@ -89,7 +93,7 @@ type GiveawayPoolReply struct {
 	SnapshotAt  time.Time           `json:"snapshot_at"`
 	RuleVersion string              `json:"rule_version"`
 	Counts      GiveawayPoolCounts  `json:"counts"`
-	Error       string              `json:"error,omitempty"`
+	rpc.Refusal
 }
 
 type GiveawayPoolCounts struct {
@@ -110,7 +114,7 @@ type GiveawayCoverageRequest struct {
 
 type GiveawayCoverageReply struct {
 	Coverage *PremiumCoverage `json:"coverage,omitempty"`
-	Error    string           `json:"error,omitempty"`
+	rpc.Refusal
 }
 
 type GiveawayCancelRequest struct {
@@ -120,5 +124,5 @@ type GiveawayCancelRequest struct {
 }
 
 type GiveawayCancelReply struct {
-	Error string `json:"error,omitempty"`
+	rpc.Refusal
 }

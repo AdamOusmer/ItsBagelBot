@@ -23,7 +23,8 @@ func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
 	if at < 0 {
 		return nil
 	}
-	return &rows[at]
+	row := rows[at]
+	return &row
 }
 
 func (s *Services) ModuleParentEnabled(ctx context.Context, userID, parentID string) (bool, error) {

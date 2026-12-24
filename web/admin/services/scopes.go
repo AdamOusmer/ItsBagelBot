@@ -17,14 +17,24 @@ func (s *Services) WatchUsers() (<-chan struct{}, func()) {
 		invalidate.ScopeUser, invalidate.ScopeGrant, invalidate.ScopeRename})
 }
 
+const (
+	familyUsers     fabric.Family = "users"
+	familyUser      fabric.Family = "user"
+	familyUserLogin fabric.Family = "user-login"
+	familyToken     fabric.Family = "token"
+	familyAuth      fabric.Family = "auth"
+	familyStaff     fabric.Family = "staff"
+	familyAudit     fabric.Family = "audit"
+)
+
 func userKeys(id string, _ []string) []string {
-	return []string{"users:", "user:" + id, "token:" + id, "auth:" + id}
+	return []string{familyUsers.Key(""), familyUser.Key(id), familyToken.Key(id), familyAuth.Key(id)}
 }
 
 func renamedUserKeys(id string, logins []string) []string {
 	keys := userKeys(id, nil)
 	for _, login := range logins {
-		keys = append(keys, "user-login:"+strings.ToLower(login))
+		keys = append(keys, familyUserLogin.Key(strings.ToLower(login)))
 	}
 	return keys
 }
@@ -39,13 +49,13 @@ func adminScopes() fabric.Scopes {
 		invalidate.ScopeStatus:         userKeys,
 		invalidate.ScopeGrant:          userKeys,
 		invalidate.ScopeRename:         renamedUserKeys,
-		invalidate.ScopeStaff:          fixed("staff:", "auth:"),
-		invalidate.ScopeAudit:          fixed("audit:"),
-		invalidate.ScopeNotifications:  fixed("notifications:"),
+		invalidate.ScopeStaff:          fixed(familyStaff.Key(""), familyAuth.Key("")),
+		invalidate.ScopeAudit:          fixed(familyAudit.Key("")),
+		invalidate.ScopeNotifications:  fixed(fabric.FamilyNotifications.Key("")),
 		invalidate.ScopeUser:           userKeys,
 		"*":                            userKeys,
 	}
-	for _, name := range []string{
+	for _, name := range []invalidate.Scope{
 		invalidate.ScopeCommands, invalidate.ScopeModules, invalidate.ScopeDelegation, invalidate.ScopeLocale,
 		invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage,
 		invalidate.ScopeLive, invalidate.ScopeTokenWarm, invalidate.ScopeSpotify, invalidate.ScopeOutgress,

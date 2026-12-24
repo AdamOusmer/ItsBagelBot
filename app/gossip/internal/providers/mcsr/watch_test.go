@@ -387,7 +387,7 @@ func newTieredRig(t *testing.T) *rankedRig {
 	for id := range r.frames {
 		channel, err := strconv.ParseUint(id, 10, 64)
 		require.NoError(t, err)
-		require.NoError(t, settings.SetUser(t.Context(), channel, projection.UserProjection{Status: map[bool]string{true: "premium"}[id == premium], IsActive: true}))
+		require.NoError(t, settings.SetUser(t.Context(), channel, projection.UserProjection{Status: map[bool]string{true: "paid"}[id == premium], IsActive: true}))
 		require.NoError(t, settings.SetModule(t.Context(), channel, projection.ModuleView{Name: "mcsr", IsEnabled: true, Configs: []byte(`{"account":"runner` + id + `"}`)}))
 	}
 	require.NoError(t, r.cache.SetJSON(t.Context(), feedClaim, true, time.Minute))

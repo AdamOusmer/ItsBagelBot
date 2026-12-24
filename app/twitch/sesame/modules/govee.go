@@ -12,10 +12,12 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/bus"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
@@ -53,8 +55,8 @@ func bindingsOf(c *module.Context) []goveeConfig {
 }
 
 func Govee(d engine.Deps) module.Module {
-	m := module.FromCatalog("govee")
-	m.On(engine.RedemptionAddType, goveeRedemption(d))
+	m := module.FromCatalog(modcatalog.ModGovee)
+	m.On(eventsub.RewardRedemption, goveeRedemption(d))
 	return m.Build()
 }
 
@@ -109,7 +111,7 @@ func (r goveeRun) control(ctx context.Context, req gossiprpc.Request) error {
 	req.Lights = r.cfg.Lights
 	var reply gossiprpc.GoveeControlReply
 	return r.d.Dedup.Effect(ctx, engine.EffectRef{Identity: r.identity, Effect: "govee:control"}, func(ctx context.Context) error {
-		return r.d.Gossip.Call(ctx, engine.GossipRoute{Provider: "govee", Endpoint: "control"}, req, &reply)
+		return r.d.Gossip.Call(ctx, engine.GossipRoute{Provider: gossiprpc.ProviderGovee, Endpoint: gossiprpc.EndpointControl}, req, &reply)
 	})
 }
 
@@ -183,17 +185,15 @@ func goveeLivePermits(ctx context.Context, d engine.Deps, cfg goveeConfig, broad
 	}
 	live, err := d.Live.IsLive(ctx, broadcasterID)
 	if err != nil {
-		if d.Log != nil {
-			d.Log.Warn("govee: live check failed, refunding", module.BIDField(broadcasterID), zap.Error(err))
-		}
+		moduleLog(d).Warn("govee: live check failed, refunding", module.BIDField(broadcasterID), zap.Error(err))
 		return false
 	}
 	return live
 }
 
 var goveeFailureKeys = map[string]string{
-	"no Govee API key on file":          "govee.refund.setup",
-	"too many light changes, slow down": "govee.refund.busy",
+	gossiprpc.RefusalNoGoveeKey: "govee.refund.setup",
+	gossiprpc.RefusalGoveeBusy:  "govee.refund.busy",
 }
 
 func goveeFailureKey(err error) string {
@@ -231,9 +231,9 @@ func (r goveeRun) chat(text string) {
 
 func defaultFulfillStatus(onRedeem string) string {
 	switch onRedeem {
-	case onRedeemCancel:
+	case outgress.RedeemCancel:
 		return outgress.RedemptionCanceled
-	case onRedeemLeave:
+	case outgress.RedeemLeave:
 		return ""
 	default:
 		return outgress.RedemptionFulfilled

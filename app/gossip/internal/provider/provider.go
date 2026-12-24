@@ -54,6 +54,7 @@ type Deps struct {
 	SpotifyKeys SpotifyCredResolver
 	FetchKeys   FetchKeyResolver
 	FetchDefs   DefSource
+	Egress      core.Egress
 }
 
 func (d Deps) Logger() *zap.Logger {

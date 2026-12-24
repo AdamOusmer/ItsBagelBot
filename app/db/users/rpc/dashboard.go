@@ -44,29 +44,29 @@ func SubscribeDashboard(w Wiring, prefix string) error {
 	}
 
 	verbs := map[string]func(context.Context, *nats.Msg){
-		"upsert_user":          d.handleUpsertUser,
-		"grant_save":           d.handleGrantSave,
-		"grant_has":            d.handleGrantHas,
-		"active_set":           d.handleActiveSet,
-		"active_get":           d.handleActiveGet,
-		"status_get":           d.handleStatusGet,
-		"state_get":            d.handleStateGet,
-		"consent_set":          ownerWrite(d.setConsent),
-		"marketing_set":        ownerWrite(d.setMarketing),
-		"session_replay_set":   ownerWrite(d.setSessionReplay),
-		"marketing_token_get":  d.handleMarketingTokenGet,
-		"marketing_token_set":  d.handleMarketingTokenSet,
-		"lifecycle_retry":      d.handleLifecycleRetry,
-		"login_resolve":        d.handleLoginResolve,
-		"identity_sync":        d.handleIdentitySync,
-		"onboarded_set":        d.handleOnboardedSet,
-		"locale_set":           d.handleLocaleSet,
-		"commands_page_set":    d.handleCommandsPageSet,
-		"leaderboard_page_set": d.handleLeaderboardPageSet,
-		"songqueue_page_set":   d.handleSongQueuePageSet,
-		"voice_get":            d.handleVoiceGet,
-		"voice_safety":         d.handleVoiceSafety,
-		"delete_self":          d.handleDeleteSelf,
+		usersrpc.DashboardVerbUpsertUser:         d.handleUpsertUser,
+		usersrpc.DashboardVerbGrantSave:          d.handleGrantSave,
+		usersrpc.DashboardVerbGrantHas:           d.handleGrantHas,
+		usersrpc.DashboardVerbActiveSet:          d.handleActiveSet,
+		usersrpc.DashboardVerbActiveGet:          d.handleActiveGet,
+		usersrpc.DashboardVerbStatusGet:          d.handleStatusGet,
+		usersrpc.DashboardVerbStateGet:           d.handleStateGet,
+		usersrpc.DashboardVerbConsentSet:         ownerWrite(d.setConsent),
+		usersrpc.DashboardVerbMarketingSet:       ownerWrite(d.setMarketing),
+		usersrpc.DashboardVerbSessionReplaySet:   ownerWrite(d.setSessionReplay),
+		usersrpc.DashboardVerbMarketingTokenGet:  d.handleMarketingTokenGet,
+		usersrpc.DashboardVerbMarketingTokenSet:  d.handleMarketingTokenSet,
+		usersrpc.DashboardVerbLifecycleRetry:     d.handleLifecycleRetry,
+		usersrpc.DashboardVerbLoginResolve:       d.handleLoginResolve,
+		usersrpc.DashboardVerbIdentitySync:       d.handleIdentitySync,
+		usersrpc.DashboardVerbOnboardedSet:       d.handleOnboardedSet,
+		usersrpc.DashboardVerbLocaleSet:          d.handleLocaleSet,
+		usersrpc.DashboardVerbCommandsPageSet:    d.handleCommandsPageSet,
+		usersrpc.DashboardVerbLeaderboardPageSet: d.handleLeaderboardPageSet,
+		usersrpc.DashboardVerbSongQueuePageSet:   d.handleSongQueuePageSet,
+		usersrpc.DashboardVerbVoiceGet:           d.handleVoiceGet,
+		usersrpc.DashboardVerbVoiceSafety:        d.handleVoiceSafety,
+		usersrpc.DashboardVerbDeleteSelf:         d.handleDeleteSelf,
 	}
 	return serveMsgVerbs(w.Within(dashboardTimeout), prefix, verbs)
 }
@@ -214,8 +214,12 @@ func (d *dashboardRPC) handleGrantHas(ctx context.Context, msg *nats.Msg) {
 	}
 
 	token, err := d.repo.Token(ctx, id, tokens.TypeUserToken, tokens.PlatformTwitch)
-	hasGrant := err == nil && len(token.AccessToken) > 0
-	bus.Respond(msg, map[string]any{"has_grant": hasGrant})
+	if err != nil && !ent.IsNotFound(err) {
+		monitor.TxnLogger(ctx, d.log).Error("grant_has", zap.Error(err))
+		respondFail(msg, err)
+		return
+	}
+	bus.Respond(msg, map[string]any{"has_grant": len(token.AccessToken) > 0})
 }
 
 func (d *dashboardRPC) handleActiveSet(ctx context.Context, msg *nats.Msg) {
@@ -227,49 +231,54 @@ func (d *dashboardRPC) handleActiveSet(ctx context.Context, msg *nats.Msg) {
 }
 
 func (d *dashboardRPC) handleActiveGet(ctx context.Context, msg *nats.Msg) {
-	d.readView(ctx, msg, func(_ usersrpc.StateGetRequest, view repository.UserView) map[string]any {
+	d.readView(ctx, msg, func(_ usersrpc.StateGetRequest, view repository.UserView) any {
 		return map[string]any{"active": view.IsActive}
 	})
 }
 
 func (d *dashboardRPC) handleStatusGet(ctx context.Context, msg *nats.Msg) {
-	d.readView(ctx, msg, func(_ usersrpc.StateGetRequest, view repository.UserView) map[string]any {
+	d.readView(ctx, msg, func(_ usersrpc.StateGetRequest, view repository.UserView) any {
 		return map[string]any{"status": view.Status, "onboarded": view.Onboarded}
 	})
 }
 
 func (d *dashboardRPC) handleStateGet(ctx context.Context, msg *nats.Msg) {
-	d.readView(ctx, msg, func(req usersrpc.StateGetRequest, view repository.UserView) map[string]any {
-		state := map[string]any{
-			"active":                      view.IsActive,
-			"lifecycle":                   view.Lifecycle,
-			"state_revision":              view.StateRevision,
-			"account_created_at":          view.AccountCreatedAt,
-			"username":                    view.Username,
-			"display_name":                view.DisplayName,
-			"status":                      view.Status,
-			"onboarded":                   view.Onboarded,
-			"alpha":                       view.Alpha,
-			"terms_version":               view.TermsVersion,
-			"marketing_status":            view.MarketingStatus,
-			"session_replay":              view.SessionReplay,
-			"marketing_reachable":         view.MarketingReachable,
-			"locale":                      view.Locale,
-			"commands_page_hidden":        view.CommandsPageHidden,
-			"leaderboard_page_hidden":     view.LeaderboardPageHidden,
-			"songqueue_page_hidden":       view.SongQueuePageHidden,
-			"creator_code":                view.CreatorCode,
-			"expires_at":                  view.SubscriptionExpiresAt,
-			"source":                      view.SubscriptionSource,
-			"subscription_ref":            view.SubscriptionRef,
-			"subscription_cancel_pending": view.SubscriptionCancelPending,
-			"subscription_payment_failed": view.SubscriptionPaymentFailed,
-		}
+	d.readView(ctx, msg, func(req usersrpc.StateGetRequest, view repository.UserView) any {
+		state := stateReply(view)
 		if req.IncludeMaskedEmail {
-			state["masked_email"] = d.maskedContactEmail(ctx, view.ID)
+			masked := d.maskedContactEmail(ctx, view.ID)
+			state.MaskedEmail = &masked
 		}
 		return state
 	})
+}
+
+func stateReply(view repository.UserView) usersrpc.StateGetReply {
+	return usersrpc.StateGetReply{
+		Active:                    view.IsActive,
+		Lifecycle:                 view.Lifecycle,
+		StateRevision:             view.StateRevision,
+		AccountCreatedAt:          view.AccountCreatedAt,
+		Username:                  view.Username,
+		DisplayName:               view.DisplayName,
+		Status:                    view.Status,
+		Onboarded:                 view.Onboarded,
+		Alpha:                     view.Alpha,
+		TermsVersion:              view.TermsVersion,
+		MarketingStatus:           view.MarketingStatus,
+		SessionReplay:             view.SessionReplay,
+		MarketingReachable:        view.MarketingReachable,
+		Locale:                    view.Locale,
+		CommandsPageHidden:        view.CommandsPageHidden,
+		LeaderboardPageHidden:     view.LeaderboardPageHidden,
+		SongQueuePageHidden:       view.SongQueuePageHidden,
+		CreatorCode:               view.CreatorCode,
+		ExpiresAt:                 view.SubscriptionExpiresAt,
+		Source:                    view.SubscriptionSource,
+		SubscriptionRef:           view.SubscriptionRef,
+		SubscriptionCancelPending: view.SubscriptionCancelPending,
+		SubscriptionPaymentFailed: view.SubscriptionPaymentFailed,
+	}
 }
 
 func (d *dashboardRPC) handleLoginResolve(ctx context.Context, msg *nats.Msg) {
@@ -316,7 +325,7 @@ func (d *dashboardRPC) handleIdentitySync(ctx context.Context, msg *nats.Msg) {
 	bus.Respond(msg, usersrpc.IdentitySyncReply{Renamed: prior != "", PriorUsername: prior})
 }
 
-func (d *dashboardRPC) readView(ctx context.Context, msg *nats.Msg, render func(usersrpc.StateGetRequest, repository.UserView) map[string]any) {
+func (d *dashboardRPC) readView(ctx context.Context, msg *nats.Msg, render func(usersrpc.StateGetRequest, repository.UserView) any) {
 	req, ok := decodeRequest[usersrpc.StateGetRequest](msg)
 	if !ok {
 		return
@@ -366,7 +375,7 @@ type pagePref[T any] struct {
 }
 
 func setPageHidden[T any](d *dashboardRPC, ctx context.Context, msg *nats.Msg, p pagePref[T]) {
-	setBoolPref(d, ctx, msg, boolPref[T]{scope: string(p.page) + "_page", op: string(p.page) + "_page_set",
+	setBoolPref(d, ctx, msg, boolPref[T]{scope: invalidate.Scope(p.page) + "_page", op: string(p.page) + "_page_set",
 		broadcaster: func(r T) string { id, _ := p.target(r); return id },
 		write: func(ctx context.Context, id uint64, r T) error {
 			_, hidden := p.target(r)
@@ -435,7 +444,7 @@ func (d *dashboardRPC) handleLifecycleRetry(ctx context.Context, msg *nats.Msg) 
 		respondFail(msg, err)
 		return
 	}
-	rep, err := d.repo.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: "retry"})
+	rep, err := d.repo.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: usersrpc.LifecycleRetry})
 	if err != nil {
 		respondFail(msg, err)
 		return

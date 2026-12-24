@@ -18,12 +18,12 @@
   import LoyaltyGames from '#lib/components/loyalty/LoyaltyGames.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
-  import { getI18n, MasterToggle, moduleDef } from '@bagel/kit';
+  import { getI18n, MasterToggle, MOD, moduleDef } from '@bagel/kit';
   import type { RaffleStatus } from '#lib/wire/loyalty';
 
   let data = $props();
   const { t } = getI18n();
-  const loyaltyCommands = moduleDef('loyalty')?.commands ?? [];
+  const loyaltyCommands = moduleDef(MOD.loyalty)?.commands ?? [];
   const triggers = createTriggerToggle(
     () => data.disabledTriggers ?? '',
     () => toast('danger', t('modules.saveFailed'))
@@ -71,7 +71,7 @@
 </script>
 
 <section class="screen active loyalty" aria-label={t('loyalty.eyebrow')}>
-  <ModulePageHead id="loyalty" description={t('loyalty.description')}>
+  <ModulePageHead id={MOD.loyalty} description={t('loyalty.description')}>
     {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
     {#snippet trailing()}
       <MasterToggle

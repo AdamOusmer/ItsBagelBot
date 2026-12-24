@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -28,12 +29,9 @@ type quotesConfig struct {
 }
 
 func Quotes(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("quotes")
+	m := module.FromCatalog(catalog.ModQuotes)
 	m.Command("quote").Run(quoteDispatch(d, log))
 	m.Command("quoteadd").Run(quoteAddCommand(d, log))
 	return m.Build()
@@ -75,10 +73,11 @@ func newQuotesCmd(d engine.Deps, c *module.Context, log *zap.Logger) quotesCmd {
 }
 
 func quotePermRole(perm string) module.Role {
-	if perm == "" {
+	role, ok := module.ParsePerm(perm)
+	if perm == "" || !ok {
 		return module.RoleModerator
 	}
-	return module.ParsePerm(perm)
+	return role
 }
 
 func (qc quotesCmd) route(ctx context.Context, args string, chatter module.Role, emit module.Emit) error {

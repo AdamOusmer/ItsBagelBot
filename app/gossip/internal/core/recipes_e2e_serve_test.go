@@ -35,11 +35,13 @@ func TestRecipesE2EServe(t *testing.T) {
 	if natsURL == "" {
 		t.Skip("RECIPES_E2E_NATS_URL is not set")
 	}
-	core.SetSSRFCheckForTests(false)
 	pool := x509.NewCertPool()
 	require.True(t, pool.AppendCertsFromPEM([]byte(os.Getenv("RECIPES_E2E_UPSTREAM_CERT"))))
-	core.TrustWARPUpstreamForE2E(&tls.Config{RootCAs: pool, ServerName: os.Getenv("RECIPES_E2E_UPSTREAM_SNI"), MinVersion: tls.VersionTLS12})
-	core.SetWARPProxyAddrForTests(startPinnedSOCKS(t, os.Getenv("RECIPES_E2E_UPSTREAM_HOST"), os.Getenv("RECIPES_E2E_UPSTREAM_ADDR")))
+	egress := core.Egress{
+		AllowPlainHTTP: true,
+		WARPProxy:      startPinnedSOCKS(t, os.Getenv("RECIPES_E2E_UPSTREAM_HOST"), os.Getenv("RECIPES_E2E_UPSTREAM_ADDR")),
+		WARPTLS:        &tls.Config{RootCAs: pool, ServerName: os.Getenv("RECIPES_E2E_UPSTREAM_SNI"), MinVersion: tls.VersionTLS12},
+	}
 
 	nc, err := nats.Connect(natsURL)
 	require.NoError(t, err)
@@ -48,7 +50,7 @@ func TestRecipesE2EServe(t *testing.T) {
 	require.NoError(t, err)
 	defer vc.Close()
 
-	deps := provider.Deps{Cache: core.NewCache(core.NewValkeyStore(vc)), Limiter: ratelimit.New(vc), Log: zap.NewNop()}
+	deps := provider.Deps{Cache: core.NewCache(core.NewValkeyStore(vc)), Limiter: ratelimit.New(vc), Log: zap.NewNop(), Egress: egress}
 	active := []provider.Provider{custom.New(custom.Config{ChannelRateLimit: 6, DefRateLimit: 30, HostRateLimit: 120, RecipeChannelRateLimit: 60, RecipeDefRateLimit: 60}, deps)}
 	if base := os.Getenv("RECIPES_E2E_GOVEE_URL"); base != "" {
 		deps.GoveeKeys = staticGoveeKey{}

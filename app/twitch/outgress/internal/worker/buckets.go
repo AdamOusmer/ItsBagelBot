@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/ratelimit"
 )
 
@@ -17,17 +18,6 @@ const (
 	chatCapacity      = 20.0
 	chatModCapacity   = 100.0
 	chatWindowSeconds = 30.0
-
-	helixCapacity        = 800.0
-	helixWindowSeconds   = 60.0
-	helixSystemReserve   = 100.0
-	helixGeneralCapacity = helixCapacity - helixSystemReserve
-	helixUserCapacity    = 800.0
-)
-
-const (
-	helixAppKey         = "ratelimit:helix:app"
-	helixAppStandardKey = "ratelimit:helix:app:standard"
 )
 
 const (
@@ -36,12 +26,8 @@ const (
 )
 
 var (
-	chatSpec              = ratelimit.NewSpec(chatCapacity, chatCapacity/chatWindowSeconds)
-	chatModSpec           = ratelimit.NewSpec(chatModCapacity, chatModCapacity/chatWindowSeconds)
-	helixStandardSpec     = ratelimit.NewSpec(helixGeneralCapacity/2, helixGeneralCapacity/helixWindowSeconds/2)
-	helixSystemSpec       = ratelimit.NewSpec(helixSystemReserve, helixSystemReserve/helixWindowSeconds)
-	helixUserSpec         = ratelimit.NewSpec(helixUserCapacity, helixUserCapacity/helixWindowSeconds)
-	helixUserStandardSpec = ratelimit.NewSpec(helixUserCapacity/2, helixUserCapacity/helixWindowSeconds/2)
+	chatSpec    = ratelimit.NewSpec(chatCapacity, chatCapacity/chatWindowSeconds)
+	chatModSpec = ratelimit.NewSpec(chatModCapacity, chatModCapacity/chatWindowSeconds)
 )
 
 func generalHelixRequests(payload *outgress.Message) (standard, shared ratelimit.Request) {
@@ -53,13 +39,13 @@ func HelixRequests(identity twitch.Identity, broadcasterID string) (standard, sh
 	switch identity {
 	case twitch.IdentityBot:
 		shared = ratelimit.HelixBotRequest()
-		standard = helixUserStandardSpec.ForKey("ratelimit:helix:user:bot:standard")
+		standard = ratelimit.HelixBotStandardRequest()
 	case twitch.IdentityBroadcaster:
 		shared = ratelimit.HelixUserRequest(broadcasterID)
-		standard = helixUserStandardSpec.ForDynamicKey("ratelimit:helix:user:standard:", "helix:user:standard", broadcasterID)
+		standard = ratelimit.HelixUserStandardRequest(broadcasterID)
 	default:
 		shared = ratelimit.HelixAppRequest()
-		standard = helixStandardSpec.ForKey(helixAppStandardKey)
+		standard = ratelimit.HelixAppStandardRequest()
 	}
 	return standard, shared
 }
@@ -83,13 +69,13 @@ func (w *Worker) takeGeneralHelix(ctx context.Context, payload *outgress.Message
 func (w *Worker) takeAppHelix(ctx context.Context) error {
 	shared := ratelimit.HelixAppRequest()
 	if w.lane == LaneStandard {
-		return w.takeOrdered(ctx, helixStandardSpec.ForKey(helixAppStandardKey), shared)
+		return w.takeOrdered(ctx, ratelimit.HelixAppStandardRequest(), shared)
 	}
 	return w.take(ctx, shared)
 }
 
 func (w *Worker) takeSystemHelix(ctx context.Context) error {
-	err := w.takeSystem(ctx, helixSystemSpec.ForKey("ratelimit:helix:system"))
+	err := w.takeSystem(ctx, ratelimit.HelixSystemRequest())
 	if !errors.Is(err, errRateLimitShared) {
 		return err
 	}
@@ -109,7 +95,7 @@ func (w *Worker) retrySystemAfterGuard(ctx context.Context, req ratelimit.Reques
 	if !ok {
 		return errRateLimitShared
 	}
-	if err := waitForSystemGuard(ctx, wait); err != nil {
+	if err := utils.Sleep(ctx, wait); err != nil {
 		return err
 	}
 	return w.take(ctx, req)
@@ -125,17 +111,6 @@ func systemGuardRetryDelay(manager ratelimit.Manager) (time.Duration, bool) {
 		wait = systemGuardRetryMax
 	}
 	return wait, true
-}
-
-func waitForSystemGuard(ctx context.Context, wait time.Duration) error {
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 func (w *Worker) take(ctx context.Context, req ratelimit.Request) (result error) {

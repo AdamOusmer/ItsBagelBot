@@ -12,6 +12,7 @@ import (
 
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"github.com/valkey-io/valkey-go"
 )

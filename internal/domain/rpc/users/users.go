@@ -254,15 +254,30 @@ type StateGetRequest struct {
 }
 
 type StateGetReply struct {
-	Active             bool                    `json:"active"`
-	Status             string                  `json:"status"`
-	Onboarded          bool                    `json:"onboarded"`
-	Locale             string                  `json:"locale"`
-	TermsVersion       string                  `json:"terms_version"`
-	MarketingStatus    consent.MarketingStatus `json:"marketing_status"`
-	SessionReplay      *bool                   `json:"session_replay"`
-	MarketingReachable bool                    `json:"marketing_reachable"`
-	MaskedEmail        string                  `json:"masked_email,omitempty"`
+	Active                    bool                    `json:"active"`
+	Lifecycle                 *lifecycle.State        `json:"lifecycle"`
+	StateRevision             int64                   `json:"state_revision"`
+	AccountCreatedAt          int64                   `json:"account_created_at"`
+	Username                  string                  `json:"username"`
+	DisplayName               string                  `json:"display_name"`
+	Status                    string                  `json:"status"`
+	Onboarded                 bool                    `json:"onboarded"`
+	Alpha                     bool                    `json:"alpha"`
+	TermsVersion              string                  `json:"terms_version"`
+	MarketingStatus           consent.MarketingStatus `json:"marketing_status"`
+	SessionReplay             *bool                   `json:"session_replay"`
+	MarketingReachable        bool                    `json:"marketing_reachable"`
+	Locale                    string                  `json:"locale"`
+	CommandsPageHidden        bool                    `json:"commands_page_hidden"`
+	LeaderboardPageHidden     bool                    `json:"leaderboard_page_hidden"`
+	SongQueuePageHidden       bool                    `json:"songqueue_page_hidden"`
+	CreatorCode               *string                 `json:"creator_code"`
+	ExpiresAt                 *time.Time              `json:"expires_at"`
+	Source                    string                  `json:"source"`
+	SubscriptionRef           *string                 `json:"subscription_ref"`
+	SubscriptionCancelPending bool                    `json:"subscription_cancel_pending"`
+	SubscriptionPaymentFailed bool                    `json:"subscription_payment_failed"`
+	MaskedEmail               *string                 `json:"masked_email,omitempty"`
 	rpc.Refusal
 }
 

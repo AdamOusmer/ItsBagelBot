@@ -10,8 +10,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -139,14 +141,14 @@ func TestChannelPointsRedemptions(t *testing.T) {
 			fake := &fakeLoyalty{}
 			proj := &fakeProj{}
 			if tc.loyalty != "" {
-				proj.modules = []projection.ModuleView{{Name: engine.LoyaltyModuleName, IsEnabled: true, Configs: []byte(tc.loyalty)}}
+				proj.modules = []projection.ModuleView{{Name: catalog.ModLoyalty, IsEnabled: true, Configs: []byte(tc.loyalty)}}
 			}
 			d := engine.Deps{Loyalty: fake, Live: tc.live.store(), Proj: proj, Log: zap.NewNop()}
 			userID := tc.userID
 			if userID == "" {
 				userID = "9"
 			}
-			c := eventCtx(eventInput{engine.RedemptionAddType, redemptionPayload(userID, tc.input), tc.config})
+			c := eventCtx(eventInput{eventsub.RewardRedemption, redemptionPayload(userID, tc.input), tc.config})
 			assert.Equal(t, tc.want, runEvent(t, ChannelPoints(d), c))
 			assert.Equal(t, tc.earns, fake.earns)
 			assert.Equal(t, tc.bumps, fake.bumps)

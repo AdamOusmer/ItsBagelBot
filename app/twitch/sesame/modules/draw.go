@@ -10,19 +10,15 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
 
-const drawModuleName = "draw"
-
 func Draw(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 	owner := drawOwner{deps: d, log: log}
-	m := module.FromCatalog(drawModuleName)
+	m := module.FromCatalog(catalog.ModDraw)
 	ownsJoin := ownsDrawCommand(owner.resolveJoin)
 	m.Command("join").When(func(ctx context.Context, c *module.Context) bool {
 		return ownsJoin(ctx, c) || wantsClosedRaffle(c)
@@ -81,9 +77,9 @@ func (d drawOwner) activeJoin(ctx context.Context, c *module.Context) (draw.Roun
 func drawTriggerAllowed(c *module.Context, kind draw.Kind) bool {
 	switch kind {
 	case draw.KindRaffle:
-		return !c.TriggerDisabled(raffleModuleName, module.TriggerName(c.Command))
+		return !c.TriggerDisabled(catalog.ModRaffle, module.TriggerName(c.Command))
 	case draw.KindGiveaway:
-		return !c.TriggerDisabled(engine.GiveawayModuleName, module.TriggerName(c.Command))
+		return !c.TriggerDisabled(catalog.ModGiveaway, module.TriggerName(c.Command))
 	default:
 		return true
 	}
@@ -94,7 +90,7 @@ func hasActiveRound(s drawCommandState) bool {
 }
 
 func giveawayWinnerAllowed(c *module.Context) bool {
-	return c.ModuleOn(engine.GiveawayModuleName) && !c.TriggerDisabled(engine.GiveawayModuleName, module.TriggerName(c.Command))
+	return c.ModuleOn(catalog.ModGiveaway) && !c.TriggerDisabled(catalog.ModGiveaway, module.TriggerName(c.Command))
 }
 
 func (d drawOwner) resolveJoin(ctx context.Context, c *module.Context) drawCommandState {
@@ -145,10 +141,10 @@ func (o joinOutput) reply(c *module.Context, accepted bool, send func(module.Emi
 }
 
 func wantsClosedRaffle(c *module.Context) bool {
-	if c.TriggerDisabled(raffleModuleName, module.TriggerName(c.Command)) {
+	if c.TriggerDisabled(catalog.ModRaffle, module.TriggerName(c.Command)) {
 		return false
 	}
-	return c.ModuleOn(raffleModuleName) && !c.ModuleOn(queueModuleName)
+	return c.ModuleOn(catalog.ModRaffle) && !c.ModuleOn(catalog.ModQueue)
 }
 
 func (d drawOwner) join(ctx context.Context, c *module.Context, _ string, emit module.Emit) error {
@@ -220,7 +216,7 @@ func (d drawOwner) enterRound(ctx context.Context, c *module.Context, output joi
 }
 
 func (d drawOwner) resolveClaim(ctx context.Context, c *module.Context) drawCommandState {
-	if c.TriggerDisabled(engine.GiveawayModuleName, module.TriggerName(c.Command)) {
+	if c.TriggerDisabled(catalog.ModGiveaway, module.TriggerName(c.Command)) {
 		return drawCommandState{}
 	}
 	claims, err := d.lookupClaims(ctx, c)

@@ -24,7 +24,7 @@ func TestAdminDeleteInvalidatesCommittedAccount(t *testing.T) {
 	h.staff(staffFixture{id: 1, role: adminauth.Owner, active: true})
 	h.users(1, time.Now().Add(-time.Hour))
 	deleted := make(chan bool, 2)
-	for _, scope := range []string{invalidate.ScopeStatus, invalidate.ScopeUser} {
+	for _, scope := range []invalidate.Scope{invalidate.ScopeStatus, invalidate.ScopeUser} {
 		h.repo.Invalidations().Watch(scope, func(e cache.Event) {
 			deleted <- !h.client.User.Query().ExistX(t.Context())
 		})
