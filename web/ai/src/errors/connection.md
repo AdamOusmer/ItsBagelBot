@@ -51,7 +51,6 @@ Match the login notice:
 - "{{console:login.noticeState}}": start a fresh login from the current tab.
 - "{{console:login.noticeOauth}}": wait a moment, then start sign-in again.
 - "{{console:login.noticeScope}}": restart sign-in and approve the requested access.
-- "{{console:login.noticeBot}}": sign out of the bot account on Twitch and use the broadcaster's account.
 - "{{console:login.noticeRetry}}": retry sign-in; the server did not finish saving it.
 
 Verification: the dashboard opens under the intended channel identity.

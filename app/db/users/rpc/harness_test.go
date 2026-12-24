@@ -37,6 +37,7 @@ const (
 	authPrefix   = "admin.auth"
 	auditPrefix  = "admin.audit"
 	absentTarget = "999999"
+	botAccount   = "1061740761"
 )
 
 type harness struct {
@@ -49,7 +50,7 @@ type harness struct {
 func newHarness(t *testing.T) harness {
 	t.Helper()
 	client := testdb.Open(t, testdb.Name(t.Name()), func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })
-	repo := repository.NewUsers(repository.UsersConfig{Client: client, Packer: dbtest.NewPacker(t), Pub: bustest.NewPublisher(), Log: zap.NewNop()})
+	repo := repository.NewUsers(repository.UsersConfig{Client: client, Packer: dbtest.NewPacker(t), Pub: bustest.NewPublisher(), Log: zap.NewNop(), BotUserID: botAccount})
 	t.Cleanup(func() { repo.Close(context.Background()) })
 	nc := testnats.Connect(t)
 	wiring := rpc.Wiring{RPCWiring: bus.RPCWiring{NC: nc, Log: zap.NewNop()}, Repo: repo}

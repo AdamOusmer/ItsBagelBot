@@ -18,7 +18,6 @@
   "noticeDeclined": "Se canceló el inicio de sesión en Twitch. Elige Continuar con Twitch y selecciona Autorizar para iniciar sesión.",
   "noticeState": "El inicio de sesión tardó demasiado o se inició en otra pestaña. Elige Continuar con Twitch para intentarlo de nuevo.",
   "noticeOauth": "Twitch no completó el inicio de sesión. Espera un momento y vuelve a elegir Continuar con Twitch.",
-  "noticeBot": "Esa es la cuenta de Twitch del bot. Cierra su sesión en twitch.tv y luego inicia sesión aquí con tu propio canal.",
   "noticeScope": "Twitch no concedió el permiso para iniciar sesión. Elige Continuar con Twitch y acepta todos los permisos de la pantalla.",
   "consent": "Acepto los <a href=\"https://itsbagelbot.com/terms\" target=\"_blank\">Términos</a> y la <a href=\"https://itsbagelbot.com/privacy\" target=\"_blank\">Política de privacidad</a>",
   "back": "Volver a itsbagelbot.com",

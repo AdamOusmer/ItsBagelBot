@@ -76,6 +76,7 @@ func main() {
 	marketingMAC := crypto.OptionalMACFromEnv(marketingMACKeysetEnv, "marketing address HMAC", log)
 	repo := repository.NewUsers(repository.UsersConfig{
 		Client: client, Packer: packer, MarketingMAC: marketingMAC, Pub: h.Publisher(n.Pub), App: core.NR, Log: log,
+		BotUserID: conf.BotUserID(),
 	})
 	repo.SetAnalytics(recorder)
 	repo.SetAdminAuth(adminauth.New(n.RPC, adminauth.Config{}))

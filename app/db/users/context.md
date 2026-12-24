@@ -178,6 +178,11 @@ Users) running.
 - The dedicated bot_token_set flow skips staff membership gating but verifies
   configured TWITCH_BOT_USER_ID against caller, target, Twitch-validated token
   owner and required bot/chat scopes. Never broaden it to arbitrary account grants.
+- The bot account also signs in to the dashboard as a streamer. The repository
+  refuses every other write or deletion of its Twitch grant (`GuardBotGrant`):
+  `grant_save` succeeds without storing the token, and account deletion, staff
+  token changes and resets are refused. Only `bot_token_set` and the outgress
+  refresh (`rpc.internal.tokens.save`) set `TokenWrite.AllowBot`.
 - Tokens and email are AEAD-sealed with owner binding. Unknown OAuth expiry is
   treated as expired by downstream token readers; never assume valid forever.
 - Login collisions after Twitch renames are possible: username index is not

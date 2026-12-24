@@ -30,7 +30,6 @@ const (
 	failDeclined loginFailure = "declined"
 	failOAuth    loginFailure = "oauth"
 	failState    loginFailure = "state"
-	failBot      loginFailure = "bot"
 	failScope    loginFailure = "scope"
 	failLink     loginFailure = "link"
 	failRetry    loginFailure = "retry"
@@ -51,22 +50,8 @@ func reject(svc *services.Services, step loginFailure) *web.Response {
 	return web.Redirect("/login?e=" + string(step))
 }
 
-func isBot(svc *services.Services, tokens oauth.Tokens) bool {
-	return svc.Config.TwitchBotUserID != "" && tokens.Claims.Sub == svc.Config.TwitchBotUserID
-}
-
 func lacksOpenID(tokens oauth.Tokens) bool {
 	return len(tokens.Scopes) > 0 && !slices.Contains(tokens.Scopes, "openid")
-}
-
-func claimRejection(svc *services.Services, tokens oauth.Tokens) loginFailure {
-	switch {
-	case isBot(svc, tokens):
-		return failBot
-	case lacksOpenID(tokens):
-		return failScope
-	}
-	return ""
 }
 
 func stateMatches(returned, stored, nonce string) bool {
@@ -196,8 +181,8 @@ func verifiedSignIn(r *web.Request, svc *services.Services, code, nonce string) 
 	if err != nil {
 		return signIn{}, "", err
 	}
-	if rejected := claimRejection(svc, tokens); rejected != "" {
-		return signIn{}, rejected, nil
+	if lacksOpenID(tokens) {
+		return signIn{}, failScope, nil
 	}
 	reads := readSignIn(r.Context(), svc, tokens)
 	if reads.banned {

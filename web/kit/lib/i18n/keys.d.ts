@@ -4709,7 +4709,6 @@ export type KnownMessageKey =
   | 'login.metaDescription'
   | 'login.metaTitle'
   | 'login.noticeBanned'
-  | 'login.noticeBot'
   | 'login.noticeDeclined'
   | 'login.noticeImpersonation'
   | 'login.noticeLink'

@@ -118,6 +118,7 @@ func SubscribeAdmin(w Wiring, cfg AdminConfig) error {
 var storeRules = []domainrpc.Rule{
 	domainrpc.Is(repository.ErrUserNotFound, domainrpc.CodeNotFound),
 	domainrpc.Is(repository.ErrNoContactEmail, domainrpc.CodeNotFound),
+	botGrantManaged,
 	entNotFound,
 }
 
@@ -445,12 +446,18 @@ func (a *adminRPC) reset(ctx context.Context, req usersrpc.AdminRequest) usersrp
 }
 
 func (a *adminRPC) tokenSet(ctx context.Context, req usersrpc.AdminRequest) usersrpc.AdminReply {
+	return a.storeToken(ctx, req, repository.TokenWrite{})
+}
+
+func (a *adminRPC) storeToken(ctx context.Context, req usersrpc.AdminRequest, write repository.TokenWrite) usersrpc.AdminReply {
 	u, err := a.findOrProvision(ctx, req)
 	if err != nil {
 		return adminError(refusal(err))
 	}
 
-	if err := a.repo.UpsertToken(ctx, repository.TokenWrite{UserID: u.ID, Type: tokens.TypeUserToken, Platform: tokens.PlatformTwitch, AccessToken: []byte(req.AccessToken), RefreshToken: []byte(req.RefreshToken)}); err != nil {
+	write.UserID, write.Type, write.Platform = u.ID, tokens.TypeUserToken, tokens.PlatformTwitch
+	write.AccessToken, write.RefreshToken = []byte(req.AccessToken), []byte(req.RefreshToken)
+	if err := a.repo.UpsertToken(ctx, write); err != nil {
 		return adminError(refusal(err))
 	}
 
