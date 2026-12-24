@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { dependencies } from './package.json';
 
 const here = import.meta.dir;
-export const target = join(here, '../../overlays/assets/pets/show.js');
+export const target = join(here, '../../overlays/assets/pets/show.min.js');
 
 export async function banner(): Promise<string> {
   const hash = new Bun.CryptoHasher('sha256');

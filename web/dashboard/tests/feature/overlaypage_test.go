@@ -29,7 +29,7 @@ func TestOverlayPreviewIsServedFramableFromTheDashboard(t *testing.T) {
 		{"/powered/assets/bastion-stables-still.webp", "image/webp", "DENY", http.StatusOK},
 		{"/powered/assets/pets/corgi-own.webp", "image/webp", "DENY", http.StatusOK},
 		{"/powered/assets/pets/corgi.pet", "application/octet-stream", "DENY", http.StatusOK},
-		{"/powered/assets/pets/show.js", "text/javascript; charset=utf-8", "DENY", http.StatusOK},
+		{"/powered/assets/pets/show.min.js", "text/javascript; charset=utf-8", "DENY", http.StatusOK},
 		{"/powered/assets/standard.svg", "image/svg+xml", "DENY", http.StatusOK},
 		{"/powered/assets/premium-256.gif", "image/gif", "DENY", http.StatusOK},
 		{"/powered/shell.html", "", "", http.StatusNotFound},

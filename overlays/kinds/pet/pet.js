@@ -15,7 +15,7 @@
   }
 
   function open() {
-    opening ??= import(FILES + 'show.js' + version).then(function (engine) {
+    opening ??= import(FILES + 'show.min.js' + version).then(function (engine) {
       return engine.openShow({ frame: root, load: load, lively: !page.reduced(), instant: instant });
     });
     return opening;

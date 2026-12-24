@@ -44,8 +44,8 @@
   for (const [field, values] of Object.entries(choices)) {
     form.elements[field].append(...values.split(' ').map((value) => new Option(value)));
   }
-  for (const [field, value] of query) {
-    if (form.elements[field]) form.elements[field].value = value;
+  for (const control of form.querySelectorAll('[name]')) {
+    if (query.has(control.name)) control.value = query.get(control.name);
   }
 
   async function source(page) {

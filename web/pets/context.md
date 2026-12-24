@@ -13,8 +13,8 @@ Draws and moves the stream pet (`docs/specs/stream-pet.md`) with three.js. The o
 | `src/world/`, `src/stage/` | snacks, ball, hearts and confetti; canvas, camera, shadow and words |
 | `bake/` | turns shapes into the packs in `overlays/assets/pets/*.pet` |
 
-`show.js`, the packs and the pictures in `overlays/assets/pets/` are committed, so the gateway
-and dashboard images need no JavaScript tools. The tests fail when `show.js` or a pack is stale.
+`show.min.js`, the packs and the pictures in `overlays/assets/pets/` are committed, so the gateway
+and dashboard images need no JavaScript tools. The tests fail when the bundle or a pack is stale.
 
 ## Commands
 
