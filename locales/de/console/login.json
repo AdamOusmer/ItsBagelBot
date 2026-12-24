@@ -18,7 +18,6 @@
   "noticeDeclined": "Die Anmeldung wurde auf Twitch abgebrochen. Wähle Weiter mit Twitch und dann Autorisieren, um dich anzumelden.",
   "noticeState": "Diese Anmeldung hat zu lange gedauert oder wurde in einem anderen Tab gestartet. Wähle Weiter mit Twitch, um es erneut zu versuchen.",
   "noticeOauth": "Twitch hat die Anmeldung nicht abgeschlossen. Warte einen Moment und wähle dann erneut Weiter mit Twitch.",
-  "noticeBot": "Das ist das Twitch-Konto des Bots. Melde dich auf twitch.tv von diesem Konto ab und dann hier mit deinem eigenen Kanal an.",
   "noticeScope": "Twitch hat die Berechtigung zur Anmeldung nicht erteilt. Wähle Weiter mit Twitch und erlaube alle Berechtigungen auf dem Bildschirm.",
   "consent": "Ich stimme den <a href=\"https://itsbagelbot.com/terms\" target=\"_blank\">Nutzungsbedingungen</a> und der <a href=\"https://itsbagelbot.com/privacy\" target=\"_blank\">Datenschutzerklärung</a> zu",
   "back": "Zurück zu itsbagelbot.com",

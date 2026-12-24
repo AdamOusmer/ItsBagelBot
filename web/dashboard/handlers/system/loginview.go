@@ -26,7 +26,6 @@ var loginNotices = map[string]string{
 	"declined":  "login.noticeDeclined",
 	"state":     "login.noticeState",
 	"oauth":     "login.noticeOauth",
-	"bot":       "login.noticeBot",
 	"scope":     "login.noticeScope",
 }
 

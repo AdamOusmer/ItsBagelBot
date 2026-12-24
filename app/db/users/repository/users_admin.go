@@ -262,6 +262,9 @@ func (r *Users) HasToken(ctx context.Context, userID uint64, t tokens.Type, p to
 }
 
 func (r *Users) ClearToken(ctx context.Context, userID uint64, t tokens.Type, p tokens.Platform) error {
+	if err := r.GuardBotGrant(userID); err != nil {
+		return err
+	}
 	return db.WithExec(ctx, func(ctx context.Context) error {
 		_, err := r.client.Tokens.Delete().
 			Where(
@@ -275,6 +278,9 @@ func (r *Users) ClearToken(ctx context.Context, userID uint64, t tokens.Type, p 
 }
 
 func (r *Users) ResetTokens(ctx context.Context, userID uint64) error {
+	if err := r.GuardBotGrant(userID); err != nil {
+		return err
+	}
 	return db.WithExec(ctx, func(ctx context.Context) error {
 		_, err := r.client.Tokens.Delete().
 			Where(tokens.HasUserWith(user.IDEQ(userID))).

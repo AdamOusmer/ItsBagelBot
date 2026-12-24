@@ -5,6 +5,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -196,7 +197,7 @@ func (d *dashboardRPC) handleGrantSave(ctx context.Context, msg *nats.Msg) {
 				AccessToken: []byte(req.AccessToken), RefreshToken: []byte(req.RefreshToken), Scopes: req.Scopes,
 				ReplaceScopes: true,
 			}
-			if err := d.repo.UpsertToken(ctx, write); err != nil {
+			if err := d.repo.UpsertToken(ctx, write); err != nil && !errors.Is(err, repository.ErrBotGrant) {
 				return err
 			}
 			return d.repo.ResumeAfterReconnect(ctx, id)
@@ -408,6 +409,11 @@ func (d *dashboardRPC) handleDeleteSelf(ctx context.Context, msg *nats.Msg) {
 	}
 	id, ok := parseWireID(msg, req.UserID, "user_id")
 	if !ok {
+		return
+	}
+
+	if err := d.repo.GuardBotGrant(id); err != nil {
+		respondFail(msg, err, botGrantManaged)
 		return
 	}
 
