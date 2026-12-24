@@ -8,7 +8,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -22,6 +21,7 @@ import (
 	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/assert"
@@ -50,7 +50,7 @@ func (c claims) with(change claims) claims {
 
 func (c claims) signedBy(t *testing.T, key twitch.ExtensionKey) string {
 	t.Helper()
-	body, err := json.Marshal(c)
+	body, err := codec.Marshal(c)
 	require.NoError(t, err)
 	message := jwtPart([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + jwtPart(body)
 	mac := hmac.New(sha256.New, key)
