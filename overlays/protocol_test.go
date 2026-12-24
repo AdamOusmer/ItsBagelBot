@@ -36,7 +36,7 @@ func readGatewayProtocol(t *testing.T) gatewayProtocol {
 
 func TestGatewayFeedContract(t *testing.T) {
 	protocol := readGatewayProtocol(t)
-	want := []feed.Frame{feed.FrameSongs, feed.FrameRanked, "chat"}
+	want := []feed.Frame{feed.FrameSongs, feed.FrameRanked, "chat", "pet"}
 	slices.Sort(want)
 	slices.Sort(protocol.Feed)
 	if !slices.Equal(want, protocol.Feed) {
@@ -50,6 +50,7 @@ func TestGatewayTemplateAndRevocationContract(t *testing.T) {
 		domain.TemplatePowered: "",
 		domain.TemplateSongs:   feed.FrameSongs,
 		domain.TemplateMCSR:    feed.FrameRanked,
+		domain.TemplatePet:     "pet",
 	}
 	if !maps.Equal(want, protocol.Templates) {
 		t.Fatalf("gateway templates %v, expected %v", protocol.Templates, want)

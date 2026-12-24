@@ -249,6 +249,8 @@ type PoweredRotateRequest struct {
 type OwnerPoweredByTokenRequest struct {
 	Token     string    `json:"token,omitempty"`
 	TokenHash TokenHash `json:"token_hash,omitempty"`
+	UserID    string    `json:"user_id,omitempty"`
+	Template  string    `json:"template,omitempty"`
 }
 
 type OwnerPoweredReply struct {

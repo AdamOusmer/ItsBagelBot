@@ -94,7 +94,7 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 	account := committedACL(t).Accounts[controlsGatewayAccount]
 	assert.NotNil(t, account.JetStream)
 	assert.Equal(t, []natsacl.ExportSpec{{Stream: "chat.presence.*", Accounts: []string{"BUS"}}}, account.Exports)
-	require.Len(t, account.Imports, 15)
+	require.Len(t, account.Imports, 19)
 	assert.Contains(t, account.Imports, natsacl.ImportSpec{Stream: "cache.invalidate.overlays", From: "PROJECTOR_RPC"})
 
 	role := account.Roles["controls_gateway_rpc"]
@@ -128,8 +128,15 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			overlaysrpc.UsageSubject,
 			"_INBOX.overlaydev.*.>",
 			"chat.presence.*",
+			"overlays.state.*",
+			"overlays.premium.pet.*",
+			"overlays.standard.pet.*",
+			"rpc.outgress.extension.viewer",
+			"rpc.outgress.extension.viewer.node.*",
+			"rpc.outgress.extension.receipt",
+			"rpc.outgress.extension.receipt.node.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"dev.overlay.source.*.*", "controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "chat.premium.*", "chat.standard.*", "chat.moderation.*", "_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"dev.overlay.source.*.*", "controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "overlays.presence.*", "chat.premium.*", "chat.standard.*", "chat.moderation.*", "_INBOX.>"}},
 	}, role)
 }
 

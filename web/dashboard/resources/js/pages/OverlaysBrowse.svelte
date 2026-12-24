@@ -29,7 +29,7 @@
   import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
-  let { target, previewOrigin, isPremium, mcsrAlpha, category, spotify, selectedStyle, displayName = '' }: {
+  let { target, previewOrigin, isPremium, alpha, category, spotify, selectedStyle, displayName = '' }: {
     category: 'widgets' | 'spotify' | 'mcsr' | 'support';
     selectedStyle?: SongStyle;
     displayName?: string;
@@ -38,7 +38,7 @@
     target: SystemSettings | null;
     previewOrigin: string;
     isPremium: boolean;
-    mcsrAlpha: boolean;
+    alpha: boolean;
   } = $props();
   const { t } = getI18n();
   let busy = $state(false);
@@ -49,7 +49,7 @@
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length },
     { id: 'mcsr', label: 'MCSR Ranked', href: '/overlays/browse/mcsr', line: t('overlays.mcsr.description'), count: layouts.length },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length }
-  ].filter(item => item.id !== 'mcsr' || mcsrAlpha));
+  ].filter(item => item.id !== 'mcsr' || alpha));
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(t(target ? 'overlays.changeStyle' : 'overlays.songBrowse'));
   const tabs = $derived(categories.map(({ href, label, count, id }) => ({
@@ -108,7 +108,19 @@
     await goto(editor, { replace: true });
   }
 
+  const entryStyle = '--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0';
 </script>
+
+{#snippet entry(id: string, label: string, line: string)}
+  <div class="caption">
+    <WidgetArt logo={SITE_LOGO.standard} music={id === 'spotify'} ranked={id === 'mcsr'} pet={id === 'pet'} />
+    <div class="copy">
+      <Heading as="h2" level={5}><bb-fit>{label}</bb-fit></Heading>
+      <Text size="sm" tone="muted">{line}</Text>
+    </div>
+    <span class="forward"><Icon name="chevron" size={18} /></span>
+  </div>
+{/snippet}
 
 <svelte:head><title>{title}</title></svelte:head>
 {#if selectedStyle && spotify}
@@ -154,17 +166,16 @@
   {#if category === 'widgets'}
     <Grid min="24.25rem" gap={6}>
       {#each categories.slice(1) as c}
-        <Card as="a" href={c.href} flush style="--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0">
-          <div class="caption">
-            <WidgetArt logo={SITE_LOGO.standard} music={c.id === 'spotify'} ranked={c.id === 'mcsr'} />
-            <div class="copy">
-              <Heading as="h2" level={5}><bb-fit>{c.label}</bb-fit></Heading>
-              <Text size="sm" tone="muted">{c.line}</Text>
-            </div>
-            <span class="forward"><Icon name="chevron" size={18} /></span>
-          </div>
+        <Card as="a" href={c.href} flush style={entryStyle}>
+          {@render entry(c.id, c.label, c.line)}
         </Card>
       {/each}
+      {#if alpha}
+        <Card as="button" type="button" flush disabled={busy} onclick={() => run(() => add('pet'))}
+          style={entryStyle + '; border: 0; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer'}>
+          {@render entry('pet', t('overlays.pet.title'), t('overlays.pet.description'))}
+        </Card>
+      {/if}
     </Grid>
   {:else}
     {#key category}

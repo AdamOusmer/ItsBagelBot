@@ -666,6 +666,62 @@
         }
       ]
     },
+    "pet": {
+      "fields": [
+        {
+          "key": "animal",
+          "type": "select",
+          "options": [
+            "rex",
+            "triceratops",
+            "stegosaurus",
+            "longneck",
+            "dragon",
+            "clownfish",
+            "shark",
+            "pufferfish",
+            "octopus",
+            "axolotl",
+            "frog",
+            "cat",
+            "corgi",
+            "bunny",
+            "capybara",
+            "redpanda",
+            "duckling",
+            "penguin"
+          ]
+        },
+        {
+          "key": "color",
+          "type": "select",
+          "options": [
+            "own",
+            "pink",
+            "mint",
+            "blue",
+            "purple"
+          ]
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "limit": 16
+        },
+        {
+          "key": "clicks",
+          "type": "boolean"
+        },
+        {
+          "key": "bits",
+          "type": "boolean"
+        },
+        {
+          "key": "chat",
+          "type": "boolean"
+        }
+      ]
+    },
     "mcsr": {
       "fields": [
         {

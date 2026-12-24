@@ -39,6 +39,7 @@ type systemSettings struct {
 
 type systemTemplate struct {
 	name     string
+	single   bool
 	defaults func() systemSettings
 	saved    func(overlaysrpc.OverlaySaveRequest) systemSettings
 }
@@ -53,7 +54,13 @@ func widgetTemplate(kind overlays.WidgetKind, name string) systemTemplate {
 	}
 }
 
+func onePerChannel(t systemTemplate) systemTemplate {
+	t.single = true
+	return t
+}
+
 var systemTemplates = map[overlays.Template]systemTemplate{
+	overlays.TemplatePet:     onePerChannel(widgetTemplate(overlays.WidgetKind(overlays.TemplatePet), "Stream pet")),
 	overlays.TemplateMCSR:    widgetTemplate(overlays.WidgetKind(overlays.TemplateMCSR), "MCSR Ranked"),
 	overlays.TemplateChatbox: widgetTemplate(overlays.WidgetChatbox, "Chatbox"),
 	overlays.TemplatePowered: {
@@ -145,6 +152,10 @@ func (r *Overlays) OverlayByHash(ctx context.Context, hash overlaysrpc.TokenHash
 	return r.findOverlay(ctx, entoverlay.TokenHash(string(hash)))
 }
 
+func (r *Overlays) OverlayByOwner(ctx context.Context, userID uint64, template overlays.Template) (overlaysrpc.Overlay, error) {
+	return r.findOverlay(ctx, entoverlay.UserID(userID), entoverlay.Template(string(template)))
+}
+
 func (r *Overlays) findOverlay(ctx context.Context, where ...predicate.Overlay) (overlaysrpc.Overlay, error) {
 	row, err := db.WithQuery(ctx, r.client.Overlay.Query().Where(where...).Only)
 	if ent.IsNotFound(err) {
@@ -161,26 +172,30 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	if !known {
 		return systemSettings{}, ErrUnknownTemplate
 	}
+	if system.single && req.Instance {
+		return systemSettings{}, ErrInvalidConfig
+	}
 	settings := system.defaults()
 	if req.Style == "" {
 		return settings, nil
 	}
-	if !req.Instance {
+	return settings.styled(req)
+}
+
+func (s systemSettings) styled(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings, error) {
+	switch {
+	case !req.Instance:
 		return systemSettings{}, ErrInvalidConfig
-	}
-	if req.Template == string(overlays.TemplateMCSR) {
-		settings.Widget.Settings["layout"] = string(req.Style)
-		return settings, nil
-	}
-	if settings.Widget != nil {
+	case req.Template == string(overlays.TemplateMCSR):
+		s.Widget.Settings["layout"] = string(req.Style)
+	case s.Widget != nil:
 		return systemSettings{}, ErrInvalidConfig
+	case s.Config != nil:
+		s.Config.Style = overlaysrpc.PoweredStyle(req.Style)
+	default:
+		s.Songs.Style = req.Style
 	}
-	if settings.Config != nil {
-		settings.Config.Style = overlaysrpc.PoweredStyle(req.Style)
-	} else {
-		settings.Songs.Style = req.Style
-	}
-	return settings, nil
+	return s, nil
 }
 
 func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysrpc.OverlayAddTemplateRequest) (overlaysrpc.Overlay, string, error) {
@@ -214,7 +229,7 @@ func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysr
 
 func matchesWidget(template string, widget *overlaysrpc.WidgetConfig) bool {
 	if widget == nil {
-		return template != string(overlays.TemplateMCSR)
+		return !slices.Contains([]overlays.Template{overlays.TemplateMCSR, overlays.TemplatePet}, overlays.Template(template))
 	}
 	return widget.Kind == template
 }

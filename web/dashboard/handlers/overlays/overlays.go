@@ -27,6 +27,7 @@ const (
 	hubPath      = "/overlays/hub"
 	poweredPath  = "/overlays/powered"
 	mcsrPath     = "/overlays/mcsr"
+	petPath      = "/overlays/pet"
 	songsPath    = "/overlays/songqueue"
 	listErrorKey = "listError"
 	errorKey     = "error"
@@ -61,6 +62,8 @@ func Register(r *routing.Router, _ *services.Services) {
 	r.Post(poweredPath, poweredActs.handle)
 	r.Get(mcsrPath, mcsrPage.show)
 	r.Post(mcsrPath, actionSet{"save": saveMCSR, "rotate": rotateLink}.handle)
+	r.Get(petPath, petPage.show)
+	r.Post(petPath, actionSet{"save": savePet, "rotate": rotateLink}.handle)
 	r.Get(songsPath, showSongs)
 	r.Post(songsPath, songsActs.handle)
 }
@@ -153,7 +156,7 @@ func showBrowse(r *web.Request) *web.Response {
 	if category == "" {
 		return web.Redirect(hubPath)
 	}
-	props := inertia.Props{"category": category, "mcsrAlpha": alpha, "previewOrigin": middleware.RequestOrigin(r), "target": nil}
+	props := inertia.Props{"category": category, "alpha": alpha, "previewOrigin": middleware.RequestOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
 		target := browseTarget(r, cur, props)
 		if target == nil {
@@ -184,13 +187,15 @@ type systemPage struct {
 	component string
 	key       string
 	path      string
+	missing   string
 	template  overlays.Template
 }
 
 var (
-	poweredPage = systemPage{"OverlaysPowered", "powered", poweredPath, overlays.TemplatePowered}
-	mcsrPage    = systemPage{"OverlaysMcsr", "mcsr", mcsrPath, overlays.TemplateMCSR}
-	songsPage   = systemPage{"OverlaysSongqueue", "songs", songsPath, overlays.TemplateSongs}
+	poweredPage = systemPage{"OverlaysPowered", "powered", poweredPath, hubPath, overlays.TemplatePowered}
+	mcsrPage    = systemPage{"OverlaysMcsr", "mcsr", mcsrPath, hubPath, overlays.TemplateMCSR}
+	songsPage   = systemPage{"OverlaysSongqueue", "songs", songsPath, hubPath, overlays.TemplateSongs}
+	petPage     = systemPage{"OverlaysPet", "pet", petPath, browsePath, overlays.TemplatePet}
 )
 
 func (p systemPage) show(r *web.Request) *web.Response {
@@ -202,12 +207,15 @@ func (p systemPage) show(r *web.Request) *web.Response {
 		return web.Redirect(hubPath)
 	}
 	props := inertia.Props{"previewOrigin": middleware.RequestOrigin(r), p.key: nil}
+	if p.template == overlays.TemplatePet {
+		props["extensionId"] = services.From(r.Context()).Config.TwitchExtensionID
+	}
 	list := listOf(r, cur)
 	if list == nil {
 		return inertia.Render(p.component, props)
 	}
 	if !hasTemplate(r, list, p.template) {
-		return web.Redirect(hubPath)
+		return web.Redirect(p.missing)
 	}
 	props[p.key] = systemOf(r, cur, list, p.template)
 	return inertia.Render(p.component, props)

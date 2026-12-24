@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream pet preview</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0e0e10; color: #efeff1; font: 14px system-ui, sans-serif; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  figure { margin: 0; }
+  iframe { display: block; border: 0; }
+  .video { display: grid; place-items: center end; width: 640px; height: 360px; padding-right: 16px; background: #23232a; }
+</style>
+</head>
+<body>
+<form id="controls">
+  <label>Animal <select name="animal"></select></label>
+  <label>Color <select name="color"></select></label>
+  <label>State <select name="state"></select></label>
+  <label>Language <select name="language"></select></label>
+  <label>Name <input name="name" value="Toast" maxlength="16"></label>
+</form>
+<div class="frames">
+  <figure><figcaption>Panel, dark</figcaption><iframe title="Panel, dark" data-page="panel" data-theme="dark" width="318" height="500"></iframe></figure>
+  <figure><figcaption>Panel, light</figcaption><iframe title="Panel, light" data-page="panel" data-theme="light" width="318" height="500"></iframe></figure>
+  <figure><figcaption>Phone</figcaption><iframe title="Phone" data-page="panel" data-theme="dark" width="390" height="560"></iframe></figure>
+  <figure><figcaption>Component over video</figcaption><div class="video"><iframe title="Component" data-page="component" data-theme="dark" width="300" height="220"></iframe></div></figure>
+  <figure><figcaption>Config</figcaption><iframe title="Config" data-page="config" data-theme="dark" width="520" height="520"></iframe></figure>
+</div>
+<script>
+  const choices = {
+    animal: 'corgi rex triceratops stegosaurus longneck dragon clownfish shark pufferfish octopus axolotl frog cat bunny capybara redpanda duckling penguin',
+    color: 'own pink mint blue purple',
+    state: 'awake crowded asleep noPet clicksOff bitsOff down',
+    language: 'en de es fr it pt-br ru',
+  };
+  const form = document.getElementById('controls');
+  const query = new URLSearchParams(location.search);
+  const sources = new Map();
+
+  for (const [field, values] of Object.entries(choices)) {
+    form.elements[field].append(...values.split(' ').map((value) => new Option(value)));
+  }
+  for (const control of form.querySelectorAll('[name]')) {
+    if (query.has(control.name)) control.value = query.get(control.name);
+  }
+
+  async function source(page) {
+    if (!sources.has(page)) sources.set(page, fetch(`../dist/${page}.html`, { cache: 'no-store' }).then((res) => res.text()));
+    return sources.get(page);
+  }
+
+  async function show(frame) {
+    const values = { ...Object.fromEntries(new FormData(form)), theme: frame.dataset.theme };
+    const data = Object.entries(values)
+      .map(([key, value]) => `data-${key}="${value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`)
+      .join(' ');
+    const base = new URL('../dist/', location.href).href;
+    const html = await source(frame.dataset.page);
+    frame.srcdoc = html
+      .replace('<head>', `<head><base href="${base}">`)
+      .replace(/<script src="https:\/\/extension-files[^"]*"><\/script>/, `<script src="../dev/helper.js" ${data}><\/script>`);
+  }
+
+  const showAll = () => document.querySelectorAll('iframe').forEach(show);
+  form.addEventListener('change', showAll);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  showAll();
+</script>
+</body>
+</html>

@@ -245,6 +245,33 @@ func TestRankedLayoutsHaveIndependentSources(t *testing.T) {
 	}
 }
 
+func TestPetIsOneOverlayPerChannel(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name string
+		req  overlaysrpc.OverlayAddTemplateRequest
+	}{
+		{"instance", overlaysrpc.OverlayAddTemplateRequest{Template: "pet", Instance: true}},
+		{"style", overlaysrpc.OverlayAddTemplateRequest{Template: "pet", Style: "flare"}},
+	} {
+		_, _, err := repo.AddTemplate(ctx, userID, tc.req)
+		require.ErrorIs(t, err, repository.ErrInvalidConfig, tc.name)
+	}
+
+	created, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "pet"})
+	require.NoError(t, err)
+	found, err := repo.OverlayByOwner(ctx, userID, overlays.TemplatePet)
+	require.NoError(t, err)
+	assert.Equal(t, created, found)
+	_, err = repo.OverlayByOwner(ctx, otherUserID, overlays.TemplatePet)
+	require.ErrorIs(t, err, repository.ErrNotFound)
+
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision}
+	_, err = repo.SaveOverlay(ctx, userID, save)
+	require.ErrorIs(t, err, repository.ErrInvalidConfig)
+}
+
 func TestLiveWidgetLinkKeepsItsKindAndRevision(t *testing.T) {
 	for _, kind := range []string{"chatbox", "mcsr"} {
 		t.Run(kind, func(t *testing.T) { checkWidgetLink(t, kind) })

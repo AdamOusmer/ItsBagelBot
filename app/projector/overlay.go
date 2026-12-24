@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/domain/overlays"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/bus"
 )
@@ -47,9 +48,17 @@ func (p *Projector) applyOverlayChanged(ctx context.Context, change data.Overlay
 	if _, err := p.store.FoldOverlay(ctx, change); err != nil {
 		return err
 	}
-	keys := []string{string(change.Overlay.TokenHash)}
+	return p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, overlayKeys(change)...)
+}
+
+func overlayKeys(change data.OverlayChangedDTO) []string {
+	o := change.Overlay
+	keys := []string{string(o.TokenHash)}
 	if change.PreviousTokenHash != "" {
 		keys = append(keys, string(change.PreviousTokenHash))
 	}
-	return p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, keys...)
+	if overlays.Kind(o.Kind) == overlays.KindSystem && o.Template != "" {
+		keys = append(keys, overlaysrpc.OwnerKey(o.UserID, o.Template))
+	}
+	return keys
 }

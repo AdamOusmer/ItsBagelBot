@@ -122,7 +122,7 @@ func addTemplate(r *web.Request) *web.Response {
 	}
 	form, _ := r.Bind[templateForm]()
 	template := overlays.Template(form.Template)
-	instance := r.URL.Path == browsePath
+	instance := r.URL.Path == browsePath && template != overlays.TemplatePet
 	req := overlaysrpc.OverlayAddTemplateRequest{Template: form.Template, Instance: instance, Style: form.Style}
 	if !services.SupportsOverlayTemplate(template) || !validSelection(req) {
 		return forms.Fail(r, http.StatusBadRequest, map[string]any{listErrorKey: text(r, "overlays.listFailed", nil)})
@@ -262,17 +262,24 @@ var saveSongs = saveSystem("overlays:songs_save", func(r *web.Request) (services
 	return form.save()
 })
 
-type mcsrForm struct {
+type widgetForm struct {
 	ID          string `json:"id"`
 	ExpectedRev string `json:"expected_rev"`
 	Settings    string `json:"settings"`
 }
 
-var saveMCSR = saveSystem("overlays:mcsr_save", func(r *web.Request) (services.SystemSave, error) {
-	form, _ := r.Bind[mcsrForm]()
-	widget := &overlaysrpc.WidgetConfig{Kind: string(overlays.TemplateMCSR)}
-	if err := codec.Unmarshal([]byte(form.Settings), &widget.Settings); err != nil {
-		return services.SystemSave{}, err
-	}
-	return services.SystemSave{ID: wholeOrZero(form.ID), Revision: wholeOrZero(form.ExpectedRev), Widget: widget}, nil
-})
+func saveWidget(template overlays.Template) web.Handler {
+	return saveSystem("overlays:"+string(template)+"_save", func(r *web.Request) (services.SystemSave, error) {
+		form, _ := r.Bind[widgetForm]()
+		widget := &overlaysrpc.WidgetConfig{Kind: string(template)}
+		if err := codec.Unmarshal([]byte(form.Settings), &widget.Settings); err != nil {
+			return services.SystemSave{}, err
+		}
+		return services.SystemSave{ID: wholeOrZero(form.ID), Revision: wholeOrZero(form.ExpectedRev), Widget: widget}, nil
+	})
+}
+
+var (
+	saveMCSR = saveWidget(overlays.TemplateMCSR)
+	savePet  = saveWidget(overlays.TemplatePet)
+)

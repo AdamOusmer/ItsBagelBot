@@ -7,6 +7,8 @@ Agent guide for Twitch delivery and API execution. For unfamiliar terms see [sha
 Outgress consumes described Twitch actions and executes authenticated Helix calls.
 It owns Twitch token use/refresh coordination, EventSub enrollment, API quotas,
 chat delivery, channel-point reward RPCs, stream details and chatter-list RPCs.
+It also holds the Twitch extension's secret and checks the viewer tokens and Bits
+receipts that the controls gateway receives.
 Sesame decides command behavior; ingress owns the Conduit sockets. Outgress reads
 the pinned Conduit ID from `TWITCH_CONDUIT_ID` and tokens through the token-owning service.
 It holds no authoritative account/module/command MySQL persistence.
@@ -44,6 +46,7 @@ there is no separate moderation journal or action adapter.
 | Enrollment, stream facts, authorization | [internal/worker/eventsub.go](internal/worker/eventsub.go), [streamstatus.go](internal/worker/streamstatus.go), [authz.go](internal/worker/authz.go), [reauth.go](internal/worker/reauth.go), [identity.go](internal/worker/identity.go) (`user.update` rename sync) |
 | Channel registry/invalidation | [internal/channels/registry.go](internal/channels/registry.go), [pause_jetstream.go](internal/channels/pause_jetstream.go) |
 | Management/read RPCs | [rpc/manage.go](rpc/manage.go), [rpc/channelpoints.go](rpc/channelpoints.go), [rpc/streaminfo.go](rpc/streaminfo.go), [rpc/chatters.go](rpc/chatters.go), [rpc/trials.go](rpc/trials.go) |
+| Twitch extension tokens and Bits receipts | [rpc/extension.go](rpc/extension.go), [internal/twitch/extension.go](internal/twitch/extension.go), [spec](../../../docs/specs/stream-pet.md) |
 | Clip completion and facts | [internal/worker/clip.go](internal/worker/clip.go), [clip_verify.go](internal/worker/clip_verify.go) |
 
 ## Inputs, output and ownership

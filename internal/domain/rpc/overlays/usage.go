@@ -22,12 +22,13 @@ const (
 	UsageSongs   UsageKind = "songqueue"
 	UsageMCSR    UsageKind = "mcsr"
 	UsageChatbox UsageKind = "chatbox"
+	UsagePet     UsageKind = "pet"
 	UsageCustom  UsageKind = "custom"
 	UsageTTS     UsageKind = "tts"
 )
 
 func UsageKinds() []UsageKind {
-	return []UsageKind{UsagePowered, UsageSongs, UsageMCSR, UsageChatbox, UsageCustom, UsageTTS}
+	return []UsageKind{UsagePowered, UsageSongs, UsageMCSR, UsageChatbox, UsagePet, UsageCustom, UsageTTS}
 }
 
 type UsageVariant string

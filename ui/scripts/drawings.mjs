@@ -30,7 +30,7 @@ const groups = {
     PlanArt: ['free', 'premium', 'feature', 'vip', 'gift'].map(scene => [scene, { scene }, `scene="${scene}"`]),
     LightArt: [['Lights', {}, '']],
     RecordArt: [['Record player', {}, '']],
-    WidgetArt: [['Music', { music: true }, 'music'], ['Ranked', { music: false, ranked: true }, 'music={false} ranked'], ['Flag', { music: false }, 'music={false}']],
+    WidgetArt: [['Music', { music: true }, 'music'], ['Ranked', { music: false, ranked: true }, 'music={false} ranked'], ['Pet', { music: false, pet: true }, 'music={false} pet'], ['Flag', { music: false }, 'music={false}']],
 };
 
 const styles = new Set();

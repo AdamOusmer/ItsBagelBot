@@ -155,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Pedidos de música",
     "custom": "Personalizado",
-    "tts": "Texto para fala"
+    "tts": "Texto para fala",
+    "pet": "Pet da live"
   }
 }

@@ -81,10 +81,12 @@ Other `ent/` files are generated from the schema.
   template. Each copy has its own id, link, settings and revision.
   System templates are `powered` (document `config`), `songqueue`
   (document `songs` with `style`, `up_next` and optional `background` and `progress_color`)
-  and `chatbox` (document `widget` with kind `chatbox` and its `settings`). Each
+  and `chatbox`, `mcsr` and `pet` (document `widget` with that kind and its `settings`). A
+  channel has one `pet`: a gallery copy or a style is refused. Each
   save carries only its template's settings. Omitting the background restores
   the style's original appearance.
-- The dashboard offers these three templates. The service still stores custom
+- The dashboard offers `powered` and `songqueue`, and to alpha accounts also `mcsr` and `pet`
+  (`overlays.Allowed` decides). The service still stores custom
   overlays and answers `rpc.overlays.overlay.create_custom`,
   `rpc.overlays.assets.*` and `rpc.overlays.imports.begin` for alpha accounts, but
   the dashboard has no custom editor and the browser page has no custom renderer.
@@ -92,7 +94,8 @@ Other `ent/` files are generated from the schema.
   hashed, insert-if-absent and without events; the old table stays readable.
 - `rpc.overlays.overlay.{list,add_template,get,save,rotate,delete}` are
   user-scoped; the link is returned once on add and rotate. Owner read for
-  Projector: `rpc.internal.overlays.powered.by_token` with `token_hash` set (reply `unified`). Writes publish
+  Projector: `rpc.internal.overlays.powered.by_token` with `token_hash`, or with `user_id` and
+  `template` for the system overlay of a channel (reply `unified`). Writes publish
   `data.overlays.overlay.changed` (`OverlayChangedDTO`, rotate sets
   `previous_token_hash`). Account deletion removes overlays by the same cutoff.
 

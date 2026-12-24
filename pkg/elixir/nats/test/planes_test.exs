@@ -6,7 +6,7 @@ defmodule Platform.Nats.PlanesTest do
 
   alias Platform.Nats
   alias Platform.Nats.{Planes, Settings}
-  alias Platform.Nats.TestSupport.NatsServer
+  alias Platform.Nats.TestSupport.{Jetstream, NatsServer}
 
   @moduletag :tmp_dir
 
@@ -39,6 +39,26 @@ defmodule Platform.Nats.PlanesTest do
 
     assert %{"type" => "io.nats.jetstream.api.v1.account_info_response", "streams" => 0} =
              Jason.decode!(body)
+  end
+
+  test "store succeeds once the stream holds the message and fails when it is refused" do
+    stream = %{name: "STORE", subjects: ["test.store.*"], max_msgs: 1, discard: "new"}
+    %{"config" => _} = Jetstream.api!("$JS.API.STREAM.CREATE.STORE", stream)
+
+    store = fn subject, id ->
+      Planes.store({subject, "{}", [headers: [{"Nats-Msg-Id", id}], receive_timeout: 1_000]})
+    end
+
+    results =
+      for {subject, id} <- [
+            {"test.store.a", "first"},
+            {"test.store.a", "first"},
+            {"test.store.a", "over the limit"},
+            {"test.nowhere", "no stream"}
+          ],
+          do: store.(subject, id)
+
+    assert results == [:ok, :ok, {:error, :not_stored}, {:error, :no_responders}]
   end
 
   test "a queue group delivers each publication to one subscriber" do

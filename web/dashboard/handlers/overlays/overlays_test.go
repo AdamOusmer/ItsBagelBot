@@ -60,6 +60,16 @@ func TestRankedLibraryRequiresAlpha(t *testing.T) {
 	g.Client.Get(path).AssertOK().AssertInertia("OverlaysBrowse")
 }
 
+func TestLibraryTellsThePageAboutAlpha(t *testing.T) {
+	for state, want := range map[string]bool{freeState: false, paidState: false, `{"status":"free","active":true,"alpha":true}`: true} {
+		g := tests.NewRig(t, nil)
+		g.AnswerState(t, state)
+		if got := g.Client.Get("/overlays/browse").AssertOK().Prop[bool]("alpha"); got != want {
+			t.Errorf("alpha = %v for %s, want %v", got, state, want)
+		}
+	}
+}
+
 func TestRootRedirectsToTheHubWithinDelegateScope(t *testing.T) {
 	free := tests.NewRig(t, nil)
 	free.AnswerState(t, freeState)
@@ -94,7 +104,7 @@ func TestOverlayLinkActions(t *testing.T) {
 }
 
 func TestOverlayActionsRefuseDelegates(t *testing.T) {
-	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs", "/overlays/mcsr?/save"}
+	paths := []string{"/overlays/hub?/add", "/overlays/hub?/delete", "/overlays/powered?/save", "/overlays/songqueue?/savesongs", "/overlays/mcsr?/save", "/overlays/pet?/save"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"overlays"} })
@@ -231,6 +241,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 		{"powered", "ink", "fluid"},
 		{"mcsr", "detailed", ""}, {"mcsr", "compact", "ink"}, {"mcsr", "minimal", "fluid"},
 		{"mcsr", "bastion", "treasure"},
+		{"pet", "", "ink"},
 	} {
 		t.Run(tc.template, func(t *testing.T) {
 			g := paidRig(t, nil)
@@ -249,7 +260,7 @@ func TestGalleryAddsIndependentStyle(t *testing.T) {
 			if err := json.Unmarshal([]byte(calls[0]), &req); err != nil {
 				t.Fatal(err)
 			}
-			if !req.Instance || string(req.Style) != tc.style {
+			if req.Instance == (tc.template == "pet") || string(req.Style) != tc.style {
 				t.Fatalf("unexpected selection %+v", req)
 			}
 		})
@@ -300,17 +311,49 @@ func TestDashboardCannotChangeHiddenLinks(t *testing.T) {
 	}
 }
 
-func TestMCSRWidgetSave(t *testing.T) {
-	g := paidRig(t, nil)
-	save := subject(g, "overlay.save")
-	g.Answer(t, save, `{"id":8,"kind":"system","template":"mcsr","revision":4}`)
-	g.Client.PostJSON("/overlays/mcsr?/save", map[string]string{"id": "8", "expected_rev": "3", "settings": `{"font":"modern","layout":"bastion","bastions":["housing","bridge"],"tint":true}`}).AssertOK()
-	var body overlaysrpc.OverlaySaveRequest
-	if err := json.Unmarshal([]byte(g.Seen(save)[0]), &body); err != nil {
-		t.Fatal(err)
+func TestWidgetSave(t *testing.T) {
+	cases := []struct {
+		kind, settings string
+		want           map[string]any
+	}{
+		{"mcsr", `{"font":"modern","layout":"bastion","bastions":["housing","bridge"],"tint":true}`,
+			map[string]any{"font": "modern", "layout": "bastion", "bastions": []any{"housing", "bridge"}, "tint": true}},
+		{"pet", `{"animal":"rex","color":"mint","name":"Crumb","bits":false}`,
+			map[string]any{"animal": "rex", "color": "mint", "name": "Crumb", "bits": false}},
 	}
-	want := &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"font": "modern", "layout": "bastion", "bastions": []any{"housing", "bridge"}, "tint": true}}
-	if !reflect.DeepEqual(body.Widget, want) || body.Revision != 3 {
-		t.Fatalf("unexpected save: %+v", body)
+	for _, c := range cases {
+		t.Run(c.kind, func(t *testing.T) {
+			g := paidRig(t, nil)
+			save := subject(g, "overlay.save")
+			g.Answer(t, save, fmt.Sprintf(`{"id":8,"kind":"system","template":"%s","revision":4}`, c.kind))
+			g.Client.PostJSON("/overlays/"+c.kind+"?/save", map[string]string{"id": "8", "expected_rev": "3", "settings": c.settings}).AssertOK()
+			var body overlaysrpc.OverlaySaveRequest
+			if err := json.Unmarshal([]byte(g.Seen(save)[0]), &body); err != nil {
+				t.Fatal(err)
+			}
+			want := &overlaysrpc.WidgetConfig{Kind: c.kind, Settings: c.want}
+			if !reflect.DeepEqual(body.Widget, want) || body.Revision != 3 {
+				t.Fatalf("unexpected save: %+v", body)
+			}
+		})
+	}
+}
+
+func TestPetPageWithoutAPetOpensTheLibrary(t *testing.T) {
+	g := paidRig(t, nil)
+	g.Answer(t, subject(g, "overlay.list"), `{"overlays":[]}`)
+	g.Client.Get("/overlays/pet").AssertRedirect("/overlays/browse")
+}
+
+func TestPetPageCarriesTheExtensionID(t *testing.T) {
+	for _, id := range []string{"", "abc123"} {
+		g := paidRig(t, nil)
+		g.Svc.Config.TwitchExtensionID = id
+		g.Answer(t, subject(g, "overlay.list"), `{"overlays":[{"id":9,"kind":"system","template":"pet","revision":1}]}`)
+		g.Answer(t, subject(g, "overlay.get"), `{"id":9,"kind":"system","template":"pet","revision":1}`)
+		page := g.Client.Get("/overlays/pet").AssertOK().AssertInertia("OverlaysPet")
+		if got := page.Prop[string]("extensionId"); got != id {
+			t.Errorf("extensionId = %q, want %q", got, id)
+		}
 	}
 }

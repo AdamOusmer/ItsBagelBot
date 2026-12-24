@@ -53,7 +53,7 @@ func TestWidgetSettingsTableCoversEveryKind(t *testing.T) {
 	}
 	require.NoError(t, codec.Unmarshal(fixture(t, "widget-settings.json"), &pinned))
 
-	kinds := []string{string(overlays.TemplateMCSR)}
+	kinds := []string{string(overlays.TemplateMCSR), string(overlays.TemplatePet)}
 	for _, kind := range overlays.WidgetKinds() {
 		kinds = append(kinds, string(kind))
 	}
@@ -67,6 +67,28 @@ func keysOf(m map[string]any) []string {
 		keys = append(keys, key)
 	}
 	return keys
+}
+
+func TestPetSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		want     overlays.Code
+	}{
+		{"nothing set", map[string]any{}, ""},
+		{"every setting", map[string]any{"animal": "rex", "color": "mint", "name": "Crumb", "clicks": false, "bits": true, "chat": true}, ""},
+		{"name of 16 runes", map[string]any{"name": "éééééééééééééééé"}, ""},
+		{"name of 17 runes", map[string]any{"name": "abcdefghijklmnopq"}, overlays.CodeInvalidSetting},
+		{"unknown animal", map[string]any{"animal": "unicorn"}, overlays.CodeInvalidSetting},
+		{"unknown color", map[string]any{"color": "gold"}, overlays.CodeInvalidSetting},
+		{"switch that is not boolean", map[string]any{"bits": "yes"}, overlays.CodeInvalidSetting},
+	} {
+		doc := overlays.Document{
+			Version: overlays.Version, Kind: overlays.KindSystem, ID: "pet", Name: "Stream pet", Template: overlays.TemplatePet,
+			Widget: &overlaysrpc.WidgetConfig{Kind: "pet", Settings: tc.settings},
+		}
+		assert.Equal(t, tc.want, codeOf(overlays.Validate(doc)), tc.name)
+	}
 }
 
 func TestBastionRotation(t *testing.T) {

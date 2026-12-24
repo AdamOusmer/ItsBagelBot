@@ -217,6 +217,20 @@ plus the animated badge symbols `assets/{standard,premium}-256.gif`, read from
 `brand/motion/gif/symbol` (the dashboard embeds them through `brand/symbols.go`).
 Assets are cached as immutable, module files for five minutes.
 
+## Stream pet
+
+The contract is [docs/specs/stream-pet.md](../../../docs/specs/stream-pet.md). `/pet`, `/pet/act` and
+`/pet/bits` serve the Twitch extension (`pet/http.ex`). The gateway holds no Twitch secret: outgress
+checks every viewer token and Bits receipt (`pet/extension.ex`), and without its answer a call is a
+503. The buttons, names and pictures the extension shows come from `overlays/pet-menu.json`, read at
+compile time (`pet/menu.ex`). A released extension keeps reading that answer until Twitch approves
+the next one, so its fields are never renamed or removed. A pod learns of open pet pages from
+`overlays.presence.*` (`pet/awake.ex`), so a new pod answers `asleep` until each page's next notice,
+at most 30 seconds. Viewer waits (`pet/waits.ex`) and click tallies (`pet/clicks.ex`) are per pod.
+Clicks leave as `pet` state frames; Bits snacks go through the overlay queue as `pet` alerts.
+A pet page with `chat` or `bits` on follows the channel's chat, and the fanout sends it `pet`
+frames (`pet/words.ex`) instead of chat.
+
 ## Desktop WebSocket
 
 The desktop handler `ws_handler.ex` and its tests remain in the tree.
@@ -260,6 +274,7 @@ open desktop and TTS SSE connections.
 | Projector TTS RPC | [tts/nats.ex](lib/controls_gateway/tts/nats.ex) |
 | Powered page and assets | [powered/http.ex](lib/controls_gateway/powered/http.ex), [powered/page.ex](lib/controls_gateway/powered/page.ex) |
 | Projector overlay RPC | [overlay/nats.ex](lib/controls_gateway/overlay/nats.ex) |
+| Stream pet | [pet/http.ex](lib/controls_gateway/pet/http.ex), [pet.ex](lib/controls_gateway/pet.ex) |
 | Leaf and hub routing | [Platform.Nats.Planes](../../../pkg/elixir/nats/lib/platform/nats/planes.ex) |
 | Listener and credentials | [runtime.exs](config/runtime.exs), [controls-gateway.yaml](../../../deploy/k8s/controls-gateway.yaml) |
 

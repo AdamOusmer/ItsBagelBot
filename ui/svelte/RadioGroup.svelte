@@ -27,6 +27,7 @@
     maxHeight?: string;
     terse?: boolean;
     tone?: 'go';
+    tiles?: boolean;
     onValueChange?: (value: string) => void;
     onSelect?: (value: string) => void;
     leading?: Snippet<[RadioOption, boolean]>;
@@ -48,6 +49,7 @@
     maxHeight,
     terse = false,
     tone,
+    tiles = false,
     onValueChange,
     onSelect,
     leading,
@@ -66,6 +68,7 @@
       maxHeight ? 'bb-choices--scroll bb-scroll' : null,
       terse ? 'bb-choices--terse' : null,
       tone ? `bb-choices--${tone}` : null,
+      tiles ? 'bb-choices--tiles' : null,
       className || null,
     ]
       .filter(Boolean)
@@ -137,12 +140,12 @@
           disabled={opt.disabled}
           onclick={() => repick(opt.value)}
           onchange={() => change(opt.value)}
-        />{#if variant === 'cards'}<span class="bb-choice__top"
-            >{#if leading}<span class="bb-choice__lead">{@render leading(opt, isOn(opt.value))}</span>{/if}<span
+        />{#if variant === 'cards' && (leading || !tiles)}<span class="bb-choice__top"
+            >{#if leading}<span class="bb-choice__lead">{@render leading(opt, isOn(opt.value))}</span>{/if}{#if !tiles}<span
               class="bb-choice__tick"
               aria-hidden="true"><Icon name="check" size={14} /></span
-            ></span
-          >{/if}<span class="bb-choice__label">{opt.label}</span>{#if detail}<span class="bb-choice__swap"
+            >{/if}</span
+          >{/if}<span class="bb-choice__label">{#if tiles}<bb-fit>{opt.label}</bb-fit>{:else}{opt.label}{/if}</span>{#if detail}<span class="bb-choice__swap"
             >{#if opt.description}<span class="bb-choice__desc">{opt.description}</span>{/if}<span class="bb-choice__desc bb-choice__detail"
               >{@render detail(opt, isOn(opt.value))}</span
             ></span

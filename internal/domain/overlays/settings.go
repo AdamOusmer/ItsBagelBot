@@ -4,6 +4,7 @@
 package overlays
 
 import (
+	"cmp"
 	_ "embed"
 	"maps"
 	"regexp"
@@ -138,9 +139,9 @@ func (s Setting) check(value any, path Path) error {
 func invalidSetting(path Path) error { return fail(CodeInvalidSetting, path) }
 
 func textSetting(limit int) func(Setting, any, Path) error {
-	return func(_ Setting, value any, path Path) error {
+	return func(s Setting, value any, path Path) error {
 		text, ok := value.(string)
-		if !ok || utf8.RuneCountInString(text) > limit {
+		if !ok || utf8.RuneCountInString(text) > cmp.Or(s.Limit, limit) {
 			return invalidSetting(path)
 		}
 		return nil
@@ -198,7 +199,7 @@ func listSetting(s Setting, value any, path Path) error {
 	if len(s.Options) > 0 {
 		return selectionList(s, value, path)
 	}
-	return eachItem(value, maxPlainList, func(item any, at Path) error { return textSetting(maxSettingItem)(s, item, at) }, path)
+	return eachItem(value, maxPlainList, func(item any, at Path) error { return textSetting(maxSettingItem)(Setting{}, item, at) }, path)
 }
 
 func selectionList(s Setting, value any, path Path) error {

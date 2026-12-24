@@ -79,7 +79,11 @@ defmodule Ingress.ChatFork do
       badges: badge_sets(event["badges"]),
       message: %{text: message["text"], parts: parts(message)}
     })
+    |> Map.merge(cheer(event))
   end
+
+  defp cheer(%{"cheer" => %{"bits" => bits}}) when is_integer(bits), do: %{bits: bits}
+  defp cheer(_event), do: %{}
 
   defp removal_fact(@message_deleted = kind, channel, event, meta),
     do: kind |> fact(channel, meta) |> Map.put(:id, event["message_id"])

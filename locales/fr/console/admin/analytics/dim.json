@@ -155,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Demandes de musique",
     "custom": "Personnalisé",
-    "tts": "Synthèse vocale"
+    "tts": "Synthèse vocale",
+    "pet": "Animal de stream"
   }
 }

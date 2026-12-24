@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
+     Proprietary. No license granted. See LICENSE.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream pet setup</title>
+<script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+<link rel="stylesheet" href="pet.css">
+<script src="pet.js" defer></script>
+<script src="config.js" defer></script>
+</head>
+<body data-view="config">
+<main class="setup">
+  <h1 data-text="configTitle"></h1>
+  <p data-text="configIntro"></p>
+  <p><a class="open" href="https://dashboard.itsbagelbot.com/overlays/pet" target="_blank" rel="noopener" data-text="configLink"></a></p>
+  <dl role="status" aria-live="polite">
+    <div><dt data-text="configPet"></dt><dd id="foundPet"></dd></div>
+    <div><dt data-text="configOverlay"></dt><dd id="foundOverlay"></dd></div>
+  </dl>
+  <p class="share" data-text="configShare"></p>
+</main>
+</body>
+</html>
