@@ -108,7 +108,7 @@ The bot and its data run on servers in Canada powered by hydro-electricity. The 
 - **Safety checks** on the replies the bot sends and on text read aloud.
 - **Automations** built from steps and conditions in the dashboard.
 - **Overlays and voice alerts** for OBS, including song requests, a Chatbox and text-to-speech.
-- **Integrations** such as game stats, quotes and Govee lights on channel point redemptions.
+- **Integrations** such as game stats, quotes, and Govee or Philips Hue lights on channel point redemptions.
 - **Several languages** in the dashboard and chat replies: English, French, German, Spanish, Brazilian Portuguese and Russian. The technical docs are in English and French.
 
 Finished features are free. Modules still in beta open to Premium channels first.

@@ -870,6 +870,27 @@
     ]
   },
   {
+    "id": "hue",
+    "groups": [
+      {
+        "name": "reply",
+        "fields": [
+          "user",
+          "input",
+          "color"
+        ],
+        "message_key": "replyMessage"
+      },
+      {
+        "name": "redeem",
+        "fields": [
+          "user",
+          "color"
+        ]
+      }
+    ]
+  },
+  {
     "id": "songqueue",
     "groups": [
       {

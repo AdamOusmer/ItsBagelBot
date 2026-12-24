@@ -14,12 +14,16 @@ import (
 )
 
 func (rt *runtime) integrationRoutes() map[string]route {
-	govee, spotify, gossip, outgress := rt.sub.GoveeKey, rt.sub.SpotifyKey, rt.sub.Gossip, rt.sub.OutgressRPC
+	govee, hue, spotify, gossip, outgress := rt.sub.GoveeKey, rt.sub.HueKey, rt.sub.SpotifyKey, rt.sub.Gossip, rt.sub.OutgressRPC
 	return map[string]route{
+		hue + ".status":           func(object) any { return object{"present": rt.keys["hue"]} },
+		hue + ".clear":            rt.setKey("hue", false),
+		gossip + ".hue.devices":   rt.lightDevices("hue", hueDevices()),
+		gossip + ".hue.scenes":    hueScenes,
 		govee + ".status":         func(object) any { return object{"present": rt.keys["govee"]} },
 		govee + ".set":            rt.setKey("govee", true),
 		govee + ".clear":          rt.setKey("govee", false),
-		gossip + ".govee.devices": rt.goveeDevices,
+		gossip + ".govee.devices": rt.lightDevices("govee", goveeDevices()),
 		gossip + ".govee.scenes":  rt.goveeScenes,
 		spotify + ".status": func(object) any {
 			return object{"present": rt.keys["spotify"], "scopes": rt.cfg.SpotifyScopes, "needs_reconnect": false}
@@ -50,11 +54,25 @@ func (rt *runtime) setKey(name string, present bool) route {
 	}
 }
 
-func (rt *runtime) goveeDevices(object) any {
-	if !rt.keys["govee"] {
-		return object{"key_rejected": true}
+func (rt *runtime) lightDevices(brand string, devices []object) route {
+	return func(object) any {
+		if !rt.keys[brand] {
+			return object{"key_rejected": true}
+		}
+		return object{"devices": devices}
 	}
-	return object{"devices": goveeDevices()}
+}
+
+func hueScenes(body object) any {
+	if text(body, "sku") == "light" {
+		return object{"scenes": []object{}}
+	}
+	scenes := []object{}
+	for index, name := range []string{"Relax", "Savanna sunset", "Tokyo"} {
+		id := fmt.Sprintf("0de50000-0000-4000-8000-00000000010%d", index)
+		scenes = append(scenes, object{"id": id, "name": name, "type": "scene", "instance": "recall", "value": id})
+	}
+	return object{"scenes": scenes}
 }
 
 func (rt *runtime) goveeScenes(body object) any {

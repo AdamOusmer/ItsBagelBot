@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/analytics/analyticstest"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/bus"
@@ -25,7 +26,7 @@ func goveePayload(rewardID, input string) string {
 }
 
 func goveeGossip(err error) *fakeGossip {
-	return &fakeGossip{err: err, replies: map[string]any{"govee.control": gossiprpc.GoveeControlReply{OK: true}}}
+	return &fakeGossip{err: err, replies: map[string]any{"govee.control": gossiprpc.LightControlReply{OK: true}}}
 }
 
 func runGovee(t *testing.T, d engine.Deps, c *module.Context) []module.Output {
@@ -118,7 +119,7 @@ func TestGoveeRedemptions(t *testing.T) {
 
 func TestGoveeGroupSendsAllItsLightsInOneCall(t *testing.T) {
 	const lights = `[{"device":"AA:AA:AA","sku":"H1"},{"device":"BB:BB:BB","sku":"H2"}]`
-	want := []gossiprpc.GoveeLight{{Device: "AA:AA:AA", SKU: "H1"}, {Device: "BB:BB:BB", SKU: "H2"}}
+	want := []gossiprpc.Light{{Device: "AA:AA:AA", SKU: "H1"}, {Device: "BB:BB:BB", SKU: "H2"}}
 	gw := goveeGossip(nil)
 	config := `{"bindings":[{"rewardId":"rw-1","device":"CC:CC:CC","sku":"H3"}],"groups":[{"rewardId":"rw-g","allowOff":true,"lights":` + lights + `}]}`
 
@@ -198,6 +199,31 @@ func TestGoveeColourInput(t *testing.T) {
 			assert.Equal(t, tc.rgb, gw.calls[0].req.ColorRGB)
 			assert.False(t, gw.calls[0].req.PowerOff)
 			assert.Equal(t, []string{"chat", "update:" + outgress.RedemptionFulfilled}, outputKinds(out))
+		})
+	}
+}
+
+func TestHueRedemptionsDriveTheHueProvider(t *testing.T) {
+	const config = `{"bindings":[{"rewardId":"rw-1","device":"room-id","sku":"room","replyMessage":"{hue:user} picked {hue:color}"}]}`
+	ok := map[string]any{"hue.control": gossiprpc.LightControlReply{OK: true}}
+	for _, tc := range []struct {
+		name, result, chat, status string
+		gossip                     error
+	}{
+		{"colour applied", "ok", "CoolViewer picked blue", outgress.RedemptionFulfilled, nil},
+		{"not connected", "setup", "@CoolViewer the lights are not set up yet, your points were refunded.", outgress.RedemptionCanceled, bus.RPCReplyError{Message: gossiprpc.HueNoAccount}},
+		{"sign-in expired", "setup", "@CoolViewer the lights are not set up yet, your points were refunded.", outgress.RedemptionCanceled, bus.RPCReplyError{Message: gossiprpc.HueReconnect}},
+		{"bridge busy", "busy", "@CoolViewer the lights are changing too often, your points were refunded. Try again in a moment.", outgress.RedemptionCanceled, bus.RPCReplyError{Message: gossiprpc.LightsBusy}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			capture, gw := analyticstest.New(t), &fakeGossip{err: tc.gossip, replies: ok}
+			d := engine.Deps{Analytics: capture.Recorder, Live: liveOnline.store(), Gossip: gw}
+			out := runEvent(t, Hue(d), eventCtx(eventInput{engine.RedemptionAddType, goveePayload("rw-1", "blue"), config}))
+			assert.Equal(t, []string{"chat", "update:" + tc.status}, outputKinds(out))
+			assert.Equal(t, tc.chat, out[0].Text)
+			require.Len(t, gw.calls, 1)
+			assert.Equal(t, "hue.control", gw.calls[0].provider+"."+gw.calls[0].endpoint)
+			assert.Equal(t, map[string]int64{"rewards.redeems|hue|" + tc.result: 1}, capture.Counters())
 		})
 	}
 }

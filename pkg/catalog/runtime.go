@@ -145,6 +145,7 @@ var runtimeModules = []RuntimeModule{
 	{Key: "automations", Name: "automations", Kind: RuntimeOptIn, Beta: true},
 	{Key: "channelpoints", Name: "channelpoints", Kind: RuntimeOptIn, ProtectReplay: true},
 	{Key: "govee", Name: "govee", Kind: RuntimeOptIn, ProtectReplay: true},
+	{Key: "hue", Name: "hue", Kind: RuntimeOptIn, ProtectReplay: true},
 	named("triggers", RuntimeOptIn),
 	named("emoteplay", RuntimeOptIn),
 	named("moderation", RuntimeDefault,

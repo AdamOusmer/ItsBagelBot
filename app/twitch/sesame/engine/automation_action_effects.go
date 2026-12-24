@@ -20,12 +20,11 @@ import (
 )
 
 const (
-	customPostEndpoint   = "post"
-	goveeProvider        = "govee"
-	goveeControlEndpoint = "control"
-	goveeRestoreEndpoint = "restore"
-	restoreRetryMS       = 1000
-	noViewer             = "no_viewer"
+	customPostEndpoint    = "post"
+	lightsControlEndpoint = "control"
+	lightsRestoreEndpoint = "restore"
+	restoreRetryMS        = 1000
+	noViewer              = "no_viewer"
 )
 
 type actionTarget struct {
@@ -294,17 +293,15 @@ func (x *actionExec) lights(s step, p automation.LightsAction) error {
 	if len(s.Branches) > 0 {
 		req.HoldS, req.HoldID = p.HoldS, x.lightHoldID(&s.Branches[0][1])
 	}
-	return x.once(s, func() error { return x.controlLights(s, req) })
-}
-
-func (x *actionExec) controlLights(s step, req gossiprpc.Request) error {
-	if err := x.sendLights(req); err != nil {
-		return err
-	}
-	if req.HoldS > 0 {
-		x.execPath(s, 0, 0)
-	}
-	return nil
+	return x.once(s, func() error {
+		if err := x.sendLights(p.Provider, req); err != nil {
+			return err
+		}
+		if req.HoldS > 0 {
+			x.execPath(s, 0, 0)
+		}
+		return nil
+	})
 }
 
 func (x *actionExec) lightHoldID(restore step) string {
@@ -318,8 +315,8 @@ func (x *actionExec) lightsRestore(s step, p automation.LightsRestoreAction) err
 	}
 	req := lightsTargetRequest(x.bid, p)
 	req.HoldID = x.lightHoldID(s)
-	var reply gossiprpc.GoveeRestoreReply
-	err := x.once(s, func() error { return x.sendLightsRestore(req, &reply) })
+	var reply gossiprpc.LightRestoreReply
+	err := x.once(s, func() error { return x.sendLightsRestore(p.Provider, req, &reply) })
 	if reply.RateLimited {
 		x.signal, x.delayMS = signalRetry, int(reply.RetryAfterMS)
 		if x.delayMS <= 0 {
@@ -329,8 +326,8 @@ func (x *actionExec) lightsRestore(s step, p automation.LightsRestoreAction) err
 	return err
 }
 
-func (x *actionExec) sendLightsRestore(req gossiprpc.Request, reply *gossiprpc.GoveeRestoreReply) error {
-	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeRestoreEndpoint}, req, reply)
+func (x *actionExec) sendLightsRestore(provider string, req gossiprpc.Request, reply *gossiprpc.LightRestoreReply) error {
+	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: provider, Endpoint: lightsRestoreEndpoint}, req, reply)
 	switch {
 	case err != nil:
 		return gossipFailure(err)
@@ -372,9 +369,9 @@ func (x *actionExec) lightsRefusal(p automation.LightsAction) error {
 	return nil
 }
 
-func (x *actionExec) sendLights(req gossiprpc.Request) error {
-	var reply gossiprpc.GoveeControlReply
-	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeControlEndpoint}, req, &reply); err != nil {
+func (x *actionExec) sendLights(provider string, req gossiprpc.Request) error {
+	var reply gossiprpc.LightControlReply
+	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: provider, Endpoint: lightsControlEndpoint}, req, &reply); err != nil {
 		return gossipFailure(err)
 	}
 	switch {
@@ -391,7 +388,7 @@ func (x *actionExec) sendLights(req gossiprpc.Request) error {
 var lightsRequests = map[string]func(*gossiprpc.Request, automation.LightsAction){
 	automation.LightsModeColor: func(req *gossiprpc.Request, p automation.LightsAction) { req.ColorRGB = p.RGB },
 	automation.LightsModeScene: func(req *gossiprpc.Request, p automation.LightsAction) {
-		req.Scene = &gossiprpc.GoveeScene{
+		req.Scene = &gossiprpc.LightScene{
 			ID: p.SceneID, Name: p.SceneName, Type: p.SceneType, Instance: p.SceneInstance, Value: codec.RawMessage(p.SceneValue),
 		}
 	},
@@ -401,7 +398,7 @@ var lightsRequests = map[string]func(*gossiprpc.Request, automation.LightsAction
 }
 
 func lightsRequest(channelID string, p automation.LightsAction) gossiprpc.Request {
-	req := lightsTargetRequest(channelID, automation.LightsRestoreAction{Device: p.Device, SKU: p.SKU, ExtraLights: p.ExtraLights})
+	req := lightsTargetRequest(channelID, p.Target())
 	if apply := lightsRequests[p.Mode]; apply != nil {
 		apply(&req, p)
 	}
@@ -415,12 +412,12 @@ func lightsTargetRequest(channelID string, p automation.LightsRestoreAction) gos
 	return gossiprpc.Request{ChannelID: channelID, Device: p.Device, SKU: p.SKU, Lights: lightGroup(p)}
 }
 
-func lightGroup(p automation.LightsRestoreAction) []gossiprpc.GoveeLight {
+func lightGroup(p automation.LightsRestoreAction) []gossiprpc.Light {
 	if len(p.ExtraLights) == 0 {
 		return nil
 	}
-	lights := make([]gossiprpc.GoveeLight, 0, len(p.ExtraLights)+1)
-	lights = append(lights, gossiprpc.GoveeLight{Device: p.Device, SKU: p.SKU})
+	lights := make([]gossiprpc.Light, 0, len(p.ExtraLights)+1)
+	lights = append(lights, gossiprpc.Light{Device: p.Device, SKU: p.SKU})
 	seen := map[string]bool{p.Device: true}
 	for _, ref := range p.ExtraLights {
 		device, sku, ok := strings.Cut(ref, "/")
@@ -428,7 +425,7 @@ func lightGroup(p automation.LightsRestoreAction) []gossiprpc.GoveeLight {
 			continue
 		}
 		seen[device] = true
-		lights = append(lights, gossiprpc.GoveeLight{Device: device, SKU: sku})
+		lights = append(lights, gossiprpc.Light{Device: device, SKU: sku})
 	}
 	return lights
 }

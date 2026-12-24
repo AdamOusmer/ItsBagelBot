@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/feedreceipt"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
+	"ItsBagelBot/app/db/modules/ent/huecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
 	"ItsBagelBot/app/db/modules/ent/quote"
 	"ItsBagelBot/app/db/modules/ent/schema"
@@ -406,6 +407,14 @@ func init() {
 	goveecredential.DefaultUpdatedAt = goveecredentialDescUpdatedAt.Default.(func() time.Time)
 	// goveecredential.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	goveecredential.UpdateDefaultUpdatedAt = goveecredentialDescUpdatedAt.UpdateDefault.(func() time.Time)
+	huecredentialFields := schema.HueCredential{}.Fields()
+	_ = huecredentialFields
+	// huecredentialDescUpdatedAt is the schema descriptor for updated_at field.
+	huecredentialDescUpdatedAt := huecredentialFields[3].Descriptor()
+	// huecredential.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	huecredential.DefaultUpdatedAt = huecredentialDescUpdatedAt.Default.(func() time.Time)
+	// huecredential.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	huecredential.UpdateDefaultUpdatedAt = huecredentialDescUpdatedAt.UpdateDefault.(func() time.Time)
 	modulesFields := schema.Modules{}.Fields()
 	_ = modulesFields
 	// modulesDescName is the schema descriptor for name field.

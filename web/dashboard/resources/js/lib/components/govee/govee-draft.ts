@@ -12,6 +12,7 @@ import {
   type GoveeRewardBinding
 } from '@bagel/kit';
 import { GOVEE_MODULE } from '@bagel/kit/catalog/govee';
+import { HUE_MODULE } from '@bagel/kit/catalog/hue';
 import {
   rewardCoreErrors,
   rewardCoreFormFields,
@@ -19,6 +20,7 @@ import {
   type RewardCoreErrorField,
   type RewardCoreErrors
 } from '#lib/reward-fields';
+import type { LightBrand } from '../lights/lights';
 
 export interface GoveeDraft extends RewardCoreDraft {
   allowOff: boolean;
@@ -27,11 +29,13 @@ export interface GoveeDraft extends RewardCoreDraft {
   lights: GoveeLight[];
 }
 
-const reply = GOVEE_MODULE.replies.find((r) => r.key === 'reply')!;
+const MODULES = { govee: GOVEE_MODULE, hue: HUE_MODULE };
 
-export function namespaceGoveeReply(message: string): string {
-  return namespaceReplyTemplate('govee', reply, message);
-}
+const replyOf = (brand: LightBrand) => MODULES[brand].replies.find((r) => r.key === 'reply')!;
+
+export const defaultReply = (brand: LightBrand): string => replyOf(brand).defaultMessage;
+
+const namespaceReply = (brand: LightBrand) => (message: string) => namespaceReplyTemplate(brand, replyOf(brand), message);
 
 type RewardFields = Pick<GoveeDraft, 'title' | 'cost' | 'color' | 'cooldown'>;
 type BindingFields = Omit<GoveeDraft, keyof RewardFields | 'name' | 'lights'>;
@@ -45,32 +49,33 @@ function rewardFields(reward: GoveeRewardBinding['reward'], fallbackTitle: () =>
   };
 }
 
-function bindingFields(binding: GoveeRewardBinding | null): BindingFields {
+function bindingFields(brand: LightBrand, binding: GoveeRewardBinding | null): BindingFields {
   return {
     onRedeem: binding?.onRedeem ?? 'fulfill',
-    replyMessage: namespaceGoveeReply(binding?.replyMessage ?? ''),
+    replyMessage: namespaceReply(brand)(binding?.replyMessage ?? ''),
     allowOff: binding?.allowOff ?? false,
     liveOnly: !binding?.allowOffline
   };
 }
 
 export function goveeDraftFor(
+  brand: LightBrand,
   device: GoveeDevice,
   binding: GoveeBinding | null,
   defaultTitle: (name: string) => string
 ): GoveeDraft {
   return {
     ...rewardFields(binding?.reward ?? null, () => defaultTitle(device.name)),
-    ...bindingFields(binding),
+    ...bindingFields(brand, binding),
     name: device.name,
     lights: []
   };
 }
 
-export function goveeGroupDraftFor(group: GoveeGroup | null, defaultTitle: () => string): GoveeDraft {
+export function goveeGroupDraftFor(brand: LightBrand, group: GoveeGroup | null, defaultTitle: () => string): GoveeDraft {
   return {
     ...rewardFields(group?.reward ?? null, defaultTitle),
-    ...bindingFields(group),
+    ...bindingFields(brand, group),
     name: group?.name ?? '',
     lights: group?.lights ?? []
   };
@@ -100,17 +105,17 @@ export function goveeGroupErrors(draft: GoveeDraft): GoveeGroupErrors {
   };
 }
 
-export function goveeFormFields(draft: GoveeDraft): Record<string, string> {
+export function goveeFormFields(brand: LightBrand, draft: GoveeDraft): Record<string, string> {
   return {
-    ...rewardCoreFormFields(draft, namespaceGoveeReply),
+    ...rewardCoreFormFields(draft, namespaceReply(brand)),
     allow_off: draft.allowOff ? 'on' : '',
     allow_offline: draft.liveOnly ? '' : 'on'
   };
 }
 
-export function goveeGroupFormFields(draft: GoveeDraft, rewardId: string): Record<string, string> {
+export function goveeGroupFormFields(brand: LightBrand, draft: GoveeDraft, rewardId: string): Record<string, string> {
   return {
-    ...goveeFormFields(draft),
+    ...goveeFormFields(brand, draft),
     reward_id: rewardId,
     name: draft.name.trim(),
     lights: JSON.stringify(draft.lights)

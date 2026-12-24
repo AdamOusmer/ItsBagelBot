@@ -186,7 +186,10 @@ function validScenePair(value: unknown): boolean {
   return validSceneID(pair.paramId) && validSceneID(pair.id);
 }
 
-function validSceneValue(text: string): boolean {
+const HUE_SCENE_VALUE = /^"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"$/;
+
+function validSceneValue({ provider, scene_value: text }: LightsParams): boolean {
+  if (provider === 'hue') return HUE_SCENE_VALUE.test(text);
   const raw = text.trim();
   if (SCENE_INTEGER.test(raw)) return validSceneID(Number(raw));
   return validScenePair(parsedScene(raw));
@@ -197,7 +200,7 @@ function checkLightsScene(c: Chk, p: LightsParams): void {
   c.text('scene_name', p.scene_name, 0, 100);
   c.text('scene_type', p.scene_type, 1, 64);
   c.text('scene_instance', p.scene_instance, 1, 64);
-  if (c.text('scene_value', p.scene_value, 1, 200) && !validSceneValue(p.scene_value)) c.add('scene_value', CODE.invalidFormat);
+  if (c.text('scene_value', p.scene_value, 1, 200) && !validSceneValue(p)) c.add('scene_value', CODE.invalidFormat);
 }
 
 function checkLightsWhite(c: Chk, p: LightsParams): void {
@@ -220,6 +223,7 @@ function checkCooldownAdd(c: Chk, p: Wide<T.CooldownAddAction>): void {
 }
 
 function checkLights(c: Chk, p: LightsParams): void {
+  c.oneOf('provider', p.provider, T.LIGHTS_PROVIDERS);
   c.text('device', p.device, 1, 64);
   c.text('sku', p.sku, 1, 32);
   c.text('device_name', p.device_name, 0, 100);
@@ -284,6 +288,7 @@ export const SIMPLE_ACTIONS: Table = {
   ),
   lights: register<Wide<T.LightsAction>>(
     {
+      provider: 'string',
       device: 'string',
       sku: 'string',
       device_name: 'string',
@@ -301,7 +306,7 @@ export const SIMPLE_ACTIONS: Table = {
       hold_s: 'int',
     },
     checkLights,
-    { mode: 'color' },
+    { mode: 'color', provider: 'govee' },
   ),
   stop: empty,
   countdown_start: register<Wide<T.CountdownStartAction>>({ name: 'string', seconds: 'int', left_command: 'string', left_reply: 'string', ready_reply: 'string' }, (c, p) => {

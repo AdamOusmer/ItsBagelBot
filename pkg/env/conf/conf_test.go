@@ -47,7 +47,7 @@ func TestSharedSubjectDefaultsAreStable(t *testing.T) {
 	got := map[string]string{}
 	for _, s := range []Subject{
 		UsersGetSubject, UsersEmailSubject, TokensSubjectPrefix, BillingApplySubject,
-		CommandsPrefix, FetchKeyPrefix, ModulesPrefix, GoveeKeyPrefix, SpotifyKeyPrefix,
+		CommandsPrefix, FetchKeyPrefix, ModulesPrefix, GoveeKeyPrefix, HueKeyPrefix, SpotifyKeyPrefix,
 		LoyaltyPrefix, GossipPrefix, BroadcasterLive, AdminNotifications, NotificationsCleanup,
 		StreamLaneSubject, OutgressSystemSubject, OutgressRPCPrefix,
 	} {
@@ -62,6 +62,7 @@ func TestSharedSubjectDefaultsAreStable(t *testing.T) {
 		"NATS_INTERNAL_FETCH_KEY_SUBJECT_PREFIX":   "rpc.internal.commands.fetchkey",
 		"NATS_MODULES_SUBJECT_PREFIX":              "rpc.modules",
 		"NATS_INTERNAL_GOVEE_KEY_SUBJECT_PREFIX":   "rpc.internal.govee.key",
+		"NATS_INTERNAL_HUE_KEY_SUBJECT_PREFIX":     "rpc.internal.hue.key",
 		"NATS_INTERNAL_SPOTIFY_KEY_SUBJECT_PREFIX": "rpc.internal.spotify.key",
 		"NATS_LOYALTY_SUBJECT_PREFIX":              "rpc.loyalty",
 		"NATS_GOSSIP_SUBJECT_PREFIX":               "rpc.gossip",

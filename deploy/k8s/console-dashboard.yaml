@@ -278,7 +278,7 @@ spec:
         (Host(`dashboard.itsbagelbot.com`) || Host(`stats.itsbagelbot.com`) ||
          Host(`commands.itsbagelbot.com`) || Host(`leaderboard.itsbagelbot.com`) ||
          Host(`queue.itsbagelbot.com`)) &&
-        (PathPrefix(`/auth/`) || PathPrefix(`/delegate/`) || PathPrefix(`/spotify/`))
+        (PathPrefix(`/auth/`) || PathPrefix(`/delegate/`) || PathPrefix(`/spotify/`) || PathPrefix(`/hue/`))
       kind: Rule
       middlewares: [{name: error-pages}, {name: dashboard-auth-ratelimit}, {name: strip-client-ip}]
       services:

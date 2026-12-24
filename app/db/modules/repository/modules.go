@@ -55,6 +55,7 @@ type Modules struct {
 	app              *newrelic.Application
 	log              *zap.Logger
 	govee            *GoveeCreds
+	hue              *HueCreds
 	spotify          *SpotifyCreds
 	analytics        *analytics.Recorder
 }
@@ -70,6 +71,7 @@ func NewModules(client *ent.Client, pub bus.Publisher, app *newrelic.Application
 		app:           app,
 		log:           log,
 		govee:         NewGoveeCredsFromEnv(client, log),
+		hue:           NewHueCredsFromEnv(client, log),
 		spotify:       NewSpotifyCredsFromEnv(client, log, h),
 
 		recipeState: &RecipeState{client: client},
@@ -170,6 +172,7 @@ func (r *Modules) DeleteAllForUser(ctx context.Context, userID uint64) error {
 	}
 
 	r.sweepGovee(ctx, userID)
+	r.sweepHue(ctx, userID)
 	r.sweepSpotify(ctx, userID)
 
 	return r.invalidations.Publish(invalidate.ScopeModules, userID)
@@ -183,7 +186,18 @@ func (r *Modules) evict(userIDs ...uint64) {
 
 func (r *Modules) Govee() *GoveeCreds { return r.govee }
 
+func (r *Modules) Hue() *HueCreds { return r.hue }
+
 func (r *Modules) Spotify() *SpotifyCreds { return r.spotify }
+
+func (r *Modules) sweepHue(ctx context.Context, userID uint64) {
+	if r.hue == nil {
+		return
+	}
+	if err := r.hue.Clear(ctx, userID); err != nil {
+		r.log.Warn("modules: failed to clear hue connection on user delete", zap.Uint64("user_id", userID), zap.Error(err))
+	}
+}
 
 func (r *Modules) sweepGovee(ctx context.Context, userID uint64) {
 	if r.govee == nil {

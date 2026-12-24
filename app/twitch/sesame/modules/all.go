@@ -40,6 +40,7 @@ func All(d engine.Deps) []module.Module {
 		Gamble(d),
 		Duel(d),
 		Govee(d),
+		Hue(d),
 		TimeOfDay(d),
 		Triggers(d),
 		EmotePlay(d),

@@ -33,7 +33,7 @@ var (
 	PolicySecurity  = policy(time.Minute, 2*time.Minute, 5*time.Minute)
 	PolicyProjected = policy(10*time.Minute, 30*time.Minute, 0)
 	PolicyBoard     = policy(time.Second, 2*time.Second, 5*time.Minute)
-	PolicyGovee     = policy(time.Minute, 10*time.Minute, 10*time.Minute)
+	PolicyLights    = policy(time.Minute, 10*time.Minute, 10*time.Minute)
 )
 
 type Key[T any] struct {

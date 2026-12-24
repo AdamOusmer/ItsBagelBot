@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/feedreceipt"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
+	"ItsBagelBot/app/db/modules/ent/huecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
 	"ItsBagelBot/app/db/modules/ent/quote"
 	"ItsBagelBot/app/db/modules/ent/spotifycredential"
@@ -98,6 +99,7 @@ func checkColumn(t, c string) error {
 			feedreceipt.Table:        feedreceipt.ValidColumn,
 			giveawaywinner.Table:     giveawaywinner.ValidColumn,
 			goveecredential.Table:    goveecredential.ValidColumn,
+			huecredential.Table:      huecredential.ValidColumn,
 			modules.Table:            modules.ValidColumn,
 			quote.Table:              quote.ValidColumn,
 			spotifycredential.Table:  spotifycredential.ValidColumn,

@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/modules/ent/feedreceipt"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
+	"ItsBagelBot/app/db/modules/ent/huecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
 	"ItsBagelBot/app/db/modules/ent/predicate"
 	"ItsBagelBot/app/db/modules/ent/quote"
@@ -49,6 +50,7 @@ const (
 	TypeFeedReceipt        = "FeedReceipt"
 	TypeGiveawayWinner     = "GiveawayWinner"
 	TypeGoveeCredential    = "GoveeCredential"
+	TypeHueCredential      = "HueCredential"
 	TypeModules            = "Modules"
 	TypeQuote              = "Quote"
 	TypeSpotifyCredential  = "SpotifyCredential"
@@ -6900,6 +6902,552 @@ func (m *GoveeCredentialMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *GoveeCredentialMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown GoveeCredential edge %s", name)
+}
+
+// HueCredentialMutation represents an operation that mutates the HueCredential nodes in the graph.
+type HueCredentialMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int
+	user_id           *uint64
+	adduser_id        *int64
+	connection_enc    *[]byte
+	refresh_failed_at *time.Time
+	updated_at        *time.Time
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*HueCredential, error)
+	predicates        []predicate.HueCredential
+}
+
+var _ ent.Mutation = (*HueCredentialMutation)(nil)
+
+// huecredentialOption allows management of the mutation configuration using functional options.
+type huecredentialOption func(*HueCredentialMutation)
+
+// newHueCredentialMutation creates new mutation for the HueCredential entity.
+func newHueCredentialMutation(c config, op Op, opts ...huecredentialOption) *HueCredentialMutation {
+	m := &HueCredentialMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeHueCredential,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withHueCredentialID sets the ID field of the mutation.
+func withHueCredentialID(id int) huecredentialOption {
+	return func(m *HueCredentialMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *HueCredential
+		)
+		m.oldValue = func(ctx context.Context) (*HueCredential, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().HueCredential.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withHueCredential sets the old HueCredential of the mutation.
+func withHueCredential(node *HueCredential) huecredentialOption {
+	return func(m *HueCredentialMutation) {
+		m.oldValue = func(context.Context) (*HueCredential, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m HueCredentialMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m HueCredentialMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *HueCredentialMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *HueCredentialMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().HueCredential.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *HueCredentialMutation) SetUserID(u uint64) {
+	m.user_id = &u
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *HueCredentialMutation) UserID() (r uint64, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the HueCredential entity.
+// If the HueCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HueCredentialMutation) OldUserID(ctx context.Context) (v uint64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds u to the "user_id" field.
+func (m *HueCredentialMutation) AddUserID(u int64) {
+	if m.adduser_id != nil {
+		*m.adduser_id += u
+	} else {
+		m.adduser_id = &u
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *HueCredentialMutation) AddedUserID() (r int64, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *HueCredentialMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetConnectionEnc sets the "connection_enc" field.
+func (m *HueCredentialMutation) SetConnectionEnc(b []byte) {
+	m.connection_enc = &b
+}
+
+// ConnectionEnc returns the value of the "connection_enc" field in the mutation.
+func (m *HueCredentialMutation) ConnectionEnc() (r []byte, exists bool) {
+	v := m.connection_enc
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionEnc returns the old "connection_enc" field's value of the HueCredential entity.
+// If the HueCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HueCredentialMutation) OldConnectionEnc(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionEnc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionEnc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionEnc: %w", err)
+	}
+	return oldValue.ConnectionEnc, nil
+}
+
+// ResetConnectionEnc resets all changes to the "connection_enc" field.
+func (m *HueCredentialMutation) ResetConnectionEnc() {
+	m.connection_enc = nil
+}
+
+// SetRefreshFailedAt sets the "refresh_failed_at" field.
+func (m *HueCredentialMutation) SetRefreshFailedAt(t time.Time) {
+	m.refresh_failed_at = &t
+}
+
+// RefreshFailedAt returns the value of the "refresh_failed_at" field in the mutation.
+func (m *HueCredentialMutation) RefreshFailedAt() (r time.Time, exists bool) {
+	v := m.refresh_failed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefreshFailedAt returns the old "refresh_failed_at" field's value of the HueCredential entity.
+// If the HueCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HueCredentialMutation) OldRefreshFailedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefreshFailedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefreshFailedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefreshFailedAt: %w", err)
+	}
+	return oldValue.RefreshFailedAt, nil
+}
+
+// ClearRefreshFailedAt clears the value of the "refresh_failed_at" field.
+func (m *HueCredentialMutation) ClearRefreshFailedAt() {
+	m.refresh_failed_at = nil
+	m.clearedFields[huecredential.FieldRefreshFailedAt] = struct{}{}
+}
+
+// RefreshFailedAtCleared returns if the "refresh_failed_at" field was cleared in this mutation.
+func (m *HueCredentialMutation) RefreshFailedAtCleared() bool {
+	_, ok := m.clearedFields[huecredential.FieldRefreshFailedAt]
+	return ok
+}
+
+// ResetRefreshFailedAt resets all changes to the "refresh_failed_at" field.
+func (m *HueCredentialMutation) ResetRefreshFailedAt() {
+	m.refresh_failed_at = nil
+	delete(m.clearedFields, huecredential.FieldRefreshFailedAt)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *HueCredentialMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *HueCredentialMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the HueCredential entity.
+// If the HueCredential object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HueCredentialMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *HueCredentialMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the HueCredentialMutation builder.
+func (m *HueCredentialMutation) Where(ps ...predicate.HueCredential) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the HueCredentialMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *HueCredentialMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.HueCredential, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *HueCredentialMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *HueCredentialMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (HueCredential).
+func (m *HueCredentialMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *HueCredentialMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user_id != nil {
+		fields = append(fields, huecredential.FieldUserID)
+	}
+	if m.connection_enc != nil {
+		fields = append(fields, huecredential.FieldConnectionEnc)
+	}
+	if m.refresh_failed_at != nil {
+		fields = append(fields, huecredential.FieldRefreshFailedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, huecredential.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *HueCredentialMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case huecredential.FieldUserID:
+		return m.UserID()
+	case huecredential.FieldConnectionEnc:
+		return m.ConnectionEnc()
+	case huecredential.FieldRefreshFailedAt:
+		return m.RefreshFailedAt()
+	case huecredential.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *HueCredentialMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case huecredential.FieldUserID:
+		return m.OldUserID(ctx)
+	case huecredential.FieldConnectionEnc:
+		return m.OldConnectionEnc(ctx)
+	case huecredential.FieldRefreshFailedAt:
+		return m.OldRefreshFailedAt(ctx)
+	case huecredential.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown HueCredential field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HueCredentialMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case huecredential.FieldUserID:
+		v, ok := value.(uint64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case huecredential.FieldConnectionEnc:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionEnc(v)
+		return nil
+	case huecredential.FieldRefreshFailedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefreshFailedAt(v)
+		return nil
+	case huecredential.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HueCredential field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *HueCredentialMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, huecredential.FieldUserID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *HueCredentialMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case huecredential.FieldUserID:
+		return m.AddedUserID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HueCredentialMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case huecredential.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HueCredential numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *HueCredentialMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(huecredential.FieldRefreshFailedAt) {
+		fields = append(fields, huecredential.FieldRefreshFailedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *HueCredentialMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *HueCredentialMutation) ClearField(name string) error {
+	switch name {
+	case huecredential.FieldRefreshFailedAt:
+		m.ClearRefreshFailedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HueCredential nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *HueCredentialMutation) ResetField(name string) error {
+	switch name {
+	case huecredential.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case huecredential.FieldConnectionEnc:
+		m.ResetConnectionEnc()
+		return nil
+	case huecredential.FieldRefreshFailedAt:
+		m.ResetRefreshFailedAt()
+		return nil
+	case huecredential.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HueCredential field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *HueCredentialMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *HueCredentialMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *HueCredentialMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *HueCredentialMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *HueCredentialMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *HueCredentialMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *HueCredentialMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown HueCredential unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *HueCredentialMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown HueCredential edge %s", name)
 }
 
 // ModulesMutation represents an operation that mutates the Modules nodes in the graph.

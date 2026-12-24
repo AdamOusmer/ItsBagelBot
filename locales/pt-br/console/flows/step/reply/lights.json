@@ -1,6 +1,6 @@
 {
   "label": "Ajustar luzes",
-  "summary": "Cor, cena, branco, ligar ou desligar luzes Govee",
+  "summary": "Cor, cena, branco, ligar ou desligar suas luzes",
   "field": {
     "device": {
       "label": "Luz"
@@ -41,6 +41,7 @@
   },
   "noColors": "Esta luz não tem cores",
   "noWarmth": "Esta luz não tem branco ajustável",
-  "noLights": "Nenhuma luz Govee controlável foi encontrada.",
-  "noLightsBody": "Adicione uma luz à sua conta pelo app da Govee."
+  "noHueScenes": "As cenas do Hue pertencem a um cômodo ou zona, então escolha um deles aqui",
+  "noLights": "Nenhuma luz controlável foi encontrada.",
+  "noLightsBody": "Adicione uma luz no seu app Govee ou Hue e depois atualize."
 }

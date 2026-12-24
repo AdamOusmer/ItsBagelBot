@@ -1,0 +1,14 @@
+[
+  {
+    "path": "actions[0].params.provider",
+    "code": "invalid_enum"
+  },
+  {
+    "path": "actions[1].params.scene_value",
+    "code": "invalid_format"
+  },
+  {
+    "path": "actions[2].params.scene_value",
+    "code": "invalid_format"
+  }
+]

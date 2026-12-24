@@ -45,7 +45,7 @@ func TestApplyDropsTheScopeKeys(t *testing.T) {
 	}{
 		{"status", bus.InvalidationMessage{Scope: "status", BroadcasterID: "1"}, []string{"state:1", "tier:1", "ban:1"}, []string{"state:2", "commands:1"}},
 		{"grant", bus.InvalidationMessage{Scope: "grant", BroadcasterID: "1"}, []string{"grant:1", "state:1"}, []string{"tier:1"}},
-		{"modules", bus.InvalidationMessage{Scope: "modules", BroadcasterID: "1"}, []string{"modules:1", "govee-devices:1", "govee-scenes:1"}, []string{"commands:1"}},
+		{"modules", bus.InvalidationMessage{Scope: "modules", BroadcasterID: "1"}, []string{"modules:1", "govee-devices:1", "govee-scenes:1", "hue-devices:1", "hue-scenes:1"}, []string{"commands:1"}},
 		{"delegation", bus.InvalidationMessage{Scope: "delegation", BroadcasterID: "1"}, []string{"delegations:1:given", "delegation-token:abc"}, []string{"delegations:2"}},
 		{"page toggle", bus.InvalidationMessage{Scope: "commands_page", BroadcasterID: "1"}, []string{"state:1"}, []string{"commands:1"}},
 		{"unknown scope falls back to the whole user", bus.InvalidationMessage{Scope: "zzz", BroadcasterID: "1"}, []string{"state:1", "commands:1", "ban:1"}, []string{"state:2"}},

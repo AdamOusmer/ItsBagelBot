@@ -10,7 +10,7 @@
     emoteplay: 'start', personality: 'heart', quotes: 'messageSquare',
     channelpoints: 'gem', stream: 'radio', shoutout: 'send', alerts: 'bell',
     loyalty: 'coins', counters: 'hash', gamble: 'dice', duel: 'swords', raffle: 'ticket',
-    queue: 'users', giveaway: 'ticket', govee: 'bulb', songqueue: 'music'
+    queue: 'users', giveaway: 'ticket', govee: 'bulb', hue: 'bulb', songqueue: 'music'
   };
 </script>
 

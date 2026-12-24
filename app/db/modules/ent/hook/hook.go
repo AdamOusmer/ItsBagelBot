@@ -140,6 +140,18 @@ func (f GoveeCredentialFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GoveeCredentialMutation", m)
 }
 
+// The HueCredentialFunc type is an adapter to allow the use of ordinary
+// function as HueCredential mutator.
+type HueCredentialFunc func(context.Context, *ent.HueCredentialMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f HueCredentialFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.HueCredentialMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HueCredentialMutation", m)
+}
+
 // The ModulesFunc type is an adapter to allow the use of ordinary
 // function as Modules mutator.
 type ModulesFunc func(context.Context, *ent.ModulesMutation) (ent.Value, error)

@@ -1,0 +1,13 @@
+{
+  "label": "Philips Hue",
+  "tagline": "Laissez les viewers recolorer vos lumières Philips Hue avec des points de chaîne.",
+  "description": "Les viewers échangent une récompense de points de chaîne, tapent une couleur (un nom comme « blue » ou un hex comme #00ccff), et le bot applique cette couleur à une lumière, une pièce ou une zone Hue. Direct seulement : les échanges hors stream sont remboursés automatiquement. Pour vous connecter : ouvrez l’application Hue et vérifiez que votre pont fonctionne hors de la maison, puis appuyez sur Connecter sur cette page et connectez-vous avec votre compte Hue. Choisissez ensuite ce que vous voulez contrôler et créez la récompense.",
+  "replies": {
+    "reply": {
+      "label": "Réponse de succès",
+      "tagline": "Ce que le bot poste après avoir changé les lumières.",
+      "event": "à l'échange",
+      "defaultMessage": "@{user} a réglé les lumières sur {color} !"
+    }
+  }
+}

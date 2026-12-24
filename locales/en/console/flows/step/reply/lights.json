@@ -1,6 +1,6 @@
 {
   "label": "Set lights",
-  "summary": "Color, scene, white, on or off on Govee lights",
+  "summary": "Color, scene, white, on or off for your lights",
   "field": {
     "device": {
       "label": "Light"
@@ -41,6 +41,7 @@
   },
   "noColors": "This light has no colors",
   "noWarmth": "This light has no white warmth",
-  "noLights": "No controllable Govee lights found.",
-  "noLightsBody": "Add a light to your Govee account in the Govee app."
+  "noHueScenes": "Hue scenes belong to a room or a zone, so choose one of those here",
+  "noLights": "No controllable lights found.",
+  "noLightsBody": "Add a light in your Govee or Hue app, then refresh."
 }

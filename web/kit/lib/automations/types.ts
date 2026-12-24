@@ -387,8 +387,10 @@ export interface RewardUpdateAction {
 }
 
 export const LIGHTS_MODES = ['color', 'scene', 'white', 'on', 'off'] as const;
+export const LIGHTS_PROVIDERS = ['govee', 'hue'] as const;
 
 export interface LightsAction {
+  provider?: (typeof LIGHTS_PROVIDERS)[number];
   device: string;
   sku: string;
   device_name?: string;

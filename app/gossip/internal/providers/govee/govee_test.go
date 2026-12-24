@@ -53,26 +53,26 @@ func TestDevicesReportsCapabilities(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		data string
-		want gossiprpc.GoveeDevice
+		want gossiprpc.LightDevice
 	}{
 		{"RGB strip", `{"sku":"H6159","device":"AB:CD:EF","deviceName":"Desk strip","capabilities":[
 			{"type":"devices.capabilities.on_off","instance":"powerSwitch"},
 			{"type":"devices.capabilities.range","instance":"brightness"},
 			{"type":"devices.capabilities.color_setting","instance":"colorRgb"},
 			{"type":"devices.capabilities.color_setting","instance":"colorTemperatureK","parameters":{"range":{"min":2000,"max":9000}}}
-		]}`, gossiprpc.GoveeDevice{Device: "AB:CD:EF", SKU: "H6159", Name: "Desk strip", Power: true, Brightness: true, Color: true, KelvinMin: 2000, KelvinMax: 9000}},
+		]}`, gossiprpc.LightDevice{Device: "AB:CD:EF", SKU: "H6159", Name: "Desk strip", Power: true, Brightness: true, Color: true, KelvinMin: 2000, KelvinMax: 9000}},
 		{"white bulb", `{"sku":"H6008","device":"22:33:44","deviceName":"White bulb","capabilities":[
 			{"type":"devices.capabilities.on_off","instance":"powerSwitch"},
 			{"type":"devices.capabilities.range","instance":"brightness"},
 			{"type":"devices.capabilities.color_setting","instance":"colorTemperatureK","parameters":{"range":{"min":2700,"max":6500}}}
-		]}`, gossiprpc.GoveeDevice{Device: "22:33:44", SKU: "H6008", Name: "White bulb", Power: true, Brightness: true, KelvinMin: 2700, KelvinMax: 6500}},
+		]}`, gossiprpc.LightDevice{Device: "22:33:44", SKU: "H6008", Name: "White bulb", Power: true, Brightness: true, KelvinMin: 2700, KelvinMax: 6500}},
 		{"plug", `{"sku":"H5081","device":"11:22:33","deviceName":"Smart plug","capabilities":[
 			{"type":"devices.capabilities.on_off","instance":"powerSwitch"}
-		]}`, gossiprpc.GoveeDevice{Device: "11:22:33", SKU: "H5081", Name: "Smart plug", Power: true}},
+		]}`, gossiprpc.LightDevice{Device: "11:22:33", SKU: "H5081", Name: "Smart plug", Power: true}},
 		{"existing device without light controls", `{"sku":"H5075","device":"33:44:55","deviceName":"Thermometer","capabilities":[
 			{"type":"devices.capabilities.range","instance":"temperature","parameters":{"range":{"min":-4.5,"max":40.5}}}
 		]}`,
-			gossiprpc.GoveeDevice{Device: "33:44:55", SKU: "H5075", Name: "Thermometer"}},
+			gossiprpc.LightDevice{Device: "33:44:55", SKU: "H5075", Name: "Thermometer"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newProvider(t, fakeKeys{key: "k-123"}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,9 +81,9 @@ func TestDevicesReportsCapabilities(t *testing.T) {
 				_, _ = io.WriteString(w, `{"code":200,"data":[`+tc.data+`]}`)
 			}))
 
-			reply := providertest.Call[gossiprpc.GoveeDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2"})
+			reply := providertest.Call[gossiprpc.LightDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2"})
 
-			assert.Equal(t, gossiprpc.GoveeDevicesReply{Devices: []gossiprpc.GoveeDevice{tc.want}}, reply)
+			assert.Equal(t, gossiprpc.LightDevicesReply{Devices: []gossiprpc.LightDevice{tc.want}}, reply)
 		})
 	}
 }
@@ -92,37 +92,37 @@ func TestDevicesFreshBypassesCache(t *testing.T) {
 	upstream := providertest.NewSequence(t, providertest.Reply{Body: deviceListBody})
 	p := newProvider(t, fakeKeys{key: "k-123"}, upstream)
 
-	providertest.Call[gossiprpc.GoveeDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2"})
+	providertest.Call[gossiprpc.LightDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2"})
 	require.Equal(t, 1, upstream.Hits())
 
-	providertest.Call[gossiprpc.GoveeDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2", Fresh: true})
+	providertest.Call[gossiprpc.LightDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2", Fresh: true})
 	assert.Equal(t, 2, upstream.Hits())
 }
 
 func TestControlLooks(t *testing.T) {
-	scene := &gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`3054`)}
+	scene := &gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`3054`)}
 	on := lightCapability{"devices.capabilities.on_off", "powerSwitch", 1}
 	off := lightCapability{"devices.capabilities.on_off", "powerSwitch", 0}
 	for _, tc := range []struct {
 		name  string
 		req   gossiprpc.Request
 		steps []lightCapability
-		want  gossiprpc.GoveeControlReply
+		want  gossiprpc.LightControlReply
 	}{
-		{"reward power off", gossiprpc.Request{PowerOff: true}, []lightCapability{off}, gossiprpc.GoveeControlReply{OK: true}},
-		{"reward colour", gossiprpc.Request{ColorRGB: 0x00CCFF}, []lightCapability{on, {"devices.capabilities.color_setting", "colorRgb", 0x00CCFF}}, gossiprpc.GoveeControlReply{OK: true}},
-		{"keep look", gossiprpc.Request{KeepLook: true, ColorRGB: -1}, []lightCapability{on}, gossiprpc.GoveeControlReply{OK: true}},
-		{"keep look and brightness", gossiprpc.Request{KeepLook: true, Brightness: 40}, []lightCapability{on, {"devices.capabilities.range", "brightness", 40}}, gossiprpc.GoveeControlReply{OK: true}},
-		{"Kelvin and brightness", gossiprpc.Request{Kelvin: 4000, Brightness: 80, ColorRGB: -1}, []lightCapability{on, {"devices.capabilities.color_setting", "colorTemperatureK", 4000}, {"devices.capabilities.range", "brightness", 80}}, gossiprpc.GoveeControlReply{OK: true}},
-		{"scene and brightness", gossiprpc.Request{Scene: scene, Brightness: 70, ColorRGB: -1}, []lightCapability{on, {scene.Type, scene.Instance, 3054}, {"devices.capabilities.range", "brightness", 70}}, gossiprpc.GoveeControlReply{OK: true, SceneApplied: true}},
-		{"Kelvin below minimum", gossiprpc.Request{Kelvin: 1500}, nil, gossiprpc.GoveeControlReply{Error: "colour temperature out of range"}},
-		{"brightness above maximum", gossiprpc.Request{Brightness: 101}, nil, gossiprpc.GoveeControlReply{Error: "brightness out of range"}},
-		{"power off with brightness", gossiprpc.Request{PowerOff: true, Brightness: 50}, nil, gossiprpc.GoveeControlReply{Error: "power off cannot be combined with a look"}},
-		{"scene and Kelvin", gossiprpc.Request{Scene: scene, Kelvin: 4000}, nil, gossiprpc.GoveeControlReply{Error: "pick one look"}},
-		{"Kelvin and keep look", gossiprpc.Request{Kelvin: 4000, KeepLook: true}, nil, gossiprpc.GoveeControlReply{Error: "pick one look"}},
-		{"colour out of range", gossiprpc.Request{ColorRGB: 0x1000000}, nil, gossiprpc.GoveeControlReply{Error: "colour out of range"}},
-		{"hold too long", gossiprpc.Request{HoldS: 61, HoldID: "flash"}, nil, gossiprpc.GoveeControlReply{Error: "hold out of range"}},
-		{"hold id is blank", gossiprpc.Request{HoldS: 5, HoldID: " "}, nil, gossiprpc.GoveeControlReply{Error: "missing hold id"}},
+		{"reward power off", gossiprpc.Request{PowerOff: true}, []lightCapability{off}, gossiprpc.LightControlReply{OK: true}},
+		{"reward colour", gossiprpc.Request{ColorRGB: 0x00CCFF}, []lightCapability{on, {"devices.capabilities.color_setting", "colorRgb", 0x00CCFF}}, gossiprpc.LightControlReply{OK: true}},
+		{"keep look", gossiprpc.Request{KeepLook: true, ColorRGB: -1}, []lightCapability{on}, gossiprpc.LightControlReply{OK: true}},
+		{"keep look and brightness", gossiprpc.Request{KeepLook: true, Brightness: 40}, []lightCapability{on, {"devices.capabilities.range", "brightness", 40}}, gossiprpc.LightControlReply{OK: true}},
+		{"Kelvin and brightness", gossiprpc.Request{Kelvin: 4000, Brightness: 80, ColorRGB: -1}, []lightCapability{on, {"devices.capabilities.color_setting", "colorTemperatureK", 4000}, {"devices.capabilities.range", "brightness", 80}}, gossiprpc.LightControlReply{OK: true}},
+		{"scene and brightness", gossiprpc.Request{Scene: scene, Brightness: 70, ColorRGB: -1}, []lightCapability{on, {scene.Type, scene.Instance, 3054}, {"devices.capabilities.range", "brightness", 70}}, gossiprpc.LightControlReply{OK: true, SceneApplied: true}},
+		{"Kelvin below minimum", gossiprpc.Request{Kelvin: 1500}, nil, gossiprpc.LightControlReply{Error: "colour temperature out of range"}},
+		{"brightness above maximum", gossiprpc.Request{Brightness: 101}, nil, gossiprpc.LightControlReply{Error: "brightness out of range"}},
+		{"power off with brightness", gossiprpc.Request{PowerOff: true, Brightness: 50}, nil, gossiprpc.LightControlReply{Error: "power off cannot be combined with a look"}},
+		{"scene and Kelvin", gossiprpc.Request{Scene: scene, Kelvin: 4000}, nil, gossiprpc.LightControlReply{Error: "pick one look"}},
+		{"Kelvin and keep look", gossiprpc.Request{Kelvin: 4000, KeepLook: true}, nil, gossiprpc.LightControlReply{Error: "pick one look"}},
+		{"colour out of range", gossiprpc.Request{ColorRGB: 0x1000000}, nil, gossiprpc.LightControlReply{Error: "colour out of range"}},
+		{"hold too long", gossiprpc.Request{HoldS: 61, HoldID: "flash"}, nil, gossiprpc.LightControlReply{Error: "hold out of range"}},
+		{"hold id is blank", gossiprpc.Request{HoldS: 5, HoldID: " "}, nil, gossiprpc.LightControlReply{Error: "missing hold id"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := &lightUpstream{t: t}
@@ -130,7 +130,7 @@ func TestControlLooks(t *testing.T) {
 			req := tc.req
 			req.ChannelID, req.Device, req.SKU = "2", "AB:CD:EF", "H6159"
 
-			reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+			reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 			assert.Equal(t, tc.want, reply)
 			assert.Equal(t, lightRequests(req, tc.steps...), upstream.requests())
@@ -183,7 +183,7 @@ func TestRequestsThatCannotBeServedExplainWhyAndOnlyDialWhenTheyShould(t *testin
 
 			assert.Contains(t, providertest.ErrorOf(t, res), tc.wantError)
 			if tc.endpoint == "devices" && tc.upstream != nil {
-				reply := providertest.Decode[gossiprpc.GoveeDevicesReply](t, res)
+				reply := providertest.Decode[gossiprpc.LightDevicesReply](t, res)
 				assert.Equal(t, tc.wantKeyRejected, reply.KeyRejected)
 			}
 			assert.Equal(t, tc.wantHits, upstream.Hits())
@@ -281,10 +281,10 @@ func TestScenesMergeEveryListForThatDeviceOnly(t *testing.T) {
 	upstream := newSceneUpstream(t)
 	p := newProvider(t, fakeKeys{key: "k-1"}, upstream)
 
-	reply := providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", sceneRequest())
+	reply := providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", sceneRequest())
 
 	assert.Empty(t, reply.Error)
-	assert.Equal(t, []gossiprpc.GoveeScene{
+	assert.Equal(t, []gossiprpc.LightScene{
 		{ID: "lightScene:4280:3853", Name: "Sunrise", Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`{"paramId":4280,"id":3853}`)},
 		{ID: "diyScene:8216930", Name: "Xmas", Type: "devices.capabilities.diy_color_setting", Instance: "diyScene", Value: codec.RawMessage(`8216930`)},
 		{ID: "lightScene:3054", Name: "Tudum", Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`3054`)},
@@ -300,18 +300,18 @@ func TestScenesAreCachedPerDeviceAndFreshBypasses(t *testing.T) {
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 	const scenesPath = "/router/api/v1/device/scenes"
 
-	providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", sceneRequest())
-	providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", sceneRequest())
+	providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", sceneRequest())
+	providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", sceneRequest())
 	require.Equal(t, 1, upstream.hits[scenesPath])
 
 	other := sceneRequest()
 	other.Device = "11:22:33"
-	providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", other)
+	providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", other)
 	require.Equal(t, 2, upstream.hits[scenesPath])
 
 	fresh := sceneRequest()
 	fresh.Fresh = true
-	providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", fresh)
+	providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", fresh)
 	assert.Equal(t, 3, upstream.hits[scenesPath])
 }
 
@@ -321,7 +321,7 @@ func TestScenesTreatAnUnsupportedKindAsEmpty(t *testing.T) {
 	upstream.dynamic = providertest.Reply{Body: `{"code":404,"msg":"device not found"}`}
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-	reply := providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", sceneRequest())
+	reply := providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", sceneRequest())
 
 	assert.Empty(t, reply.Error)
 	assert.Len(t, reply.Scenes, 3, "the device list still offers its own scenes")
@@ -345,7 +345,7 @@ func TestScenesFailures(t *testing.T) {
 			upstream.dynamic = tc.dynamic
 			p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-			reply := providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", sceneRequest())
+			reply := providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", sceneRequest())
 
 			assert.Contains(t, reply.Error, tc.wantError)
 			assert.Equal(t, tc.wantKeyRejected, reply.KeyRejected)
@@ -371,7 +371,7 @@ func TestScenesThatCannotBeServedDoNotDial(t *testing.T) {
 			upstream := providertest.NewSequence(t)
 			p := newProvider(t, tc.keys, upstream)
 
-			reply := providertest.Call[gossiprpc.GoveeScenesReply](t, p, "scenes", tc.req)
+			reply := providertest.Call[gossiprpc.LightScenesReply](t, p, "scenes", tc.req)
 
 			assert.Contains(t, reply.Error, tc.wantError)
 			assert.Zero(t, upstream.Hits())
@@ -401,14 +401,14 @@ func recordControl(t *testing.T, status int, body string) (http.Handler, *[]map[
 func TestControlPlaysAScene(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		scene     gossiprpc.GoveeScene
+		scene     gossiprpc.LightScene
 		wantValue any
 	}{
-		{"dynamic pair", gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`{"paramId":4280,"id":3853}`)},
+		{"dynamic pair", gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`{"paramId":4280,"id":3853}`)},
 			map[string]any{"paramId": float64(4280), "id": float64(3853)}},
-		{"static number", gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`3054`)}, float64(3054)},
-		{"diy", gossiprpc.GoveeScene{Type: "devices.capabilities.diy_color_setting", Instance: "diyScene", Value: codec.RawMessage(`8216930`)}, float64(8216930)},
-		{"snapshot zero", gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "snapshot", Value: codec.RawMessage(`0`)}, float64(0)},
+		{"static number", gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`3054`)}, float64(3054)},
+		{"diy", gossiprpc.LightScene{Type: "devices.capabilities.diy_color_setting", Instance: "diyScene", Value: codec.RawMessage(`8216930`)}, float64(8216930)},
+		{"snapshot zero", gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "snapshot", Value: codec.RawMessage(`0`)}, float64(0)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler, bodies := recordControl(t, 0, `{"code":200,"msg":"success"}`)
@@ -416,7 +416,7 @@ func TestControlPlaysAScene(t *testing.T) {
 			req := sceneRequest()
 			req.Scene = &tc.scene
 
-			reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+			reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 			require.True(t, reply.OK, reply.Error)
 			require.Len(t, *bodies, 2, "control is power-on then scene")
@@ -430,17 +430,17 @@ func TestControlSendsOnlyTheParsedSceneValue(t *testing.T) {
 	handler, bodies := recordControl(t, 0, `{"code":200}`)
 	p := newProvider(t, fakeKeys{key: "k"}, handler)
 	req := sceneRequest()
-	req.Scene = &gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`{"paramId":1,"id":2,"extra":"x"}`)}
+	req.Scene = &gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`{"paramId":1,"id":2,"extra":"x"}`)}
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 	require.True(t, reply.OK, reply.Error)
 	assert.Equal(t, map[string]any{"paramId": float64(1), "id": float64(2)}, capabilityOf(t, (*bodies)[1])["value"])
 }
 
 func TestControlRefusesABadSceneWithoutDialling(t *testing.T) {
-	lightScene := func(value string) *gossiprpc.GoveeScene {
-		return &gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(value)}
+	lightScene := func(value string) *gossiprpc.LightScene {
+		return &gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(value)}
 	}
 	for _, tc := range []struct {
 		name      string
@@ -448,10 +448,10 @@ func TestControlRefusesABadSceneWithoutDialling(t *testing.T) {
 		wantError string
 	}{
 		{"unknown capability", func(r *gossiprpc.Request) {
-			r.Scene = &gossiprpc.GoveeScene{Type: "devices.capabilities.on_off", Instance: "powerSwitch", Value: codec.RawMessage(`1`)}
+			r.Scene = &gossiprpc.LightScene{Type: "devices.capabilities.on_off", Instance: "powerSwitch", Value: codec.RawMessage(`1`)}
 		}, "invalid scene"},
 		{"diy type on a light scene", func(r *gossiprpc.Request) {
-			r.Scene = &gossiprpc.GoveeScene{Type: "devices.capabilities.diy_color_setting", Instance: "lightScene", Value: codec.RawMessage(`1`)}
+			r.Scene = &gossiprpc.LightScene{Type: "devices.capabilities.diy_color_setting", Instance: "lightScene", Value: codec.RawMessage(`1`)}
 		}, "invalid scene"},
 		{"missing value", func(r *gossiprpc.Request) { r.Scene = lightScene(``) }, "invalid scene"},
 		{"null value", func(r *gossiprpc.Request) { r.Scene = lightScene(`null`) }, "invalid scene"},
@@ -469,7 +469,7 @@ func TestControlRefusesABadSceneWithoutDialling(t *testing.T) {
 			req := sceneRequest()
 			tc.mutate(&req)
 
-			reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+			reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 			assert.False(t, reply.OK)
 			assert.Contains(t, reply.Error, tc.wantError)
@@ -484,9 +484,9 @@ func TestControlNamesASceneTheLightRefuses(t *testing.T) {
 		providertest.Reply{Status: http.StatusBadRequest, Body: `{"message":"Parameter value out of range"}`})
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 	req := sceneRequest()
-	req.Scene = &gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`99`)}
+	req.Scene = &gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`99`)}
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 	assert.False(t, reply.OK)
 	assert.Equal(t, "this light does not have that scene", reply.Error)
@@ -496,9 +496,9 @@ func TestControlRateLimitsScenes(t *testing.T) {
 	upstream := providertest.NewSequence(t, providertest.Reply{Status: http.StatusTooManyRequests, Body: `{}`})
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 	req := sceneRequest()
-	req.Scene = &gossiprpc.GoveeScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`1`)}
+	req.Scene = &gossiprpc.LightScene{Type: "devices.capabilities.dynamic_scene", Instance: "lightScene", Value: codec.RawMessage(`1`)}
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", req)
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", req)
 
 	assert.Equal(t, "too many light changes, slow down", reply.Error)
 }
@@ -506,7 +506,7 @@ func TestControlRateLimitsScenes(t *testing.T) {
 func groupRequest(devices ...string) gossiprpc.Request {
 	req := gossiprpc.Request{ChannelID: "2", ColorRGB: 0x00CCFF}
 	for _, device := range devices {
-		req.Lights = append(req.Lights, gossiprpc.GoveeLight{Device: device, SKU: "H6159"})
+		req.Lights = append(req.Lights, gossiprpc.Light{Device: device, SKU: "H6159"})
 	}
 	return req
 }
@@ -551,7 +551,7 @@ func TestControlDrivesEveryLightInAGroup(t *testing.T) {
 	upstream := &controlRecorder{}
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", groupRequest("AA", "BB", "CC"))
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", groupRequest("AA", "BB", "CC"))
 
 	assert.True(t, reply.OK)
 	assert.Empty(t, reply.Error)
@@ -562,7 +562,7 @@ func TestControlSucceedsWhenOnlySomeOfAGroupFails(t *testing.T) {
 	upstream := &controlRecorder{broken: map[string]int{"BB": http.StatusInternalServerError}}
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", groupRequest("AA", "BB"))
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", groupRequest("AA", "BB"))
 
 	assert.True(t, reply.OK)
 	assert.Equal(t, 2, upstream.hits["AA"], "the healthy light still changes")
@@ -572,7 +572,7 @@ func TestControlReportsAFailureWhenAWholeGroupFails(t *testing.T) {
 	upstream := &controlRecorder{broken: map[string]int{"AA": http.StatusTooManyRequests, "BB": http.StatusTooManyRequests}}
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", groupRequest("AA", "BB"))
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", groupRequest("AA", "BB"))
 
 	assert.False(t, reply.OK)
 	assert.Equal(t, "too many light changes, slow down", reply.Error)
@@ -583,7 +583,7 @@ func TestControlDrivesAGroupLargerThanTheMinuteLimit(t *testing.T) {
 	p := newProvider(t, fakeKeys{key: "k"}, upstream)
 	devices := numberedLights(12)
 
-	reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", groupRequest(devices...))
+	reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", groupRequest(devices...))
 
 	assert.True(t, reply.OK)
 	assert.Len(t, upstream.hits, len(devices), "a redemption costs one change, however many lights it drives")
@@ -605,7 +605,7 @@ func TestControlRefusesABadGroupWithoutDialling(t *testing.T) {
 			upstream := &controlRecorder{}
 			p := newProvider(t, fakeKeys{key: "k"}, upstream)
 
-			reply := providertest.Call[gossiprpc.GoveeControlReply](t, p, "control", tc.req)
+			reply := providertest.Call[gossiprpc.LightControlReply](t, p, "control", tc.req)
 
 			assert.Equal(t, tc.want, reply.Error)
 			assert.Empty(t, upstream.hits)

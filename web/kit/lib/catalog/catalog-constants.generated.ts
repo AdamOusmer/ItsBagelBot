@@ -16,6 +16,7 @@ export const MOD = {
   "gamble": "gamble",
   "giveaway": "giveaway",
   "govee": "govee",
+  "hue": "hue",
   "loyalty": "loyalty",
   "mcsr": "mcsr",
   "personality": "personality",

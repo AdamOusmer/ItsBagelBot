@@ -199,11 +199,15 @@ func TestImportSelectionReadsLikeJavascriptNumber(t *testing.T) {
 }
 
 func TestSceneValueIsCompactJSON(t *testing.T) {
-	g := premiumRig(t)
-	g.Answer(t, g.Svc.Config.Subjects.Gossip+".govee.scenes", `{"scenes":[{"id":"1","name":"Dusk","type":"t","instance":"i","value":{ "a": 1,
- "b": [1, 2] }}]}`)
-	res := g.Client.PostJSON("/flows/new?/scenes", map[string]string{"device": "AA:BB", "sku": "H6001"}).AssertOK()
-	if want := `"sceneValue":"{\"a\":1,\"b\":[1,2]}"`; !strings.Contains(res.Body, want) {
-		t.Fatalf("body %.300s lacks %s", res.Body, want)
+	const reply = `{"scenes":[{"id":"1","name":"Dusk","type":"t","instance":"i","value":{ "a": 1,
+ "b": [1, 2] }}]}`
+	for form, brand := range map[string]string{"": "govee", "govee": "govee", "hue": "hue"} {
+		g := premiumRig(t)
+		g.Answer(t, g.Svc.Config.Subjects.Gossip+"."+brand+".scenes", reply)
+		res := g.Client.PostJSON("/flows/new?/scenes", map[string]string{"provider": form, "device": "AA:BB", "sku": "H6001"}).AssertOK()
+		if want := `"sceneValue":"{\"a\":1,\"b\":[1,2]}"`; !strings.Contains(res.Body, want) {
+			t.Fatalf("provider %q: body %.300s lacks %s", form, res.Body, want)
+		}
 	}
+	premiumRig(t).Client.PostJSON("/flows/new?/scenes", map[string]string{"provider": "custom", "device": "AA:BB", "sku": "H6001"}).AssertStatus(400)
 }

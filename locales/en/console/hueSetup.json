@@ -1,0 +1,13 @@
+{
+  "regionLabel": "Set up Philips Hue",
+  "eyebrow": "Philips Hue",
+  "railConnect": "Connect Hue",
+  "needBody": "Viewers spend channel points to change the colour of your Hue lights. I’ll help you connect them, one step at a time.",
+  "needNoteBody": "A Hue Bridge with your lights already set up in the Hue app, and a Philips Hue account that can control them away from home. Lights used over Bluetooth without a bridge do not work.",
+  "start": "Let’s set up Hue",
+  "connectTitle": "Connect your Hue Bridge.",
+  "connectBody": "Sign in on the Philips Hue website and allow ItsBagelBot to control your lights. You come straight back here.",
+  "connectStored": "The connection is stored encrypted, and you can disconnect at any time.",
+  "connectCta": "Connect Hue",
+  "lightsBody": "Your Hue Bridge is connected. Next, give a light, room or zone a channel points reward so viewers can change its colour."
+}

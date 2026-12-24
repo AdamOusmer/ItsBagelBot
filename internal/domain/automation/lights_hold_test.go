@@ -31,7 +31,7 @@ func TestLightsHoldIsPlannedOutsideDefinitionBudgets(t *testing.T) {
 	assert.Equal(t, [][]automation.Step{{
 		{Type: "delay", Enabled: true, Internal: true, EffectKey: "auto:recipe:0.hold.0", Params: automation.DelayAction{Ms: 60000}},
 		{Type: "lights_restore", Enabled: true, Internal: true, EffectKey: "auto:recipe:0.hold.1",
-			Params: automation.LightsRestoreAction{Device: "AA:BB", SKU: "H6008", ExtraLights: []string{"CC:DD/H6159"}}},
+			Params: automation.LightsRestoreAction{Provider: "govee", Device: "AA:BB", SKU: "H6008", ExtraLights: []string{"CC:DD/H6159"}}},
 	}}, plan.Steps[0].Branches)
 }
 

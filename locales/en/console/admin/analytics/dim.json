@@ -54,6 +54,7 @@
   "link": {
     "spotify": "Spotify",
     "govee": "Govee",
+    "hue": "Philips Hue",
     "fetch_key": "Fetch key"
   },
   "page": {
@@ -140,6 +141,7 @@
     "songqueue": "Song queue",
     "channelpoints": "Channel points",
     "govee": "Govee",
+    "hue": "Philips Hue",
     "voice": "Premium voice",
     "overlays": "Overlays",
     "billing": "Billing",

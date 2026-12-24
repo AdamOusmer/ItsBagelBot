@@ -13,6 +13,7 @@ import (
 	entautomation "ItsBagelBot/app/db/modules/ent/automation"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
+	"ItsBagelBot/app/db/modules/ent/huecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
 	"ItsBagelBot/app/db/modules/ent/predicate"
 	"ItsBagelBot/app/db/modules/ent/quote"
@@ -171,6 +172,7 @@ func (r *Modules) createLoyaltyAttempt(ctx context.Context, item data.ModuleChan
 type accountCleanupSnapshot struct {
 	modules     []*ent.Modules
 	govee       []*ent.GoveeCredential
+	hue         []*ent.HueCredential
 	spotify     []*ent.SpotifyCredential
 	quotes      []*ent.Quote
 	automations []*ent.Automation
@@ -185,6 +187,10 @@ func (r *Modules) captureAccountCleanup(ctx context.Context, id uint64) (account
 		return snapshot, err
 	}
 	snapshot.govee, err = r.client.GoveeCredential.Query().Where(goveecredential.UserIDEQ(id)).All(ctx)
+	if err != nil {
+		return snapshot, err
+	}
+	snapshot.hue, err = r.client.HueCredential.Query().Where(huecredential.UserIDEQ(id)).All(ctx)
 	if err != nil {
 		return snapshot, err
 	}
@@ -276,7 +282,7 @@ func (s accountCleanupSnapshot) deleteCapturedRows(ctx context.Context, tx *ent.
 	if err := s.deleteModules(ctx, tx); err != nil {
 		return err
 	}
-	if err := s.deleteGovee(ctx, tx); err != nil {
+	if err := s.deleteLights(ctx, tx); err != nil {
 		return err
 	}
 	if err := s.deleteSpotify(ctx, tx); err != nil {
@@ -306,9 +312,18 @@ func (s accountCleanupSnapshot) deleteModules(ctx context.Context, tx *ent.Tx) e
 	return nil
 }
 
-func (s accountCleanupSnapshot) deleteGovee(ctx context.Context, tx *ent.Tx) error {
+func (s accountCleanupSnapshot) deleteLights(ctx context.Context, tx *ent.Tx) error {
 	for _, row := range s.govee {
 		if _, err := tx.GoveeCredential.Delete().Where(goveecredential.IDEQ(row.ID), goveecredential.UpdatedAtEQ(row.UpdatedAt), goveecredential.KeyEncEQ(row.KeyEnc)).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return s.deleteHue(ctx, tx)
+}
+
+func (s accountCleanupSnapshot) deleteHue(ctx context.Context, tx *ent.Tx) error {
+	for _, row := range s.hue {
+		if _, err := tx.HueCredential.Delete().Where(huecredential.IDEQ(row.ID), huecredential.ConnectionEncEQ(row.ConnectionEnc)).Exec(ctx); err != nil {
 			return err
 		}
 	}

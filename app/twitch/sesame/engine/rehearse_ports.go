@@ -302,10 +302,10 @@ func (g rehearsalGossip) Call(_ context.Context, _ GossipRoute, req gossiprpc.Re
 	switch reply := out.(type) {
 	case *gossiprpc.CustomFetchReply:
 		g.fetch(reply, req.Def)
-	case *gossiprpc.GoveeControlReply:
-		*reply = gossiprpc.GoveeControlReply{OK: true, SceneApplied: true}
-	case *gossiprpc.GoveeRestoreReply:
-		*reply = gossiprpc.GoveeRestoreReply{OK: true}
+	case *gossiprpc.LightControlReply:
+		*reply = gossiprpc.LightControlReply{OK: true, SceneApplied: true}
+	case *gossiprpc.LightRestoreReply:
+		*reply = gossiprpc.LightRestoreReply{OK: true}
 	}
 	return nil
 }

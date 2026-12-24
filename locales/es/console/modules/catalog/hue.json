@@ -1,0 +1,13 @@
+{
+  "label": "Philips Hue",
+  "tagline": "Deja que los espectadores cambien el color de tus luces Philips Hue con puntos del canal.",
+  "description": "Los espectadores canjean una recompensa de puntos del canal, escriben un color (un nombre como \"blue\" o un hexadecimal como #00ccff) y el bot aplica ese color a una luz, habitación o zona de Hue. Solo en directo: los canjes fuera de la transmisión se reembolsan automáticamente. Para conectar: abre la aplicación Hue y comprueba que tu puente funcione fuera de casa, luego pulsa Conectar en esta página e inicia sesión con tu cuenta de Hue. Después elige qué quieres controlar y crea la recompensa.",
+  "replies": {
+    "reply": {
+      "label": "Respuesta de éxito",
+      "tagline": "Lo que publica el bot después de cambiar las luces.",
+      "event": "al canjear",
+      "defaultMessage": "¡@{user} cambió las luces a {color}!"
+    }
+  }
+}

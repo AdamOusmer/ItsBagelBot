@@ -3494,6 +3494,42 @@ export const GENERATED_MODULES = {
     ],
     "href": "/govee"
   },
+  "hue": {
+    "id": "hue",
+    "label": "Philips Hue",
+    "tagline": "Let viewers recolour your Philips Hue lights with channel points.",
+    "description": "Viewers redeem a channel-points reward, type a colour (a name like \"blue\" or a hex like #00ccff), and the bot sets that colour on a Hue light, room or zone. Live only: redemptions off-stream are refunded automatically. To connect: open the Hue app and check that your bridge works away from home, then press Connect on this page and sign in with your Hue account. Then pick what to control and create the reward.",
+    "category": "Gear",
+    "defaultEnabled": false,
+    "replies": [
+      {
+        "key": "reply",
+        "label": "Success reply",
+        "tagline": "What the bot posts after changing the lights.",
+        "event": "on redemption",
+        "messageKey": "replyMessage",
+        "defaultMessage": "@{hue:user} set the lights to {hue:color}!",
+        "tokens": [
+          {
+            "name": "hue:user",
+            "sample": "PrincessBarney",
+            "hintKey": "replyVars.hue.reply.user.hint"
+          },
+          {
+            "name": "hue:input",
+            "sample": "blue",
+            "hintKey": "replyVars.hue.reply.input.hint"
+          },
+          {
+            "name": "hue:color",
+            "sample": "Blue",
+            "hintKey": "replyVars.hue.reply.color.hint"
+          }
+        ]
+      }
+    ],
+    "href": "/hue"
+  },
   "songqueue": {
     "id": "songqueue",
     "label": "Song Requests",

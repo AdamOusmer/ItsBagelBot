@@ -47,6 +47,7 @@
   "device": "Gerät",
   "device_name": "Gerätename",
   "extra_lights": "Weitere Lichter",
+  "provider": "Marke der Lichter",
   "sku": "SKU",
   "allow_ids": "Erlaubte Benutzer-IDs",
   "deny_ids": "Gesperrte Benutzer-IDs",

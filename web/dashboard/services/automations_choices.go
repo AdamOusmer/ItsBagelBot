@@ -116,10 +116,10 @@ func (f *FlowStore) NamedCountdownChoices(ctx context.Context, userID string) fl
 	return f.namedTimerChoices(ctx, userID, "namedCountdowns", domain.OwnedCountdownNames)
 }
 
-func (f *FlowStore) SceneChoices(ctx context.Context, userID string, target GoveeTarget) flow.ChoiceList {
+func (f *FlowStore) SceneChoices(ctx context.Context, store *LightStore, target LightTarget) flow.ChoiceList {
 	return f.settled("scenes", func() (flow.ChoiceList, error) {
-		result := f.s.GoveeStore(userID).ListScenes(ctx, target)
-		if result.Code == "key_rejected" {
+		result := store.ListScenes(ctx, target)
+		if result.Code == KeyRejected {
 			return flow.Unavailable("keyRejected"), nil
 		}
 		if result.Code != "" {

@@ -1,0 +1,13 @@
+{
+  "label": "Philips Hue",
+  "tagline": "Lascia che gli spettatori cambino colore alle tue luci Philips Hue con i punti canale.",
+  "description": "Gli spettatori riscattano una ricompensa punti canale, scrivono un colore (un nome come \"blue\" o un codice hex come #00ccff) e il bot imposta quel colore su una luce, una stanza o una zona Hue. Solo in live: i riscatti offline vengono rimborsati automaticamente. Per collegarti: apri l'app Hue e controlla che il bridge funzioni fuori casa, poi premi Collega su questa pagina e accedi con il tuo account Hue. Infine scegli cosa controllare e crea la ricompensa.",
+  "replies": {
+    "reply": {
+      "label": "Risposta di conferma",
+      "tagline": "Ciò che il bot pubblica dopo aver cambiato le luci.",
+      "event": "al riscatto",
+      "defaultMessage": "@{user} ha impostato le luci su {color}!"
+    }
+  }
+}

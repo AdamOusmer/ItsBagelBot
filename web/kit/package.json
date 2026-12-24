@@ -35,6 +35,7 @@
     "./catalog/builtin-commands": "./lib/catalog/builtin-commands.ts",
     "./catalog/channelpoints": "./lib/catalog/channelpoints.ts",
     "./catalog/govee": "./lib/catalog/govee.ts",
+    "./catalog/hue": "./lib/catalog/hue.ts",
     "./catalog/quotes": "./lib/catalog/quotes.ts",
     "./catalog/songqueue": "./lib/catalog/songqueue.ts",
     "./validation": "./lib/validation.ts",

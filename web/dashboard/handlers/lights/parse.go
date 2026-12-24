@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-package govee
+package lights
 
 import (
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
@@ -20,8 +20,8 @@ func parseRewardDraft(form forms.Form) (services.RewardDraft, string) {
 	return services.RewardDraft{RewardCore: core, AllowOff: form.Checked("allow_off"), AllowOffline: form.Checked("allow_offline")}, ""
 }
 
-func parseRewardForm(form forms.Form) (gossiprpc.GoveeDevice, services.RewardDraft, string) {
-	device := gossiprpc.GoveeDevice{
+func parseRewardForm(form forms.Form) (gossiprpc.LightDevice, services.RewardDraft, string) {
+	device := gossiprpc.LightDevice{
 		Device: importer.TrimJS(form.Text("device")), SKU: importer.TrimJS(form.Text("sku")),
 		Name: importer.TrimJS(form.Text("deviceName")), Color: true,
 	}
@@ -33,14 +33,14 @@ func parseRewardForm(form forms.Form) (gossiprpc.GoveeDevice, services.RewardDra
 }
 
 func validGroupName(name string) bool {
-	return name != "" && importer.UTF16Len(name) <= services.GoveeGroupNameMax
+	return name != "" && importer.UTF16Len(name) <= services.LightGroupNameMax
 }
 
-func parseGroupInput(form forms.Form) (services.GoveeGroupInput, bool) {
+func parseGroupInput(form forms.Form) (services.LightGroupInput, bool) {
 	name := importer.TrimJS(form.Text("name"))
 	lights, valid := services.ParseGroupLights(form.Text("lights"))
 	if !valid || !validGroupName(name) {
-		return services.GoveeGroupInput{}, false
+		return services.LightGroupInput{}, false
 	}
-	return services.GoveeGroupInput{RewardID: importer.TrimJS(form.Text("reward_id")), Name: name, Lights: lights}, true
+	return services.LightGroupInput{RewardID: importer.TrimJS(form.Text("reward_id")), Name: name, Lights: lights}, true
 }

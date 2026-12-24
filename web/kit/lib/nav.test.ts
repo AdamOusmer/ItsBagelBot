@@ -22,7 +22,7 @@ describe('nav registry', () => {
     ['/', 'overview'],
     ['/commands', 'commands'],
     ['/commands/new', 'commands'],
-    ...['modules', 'counters', 'quotes', 'govee', 'channelpoints', 'timers', 'loyalty', 'giveaways'].map((path) => [`/${path}`, 'modules']),
+    ...['modules', 'counters', 'quotes', 'govee', 'hue', 'channelpoints', 'timers', 'loyalty', 'giveaways'].map((path) => [`/${path}`, 'modules']),
     ['/songqueue', 'songqueue'],
     ['/voice', 'voice'],
     ['/overlays', 'overlays'],

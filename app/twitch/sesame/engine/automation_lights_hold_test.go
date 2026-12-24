@@ -35,7 +35,7 @@ type holdTimelineCase struct {
 	controlError string
 	offline      bool
 	replay       bool
-	replies      []gossiprpc.GoveeRestoreReply
+	replies      []gossiprpc.LightRestoreReply
 	checkpoints  []holdCheckpoint
 }
 
@@ -48,12 +48,12 @@ func TestAutomationLightsHoldTimeline(t *testing.T) {
 		},
 		{
 			name:        "retry after rate limit",
-			replies:     []gossiprpc.GoveeRestoreReply{{RateLimited: true, RetryAfterMS: 7500}},
+			replies:     []gossiprpc.LightRestoreReply{{RateLimited: true, RetryAfterMS: 7500}},
 			checkpoints: []holdCheckpoint{{0, 1}, {5010 * time.Millisecond, 2}, {12499 * time.Millisecond, 2}, {12510 * time.Millisecond, 3}},
 		},
 		{
 			name:        "retry with default wait",
-			replies:     []gossiprpc.GoveeRestoreReply{{RateLimited: true}},
+			replies:     []gossiprpc.LightRestoreReply{{RateLimited: true}},
 			checkpoints: []holdCheckpoint{{0, 1}, {5010 * time.Millisecond, 2}, {5999 * time.Millisecond, 2}, {6010 * time.Millisecond, 3}},
 		},
 		{name: "offline skips control and restore", offline: true, checkpoints: []holdCheckpoint{{0, 0}, {5 * time.Second, 0}}},
@@ -100,9 +100,9 @@ func invokeLightsHold(t *testing.T, p *Pipeline, requestID string) {
 	require.True(t, reply.Accepted, reply.Refusal)
 }
 
-func checkHoldTimeline(t *testing.T, g *autoGossip, start time.Time, checkpoints []holdCheckpoint) []goveeCall {
+func checkHoldTimeline(t *testing.T, g *autoGossip, start time.Time, checkpoints []holdCheckpoint) []lightsCall {
 	t.Helper()
-	var want []goveeCall
+	var want []lightsCall
 	for _, check := range checkpoints {
 		at := start.Add(check.at)
 		time.Sleep(time.Until(at))
@@ -119,13 +119,13 @@ func checkHoldTimeline(t *testing.T, g *autoGossip, start time.Time, checkpoints
 	return want
 }
 
-func holdCallAt(t *testing.T, at time.Time, calls []goveeCall) goveeCall {
+func holdCallAt(t *testing.T, at time.Time, calls []lightsCall) lightsCall {
 	t.Helper()
 	holdID := calls[0].req.HoldID
 	assert.NotEmpty(t, holdID)
 	req := gossiprpc.Request{
 		ChannelID: "1", Device: "AA:BB", SKU: "H6008", HoldID: holdID,
-		Lights: []gossiprpc.GoveeLight{{Device: "AA:BB", SKU: "H6008"}, {Device: "CC:DD", SKU: "H6159"}},
+		Lights: []gossiprpc.Light{{Device: "AA:BB", SKU: "H6008"}, {Device: "CC:DD", SKU: "H6159"}},
 	}
 	endpoint := "restore"
 	if len(calls) == 1 {
@@ -134,7 +134,7 @@ func holdCallAt(t *testing.T, at time.Time, calls []goveeCall) goveeCall {
 	}
 	calledAt := calls[len(calls)-1].at
 	assert.WithinDuration(t, at, calledAt, 10*time.Millisecond)
-	return goveeCall{at: calledAt, route: GossipRoute{Provider: "govee", Endpoint: endpoint}, req: req}
+	return lightsCall{at: calledAt, route: GossipRoute{Provider: "govee", Endpoint: endpoint}, req: req}
 }
 
 func TestAutomationLightsHoldKeepsOuterDelayBudget(t *testing.T) {

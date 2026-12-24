@@ -1,6 +1,6 @@
 {
   "label": "Ajustar luces",
-  "summary": "Color, escena, blanco, encendido o apagado de luces Govee",
+  "summary": "Color, escena, blanco, encendido o apagado de tus luces",
   "field": {
     "device": {
       "label": "Luz"
@@ -41,6 +41,7 @@
   },
   "noColors": "Esta luz no admite colores",
   "noWarmth": "Esta luz no permite ajustar el blanco",
-  "noLights": "No se encontraron luces Govee que puedas controlar.",
-  "noLightsBody": "Añade una luz a tu cuenta de Govee desde la aplicación."
+  "noHueScenes": "Las escenas de Hue pertenecen a una habitación o zona, así que elige una de ellas aquí",
+  "noLights": "No se encontraron luces que puedas controlar.",
+  "noLightsBody": "Añade una luz en tu aplicación de Govee o Hue y luego actualiza."
 }

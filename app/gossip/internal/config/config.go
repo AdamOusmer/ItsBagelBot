@@ -64,6 +64,8 @@ type Config struct {
 	GoveeRateLimit        float64
 	GoveeKeySubjectPrefix string
 
+	Hue HueConfig
+
 	SpotifyBaseURL          string
 	SpotifyAccountsURL      string
 	SpotifyRateLimit        float64
@@ -97,6 +99,26 @@ type Config struct {
 	CustomPositiveTTL            time.Duration
 
 	ListenAddr string
+}
+
+type HueConfig struct {
+	BaseURL          string
+	ClientID         string
+	ClientSecret     string
+	RateLimit        float64
+	DailyLimit       float64
+	KeySubjectPrefix string
+}
+
+func loadHue() HueConfig {
+	return HueConfig{
+		BaseURL:          env.Get("HUE_BASE_URL", "https://api.meethue.com"),
+		ClientID:         env.Get("HUE_CLIENT_ID", ""),
+		ClientSecret:     env.Get("HUE_CLIENT_SECRET", ""),
+		RateLimit:        env.GetFloat("HUE_RATE_LIMIT", 10.0),
+		DailyLimit:       env.GetFloat("HUE_DAILY_LIMIT", 50000.0),
+		KeySubjectPrefix: conf.HueKeyPrefix.Get(),
+	}
 }
 
 func Load() (*Config, error) {
@@ -156,6 +178,8 @@ func Load() (*Config, error) {
 		GoveeBaseURL:          env.Get("GOVEE_BASE_URL", "https://openapi.api.govee.com"),
 		GoveeRateLimit:        env.GetFloat("GOVEE_RATE_LIMIT", 8.0),
 		GoveeKeySubjectPrefix: conf.GoveeKeyPrefix.Get(),
+
+		Hue: loadHue(),
 
 		SpotifyBaseURL:          env.Get("SPOTIFY_BASE_URL", "https://api.spotify.com"),
 		SpotifyAccountsURL:      env.Get("SPOTIFY_ACCOUNTS_URL", "https://accounts.spotify.com"),

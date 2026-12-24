@@ -39,6 +39,7 @@ var (
 	FetchKeyPrefix       = Subject{"NATS_INTERNAL_FETCH_KEY_SUBJECT_PREFIX", "rpc.internal.commands.fetchkey"}
 	ModulesPrefix        = Subject{"NATS_MODULES_SUBJECT_PREFIX", "rpc.modules"}
 	GoveeKeyPrefix       = Subject{"NATS_INTERNAL_GOVEE_KEY_SUBJECT_PREFIX", "rpc.internal.govee.key"}
+	HueKeyPrefix         = Subject{"NATS_INTERNAL_HUE_KEY_SUBJECT_PREFIX", "rpc.internal.hue.key"}
 	SpotifyKeyPrefix     = Subject{"NATS_INTERNAL_SPOTIFY_KEY_SUBJECT_PREFIX", "rpc.internal.spotify.key"}
 	LoyaltyPrefix        = Subject{"NATS_LOYALTY_SUBJECT_PREFIX", "rpc.loyalty"}
 	GossipPrefix         = Subject{"NATS_GOSSIP_SUBJECT_PREFIX", "rpc.gossip"}

@@ -9,15 +9,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
+	"ItsBagelBot/app/gossip/internal/lights"
 	"ItsBagelBot/app/gossip/internal/provider"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
-	"ItsBagelBot/pkg/ratelimit"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -34,9 +33,7 @@ const (
 	scenesTimeout  = 8 * time.Second
 	controlTimeout = 12 * time.Second
 
-	rateWindowSeconds = 60.0
-	defaultRateLimit  = 8.0
-	maxControlLights  = 32
+	defaultRateLimit = 8.0
 
 	apiKeyHeader = "Govee-API-Key"
 
@@ -69,23 +66,26 @@ type Config struct {
 const providerName = "govee"
 
 type api struct {
-	http    *core.HTTPClient
-	cache   *core.Cache
-	keys    provider.BroadcasterKeyResolver
-	log     *zap.Logger
-	limiter *ratelimit.Limiter
-
-	buckets    core.Buckets
-	retryAfter time.Duration
+	http  *core.HTTPClient
+	cache *core.Cache
+	keys  provider.BroadcasterKeyResolver
+	log   *zap.Logger
 }
 
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
+	if cfg.RateLimit <= 0 {
+		cfg.RateLimit = defaultRateLimit
+	}
+	controller := lights.NewController(lights.Brand{
+		Name: providerName, ChangesPerMinute: cfg.RateLimit,
+		Open: p.openSession, ValidScene: validScene, Explain: explainControl,
+	}, d)
 	b.Endpoint("devices").Timeout(devicesTimeout).Handle(p.devices)
 	b.Endpoint("scenes").Timeout(scenesTimeout).Handle(p.scenes)
-	b.Endpoint("control").Timeout(controlTimeout).Handle(p.control)
-	b.Endpoint("restore").Timeout(controlTimeout).Handle(p.restore)
+	b.Endpoint("control").Timeout(controlTimeout).Handle(controller.Control)
+	b.Endpoint("restore").Timeout(controlTimeout).Handle(controller.Restore)
 	return b.Build()
 }
 
@@ -94,17 +94,11 @@ func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
 	if base == "" {
 		base = "https://openapi.api.govee.com"
 	}
-	if cfg.RateLimit <= 0 {
-		cfg.RateLimit = defaultRateLimit
-	}
 	return &api{
-		http:       b.Client(base, nil, httpTimeout),
-		cache:      d.Cache,
-		keys:       d.GoveeKeys,
-		log:        d.Logger(),
-		limiter:    d.Limiter,
-		buckets:    core.NewBuckets("ratelimit:gossip:govee", cfg.RateLimit, rateWindowSeconds),
-		retryAfter: time.Duration(rateWindowSeconds / cfg.RateLimit * float64(time.Second)),
+		http:  b.Client(base, nil, httpTimeout),
+		cache: d.Cache,
+		keys:  d.GoveeKeys,
+		log:   d.Logger(),
 	}
 }
 
@@ -147,22 +141,22 @@ func (p *api) devices(ctx context.Context, req gossiprpc.Request) any {
 	log := monitor.TxnLogger(ctx, p.log)
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
-		return gossiprpc.GoveeDevicesReply{Error: "missing channel"}
+		return gossiprpc.LightDevicesReply{Error: "missing channel"}
 	}
 	key, err := p.resolveKey(ctx, broadcaster)
 	if err != nil {
 		log.Warn("govee key resolve failed", zap.String("broadcaster", broadcaster), zap.Error(err))
-		return gossiprpc.GoveeDevicesReply{Error: "could not read your Govee key"}
+		return gossiprpc.LightDevicesReply{Error: "could not read your Govee key"}
 	}
 	if key == "" {
-		return gossiprpc.GoveeDevicesReply{Error: "no Govee API key on file"}
+		return gossiprpc.LightDevicesReply{Error: gossiprpc.GoveeNoKey}
 	}
 
 	cacheKey := core.Key(providerName, "devices", broadcaster)
 	b, err := cachedBytesFor(req.Fresh)(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
 		b, ttl, _, err := core.BuildReplyWithMapper(ctx, devicesTTL, negativeTTL,
 			p.fetchDevices(key),
-			func(msg string) any { return gossiprpc.GoveeDevicesReply{Error: msg} },
+			func(msg string) any { return gossiprpc.LightDevicesReply{Error: msg} },
 			devicesErrMapper,
 		)
 		return b, ttl, err
@@ -172,9 +166,9 @@ func (p *api) devices(ctx context.Context, req gossiprpc.Request) any {
 	}
 	log.Warn("govee devices fetch failed", zap.String("broadcaster", broadcaster), zap.Error(err))
 	if keyRejected(err) {
-		return gossiprpc.GoveeDevicesReply{Error: "Govee did not accept this API key", KeyRejected: true}
+		return gossiprpc.LightDevicesReply{Error: "Govee did not accept this API key", KeyRejected: true}
 	}
-	return gossiprpc.GoveeDevicesReply{Error: "device lookup failed"}
+	return gossiprpc.LightDevicesReply{Error: "device lookup failed"}
 }
 
 func keyRejected(err error) bool {
@@ -203,10 +197,10 @@ func (p *api) fetchDevices(key string) func(context.Context) (any, error) {
 	}
 }
 
-func buildDevicesReply(resp deviceListResponse) gossiprpc.GoveeDevicesReply {
-	out := gossiprpc.GoveeDevicesReply{Devices: make([]gossiprpc.GoveeDevice, 0, len(resp.Data))}
+func buildDevicesReply(resp deviceListResponse) gossiprpc.LightDevicesReply {
+	out := gossiprpc.LightDevicesReply{Devices: make([]gossiprpc.LightDevice, 0, len(resp.Data))}
 	for _, d := range resp.Data {
-		device := gossiprpc.GoveeDevice{Device: d.Device, SKU: d.SKU, Name: d.DeviceName}
+		device := gossiprpc.LightDevice{Device: d.Device, SKU: d.SKU, Name: d.DeviceName}
 		for _, c := range d.Capabilities {
 			applyDeviceCapability(&device, c)
 		}
@@ -215,7 +209,7 @@ func buildDevicesReply(resp deviceListResponse) gossiprpc.GoveeDevicesReply {
 	return out
 }
 
-func applyDeviceCapability(device *gossiprpc.GoveeDevice, c deviceCapability) {
+func applyDeviceCapability(device *gossiprpc.LightDevice, c deviceCapability) {
 	switch c.capabilityID {
 	case capabilityID{powerCapabilityType, powerInstance}:
 		device.Power = true
@@ -291,22 +285,22 @@ type scenePair struct {
 func (p *api) scenes(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
-		return gossiprpc.GoveeScenesReply{Error: "missing channel"}
+		return gossiprpc.LightScenesReply{Error: "missing channel"}
 	}
 	target := devicePayload{SKU: strings.TrimSpace(req.SKU), Device: strings.TrimSpace(req.Device)}
 	if target.SKU == "" || target.Device == "" {
-		return gossiprpc.GoveeScenesReply{Error: "missing device"}
+		return gossiprpc.LightScenesReply{Error: "missing device"}
 	}
 	key, msg := p.controlKey(ctx, broadcaster)
 	if msg != "" {
-		return gossiprpc.GoveeScenesReply{Error: msg}
+		return gossiprpc.LightScenesReply{Error: msg}
 	}
 
 	cacheKey := core.Key(providerName, "scenes", core.CacheID(broadcaster, target.SKU, target.Device))
 	b, err := cachedBytesFor(req.Fresh)(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
 		b, ttl, _, err := core.BuildReplyWithMapper(ctx, scenesTTL, negativeTTL,
 			p.fetchScenes(key, target),
-			func(msg string) any { return gossiprpc.GoveeScenesReply{Error: msg} },
+			func(msg string) any { return gossiprpc.LightScenesReply{Error: msg} },
 			scenesErrMapper,
 		)
 		return b, ttl, err
@@ -316,9 +310,9 @@ func (p *api) scenes(ctx context.Context, req gossiprpc.Request) any {
 	}
 	monitor.TxnLogger(ctx, p.log).Warn("govee scenes fetch failed", zap.String("broadcaster", broadcaster), zap.Error(err))
 	if keyRejected(err) {
-		return gossiprpc.GoveeScenesReply{Error: "Govee did not accept this API key", KeyRejected: true}
+		return gossiprpc.LightScenesReply{Error: "Govee did not accept this API key", KeyRejected: true}
 	}
-	return gossiprpc.GoveeScenesReply{Error: "scene lookup failed"}
+	return gossiprpc.LightScenesReply{Error: "scene lookup failed"}
 }
 
 func scenesErrMapper(err error) (string, core.Pin) {
@@ -391,8 +385,8 @@ func sceneKindUnsupported(err error) bool {
 	return errors.As(err, &ue) && (ue.Status == http.StatusBadRequest || ue.Status == http.StatusNotFound)
 }
 
-func buildScenesReply(lists ...[]sceneCapability) gossiprpc.GoveeScenesReply {
-	out := gossiprpc.GoveeScenesReply{Scenes: []gossiprpc.GoveeScene{}}
+func buildScenesReply(lists ...[]sceneCapability) gossiprpc.LightScenesReply {
+	out := gossiprpc.LightScenesReply{Scenes: []gossiprpc.LightScene{}}
 	seen := map[string]struct{}{}
 	for _, list := range lists {
 		for _, c := range list {
@@ -405,7 +399,7 @@ func buildScenesReply(lists ...[]sceneCapability) gossiprpc.GoveeScenesReply {
 	return out
 }
 
-func appendSceneOptions(scenes []gossiprpc.GoveeScene, seen map[string]struct{}, c sceneCapability) []gossiprpc.GoveeScene {
+func appendSceneOptions(scenes []gossiprpc.LightScene, seen map[string]struct{}, c sceneCapability) []gossiprpc.LightScene {
 	for _, o := range c.Parameters.Options {
 		_, id, ok := parseSceneValue(c.Instance, o.Value)
 		if !ok {
@@ -415,7 +409,7 @@ func appendSceneOptions(scenes []gossiprpc.GoveeScene, seen map[string]struct{},
 			continue
 		}
 		seen[id] = struct{}{}
-		scenes = append(scenes, gossiprpc.GoveeScene{ID: id, Name: o.Name, Type: c.Type, Instance: c.Instance, Value: o.Value})
+		scenes = append(scenes, gossiprpc.LightScene{ID: id, Name: o.Name, Type: c.Type, Instance: c.Instance, Value: o.Value})
 	}
 	return scenes
 }
@@ -464,307 +458,4 @@ func parseScenePair(instance string, raw codec.RawMessage) (any, string, bool) {
 	}
 	id := instance + ":" + strconv.FormatInt(*pair.ParamID, 10) + ":" + strconv.FormatInt(*pair.ID, 10)
 	return scenePair{ParamID: *pair.ParamID, ID: *pair.ID}, id, true
-}
-
-type controlRequest struct {
-	RequestID string         `json:"requestId"`
-	Payload   controlPayload `json:"payload"`
-}
-
-type controlPayload struct {
-	SKU        string            `json:"sku"`
-	Device     string            `json:"device"`
-	Capability controlCapability `json:"capability"`
-}
-
-type controlCapability struct {
-	Type     string `json:"type"`
-	Instance string `json:"instance"`
-	Value    any    `json:"value"`
-}
-
-type controlResponse struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	Msg     string `json:"msg"`
-}
-
-func (p *api) control(ctx context.Context, req gossiprpc.Request) any {
-	if msg := validateControlInput(req); msg != "" {
-		return gossiprpc.GoveeControlReply{Error: msg}
-	}
-	broadcaster := strings.TrimSpace(req.ChannelID)
-
-	key, msg := p.controlKey(ctx, broadcaster)
-	if msg != "" {
-		return gossiprpc.GoveeControlReply{Error: msg}
-	}
-	if err := p.enforceRate(ctx, broadcaster); err != nil {
-		return gossiprpc.GoveeControlReply{Error: friendlyControlError(err)}
-	}
-
-	if err := p.driveLights(ctx, broadcaster, authHeader(key), req); err != nil {
-		return gossiprpc.GoveeControlReply{Error: controlStepError(req, err)}
-	}
-	return gossiprpc.GoveeControlReply{OK: true, SceneApplied: req.Scene != nil}
-}
-
-// One light failing must not refund a redemption that changed the others.
-func (p *api) driveLights(ctx context.Context, broadcaster string, headers map[string]string, req gossiprpc.Request) error {
-	lights := controlLights(req)
-	if req.HoldS > 0 {
-		lights = distinctLights(lights)
-	}
-	errs := make([]error, len(lights))
-	var wg sync.WaitGroup
-	for i, light := range lights {
-		wg.Go(func() {
-			errs[i] = p.driveHeldLight(ctx, broadcaster, p.target(light, headers), req)
-		})
-	}
-	wg.Wait()
-	var failure error
-	for _, err := range errs {
-		if err == nil {
-			return nil
-		}
-		failure = err
-	}
-	return failure
-}
-
-func (p *api) driveHeldLight(ctx context.Context, broadcaster string, target goveeTarget, req gossiprpc.Request) error {
-	if err := p.stageHold(ctx, broadcaster, target, req); err != nil {
-		return err
-	}
-	return p.driveLight(ctx, broadcaster, target, controlSteps(req))
-}
-
-func (p *api) driveLight(ctx context.Context, broadcaster string, target goveeTarget, steps []controlStep) error {
-	for _, step := range steps {
-		if err := target.set(ctx, step); err != nil {
-			monitor.TxnLogger(ctx, p.log).Warn("govee control step failed",
-				zap.String("broadcaster", broadcaster), zap.String("sku", target.sku), zap.String("device", target.device),
-				zap.String("capability", step.capType), zap.String("instance", step.instance), zap.Any("value", step.value), zap.Error(err))
-			return err
-		}
-	}
-	return nil
-}
-
-func controlLights(req gossiprpc.Request) []gossiprpc.GoveeLight {
-	if len(req.Lights) > 0 {
-		return req.Lights
-	}
-	return []gossiprpc.GoveeLight{{Device: req.Device, SKU: req.SKU}}
-}
-
-func validateControlInput(req gossiprpc.Request) string {
-	if msg := validateLightRequest(req); msg != "" {
-		return msg
-	}
-	if req.Brightness < 0 || req.Brightness > 100 {
-		return "brightness out of range"
-	}
-	if kelvinOutOfRange(req.Kelvin) {
-		return "colour temperature out of range"
-	}
-	if msg := validateHold(req); msg != "" {
-		return msg
-	}
-	return validateControlLook(req)
-}
-
-func kelvinOutOfRange(kelvin int) bool {
-	return kelvin != 0 && !inKelvinRange(kelvin)
-}
-
-func inKelvinRange(kelvin int) bool {
-	return kelvin >= 2000 && kelvin <= 9000
-}
-
-func validateLightRequest(req gossiprpc.Request) string {
-	if strings.TrimSpace(req.ChannelID) == "" {
-		return "missing channel"
-	}
-	return validateControlLights(controlLights(req))
-}
-
-func validateControlLook(req gossiprpc.Request) string {
-	if req.PowerOff {
-		return validatePowerOff(req)
-	}
-	if multipleLooks(req) {
-		return "pick one look"
-	}
-	if req.Scene != nil {
-		return validateScene(req)
-	}
-	if usesColorRGB(req) && !validColorRGB(req.ColorRGB) {
-		return "colour out of range"
-	}
-	return ""
-}
-
-func multipleLooks(req gossiprpc.Request) bool {
-	if req.Scene != nil {
-		return req.Kelvin > 0 || req.KeepLook
-	}
-	return req.Kelvin > 0 && req.KeepLook
-}
-
-func usesColorRGB(req gossiprpc.Request) bool {
-	return req.Scene == nil && req.Kelvin == 0 && !req.KeepLook
-}
-
-func validatePowerOff(req gossiprpc.Request) string {
-	if req.Scene != nil {
-		return "scene cannot be combined with power off"
-	}
-	if asksForLook(req) {
-		return "power off cannot be combined with a look"
-	}
-	return ""
-}
-
-func asksForLook(req gossiprpc.Request) bool {
-	return req.Kelvin > 0 || req.KeepLook || req.Brightness > 0
-}
-
-func validateControlLights(lights []gossiprpc.GoveeLight) string {
-	if len(lights) > maxControlLights {
-		return "too many lights"
-	}
-	for _, light := range lights {
-		if strings.TrimSpace(light.Device) == "" || strings.TrimSpace(light.SKU) == "" {
-			return "missing device"
-		}
-	}
-	return ""
-}
-
-func validateScene(req gossiprpc.Request) string {
-	if !sceneCapabilityAllowed(req.Scene.Type, req.Scene.Instance) {
-		return "invalid scene"
-	}
-	if _, _, ok := parseSceneValue(req.Scene.Instance, req.Scene.Value); !ok {
-		return "invalid scene"
-	}
-	return ""
-}
-
-func validColorRGB(rgb int) bool {
-	return rgb >= 0 && rgb <= 0xFFFFFF
-}
-
-func (p *api) controlKey(ctx context.Context, broadcaster string) (key, msg string) {
-	key, err := p.resolveKey(ctx, broadcaster)
-	if err != nil {
-		p.log.Warn("govee key resolve failed", zap.String("broadcaster", broadcaster), zap.Error(err))
-		return "", "could not read your Govee key"
-	}
-	if key == "" {
-		return "", "no Govee API key on file"
-	}
-	return key, ""
-}
-
-func (p *api) enforceRate(ctx context.Context, broadcaster string) error {
-	return p.buckets.WithKey("ratelimit:gossip:govee:"+broadcaster).Enforce(ctx, p.limiter, true)
-}
-
-type controlStep struct {
-	capType  string
-	instance string
-	value    any
-}
-
-func controlSteps(req gossiprpc.Request) []controlStep {
-	if req.PowerOff {
-		return []controlStep{{powerCapabilityType, powerInstance, 0}}
-	}
-	steps := []controlStep{{powerCapabilityType, powerInstance, 1}}
-	switch {
-	case req.Scene != nil:
-		value, _, _ := parseSceneValue(req.Scene.Instance, req.Scene.Value)
-		steps = append(steps, controlStep{req.Scene.Type, req.Scene.Instance, value})
-	case req.Kelvin > 0:
-		steps = append(steps, controlStep{colorCapabilityType, kelvinInstance, req.Kelvin})
-	case !req.KeepLook:
-		steps = append(steps, controlStep{colorCapabilityType, colorInstance, req.ColorRGB})
-	}
-	if req.Brightness > 0 {
-		steps = append(steps, controlStep{brightnessCapabilityType, brightnessInstance, req.Brightness})
-	}
-	return steps
-}
-
-type goveeTarget struct {
-	http    *core.HTTPClient
-	headers map[string]string
-	sku     string
-	device  string
-}
-
-func (p *api) target(light gossiprpc.GoveeLight, headers map[string]string) goveeTarget {
-	return goveeTarget{http: p.http, headers: headers, sku: strings.TrimSpace(light.SKU), device: strings.TrimSpace(light.Device)}
-}
-
-func (t goveeTarget) set(ctx context.Context, step controlStep) error {
-	body, err := codec.Marshal(controlRequest{
-		RequestID: uuid.NewString(),
-		Payload: controlPayload{
-			SKU:        t.sku,
-			Device:     t.device,
-			Capability: controlCapability{Type: step.capType, Instance: step.instance, Value: step.value},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	var resp controlResponse
-	req := core.Request{Method: http.MethodPost, Path: controlPath, Headers: t.headers, Body: body}
-	if err := t.http.Do(ctx, req, &resp); err != nil {
-		return err
-	}
-	return goveeCodeError(resp.Code, resp.Message+resp.Msg)
-}
-
-func goveeCodeError(code int, message string) error {
-	if code != 0 && code != 200 {
-		return &core.UpstreamError{Status: code, Message: message}
-	}
-	return nil
-}
-
-func authHeader(key string) map[string]string {
-	return map[string]string{apiKeyHeader: key}
-}
-
-func controlStepError(req gossiprpc.Request, err error) string {
-	if req.Scene != nil && sceneKindUnsupported(err) {
-		return "this light does not have that scene"
-	}
-	return friendlyControlError(err)
-}
-
-func friendlyControlError(err error) string {
-	var ue *core.UpstreamError
-	if !errors.As(err, &ue) {
-		return "could not reach your lights"
-	}
-	switch ue.Status {
-	case http.StatusTooManyRequests:
-		return "too many light changes, slow down"
-	case http.StatusBadRequest:
-		return rejectedCommand(ue.Message)
-	}
-	return "could not reach your lights"
-}
-
-func rejectedCommand(reason string) string {
-	if reason == "" {
-		return "Govee rejected this command for your light"
-	}
-	return "Govee rejected this command for your light: " + reason
 }

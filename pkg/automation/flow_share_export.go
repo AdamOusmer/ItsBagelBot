@@ -160,6 +160,7 @@ func fsNeutralLights(params map[string]any) map[string]any {
 		out[key] = setupText
 	}
 	delete(out, "extra_lights")
+	delete(out, "provider")
 	for _, key := range fsLightsSceneFields {
 		if fsStr(params[key]) != "" {
 			out[key] = setupText

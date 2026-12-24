@@ -38,7 +38,8 @@
   },
   "feature": {
     "channelpoints": "Points de chaîne",
-    "govee": "Govee"
+    "govee": "Govee",
+    "hue": "Philips Hue"
   },
   "login": {
     "started": "Démarré",

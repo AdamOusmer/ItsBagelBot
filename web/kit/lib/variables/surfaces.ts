@@ -30,6 +30,7 @@ export type VariableSurface =
   | 'reward:channelpoints'
   | 'reward:spotify'
   | 'reward:govee'
+  | 'reward:hue'
   | 'automation'
   | { readonly automation: string }
   | { readonly module: string; readonly reply: string }
@@ -38,7 +39,8 @@ export type VariableSurface =
 const REWARD_TARGETS: Record<Extract<VariableSurface, `reward:${string}`>, { module: string; reply: string }> = {
   'reward:channelpoints': { module: 'channelpoints', reply: 'reply' },
   'reward:spotify': { module: 'songqueue', reply: 'redeem' },
-  'reward:govee': { module: 'govee', reply: 'reply' }
+  'reward:govee': { module: 'govee', reply: 'reply' },
+  'reward:hue': { module: 'hue', reply: 'reply' }
 };
 
 const MANIFEST_SURFACE_SETS: Record<'custom' | 'timer' | 'triggers', ReadonlySet<string>> = {

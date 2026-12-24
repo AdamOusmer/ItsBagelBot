@@ -173,7 +173,7 @@ func TestAutomationLightsRequests(t *testing.T) {
 		{"scene", obj{
 			"mode": "scene", "brightness": 80, "scene_id": "snapshot:4:9", "scene_name": "Sunset",
 			"scene_type": "devices.capabilities.dynamic_scene", "scene_instance": "snapshot", "scene_value": `{"paramId":4,"id":9}`,
-		}, gossiprpc.Request{Brightness: 80, Scene: &gossiprpc.GoveeScene{
+		}, gossiprpc.Request{Brightness: 80, Scene: &gossiprpc.LightScene{
 			ID: "snapshot:4:9", Name: "Sunset", Type: "devices.capabilities.dynamic_scene",
 			Instance: "snapshot", Value: codec.RawMessage(`{"paramId":4,"id":9}`),
 		}}},
@@ -181,20 +181,27 @@ func TestAutomationLightsRequests(t *testing.T) {
 		{"on", obj{"mode": "on", "brightness": 45}, gossiprpc.Request{KeepLook: true, Brightness: 45}},
 		{"off", obj{"mode": "off", "brightness": 90}, gossiprpc.Request{PowerOff: true}},
 		{"groups in order", obj{"extra_lights": []string{"AA:BB/H0000", "no-sku", "CC:DD/H6159", "CC:DD/H0000", "EE:FF/H6008"}},
-			gossiprpc.Request{ColorRGB: 0xf5a524, Lights: []gossiprpc.GoveeLight{
+			gossiprpc.Request{ColorRGB: 0xf5a524, Lights: []gossiprpc.Light{
 				{Device: "AA:BB", SKU: "H6008"}, {Device: "CC:DD", SKU: "H6159"}, {Device: "EE:FF", SKU: "H6008"},
 			}}},
+		{"hue scene", obj{
+			"provider": "hue", "mode": "scene", "scene_type": "scene", "scene_instance": "recall",
+			"scene_value": `"0a1b2c3d-0000-4000-8000-00000000000a"`,
+		}, gossiprpc.Request{Scene: &gossiprpc.LightScene{
+			Type: "scene", Instance: "recall", Value: codec.RawMessage(`"0a1b2c3d-0000-4000-8000-00000000000a"`),
+		}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			params := lightsParams()
+			params["provider"] = "govee"
 			maps.Copy(params, tc.params)
 			fx := newAutoFixture(manual("main", act("lights", params)))
 			rec := fx.run(t, "main", "req-lights", nil)
 			want := tc.want
 			want.ChannelID, want.Device, want.SKU = "1", "AA:BB", "H6008"
 			assert.Equal(t, []string{"0:lights:ok:"}, statuses(rec))
-			assert.Equal(t, GossipRoute{Provider: "govee", Endpoint: "control"}, fx.gossip.route)
+			assert.Equal(t, GossipRoute{Provider: params["provider"].(string), Endpoint: "control"}, fx.gossip.route)
 			assert.Equal(t, want, fx.gossip.req)
 		})
 	}

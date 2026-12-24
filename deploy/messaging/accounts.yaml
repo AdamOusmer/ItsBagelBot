@@ -760,6 +760,18 @@ accounts:
               from: GOSSIP_RPC
             - service: rpc.gossip.govee.scenes.node.*
               from: GOSSIP_RPC
+            - service: rpc.gossip.hue.devices
+              from: GOSSIP_RPC
+            - service: rpc.gossip.hue.devices.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.hue.scenes
+              from: GOSSIP_RPC
+            - service: rpc.gossip.hue.scenes.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.hue.exchange
+              from: GOSSIP_RPC
+            - service: rpc.gossip.hue.exchange.node.*
+              from: GOSSIP_RPC
             - service: rpc.gossip.spotify.exchange
               from: GOSSIP_RPC
             - service: rpc.gossip.spotify.exchange.node.*
@@ -858,6 +870,8 @@ accounts:
               from: WORKER_RPC
             - service: rpc.internal.govee.key.>
               from: MODULES_RPC
+            - service: rpc.internal.hue.key.>
+              from: MODULES_RPC
             - service: rpc.internal.spotify.key.>
               from: MODULES_RPC
             - service: rpc.internal.projection.commands.fetches.get
@@ -911,6 +925,7 @@ accounts:
             - service: rpc.internal.projection.modules.automations.get
             - service: rpc.internal.projection.modules.automations.get.node.*
             - service: rpc.internal.govee.key.>
+            - service: rpc.internal.hue.key.>
             - service: rpc.internal.spotify.key.>
             - stream: cache.invalidate.spotify
         imports:

@@ -111,7 +111,7 @@ func (l *autoLoyalty) adjustCount() int {
 	return len(l.adjusts)
 }
 
-type goveeCall struct {
+type lightsCall struct {
 	at    time.Time
 	route GossipRoute
 	req   gossiprpc.Request
@@ -129,14 +129,14 @@ type autoGossip struct {
 
 	outdated       bool
 	controlError   string
-	restoreReplies []gossiprpc.GoveeRestoreReply
-	goveeCalls     []goveeCall
+	restoreReplies []gossiprpc.LightRestoreReply
+	lights         []lightsCall
 }
 
-func (g *autoGossip) lightsCalls() []goveeCall {
+func (g *autoGossip) lightsCalls() []lightsCall {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return slices.Clone(g.goveeCalls)
+	return slices.Clone(g.lights)
 }
 
 func (g *autoGossip) Call(_ context.Context, route GossipRoute, req gossiprpc.Request, out any) error {
@@ -144,8 +144,8 @@ func (g *autoGossip) Call(_ context.Context, route GossipRoute, req gossiprpc.Re
 	defer g.mu.Unlock()
 	g.route, g.req = route, req
 	g.calls++
-	if route.Provider == goveeProvider {
-		g.goveeCalls = append(g.goveeCalls, goveeCall{at: time.Now(), route: route, req: req})
+	if req.Device != "" {
+		g.lights = append(g.lights, lightsCall{at: time.Now(), route: route, req: req})
 	}
 	time.Sleep(g.slow)
 	if g.err != nil {
@@ -154,17 +154,17 @@ func (g *autoGossip) Call(_ context.Context, route GossipRoute, req gossiprpc.Re
 	switch reply := out.(type) {
 	case *gossiprpc.CustomFetchReply:
 		reply.Status, reply.Values = g.status, g.values
-	case *gossiprpc.GoveeControlReply:
-		*reply = gossiprpc.GoveeControlReply{OK: g.controlError == "", Error: g.controlError, SceneApplied: !g.outdated}
-	case *gossiprpc.GoveeRestoreReply:
+	case *gossiprpc.LightControlReply:
+		*reply = gossiprpc.LightControlReply{OK: g.controlError == "", Error: g.controlError, SceneApplied: !g.outdated}
+	case *gossiprpc.LightRestoreReply:
 		*reply = g.nextRestoreReply()
 	}
 	return nil
 }
 
-func (g *autoGossip) nextRestoreReply() gossiprpc.GoveeRestoreReply {
+func (g *autoGossip) nextRestoreReply() gossiprpc.LightRestoreReply {
 	if len(g.restoreReplies) == 0 {
-		return gossiprpc.GoveeRestoreReply{OK: true}
+		return gossiprpc.LightRestoreReply{OK: true}
 	}
 	reply := g.restoreReplies[0]
 	g.restoreReplies = g.restoreReplies[1:]
