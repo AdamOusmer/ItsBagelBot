@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: users
-          image: ghcr.io/adamousmer/itsbagelbot/users:v1.2.0@sha256:7a106ef4802d0efdfc18700c8870ffb6e50c4bb826fde8952e13ea0f45f55cd0
+          image: ghcr.io/adamousmer/itsbagelbot/users:main-1798101554-c8bdc3f6051c@sha256:73c88f8bc1b3ea2878f2113e5383478362c8bc539741ae746d15ecf2e6836e54
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
