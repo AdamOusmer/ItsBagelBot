@@ -20,7 +20,7 @@ func (w *Worker) reconcileNotice(ctx context.Context, uid uint64, current usersr
 	case noticePending(current.State):
 		w.deliverNotice(ctx, uid, current)
 	case stuck:
-		_, _ = w.lifecycleRequest(ctx, noticeRequest(uid, current, "notice_claim"))
+		_, _ = w.lifecycleRequest(ctx, noticeRequest(uid, current, usersrpc.LifecycleNoticeClaim))
 	}
 }
 
@@ -29,12 +29,12 @@ func noticePending(s lifecycle.State) bool {
 }
 
 func (w *Worker) deliverNotice(ctx context.Context, uid uint64, current usersrpc.LifecycleReply) {
-	req := noticeRequest(uid, current, "notice_claim")
+	req := noticeRequest(uid, current, usersrpc.LifecycleNoticeClaim)
 	if !w.noticeClaimed(ctx, req) {
 		return
 	}
 	if w.sendNotice(ctx, uid, current) {
-		req.Action = "notice_ack"
+		req.Action = usersrpc.LifecycleNoticeAck
 		_, _ = w.lifecycleRequest(ctx, req)
 	}
 }
@@ -44,7 +44,7 @@ func (w *Worker) noticeClaimed(ctx context.Context, req usersrpc.LifecycleReques
 	return err == nil && claimed.Applied && !claimed.State.IncidentAnnounced
 }
 
-func noticeRequest(uid uint64, current usersrpc.LifecycleReply, action string) usersrpc.LifecycleRequest {
+func noticeRequest(uid uint64, current usersrpc.LifecycleReply, action usersrpc.LifecycleAction) usersrpc.LifecycleRequest {
 	return usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: action, IncidentID: current.State.IncidentID}
 }
 func (w *Worker) retractNotice(ctx context.Context, uid uint64, current usersrpc.LifecycleReply) bool {
@@ -57,7 +57,7 @@ func (w *Worker) retractNotice(ctx context.Context, uid uint64, current usersrpc
 	if err != nil || result.Outcome != "retracted" {
 		return true
 	}
-	req := noticeRequest(uid, current, "retraction_ack")
+	req := noticeRequest(uid, current, usersrpc.LifecycleRetractionAck)
 	req.IncidentID = s.RetractionIncidentID
 	_, _ = w.lifecycleRequest(ctx, req)
 	return false

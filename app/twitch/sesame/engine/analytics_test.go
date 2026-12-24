@@ -95,12 +95,16 @@ func TestProcessCountsOnlyAcceptedCommandOutputs(t *testing.T) {
 
 func TestTrialCommandsAndHandlersDoNotRecordAnalytics(t *testing.T) {
 	vc := valkeytest.Spawn(t)
-	reg := NewRegistry(zap.NewNop(), cmdEmit("", module.KindCore, "ping", "pong"), emitModule("greeter", module.KindDefault, "hi"))
+	ping := cmdEmit("", module.KindCore, "ping", "pong")
+	ping.Commands[0].TrialReadOnly = true
+	reg := NewRegistry(zap.NewNop(), ping, emitModule("greeter", module.KindDefault, "hi"))
 	rec := analytics.New(vc, zap.NewNop(), reg.AnalyticsNames(), analytics.WithoutTicker())
-	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Analytics: rec}, reg, Config{})
+	pub := &fakePublisher{}
+	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop(), Analytics: rec}, reg, Config{})
 	require.NoError(t, p.Process(envelopeMsg(t, "trial", map[string]any{"origin": "trial", "text": "!ping", "chatter_user_id": "999"})))
 	p.Close()
 	rec.Close()
+	require.Len(t, pub.got, 2, "both the command and the greeter answered")
 	counts, err := pkgvalkey.HashAllInts(context.Background(), vc, catalog.CounterKey(time.Now()))
 	require.NoError(t, err)
 	require.Empty(t, counts)

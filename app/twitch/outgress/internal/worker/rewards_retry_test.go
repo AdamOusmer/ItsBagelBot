@@ -5,6 +5,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"math/rand/v2"
 	"net/http"
 	"strconv"
@@ -149,6 +150,22 @@ func TestRestoreBusyBehindARewardUpdateIsRedelivered(t *testing.T) {
 	assert.Equal(t, 50, api.state("rw-1").Cost)
 
 	require.NoError(t, held.Release(context.Background()))
+	require.NoError(t, sendRewardRestore(w))
+	assert.Equal(t, 100, api.state("rw-1").Cost)
+}
+
+func TestRestoreIsRedeliveredWhenTheChannelStateCannotBeRead(t *testing.T) {
+	api, vc := newRewardsAPI(hydrate()), valkeytest.Spawn(t)
+	w := rewardsWorker(t, api, vc)
+	require.NoError(t, sendRewardUpdate(w, "rw-1", `{"cost":50,"reset_on_stream_end":true}`))
+
+	unread := errors.New("lifecycle authority unavailable")
+	serving := servingSnapshot()
+	serving.State.AdmissionGeneration = 1
+	w.runtime = &dispatchRuntime{fakeRuntime: fakeRuntime{serving}, failAt: 2, failure: unread}
+	require.ErrorIs(t, sendRewardRestore(w), unread, "losing this delivery would leave the reward changed until the next stream")
+	assert.Equal(t, 50, api.state("rw-1").Cost)
+
 	require.NoError(t, sendRewardRestore(w))
 	assert.Equal(t, 100, api.state("rw-1").Cost)
 }

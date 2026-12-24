@@ -10,5 +10,15 @@
   "idRequired": "id required",
   "cannotGrantRole": "cannot grant {role}",
   "countPositive": "count must be a positive integer",
-  "laneFailed": "{verb} failed: {error}"
+  "laneFailed": "{verb} failed: {error}",
+  "paidGrantNeedsEnd": "paid grant needs an end date",
+  "endDateNotFuture": "end date must be in the future",
+  "endDateTooFar": "end date is too far out (max 5 years)",
+  "invalidStatus": "invalid status",
+  "campaignRevisionRequired": "campaign revision required",
+  "invalidKind": "invalid kind",
+  "invalidPrNumber": "invalid pr number",
+  "invalidChangelog": "invalid changelog",
+  "runIdRequired": "run_id required",
+  "invalidStage": "invalid stage"
 }

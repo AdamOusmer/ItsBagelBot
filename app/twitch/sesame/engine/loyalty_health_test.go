@@ -11,7 +11,9 @@ import (
 
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +48,7 @@ func TestAccrualHealth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			clock := &ValkeyLoyaltyClock{
 				live:         fakeLive{live: !tc.offline, err: tc.liveErr},
-				proj:         fakeReader{modules: map[string]projection.ModuleView{LoyaltyModuleName: {IsEnabled: !tc.disabled}}, modErr: tc.moduleErr},
+				proj:         fakeReader{modules: map[string]projection.ModuleView{catalog.ModLoyalty: {IsEnabled: !tc.disabled}}, modErr: tc.moduleErr},
 				now:          func() time.Time { return now },
 				windowHealth: func(context.Context, uint64) (pkg_valkey.WindowHealth, error) { return tc.window, tc.windowErr },
 				watchStatus: func(context.Context) (loyaltyrpc.WatchStatus, error) {

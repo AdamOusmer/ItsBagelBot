@@ -8,15 +8,18 @@ import (
 	"strings"
 
 	"ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const moduleName = "songqueue"
+const moduleName = catalog.ModSongqueue
 
 var (
-	srPerms     = []string{"everyone", "sub", "vip", "mod", "broadcaster"}
+	srPerms = []string{
+		string(catalog.PermEveryone), string(catalog.PermSub), string(catalog.PermVIP), string(catalog.PermMod), string(catalog.PermBroadcaster),
+	}
 	redeemModes = []string{"fulfill", "cancel", "leave"}
 )
 
@@ -74,7 +77,7 @@ type App struct {
 	ClientID string `json:"clientId"`
 }
 
-func blankSr() SrConfig { return SrConfig{Perm: "everyone"} }
+func blankSr() SrConfig { return SrConfig{Perm: string(catalog.PermEveryone)} }
 
 func blankRedeem() RedeemConfig { return RedeemConfig{OnRedeem: "fulfill"} }
 
@@ -130,9 +133,9 @@ func countNumber(raw any) (float64, bool) {
 func readSr(raw any) SrConfig {
 	object := asMap(raw)
 	if object == nil {
-		return SrConfig{Enabled: true, Perm: "everyone"}
+		return SrConfig{Enabled: true, Perm: string(catalog.PermEveryone)}
 	}
-	return SrConfig{Enabled: object["enabled"] != false, Perm: oneOf(srPerms, "everyone", object["perm"]), AllowOffline: object["allowOffline"] == true}
+	return SrConfig{Enabled: object["enabled"] != false, Perm: oneOf(srPerms, string(catalog.PermEveryone), object["perm"]), AllowOffline: object["allowOffline"] == true}
 }
 
 func readReward(raw any, rewardID string) *Reward {

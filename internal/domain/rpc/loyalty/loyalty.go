@@ -32,6 +32,7 @@ const (
 	VerbCounterBoard        = "counter.board"
 	VerbCounterEntries      = "counter.entries"
 	VerbCounterPromoteTrial = "counter.promote_trial"
+	VerbCounterTrial        = "counter.trial"
 	VerbCounterImport       = "counter.import"
 	VerbBalanceCredit       = "balance.credit"
 	VerbBalanceDebit        = "balance.debit"

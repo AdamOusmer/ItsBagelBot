@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { MAX_RESPONSE_LINES } from '../importer/validate';
+import { parseSlash } from '../engine/rehearsal';
+import { MAX_RESPONSE_LINES } from '../importer/response';
 import { apiPorts, eventTokensToBuilder } from './flow-graph';
 import { MAX_ACTIONS, MAX_DELAY_MS, MAX_LOOP_TIMES } from './limits';
 import { applyAction, createState, evaluateCondition, expandTemplate, messageTarget } from './rehearsal-state';
@@ -250,28 +251,10 @@ function* wait(step: Step, run: Execution, frame: Frame): Generator<number, void
 
 type Bubble = { text: string; style: RehearsalLineStyle };
 
-const SLASH_COMMANDS = new Map<string, RehearsalLineStyle>([
-  ['/announceblue', { mode: 'announce', color: 'blue' }],
-  ['/announcegreen', { mode: 'announce', color: 'green' }],
-  ['/announceorange', { mode: 'announce', color: 'orange' }],
-  ['/announcepurple', { mode: 'announce', color: 'purple' }],
-  ['/announce', { mode: 'announce', color: 'primary' }],
-  ['/shoutout', { mode: 'shoutout' }],
-  ['/pin', { mode: 'pin' }]
-]);
-
-function shoutoutBubble(rest: Path): Bubble {
-  const [login = '', ...words] = rest.replace(/^ +/, '').split(' ');
-  return { text: words.join(' ').replace(/^ +/, ''), style: { mode: 'shoutout', target: login.replace(/^@/, '') } };
-}
-
 function chatBubble(line: Path): Bubble {
-  const space = line.indexOf(' ');
-  const verb = space < 0 ? line : line.slice(0, space);
-  const style = SLASH_COMMANDS.get(verb);
-  if (!style) return { text: line, style: { mode: 'chat' } };
-  const rest = space < 0 ? '' : line.slice(space + 1);
-  return style.mode === 'shoutout' ? shoutoutBubble(rest) : { text: rest, style };
+  const { mode, color, target, bodyStart } = parseSlash(line);
+  if (mode === 'chat' || mode === 'me') return { text: line, style: { mode: 'chat' } };
+  return { text: line.slice(bodyStart), style: { mode, ...(color && { color }), ...(target !== undefined && { target }) } };
 }
 
 function messageBubbles(action: Action, message: Path): Bubble[] {

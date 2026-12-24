@@ -14,10 +14,9 @@ import (
 	"go.uber.org/zap"
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
-
-const ChannelPointsModule = "channelpoints"
 
 type (
 	RewardAction   string
@@ -162,7 +161,7 @@ func (s *Services) ReadRewards(ctx context.Context, userID string) (RewardsView,
 	if err != nil {
 		return RewardsView{}, err
 	}
-	row := ModuleRow(rows, ChannelPointsModule)
+	row := ModuleRow(rows, catalog.ModChannelpoints)
 	if row == nil {
 		return RewardsView{Rewards: []Reward{}}, nil
 	}
@@ -176,7 +175,7 @@ func (s *Services) writeRewards(ctx context.Context, userID string, enabled bool
 	}
 	_, err := s.PatchModule(ctx, ModulePatch{
 		UserID:    userID,
-		Name:      ChannelPointsModule,
+		Name:      catalog.ModChannelpoints,
 		IsEnabled: enabled,
 		Partial:   map[string]any{"rewards": value},
 	})
@@ -261,7 +260,7 @@ func (s *Services) RewardsForEditing(ctx context.Context, userID string) (Reward
 	if err != nil {
 		return RewardsView{}, err
 	}
-	row := ModuleRow(rows, ChannelPointsModule)
+	row := ModuleRow(rows, catalog.ModChannelpoints)
 	if row == nil {
 		return RewardsView{}, nil
 	}
@@ -385,7 +384,7 @@ func (s *Services) patchVisibility(ctx context.Context, userID string, current R
 	rewards := slices.Clone(current.raw)
 	rewards[index] = edited
 	return s.PatchModule(ctx, ModulePatch{
-		UserID: userID, Name: ChannelPointsModule, IsEnabled: current.Enabled, ExpectedRev: &current.revision,
+		UserID: userID, Name: catalog.ModChannelpoints, IsEnabled: current.Enabled, ExpectedRev: &current.revision,
 		Partial: map[string]any{"rewards": rewards},
 	})
 }

@@ -8,19 +8,21 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestGambleReplayAcrossPodsSettlesOnce(t *testing.T) {
 	client := valkeytest.Spawn(t)
-	pinRoll(t, 1)
 	fake := &fakeLoyalty{getPoints: 1000}
 	c := loyaltyChat(viewer, "")
 	c.Env.MsgID = "one-wager"
 	for range 2 {
 		d := gambleDeps(fake, nil, nil)
+		d.GambleRoll = pinnedRoll(1)
 		d.Dedup = engine.NewEventDedup(idempotency.NewValkeyStore(client, "wager:", nil), "wager:", time.Hour, nil)
 		runChat(t, Gamble(d), c, "!gamble 100")
 		d.Dedup.Finish(t.Context())
@@ -31,7 +33,7 @@ func TestGambleReplayAcrossPodsSettlesOnce(t *testing.T) {
 func TestGoveeReplyReplayKeepsTheControlClaim(t *testing.T) {
 	client := valkeytest.Spawn(t)
 	gossip := goveeGossip(nil)
-	c := eventCtx(eventInput{engine.RedemptionAddType, goveePayload("rw-1", "blue"), goveeCfg})
+	c := eventCtx(eventInput{eventsub.RewardRedemption, goveePayload("rw-1", "blue"), goveeCfg})
 	c.Env.EventID = "one-redemption"
 	for range 2 {
 		d := engine.Deps{Live: liveOnline.store(), Gossip: gossip}

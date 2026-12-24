@@ -277,7 +277,7 @@ func createAutomation(ctx context.Context, tx *ent.Tx, draft automationDraft) (*
 		SetNameKey(strings.ToLower(draft.in.Name)).
 		SetEnabled(draft.in.Enabled).
 		SetRevision(1).
-		SetTriggerType(draft.def.Trigger.Type).
+		SetTriggerType(string(draft.def.Trigger.Type)).
 		SetDefinition(draft.canonical)
 	if draft.in.Preview != "" {
 		create.SetPreview(draft.in.Preview)
@@ -292,7 +292,7 @@ func updateAutomation(ctx context.Context, tx *ent.Tx, row *ent.Automation, draf
 		SetNameKey(strings.ToLower(draft.in.Name)).
 		SetEnabled(draft.in.Enabled).
 		SetRevision(row.Revision + 1).
-		SetTriggerType(draft.def.Trigger.Type).
+		SetTriggerType(string(draft.def.Trigger.Type)).
 		SetDefinition(draft.canonical)
 	if draft.in.Preview != "" {
 		write.SetPreview(draft.in.Preview)

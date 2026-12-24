@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,7 +21,7 @@ func TestTimerCachesRetryFailuresWithoutDeliveryWork(t *testing.T) {
 		t.Run(cache, func(t *testing.T) {
 			config, err := codec.Marshal(timersConfig{Timers: []timerDef{{ID: "t1", Enabled: true, MinChatLines: 1, AllowOffline: true, Interval: 60}}})
 			require.NoError(t, err)
-			reader := &countingReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{timersModuleName: {IsEnabled: true, Configs: config}}}}
+			reader := &countingReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{catalog.ModTimers: {IsEnabled: true, Configs: config}}}}
 			f := newGateStoreFixture(t, reader)
 			err = errors.New("temporary dependency failure")
 			reader.modErr = err
@@ -97,7 +99,7 @@ func TestTimerFlagsRetryAutomationOutage(t *testing.T) {
 	for _, ordinary := range []bool{false, true} {
 		views := automationOn()
 		if ordinary {
-			views[timersModuleName] = projection.ModuleView{IsEnabled: true, Configs: []byte(`{"timers":[{"enabled":true,"minChatLines":1}]}`)}
+			views[catalog.ModTimers] = projection.ModuleView{IsEnabled: true, Configs: []byte(`{"timers":[{"enabled":true,"minChatLines":1}]}`)}
 		}
 		fx := newRPCFixture(t, views)
 		source := &fakeAutoSource{err: errors.New("automation projection unavailable")}
@@ -114,7 +116,7 @@ func TestProjectedTimerActivationBypassesStaleInactiveFlags(t *testing.T) {
 	reader := &countingReader{}
 	f := newGateStoreFixture(t, reader)
 	f.store.flagsCache.Set(f.bid, chatFlags{})
-	views := map[string]projection.ModuleView{timersModuleName: {IsEnabled: true, Configs: []byte(`{"timers":[{"enabled":true,"minChatLines":1}]}`)}}
+	views := map[string]projection.ModuleView{catalog.ModTimers: {IsEnabled: true, Configs: []byte(`{"timers":[{"enabled":true,"minChatLines":1}]}`)}}
 	f.store.countChatLine(t.Context(), f.bid, projectedChatFlags(views))
 	require.Eventually(t, func() bool { return f.chatLogSize(t) == 1 }, 5*chatLineFlushInterval, 5*time.Millisecond)
 	require.Zero(t, reader.moduleReads)

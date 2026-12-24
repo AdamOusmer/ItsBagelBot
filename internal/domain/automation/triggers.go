@@ -7,6 +7,19 @@ import (
 	"sort"
 	"strconv"
 	"unicode"
+
+	"ItsBagelBot/internal/domain/outgress"
+)
+
+type TriggerType string
+
+const (
+	TriggerCommand   TriggerType = "command"
+	TriggerEvent     TriggerType = "event"
+	TriggerTimer     TriggerType = "timer"
+	TriggerReward    TriggerType = "reward"
+	TriggerManual    TriggerType = "manual"
+	TriggerCountdown TriggerType = "countdown"
 )
 
 const matchRegex = "regex"
@@ -53,7 +66,7 @@ type RewardTrigger struct {
 
 const maxRewardTitle = 45
 
-var redeemOutcomes = enum{"", "fulfill", "cancel", "leave"}
+var redeemOutcomes = enum{"", outgress.RedeemFulfill, outgress.RedeemCancel, outgress.RedeemLeave}
 
 type EmptyParams struct{}
 

@@ -82,7 +82,7 @@ func TestPoweredResolveReadsProjectionThenOwner(t *testing.T) {
 	ctx := t.Context()
 	_, err := f.store.SetPoweredOverlay(ctx, projection.PoweredWrite{Overlay: *warm})
 	require.NoError(t, err)
-	require.NoError(t, f.store.SetUser(ctx, 31, projection.UserProjection{Status: "premium", IsActive: true}))
+	require.NoError(t, f.store.SetUser(ctx, 31, projection.UserProjection{Status: "paid", IsActive: true}))
 
 	cases := []struct {
 		name       string

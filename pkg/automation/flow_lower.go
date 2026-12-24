@@ -50,7 +50,7 @@ func fgLowerCountToken(ctx *fgLowering, counters []string) (string, bool) {
 	if len(counters) == 1 {
 		return "{counter:" + counters[0] + "}", true
 	}
-	if ctx.Trigger.Type == "command" {
+	if ctx.Trigger.Type == domain.TriggerCommand {
 		return "{count}", true
 	}
 	return "", false

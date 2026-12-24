@@ -18,10 +18,12 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 
@@ -52,9 +54,9 @@ type alertSpeech struct {
 }
 
 func AlertVoice(d engine.Deps) module.Module {
-	return module.FromCatalog("alertvoice").
-		On("channel.cheer", onAlertSpeech(d, "cheer", cheerSpeechInput)).
-		On("channel.subscription.message", onAlertSpeech(d, "sub", subSpeechInput)).
+	return module.FromCatalog(catalog.ModAlertvoice).
+		On(eventsub.ChannelCheer, onAlertSpeech(d, "cheer", cheerSpeechInput)).
+		On(eventsub.ChannelSubMessage, onAlertSpeech(d, "sub", subSpeechInput)).
 		Build()
 }
 
@@ -89,7 +91,7 @@ func onAlertSpeech[T any](d engine.Deps, kind voiceplan.AlertKind, input func(*m
 
 func (s alertSpeech) preflight() speechSkipReason {
 	switch {
-	case s.c.Env.Origin == "trial":
+	case s.c.Env.Trial():
 		return speechTrial
 	case !s.d.Speech().Available():
 		return speechBusUnavailable
@@ -107,7 +109,7 @@ func (s *alertSpeech) loadConfig(ctx context.Context) error {
 }
 
 func readAlertConfig(ctx context.Context, d *engine.Deps, broadcasterID uint64) (alertConfig, error) {
-	lookup := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: "alerts"}
+	lookup := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: catalog.ModAlerts}
 	view, _, err := lookup.Resolve(ctx)
 	if err != nil || len(view.Configs) == 0 {
 		return nil, err

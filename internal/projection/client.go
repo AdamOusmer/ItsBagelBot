@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/pkg/bus"
@@ -46,15 +47,7 @@ type User struct {
 func (u User) IsAlpha() bool { return u.Alpha }
 
 func (u User) Premium() bool {
-	if !u.IsActive {
-		return false
-	}
-	switch u.Status {
-	case "premium", "vip", "paid":
-		return true
-	default:
-		return false
-	}
+	return u.IsActive && account.Status(u.Status).Premium()
 }
 
 type commandEntry struct {
@@ -219,7 +212,10 @@ func (c *Client) StartOccupancyLogger(ctx context.Context, interval time.Duratio
 	})
 }
 
-type namedSection struct{ scope, prefix string }
+type namedSection struct {
+	scope  invalidate.Scope
+	prefix string
+}
 
 func bindNamedEntries[V any](entries *cache.Cache[V], feed cache.Feed, section namedSection) *cache.Cache[V] {
 	if feed == nil {

@@ -20,10 +20,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
-
-func init() { core.SetSSRFCheckForTests(false) }
 
 type fakeDefs struct {
 	defs map[string]gossiprpc.FetchDef
@@ -65,6 +62,16 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return buildHarness(t, true)
+}
+
+func newGatedHarness(t *testing.T) *harness {
+	t.Helper()
+	return buildHarness(t, false)
+}
+
+func buildHarness(t *testing.T, plainHTTP bool) *harness {
+	t.Helper()
 	h := &harness{
 		store:  providertest.NewMemStore(),
 		socks:  providertest.NewFakeSOCKS(t),
@@ -91,11 +98,9 @@ func newHarness(t *testing.T) *harness {
 	h.srv = httptest.NewServer(mux)
 	t.Cleanup(h.srv.Close)
 
-	deps := provider.Deps{
-		Cache:     core.NewCache(h.store),
-		Log:       zap.NewNop(),
-		FetchDefs: fakeDefs{defs: h.defs},
-	}
+	deps := h.socks.Deps(h.store)
+	deps.Egress.AllowPlainHTTP = plainHTTP
+	deps.FetchDefs = fakeDefs{defs: h.defs}
 	b := provider.NewProvider(providerName, deps)
 	cfg := Config{ChannelRateLimit: 6, DefRateLimit: 30, HostRateLimit: 120, RecipeChannelRateLimit: 60, RecipeDefRateLimit: 60, PositiveTTL: time.Minute}
 	h.admission = func(context.Context, *flight, bool) error {

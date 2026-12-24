@@ -13,7 +13,7 @@ import (
 // Exact subscription IDs belong to that old incarnation; no broadcaster-wide
 // listing or deletion is allowed after a replacement account can register.
 func (w *Worker) reconcileErasure(ctx context.Context, e usersrpc.LifecycleErasure) {
-	req := usersrpc.LifecycleRequest{UserID: e.UserID, AccountCreatedAt: e.AccountCreatedAt, Action: "erase_claim"}
+	req := usersrpc.LifecycleRequest{UserID: e.UserID, AccountCreatedAt: e.AccountCreatedAt, Action: usersrpc.LifecycleEraseClaim}
 	claimed, err := w.lifecycleRequest(ctx, req)
 	if err != nil || !claimed.Applied {
 		return
@@ -27,11 +27,11 @@ func (w *Worker) reconcileErasure(ctx context.Context, e usersrpc.LifecycleErasu
 	if w.eraseOwnedSubscriptions(ctx, e) != nil {
 		return
 	}
-	w.ackErasure(ctx, e, "outgress")
+	w.ackErasure(ctx, e, usersrpc.ErasedByOutgress)
 }
 
 func (w *Worker) ackErasure(ctx context.Context, e usersrpc.LifecycleErasure, reason string) {
-	_, _ = w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: e.UserID, AccountCreatedAt: e.AccountCreatedAt, Action: "erase_ack", Reason: reason})
+	_, _ = w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: e.UserID, AccountCreatedAt: e.AccountCreatedAt, Action: usersrpc.LifecycleEraseAck, Reason: reason})
 }
 func (w *Worker) eraseNotifications(ctx context.Context, e usersrpc.LifecycleErasure) {
 	req := notificationsrpc.ConnectionRequest{AccountID: e.UserID, AccountCreatedAt: e.AccountCreatedAt, ErasedAt: e.DeletedAt}
@@ -40,7 +40,7 @@ func (w *Worker) eraseNotifications(ctx context.Context, e usersrpc.LifecycleEra
 		return
 	}
 	if result.Outcome == "erased" {
-		w.ackErasure(ctx, e, "notifications")
+		w.ackErasure(ctx, e, usersrpc.ErasedByNotifications)
 	}
 }
 func (w *Worker) eraseOwnedSubscriptions(ctx context.Context, e usersrpc.LifecycleErasure) error {

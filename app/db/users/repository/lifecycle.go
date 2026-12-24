@@ -40,9 +40,9 @@ func LegacyLifecycle(u *ent.User, now time.Time) lifecycle.State {
 }
 
 func (r *Users) setDesiredEnabled(ctx context.Context, id uint64, enabled bool) error {
-	action := "disable"
+	action := usersrpc.LifecycleDisable
 	if enabled {
-		action = "enable"
+		action = usersrpc.LifecycleEnable
 	}
 	_, err := r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, Action: action})
 	return err
@@ -54,7 +54,7 @@ func (r *Users) ResumeAfterReconnect(ctx context.Context, id uint64) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: "grant_saved"})
+	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: usersrpc.LifecycleGrantSaved})
 	return err
 }
 
@@ -64,9 +64,9 @@ func (r *Users) ResumeAfterReconnect(ctx context.Context, id uint64) error {
 
 func (r *Users) Lifecycle(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, error) {
 	switch req.Action {
-	case "erase_claim", "erase_ack":
+	case usersrpc.LifecycleEraseClaim, usersrpc.LifecycleEraseAck:
 		return r.lifecycleErase(ctx, req)
-	case "due":
+	case usersrpc.LifecycleDue:
 		return r.lifecycleDue(ctx)
 	}
 	for attempt := 0; attempt < 8; attempt++ {
@@ -97,7 +97,7 @@ func legacyEngagementSeed(row *ent.User, req usersrpc.LifecycleRequest) bool {
 	if row.Lifecycle != nil {
 		return false
 	}
-	if req.Action != "engage" {
+	if req.Action != usersrpc.LifecycleEngage {
 		return false
 	}
 	return !req.ObservedAt.IsZero()
@@ -112,9 +112,9 @@ func (m lifecycleMutation) readRequest() (usersrpc.LifecycleReply, bool, error) 
 		return reply, true, nil
 	}
 	switch req.Action {
-	case "get":
+	case usersrpc.LifecycleGet:
 		return reply, true, nil
-	case "notice_eligible":
+	case usersrpc.LifecycleNoticeEligible:
 		reply.Applied = m.noticeEligible()
 		return reply, true, nil
 	}
@@ -124,7 +124,7 @@ func (m lifecycleMutation) readRequest() (usersrpc.LifecycleReply, bool, error) 
 	return reply, false, nil
 }
 func (m lifecycleMutation) missingIncarnation() bool {
-	if m.request.Action == "enable" || m.request.Action == "disable" {
+	if m.request.Action == usersrpc.LifecycleEnable || m.request.Action == usersrpc.LifecycleDisable {
 		return false
 	}
 	return m.request.AccountCreatedAt == 0

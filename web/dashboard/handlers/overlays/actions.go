@@ -137,7 +137,7 @@ func validSelection(req overlaysrpc.OverlayAddTemplateRequest) bool {
 		return overlays.ValidMCSRLayout(string(req.Style))
 	}
 	if req.Instance && req.Template == string(overlays.TemplateSongs) {
-		return slices.Contains(overlaysrpc.SongStyles, req.Style)
+		return slices.Contains(overlaysrpc.SongStyles(), req.Style)
 	}
 	if req.Instance {
 		return overlaysrpc.PoweredStyle(req.Style).Valid()

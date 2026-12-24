@@ -5,15 +5,6 @@ package importer
 
 import "ItsBagelBot/pkg/catalog"
 
-var PermTiers = []catalog.Perm{
-	catalog.PermEveryone,
-	catalog.PermSub,
-	catalog.PermVIP,
-	catalog.PermMod,
-	catalog.PermLeadMod,
-	catalog.PermBroadcaster,
-}
-
 var permissionAliases = map[string]catalog.Perm{
 	"everyone":    catalog.PermEveryone,
 	"viewer":      catalog.PermEveryone,

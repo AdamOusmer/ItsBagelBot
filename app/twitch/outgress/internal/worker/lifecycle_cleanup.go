@@ -11,16 +11,16 @@ import (
 // This removes only exact recorded bot subscriptions. Independent streams and
 // ban/unban recovery signals survive automatic restriction cleanup.
 func (w *Worker) reconcileNormalCleanup(ctx context.Context, item usersrpc.LifecycleWork) {
-	req := workRequest(item, "cleanup_claim")
+	req := workRequest(item, usersrpc.LifecycleCleanupClaim)
 	claimed, err := w.mutateLifecycle(ctx, req)
 	if err != nil || !claimed.Applied {
 		return
 	}
 	e := enrollment{broadcasterID: strconv.FormatUint(item.UserID, 10), incarnation: item.AccountCreatedAt, generation: claimed.State.AdmissionGeneration}
 	cleanupErr := w.underEnrollLock(ctx, "normal-cleanup", e, func() error { return w.cleanupRestrictedSubscriptions(ctx, e, claimed.State) })
-	req.Action = "cleanup_success"
+	req.Action = usersrpc.LifecycleCleanupSuccess
 	if cleanupErr != nil {
-		req.Action = "cleanup_failed"
+		req.Action = usersrpc.LifecycleCleanupFailed
 	}
 	_, _ = w.mutateLifecycle(ctx, req)
 }

@@ -35,7 +35,7 @@ type rpcLookup struct {
 var rpcLookups = []rpcLookup{
 	{
 		name: "user", subject: rpcSubjects.Users,
-		found:  `{"status":"premium","is_active":true}`,
+		found:  `{"status":"paid","is_active":true}`,
 		absent: absentUserReply,
 		lookup: func(ctx context.Context, c *Client) (bool, error) {
 			u, err := c.User(ctx, 7)
@@ -116,7 +116,7 @@ func TestClientAbsentUserIsStandard(t *testing.T) {
 
 func TestLoadChannelServesStandardUserWithoutCachingRPCError(t *testing.T) {
 	c, nc := rpcTestClient(t)
-	served := bustest.Respond(t, nc, rpcSubjects.Users, failedReply, `{"status":"premium","is_active":true,"locale":"fr"}`)
+	served := bustest.Respond(t, nc, rpcSubjects.Users, failedReply, `{"status":"paid","is_active":true,"locale":"fr"}`)
 	ctx := context.Background()
 
 	_, user, err := c.LoadChannel(ctx, 7, false)

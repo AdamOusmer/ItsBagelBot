@@ -5,7 +5,6 @@ package worker
 
 import (
 	"context"
-	"errors"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
@@ -23,7 +22,9 @@ func (w *Worker) processRedemptionUpdate(ctx context.Context, payload *outgress.
 		return err
 	}
 
-	err := w.twitch.UpdateRedemptionStatus(ctx, payload.BroadcasterID, payload.RewardID, payload.RedemptionID, payload.Status)
+	err := w.guardedCall(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, func(ctx context.Context) error {
+		return w.twitch.UpdateRedemptionStatus(ctx, payload.BroadcasterID, payload.RewardID, payload.RedemptionID, payload.Status)
+	})
 	if err == nil {
 		return nil
 	}
@@ -70,5 +71,9 @@ func validRedemptionStatus(status string) bool {
 }
 
 func redemptionPermanent(err error) bool {
-	return isPermanent(err) || errors.Is(err, twitch.ErrMissingScope) || errors.Is(err, twitch.ErrNoUserToken)
+	switch twitch.Classify(err) {
+	case twitch.Rejected, twitch.DeadCredential:
+		return true
+	}
+	return false
 }

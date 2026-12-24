@@ -2,6 +2,8 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { VoiceAlertKind } from '../voice-plan';
+import type { Perm } from '../types';
+import type { MOD } from './catalog-constants.generated';
 
 export type ModuleFieldType = 'text' | 'textarea' | 'number' | 'select' | 'toggle' | 'timezone';
 
@@ -55,7 +57,7 @@ export interface ModuleReply {
 export interface ModuleCommandInfo {
   trigger: string;
   summary: string;
-  perm?: 'mod' | 'lead_mod';
+  perm?: Extract<Perm, 'mod' | 'lead_mod'>;
   aliases?: readonly string[];
   permKey?: string;
   enableKey?: string;
@@ -63,8 +65,10 @@ export interface ModuleCommandInfo {
   preview?: string;
 }
 
+export type ModuleId = (typeof MOD)[keyof typeof MOD];
+
 export interface ModuleDef {
-  id: string;
+  id: ModuleId;
   label: string;
   tagline: string;
   description: string;
@@ -77,7 +81,7 @@ export interface ModuleDef {
   replies: readonly ModuleReply[];
   commands?: readonly ModuleCommandInfo[];
   settings?: readonly ModuleField[];
-  parent?: string;
+  parent?: ModuleId;
   href?: string;
   delegateSections?: readonly string[];
 }
@@ -91,7 +95,7 @@ export interface BuiltinCommandDef {
   preview: string;
   previewArgs?: string;
   defaultActive: boolean;
-  defaultPerm: 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
+  defaultPerm: Perm;
   defaultCooldown: number;
   liveOnly: boolean;
   editable?: boolean;

@@ -144,7 +144,7 @@ func (g *autoGossip) Call(_ context.Context, route GossipRoute, req gossiprpc.Re
 	defer g.mu.Unlock()
 	g.route, g.req = route, req
 	g.calls++
-	if route.Provider == goveeProvider {
+	if route.Provider == "govee" {
 		g.goveeCalls = append(g.goveeCalls, goveeCall{at: time.Now(), route: route, req: req})
 	}
 	time.Sleep(g.slow)

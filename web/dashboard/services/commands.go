@@ -35,8 +35,8 @@ const (
 )
 
 var (
-	commandsKey = fabric.Key[[]contract.CommandView]{Prefix: "commands", Policy: fabric.PolicyProjected}
-	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: "modules", Policy: fabric.PolicyProjected}
+	commandsKey = fabric.Key[[]contract.CommandView]{Prefix: string(fabric.FamilyCommands), Policy: fabric.PolicyProjected}
+	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: string(fabric.FamilyModules), Policy: fabric.PolicyProjected}
 )
 
 func newEdgePurger(s *Services) *edgepurge.Purger {

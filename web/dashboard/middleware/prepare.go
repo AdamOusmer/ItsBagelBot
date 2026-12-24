@@ -9,12 +9,10 @@ import (
 	"sync"
 
 	"go.laravel.com/config"
-	"go.laravel.com/cookie"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/cookies"
 	"ItsBagelBot/web/console/platform/session"
 )
 
@@ -88,9 +86,7 @@ func Prepare() web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		res := next(r)
 		if lang := r.URL.Query().Get("lang"); kit.IsLocale(lang) {
-			locale := cookie.New(kit.LocaleCookie, lang, cookies.Year)
-			locale.Secure = true
-			return res.WithCookie(locale)
+			return res.WithCookie(kit.NewLocaleCookie(r, lang))
 		}
 		return res
 	})

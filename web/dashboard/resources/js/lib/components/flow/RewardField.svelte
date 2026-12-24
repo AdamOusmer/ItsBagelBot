@@ -16,7 +16,8 @@
   import RewardCoreFields from '#lib/components/channelpoints/RewardCoreFields.svelte';
   import { LINKED_REWARD_CHOICE, type FlowNode } from '#lib/flow/model';
   import { configText } from '#lib/flow/setup';
-  import { REWARD_COOLDOWN_MAX, REWARD_COST_MAX, REWARD_COST_MIN, wholeBetween, type RewardCoreDraft } from '#lib/reward-fields';
+  import { MAX_REWARD_COOLDOWN, MAX_REWARD_COST } from '@bagel/kit/automations/limits';
+  import { REWARD_COST_MIN, wholeBetween, type RewardCoreDraft } from '#lib/reward-fields';
   import ChoiceField from './ChoiceField.svelte';
 
   let { node, id, label, tag, error, settledByStep }: { node: FlowNode; id: string; label: string; tag?: string; error?: string; settledByStep: boolean } = $props();
@@ -84,8 +85,8 @@
   const rewardId = $derived(configText(node, 'reward'));
   const created = $derived(mode === 'create' && rewardId !== '');
   const errors = $derived({
-    cost: wholeBetween(draft.cost, REWARD_COST_MIN, REWARD_COST_MAX) ? undefined : t('flows.reward.errCost'),
-    cooldown: wholeBetween(draft.cooldown, 0, REWARD_COOLDOWN_MAX) ? undefined : t('flows.reward.errCooldown')
+    cost: wholeBetween(draft.cost, REWARD_COST_MIN, MAX_REWARD_COST) ? undefined : t('flows.reward.errCost'),
+    cooldown: wholeBetween(draft.cooldown, 0, MAX_REWARD_COOLDOWN) ? undefined : t('flows.reward.errCooldown')
   });
   const ready = $derived(draft.title.trim() !== '' && !errors.cost && !errors.cooldown);
 

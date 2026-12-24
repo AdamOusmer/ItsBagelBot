@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 
@@ -46,7 +48,7 @@ func showCampaign(r *web.Request) *web.Response {
 			return web.Abort(http.StatusNotFound)
 		}
 		ref := services.CampaignRef{ActorID: admin.ID, ID: id}
-		var campaign *services.CampaignWire
+		var campaign *usersrpc.CampaignView
 		if found, err := services.From(r.Context()).CampaignGet(r.Context(), ref); err == nil {
 			campaign = &found
 		}
@@ -59,7 +61,7 @@ func showCampaign(r *web.Request) *web.Response {
 	})
 }
 
-func audienceFor(campaign *services.CampaignWire, ref services.CampaignRef) any {
+func audienceFor(campaign *usersrpc.CampaignView, ref services.CampaignRef) any {
 	if campaign == nil {
 		return nil
 	}

@@ -14,21 +14,6 @@ type staffGate struct {
 	db *ent.Client
 }
 
-func rank(r adminuser.Role) int {
-	switch r {
-	case adminuser.RoleOwner:
-		return 3
-	case adminuser.RoleAdmin:
-		return 2
-	case adminuser.RoleModerator:
-		return 1
-	default:
-		return 0
-	}
-}
-
-func isManager(r adminuser.Role) bool { return r == adminuser.RoleAdmin || r == adminuser.RoleOwner }
-
 func (g staffGate) findStaff(ctx context.Context, id uint64) (*ent.AdminUser, error) {
 	return dbgate.WithQuery(ctx, func(ctx context.Context) (*ent.AdminUser, error) {
 		return g.db.AdminUser.Query().Where(adminuser.IDEQ(id)).Only(ctx)

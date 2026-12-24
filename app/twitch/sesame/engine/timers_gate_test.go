@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/internal/analytics/analyticstest"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -136,7 +137,7 @@ func TestArmAllSkipsCappedAndEndedTimersButArmsAPlainOne(t *testing.T) {
 	blob, err := codec.Marshal(cfg)
 	require.NoError(t, err)
 	proj := fakeReader{modules: map[string]projection.ModuleView{
-		timersModuleName: {Name: timersModuleName, IsEnabled: true, Configs: blob},
+		catalog.ModTimers: {Name: catalog.ModTimers, IsEnabled: true, Configs: blob},
 	}}
 	f := newGateStoreFixture(t, proj)
 	ctx := context.Background()
@@ -225,7 +226,7 @@ func TestArmAllSpreadsTimersOnTheSameIntervalAcrossIt(t *testing.T) {
 	blob, err := codec.Marshal(cfg)
 	require.NoError(t, err)
 	proj := fakeReader{modules: map[string]projection.ModuleView{
-		timersModuleName: {Name: timersModuleName, IsEnabled: true, Configs: blob},
+		catalog.ModTimers: {Name: catalog.ModTimers, IsEnabled: true, Configs: blob},
 	}}
 	f := newGateStoreFixture(t, proj)
 	ctx := context.Background()
@@ -288,7 +289,7 @@ func (f gateStoreFixture) withConfig(t *testing.T, timers ...timerDef) {
 	blob, err := codec.Marshal(timersConfig{Timers: timers})
 	require.NoError(t, err)
 	f.store.proj = fakeReader{modules: map[string]projection.ModuleView{
-		timersModuleName: {Name: timersModuleName, IsEnabled: true, Configs: blob},
+		catalog.ModTimers: {Name: catalog.ModTimers, IsEnabled: true, Configs: blob},
 	}}
 }
 
@@ -365,7 +366,7 @@ func TestDisarmAllClearsScheduleAndFireKeys(t *testing.T) {
 	blob, err := codec.Marshal(cfg)
 	require.NoError(t, err)
 	proj := fakeReader{modules: map[string]projection.ModuleView{
-		timersModuleName: {Name: timersModuleName, IsEnabled: true, Configs: blob},
+		catalog.ModTimers: {Name: catalog.ModTimers, IsEnabled: true, Configs: blob},
 	}}
 	f := newGateStoreFixture(t, proj)
 	ctx := context.Background()

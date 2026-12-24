@@ -33,11 +33,11 @@ func TestIsSource(t *testing.T) {
 }
 
 func TestStrategiesCoverEverySource(t *testing.T) {
-	if len(importer.Strategies) != len(importer.Sources) {
-		t.Fatalf("%d strategies for %d sources", len(importer.Strategies), len(importer.Sources))
+	if len(importer.Strategies()) != len(importer.Sources()) {
+		t.Fatalf("%d strategies for %d sources", len(importer.Strategies()), len(importer.Sources()))
 	}
-	for i, s := range importer.Strategies {
-		if !strategyOK(s, importer.Sources[i]) {
+	for i, s := range importer.Strategies() {
+		if !strategyOK(s, importer.Sources()[i]) {
 			t.Errorf("strategy %d = %+v", i, s)
 		}
 	}

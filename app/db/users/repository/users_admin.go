@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/predicate"
 	"ItsBagelBot/app/db/users/ent/tokens"
 	"ItsBagelBot/app/db/users/ent/user"
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/pkg/db"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -129,7 +130,7 @@ func AdminStatePredicate(state string) (predicate.User, bool) {
 		return user.BannedEQ(true), true
 	case "inactive":
 		return user.And(user.BannedEQ(false), user.IsActiveEQ(false)), true
-	case "vip", "paid", "free":
+	case string(account.VIP), string(account.Paid), string(account.Free):
 		return user.And(
 			user.BannedEQ(false),
 			user.IsActiveEQ(true),

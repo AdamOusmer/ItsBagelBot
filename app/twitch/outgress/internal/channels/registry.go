@@ -36,7 +36,7 @@ const (
 	unhealthyKey          = "outgress:channels:unhealthy"
 	unhealthySweepLockKey = "outgress:channels:unhealthy:sweep"
 
-	pauseInvalidateScope = invalidate.ScopeOutgressPause
+	pauseInvalidateScope = string(invalidate.ScopeOutgressPause)
 )
 
 const (
@@ -179,7 +179,7 @@ func channelFromFields(broadcasterID channelID, fields map[string]string) manage
 		IsMod:          fields["is_mod"] == "1",
 		ModCheckedAt:   unixField(epochSeconds(fields["mod_checked_at"])),
 		UpdatedAt:      unixField(epochSeconds(fields["updated_at"])),
-		SubState:       fields["sub_state"],
+		SubState:       manage.SubState(fields["sub_state"]),
 		SubError:       fields["sub_error"],
 		SubCheckedAt:   unixField(epochSeconds(fields["sub_checked_at"])),
 		BlockedAt:      unixField(epochSeconds(fields["blocked_at"])),
@@ -244,25 +244,23 @@ func (r *Registry) SetMod(ctx context.Context, broadcasterID string, isMod bool)
 	return r.afterChannelUpdate(ctx, channelID(broadcasterID))
 }
 
-func (r *Registry) SetSubState(ctx context.Context, broadcasterID, state, errMsg string) error {
+func (r *Registry) SetSubState(ctx context.Context, broadcasterID string, state manage.SubState, errMsg string) error {
 	key := keyPrefix + broadcasterID
 	now := strconv.FormatInt(time.Now().Unix(), 10)
 
 	update := pkg_valkey.HashFieldsUpdate{
 		Key:    key,
-		Fields: map[string]string{"sub_state": state, "sub_error": errMsg, "sub_checked_at": now, "updated_at": now},
+		Fields: map[string]string{"sub_state": string(state), "sub_error": errMsg, "sub_checked_at": now, "updated_at": now},
 	}
 	err := update.Apply(ctx, r.client,
 		pkg_valkey.Membership{Key: indexKey, Member: broadcasterID, Include: true},
-		pkg_valkey.Membership{Key: unhealthyKey, Member: broadcasterID, Include: (SubState{State: state}).unhealthy()},
+		pkg_valkey.Membership{Key: unhealthyKey, Member: broadcasterID, Include: state.Unhealthy()},
 	)
 	if err != nil {
 		return err
 	}
 	return r.afterChannelUpdate(ctx, channelID(broadcasterID))
 }
-
-func (s SubState) unhealthy() bool { return s.State == "failing" || s.State == "pending" }
 
 func (r *Registry) UnhealthyBatch(ctx context.Context, n int) ([]string, error) {
 	return pkg_valkey.ExpiringSet{Key: unhealthyKey}.Sample(ctx, r.samples, n)
@@ -273,22 +271,26 @@ func (r *Registry) ClaimUnhealthySweep(ctx context.Context, ttl time.Duration) (
 }
 
 type SubState struct {
-	State string
+	State manage.SubState
 	Error string
 }
 
-func (r *Registry) SetSubStateUnless(ctx context.Context, broadcasterID string, write SubState, protected ...string) (bool, error) {
+func (r *Registry) SetSubStateUnless(ctx context.Context, broadcasterID string, write SubState, protected ...manage.SubState) (bool, error) {
 	now := strconv.FormatInt(time.Now().Unix(), 10)
+	guarded := make([]string, len(protected))
+	for i, state := range protected {
+		guarded[i] = string(state)
+	}
 	transition := pkg_valkey.GuardedTransition{
 		Key: keyPrefix + broadcasterID, Index: indexKey, Flagged: unhealthyKey,
 		GuardField: "sub_state",
 		Fields: []pkg_valkey.FieldValue{
-			{Field: "sub_state", Value: write.State},
+			{Field: "sub_state", Value: string(write.State)},
 			{Field: "sub_error", Value: write.Error},
 			{Field: "sub_checked_at", Value: now},
 			{Field: "updated_at", Value: now},
 		},
-		Member: broadcasterID, Flag: write.unhealthy(), Protected: protected,
+		Member: broadcasterID, Flag: write.State.Unhealthy(), Protected: guarded,
 	}
 	applied, err := transition.Apply(ctx, r.client)
 	if err != nil || !applied {
@@ -383,7 +385,7 @@ type namedLock struct {
 }
 
 func (r *Registry) ClaimScopeNotice(ctx context.Context, broadcasterID string) (bool, error) {
-	key := "reauthScope:" + broadcasterID + ":" + twitchauth.SetVersion
+	key := "reauthScope:" + broadcasterID + ":" + twitchauth.SetVersion()
 	return r.acquireLock(ctx, namedLock{key: key, owner: pkg_valkey.ClaimValue}, scopeNoticeTTL)
 }
 

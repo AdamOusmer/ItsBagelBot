@@ -14,7 +14,8 @@ import { compareBytes, trimSpace } from './text';
 import { extractJson } from './rehearsal-json';
 import { CHAT_MODE_VALUES, type ChatModeValueRange } from './stream-types';
 import type { Action, Condition, Params } from './types';
-import type { ConditionOutcome, RehearsalContext, RehearsalScenario, RehearsalState } from './rehearsal-types';
+import type { ConditionOutcome, RehearsalContext, RehearsalRole, RehearsalScenario, RehearsalState } from './rehearsal-types';
+import { permIndex } from '../types';
 
 type Text = string;
 type Context = RehearsalContext;
@@ -145,7 +146,10 @@ export function expandTemplate(template: Text, context: Context): { text: Text; 
 }
 
 const expand = (value: unknown, context: Context): Text => expandTemplate(text(value), context).text;
-const ROLE_RANK: Readonly<Record<string, number>> = { viewer: 0, everyone: 0, sub: 1, vip: 2, mod: 3, lead_mod: 4, broadcaster: 5 };
+function roleAllows(role: RehearsalRole, level: string): boolean {
+  const held = permIndex(role === 'viewer' ? 'everyone' : role);
+  return held >= Math.max(0, permIndex(level));
+}
 const ORDER: Readonly<Record<string, (order: number) => boolean>> = {
   eq: (order) => order === 0, ne: (order) => order !== 0, gt: (order) => order > 0,
   gte: (order) => order >= 0, lt: (order) => order < 0, lte: (order) => order <= 0
@@ -301,7 +305,7 @@ function viewerComparison(_params: Params, context: Context): boolean {
 }
 
 const CONDITIONS: Readonly<Record<string, ConditionHandler>> = {
-  perm: (params, context) => ROLE_RANK[context.scenario.role ?? 'viewer']! >= (ROLE_RANK[text(params.level)] ?? 0),
+  perm: (params, context) => roleAllows(context.scenario.role ?? 'viewer', text(params.level)),
   users: userComparison,
   compare: (params, context) => comparePasses(text(params.op), expand(params.left, context), expand(params.right, context), params.ignore_case === true),
   var: variableComparison,

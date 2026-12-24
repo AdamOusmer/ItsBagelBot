@@ -27,7 +27,7 @@ import (
 
 type Feature func(r *routing.Router, s *services.Services)
 
-var AppFeatures = []Feature{
+var appFeatures = []Feature{
 	overview.Register,
 	commands.Register,
 	automations.Register,

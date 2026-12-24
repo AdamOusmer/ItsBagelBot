@@ -138,7 +138,7 @@ func historyPage(raw string) int {
 
 func pastWinners(ctx context.Context, svc *services.Services, userID, raw string) winnerHistory {
 	page := historyPage(raw)
-	limit := min(winnersPerPage+1, catalog.GiveawayLimits.GiveawayMaxRecentPage)
+	limit := min(winnersPerPage+1, catalog.GiveawayLimits().GiveawayMaxRecentPage)
 	winners, err := svc.PastWinners(ctx, userID, limit, (page-1)*winnersPerPage)
 	if err != nil {
 		return winnerHistory{Page: page, Winners: []any{}, Degraded: true}

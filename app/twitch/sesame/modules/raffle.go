@@ -13,12 +13,11 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	modcatalog "ItsBagelBot/pkg/catalog"
 )
 
-const raffleModuleName = engine.RaffleModuleName
-
 func Raffle(d engine.Deps) module.Module {
-	m := module.FromCatalog("raffle")
+	m := module.FromCatalog(modcatalog.ModRaffle)
 	m.Command("raffle").Run(raffleHandler(d, raffleCommands.dispatch))
 	m.Command("sraffle").Run(raffleHandler(d, raffleCommands.single))
 	m.Command("mraffle").Run(raffleHandler(d, raffleCommands.multi))

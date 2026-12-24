@@ -14,6 +14,8 @@
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { namespaceReplySamples, getI18n, type ChannelPointReward, type CounterScope } from '@bagel/kit';
+  import { MAX_REWARD_PROMPT, MAX_REWARD_TITLE } from '@bagel/kit/automations/limits';
+  import { COUNTER_NAME_MAX } from '@bagel/kit/validation';
   import ResponseEditor from '#lib/components/commands/ResponseEditor.svelte';
   import ChatPreview from '#lib/components/commands/ChatPreview.svelte';
   import HeldText from '#lib/components/shared/HeldText.svelte';
@@ -90,7 +92,7 @@
   <Field label={t('channelpoints.fieldTitle')} error={titleError} errorId="reward-title-err">
     <Input
       placeholder={t('channelpoints.fieldTitlePh')}
-      maxlength={45}
+      maxlength={MAX_REWARD_TITLE}
       required
       invalid={!!titleError}
       aria-invalid={titleError ? 'true' : undefined}
@@ -120,7 +122,7 @@
   </div>
 
   <Field label={t('channelpoints.fieldPrompt')} tag={t('common.optional')}>
-    <Input placeholder={t('channelpoints.fieldPromptPh')} maxlength={200} bind:value={draft.prompt} />
+    <Input placeholder={t('channelpoints.fieldPromptPh')} maxlength={MAX_REWARD_PROMPT} bind:value={draft.prompt} />
   </Field>
 
   <div class="check">
@@ -192,7 +194,7 @@
             >
               <Input
                 placeholder={t('channelpoints.fieldCounterPh')}
-                maxlength={64}
+                maxlength={COUNTER_NAME_MAX}
                 required={counterOn}
                 invalid={!!counterError}
                 aria-invalid={counterError ? 'true' : undefined}

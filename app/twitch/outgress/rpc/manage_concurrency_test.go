@@ -52,7 +52,7 @@ func TestSlowVerifyDoesNotBlockOtherChannelReads(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, reply.Found)
-	require.Equal(t, "ok", reply.Channel.SubState)
+	require.Equal(t, manage.SubOK, reply.Channel.SubState)
 }
 
 func TestChannelSetKeepsSubStateWrittenElsewhere(t *testing.T) {
@@ -70,7 +70,7 @@ func TestChannelSetKeepsSubStateWrittenElsewhere(t *testing.T) {
 	}{
 		{"is mod", reply.Channel.IsMod, true},
 		{"enabled", reply.Channel.Enabled, true},
-		{"sub state", reply.Channel.SubState, "failing"},
+		{"sub state", reply.Channel.SubState, manage.SubFailing},
 		{"sub error", reply.Channel.SubError, "missing: channel.cheer"},
 	} {
 		require.Equal(t, status.want, status.got, status.field)

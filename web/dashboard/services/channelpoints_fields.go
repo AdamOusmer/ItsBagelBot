@@ -21,14 +21,12 @@ const (
 	RewardCostMax     = 10_000_000
 	RewardCooldownMax = 604_800
 	RewardReplyMax    = 200
-
-	counterNameMax = 64
 )
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func NormalizeCounterName(value string) string {
-	return kit.UTF16Prefix(strings.ToLower(strings.TrimPrefix(importer.TrimJS(value), "!")), counterNameMax)
+	return kit.CounterName(importer.TrimJS(value))
 }
 
 func IsHexColor(value string) bool { return hexColor.MatchString(value) }

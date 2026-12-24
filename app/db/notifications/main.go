@@ -69,7 +69,7 @@ func main() {
 	svcboot.FatalIf(log, rpc.SubscribeConnection(wiring), "failed to subscribe connection rpc")
 	svcboot.FatalIf(log, rpc.SubscribeAdmin(wiring, adminCfg), "failed to subscribe admin rpc")
 
-	userPrefix := env.Get("NATS_NOTIFICATIONS_SUBJECT_PREFIX", "rpc.notifications")
+	userPrefix := conf.NotificationsPrefix.Get()
 	userCfg := rpc.UserConfig{
 		UserGetSubject: userGetSubject,
 		Prefix:         userPrefix,

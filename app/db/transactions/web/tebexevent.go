@@ -78,6 +78,8 @@ var (
 	errPaymentUserMissing  = errors.New("payment user id missing")
 )
 
+const eventDisputeWon = "payment.dispute.won"
+
 var billingEventActions = map[string]struct {
 	action billingrpc.Action
 	notify bool
@@ -87,7 +89,7 @@ var billingEventActions = map[string]struct {
 	"recurring-payment.renewed":                {billingrpc.ActionActivate, true},
 	"recurring-payment.cancellation.requested": {billingrpc.ActionCancelRequested, false},
 	"recurring-payment.cancellation.aborted":   {billingrpc.ActionCancelAborted, false},
-	"payment.dispute.won":                      {billingrpc.ActionCancelAborted, false},
+	eventDisputeWon:                            {billingrpc.ActionCancelAborted, false},
 	"recurring-payment.ended":                  {billingrpc.ActionRevoke, false},
 	"payment.refunded":                         {billingrpc.ActionRevoke, false},
 	"payment.dispute.opened":                   {billingrpc.ActionRevoke, false},

@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -38,7 +40,7 @@ func TestLifecycleActivityRequiresEnabledViewerFeature(t *testing.T) {
 		{"enabled silent feature", "channel.subscribe", true, false, true},
 		{"disabled feature", "channel.subscribe", false, false, false},
 		{"failed feature", "channel.subscribe", true, true, false},
-		{"unused raw chat", chatType, true, false, false},
+		{"unused raw chat", eventsub.ChatMessage, true, false, false},
 		{"stream ordering handled by projector", "stream.online", true, false, false},
 		{"scheduled work", "timer.fired", true, false, false},
 	} {

@@ -140,9 +140,7 @@ func TestPostBucketDenialAnswersLimited(t *testing.T) {
 }
 
 func TestPostHostileTargetsAreDenied(t *testing.T) {
-	core.SetSSRFCheckForTests(true)
-	t.Cleanup(func() { core.SetSSRFCheckForTests(false) })
-	h := newHarness(t)
+	h := newGatedHarness(t)
 
 	for _, target := range []string{"https://127.0.0.1/x", "https://169.254.169.254/x", "https://10.9.9.9/x", "https://[::1]/x", "https://localhost/x"} {
 		assert.Equal(t, gossiprpc.FetchDenied, callPost(t, h, postRequest(target, "x")).Status, target)

@@ -100,7 +100,7 @@ func applySimpleText(op string, in TextOperands) (string, error) {
 	case TextOpReplace:
 		return replaceAll(in), nil
 	case TextOpContains:
-		return strconv.FormatBool(ComparePasses(CompareContains, in.Input, in.Arg1, false)), nil
+		return strconv.FormatBool(CompareCondition{Left: in.Input, Op: CompareContains, Right: in.Arg1}.Passes()), nil
 	case TextOpURLEncode:
 		return url.QueryEscape(in.Input), nil
 	case TextOpCount:

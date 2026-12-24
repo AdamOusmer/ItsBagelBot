@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
@@ -22,7 +23,7 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const section = "modules"
+const section = kit.SectionModules
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/modules", Index)

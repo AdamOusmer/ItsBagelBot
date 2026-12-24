@@ -19,6 +19,7 @@ import (
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/rpc/giveaways"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/crypto"
@@ -77,7 +78,7 @@ func main() {
 		Client: client, Packer: packer, MarketingMAC: marketingMAC, Pub: h.Publisher(n.Pub), App: core.NR, Log: log,
 	})
 	repo.SetAnalytics(recorder)
-	repo.SetAdminAuth(adminauth.New(n.RPC, adminauth.Config{AuthPrefix: env.Get("NATS_ADMIN_AUTH_SUBJECT_PREFIX", adminauth.DefaultAuthPrefix), AuditPrefix: env.Get("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix)}))
+	repo.SetAdminAuth(adminauth.New(n.RPC, adminauth.Config{}))
 	repo.SetDeviceAuthSigner(loadDeviceAuthSigner(log))
 	levels := analytics.NewLevelSource(analytics.Owner{Service: serviceName, Owned: ownedAccountLevels(), Seed: repo.AnalyticsSeed})
 	repo.SetInvalidationConn(n.RPC)
@@ -180,26 +181,26 @@ func (s rpcSubjects) logReady(log *zap.Logger) {
 func subscribeRPCs(wiring rpc.Wiring, log *zap.Logger) rpcSubjects {
 
 	s := rpcSubjects{
-		dashboard:  env.Get("NATS_DASHBOARD_SUBJECT_PREFIX", "rpc.dashboard"),
-		admin:      env.Get("NATS_ADMIN_USER_SUBJECT_PREFIX", "rpc.admin.user"),
+		dashboard:  conf.DashboardPrefix.Get(),
+		admin:      conf.AdminUserPrefix.Get(),
 		billing:    conf.BillingApplySubject.Get(),
 		projection: conf.ProjectionUsersSubject.Get(),
-		giveaway:   env.Get("NATS_INTERNAL_USERS_GIVEAWAY_SUBJECT_PREFIX", "rpc.internal.users.giveaway"),
+		giveaway:   giveaways.UsersPrefix,
 		device:     env.Get("NATS_DASHBOARD_DEVICE_SUBJECT_PREFIX", "rpc.dashboard.device"),
-		marketing:  env.Get("NATS_INTERNAL_USERS_MARKETING_SUBJECT_PREFIX", usersrpc.MarketingSubjectPrefix),
-		campaigns:  env.Get("NATS_ADMIN_MARKETING_SUBJECT_PREFIX", usersrpc.CampaignSubjectPrefix),
+		marketing:  conf.UsersMarketingPrefix.Get(),
+		campaigns:  conf.AdminMarketingPrefix.Get(),
 	}
 
 	svcboot.FatalIf(log, rpc.SubscribeDashboard(wiring, s.dashboard), "failed to subscribe dashboard rpc")
 	adminCfg := rpc.AdminConfig{
-		AuthPrefix:         env.Get("NATS_ADMIN_AUTH_SUBJECT_PREFIX", adminauth.DefaultAuthPrefix),
-		BotUserID:          strings.TrimSpace(env.Get("TWITCH_BOT_USER_ID", "")),
+		AuthPrefix:         conf.AdminAuthPrefix.Get(),
+		BotUserID:          conf.BotUserID(),
 		Prefix:             s.admin,
 		InternalGetSubject: conf.UsersGetSubject.Get(),
 	}
 	svcboot.FatalIf(log, rpc.SubscribeAdmin(wiring, adminCfg), "failed to subscribe admin rpc")
 	svcboot.FatalIf(log, rpc.SubscribeBilling(wiring, s.billing), "failed to subscribe billing rpc")
-	svcboot.FatalIf(log, rpc.SubscribeGiveaways(wiring, s.giveaway), "failed to subscribe giveaway rpc")
+	svcboot.FatalIf(log, rpc.SubscribeGiveaways(wiring), "failed to subscribe giveaway rpc")
 	svcboot.FatalIf(log, rpc.SubscribeMarketing(wiring, s.marketing), "failed to subscribe marketing rpc")
 	campaignCfg := rpc.CampaignConfig{AuthPrefix: adminCfg.AuthPrefix, Prefix: s.campaigns}
 	svcboot.FatalIf(log, rpc.SubscribeCampaigns(wiring, campaignCfg), "failed to subscribe campaign rpc")
@@ -212,7 +213,7 @@ func subscribeRPCs(wiring rpc.Wiring, log *zap.Logger) rpcSubjects {
 		"failed to subscribe tokens rpc")
 	svcboot.FatalIf(log, rpc.SubscribeCounts(wiring, env.Get("NATS_INTERNAL_USERS_COUNTS_SUBJECT", "rpc.internal.users.counts.get")),
 		"failed to subscribe counts rpc")
-	svcboot.FatalIf(log, rpc.SubscribeDelegation(wiring, env.Get("NATS_DELEGATION_SUBJECT_PREFIX", "rpc.delegation")),
+	svcboot.FatalIf(log, rpc.SubscribeDelegation(wiring, conf.DelegationPrefix.Get()),
 		"failed to subscribe delegation rpc")
 	svcboot.FatalIf(log, rpc.SubscribeAlpha(wiring, usersrpc.AlphaCheckSubject), "failed to subscribe alpha rpc")
 	svcboot.FatalIf(log, rpc.SubscribeVoice(wiring, usersrpc.VoiceCheckSubject, usersrpc.VoiceRecordSubject), "failed to subscribe voice rpc")

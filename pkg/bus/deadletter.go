@@ -40,12 +40,16 @@ func deadLetterSubject(subject string) string {
 }
 
 func deadLettersStream(stream string) bool {
-	switch stream {
-	case DataStream.Name, TwitchIngressPremiumStream.Name, TwitchIngressStandardStream.Name, TwitchIngressStream.Name:
-		return true
-	default:
-		return false
+	return dataStreamNamed(stream).deadLetters
+}
+
+func dataStreamNamed(name string) StreamSpec {
+	for _, spec := range dataStreams() {
+		if spec.Name == name {
+			return spec
+		}
 	}
+	return StreamSpec{}
 }
 
 func (s *concurrentDurableSubscriber) terminate(msg *nats.Msg, reason deadLetterReason) {
@@ -96,20 +100,11 @@ func (s *concurrentDurableSubscriber) retryDeadLetter(msg *nats.Msg, publishErr 
 
 func (s *concurrentDurableSubscriber) logDeadLetterExpiry(msg *nats.Msg) {
 	storedAt := jetStreamStoredAt(msg.Reply)
-	if storedAt.IsZero() || time.Since(storedAt)+deadLetterRetryDelay+deadLetterPublishTimeout < sourceMaxAge(s.stream) {
+	if storedAt.IsZero() || time.Since(storedAt)+deadLetterRetryDelay+deadLetterPublishTimeout < dataStreamNamed(s.stream).MaxAge {
 		return
 	}
 	s.log.Error("source message approaching MaxAge without a dead letter",
 		zap.String("subject", msg.Subject), zap.String("consumer", s.consumer), zap.Time("stored_at", storedAt))
-}
-
-func sourceMaxAge(stream string) time.Duration {
-	for _, spec := range DataStreams {
-		if spec.Name == stream {
-			return spec.MaxAge
-		}
-	}
-	return 0
 }
 
 func (s *concurrentDurableSubscriber) deadLetter(msg *nats.Msg, reason deadLetterReason) error {

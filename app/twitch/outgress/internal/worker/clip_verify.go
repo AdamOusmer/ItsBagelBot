@@ -13,6 +13,7 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 
@@ -59,6 +60,7 @@ type clipProbe struct {
 	clipper       string
 	clipID        string
 	quiet         bool
+	fence         admissionFence
 }
 
 func (w *Worker) verifyClipPublished(ctx context.Context, probe clipProbe) {
@@ -70,7 +72,7 @@ func (w *Worker) verifyClipPublished(ctx context.Context, probe clipProbe) {
 	if probe.quiet {
 		return
 	}
-	if err := w.sendBotChat(ctx, probe.broadcasterID, clipFailedText(probe.clipper), admissionFence{}); err != nil {
+	if err := w.sendBotChat(ctx, probe.broadcasterID, clipFailedText(probe.clipper), probe.fence); err != nil {
 		w.log.Warn("clip failure notice not sent",
 			zap.String("broadcaster_id", probe.broadcasterID), zap.Error(err))
 	}
@@ -82,7 +84,7 @@ func (w *Worker) clipConfirmedAbsent(ctx context.Context, probe clipProbe, first
 }
 
 func (w *Worker) clipAbsentAfter(ctx context.Context, probe clipProbe, wait time.Duration) bool {
-	if !sleepCtx(ctx, wait) {
+	if utils.Sleep(ctx, wait) != nil {
 		return false
 	}
 	absent, err := w.clipAbsent(ctx, probe)

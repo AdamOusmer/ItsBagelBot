@@ -37,6 +37,7 @@
     actionPayload,
     type ActionOk
   } from '@bagel/kit';
+  import { MOD } from '@bagel/kit/catalog';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import LightArt from '@bagel/ui/drawings/LightArt.svelte';
   import GoveeLightRow from '#lib/components/govee/GoveeLightRow.svelte';
@@ -343,7 +344,7 @@
   <GoveeSetup name={data.displayName} devices={deferred(data.devices)} onFinish={() => (setupOpen = false)} />
 {:else}
 <section class="screen active govee" aria-label={t('govee.eyebrow')} use:warmOnIntent={[loadGoveeRewardEditor]}>
-  <ModulePageHead id="govee" description={t('govee.description')}>
+  <ModulePageHead id={MOD.govee} description={t('govee.description')}>
     {t('govee.titlePre')} <em>{t('govee.titleEm')}</em>
     {#snippet trailing()}
       <MasterToggle

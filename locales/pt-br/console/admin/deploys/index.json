@@ -77,7 +77,6 @@
   "cancelRequested": "Cancelamento solicitado. A execução para no próximo ponto seguro.",
   "stages": "Etapas",
   "attempt": "tentativa {n}",
-  "needsApproval": "Precisa de aprovação: {reason}",
   "actionFailed": "A ação não foi concluída.",
   "rollbackTitle": "Reverter o cluster?",
   "rollbackBody": "Inicia uma nova execução que fixa as imagens de {version} e implanta cada serviço alterado.",

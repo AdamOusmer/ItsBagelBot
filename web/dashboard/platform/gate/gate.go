@@ -33,8 +33,8 @@ func DelegateCanOpen(def catalog.ModuleDef, s *session.Session) bool {
 	return kit.DelegatesTo(def, s.Sections)
 }
 
-func GateSection(s *session.Session, section string) *web.Response {
-	if delegating(s) && !slices.Contains(s.Sections, section) {
+func GateSection(s *session.Session, section kit.Section) *web.Response {
+	if delegating(s) && !slices.Contains(s.Sections, string(section)) {
 		return web.Redirect("/")
 	}
 	return nil
@@ -49,7 +49,7 @@ func GateModulePage(s *session.Session, moduleID string) *web.Response {
 }
 
 func IsPremium(state services.AccountState) bool {
-	return state.Status == "vip" || state.Status == "paid"
+	return state.Status.Premium()
 }
 
 func AccountPremium(ctx context.Context, svc *services.Services, userID string) bool {

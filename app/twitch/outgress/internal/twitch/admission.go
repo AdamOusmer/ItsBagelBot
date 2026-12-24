@@ -6,8 +6,9 @@ package twitch
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"time"
+
+	"ItsBagelBot/internal/domain/rpc/manage"
 )
 
 // AdmissionError carries scheduling information without exposing provider
@@ -17,11 +18,11 @@ type AdmissionError struct {
 	Provider bool
 	// ProviderObserved means the header-time observer persisted this reset.
 	ProviderObserved bool
-	Code             string
+	Code             manage.ChattersCode
 	RetryAt          time.Time
 }
 
-func (e *AdmissionError) Error() string { return "Twitch request admission: " + e.Code }
+func (e *AdmissionError) Error() string { return "Twitch request admission: " + string(e.Code) }
 
 type attemptAdmissionKey struct{}
 type AttemptAdmission func(context.Context, string) error
@@ -62,7 +63,7 @@ func observeAttempt(ctx context.Context, res *http.Response) error {
 	if !observesProviderReset(ctx) {
 		return nil
 	}
-	return &AdmissionError{Provider: true, Code: "rate_limited", RetryAt: providerResetHeader(res)}
+	return &AdmissionError{Provider: true, Code: manage.ChattersRateLimited, RetryAt: resetAt(res)}
 }
 func observesProviderReset(ctx context.Context) bool {
 	if _, ok := ctx.Value(attemptAdmissionKey{}).(AttemptAdmission); ok {
@@ -70,16 +71,6 @@ func observesProviderReset(ctx context.Context) bool {
 	}
 	_, ok := ctx.Value(providerResetObserverKey{}).(ProviderResetObserver)
 	return ok
-}
-func providerResetHeader(res *http.Response) time.Time {
-	seconds, err := strconv.ParseInt(res.Header.Get("Ratelimit-Reset"), 10, 64)
-	if err != nil {
-		return time.Now().Add(time.Second)
-	}
-	if seconds <= 0 {
-		return time.Now().Add(time.Second)
-	}
-	return time.Unix(seconds, 0)
 }
 
 // ProviderResetObserver receives a real HTTP429 at headers, before body cleanup.

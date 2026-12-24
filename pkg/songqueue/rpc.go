@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/valkey"
 
@@ -108,7 +109,7 @@ func (c Client) Add(ctx context.Context, id uint64, e SongEntry, l SongQueueLimi
 		return r.Position, err
 	}
 	if errors.Is(err, nats.ErrNoResponders) && e.Reward == nil {
-		return 0, bus.RPCReplyError{Message: "could not reach Spotify"}
+		return 0, bus.RPCReplyError{Message: gossiprpc.RefusalSpotifyUnreachable}
 	}
 	pos, checkErr := c.ResolveAdmission(ctx, AdmissionKey{Channel: id, RequestID: e.RequestID})
 	if pos > 0 || checkErr != nil {

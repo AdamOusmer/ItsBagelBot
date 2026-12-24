@@ -18,6 +18,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -97,7 +98,7 @@ func (r *queueRig) replica(opts queueRigOptions, autos []automation.Automation) 
 		d.Automations.durableTiming = *opts.durable
 	}
 	if d.Proj == nil {
-		d.Proj = fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}
+		d.Proj = fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}
 	}
 	if d.Cooldown == nil {
 		d.Cooldown = NoopCooldown{}
@@ -429,7 +430,7 @@ func TestRunQueueReseatsAWaiterWhoseSeatWasLost(t *testing.T) {
 }
 
 func TestRunQueueReleasesWhenPremiumLapses(t *testing.T) {
-	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}}
+	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}}
 	reader.premium.Store(true)
 	rig := newQueueRig(t, queueRigOptions{lease: queueLongHold, proj: reader, mods: betaAutoModule},
 		queued("paused", queueName, delayMS(40), chat("late")),

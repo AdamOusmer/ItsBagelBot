@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"ItsBagelBot/pkg/catalog"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 )
 
@@ -27,7 +28,7 @@ func (s *ValkeyLoyaltyClock) AccrualHealth(ctx context.Context, broadcasterID ui
 	if !live {
 		return AccrualOffline
 	}
-	_, state, _ := (ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: LoyaltyModuleName, Absent: ModuleOff}).Resolve(ctx)
+	_, state, _ := (ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: catalog.ModLoyalty, Absent: ModuleOff}).Resolve(ctx)
 	if state != ModuleOn {
 		return AccrualStalled
 	}

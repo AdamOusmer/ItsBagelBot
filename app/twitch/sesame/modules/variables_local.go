@@ -103,7 +103,7 @@ func followedAt(ctx context.Context, d engine.Deps, c *module.Context) (time.Tim
 		return time.Time{}, nil
 	}
 	result, err := d.Followage.Lookup(ctx, engine.FollowageQuery{
-		BroadcasterID: c.Env.BroadcasterUserID, TargetID: c.Env.ChatterUserID, TargetLogin: c.Env.ChatterUserLogin, Trial: c.Env.Origin == "trial",
+		BroadcasterID: c.Env.BroadcasterUserID, TargetID: c.Env.ChatterUserID, TargetLogin: c.Env.ChatterUserLogin, Trial: c.Env.Trial(),
 	})
 	if !result.UserFound || !result.Following {
 		return time.Time{}, err
@@ -208,7 +208,7 @@ func songVariables(d engine.Deps) variableRead {
 	warn := newSpotifyWarnThrottle()
 	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL)
 	return func(ctx context.Context, c *module.Context) (map[string]string, error) {
-		qc, ok := newSongQueueCmd(d, c, songQueueLog(d), warn)
+		qc, ok := newSongQueueCmd(d, c, moduleLog(d), warn)
 		if !ok {
 			return nil, nil
 		}

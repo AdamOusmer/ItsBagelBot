@@ -2,6 +2,7 @@ package worker
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
 	"context"
@@ -18,7 +19,7 @@ func (w *Worker) observeGrant(ctx context.Context, observation grantObservation)
 	if err != nil {
 		return nil
 	}
-	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if bus.NotFoundReply(err) {
 		return nil
 	}
@@ -41,9 +42,10 @@ func (w *Worker) observeGrant(ctx context.Context, observation grantObservation)
 }
 
 type grantObservation struct {
-	userID, action, eventID string
-	observedAt              time.Time
-	provider                bool
+	userID, eventID string
+	action          usersrpc.LifecycleAction
+	observedAt      time.Time
+	provider        bool
 }
 
 func (o grantObservation) timestamp() (time.Time, bool) {
@@ -71,7 +73,7 @@ func grantObservationMatches(ctx context.Context, at time.Time, current usersrpc
 	}
 	return fence.generation == current.State.AdmissionGeneration
 }
-func (w *Worker) reconcileGrantChange(ctx context.Context, uid uint64, action string, changed usersrpc.LifecycleReply) error {
+func (w *Worker) reconcileGrantChange(ctx context.Context, uid uint64, action usersrpc.LifecycleAction, changed usersrpc.LifecycleReply) error {
 	if changed.State.RuntimeState == lifecycle.Recovering {
 		return w.recoverLifecycle(ctx, uid, changed)
 	}
@@ -84,8 +86,8 @@ func (w *Worker) reconcileGrantChange(ctx context.Context, uid uint64, action st
 	return w.reconcileControlRepair(ctx, usersrpc.LifecycleWork{UserID: uid, AccountCreatedAt: changed.AccountCreatedAt, State: changed.State})
 }
 
-func grantEnrolls(action string, changed usersrpc.LifecycleReply) bool {
-	if action != "grant_restored" {
+func grantEnrolls(action usersrpc.LifecycleAction, changed usersrpc.LifecycleReply) bool {
+	if action != usersrpc.LifecycleGrantRestored {
 		return false
 	}
 	if !changed.TermsAccepted {
@@ -96,7 +98,7 @@ func grantEnrolls(action string, changed usersrpc.LifecycleReply) bool {
 
 // A redelivered grant no longer applies, so pending must be stored first for the unhealthy sweep to finish a failed enrollment.
 func (w *Worker) enrollAfterGrant(ctx context.Context, broadcasterID string) error {
-	if err := w.registry.SetSubState(ctx, broadcasterID, subStatePending, ""); err != nil {
+	if err := w.registry.SetSubState(ctx, broadcasterID, manage.SubPending, ""); err != nil {
 		return err
 	}
 	e, err := w.currentEnrollment(ctx, broadcasterID)

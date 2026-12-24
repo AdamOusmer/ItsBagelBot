@@ -11,7 +11,7 @@ import type { VariableDef } from './types';
 // view declaring a field supplies its short spelling; every view also has an
 // explicit spelling so overlapping fields remain accessible.
 export const MODULE_VARIABLE_SPECS = MODULE_CATALOG.map((mod) => ({
-  id: mod.id,
+  id: mod.id as string,
   label: mod.label,
   groups: replyVariableGroups(mod)
 }));
@@ -74,7 +74,7 @@ for (const mod of MODULE_VARIABLE_SPECS) {
     } else {
       const publicGroup = { ...group, messageKey: group.messageKey, fields: Object.keys(group.samples) };
       // The short raffle facts describe the current raffle; winner facts stay explicit.
-      if (mod.id === 'raffle' && group.name === 'status') mod.groups.unshift(publicGroup);
+      if (mod.id === MOD.raffle && group.name === 'status') mod.groups.unshift(publicGroup);
       else mod.groups.push(publicGroup);
     }
   }

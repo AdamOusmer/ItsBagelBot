@@ -29,16 +29,6 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	nodeRegion string
-	nodeName   string
-)
-
-func SetNodeIdentity(region, host string) {
-	nodeRegion = region
-	nodeName = host
-}
-
 type Lane int
 
 const (
@@ -80,6 +70,8 @@ type Worker struct {
 	actions     action.Registry
 	userIDs     *cache.Cache[string]
 	staleDrops  atomic.Uint64
+	region      string
+	host        string
 
 	modVerifier *ModVerifier
 	reauth      *ReauthNotifier
@@ -113,6 +105,8 @@ type Config struct {
 	Lane        Lane
 	Batch       BatchStore
 	UserIDs     *cache.Cache[string]
+	Region      string
+	Host        string
 
 	LoadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
@@ -145,6 +139,8 @@ func New(cfg Config) *Worker {
 		lane:       cfg.Lane,
 		batch:      cfg.Batch,
 		userIDs:    userIDs,
+		region:     cfg.Region,
+		host:       cfg.Host,
 		clipVerify: make(chan struct{}, clipVerifySlots),
 		tokenWarm:  make(chan struct{}, tokenWarmSlots),
 

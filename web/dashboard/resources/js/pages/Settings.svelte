@@ -38,7 +38,8 @@
   import { replayWithdrawn, withdrawReplay } from '#lib/session-replay';
   import { SITE } from '@bagel/kit/site-links';
   import { PAGE_ACTION, PAGE_DELAYED, PAGE_HINT, PAGE_HREF, PAGE_LABEL, PAGE_TOAST_OFF, PAGE_TOAST_ON, PUBLIC_PAGES, pageScope, type PublicPage } from '#lib/public-pages';
-  import type { DelegationGrant, DeviceGrantView, NotificationWire } from '#lib/wire/settings';
+  import type { DelegationGrant, DeviceGrantView } from '#lib/wire/settings';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import type { FetchKeyView } from '#lib/wire/commands';
 
   let data = $props();

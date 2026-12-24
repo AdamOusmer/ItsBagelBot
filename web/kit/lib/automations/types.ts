@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import type { Perm } from '../types';
+
 export type Params = Record<string, unknown>;
 
 export interface Trigger {
@@ -60,7 +62,6 @@ export interface SummariesReply extends Refusal {
 export type MatchMode ='start' | 'exact' | 'anywhere' | 'regex';
 export type CommandSource = 'chat' | 'sub_message';
 export type CompareOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte';
-export type PermLevel = 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
 export type AnnounceColor = '' | 'primary' | 'blue' | 'green' | 'orange' | 'purple';
 
 export interface CommandTrigger {
@@ -98,7 +99,7 @@ export interface RewardTrigger {
 export type EmptyParams = Record<string, never>;
 
 export interface PermCondition {
-  level: PermLevel;
+  level: Perm;
 }
 
 export interface UsersCondition {

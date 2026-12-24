@@ -5,7 +5,6 @@ package automations_test
 
 import (
 	"net/url"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -14,20 +13,8 @@ import (
 
 	"go.laravel.com/webtest"
 
-	"ItsBagelBot/web/dashboard/handlers/automations"
-	"ItsBagelBot/web/dashboard/routes"
 	"ItsBagelBot/web/dashboard/tests"
 )
-
-func init() {
-	want := reflect.ValueOf(automations.Register).Pointer()
-	for _, feature := range routes.AppFeatures {
-		if reflect.ValueOf(feature).Pointer() == want {
-			return
-		}
-	}
-	routes.AppFeatures = append(routes.AppFeatures, automations.Register)
-}
 
 func premiumRig(t *testing.T) *tests.Rig {
 	t.Helper()

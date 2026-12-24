@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
+
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 type SubSpec struct {
@@ -23,21 +26,21 @@ func ChannelSubscriptions(broadcasterID, botID string) []SubSpec {
 	specs := make([]SubSpec, 0, 17)
 
 	specs = append(specs,
-		SubSpec{"stream.online", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"stream.offline", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.update", "2", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.raid", "1", map[string]string{"to_broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.subscribe", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.subscription.gift", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.subscription.message", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.cheer", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		SubSpec{"channel.follow", "2", map[string]string{"broadcaster_user_id": broadcasterID, "moderator_user_id": broadcasterID}},
-		SubSpec{UserUpdateType, "1", map[string]string{"user_id": broadcasterID}},
+		SubSpec{eventsub.StreamOnline, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.StreamOffline, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelUpdate, "2", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelRaid, "1", map[string]string{"to_broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelSubscribe, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelSubGift, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelSubMessage, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelCheer, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		SubSpec{eventsub.ChannelFollow, "2", map[string]string{"broadcaster_user_id": broadcasterID, "moderator_user_id": broadcasterID}},
+		SubSpec{eventsub.UserUpdate, "1", map[string]string{"user_id": broadcasterID}},
 	)
 
 	controls := []SubSpec{
-		{"channel.ban", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		{"channel.unban", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		{eventsub.ChannelBan, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		{eventsub.ChannelUnban, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
 	}
 	specs = append(specs[:4], append(controls, specs[4:]...)...)
 	if botID != "" {
@@ -56,21 +59,15 @@ func ControlSubscriptions(specs []SubSpec) []SubSpec {
 	controls := make([]SubSpec, 0, 2)
 	for _, spec := range specs {
 		switch spec.Type {
-		case "channel.ban", "channel.unban":
+		case eventsub.ChannelBan, eventsub.ChannelUnban:
 			controls = append(controls, spec)
 		}
 	}
 	return controls
 }
 
-const (
-	ChatMessageType      = "channel.chat.message"
-	ChatNotificationType = "channel.chat.notification"
-	UserUpdateType       = "user.update"
-)
-
 var botChatTypes = []string{
-	ChatNotificationType, "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear", ChatMessageType,
+	eventsub.ChatNotification, eventsub.ChatMessageDelete, eventsub.ChatClearUserMessages, eventsub.ChatClear, eventsub.ChatMessage,
 }
 
 func (s SubSpec) BotChat() bool {
@@ -79,9 +76,9 @@ func (s SubSpec) BotChat() bool {
 
 func ChannelOptionalSubscriptions(broadcasterID string) []SubSpec {
 	return []SubSpec{
-		{"channel.unban_request.create", "1", map[string]string{"broadcaster_user_id": broadcasterID, "moderator_user_id": broadcasterID}},
-		{"channel.channel_points_custom_reward_redemption.add", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
-		{"channel.ad_break.begin", "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		{eventsub.ChannelUnbanRequest, "1", map[string]string{"broadcaster_user_id": broadcasterID, "moderator_user_id": broadcasterID}},
+		{eventsub.RewardRedemption, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
+		{eventsub.ChannelAdBreakBegin, "1", map[string]string{"broadcaster_user_id": broadcasterID}},
 	}
 }
 
@@ -89,9 +86,9 @@ type ConduitID string
 
 func ClientSubscriptions(clientID string, conduit ConduitID) []SubSpec {
 	return []SubSpec{
-		{"user.authorization.grant", "1", map[string]string{"client_id": clientID}},
-		{"user.authorization.revoke", "1", map[string]string{"client_id": clientID}},
-		{"conduit.shard.disabled", "1", map[string]string{"client_id": clientID, "conduit_id": string(conduit)}},
+		{eventsub.UserAuthorizationGrant, "1", map[string]string{"client_id": clientID}},
+		{eventsub.UserAuthorizationRevoke, "1", map[string]string{"client_id": clientID}},
+		{eventsub.ConduitShardDisabled, "1", map[string]string{"client_id": clientID, "conduit_id": string(conduit)}},
 	}
 }
 
@@ -127,6 +124,7 @@ type EventSubEntry struct {
 	Transport struct {
 		Method    string `json:"method"`
 		ConduitID string `json:"conduit_id"`
+		SessionID string `json:"session_id"`
 	} `json:"transport"`
 	Condition struct {
 		BroadcasterUserID   string `json:"broadcaster_user_id"`
@@ -165,8 +163,12 @@ func (c *Client) ListEventSubs(ctx context.Context, userID, cursor string) ([]Ev
 }
 
 func (c *Client) DeleteEventSub(ctx context.Context, id string) error {
+	return c.deleteEventSub(ctx, appTarget(), id)
+}
 
-	res, err := c.Do(ctx, http.MethodDelete, "/helix/eventsub/subscriptions?id="+url.QueryEscape(id), nil)
+func (c *Client) deleteEventSub(ctx context.Context, target helixTarget, id string) error {
+	res, err := c.ExecuteAs(ctx, target.identity, target.broadcasterID,
+		HelixCall{Method: http.MethodDelete, Endpoint: "/helix/eventsub/subscriptions?id=" + url.QueryEscape(id)})
 	if err != nil {
 		return err
 	}
@@ -182,13 +184,31 @@ type StatusError struct {
 	Status int
 	Op     string
 	Body   string
+	reset  time.Time
 }
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s returned %d: %s", e.Op, e.Status, e.Body)
 }
 
+func (e *StatusError) ExpectedNack() bool { return e.Status == http.StatusTooManyRequests }
+
+func (e *StatusError) RetryAfter() time.Duration {
+	if e.reset.IsZero() {
+		return 0
+	}
+	return time.Until(e.reset)
+}
+
 func statusError(res *http.Response, op string) error {
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
-	return &StatusError{Status: res.StatusCode, Op: op, Body: string(body)}
+	return newStatusError(res, op, body)
+}
+
+func newStatusError(res *http.Response, op string, body []byte) *StatusError {
+	se := &StatusError{Status: res.StatusCode, Op: op, Body: string(body)}
+	if res.StatusCode == http.StatusTooManyRequests {
+		se.reset = resetAt(res)
+	}
+	return se
 }

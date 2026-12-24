@@ -11,6 +11,13 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
+func TestMarketingSubjectFollowsTheUsersServicePrefix(t *testing.T) {
+	env := config.NewEnv(map[string]string{"NATS_INTERNAL_USERS_MARKETING_SUBJECT_PREFIX": "moved"})
+	if got := services.LoadConfig(env).Subjects.UsersMarketing; got != "moved" {
+		t.Fatalf("marketing subject = %q, want moved", got)
+	}
+}
+
 func TestReplayReadsTheDeployedNewRelicKeys(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"NR_ACCOUNT_ID":             "3823179",

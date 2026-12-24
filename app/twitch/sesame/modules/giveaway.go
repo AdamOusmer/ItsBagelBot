@@ -13,10 +13,11 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
+	"ItsBagelBot/pkg/catalog"
 )
 
 func Giveaway(d engine.Deps) module.Module {
-	m := module.FromCatalog(engine.GiveawayModuleName)
+	m := module.FromCatalog(catalog.ModGiveaway)
 	m.Command("giveaway").Run(giveawayHandler(d, giveawayCommands.dispatch))
 	m.Command("reroll").Run(giveawayHandler(d, giveawayCommands.reroll))
 	return m.Build()

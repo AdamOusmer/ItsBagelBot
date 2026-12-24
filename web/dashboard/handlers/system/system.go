@@ -14,7 +14,6 @@ import (
 
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
-	"go.laravel.com/cookie"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/vite"
@@ -23,7 +22,6 @@ import (
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/cookies"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/services"
@@ -186,7 +184,7 @@ func Lang(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return res.WithCookie(cookie.New(kit.LocaleCookie, chosen, cookies.Year))
+	return res.WithCookie(kit.NewLocaleCookie(r, chosen))
 }
 
 func LoginPage(r *web.Request) *web.Response {

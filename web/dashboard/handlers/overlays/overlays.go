@@ -110,7 +110,7 @@ func spotifyLibrary(r *web.Request, cur *session.Session, props inertia.Props) {
 	props["category"] = "spotify"
 	props["spotify"] = songqueue.SetupProps(r, services.From(r.Context()), cur.EffectiveID())
 	style := overlaysrpc.SongStyle(r.URL.Query().Get("style"))
-	if slices.Contains(overlaysrpc.SongStyles, style) {
+	if slices.Contains(overlaysrpc.SongStyles(), style) {
 		props["selectedStyle"] = style
 	}
 }

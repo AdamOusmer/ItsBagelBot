@@ -2,6 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { UserStats } from '@bagel/kit';
+import type { SubState } from '@bagel/kit/connection-state';
 import type { MONTHLY_VOICE_MINUTES } from '@bagel/kit/voice-plan';
 import type { UserState } from '#lib/components/users/user-state';
 
@@ -57,7 +58,7 @@ export type SubVerification = {
 };
 
 export type ChannelSubState = {
-  state: 'ok' | 'pending' | 'failing' | 'revoked' | 'chat_banned' | 'unknown';
+  state: Exclude<SubState, 'unenrolled'>;
   error: string;
   checkedAt: string | null;
   verification?: SubVerification;

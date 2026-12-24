@@ -10,8 +10,6 @@ import (
 	"ItsBagelBot/pkg/tzname"
 )
 
-const TimeModuleName = "time"
-
 type TimeModuleConfig struct {
 	Timezone      string `json:"timezone"`
 	Format        string `json:"format"`

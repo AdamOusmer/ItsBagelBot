@@ -84,8 +84,7 @@ export const RUN_STATE_KEY: Record<RunState, string> = {
   waiting: 'admin.deploys.runState.waiting',
   succeeded: 'admin.deploys.runState.succeeded',
   failed: 'admin.deploys.runState.failed',
-  cancelled: 'admin.deploys.runState.cancelled',
-  verify_failed: 'admin.deploys.runState.verify_failed'
+  cancelled: 'admin.deploys.runState.cancelled'
 };
 
 export const STEP_STATE_KEY: Record<StageState, string> = {
@@ -110,8 +109,7 @@ const RUN_TONE: Record<RunState, Tone> = {
   waiting: 'warning',
   succeeded: 'success',
   failed: 'danger',
-  cancelled: 'neutral',
-  verify_failed: 'danger'
+  cancelled: 'neutral'
 };
 
 const STAGE_TONE: Record<StageState, Tone> = {
@@ -212,16 +210,11 @@ export function failedStage(run: DeployRun): DeployStage | undefined {
   return run.stages.find((s) => s.state === 'failed');
 }
 
-export function approvalStage(run: DeployRun): DeployStage | undefined {
-  return run.stages.find((s) => Boolean(s.needs_approval));
-}
-
 export function runName(run: Pick<DeployRunSummary, 'version' | 'target_sha'>): string {
   return run.version ?? shortSha(run.target_sha);
 }
 
 export function stageMeta(s: DeployStage, t: Translate): string {
-  if (s.needs_approval) return t('admin.deploys.needsApproval', { reason: s.needs_approval });
   if (s.waiting) return s.waiting;
   const parts: string[] = [];
   if (s.progress.total > 0) parts.push(`${s.progress.done}/${s.progress.total}`);

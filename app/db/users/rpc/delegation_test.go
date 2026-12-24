@@ -4,12 +4,14 @@
 package rpc_test
 
 import (
+	"context"
 	"testing"
 
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/enttest"
 	"ItsBagelBot/app/db/users/repository"
 	"ItsBagelBot/app/db/users/rpc"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/internal/testnats"
@@ -19,6 +21,22 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
+
+func TestDelegationGetReportsOnlyAbsenceAsNotFound(t *testing.T) {
+	client := testdb.Open(t, testdb.Name(t.Name()), func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })
+	repo := repository.NewUsers(repository.UsersConfig{Client: client, Pub: bustest.NewPublisher(), Log: zap.NewNop()})
+	t.Cleanup(func() { repo.Close(context.Background()) })
+	nc := testnats.Connect(t)
+	require.NoError(t, rpc.SubscribeDelegation(rpc.Wiring{RPCWiring: bus.RPCWiring{NC: nc, Log: zap.NewNop()}, Repo: repo}, "delegation.get"))
+	require.NoError(t, nc.Flush())
+	h := harness{nc: nc}
+	get := func() domainrpc.Refusal {
+		return call[domainrpc.Refusal](t, h, "delegation.get.get", usersrpc.TokenRequest{Token: "absent"})
+	}
+	require.Equal(t, domainrpc.Refused(domainrpc.CodeNotFound, "not found"), get())
+	require.NoError(t, client.Close())
+	require.Contains(t, []domainrpc.Code{domainrpc.CodeInternal, domainrpc.CodeUnavailable}, get().Code)
+}
 
 func TestDelegationRPCPreservesGrantReplies(t *testing.T) {
 	client := testdb.Open(t, testdb.Name(t.Name()), func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })

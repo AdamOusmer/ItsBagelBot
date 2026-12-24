@@ -33,6 +33,7 @@ import (
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
@@ -220,11 +221,11 @@ func (u *upstreamLog) snapshot() []upstreamHit {
 type premiumChannels struct{}
 
 func (premiumChannels) User(context.Context, uint64) (projection.User, error) {
-	return projection.User{IsActive: true, Status: "premium"}, nil
+	return projection.User{IsActive: true, Status: "paid"}, nil
 }
 
 func (premiumChannels) Modules(context.Context, uint64) (map[string]projection.ModuleView, error) {
-	return map[string]projection.ModuleView{engine.AutomationsModuleName: {Name: engine.AutomationsModuleName, IsEnabled: true}}, nil
+	return map[string]projection.ModuleView{catalog.ModAutomations: {Name: catalog.ModAutomations, IsEnabled: true}}, nil
 }
 
 func (r premiumChannels) Module(ctx context.Context, id uint64, name string) (projection.ModuleView, bool, error) {

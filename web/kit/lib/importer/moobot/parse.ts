@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { Perm } from '../../types';
+import { PERMS, type Perm } from '../../types';
 import type {
   ImportDiagnostic,
   ImportManifest,
@@ -10,13 +10,12 @@ import type {
   ManifestTimer
 } from '../types';
 
+import { canonicalizeResponse } from '../response';
 import {
-  canonicalizeResponse,
   clampCooldown,
   CODE as sharedCode,
   mapPermission,
   normalizeName,
-  PERM_TIERS,
   warnDiag
 } from '../validate';
 import { translateTags } from './tags';
@@ -89,7 +88,7 @@ function resolveTriggerGroups(ids: number[], itemIndex: number): PermResult {
     labels.push(resolved.label);
     distinct.add(resolved.perm);
   }
-  const perm = PERM_TIERS.find((tier) => distinct.has(tier)) ?? 'everyone';
+  const perm = PERMS.find((tier) => distinct.has(tier)) ?? 'everyone';
   if (distinct.size > 1) {
     diags.push(warnDiag(itemIndex, CODE.permissionCollapsed,
       `allowed groups [${labels.join(', ')}] collapse to the widest tier ${q(perm)}; the narrower restrictions are lost`));

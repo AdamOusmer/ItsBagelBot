@@ -69,8 +69,7 @@ func (p *Projector) applyAutomationChanged(ctx context.Context, dto data.Automat
 	if err != nil {
 		return err
 	}
-	p.invalidations.Publish(invalidate.ScopeAutomations, dto.UserID)
-	return nil
+	return p.invalidations.Publish(invalidate.ScopeAutomations, dto.UserID)
 }
 
 func (p *Projector) hydrateAutomations(ctx context.Context, userID uint64) error {

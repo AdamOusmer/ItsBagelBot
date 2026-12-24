@@ -9,16 +9,9 @@
   import Button from '@bagel/ui/svelte/Button.svelte';
   import { focusWithin, hasOpenOverlay } from '@bagel/ui/lib/overlay-stack';
 
-  export interface BellNotification {
-    id: number;
-    title: string;
-    body: string;
-    level: 'info' | 'success' | 'warning' | 'critical';
-    created_at: string;
-    read?: boolean;
-  }
+  import type { NotificationLevel, NotificationWire } from '../lib/notifications';
 
-  type Level = BellNotification['level'];
+  type BellNotification = Pick<NotificationWire, 'id' | 'title' | 'body' | 'level' | 'created_at'> & { read?: boolean };
   type MarkRead = { onMarkRead: (id: number) => void; readLabel: string } | { onMarkRead?: undefined; readLabel?: string };
 
   let {
@@ -45,7 +38,7 @@
     title: string;
     viewAllLabel: string;
     unreadLabel: (count: number) => string;
-    levelLabels: Record<Level, string>;
+    levelLabels: Record<NotificationLevel, string>;
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   } & MarkRead = $props();
 

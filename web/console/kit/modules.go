@@ -10,7 +10,16 @@ import (
 	"ItsBagelBot/pkg/catalog"
 )
 
-var GrantableSections = []string{"commands", "modules", "channelpoints", "billing"}
+type Section string
+
+const (
+	SectionCommands      Section = "commands"
+	SectionModules       Section = "modules"
+	SectionChannelpoints Section = "channelpoints"
+	SectionBilling       Section = "billing"
+)
+
+var GrantableSections = []Section{SectionCommands, SectionModules, SectionChannelpoints, SectionBilling}
 
 type DashboardSection struct {
 	ID        string
@@ -82,7 +91,7 @@ func DelegatesTo(def catalog.ModuleDef, sections []string) bool {
 
 func DelegateAllowedPaths(sections []string) []string {
 	var allowed []string
-	for _, section := range slices.DeleteFunc(slices.Clone(sections), func(s string) bool { return !slices.Contains(GrantableSections, s) }) {
+	for _, section := range slices.DeleteFunc(slices.Clone(sections), func(s string) bool { return !slices.Contains(GrantableSections, Section(s)) }) {
 		allowed = append(allowed, "/"+section)
 	}
 	for _, def := range catalog.Modules() {
@@ -90,7 +99,7 @@ func DelegateAllowedPaths(sections []string) []string {
 			allowed = append(allowed, def.Href)
 		}
 	}
-	if slices.Contains(sections, "commands") {
+	if slices.Contains(sections, string(SectionCommands)) {
 		allowed = append(allowed, "/counters/list")
 	}
 	return allowed

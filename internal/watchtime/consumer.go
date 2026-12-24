@@ -295,7 +295,7 @@ func (c *Consumer) reclaimOne(ctx context.Context, idle time.Duration) (int, err
 }
 
 func (c *Consumer) ack(ctx context.Context, id string, award data.WatchAwardDTO) error {
-	keys := []string{Stream, "watchtime:operations:" + strconv.FormatUint(award.UserID, 10), OutboxWindowIndex}
+	keys := []string{Stream, operationsKey(award.UserID), OutboxWindowIndex}
 	return pkgvalkey.RunOutboxDeliveryAck(ctx, c.client, keys, []string{ConsumerGroup, id, OperationID(award)}).Error()
 }
 

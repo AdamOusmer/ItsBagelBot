@@ -304,7 +304,7 @@ func runToggle(ctx context.Context, store Store, form actionForm) (outcome, erro
 }
 
 func runSr(ctx context.Context, store Store, form actionForm) (outcome, error) {
-	sr := SrConfig{Enabled: switchOn(form.SrEnabled), Perm: oneOf(srPerms, "everyone", form.Perm), AllowOffline: switchOn(form.SrAllowOffline)}
+	sr := SrConfig{Enabled: switchOn(form.SrEnabled), Perm: oneOf(srPerms, string(catalog.PermEveryone), form.Perm), AllowOffline: switchOn(form.SrAllowOffline)}
 	result, err := store.SaveSr(ctx, sr)
 	return settle(result, strconv.FormatBool(sr.Enabled)+"/"+sr.Perm+"/off="+strconv.FormatBool(sr.AllowOffline)), err
 }

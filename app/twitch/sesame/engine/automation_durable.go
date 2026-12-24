@@ -198,7 +198,7 @@ func (d *durableRuns) listen() {
 		if err != nil && d.ctx.Err() == nil {
 			d.p.log.Warn("automations: durable wake channel dropped", zap.Error(err))
 		}
-		sleepContext(d.ctx, d.timing.renew)
+		_ = utils.Sleep(d.ctx, d.timing.renew)
 	}
 }
 
@@ -304,7 +304,7 @@ func (d *durableRuns) loadPlan(broadcasterID uint64, automationID string) (*auto
 			return index.Plan(automationID), true
 		}
 		d.p.log.Warn("automations: paused run waits for its recipe", zap.Error(err))
-		sleepContext(d.ctx, d.timing.renew)
+		_ = utils.Sleep(d.ctx, d.timing.renew)
 	}
 	return nil, false
 }

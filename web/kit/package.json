@@ -59,6 +59,7 @@
     "./greeting": "./lib/greeting.ts",
     "./actions": "./lib/actions.ts",
     "./connection-state": "./lib/connection-state.ts",
+    "./notifications": "./lib/notifications.ts",
     "./consent": "./lib/consent.ts",
     "./types": "./lib/types.ts",
     "./nav": "./lib/nav.ts",

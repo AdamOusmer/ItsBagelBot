@@ -115,6 +115,11 @@ func TestHTTPGetTransportAndURLFailures(t *testing.T) {
 			assert.Equal(t, tc.calls, fx.gossip.calls)
 		})
 	}
+	t.Run("viewer text on the floor list still reaches the streamer's API", func(t *testing.T) {
+		fx := newAutoFixture(manual("main", act("http_get", obj{"url": "https://example.com/check?q={arg:u}"})))
+		fx.run(t, "main", "req-get-floor", map[string]string{"u": "grabify.link"})
+		assert.Equal(t, 1, fx.gossip.calls)
+	})
 	for _, private := range []string{"https://localhost/x", "https://10.0.0.1/x", "https://metadata.internal/x"} {
 		fx := newAutoFixture(manual("main", act("http_get", obj{"url": "{arg:u}"})))
 		rec := fx.run(t, "main", "req-get-private", map[string]string{"u": private})

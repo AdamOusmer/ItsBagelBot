@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,7 +87,7 @@ func TestCounterBumpRefusesSystemCounters(t *testing.T) {
 func TestLoyaltyConfigRejectsMalformedRates(t *testing.T) {
 	for _, raw := range []string{`{"watchPointsPerTick":"off"}`, `{"subPoints":`, `[]`} {
 		cfg, enabled := ReadLoyaltyConfig(context.Background(), fakeReader{modules: map[string]projection.ModuleView{
-			LoyaltyModuleName: {IsEnabled: true, Configs: []byte(raw)},
+			catalog.ModLoyalty: {IsEnabled: true, Configs: []byte(raw)},
 		}}, 7)
 		assert.False(t, enabled, raw)
 		assert.Equal(t, LoyaltyModuleConfig{}, cfg)

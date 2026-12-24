@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	fetchkeyrpc "ItsBagelBot/internal/domain/rpc/fetchkey"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
@@ -38,7 +39,7 @@ type FetchTestReply struct {
 	Sample string   `json:"sample"`
 }
 
-func fetchesKey(userID twitchID) string { return "fetches:" + userID }
+func fetchesKey(userID twitchID) string { return fabric.FamilyFetches.Key(userID) }
 
 func (s *Services) FetchList(ctx context.Context, userID twitchID, fresh bool) (FetchList, error) {
 	if fresh {
@@ -62,7 +63,7 @@ func (s *Services) writeFetches(ctx context.Context, userID, verb string, body a
 	if err != nil {
 		return err
 	}
-	s.Fabric.Broadcast(ctx, "fetches", userID)
+	s.Fabric.Broadcast(ctx, invalidate.ScopeFetches, userID)
 	return nil
 }
 
@@ -91,7 +92,7 @@ func (s *Services) FetchKeySet(ctx context.Context, userID, label, value string)
 	if err != nil {
 		return "", err
 	}
-	s.Fabric.Broadcast(ctx, "fetches", userID)
+	s.Fabric.Broadcast(ctx, invalidate.ScopeFetches, userID)
 	return reply.Last4, nil
 }
 

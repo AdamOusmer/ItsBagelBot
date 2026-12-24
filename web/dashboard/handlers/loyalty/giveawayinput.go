@@ -33,8 +33,8 @@ const (
 var (
 	namePattern = regexp.MustCompile(`^[a-z0-9-]+$`)
 	uuidPattern = regexp.MustCompile(`^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$`)
-	roles       = []string{"everyone", "sub", "vip"}
-	limits      = catalog.GiveawayLimits
+	roles       = []string{string(catalog.PermEveryone), string(catalog.PermSub), string(catalog.PermVIP)}
+	limits      = catalog.GiveawayLimits()
 
 	roundOnlyVerbs     = []services.DrawVerb{verbClose, verbExtend, verbCancel}
 	slotRequiredVerbs  = []services.DrawVerb{verbDelivered, verbSkipRule}

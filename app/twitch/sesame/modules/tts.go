@@ -13,12 +13,13 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
 
 func TTS(d engine.Deps) module.Module {
-	m := module.FromCatalog("tts")
+	m := module.FromCatalog(catalog.ModTTS)
 	cmd := ttsCommand{proj: d.Proj, speech: d.Speech(), log: moduleLog(d)}
 	m.Command(voiceplan.ChatCommand).When(cmd.claims).Run(cmd.run)
 	return m.Build()

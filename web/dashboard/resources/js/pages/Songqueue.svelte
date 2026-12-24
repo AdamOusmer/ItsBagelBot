@@ -37,6 +37,7 @@
     type ActionOk
   } from '@bagel/kit';
   import { SONGQUEUE_MODULE } from '@bagel/kit/catalog/songqueue';
+  import { MOD } from '@bagel/kit/catalog';
   import { createInspector } from '@bagel/ui/svelte/inspector';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
@@ -604,7 +605,7 @@
 {/snippet}
 
 {#snippet head()}
-  <ModulePageHead id="songqueue" trailing={connected && !data.degraded && !data.grantUnknown ? master : undefined} description={connected ? undefined : t('spotify.description')}>
+  <ModulePageHead id={MOD.songqueue} trailing={connected && !data.degraded && !data.grantUnknown ? master : undefined} description={connected ? undefined : t('spotify.description')}>
     {t('spotify.titlePre')} <em>{t('spotify.titleEm')}</em>
   </ModulePageHead>
 {/snippet}
@@ -909,7 +910,7 @@
       <div hidden={section !== 'commands'}>
         <DeckList plain>
           <ModuleCommandList
-            moduleId="songqueue"
+            moduleId={MOD.songqueue}
             commands={songCommands}
             sectionId="song-commands"
             headingId="spotify-cmds-h"

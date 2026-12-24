@@ -51,6 +51,5 @@ func (p *Projector) applyOverlayChanged(ctx context.Context, change data.Overlay
 	if change.PreviousTokenHash != "" {
 		keys = append(keys, string(change.PreviousTokenHash))
 	}
-	p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, keys...)
-	return nil
+	return p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, keys...)
 }

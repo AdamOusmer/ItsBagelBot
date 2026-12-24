@@ -45,12 +45,12 @@ func watchFixture(t *testing.T, id uint64) *loyaltyClockFixture {
 	client := newHotPathTestClient(t)
 	ctx := context.Background()
 	sid := strconv.FormatUint(id, 10)
-	keys := []string{"settings:" + sid, "live:" + sid, livekey.VerKey(id), watchtime.AdmissionKey(id), loyaltyScheduleKey(id), loyaltyClaimKey(id), "watchtime:operations:" + sid, loyaltyTickKey(id)}
+	keys := []string{"settings:" + sid, "live:" + sid, livekey.VerKey(id), watchtime.AdmissionKey(id), watchtime.ScheduleKey(id), watchtime.TickClaimKey(id), "watchtime:operations:" + sid, watchtime.TickKey(id)}
 	require.NoError(t, client.Do(ctx, client.B().Del().Key(keys...).Build()).Error())
-	require.NoError(t, client.Do(ctx, client.B().Zrem().Key(loyaltyDueKey).Member(sid).Build()).Error())
+	require.NoError(t, client.Do(ctx, client.B().Zrem().Key(watchtime.DueKey).Member(sid).Build()).Error())
 	t.Cleanup(func() {
 		client.Do(ctx, client.B().Del().Key(keys...).Build())
-		client.Do(ctx, client.B().Zrem().Key(loyaltyDueKey).Member(sid).Build())
+		client.Do(ctx, client.B().Zrem().Key(watchtime.DueKey).Member(sid).Build())
 		client.Do(ctx, client.B().Srem().Key("trial:desired").Member(sid).Build())
 		entries, err := client.Do(ctx, client.B().Xrange().Key(watchtime.Stream).Start("-").End("+").Build()).AsXRange()
 		if err == nil {
@@ -79,13 +79,13 @@ func (f *loyaltyClockFixture) due(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	sid := strconv.FormatUint(f.id, 10)
-	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(loyaltyScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(f.now.Add(-watchTickInterval).UnixMilli(), 10)).Build()).Error())
-	require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), sid).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(watchtime.ScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(f.now.Add(-watchTickInterval).UnixMilli(), 10)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), sid).Build()).Error())
 }
 
 func (f *loyaltyClockFixture) fields(t *testing.T) map[string]string {
 	t.Helper()
-	fields, err := f.client.Do(context.Background(), f.client.B().Hgetall().Key(loyaltyScheduleKey(f.id)).Build()).AsStrMap()
+	fields, err := f.client.Do(context.Background(), f.client.B().Hgetall().Key(watchtime.ScheduleKey(f.id)).Build()).AsStrMap()
 	require.NoError(t, err)
 	return fields
 }
@@ -117,7 +117,7 @@ func TestWatchTickVersionedOfflinePreservesNewerSession(t *testing.T) {
 	require.Equal(t, before["due"], fields["due"])
 	f.clock.DisarmVersioned(ctx, f.id, 3000)
 	require.Equal(t, "0", f.fields(t)["active"])
-	_, err := f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
+	_, err := f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
 	require.True(t, valkey.IsValkeyNil(err))
 	f.clock.ArmVersioned(ctx, f.id, 2000)
 	require.Equal(t, "0", f.fields(t)["active"], "stale online cannot undo newer offline")
@@ -130,7 +130,7 @@ func TestWatchTickRetryStateSharedAndTypedDelay(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		c := NewValkeyLoyaltyClock(f.client, nil, LoyaltyClockConfig{})
 		c.now = func() time.Time { return f.now }
-		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), strconv.FormatUint(f.id, 10)).Build()).Error())
+		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), strconv.FormatUint(f.id, 10)).Build()).Error())
 		c.request = func(_ context.Context, _ string, body []byte) (*nats.Msg, error) {
 			var req manage.ChattersRequest
 			require.NoError(t, codec.Unmarshal(body, &req))
@@ -205,7 +205,7 @@ func TestWatchTickTenantAndLeaseFences(t *testing.T) {
 				case "inactive":
 					require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key("settings:"+sid).FieldValue().FieldValue("active", "0").Build()).Error())
 				case "lease lost":
-					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(loyaltyClaimKey(f.id)).Value("different-worker").PxMilliseconds(30000).Build()).Error())
+					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(watchtime.TickClaimKey(f.id)).Value("different-worker").PxMilliseconds(30000).Build()).Error())
 				case "new session":
 					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(livekey.Key(f.id)).Value("3000").Build()).Error())
 					f.clock.ArmVersioned(ctx, f.id, 3000)
@@ -275,7 +275,7 @@ func TestWatchWorkerYieldsLargeTenantAfterOnePage(t *testing.T) {
 	ctx := t.Context()
 	large.now = small.now
 	for i, f := range []*loyaltyClockFixture{large, small} {
-		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(i), strconv.FormatUint(f.id, 10)).Build()).Error())
+		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(i), strconv.FormatUint(f.id, 10)).Build()).Error())
 	}
 	calls := []string{}
 	large.clock.request = func(_ context.Context, _ string, body []byte) (*nats.Msg, error) {
@@ -334,16 +334,16 @@ func isScriptCall(verb string) bool {
 func (f *loyaltyClockFixture) clearSchedule(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyScheduleKey(f.id), loyaltyClaimKey(f.id)).Build()).Error())
-	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.ScheduleKey(f.id), watchtime.TickClaimKey(f.id)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
 }
 func (f *loyaltyClockFixture) requireUnscheduled(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	n, err := f.client.Do(ctx, f.client.B().Exists().Key(loyaltyScheduleKey(f.id)).Build()).AsInt64()
+	n, err := f.client.Do(ctx, f.client.B().Exists().Key(watchtime.ScheduleKey(f.id)).Build()).AsInt64()
 	require.NoError(t, err)
 	require.Zero(t, n, "denied arm must not create an active schedule")
-	err = f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error()
+	err = f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error()
 	require.True(t, valkey.IsValkeyNil(err), "denied arm must not enter due queue")
 }
 
@@ -442,7 +442,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 			f := watchFixture(t, 77124)
 			ctx := context.Background()
 			f.clearSchedule(t)
-			require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(loyaltyClaimKey(f.id)).Value("existing-claim").Build()).Error())
+			require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(watchtime.TickClaimKey(f.id)).Value("existing-claim").Build()).Error())
 			f.clock.client = &interceptLoyaltyArm{Client: f.client, before: func() {
 				n, err := setLiveScript.Exec(ctx, f.client, []string{livekey.Key(f.id), livekey.VerKey(f.id)}, []string{"5000", "3600", "172800"}).AsInt64()
 				require.NoError(t, err)
@@ -454,7 +454,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 				f.clock.Arm(ctx, f.id)
 			}
 			f.requireUnscheduled(t)
-			claim, err := f.client.Do(ctx, f.client.B().Get().Key(loyaltyClaimKey(f.id)).Build()).ToString()
+			claim, err := f.client.Do(ctx, f.client.B().Get().Key(watchtime.TickClaimKey(f.id)).Build()).ToString()
 			require.NoError(t, err)
 			require.Equal(t, "existing-claim", claim)
 			f.clock.Arm(ctx, f.id)
@@ -462,7 +462,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 			require.Equal(t, "1", fields["active"])
 			require.Equal(t, "5000", fields["version"])
 			require.Equal(t, "5000", fields["live_session"])
-			score, err := f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
+			score, err := f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
 			require.NoError(t, err)
 			require.Equal(t, fields["due"], score)
 		})

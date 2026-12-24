@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"errors"
 	"time"
 )
@@ -27,12 +28,12 @@ func (t *lifecycleTransition) recordControlHealth() {
 	}
 	s := t.state
 	s.ControlListenersHealthy = *r.ControlListenersHealthy
-	if *r.ControlListenersHealthy || r.Reason == "listener_permission" {
+	if *r.ControlListenersHealthy || r.Reason == usersrpc.ReasonListenerPermission {
 		s.ControlRepairAt = time.Time{}
 		s.ControlRepairAttempts = 0
 		return
 	}
-	if r.Reason == "listener_transient" || r.Reason == "listener_revoked" {
+	if r.Reason == usersrpc.ReasonListenerTransient || r.Reason == usersrpc.ReasonListenerRevoked {
 		t.scheduleControlRepair()
 	}
 }
@@ -71,7 +72,7 @@ func (t *lifecycleTransition) observeModeration() (bool, error) {
 	s, r := t.state, t.request
 	s.ModerationAt = r.ObservedAt
 	s.ModerationEventID = r.EventID
-	if r.Action == "unban" {
+	if r.Action == usersrpc.LifecycleUnban {
 		return t.removeBan()
 	}
 	return t.applyRestriction()
@@ -95,7 +96,7 @@ func (t *lifecycleTransition) acceptsModeration() (bool, error) {
 	return true, nil
 }
 func (t *lifecycleTransition) timeoutFallback() bool {
-	if t.request.Action != "ban" {
+	if t.request.Action != usersrpc.LifecycleBan {
 		return false
 	}
 	if t.request.SubscriptionID == "" {
@@ -110,7 +111,7 @@ func (t *lifecycleTransition) ownsObservationSubscription() bool {
 	return t.state.ChatSubscriptionID != "" && t.state.ChatSubscriptionID == t.request.SubscriptionID
 }
 func (t *lifecycleTransition) ambiguousUnban() bool {
-	if t.request.Action != "unban" {
+	if t.request.Action != usersrpc.LifecycleUnban {
 		return false
 	}
 	return t.request.ObservedAt.Equal(t.state.ModerationAt) && t.state.ChatRestriction != lifecycle.RestrictionNone
@@ -127,12 +128,12 @@ func (t *lifecycleTransition) removeBan() (bool, error) {
 }
 func (t *lifecycleTransition) applyRestriction() (bool, error) {
 	s, r := t.state, t.request
-	if r.Action == "timeout" {
+	if r.Action == usersrpc.LifecycleTimeout {
 		return t.applyTimeout()
 	}
 	s.ChatRestriction = lifecycle.RestrictionBanned
 	s.TimeoutUntil = time.Time{}
-	t.incident("bot_banned")
+	t.incident(usersrpc.ReasonBotBanned)
 	t.restrict()
 	t.bump()
 	return true, nil

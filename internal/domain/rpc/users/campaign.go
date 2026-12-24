@@ -11,8 +11,14 @@ import (
 )
 
 const (
-	CampaignSubjectPrefix    = "rpc.admin.marketing"
-	MarketingDeliverySubject = MarketingSubjectPrefix + ".delivery"
+	CampaignVerbList    = "campaign_list"
+	CampaignVerbGet     = "campaign_get"
+	CampaignVerbSave    = "campaign_save"
+	CampaignVerbPreview = "campaign_preview"
+	CampaignVerbTest    = "campaign_test"
+	CampaignVerbApprove = "campaign_approve"
+	CampaignVerbPause   = "campaign_pause"
+	CampaignVerbResume  = "campaign_resume"
 )
 
 type CampaignRequest struct {

@@ -13,16 +13,14 @@ import (
 	"ItsBagelBot/pkg/codec"
 )
 
-const RaffleModuleName = "raffle"
-
 const maxRaffleDuration = 2 * time.Hour
 
 var (
-	raffleDefaultPrize = catalog.GiveawayLimits.RaffleDefaultPrize
-	MaxRafflePrize     = catalog.GiveawayLimits.RaffleMaxPrize
+	raffleDefaultPrize = catalog.GiveawayLimits().RaffleDefaultPrize
+	MaxRafflePrize     = catalog.GiveawayLimits().RaffleMaxPrize
 
-	raffleDefaultDuration = time.Duration(catalog.GiveawayLimits.RaffleDefaultSeconds) * time.Second
-	minRaffleDuration     = time.Duration(catalog.GiveawayLimits.RaffleMinSeconds) * time.Second
+	raffleDefaultDuration = time.Duration(catalog.GiveawayLimits().RaffleDefaultSeconds) * time.Second
+	minRaffleDuration     = time.Duration(catalog.GiveawayLimits().RaffleMinSeconds) * time.Second
 )
 
 type RaffleModuleConfig struct {
@@ -84,7 +82,7 @@ func ReadRaffleConfig(ctx context.Context, proj projection.Reader, broadcasterID
 
 func readRaffleConfig[C any](ctx context.Context, proj projection.Reader, broadcasterID uint64) C {
 	var cfg C
-	view, _, _ := ModuleLookup{Proj: proj, BroadcasterID: broadcasterID, Name: RaffleModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, _, _ := ModuleLookup{Proj: proj, BroadcasterID: broadcasterID, Name: catalog.ModRaffle, Absent: ModuleOff}.Resolve(ctx)
 	if len(view.Configs) > 0 {
 		_ = codec.Unmarshal(view.Configs, &cfg)
 	}

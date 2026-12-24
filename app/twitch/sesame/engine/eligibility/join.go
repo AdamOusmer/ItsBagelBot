@@ -89,12 +89,13 @@ func (c *Checker) Join(ctx context.Context, rules Rules, j Joiner) (Verdict, err
 }
 
 func roleRefusal(r Rules, j Joiner) Reason {
+	required, _ := module.ParsePerm(string(r.Role))
 	switch {
 	case j.Viewer == j.Channel || j.Role == module.RoleBroadcaster:
 		return ReasonBroadcaster
 	case r.ExcludeMods && j.Role.Allows(module.RoleModerator):
 		return ReasonMod
-	case !j.Role.Allows(module.ParsePerm(string(r.Role))):
+	case !j.Role.Allows(required):
 		return ReasonRole
 	default:
 		return ""

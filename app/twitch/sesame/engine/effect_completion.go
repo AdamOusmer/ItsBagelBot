@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/google/uuid"
 )
 

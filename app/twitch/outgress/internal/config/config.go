@@ -6,6 +6,8 @@ package config
 import (
 	"time"
 
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/svcboot"
@@ -73,20 +75,20 @@ func Load() *Config {
 		TwitchClientID:         env.MustGet("TWITCH_CLIENT_ID"),
 		TwitchClientSecret:     env.MustGet("TWITCH_CLIENT_SECRET"),
 		TwitchConduitID:        env.MustGet("TWITCH_CONDUIT_ID"),
-		TwitchBotUserID:        env.Get("TWITCH_BOT_USER_ID", ""),
+		TwitchBotUserID:        conf.BotUserID(),
 		TwitchBotRefreshToken:  env.Get("TWITCH_BOT_REFRESH_TOKEN", ""),
 		TokensSubjectPrefix:    conf.TokensSubjectPrefix.Get(),
 		CacheInvalidatePrefix:  conf.CacheInvalidationPrefix.Get(),
 		LiveTTL:                env.GetDuration("WORKER_LIVE_TTL", 12*time.Hour),
 		StreamLaneSubject:      conf.StreamLaneSubject.Get(),
-		AuthzGrantedSubject:    env.Get("NATS_SUBJECT_AUTHZ_GRANTED", "twitch.ingress.status.authz.granted"),
-		AuthzRevokedSubject:    env.Get("NATS_SUBJECT_AUTHZ_REVOKED", "twitch.ingress.status.authz.revoked"),
-		AuthzSubRevokedSubject: env.Get("NATS_SUBJECT_AUTHZ_SUBREVOKED", "twitch.ingress.status.authz.subrevoked"),
-		UserUpdateSubject:      env.Get("NATS_SUBJECT_USER_UPDATE", "twitch.ingress.status.authz.user_update"),
-		NotifySendSubject:      env.Get("NATS_NOTIFY_SEND_SUBJECT", "rpc.admin.notifications.send"),
-		UsersStateSubject:      env.Get("NATS_USERS_STATE_SUBJECT", "rpc.dashboard.state_get"),
-		UsersActiveSubject:     env.Get("NATS_USERS_ACTIVE_SUBJECT", "rpc.dashboard.active_set"),
-		UsersIdentitySubject:   env.Get("NATS_USERS_IDENTITY_SUBJECT", "rpc.dashboard.identity_sync"),
+		AuthzGrantedSubject:    env.Get("NATS_SUBJECT_AUTHZ_GRANTED", subject.AuthzGranted),
+		AuthzRevokedSubject:    env.Get("NATS_SUBJECT_AUTHZ_REVOKED", subject.AuthzRevoked),
+		AuthzSubRevokedSubject: env.Get("NATS_SUBJECT_AUTHZ_SUBREVOKED", subject.AuthzSubRevoked),
+		UserUpdateSubject:      env.Get("NATS_SUBJECT_USER_UPDATE", subject.AuthzUserUpdate),
+		NotifySendSubject:      conf.AdminNotifications.Get() + ".send",
+		UsersStateSubject:      conf.DashboardPrefix.Get() + "." + usersrpc.DashboardVerbStateGet,
+		UsersActiveSubject:     conf.DashboardPrefix.Get() + "." + usersrpc.DashboardVerbActiveSet,
+		UsersIdentitySubject:   conf.DashboardPrefix.Get() + "." + usersrpc.DashboardVerbIdentitySync,
 		MinRoutines:            env.GetInt("OUTGRESS_MIN_ROUTINES", 2),
 		MaxRoutines:            env.GetInt("OUTGRESS_MAX_ROUTINES", 8),
 		MaxConsumers:           env.GetInt("OUTGRESS_MAX_CONSUMERS", 3),

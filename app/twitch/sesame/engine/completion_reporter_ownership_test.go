@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/valkeytest"
+
 	"github.com/stretchr/testify/require"
 )
 

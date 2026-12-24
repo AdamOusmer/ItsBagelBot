@@ -130,7 +130,7 @@ func (f *FlowStore) TakenAlerts(ctx context.Context, userID string) ([]string, e
 		return nil, err
 	}
 	taken := []string{}
-	for _, alert := range flow.AlertKeys {
+	for _, alert := range flow.AlertKeys() {
 		state := flowAlertStateOf(alert, row)
 		if state.claimed() || flowRowHoldsAlert(rows, alert) {
 			taken = append(taken, string(alert))

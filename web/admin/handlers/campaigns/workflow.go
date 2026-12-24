@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"ItsBagelBot/internal/domain/consent"
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/console/kit"
@@ -42,22 +43,31 @@ func acceptable(content map[string]any) bool {
 	return true
 }
 
-func parseContent(raw string) (map[string]map[string]any, bool) {
+func parseContent(raw string) (map[string]consent.CampaignContent, bool) {
 	var parsed map[string]map[string]any
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil || parsed == nil {
 		return nil, false
 	}
+	typed := make(map[string]consent.CampaignContent, len(parsed))
 	for locale, content := range parsed {
 		if !slices.Contains(contentLocales, locale) || !acceptable(content) {
 			return nil, false
 		}
+		typed[locale] = campaignContent(content)
 	}
-	return parsed, true
+	return typed, true
+}
+
+func campaignContent(parts map[string]any) consent.CampaignContent {
+	subject, _ := parts["subject"].(string)
+	html, _ := parts["html"].(string)
+	text, _ := parts["text"].(string)
+	return consent.CampaignContent{Subject: subject, HTML: html, Text: text}
 }
 
 type draftForm struct {
 	Name    string
-	Content map[string]map[string]any
+	Content map[string]consent.CampaignContent
 }
 
 func parseDraft(form map[string]string) (draftForm, *actions.Refusal) {

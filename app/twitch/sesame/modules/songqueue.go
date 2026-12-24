@@ -13,10 +13,12 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
+	modcatalog "ItsBagelBot/pkg/catalog"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -82,10 +84,10 @@ func SongRequestsEnabled(config []byte) bool {
 }
 
 func SongQueue(d engine.Deps) module.Module {
-	log := songQueueLog(d)
+	log := moduleLog(d)
 	warn := newSpotifyWarnThrottle()
 
-	m := module.FromCatalog("songqueue")
+	m := module.FromCatalog(modcatalog.ModSongqueue)
 	m.Command("sr").Run(songQueueDispatch(d, log, warn))
 	m.Command("song").Run(songQueueView(d, log, warn))
 	m.Command("skip").Run(songQueueMutation(d, log, warn, songSkip))
@@ -93,19 +95,12 @@ func SongQueue(d engine.Deps) module.Module {
 	m.Command("remove").Run(songQueueMutation(d, log, warn, songRemove))
 	m.Command("srlist").Run(songQueueList(d, log, warn))
 
-	m.On(engine.RedemptionAddType, songqueueRedemption(d, log, warn))
+	m.On(eventsub.RewardRedemption, songqueueRedemption(d, log, warn))
 	return m.Build()
 }
 
 func newSpotifyWarnThrottle() *cache.Keyed[string, bool] {
 	return cache.New[bool](spotifyWarnCapacity, spotifyWarnWindow)
-}
-
-func songQueueLog(d engine.Deps) *zap.Logger {
-	if d.Log == nil {
-		return zap.NewNop()
-	}
-	return d.Log
 }
 
 type songQueueCmd struct {
@@ -228,7 +223,7 @@ func (qc songQueueCmd) playback(ctx context.Context) (gossiprpc.SpotifyQueueRepl
 		return reply, errors.New("missing Spotify client")
 	}
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "playerqueue"},
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointPlayerQueue},
 		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10), Progress: true}, &reply)
 	return reply, err
 }
@@ -406,7 +401,7 @@ func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTr
 }
 
 func (qc songQueueCmd) recordRequest(outcome string) {
-	if qc.c.Env.Origin != "trial" {
+	if !qc.c.Env.Trial() {
 		qc.deps.Analytics.Count(catalog.SongRequests, outcome)
 	}
 }
@@ -421,10 +416,18 @@ func (qc songQueueCmd) srRefusal() replyKey {
 	if !qc.cfg.chatEnabled() {
 		return "songqueue.sr.off"
 	}
-	if !qc.c.Chatter().Allows(module.ParsePerm(qc.cfg.Sr.Perm)) {
+	if !qc.c.Chatter().Allows(songRequestRole(qc.cfg.Sr.Perm)) {
 		return "songqueue.sr.perm"
 	}
 	return ""
+}
+
+func songRequestRole(perm string) module.Role {
+	role, ok := module.ParsePerm(perm)
+	if !ok {
+		return module.RoleModerator
+	}
+	return role
 }
 
 func (qc songQueueCmd) chatLiveOK(ctx context.Context) bool {
@@ -484,7 +487,7 @@ func wakeSongWatch(ctx context.Context, d engine.Deps, channel uint64, log *zap.
 func (qc songQueueCmd) sendNext(ctx context.Context) (gossiprpc.SpotifyPlayerReply, error) {
 	var reply gossiprpc.SpotifyPlayerReply
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "next"},
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointNext},
 		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10)}, &reply)
 	return reply, err
 }
@@ -539,7 +542,7 @@ func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossipr
 	}
 	var reply gossiprpc.SpotifySearchReply
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "search"},
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointSearch},
 		gossiprpc.Request{
 			ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10),
 			Query:     query,
@@ -559,23 +562,23 @@ func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossipr
 }
 
 var spotifyFailureKeys = map[string]replyKey{
-	"no Spotify connection on file":                                                     "songqueue.err.setup",
-	"no Spotify app set up for this channel":                                            "songqueue.err.setup",
-	"your Spotify connection needs to be set up again":                                  "songqueue.err.reconnect",
-	"the Spotify connection is missing playback control, reconnect it on the dashboard": "songqueue.err.reconnect",
-	"Spotify Premium is required for queue control":                                     "songqueue.err.premium",
-	"no active Spotify device, start playing something first":                           "songqueue.err.no_device",
-	"Spotify is unavailable right now, try again in a moment":                           "songqueue.err.busy",
-	"Spotify is busy right now, try again in a few seconds":                             "songqueue.err.busy",
-	"Spotify is busy right now, try again in a moment":                                  "songqueue.err.busy",
-	"Spotify is rate limiting requests right now, try again in a moment":                "songqueue.err.busy",
-	"that Spotify link type isn't supported; share a track or album":                    "songqueue.err.link",
-	"not found on Spotify":                                                              "songqueue.search.none",
-	"could not read your Spotify connection":                                            "songqueue.err.upstream",
-	"could not reach Spotify":                                                           "songqueue.err.upstream",
-	"invalid request":                                                                   "songqueue.err.upstream",
-	"Spotify playback not permitted right now":                                          "songqueue.err.upstream",
-	"track search failed":                                                               "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyNotConnected:   "songqueue.err.setup",
+	gossiprpc.RefusalSpotifyNoApp:          "songqueue.err.setup",
+	gossiprpc.RefusalSpotifyReconnect:      "songqueue.err.reconnect",
+	gossiprpc.RefusalSpotifyMissingScope:   "songqueue.err.reconnect",
+	gossiprpc.RefusalSpotifyPremium:        "songqueue.err.premium",
+	gossiprpc.RefusalSpotifyNoDevice:       "songqueue.err.no_device",
+	gossiprpc.RefusalSpotifyUnavailable:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyBusy:           "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyBusyShortly:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyRateLimited:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyLinkType:       "songqueue.err.link",
+	gossiprpc.RefusalSpotifyNotFound:       "songqueue.search.none",
+	gossiprpc.RefusalSpotifyUnreadable:     "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyUnreachable:    "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyInvalidRequest: "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyNotPermitted:   "songqueue.err.upstream",
+	"track search failed":                  "songqueue.err.upstream",
 }
 
 // GossipRPC returns provider refusals as RPCReplyError before decoding the

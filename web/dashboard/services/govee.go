@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	goveerpc "ItsBagelBot/internal/domain/rpc/govee"
 	"ItsBagelBot/pkg/catalog"
@@ -266,7 +267,7 @@ func (g *GoveeStore) mutateKey(ctx context.Context, verb string, body any) (Gove
 	if err != nil || reply.Error != "" {
 		return GoveeKeyResult{Error: reply.Error}, err
 	}
-	g.svc.Fabric.Broadcast(ctx, "modules", g.userID)
+	g.svc.Fabric.Broadcast(ctx, invalidate.ScopeModules, g.userID)
 	return GoveeKeyResult{}, nil
 }
 
@@ -352,7 +353,7 @@ func goveeRefusal(message string, keyRejected bool) *lookupError {
 }
 
 func (g *GoveeStore) ListDevices(ctx context.Context) GoveeDeviceList {
-	devices, err := cachedList(ctx, g.svc, "govee-devices:"+g.userID, func(ctx context.Context) ([]gossiprpc.GoveeDevice, *lookupError, error) {
+	devices, err := cachedList(ctx, g.svc, fabric.FamilyGoveeDevices.Key(g.userID), func(ctx context.Context) ([]gossiprpc.GoveeDevice, *lookupError, error) {
 		reply, err := rpc.Reply[gossiprpc.GoveeDevicesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.devices", Body: gossiprpc.Request{ChannelID: g.userID}, Timeout: goveeListTimeout})
 		return reply.Devices, goveeRefusal(reply.Error, reply.KeyRejected), err
 	})
@@ -367,7 +368,7 @@ func (g *GoveeStore) ListDevices(ctx context.Context) GoveeDeviceList {
 }
 
 func (g *GoveeStore) ListScenes(ctx context.Context, target GoveeTarget) GoveeScenesResult {
-	key := "govee-scenes:" + g.userID + ":" + target.SKU + "|" + target.Device
+	key := fabric.FamilyGoveeScenes.Key(g.userID) + ":" + target.SKU + "|" + target.Device
 	scenes, err := cachedList(ctx, g.svc, key, func(ctx context.Context) ([]gossiprpc.GoveeScene, *lookupError, error) {
 		request := gossiprpc.Request{ChannelID: g.userID, Device: target.Device, SKU: target.SKU}
 		reply, err := rpc.Reply[gossiprpc.GoveeScenesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.scenes", Body: request, Timeout: goveeListTimeout})

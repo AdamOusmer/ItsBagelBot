@@ -26,7 +26,7 @@ type Invalidations struct {
 	origin   string
 	log      *zap.Logger
 	mu       sync.RWMutex
-	handlers map[string][]func(cache.Event)
+	handlers map[invalidate.Scope][]func(cache.Event)
 	gaps     []func()
 }
 
@@ -34,7 +34,7 @@ func NewInvalidations(nc *nats.Conn, prefix string, log *zap.Logger) *Invalidati
 	if log == nil {
 		log = zap.NewNop()
 	}
-	h := &Invalidations{nc: nc, prefix: prefix, origin: nuid.Next(), log: log, handlers: make(map[string][]func(cache.Event))}
+	h := &Invalidations{nc: nc, prefix: prefix, origin: nuid.Next(), log: log, handlers: make(map[invalidate.Scope][]func(cache.Event))}
 	if nc != nil {
 		previous := nc.ReconnectHandler()
 		nc.SetReconnectHandler(func(conn *nats.Conn) {
@@ -47,21 +47,21 @@ func NewInvalidations(nc *nats.Conn, prefix string, log *zap.Logger) *Invalidati
 	return h
 }
 
-func (h *Invalidations) Watch(scope string, fn func(cache.Event)) {
+func (h *Invalidations) Watch(scope invalidate.Scope, fn func(cache.Event)) {
 	h.mu.Lock()
 	first := len(h.handlers[scope]) == 0
 	h.handlers[scope] = append(h.handlers[scope], fn)
 	h.mu.Unlock()
-	if first && h.onWire(wireScope(scope)) {
-		h.subscribe(wireScope(scope))
+	if first && h.onWire(scope) {
+		h.subscribe(scope)
 	}
 }
 
-func (h *Invalidations) onWire(scope wireScope) bool {
+func (h *Invalidations) onWire(scope invalidate.Scope) bool {
 	return h.nc != nil && h.prefix != "" && !strings.Contains(string(scope), ".")
 }
 
-func (h *Invalidations) subscribe(scope wireScope) {
+func (h *Invalidations) subscribe(scope invalidate.Scope) {
 	if _, err := h.nc.Subscribe(h.prefix+"."+string(scope), h.receive); err != nil {
 		h.log.Error("cache invalidation subscribe failed", zap.String("scope", string(scope)), zap.Error(err))
 	}
@@ -82,7 +82,7 @@ func (h *Invalidations) receive(msg *nats.Msg) {
 		h.log.Debug("cache invalidation: bad payload", zap.Error(err))
 		return
 	}
-	scope := msg.Subject[strings.LastIndexByte(msg.Subject, '.')+1:]
+	scope := scopeOf(msg.Subject)
 	id, err := strconv.ParseUint(dto.BroadcasterID, 10, 64)
 	if err != nil || id == 0 {
 		h.log.Debug("cache invalidation: bad broadcaster_id", zap.String("id", dto.BroadcasterID))
@@ -109,21 +109,23 @@ func (h *Invalidations) gap() {
 	}
 }
 
-func (h *Invalidations) Publish(scope string, id uint64, keys ...string) error {
+func (h *Invalidations) Publish(scope invalidate.Scope, id uint64, keys ...string) error {
 	h.dispatch(cache.Event{Scope: scope, ID: id, Keys: keys})
-	return h.publish(wireScope(scope), invalidate.DTO{BroadcasterID: strconv.FormatUint(id, 10), Keys: keys})
+	return h.publish(scope, invalidate.DTO{BroadcasterID: strconv.FormatUint(id, 10), Keys: keys})
 }
 
-func (h *Invalidations) PublishAll(scope string) error {
-	return h.publish(wireScope(scope), invalidate.DTO{BroadcasterID: "*"})
+func (h *Invalidations) PublishAll(scope invalidate.Scope) error {
+	return h.publish(scope, invalidate.DTO{BroadcasterID: "*"})
 }
 
-type wireScope string
+func scopeOf(wireSubject string) invalidate.Scope {
+	return invalidate.Scope(wireSubject[strings.LastIndexByte(wireSubject, '.')+1:])
+}
 
 const invalidationFlushTimeout = 2 * time.Second
 
 type InvalidationMessage struct {
-	Scope         string
+	Scope         invalidate.Scope
 	BroadcasterID string
 	Keys          []string
 }
@@ -138,7 +140,7 @@ func (h *Invalidations) WatchAll(fn func(InvalidationMessage)) error {
 			return
 		}
 		fn(InvalidationMessage{
-			Scope:         msg.Subject[strings.LastIndexByte(msg.Subject, '.')+1:],
+			Scope:         scopeOf(msg.Subject),
 			BroadcasterID: dto.BroadcasterID,
 			Keys:          dto.Keys,
 		})
@@ -146,14 +148,14 @@ func (h *Invalidations) WatchAll(fn func(InvalidationMessage)) error {
 	return err
 }
 
-func (h *Invalidations) Announce(scope, broadcasterID string) error {
-	if err := h.publish(wireScope(scope), invalidate.DTO{BroadcasterID: broadcasterID}); err != nil || h.nc == nil {
+func (h *Invalidations) Announce(scope invalidate.Scope, broadcasterID string) error {
+	if err := h.publish(scope, invalidate.DTO{BroadcasterID: broadcasterID}); err != nil || h.nc == nil {
 		return err
 	}
 	return h.nc.FlushTimeout(invalidationFlushTimeout)
 }
 
-func (h *Invalidations) publish(scope wireScope, dto invalidate.DTO) error {
+func (h *Invalidations) publish(scope invalidate.Scope, dto invalidate.DTO) error {
 	if h.nc == nil || h.prefix == "" {
 		return nil
 	}
@@ -194,13 +196,13 @@ func changeEvent(p Publication) (cache.Event, error) {
 		UserID uint64 `json:"user_id"`
 	}
 	err := codec.Unmarshal(p.Payload, &dto)
-	return cache.Event{Scope: p.Subject, ID: dto.UserID}, err
+	return cache.Event{Scope: invalidate.Scope(p.Subject), ID: dto.UserID}, err
 }
 
 func (h *Invalidations) watched(p Publication) bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	return len(h.handlers[p.Subject]) > 0
+	return len(h.handlers[invalidate.Scope(p.Subject)]) > 0
 }
 
 type skipInvalidation struct{}

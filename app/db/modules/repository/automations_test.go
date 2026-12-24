@@ -65,7 +65,7 @@ func TestAutomationUpsertCreatesAndRevisions(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, updated.Revision, got.Revision)
-	assert.Equal(t, "command", got.Definition.Trigger.Type)
+	assert.Equal(t, automation.TriggerCommand, got.Definition.Trigger.Type)
 
 	_, found, err = repo.Get(ctx, 2002, created.ID)
 	require.NoError(t, err)

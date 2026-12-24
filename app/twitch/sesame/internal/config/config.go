@@ -95,7 +95,7 @@ func Load() *Config {
 
 		AutoRefundChannel: env.Get("TWITCH_AUTOREFUND_CHANNEL", ""),
 
-		BotUserID: env.Get("TWITCH_BOT_USER_ID", ""),
+		BotUserID: conf.BotUserID(),
 
 		PrivateFailureText: env.Get("SESAME_PRIVATE_FAILURE_TEXT", "false") == "true",
 		ShieldEnabled:      env.Get("SESAME_NUKE_SHIELD", "false") == "true",

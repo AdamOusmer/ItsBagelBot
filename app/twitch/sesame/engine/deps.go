@@ -46,6 +46,7 @@ type AlertVoicePublisher interface {
 
 type Deps struct {
 	FailureText    func(string)
+	GambleRoll     func() (int64, error)
 	AlertVoice     AlertVoicePublisher
 	GiftBundles    GiftBundleStore
 	Eligibility    *eligibility.Checker

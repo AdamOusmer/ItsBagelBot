@@ -12,8 +12,10 @@ import (
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/repository"
 	"ItsBagelBot/internal/domain/invalidate"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/monitor"
@@ -85,8 +87,13 @@ func (d *delegationRPC) handleGet(ctx context.Context, msg *nats.Msg) {
 	}
 
 	view, err := d.repo.GetDelegation(ctx, req.Token)
+	if ent.IsNotFound(err) {
+		bus.Respond(msg, domainrpc.Refused(domainrpc.CodeNotFound, "not found"))
+		return
+	}
 	if err != nil {
-		respondErr(msg, "not found")
+		monitor.TxnLogger(ctx, d.log).Error("delegation get", zap.Error(err))
+		respondFail(msg, err)
 		return
 	}
 

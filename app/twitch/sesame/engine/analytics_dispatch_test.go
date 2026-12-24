@@ -55,7 +55,7 @@ func TestStreamOnlyCommandReusesTheMessageAdmission(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := cmdEmit("", module.KindCore, "ping", "pong")
-			m.Commands[0].LiveOnly = true
+			m.Commands[0].LiveOnly, m.Commands[0].TrialReadOnly = true, true
 			live := &liveCalls{}
 			p := NewPipeline(Deps{Proj: fakeReader{}, Live: live, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop()}, NewRegistry(zap.NewNop(), m), Config{})
 			require.NoError(t, p.Process(tc.msg(t)))
@@ -117,7 +117,7 @@ func TestTrialAnswersRequireAcceptedCommandOutput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := cmdEmit("", module.KindCore, "ping", tc.reply)
-			m.Commands[0].Perm = tc.perm
+			m.Commands[0].Perm, m.Commands[0].TrialReadOnly = tc.perm, true
 			pub := &fakePublisher{}
 			if tc.fail {
 				pub.failErr = errors.New("publish failed")

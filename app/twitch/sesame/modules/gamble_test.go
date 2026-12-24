@@ -11,26 +11,19 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
-func patchGambleRoll(t *testing.T, roll func() (int64, error)) {
-	t.Helper()
-	original := engine.RollGamble
-	engine.RollGamble = roll
-	t.Cleanup(func() { engine.RollGamble = original })
-}
-
-func pinRoll(t *testing.T, roll int64) {
-	t.Helper()
-	patchGambleRoll(t, func() (int64, error) { return roll, nil })
+func pinnedRoll(roll int64) func() (int64, error) {
+	return func() (int64, error) { return roll, nil }
 }
 
 func loyaltyView(enabled bool, config string) []projection.ModuleView {
-	return []projection.ModuleView{{Name: engine.LoyaltyModuleName, IsEnabled: enabled, Configs: []byte(config)}}
+	return []projection.ModuleView{{Name: catalog.ModLoyalty, IsEnabled: enabled, Configs: []byte(config)}}
 }
 
 func gambleDeps(fake *fakeLoyalty, cd engine.CooldownStore, view []projection.ModuleView) engine.Deps {
@@ -114,10 +107,11 @@ func TestGamble(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			pinRoll(t, tc.roll)
 			fake := tc.fake
 			cd := &fakeCooldown{}
-			out := runChat(t, Gamble(gambleDeps(&fake, cd, tc.view)), withConfig(chatCtx("42", tc.who), tc.config), tc.text)
+			d := gambleDeps(&fake, cd, tc.view)
+			d.GambleRoll = pinnedRoll(tc.roll)
+			out := runChat(t, Gamble(d), withConfig(chatCtx("42", tc.who), tc.config), tc.text)
 			if tc.silent {
 				assert.Empty(t, out)
 			} else {
@@ -142,9 +136,10 @@ func TestGambleRefusedWagersNeverClaimCooldown(t *testing.T) {
 }
 
 func TestGamblePerUserCooldown(t *testing.T) {
-	pinRoll(t, 1)
 	cd := &fakeCooldown{allow: []bool{true, false}, left: 7200 * time.Millisecond}
-	m := Gamble(gambleDeps(&fakeLoyalty{}, cd, nil))
+	d := gambleDeps(&fakeLoyalty{}, cd, nil)
+	d.GambleRoll = pinnedRoll(1)
+	m := Gamble(d)
 	config := `{"cooldownSeconds":30}`
 
 	carol := withConfig(chatCtx("42", "carol"), config)
@@ -159,9 +154,10 @@ func TestGamblePerUserCooldown(t *testing.T) {
 }
 
 func TestGambleRollFailureDoesNotMovePoints(t *testing.T) {
-	patchGambleRoll(t, func() (int64, error) { return 0, errors.New("dice unavailable") })
 	fake := &fakeLoyalty{}
-	_, err := runChatErr(t, Gamble(gambleDeps(fake, nil, nil)), chatCtx("42", "alice"), "!gamble 100")
+	d := gambleDeps(fake, nil, nil)
+	d.GambleRoll = func() (int64, error) { return 0, errors.New("dice unavailable") }
+	_, err := runChatErr(t, Gamble(d), chatCtx("42", "alice"), "!gamble 100")
 	require.Error(t, err)
 	require.Empty(t, fake.wagers)
 }

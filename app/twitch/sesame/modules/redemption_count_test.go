@@ -10,10 +10,12 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"github.com/stretchr/testify/assert"
@@ -38,10 +40,10 @@ func TestBagelRewardsAreCountedOncePerRedemption(t *testing.T) {
 		module, config string
 		counted        bool
 	}{
-		"channel points page": {channelPointsModuleName, rewardConfig(`{"id":"rw-1","action":"none"}`), true},
-		"song request":        {"songqueue", songRedeemConfig("rw-1", ""), true},
-		"lights":              {"govee", goveeCfg, true},
-		"made elsewhere":      {channelPointsModuleName, rewardConfig(`{"id":"rw-other","action":"none"}`), false},
+		"channel points page": {catalog.ModChannelpoints, rewardConfig(`{"id":"rw-1","action":"none"}`), true},
+		"song request":        {catalog.ModSongqueue, songRedeemConfig("rw-1", ""), true},
+		"lights":              {catalog.ModGovee, goveeCfg, true},
+		"made elsewhere":      {catalog.ModChannelpoints, rewardConfig(`{"id":"rw-other","action":"none"}`), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			totals, feed := channelTotals{}, captureActivity(t)
@@ -51,7 +53,7 @@ func TestBagelRewardsAreCountedOncePerRedemption(t *testing.T) {
 			d.Proj = &fakeProj{user: projection.User{IsActive: true, Status: "free"}, modules: []projection.ModuleView{{Name: tc.module, IsEnabled: true, Configs: []byte(tc.config)}}}
 			p := engine.NewPipeline(d, engine.NewRegistry(zap.NewNop(), ChannelPoints(d), SongQueue(d), Govee(d)), engine.Config{OutgressStandard: "out"})
 			env := lane.Envelope{
-				Type: engine.RedemptionAddType, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2",
+				Type: eventsub.RewardRedemption, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2",
 				ReceivedAt: received.Format(time.RFC3339), Event: []byte(redemptionPayload("9", "blue")),
 			}
 			for range 2 {

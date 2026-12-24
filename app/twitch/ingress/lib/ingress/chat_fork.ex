@@ -4,14 +4,18 @@
 defmodule Ingress.ChatFork do
   alias Ingress.{BroadcasterCache, ChatPresence}
   alias Ingress.ChatFork.Publisher
+  alias Platform.ChatContract
+
+  @chat ChatContract.kind(:chat)
+  @message_deleted ChatContract.kind(:message_deleted)
+  @user_cleared ChatContract.kind(:user_cleared)
+  @chat_cleared ChatContract.kind(:chat_cleared)
 
   @removals %{
-    "channel.chat.message_delete" => "message_deleted",
-    "channel.chat.clear_user_messages" => "user_cleared",
-    "channel.chat.clear" => "chat_cleared"
+    "channel.chat.message_delete" => @message_deleted,
+    "channel.chat.clear_user_messages" => @user_cleared,
+    "channel.chat.clear" => @chat_cleared
   }
-  @chat_subjects %{premium: "chat.premium.", standard: "chat.standard."}
-  @moderation_subject "chat.moderation."
 
   def removal_types, do: Map.keys(@removals)
 
@@ -31,8 +35,7 @@ defmodule Ingress.ChatFork do
         :ok
 
       channel ->
-        subject = Map.fetch!(@chat_subjects, tier) <> channel
-        Publisher.publish(subject, chat_fact(channel, event, meta))
+        Publisher.publish(ChatContract.subject(tier, channel), chat_fact(channel, event, meta))
     end
   end
 
@@ -50,7 +53,7 @@ defmodule Ingress.ChatFork do
 
   defp admitted_removal(_lane, {type, channel}, event, meta) do
     fact = removal_fact(Map.fetch!(@removals, type), channel, event, meta)
-    Publisher.publish(@moderation_subject <> channel, fact)
+    Publisher.publish(ChatContract.subject(:moderation, channel), fact)
   end
 
   defp watched_channel(_event, %{origin: :trial}), do: nil
@@ -60,11 +63,10 @@ defmodule Ingress.ChatFork do
 
   defp watched_channel(_event, _meta), do: nil
 
-  defp fact(kind, channel, meta),
-    do: %{v: 1, channel: channel, event_id: meta.msg_id, kind: kind, at: meta.ts}
+  defp fact(kind, channel, meta), do: ChatContract.fact(kind, channel, meta.msg_id, meta.ts)
 
   defp chat_fact(channel, %{"message" => message} = event, meta) do
-    "chat"
+    @chat
     |> fact(channel, meta)
     |> Map.merge(%{
       id: event["message_id"],
@@ -79,13 +81,13 @@ defmodule Ingress.ChatFork do
     })
   end
 
-  defp removal_fact("message_deleted" = kind, channel, event, meta),
+  defp removal_fact(@message_deleted = kind, channel, event, meta),
     do: kind |> fact(channel, meta) |> Map.put(:id, event["message_id"])
 
-  defp removal_fact("user_cleared" = kind, channel, event, meta),
+  defp removal_fact(@user_cleared = kind, channel, event, meta),
     do: kind |> fact(channel, meta) |> Map.put(:user, %{id: event["target_user_id"]})
 
-  defp removal_fact("chat_cleared" = kind, channel, _event, meta), do: fact(kind, channel, meta)
+  defp removal_fact(@chat_cleared = kind, channel, _event, meta), do: fact(kind, channel, meta)
 
   defp badge_sets(badges) when is_list(badges),
     do: for(%{"set_id" => set} <- badges, is_binary(set), do: set)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
@@ -96,7 +97,7 @@ type invocation struct {
 
 func (i invocation) envelope() lane.Envelope {
 	return lane.Envelope{
-		Type:              chatType,
+		Type:              eventsub.ChatMessage,
 		Lane:              "standard",
 		Text:              cmp.Or(i.text, "!hello"),
 		BroadcasterUserID: strconv.FormatUint(cmp.Or(i.channel, 123), 10),

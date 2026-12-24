@@ -17,7 +17,7 @@ import (
 
 func importLegs() importflow.Legs {
 	legs := importflow.Legs{}
-	for _, source := range importer.Sources {
+	for _, source := range importer.Sources() {
 		legs[source] = fixtureLeg
 	}
 	return legs

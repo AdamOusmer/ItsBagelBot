@@ -65,7 +65,7 @@ func TestFilteredSnapshotWireResponse(t *testing.T) {
 	client := valkeytest.Spawn(t)
 	cmd := pkg_valkey.HSetCmd(client, "settings:81",
 		pkg_valkey.HashFieldValue{Field: "locale", Value: "fr"},
-		pkg_valkey.HashFieldValue{Field: "status", Value: "premium"},
+		pkg_valkey.HashFieldValue{Field: "status", Value: "paid"},
 		pkg_valkey.HashFieldValue{Field: "command:hello", Value: "private"},
 		pkg_valkey.HashFieldValue{Field: modulesMarkerField, Value: "1"},
 		pkg_valkey.HashFieldValue{Field: "module:timers:revision", Value: "7"},

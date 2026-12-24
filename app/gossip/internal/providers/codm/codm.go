@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	providerName      = "codm"
+	providerName      = gossiprpc.ProviderCODM
 	defaultBase       = "https://order-sg.codashop.com"
 	defaultCountry    = "IN"
 	defaultRateLimit  = 60.0
@@ -61,7 +61,7 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d)
 	p := newAPI(cfg, d, b)
-	b.Endpoint("profile").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointProfile).Timeout(handlerTimeout).
 		Cached(profileTTL, negativeTTL).
 		ID(profileID).
 		Reply(func(id, msg string) any {

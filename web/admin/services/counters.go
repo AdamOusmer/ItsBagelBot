@@ -16,10 +16,6 @@ import (
 const (
 	botCounterNamespace = "0"
 	botCounterScope     = "bot"
-	botCounterVerbList  = "list"
-	botCounterVerbNew   = "create"
-	botCounterVerbSet   = "set"
-	botCounterVerbDrop  = "delete"
 )
 
 var (
@@ -44,12 +40,12 @@ func botCounterOf(wire loyaltyrpc.Counter) (BotCounter, error) {
 func (s *Services) botCounterAsk(ctx context.Context, verb string, req loyaltyrpc.Request) (loyaltyrpc.Reply, error) {
 	req.UserID = botCounterNamespace
 	return rpc.Request[loyaltyrpc.Reply](ctx, s.RPC, rpc.Call{
-		Subject: s.Config.Subjects.Loyalty + ".counter." + verb, Body: req, Timeout: rpc.WriteTimeout,
+		Subject: s.Config.Subjects.Loyalty + "." + verb, Body: req, Timeout: rpc.WriteTimeout,
 	})
 }
 
 func (s *Services) BotCounterList(ctx context.Context) ([]BotCounter, error) {
-	reply, err := s.botCounterAsk(ctx, botCounterVerbList, loyaltyrpc.Request{})
+	reply, err := s.botCounterAsk(ctx, loyaltyrpc.VerbCounterList, loyaltyrpc.Request{})
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +61,7 @@ func (s *Services) BotCounterList(ctx context.Context) ([]BotCounter, error) {
 }
 
 func (s *Services) BotCounterCreate(ctx context.Context, name string) (BotCounter, error) {
-	reply, err := s.botCounterAsk(ctx, botCounterVerbNew, loyaltyrpc.Request{Name: name, Scope: botCounterScope})
+	reply, err := s.botCounterAsk(ctx, loyaltyrpc.VerbCounterCreate, loyaltyrpc.Request{Name: name, Scope: botCounterScope})
 	if err != nil {
 		return BotCounter{}, err
 	}
@@ -81,7 +77,7 @@ type BotCounterWrite struct {
 }
 
 func (s *Services) BotCounterSet(ctx context.Context, write BotCounterWrite) error {
-	reply, err := s.botCounterAsk(ctx, botCounterVerbSet, loyaltyrpc.Request{Name: write.Name, CounterValue: write.Value})
+	reply, err := s.botCounterAsk(ctx, loyaltyrpc.VerbCounterSet, loyaltyrpc.Request{Name: write.Name, CounterValue: write.Value})
 	if err != nil {
 		return err
 	}
@@ -92,6 +88,6 @@ func (s *Services) BotCounterSet(ctx context.Context, write BotCounterWrite) err
 }
 
 func (s *Services) BotCounterDelete(ctx context.Context, name string) error {
-	_, err := s.botCounterAsk(ctx, botCounterVerbDrop, loyaltyrpc.Request{Name: name})
+	_, err := s.botCounterAsk(ctx, loyaltyrpc.VerbCounterDelete, loyaltyrpc.Request{Name: name})
 	return err
 }

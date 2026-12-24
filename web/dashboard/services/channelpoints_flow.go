@@ -8,16 +8,14 @@ import (
 	"math"
 	"strings"
 
+	domain "ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 )
 
-const (
-	rewardTrigger = "reward"
-	createdOnSave = "created-on-save"
-)
+const createdOnSave = "created-on-save"
 
 type DraftJSON string
 
@@ -50,7 +48,7 @@ func paramNumber(params map[string]any, key string, missing float64) float64 {
 }
 
 func ManagedRewardOf(definition automation.Definition) (ManagedReward, bool) {
-	if definition.Trigger.Type != rewardTrigger {
+	if definition.Trigger.Type != domain.TriggerReward {
 		return ManagedReward{}, false
 	}
 	params := triggerParams(definition)

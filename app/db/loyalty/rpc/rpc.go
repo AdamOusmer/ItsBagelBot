@@ -71,7 +71,7 @@ func Subscribe(w Wiring, prefix string) error {
 		bus.At(loyaltyrpc.VerbCounterList, l.handleCounterList),
 		bus.At(loyaltyrpc.VerbCounterBoard, l.handleCounterBoard),
 		bus.At(loyaltyrpc.VerbCounterEntries, l.handleCounterEntries),
-		bus.At("counter.trial", l.handleCounterTrial),
+		bus.At(loyaltyrpc.VerbCounterTrial, l.handleCounterTrial),
 		bus.At(loyaltyrpc.VerbCounterPromoteTrial, l.handlePromoteTrial),
 	)
 }

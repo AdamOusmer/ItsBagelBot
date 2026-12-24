@@ -15,8 +15,11 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/perm"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -51,18 +54,15 @@ var cmdActions = map[string]cmdAction{
 }
 
 func Cmd(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("cmd")
+	m := module.FromCatalog(catalog.ModCmd)
 	m.Command("cmd").Run(cmdRun(d, log))
 	return m.Build()
 }
 
 func StreamEditors(d engine.Deps) module.Module {
-	m := module.FromCatalog("streameditors")
+	m := module.FromCatalog(catalog.ModStreamEditors)
 	m.Command("title").Run(streamFieldRun(d, streamFieldTitle))
 	m.Command("game").Run(streamFieldRun(d, streamFieldGame))
 	m.Command("tags").Run(streamFieldRun(d, streamFieldTags))
@@ -84,22 +84,16 @@ func cmdRun(d engine.Deps, log *zap.Logger) module.RunFunc {
 	}
 }
 
-var cmdManageRoles = map[string]module.Role{
-	"sub":         module.RoleSubscriber,
-	"vip":         module.RoleVIP,
-	"mod":         module.RoleModerator,
-	"lead_mod":    module.RoleLeadModerator,
-	"broadcaster": module.RoleBroadcaster,
-}
-
 func cmdRole(c *module.Context, permKey cmdPermKey) module.Role {
 	var cfg map[string]any
 	_ = c.Decode(&cfg)
-	perm, _ := cfg[string(permKey)].(string)
-	if role, ok := cmdManageRoles[perm]; ok {
-		return role
+	raw, _ := cfg[string(permKey)].(string)
+	// Managing commands is never open to everyone, and the parser's aliases are not stored values here.
+	level, ok := perm.Parse(raw)
+	if !ok || level == perm.Everyone {
+		return module.RoleModerator
 	}
-	return module.RoleModerator
+	return module.Role(level.Rank())
 }
 
 func (k cmdCall) add(args cmdArgs) {
@@ -383,10 +377,7 @@ func streamMarkerRun(d engine.Deps) module.RunFunc {
 		if !moduleEnabled(ctx, d, c.BroadcasterID, "marker") {
 			return nil
 		}
-		desc := strings.TrimSpace(args)
-		if len([]rune(desc)) > streamTitleMax {
-			desc = string([]rune(desc)[:streamTitleMax])
-		}
+		desc := utils.TruncateRunes(strings.TrimSpace(args), streamTitleMax)
 		emit(&module.Output{
 			Type:          outgress.TypeStreamMarker,
 			BroadcasterID: c.Env.BroadcasterUserID,

@@ -58,7 +58,7 @@ func TestEventSubJobWithoutFenceIsStampedAndEnrolls(t *testing.T) {
 	assert.NotZero(t, calls.Load(), "an unfenced job must reach Twitch once stamped from the runtime snapshot")
 	var state string
 	srv.With(func(s *valkeytest.Server) { state = s.Hashes["outgress:channel:"+testBroadcaster]["sub_state"] })
-	assert.Equal(t, subStateOK, state)
+	assert.EqualValues(t, manage.SubOK, state)
 }
 
 func TestEventSubJobWithStaleFenceIsDropped(t *testing.T) {

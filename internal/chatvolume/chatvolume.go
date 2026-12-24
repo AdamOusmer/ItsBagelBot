@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/valkey-io/valkey-go"
@@ -24,9 +25,6 @@ const (
 	ringWidth = 60
 
 	chatVolTTL = 90 * time.Minute
-
-	typeChatMessage  = "channel.chat.message"
-	typeStreamOnline = "stream.online"
 
 	writeTimeout = 4 * time.Second
 	readTimeout  = 200 * time.Millisecond
@@ -81,10 +79,10 @@ func (s *Store) Accumulate(ev Event) {
 		u.latest = make(map[uint64]int)
 	}
 	switch ev.Type {
-	case typeStreamOnline:
+	case eventsub.StreamOnline:
 		delete(u.latest, ev.BroadcasterID)
 		u.bumps = append(u.bumps, minuteBump{id: ev.BroadcasterID})
-	case typeChatMessage:
+	case eventsub.ChatMessage:
 		u.bumps = addLine(u.bumps, u.latest, ev)
 	}
 }

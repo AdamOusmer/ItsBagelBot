@@ -15,6 +15,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/newrelic/go-agent/v3/newrelic"
 
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/monitor"
 )
 
@@ -27,8 +28,8 @@ const (
 	sampledAttribute              = "sampled"
 	resultAttribute               = "result"
 	rpcDestinationPrefix          = "rpc."
-	ingressDestinationPrefix      = "twitch.ingress.event."
-	outgressDestinationPrefix     = "twitch.outgress."
+	ingressDestinationPrefix      = subject.IngressEventPrefix
+	outgressDestinationPrefix     = subject.OutgressPrefix
 	cacheDestinationPrefix        = "cache.invalidate"
 	clipDestinationPrefix         = "data.twitch.clip."
 	usersDestinationPrefix        = "data.users."

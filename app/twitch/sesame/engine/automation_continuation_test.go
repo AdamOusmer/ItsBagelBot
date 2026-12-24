@@ -13,6 +13,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -84,7 +85,7 @@ func continuationRig(autos ...automation.Automation) (*Pipeline, *fakePublisher,
 	pub, runs, loyalty := &fakePublisher{}, &autoRunLog{}, &autoLoyalty{}
 	hook := &AutomationHook{}
 	d := Deps{
-		Proj: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}},
+		Proj: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}},
 		Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop(), Loyalty: loyalty,
 		Automations: AutomationDeps{Source: autoSource{list: autos}, Runs: runs},
 	}
@@ -166,7 +167,7 @@ func TestAutomationRunsLatestPlanAfterRevision(t *testing.T) {
 	src.swap(flow(1, "old {user}"))
 	pub := &fakePublisher{}
 	d := Deps{
-		Proj: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}},
+		Proj: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}},
 		Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop(), Loyalty: &autoLoyalty{},
 		Automations: AutomationDeps{Source: src, Runs: &autoRunLog{}},
 	}

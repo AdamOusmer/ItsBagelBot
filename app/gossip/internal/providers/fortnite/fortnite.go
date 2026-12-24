@@ -46,9 +46,7 @@ type Config struct {
 	SeasonStartUnix int64
 }
 
-const providerName = "fortnite"
-
-const statsEndpoint = "stats"
+const providerName = gossiprpc.ProviderFortnite
 
 const (
 	windowLifetime = "lifetime"
@@ -80,7 +78,7 @@ func (p *api) build() provider.Provider {
 		return p.built
 	}
 	b := p.bldr
-	b.Endpoint("shop").Timeout(handlerTimeout).
+	b.Endpoint(gossiprpc.EndpointShop).Timeout(handlerTimeout).
 		CachedUntil(nextShopRotation, negativeTTL).
 		ID(provider.StaticID("current")).
 		Reply(shopErrReply).
@@ -88,16 +86,16 @@ func (p *api) build() provider.Provider {
 		Fallback("item shop lookup failed").
 		Fetch(p.shopFetch)
 	if p.keyed {
-		b.Endpoint(statsEndpoint).Timeout(handlerTimeout).
+		b.Endpoint(gossiprpc.EndpointStats).Timeout(handlerTimeout).
 			Cached(statsTTL, negativeTTL).
 			ID(statsID).
 			Reply(statsErrReply).
 			Budget(p.statsBudget).
 			Fallback("stats lookup failed").
 			Fetch(p.statsFetch)
-		b.Endpoint("session_start").Timeout(handlerTimeout).Handle(p.sessionStart)
-		b.Endpoint("session").Timeout(handlerTimeout).Handle(p.session)
-		b.Endpoint("session_end").Timeout(handlerTimeout).Handle(p.sessionEnd)
+		b.Endpoint(gossiprpc.EndpointSessionStart).Timeout(handlerTimeout).Handle(p.sessionStart)
+		b.Endpoint(gossiprpc.EndpointSession).Timeout(handlerTimeout).Handle(p.session)
+		b.Endpoint(gossiprpc.EndpointSessionEnd).Timeout(handlerTimeout).Handle(p.sessionEnd)
 	}
 	p.built = b.Build()
 	return p.built
@@ -339,7 +337,7 @@ type snapshot struct {
 func snapshotKey(channelID string) string { return core.Key("fortnite", "session", channelID) }
 
 func lifetimeStatsKey(account string) string {
-	return core.Key(providerName, statsEndpoint, statsCacheID(windowLifetime, account))
+	return core.Key(providerName, gossiprpc.EndpointStats, statsCacheID(windowLifetime, account))
 }
 
 func (p *api) lifetimeEntryBuild(account string) func(context.Context) ([]byte, time.Duration, error) {

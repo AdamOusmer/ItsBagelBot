@@ -45,7 +45,7 @@ func (h lifecycleAnalyticsHarness) request(t *testing.T, action string) usersrpc
 	t.Helper()
 	current, err := h.repo.Lifecycle(t.Context(), usersrpc.LifecycleRequest{UserID: 1001, Action: "get"})
 	require.NoError(t, err)
-	return usersrpc.LifecycleRequest{UserID: 1001, AccountCreatedAt: h.inc, AdmissionGeneration: current.State.AdmissionGeneration, Action: action}
+	return usersrpc.LifecycleRequest{UserID: 1001, AccountCreatedAt: h.inc, AdmissionGeneration: current.State.AdmissionGeneration, Action: usersrpc.LifecycleAction(action)}
 }
 
 func (h lifecycleAnalyticsHarness) revoked(t *testing.T) int64 {

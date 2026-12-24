@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"time"
 )
 
@@ -54,7 +55,7 @@ func (t *lifecycleTransition) completeRecovery() (bool, error) {
 	if !t.hasRecoveryIdentity() {
 		return false, nil
 	}
-	if t.request.Action == "recovery_failed" {
+	if t.request.Action == usersrpc.LifecycleRecoveryFailed {
 		return t.failRecovery()
 	}
 	return t.succeedRecovery()
@@ -165,7 +166,7 @@ func (t *lifecycleTransition) completeControlRepair() (bool, error) {
 	if r.AdmissionGeneration != s.AdmissionGeneration {
 		return false, nil
 	}
-	if r.Action == "control_success" || s.ControlRepairAttempts >= 3 {
+	if r.Action == usersrpc.LifecycleControlSuccess || s.ControlRepairAttempts >= 3 {
 		s.ControlRepairAt = time.Time{}
 	} else {
 		s.ControlRepairAt = t.now.Add(time.Duration(s.ControlRepairAttempts+1) * time.Minute)
@@ -193,7 +194,7 @@ func (t *lifecycleTransition) completeCleanup() (bool, error) {
 	if r.AdmissionGeneration != s.AdmissionGeneration || s.NormalCleanupAt.IsZero() {
 		return false, nil
 	}
-	if r.Action == "cleanup_success" {
+	if r.Action == usersrpc.LifecycleCleanupSuccess {
 		s.NormalCleanupAt = time.Time{}
 		s.NormalCleanupAttempts = 0
 	} else if s.NormalCleanupAttempts >= 3 {

@@ -5,9 +5,9 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/domain/outgress"
@@ -21,118 +21,62 @@ import (
 	"ItsBagelBot/web/console/platform/session"
 )
 
-type AccountStatus string
-
 type AccountState struct {
-	Locale          string        `json:"-"`
-	Active          bool          `json:"active"`
-	Status          AccountStatus `json:"status"`
-	Onboarded       bool          `json:"onboarded"`
-	TermsVersion    string        `json:"termsVersion"`
-	MarketingStatus string        `json:"marketingStatus"`
-	CreatorCode     *string       `json:"creatorCode"`
-	Username        string        `json:"username"`
-	DisplayName     string        `json:"displayName"`
-	Lifecycle       any           `json:"lifecycle,omitempty"`
+	Locale          string           `json:"-"`
+	Active          bool             `json:"active"`
+	Status          account.Status   `json:"status"`
+	Onboarded       bool             `json:"onboarded"`
+	TermsVersion    string           `json:"termsVersion"`
+	MarketingStatus string           `json:"marketingStatus"`
+	CreatorCode     *string          `json:"creatorCode"`
+	Username        string           `json:"username"`
+	DisplayName     string           `json:"displayName"`
+	Lifecycle       *lifecycle.State `json:"lifecycle,omitempty"`
 
 	MarketingReachable bool  `json:"marketingReachable"`
 	SessionReplay      *bool `json:"sessionReplay"`
 }
 
-type StateReply struct {
-	Alpha           bool    `json:"alpha"`
-	Active          bool    `json:"active"`
-	Status          string  `json:"status"`
-	Onboarded       bool    `json:"onboarded"`
-	TermsVersion    string  `json:"terms_version"`
-	MarketingStatus string  `json:"marketing_status"`
-	CreatorCode     *string `json:"creator_code"`
-
-	MarketingReachable bool  `json:"marketing_reachable"`
-	SessionReplay      *bool `json:"session_replay"`
-
-	Username    *string `json:"username"`
-	DisplayName *string `json:"display_name"`
-	Lifecycle   any     `json:"lifecycle"`
-	Locale      any     `json:"locale"`
-
-	CommandsPageHidden    bool `json:"commands_page_hidden"`
-	LeaderboardPageHidden bool `json:"leaderboard_page_hidden"`
-	SongQueuePageHidden   bool `json:"songqueue_page_hidden"`
-
-	StateRevision             *int64  `json:"state_revision"`
-	AccountCreatedAt          *int64  `json:"account_created_at"`
-	ExpiresAt                 *string `json:"expires_at"`
-	Source                    string  `json:"source"`
-	SubscriptionRef           *string `json:"subscription_ref"`
-	SubscriptionCancelPending bool    `json:"subscription_cancel_pending"`
-	SubscriptionPaymentFailed bool    `json:"subscription_payment_failed"`
+func normalizeStatus(raw string) account.Status {
+	if status, ok := account.ParseStatus(strings.ToLower(raw)); ok {
+		return status
+	}
+	return account.Free
 }
 
-func normalizeStatus(raw string) AccountStatus {
-	switch status := strings.ToLower(raw); status {
-	case "paid", "vip":
-		return AccountStatus(status)
-	}
-	return "free"
-}
-
-func trimmed(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return strings.TrimSpace(*value)
-}
-
-func (r StateReply) LifecycleState() *lifecycle.State {
-	if r.Lifecycle == nil {
-		return nil
-	}
-	raw, err := json.Marshal(r.Lifecycle)
-	if err != nil {
-		return nil
-	}
-	var state lifecycle.State
-	if json.Unmarshal(raw, &state) != nil {
-		return nil
-	}
-	return &state
-}
-
-func (r StateReply) Account() AccountState {
+func accountOf(reply usersrpc.StateGetReply) AccountState {
 	var code *string
-	if r.CreatorCode != nil && strings.TrimSpace(*r.CreatorCode) != "" {
-		code = r.CreatorCode
+	if reply.CreatorCode != nil && strings.TrimSpace(*reply.CreatorCode) != "" {
+		code = reply.CreatorCode
 	}
-	marketing := r.MarketingStatus
+	marketing := string(reply.MarketingStatus)
 	if marketing == "" {
 		marketing = "none"
 	}
-	locale, _ := r.Locale.(string)
 	return AccountState{
-		Locale: locale,
-		Active: r.Active, Status: normalizeStatus(r.Status), Onboarded: r.Onboarded,
-		TermsVersion: r.TermsVersion, MarketingStatus: marketing, CreatorCode: code,
-		Username: trimmed(r.Username), DisplayName: trimmed(r.DisplayName), Lifecycle: r.Lifecycle,
-		MarketingReachable: r.MarketingReachable, SessionReplay: r.SessionReplay,
+		Locale: reply.Locale,
+		Active: reply.Active, Status: normalizeStatus(reply.Status), Onboarded: reply.Onboarded,
+		TermsVersion: reply.TermsVersion, MarketingStatus: marketing, CreatorCode: code,
+		Username: strings.TrimSpace(reply.Username), DisplayName: strings.TrimSpace(reply.DisplayName), Lifecycle: reply.Lifecycle,
+		MarketingReachable: reply.MarketingReachable, SessionReplay: reply.SessionReplay,
 	}
 }
 
 func (s *Services) stateSubject(verb string) string { return s.Config.Subjects.Dashboard + "." + verb }
 
-func (s *Services) fetchState(ctx context.Context, userID twitchID) (StateReply, error) {
-	return rpc.Request[StateReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("state_get"), Body: usersrpc.StateGetRequest{BroadcasterUserID: userID}, Timeout: rpc.ReadTimeout})
+func (s *Services) fetchState(ctx context.Context, userID twitchID) (usersrpc.StateGetReply, error) {
+	return rpc.Request[usersrpc.StateGetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbStateGet), Body: usersrpc.StateGetRequest{BroadcasterUserID: userID}, Timeout: rpc.ReadTimeout})
 }
 
-func (s *Services) StateReply(ctx context.Context, userID twitchID) (StateReply, error) {
-	return fabric.ReadKey(ctx, s.Fabric, "state:"+userID, fabric.PolicyEntity, func(ctx context.Context) (StateReply, error) {
+func (s *Services) StateReply(ctx context.Context, userID twitchID) (usersrpc.StateGetReply, error) {
+	return fabric.ReadKey(ctx, s.Fabric, fabric.FamilyState.Key(userID), fabric.PolicyEntity, func(ctx context.Context) (usersrpc.StateGetReply, error) {
 		return s.fetchState(ctx, userID)
 	})
 }
 
 func (s *Services) AccountState(ctx context.Context, userID twitchID) (AccountState, error) {
 	reply, err := s.StateReply(ctx, userID)
-	return reply.Account(), err
+	return accountOf(reply), err
 }
 
 func (s *Services) accountUsername(ctx context.Context, userID twitchID) (string, error) {
@@ -142,13 +86,13 @@ func (s *Services) accountUsername(ctx context.Context, userID twitchID) (string
 
 func (s *Services) FreshAccountState(ctx context.Context, userID twitchID) (AccountState, error) {
 	reply, err := s.fetchState(ctx, userID)
-	return reply.Account(), err
+	return accountOf(reply), err
 }
 
 func (s *Services) UserLocale(ctx context.Context, userID twitchID) (string, error) {
 	reply, err := s.StateReply(ctx, userID)
-	if locale, ok := reply.Locale.(string); ok && locale != "" {
-		return locale, err
+	if reply.Locale != "" {
+		return reply.Locale, err
 	}
 	return string(kit.DefaultLocale), err
 }
@@ -156,17 +100,17 @@ func (s *Services) UserLocale(ctx context.Context, userID twitchID) (string, err
 func (s *Services) setState(ctx context.Context, verb string, userID twitchID, request any) error {
 	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(verb), Body: request, Timeout: rpc.WriteTimeout})
 	if err == nil {
-		s.Fabric.Invalidate("state:" + userID)
+		s.Fabric.Invalidate(fabric.FamilyState.Key(userID))
 	}
 	return err
 }
 
 func (s *Services) SetLocale(ctx context.Context, userID, locale string) error {
-	return s.setState(ctx, "locale_set", userID, usersrpc.LocaleSetRequest{BroadcasterUserID: userID, Locale: locale})
+	return s.setState(ctx, usersrpc.DashboardVerbLocaleSet, userID, usersrpc.LocaleSetRequest{BroadcasterUserID: userID, Locale: locale})
 }
 
 func (s *Services) IsBanned(ctx context.Context, userID twitchID) bool {
-	banned, err := fabric.ReadKey(ctx, s.Fabric, "ban:"+userID, fabric.PolicySecurity, func(ctx context.Context) (bool, error) {
+	banned, err := fabric.ReadKey(ctx, s.Fabric, fabric.FamilyBan.Key(userID), fabric.PolicySecurity, func(ctx context.Context) (bool, error) {
 		user, err := s.projectedUser(ctx, userID)
 		if err == nil && user.Known {
 			return user.Banned, nil
@@ -178,10 +122,10 @@ func (s *Services) IsBanned(ctx context.Context, userID twitchID) bool {
 }
 
 func (s *Services) HasGrant(ctx context.Context, userID twitchID) (bool, error) {
-	return fabric.ReadKey(ctx, s.Fabric, "grant:"+userID, fabric.PolicyEntity, func(ctx context.Context) (bool, error) {
+	return fabric.ReadKey(ctx, s.Fabric, fabric.FamilyGrant.Key(userID), fabric.PolicyEntity, func(ctx context.Context) (bool, error) {
 		reply, err := rpc.Request[struct {
 			HasGrant bool `json:"has_grant"`
-		}](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("grant_has"), Body: usersrpc.GrantHasRequest{BroadcasterUserID: userID}, Timeout: rpc.ReadTimeout})
+		}](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbGrantHas), Body: usersrpc.GrantHasRequest{BroadcasterUserID: userID}, Timeout: rpc.ReadTimeout})
 		return reply.HasGrant, err
 	})
 }
@@ -194,9 +138,9 @@ type Grant struct {
 
 func (s *Services) SaveGrant(ctx context.Context, userID twitchID, grant Grant) error {
 	body := usersrpc.GrantSaveRequest{BroadcasterUserID: userID, AccessToken: grant.AccessToken, RefreshToken: grant.RefreshToken, Scopes: grant.Scopes}
-	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("grant_save"), Body: body, Timeout: rpc.WriteTimeout})
+	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbGrantSave), Body: body, Timeout: rpc.WriteTimeout})
 	if err == nil {
-		s.Fabric.Invalidate("grant:"+userID, "state:"+userID)
+		s.Fabric.Invalidate(fabric.FamilyGrant.Key(userID), fabric.FamilyState.Key(userID))
 	}
 	return err
 }
@@ -207,7 +151,7 @@ type IdentitySync struct {
 }
 
 func (s *Services) SyncIdentity(ctx context.Context, userID, username, displayName string) (IdentitySync, error) {
-	reply, err := rpc.Request[usersrpc.IdentitySyncReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("identity_sync"), Body: usersrpc.IdentitySyncRequest{UserID: userID, Username: username, DisplayName: displayName}, Timeout: rpc.ReadTimeout})
+	reply, err := rpc.Request[usersrpc.IdentitySyncReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbIdentitySync), Body: usersrpc.IdentitySyncRequest{UserID: userID, Username: username, DisplayName: displayName}, Timeout: rpc.ReadTimeout})
 	if err != nil {
 		return IdentitySync{}, err
 	}
@@ -227,7 +171,7 @@ type UserProfile struct {
 
 func (s *Services) UpsertUser(ctx context.Context, profile UserProfile) error {
 	body := usersrpc.UpsertUserRequest{UserID: profile.UserID, Username: profile.Username, DisplayName: profile.DisplayName, Email: profile.Email}
-	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("upsert_user"), Body: body, Timeout: rpc.WriteTimeout})
+	_, err := rpc.Request[map[string]any](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbUpsertUser), Body: body, Timeout: rpc.WriteTimeout})
 	return err
 }
 
@@ -261,17 +205,17 @@ func (s *Services) SendTestChat(ctx context.Context, broadcasterID string) error
 	if err != nil {
 		return err
 	}
-	payload, err := codec.Marshal(map[string]string{"broadcaster_id": broadcasterID, "message": i18n.T(reply.Account().Locale, i18n.KeyBotTestChat)})
+	payload, err := codec.Marshal(map[string]string{"broadcaster_id": broadcasterID, "message": i18n.T(accountOf(reply).Locale, i18n.KeyBotTestChat)})
 	if err != nil {
 		return err
 	}
 	body := outgress.Message{Type: outgress.TypeChat, BroadcasterID: broadcasterID, Payload: payload}
-	if state := reply.LifecycleState(); state != nil {
+	if state := reply.Lifecycle; state != nil {
 		body.AdmissionGeneration = state.AdmissionGeneration
 	}
 	return s.RPC.PublishJSON(ctx, s.Config.Subjects.Outgress, body, true)
 }
 
 func (s *Services) SetOnboarded(ctx context.Context, userID string, onboarded bool) error {
-	return s.setState(ctx, "onboarded_set", userID, usersrpc.OnboardedSetRequest{BroadcasterUserID: userID, Onboarded: onboarded})
+	return s.setState(ctx, usersrpc.DashboardVerbOnboardedSet, userID, usersrpc.OnboardedSetRequest{BroadcasterUserID: userID, Onboarded: onboarded})
 }

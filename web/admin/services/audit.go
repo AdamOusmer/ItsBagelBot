@@ -42,7 +42,7 @@ func ParseAuditQuery(values url.Values) AuditQuery {
 }
 
 func (s *Services) AuditPage(ctx context.Context, q AuditQuery) (AuditPage, error) {
-	key := "audit:page:" + strconv.Itoa(q.Page) + ":" + q.Search + ":" + q.Actor
+	key := familyAudit.Key("page:") + strconv.Itoa(q.Page) + ":" + q.Search + ":" + q.Actor
 	return fabric.ReadKey(ctx, s.Fabric, key, fabric.PolicyAdminPage, func(ctx context.Context) (AuditPage, error) {
 		reply, err := rpc.Request[usersrpc.AuthReply](ctx, s.RPC, rpc.Call{
 			Subject: s.Config.Subjects.Audit + ".list",
@@ -76,7 +76,7 @@ func (s *Services) LoadAuditPage(ctx context.Context, q AuditQuery) AuditPage {
 	return page
 }
 
-var auditListKey = fabric.Key[[]usersrpc.AuditView]{Prefix: "audit", Policy: fabric.PolicyAdminPage}
+var auditListKey = fabric.Key[[]usersrpc.AuditView]{Prefix: string(familyAudit), Policy: fabric.PolicyAdminPage}
 
 func (s *Services) AuditList(ctx context.Context, limit int) ([]usersrpc.AuditView, error) {
 	id := "list:" + strconv.Itoa(limit) + ":"

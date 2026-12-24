@@ -19,7 +19,7 @@
   import { allows, type AdminRole } from '#lib/access';
   import { deferred } from '@bagel/kit/inertia';
   import { applyStreamed } from '#lib/streamed-load';
-  import type { NotificationWire } from '#lib/wire/notifications';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
   import ComposeEditor from '#lib/components/notifications/ComposeEditor.svelte';
   import NotificationDetail from '#lib/components/notifications/NotificationDetail.svelte';

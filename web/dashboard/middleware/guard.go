@@ -28,10 +28,6 @@ func isPublicPath(path string) bool {
 	return slices.ContainsFunc(publicPrefixes, func(prefix string) bool { return path == prefix || strings.HasPrefix(path, prefix+"/") })
 }
 
-func see(location string) *web.Response {
-	return web.Redirect(location).WithStatus(http.StatusSeeOther)
-}
-
 type accountChecks struct {
 	banned, revoked, gone bool
 }
@@ -77,11 +73,11 @@ func reseal(r *web.Request, s *session.Session, sections []string) {
 
 func guardDelegateBoard(r *web.Request, svc *services.Services, s *session.Session) *web.Response {
 	if svc.IsBanned(r.Context(), s.DelegateOf) {
-		return see(delegateExit)
+		return forms.SeeOther(delegateExit)
 	}
 	grant, err := svc.FindGrant(r.Context(), s.UserID, s.DelegateOf)
 	if err == nil && grant == nil {
-		return see(delegateExit)
+		return forms.SeeOther(delegateExit)
 	}
 	if grant != nil {
 		reseal(r, s, grant.Sections)
@@ -119,7 +115,7 @@ func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Re
 	}
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
-		return see("/login?e=" + slug)
+		return forms.SeeOther("/login?e=" + slug)
 	}
 	if s.DelegateOf != "" && r.URL.Path != delegateExit {
 		return guardDelegateBoard(r, svc, s)
@@ -149,9 +145,9 @@ func delegateScope(s *session.Session, path string) *web.Response {
 		return nil
 	}
 	if len(allowed) > 0 {
-		return see(allowed[0])
+		return forms.SeeOther(allowed[0])
 	}
-	return see(delegateExit)
+	return forms.SeeOther(delegateExit)
 }
 
 func DelegateScope() web.Middleware {
@@ -164,7 +160,7 @@ func DelegateScope() web.Middleware {
 			return refused
 		}
 		if moduleBlocked(r, services.From(r.Context()), current) {
-			return see("/modules")
+			return forms.SeeOther("/modules")
 		}
 		return next(r)
 	})

@@ -4,7 +4,7 @@
 package catalog
 
 var songqueueModule = ModuleDef{
-	ID:               "songqueue",
+	ID:               ModSongqueue,
 	Label:            "Song Requests",
 	Tagline:          "!sr and a channel-points reward that queue songs from Spotify.",
 	Description:      "Register your own Spotify app and connect your account to it once, then let viewers queue music two ways: the !sr chat command (with a permission tier you pick, from everyone down to just you) and a channel-points reward whose typed input is the song query: a name, \"artist - song\", or a pasted Spotify link. The bot announces what is playing, resolves links and search names against Spotify, and keeps one song per viewer in the up-next list. !current reads your Spotify player directly, so it answers even for tracks nobody requested. Moderators manage the queue with !sr next, remove and clear.",

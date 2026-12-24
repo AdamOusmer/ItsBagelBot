@@ -13,13 +13,16 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/lazyprop"
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const sectionBilling = "billing"
+const sectionBilling = kit.SectionBilling
 
 var (
 	readState    = (*services.Services).BillingState
@@ -29,7 +32,7 @@ var (
 	readTrial    = (*services.Services).TrialDays
 )
 
-var freeBilling = services.BillingState{Status: "free"}
+var freeBilling = services.BillingState{Status: account.Free}
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/billing", show)
@@ -114,7 +117,7 @@ func show(r *web.Request) *web.Response {
 	})
 }
 
-func connectionBody(sub services.ChannelSubState, reply *services.StateReply) map[string]any {
+func connectionBody(sub services.ChannelSubState, reply *usersrpc.StateGetReply) map[string]any {
 	body := map[string]any{"state": sub.State, "error": sub.Error, "checkedAt": sub.CheckedAt, "chatDrop": sub.ChatDrop}
 	if sub.Verification != nil {
 		body["verification"] = sub.Verification
@@ -137,7 +140,7 @@ func subState(r *web.Request) *web.Response {
 		return web.JSON(map[string]string{"state": "unknown", "error": ""}).WithStatus(http.StatusUnauthorized)
 	}
 	var sub services.ChannelSubState
-	var reply services.StateReply
+	var reply usersrpc.StateGetReply
 	var replyErr error
 	var wg sync.WaitGroup
 	wg.Go(func() { sub = svc.ChannelSubState(r.Context(), current.UserID, services.SubStateOptions{}) })

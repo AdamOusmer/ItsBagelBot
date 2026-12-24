@@ -4,7 +4,7 @@
 package catalog
 
 var shoutoutModule = ModuleDef{
-	ID:             "shoutout",
+	ID:             ModShoutout,
 	Label:          "Auto Shoutout",
 	Tagline:        "Welcome incoming raids with an automatic shoutout.",
 	Description:    "When another channel raids in, the bot posts a shoutout pointing your chat at the raider. Turn the module on and customize the shoutout line.",

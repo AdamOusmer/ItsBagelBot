@@ -40,7 +40,7 @@ type chk struct {
 	out         *[]Issue
 	path        path
 	kind        string
-	trigger     string
+	trigger     TriggerType
 	perm        int
 	depth       int
 	eventAmount bool

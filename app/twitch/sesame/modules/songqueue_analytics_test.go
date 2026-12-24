@@ -15,6 +15,7 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/valkeytest"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

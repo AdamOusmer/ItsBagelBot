@@ -59,3 +59,33 @@ func TestCatalogHitRechecksConnectionWithoutTokenRead(t *testing.T) {
 	require.EqualValues(t, 1, store.tokenReads.Load())
 	require.EqualValues(t, 1, mints.Load())
 }
+
+type rotatingApp struct{ secret atomic.Value }
+
+func (a *rotatingApp) Credentials(context.Context, string) (core.SpotifyCredentials, error) {
+	return core.SpotifyCredentials{ClientID: "cid", ClientSecret: a.secret.Load().(string), RefreshToken: "refresh"}, nil
+}
+
+func TestANewClientSecretRetiresTheCachedToken(t *testing.T) {
+	var mints atomic.Int32
+	mint := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mints.Add(1)
+		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
+	})
+	keys := &rotatingApp{}
+	keys.secret.Store("first")
+	deps := providertest.Deps(providertest.NewMemStore())
+	deps.SpotifyKeys = keys
+	cfg := Config{AccountsURL: providertest.Upstream(t, mint), BaseURL: providertest.Upstream(t, providertest.Respond(http.StatusOK, brightsideBody))}
+	p := New(cfg, deps)
+
+	track := func(id string) {
+		req := gossiprpc.Request{ChannelID: "2", TrackID: id}
+		require.Empty(t, providertest.Call[gossiprpc.SpotifyTrackReply](t, p, "track", req).Error)
+	}
+	track("3n3Ppam7vgaVa1iaRUc9Lp")
+	keys.secret.Store("second")
+	track("0VjIjW4GlUZAMYd2vXMi3b")
+
+	require.EqualValues(t, 2, mints.Load())
+}

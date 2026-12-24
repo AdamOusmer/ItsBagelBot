@@ -11,7 +11,9 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 )
 
 // personalityGoldenOdds is the 1-in-N chance that any triggered reaction is
@@ -36,8 +38,8 @@ var (
 // It deliberately does not touch the special-user greeting in Core; that path
 // is personal and stays untouched.
 func Personality(d engine.Deps) module.Module {
-	m := module.FromCatalog("personality")
-	m.On("channel.chat.message", personalityOnChat(d))
+	m := module.FromCatalog(catalog.ModPersonality)
+	m.On(eventsub.ChatMessage, personalityOnChat(d))
 	m.Command("bagels").Run(feedRankCommand(d))
 	m.Command("bagelboard").Run(feedBoardCommand(d))
 	return m.Build()

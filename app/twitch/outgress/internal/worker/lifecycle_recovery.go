@@ -10,7 +10,7 @@ import (
 )
 
 func (w *Worker) recoverLifecycle(ctx context.Context, uid uint64, current usersrpc.LifecycleReply) error {
-	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, OperationID: current.State.OperationID, Action: "claim"}
+	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, OperationID: current.State.OperationID, Action: usersrpc.LifecycleClaim}
 	claimed, err := w.mutateLifecycle(ctx, req)
 	if err != nil {
 		return err
@@ -20,9 +20,9 @@ func (w *Worker) recoverLifecycle(ctx context.Context, uid uint64, current users
 	}
 	e := enrollment{broadcasterID: strconv.FormatUint(uid, 10), incarnation: req.AccountCreatedAt, generation: req.AdmissionGeneration, operationID: req.OperationID}
 	recoveryErr := w.underEnrollLock(ctx, "lifecycle-recovery", e, func() error { return w.enrollRecovery(ctx, e, req) })
-	req.Action = "recovery_success"
+	req.Action = usersrpc.LifecycleRecoverySuccess
 	if recoveryErr != nil {
-		req.Action = "recovery_failed"
+		req.Action = usersrpc.LifecycleRecoveryFailed
 		req.Reason = recoveryErr.Error()
 		w.upgradeRecoveryToBan(ctx, e, recoveryErr)
 	}
@@ -53,7 +53,7 @@ func recoveryMatches(current usersrpc.LifecycleReply, req usersrpc.LifecycleRequ
 	return current.State.DesiredEnabled
 }
 func (w *Worker) enrollRecovery(ctx context.Context, e enrollment, req usersrpc.LifecycleRequest) error {
-	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: req.UserID, Action: "get"})
+	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: req.UserID, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func (w *Worker) verifyRecoveryUnban(ctx context.Context, e enrollment, req user
 	if banned {
 		return errors.New("bot remains banned")
 	}
-	req.Action = "verified_unban"
+	req.Action = usersrpc.LifecycleVerifiedUnban
 	req.ObservedAt = observedAt
 	verified, err := w.lifecycleRequest(ctx, req)
 	if err != nil {

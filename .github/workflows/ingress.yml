@@ -9,6 +9,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'app/twitch/ingress/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/nats/**'
@@ -24,6 +25,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'app/twitch/ingress/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/nats/**'
@@ -164,7 +166,7 @@ jobs:
       - name: Test shared service boundaries
         working-directory: pkg/elixir
         run: |
-          for package in cache nats startup new_relic websocket boundary sift valkey; do
+          for package in cache chat_contract nats startup new_relic websocket boundary sift valkey; do
             (cd "$package" && mix deps.get && git diff --exit-code -- mix.lock && mix format --check-formatted && MIX_ENV="test" mix compile --warnings-as-errors && if [ -d test ]; then MIX_ENV="test" mix test; fi) || exit 1
           done
 

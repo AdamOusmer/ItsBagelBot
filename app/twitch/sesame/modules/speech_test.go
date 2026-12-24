@@ -7,12 +7,14 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -92,13 +94,13 @@ func speakRedemption(input string) lane.Envelope {
 		"id": "redeem-1", "broadcaster_user_id": "2", "user_id": "7", "user_login": "viewer", "user_name": "Viewer",
 		"user_input": input, "reward": map[string]any{"id": speechRewardID, "title": "Speak", "cost": 100},
 	})
-	return lane.Envelope{Type: engine.RedemptionAddType, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
+	return lane.Envelope{Type: eventsub.RewardRedemption, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
 }
 
 func (tc speechCase) views() []projection.ModuleView {
 	views := []projection.ModuleView{
 		{Name: "alerts", IsEnabled: true, Configs: []byte(tc.alertsRow)},
-		{Name: channelPointsModuleName, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
+		{Name: catalog.ModChannelpoints, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
 	}
 	if tc.ttsRow != "" {
 		views = append(views, projection.ModuleView{Name: voiceplan.ChatCommand, IsEnabled: true, Configs: []byte(tc.ttsRow)})
@@ -110,7 +112,7 @@ func (tc speechCase) user() projection.User {
 	if tc.free {
 		return projection.User{IsActive: true, Status: "free"}
 	}
-	return projection.User{IsActive: true, Status: "premium"}
+	return projection.User{IsActive: true, Status: "paid"}
 }
 
 func (tc speechCase) commands() map[string]projection.Command {

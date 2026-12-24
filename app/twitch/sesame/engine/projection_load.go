@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 )
@@ -40,7 +41,7 @@ func (p *Pipeline) loadMessageProjections(ctx context.Context, c *module.Context
 	if err != nil {
 		return nil, err
 	}
-	if c.Env.Type == chatType && intent.plan == nil {
+	if c.Env.Type == eventsub.ChatMessage && intent.plan == nil {
 		intent.plan = p.registry.baseChat
 		if views != nil {
 			intent.plan = p.registry.compileChat(views)
@@ -59,7 +60,7 @@ func (p *Pipeline) loadChannel(ctx context.Context, c *module.Context, intent *c
 		if snapshot == nil {
 			return nil, err
 		}
-		if c.Env.Type == chatType {
+		if c.Env.Type == eventsub.ChatMessage {
 			intent.plan = p.registry.chatPlan(snapshot)
 		}
 		return snapshot.Views, err
@@ -73,10 +74,10 @@ func (p *Pipeline) loadChannel(ctx context.Context, c *module.Context, intent *c
 }
 
 func (p *Pipeline) needsMessageLocale(c *module.Context, intent *commandIntent) bool {
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return false
 	}
-	if c.Env.Type != chatType {
+	if c.Env.Type != eventsub.ChatMessage {
 		return p.registry.byEvent[c.Env.Type] != nil
 	}
 	if len(intent.owners) == 0 {
@@ -112,7 +113,7 @@ func (p *Pipeline) observerLocale(ctx context.Context, c *module.Context) string
 }
 
 func (p *Pipeline) ensureHandlerLocale(ctx context.Context, c *module.Context) {
-	if c.Env.Type != chatType {
+	if c.Env.Type != eventsub.ChatMessage {
 		c.EnsureLocale(ctx)
 	}
 }

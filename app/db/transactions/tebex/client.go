@@ -5,6 +5,7 @@ package tebex
 
 import (
 	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 	"bytes"
@@ -12,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -225,15 +225,14 @@ func (c *Client) post(ctx context.Context, path string, payload any, out any) er
 }
 
 func decodeBasketResponse(resp *http.Response, out any) error {
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return err
-	}
-
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("tebex responded %d", resp.StatusCode)
 	}
 
+	data, err := utils.ReadCapped(resp.Body, 1<<20)
+	if err != nil {
+		return err
+	}
 	if err := codec.Unmarshal(data, out); err != nil {
 		return errors.New("invalid basket response")
 	}

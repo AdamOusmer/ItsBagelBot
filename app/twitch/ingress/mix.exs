@@ -31,6 +31,7 @@ defmodule Ingress.MixProject do
 
   defp deps do
     [
+      {:platform_chat_contract, path: "../../../pkg/elixir/chat_contract"},
       {:platform_sift, path: "../../../pkg/elixir/sift"},
       {:platform_cowboy, path: "../../../pkg/elixir/cowboy"},
       {:platform_nats, path: "../../../pkg/elixir/nats"},

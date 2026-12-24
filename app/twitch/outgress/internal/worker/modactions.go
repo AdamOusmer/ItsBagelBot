@@ -5,7 +5,6 @@ package worker
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -19,16 +18,20 @@ import (
 
 type modAction struct {
 	name        string
-	method      string
-	path        string
 	activityKey string
 }
 
 var (
-	banAction    = modAction{"ban/timeout", http.MethodPost, "/helix/moderation/bans", "activity.automod.ban_timeout"}
-	shieldAction = modAction{"shield_mode", http.MethodPut, "/helix/moderation/shield_mode", ""}
-	warnAction   = modAction{"warn", http.MethodPost, "/helix/moderation/warnings", ""}
+	banAction    = modAction{"ban/timeout", "activity.automod.ban_timeout"}
+	shieldAction = modAction{"shield_mode", ""}
+	warnAction   = modAction{"warn", ""}
 )
+
+func (w *Worker) applyRoute(payload *outgress.Message, messageType, moderatorID string) {
+	act, _ := w.actions.Lookup(messageType)
+	payload.As, payload.Method = act.As, act.Method
+	payload.Endpoint = modEndpoint(act.Endpoint, payload.BroadcasterID, moderatorID)
+}
 
 func (w *Worker) processModAction(ctx context.Context, payload *outgress.Message, action modAction) error {
 	mod, ok := w.botIdentity(action.name, payload)
@@ -40,9 +43,7 @@ func (w *Worker) processModAction(ctx context.Context, payload *outgress.Message
 		return err
 	}
 
-	payload.As = outgress.AsBot
-	payload.Method = action.method
-	payload.Endpoint = modEndpoint(action.path, payload.BroadcasterID, mod)
+	w.applyRoute(payload, payload.Type, mod)
 
 	return w.executeModAction(ctx, payload, action.activityKey)
 }
@@ -82,7 +83,8 @@ func (w *Worker) processAnnounce(ctx context.Context, payload *outgress.Message)
 		return nil
 	}
 
-	payload.As = outgress.AsApp
+	act, _ := w.actions.Lookup(outgress.TypeAnnounce)
+	payload.As = act.As
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
@@ -92,15 +94,13 @@ func (w *Worker) processAnnounce(ctx context.Context, payload *outgress.Message)
 		color = "primary"
 	}
 
-	payload.Method = http.MethodPost
-	payload.Endpoint = modEndpoint("/helix/chat/announcements", payload.BroadcasterID, mod)
+	w.applyRoute(payload, outgress.TypeAnnounce, mod)
 	payload.Payload = withField(payload.Payload, "color", color)
 
 	return w.execute(ctx, payload)
 }
 
 type modDeleteAction struct {
-	path        string
 	queryKey    string
 	missingID   string
 	activityKey string
@@ -108,7 +108,6 @@ type modDeleteAction struct {
 
 func (w *Worker) processDelete(ctx context.Context, payload *outgress.Message) error {
 	return w.processModDelete(ctx, payload, payload.MsgID, modDeleteAction{
-		path:        "/helix/moderation/chat",
 		queryKey:    "message_id",
 		missingID:   "dropping delete: no message id",
 		activityKey: "activity.automod.deleted",
@@ -117,7 +116,6 @@ func (w *Worker) processDelete(ctx context.Context, payload *outgress.Message) e
 
 func (w *Worker) processUnban(ctx context.Context, payload *outgress.Message) error {
 	return w.processModDelete(ctx, payload, payload.TargetUserID, modDeleteAction{
-		path:      "/helix/moderation/bans",
 		queryKey:  "user_id",
 		missingID: "dropping unban: no target user id",
 	})
@@ -137,9 +135,8 @@ func (w *Worker) processModDelete(ctx context.Context, payload *outgress.Message
 		return err
 	}
 
-	payload.As = outgress.AsBot
-	payload.Method = http.MethodDelete
-	payload.Endpoint = modEndpoint(action.path, payload.BroadcasterID, mod) + "&" + action.queryKey + "=" + url.QueryEscape(id)
+	w.applyRoute(payload, payload.Type, mod)
+	payload.Endpoint += "&" + action.queryKey + "=" + url.QueryEscape(id)
 	payload.Payload = nil
 
 	return w.executeModAction(ctx, payload, action.activityKey)
@@ -162,13 +159,14 @@ func (w *Worker) processShoutout(ctx context.Context, payload *outgress.Message)
 		return err
 	}
 
-	payload.As = outgress.AsApp
+	act, _ := w.actions.Lookup(outgress.TypeShoutout)
+	payload.As = act.As
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
 
-	payload.Method = http.MethodPost
-	payload.Endpoint = shoutoutEndpoint(payload.BroadcasterID, toID, mod)
+	payload.Method = act.Method
+	payload.Endpoint = act.Endpoint + "?" + shoutoutQuery(payload.BroadcasterID, toID, mod)
 	payload.Payload = nil
 
 	return w.execute(ctx, payload)
@@ -177,7 +175,7 @@ func (w *Worker) processShoutout(ctx context.Context, payload *outgress.Message)
 func (w *Worker) resolveShoutoutTarget(ctx context.Context, payload *outgress.Message) (string, error) {
 	toID, err := w.userIDs.GetOrLoad(ctx, "login:"+strings.ToLower(payload.To),
 		func(ctx context.Context) (string, error) {
-			return w.twitch.UserIDByLogin(ctx, payload.To)
+			return w.resolveTypedLogin(ctx, payload, payload.To)
 		})
 	if err != nil {
 		w.log.Warn("shoutout target resolve failed, will retry",
@@ -193,8 +191,8 @@ func (w *Worker) resolveShoutoutTarget(ctx context.Context, payload *outgress.Me
 	return toID, nil
 }
 
-func shoutoutEndpoint(fromBroadcasterID, toID, moderatorID string) string {
-	return "/helix/chat/shoutouts?from_broadcaster_id=" + url.QueryEscape(fromBroadcasterID) +
+func shoutoutQuery(fromBroadcasterID, toID, moderatorID string) string {
+	return "from_broadcaster_id=" + url.QueryEscape(fromBroadcasterID) +
 		"&to_broadcaster_id=" + url.QueryEscape(toID) +
 		"&moderator_id=" + url.QueryEscape(moderatorID)
 }

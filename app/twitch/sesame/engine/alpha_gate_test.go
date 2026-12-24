@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 
 	"github.com/stretchr/testify/require"
@@ -29,7 +30,7 @@ func TestAlphaModuleNeverTakesAnEffectLeaseForANonAlphaChannel(t *testing.T) {
 			store := newRecordingStore()
 			runs := 0
 			m := module.NewModule("", module.KindCore).ProtectReplay().Alpha()
-			m.On(chatType, func(context.Context, *module.Context, module.Emit) error { runs++; return nil })
+			m.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { runs++; return nil })
 			deps := Deps{
 				Proj: fakeReader{user: projection.User{Alpha: tc.alpha}}, Live: liveAlways{}, Cooldown: NoopCooldown{},
 				Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: NewEventDedup(store, "", time.Hour, nil),

@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/user"
+	"ItsBagelBot/internal/domain/account"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
 	"ItsBagelBot/internal/domain/validate"
@@ -240,7 +241,7 @@ func ignoresTebexScoped(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if !tebexScoped(req.Action) {
 		return false
 	}
-	return u.SubscriptionSource != "tebex" || refMismatch(u, req)
+	return u.SubscriptionSource != string(account.SourceTebex) || refMismatch(u, req)
 }
 
 func refMismatch(u *ent.User, req billingrpc.ApplyRequest) bool {
@@ -264,7 +265,7 @@ func giftedByAnother(req billingrpc.ApplyRequest) bool {
 
 func applyPaidUpdate(q *ent.UserUpdate, req billingrpc.ApplyRequest, cancelPending bool, storedExpiresAt *time.Time) {
 	q.SetStatus(user.StatusPaid).
-		SetSubscriptionSource("tebex").
+		SetSubscriptionSource(string(account.SourceTebex)).
 		SetSubscriptionCancelPending(cancelPending).
 		SetBillingEventAt(req.OccurredAt).
 		SetBillingEventID(req.EventID)
@@ -324,7 +325,7 @@ func (r *Users) SetAdminStatus(ctx context.Context, id uint64, status user.Statu
 
 func applyAdminSource(q *ent.UserUpdateOne, status user.Status, expiresAt *time.Time) {
 	if status == user.StatusPaid {
-		q.SetSubscriptionSource("admin").SetSubscriptionExpiresAt(*expiresAt)
+		q.SetSubscriptionSource(string(account.SourceAdmin)).SetSubscriptionExpiresAt(*expiresAt)
 		return
 	}
 	q.SetSubscriptionSource("").ClearSubscriptionExpiresAt()
@@ -337,11 +338,11 @@ func (r *Users) expiredCandidates(ctx context.Context, now time.Time, tebexGrace
 			user.SubscriptionExpiresAtNotNil(),
 			user.Or(
 				user.And(
-					user.SubscriptionSourceEQ("admin"),
+					user.SubscriptionSourceEQ(string(account.SourceAdmin)),
 					user.SubscriptionExpiresAtLTE(now),
 				),
 				user.And(
-					user.SubscriptionSourceEQ("tebex"),
+					user.SubscriptionSourceEQ(string(account.SourceTebex)),
 					user.SubscriptionExpiresAtLTE(now.Add(-tebexGrace)),
 				),
 			),
@@ -351,7 +352,7 @@ func (r *Users) expiredCandidates(ctx context.Context, now time.Time, tebexGrace
 
 func (r *Users) expireOne(ctx context.Context, candidate *ent.User, now time.Time, tebexGrace time.Duration) (bool, error) {
 	cutoff := now
-	if candidate.SubscriptionSource == "tebex" {
+	if candidate.SubscriptionSource == string(account.SourceTebex) {
 		cutoff = now.Add(-tebexGrace)
 	}
 

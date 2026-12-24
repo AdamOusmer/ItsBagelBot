@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"ItsBagelBot/internal/domain/account"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/importer"
 
@@ -33,7 +34,7 @@ const (
 	OrderOldest UserOrder = "oldest"
 )
 
-var directoryStates = []string{"vip", "paid", "free", "banned", "inactive"}
+var directoryStates = []string{string(account.VIP), string(account.Paid), string(account.Free), "banned", "inactive"}
 
 type DirectoryQuery struct {
 	Page   int
@@ -155,7 +156,7 @@ func (s *Services) userOverview(ctx context.Context, actorID string, q Directory
 }
 
 func overviewKey(q DirectoryQuery) string {
-	return "users:overview:" + strconv.Itoa(q.Page) + ":" + q.Search + ":" + q.State + ":" + string(q.Order)
+	return familyUsers.Key("overview:") + strconv.Itoa(q.Page) + ":" + q.Search + ":" + q.State + ":" + string(q.Order)
 }
 
 func orEmpty[T any](rows []T) []T {

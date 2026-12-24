@@ -10,5 +10,15 @@
   "idRequired": "ID erforderlich",
   "cannotGrantRole": "{role} kann nicht vergeben werden",
   "countPositive": "Anzahl muss eine positive ganze Zahl sein",
-  "laneFailed": "{verb} fehlgeschlagen: {error}"
+  "laneFailed": "{verb} fehlgeschlagen: {error}",
+  "paidGrantNeedsEnd": "ein bezahlter Zugang braucht ein Enddatum",
+  "endDateNotFuture": "das Enddatum muss in der Zukunft liegen",
+  "endDateTooFar": "das Enddatum liegt zu weit in der Zukunft (höchstens 5 Jahre)",
+  "invalidStatus": "ungültiger Status",
+  "campaignRevisionRequired": "Kampagnenrevision erforderlich",
+  "invalidKind": "ungültiger Typ",
+  "invalidPrNumber": "ungültige PR-Nummer",
+  "invalidChangelog": "ungültiges Änderungsprotokoll",
+  "runIdRequired": "run_id erforderlich",
+  "invalidStage": "ungültige Phase"
 }

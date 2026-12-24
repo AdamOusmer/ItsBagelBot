@@ -141,11 +141,11 @@ func (o *SpotifyQueueObserver) admit(ctx context.Context, c Command, r *Result) 
 		return nil
 	}
 	if reply.Unchanged || reply.RetryAfterMS > 0 {
-		r.Failure = "Spotify is busy right now, try again in a moment"
+		r.Failure = gossiprpc.RefusalSpotifyBusyShortly
 		return nil
 	}
 	if reply.Current == nil {
-		r.Failure = "no active Spotify device, start playing something first"
+		r.Failure = gossiprpc.RefusalSpotifyNoDevice
 		return nil
 	}
 	r.Position, err = o.Songs.Add(ctx, c.Channel, c.requestedSong(), c.Limits)

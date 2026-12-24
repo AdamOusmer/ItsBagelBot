@@ -9,15 +9,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
-)
-
-const (
-	UptimeModuleName = "uptime"
-	TitleModuleName  = "title"
-	GameModuleName   = "game"
 )
 
 func (p *Pipeline) channelScope(ctx context.Context, c *module.Context, toks []tmpl.Token) (scope.Channel, bool) {
@@ -48,9 +43,9 @@ func (p *Pipeline) channelScope(ctx context.Context, c *module.Context, toks []t
 }
 
 func (p *Pipeline) gateChannelWants(ctx context.Context, c *module.Context, w channelWants) channelWants {
-	w.uptime = w.uptime && p.channelTokenOn(ctx, c, UptimeModuleName)
-	w.title = w.title && p.channelTokenOn(ctx, c, TitleModuleName)
-	w.game = w.game && p.channelTokenOn(ctx, c, GameModuleName)
+	w.uptime = w.uptime && p.channelTokenOn(ctx, c, catalog.ModUptime)
+	w.title = w.title && p.channelTokenOn(ctx, c, catalog.ModTitle)
+	w.game = w.game && p.channelTokenOn(ctx, c, catalog.ModGame)
 	return w
 }
 

@@ -12,9 +12,14 @@ defmodule Platform.Invalidations do
   @origin_header "Bagel-Invalidation-Origin"
   @origin_header_received String.downcase(@origin_header)
   @retry_ms 1_000
+  @default_prefix "cache.invalidate"
+  # Must match internal/domain/invalidate/scopes.go, or caches stay stale until their TTL.
+  @scopes %{status: "status", overlays: "overlays"}
+
+  def scope(name), do: Map.fetch!(@scopes, name)
 
   def start_link(opts) do
-    Enum.each([:name, :plane, :prefix], &Keyword.fetch!(opts, &1))
+    Enum.each([:name, :plane], &Keyword.fetch!(opts, &1))
     GenServer.start_link(__MODULE__, opts, name: Keyword.fetch!(opts, :name))
   end
 
@@ -38,7 +43,7 @@ defmodule Platform.Invalidations do
     {:ok,
      %{
        plane: Keyword.fetch!(opts, :plane),
-       prefix: Keyword.fetch!(opts, :prefix),
+       prefix: Keyword.get_lazy(opts, :prefix, &env_prefix/0),
        retry_ms: Keyword.get(opts, :retry_ms, @retry_ms),
        origin: Base.encode16(:crypto.strong_rand_bytes(8)),
        watchers: %{},
@@ -95,6 +100,13 @@ defmodule Platform.Invalidations do
   end
 
   def handle_info(_message, state), do: {:noreply, state}
+
+  defp env_prefix do
+    case System.get_env("NATS_CACHE_INVALIDATION_PREFIX", "") do
+      "" -> @default_prefix
+      prefix -> prefix
+    end
+  end
 
   defp connection_pid(plane) when plane in [:rpc, :jetstream] do
     case Planes.connection(plane) do

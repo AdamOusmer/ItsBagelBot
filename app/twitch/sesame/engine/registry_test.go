@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -41,33 +42,33 @@ func TestRegistryRoutesEventsAndKnowsWhenViewsAreNeeded(t *testing.T) {
 	}{
 		{
 			name:    "core and named handlers both receive chat and the named one needs views",
-			modules: []module.Module{eventModule("", module.KindCore, chatType), eventModule("bagel", module.KindDefault, chatType, "stream.online")},
-			event:   chatType, wantHandlers: 2, wantViews: true,
+			modules: []module.Module{eventModule("", module.KindCore, eventsub.ChatMessage), eventModule("bagel", module.KindDefault, eventsub.ChatMessage, "stream.online")},
+			event:   eventsub.ChatMessage, wantHandlers: 2, wantViews: true,
 		},
 		{
 			name:    "chat stays view-free while only core handles it",
-			modules: []module.Module{eventModule("", module.KindCore, chatType), eventModule("bagel", module.KindDefault, "stream.online")},
-			event:   chatType, wantHandlers: 1,
+			modules: []module.Module{eventModule("", module.KindCore, eventsub.ChatMessage), eventModule("bagel", module.KindDefault, "stream.online")},
+			event:   eventsub.ChatMessage, wantHandlers: 1,
 		},
 		{
 			name:    "an event only the named module handles routes to it and needs views",
-			modules: []module.Module{eventModule("", module.KindCore, chatType), eventModule("bagel", module.KindDefault, chatType, "stream.online")},
+			modules: []module.Module{eventModule("", module.KindCore, eventsub.ChatMessage), eventModule("bagel", module.KindDefault, eventsub.ChatMessage, "stream.online")},
 			event:   "stream.online", wantHandlers: 1, wantViews: true,
 		},
 		{
 			name:    "an unmapped event routes nowhere and needs nothing",
-			modules: []module.Module{eventModule("", module.KindCore, chatType), eventModule("bagel", module.KindDefault, "stream.online")},
+			modules: []module.Module{eventModule("", module.KindCore, eventsub.ChatMessage), eventModule("bagel", module.KindDefault, "stream.online")},
 			event:   "channel.cheer",
 		},
 		{
 			name:    "a named command owner makes chat need module views",
 			modules: []module.Module{commandModule("extra", module.KindOptIn, "hi", module.RoleEveryone)},
-			event:   chatType, wantViews: true,
+			event:   eventsub.ChatMessage, wantViews: true,
 		},
 		{
 			name:    "a named core command owner does not",
 			modules: []module.Module{commandModule("system", module.KindCore, "sys", module.RoleEveryone)},
-			event:   chatType,
+			event:   eventsub.ChatMessage,
 		},
 	}
 	for _, tc := range cases {
@@ -157,9 +158,9 @@ func TestProcessKeepsHandlerScopesWhenEarlierModulesAreDisabled(t *testing.T) {
 		scopes = append(scopes, c.EffectScope)
 		return nil
 	}
-	core := module.NewModule("", module.KindCore).On(chatType, record).Build()
-	named := module.NewModule("named", module.KindDefault).On(chatType, record).Build()
-	p := newPipelineWith(&fakePublisher{}, fakeReader{}, eventModule("off", module.KindOptIn, chatType), core, named)
+	core := module.NewModule("", module.KindCore).On(eventsub.ChatMessage, record).Build()
+	named := module.NewModule("named", module.KindDefault).On(eventsub.ChatMessage, record).Build()
+	p := newPipelineWith(&fakePublisher{}, fakeReader{}, eventModule("off", module.KindOptIn, eventsub.ChatMessage), core, named)
 	defer p.Close()
 	for _, id := range []string{"first", "next"} {
 		msg := envelopeMsg(t, id, map[string]any{"event_id": id, "text": "hello"})

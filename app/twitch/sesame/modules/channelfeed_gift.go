@@ -68,7 +68,7 @@ func onFeedGift(d engine.Deps) module.EventHandler {
 
 // addGiftRecipient never publishes the subscribe itself; it only completes the gift it belongs to.
 func addGiftRecipient(ctx context.Context, d engine.Deps, c *module.Context, in feedSubscribe) error {
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return nil
 	}
 	recipient, err := codec.Marshal(in.user())

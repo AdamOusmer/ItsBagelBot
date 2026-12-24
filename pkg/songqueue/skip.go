@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/valkey"
 
 	"github.com/google/uuid"
@@ -34,7 +35,7 @@ func Skip(ctx context.Context, client vk.Client, id string, player Player) (goss
 		return gossiprpc.SpotifyPlayerReply{}, err
 	}
 	if before.Current == nil || before.Current.ID == "" {
-		return gossiprpc.SpotifyPlayerReply{Error: "no active Spotify device, start playing something first", Code: gossiprpc.SpotifyCodeNoDevice}, nil
+		return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyNoDevice, Code: gossiprpc.SpotifyCodeNoDevice}, nil
 	}
 	target, err := valkey.PrepareSongSkip(ctx, client, id, firstID(before))
 	if err != nil {
@@ -113,26 +114,29 @@ func firstID(q *gossiprpc.SpotifyQueueReply) string {
 }
 
 func (p Player) confirm(ctx context.Context, c check) error {
-	for attempt := 0; attempt < 2; attempt++ {
-		q, err := p.snapshot(ctx)
-		if err != nil {
-			return err
-		}
-		if !c.samePlayback(q) {
-			return valkey.ErrSongPlaybackChanged
-		}
-		if c.ready(q) {
-			return nil
-		}
-		if attempt == 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(750 * time.Millisecond):
-			}
-		}
+	ready, err := p.stillReady(ctx, c)
+	if ready || err != nil {
+		return err
+	}
+	if err := utils.Sleep(ctx, 750*time.Millisecond); err != nil {
+		return err
+	}
+	ready, err = p.stillReady(ctx, c)
+	if ready || err != nil {
+		return err
 	}
 	return valkey.ErrSongPlaybackChanged
+}
+
+func (p Player) stillReady(ctx context.Context, c check) (bool, error) {
+	q, err := p.snapshot(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !c.samePlayback(q) {
+		return false, valkey.ErrSongPlaybackChanged
+	}
+	return c.ready(q), nil
 }
 
 func (p Player) advance(ctx context.Context, client vk.Client, key string, c check) (gossiprpc.SpotifyPlayerReply, error) {

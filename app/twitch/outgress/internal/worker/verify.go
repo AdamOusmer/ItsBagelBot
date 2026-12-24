@@ -99,25 +99,25 @@ func (w *Worker) recordVerification(ctx context.Context, e enrollment, v manage.
 		return v, nil
 	}
 	state, errMsg := verifiedSubState(v, repair)
-	applied, err := w.registry.SetSubStateUnless(ctx, e.broadcasterID, channels.SubState{State: state, Error: errMsg}, subStateRevoked, subStateBanned)
+	applied, err := w.registry.SetSubStateUnless(ctx, e.broadcasterID, channels.SubState{State: state, Error: errMsg}, manage.SubRevoked, manage.SubChatBanned)
 	if err != nil || !applied {
 		return v, err
 	}
-	if state == subStatePending {
+	if state == manage.SubPending {
 		v.Repairing = true
 		w.repairInBackground(ctx, e)
 	}
 	return v, nil
 }
 
-func verifiedSubState(v manage.Verification, repair bool) (string, string) {
+func verifiedSubState(v manage.Verification, repair bool) (manage.SubState, string) {
 	switch {
 	case len(v.Missing) == 0:
-		return subStateOK, ""
+		return manage.SubOK, ""
 	case repair:
-		return subStatePending, ""
+		return manage.SubPending, ""
 	default:
-		return subStateFailing, "missing: " + strings.Join(v.Missing, ", ")
+		return manage.SubFailing, "missing: " + strings.Join(v.Missing, ", ")
 	}
 }
 

@@ -148,7 +148,7 @@ func TestClassifyFlowCommandTriggerShapeAutomationCases(t *testing.T) {
 }
 
 func TestClassifyFlowAlert(t *testing.T) {
-	for _, alert := range AlertKeys {
+	for _, alert := range AlertKeys() {
 		t.Run(string(alert), func(t *testing.T) {
 			def := AlertDefinition(alert, "thanks")
 			if issues := domain.Validate(def); len(issues) != 0 {

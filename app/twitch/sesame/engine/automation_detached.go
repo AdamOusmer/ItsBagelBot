@@ -110,7 +110,7 @@ func (p *Pipeline) planFor(ctx context.Context, broadcasterID uint64, id string)
 }
 
 func invokableAs(a automation.Automation, name string) bool {
-	return a.Definition.Trigger.Type == "manual" && strings.EqualFold(a.Name, name)
+	return a.Definition.Trigger.Type == automation.TriggerManual && strings.EqualFold(a.Name, name)
 }
 
 func (p *Pipeline) invokedRun(broadcasterID uint64, plan *automation.Plan, req automationsrpc.RunRequest) (*AutomationRun, error) {

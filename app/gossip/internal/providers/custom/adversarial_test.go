@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
@@ -107,10 +106,7 @@ func TestAdvHostileValueIsRuneSafeCapped(t *testing.T) {
 }
 
 func TestAdvHostileTargetsDieBeforeAnyTunnel(t *testing.T) {
-	core.SetSSRFCheckForTests(true)
-	t.Cleanup(func() { core.SetSSRFCheckForTests(false) })
-
-	h := newHarness(t)
+	h := newGatedHarness(t)
 	for _, host := range []string{
 		"127.0.0.1",
 		"169.254.169.254",
@@ -138,10 +134,7 @@ func TestAdvHostileTargetsDieBeforeAnyTunnel(t *testing.T) {
 }
 
 func TestAdvDryRunCannotBypassTheGate(t *testing.T) {
-	core.SetSSRFCheckForTests(true)
-	t.Cleanup(func() { core.SetSSRFCheckForTests(false) })
-
-	h := newHarness(t)
+	h := newGatedHarness(t)
 	reply := call(t, h, gossiprpc.Request{
 		ChannelID: "ch1", DryRun: true,
 		DefID: "draft",
@@ -163,7 +156,8 @@ func TestAdvKeyMaterialNeverLoggedOrCached(t *testing.T) {
 	t.Cleanup(echo.Close)
 
 	keys := &recordingKeys{}
-	deps := provider.Deps{Cache: core.NewCache(h.store), Log: zap.New(observed), FetchDefs: fakeDefs{defs: h.defs}, FetchKeys: keys}
+	deps := h.socks.Deps(h.store)
+	deps.Log, deps.FetchDefs, deps.FetchKeys = zap.New(observed), fakeDefs{defs: h.defs}, keys
 	b := provider.NewProvider(providerName, deps)
 	cfg := Config{ChannelRateLimit: 6, DefRateLimit: 30, HostRateLimit: 120, PositiveTTL: time.Minute}
 	h.p = newAPI(cfg, deps, b, func(context.Context, *flight, bool) error { return nil })

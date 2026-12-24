@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/idempotency"
 	"ItsBagelBot/pkg/monitor"
@@ -129,7 +130,7 @@ func engagedBy(mctx *module.Context, kind module.Kind, emittedBefore int) bool {
 }
 
 func viewerEngagement(eventType string) bool {
-	if eventType == chatType || strings.HasPrefix(eventType, "channel.ad_break.") {
+	if eventType == eventsub.ChatMessage || strings.HasPrefix(eventType, "channel.ad_break.") {
 		return false
 	}
 	return strings.HasPrefix(eventType, "channel.")

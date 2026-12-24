@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/utils"
+
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	jsapi "github.com/nats-io/nats.go/jetstream"
@@ -220,7 +222,7 @@ func (f pushFixture) publishWithRetry(ctx context.Context, prefix string, id int
 		if err == nil {
 			return true
 		}
-		if !sleepOrDone(ctx, 50*time.Millisecond) {
+		if utils.Sleep(ctx, 50*time.Millisecond) != nil {
 			return false
 		}
 	}

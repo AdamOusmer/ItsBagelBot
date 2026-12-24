@@ -136,10 +136,10 @@ type RearmSpec struct {
 	Forget      string
 }
 
-// RearmAndForget sets a short-lived marker and clears a companion claim, in one best-effort pipeline.
-func RearmAndForget(ctx context.Context, client valkey_go.Client, spec RearmSpec) {
-	client.DoMulti(ctx,
+// RearmAndForget sets a short-lived marker and clears a companion claim, in one pipeline.
+func RearmAndForget(ctx context.Context, client valkey_go.Client, spec RearmSpec) error {
+	return runTolerant(ctx, client, []valkey_go.Completed{
 		client.B().Set().Key(spec.Marker.Name).Value(spec.MarkerValue).Ex(spec.Marker.TTL).Build(),
 		client.B().Del().Key(spec.Forget).Build(),
-	)
+	})
 }

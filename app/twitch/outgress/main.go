@@ -87,8 +87,6 @@ func main() {
 	defer func() { _ = pub.Close() }()
 
 	host := podIdentity(log)
-	worker.SetNodeIdentity(cfg.RateRegion, env.Get("NODE_NAME", host))
-
 	d := &deps{invalidations: h, core: core, cfg: cfg, log: log, nrApp: nrApp, nc: nc, valkey: valkeyClient, host: host, analytics: analytics.New(valkeyClient, log, nil)}
 	defer d.analytics.Close()
 
@@ -302,6 +300,8 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 		ConduitID:   d.cfg.TwitchConduitID,
 		Batch:       batch,
 		UserIDs:     worker.NewUserIDCache(d.invalidations),
+		Region:      d.cfg.RateRegion,
+		Host:        env.Get("NODE_NAME", d.host),
 
 		LoadBroadcasterToken: d.loadBroadcasterToken,
 		RewardSnapshots:      worker.NewRewardSnapshots(d.valkey),

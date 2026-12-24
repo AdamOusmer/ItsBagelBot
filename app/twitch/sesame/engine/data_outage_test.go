@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+
 	"github.com/stretchr/testify/require"
 )
 

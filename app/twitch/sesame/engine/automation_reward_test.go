@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/domain/outgress"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
@@ -48,7 +49,7 @@ func TestProcessRewardRedemptionOutcome(t *testing.T) {
 			p, _ := autoRig{automations: []automation.Automation{a}, pub: pub}.pipeline()
 			t.Cleanup(p.Close)
 			p.automations.Queue = rewardTestQueue{full: tc.queueFull}
-			process(t, p, eventEnv(RedemptionAddType, recipeRedemption))
+			process(t, p, eventEnv(eventsub.RewardRedemption, recipeRedemption))
 			assert.Equal(t, tc.want, rewardResolutions(t, pub))
 		})
 	}
@@ -118,7 +119,7 @@ func TestProcessRewardRedemptionWaitsForQueueDecision(t *testing.T) {
 			p.automations.Queue = rewardTestQueue{permit: permit, full: tc.full}
 			p.queueTiming = queueTestTiming
 
-			process(t, p, eventEnv(RedemptionAddType, recipeRedemption))
+			process(t, p, eventEnv(eventsub.RewardRedemption, recipeRedemption))
 			assert.Empty(t, pub.snapshot())
 			close(permit)
 			require.Eventually(t, func() bool { return len(runs.summary()) > 0 }, time.Second, time.Millisecond)

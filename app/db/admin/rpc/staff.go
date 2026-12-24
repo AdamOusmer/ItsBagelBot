@@ -6,6 +6,7 @@ package rpc
 import (
 	"ItsBagelBot/app/db/admin/ent"
 	"ItsBagelBot/app/db/admin/ent/adminuser"
+	"ItsBagelBot/internal/adminauth"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	dbgate "ItsBagelBot/pkg/db"
@@ -77,7 +78,7 @@ func validateUpsert(rows map[uint64]*ent.AdminUser, req usersrpc.AuthRequest) (i
 		return 0, "", errMsg
 	}
 	actorRole := actor.Role
-	if !isManager(actorRole) {
+	if adminauth.Rank(adminauth.Role(actorRole)) < adminauth.Rank(adminauth.Admin) {
 		return 0, "", "forbidden: managers only"
 	}
 	id, err := parseID(req.UserID)
@@ -163,7 +164,7 @@ func validateRemove(rows map[uint64]*ent.AdminUser, req usersrpc.AuthRequest) (u
 		return 0, errMsg
 	}
 	actorRole := actor.Role
-	if !isManager(actorRole) {
+	if adminauth.Rank(adminauth.Role(actorRole)) < adminauth.Rank(adminauth.Admin) {
 		return 0, "forbidden: managers only"
 	}
 	id, err := parseID(req.UserID)

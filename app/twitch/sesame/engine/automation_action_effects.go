@@ -20,12 +20,8 @@ import (
 )
 
 const (
-	customPostEndpoint   = "post"
-	goveeProvider        = "govee"
-	goveeControlEndpoint = "control"
-	goveeRestoreEndpoint = "restore"
-	restoreRetryMS       = 1000
-	noViewer             = "no_viewer"
+	restoreRetryMS = 1000
+	noViewer       = "no_viewer"
 )
 
 type actionTarget struct {
@@ -330,7 +326,7 @@ func (x *actionExec) lightsRestore(s step, p automation.LightsRestoreAction) err
 }
 
 func (x *actionExec) sendLightsRestore(req gossiprpc.Request, reply *gossiprpc.GoveeRestoreReply) error {
-	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeRestoreEndpoint}, req, reply)
+	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderGovee, Endpoint: gossiprpc.EndpointRestore}, req, reply)
 	switch {
 	case err != nil:
 		return gossipFailure(err)
@@ -374,7 +370,7 @@ func (x *actionExec) lightsRefusal(p automation.LightsAction) error {
 
 func (x *actionExec) sendLights(req gossiprpc.Request) error {
 	var reply gossiprpc.GoveeControlReply
-	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeControlEndpoint}, req, &reply); err != nil {
+	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderGovee, Endpoint: gossiprpc.EndpointControl}, req, &reply); err != nil {
 		return gossipFailure(err)
 	}
 	switch {
@@ -446,7 +442,7 @@ func gossipFailure(err error) error {
 
 func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 	target := x.expand(p.URL)
-	if validate.FetchURL(target) != nil {
+	if validate.FetchTarget(target) != nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: string(gossiprpc.FetchBadDef)})
 	}
 	if x.ports.gossip == nil {
@@ -455,7 +451,7 @@ func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{URL: target}, Body: x.expand(p.Body), CaptureBody: p.SaveAs != ""}
 	var result fetchResult
 	err := x.once(s, func() error {
-		result = x.callFetch(customPostEndpoint, req)
+		result = x.callFetch(gossiprpc.EndpointPost, req)
 		if result.failure != "" {
 			return failure(result.failure)
 		}
@@ -469,7 +465,7 @@ func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 
 func (x *actionExec) httpGet(s step, p automation.HTTPGetAction) error {
 	target := x.expand(p.URL)
-	if validate.FetchURL(target) != nil {
+	if validate.FetchTarget(target) != nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: string(gossiprpc.FetchBadDef)})
 	}
 	if x.ports.gossip == nil {
@@ -478,12 +474,12 @@ func (x *actionExec) httpGet(s step, p automation.HTTPGetAction) error {
 	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{
 		Name: "get:" + x.bid, URL: target, JSONPath: p.JSONPath, IsActive: true,
 	}}
-	return x.settleFetch(s, p.SaveAs, x.callFetch(customFetchEndpoint, req))
+	return x.settleFetch(s, p.SaveAs, x.callFetch(gossiprpc.EndpointFetch, req))
 }
 
 func (x *actionExec) callFetch(endpoint string, req gossiprpc.Request) fetchResult {
 	var reply gossiprpc.CustomFetchReply
-	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: customFetchProvider, Endpoint: endpoint}, req, &reply); err != nil {
+	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderCustom, Endpoint: endpoint}, req, &reply); err != nil {
 		return fetchResult{failure: "gossip_error"}
 	}
 	return replyResult(reply.Status, reply.Values)

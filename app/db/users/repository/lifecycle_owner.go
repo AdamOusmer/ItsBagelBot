@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"errors"
 	"time"
 )
@@ -26,9 +27,9 @@ func (t *lifecycleTransition) seedBlocked() (bool, error) {
 		return false, nil
 	}
 	switch r.Reason {
-	case "bot_banned":
+	case usersrpc.ReasonBotBanned:
 		s.ChatRestriction = lifecycle.RestrictionBanned
-	case "grant_missing":
+	case usersrpc.ReasonGrantMissing:
 		// Migration imports an existing verified registry fact, not a new
 		// provider event. Keep the grant-event watermark for real callbacks.
 		s.GrantHealth = lifecycle.GrantMissing

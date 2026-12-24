@@ -313,7 +313,7 @@ func clampDelta(current, baseline int64) string {
 }
 
 func (s *Services) streamMeta(ctx context.Context, uid string) StreamMeta {
-	meta, err := fabric.ReadKey(ctx, s.Fabric, "stream-meta:"+uid, fabric.PolicyLive, func(ctx context.Context) (StreamMeta, error) {
+	meta, err := fabric.ReadKey(ctx, s.Fabric, fabric.FamilyStreamMeta.Key(uid), fabric.PolicyLive, func(ctx context.Context) (StreamMeta, error) {
 		reply, err := rpc.Request[projectorrpc.StreamInfoReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.StreamInfo, Body: projectorrpc.StreamInfoRequest{BroadcasterID: uid}, Timeout: streamInfoTimeout})
 		return StreamMeta{Live: reply.Live, OK: true}, err
 	})

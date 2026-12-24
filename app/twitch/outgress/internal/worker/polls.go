@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 
 	"go.uber.org/zap"
 )
@@ -39,7 +40,7 @@ var predictionEndFrom = map[string][]string{
 }
 
 func clipRunes(s string, limit int) string {
-	return strings.TrimSpace(truncateRunes(strings.TrimSpace(s), limit))
+	return strings.TrimSpace(utils.TruncateRunes(strings.TrimSpace(s), limit))
 }
 
 func (l createLimits) items(raw []string) []string {

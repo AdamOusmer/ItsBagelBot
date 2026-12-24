@@ -63,6 +63,19 @@ func TestUserGrantEmailOutcomes(t *testing.T) {
 	})
 }
 
+func TestUserRefusalsFollowTheStaffLocale(t *testing.T) {
+	runExchanges(t, []exchange{
+		{
+			name: "a paid grant without an end date", role: adminauth.Admin, path: "/users?/setStatus&lang=fr", form: url.Values{"user_id": {"21"}, "status": {"paid"}},
+			status: http.StatusOK, json: map[string]any{"action.notice": "un accès payant exige une date de fin"}, unsent: []string{userSetStatus},
+		},
+		{
+			name: "an unknown status", role: adminauth.Admin, path: "/users?/setStatus&lang=fr", form: url.Values{"user_id": {"21"}, "status": {"nope"}},
+			status: http.StatusBadRequest, json: map[string]any{"error": "statut invalide"}, unsent: []string{userSetStatus},
+		},
+	})
+}
+
 func TestUserVoiceUsage(t *testing.T) {
 	voice := map[string]string{userVoice: `{"user":{"id":21,"username":"crumbs","status":"paid","is_active":true}}`}
 	form := func(fields map[string]string) url.Values {

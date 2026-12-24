@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/trial"
 
 	"github.com/google/uuid"
 
@@ -82,7 +83,7 @@ func (w *Worker) resumeBatch(ctx context.Context, batch *outgress.Batch, broadca
 }
 
 func (w *Worker) processBatchItem(ctx context.Context, item outgress.Message, broadcasterID string) error {
-	if item.Origin == "trial" {
+	if item.Origin == trial.Origin {
 		w.logTrialBlocked(&item)
 		return nil
 	}

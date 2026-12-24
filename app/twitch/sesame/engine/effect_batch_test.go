@@ -13,8 +13,10 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -55,7 +57,7 @@ func TestProcessAcquiresDeclaredHandlerEffectsTogether(t *testing.T) {
 	var modules []module.Module
 	for _, name := range []string{"first", "second"} {
 		m := module.NewModule(name, module.KindCore).ProtectReplay()
-		m.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+		m.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 		modules = append(modules, m.Build())
 	}
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: d}, NewRegistry(zap.NewNop(), modules...), Config{})

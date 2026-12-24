@@ -17,6 +17,7 @@ import (
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 	"ItsBagelBot/pkg/ratelimit"
 	"ItsBagelBot/pkg/songqueue"
@@ -268,7 +269,7 @@ func registerSongRPC(w wireCtx, d engine.Deps, app *newrelic.Application) error 
 }
 
 func songPolicy(ctx context.Context, d engine.Deps, r songqueue.ChannelRequest) (songqueue.ChannelReply, error) {
-	view, state, err := (engine.ModuleLookup{Proj: d.Proj, BroadcasterID: r.Channel, Name: engine.SongQueueModuleName, Absent: engine.ModuleOff}).Resolve(ctx)
+	view, state, err := (engine.ModuleLookup{Proj: d.Proj, BroadcasterID: r.Channel, Name: catalog.ModSongqueue, Absent: engine.ModuleOff}).Resolve(ctx)
 	if err != nil {
 		return songqueue.ChannelReply{}, err
 	}

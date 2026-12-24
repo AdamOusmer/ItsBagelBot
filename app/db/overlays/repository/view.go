@@ -26,7 +26,7 @@ func overlayOf(row *ent.PoweredOverlay) overlaysrpc.PoweredOverlay {
 
 func directionBits(list []overlaysrpc.Direction) uint8 {
 	var bits uint8
-	for i, d := range overlaysrpc.Directions {
+	for i, d := range overlaysrpc.Directions() {
 		if slices.Contains(list, d) {
 			bits |= 1 << i
 		}
@@ -35,8 +35,9 @@ func directionBits(list []overlaysrpc.Direction) uint8 {
 }
 
 func directionsOf(bits uint8) []overlaysrpc.Direction {
-	list := make([]overlaysrpc.Direction, 0, len(overlaysrpc.Directions))
-	for i, d := range overlaysrpc.Directions {
+	all := overlaysrpc.Directions()
+	list := make([]overlaysrpc.Direction, 0, len(all))
+	for i, d := range all {
 		if bits&(1<<i) != 0 {
 			list = append(list, d)
 		}

@@ -305,7 +305,7 @@ func TestBuiltinVariableReadersLeaveUnavailableDurationsEmpty(t *testing.T) {
 }
 
 func TestWagerVariableNamespacesRequireEnabledLoyaltyParent(t *testing.T) {
-	for _, namespace := range []string{"gamble", "duel"} {
+	for namespace, field := range map[string]string{"gamble": "user", "duel": "user", "raffle": "entrants"} {
 		for _, tc := range []struct {
 			name         string
 			parent       *projection.ModuleView
@@ -320,7 +320,7 @@ func TestWagerVariableNamespacesRequireEnabledLoyaltyParent(t *testing.T) {
 				if tc.parent != nil {
 					views = append(views, *tc.parent)
 				}
-				response := "{" + namespace + ":user|No wager in progress}"
+				response := "{" + namespace + ":" + field + "|No wager in progress}"
 				want := response
 				if tc.wantFallback {
 					want = "No wager in progress"

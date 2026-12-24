@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -56,11 +57,17 @@ func (w *Worker) changeReward(ctx context.Context, payload *outgress.Message, ch
 		return err
 	}
 	patch := rewardUpdatePatch(change)
-	err := w.twitch.PatchCustomReward(ctx, payload.BroadcasterID, payload.RewardID, patch)
+	err := w.patchReward(ctx, rewardRef{payload.BroadcasterID, payload.RewardID}, patch)
 	if !change.ResetOnStreamEnd {
 		return err
 	}
 	return w.settleSnapshot(ctx, payload, err)
+}
+
+func (w *Worker) patchReward(ctx context.Context, reward rewardRef, patch twitch.RewardPatch) error {
+	return w.guardedCall(ctx, twitch.IdentityBroadcaster, reward.broadcasterID, func(ctx context.Context) error {
+		return w.twitch.PatchCustomReward(ctx, reward.broadcasterID, reward.rewardID, patch)
+	})
 }
 
 func rewardUpdatePatch(change outgress.RewardUpdate) twitch.RewardPatch {
@@ -89,7 +96,11 @@ func (w *Worker) stageSnapshot(ctx context.Context, payload *outgress.Message) e
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
-	prior, err := w.twitch.GetManageableReward(ctx, payload.BroadcasterID, payload.RewardID)
+	var prior twitch.CustomReward
+	err = w.guardedCall(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, func(ctx context.Context) (err error) {
+		prior, err = w.twitch.GetManageableReward(ctx, payload.BroadcasterID, payload.RewardID)
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -138,20 +149,9 @@ func awaitRewardLock(ctx context.Context, lock pkg_valkey.OwnerLock) error {
 		if time.Now().After(deadline) {
 			return errRewardsBusy
 		}
-		if err := sleepRewardLockPoll(ctx); err != nil {
+		if err := utils.Sleep(ctx, rewardChangeLockPoll); err != nil {
 			return err
 		}
-	}
-}
-
-func sleepRewardLockPoll(ctx context.Context) error {
-	timer := time.NewTimer(rewardChangeLockPoll)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
 	}
 }
 
@@ -279,9 +279,13 @@ func (w *Worker) restoreReward(ctx context.Context, payload *outgress.Message, r
 		IsGlobalCooldownEnabled: snapshot.GlobalCooldownEnabled,
 		GlobalCooldownSeconds:   snapshot.GlobalCooldownSeconds,
 	}
-	err := w.twitch.PatchCustomReward(ctx, payload.BroadcasterID, rewardID, patch)
+	reward := rewardRef{payload.BroadcasterID, rewardID}
+	err := w.patchReward(ctx, reward, patch)
 	if err == nil || errors.Is(err, twitch.ErrRewardNotFound) {
-		return w.rewardSnapshots.clear(ctx, rewardRef{payload.BroadcasterID, rewardID})
+		return w.rewardSnapshots.clear(ctx, reward)
+	}
+	if errors.Is(err, errAdmissionUnread) {
+		return err
 	}
 	w.log.Warn("reward restore failed, keeping snapshot for the next stream end",
 		zap.String("broadcaster_id", payload.BroadcasterID),

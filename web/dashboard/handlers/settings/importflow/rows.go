@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/console/kit"
@@ -91,12 +92,12 @@ func (c *commit) applyTimers(ctx context.Context) error {
 	if len(targets) == 0 {
 		return nil
 	}
-	merged, _ := c.blob("timers")["timers"].([]any)
+	merged, _ := c.blob(catalog.ModTimers)["timers"].([]any)
 	merged = append([]any{}, merged...)
 	for _, idx := range targets {
 		merged = append(merged, c.timerDef(c.manifest.Timers[idx], idx))
 	}
-	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: "timers", Configs: map[string]any{"timers": merged}})
+	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: catalog.ModTimers, Configs: map[string]any{"timers": merged}})
 	if err == nil {
 		c.applied.Timers += len(targets)
 		return nil
@@ -160,12 +161,12 @@ func (c *commit) applyTriggers(ctx context.Context) error {
 	if len(c.eligible("triggers", len(c.manifest.Triggers))) == 0 {
 		return nil
 	}
-	existing, _ := c.blob("triggers")["rules"].(string)
+	existing, _ := c.blob(catalog.ModTriggers)["rules"].(string)
 	lines, landed := c.triggerLines(existing)
 	if len(landed) == 0 {
 		return nil
 	}
-	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: "triggers", Configs: map[string]any{"rules": strings.Join(lines, "\n")}})
+	err := c.store.PatchModule(ctx, c.userID, ModulePatch{Name: catalog.ModTriggers, Configs: map[string]any{"rules": strings.Join(lines, "\n")}})
 	if err == nil {
 		c.applied.Triggers += len(landed)
 		return nil

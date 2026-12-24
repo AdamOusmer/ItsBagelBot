@@ -61,7 +61,7 @@ func returnPath(raw string) connectDestination {
 		return connectDestination(raw)
 	}
 	if style, ok := strings.CutPrefix(raw, stylePrefix); ok {
-		if slices.Contains(overlaysrpc.SongStyles, overlaysrpc.SongStyle(style)) {
+		if slices.Contains(overlaysrpc.SongStyles(), overlaysrpc.SongStyle(style)) {
 			return connectDestination(raw)
 		}
 		return SpotifyLibraryPath

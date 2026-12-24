@@ -158,7 +158,7 @@ func seedCookies(r *web.Request, svc *services.Services, userID string, signup b
 	if err != nil || !kit.IsLocale(saved) {
 		return nil
 	}
-	return []*http.Cookie{cookie.New(kit.LocaleCookie, saved, cookies.Year)}
+	return []*http.Cookie{kit.NewLocaleCookie(r, saved)}
 }
 
 type loginResult struct {

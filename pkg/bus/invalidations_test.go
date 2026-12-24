@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/cache"
 	"github.com/nats-io/nats.go"
@@ -141,7 +142,7 @@ func TestInvalidationsChanges(t *testing.T) {
 	for _, subject := range []string{"data.users.changed", "data.commands.changed"} {
 		h := NewInvalidations(nil, "", nil)
 		events := make(chan cache.Event, 1)
-		h.Watch(subject, func(e cache.Event) { events <- e })
+		h.Watch(invalidate.Scope(subject), func(e cache.Event) { events <- e })
 		sub := &feedSubscriber{messages: make(chan *Message, 1)}
 		require.NoError(t, h.Changes(t.Context(), sub, subject))
 		msg := NewMessage("id", []byte(`{"user_id":7,"name":"ignored"}`))
@@ -149,7 +150,7 @@ func TestInvalidationsChanges(t *testing.T) {
 		close(sub.messages)
 		select {
 		case got := <-events:
-			assert.Equal(t, cache.Event{Scope: subject, ID: 7}, got)
+			assert.Equal(t, cache.Event{Scope: invalidate.Scope(subject), ID: 7}, got)
 		case <-time.After(time.Second):
 			t.Fatal("missing change invalidation")
 		}
@@ -164,7 +165,7 @@ func TestInvalidationsChangesBroadcast(t *testing.T) {
 	for range 2 {
 		h := NewInvalidations(nil, "", nil)
 		for _, subject := range subjects {
-			h.Watch(subject, func(e cache.Event) { events <- e })
+			h.Watch(invalidate.Scope(subject), func(e cache.Event) { events <- e })
 		}
 		require.NoError(t, h.Changes(SkipInvalidation(t.Context()), openSubscriber(t, f, ""), subjects...))
 	}

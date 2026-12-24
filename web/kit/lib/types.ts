@@ -2,11 +2,12 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { IconName } from '@bagel/ui/lib/icons';
-export type Perm = 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
 export type Tier = 'premium' | 'standard';
 export type Role = 'streamer' | 'mod';
 
-export const PERMS: readonly Perm[] = ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'];
+export const PERMS = ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'] as const;
+export type Perm = (typeof PERMS)[number];
+export const permIndex = (name: string): number => (PERMS as readonly string[]).indexOf(name);
 export const PERM_LABELS: Record<Perm, string> = {
   everyone: 'Everyone',
   sub: 'Subscribers',

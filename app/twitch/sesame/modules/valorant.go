@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 )
 
 const (
@@ -87,13 +88,13 @@ func valShopSpecial(_ statsCall[valorantConfig], r *gossiprpc.ValorantShopReply)
 }
 
 func valRoute(endpoint string) engine.GossipRoute {
-	return engine.GossipRoute{Provider: "valorant", Endpoint: endpoint}
+	return engine.GossipRoute{Provider: gossiprpc.ProviderValorant, Endpoint: endpoint}
 }
 
 func newValRuns(d engine.Deps) valRuns {
 	return valRuns{
 		rank: valRun(d, valScope{}, externalCommand[valorantConfig, gossiprpc.ValorantRankReply]{
-			route:    valRoute("rank"),
+			route:    valRoute(gossiprpc.EndpointRank),
 			enabled:  func(c valorantConfig) string { return c.RankEnabled },
 			message:  func(c valorantConfig) string { return c.RankMessage },
 			fallback: defaultValRankTemplate,
@@ -101,7 +102,7 @@ func newValRuns(d engine.Deps) valRuns {
 			special:  valRankSpecial,
 		}),
 		record: valRun(d, valScope{}, externalCommand[valorantConfig, gossiprpc.ValorantRecordReply]{
-			route:    valRoute("record"),
+			route:    valRoute(gossiprpc.EndpointRecord),
 			enabled:  func(c valorantConfig) string { return c.RecEnabled },
 			message:  func(c valorantConfig) string { return c.RecMessage },
 			fallback: defaultValRecordTemplate,
@@ -109,7 +110,7 @@ func newValRuns(d engine.Deps) valRuns {
 			special:  valRecordSpecial,
 		}),
 		matches: valRun(d, valScope{}, externalCommand[valorantConfig, gossiprpc.ValorantMatchesReply]{
-			route:    valRoute("matches"),
+			route:    valRoute(gossiprpc.EndpointMatches),
 			enabled:  func(c valorantConfig) string { return c.MatchEnabled },
 			message:  func(c valorantConfig) string { return c.MatchMessage },
 			fallback: defaultValMatchesTemplate,
@@ -117,14 +118,14 @@ func newValRuns(d engine.Deps) valRuns {
 			special:  valMatchSpecial,
 		}),
 		account: valRun(d, valScope{}, externalCommand[valorantConfig, gossiprpc.ValorantAccountReply]{
-			route:    valRoute("account"),
+			route:    valRoute(gossiprpc.EndpointAccount),
 			enabled:  func(c valorantConfig) string { return c.AcctEnabled },
 			message:  func(c valorantConfig) string { return c.AcctMessage },
 			fallback: defaultValAccountTemplate,
 			tokens:   valAccountTokens(),
 		}),
 		board: valRun(d, valScope{noBroadcasterFallback: true}, externalCommand[valorantConfig, gossiprpc.ValorantLeaderboardReply]{
-			route:    valRoute("leaderboard"),
+			route:    valRoute(gossiprpc.EndpointLeaderboard),
 			enabled:  func(c valorantConfig) string { return c.BoardEnabled },
 			message:  func(c valorantConfig) string { return c.BoardMessage },
 			fallback: defaultValBoardTemplate,
@@ -132,7 +133,7 @@ func newValRuns(d engine.Deps) valRuns {
 			special:  valBoardSpecial,
 		}),
 		shop: valRun(d, valScope{accountless: true}, externalCommand[valorantConfig, gossiprpc.ValorantShopReply]{
-			route:    valRoute("shop"),
+			route:    valRoute(gossiprpc.EndpointShop),
 			enabled:  func(c valorantConfig) string { return c.ShopEnabled },
 			message:  func(c valorantConfig) string { return c.ShopMessage },
 			fallback: defaultValShopTemplate,
@@ -145,7 +146,7 @@ func newValRuns(d engine.Deps) valRuns {
 func Valorant(d engine.Deps) module.Module {
 	runs := newValRuns(d)
 
-	m := module.FromCatalog("valorant")
+	m := module.FromCatalog(catalog.ModValorant)
 	m.Command("val").Run(subDispatch(runs.rank, map[string]module.RunFunc{
 		"match": runs.matches, "matches": runs.matches, "history": runs.matches,
 		"account": runs.account, "who": runs.account,

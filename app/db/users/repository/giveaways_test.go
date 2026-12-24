@@ -28,6 +28,7 @@ import (
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/env/conf"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -98,11 +99,11 @@ func staffService(t *testing.T, repo *repository.Users, actors []usersrpc.AdminA
 	nc := testnats.Connect(t)
 	wiring := bus.RPCWiring{NC: nc, Log: zap.NewNop()}
 	fixture := &auditFixture{actors: actors, audit: make(chan usersrpc.AuthRequest, 1)}
-	require.NoError(t, bus.Serve(wiring, adminauth.DefaultAuthPrefix+".check", fixture.check))
-	require.NoError(t, bus.Serve(wiring, adminauth.ActiveStaffSubject, func(context.Context, usersrpc.AuthRequest) usersrpc.AuthReply {
+	require.NoError(t, bus.Serve(wiring, conf.AdminAuthPrefix.Default()+".check", fixture.check))
+	require.NoError(t, bus.Serve(wiring, conf.AdminActiveStaffSubject.Default(), func(context.Context, usersrpc.AuthRequest) usersrpc.AuthReply {
 		return usersrpc.AuthReply{Admins: actors}
 	}))
-	require.NoError(t, bus.Serve(wiring, adminauth.AuditDeliverySubject, fixture.deliver))
+	require.NoError(t, bus.Serve(wiring, conf.AdminAuditAppendSubject.Default(), fixture.deliver))
 	repo.SetAdminAuth(adminauth.New(nc, adminauth.Config{}))
 	return fixture
 }

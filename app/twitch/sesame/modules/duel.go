@@ -10,6 +10,8 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -19,12 +21,9 @@ const duelDefaultMaxStake = int64(1000)
 const duelMinStakeFloor = int64(1)
 
 func Duel(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("duel")
+	m := module.FromCatalog(catalog.ModDuel)
 	m.Command("duel").Run(duelRun(d, log))
 	return m.Build()
 }
@@ -164,7 +163,7 @@ type challengeReq struct {
 func splitChallenge(first, rest string) challengeReq {
 	stakeArg, _ := splitFirst(rest)
 	return challengeReq{
-		target:     strings.TrimPrefix(strings.ToLower(first), "@"),
+		target:     validate.NormalizeLogin(first),
 		stake:      parseWagerAmount(stakeArg),
 		atPrefixed: strings.HasPrefix(first, "@"),
 	}

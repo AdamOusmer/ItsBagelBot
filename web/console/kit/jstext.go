@@ -5,6 +5,7 @@ package kit
 
 import (
 	"math"
+	"strings"
 	"unicode/utf16"
 )
 
@@ -20,4 +21,10 @@ const MaxSafeInteger = 1<<53 - 1
 
 func IsSafeWhole(number float64) bool {
 	return number == math.Trunc(number) && math.Abs(number) <= MaxSafeInteger
+}
+
+const counterNameUnits = 64
+
+func CounterName(trimmed string) string {
+	return UTF16Prefix(strings.ToLower(strings.TrimPrefix(trimmed, "!")), counterNameUnits)
 }

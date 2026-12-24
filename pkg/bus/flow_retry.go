@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/env"
 
@@ -22,7 +23,7 @@ const RetryCountHeader = "Event-Retry"
 const (
 	flowRetryTimeout = 5 * time.Second
 
-	retryLanePrefix = "twitch.ingress.retry."
+	retryLanePrefix = subject.IngressRetryPrefix
 
 	// Must stay within TwitchIngressStream.MaxAge.
 	retryScheduleTTL = "5s"

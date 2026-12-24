@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { BUILTIN_COMMANDS } from './catalog/builtin-commands';
-import { MODULE_CATALOG } from './catalog';
+import { MOD, MODULE_CATALOG } from './catalog';
 
 export type FeaturePreset = 'start-new' | 'integrate' | 'quiet' | 'import' | 'songs';
 export type FeatureChange = { name: string; enabled: boolean };
@@ -18,7 +18,7 @@ function moduleOffered(preset: FeaturePreset, def: ModuleDef): boolean {
 
 function moduleTarget(preset: FeaturePreset, def: ModuleDef): boolean {
   if (preset === 'start-new') return def.defaultEnabled;
-  return preset === 'songs' && def.id === 'songqueue';
+  return preset === 'songs' && def.id === MOD.songqueue;
 }
 
 function commandOffered(preset: FeaturePreset, def: CommandDef): boolean {

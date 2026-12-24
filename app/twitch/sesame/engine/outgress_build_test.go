@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/domain/outgress"
@@ -134,7 +135,7 @@ func TestEmittedOutputsKeepTheirWireShapes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			pub := &fakePublisher{}
 			emitting := module.NewModule("", module.KindCore)
-			emitting.On(chatType, func(ctx context.Context, c *module.Context, emit module.Emit) error {
+			emitting.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, emit module.Emit) error {
 				c.EnsureLocale(ctx)
 				out := tc.out
 				emit(&out)

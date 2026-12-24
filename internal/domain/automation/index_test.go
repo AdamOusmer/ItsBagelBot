@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -15,7 +16,7 @@ import (
 func compiled(id, name, typ, params string) automation.Automation {
 	return automation.Automation{
 		ID: id, Name: name, Enabled: true,
-		Definition: automation.Definition{Version: 1, Trigger: automation.Trigger{Type: typ, Params: codec.RawMessage(params)}},
+		Definition: automation.Definition{Version: 1, Trigger: automation.Trigger{Type: automation.TriggerType(typ), Params: codec.RawMessage(params)}},
 	}
 }
 
@@ -56,7 +57,7 @@ func TestCompileIndexRoutesEachTriggerOnce(t *testing.T) {
 	assert.Equal(t, []string{"sub"}, ids(idx.SubMessage()))
 	assert.Equal(t, []string{"evt"}, ids(idx.Kind("channel.follow")))
 	assert.Empty(t, idx.Kind("not.a.kind"))
-	assert.Equal(t, []string{"rew"}, ids(idx.Kind(automation.RewardRedemptionKind)))
+	assert.Equal(t, []string{"rew"}, ids(idx.Kind(eventsub.RewardRedemption)))
 }
 
 func TestNilIndexIsEmpty(t *testing.T) {

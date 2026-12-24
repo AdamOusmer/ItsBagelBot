@@ -27,7 +27,7 @@ type Roster struct {
 	Degraded bool                     `json:"degraded"`
 }
 
-var staffKey = fabric.Key[[]usersrpc.AdminAcctView]{Prefix: "staff", Policy: fabric.PolicyAdminPage}
+var staffKey = fabric.Key[[]usersrpc.AdminAcctView]{Prefix: string(familyStaff), Policy: fabric.PolicyAdminPage}
 
 func (s *Services) staffRoster(ctx context.Context) ([]usersrpc.AdminAcctView, error) {
 	return fabric.Read(ctx, s.Fabric, staffKey, "list", func(ctx context.Context) ([]usersrpc.AdminAcctView, error) {

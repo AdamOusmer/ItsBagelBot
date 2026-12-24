@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/pkg/catalog"
 )
 
 type raffleJoinReplies struct {
@@ -53,7 +54,7 @@ func (rc raffleJoinReplies) replyEntered(ctx context.Context, emit module.Emit, 
 }
 
 func (rc raffleJoinReplies) queueOpen(ctx context.Context) bool {
-	if rc.q == nil || !rc.c.ModuleOn(queueModuleName) {
+	if rc.q == nil || !rc.c.ModuleOn(catalog.ModQueue) {
 		return false
 	}
 	open, err := rc.q.IsOpen(ctx, rc.c.BroadcasterID)

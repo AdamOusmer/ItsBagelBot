@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/pkg/codec"
@@ -346,7 +347,7 @@ func checkCounterAdd(c chk, p CounterAddAction) {
 func checkCounterSet(c chk, p CounterSetAction) { c.counterName("name", p.Name) }
 
 func checkRedemption(c chk, p RedemptionAction) {
-	c.oneOf("status", p.Status, enum{"fulfill", "cancel"})
+	c.oneOf("status", p.Status, enum{outgress.RedeemFulfill, outgress.RedeemCancel})
 }
 
 func checkDelay(c chk, p DelayAction) { inRange(c, "ms", p.Ms, between(1, MaxDelayMS)) }

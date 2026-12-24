@@ -23,13 +23,8 @@ import (
 )
 
 type clipMeta struct {
-	Title    string  `json:"title"`
-	Clipper  string  `json:"clipper"`
-	Duration float64 `json:"duration"`
-	Reply    string  `json:"reply"`
-	Quiet    bool    `json:"quiet"`
-
-	BroadcasterID string `json:"-"`
+	outgress.Clip
+	BroadcasterID string
 }
 
 type clipCreateReply struct {
@@ -42,7 +37,7 @@ type clipCreateReply struct {
 func (w *Worker) processClip(ctx context.Context, payload *outgress.Message) error {
 	var meta clipMeta
 	if len(payload.Payload) > 0 {
-		_ = codec.Unmarshal(payload.Payload, &meta)
+		_ = codec.Unmarshal(payload.Payload, &meta.Clip)
 	}
 	meta.BroadcasterID = payload.BroadcasterID
 
@@ -129,7 +124,9 @@ func (w *Worker) replyWithClip(ctx context.Context, meta clipMeta, res *http.Res
 		Title:         strings.TrimSpace(meta.Title),
 	}
 	w.publishClipCreated(ctx, evt)
-	w.scheduleClipVerify(ctx, clipProbe{broadcasterID: evt.BroadcasterID, clipper: evt.Clipper, clipID: evt.ClipID, quiet: meta.Quiet})
+	w.scheduleClipVerify(ctx, clipProbe{
+		broadcasterID: evt.BroadcasterID, clipper: evt.Clipper, clipID: evt.ClipID, quiet: meta.Quiet, fence: jobFence(ctx),
+	})
 }
 
 func (w *Worker) publishClipCreated(ctx context.Context, evt data.ClipCreated) {

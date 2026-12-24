@@ -41,7 +41,9 @@ const (
 	DirectionRight  Direction = "right"
 )
 
-var Directions = []Direction{DirectionTop, DirectionBottom, DirectionLeft, DirectionRight}
+func Directions() []Direction {
+	return []Direction{DirectionTop, DirectionBottom, DirectionLeft, DirectionRight}
+}
 
 type Align string
 
@@ -51,7 +53,7 @@ const (
 	AlignEnd    Align = "end"
 )
 
-var Aligns = []Align{AlignStart, AlignCenter, AlignEnd}
+var aligns = []Align{AlignStart, AlignCenter, AlignEnd}
 
 type PoweredStyle string
 
@@ -63,10 +65,12 @@ const (
 	PoweredEcho    PoweredStyle = "echo"
 )
 
-var PoweredStyles = []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk, PoweredEcho}
+func PoweredStyles() []PoweredStyle {
+	return []PoweredStyle{PoweredClassic, PoweredTide, PoweredFlare, PoweredInk, PoweredEcho}
+}
 
 func (style PoweredStyle) Valid() bool {
-	return style == "" || slices.Contains(PoweredStyles, style)
+	return style == "" || slices.Contains(PoweredStyles(), style)
 }
 
 type PoweredConfig struct {
@@ -106,7 +110,7 @@ func (c PoweredConfig) Validate() error {
 	if !validDirections(c.Directions) {
 		return ErrDirections
 	}
-	if !slices.Contains(Aligns, c.Align) {
+	if !slices.Contains(aligns, c.Align) {
 		return ErrAlign
 	}
 	return nil
@@ -131,7 +135,9 @@ const (
 	SongStyleTicker    SongStyle = "ticker"
 )
 
-var SongStyles = []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
+func SongStyles() []SongStyle {
+	return []SongStyle{SongStyleGlass, SongStyleStrip, SongStyleStripWide, SongStyleDeck, SongStylePulse, SongStylePoster, SongStyleAir, SongStyleLine, SongStyleHalo, SongStyleFluid, SongStyleGallery, SongStyleHeadline, SongStyleWave, SongStyleTicker}
+}
 
 type SongStop struct {
 	Color    string `json:"color"`
@@ -196,7 +202,7 @@ func DefaultSongsConfig() SongsConfig {
 var ErrSongStyle = errors.New("invalid song style")
 
 func (c SongsConfig) Validate() error {
-	if !slices.Contains(SongStyles, c.Style) {
+	if !slices.Contains(SongStyles(), c.Style) {
 		return ErrSongStyle
 	}
 	if c.ProgressColor != "" && !songColor.MatchString(c.ProgressColor) {
@@ -209,7 +215,7 @@ func (c SongsConfig) Validate() error {
 }
 
 func validDirections(list []Direction) bool {
-	return len(list) == 1 && slices.Contains(Directions, list[0])
+	return len(list) == 1 && slices.Contains(Directions(), list[0])
 }
 
 type PoweredOverlay struct {

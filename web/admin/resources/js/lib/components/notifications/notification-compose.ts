@@ -1,10 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { NotificationWire } from '#lib/wire/notifications';
-
-export type NotificationLevel = NotificationWire['level'];
-export type NotificationScope = NotificationWire['scope'];
+import type { NotificationLevel, NotificationScope, NotificationWire } from '@bagel/kit/notifications';
 
 export type HistoryResult = {
   notifications: NotificationWire[];

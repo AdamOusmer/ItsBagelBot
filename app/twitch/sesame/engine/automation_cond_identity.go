@@ -14,7 +14,8 @@ import (
 )
 
 func (p *execPorts) conditionPerm(_ context.Context, run *AutomationRun, c automation.PermCondition) (bool, error) {
-	return runRole(run).Allows(module.ParsePerm(c.Level)), nil
+	required, _ := module.ParsePerm(c.Level)
+	return runRole(run).Allows(required), nil
 }
 
 func runRole(run *AutomationRun) module.Role {
@@ -61,7 +62,7 @@ func (p *execPorts) conditionFollow(ctx context.Context, run *AutomationRun, c a
 	result, err := p.followage.Lookup(ctx, FollowageQuery{
 		BroadcasterID: strconv.FormatUint(run.BroadcasterID, 10),
 		TargetID:      strconv.FormatUint(run.Viewer.ID, 10),
-		Trial:         run.Env != nil && run.Env.Origin == "trial",
+		Trial:         run.Env != nil && run.Env.Trial(),
 	})
 	if err != nil {
 		return false, err

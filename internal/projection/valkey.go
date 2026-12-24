@@ -23,7 +23,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
-const settingsKeyPrefix = "settings:"
+const settingsKeyPrefix = livekey.SettingsKeyPrefix
 
 const DefaultTTL = 24 * time.Hour
 

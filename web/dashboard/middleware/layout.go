@@ -15,6 +15,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/harden"
 	"ItsBagelBot/web/console/platform/layoutprop"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
@@ -30,7 +31,7 @@ func RootProps(r *web.Request) (inertia.Props, error) {
 		"localeNames": inertia.Lazy(func(context.Context) (map[string]string, error) {
 			return svc.Catalog.LocaleNames(), nil
 		}),
-		"origin": requestOrigin(r, svc.Config.Origin),
+		"origin": harden.RequestOrigin(r, svc.Config.Origin),
 	}, nil
 }
 

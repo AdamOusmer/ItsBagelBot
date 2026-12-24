@@ -3,6 +3,5 @@
   "waiting": "Wartet",
   "succeeded": "Erfolgreich",
   "failed": "Fehlgeschlagen",
-  "cancelled": "Abgebrochen",
-  "verify_failed": "Bereitgestellt, Prüfung fehlgeschlagen"
+  "cancelled": "Abgebrochen"
 }

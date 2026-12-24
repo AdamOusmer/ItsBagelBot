@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,7 +21,7 @@ func TestInvalidationRefreshesTheCachedUser(t *testing.T) {
 		want  User
 	}{
 		{"user-projection", fakeField{"locale", "fr"}, User{Status: "standard", IsActive: true, Locale: "fr"}},
-		{"user-projection", fakeField{"status", "premium"}, User{Status: "premium", IsActive: true}},
+		{"user-projection", fakeField{"status", "paid"}, User{Status: "paid", IsActive: true}},
 		{"live", fakeField{"status", "paid"}, User{Status: "paid", IsActive: true}},
 		{"user-projection", fakeField{"commands_page_hidden", "1"}, User{Status: "standard", IsActive: true, CommandsPageHidden: true}},
 		{"user-projection", fakeField{"creator_code", "BAGEL10"}, User{Status: "standard", IsActive: true, CreatorCode: "BAGEL10"}},
@@ -39,7 +41,7 @@ func TestInvalidationRefreshesTheCachedUser(t *testing.T) {
 			cached, err := c.User(ctx, 55)
 			require.NoError(t, err)
 			assert.Equal(t, user, cached, "the stale entry is served until the invalidation arrives")
-			evict(tc.scope, 55)
+			evict(invalidate.Scope(tc.scope), 55)
 
 			require.Eventually(t, func() bool {
 				got, err := c.User(ctx, 55)

@@ -9,10 +9,11 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 )
 
 func TrialTemplate() module.Module {
-	m := module.FromCatalog("trial")
+	m := module.FromCatalog(catalog.ModTrial)
 
 	m.Command("ign").Run(broadcasterLine("%[1]s's in-game name is %[1]s. Add them to squad up."))
 	m.Command("event").Run(chatLine("No community event is running right now. Check the channel for the next one."))

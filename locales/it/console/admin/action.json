@@ -10,5 +10,15 @@
   "idRequired": "id obbligatorio",
   "cannotGrantRole": "impossibile assegnare {role}",
   "countPositive": "il conteggio deve essere un numero intero positivo",
-  "laneFailed": "{verb} non riuscito: {error}"
+  "laneFailed": "{verb} non riuscito: {error}",
+  "paidGrantNeedsEnd": "un accesso a pagamento richiede una data di fine",
+  "endDateNotFuture": "la data di fine deve essere nel futuro",
+  "endDateTooFar": "la data di fine è troppo lontana (massimo 5 anni)",
+  "invalidStatus": "stato non valido",
+  "campaignRevisionRequired": "revisione della campagna obbligatoria",
+  "invalidKind": "tipo non valido",
+  "invalidPrNumber": "numero PR non valido",
+  "invalidChangelog": "changelog non valido",
+  "runIdRequired": "run_id obbligatorio",
+  "invalidStage": "fase non valida"
 }

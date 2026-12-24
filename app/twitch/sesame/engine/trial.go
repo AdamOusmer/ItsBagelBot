@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/trial"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -78,7 +79,7 @@ func (p *Pipeline) addTrial(ctx context.Context, id, field string, amount int64)
 }
 
 func markTrialOutput(output *outgress.Message, generation uint64) int {
-	output.Origin = "trial"
+	output.Origin = trial.Origin
 	output.TrialGeneration = generation
 	if output.Type != outgress.TypeBatch {
 		return 1

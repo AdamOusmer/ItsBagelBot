@@ -12,7 +12,7 @@ import (
 func TestDegradedChannelRetriesThreeTimesThenWaitsForAGrant(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Degraded, AdmissionGeneration: 4, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy, NextAttemptAt: now}
-	step := func(action string, at time.Time) bool {
+	step := func(action usersrpc.LifecycleAction, at time.Time) bool {
 		changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: action, OperationID: s.OperationID, AdmissionGeneration: s.AdmissionGeneration}, at, false)
 		require.NoError(t, err)
 		return changed

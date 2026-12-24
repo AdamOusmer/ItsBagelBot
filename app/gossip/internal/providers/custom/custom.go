@@ -31,9 +31,7 @@ import (
 )
 
 const (
-	providerName  = "custom"
-	fetchEndpoint = "fetch"
-	postEndpoint  = "post"
+	providerName = gossiprpc.ProviderCustom
 
 	// Must stay below sesame's customFetchRPCTimeout so a timeout still arrives as a reply.
 	fetchTimeout   = 3 * time.Second
@@ -70,6 +68,7 @@ type Config struct {
 type api struct {
 	http    *core.HTTPClient
 	cache   *core.Cache
+	egress  core.Egress
 	log     *zap.Logger
 	defs    provider.DefSource
 	keys    provider.FetchKeyResolver
@@ -106,14 +105,15 @@ func (h *syncMapHosts) counter(host string) *atomic.Int32 {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d)
 	p := newAPI(cfg, d, b, nil)
-	b.Endpoint(fetchEndpoint).Timeout(fetchTimeout).Handle(p.fetch)
-	b.Endpoint(postEndpoint).Timeout(fetchTimeout).Handle(p.post)
+	b.Endpoint(gossiprpc.EndpointFetch).Timeout(fetchTimeout).Handle(p.fetch)
+	b.Endpoint(gossiprpc.EndpointPost).Timeout(fetchTimeout).Handle(p.post)
 	return b.Build()
 }
 
 func newAPI(cfg Config, d provider.Deps, b *provider.Builder, admit admitPolicy) *api {
 	p := &api{
 		http:                 b.Client("", nil, fetchTimeout),
+		egress:               d.Egress,
 		cache:                d.Cache,
 		log:                  d.Logger(),
 		defs:                 d.FetchDefs,
@@ -235,7 +235,7 @@ func (p *api) gateURL(ctx context.Context, channelID string, def *gossiprpc.Fetc
 		log.Warn("custom fetch has an unparseable url", zap.String("broadcaster", channelID), zap.String("def", def.Name))
 		return "", gossiprpc.FetchBadDef
 	}
-	if serr := core.SSRFCheck(u); serr != nil {
+	if serr := p.egress.SSRFCheck(u); serr != nil {
 		log.Warn("custom fetch denied by ssrf gate",
 			zap.String("broadcaster", channelID), zap.String("def", def.Name), zap.String("reason", ssrfReason(serr)))
 		return "", gossiprpc.FetchDenied

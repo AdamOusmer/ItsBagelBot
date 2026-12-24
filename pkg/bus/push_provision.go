@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/utils"
+
 	"github.com/nats-io/nats.go"
 	jsapi "github.com/nats-io/nats.go/jetstream"
 )
@@ -146,7 +148,7 @@ func (h *hotLaneBinding) withClaim(ctx context.Context, change func(context.Cont
 		if !errors.Is(err, jsapi.ErrConsumerExists) {
 			return fmt.Errorf("acquire handover claim: %w", err)
 		}
-		if !sleepOrDone(ctx, pullLeaderPoll) {
+		if utils.Sleep(ctx, pullLeaderPoll) != nil {
 			return fmt.Errorf("wait for handover claim: %w", ctx.Err())
 		}
 	}

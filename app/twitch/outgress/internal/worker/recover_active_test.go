@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/codec"
@@ -41,12 +42,12 @@ func TestRecoverActiveFlagOnlyWhenPriorStateWasBlocked(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		priorState string
+		priorState manage.SubState
 		wantActive bool
 	}{
-		{"recovered from a chat ban", subStateBanned, true},
-		{"recovered from a revoke", subStateRevoked, true},
-		{"routine reconnect, never blocked", subStateOK, false},
+		{"recovered from a chat ban", manage.SubChatBanned, true},
+		{"recovered from a revoke", manage.SubRevoked, true},
+		{"routine reconnect, never blocked", manage.SubOK, false},
 		{"first-ever enroll, no prior state", "", false},
 	}
 	for _, tc := range tests {

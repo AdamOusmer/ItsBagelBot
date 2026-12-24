@@ -119,7 +119,7 @@ func lookupViewer(r *web.Request) *web.Response {
 	if _, refused := lookupSession(r); refused != nil {
 		return refused
 	}
-	login := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("login")), "@"))
+	login := validate.NormalizeLogin(r.URL.Query().Get("login"))
 	if !validate.LoginPattern.MatchString(login) {
 		return lookupFailed(http.StatusNotFound)
 	}

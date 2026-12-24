@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/pkg/codec"
 )
 
 func (p *Pipeline) refundSpecialRedemption(mctx *module.Context, emit module.Emit) bool {
-	if p.autoRefundChannel == "" || mctx.Env.Type != RedemptionAddType {
+	if p.autoRefundChannel == "" || mctx.Env.Type != eventsub.RewardRedemption {
 		return false
 	}
 	var ev RedemptionEvent

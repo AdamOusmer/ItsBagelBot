@@ -49,7 +49,8 @@
   import CounterRow from '#lib/components/counters/CounterRow.svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
-  import { formatCounterValue, parseCounterValue } from '@bagel/kit/validation';
+  import { formatCounterValue, normalizeCounterName, parseCounterValue } from '@bagel/kit/validation';
+  import { MOD } from '@bagel/kit/catalog';
 
   let data = $props();
   const { t } = getI18n();
@@ -156,17 +157,13 @@
   const loadImport = () => import('#lib/components/counters/CounterImport.svelte');
 
   const nameError = $derived(
-    creating && attempted && !normCounterName(draft?.name ?? '') ? t('counters.errName') : undefined
+    creating && attempted && !normalizeCounterName(draft?.name ?? '') ? t('counters.errName') : undefined
   );
   const valueError = $derived(
     selected?.scope === 'channel' && attempted && draft && parseCounterValue(draft.value) === null
       ? t('counters.errValue')
       : undefined
   );
-
-  function normCounterName(raw: string): string {
-    return raw.trim().replace(/^!/, '').toLowerCase().slice(0, 64);
-  }
 
   async function focusNameError() {
     await tick();
@@ -288,7 +285,7 @@
 
   const createSubmit: SubmitFunction = (input) => {
     attempted = true;
-    if (!normCounterName(draft?.name ?? '')) {
+    if (!normalizeCounterName(draft?.name ?? '')) {
       input.cancel();
       void focusNameError();
       return;
@@ -322,7 +319,7 @@
   let renaming = $state(false);
   const renameSubmit: SubmitFunction = (input) => {
     const target = expanded;
-    const next = normCounterName(sub.renameValue);
+    const next = normalizeCounterName(sub.renameValue);
     sub.renameError = !next ? t('counters.errName') : next === target ? t('counters.errRenameSame') : '';
     if (sub.renameError) {
       input.cancel();
@@ -358,7 +355,7 @@
     sub.addAttempted && selected?.scope !== 'command' && !sub.addUser.trim() ? t('counters.errAddUser') : undefined
   );
   const addCommandError = $derived(
-    sub.addAttempted && selected?.scope !== 'viewer' && !normCounterName(command)
+    sub.addAttempted && selected?.scope !== 'viewer' && !normalizeCounterName(command)
       ? t('counters.errAddCommand')
       : undefined
   );
@@ -535,7 +532,7 @@
 {/snippet}
 
 <section class="screen active" aria-label={t('counters.eyebrow')}>
-  <ModulePageHead id="counters" description={t('counters.description')}>
+  <ModulePageHead id={MOD.counters} description={t('counters.description')}>
     {t('counters.titlePre')}<em>{t('counters.titleEm')}</em>
     {#snippet trailing()}
       <Button variant="primary" onclick={openNew} disabled={expanded === NEW}>

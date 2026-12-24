@@ -43,10 +43,10 @@ type Key[T any] struct {
 
 func (k Key[T]) For(id string) string { return k.Prefix + ":" + id }
 
-var silentScopes = []string{invalidate.ScopeLive, invalidate.ScopeFetches}
+var silentScopes = []invalidate.Scope{invalidate.ScopeLive, invalidate.ScopeFetches}
 
 type Applied struct {
-	Scope    string
+	Scope    invalidate.Scope
 	ID       string
 	Prefixes []string
 	Keys     []string
@@ -66,7 +66,7 @@ type Fabric struct {
 	renames  []func(userID string, logins []string)
 	freezes  []func(userID string)
 	observed []func(Applied)
-	signals  map[string]map[chan struct{}]struct{}
+	signals  map[invalidate.Scope]map[chan struct{}]struct{}
 }
 
 func New(capacity int, invalidationPrefix string, client *rpc.Client, scopes Scopes) *Fabric {
@@ -107,7 +107,7 @@ func (f *Fabric) OnApplied(handler func(Applied)) {
 	f.mu.Unlock()
 }
 
-type WatchSet []string
+type WatchSet []invalidate.Scope
 
 // WatchScopes coalesces invalidations, including silent scopes, after cache eviction.
 func (f *Fabric) WatchScopes(scopes WatchSet) (<-chan struct{}, func()) {
@@ -115,7 +115,7 @@ func (f *Fabric) WatchScopes(scopes WatchSet) (<-chan struct{}, func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.signals == nil {
-		f.signals = make(map[string]map[chan struct{}]struct{})
+		f.signals = make(map[invalidate.Scope]map[chan struct{}]struct{})
 	}
 	scopes = slices.Clone(scopes)
 	for _, scope := range scopes {
