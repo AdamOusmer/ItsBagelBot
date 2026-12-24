@@ -42,7 +42,7 @@ func botRequest() usersrpc.AdminRequest {
 func TestBotTokenSaveWithoutStaffAccount(t *testing.T) {
 	a, client := setupAdminRPCTest(t)
 	ctx := context.Background()
-	a.repo = repository.NewUsers(repository.UsersConfig{Client: client, Packer: dbtest.NewPacker(t), Log: zap.NewNop()})
+	a.repo = repository.NewUsers(repository.UsersConfig{Client: client, Packer: dbtest.NewPacker(t), Log: zap.NewNop(), BotUserID: testBotID})
 	t.Cleanup(func() { a.repo.Close(ctx) })
 	a.botUserID = testBotID
 	var presented string

@@ -49,6 +49,7 @@ func (t *tokensRPC) handleSave(ctx context.Context, req usersrpc.TokensRequest, 
 		UserID: id, Type: tokens.TypeUserToken, Platform: tokens.PlatformTwitch,
 		AccessToken: []byte(req.AccessToken), RefreshToken: []byte(req.RefreshToken),
 		ExpiresAt: req.AccessTokenExpiresAt, Scopes: req.Scopes,
+		AllowBot: true,
 	})
 	if err != nil {
 		monitor.TxnLogger(ctx, t.log).Error("tokens save", zap.Error(err))
