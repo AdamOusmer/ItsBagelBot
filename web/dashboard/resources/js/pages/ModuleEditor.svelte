@@ -51,11 +51,16 @@
   // svelte-ignore state_referenced_locally
   let enabled = $state(data.enabled);
   // svelte-ignore state_referenced_locally
-  let confirmedEnabled = data.enabled;
-  // svelte-ignore state_referenced_locally
   let config = $state<Record<string, string>>({ ...data.config });
-  // svelte-ignore state_referenced_locally
-  let rev = $state<number>(data.revision ?? 0);
+
+  type OpenedModule = { path: string; rev: number; enabled: boolean };
+  const loadedModule = (): OpenedModule => ({
+    path: `/modules/${data.def.id}`,
+    rev: data.revision ?? 0,
+    enabled: data.enabled
+  });
+  // Queued writes keep the module they were made for: without its path they would change the module opened next.
+  let opened = loadedModule();
 
   const isTriggers = $derived(def.id === MOD.triggers);
   const rehearsable = $derived((def.commands ?? []).some((c) => !!c.preview));
@@ -64,6 +69,8 @@
   const hasDeck = $derived(hasInspector || (def.commands?.length ?? 0) > 0);
 
   reseedOnChange(() => data.def.id, () => {
+    opened = loadedModule();
+    modStatus = {};
     resetFromData();
     doClose();
   });
@@ -91,10 +98,9 @@
   let refetchEdits: RefetchEdits | null = null;
 
   function resetFromData(edits?: RefetchEdits) {
-    confirmedEnabled = data.enabled;
+    Object.assign(opened, loadedModule());
     enabled = edits?.enabled ?? data.enabled;
     config = { ...data.config, ...edits?.partial };
-    rev = data.revision ?? 0;
     rulesCtl.reset(config.rules ?? '');
   }
 
@@ -106,20 +112,20 @@
     resetFromData(edits);
   }
 
-  async function runPatch(partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
-    const en = requested ?? confirmedEnabled;
+  async function runPatch(target: OpenedModule, partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
+    const en = requested ?? target.enabled;
     const body = new FormData();
     body.set('is_enabled', en ? 'on' : '');
-    body.set('expected_rev', String(rev));
+    body.set('expected_rev', String(target.rev));
     body.set('partial', JSON.stringify(partial));
-    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body);
+    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body, target.path);
     if (payload?.ok) {
-      if (typeof payload.rev === 'number') rev = payload.rev;
-      confirmedEnabled = en;
+      if (typeof payload.rev === 'number') target.rev = payload.rev;
+      target.enabled = en;
       return 'saved';
     }
     if (payload?.conflict) {
-      await reloadAfterConflict();
+      if (target === opened) await reloadAfterConflict();
       toast('danger', t('modules.patchConflict'));
       return 'conflict';
     }
@@ -132,13 +138,9 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
-    const modulePath = location.pathname;
+    const target = opened;
     const result = writeChain
-      .then((): PatchOutcome | Promise<PatchOutcome> => {
-        // The action posts to the open page, so a write queued for a module that was left would change another one.
-        if (modulePath !== location.pathname) return 'failed';
-        return generation === writeGeneration ? runPatch(partial, en) : 'conflict';
-      })
+      .then(() => generation === writeGeneration ? runPatch(target, partial, en) : 'conflict' as const)
       .catch(() => 'failed' as const);
     writeChain = result;
     return result;
@@ -152,8 +154,13 @@
     revert: () => void;
     onSaved?: () => void;
   }) {
+    const target = opened;
     setStatus(write.key, 'saving');
     const outcome = await patch(write.partial, write.enabled);
+    if (target !== opened) {
+      if (outcome === 'failed') toast('danger', write.failText);
+      return;
+    }
     if (outcome === 'saved') {
       ackSaved(write.key);
       write.onSaved?.();
@@ -176,7 +183,7 @@
       enabled,
       failText: t('modules.couldNotToggle', { label: modLabel }),
       revert: () => {
-        if (ticket === toggleTicket) enabled = confirmedEnabled;
+        if (ticket === toggleTicket) enabled = opened.enabled;
       }
     });
   }
